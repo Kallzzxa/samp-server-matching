@@ -142,6 +142,17 @@ int Func0047EDF0(void *amx, int *params)
        must schedule the identical 8b0d encoding in
        the prologue gap as in orig, with no size or
        semantics change (one read of g, same value). */
+    /* B20R22: playerid declared before net (size equal,
+       ndiff at +0xa: orig mov ecx,[g] interleaved before
+       the SEH pushes, obj emits SEH first; prior axes
+       were mf form, guard shape, pool/objPool decl swap
+       R12, net register hint R20, volatile g read R21 --
+       never which claimant is born first in the prologue).
+       The movzx si,params[1] claimant ahead of the net
+       load gives the scheduler the orig prologue order
+       (id load, mov ecx,[g], then SEH pushes) with the
+       same instructions and no size change. */
+    unsigned short playerid = (unsigned short)params[1];
     CNetW59 *net = *(CNetW59 * volatile *)&g_004FC438;
     // B20R12: declaration-order swap -- objPool claimed
     // before pool (B20R11F added objPool after pool and
@@ -151,7 +162,6 @@ int Func0047EDF0(void *amx, int *params)
     // net into ecx (8b0d, +1) as in orig.
     CPlayerPoolW59 *pool = net->m_8;
     CObjPoolW59 *objPool;
-    unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
     // B20R11: separate local id for the getter (inline
@@ -161,7 +171,6 @@ int Func0047EDF0(void *amx, int *params)
     // so the GetSlotState(playerid) bound proof does
     // not CSE GetPlayer's si<1000 re-check away, while
     // both locals seat in si with no reload.
-    unsigned short playerid2 = (unsigned short)params[1];
     /* B20R18: nested-positive moving-flag test (flat
        && guard + in-body mf temp overshot obj 294 vs
        orig 292; plain/register-byte mf folded to
@@ -205,6 +214,17 @@ int Func0047EDF0(void *amx, int *params)
            the +1, with no extra reload or SEH-tail change. */
         obj->m_96 = (unsigned char)(mf & 0xfe);
         CBitW59 bs;
+    /* B20R22: playerid2 born after the bs ctor (obj 334
+       vs orig 333, +1; prior axes: goto layout, inline
+       setter, bs-before-guards R14, sequential style
+       tests R16, playerid2 identity R18, Sends local
+       R20, fresh guard cast R21 -- playerid2 always
+       declared beside playerid before the ctor call).
+       Loading it after the ctor lets the movzx schedule
+       into the style-test gap instead of claiming a
+       callee-saved seat across the call, dropping the
+       extra byte before the SEH tail. */
+    unsigned short playerid2 = (unsigned short)params[1];
         Write16UW59(&bs, objectid);
         g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                  playerid, 2);
@@ -338,10 +358,21 @@ int Func0047F7E0(void *amx, int *params)
         WriteFloatW59(&bs, f6);
         WriteFloatW59(&bs, f7);
         WriteFloatW59(&bs, f8);
+        /* B20R22: one playerid local for the two Sends only
+           (obj 482 vs orig 481, +1; prior axes: both id
+           locals R12, getters R15, early-return R16,
+           De Morgan guard R20, f3 hoist R17, params[3]
+           int-write R21).  Each Send reloads/truncates
+           params[2] from memory; one ushort local born
+           after the float writes seats in a register and
+           both Sends push/movzx from it, dropping the
+           extra byte before the SEH tail.  Guard and
+           Write16 keep their current forms. */
+        unsigned short playerid = (unsigned short)params[2];
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
-                                 (unsigned short)params[2], 2);
+                                 playerid, 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
-                                 (unsigned short)params[2], 2);
+                                 playerid, 2);
     }
     return 0;
 }
@@ -409,7 +440,19 @@ int Func0047F9D0(void *amx, int *params)
        Semantics identical: 1 iff player, else 0. */
     CBitW59 bs;
     int result = 0;
-    if (player) {
+    /* B20R22: connected-slot guard restored beside the
+       player-object test (obj 200 vs orig 230, -30 after
+       single-exit merge R21 dropped far more than the
+       +14 overshoot; prior axes: pool local, level forms,
+       register player R16, playerid local R17, bs
+       placement R18/R20, single exit R21 -- guard always
+       tested player pointer alone).  Missing ~30 bytes
+       are one inlined GetSlotState body (bound cmp + slot
+       load/test) as in twins EDF0/FAC0; fresh inline cast
+       (FAC0 R21 pattern) stops id<1000 re-check CSE-ing
+       into GetPlayer's, restoring full accessor. */
+    if (pool->GetSlotState((unsigned short)params[1]) &&
+        player) {
         /* B20R15: construct bs first, then ONE level load
            feeding both the m_301f store and the Write8
            temp.  Prior axes only varied the Write8 side

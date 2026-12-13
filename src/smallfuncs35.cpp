@@ -912,8 +912,20 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        reference claimant order bs/state/gm/player that
        fixed the register pair is preserved. Get is a
        pure bounds-checked array load, semantics same. */
-    CPlayer35 *playerPtr = pool->Get(packet->m_0);
-    CBit35 bs(packet->m_10, packet->m_8, 0);
+    /* B20R22: packet held in a register int claimant
+       (CI +0x0 orig 64 a1 mov eax,fs:[0] vs obj 6a ff
+       push -1: SEH prolog scheduling; prior axes
+       hinted/reordered pool/player/gm/fs/state and
+       moved bs, never packet itself). Orig holds
+       packet in edi for the m_0 reloads; an int-typed
+       alias born at entry is a new claimant class that
+       changes entry allocation/scheduling pressure and
+       may schedule mov eax,fs:[0] ahead of push -1 as
+       orig. Same pointer value, same derefs. */
+    register int pkt = (int)packet;
+    CPlayer35 *playerPtr = pool->Get(((CPacket35 *)pkt)->m_0);
+    CBit35 bs(((CPacket35 *)pkt)->m_10,
+              ((CPacket35 *)pkt)->m_8, 0);
     /* B20R20: player reference bound after the bs ctor
        (reference-before-bs left SEH prolog push -1 first
        vs orig mov eax,fs:[0] at +0x0, same size); pointer
@@ -1403,9 +1415,19 @@ void Func00497890(CArg00497890 *arg)
     // pool array tested with its own jz to the epilogue);
     // the && compound was same-size, bytes off.
     {
-        CId35 pid;
-        pid.m_0 = pidLo;
-        pid.m_4 = pidHi;
+        /* B20R22: pid struct-copied from pidc (obj 272
+           vs orig 273, trio rotated pidLo=esi/pool=ebx/
+           pidHi=di vs orig edi/bx/esi; prior axes were
+           decl/register claimant order, pool placement/
+           volatile read, pidLo signedness, and field-
+           wise pid rebuilds in both call blocks). pidc
+           already holds arg->m_8 verbatim, so copying
+           it extends pidc's live range across the bs
+           ctor to this call while pidLo/pidHi stay live
+           for the V32 block -- a new claimant-pressure
+           shape that may rotate the trio back and
+           restore the missing byte. Same pid values. */
+        CId35 pid = pidc;
         idu = g_0051C18C_35->V57(pid);
     }
     if (idu < 1000) {
@@ -2530,6 +2552,17 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
            call, forcing the third callee-saved home
            (ebx beside esi=i/edi=diff) orig pushes.
            Predict +2, 241 -> 243. */
+        /* B20R22: register tmp pointer claimant live
+           across the divide loop (obj 241 vs orig 243 =
+           one missing push/pop pair; prior claimants
+           were div/remp/self/i/diff and quot/qoff/scan/
+           frame shapes, never a named tmp base). tmp is
+           read by the loop's tmp[i] load across every
+           Helper call, so it needs the third callee-
+           saved home (ebx beside esi=i/edi=diff) orig
+           pushes, instead of recomputing the tmpA
+           address per iteration. Same array/elements. */
+        register unsigned int *tmp = (unsigned int *)&tmpA;
         for (; i >= 0; i--) {
             // R12: quot materialized in its own local
             // (orig lea edx,[edi+esi*4] / lea eax,
@@ -2574,7 +2607,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                live range across the loop, forcing the callee-
                saved ebx home orig uses for divisor. */
             Helper0049B1E0(fr.carry,
-                           ((unsigned int *)&tmpA)[i], div,
+                           tmp[i], div,
                            quot, &fr.carry);
         }
         if (remp) {
@@ -3404,7 +3437,21 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        idx=ebp/e=esi vs orig idx=ebx/this=esi/e=ebp at
        +0x1; claimant permutations exhausted). Operand
        order may birth imul result (e) before self. */
-    register CElemView &e = *(CElemView *)(idx * 0xd7 + (char *)self);
+    /* B20R22: e bound via the m_c5 element-array
+       subscript (CI +0x1 this=ebx/idx=ebp/e=esi vs orig
+       idx=ebx/this=esi/e=ebp; every prior axis varied
+       idx/self/e/nm claimant order/type/register or the
+       volatile count load, but e was always formed by
+       cast arithmetic idx*0xd7+(char*)self into a
+       CElemView). Subscripting the packed m_c5[16]
+       array makes VC form e as a member-array element
+       address (imul + lea with the +0xc5 displacement
+       folded), a different address-materialisation
+       event that may birth e last into ebp and rotate
+       idx/self back to ebx/esi. Field names/offsets in
+       CElem0049D770 match CElemView's +0xc5 fields, so
+       every e.m_* access and the memset are unchanged. */
+    register CElem0049D770 &e = self->m_c5[idx];
     /* B20R21: old element pointer cached in a named
        register temp (CI +0x1 this=ebx/idx=ebp/e=esi vs
        orig idx=ebx/this=esi/e=ebp; every prior axis was

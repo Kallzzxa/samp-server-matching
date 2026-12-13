@@ -119,23 +119,23 @@ int Func00480D70(void *amx, int *params)
        frame pad and widens once at Send (xor/mov ax),
        shaving the extra byte the second params[1]
        reload cost, dtor tail intact. */
-    unsigned short id = (unsigned short)params[1];
-    /* B20R21: flat && guard combined with the
-       pre-guard ushort id reused at Send (obj 390
-       vs orig 345, +45, SEH-tail dtor reloc off).
-       Flat was only tried with a guard cast plus a
-       separate sendId (343); nested-positive (R12,
-       aimed +4) was only tried before id moved
-       ahead of the guard (R18/R20). Nesting three
-       scopes around the bs EH object with id live
-       across all of them now duplicates the
-       g_004FC438->m_8 reload/test chain and the
-       cleanup funclet orig keeps single; flattening
-       while keeping the template-shaped id local
-       and getter should collapse that duplication
-       toward 345 with the dtor tail restored. */
-    if (g_004FC438 && g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotStateW61(id)) {
+    /* B20R22: nested-positive guard restored with
+       the ushort id born INSIDE the outer level
+       (flat && + pre-guard id B20R21: obj 390 vs
+       orig 345, +45, SEH-tail dtor reloc off -- the
+       flat form duplicated the reload/test chain and
+       cleanup funclet; nested + pre-guard id was 346
+       at R18/R20). Id declared between the two guard
+       levels is not live across the outer
+       g_004FC438/m_8 test, so it packs into the frame
+       pad instead of claiming a slot across both
+       levels, targeting the last byte (346->345)
+       while the single nested bs EH scope restores
+       the dtor tail. Id-inside-guard untried; getter,
+       model-first and send-id reuse kept. */
+    if (g_004FC438 && g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (g_004FC438->m_8->GetSlotStateW61(id)) {
         // B20R13: model declared before bs, matching
         // orig push edi / mov edi,[esi+8] ahead of the
         // bs ctor call; bs-first decl lets VC7.1 sink
@@ -177,6 +177,7 @@ int Func00480D70(void *amx, int *params)
            keeping the bs dtor tail intact. */
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
                                  id, 2);
+        }
     }
     return 0;
 }
@@ -259,8 +260,23 @@ int Func00480FF0(void *amx, int *params)
        split form let VC7.1 drop the re-test/reload
        pair orig retains (+10). Body and closing
        brace untouched, semantics identical. */
-    if ((unsigned short)par[1] < 1000 &&
-        (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
+    /* B20R22: template-shaped ushort actorId born
+       BEFORE the guard and reused at guard, WriteT
+       and the loop stream test (obj 481 vs orig 486,
+       -5; actorId after bs ctor R18 size-neutral,
+       before ctor R20 484, register playerPool R21
+       481 -- the id always sat inside the actor
+       block and guard/loop kept inline par[1] casts).
+       One id live across the bs EH scope and the
+       whole loop, as in the natives_tmpl Is()/At()
+       shape that flipped GetPlayerTargetPlayer/Actor,
+       is a claimant the allocator must spill/reload
+       around the WriteT/Send calls, targeting the
+       missing 5 bytes; the loop re-test actorId<1000
+       is kept (proof does not survive the calls). */
+    unsigned short actorId = (unsigned short)par[1];
+    if (actorId < 1000 &&
+        (actor = pool->m_1f40[actorId]) != 0) {
         // B20R11F: volatile-field vec (w12 camera
         // getters axis).  Plain CVecW61 was scalarized
         // away (obj -21): VC7.1 forwarded par[2..4]
@@ -325,7 +341,6 @@ int Func00480FF0(void *amx, int *params)
            live across the ctor call must spill/reload
            around it, targeting the missing 2 bytes
            without touching guard/vec/loop shapes. */
-        unsigned short actorId = (unsigned short)par[1];
         CBitW61 bs;
         bs.WriteT(actorId);
         bs.WriteT(vec.m_0);
@@ -345,9 +360,9 @@ int Func00480FF0(void *amx, int *params)
             if ((unsigned short)i < 1000 &&
                 playerPool->m_24de4[(unsigned short)i] &&
                 playerPool->m_25d84[(unsigned short)i] &&
-                (unsigned short)par[1] < 1000 &&
+                actorId < 1000 &&
                 playerPool->m_25d84[(unsigned short)i]
-                    ->m_28dd[(unsigned short)par[1]]) {
+                    ->m_28dd[actorId]) {
                 g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }
         }

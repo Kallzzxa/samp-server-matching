@@ -276,8 +276,18 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
         // ecx=cells/edx=*cells/xor eax, esi=cells copy only
         // inside the loop; p-first seated p in esi at entry,
         // obj +12 frame sub 78 vs orig 7c).
-        int i = 0;
-        if (*cells) {
+        if (*cells) { /* B20R22: i born inside the *cells
+           guard (obj 334 vs orig 333, +1). i has always
+           been zeroed before the guard, an allocator
+           claimant live across the *cells test; orig
+           loads ecx=cells/edx=*cells first and xors eax
+           only inside the loop arm. Scoping i (like
+           chInt B20R16, but for the no-params walk)
+           defers its birth past the guard and should
+           shed the extra byte. Prior axes: decl order,
+           count/state homes and zeroing, switch/loop-
+           tail/test forms, addr temp. */
+            int i = 0;
             int *p = cells;
             do {
                 buf[i++] = (char)*p;
@@ -941,18 +951,18 @@ static int Func00405F6037B(int *dst, int *src,
                          mask as ~nmask at its one loop use drops
                          that claimant, length should seat ebp) */
             { register int nmask = ~(int)(0xffffffffu >> shift); /* B20R12: scoped register nmask (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R4 register nmask was hoisted to function scope and B20R10F scoped it plain -- register hint at its branch-local birth is untried and should claim ebx=~mask pushed late in the packed branch, freeing ebp for length at entry) */
-            int mask = ~nmask; /* B20R21: mask restored as a
-               late-born initialized local AFTER register nmask
-               (obj 407 vs orig 401, prefix +0x2 orig 0c obj 10;
-               B20R20 mask elimination grew obj 403->407, the
-               ~nmask recompute in the loop costing more than
-               the temp). Pre-R20 mask was declared before
-               nmask as an early claimant; born here, after
-               nmask claims ebx and initialized from it, mask
-               is a short-lived loop value that should take a
-               caller-saved seat / overlay a dead slot instead
-               of forcing the extra frame dword, while the loop
-               use below reads mask directly as orig. */
+            offset = ~nmask; /* B20R22: mask stored in the
+               dead offset param instead of a mask local
+               (obj 407 vs orig 401, frame sub 0x10 vs
+               orig 0xc at +0x2: mask local is the extra
+               frame dword). B20R20 eliminating mask via
+               ~nmask recompute in the loop grew 403->407;
+               B20R21 restoring the local kept the slot.
+               offset is dead in this branch after rem/cell
+               are derived, so parking ~nmask in the param
+               home gives one store, no loop recompute and
+               no extra slot, restoring sub 0xc. Prior axes:
+               register length/nmask, scoping, v placement. */
             keep = *cell & nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
@@ -974,7 +984,7 @@ static int Func00405F6037B(int *dst, int *src,
                     length = *src >> shift;
                     cell++;
                     src++;
-                    length = (length & mask) | keep; /* B20R21 */
+                    length = (length & offset) | keep; /* B20R22 */
                     cell[-1] = length;
                     keep = (src[-1] << shift2) & nmask;
                 } while (--rem); // B18R9: orig dec slot/jnz
@@ -1134,7 +1144,6 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // (orig ebx=start pushed late in packed branch, edi=done;
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
     int result;
-    int endAddr;
     Helper0040310037B(amx, params->m_8, &src); // B20R12 plain src
     Helper0040310037B(amx, params->m_4, (int **)&dst); // B20R2 volatile dst
     Helper004031D037B(src, &len);
@@ -1164,13 +1173,23 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     if ((unsigned int)*src > 0xffffff) {
         if ((unsigned int)count > (unsigned int)(params->m_14 * 4 - 1))
             count = params->m_14 * 4 - 1;
-        endAddr = params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
         if (count > params->m_14 - 1)
             count = params->m_14 - 1;
-        endAddr = params->m_4 + count * 4 + 3;
     }
-    if (Helper004061C037B(amx, endAddr))
+    /* B20R22: endAddr local eliminated, end address computed
+       by ternary at the check call (obj 388 vs orig 386,
+       +2). endAddr has always been a named slot local
+       assigned in both clamp arms and reloaded for the
+       call; *src and count are unchanged between the
+       arms and the call, so re-deriving the arm choice
+       here is identical and drops the slot claimant,
+       letting the value seat in eax for the call as orig.
+       Prior axes: register amx/params/start/done, volatile
+       src/dst, lenReg, pack-call temps, ternary tail. */
+    if (Helper004061C037B(amx, (unsigned int)*src > 0xffffff
+            ? params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1
+            : params->m_4 + count * 4 + 3))
         return Helper004030F037B(amx, 10);
     if ((unsigned int)*src > 0xffffff) {
         // B19R9: done zeroed before start load (orig xor edi
@@ -3005,7 +3024,16 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     // ebp=i, edi=cur). B18R14 cur walk / vec[i] stores kept.
     // B19R9: i declared before cur (orig edi=i, ebp=cur in
     // loop, mutex ebp+slot; obj ebp=i, edi=cur, esi=mutex)
-    unsigned int i;
+    register unsigned int i; /* B20R22: register hint on i
+       (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot
+       displacements off at +0xc/+0x15/+0x19: one local too
+       many spills). Decl-order permutations of i/cur/mutex/
+       vec/count (B19R7/R9/R10), register name (B20R10F),
+       volatile timeout (B20R14) and self/tick slot struct
+       forms (B20R16-R21) never hinted i itself; orig edi=i
+       across the strcmp loop. Hinting i should claim edi,
+       dropping the extra frame dword to sub 0x10 and
+       realigning the self/tick/mutex slot displacements. */
     CElem37E **cur;
     CMutex37E *mutex; // B19R10: mutex decl before vec
     CElem37E **vec;   // (orig vec slot [esp+10] below

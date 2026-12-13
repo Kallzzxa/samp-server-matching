@@ -538,11 +538,29 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         } else {
             m_28 = currentTime;
             needWrite0b = true;
-            i = 0;
+            /* B20R22: computed zero in BOTH needWrite0
+               arms (prior: computed mtuSize-mtuSize only
+               in the Serialize arm B20R12, literal i=0
+               here; i=ackBits volatile provenance B19R14/
+               B20R2 overshot/reverted, separate zero and
+               j-as-zero inert; obj 1584 vs orig 1595,
+               need +11, no ebx zero). Orig xor ebx,ebx
+               sits in the needWrite0 arm / shared resend
+               entry-backedge, exactly where these literal
+               i=0 stores are constant-provable and get
+               rematerialised instead of seating a zero
+               register. mtuSize rides ebx and is dead
+               after maxBits in these arms, so
+               i = mtuSize - mtuSize should emit
+               sub ebx,ebx here, keeping i=0 live in ebx
+               through the resend loop (cmp eax,ebx,
+               mov [edi+4],ebx) to the priority-entry
+               i-slot spill. Semantics unchanged. */
+            i = mtuSize - mtuSize;
         }
     } else {
         needWrite0b = true;
-        i = 0;
+        i = mtuSize - mtuSize;
     }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend

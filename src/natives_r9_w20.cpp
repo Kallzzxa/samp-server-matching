@@ -103,7 +103,7 @@ int Func004732A0(void *amx, int *params)
         {
             return i < 2000 && m_3f54[i] != 0;
         }
-        __forceinline CVehicleW20 *At(unsigned short i)
+        __forceinline CVehicleW20 *At(unsigned int i)
         {
             return m_3f54[i];
         }
@@ -126,7 +126,21 @@ int Func004732A0(void *amx, int *params)
        esi across the amx_GetAddr call.  Declared after
        the pool null check so params is still untouched
        before it, as orig. */
-    unsigned short id = (unsigned short)params[1];
+    /* B20R22: widen id to unsigned int through the
+       guard, At() taking unsigned int, bound test cast
+       back to unsigned short for cmp ax,2000 (obj 241
+       vs orig 237, prefix diff +0x24 in the guard).
+       B20R16/B20R18/B20R21 all kept a ushort id and a
+       ushort At() parameter, so the slot scaling needs
+       a re-extension (movzx eax,dx) after the cmp/jae
+       where orig scales the already zero-extended id
+       directly in the lea.  One movzx load into a
+       full-register id, cmp ax via the cast, and no
+       narrowing at the At() boundary drops that
+       re-extension; semantics identical (id still the
+       ushort value of params[1], bound and index
+       unchanged). */
+    unsigned int id = (unsigned short)params[1];
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in
        the guard).  Is(id) tests m_3f54[id] != 0 and the
@@ -141,7 +155,7 @@ int Func004732A0(void *amx, int *params)
        At()-only inside the current layout was never
        tried.  Semantics identical: bound check first,
        then veh non-null. */
-    if (id < 2000 && (veh = pool->At(id))) {
+    if ((unsigned short)id < 2000 && (veh = pool->At(id))) {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

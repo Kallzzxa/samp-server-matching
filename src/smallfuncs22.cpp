@@ -2036,7 +2036,18 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        a const this claimant born at the call site is
        untried and should seat mov ecx between pushes. */
     CPool00483AA0 *const poolPtr = &pool;
-    poolPtr->Method00467860U(id, pid);
+    /* B20R22: call through the mid-parameter helpers
+       defined above but never called (orig push pid /
+       mov ecx,this / push id at +0x94 and +0xd1; obj
+       pushes id/uid ahead of mov ecx, exact size).
+       Direct calls, pid/id and id/pid helper orders,
+       fastcall helpers, comma/assignment/identity
+       args and const-this locals were all inert;
+       with (id,this,pid) parameters, right-to-left
+       evaluation sequences pid, then this, then id,
+       exactly orig's push/mov/push order at both
+       sites.  Same callees and stack layout. */
+    Notify1Mid_00483AA0::Call(id, poolPtr, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2106,8 +2117,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
         CSub00483AA0A *const subPtr = subA; // B20R20: above
-        subPtr->Method0046ECA0U((unsigned short)uid,
-                                Pid00483AA0());
+        Notify2Mid_00483AA0::Call((unsigned short)uid, subPtr,
+                                  Pid00483AA0()); // B20R22: above
     }
 }
 
@@ -2955,7 +2966,20 @@ struct CMap00483490 {
     // m_right field loads on a typed head param
     // are the untried load shape and should seat
     // the transient bases in ecx/edx).
-    __forceinline void EraseInline(CNodeHead00483490 *const head)
+    /* B20R22: EraseInline as a member template
+       (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
+       mov edx,[edi+8]/push edx; obj colors both
+       transients EAX at +0x68/+0x75, exact size).
+       Every load shape (field/index/byte-offset/
+       int-index), getter/fastcall wrapper and
+       claimant permutation was inert; a template
+       instantiation is a fresh inlining/IR shape
+       (the template-shaped lever that flipped the
+       target natives) and should reseat the head
+       transient in ecx and right in edx.  Same
+       body, T deduced as the head type. */
+    template <typename THead>
+    __forceinline void EraseInline(THead *const head)
     {
         // B20R12: byte-offset derefs for parent/right
         // (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
@@ -3804,8 +3828,26 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // declaration claimant should seat idx=ebp there
     // and shrink-wrap its push past the early return).
     const unsigned int idx = (unsigned int)id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
-    CElem00487E90 &elem = *(CElem00487E90 *)(
-        (char *)this + idx * 0x21); // B20R6: above
+    /* B20R22: elem through a forceinline At() helper
+       (obj 209 vs orig 208, ebp pushed at +0x1 vs
+       orig push ebx/esi, ebp/edi shrink-wrapped
+       past the scan).  Pointer/reference/byte-
+       offset/member elem forms and every register
+       claimant permutation stayed 209; an At(self,
+       idx) accessor is the template-shaped pool-
+       access form that flipped the target natives
+       and gives elem/idx a fresh claimant birth
+       after the calloc, which should seat id=esi
+       and sink ebp past the scan (-1). */
+    struct At00487E90 {
+        static __forceinline CElem00487E90 &Call(
+            CUnk00487E90 *self, unsigned int i)
+        {
+            return *(CElem00487E90 *)(
+                (char *)self + i * 0x21);
+        }
+    };
+    CElem00487E90 &elem = At00487E90::Call(this, idx);
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -4315,7 +4357,24 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        199-vs-197 bases; on this exact-size base a lone
        register claimant at loop exit should claim edi
        and leave esi for the dest walk. */
-    register char *str = s;
+    /* B20R22: str born through a forceinline
+       identity call (obj 199 vs orig 197, +0x34
+       orig push edi/mov edi,s vs obj mov, an ebp
+       push/pop pair seated instead).  Plain/
+       register/reference/const/split str, dest
+       claimants, volatile/plain s and i/zero
+       order were all inert; a call-expression
+       birth for the register str claimant is
+       untried here and should claim edi at the
+       loop exit, leaving esi for the dest walk
+       and dropping the extra pair (-2). */
+    struct Str00492E90 {
+        static __forceinline char *Call(char *p)
+        {
+            return p;
+        }
+    };
+    register char *str = Str00492E90::Call(s);
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;

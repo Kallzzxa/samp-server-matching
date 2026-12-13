@@ -561,8 +561,15 @@ bool CRakPeer::RunUpdateCycle()
     // the lever (obj 4789 vs orig 4780; decl reorder
     // alone was inert R9, full upstream block untried).
     // EH scopes unchanged (no EH object hoisted).
+    /* B20R22: i declaration moved to the END of the top block
+       (after lastPing below; obj 4750 vs orig 4780, -30). All
+       prior permutations moved only ping/lastPing seats (both-top
+       4785, every split/scoped form 4750); i always claimed the
+       second top-block slot. Slot-claim order is the proven
+       24-30 byte cascade lever here; reseating i last is an
+       untried intermediate claim order targeting +30 toward
+       4780. EH scopes/semantics unchanged. */
     CRemote *remote;
-    unsigned int i;
     CPacket *packet;
     /* B20R21: ping/lastPing seats swapped -- ping
      * takes the early top-block seat after packet,
@@ -629,6 +636,7 @@ bool CRakPeer::RunUpdateCycle()
        4780 without touching lastPing's pong scope or
        any EH scope. */
     unsigned int lastPing;
+    unsigned int i;  // B20R22: reseated last, see above
     // B19R1 (one hypothesis; B18R15 socket-local
     // revert above kept, expected back to ~4789 vs
     // orig 4780, +9): data/bits hoisted to the top

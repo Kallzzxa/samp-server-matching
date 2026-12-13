@@ -1625,7 +1625,15 @@ int Func00470990(void *amx, register int *params)
        should seat EBX at entry, str=ESI, params=EDI,
        dropping the extra entry MOV (-2). Same values. */
     register char *name; /* B20R20: no zero-init (name=0 since B20R18 inert 266 vs orig 264, prefix +6 PUSH EBX vs MOV; orig name born at GetName, the dead zero-init forces the extra entry MOV/XOR -- uninitialized register claimant should group PUSH EBX/ESI/EDI and drop 2) */
-    register int sz;
+    register int sz = 0; /* B20R22: sz decl-initialized to 0
+       (uninitialized register sz in every prior dose; register
+       name/sz/str/params, name-first, name zero-init removal,
+       slot local, ip-comma, sz-hoist and cast axes inert 266 vs
+       orig 264, prefix +6 orig PUSH EBX vs obj MOV). sz is the
+       EBX claimant (len+1, then name reuses EBX); a live-at-entry
+       value should claim EBX in the grouped PUSH EBX/ESI/EDI
+       instead of late at the alloca, dropping the extra entry
+       MOV, -2. Init is dead: sz is assigned len+1 before any read. */
     register char *str;
     // B19R9: register params alias p claimed third,
     // name plain (R8 params stayed a transient EDX,
@@ -1980,11 +1988,19 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
     // in B20R3 still 193 vs orig 195 -- compound
     // respawn*=1000 on the register local is untried
     // and should keep respawn homed in EBP, +2).
-    respawn = s->m_20; // B20R10F: assign order, above
+    (respawn = s->m_20, model = s->m_4); /* B20R22: respawn/model
+       assignments comma-merged ahead of the multiply branch
+       (separate assigns with model after the branch in every
+       prior dose; decl/assign order, register/plain permutations,
+       helper, gid forms and register s all undershoot, now 189
+       vs orig 195). Model born before the branch is a second
+       early claimant beside respawn, so model/respawn/s should
+       seat EBX/EBP/ESI with orig PUSH EBX/EBP/ESI and the
+       MOV EBX,EAX copy after Create, +6. Same values/order of
+       field reads. */
     if (respawn != -1) {
         respawn *= 1000;
     }
-    model = s->m_4;
     switch (model) {
     case 0x21a:
     case 0x219:
@@ -2402,7 +2418,13 @@ int Func00473C80(void *amx, int *params)
     // PUSH ECX/EBX/ESI/EDI grouped with ESI=str --
     // register str was only tried before register
     // params, the pair should seat ESI+EDI at entry).
-    register char *str = 0; /* B20R21: str decl-initialized to 0 (uninitialized register str in current plain-params/unsigned-n form inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; sz/str=0 in B19R10 predates plain params, register sz and unsigned n and carried a count temp). A live-at-entry str value should claim ESI in the grouped PUSH ECX/EBX/ESI/EDI at entry instead of at the alloca, dropping the extra entry MOV; both branches below reassign str, so the init is semantically dead. */
+    /* B20R22: unsigned n decl-init moved ahead of str=0
+       (str-before-n in current form inert 196 vs orig 195,
+       prefix +4 orig PUSH EBX vs obj MOV; register/zero-init/
+       signedness/hoist/receiver axes all tried). Loading the
+       count into EAX before str's dead zero-init lets sz claim
+       EBX first, then str ESI, grouping PUSH ECX/EBX/ESI/EDI
+       at entry and dropping the extra MOV, -1. */
     // B20R10F: register count temp n (register sz
     // alone in B20R10 inert 196 vs orig 195, prefix
     // +4 orig PUSH EBX vs obj MOV; orig MOV EAX,
@@ -2410,6 +2432,7 @@ int Func00473C80(void *amx, int *params)
     // named n should drop the params[0] reload and
     // sequence the EBX claim into the entry pushes).
     unsigned int n = (unsigned int)params[0]; /* B20R20: unsigned n decl (plain signed n + unsigned casts in guards since B20R12 inert 196 vs orig 195, prefix +4 PUSH EBX vs MOV; orig count compares unsigned in EAX -- declaring n unsigned removes cast live-range splitting so sz/str/params seat EBX/ESI/EDI grouped, -1) B20R12: plain n with register sz/str + plain params (combo untried: plain signed n B18R12 predates register sz/str, register n since B20R10F inert 196 vs orig 195 prefix +4 PUSH EBX vs MOV -- a fourth register claimant may disturb grouped PUSH ECX/EBX/ESI/EDI; plain n should stay transient EAX as orig, sz/str/params seat EBX/ESI/EDI) */
+    register char *str = 0; /* B20R21: str decl-initialized to 0 (uninitialized register str in current plain-params/unsigned-n form inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; sz/str=0 in B19R10 predates plain params, register sz and unsigned n and carried a count temp). A live-at-entry str value should claim ESI in the grouped PUSH ECX/EBX/ESI/EDI at entry instead of at the alloca, dropping the extra entry MOV; both branches below reassign str, so the init is semantically dead. */
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
     // amx claimed EBX, sz fell to EDI, final call
@@ -3148,7 +3171,14 @@ int Func00475830(void *amx, register int *params)
     // MOV AX,[EBX+4] would be +4 against the long-
     // jump gains, net still toward orig 197).
     if (oid < 2000) if (((volatile unsigned short *)params)[2] < 1000) {
-    unsigned int idx = id + 1001; /* B20R18: unsigned idx (signed idx in every prior dose; register pool/oid/id/obj/vec/amx2, slot local, volatile loads and the B20R16 compound split all inert at obj 196 vs orig 197). Orig zero-extends the ushort id/oid into the index (MOVZX ECX,CX); an unsigned idx chain should keep that extension explicit through the multiply/add instead of folding it into a signed lea, restoring the missing byte. Value range unchanged. */
+    unsigned int idx = id; /* B20R22: idx born as bare id, +1001 split
+       into its own compound statement below (fused id+1001 decl-init
+       in every prior dose; unsigned idx B20R18, compound split at the
+       multiply B20R16 and explicit oid extension B20R21 all inert
+       196 vs orig 197). A separate idx+=1001 step keeps idx live as
+       its own lea/add instead of folding into the id extension,
+       restoring orig MOVZX ECX,CX byte, +1. Value unchanged. */
+    idx += 1001;
     idx *= 2000; /* B20R16: compound split of the idx algebra
        (obj 196 vs orig 197; named idx B20R12 as one fused
        idx=idx*2000+oid statement, register obj/vec/amx2,

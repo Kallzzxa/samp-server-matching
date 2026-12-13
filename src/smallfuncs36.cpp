@@ -1675,22 +1675,30 @@ __declspec(noinline) static void *Func004A974D(
                    EH shape unchanged. */
                 if (state > tryMap->m_4 &&
                     state <= tryMap->m_8) {
-                    /* B20R18: merged state update in one
-                       expression (obj 454 vs orig 452,
-                       excess before Func004A961B call at
-                       +0x12c). Prior handler axes were
-                       typed tryMap indexing (R14) and
-                       flat && (R17); the two-statement
-                       update still stores state=m_4+1 to
-                       its home and reloads it for the
-                       unwind index scaling. Folding
-                       (m_4+1)*2 directly into the index
-                       keeps the intermediate in a register
-                       and drops that store/reload pair
-                       (~2 bytes) before the 961B call.
-                       Same reads, order and result. */
-                    state = ((int *)unwind)
-                        [(state = tryMap->m_4 + 1) * 2];
+                    /* B20R22: typed 8-byte unwind-map entry
+                       access (obj 453 vs orig 452, excess
+                       before Func004A961B call at +0x126).
+                       Prior handler axes: typed tryMap
+                       indexing R14, flat && R17, merged
+                       nested-assignment index R18, pointer
+                       end-iteration R20 -- all kept the
+                       ((int*)unwind)[(state=m_4+1)*2] form,
+                       whose *2-then-*4 scaling plus the
+                       nested state store cannot fold the +1
+                       into a displacement.  The authentic
+                       CRT shape pUnwindMap[tryLow+1].toState
+                       indexes 8-byte entries, so VC7.1 can
+                       emit [unwind+idx*8+8] with the +1 as
+                       displacement and no intermediate state
+                       store, dropping the 1 excess byte
+                       before the 961B call.  Same read,
+                       same final state, EH unchanged. */
+                    struct CUnwind974D {
+                        int m_0;
+                        void *m_4;
+                    };
+                    state = ((CUnwind974D *)unwind)
+                        [tryMap->m_4 + 1].m_0;
                     break;
                 }
                 tryMap++;

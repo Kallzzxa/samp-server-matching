@@ -301,9 +301,25 @@ int Func0047B180(void *amx, int *params)
            the cast forces a movzx re-extension for
            the int argument instead of a bare push ebp
            (+3), totalling the +8 deficit. */
+        /* B20R22: register seatid local held across the
+           writes/getters (obj 485 vs orig 486, -1).
+           Prior axes steered entry load (R20), slot
+           guards/epilogues (R10F-R16), vehicleid live
+           range/extension (R17-R19) and success-guard
+           polarity (R21); params[3] was always reloaded
+           direct (byte load for Write, word cmp for the
+           seat test).  A register int seatid born before
+           the BitStream must keep a callee-saved home
+           across both Write calls and the getters, and
+           the Write byte is extracted from that register
+           instead of a direct params byte load, aiming
+           at the single missing byte.  The unsigned-
+           short cast at the seat test is kept, so the
+           comparison semantics are unchanged. */
+        register int seatid = params[3];
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);
-        bs.Method0044DF40((unsigned char)params[3]);
+        bs.Method0044DF40((unsigned char)seatid);
         register int vehicleid =
             (unsigned short)params[2];
         CNetW51 *net = g_004FC438;
@@ -328,7 +344,7 @@ int Func0047B180(void *amx, int *params)
         }
         player->Method00483AA0(
             (unsigned short)vehicleid, 0);
-        if ((unsigned short)params[3] == 0) {
+        if ((unsigned short)seatid == 0) {
             vehicle->m_6a = (unsigned short)params[1];
         }
         player->m_3022 = (unsigned short)params[2];

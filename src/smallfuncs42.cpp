@@ -544,7 +544,20 @@ void CUnk004851D0::Wrap()
                 // merged the two stream-outs, hoisted the
                 // byte load above the fcompp test and
                 // reloaded ecx, +2 bytes).
-                if (m_18dd[i])
+                struct { unsigned short s; } pick; /* B20R22:
+                   bound re-check in pickup stream-out else
+                   (obj 1174 vs orig 1180, -6 = one cmp
+                   di,imm/jae pair; vehicle/player/object/
+                   gang else branches all re-check their
+                   bound before the streamed-array load,
+                   pickup else was the only bare m_18dd[i]
+                   load -- struct pick defeats CSE of the
+                   outer i<4096 guard as iv/piv/gid did,
+                   restoring the missing re-check; pick.s
+                   equals i here since i<4096, semantics
+                   same). */
+                pick.s = (unsigned short)i;
+                if (pick.s < 4096 && m_18dd[pick.s])
                     Method00483D60(i);
             }
         }
@@ -827,8 +840,15 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // (orig mov eax,[g]; mov ecx,[eax]; test ecx;
     // call with ecx; direct member test+call
     // reloaded ecx from [eax], +2 bytes).
-    CSub421A *p0 = g421_004FC438->m_0;
-    if (p0) {
+    /* B20R22: p0 declared in the if condition (obj 283 vs
+       orig 282, +1; orig mov eax,[g]; mov ecx,[eax]; test
+       ecx; call through ecx -- separate p0 declaration plus
+       if(p0) lets the slot test materialize, while every
+       prior dose varied bb/aa/id/w forms and kept the
+       two-statement p0 shape from B19R3. Condition-scope
+       declaration forces the load/test pair in ecx and
+       should drop the extra byte; same null check/call). */
+    if (CSub421A *p0 = g421_004FC438->m_0) {
         register int id2 = m_2d53; // B19R12: see id
         p0->Method0046E120(id2, aa, bb);
     }
@@ -2922,7 +2942,7 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        m_4c zero should seat it in eax beside
        z58 in edx and drop the rematerialized
        zero behind the +4.  Same values/order. */
-    register int z58;
+    register void *z58; /* B20R22: z58 pointer-typed, assigned first below (obj 469 vs orig 465, +0xac orig xor edx,edx before xor eax,eax, m_58 stores from edx, m_4c from eax; register-int z58/z4c in both standalone assignment orders B20R20/B20R21 still xored eax first -- pointer type is a different allocator class, as pointer-zero was in 0x489790, and should seat z58 in edx ahead of int z4c in eax). */
     register int z4c;
     register int zb7;
     /* B20R18: each zero assigned standalone immediately
@@ -2945,10 +2965,10 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        flipped -- zeroing both up front in z58/z4c order
        should emit xor edx before xor eax while the memsets
        follow orig lea order). */
+    z58 = NULL; /* B20R22: pointer zero first */
     z4c = 0; /* B20R21: standalone zeros assigned z4c first, z58 second (obj 469 vs orig 465, +0xac orig xor edx,edx before xor eax,eax; B20R20 assigned z58 then z4c yet scheduler still emitted xor eax first, so reversing standalone assignment order should flip scheduler emission to xor edx first while memsets keep orig lea order m_4c then m_58; prior axes varied decl/memset order and in-argument zeroing, never reversed standalone assignment on the register pair). */
-    z58 = 0;
     memset(&m_4c, z4c, 12);
-    memset(&m_58, z58, 12);
+    memset(&m_58, (int)z58, 12);
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3338,7 +3358,18 @@ void CUnk00489790::Wrap()
     // [eax+4] cmp edi, cmp [eax],edi; the reference
     // alias + volatile reload merged the branch
     // reload, -2 bytes).
-    if (g423_004FC438->m_8 != (CSubC423 *)zero.i) { // B19R12
+    if (g423_004FC438->m_8 != NULL) { /* B20R22: first pool
+       compare against literal NULL, second pair keeps
+       zero.i (obj 378 vs orig 381, -3, neg/zero flipped
+       ebx=zero/edi=neg with byte zeros from bl and mov
+       al,0xff; B19R10 made BOTH tail compares literal and
+       every decl/register/union dose kept zero live to
+       all three compares). Dropping zero's live range
+       across the first call only, while keeping it for
+       the second pair's cmp ecx,edi, is the asymmetric
+       shortening that should let neg reclaim ebx/bl for
+       the ef stores and zero take edi, restoring 3 bytes.
+       Same null test. */
         // Batch 17: m_64 direct to ushort param (xor+mov16).
         g423_004FC438->m_8->Method423_00465E40(m_64);
     }

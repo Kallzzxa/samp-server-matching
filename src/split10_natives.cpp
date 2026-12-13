@@ -315,10 +315,24 @@ int Func00471C40(void *amx, int *params)
        Helper-shape len never tried; SLen definition
        above now unused. */
     Helper00403100(a, addr, (int *)&params);
+    /* B20R22: stateful functor -- len storage is a
+       member of the temporary object itself, not a
+       scalar local inside the inlined body (obj 129
+       vs orig 130, missing orig's 1B push ecx len
+       slot; scalar/volatile/array/aggregate len and
+       the B20R18 scalar-local functor all slot-shared
+       the dead amx slot [ebp+8]).  A temporary object
+       whose member address is taken must be homed in
+       frame storage by the inliner, claiming its own
+       [ebp-4] slot: push ecx at entry, lea eax,
+       [ebp-4] for &l, mov eax,[ebp-4] for the return
+       value, exactly +1 -> 130.  Member-storage
+       temporary never tried; all other shape (temps,
+       twin statement form, amx?str:str tail) kept. */
     struct SLenGet00471C40 {
-        __forceinline int operator()(int phys) const
+        int l;
+        __forceinline int operator()(int phys)
         {
-            int l;
             Helper004031D0(phys, &l);
             return l;
         }

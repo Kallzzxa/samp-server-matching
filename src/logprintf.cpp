@@ -319,7 +319,26 @@ double GetElapsedTime()
         // distinct value before the subtraction/store, so
         // cur_sec stays live under result on both duplicated
         // tails and the fxch form emits in full (+2).
-        __forceinline double Get() { return t; }
+        /* B20R22: getter returns const volatile
+           double& instead of by value (obj 264 vs
+           orig 272, -8 = merged init/steady x87
+           tails after R21 identity ctor arg; by-
+           value getter B20R11F, setter, volatile
+           member, const/register/split/compound
+           result all merged or spilled). A
+           reference getter materializes no prev
+           value copy: result -= Get() loads t
+           directly at the subtraction (orig fld
+           prev_time / fld st1 / fsubrp / fxch /
+           fstp prev_time), with cur_sec live under
+           result for the Set store, so the init
+           and steady tails should emit in full
+           (+8). Same values/order; perf branch and
+           TU mates untouched. */
+        __forceinline const volatile double& Get()
+        {
+            return t;
+        }
     };
     /* B20R18: cur_sec multiply hoisted ABOVE the static
        prev_time declaration, ctor now plain t(v) (split

@@ -299,8 +299,22 @@ int Func00476D80(void *amx, int *params)
                force the generic insert tail (+16) as in
                w35.  params[3] is only read, so evaluating
                it before the guard is semantics-identical. */
-            register bool prop =
-                (bool)(unsigned char)params[3];
+            /* B20R22: register temp widened bool -> int
+               (obj 130 vs orig 138; B20R21 register bool
+               live across the guard grew 122->130, proving
+               the live-range lever, but a bool temp still
+               lets VC prove {0,1} and collapse part of
+               the insert to byte and/or). An int temp
+               holding the raw params[3] byte (0..255) in
+               a callee-saved register has no byte part
+               and no {0,1} proof, so the bool conversion
+               at the setter call must emit the full
+               test/setne feeding orig's generic
+               SETNE/SHL/XOR/AND/XOR insert (+8). Prior int
+               axes changed the setter parameter, not the
+               live-range temp type. Same nonzero value. */
+            register int prop =
+                (unsigned char)params[3];
             if (sub &&
                 sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetProportional(

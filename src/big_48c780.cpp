@@ -855,7 +855,18 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        curByte dead-arg-slot reference is unchanged.
        GetData argument is the same pointer. */
     /* B20R20: enc already bound above. */
-    unsigned char &curByte = *(unsigned char *)&p; /* B20R11: dead p-arg slot home */
+    /* B20R22: curByte plain byte local, p no longer
+       address-taken (obj 4641 vs orig 4548, +93, frame
+       sub 0x70 vs orig 0x6c at +0x2; prior axes: volatile
+       locals, hoists, bind placement, enc unification
+       R20/R21 -- B20R11 dead-arg-slot reference never
+       revisited).  Taking &p forces parameter a stack
+       home distinct from register enc, claiming extra
+       frame slot and reload traffic at every enc mention;
+       plain curByte (only assigned/read as byte) lets enc
+       be single encoder claimant in orig EBP home, frame
+       back to 0x6c. */
+    unsigned char curByte;
 #define p enc /* B20R11F: main-loop p mentions use enc, not address-taken param */
     data = GetData(p);
     curByte = data[0];

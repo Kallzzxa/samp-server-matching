@@ -91,20 +91,18 @@ static __forceinline CElemW62 *LookupW62A(int id)
 int Func00481A20(void *amx, int *params)
 {
     int id = params[1];
-    register int idx = params[2];
     CElemW62 *e = LookupW62A(id);
-    /* B20R14: flatten to the matched-twin CFG of
-     * Func00481990/Func004819E0/Func00481B70 in this
-     * file (!e early-return, then negative-bounds
-     * early empty-call) instead of the nested
-     * if(e)/else-if(log) shape. Prior axes (goto,
-     * id&0, r^r provenance, statement coalesce) all
-     * kept that nested layout and stayed obj -2;
-     * the twin layout swaps which Helper call is
-     * branch-target vs fallthrough and gives the
-     * log branch its own early epilogue position,
-     * the ~2-byte layout delta. r^r and statement
-     * coalesce retained to isolate the CFG axis. */
+    /* B20R22: idx declaration placement -- plain int idx
+       declared AFTER the !e early-return (matched twin
+       Func00481B70 shape), not register-hoisted before
+       the lookup. R18/R20/R21 all kept idx live across
+       the logprintf call, forcing the leading push esi
+       (obj 56 vs orig 8b at +0x0) and overshooting
+       153 vs 149; loading params[2] only on the e!=0
+       path drops the callee-saved save/restore and the
+       early load, the ~4-byte delta. Prior axes (CFG,
+       provenance, preloads, ternary lookup) never moved
+       idx past the !e check. */
     if (!e) {
         if (g_004FC464) {
             extern int Helper00491FA0W62(const char *fmt, ...);
@@ -114,6 +112,7 @@ int Func00481A20(void *amx, int *params)
         return 0;
     }
     {
+        int idx = params[2];
         /* B20R18: register hint on idx (prior axes were CFG
            flatten, log/bounds return provenance, dst/len preload
            which regressed, and statement coalesce -- idx itself
@@ -185,7 +184,17 @@ int Func00481AC0(void *amx, int *params)
 {
     int id = params[1];
     CElemW62 *e = LookupW62B(id);
-    int idx = params[2];
+    /* B20R22: idx declaration placement -- plain int idx
+       declared AFTER the !e early-return (matched twin
+       Func00481B70 shape) instead of between lookup and
+       !e check. R21 put idx there, still live across
+       the logprintf call, so it claims a callee-saved
+       register and pushes count into ecx (obj 8b 0d vs
+       orig 8b 15 at +0x1) with obj 165 vs orig 162;
+       loading params[2] only on the e!=0 path frees
+       ecx for id-1, lets count load into edx as orig,
+       and drops the save/restore bytes. Prior axes
+       never moved idx past the !e check. */
     if (!e) {
         if (g_004FC464) {
             // B20R11F: log branch own return r ^ r
@@ -200,6 +209,7 @@ int Func00481AC0(void *amx, int *params)
         }
         return 0;
     }
+    int idx = params[2];
     /* B20R17: field-count preload into named local nf
        used by both the bounds test and the row index
        (obj 160 vs orig 162; prior axes were log return

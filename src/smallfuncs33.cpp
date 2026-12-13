@@ -705,7 +705,17 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        yr/bs disp unchanged. Prior dead-slot axes were frame
        members (subobjects of a live aggregate, unreusable);
        a standalone dead local is reusable by packing. */
-    volatile int dead0047B650;
+    /* B20R22: plain (non-volatile) dead slot claimant (volatile
+       dead B20R21 inert: temp still packs into yr, disp -4 at
+       +0x39/+0x4d/+0x60/+0x69 -- a volatile home is never reused
+       by stack packing, so the hole above yr stays a hole and
+       the temp takes yr's slot). A plain address-taken int keeps
+       a home in that hole slot but, unlike volatile, its slot IS
+       reusable once dead, so the inlined Write16 temp should
+       pack into it one slot above yr as in orig. Prior dead-slot
+       axes were frame members or volatile; plain standalone
+       claimant untried. */
+    int dead0047B650;
     (void)&dead0047B650;
     volatile CByte0047B650 yr;  // B20R20: volatile home
     (void)&yr;
@@ -1084,7 +1094,15 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        slot above yr as orig. Frame-member dead slots tried
        before are subobjects of a live aggregate and cannot
        be reused by packing; a dead local can. */
-    volatile int dead0047B730;
+    /* B20R22: plain (non-volatile) dead slot claimant, twin of
+       47b650 (volatile dead B20R21 inert: temp still packs into
+       yr, disp -4 at +0x39/+0x4d/+0x60/+0x69 -- volatile home is
+       never reused by stack packing). Plain address-taken int
+       keeps a home in the hole above yr but its slot is reusable
+       once dead, so the Write16 temp should pack into it at orig
+       disp. Frame-member/volatile dead slots tried; plain
+       standalone claimant untried. */
+    int dead0047B730;
     (void)&dead0047B730;
     volatile CByte0047B730 yr;  // B20R20: volatile home
     (void)&yr;
@@ -1499,7 +1517,18 @@ int Func0047D7A0(void *amx,
        and may claim push ebx/push esi in prologue order while
        the params load still sinks past the pool test). */
     register unsigned short id;
-    register const CParams0047D7A0 *p = params;  // B20R20
+    /* B20R22: reference alias bound before bs, pointer p derived
+       from it (register pointer p B20R20 + copy-init bs B20R21:
+       same size, only +0x1c..1f lea ecx,[esp+8]/push esi vs orig
+       push esi/lea ecx,[esp+c]; every pointer-alias/register/
+       volatile/claimant-order dose left esi save shrink-wrapped
+       past bs lea). A reference binding is a distinct claimant
+       form never tried here: it must materialise params' address
+       in a callee-saved register at binding, claiming esi in the
+       prologue, while p=&pr coalesces to the same register and
+       all uses below are unchanged. */
+    register const CParams0047D7A0 &pr0047D7A0 = *params;
+    register const CParams0047D7A0 *p = &pr0047D7A0;
     /* B20R21: copy-initialisation form for bs (register p
        B20R20: same size, only +0x1c..1f -- obj lea ecx,
        [esp+8] / push esi vs orig push esi / lea ecx,
@@ -3088,10 +3117,17 @@ void CUnk0048A230::Wrap(int a1, int model)
            form: one fewer claimant should restore 261
            and the subscript lea may claim esi for slot,
            seating this in edi as in orig. */
-        CUnk0048A230 * const self = this;  // B20R20
+        /* B20R22: self as reference alias (const pointer self B20R20 +
+           subscript slot: same size, only esi/edi swap +0x28/+0x2a/
+           +0x4a/+0x4c, obj this=esi/slot=edi vs orig this=edi/
+           slot=esi; every pointer-self/register/const/decl-order
+           dose inert). Reference binding is the untried claimant
+           form for this: binds at the push-edi point, may claim
+           edi and leave esi for slot. Uses adjusted to self. */
+        CUnk0048A230 &self = *this;
         register int idx = (unsigned char)(m + 0x18);
         register unsigned char * const slot =
-            &self->m_b7[g_table0048A230[idx]];
+            &self.m_b7[g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov
@@ -3140,7 +3176,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // address-taken gives xor/mov ax/dword
             // store; pun keeps the same slot for the
             // full-ebx model store.
-            unsigned short w = (unsigned short)self->m_64;  // B20R10F
+            unsigned short w = (unsigned short)self.m_64;  // B20R10F
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
@@ -3152,7 +3188,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // a1 ahead of the id load and arg pushes.
             int a = a1;
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, (unsigned short)self->m_64, a, 2);  // B20R10F
+                g_sz0048A230, &bs, (unsigned short)self.m_64, a, 2);  // B20R10F
             *slot = 0; // B20R4: slot ptr above
         }
     }

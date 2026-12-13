@@ -488,7 +488,20 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
    should claim edx with pad coalescing there, s
    (long-lived) still falls to esi, and p is left
    ecx.  Body and semantics unchanged. */
-static __forceinline int ScanImpl0046D2A0(
+/* B20R22: actually apply the __fastcall convention
+   the B20R21 note described but the signature never
+   carried (exact size 126, only p=edx/prec=ecx
+   swapped vs orig p=ecx/prec=edx at +0x6/+0x13/
+   +0x17/+0x1c; birth order, register hints, pr/pad
+   copies, volatile prec reads, arg-order swap,
+   do-while spelling, lim copy and __forceinline
+   all inert).  __fastcall binds the inlinee's
+   first parameter to ecx and second to edx in
+   VC7.1's allocation model, so prec (second)
+   should claim edx with pad coalescing there,
+   s still falls to esi, and p is left ecx.
+   Body and semantics unchanged. */
+static __forceinline int __fastcall ScanImpl0046D2A0(
     register const int *s, register int prec)
 {
     /* B20R16: helper-local register lim copy of prec,
@@ -1022,46 +1035,37 @@ int Func004715D0(void *amx, int *volatile params)
     register void *e;
     CPool004715D0 *pool = g_004FC438->m_c;
     int *p = params;
-    unsigned short id = (unsigned short)p[1];
+    /* B20R22: id loaded as a volatile 16-bit read
+       (obj 131 vs orig 121 after B20R21 fetch-both
+       added an uneliminated second bounds check;
+       every decl-order/register/flat-&&/comma axis
+       before it left obj 115 with e tested in eax
+       and discarded, missing push esi/mov esi,e/
+       test/pop esi/jz).  A volatile unsigned-short
+       load spells orig mov cx,[edx+4] exactly and
+       makes id non-recomputable from params, so id
+       must stay in cx across the e test while pool
+       (eax, needed for the object load) and params
+       (edx, coords still to load) are also live --
+       e then needs the fourth seat, callee-saved
+       esi, restoring orig push/pop.  Fetch-both
+       reverted to short-circuit nested tests so
+       GetObject's bounds re-check eliminates
+       against GetSlotState's as before.  Same value
+       read once, semantics identical. */
+    unsigned short id = *(volatile unsigned short *)&p[1];
     volatile float fDistance = 0.0f;
-    /* B20R18: flat && combining slot-state and object
-       tests, obj declared before the condition (obj
-       115 vs orig 121, missing push esi/mov esi,e/
-       test/pop esi/jz; register-e-first B20R16 and
-       every decl/type/volatile axis before it left e
-       tested in eax and discarded because the nested
-       ifs let e die at its own test).  In a single
-       && condition e stays nominally live across the
-       GetObject load/test as the first conjunct, so
-       VC7.1 should seat it in callee-saved esi with
-       the orig push/pop, +6.  Same short-circuit
-       order and semantics: obj is only fetched when
-       the slot state is non-null, Wrap only when
-       both are non-null. */
-    /* B20R21: fetch BOTH getters before testing e
-       (obj 115 vs orig 121, missing push esi / mov
-       esi,e / test / pop esi).  Every prior shape
-       tested e before the GetObject fetch (nested
-       ifs, flat && B20R18, comma B20R20, assignment-
-       in-condition), so e died at its own test in
-       eax and was discarded.  Fetching obj first
-       keeps e live across the obj load's index
-       addressing, which clobbers eax/ecx; with
-       params in edx e must seat in callee-saved
-       esi, restoring orig push/pop (+6).  Semantics
-       identical: GetObject is bounds-checked, so
-       fetching it when the slot is null only reads
-       m_3f54[id] for id<2000 and Wrap still runs
-       only when both are non-null. */
     if (pool) {
         e = pool->GetSlotState(id);
-        CPool004715D0::CObj004715D0 *obj =
-            pool->GetObject(id);
-        if (e && obj) {
-        float x = *(float *)&p[2];
-        float y = *(float *)&p[3];
-        float z = *(float *)&p[4];
-        fDistance = obj->Wrap(x, y, z);
+        if (e) {
+            CPool004715D0::CObj004715D0 *obj =
+                pool->GetObject(id);
+            if (obj) {
+                float x = *(float *)&p[2];
+                float y = *(float *)&p[3];
+                float z = *(float *)&p[4];
+                fDistance = obj->Wrap(x, y, z);
+            }
         }
     }
     return *(int *)&fDistance;

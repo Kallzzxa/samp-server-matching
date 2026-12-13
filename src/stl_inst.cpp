@@ -330,6 +330,20 @@ void StlInstCallAnchors(CMapStrStl &m, CMapUintStl &u,
        becomes the depth-0 insert/_Insert path, which may
        outline the catch as Catch@00491132.  Erase and
        lower_bound anchors unchanged. */
+    /* B20R22: natural-depth operator[] as the FIRST
+       map<string> odr-use in the TU (obj 136 vs orig
+       114, catch in-body at +0x72 instead of outlined
+       Catch@00491132). R21 added operator[] but under
+       inline_depth(0) in the late anchor; R17 removed
+       the natural insert call. A natural /Ob2
+       operator[] here -- before erase/lower_bound and
+       before the depth-0 anchor -- is the orig console
+       TU context (register-by-name at default flags),
+       never tried as first instantiation route; the
+       depth-0 insert anchor below still emits the
+       matched insert COMDAT. Anchor never called. */
+    ConsoleVariable_s *&slot = m[k];
+    slot = 0;
     m.erase(m.begin());
     m.lower_bound(k);
     u.insert(w);

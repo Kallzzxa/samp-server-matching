@@ -348,7 +348,19 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
            edi,[ecx+eax] total; folded add eax,
            [esi+0x54] and total mutated in place
            shrink obj to 368 vs orig 374). */
-        register unsigned int hashBytes = EU424(p, 0x54);
+        /* B20R22: plain hashBytes (obj 376 vs orig 374, +2 =
+           one extra push/pop, prefix push ebp vs orig push
+           edi).  Register hashBytes dates from B20R11F named
+           tail temps on the old -6 frame; since then pool
+           became split accumulation, a4-first sums and plain
+           pool B20R21 changed the callee-saved claims around
+           it.  hashBytes is born and dies in two adjacent
+           statements (load m_54, add into hashSizeSum), so
+           dropping its hint lets it stay caller-saved like
+           orig ebp=m_54 transient, freeing edi for dictSize
+           and ebp for a4 instead of claiming the extra seat
+           behind the +2). */
+        unsigned int hashBytes = EU424(p, 0x54);
         hashSizeSum += hashBytes;
         EU424(p, 0x50) = dictSize;
         EU424(p, 0x58) = hashSizeSum;
@@ -936,7 +948,19 @@ __declspec(noinline) void Func0048B030(
        if+do-while/volatile-param frames B19, never on
        while+/Ob2+ptr1-first decls). */
     register unsigned int delta = pos - matchPos;
-    while (cutValue-- != 0) {
+    /* B20R22: delta bound folded into the while condition
+       (obj 304 vs orig 301, frame sub 0x10 vs orig 0xc at
+       +0x2).  Register hints on every local/parameter and
+       decl-order permutations are exhausted, but the exit
+       shape was always while(cutValue--) plus an in-loop
+       if(delta>=cyclicBufferSize) break.  Folding the bound
+       into the head test (cutValue-- still evaluated first,
+       so the decrement and zeroing exit are unchanged; the
+       in-loop check becomes dead) shortens delta/
+       cyclicBufferSize live ranges at the loop head, toward
+       orig three frame slots with ptr0 reusing the matchPos
+       parameter slot). */
+    while (cutValue-- != 0 && delta < cyclicBufferSize) {
         /* B20R14: register pair/pb (obj 304 vs orig
            301, frame sub 0x10 vs orig 0xc at +0x2:
            one local too many claims a frame slot
@@ -1044,7 +1068,17 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     unsigned int delta2;
     unsigned int pos;
     unsigned int count;
-    unsigned int len;
+    /* B20R22: register len (obj 376 vs orig 396, -20 = one
+       advance tail cross-jumped).  Decl/store order reversal,
+       cmp-operand swap, MovePos form and len/result reuse
+       B20R3-B20R21 all left the tails merging because len
+       (holding result-dist before tail2) homes like count
+       (literal 2 at tail1).  len itself was never hinted:
+       raising its allocator priority should home it apart
+       from count -- orig edi=result at tail2 vs ebp=count
+       at tail1 -- differentiating the suffixes so both
+       advance tails emit, +20 toward 396). */
+    register unsigned int len;
     if (lenLimit < 3) {
         Helper0048B160_424(p);
         return 0;
@@ -1597,7 +1631,14 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            class scheduling change left, away from the
            ICE-prone head declarations. */
         register unsigned char *pp;
-        int negDelta = -(int)delta2;
+        /* B20R22: register negDelta (obj 445 vs orig 446, -1;
+           register count/len/pp/result and ++pp B20R14-B20R21
+           all judged, but negDelta -- read every len-loop
+           iteration as pp[negDelta] -- was never hinted.
+           Raising its priority against pp/cur at the loop
+           head is the one-byte-class scheduling change left,
+           away from the ICE-prone head declarations). */
+        register int negDelta = -(int)delta2;
         pp = cur + len;
         /* B20R20: pre-increment ++pp in the len loop
            (obj 445 vs orig 446, -1; loop form, spills,

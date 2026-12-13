@@ -1671,6 +1671,20 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                is inert vs triple read (5172 stands, -4
                elsewhere) or operand routing blocks the
                merge (5244 stands, culprit elsewhere). */
+            /* B20R22: partial unbind -- compares keep the
+               R21 operand bind, error tail re-reads
+               amx->error. R21 full bind landed obj 5168
+               vs orig 5176 (-8), 4 below the plain
+               triple-read 5172 baseline: bind-once
+               over-merged this tail into the shared
+               SYSREQ_C/HALT RETURN_ERROR suffix. Keeping
+               the bind for the 0/SLEEP compares but
+               feeding RETURN_ERROR a fresh field read
+               breaks the exact textual merge, forcing a
+               distinct error-tail suffix (~+8: field load
+               + unmerged jump) without the volatile read
+               that cost +68 in R17/R20. Semantics: nothing
+               between the reads writes amx->error. */
             operand = amx->error;
             if (operand == 0)
                 break;
@@ -1678,7 +1692,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                 SAVE_SLEEP();
                 return operand;
             }
-            RETURN_ERROR(operand);
+            RETURN_ERROR(amx->error);
             break;
         case OP_SYMBOL:
             cip = (cell *)((unsigned char *)cip + *cip +

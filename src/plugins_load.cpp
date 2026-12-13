@@ -214,8 +214,21 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        (member call [esi+8] kept below), so no stack
        slots and the ctor zero should die in ecx,
        NULL stores go imm mov [esi+0x18],0. */
-    register Load_t load = pPluginData->Load;
-    register Supports_t supports = pPluginData->Supports;
+    /* B20R22: plain (non-register) Load/Supports
+       test locals (obj 348 vs orig 360, need +12 =
+       imm NULL stores +12 with ebx zero register
+       gone).  Register locals (B20R21) regressed
+       351 -> 348, keeping ebx seated; plain locals
+       (B19R10) DID kill ebx but cost sub esp,8 --
+       that was before the path/ppData/pEarly
+       pre-new register claimants existed to absorb
+       the frame.  Plain locals plus those claimants
+       is the untried combination: test reg,reg
+       removes the last zero use, ctor zero dies in
+       ecx, NULL stores go imm mov [esi+0x18],0.
+       Semantics identical. */
+    Load_t load = pPluginData->Load;
+    Supports_t supports = pPluginData->Supports;
     if (load && supports) {
         // B20R3: named flags local for the supports()
         // return (B20R2 plain log-arg read inert, obj

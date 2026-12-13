@@ -186,7 +186,22 @@ int Func00474C20(void *amx, int *params)
            trimming the excess. Casts below become
            no-ops on the ushort i; bound, volatile
            slot read and call argument unchanged. */
-        for (register unsigned short i = 0; i <= highest; i++) {
+        /* B20R22: cast placed only at the call
+           argument (obj 215 vs orig 206, +9, prefix
+           +0x6 orig 48 vs obj 50). Prior cast
+           placements: both bound+index R16 (215),
+           bound-only R17 (199), index-only R20
+           (216), ushort counter R21 (215) -- the
+           index cast's movzx reseats i and costs
+           ~16B, plain int undershoots by 7. Cast
+           at the Method0049DFC0 argument only is
+           untried: int counter keeps its plain
+           seat/sign-extended slot addressing, and
+           the single movzx feeding the ushort
+           parameter (orig movzx shape) should add
+           the intermediate ~7B and reseat the
+           prologue push. Bound/index plain. */
+        for (register int i = 0; i <= highest; i++) {
             /* B20R12: volatile slot-pointer read.
              * Prior axes changed the accessor shape
              * (int 1/0 return, register temp, plain
@@ -236,8 +251,8 @@ int Func00474C20(void *amx, int *params)
                aiming intermediate +7. */
             if (i < 1000 &&
                 *(void * volatile *)
-                     &playerPool->m_24de4[(unsigned short)i]) {
-                obj->Method0049DFC0(i);
+                     &playerPool->m_24de4[i]) {
+                obj->Method0049DFC0((unsigned short)i);
             }
         }
         return 1;
@@ -340,7 +355,6 @@ int Func00474DA0(void *amx, int *params)
        lets VC shrink-wrap. Birthing second register
        claimant mid-stores should restore interleaved
        push/reload traffic (+2). */
-    register unsigned short attachid = (unsigned short)params[2];
     /* B20R21: flag byte extracted into a register
        local before the rot stores, stored to L.flag
        after them (obj 216 vs orig 218, -2). Prior
@@ -358,6 +372,21 @@ int Func00474DA0(void *amx, int *params)
        frame stores unchanged. */
     register unsigned char flagv = (unsigned char)params[9];
     L.rot[0] = params[6];
+    /* B20R22: attachid born amid the rot stores,
+       after rot[0] (obj 216 vs orig 218, -2).
+       R20 birthed it between offset and rot
+       stores and R21 added register flagv before
+       the rot block, but both register claimants
+       still precede the rot stores, letting VC
+       shrink-wrap their pushes ahead of them.
+       Orig loads si amid the rot stores with
+       push ebx/esi interleaved there. Moving
+       only attachid's birth to after rot[0]
+       (untried placement) forces its push/load
+       interleaved inside the rot block for the
+       missing +2; flagv, store order and values
+       unchanged. */
+    register unsigned short attachid = (unsigned short)params[2];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
     L.flag = flagv;

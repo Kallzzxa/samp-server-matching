@@ -280,11 +280,27 @@ int Func00472AD0(void *amx, int *params)
        cmp ax,1000), id falling to ax/eax and score
        speculating into edx between cmp and jae
        (orig 8b 51 08), pool then overwriting ecx. */
-    register int *p = params;
-    unsigned short id = (unsigned short)p[1];
-    int score = p[2];
+    /* B20R22: register temp on the POOL local, born
+       inside the id guard (register id R20 seated id in
+       cx, register params-alias R21 still left params in
+       edx/id in cx: +0x1 obj 54 vs orig 4c, cmp cx,1000
+       81 f9 vs orig cmp ax,1000 3d e8; register score/e
+       and every guard/local-order form also kept that
+       coloring).  R20/R21 show the first register claim
+       wins ecx in this body, so give that claim to the
+       pool -- the one value orig actually keeps in ecx
+       after the jae.  With ecx reserved for pool, id
+       cannot seat cx and falls to ax (cmp ax,1000),
+       params seats ecx for the id/score loads (mov
+       ecx,[esp+8] / mov ax,[ecx+4]) with score
+       speculating into edx between cmp and jae, and pool
+       then overwrites ecx for the slot test/store, slot
+       temp forced to esi.  Register-pool was never tried;
+       prior register temps were id/score/entry/params. */
+    unsigned short id = (unsigned short)params[1];
+    int score = params[2];
     if (id < 1000) {
-        CPlayerPoolW16 *pool = g_004FC438->m_8;
+        register CPlayerPoolW16 *pool = g_004FC438->m_8;
         if (pool->m_24de4[id]) {
             pool->m_1394[id] = score;
             return 1;

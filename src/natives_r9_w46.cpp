@@ -217,8 +217,22 @@ int Func004796C0(void *amx, int *params)
        for the y store and the net load instead of
        one comma chain it can reschedule as a block,
        targeting y-store / g-load / x-store order. */
-    pos.m_4 = params[3];
-    net = g_004FC438;
+    /* B20R22: volatile y STORE + volatile g READ (prior:
+       volatile x read B20R14/B18 and volatile x store
+       B20R21 -- CI +0xe obj 0c vs orig 54, +0x10 obj
+       8b 48 10 vs orig 04 8b 15: obj still emits the x
+       store 89 0c 24 then the z load, orig emits the y
+       store 89 54 24 04 then mov edx,ds:g; a lone
+       volatile x store does not pin the plain y store
+       or plain g load, which VC7.1 freely reschedules
+       across it). Making all three accesses volatile
+       (y store, g read, then the existing volatile x
+       store below) gives a strict volatile sequence
+       y-store / g-load / x-store in source order, with
+       identical mov encodings and no extra bytes; x
+       stays live in ecx across y/net in edx. */
+    ((volatile int *)&pos)[1] = params[3];
+    net = *(CNetW46 *volatile *)&g_004FC438;
     /* B20R21: volatile x STORE (prior: volatile x read
        B20R14/B18, separate statements B20R20 -- CI +0xe
        obj 0c vs orig 54, +0x10 obj 8b vs orig 04: obj

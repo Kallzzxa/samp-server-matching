@@ -331,7 +331,19 @@ int Func0047A8A0(void *amx, int *params)
     // and kill net plus the edi id temp; inline
     // net->m_8 in guard and getter keeps net in edx
     // for orig [edx+8] pool reload and edi push/pop.
-    register CNetW50 *net = g_004FC438;
+    /* B20R22: plain (non-register) net (obj 261 vs
+       orig 260, +1). Net has carried a register hint
+       since R11F through every polarity/volatile/
+       pool-local/idx change (R12-R21); it is only
+       dereferenced for the pool guard and the
+       volatile-m_8 getter, with no intervening call,
+       so orig can hold it in caller-saved edx. The
+       hint forces a callee-saved claim and its extra
+       encoding byte; plain net (the lever R21 used
+       on idx here and on net in the SpectateVehicle
+       sibling) should shed exactly that byte while
+       pool/idx/player claims stay untouched. */
+    CNetW50 *net = g_004FC438;
     /* B20R12: id local for GetPlayer, guard keeps the
        raw cast (matched SetPlayerSkin twin shape, not
        tried here -- prior axes were net/pool locals and
@@ -528,7 +540,19 @@ int Func0047A9B0(void *amx, int *params)
         register void *e;
         if ((unsigned short)params[2] < 2000 &&
             (e = vpool->m_2014[(unsigned short)params[2]])) {
-            CPlayerW50 *player =
+            /* B20R22: register hint on player (size
+               matches; diffs are orig push/inc ebx vs
+               obj push/inc ebp at +0x24/+0x2e and the
+               +0x35 push edi vs 8b). Prior hints were
+               net (R18/R21 plain), pool (R17), vpool
+               (R20), e, veh, mode -- player itself was
+               never claimed, yet it lives across the
+               three Method calls so the allocator seats
+               it late in ebp. A register player is an
+               early callee-saved claimant in declaration
+               order and should shift the seat chain to
+               orig ebx/edi with no size change. */
+            register CPlayerW50 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             // B20R13: no vid local (R12 vid cost 2: obj
             // 412 to 410); orig reloads params[2] at the
@@ -613,7 +637,19 @@ int Func0047AB50(void *amx, int *params)
         CPlayerW50 *player = pool->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 1;
-        CPlayerW50 *target =
+        /* B20R22: register hint on target (obj 424 vs
+           orig 426, need +2 = one push/pop pair).
+           Prior axes: pool local, volatile target
+           getter, bs scoping, inline/nested target
+           guard (R12/R20), register mode (R21, gained
+           +2). Target itself was never claimed, yet
+           it is re-read after the Method00486620 call
+           for the second teleport, so orig seats it
+           callee-saved (esi, overwriting the net temp)
+           with its push/pop; a register target should
+           add exactly that pair. Player/pool/mode
+           shapes untouched. */
+        register CPlayerW50 *target =
             (*(CNetW50 *volatile *)&g_004FC438)->m_8->GetPlayer(params[2]);
         player->Method00486620(target->m_2cfd, target->m_2d01,
                                target->m_2d05, 1);
@@ -755,11 +791,25 @@ int Func0047AD00(void *amx, int *params)
        bytes orig has, with no register claim.  Prior
        axes were id/guard forms plus register team;
        a widened plain temp is untried. */
-    int team = params[2];
-    player->m_2fe9 = (unsigned char)team;
+    /* B20R22: team temp declared AFTER bs/x/b
+       (obj 307 vs orig 289, +18; no-team baseline
+       was 285). R20 register-uchar and R21 plain-int
+       team both exploded to 307, so the cost is not
+       the temp's type/hint but its declaration
+       position: declared before bs, it shifts the
+       proven bs/x/b frame seats (reverse-order
+       allocation) and the SEH/frame layout with
+       them. Storing m_2fe9 from params[2] directly
+       (as pre-R20) and declaring team after bs/x/b
+       restores those seats while team still lives
+       across the 16-bit Write for b.m_0. Prior axes
+       were id/guard forms and team type/hint, never
+       team declaration placement. */
+    player->m_2fe9 = (unsigned char)params[2];
     CBitW50 bs;
     int x;
     CByteW50 b;
+    int team = params[2];
     x = (unsigned short)params[1];
     bs.Write((char *)&x, 16, 1);
     b.m_0 = (unsigned char)team;

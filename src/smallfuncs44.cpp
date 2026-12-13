@@ -990,7 +990,17 @@ void Func00498340(CRpc44A *arg)
        load vs m_0 slot store, which may restore the
        2 bytes and seat game/filter in pool's dead edi
        with pid in sender's dead esi; order kept. */
-    filter = u.net->m_4, f.gamemode = u.net->m_0;
+    /* B20R22: comma operands swapped, gamemode first
+       (obj 541 vs orig 543, -2, game/pid reg bytes
+       swapped; B20R21 filter-first comma shrank -2 and
+       B20R20 filter-first separate statements also -2,
+       while gamemode-first separate was exact size).
+       Gamemode-first inside one comma expression keeps
+       the exact-size m_0-store-before-m_4-load order but
+       changes scheduling vs separate statements, which
+       may seat game/filter in pool's dead edi and pid
+       in sender's dead esi; semantics identical. */
+    f.gamemode = u.net->m_0, filter = u.net->m_4;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1597,13 +1607,24 @@ void Func00499090(CRpc44A *arg)
            param live range across the 66120 call, which
            may reseat id in sender's dead ebx and leave
            ebp for tick/i; order/semantics unchanged. */
-        static __forceinline int Bad(CPlayerPool44A *&pool, int id)
+        /* B20R22: guard as a NON-STATIC member function
+           (obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp
+           at exact size, diffs only reg bytes +0x77/+0x85/
+           +0x89/+0x92; static guard helper by-value B20R12,
+           id-by-ref B20R15, param-order swap B20R20 and
+           pool-by-ref B20R21 all inert). A this-pointer
+           claimant materialised for the inlined call is a
+           live range no prior dose had: it competes for a
+           callee-saved seat across the 66120 call and may
+           push id into sender's dead ebx, leaving ebp for
+           tick/i; short-circuit order/semantics unchanged. */
+        __forceinline int Bad(CPlayerPool44A *&pool, int id)
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
                    !pool->Method00466120(id);
         }
-    };
+    } guard44;
     /* B20R16: guard and tick-test early returns merged
        into one || condition (obj id=ebp/tick-i=ebx vs orig
        id=ebx/tick-i=ebp at exact size, diffs only reg bytes
@@ -1617,7 +1638,7 @@ void Func00499090(CRpc44A *arg)
        call, guard, then tick test unchanged, and m_4274 is
        still read only when the guard passes. */
     if ((highest = g_004FC43844A->Method004933A0(),
-         CIdGuard44A::Bad(pool, u44.id)) || // B20R21
+         guard44.Bad(pool, u44.id)) || // B20R21
         highest - pool->m_4274[u44.id16] < 2000) {
         return;
     }
@@ -3002,7 +3023,18 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    load should materialise in eax for
                    cmp eax,edi (+2 = whole delta);
                    bottom test unchanged. */
-                if (i >= self->m_c1) {
+                /* B20R22: guard as (i < m_c1) == 0 (obj 728
+                   vs orig 730, guard cmp-mem vs orig mov eax,
+                   [esi+0xc1]/cmp eax,edi/jle; flip/volatile/
+                   identity/getter/bitfield/comparator/
+                   subtraction/assignment-expr/union/register-
+                   volatile and helper-extraction/param-order
+                   axes all folded to cmp-mem). Materialising
+                   the boolean for the ==0 test cannot fold
+                   into a cmp memory operand: m_c1 should load
+                   into eax for cmp eax,edi (+2 = whole
+                   delta); semantics identical. */
+                if ((i < self->m_c1) == 0) {
                     return;
                 }
                 do {
@@ -5683,7 +5715,15 @@ finish:
                 if (*pd)
                     break;
                 ndigits--;
-                exp10++;
+                /* B20R22: prefix ++exp10 in the trim loop
+                   (obj 1027 vs orig 1028, -1; compound +=
+                   on digits[23] B20R18 and on the rounding
+                   exp10 slot B20R21, load-add-store B20R20
+                   and ep temp B20R17 all inert). Prefix form
+                   on this untouched slot may encode load/inc/
+                   store instead of inc-mem, +1 = whole delta;
+                   semantics identical. */
+                ++exp10;
             }
             digits44d[ndigits] = 0; /* B20R16: variable-index
                terminator store (prior: every digits buffer

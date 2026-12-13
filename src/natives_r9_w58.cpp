@@ -197,42 +197,38 @@ int Func0047E4D0(void *amx, int *params)
        order alone. */
     CPlayerPoolW58 *pool = g_004FC438->m_8;
     CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
-    /* B20R21: ushort id local alone in the current
-       pool-first two-part-guard shape (obj 438 vs
-       orig 439, -1).  Id locals were only tried
-       inside the R18 nested-positive guard (420,
-       guard shape dominated) and R19/R20 went back
-       to raw params casts; declaration order (R20)
-       was inert.  A named ushort id seats ax=id once
-       (orig: ax overwrites the g eax, push eax is
-       the getter id arg, slot index spills to
-       transient edi with slot in ebx) -- the
-       template-shaped ushort-id lever that flipped
-       GetPlayerTargetPlayer/Actor -- forcing the
-       push edi / movzx edi,ax byte the raw-cast
-       form folds away.  Oid stays a raw cast so
-       only the id axis moves. */
-    unsigned short id = (unsigned short)params[1];
+    /* B20R22: struct-copy vec init on the restored
+       raw-cast base (obj 407 vs orig 439: the R21
+       ushort id local collapsed the 438 form by 31B,
+       so it is reverted; pool-first order R20 and the
+       two-part guard stay).  Fresh axis is the vec
+       materialization, never tried in any shape:
+       plain field-wise vec stores (438), volatile
+       vec (R17) and nested/flat guard forms all let
+       VC7.1 fold one params load straight into a
+       Write temp.  A whole-struct copy
+       vec = *(CVecW58 *)&params[3] forces the 12B
+       vec slot to be materialized as a unit through
+       a register pair before the BitStream ctor,
+       worth the missing byte over the 438 base.
+       Same bits/order; params[3..5] unchanged. */
     if (!pool || !opool) {
         return 0;
     }
-    if (pool->GetSlotState(id) &&
+    if (pool->GetSlotState((unsigned short)params[1]) &&
         opool->Method0046FE70(
-            id,
+            (unsigned short)params[1],
             (unsigned short)params[2])) {
-        CVecW58 vec;
-        vec.m_0 = *(float *)&params[3];
-        vec.m_4 = *(float *)&params[4];
-        vec.m_8 = *(float *)&params[5];
+        CVecW58 vec = *(CVecW58 *)&params[3];
         CBitW58 bs;
         WriteW58(&bs, (unsigned short)params[2]);
         WriteW58(&bs, vec.m_0);
         WriteW58(&bs, vec.m_4);
         WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004BE950, &bs,
-                                 id, 2);
+                                 (unsigned short)params[1], 2);
         CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
-            id, (unsigned short)params[2]);
+            (unsigned short)params[1], (unsigned short)params[2]);
         obj->m_3a = vec.m_0;
         obj->m_3e = vec.m_4;
         obj->m_42 = vec.m_8;
@@ -524,9 +520,21 @@ int Func0047EAB0(void *amx, int *params)
            byte while keeping identical semantics
            (false for NaN either way).  Fresh axis:
            comparison operand order, never flipped. */
-        if (g_004BE968 > p7) {
-            p7 = obj->m_4a;
-        }
+        /* B20R22: ternary assignment form for the p7
+           threshold replace only (obj 822 vs orig 823,
+           -1).  Prior axes: guard/getter-id, result
+           placement, net local (R21), flag clear forms,
+           float locals, and comparison operand order
+           (R15/R20) -- the statement form of the
+           replace was never changed.  p7 = cond ?
+           obj->m_4a : p7 forces VC7.1 to materialize
+           the p7 value/store on both arms of the x87
+           fcomp sequence instead of branching around
+           a lone store, worth the missing byte, while
+           p8/p9 keep the proven if-forms and operand
+           orders.  Identical semantics incl. NaN
+           (comparison false either way). */
+        p7 = (g_004BE968 > p7) ? obj->m_4a : p7;
         if (g_004BE968 > p8) {
             p8 = obj->m_4e;
         }

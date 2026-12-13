@@ -3175,8 +3175,21 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
             ((int *)dst)[1] = y;
         }
     };
-    CCopy40c::Go(&vec, ((int *)&s->vec)[0],
-                 ((int *)&s->vec)[2], ((int *)&s->vec)[1]);
+    /* B20R22: vec copy folded into the timeout
+       argument via comma expression (orig
+       eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc],
+       obj 325 vs 324 with the second load seated
+       in ECX at +0xc).  Every prior dose ran the
+       copy as a standalone statement before the
+       create call (decl/register/plain/subscript/
+       volatile/&0/init-at-decl/interleaved/helper/
+       register-init/ref-param B20R21), leaving the
+       three loads independent.  As the first-
+       evaluated (rightmost) argument expression the
+       copy is sequenced inside the call's argument
+       DAG with the constant push pending, which
+       should reseat vz in EDX second and drop the
+       extra byte.  Semantics identical. */
     // B18R13: int id (orig edi=eax full, movzx eax,di
     // only at return; ushort id forced a movzx on
     // assignment). R12 switch reverted below (325 ->
@@ -3185,7 +3198,11 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // (orig edi=eax right after the create call;
     // separate declaration/assignment was +2).
     int id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
+        s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
+        (CCopy40c::Go(&vec, ((int *)&s->vec)[0],
+                      ((int *)&s->vec)[2],
+                      ((int *)&s->vec)[1]),
+         0x1d4c0));
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
@@ -3415,11 +3432,27 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
             ((int *)dst)[0] = vx;
         }
     };
-    CCopy40d::Go(((int *)&s->vec)[0], ((int *)&s->vec)[1], &vec);
-    *(int *)&vec.m_8 = ((int *)&s->vec)[2];
+    /* B20R22: vec copy folded into the m_1c argument
+       via comma expression (orig mov ecx,[esi+8] at
+       +0x26, mov edx,[esi+0xc] at +0x29, vec stores
+       esp+0x1c/+0x18; obj swaps load seats and store
+       disps are -4, i.e. stores issued before the
+       timeout push).  Every prior dose ran the copy
+       as a standalone statement before the create
+       call (decl/register/volatile/subscript/&0/
+       init-at-decl/interleaved/helper-param/fastcall
+       B20R21), so nothing sequenced it against the
+       argument pushes.  RTL evaluation pushes
+       timeout first, then evaluates this comma arg:
+       the copy stores land after one push (disp +4)
+       and the loads seat against the pending pushes
+       as in orig.  Semantics identical. */
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
-    // B18R14: unsigned-short id tests (orig test
+        s->m_4, (int)&vec, s->m_14, s->m_18,
+        (CCopy40d::Go(((int *)&s->vec)[0],
+                      ((int *)&s->vec)[1], &vec),
+         *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_1c),
+        timeout);
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
     if ((unsigned short)id && (unsigned short)id != 0xffff &&
@@ -5095,7 +5128,21 @@ int Func004784B0_40d(register void *amx, int *params)
            volatile reload keeps the second check
            non-redundant while the cast restores the
            word cmp/movzx bytes obj is missing. */
-        player = pool->GetInline_40d(id2_40d);
+        /* B20R22: explicit ternary bound check around
+           the GetInline second get (obj 299 vs orig
+           303, -4; direct GetInline assignment
+           B20R21 let the compiler merge/drop the
+           second cmp ax,1000 entirely).  Ternary/
+           if-else/inverted/pre-store/goto forms were
+           only tried around the direct index load,
+           never around the member GetInline call:
+           the source-level id2<1000 test restores
+           the orig second word cmp + branch bytes
+           obj is missing, else arm stores player=0
+           exactly as orig. */
+        player = id2_40d < 1000
+                     ? pool->GetInline_40d(id2_40d)
+                     : (CPlayer40d *)0;
     }
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
@@ -5312,10 +5359,21 @@ int Func004793F0_40d(void *amx, int *params)
        before the body's callee-saved allocation,
        which may sink the pushes below test eax,eax
        and drop the extra bytes. */
+    /* B20R22: Is() returns the net pointer itself,
+       not bool (orig mov eax,[g]/test eax,eax at
+       +0xb before push ebx/esi/edi; obj 385 vs 383
+       push ebx at +0xb).  The bool-returning helper
+       B20R21 can materialise a byte result (test al
+       / setne shape) and keeps callee-saved pushes
+       hoisted; a pointer-returning inline instance
+       tests eax directly like orig and may sink
+       the pushes below the test, dropping +2.
+       Plain/volatile/reference/net-local guard
+       forms never varied the helper result type. */
     struct Net40d {
-        static __forceinline bool Is()
+        static __forceinline CNet40d *Is()
         {
-            return g_004FC438_40d != 0;
+            return g_004FC438_40d;
         }
     };
     if (!Net40d::Is()) goto ret040d; /* B20R17: inverted plain goto guard, frame struct still after the guard and register str2/str3 still at fetch points (orig mov eax,[g]/test eax,eax at +0xb before push ebx/esi/edi, jz to return-0 tail, obj +1 with push ebx at +0xb). Positive plain nesting frame-after B20R16 and inverted volatile goto frame-after B20R11F/B20R14 both hoisted push ebx; inverted PLAIN goto frame-after is untried -- dropping the nested body scope and the volatile load lets the guard test fall through at function top level exactly as orig jz-to-tail, so callee-saved pushes may sink below test eax,eax and the +1 scope/branch byte may drop. */

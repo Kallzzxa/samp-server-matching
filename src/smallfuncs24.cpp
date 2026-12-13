@@ -1967,17 +1967,38 @@ int Func004708E0(void *amx, int *params)
     // arms as in orig and push edi should shrink-
     // wrap to the virtual call, dropping the
     // fail-tail pop edi. Predict 167 -> 166.
-    /* B20R20: volatile params-slot read for At
-       (template Is/At form obj 162 vs orig 166,
-       -4: the At bound recheck folds away because
-       the compiler proves params[1] unchanged
-       since Is(pid) passed; orig reloads
-       ax,[esi+4] and rechecks cmp ax,0x3e8 / jc
-       lea / xor edi,edi / jmp).  A volatile read
-       cannot reuse the Is proof, so the reload +
-       bound branch should materialise, +4. */
-    name = ((Pool24 *)g_004FC438->m_8)->At(
-        *(volatile unsigned short *)&params[1]);
+    /* B20R22: conditional-only name assignment via
+       a second volatile ushort local pid2 born after
+       the virtual call (template Is/At + volatile At
+       read B20R20 + name=0 before check B20R21 still
+       obj 162 vs orig 166, -4: the unconditional
+       name = At(...) assignment makes the pre-check
+       name=0 a dead store, so xor edi,edi never
+       materialises and the bound recheck folds to a
+       select).  Assigning name only inside
+       if (pid2 < 0x3e8) makes name=0 live on the
+       bound-fail arm (orig xor edi,edi), and the
+       volatile reload into a named local cannot
+       reuse the Is(pid) proof, so orig's reload
+       ax,[esi+4] / cmp ax,0x3e8 / jc lea / xor
+       edi,edi / jmp layout should materialise.
+       Differs from B19R3 default-init conditional
+       assign (name initialised after the call on the
+       pre-template manual-pool base, obj 161) and
+       from B20R20 (volatile read fed At's
+       unconditional return assignment).  Direct
+       names[pid2] lea bypasses At so no second
+       bound check is added.  Semantics identical:
+       pid2 is the same params slot re-read after
+       the call as orig does; name stays 0 iff the
+       recheck fails.  Predict 162 -> 166. */
+    {
+        unsigned short pid2 =
+            *(volatile unsigned short *)&params[1];
+        if (pid2 < 0x3e8) {
+            name = ((Pool24 *)g_004FC438->m_8)->names[pid2];
+        }
+    }
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /
     // push g_sz / push eax / call Import / mov ecx,g /

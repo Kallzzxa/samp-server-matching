@@ -1324,10 +1324,20 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        folded into the alloc argument, so the temp
        should claim ESI and the push interleave
        between inc and the m_c store as orig. */
-    register CNode00482F40 *cnt = (CNode00482F40 *)self->m_c;
-    cnt = (CNode00482F40 *)((char *)cnt + 1);
+    /* B20R22: cnt in m_c's own CByte* type, pre-incremented
+       inside the alloc-argument comma (exact size, +0x8
+       orig 77 mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc],
+       inc/store in EAX before push 0x11b; orig inc esi/
+       push 0x11b/mov [edi+0xc],esi, esi then node). Prior
+       cnt/nid types were int/char*/CNode* with the inc as a
+       separate statement or cast arithmetic; a same-type
+       pointer local needs no casts and its ++ folded into
+       the argument evaluation should coalesce into node's
+       ESI home with push 0x11b interleaving before the
+       store. Semantics identical (+1 on 1-byte type). */
+    register CByte00482F40 *cnt = self->m_c;
     node = (CNode00482F40 *)operator new(
-        (self->m_c = (CByte00482F40 *)cnt, 0x11b));
+        (self->m_c = ++cnt, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1692,7 +1702,16 @@ struct CArg00475D30 {
 
 struct CPool00475D30 {
     char _pad[0x24de4];
-    void *m_pp[1];
+    /* B20R22: volatile pool-slot element (obj 91 vs orig 98;
+       orig push edi/edi=m_8 pool/movzx eax,dx/player load/
+       pop edi/eax=m_18, dx=w, ecx=global). Prior volatile
+       axes were the m_8 member and a volatile pool local,
+       never the slot itself; a volatile slot load is a
+       scheduling barrier that should keep pool materialised
+       in its own callee-saved home (EDI push/pop + movzx)
+       instead of folding into g, restoring the missing
+       bytes. Read once, semantics identical. */
+    void *volatile m_pp[1];
 };
 
 struct CObj00475D30 {
@@ -2347,7 +2366,16 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        register w/obj/ctor-a claim set leaves pad/cmp
        short -- while rotation untried in this set and
        may restore the 7-byte align pad + cmp dx form). */
-    while (i < 5) {
+    /* B20R22: for-loop rotation in the current direct-
+       return-sentinel shape (obj 100 vs orig 103; orig loop
+       head behind 7-byte align pad, cmp dx,0xffff 4-byte
+       form, inc edi/add ecx,8/cmp edi,5/jl at bottom).
+       For form was only tried pre item-first/register
+       w-obj/direct-return, while form is R20's dose in this
+       set; moving i/item increments into the for-update
+       (tail below) should restore the pad/cmp bytes (+3)
+       while keeping the sentinel exit edge. */
+    for (; i < 5; item++, i++) {
         // B18R13: w declared inside the loop with volatile
         // a/b and no aa (orig dx=item->m_w0, cmp dx,0xffff,
         // movzx edx,dx, cmp edx,esi behind the 7-byte pad;
@@ -3451,7 +3479,18 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        positive and flat-||-positive forms pulled
        pushes ahead, a single negated exit edge may
        shrink-wrap them behind the guard as orig). */
-    if (!(node = arg.m_0) || !node->m_b9) {
+    /* B20R22: explicit ==0 comparisons in the flat guard
+       (obj 110 vs orig 109, prefix +0x4 arg offset 0x10 vs
+       orig 0x8 -- extra callee-saved pushes before the arg
+       load; orig pushes only esi, loads/tests, sinks the
+       rest behind the guards). Prior guard axes changed
+       nesting/negation/short-circuit shape and node/volatile
+       forms, never the comparison spelling; ==0 tests may
+       schedule as orig test/jz at the prologue and let the
+       remaining pushes shrink-wrap behind the single exit
+       edge, dropping the extra align byte. Semantics
+       identical, m_b9 read only when node non-null. */
+    if ((node = arg.m_0) == 0 || node->m_b9 == 0) {
         return;
     }
     {

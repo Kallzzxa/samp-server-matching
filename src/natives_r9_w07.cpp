@@ -27,6 +27,24 @@ struct CPlayerPoolW7 {
         }
         return 1;
     }
+    /* B20R22: template-exact Is (natives_tmpl.cpp
+       GetPlayerTargetPlayer/Actor): int used[] return,
+       no register slot temp.  Every prior accessor form
+       kept register void *e, whose hint forces esi
+       allocation early and hoists push esi above the
+       jae (obj 76 vs orig 75, +0xc 56 vs 73).  A plain
+       int return lets the allocator materialise the
+       slot in esi only on the bound-pass path and
+       shrink-wrap push/pop past the jae (orig single
+       pop before je to the merged fail), as in the
+       flipped template twins. */
+    __forceinline int IsW7(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return ((int *)m_24de4)[id];
+    }
     // B20R10F: sole caller is Func00471410 below.
     // Forceinline string getter (register slot temp,
     // bound re-check eliminated by the caller's

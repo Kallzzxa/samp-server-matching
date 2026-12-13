@@ -1672,7 +1672,23 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // for form may have folded the pre-check one
         // byte shorter.
         if (index < m_8) {
-            int off = 0;
+            /* B20R22: seed off from the already-zeroed
+               index instead of a literal 0 (guard shapes
+               R18/R20/R21 all still hoist xor edx,edx /
+               cmp eax,edx at +0x6 vs orig test eax,eax /
+               je; the edx zero is the loop offset zero
+               orig materialises inside the out branch,
+               pulled above the guard because it also
+               serves the m_33c compare and the *count=0
+               tail).  index is 0 here and already seated
+               in edi, so off=index is a same-size
+               mov edx,edi inside the branch, removes the
+               free zero live across the guard, and forces
+               test eax,eax / je with the tail zero
+               materialised in the tail (+2 there, -2 in
+               the prefix, size kept).  off's literal-zero
+               seeding was never touched by prior doses. */
+            int off = index;
             do {
                 CEntry0044FF40 *entry =
                     (CEntry0044FF40 *)((char *)m_33c + off);
@@ -2684,6 +2700,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            the vtable loaded straight into esi, while the
            else branch keeps the plain this form. */
         register CUnk00451910 *self = this;
+        /* B20R22: register temp for a12 only, if branch
+           (obj 172 vs orig 174, -2 = one missing
+           push/pop callee-saved seat; self claimant
+           R21, volatile a6/a7 splits R18/R20, f0/f3/
+           idd/shuttle claimants all tried, a single-arg
+           temp never).  a12 is the first value pushed
+           and orig loads it through the edi shuttle
+           (mov edi,a12 / push edi, edi reused for
+           a11..a8); a named register t12 declared
+           right before the call loads at exactly that
+           point and should claim the edi shuttle seat
+           (+2 push/pop) without routing every push
+           through a named shuttle (R10 exploded) or
+           adding a long-lived claimant.  Else branch
+           keeps the plain form (eax shuttle there). */
+        register int t12 = *(volatile int *)&a12;
         return self->V21(*(volatile int *)&a1,
                    (a2 = (void *)arg->m_c, (int)a2),
                    (a2 = (void *)arg->m_0, (int)a2),
@@ -2696,7 +2728,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,
                    *(volatile int *)&a11,
-                   *(volatile int *)&a12);
+                   t12);
     } else {
         // B18R7: mapping re-derived counting pushes: id=
         // (a6, (unsigned short)a1), a7 unused, sixth arg

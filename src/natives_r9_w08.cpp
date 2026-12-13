@@ -54,7 +54,21 @@ struct CPlayerW8 {
            spilled to the dead params slot, dy/dx via
            fsubr, squares and leftover fstp pops.  Same
            values, one read of each member. */
-        volatile float dz = *(volatile float *)&m_2d05 - z;
+        /* B20R22: dz local plain again, volatile only
+           on the member reads (obj 172 vs orig 144).
+           Volatile dz dates from B20R15, before volatile
+           member reads B20R18 materialised the inputs;
+           since then the two volatiles stack: dz gets a
+           forced fstp/fld home plus reload in the merged
+           B20R21 tree that orig (dz spilled once to the
+           dead params slot, then x87-resident) lacks.
+           A plain dz born from the volatile member read
+           keeps the materialised input but lets the
+           square tree keep dz resident, shrinking toward
+           144. Prior plain-dz shapes all had plain member
+           reads (folded ~102); plain dz + volatile
+           member reads + merged tree is untried. */
+        float dz = *(volatile float *)&m_2d05 - z;
         float dy = *(volatile float *)&m_2d01 - y;
         float dx = *(volatile float *)&m_2cfd - x;
         /* B20R17: volatile square/sum/range temps
@@ -272,9 +286,22 @@ int Func00471550(void *amx, int *params)
        should emit first as in orig, possibly dropping
        the extra byte. Volatile frame/args and plain
        xyz/ctof axes differ; split init untried. */
+    /* B20R22: zero store folded into pool initializer
+       via comma/assignment expression (obj 122 vs orig
+       121, prefix a1 global load vs orig 83 sub esp,8).
+       B20R21 split init as its own statement was inert:
+       the scheduler still hoists the global load above
+       the sequenced store. Inside one initializer the
+       comma LHS assignment is sequenced before the RHS
+       global deref is evaluated, so sub esp,8 + [esp]=0
+       must materialise ahead of the pool load as in
+       orig, possibly dropping the extra byte. Prior:
+       declaration order B20R20, split init B20R21,
+       volatile locals/args, ctof helpers; comma-
+       sequenced init untried. Same values/order. */
     float fDistance;
-    fDistance = 0.0f;
-    CPlayerPoolW8 *pool = g_004FC438->m_8;
+    CPlayerPoolW8 *pool =
+        (fDistance = 0.0f, g_004FC438->m_8);
     register unsigned short id = (unsigned short)params[1];
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
@@ -417,8 +444,20 @@ int Func004716C0(void *amx, int *params)
        chain, both inside nested guard B20R15) or
        changed slot shape (getters/temp/register
        B20R16-20); split id birth untried. */
+    /* B20R22: volatile read of params[1] for vehicleid
+       (entry still obj a1 mov eax,[g] vs orig 8b 15 mov
+       edx,[g]; mov eax,[esp+8] params). Split id birth
+       B20R21 was inert: a plain params[1] load is freely
+       reschedulable, so the global load still claims eax
+       first. A volatile cell read is a sequenced access
+       the net load cannot cross, forcing params into eax
+       for the vehicleid word first and net into edx
+       (reused for vpool) as in orig. Volatile was never
+       tried on the id reads here (prior: nested guard,
+       getters, named/register slot temp, pool locals,
+       split birth). Same value, one read. */
     unsigned short vehicleid =
-        (unsigned short)params[1];
+        (unsigned short)*(volatile int *)&params[1];
     CNetW8 *net = g_004FC438;
     register CPlayerPoolW8 *ppool = net->m_8;
     register CVehiclePoolW8 *vpool = net->m_c;
@@ -574,8 +613,22 @@ int Func00471730(void *amx, int *params)
             apool->GetSlotState(actorid);
         if (actorSlot &&
             ppool->GetSlotState(playerid)) {
+            /* B20R22: GetPlayer argument re-read from
+               params[2] instead of the playerid local
+               (obj 111 vs orig 112). Every prior dose
+               passed the named playerid word, letting VC
+               reuse the ax/cx slot-test value for the
+               call argument and fold away one reload
+               byte; the matched w38 siblings pass
+               params[1] directly to GetPlayer. Re-reading
+               the cell (implicit ushort truncation, same
+               value) should restore orig's argument
+               reload while slot tests keep playerid.
+               Prior: nested guard, player split, getters,
+               named/register slot temp, pool locals;
+               argument source untried. */
             CPlayerW8 *player =
-                ppool->Method00463D80(playerid);
+                ppool->Method00463D80(params[2]);
             if (player &&
                 player->Method00465BD0(actorid)) {
                 return 1;

@@ -193,7 +193,20 @@ int Func004724A0(void *amx, int *params)
        (84/c0/00 vs orig 8c/c9/01); the w12 twin's
        no-pool-local form seated its player in ECX.
        Split-source id and early returns kept. */
-    if (!g_004FC438->m_8) {
+    /* B20R22: named pool local restored, combined
+       with the R21 direct array fetch (never paired:
+       R20 removed the pool local while fetch still
+       went through GetPlayer; R21 kept no-pool-local
+       with direct fetch, obj 73 vs orig 70, je disp
+       +0xb 39 vs orig 36). The +3 is the pool reload
+       mov ecx,[eax+8] for the m_25d84 fetch; a named
+       pool local keeps pool in ECX from the null test
+       through GetSlotState to the fetch, so the player
+       load overwrites pool's ECX seat as orig and the
+       reload bytes drop (-3 to 70). Split-source id
+       and bound re-check unchanged. */
+    CPlayerPoolW14 *pool = g_004FC438->m_8;
+    if (!pool) {
         return -1;
     }
     /* B20R18: id extracted after the pool null test.
@@ -209,7 +222,7 @@ int Func004724A0(void *amx, int *params)
        extraction placement relative to the pool test
        was never the lever. */
     unsigned short id = (unsigned short)params[1];
-    if (!g_004FC438->m_8->GetSlotState(id)) {
+    if (!pool->GetSlotState(id)) {
         return -1;
     }
     /* B20R17: split-source id -- named id feeds only
@@ -241,7 +254,7 @@ int Func004724A0(void *amx, int *params)
         return -1;
     }
     CPlayerW14 *player =
-        g_004FC438->m_8->m_25d84[(unsigned short)id2];
+        pool->m_25d84[(unsigned short)id2];
     if (player) {
         return player->m_0;
     }
@@ -317,21 +330,32 @@ int Func004724F0(void *amx, int *params)
        84/c0/48 vs orig 8c/c9/49).  Pool reuse was only
        tried on the zoom twin, never here; split-source
        id, merged f return and fastcall extractor kept. */
-    if (pool && (id = (unsigned short)params[1], pool->GetSlotState(id)) &&
-        (pool = (CPlayerPoolW14 *)pool->GetPlayer((unsigned short)params[1]))) {
-        /* B20R18: split-source id -- named id feeds only
-           the slot test, GetPlayer re-reads params[1]
-           inline (the mode twin's R17 lever, never tried
-           on aspect). R17 named id for both uses shrank
-           obj to 93 vs orig 100: VC7.1 proved the bound
-           re-check (re-cmp ax,0x3e8/jae/movzx) away from
-           the slot test on the same local. The fresh
-           params[1] reload is unrelated to id, so the
-           re-check must be emitted again (+~7 toward 100)
-           while id stays a live claimant through the slot
-           test for the ECX player seat. Nested-positive
-           merged f return and fastcall extractor kept. */
-        f = GetAspectFastW14((CPlayerW14 *)pool);
+    /* B20R22: direct array fetch with int id2 reload
+       (the mode twin's R21 lever, never tried on
+       aspect). Every prior aspect form fetched via
+       GetPlayer() -- condition player, thiscall and
+       fastcall extractors, register+const, early
+       returns, named/split id, assignment-in-&& and
+       R21 pool-variable reuse -- and the inlined
+       return-value temp always coalesced with the
+       EAX index (obj 84/c0/48 vs orig 8c/c9/49).
+       Reading pool->m_25d84[(unsigned short)id2]
+       directly removes the return-value home; the
+       int id2 reload preserves orig bound re-check
+       (cmp ax,0x3e8/jae/movzx eax,ax) and the plain
+       array load can colour into the dying pool's
+       ECX seat. Nested-positive merged f return,
+       split-source id and fastcall extractor kept;
+       instruction count unchanged. */
+    if (pool && (id = (unsigned short)params[1], pool->GetSlotState(id))) {
+        int id2 = params[1];
+        if ((unsigned short)id2 < 1000) {
+            CPlayerW14 *player =
+                pool->m_25d84[(unsigned short)id2];
+            if (player) {
+                f = GetAspectFastW14(player);
+            }
+        }
     }
     return *(int *)&f;
 }
@@ -422,7 +446,20 @@ int Func00472560(void *amx, int *params)
        local gets its register home assigned at entry
        (before the index temp exists), which may pin
        it to ECX, sharing the dying pool seat. */
-    CPlayerW14 *player = 0;
+    /* B20R22: player decl-init inside the guard
+       block, outer null-init dropped -- the exact
+       flipped-template shape (natives_tmpl.cpp:
+       P *p = pp->At(id) inside if(Is(id))). R21
+       adopted Is()/At() but kept the R15 outer
+       null-initialized player assigned in-block,
+       still 84/c0/48 vs orig 8c/c9/49; inner
+       decl-init predates the template pool (it was
+       the pre-R12 form through GetPlayer). The
+       decl-init temp is born at the At() load with
+       pool dying, as in the flipped twins, instead
+       of an entry-homed local the load must move
+       into. Split-source id, merged f return and
+       fastcall extractor kept. */
     float f = 0.0f;
     CPlayerPoolTmplW14Zoom *pool =
         (CPlayerPoolTmplW14Zoom *)g_004FC438->m_8;
@@ -455,7 +492,7 @@ int Func00472560(void *amx, int *params)
            for the ECX player seat.  Split-source was the mode
            twin's R17 lever, never tried on zoom; guard shape,
            null-init player and fastcall extractor unchanged. */
-        player = pool->At((unsigned short)params[1]);
+        CPlayerW14 *player = pool->At((unsigned short)params[1]);
         /* B20R20: ternary f assignment instead of
            if(player) -- prior zoom axes (decl order,
            flat &&, pool reuse, null-init, fastcall,

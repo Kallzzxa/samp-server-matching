@@ -162,8 +162,21 @@ int Func00477C10(void *amx, int *params)
        pair toward orig pop esi and drop the repeated
        params reload/truncate encoding behind the
        1-byte excess. Values and call order same. */
+    /* B20R22: single-ushort hybrid -- keep playerId
+       as the born-init ushort local, revert labelId
+       to inline (unsigned short)params[2] casts at
+       both uses.  B20R21 (both ids ushort) overshot:
+       obj 103 vs orig 111 (-8), having removed every
+       params reload/truncate; the pre-B20R21 all-cast
+       form was 112 (+1, pop edi vs orig pop esi).
+       A lone born-init labelId was inert in the old
+       shape (B20R14), but playerId-only in the
+       current shape is untried: it keeps one
+       long-lived ushort claimant for register
+       seating while the two label params[2]
+       reload+movzx sequences restore ~8 bytes,
+       landing on orig 111.  Values/order unchanged. */
     unsigned short playerId = (unsigned short)params[1];
-    unsigned short labelId = (unsigned short)params[2];
     CSubW43 *sub;
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     if (pool &&
@@ -172,8 +185,8 @@ int Func00477C10(void *amx, int *params)
             pool->GetPlayer(playerId);
         if (player &&
             CLabelSlotW43::GetSlotState(sub = player->m_2d4f,
-                                        labelId)) {
-            sub->Method00487F60(labelId);
+                                        (unsigned short)params[2])) {
+            sub->Method00487F60((unsigned short)params[2]);
             return 1;
         }
     }

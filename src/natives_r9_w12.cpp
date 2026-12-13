@@ -216,10 +216,27 @@ int Func00472090(void *amx, int *params)
        order. Declaring the exact reverse of the orig
        layout should seat addr lowest, then vx,vy,vz
        ascending, without touching store/read shapes. */
-    volatile int vz;
-    volatile int vy;
-    volatile int vx;
-    int *addr;
+    /* B20R22: one frame aggregate, fields vx,vy,vz,addr
+       in orig ascending slot order, accessed via
+       *fr.addr. Prior axes were separate locals in every
+       declaration order (R16/R17 vec-block vs addr,
+       R18/R20 interleaved scalars, R21 full-reverse
+       scalars) -- all inert, vx/vy slots exchanged
+       (+0x7e/+0x82 orig 0x14/0x18 obj 0x18/0x14) and
+       addr 8 bytes too high (+0x97 orig 0x20 obj 0x28),
+       i.e. a dead slot sits between vz and addr. Struct
+       fields take consecutive slots in field order, so
+       the aggregate forces vx<vy<vz<addr with no gap
+       regardless of allocator declaration-order habits;
+       twin R21 used addr-first fields + addr[0] form,
+       this uses orig-order fields + *addr form. */
+    struct FrameW12 {
+        volatile int vx;
+        volatile int vy;
+        volatile int vz;
+        int *addr;
+    };
+    FrameW12 fr;
     if (!g_004FC438->m_8) {
         return 0;
     }
@@ -258,15 +275,15 @@ int Func00472090(void *amx, int *params)
            local gets different frame slots than orig.
            Volatile-int vec with non-volatile stores is the
            untested combination and matches the twin. */
-        *(int *)&vx = *(int *)&player->m_d.x;
-        *(int *)&vy = *(int *)&player->m_d.y;
-        *(int *)&vz = *(int *)&player->m_d.z;
-        Helper00403100(amx, params[2], (int *)&addr);
-        *addr = vx;
-        Helper00403100(amx, params[3], (int *)&addr);
-        *addr = vy;
-        Helper00403100(amx, params[4], (int *)&addr);
-        *addr = vz;
+        *(int *)&fr.vx = *(int *)&player->m_d.x;
+        *(int *)&fr.vy = *(int *)&player->m_d.y;
+        *(int *)&fr.vz = *(int *)&player->m_d.z;
+        Helper00403100(amx, params[2], (int *)&fr.addr);
+        *fr.addr = fr.vx;
+        Helper00403100(amx, params[3], (int *)&fr.addr);
+        *fr.addr = fr.vy;
+        Helper00403100(amx, params[4], (int *)&fr.addr);
+        *fr.addr = fr.vz;
         return 1;
     }
     return 0;
@@ -313,11 +330,21 @@ int Func00472160(void *amx, int *params)
        aggregate local forces addr below vx<vy<vz
        regardless of allocator declaration-order
        habits; store/read volatility shapes unchanged. */
+    /* B20R22: frame aggregate field order corrected to
+       vx,vy,vz,addr (orig ascending slots: vx 0x14,
+       vy 0x18, vz next, addr 0x20) and *fr.addr form.
+       R21 addr-first fields + fr.addr[0] regressed the
+       diff to +0x57 (guard region, orig push eax vs obj
+       je) -- addr-first put addr below the components
+       against orig layout and the index form changed
+       scheduling; orig-order fields keep the aggregate
+       consecutiveness that separate locals (R16-R20)
+       never achieved while restoring *addr stores. */
     struct FrameW12 {
-        int *addr;
         volatile int vx;
         volatile int vy;
         volatile int vz;
+        int *addr;
     };
     FrameW12 fr;
     /* B20R18: volatile-int vec type + direct volatile
@@ -345,11 +372,11 @@ int Func00472160(void *amx, int *params)
         *(int *)&fr.vy = *(int *)&player->m_1.y;
         *(int *)&fr.vz = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&fr.addr);
-        fr.addr[0] = fr.vx;
+        *fr.addr = fr.vx;
         Helper00403100(amx, params[3], (int *)&fr.addr);
-        fr.addr[0] = fr.vy;
+        *fr.addr = fr.vy;
         Helper00403100(amx, params[4], (int *)&fr.addr);
-        fr.addr[0] = fr.vz;
+        *fr.addr = fr.vz;
         return 1;
     }
     return 0;

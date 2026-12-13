@@ -125,11 +125,23 @@ int Func00479F10(void *amx, int *params)
     if (!g_004FC444) {
         return 0;
     }
-    if (CElemW49 *elem = g_004FC444->Method00496EE0(params[1])) {
+    /* B20R22: register elem claimant, plain len
+       (obj 97 vs orig 95, orig push edi at +0x10
+       where obj has a mov).  Prior register hints
+       sat on len/name/addr/custom, never on elem
+       itself, and register len overshot by 2.
+       Seating elem in a callee-saved register live
+       across both helper calls restores the early
+       push edi (name lea off edi) while dropping
+       the len preload returns params[3] to a direct
+       push, netting the -2 toward orig 95.
+       Semantics identical. */
+    register CElemW49 *elem =
+        g_004FC444->Method00496EE0(params[1]);
+    if (elem) {
         int cell;
-        register int len = params[3];
         Helper00403100(amx, params[2], &cell);
-        Helper00403250((int *)cell, elem->m_d, 0, 0, len);
+        Helper00403250((int *)cell, elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -151,8 +163,20 @@ int Func00479F10(void *amx, int *params)
    passing rather than preload locals, aiming to
    restore the orig seats/colouring.  Semantics
    identical. */
-static __forceinline int SetTexNameW49(void *amx, int *params,
-                                       char *name)
+/* B20R22: helper argument order name-first (size
+   exact; only colouring differs at +0x25/+0x28/
+   +0x2c/+0x2f: orig lea ecx name / lea eax cell /
+   push eax, obj lea edx name / lea ecx cell /
+   push ecx).  Prior axes reshaped in-body locals
+   and introduced the helper with (amx, params,
+   name) order; argument evaluation/push order was
+   never varied.  Putting name first reseeds which
+   value the allocator seats first when the helper
+   inlines, aiming to swap the name lea back to
+   ecx and the cell lea/push to eax.  Semantics
+   identical. */
+static __forceinline int SetTexNameW49(char *name, void *amx,
+                                       int *params)
 {
     int cell;
     Helper00403100(amx, params[2], &cell);
@@ -167,7 +191,7 @@ int Func00479F70(void *amx, int *params)
     }
     CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
     if (elem) {
-        return SetTexNameW49(amx, params, elem->m_112);
+        return SetTexNameW49(elem->m_112, amx, params);
     }
     return 0;
 }
@@ -273,8 +297,19 @@ int Func0047A120(void *amx, int *params)
            eax) vs orig eax (lea ecx) at +0x5e. */
         bs.Method0044DF40<unsigned short>(vid);
         bs.Method0044DF40((unsigned char)interior);
+        /* B20R22: Send id via VidOfW49 helper return
+           (obj 260 vs orig 263, need +3).  The helper
+           was only ever aimed at the Write value
+           (B20R16); the Send argument always reloaded
+           (unsigned short)params[1] inline or reused
+           vid.  A forceinline return materialises the
+           ushort in eax (xor eax/mov ax) before the
+           push, a longer encoding than the inline
+           cast reload, aiming for the missing +3
+           without touching guard/Write colouring.
+           Semantics identical. */
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
-                                 (unsigned short)params[1], 0xffff, 2);
+                                 VidOfW49(params), 0xffff, 2);
         return 1;
     }
     return 0;
@@ -346,7 +381,19 @@ int Func0047A380(void *amx, int *params)
            should keep GetPlayer's cmp ax,0x3e8/jae
            re-check while dropping the volatile
            store/reload bytes.  Semantics identical. */
-        CPlayerW49 *player = net->m_8->GetPlayer(idx);
+        /* B20R22: plain named pid local for GetPlayer
+           (obj 253 vs orig 258, need +5).  Passing idx
+           (B20R21) let the guard bound proof propagate
+           and eliminated GetPlayer's cmp ax,0x3e8/jae
+           re-check; the volatile pid copy (B20R20)
+           restored it but overshot with store/reload.
+           A plain ushort pid reloaded from params[1]
+           is a fresh value the guard proof does not
+           cover, restoring reload + bound re-cmp at
+           plain-local cost, aiming for exactly +5.
+           Semantics identical. */
+        unsigned short pid = (unsigned short)params[1];
+        CPlayerW49 *player = net->m_8->GetPlayer(pid);
         if (player) {
             player->m_2cf5 = 1;
         }

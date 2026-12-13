@@ -1532,7 +1532,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // grouped pushes -- dataR should claim EDI at entry
     // beside self=ESI; idx byte store still punns the
     // data param slot below).
-    int diff; // B20R4: dataR above
+    /* B20R22: diff initialized at declaration (register claimants for self/idx/onStack/buf/fn/dataR/lenR/idR B20R2-B20R21 all inert same-size, obj mov ebx,[ebp+0x70] at +0x24 vs orig push esi/push edi/mov edi,[ebp+..]; diff is the one entry local never given an initializing store -- an early xor/store claimant seated before buf/rpc/bs may regroup the callee-saved pushes and seat data in edi; diff is overwritten before any read, semantics identical) */
+    int diff = 0;
     /* B20R14: register buf declared at entry (register
        self/idx/onStack/fn and dataR aliases all inert
        same-size, obj data=ebx vs orig edi=data/bl=idx/
@@ -2197,9 +2198,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
            direct at half width is the untried middle and
            may restore exactly the key reload/store
            traffic; same 16 bytes copied) */
-        struct CHalf38 { unsigned int m[2]; };
-        ((CHalf38 *)remoteR->m_89c)[0] = ((CHalf38 *)key)[0];
-        ((CHalf38 *)remoteR->m_89c)[1] = ((CHalf38 *)key)[1];
+        /* B20R22: key copy via memcpy (obj 573 vs orig 570, +3; whole-struct copy was -4, four dword stores and half-struct copies via named dst and direct both +3 -- memcpy intrinsic expansion is a different copy shape from struct assignment in VC7.1 and may land between those schedules, dropping the extra reload traffic; same 16 bytes copied) */
+        memcpy(remoteR->m_89c, key, sizeof(CBig4));
         remoteR->m_cb0 = 7;
     }
 }
@@ -2775,8 +2775,11 @@ void *CRak38::Method00457CA0()
     // may starve i/packet/node of edi/ebx seating).
     int pluginResult;
     int offset;
-    for (i = 0; i < self->m_3b8.m_4; i++)
-        ((CPlugin38 **)self->m_3b8.m_0)[i]->V03(self);
+    /* B20R22: named plugin temp in the first plugin loop (obj 350 vs orig 362, -12; register claimants, queue/list locals, Head-loop shape, second-loop temp inlining B20R20 and nested guard B20R21 all inert -- the first loop still uses the fully inline member-array expression, so a named plugin pointer local here is the untried asymmetry and may restore the missing load/call traffic) */
+    for (i = 0; i < self->m_3b8.m_4; i++) {
+        CPlugin38 *plugin = ((CPlugin38 **)self->m_3b8.m_0)[i];
+        plugin->V03(self);
+    }
     // B20R5: queue/list pointer locals (orig ebp=
     // &m_de8 formed once before the drain, ebx=&m_dd0
     // re-formed at the drain label; register doses on
@@ -3063,7 +3066,8 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     buf[0] = 0x10;
     *(int *)(buf + 9) = pay8;
     *(int *)(buf + 13) = pay12;
-    memcpy(buf + 0x15, &res, 0x20);
+    /* B20R22: res payload copy as struct assignment (obj 1020 vs orig 1024, -4; guard layouts, declaration placement, j bound/operand/register and dtor-shape doses recorded, payload copy shape never reshaped -- a 32-byte struct assignment at the unaligned buf+0x15 may expand to a different load/store schedule than memcpy intrinsic and restore the missing bytes; same 32 bytes copied) */
+    *(CBig8E *)(buf + 0x15) = res;
     Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
                    (unsigned int)Helper0044E910());
 }

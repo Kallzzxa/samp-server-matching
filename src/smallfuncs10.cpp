@@ -934,7 +934,29 @@ void CUnk00465EA0::Wrap(int id)
             if ((unsigned short)id >= 1000) {
                 continue;
             }
-            if (!*(e->m_flag + uid)) {
+            /* B20R22: named register flag-byte temp
+               (obj 95 vs orig 93, excess mov ecx,eax,
+               e=EAX, movzx uid in ECX, prefix +0x10
+               jump 0x48 vs orig 0x46; orig ecx=
+               m_pp2[i] overwriting m_pp test, cmp
+               si,0x3e8, movzx eax,si, dl=[eax+ecx+
+               0x155], push esi, call, no mov).  The
+               flag byte was only ever tested inline
+               (subscript/pointer-deref/dummy/GetFlag)
+               in this function; a named register
+               byte temp born after the bound and
+               live across the test into the call arm
+               claims DL as its own home distinct
+               from the index, which should seat uid
+               in EAX (movzx eax,si) and leave e in
+               ECX as flag base + Helper this,
+               deleting mov ecx,eax (-2).  Register-
+               temp flag is the proven lever in
+               sibling doses; uid/e/guard shape and
+               test order unchanged. */
+            register unsigned char flag =
+                *(e->m_flag + uid);
+            if (!flag) {
                 continue;
             }
             e->Helper(id);
@@ -1629,9 +1651,32 @@ void __stdcall Func00463F80(int id)
                      * and retro-seating e in EAX (its
                      * load home), so the thiscall
                      * emits mov ecx,eax (+2). */
+                    /* B20R22: volatile flag-byte read
+                       (obj 95 vs orig 97, e=ECX, movzx
+                       edx,bx, al flag, no mov; orig
+                       eax=m_pp2[i], movzx ecx,bx, dl=
+                       [ecx+eax+0x14dd], push ebx, mov
+                       ecx,eax, call).  Volatile was only
+                       tried on the e parameter of flag
+                       dummies, never on the flag byte
+                       load itself; every caller-side
+                       form (subscript/reversed/raw/
+                       named byte temp) let the load
+                       coalesce into AL with e claiming
+                       ECX as this.  A volatile byte
+                       load cannot be folded into the
+                       test, so it should materialise
+                       as dl=[ecx+eax+0x14dd] with idx
+                       claiming ECX for movzx ecx,bx,
+                       e staying in EAX as base, and
+                       the thiscall emitting mov
+                       ecx,eax (+2).  Semantics: one
+                       extra-qualified read of the same
+                       byte, value unchanged. */
                     unsigned char flag =
-                        idx[((CElem00463F80 *)e)
-                                ->m_flag];
+                        *(volatile unsigned char *)
+                            &idx[((CElem00463F80 *)e)
+                                     ->m_flag];
                     if (flag) {
                         /* B20R21: typed self-copy born
                            AFTER the flag test, inside

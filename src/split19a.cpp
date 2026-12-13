@@ -89,7 +89,21 @@ __declspec(noinline) char Helper00468C60_19(char c)
 // was 172 vs orig 152 -- register params were added
 // B18R11 in the goto shape and never dropped since;
 // plain params + do-while inner is untried).
-char *Func00468C80(register const char *p, const char *sub)
+/* B20R22: register sub parameter too (obj 153 vs
+   orig 152, entry je disp 0x7d vs orig 0x7c at +0xd
+   -- one excess byte in the jumped-over body).
+   Register hints tried on this twin base: subc
+   (R4, dropped R20), q (R5), d (R6), p as local
+   (R10F) and p as parameter (R21, current) -- sub
+   itself was never hinted in the twin form (only
+   in the pre-twin goto shape B18R11, 172). Orig
+   seats ebp=sub for the whole function (helper
+   arg [ebp], q-sub inner index); as second
+   parameter claimant after register p it should
+   claim ebp ahead of q/d/subc and drop the excess
+   shuffle byte. Mangling unaffected. */
+char *Func00468C80(register const char *p,
+                   register const char *sub)
 {
     // B19R10: verbatim twin-copy of the announce
     // stristr algorithm (announce/src/httpclient.cpp
@@ -1030,8 +1044,26 @@ struct CUnk0049B060 : CUnk0049B000 {
            reload ahead of the stores as orig. The
            CLocalPair definition above is kept only as
            the Pass holder. Size/semantics unchanged. */
-        m_28.m_4 = CLocalPair0049B060::Pass(b);
-        m_28.m_0 = a;
+        /* B20R22: comma-sequenced single expression
+           (direct stores R21: obj loads eax=a / edx=b
+           at +0x6b/+0x6f swapped vs orig eax=b /
+           edx=a, and stores m_28 first then vptr imm
+           at +0x76/+0x77 vs orig m_2c, m_28, vptr
+           last). Every prior form used two separate
+           assignment statements (or local pair copy /
+           Fill / Pass variants), which the scheduler
+           freely reorders into declaration order
+           m_0-then-m_4, seating a in eax. Folding
+           both stores into one comma expression puts
+           a sequence point after the m_4 store and
+           before a is evaluated for m_0, so b must
+           load first (Pass births it in eax), store
+           m_2c, then a loads into edx and stores
+           m_28, with the vptr store after the whole
+           expression -- orig order. Size/semantics
+           unchanged. */
+        m_28.m_4 = CLocalPair0049B060::Pass(b),
+            m_28.m_0 = a;
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

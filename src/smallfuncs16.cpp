@@ -1693,7 +1693,22 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            slot traffic without touching node/
            remaining/rem seats. */
         volatile int avail = 0x3fc - rem;
-        int n = remaining < avail ? remaining : avail;
+        /* B20R22: register n in the current flattened-
+           selection/break-block/do-while/register-join-rem/
+           volatile-avail combo (obj 225 vs orig 228, need
+           +3). Register n was only tried pre-flatten
+           (R11/B18R14) when obj was far too big and its
+           callee-saved seat/home was pure cost; plain n
+           since. Now n is live across the rep-movs memcpy
+           (count in ecx, then dest2 += n) while register
+           remaining/node/rem already claim edi/ebx/esi,
+           so a register n claimant should take the next
+           callee-saved seat (push/pop ebp + homing/reload
+           around rep movs), restoring ~+3 of orig
+           scheduling/pad bytes without touching the
+           remaining<avail ternary polarity (orig cmp
+           edi,edx / mov eax,edi / jl / mov eax,edx). */
+        register int n = remaining < avail ? remaining : avail;
         memcpy(dest2, (char *)node + 4 + rem, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
         dest2 += n;
         remaining -= avail;

@@ -532,8 +532,9 @@ int Func0047B810(void *amx, int *params)
        as in orig. Same values/order. */
     int len;
     int time;
-    register int * const par = params; /* B20R20: const par pointer (obj eax=params/edx=[eax+4] at +0x1f vs orig edx=amx/push ebx/ebx=params; const claimant must materialize par in ebx, freeing edx for amx load ahead of push) */
-    Helper00403100(*(void * volatile *)&amx, par[1], (int *)&params); /* B20R21: volatile-cast amx reload (proven sibling 0x4798d0: mov edx,[ebp+8] per call); prior axes were amxr/par register models, explicit/plain cell+len+time and const par, never a volatile amx source read -- obj loads params/par[1] first at +0x1f (8b45 0c 8b50) vs orig amx load 8b55 08, push ebx, then par; the volatile load cannot sink past the par[1] load/push ebx shrinkwrap, seating edx=amx ahead of it */ /* B21 cell in params slot */
+    register int *par; /* B20R22: par assignment sequenced inside arg2 comma after amx temp load (obj mov eax,[ebp+0xc]/mov edx,[eax+4] at +0x1f vs orig mov edx,[ebp+8]/push ebx/mov ebx,[ebp+0xc]; prior axes: register/const par initializers, explicit/plain cell+len+time, volatile-cast amx read in arg1 R21 -- all let the par=params initializer load hoist ahead of the amx load. Here par has no initializer to hoist: arg2 evaluates right-to-left before arg1, and its comma forces amxt=amx (edx scratch load) first, then par=params materializes the ebx claimant (push ebx shrinkwraps between the two loads as in orig), then par[1]; arg1 is the already-loaded amxt. Same values/order) */
+    void *amxt;
+    Helper00403100(amxt, (amxt = amx, (par = params)[1]), (int *)&params); /* B20R22: comma-sequenced amx/par loads */ /* B21 cell in params slot */
     Helper004031D0((int)params, &len);
     register char *str;
     register int len1;
@@ -605,14 +606,27 @@ int Func0047B970(void *amx, int *params)
        orig lea disps e4/e8; separate volatile time/style + fr41
        let fr41 overlap the dead style slot, cell/len lea obj
        ec/e8, gap word inert). One struct cannot self-overlap. */
+    /* B20R22: plain time/style locals + fr41 shrunk to
+       len/cell only (obj by-value Write temps lea
+       ebp+0xc params slot at +0xe5/+0x105 vs orig lea
+       ebp-0x14/-0x10 ec/f0 style/time slots). Prior axes:
+       plain time/style beside a full-size fr41 with gap
+       words (B20R12/R17, fr41 overlapped the dead style
+       slot) and plain style/time as members of the single
+       frame struct (B20R20/R21, reference aliases keep
+       fr41 live so temps cannot coalesce into member
+       slots and take the dead params slot). With fr41
+       holding only len/cell there are no dead member/gap
+       slots to overlap, and plain time/style declared
+       ahead of fr41 seat at -0x10/-0x14 above cell/len
+       -0x18/-0x1c; dead plain locals coalesce with the
+       by-value Write temps as in orig. Same values. */
+    int time;
+    int style;
     struct Frame41b {
         int len;
         volatile int cell;
-        int style; /* B20R21: plain style/time members of the single frame struct (orig by-value Write temps lea ebp-0x14/-0x10 ec/f0, obj lea ebp+0xc params slot at +0xe5/+0x105); B20R20 struct pinned slots but volatile members block by-value temp coalescing into their own slots, B20R12 plain locals coalesced but overlapped fr41 -- plain members in one struct get both: no self-overlap and temp coalescing into style/time slots */
-        int time;
     } fr41;
-    int &time = fr41.time;
-    int &style = fr41.style;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
     register int *par = params; // Round 5: register par (ebx)
     // Round 7 (b18): flat early-return guard, pool first (orig
@@ -1790,10 +1804,11 @@ notfound41c:
     Helper0046FCB0(amx, params[3], g_sz004B6404_C41, params[4]);
     return 0;
 found41c:
-    if (i < 0 || i >= count) // B20R4: compound signed bounds (obj +3, combined unsigned wrong vs orig test edi/jl cmp edi,count/jge; compound layout vs two ifs)
-        goto notfound41c;
     {
-        char *value = arr[(e->m_10 + 1) * (int)count + i]; // B20R5: plain m_10, volatile count mul (obj +3; orig eax=[count] reload, edx=[e+0x10] inc, imul edx,eax)
+        int cnt41 = count; /* B20R22: single named count copy for bounds+mul, sibling 0x481df0 shape (obj +1 vs orig, prefix/seh-tail shift; prior axes here: compound signed bounds B20R4 and volatile count read separately at bounds and mul B20R5 -- two volatile reloads). One cnt41 load feeds cmp and imul, dropping the second volatile reload byte(s) toward orig size; count itself unchanged between the reads. Same values/order) */
+        if (i < 0 || i >= cnt41)
+            goto notfound41c;
+        char *value = arr[(e->m_10 + 1) * cnt41 + i]; // B20R22: cnt41 mul
         if (value)
             Helper0046FCB0(amx, params[3], value, params[4]);
         else
@@ -1980,8 +1995,8 @@ int Func00482190(void *amx, int *params)
        load land at the push-amx point, after the callee-
        saved pushes, leaving edx free for p1 as in orig.
        Same values and side-effect order. */
-    int *par41 = params; /* B20R21: plain par pointer local (CI +0xc orig 8b51 04 53 mov edx,[ecx+4]/push ebx vs obj 53 56 57 8d push ebx/esi/edi first; prior axes: plain/register p1 temp, inline params[1], db=0 comma placement, volatile amx -- never a named par pointer. A plain par live until the call arg ties ecx=params/edx=[ecx+4] ahead of the callee-saved push shrinkwrap, then dies and coalesces with the params home slot; no register claimant, so ebx/esi/edi pushes stay shrinkwrapped after the load as in orig) */
-    Helper00403100(amx, (db = 0, par41[1]), (int *)&params); /* B20R21: par41[1] arg, db=0 comma kept */
+    int *par41 = *(int * volatile *)&params; /* B20R22: volatile read of the params home slot itself (obj push ebx/esi/edi at +0xc vs orig mov ecx,params/mov edx,[ecx+4]/push ebx; prior axes: plain/register/inline p1, db=0 comma placement, volatile amx read, plain par pointer R21 -- none pinned the params load). A statement-level volatile params load cannot sink below the shrinkwrapped callee-saved pushes, and par41[1] depends on it, so ecx=params/edx=[ecx+4] emit at the declaration point ahead of push ebx as in orig; par41 then dies at the call and coalesces with the params slot. Same values/order) */
+    Helper00403100(amx, (db = 0, par41[1]), (int *)&params); /* B20R22: volatile params source, db=0 comma kept */
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

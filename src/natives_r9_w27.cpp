@@ -257,12 +257,38 @@ int Func00474B40(void *amx, int *params)
            ebp=obj all occupied) ahead of
            mov ebp,[esi+edx*4+0xf46280].  No pool2 local
            remains to fold through. */
-        if ((unsigned short)id >= 2000) {
-            obj = 0;
-        } else {
-            obj = (*(CObjPoolW27 * volatile *)&net->m_14)
-                      ->m_f46280[(unsigned short)id];
-        }
+        /* B20R22: template-shaped At() helper on the
+           object pool (obj 218 vs orig 221, need +3 =
+           folded mov esi,[eax+0x14]).  Every direct
+           access form tried so far -- register/volatile/
+           plain/comma-sequenced pool2 local (R11/R12/
+           R18/R20), register net (R14), register obj
+           (R15), register pool seats (R17), volatile
+           read of the pool pointer itself (R21) -- let
+           VC fold +0x14 into the indexed displacement
+           [eax+edx*4+0xf46294].  Routing the load
+           through a __forceinline At(ushort) member
+           (the shape that flipped GetPlayerTarget-
+           Player/Actor in natives_tmpl) makes the pool
+           pointer a this value that must materialise
+           in its own seat (esi; eax=net, ecx=id,
+           edx=index, ebp=obj occupied) ahead of
+           mov ebp,[esi+edx*4+0xf46280], with the
+           bounds check inside At giving orig
+           cmp cx,2000 / jb and xor ebp,ebp fallthrough.
+           Local derived struct keeps the dose inside
+           this function; layout/semantics unchanged. */
+        struct CObjPoolAtW27 : CObjPoolW27 {
+            __forceinline CObjW27 *At(unsigned short i)
+            {
+                if (i >= 2000) {
+                    return 0;
+                }
+                return m_f46280[i];
+            }
+        };
+        obj = ((CObjPoolAtW27 *)net->m_14)
+                  ->At((unsigned short)id);
         CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {
             int highest = pool->m_30d50;

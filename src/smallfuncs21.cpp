@@ -1544,9 +1544,24 @@ void CUnk00465320::Wrap()
         // B19R11: q = &m_v[0][0] threaded alongside w
         // (see helper above).
         // B19R12: a/c cursors threaded too (see helper).
+        /* B20R22: named self=this declared first and
+           used for both b init and the Clear call, so
+           this stays live across the outer loop (obj
+           91 vs orig 92; orig mov eax,ecx then lea
+           esi,[eax+0xf46280], push ebx/ebp/esi/edi).
+           Every prior axis threaded counters/cursors
+           or changed store/volatile shape while this
+           died at b=m_b, so no eax copy was emitted;
+           a named-base form was only tried pre-helper
+           at 73 bytes (B17r9), never atop the 91-byte
+           threaded coloring.  Self as first claimant
+           should force the eax copy (+2, pad -1 = 92)
+           and seat zero/i/b/j on ebx/ebp/esi/edi.
+           Same object, same stores/counts. */
+        register CUnk00465320 *self = this;
         register int zero = 0;
         register int i = 2000;
-        register int *b = m_b;
+        register int *b = self->m_b;
         // B21: w cursor dropped, p derived from b
         // in the helper (see Clear00465320 above);
         // B20R2 register w was inert at obj 91.
@@ -1558,7 +1573,7 @@ void CUnk00465320::Wrap()
         // (register a/c hints B20R4/B20R5 inert in
         // the q form; see Clear00465320 above).
         do {
-            i = Clear00465320(zero, i, b, 1000);
+            i = self->Clear00465320(zero, i, b, 1000);
             b++;
         } while (i);
     }

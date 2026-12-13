@@ -140,81 +140,47 @@ int Func00471DD0(void *amx, int *params)
    the seat load out-of-line, orig block order, while
    the outer bound/player guards and their merged -1
    are unchanged. */
-static __forceinline int Seat00471E30(CPlayerW10 *player)
-{
-    if (player->m_2f95 == 2 || player->m_2f95 == 3)
-        return player->m_3021;
-    return -1;
-}
+/* B20R22: template-shaped pool access for the WHOLE
+   native (pack(1) At() inline helper + ushort id, the
+   shape that flipped GetPlayerTargetPlayer/Actor).
+   Prior axes reshaped only the body/tail (nested,
+   else, !=&&, switch, goto, ternary, flat guard,
+   sequential/else-if, single-exit, B20R21 forceinline
+   state/seat tail with outer nested guards kept) and
+   VC always laid seat fallthrough, merged -1 last
+   (jae/je +8, state-3 jne vs orig je).  Here the
+   bound+slot load move into At() and the body is one
+   flat p && (state==2||state==3) test, so the inliner
+   tree differs at the guard, not just the tail: At's
+   null return merges with the state-fail path into
+   the -1 block placed right after cmp cl,2/je seat
+   (+9)/cmp cl,3/je seat (+4), seat load out-of-line
+   after or eax,-1/ret -- orig block order. */
+#pragma pack(push, 1)
+struct P00471E30 {
+    char z[0x2f95];
+    unsigned char state;
+    char y[0x3021 - 0x2f96];
+    unsigned char seat;
+};
+struct PP00471E30 {
+    char a[0x25d84];
+    P00471E30 *pl[1000];
+    P00471E30 *At(unsigned short i)
+    {
+        if (i >= 1000) return 0;
+        return pl[i];
+    }
+};
+#pragma pack(pop)
 
 int Func00471E30(void *amx, int *params)
 {
-    /* B20R15: fully flat negated guard with the
-       player load as an assignment inside the
-       condition. Prior axes kept an outer nested
-       bound block (nested-positive/else/switch/
-       goto/ternary/flat player+state), so the
-       merged -1 sat after the seat fallthrough
-       (jae disp 0x2f vs orig 0x27, player je 0x18
-       vs 0x10, state-3 jne vs orig je). Here every
-       failure jumps forward to the single -1 block
-       immediately after the tests and the seat
-       load is the out-of-line fallthrough after it:
-       jae fail / test player,je fail / cmp cl,2,
-       je seat / cmp cl,3,je seat / or eax,-1 / ret
-       / movzx seat / ret, orig block order. */
-    /* B20R16: sequential state-equality returns inside
-       nested-positive bound/player guards. Prior axes used
-       a combined state test (|| / !=2 && !=3, else arm,
-       switch, goto, ternary, flat negated guard), which VC
-       lays out seat-first with state-3 jne and the merged
-       -1 last (jae/je disps +8, state je 0x05 vs orig
-       0x09). Two separate ifs returning the same seat
-       expression tail-merge into one out-of-line seat
-       block: cmp cl,2 / je seat (+9 over cmp+je+or+ret) /
-       cmp cl,3 / je seat (+4) / or eax,-1 / ret / movzx
-       seat / ret, with bound jae and player je targeting
-       that fallthrough -1 -- orig block order. */
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000) {
-        CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
-        if (player) {
-            /* B20R17: else-if chain with explicit else
-               return -1. Prior axes: combined ||/&& test,
-               else arm on the combined test, switch, goto,
-               ternary, flat negated guard, and sequential
-               independent ifs (B20R16, still seat fallthrough
-               with -1 last: jae/je disps +8, state je 0x05
-               vs orig 0x09, state-3 jne vs je). An else-if
-               ladder makes the final else the natural
-               fallthrough after both cmps and both seat
-               returns tail-merge into one out-of-line block:
-               cmp cl,2/je seat(+9)/cmp cl,3/je seat(+4)/
-               or eax,-1/ret/movzx seat/ret, orig order. */
-            /* B20R18: single-exit result local initialized
-               to -1, seat assigned conditionally, one return.
-               Prior axes all kept multiple return statements
-               (combined ||/&&, else arm, switch, goto, ternary,
-               flat negated guard, sequential ifs, else-if ladder
-               B20R17) and VC laid the seat load as fallthrough
-               with the merged -1 last (jae/je disps +8, state-3
-               jne vs orig je). With no seat return to place, the
-               -1 value is materialised before the state cmps and
-               both equality tests jump forward over the return
-               to the single seat assignment, matching orig
-               cmp cl,2/je +9/cmp cl,3/je +4/or eax,-1/ret/
-               movzx seat/ret block order. */
-            /* B20R20: explicit goto seat label placed
-               after the inner return -1.  Prior return-
-               based forms (sequential ifs, else-if,
-               combined tests) let VC reorder the merged
-               seat block as fallthrough with -1 last
-               (+8 disps, state-3 jne).  A named label
-               anchors block order: cmp cl,2/je seat(+9)/
-               cmp cl,3/je seat(+4)/or eax,-1/ret/seat:
-               movzx/ret, outer -1 merging into inner. */
-            return Seat00471E30(player);
-        }
+    PP00471E30 *pp = (PP00471E30 *)g_004FC438->m_8;
+    P00471E30 *p = pp->At(id);
+    if (p && (p->state == 2 || p->state == 3)) {
+        return p->seat;
     }
     return -1;
 }

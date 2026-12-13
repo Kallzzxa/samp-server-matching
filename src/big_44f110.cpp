@@ -916,10 +916,31 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            held in edi as orig.  Same value; if the
            lea materialises, size grows and the plain
            split form returns. */
+        /* B20R22: overlay-struct member access for the
+           queue count.  Every prior dose varied the
+           local (plain/const/volatile/register/signed/
+           long, split assignment, union-alias read),
+           its forest position, or sequencing (comma,
+           helper argument, pointer-index, B20R21
+           pointer-temp deref), and the [esi+0x108] load
+           always sank to its push (sole cluster +0x380
+           orig mov edi,[esi+0x108] amid staging stores,
+           obj mov [esp+0x78],ecx first).  Reading the
+           field through a distinct overlay struct type
+           (pad to 0x108, same field type/offset) is a
+           member-access IL tree never tried here: the
+           load's pointee type differs from every prior
+           form while addressing folds to [esi+0x108],
+           which may schedule it amid the staging stores
+           held in edi as orig.  Same value/multiset,
+           size should stay 2341. */
+        struct QueueOverlay {
+            char _pad[0x108];
+            unsigned int messagesInInternalOutputQueue;
+        };
         register long messagesInQueue;
-        unsigned int *queuePtr =
-            &s->messagesInInternalOutputQueue;
-        messagesInQueue = (long)*queuePtr;
+        messagesInQueue = (long)((QueueOverlay *)s)->
+            messagesInInternalOutputQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

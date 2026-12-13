@@ -582,7 +582,8 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
            should claim edi for idx (+1 push edi to
            64), seating bit=ebx, prices unsaved edx,
            symbol ecx.  Value computed is identical. */
-        idx = *(volatile unsigned short *)&pr[symbol >> 8]; /* B20R21: volatile prob read (register/type/decl-order shuffles on idx/bit/term/add/price all inert at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/bit=ecx/prob-idx=ebx; orig movzx edi,word [esi+edi*2] / shr edi,4, push ebx+edi, symbol=ecx/prices=edx unsaved/bit=ebx). A volatile load cannot coalesce into the ebx bit-term sequence, so its result claims the edi prob/idx live range orig shows, seating bit=ebx, prices unsaved in edx and symbol in ecx, +1 push edi to 64. Same prob value, read once. */
+        unsigned int symIdx = symbol >> 8; /* B20R22: named symIdx live range for the prob subscript (register/type/decl-order/volatile-read shuffles on idx/bit/term/add/price/pr all inert at obj 63 vs orig 64, only push ebx; symbol>>8 was always inline in the subscript). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 -- one edi range from index through prob to idx. Naming that pre-load index gives the allocator the edi claimant orig shows, expected +1 push edi to 64, bit=ebx, prices unsaved edx, symbol ecx. Same index value. */
+        idx = *(volatile unsigned short *)&pr[symIdx]; /* B20R21: volatile prob read (register/type/decl-order shuffles on idx/bit/term/add/price all inert at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/bit=ecx/prob-idx=ebx; orig movzx edi,word [esi+edi*2] / shr edi,4, push ebx+edi, symbol=ecx/prices=edx unsaved/bit=ebx). A volatile load cannot coalesce into the ebx bit-term sequence, so its result claims the edi prob/idx live range orig shows, seating bit=ebx, prices unsaved in edx and symbol in ecx, +1 push edi to 64. Same prob value, read once. */
         idx >>= 4;
         // B21R1: two-step register idx (obj 63 vs orig
         // 64, symbol=edx/prices=edi/bit=ecx/prob-idx=
@@ -958,7 +959,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        claimant, materialising mov edx,[esp+0xc] ahead of
        the callee-save pushes as orig; plain hint and all
        later uses unchanged, same size. */
-    unsigned int *prices = &pricesRef;
+    unsigned int *prices = (unsigned int *)*(volatile unsigned int *)&pricesRef; /* B20R22: volatile read of the pricesRef pointer slot itself (plain prices alias bound first B20R18, volatile probs[0] read B20R12/B20R14, pr bound in p0 expr B20R21 all left pushes ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc] before the pushes; volatility was never applied to the first-parameter slot load orig emits). The volatile slot read must materialise at this first statement, sequencing mov edx,[esp+0xc] ahead of callee-save grouping; prices value and all uses unchanged. */
     unsigned short p0; /* B20R16: plain p0, register hint dropped
        (obj pushes ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc]
        probs load before the pushes; register p0 present through
@@ -1605,7 +1606,8 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
             // push/pop ecx spill pair, -3 toward
             // 209.  Signature/mangling unchanged.
             register unsigned int oldNext = next;
-            register unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
+            register char *nnOpt = (char *)e + oldNext * 0x30; /* B20R22: named nnOpt tail base for the nn/nnBack loads and both tail stores (curOpt/nextOpt bases exist for cur/next slots, plain e/m4/tail drops and register shuffles inert at obj 208 vs orig 209; the tail slot was always recomputed as indexed EU(e,oldNext*0x30+disp) four times). A held tail base mirroring curOpt/edi and nextOpt/eax gives the loop tail the extra base live range/lea orig carries, expected +1 toward 209. Same addresses. */
+            register unsigned int nn = *(unsigned int *)(nnOpt + 0x54c);
             // B20R10F: register nnBack (register curOpt
             // B20R10 inert, obj 208 vs orig 209; orig
             // edi=oldNext / edx=nn load / ebx=nextBack
@@ -1617,9 +1619,9 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
             // toward 209.  nnBack scope is this tail
             // block only.
             register unsigned int nnBack =
-                EU(e, oldNext * 0x30 + 0x550);
-            EU(e, oldNext * 0x30 + 0x54c) = index;
-            EU(e, oldNext * 0x30 + 0x550) = nextBack;
+                *(unsigned int *)(nnOpt + 0x550);
+            *(unsigned int *)(nnOpt + 0x54c) = index;
+            *(unsigned int *)(nnOpt + 0x550) = nextBack;
             // B20R5: next/nextBack assigned before index
             // (orig edi=oldNext held, esi=edi last before
             // jnz; index-first may free oldNext early).
@@ -2862,7 +2864,8 @@ void CUnk0048F600::Method()
                    two inline member reads; dropping
                    the claimant may seat count in ebx
                    and shrink frame 0x11c->0x118 (-6). */
-                if (m_d5 >= 1000) {
+                unsigned short id = m_d5; /* B20R22: ushort id local restored in the current layout (id dropped B20R17 when obj was 274 with count spill/frame growth; since then plain player B20R18, plain flag B20R16 and register count at load point B20R21 brought obj to 270 vs orig 268, and id was never present with that seating). Orig loads m_d5 once: mov cx,[ebp+0xd5] / cmp cx,1000 / movzx ecx,cx feeding the flag SIB; two inline member reads can reload, a single ushort id CSEs to the orig one-load shape, expected -2 toward 268. Same value at both uses. */
+                if (id >= 1000) {
                     continue;
                 }
                 // B18R12: flag through id-offset base
@@ -2897,7 +2900,7 @@ void CUnk0048F600::Method()
                    form B19R8, register flag B19R9 onward
                    in every later shape). */
                 unsigned char flag =
-                    EB((char *)player + m_d5, 0x28dd);
+                    EB((char *)player + id, 0x28dd);
                 if (!flag) {
                     continue;
                 }

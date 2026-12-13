@@ -1119,19 +1119,24 @@ void CUnk0045D840::Wrap()
     head = q.m_4;
     for (;;) {
         tail = q.m_8; // B20R10F: hoisted plain tail, see decl
-        // B20R6: size as <=-first ternary initialiser
-        // (obj 249 vs orig 251, no ebx: edi=head/pp,
-        // ebp=cap then i, size arms inverted -- cmp
-        // edi,eax / jbe else / sub eax,edi / add
-        // eax,ebp vs orig cmp ebx,ecx / ja cap-arm /
-        // mov eax,ecx / sub eax,ebx / jmp test, tail
-        // in ecx, head in ebx).  The ternary seats
-        // the <= arm first with eax=tail as the
-        // accumulator, matching orig arm order; the
-        // if/else assignment form let VC7.1 invert
-        // the branch and merge head/pp into edi.
-        register unsigned int size =
-            head <= tail ? tail - head : cap - head + tail;
+        /* B20R22: hybrid Size() call, fused pop kept
+           (obj 249 vs orig 251, need push/pop ebx +2).
+           q.Size() was only tried in the full upstream
+           form B19R9/R10, which also dropped head/cap/
+           tail and used Pop() and lost bytes (246/244);
+           every fused-form dose since kept the manual
+           ternary/if-else size expression over the
+           head/tail/cap locals.  Calling the forceinline
+           Size() here -- its if/else arm order is the
+           orig cmp/ja/sub shape -- while keeping the
+           fused head/cap pop arms and all entry
+           claimants is the untried hybrid: the field
+           reads q.m_4/q.m_8/q.m_c (equal to head/tail/
+           cap at the loop top by construction/reload)
+           change the loop-top scheduling so head/pp
+           succession should seat ebx.  Semantics
+           identical. */
+        register unsigned int size = q.Size();
         if (!size) {
             break;
         }
@@ -2356,9 +2361,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // the extra byte).
     unsigned char h = (unsigned char)ctx.m_8;
     h = (unsigned char)(h ^ (h << 4));
-    if (h != hdr) {
-        return 0;
-    }
     /* B20R16: copy arms go through the register d
        alias instead of the dst parameter (prior axes
        were claimant order/hints, pad/hdr types,
@@ -2387,14 +2389,31 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        axis never tried here; prior axes were claimant
        order/hints, pad/hdr types, volatile hdr, comma
        store and alias lifetime.  Same value read. */
-    if (src == d) {
-        Helper004A0850(d, src + pad + 2, *(volatile int *)o);
+    /* B20R22: nested-positive h check (obj 251 vs
+       orig 254, need +3).  Every prior axis varied
+       claimant/register/volatile/pad/hdr/o/d forms
+       and the comma store, but the tail always kept
+       the early-return fail guard if (h != hdr)
+       return 0; ahead of flat copy arms.  Nesting
+       both copy arms under if (h == hdr) with the
+       fail return after them changes the tail block
+       layout/jump threading VC7.1 must emit (success
+       arms inside the positive block, fail tail
+       reached by fall-through past them), which
+       should materialise the missing bytes and let
+       d/o keep their ebx/ebp homes through the arms
+       as orig.  Semantics identical: same compare,
+       same arms, same return values. */
+    if (h == hdr) {
+        if (src == d) {
+            Helper004A0850(d, src + pad + 2, *(volatile int *)o);
+            return (unsigned char)1;
+        }
+        memcpy(d, src + pad + 2, *(volatile int *)o);
         return (unsigned char)1;
     }
-    memcpy(d, src + pad + 2, *(volatile int *)o);
-    return (unsigned char)1;
+    return 0;
 }
-
 // ---- 0x004645d0 (pool slot allocation) ----
 struct CVec004645D0 {
     int m_0;

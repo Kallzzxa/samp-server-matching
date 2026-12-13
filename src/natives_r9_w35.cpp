@@ -168,214 +168,30 @@ int Func004763B0(void *amx, int *params)
 {
     CPoolW35 *pool = g_004FC438->m_1c;
     if (pool) {
+        /* B20R22: colour-word locals + inline id re-read
+           for the element index (R21 direct elem local
+           overshot to obj 67 vs orig 77: deleting the
+           setter lea/reload also deleted orig's live
+           ranges -- params in esi with push/pop, colour
+           words in dx/si, re-movzx eax,ax for the element
+           index; every prior setter form kept those but
+           paid lea+reload, landing 78-82).  Extracting
+           c1/c2 as ushort locals inside the guard, before
+           the elem load, restores dx/si and keeps params
+           live in esi, and indexing m_2000 by a fresh
+           (unsigned short)params[1] cast restores the
+           second movzx eax,ax -- together the missing
+           ~+10 -- while the single elem load still avoids
+           the setter's lea/second reload.  Colour locals
+           with direct elem stores were never tried. */
         unsigned short id = (unsigned short)params[1];
         if (id < 0x800 && pool->m_pp[id]) {
-            pool->Method00466EB0(id, (unsigned char)params[2]);
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// 0x004763f0 TextDrawSetPreviewModel
-int Func004763F0(void *amx, int *params)
-{
-    CPoolW35M *pool = (CPoolW35M *)g_004FC438->m_1c;
-    if (!pool) {
-        return 0;
-    }
-    // B20R10F: positive-if layout (w34 proven); obj was
-    // same size but fail block sat mid-function (je/jae
-    // to +0x25, jne over xor/ret), orig je/jae to fail
-    // at end after success fallthrough.
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        pool->SetPreviewModel((unsigned short)params[1],
-                              (unsigned short)params[2]);
-        return 1;
-    }
-    return 0;
-}
-
-// 0x00476430 TextDrawSetPreviewRot
-int Func00476430(void *amx, int *params)
-{
-    // B20R10F: volatile locals declared at top but
-    // assigned after the pool load (w39 Rot placement);
-    // initialized-before-pool scheduled the frame copies
-    // ahead of the a1 g load (+0x3 8b vs a1, obj +13).
-    // Orig: sub 0xc, a1, pool->ecx, test ecx, copies
-    // x/y/z/zoom to frame (x reusing params arg slot),
-    // then je to fail at end.
-    /* B20R17: struct-wrapped int locals replace the
-       volatile int locals (prior: float locals +14, plain
-       int locals aliased away -27, volatile locals at top
-       / initialized before pool / comma condition /
-       volatile g read / B20R16 dropping the p alias -- all
-       obj 134 vs orig 125 with prefix +0x3 8b vs orig a1,
-       i.e. the volatile frame copies still hoist ahead of
-       the g load and drag params into a register).  Struct
-       members force the four frame slots to materialise
-       (as struct tov/idv do elsewhere) without volatile
-       side-effect scheduling, so the copies should sink
-       back between test ecx,ecx and its je after the a1
-       g load, x reusing the params arg slot, sub 0xc --
-       targeting both the prefix byte and the +9. */
-    /* B20R18: asymmetric volatile frame copies -- x plain
-       struct, y/z/zoom volatile struct members (obj 97 vs
-       orig 125 after B20R17 all-plain struct locals aliased
-       away like plain int locals -27; all-volatile locals
-       overshot to 134, float locals +14).  Orig frame is
-       sub 0xc with x reusing the params arg slot and only
-       y/z/zoom owning frame slots, copies between test
-       ecx,ecx and its je; making exactly those three
-       volatile materialises three slot copies + reloads
-       (+28 target) while plain x keeps aliasing params[2]
-       into the params slot, matching the 0xc frame.  Prior
-       axes always gave all four locals the same type. */
-    /* B20R20: plain int locals declared after the pool
-       load, passed by const-ref to the inline setter
-       (obj 134 vs orig 125, prefix +0x3 8b vs a1: every
-       volatile form hoists the frame copies ahead of the
-       g load; plain/struct int locals by value aliased
-       away, obj ~97).  Address-taken ref args force the
-       four locals to materialise as frame slots (sub
-       0xc, x reusing the params arg slot) with int-wise
-       copies sequenced after the a1 pool load and before
-       the pool je, as in orig; no volatile anywhere. */
-    /* B20R21: single aggregate frame local, members
-       bound to the setter's const-ref args (obj 97 vs
-       orig 125: plain/struct-wrapped int locals and
-       plain const-ref locals all aliased straight to
-       params, while every volatile form overshot to
-       134 and hoisted copies ahead of the a1 g load).
-       One address-taken aggregate cannot alias member
-       by member: VC7.1 must materialise the 0xc frame
-       (x reusing the params arg slot) with int-wise
-       copies sequenced after the pool load, then
-       reload each member for the setter stores --
-       the missing +28 -- with no volatile scheduling
-       side effects.  Aggregate-by-member-ref was
-       never tried; prior struct locals were separate
-       wrappers passed by value. */
-    struct RotFrameW35 {
-        int x;
-        int y;
-        int z;
-        int zoom;
-    };
-    CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    RotFrameW35 f;
-    f.x = params[2];
-    f.y = params[3];
-    f.z = params[4];
-    f.zoom = params[5];
-    if (pool) {
-        if (pool->GetSlotState((unsigned short)params[1])) {
-            pool->SetPreviewRot((unsigned short)params[1], f.x,
-                                f.y, f.z, f.zoom);
-            return 1;
-        }
-    }
-    return 0;
-}
-
-// 0x004764b0 TextDrawSetPreviewVehCol
-int Func004764B0(void *amx, int *params)
-{
-    CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    /* B20R18: early-return pool guard, mirroring the
-       matched Model twin 0x004763f0 in this file (obj
-       78 vs orig 77, prefix +0x5 obj 56 push esi vs
-       orig 8b mov ecx,pool; B20R17 moving register p
-       inside the nested if(pool) branch was inert --
-       the nested shape has a single shared return-0
-       tail, so VC7.1 hoists the esi push to entry and
-       the fail path pays the pop, +1).  Model's shape
-       (if(!pool) return 0; positive guard; return 1;
-       return 0;) is the proven shrink-wrap form in
-       this TU: the pool load/test/je come first, push
-       esi seats after the je on the success path only,
-       and the two return-0 tails merge at the end.
-       Nested-positive was kept since B20R10F and never
-       replaced by the twin's early-return shape here;
-       id width, manual guard and setter conversion
-       are unchanged.  Semantics identical. */
-    /* B20R21: nested-positive guard restored with a
-       direct element local below (obj 82 vs orig 77,
-       prefix +0xa orig 56 push esi vs obj 75 jne:
-       early-return + dropped p pushed the branch
-       ahead of any esi claim and inflated the body).
-       Template-shaped At() access -- guard, then one
-       named element pointer -- was never tried here;
-       every prior form stored through the inline
-       setter, which lea's the m_2000 slot and reloads
-       the element per colour store.  One elem load
-       deletes the lea + second reload (-5 target)
-       and the live elem/params pair claims esi
-       shrink-wrapped after the pool test, as orig. */
-    if (pool) {
-        /* B20R17: register p declared inside the pool
-           branch (obj 78 vs orig 77, prefix +0x5 obj 56
-           push esi vs orig 8b mov ecx,pool; prior axes
-           id width/register, guard shape and setter
-           conversion all kept p declared first, so esi
-           is claimed before the pool load/test/je and
-           the fail tail must pop it).  Orig loads/tests
-           pool and je's to fail before push esi; moving
-           p's declaration inside the branch shrink-wraps
-           the esi push/pop onto the success path only,
-           deleting the fail-path pop (-1) and seating
-           push esi after the je as in orig. */ 
-        /* B20R20: p alias dropped entirely (obj 78 vs
-           orig 77, prefix +0x5 56 push esi vs 8b mov
-           ecx,pool; every prior form kept p=params, so
-           esi is claimed at entry and the fail tail pays
-           the pop, +1).  With params read directly and a
-           plain ushort id, the pool load/test/je come
-           first and push esi shrink-wraps onto the
-           success path where the colour words need it;
-           implicit ushort conversion of the colour args
-           kept from B20R14. */
-        // B20R11F: manual id/m_pp guard split (orig params
-        // esi, slot index edx; GetSlotState inline seated
-        // params edx / index esi, 4 byte diffs same size)
-        // B20R12: register id (manual guard B20R11F obj +2,
-        // only the pool-je displacement differs at +0xc, so
-        // the extra 2 bytes sit in the body).  A plain local
-        // seats id in ax (accumulator cmp ax,0x800) and then
-        // needs movzx edx,ax to index m_pp/m_2000; a register
-        // hint should seat it in dx via movzx edx,word[p+4]
-        // so edx indexes directly -- cmp dx,0x800 costs +1
-        // over cmp ax but the movzx edx,ax (3) dies, net -2.
-        /* B20R15: plain (non-register) id combined with
-         * the B20R14 implicit argument conversion
-         * (register id + implicit still obj +2, je
-         * displacement at +0xc 0x3e vs orig 0x3c, so the
-         * body is 2B long).  Register id seats in dx,
-         * which the c1 dword load then needs, forcing
-         * id into a callee-saved register with a
-         * push/pop pair (+2) that cancels the implicit
-         * conversion saving; plain id seats in ax
-         * (cmp ax,0x800 is 1B shorter than cmp dx),
-         * indexes via movzx edx,ax, and leaves dx/si
-         * free for the colour words -- plain id was
-         * only ever paired with explicit casts, never
-         * with implicit conversion. */
-        /* B20R16: int-width id with signed range guard
-         * (plain/register ushort id + explicit/implicit
-         * setter conversion all obj +2, je disp at +0xc
-         * 0x3e vs orig 0x3c). A ushort id materialises
-         * movzx eax,word[p+4] then needs movzx edx,ax to
-         * index m_pp/m_2000; an int id loads mov eax,[p+4]
-         * and indexes eax directly, deleting the second
-         * movzx (-2 net after the wider cmp), while the
-         * signed >=0 half keeps semantics identical and
-         * dx/si stay free for the colour words. */
-        unsigned short id = (unsigned short)params[1];
-        if (id < 0x800 && pool->m_pp[id]) {
-            CElemW35 *elem = pool->m_2000[id];
-            elem->m_3b = (unsigned short)params[2];
-            elem->m_3d = (unsigned short)params[3];
+            unsigned short c1 = (unsigned short)params[2];
+            unsigned short c2 = (unsigned short)params[3];
+            CElemW35 *elem =
+                pool->m_2000[(unsigned short)params[1]];
+            elem->m_3b = c1;
+            elem->m_3d = c2;
             return 1;
         }
     }

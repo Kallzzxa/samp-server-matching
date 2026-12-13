@@ -540,13 +540,14 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 *isOfflineMessage = true;
                 return true;
             }
+            unsigned int ackedHistogramCounter; /* B20R22: ackedHistogramCounter hoisted out of the seq loop to per-range scope, assigned per iteration (obj 2582 vs orig 2613, -31, after B20R21 restored channel decl order but kept B21 i/acked use-site scoping -- isolating channel proved the -32 cascade came from the scoping half, not channel). Prior axes: top-level decl (pre-B21, ~2610) and per-iteration scoped decl (B21/R21, 2582); per-range scope is the untried middle placement, restoring a slot claim at ack-loop entry without a top-scalar claim. Same values/order) */
             for (unsigned short seq = ackRanges.At(i)->m_0;
                  seq >= ackRanges.At(i)->m_0 &&
                  seq <= ackRanges.At(i)->m_2;
                  seq++) {
                 hasAcks = true;
                 m_414++;
-                unsigned int ackedHistogramCounter =
+                ackedHistogramCounter =
                     RemoveFromResendList(seq, time);
                 if (time >= m_448 &&
                     ackedHistogramCounter != (unsigned int)-1 &&

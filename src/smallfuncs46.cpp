@@ -1314,10 +1314,21 @@ void Func0049CEA0(CPacket46 *packet)
             }
         }
         if (small.reason != 0) {
-            CAddr46 closeAddr = addr2;
+            /* B20R22: closeAddr copy eliminated, addr2
+               passed directly (obj 1666 vs orig 1646, +20
+               overshoot).  Every other CloseConnection
+               site in this function already passes addr2
+               from its orig slot (B20R11); this arm alone
+               materialises a 6-byte named copy first,
+               adding copy traffic (dword+word load/store
+               to a second slot) orig does not need.
+               Removing the copy shrinks toward orig
+               without touching the volatile/layout/EH
+               axes tried B20R16-R20.  Semantics
+               identical (same address value). */
             Helper00491FA0_46("Invalid client connecting from %s",
                               Helper004B2258_46(small.addr.m_0));
-            g_0051C18C_46->CloseConnection46(closeAddr);
+            g_0051C18C_46->CloseConnection46(addr2);
             goto done;
         }
         {
@@ -2046,7 +2057,20 @@ int Func0049E480(unsigned int ip,
        use after htons as in orig. The later
        ipCopy = ip assignment is removed below.
        Semantics identical; mangling unchanged. */
-    ipCopy = ip;
+    /* B20R22: volatile ip read (obj first diff +0x6 orig
+       push edi/mov edi,len vs obj mov esi,len, edi never
+       claimed).  Volatile was tried on the len read
+       (B20R14-R17) and const on lenCopy (B20R20), never on
+       ipCopy: a plain ipCopy=ip is rematerialisable from
+       the ip parameter slot, so the allocator gives esi
+       to lenCopy and reloads ip at each use instead of
+       homing it.  A volatile read makes ipCopy
+       non-rematerialisable, forcing a true callee-saved
+       home (esi, as orig loads ip to esi after htons);
+       lenCopy then cannot share esi and should rotate
+       to edi, restoring push ebx,ebp,esi,edi / mov
+       edi,len.  Semantics/mangling unchanged. */
+    ipCopy = *(volatile unsigned int *)&ip;
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig

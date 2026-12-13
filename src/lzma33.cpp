@@ -422,7 +422,17 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        dropping the +5 rotation.  Loop son[cyclicPos] reload
        below unchanged, semantics identical. */
     register unsigned int *sonBase = son;
-    sonBase[cyclicBufferPos] = mp;
+    /* B20R22: named register entry index temp (obj 232 vs orig 227,
+       prefix +0x2 orig 54 obj 44 = first load edx vs eax; mp copy/
+       reference/decl-order/signedness/pointer-arithmetic/sonBase
+       axes B20R10F-B20R21 all seat the matchPos load in eax). The
+       cyclicBufferPos index was never given a claimant: orig
+       eax=cyclicBufferPos for [ecx+eax*4]=edx, edx=matchPos,
+       ecx=son, ebx=len. A register index temp claims eax for the
+       index, forcing mp to edx and len to ebx, dropping the +5
+       rotation. Same slot/value. */
+    register unsigned int cycPosEntry = cyclicBufferPos;
+    sonBase[cycPosEntry] = mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -857,8 +867,18 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                Byte1-first births hash2 in eax as orig xor eax,edi,
                freeing edi for crc->mask->pos and ecx for hash;
                decl-at-use B20R12 / register/volatile axes differ). */
-            unsigned int hash2Value = data[1];
-            unsigned int hashValue = (unsigned int)data[2] << 8;
+            /* B20R22: hashValue declared before hash2Value, assignments
+               kept in orig byte-load order (obj 165 vs orig 163, +2
+               mov ecx,edx copy, crc=ebx/hash=edi). Declaration order
+               of this pair was never swapped: decl-at-use/byte1-first/
+               register/volatile axes all declared hash2 first, so it
+               outranked hashValue/hash for seats. HashValue as the
+               earlier claimant should take edx, hash2 eax, leaving
+               crc edi and hash the freed ecx, dropping the copy. */
+            unsigned int hashValue;
+            unsigned int hash2Value;
+            hash2Value = data[1];
+            hashValue = (unsigned int)data[2] << 8;
             /* B20R17: register pos born before the hash
                load -- pos was always declared after the
                mask (claiming edi only across the oldPos
@@ -1352,8 +1372,16 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             hash3Copy &= 0xffff;
             hash[hashValue + 0x10400] = pos;
             hash[hash3Copy + 0x400] = pos;
-            hash2Value &= 0x3ff;
-            hash[hash2Value] = pos;
+            /* B20R22: explicit register hash2Copy born at its store
+               (obj 210 vs orig 213, -3). Hash2 copies were only tried
+               at the xor chain pre-Step (B19R9/R12, B20R2) and hash2
+               has been masked in place since; a copy born under full
+               store-block pressure (hash/pos/oldPos live) cannot
+               coalesce into eax, materialising mov edi,eax + long
+               and edi,0x3ff, +3. Same masked slot/value. */
+            register unsigned int hash2Copy = hash2Value;
+            hash2Copy &= 0x3ff;
+            hash[hash2Copy] = pos;
             // B18R11: helper pos argument reloaded from
             // the field (orig ebx=pos for the hash
             // stores, then ecx=m_4 reloaded and pushed;
@@ -1418,7 +1446,18 @@ struct CUnk0048B930 {
     // source point, struct-local, mangling AAU same).
     unsigned int *volatile m_24;
     unsigned int *m_28;
-    unsigned int m_2c;
+    /* B20R22: volatile hashMask member (obj 163 vs orig 171, -8 =
+       hash2/hash3 copy movs coalesced + short and + head jmp rel8;
+       masked/unmasked calcs, copies, byte1-first, crc/byte2/crc3
+       temps, Step helper, register hash/hashValue and store-block
+       copies all inert). The plain m_2c load can sink from its
+       assignment point to the &= below, freeing ebp during the xor
+       chain so hash2/hash3 are born in edi/edx with no copies.
+       Volatile pins mask=ebp live across the chain as orig
+       (ebp=mask->oldPos), restoring both copy movs + long ands;
+       body crosses 127 so head jmp expands rel32, +8. Struct-local,
+       m_2c read once, mangling AAU unchanged. */
+    volatile unsigned int m_2c;
     unsigned int m_30;
     char _pad3[0x60 - 0x34];
     unsigned int m_60[256];

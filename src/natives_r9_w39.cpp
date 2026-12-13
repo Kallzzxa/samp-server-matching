@@ -190,7 +190,20 @@ int Func00476F10(void *amx, int *params)
        params loads second into edx, and both pool
        accesses go through net->m_8 off the ecx base
        instead of reloading g. Same loads/semantics. */
-    register CNetW39 *net = g_004FC438;
+    /* B20R22: volatile read of g itself. R21 named
+       register net first yet CI still shows obj 15
+       (mov edx,[g]) vs orig 0d (mov ecx,[g]), +1:
+       the plain load is freely rescheduled after the
+       params claimant p, so declaration order alone
+       is inert. A volatile-qualified deref pins the
+       g load at this statement, before p/id are
+       claimed, modelling orig's first-claimant ecx
+       seating (params then edx) and plausibly
+       dropping the extra reg-move byte. Prior
+       volatile axis was only the a-d frame locals,
+       never the g load. One read, same semantics. */
+    register CNetW39 *net =
+        *(CNetW39 * volatile *)&g_004FC438;
     if (net) {
         /* B20R17: pool declared/loaded BEFORE id --
            prior axes (flat guard, volatile a-d top,

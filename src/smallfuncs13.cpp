@@ -1681,9 +1681,19 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        first parameter is the addressing base operand of
        base[off], so j=eax should seat as SIB base with
        d=esi/ecx index, as orig, same size/homes. */
+    /* B20R22: Put body as integral subscript off[base] (helper
+       extraction B20R20 with base[off] inert at 93, SIB
+       [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; direct
+       integral subscript B20R17 also inert, but that subscripted
+       a cast pointer with local operands). Inside the helper the
+       operands are parameters: the subscript VALUE is base=j=eax
+       and the subscripted operand is the integer off=d=esi/ecx.
+       VC7.1 seats the subscript value as SIB base (matched load
+       s[i] is [edx+ebx]), so this parameter-form node should flip
+       both stores to [eax+esi]/[eax+ecx] at identical size. */
     struct CStore00496C30 {
         static __forceinline void Put(char *base, int off, char c)
-        { base[off] = c; }
+        { off[base] = c; }
     };
     /* B20R16: register hint on j (every addressing-node
        form inert at same size 93: subscript both orders,
@@ -2442,7 +2452,15 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        pushes, held in eax across na/ia pushes): birthing o there
        should seat it in eax for its single push, freeing esi
        for ia and edx for nc. Twin B commas in ia instead. */
-    Helper0049B720(aa, bb, o, ia, (o = out, na), ic, nc); // B20R15
+    /* B20R22: (void)this read in the na comma at the call (obj
+       115 vs orig 119 after ic pre-zero B20R20; twin B carries a
+       self alias B20R17, this twin never had a this claimant).
+       Reading this only at the call makes entry ecx live across
+       both trim loops, which clobber ecx, so the allocator must
+       preserve it in a callee home (+push/pop and the preserving
+       mov, toward +4) and ecx is blocked for nc, aiming nc=edx/
+       ia=esi as orig. Value discarded, semantics unchanged. */
+    Helper0049B720(aa, bb, o, ia, (o = out, (void)this, na), ic, nc); // B20R22
 }
 
 struct CUnk0049B970 {
@@ -2675,7 +2693,14 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // Twin A gets the register-hint move instead.
     register int nc;
     register int ia;
-    unsigned int ic;
+    /* B20R22: register hint on ic (obj 115 vs orig 119 after ic
+       pre-zero B20R20; twin A has register ic B20R3, here ic stayed
+       plain through every round). ic=0 is live across both trim
+       loops, so raising its allocation priority should claim the
+       fourth callee home (push/pop +2 and the home rotation
+       toward nc=edx/ia=esi) instead of a volatile/stack home the
+       trims can clobber. Hint only, semantics unchanged. */
+    register unsigned int ic;
     // B20R10F: o restored (B20R10 dropping it overshot
     // 119 -> 117, esi push/pop lost) but int-typed,
     // twin A/B vs 0x0049b8f0's register o: plain
