@@ -1023,8 +1023,7 @@ void Func0049CEA0(CPacket46 *packet)
            lacks (seh-tail reloc crossing). */
     };
     CSmall46 small;
-    /* B20R51: zero alive-flag slot (_pad4, frame+0x30), not pool: orig xor esi,esi / mov [esp+0x2c],esi at 0x49cec6 with ebx,esi pushed = frame+0x30 (s1/s2 alive slot stored 1/3 at 0x49d2bf/0x49d2de, reloaded ebx 0x49d2e8/f3); pool frame+0x2c first stored after bs ctors 0x49cf25, never pre-zeroed. R50 form dropped with compile-failing file, never CI-tested. */
-    *(int *)small._pad4 = 0;
+    small.pool = 0;
     small.addr = packet->m_8;
     // B18R11: volatile reason (tune on top of R10
     // volatile packet, obj 1573 -> 1578 vs orig 1646,
@@ -2116,7 +2115,8 @@ int Func0049E480(unsigned int ip,
         char *hostname;
         char *gamemode;
         char *language;
-        /* B20R51: hostLen/gameLen out of struct: orig hostLen in dead ip param slot [esp+0x38] (store 0x49e5b1, reloads 0x49e66a/0x49e6c1), gameLen in ebp (0x49e5cf-0x49e5e7, add edx,ebp 0x49e675); struct members reserve 2 slots = obj frame 0x2c vs orig 0x24, only ebx saved vs push ebx,ebp,esi,edi. R43-R49 forms dropped with compile-failing file (missed renames), never CI; all uses renamed below. */
+        int hostLen;
+        int gameLen; // B19R11: back in struct (R5 base)
         int langLen;
         int total;   // B20R6: was plain local below
         // B20R10: password back to a plain local
@@ -2133,7 +2133,7 @@ int Func0049E480(unsigned int ip,
         // orig instead of reserving a struct slot.
     };
 #pragma pack(pop)
-    /* B20R51: frame declared in case 'i' below */
+    CFrame46 frame;
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2150,7 +2150,7 @@ int Func0049E480(unsigned int ip,
     // ebp,eax / cmp ebp,0x1e / mov ebp,0x1e -- while
     // hostLen/langLen own frame slots; a plain int
     // competes for a slot like its neighbours).
-    /* B20R51: playersI in case 'i' */
+    int playersI;
     // B18R13: register maxPlayers (size already =
     // orig; R12 register ptr inert).  Orig homes
     // maxPlayers in edi in the 'i' case (mov

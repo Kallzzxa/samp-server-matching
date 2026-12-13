@@ -1891,6 +1891,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // -- reverted to a plain char *d assigned in both
         // arms, new axis is the reversed subscript below.
         int d;
+        enum E00496C30 { E00496C30_0 }; /* B20R50: enum type for j subscript below */
         /* B20R41: stores via incremented out-pointer o (union-provenance
            d B20R40 and every subscript/int/helper addressing node inert
            at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1918,7 +1919,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         if (i != len) {
             d = (int)dst; /* B20R46: o claimant dropped (R41-R45 o-pointer obj 94, push esi first vs orig push ebx s=ebx/push edi/push esi inside branch); direct dst load orig mov esi,[esp+0x10] */
             /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
-            do { /* B20R51: do-while loop (for-loop B20R47, memcpy B20R48 and enum subscript B20R50 all obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; goto+plain subscript+separate j++ was the proven 93-byte form). Orig bottom inc edx/cmp edx,edi/jne with entry je empty is exactly a guarded do-while rotation: induction recognition on the do-while back-edge is the untried input aiming to seat j=eax as SIB base with d=esi index as orig mov [eax+esi],cl. Plain subscript stores restored below. */
+            for (; i != len; ++i) {
             char c = s[i];
         // B19R10: stores written *(j + d) / *(j + dst),
         // j incremented as its own statement (R9 plain
@@ -2018,7 +2019,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                ((char *)d)[j] = c; /* B20R51: plain subscript restored (enum B20R50 obj 94), do-while above is the new SIB axis */
+                ((char *)d)[(E00496C30)j] = c; /* B20R50: enum-cast subscript store (memcpy intrinsic B20R48 regressed obj 93->94, SIB still [esi+eax] vs orig [eax+esi] mov [eax+esi],cl at 0x496c6d; plain subscript was the proven 93-byte form). Enum subscript operand is the one subscript type never tried (signed/unsigned int, pointer, struct, integral, helper all inert): enum-to-ptrdiff conversion node names j as the scaled addressing operand, aiming to seat j=eax as SIB base with d=esi index as orig, restoring 93 bytes. */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/

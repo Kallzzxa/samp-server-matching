@@ -1869,34 +1869,21 @@ int Func0047D7A0(void *amx,
        untried in this ushort-m_4/void*-Is/member-Write16
        shape -- direct params was only tried pre-claimant
        (B19R11 plain / B19R8 volatile). Semantics same. */
-    /* B20R51: register pool + register p declared BEFORE
-       bs, p uninitialised and assigned inside if(pool)
-       (R50 direct params inert: push esi shrink-wrapped
-       past lea ecx,bs at +0x1c, orig push ebx/push esi/
-       lea ecx,[esp+0xc]/ctor, pool=ebx, mov esi,[esp+0x134]
-       only after pool je). Plain uninit p born before bs
-       was only tried volatile (B19R4); plain copy/ref
-       before bs had initialisers that hoisted/sank. Uninit
-       register claimants in orig save order (pool=ebx,
-       p=esi) before bs may claim both prologue saves while
-       p=params load sinks to inside if(pool) as orig. */
-    register CPool0047D7A0 *pool;
-    register const CParams0047D7A0 *p;
     CBit0047D7A0 bs;
+    register CPool0047D7A0 *pool;
     pool = g_p0047D7A0_004FC438->m_8;
     if (pool) {
-        p = params;
-        if (pool->Is(p->m_4)) {
-            int flag = p->m_8;
-            bs.Write16(p->m_4);
-            if (flag || pool->At(p->m_4)) {
+        if (pool->Is(params->m_4)) {
+            int flag = params->m_8;
+            bs.Write16(params->m_4);
+            if (flag || pool->At(params->m_4)) {
                 g_p0047D7A0_004FC438->SendC00493A40(
                     g_sz0047D7A0_004BE944, &bs,
-                    (unsigned short)p->m_4, 2);
+                    (unsigned short)params->m_4, 2);
             }
             g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)p->m_4, 2);
+                (unsigned short)params->m_4, 2);
         }
     }
     return 1;
@@ -2385,15 +2372,8 @@ void CUnk00485DB0::Wrap(char *p)
         w = (unsigned short)m_2d53;
         bs.Write((char *)&w, 16, 1);
         bs.Write2(p, 0x28);  // B20R10: direct p
-        /* B20R51: explicit (unsigned short) cast at Send
-           (R50 w-assign moved obj 240->241 vs orig 242, so
-           one site still folds 1 byte short). Orig Send arg
-           is xor ecx,ecx / mov cx,[esi+0x2d53] (9 bytes), not
-           movzx ecx,word (8); implicit int-cell->ushort param
-           conversion can fold to movzx, explicit cast
-           materialises the xor/mov-cx form as at the write. */
         g_p00485DB0_004FC438->Send00493D40(
-            &bs, (unsigned short)m_2d53, 0);
+            &bs, m_2d53, 0);  // B19R10: field direct
     }
 }
 
@@ -3209,15 +3189,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        this-use may take esi allocation priority, seating
        this in edi; slot-at-top was only tried in claimant-
        zoo shape (B19R6), never plain R37+ body. */
-    /* B20R51: m local dropped, (unsigned short)model used
-       directly below (register m R47 + const slot R49 +
-       table-first R48 all inert: this=esi/slot=edi swapped
-       +0x28/+0x4a, orig push edi/mov edi,ecx between bx
-       compares, push esi/lea esi,[ecx+edi+0xb7]). Orig ebx
-       is model itself: cmp bx,0x3e8/cmp bx,0x4a9/mov al,bl
-       and second write stores full ebx -- no second ushort
-       claimant exists; removing m makes model the sole ebx
-       claimant so this/slot coloring may follow orig. */
+    register unsigned short m = (unsigned short)model;  /* B20R47: register m in current shape (R46 int idx inert: this=esi/slot=edi swapped +0x28/+0x4a, orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+b7]). Orig ebx=m/model is the first callee-saved claimant (push ebx, mov ebx,[esp+130] before edi/esi saves); register m was only tried B19R1 in the old 260-byte shape, never with register slot-at-top + int idx + register model. Formalising m's priority may recolor this=edi, slot=esi. */
     // B20R11F: guard polarity flipped to early
     // return, body in a plain block (same size
     // 261, diffs only esi/edi swap +0x28/+0x2a/
@@ -3238,8 +3210,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        condition (same block/braces, fallthrough exit) is a
        fresh combination that may recolor this=edi, slot=esi
        as in orig. */
-    if ((unsigned short)model >= 0x3e8 &&
-        (unsigned short)model <= 0x4a9) {  /* B20R51: see above */
+    if (m >= 0x3e8 && m <= 0x4a9) {
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +
            register volatile slot ref + register uchar idx +
@@ -3317,11 +3288,8 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            before slot (slot inherits its priority, this
            seats edi) is untried -- c local was *slot, never
            the table byte. Semantics identical. */
-        /* B20R51: t local dropped (R50 t regressed obj
-           261->264 vs orig 261, seh-tail reloc shifted);
-           direct table byte in slot lea as orig movzx
-           ecx,byte[eax+0x4befa0] / lea esi,[ecx+edi+0xb7]. */
-        unsigned char *const slot = g_table0048A230[idx] + m_b7;
+        int t0048A230 = g_table0048A230[idx];
+        unsigned char *const slot = t0048A230 + m_b7;
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx
