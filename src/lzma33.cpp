@@ -341,7 +341,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        claims ecx, so the loaded value should seat edx
        as orig and eax stays free for len. mp is read
        only at that store; semantics identical. */
-    /* B20R31: no mp alias; orig edx=matchPos direct slot load */
+    volatile unsigned int &mp = matchPos;
     /* B20R28: named register len claimant born before the entry
        store (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44 =
        first load edx vs eax; mp copy/reference/decl-order/
@@ -353,7 +353,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        (orig ebx=len) at entry, so the volatile mp load seats
        in the remaining edx and son in ecx, dropping the +5
        rotation. All len reads/writes below use lenLocal. */
-    /* B20R31: len direct, orig eax->ebx */
+    register unsigned int lenLocal = len;
     /* B20R30: diff initialized at declaration (obj 233 vs orig 227,
        prefix +0x2 orig 54 push esp diff-slot vs obj 4c dec esp;
        mp/lenLocal/delta/pool/helper axes B20R10F-B20R28 all left
@@ -363,7 +363,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        (push ecx/esp slot at entry, edx=matchPos, ecx=son,
        ebx=len), dropping the +6 rotation. diff is assigned
        before every read; semantics identical. */
-    int diff; /* B20R31: orig push ecx uninitialized diff slot, stored/reloaded in inner loop */
+    volatile int diff = 0;
     register unsigned int len2;
     // B19R11: volatile cur parameter + register alias
     // (orig len=eax->ebx, cur=ebp loaded from its stack
@@ -491,7 +491,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             return slots[index];
         }
     };
-    son[cyclicBufferPos] = matchPos; /* B20R31: orig [ecx+eax*4]=edx direct */
+    ((CEntryPool0048ADC0 *)son)->At(cyclicBufferPos) = mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -532,7 +532,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        mp seats edx, son ecx and len eax->ebx as orig, dropping
        the +5 rotation. Compare below auto-converts to unsigned;
        same values. */
-    register unsigned int delta = pos - matchPos; /* B20R31: orig ecx=delta, cmp ecx,esi/jae unsigned */
+    register int delta = (int)(pos - matchPos);
     if (cutValue == 0) {
         return distances;
     }
@@ -567,7 +567,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             unsigned int cyclicPos = cyclicBufferPos - delta +
                 (cyclicBufferPos < delta ? cyclicBufferSize : 0);
             matchPos = son[cyclicPos];
-            if (pb[len] == cur[len] && pb[0] == cur[0]) {
+            if (pb[lenLocal] == cur[lenLocal] && pb[0] == cur[0]) {
                 {
                     diff = (int)(pb - cur);
                     // B18R7: inner compare through a
@@ -965,8 +965,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                ecx, dropping the copy, -2. Same values/order of
                byte loads may sink; semantics identical. */
             int hashValue = (int)((unsigned int)data[2] << 8);
-            unsigned int temp = data[1]; /* B20R31: upstream temp chain */
-            int hash2Value;
+            int hash2Value = data[1];
             /* B20R17: register pos born before the hash
                load -- pos was always declared after the
                mask (claiming edi only across the oldPos
@@ -1041,9 +1040,8 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                     return prev ^ x;
                 }
             };
-            temp = CHashStep0048B7A0::Step(temp, crcValue);
-            hash2Value = (int)(temp & 0x3ff); /* B20R31 */
-            hashValue ^= (int)temp;
+            hash2Value = CHashStep0048B7A0::Step(hash2Value, crcValue);
+            hashValue ^= hash2Value;
             hashValue &= p->m_2c;
             // pos live across the oldPos load (obj mask=ebx
             // hoisted, hash=edi, hashValue copied edx->ecx,
@@ -1094,7 +1092,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // eax,0x3ff after the main store, before
             // the hash2 store; mask in the index
             // expression was the emulation form).
-            /* B20R31: hash2 already masked at temp stage */
+            hash2Value &= 0x3ff;
             hashPool->At((unsigned int)hash2Value) = pos;
                 Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
@@ -1256,7 +1254,6 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // +4, plus and edi,0x3ff +1 and the AD70
             // reference tail +2 = 213).
             unsigned int hash2Value;
-            unsigned int temp; /* B20R31: upstream GET_SPEC temp */
             /* B20R12: register hash3Value only (obj 210 vs orig 213, -3 =
                mov edx,eax hash3 copy + long and edx,0xffff coalesced into
                eax short form; plain trio B19R5/B20R3 and register hash2
@@ -1383,9 +1380,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                crc/byte1 was only tried pre-shiftedByte2
                in the plain-trio context. */
             register unsigned int crcValue = p->m_60[data[0]];
-            temp = data[1];
-            temp ^= crcValue;
-            hash2Value = temp & 0x3ff; /* B20R31 */
+            hash2Value = data[1];
+            hash2Value ^= crcValue;
             // B19R8: hash base loaded between hash2 and
             // hash3 (orig mov edi,eax hash2 copy, mov
             // edx,eax hash3 copy, eax=hash base, and
@@ -1423,8 +1419,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                     return prev ^ x;
                 }
             };
-            temp ^= shiftedByte2;
-            hash3Value = (int)(temp & 0xffff); /* B20R31 */
+            hash3Value = CHashStep0048B850::Step(
+                hash2Value, shiftedByte2);
             /* B20R14: hashValue born from the shifted crc operand,
                ^= hash3 second (obj 210 vs orig 213, -3 = mov
                edx,eax hash3 copy + long and edx,0xffff; fused
@@ -1442,7 +1438,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                mov edx,eax copy with the long and-form at its masked
                store, +3. Same value/slots. */
             register unsigned int crc3Value = p->m_60[data[3]] << 5;
-            hashValue = CHashStep0048B850::Step(crc3Value, temp); /* B20R31: xor ecx,eax unmasked temp */
+            hashValue = CHashStep0048B850::Step(crc3Value, hash3Value);
             // B19R12: hash3Copy taken after hashValue,
             // at the orig copy point (orig xor eax,edi /
             // mov edi,eax hash2 copy / xor eax,edx /
@@ -1502,7 +1498,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                orig, evicting hash3Value from EAX into
                the mov edx,eax copy with the long
                and-form at its masked store, +3). */
-            /* B20R31: hash3 already masked copy */
+            register unsigned int hash3Copy = hash3Value; /* B20R19 born first */
             /* B20R21: hash base via value-returning forceinline
                helper (obj 210 vs orig 213, -3 = mov edx,eax hash3
                copy + long and edx,0xffff coalesced; register hash
@@ -1572,8 +1568,11 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                back unsigned, it cannot coalesce with the xor chain
                in eax, so the copy materialises in edx with the long
                and-form, +3. Same masked slot/value. */
+            union { unsigned int u; int s; } hash3MaskedU;
+            hash3MaskedU.u = hash3Copy;
+            hash3MaskedU.s &= 0xffff;
             hash[hashValue + 0x10400] = pos;
-            hash[(unsigned int)hash3Value + 0x400] = pos; /* B20R31 */
+            hash[hash3MaskedU.u + 0x400] = pos;
             /* B20R22: explicit register hash2Copy born at its store
                (obj 210 vs orig 213, -3). Hash2 copies were only tried
                at the xor chain pre-Step (B19R9/R12, B20R2) and hash2
@@ -1740,7 +1739,6 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                Step/union conversions keep slots/values identical. */
             int hash2Value;
             int hash3Value;
-            unsigned int temp; /* B20R31: upstream GET_SPEC temp */
             /* B20R17: register hashValue in the current
                byte2/crc3-temp context (obj 163 vs orig 171,
                -8 = hash2/hash3 copy movs coalesced + short
@@ -1893,7 +1891,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // and hash3 in eax then forces mov edx,eax
             // at the hash-base load, long and-forms,
             // body crosses 127, head jmp rel32, +8).
-            temp = data[1]; /* B20R31 */
+            hash2Value = data[1];
             /* B20R12: explicit register crc local loaded before the
                mask/pos assignments, xor after them (obj 163 vs orig 171,
                -8 = hash2/hash3 copy movs coalesced + short and + head jmp
@@ -1939,8 +1937,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                body crosses 127 so head jmp expands rel32, +7.
                Same value; semantics identical. */
             pos = *(volatile unsigned int *)&p->m_4;
-            temp ^= crcValue;
-            hash2Value = (int)(temp & 0x3ff); /* B20R31 */
+            hash2Value ^= crcValue;
             // B19R8: hash base loaded between hash2 and
             // hash3, as 48b850 (orig mov edi,eax hash2
             // copy, mov edx,eax hash3 copy, eax=hash
@@ -2003,8 +2000,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                     return prev ^ x;
                 }
             };
-            temp ^= byte2Value;
-            hash3Value = (int)(temp & 0xffff); /* B20R31 */
+            hash3Value = CHashStep0048B930::Step(
+                hash2Value, byte2Value);
             /* B20R14: named shifted-crc temp for hashValue
                (obj 163 vs orig 171, -8 = hash2/hash3 copy movs
                coalesced + short and + head jmp rel8; fused
@@ -2015,8 +2012,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                long ands, body crosses 127 so head jmp rel32;
                copy-mutate/masked-calc/byte1-first axes differ). */
             register unsigned int crc3Value = p->m_60[data[3]] << 5;
-            hashValue = (int)CHashStep0048B930::Step(
-                crc3Value, temp); /* B20R31 */
+            hashValue = CHashStep0048B930::Step(
+                crc3Value, hash3Value);
             // B19R12: hash3Copy taken after hashValue,
             // twin of the 48b850 reorder (orig edi=crc->
             // hash2 copy, ebp=mask->oldPos, ebx=pos,
@@ -2137,8 +2134,14 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                with the xor chain, so both copies materialise in
                edx/edi with long and-forms; body crosses 127 so the
                head jmp expands rel32, +8. Same masked slots/values. */
-            hash[(unsigned int)hash3Value + 0x400] = pos; /* B20R31 */
-            hash[(unsigned int)hash2Value] = pos;
+            union { unsigned int u; int s; } hash3CopyU;
+            hash3CopyU.u = hash3Value;
+            hash3CopyU.s &= 0xffff;
+            hash[hash3CopyU.u + 0x400] = pos;
+            union { unsigned int u; int s; } hash2CopyU;
+            hash2CopyU.u = hash2Value;
+            hash2CopyU.s &= 0x3ff;
+            hash[hash2CopyU.u] = pos;
             /* B20R21: named register son/cyclicPos temps for the
                son store (obj 163 vs orig 171, -8 = hash2/hash3
                copy movs coalesced + short and-form + head jmp

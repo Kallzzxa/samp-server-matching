@@ -1477,15 +1477,7 @@ struct CUnk0044FF40 {
        Member type does not enter Method mangling
        (QBEEPAUCId30@@PAG@Z kept); struct is local
        to this function, no matched twin shares it. */
-    /* B20R31: plain m_33c again (R30 volatile member
-       obj 226 vs orig 213).  Asm evidence: the else
-       branch walks eax=m_33c carried from the guard
-       load at entry (mov eax,[ecx+33c] / test / je,
-       then loop cmp byte [eax] with no reload), which
-       a volatile member forbids; the out-branch
-       per-iteration base reload is register pressure
-       (ebp/esi/edi/ebx all seated), not volatility. */
-    CEntry0044FF40 *m_33c;
+    CEntry0044FF40 * volatile m_33c;
     unsigned char Method(CId30 *out, unsigned short *count) const;
 };
 
@@ -1787,21 +1779,10 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                m_33c test becomes test eax,eax / je tail
                as orig: -2 in the prefix, +2 for the mov
                here, size kept. */
-            /* B20R31: indexed entry m_33c[index], off
-               claimant dropped.  Asm evidence: orig loop
-               reloads base and adds a strength-reduced
-               offset (mov eax,[ecx+33c] / add eax,edx /
-               add edx,0xcb8) with edi=index and bound
-               movzx eax,[ecx+8] / cmp edi,eax / jl --
-               exactly indexed access strength-reduced.
-               The explicit off=index local lets the
-               compiler const-propagate the zero and
-               materialise xor edx above the guard
-               (prefix +0x6 obj 33 vs orig 85 test eax);
-               indexed form zeroes edx inside the branch
-               (orig xor edx at 0044ff7a). */
+            register int off = index;
             do {
-                CEntry0044FF40 *entry = m_33c + index;
+                CEntry0044FF40 *entry =
+                    (CEntry0044FF40 *)((char *)m_33c + off);
                 /* B20R16: nested-positive entry tests
                    in the out branch (obj 212 vs orig
                    213; R15 nested only the else branch,
@@ -1836,6 +1817,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                         ++out;
                     }
                 }
+                off += 0xcb8;
             } while (++index < m_8);
         }
         *cnt = (unsigned short)cached;
@@ -1914,15 +1896,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        guard, so the zero materialises in the tail as orig
        (xor edx there, -2 prefix / +2 tail, size kept) and
        the guard test becomes test eax,eax / je. */
-    /* B20R31: plain tail store (R28 volatile tail).
-       Asm evidence: orig tail is mov word [ecx],0 /
-       xor al,al / ret 8 -- an immediate store needing
-       no zero register; the volatile merged return
-       ties the zero to a register the allocator can
-       hoist above the guard as xor edx (prefix +0x6
-       obj 33 vs orig 85). */
-    *count = 0;
-    return 0;
+    return *(volatile unsigned short *)count = 0;
 }
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
@@ -2856,23 +2830,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            ebx/esi/edi as orig and push/pop ebp drops
            (-2 -> 174), restoring push esi.  Else
            branch unchanged. */
-        /* B20R31: explicit vtable pointer local, self
-           claimant dropped (obj 176 vs orig 174, prefix
-           +0x7 push ebp vs orig push esi).  Asm
-           evidence: orig if-branch loads esi=[ecx]
-           before the in-place id build (0045193d,
-           after the a8 push) and calls [esi+0x54]
-           with ecx=this untouched throughout; esi is
-           a real vtable seat live across the id build
-           and a5..a1 pushes, not a this-copy (ecx is
-           never reloaded).  Declaring vt here makes
-           that live range explicit so it claims esi;
-           else branch keeps implicit dispatch (orig
-           edx=vtable there). */
-        typedef unsigned char (__thiscall *CFn00451910)(
-            CUnk00451910 *, int, int, int, int, int,
-            CId30, int, int, int, int, int);
-        void **vt = *(void ***)this;
+        CUnk00451910 *self = this;
         /* B20R22: register temp for a12 only, if branch
            (obj 172 vs orig 174, -2 = one missing
            push/pop callee-saved seat; self claimant
@@ -2945,10 +2903,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            push, shortening t5's live range to nothing while
            plain self keeps the esi vtable seat: ebp push/pop
            drops (-2 -> 174), push esi restored. */
-        /* B20R31: t5 claimant dropped (see vt above;
-           orig a5 is a plain shuttle push mov edi,
-           [esp+0x3c] / push edi at 0045194f, no named
-           local live across the tail pushes). */
+        int t5;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -2994,13 +2949,12 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            directly (as the else branch already does)
            drops push/pop ebp (-2 -> 174) restoring
            push esi, vtable still loaded for the call. */
-        return ((CFn00451910)vt[21])(this,
-                   *(volatile int *)&a1,
+        return V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
-                   *(volatile int *)&a5,
+                   (t5 = *(volatile int *)&a5),
                    CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,
