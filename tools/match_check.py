@@ -1966,7 +1966,7 @@ def main():
                                if k.startswith(("?insert@?$_Tree",
                                                 "?erase@?$_Tree",
                                                 "?lower_bound@?$_Tree",
-                                                "?_Buynode@?$_Tree"))][:8]
+                                                "?_Buynode@?$_Tree"))][:40]
                 print(f"  [MISSING SYM] 0x{addr:08x} {sym} (similar: {similar[:8]})"
                       + (f"; {diag}" if diag else ""))
                 mismatches += 1
