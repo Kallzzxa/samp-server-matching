@@ -2270,3 +2270,24 @@ TextDrawSetPreviewVehCol 0x4764b0 (77B), db_field_name
 total **3980/5243 (75.91%, bytes 65.19%)**. Remaining:
 199. Yield satuan/round; plateau otherwise unchanged;
 100% all-C++ not near.
+
+## Batch 20 round 47 (2026-12-14)
+
+Orig-asm-guided reconstruction again (round 31 method),
+47 workers over the 108 closest samp-server mismatches
+(37 Pawn natives first; sqlite3.c excluded), feedback CI
+49141061321; 169 dose patches proposed, 162 applied over
+47 files (7 skipped: cap/non-unique). CI 49141853237
+failed compile (natives_r9_w61, smallfuncs10/41/43/44/46);
+those doses dropped. CI 49142032569 success: **+2
+matched, zero losses** ([MATCH] 3804 -> 3806 unique
+addr+symbol; announce 47 / samp-npc 392 unchanged).
+Gains: native db_get_field 0x481ac0, _Tree::_Buynode
+0x4910c0 — the latter via a match_check.py fix anchoring
+a contiguous catch-funclet tail at the parent end (tail
+still required byte-equal to orig at func_addr+prefix_len,
+fail-closed; no bytes searched). matched.txt:
+samp-server **3543/3740 (94.73%, bytes 531840/652768 =
+81.47%)**, total **3982/5243 (75.95%, bytes 65.22%)**.
+Remaining: 197. Yield satuan/round; plateau otherwise
+unchanged; 100% all-C++ not near.
