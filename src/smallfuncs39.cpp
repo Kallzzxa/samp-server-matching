@@ -531,7 +531,7 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, const CPacket0045BE90 *packet)
     // start-first colored bs=ESI/packet=EDI and
     // uchar hasSplit optimized to test/jbe, -9).
     // B20R4: hasSplit mid-declared plain bool at assignment below (orig seta AL/test AL, no store; volatile top decl R3 store+reload, plain top bool obj -9) // B20R3: volatile bool hasSplit forces seta store/test reload (orig seta AL/test AL; R2 plain bool optimized away, obj -9) // B20R2: bool in no-self/no-msg shape (orig seta AL/test AL; R14 uchar obj -9, bool+msg R11 also -9)
-    bool hasSplit; // B20R10F: hasSplit declared uninit at top, assigned mid below (orig seta AL/test AL materialized; register uchar init-at-use B20R10 folded to direct test, obj -9)
+    // B20R11F: top hasSplit decl removed, decl-init at use site below
     register int start; // B21: register start (orig packet=ESI/bs=EDI/start=EBP; plain start swapped packet/bs, obj -9)
     unsigned char rel = (unsigned char)packet->m_c;
     // B19R12: no msg local, m_0 read at the WriteVal
