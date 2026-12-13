@@ -384,7 +384,7 @@ int Func0047B180(void *amx, int *params)
        live in eax past the m_c load and vehiclePool
        cannot take eax; the first pool load claims ecx.
        Same pointer value, load/test order unchanged. */
-    /* B20R56: playerPool declaration moved into the nested if-condition below. */
+    CPlayerPoolW51 *&playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /
@@ -491,7 +491,7 @@ int Func0047B180(void *amx, int *params)
        m_c only after the playerPool test passes, same
        load/test order, values and shared pool-fail
        epilogue. */
-    /* B20R56: vehiclePool declaration moved into the nested if-condition below. */
+    CVehiclePoolW51 *&vehiclePool = net->m_c;
     /* B20R55: pool guard as a positive block wrapping
        the slot guards and bs body, trailing return 0
        (R54 reference vehiclePool inert, same 4 regalloc
@@ -513,9 +513,7 @@ int Func0047B180(void *amx, int *params)
        of dying at a negative guard where vehiclePool
        coalesces into the eax net. Load/test order,
        values and bs scope unchanged. */
-    /* B20R56: nested declaration-in-condition pool guards (see above). */
-    if (CPlayerPoolW51 *playerPool = net->m_8) {
-    if (CVehiclePoolW51 *vehiclePool = net->m_c) {
+    if (playerPool && vehiclePool) {
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
     // reload) after the net-local dose.  The direct
     // guard casts each id twice (bound cmp + slot

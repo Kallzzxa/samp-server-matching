@@ -2152,8 +2152,7 @@ void CUnk0045DD40::Wrap()
         // t438 split/bw temp obj +11).
         __int64 t438 = /* B20R50: plain t438, register hint dropped (asm evidence: orig no frame, push EBX first, t438 in EAX:EDX call result, low reloaded mov EDI,[ESI+0x438], high EDX into adc; obj 410 vs 405 with push EBP frame at +0x1 from register t438+hist split R49. Dropping hint lets allocator keep halves in regs without spill frame) */ /* B20R35: register t438 (orig no frame/slot: result EAX:EDX, low stored m_438, low reloaded mov EDI,[ESI+0x438] 6B for histogram add EAX,EDI/adc ECX,EDX; plain t438 local slot reload is 3B, obj -3) */ Helper0044E970_0045DD40(); // B20R10F: t438 local, halves via int* casts around FP trio (orig fld g58 before m_438 low store, high store delayed; whole assign B20R10 stored low before fld at +0xac)
         m_470 = g_004BB058_0045DD40;
-        *(int *)&m_438 = (int)t438; /* B20R56: low-half store only, high half in named temp (asm evidence: orig fld g58/mov [ESI+0x438],EAX low/fstp m_470, then mov EAX,[ESI+0x2d8] ping load at +0xbe, high EDX held through hist add/adc and stored mov [ESI+0x43c],EDX only after add 0x7a120/adc; obj 406 vs 405 prefix mismatch +0xbe orig=8b ping load obj=89 high store from whole m_438=t438 assign R55. Split low store + hi438 temp extracted while EDX live, late high store below; R54 split extracted at late point and spilled t438, extraction here is free) */
-        int hi438 = (int)(t438 >> 32);
+        m_438 = t438; /* B20R55: whole assign restored, R54 split reverted (asm evidence: orig no frame, push EBX/xor EAX at +0/+1, high EDX consumed by adc ECX,EDX then stored mov [ESI+0x43c],EDX; R54 split with (t438>>32) extraction at the late store point regressed obj 406->409 and added push EBP frame at +0x1, t438 spilled. Whole assign was 406 with prefix matching to +0xbe) */
         /* B20R53: pingProd claimant removed, product inlined into hist below (asm evidence: orig no frame push EBX/xor EAX, ping product lives only in EAX imul EAX,EAX,0x7d0 then add EAX,EDI/adc ECX,EDX; obj 410 vs 405 push EBP frame at +0x1 through R52 histEnd removal. Named pingProd is an extra allocator claimant beside zero/this/t438/hist) */
         /* B20R15: volatile double source for m_460 only
            (orig mov EAX,[ESI+0x2d8] at +0xbe before fld
@@ -2208,9 +2207,8 @@ void CUnk0045DD40::Wrap()
            high stays EDX) */
         __int64 hist = /* B20R53: ping product inline, see above */ (__int64)(*(volatile unsigned int *)&m_2d8 * 2000) +
                        (unsigned int)*(int *)&m_438 +
-                       ((__int64)hi438 << 32); /* B20R56: hist high half from hi438 temp, orig adc ECX,EDX with EDX=t438 high held since call */
+                       (t438 >> 32 << 32);
         hist += 500000;
-        *((int *)&m_438 + 1) = hi438; /* B20R56: delayed high store at orig point, after add 0x7a120/adc ECX,EBX, before mov [ESI+0x448],EAX hist low store */
         m_448 = hist;
         /* B20R55: m_440 assigned immediately after m_448, before m_28 copy and zero stores (asm evidence: orig mov [ESI+0x448],EAX/mov [ESI+0x44c],ECX/mov EAX,ECX/mov ECX,[ESI+0x400]/add EDX,0x3d090/adc EAX,EBX/mov [ESI+0x28],ECX -- histEnd computed in EDX:EAX right after hist stores, its stores delayed past zero stores by scheduler; computing hist+250000 only at the late store point after zero stores keeps hist live across them and costs the extra byte at obj 406. Direct assign here, no named histEnd claimant as in R33/R52) */
         m_440 = hist + 250000;
@@ -2642,8 +2640,8 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
     unsigned int &j = *(unsigned int *)&time; // B20R5: j aliases dead time-lo slot (orig j home in time slot, stored/reloaded around memcpy loop, byteProgress in key slot; plain j local obj +16)
     unsigned int &byteProgress = *(unsigned int *)&key;
     bool found; // B20R3: np declared plain inside the complete-group block below (orig np=EDI + frame slot, sub 0x10; R2 register np obj +18, volatile +18, top plain +16)
-    /* B20R56: self local dropped, this used direct (asm evidence: orig push EBX/EBP/ESI/EDI, mov EDI,ECX this at entry, lea EBX,[EDI+0xa8] map, mov [ESP+0x24],EDI this spilled to frame slot before Search, mov ECX,EDI for Method0045C3D0, EDI reused for np mov EDI,EAX, this reloaded from slot for queue lea EDX,[ESP+0x1c]/add 0x728; obj 693 vs 677 prefix +0x6 orig=57 push EDI obj=8b, plain self R55 and register self both inert -- the self copy is an extra allocator claimant beside register i/map/np and j-in-ESI, so EDI never claimed and np reloads cost +16. This-direct mirrors orig this=EDI then np=EDI) */
-    register CMap0045EEE0 *map = &m_a8; /* B20R56: map from this direct, orig lea EBX,[EDI+0xa8] */
+    CUnk0045EEE0 *self = this; /* B20R55: plain self, register hint dropped (asm evidence: orig push EBX/EBP/ESI/EDI, mov EDI,ECX self, then mov [ESP+0x24],EDI spills self to frame slot before Search call, EDI reused for np mov EDI,EAX after Method0045C3D0, this later reloaded from slot for queue lea; obj 693 vs 677 prefix +0x6 orig=57 push EDI obj=8b, no EDI claimant. Register self+np+i+map is one claimant too many and allocator drops EDI; plain self mirrors orig slot spill and frees EDI for register np) */
+    register CMap0045EEE0 *map = &self->m_a8;
     i = map->Search(&key, (unsigned char *)&found);
     /* B20R53: m_1c side evaluated first (asm evidence: orig At(i)/At(0) first with CPkt** held in ESI, then At(i)/Size, cmp EAX,[EDX+0x1c] where EDX=[ESI]; Size-first source needs no early ESI claimant, obj 693 vs 677 prefix mov at +0x6 vs orig push EDI) */
     if ((*(*map->At(i))->m_8.At(0))->m_1c ==
@@ -2651,7 +2649,7 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
         // B19R8: time halves loaded from the param slot
         // (orig push [time+4] / push [time]; shift form
         // computed the high half).
-        register CPkt0045EEE0 *np = Method0045C3D0( /* B20R56: this direct, orig mov ECX,EDI/call, np=mov EDI,EAX */ // B20R11F: register np claimant (orig push EDI, self=EDI spilled to frame slot then np=EDI; plain np obj +16 prefix mov at +0x6, no EDI push)
+        register CPkt0045EEE0 *np = self->Method0045C3D0( // B20R11F: register np claimant (orig push EDI, self=EDI spilled to frame slot then np=EDI; plain np obj +16 prefix mov at +0x6, no EDI push)
             *(*map->At(i))->m_8.At(0), 0, 0,
             ((int *)&time)[0], ((int *)&time)[1]);
         j = 0; // B20R5: j zeroed after the call (j aliases time-lo slot, orig time halves pushed intact, j=ESI xor before zero args; B19R12 pre-call zero would clobber time-lo)
@@ -3796,10 +3794,7 @@ void CUnk00465560::Wrap(float dt)
                as two separate tests, like the inner-loop
                split B20R11F; combined && obj -1) */
             if (!flag[-2002000]) if (flag[0]) {
-                /* B20R56: dt temp then obj temp in orig load order (asm evidence: orig mov EAX,[ESP+0x20] dt load BEFORE mov ECX,[ESI+0x1f40] obj load, then push EAX/call Method0049DCC0; obj 340 vs 341, R55 inner-loop dtBits temp inert and R54 volatile-in-arg inert, so the folded push-mem is this second-loop site: push dword [ESP+..] is 4B vs mov+push 5B, the missing byte. Named dtBits live across the obj load forces load-then-push-reg) */
-                int dtBits = *(volatile int *)&dt;
-                CObj00465560 *obj = (CObj00465560 *)flag[2000];
-                if (obj->Method0049DCC0(dtBits) & 1) {
+                if (((CObj00465560 *)flag[2000])->Method0049DCC0(*(volatile int *)&dt) & 1) { /* B20R54: volatile dt read, orig mov EAX,[ESP+0x20]/push EAX */ /* B20R51: int bit-pattern dt arg, orig mov EAX,[ESP+0x20]/push EAX */
                     g_net00465560->m_4->Method0046B930(j);
                     if (g_net00465560->m_0) {
                         g_net00465560->m_0->Method0046E620(j);
