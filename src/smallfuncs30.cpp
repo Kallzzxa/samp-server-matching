@@ -1486,7 +1486,17 @@ struct CUnk0044FF40 {
        iteration.  A volatile member forces reloads
        everywhere (+13); plain member + the named list
        copy below reproduces both behaviours. */
-    CEntry0044FF40 *m_33c;
+    /* B20R44: m_33c member itself as a plain dword
+       (uint list copy R40 inert, volatile member R30
+       regressed; member type was otherwise always
+       pointer).  Orig loads raw dword eax=[ecx+0x33c],
+       tests eax in place, carries it into the else
+       walk as entry base and reloads it per out-loop
+       iteration -- a dword member test with casts at
+       the two entry uses, no pointer truth-test
+       inviting the shared edx zero compare at +0x6.
+       Member type does not enter Method mangling. */
+    unsigned int m_33c;
     unsigned char Method(CId30 *out, unsigned short *count) const;
 };
 
@@ -1926,7 +1936,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                (xor+cmp -> test), size kept at 213.
                Semantics identical (found==0 here). */
             do {
-                CEntry0044FF40 *entry = &m_33c[index];
+                CEntry0044FF40 *entry = &((CEntry0044FF40 *)m_33c)[index]; /* B20R44: dword member cast, reload per iteration as orig */
                 /* B20R16: nested-positive entry tests
                    in the out branch (obj 212 vs orig
                    213; R15 nested only the else branch,
@@ -1984,7 +1994,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         /* B20R32: else entry from the guard list copy
            (orig else loop walks eax, the guard load,
            by 0xcb8 with no [ecx+0x33c] reload). */
-        CEntry0044FF40 *entry = m_33c; /* B20R43: guard eax reused */
+        CEntry0044FF40 *entry = (CEntry0044FF40 *)m_33c; /* B20R44: guard eax reused as base */
         /* B20R14: else guard + do-while countdown (guard+
            do-while was applied only to the out branch in
            R10; else kept the R10F for-countdown, obj 212
@@ -3224,10 +3234,24 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            argument position should claim that ebx/esi
            seat (+2 push/pop -> 174) like the other
            volatile reads claim the shuttle. */
+        /* B20R44: register t3 claimant in if branch
+           (t12/t1/t5 temps tried, t3 never; volatile
+           a6+a7 R43 inert, obj 172 vs orig 174 = one
+           missing push/pop seat).  Orig pushes a3
+           via the edi shuttle after the in-place id
+           build (third edi push after sub esp,8),
+           with ebx=a6/bx word, esi=vtable, edi=
+           shuttle.  A register t3 loaded before the
+           call stays live across tail pushes and id
+           build until its late a3 slot -- longer
+           than t5, which dies two pushes earlier --
+           and should claim the missing callee-saved
+           seat (+2 push/pop -> 174). */
+        register int t3 = *(volatile int *)&a3;
         return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
-                   *(volatile int *)&a3,
+                   t3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(idd = *(volatile unsigned int *)&a6,

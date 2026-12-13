@@ -784,7 +784,31 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * too and this is a permuter wall; if size
          * grows, const materialized a store/load pair
          * and the plain dual-hoist form returns. */
-        const double receivedBits = (double)s->actualBitsReceived;
+        /* B20R44: register on receivedBits only. Asm
+           evidence: sole cluster +0x380 -- orig mov
+           eax,[esi+0xe8] (badBits low) at +0x37a, mov
+           edi,[esi+0x108] (queue load), mov
+           [esp+0x78],ecx (reliableData spill), fmul
+           0.001 at +0x38a; obj emits spill before queue
+           load (B20R43 commuted badBits total inert,
+           same cluster). That fmul is the tail of this
+           local's tree: receivedBits (u64->double
+           conversion, [esi+0xe0]/[esi+0xe4] loads at
+           +0x2d8/+0x317) * inverseElapsedTime (fmul
+           st1 at +0x378) * 0.001. Register was dosed
+           on kbitsPerSecondReceived (B20R26),
+           kbitsPerSecondSent (B20R41) and
+           inverseElapsedTime (B20R42), all inert, and
+           const on this local since B18R14 (proven
+           tie-break input: moved first diff +0x2d8 ->
+           +0x386), but register was never applied to
+           either conversion local. Storage-class flag
+           on the conversion tree whose fmul closes the
+           three-instruction swap is the fresh input.
+           Value/multiset unchanged, size should stay
+           2341. Risk: hint canonicalizes. */
+        register const double receivedBits =
+            (double)s->actualBitsReceived;
         const double sentBits = (double)s->actualBitsSent;
         // B19R2: const elapsed/inst too, completing the
         // qualifier set (const kbits R1 inert, same diff

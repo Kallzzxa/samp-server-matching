@@ -654,18 +654,18 @@ __declspec(noinline) void Func0048B030(
     /* B20R39: byte-offset ptr0 (obj 308 vs orig 301, prefix +0x4 orig 4c obj 44; asm mov ecx,[esp+0x24] cyclicBufferPos, mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is the scaled index in ecx, son the base in eax; (cyclic<<1)+son loads cyclic into eax first. Char-pointer form mirrors the lea addressing exactly). */
     /* B20R40: cyclic-first byte offset (R39 son-first inert obj308/prefix44; asm mov ecx,[esp+0x24] cyclicBufferPos BEFORE mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is first-loaded scaled index in ecx, son base in eax; left operand evaluated first). */
     /* B20R41: register copies of cyclicBufferPos/son (obj 308 vs orig 301, prefix +0x4 orig 4c obj 44; asm mov ecx,[esp+0x24] cyclicBufferPos first, mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is the scaled index in ecx, son the base in eax. Expression-order doses R38/R39/R40 all inert at 44: allocator seats cyclic in eax regardless of operand order; register hints on the two entry values themselves untried). */
-    register unsigned int cyclicReg = cyclicBufferPos;
-    /* B20R43: son from parameter slot, no sonReg copy (R42 index+base inert obj308 vs orig301, prefix +0x4 44 vs 4c; asm mov ecx,[esp+0x24] cyclic first, mov eax,[esp+0x20] son, lea eax,[eax+ecx*8], and son reloaded mov ecx,[esp+0x30] for pair lea each iteration -- register sonReg holds son in a register competing with cyclic for ecx and omits the slot reload; cyclic alone hinted seats ecx, son base eax). */
-    /* B20R42: index-plus-base pointer form (obj 308
-       vs orig 301, prefix +0x4 orig 4c obj 44; R41
-       register copies inert. Asm mov ecx,[esp+0x24]
-       cyclicBufferPos first, mov eax,[esp+0x20] son,
-       lea eax,[eax+ecx*8] -- cyclic is the scaled
-       index in ecx, son the base in eax; the
-       char-pointer byte-offset form canonicalises
-       son-first into eax, uint index*2 + base
-       mirrors the lea operand roles). */
-    ptr0 = cyclicReg * 2 + son;
+    /* B20R44: pair-struct index form, cyclicBufferPos
+       from its parameter slot (R43 son-slot form inert
+       obj308 vs orig301, prefix +0x4 44 vs 4c; asm mov
+       ecx,[esp+0x24] cyclic first, mov eax,[esp+0x20]
+       son, lea eax,[eax+ecx*8], and cyclic reloaded
+       mov ecx,[esp+0x34] at the loop tail -- cyclic is
+       the scaled pair index in ecx, son the base in
+       eax, and the parameter slot is re-read each
+       iteration; register cyclicReg + uint arithmetic
+       seats cyclic in eax and omits the slot reload). */
+    struct Pair424 { unsigned int a; unsigned int b; };
+    ptr0 = &((Pair424 *)son)[cyclicBufferPos].a;
     ptr1 = ptr0 + 1;
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
@@ -701,9 +701,12 @@ __declspec(noinline) void Func0048B030(
         if (delta >= cyclicBufferSize)
             break;
         /* B20R40: pair index in asm order (asm cmp ecx,eax cyclic<delta, sbb edx,edx/and edx,size, sub edx,eax delta, add edx,ecx cyclic, mov ecx,son, lea edi,[ecx+edx*8] -- ternary term first, then -delta +cyclic, byte scale 8; source cyclic-delta+ternary <<1 computes in opposite order). */
-        pair = (unsigned int *)((char *)son + /* B20R43: son slot reload, see entry */
-               ((cyclicReg < delta ? cyclicBufferSize : 0) -
-                delta + cyclicReg) * 8);
+        /* B20R44: pair via pair-struct index (asm mov
+           ecx,[esp+0x30] son, lea edi,[ecx+edx*8] pair --
+           son base, computed index scaled by pair size). */
+        pair = &((Pair424 *)son)[(cyclicBufferPos < delta ?
+                cyclicBufferSize : 0) - delta +
+                cyclicBufferPos].a;
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
@@ -988,7 +991,18 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
             p->m_4++;
             if (p->m_4 == p->m_8)
                 Helper0048AD70_424(p);
-            return 2;
+            /* B20R44: return count, not literal 2 (R43
+               hint swap inert obj378 vs orig396; asm
+               count=ebp mov ebp,2 before the call, ebp
+               preserved across tail1 while ebx=m_14/
+               edi=m_0, literal mov eax,2 only after pop
+               edi/ebp/ebx -- count is live across tail1
+               in ebp and constant-folded at the return,
+               which is what homes tail1 apart from
+               tail2 ebp=m_14/ebx=m_0; literal return
+               makes count dead in tail1 so ebp is free
+               for m_14 and the tails cross-jump). */
+            return count;
         }
     }
     // B20R10F: GetMatches result into len, not count
@@ -1220,6 +1234,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         hash3Value = hashValue & 0xffff;
         hashValue = (hashValue ^ crc3) & mask;
     }
+    unsigned int *dist;
     {
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
@@ -1228,6 +1243,15 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         matchPos = hash[0x10400 + hashValue];
         /* B20R43: volatile hash2 read at hash store only (R42 mask temps inert obj444 vs orig446; full volatile hash2 R39 overshot 448. Asm store ebp,[esp+0x1c] hash2 slot, delta2 sub uses ebp directly, reload ebp,[esp+0x1c] before hash[hash2]=pos store -- half dose: slot reload at store, plain at delta2). */
         hash[*(volatile unsigned int *)&hash2Value] = pos;
+        /* B20R44: dist copy loaded between the hash
+           stores (R43 volatile hash2 read inert obj444
+           vs orig446; asm mov ebp,[esp+0x28] distances
+           between hash[hash2] and hash[hash3] stores,
+           ebp kept for both distance stores, lea
+           [ebp+edi*4] and sub edi,ebp -- parameter-direct
+           distances reloads instead of the single ebp
+           home, -2). */
+        dist = distances;
         hash[0x400 + hash3Value] = pos;
         hash[0x10400 + hashValue] = pos;
     }
@@ -1238,16 +1262,16 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            446; asm mov eax,2, lea ecx,[edx-1],
            mov [ebp],eax, mov [ebp+4],ecx, mov
            edi,eax -- one eax=2 feeds len, the
-           distances[0] store and count=edi, not
+           dist[0] store and count=edi, not
            len copied into both). */
         len = 2;
-        distances[0] = 2;
-        distances[1] = delta2 - 1;
+        dist[0] = 2;
+        dist[1] = delta2 - 1;
         count = 2;
     }
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
-        distances[count + 1] = delta3 - 1;
+        dist[count + 1] = delta3 - 1;
         /* B20R35: len/count before delta2=delta3
            (obj 444 vs orig 446; asm mov edx,
            [esp+0x10] delta3 reload, lea ecx,[edx-1],
@@ -1286,7 +1310,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
                 ++pp;
         }
         len = (unsigned int)(pp - cur);
-        distances[count - 2] = len;
+        dist[count - 2] = len;
         if (len == lenLimitReg) {
             Func0048B030(lenLimitReg, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
@@ -1300,8 +1324,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         result = Func0048AEB0(
             lenLimitReg, matchPos, p->m_4, cur, p->m_28,
             p->m_14, p->m_18, p->m_30,
-            distances + count, len);
-        count = (unsigned int)(result - distances);
+            dist + count, len);
+        count = (unsigned int)(result - dist);
     }
 advance:
     /* R33: spelled advance tail (obj 443 vs orig
@@ -1339,7 +1363,11 @@ advance:
 
 // ---- 0x0048b560 Bt4_GetMatches-like (GetMatchesSpec2) ----
 /* B20R40: register distances parameter (R39 register count inert obj426 frame0x14 vs orig0x10; asm mov ebp,[esp+0x28] distances after hash stores, ebp kept through stores/lea [ebp+edi*4]/sub edi,ebp -- distances itself never hinted; raising its priority may seat ebp and drop the fifth frame home). */
-unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
+/* B20R44: plain distances parameter, dist copy below
+   (register distances R40 inert; asm mov ebp,[esp+0x28]
+   distances between the hash stores, ebp kept -- the
+   copy load position, not a parameter hint). */
+unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
 {
     /* B20R41: register q copy of p, cur aliased onto the dead p parameter slot (obj 426 vs orig 425, frame sub 0x14 vs orig 0x10 at +0x2; asm esi=p throughout, cur stored to [esp+0x24] which is p's parameter slot, frame slots only delta3/lenLimit/matchPos/hash2 -- plain cur local is the fifth frame home. All field/helper uses go through q so overwriting p's slot with cur is safe; register len/count/distances R36/R39/R40 all inert at frame 0x14). */
     register CMf424 *q = p;
@@ -1398,6 +1426,7 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
     hash3Value = hashValue & 0xffff;
     hashValue ^= q->m_60[cur[3]] << 5;
     hashValue &= q->m_2c;
+    unsigned int *dist;
     {
         unsigned int *hash = q->m_24;
         delta2 = pos - hash[hash2Value];
@@ -1405,14 +1434,22 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
         hash[hash2Value] = pos;
+        /* B20R44: dist copy between hash stores, cur
+           plain again (R43 curReg regressed obj419 ->
+           436 vs orig425, R42 volatile matchPos inert
+           at 419; asm mov ebp,[esp+0x28] distances
+           between hash[hash2]/hash[hash3] stores, ebp
+           kept for stores/lea/sub, and mov ebx,
+           [esp+0x24] cur reload right after -- single
+           ebp dist home plus plain aliased cur, no
+           separate curReg value). */
+        dist = distances;
         hash[0x400 + hash3Value] = pos;
         hash[0x10400 + hashValue] = pos;
     }
-    /* B20R43: cur reloaded from p parameter slot into curReg for delta checks (R42 volatile matchPos inert obj419 vs orig425; asm mov ebx,[esp+0x24] cur reload after hash stores 48b5fa, ebx=cur for both delta byte compares, reload again 48b63b in delta3 branch -- aliased cur kept in register omits slot reload traffic, -6). */
-    unsigned char *curReg = *(unsigned char * volatile *)&p;
     len = 0;
     count = 0;
-    if (delta2 < q->m_18 && curReg[-(int)delta2] == curReg[0]) {
+    if (delta2 < q->m_18 && cur[-(int)delta2] == cur[0]) {
         /* B20R37: literal 2 stores + len/count before
            delta2=delta3, twin 0x48b3a0 R35/R36 form
            (obj 426 vs orig 425, frame sub 0x14 vs
@@ -1422,16 +1459,16 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
            branch mov edx,[esp+0x10] reload, store,
            mov eax,3, add edi,2 -- delta2 materialises
            last from the slot, not len copied into
-           distances[0]/count nor delta2 assigned
+           dist[0]/count nor delta2 assigned
            before len/count). */
         len = 2;
-        distances[0] = 2;
-        distances[1] = delta2 - 1;
+        dist[0] = 2;
+        dist[1] = delta2 - 1;
         count = 2;
     }
     if (delta2 != delta3 && delta3 < q->m_18 &&
-        curReg[-(int)delta3] == curReg[0]) {
-        distances[count + 1] = delta3 - 1;
+        cur[-(int)delta3] == cur[0]) {
+        dist[count + 1] = delta3 - 1;
         len = 3;
         count += 2;
         delta2 = delta3;
@@ -1472,7 +1509,7 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
                 ++pp;
         }
         len = (unsigned int)(pp - cur);
-        distances[count - 2] = len;
+        dist[count - 2] = len;
         if (len == lenLimit) {
             q->m_28[q->m_14] = matchPos;
             goto advance;
@@ -1493,8 +1530,8 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
                                     q->m_4, cur, q->m_28,
                                     q->m_14, q->m_18,
                                     q->m_30,
-                                    distances + count);
-        count = (unsigned int)(result - distances);
+                                    dist + count);
+        count = (unsigned int)(result - dist);
     }
 advance:
     /* R34: spelled advance tail, twin 0x48b3a0 R33

@@ -482,8 +482,39 @@ void StlConsoleLike::Register(const char *k,
        and may outline the catch as orig. Anchor
        not a unit; later anchors keep emitting the
        matched COMDATs, risk bounded to 136. */
+    /* B20R44: Register mirrors orig AddVariable 0x491ab0
+       exactly (obj _Buynode 136 vs orig 114, catch in-body
+       at +0x72 instead of outlined Catch@00491132; R43
+       complete-type dose inert). Orig first insert caller:
+       char szVarName[256] copy+lowercase, FindVariable
+       guard, ConVar=new ConsoleVariable_s with field
+       stores, VarChangeFunc() call, then insert(pair
+       (szVarName,ConVar)) -- R37 pair came from raw k/v
+       with no buffer, no find guard, no allocation/EH
+       state in caller. This caller shape is untried;
+       anchor not a unit, matched COMDATs keep routes,
+       risk bounded to _Buynode staying 136. */
+    char szVarName[256];
+    int i;
+    for (i = 0; i < 255 && k[i]; i++) {
+        char c = k[i];
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        szVarName[i] = c;
+    }
+    szVarName[i] = '\0';
+    if (Find(szVarName)) {
+        return;
+    }
+    ConsoleVariable_s *ConVar = new ConsoleVariable_s;
+    ConVar->VarType = 0;
+    ConVar->VarFlags = 0;
+    ConVar->VarPtr = v;
+    ConVar->VarChangeFunc = 0;
+    if (ConVar->VarChangeFunc) {
+        ConVar->VarChangeFunc();
+    }
     m.insert(std::pair<const std::string,
-                       ConsoleVariable_s *>(k, v));
+                       ConsoleVariable_s *>(szVarName, ConVar));
 }
 #pragma auto_inline(on)
 #pragma optimize("", on)

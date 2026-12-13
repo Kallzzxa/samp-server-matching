@@ -1000,9 +1000,27 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
         /* B19R11: publics-branch volatile hdr reload,
          * second +4 half of the dose above (orig
          * reloads hdr from its slot here). */
+        /* B20R44: volatile re-read of the index parameter
+           at the publics imul (obj 5172 vs orig 5176, -4;
+           SYSREQ/BREAK/HALT nested+constant doses R39-R43
+           inert, register index hint inert). Orig does not
+           carry index in a register into this branch: EBP
+           holds defsize (movsx 0x401d7d, idiv 0x401d87) and
+           index is reloaded from its parameter slot
+           0x401d89 mov edx,[esp+0x4c], then cmp edx,eax /
+           imul ebp,edx 0x401d95; likewise the CONT check
+           reloads the slot (cmp [esp+0x4c],-2 0x401dcc).
+           Source mentions plain index here, so obj can
+           reuse the register claimant from the entry
+           compares and emit no slot load -- one 4-byte mov
+           short. A single-site volatile parameter re-read
+           forces that slot reload, mirroring orig traffic.
+           Semantics identical: index unwritten. Risk: obj
+           already reloads the slot here (inert, 5172) or
+           the extra mention re-seats index/cip (cascade). */
         cip = (cell *)(ucell)*(cell *)(
             amx->base + (*(AMX_HEADER *volatile *)&hdr)->publics +
-            index * hdr->defsize);
+            *(volatile int *)&index * hdr->defsize);
     } else {
         return AMX_ERR_INDEX;
     }

@@ -290,10 +290,21 @@ int Func004714C0(void *amx, int *params)
        the four preload flds and stay resident.
        Same values/order. */
     /* B20R43: register range local (obj starts 51 push ecx vs orig a1 global load; register fSum R42 left a 4-byte frame home). Orig has NO frame: fld range FIRST from [edx+8], range stays x87-resident deepest under x/y/z/dz/dy/dx, squared last fld st(4)/fmul st(5), fcompp, leftover fstp pops. A plain range local claims the push ecx home; register range must stay resident as orig, dropping the frame while dz/dy volatile homes reuse dead arg slots. Same value/order. */
+    /* B20R44: register x/y/z too (register range R43
+       left obj starting 51 push ecx vs orig a1 global
+       load, a 4-byte frame home orig lacks). Orig has
+       NO frame: fld range/x/y/z from [edx+8..0x14] in
+       that order, all four x87-resident (range deepest,
+       squared last fld st(4)/fmul st(5), fcompp, four
+       leftover fstp pops), dz alone spilling to the
+       dead params slot [esp+8]. Plain x/y/z locals
+       still claim the push ecx home; register x/y/z
+       must stay resident as orig, dropping the frame.
+       Same values/order. */
     register float range;
-    float x;
-    float y;
-    float z;
+    register float x;
+    register float y;
+    register float z;
     CPlayerPoolW8 *pool = g_004FC438->m_8;
     unsigned short id = (unsigned short)params[1];
     if (pool && pool->GetSlotState(id)) {
@@ -463,7 +474,23 @@ int Func00471550(void *amx, int *params)
        slot and y/x reload pushes.  Plain p after
        pool is untried here (R33 volatile alias,
        R34 register-first).  Same values/order. */
-    CPlayerPoolW8 *pool = g_004FC438->m_8;
+    /* B20R44: register pool, completing the register
+       trio pool/p/id (obj 116 vs orig 121; register p
+       R43 inert at 116, register id R42 inert; twin
+       0x004715d0 register pool R42 moved 114->116).
+       Orig three live values at the slot test: pool=eax
+       (mov eax,[g] / mov eax,[eax+8] / test eax, live
+       through both slot load [eax+ecx*4+0x24de4] and
+       player load [eax+ecx*4+0x25d84]), params=edx,
+       id=cx->ecx; the dying slot value then needs
+       push esi / mov esi,... / test / pop esi and
+       coords take x->[esp+4], y->[esp] homes + z spill
+       mov [esp+0x14],edx. Plain pool is the weak
+       claimant letting coords fold into direct pushes
+       (5 short); register pool gives the eax claimant
+       equal priority so those orig bytes materialise.
+       Same values/order. */
+    register CPlayerPoolW8 *pool = g_004FC438->m_8;
     /* B20R37: plain p copy fed by a single volatile
        read of the params variable itself.  Orig is
        byte-identical in shape to the matched twin

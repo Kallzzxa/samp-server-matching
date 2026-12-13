@@ -659,7 +659,14 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        named-y-after-bs + named-w-before-bs untried. */
     unsigned short w;
     CBit0047B650 bs;
-    CByte0047B650 y;
+    /* B20R44: volatile y home (R43 assign-before: byte load
+       mov al,[esi+c] hoisted to +0x2c ahead of orig xor eax/
+       mov ax,[esi+4]; orig byte load only after 2nd write,
+       y bs-8 / w bs-4 distinct). A volatile home is never
+       reused by stack packing, so w cannot pack into y at
+       bs-8 and seats bs-4; assignment restored after the
+       Write16s via non-volatile alias below. */
+    volatile CByte0047B650 y;
     // B18R13: direct params-> field access, par ref
     // dropped, mixed free/member writes kept (par ref
     // + mixed R12 same size, diff; par ref R11, net
@@ -887,8 +894,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        B20R17), never named-w direct writes + y-after-bs. The
        byte load/store may sink past the Write calls to orig
        mov cl,[esi+c] after the 2nd write. */
-    y.m_0 = params->m_c;
-    w = params->m_4;  /* B20R40: w declared before bs, see above */
+    w = params->m_4;  /* B20R44: y assign back after Write16s, see volatile y above */
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     w = params->m_8;
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
@@ -938,7 +944,12 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // is an extra claimant/slot candidate, a
     // reference binds fr.y directly so the lea
     // should materialise in edx with no home).
-    bs.Write0047B650_0044DF40((char *)&y.m_0, 8, 1);  /* B20R43: y assigned before Write16s, see above */
+    /* B20R44: byte assign via non-volatile alias so load/store
+       sink to orig mov cl,[esi+c] / push 1/8 / lea edx,slot /
+       mov [slot],cl sequence. */
+    CByte0047B650 &yr = (CByte0047B650 &)y;
+    yr.m_0 = params->m_c;
+    bs.Write0047B650_0044DF40((char *)&yr.m_0, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -1148,7 +1159,12 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        bs-8, w at bs-4, exact frame. */
     unsigned short w;
     CBit0047B730 bs;
-    CByte0047B730 y;
+    /* B20R44: volatile y home, twin of 47b650 (R43 assign-
+       before hoisted mov al,[esi+0x10] to +0x2c ahead of orig
+       xor eax/mov ax,[esi+8]; orig byte load after 2nd write,
+       y bs-8 / w bs-4). Volatile home not reused by packing,
+       w seats bs-4; assignment after Write16s via alias. */
+    volatile CByte0047B730 y;
     // B19R2: frame struct twin of 47b650 (CByte y
     // slot-reused w temp there; distinct y/x slots).
     // B19R4: standalone ushort w + CByte y, twin of
@@ -1308,8 +1324,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        bs-8 distinct). y live across both writes forces w to
        its own bs-4 home; assign-before untried with named-w
        direct writes + y-after-bs. */
-    y.m_0 = params->m_10;
-    w = params->m_8;  /* B20R40: w declared before bs, see above */
+    w = params->m_8;  /* B20R44: y assign back after Write16s, see volatile y above */
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     w = params->m_c;
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
@@ -1350,7 +1365,11 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        claimant, so Write16 temp should pack into it at
        orig w disp (bs-4), yr seats below (bs-8). */
     /* B20R32: yr dropped, Write8 temp below. */
-    bs.Write0047B730_0044DF40((char *)&y.m_0, 8, 1);  /* B20R43: y assigned before Write16s, see above */
+    /* B20R44: byte assign via non-volatile alias, twin of
+       47b650, for orig mov cl,[esi+0x10]/pushes/lea/mov store. */
+    CByte0047B730 &yr = (CByte0047B730 &)y;
+    yr.m_0 = params->m_10;
+    bs.Write0047B730_0044DF40((char *)&yr.m_0, 8, 1);
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -1750,7 +1769,13 @@ int Func0047D7A0(void *amx,
        reference-before-bs untried in plain body. */
     const CParams0047D7A0 &p = *params;
     CBit0047D7A0 bs;
-    CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
+    /* B20R44: register pool claimant (R43 register params +
+       goto + p-ref inert: push esi shrink-wrapped past lea
+       ecx,bs at +0x1c; orig push ebx/push esi/lea ecx,[esp+c]
+       then ctor, pool=ebx, params load after pool je). Register
+       hint on pool (ebx) alongside register params (esi) may
+       claim both callee-saved saves in prologue order. */
+    register CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
     /* B20R42: goto-exit guard (nested/flat-&&/reference/
        copy/register claimant doses all left push esi
        shrink-wrapped past lea ecx,bs at +0x1c; orig push
@@ -3118,7 +3143,13 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            in claimant-zoo shape); hint may claim esi for slot
            ahead of this=edi. */
         register unsigned char *slot = &m_b7[g_table0048A230[idx]];
-        unsigned char c = *slot;
+        /* B20R44: c local dropped, *slot tested directly (R43
+           register slot inert: this=esi/slot=edi swap at
+           +0x28/+0x4a; orig push edi/mov edi,ecx between bx
+           compares, push esi/lea esi,[ecx+edi+b7], mov cl,[esi]/
+           test cl/movzx edx,cl/dec/cmp edx,eax). Removing the
+           c claimant changes allocation priority; CSE keeps the
+           single byte load in cl as orig. */
         /* B20R42: nested c tests (flat && in plain R37-R41
            body: this=esi/slot=edi swapped +0x28/+0x4a; orig
            push edi/mov edi,ecx between bx compares, push
@@ -3127,8 +3158,8 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            two separate exit branches). Nested ifs mirror the
            two orig branches and may recolor this=edi/slot=esi;
            flat-&& was the only c-test shape in plain body. */
-        if (c) {
-        if (c - 1 == idx) {
+        if (*slot) {
+        if (*slot - 1 == idx) {  /* B20R44: direct *slot tests, see above */
             CBit0048A230 bs;
             unsigned short w = m_64;
             bs.Method0044DF40((char *)&w, 16, 1);

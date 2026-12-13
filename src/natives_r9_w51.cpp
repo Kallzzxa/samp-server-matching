@@ -187,14 +187,11 @@ int Func0047B090(void *amx, int *params)
    and the inlined p && v tests keep orig order/polarity
    and the shared no-pops pool-fail epilogue. Helper is
    local to this function; matched siblings untouched. */
-struct CPoolPairW51 {
-    static __forceinline bool __fastcall Both(
-        CPlayerPoolW51 *playerPool,
-        CVehiclePoolW51 *vehiclePool)
-    {
-        return playerPool && vehiclePool;
-    }
-};
+/* B20R44: fastcall pool-pair helper removed (R43
+   shrank obj 486 -> 478, -8; the direct merged guard
+   was exact size with only 4 regalloc bytes off).
+   Regalloc lever moved below: register playerPool
+   local + vehicle pool direct through net. */
 
 int Func0047B180(void *amx, int *params)
 {
@@ -281,7 +278,25 @@ int Func0047B180(void *amx, int *params)
        guard and slot checks), so m_c cannot take
        eax and m_8 flows into this=ecx. Same load/
        test order and values. */
+    /* B20R44: register playerPool local, vehicle pool
+       accessed direct through net (R43 fastcall helper
+       shrank obj 486 -> 478; R41 register playerPool
+       was inert but still had a plain vehiclePool
+       local competing, R42 direct-through-net had no
+       register local at all -- this combination is
+       untried). Asm: mov eax,[g] / mov ecx,[eax+8] /
+       test ecx,ecx / je pool-fail / mov edx,[eax+0xc]
+       / test edx,edx / je pool-fail, then slot bases
+       [ecx+eax*4+0x24de4] and [edx+ecx*4+0x2014] --
+       net eax, playerPool ecx, vehiclePool edx.
+       Register priority seats playerPool first (ecx,
+       also the GetSlotState this below); net stays
+       live in eax through both direct m_c uses
+       (guard + vehicle slot), so the m_c temp cannot
+       coalesce into eax and takes edx. Load/test
+       order and values unchanged. */
     CNetW51 *net = g_004FC438;
+    register CPlayerPoolW51 *playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /
@@ -318,7 +333,7 @@ int Func0047B180(void *amx, int *params)
        0x24de4]), leaving edx for vehiclePool loaded
        from the still-live eax net (orig mov edx,
        [eax+0xc]); vehicle guard stays direct. */
-    if (!CPoolPairW51::Both(net->m_8, net->m_c)) {
+    if (!playerPool || !net->m_c) { /* B20R44 */
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16

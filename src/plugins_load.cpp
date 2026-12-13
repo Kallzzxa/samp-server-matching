@@ -195,7 +195,20 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                           SUPPORTS_VERSION_MASK);
             goto cleanup_plugin;
         }
-        if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+        /* B20R44: plain-member flag/else segments (obj 341
+           vs orig 360, R43 goto inert). Orig flag checks
+           are test dword [esi+4],0x10000 / 0x20000 (f7 /0
+           mem,imm) and else stores are imm mov dword
+           [esi+0x18/0x1c/0x14],0 (c7 /0, 7B each) -- the
+           encodings plain member test/NULL assignment
+           emit with no zero register live. The volatile
+           &-load can emit mov reg,[esi+4]/test reg,imm
+           and 4-byte memset can emit xor zero-reg + reg
+           stores, both shorter than orig and reseating
+           regs. Drop both forcing devices here only;
+           version-log volatile reload, hModule temps,
+           pfnSupports and goto cleanup retained. */
+        if (pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
             HMODULE hAmxLoadModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
@@ -204,19 +217,16 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 *(HMODULE volatile *)&pPluginData->hModule;
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");
         } else {
-            memset(&pPluginData->AmxLoad, 0,
-                   sizeof(pPluginData->AmxLoad));
-            memset(&pPluginData->AmxUnload, 0,
-                   sizeof(pPluginData->AmxUnload));
+            pPluginData->AmxLoad = NULL;
+            pPluginData->AmxUnload = NULL;
         }
-        if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+        if (pPluginData->dwSupportFlags &
             SUPPORTS_PROCESS_TICK) {
             HMODULE hTickModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(hTickModule, "ProcessTick");
         } else {
-            memset(&pPluginData->ProcessTick, 0,
-                   sizeof(pPluginData->ProcessTick));
+            pPluginData->ProcessTick = NULL;
         }
         if (!pPluginData->Load(m_pPluginData)) {
             FreeLibrary(pPluginData->hModule);

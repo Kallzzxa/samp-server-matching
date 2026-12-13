@@ -147,10 +147,27 @@ int Func00481A20(void *amx, int *params)
                preloaded dst+len before the bounds check
                for both calls and regressed; dst-only
                inside the valid branch is untested. */
+            /* B20R44: len also preloaded into a named
+               local inside the valid branch, declared
+               before dst to mirror orig load order
+               (mov ecx,[edx+10] len, mov edx,[edx+c]
+               dst, push ecx, je push-empty, push eax,
+               jmp, push empty). R43 dst-only preload was
+               inert (obj still 147 vs orig 149, ternary
+               materialized as jne/mov eax,empty). With
+               both dst and len already register values
+               before the name test, no params load
+               remains between test and pushes except
+               the amx stack reload, so the ternary can
+               stay in push position (branch-push, +2).
+               R16 preloaded dst+len before the bounds
+               check for both calls and regressed; both
+               inside the valid branch only is untested. */
+            int len = p[4];
             int dst = p[3];
             char *name = e->m_8[idx];
             Helper0046FCB0(amx, dst,
-                           name ? name : g_sz004B6404, p[4]);
+                           name ? name : g_sz004B6404, len);
             return 1;
         }
         Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);
@@ -199,8 +216,35 @@ int Func00481AC0(void *amx, int *params)
        [4] after it, id volatile in ecx. R39 ternary left
        obj 161 vs orig 162; R40 vec dose never reached
        CI (dropped compile-failing), so untested axis. */
+    /* B20R44: plain e=0 conditional-assign lookup,
+       the shape of matched siblings db_get_field_int
+       (0x481b70) and db_get_field_float (0x481be0),
+       replacing the CVecW62B member-Get. R43 CI obj
+       starts 8b 54 24 08 (mov edx,[esp+8] params
+       first, id callee-saved) vs orig 8b 15 <count>
+       (count->edx first), push esi, params->esi,
+       id=[esi+4]->ecx volatile, lea/cmp/jae to log
+       test, e=[table+eax*4]->eax, test/jne valid.
+       The vec this=&g_004FC404 form forces the
+       db_field_name allocation (params volatile,
+       id in esi); plain table access lets params
+       claim esi (needed for params[3]/[4] after the
+       edi cell-index math) with id volatile in ecx,
+       and the e=0 init merges into jae->log +
+       test/jne exactly as in the matched siblings.
+       Plain lookup was last tried pre-R21 with the
+       goto CFG and no dst preload; combined with
+       the R42 early-return CFG and R43 dst preload
+       it is untested. Len also preloaded after dst
+       (orig dst->edx before cell deref, len->ecx
+       after test/pop edi) so the ternary stays in
+       push position instead of materializing. */
     int id = params[1];
-    CElemW62 *e = ((CVecW62B *)&g_004FC404)->GetW62B(id);
+    CElemW62 *e = 0;
+    int idm1 = id - 1;
+    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
+        e = g_004FC404[idm1];
+    }
     /* B20R42: same early-return !e arm as db_field_name
        above: explicit return 0 on both log and no-log
        paths, valid body un-nested. Orig je (log
@@ -235,9 +279,10 @@ int Func00481AC0(void *amx, int *params)
                the ternary in push position; len stays
                inline so it loads after the test. */
             int dst = params[3];
+            int len = params[4];
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
             Helper0046FCB0(amx, dst,
-                           v ? v : g_sz004B6404, params[4]);
+                           v ? v : g_sz004B6404, len);
             return 1;
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);

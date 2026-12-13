@@ -267,150 +267,48 @@ int Func00476F10(void *amx, int *params)
     if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
         if (id < 1000) {
-            register CPlayerPoolW39 *pool =
-                g_004FC438->m_8;
-            /* B20R41: p copy plain, only pool keeps
-               register (obj 177 vs orig 176, +0x1 orig
+            /* B20R44: wholesale claimant elimination --
+               exact matched Show (0x477050) shape in
+               this file plus R37 a-d placement and R43
+               inline td (obj 177 vs orig 176, +0x1 orig
                0d mov ecx,[g] vs obj 15 mov edx,[g];
-               R40 pool+p both register inert). Orig:
-               ecx=g->pool [ecx+8] base for m_24de4[esi]
-               and m_25d84[eax], then sub test ecx and
-               this=ecx at call; edx=params for ax word,
-               a-d frame stores, dx word. R36-R40 all
-               gave p the register keyword, equal claim
-               priority with pool, and p's 6 uses beat
-               pool's 2 for ecx. Dropping register from
-               p (untried: pre-R36 params was the raw
-               parameter, never a plain copy) makes
-               pool the sole register claimant among
-               the pair, so pool should seat ecx and
-               the still-enregistered p fall to edx.
+               R40 pool-first, R41 p-plain, R42 register
+               player+sub, R43 td-elim all inert). Orig
+               colors one unnamed chain ecx throughout:
+               g, pool=[ecx+8], m_24de4 base, GetPlayer
+               m_25d84 base, player, sub=[ecx+0x2d4b],
+               test ecx, m_pp base, this=ecx; params is
+               the only other long-lived value, in edx
+               (ax word, a-d stores, dx word, push edx).
+               Current source names pool/p/player/sub as
+               separate register/plain claimants competing
+               for ecx; Show/E90 match with the direct
+               g->m_8 chain, raw params, plain player/sub
+               and register e only. That wholesale shape
+               was never combined with a-d declared after
+               sub (R37) -- R31-R33 had a-d at top, and
+               by R37 pool/p/register links existed.
+               Also mirror orig 0x476f5b-64: eax=p[3]
+               loads before ecx=sub/test, a stores after
+               the test, so a is declared before sub and
+               b-d after it; je sub-null stays after all
+               four frame stores as orig 0x476f7f.
                Same loads/order/semantics. */
-            int *p = params;
-            register void *e = pool->m_24de4[id];
+            register void *e =
+                g_004FC438->m_8->m_24de4[id];
             if (e) {
-                /* B20R32: params touched exactly as orig
-                   loads it -- params[1] word once into ax/id
-                   (GetPlayer recheck cmp ax,1000, no reload),
-                   params[3..6] once into a-d frame, params[2]
-                   word once into dx/td after the sub-null je
-                   (cmp dx,256, movzx eax,dx for m_pp index,
-                   push edx as the method arg, params dead by
-                   then). Current source references params 9x
-                   (GetPlayer(params[1]), two (ushort)params[2]
-                   casts, int params[2] call arg), which keeps
-                   params the strongest claimant and seats it
-                   in ecx / g in edx (+1, prefix 15 vs orig 0d).
-                   id/td locals cut params to orig's 6 loads so
-                   the g->pool->player->sub ecx chain can win
-                   ecx as in matched Show/E90. */
-                /* B20R33: R32 obj 157 vs orig 176 (-19):
-                   GetPlayer(id) let VC prove id<1000
-                   from the outer guard and delete the
-                   inline recheck (cmp ax,1000/jb/xor/
-                   jmp/movzx) plus esi/edi pressure.
-                   Orig rechecks ax, so restore raw
-                   GetPlayer(params[1]) (matched Show
-                   shape); td local kept (orig mov dx/
-                   cmp dx,256/movzx eax,dx/push edx).
-                   New regalloc axis on top: register
-                   sub -- sub is the ecx this-chain tail
-                   (g->pool->player->sub all ecx in
-                   orig, params edx); strengthening
-                   that chain's claimant should flip
-                   the +1 g-in-edx coloring. */
-                /* B20R34: explicit register pool + register
-                   player completing the register sub chain
-                   (obj 177 vs orig 176, +0x1 orig 0d mov
-                   ecx,[g] vs obj 15 mov edx,[g]; R33 register
-                   sub alone still seated params in ecx).
-                   Orig colors the whole g->pool->player->sub
-                   chain ecx with params in edx; pool/player
-                   were unnamed/plain temps, so params was
-                   the strongest named claimant. Naming pool
-                   (base for both m_24de4 and GetPlayer's
-                   m_25d84, as orig ecx) and player register
-                   gives every ecx-chain link an explicit
-                   claimant with sequential live ranges, so
-                   the chain should win ecx and params fall
-                   to edx, dropping the extra reg-move byte.
-                   Same loads/order/semantics. */
-                /* B20R42: register player + register sub
-                   completing the ecx chain now that p is
-                   plain (obj 177 vs orig 176, +0x1 orig
-                   0d mov ecx,[g] vs obj 15 mov edx,[g];
-                   R41 p-plain inert, R40 pool+p register
-                   inert). Orig colors every link ecx:
-                   g load, pool [ecx+8], m_24de4 base,
-                   GetPlayer m_25d84 base, player ecx,
-                   sub=[ecx+0x2d4b], test ecx, m_pp base
-                   and this=ecx at the call; params/p
-                   stays edx (ax word, a-d stores, dx
-                   word, push edx). Source gives register
-                   only to pool; player/sub are plain, so
-                   the chain's tail links have no claim
-                   and p still wins ecx. R34 tried
-                   register pool+player while p also held
-                   register (equal priority, p's uses
-                   won); with R41's plain p that pairing
-                   is untried. Register player+sub makes
-                   pool/player/sub the sole register
-                   claimants with sequential live ranges
-                   along orig's ecx chain, so the chain
-                   should seat ecx and p fall to edx,
-                   dropping the extra reg-move byte.
-                   Same loads/order/semantics. */
-                register CPlayerW39 *player =
-                    pool->GetPlayer(p[1]);
-                register CSubW39 *sub = player->m_2d4b;
-                /* B20R37: a-d declared here, after sub
-                   load/test and before the sub-null je
-                   (asm 0x476f5b-0x476f7f stores p[3..6]
-                   to frame between test ecx,ecx and
-                   je; td load only after the je).
-                   Prior doses kept volatile a-d at
-                   function top (R10, pre-R31 guard
-                   shape; retained through R31-R36),
-                   making them the first declared
-                   locals ahead of net/p/id/pool/e/
-                   player/sub. Orig declaration order
-                   puts the whole ecx chain and params
-                   first; a-d are the only stack locals
-                   so their frame slots are unchanged.
-                   Expected net seats ecx, p edx,
-                   dropping the +1 (obj 177 vs orig
-                   176, prefix 15 vs 0d). */
-                volatile int a = p[3];
-                volatile int b = p[4];
-                volatile int c = p[5];
-                volatile int d = p[6];
+                CPlayerW39 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                volatile int a = params[3];
+                CSubW39 *sub = player->m_2d4b;
+                volatile int b = params[4];
+                volatile int c = params[5];
+                volatile int d = params[6];
                 if (sub) {
-                    /* B20R43: td local eliminated, inline
-                       (unsigned short)p[2] casts (obj 177
-                       vs orig 176, +0x1 orig 0d mov
-                       ecx,[g] vs obj 15 mov edx,[g]; R42
-                       register player+sub inert, as were
-                       R40/R41 claimant tweaks). Orig
-                       0x476f81: mov dx,[edx+8] overlays
-                       the td word onto the params pointer
-                       register itself, cmp dx,256, movzx
-                       eax,dx, and push edx as the method
-                       arg -- td has no register of its
-                       own, it reuses dead-after-load
-                       params edx. The named td local
-                       (added R32, kept since) is a
-                       separate claimant that can take edx
-                       and evict p to ecx, pushing g to
-                       edx. Inline casts are the matched
-                       Show (0x477050) shape in this file;
-                       VC CSEs the word load into dx over
-                       p, so p seats edx and the g->pool->
-                       player->sub chain seats ecx. Same
-                       loads/order/semantics. */
-                    if ((unsigned short)p[2] < 256 &&
-                        sub->m_pp[(unsigned short)p[2]]) {
+                    if ((unsigned short)params[2] < 256 &&
+                        sub->m_pp[(unsigned short)params[2]]) {
                         sub->Method0046FD60(
-                            (unsigned short)p[2], a, b, c, d);
+                            (unsigned short)params[2], a, b, c, d);
                         return 1;
                     }
                 }

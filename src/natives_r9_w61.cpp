@@ -225,8 +225,19 @@ int Func00480D70(void *amx, int *params)
            send unchanged, body params reads coalesce
            onto esi. */
         register int *par = params;
-        if (g_004FC438->m_8 &&
-            g_004FC438->m_8->GetSlotStateW61(par[1])) {
+        /* B20R44: pool as separate-statement local inside
+           the outer nest (asm: mov eax,[g+8] / test eax /
+           push esi / je pop-esi tail 0x480d98-9e, esi=params
+           loaded after je; direct g->m_8 in-condition R41-R43
+           and assignment-in-condition pool R38 / in-chain
+           pool R37 all sank push esi below the pool je, sole
+           diff +0x2d..0x30). A named pool claimant born
+           before the inner test, dead after the slot check
+           (scratch eax, as orig), changes the guard-block
+           scheduling so the esi save fills the test/je gap;
+           getter/body/send unchanged.) */
+        CPlayerPoolW61 *pool = g_004FC438->m_8;
+        if (pool && pool->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -520,8 +531,18 @@ int Func00480FF0(void *amx, int *par)
            coalesces with playerPool) allocation
            priority over params, flipping ebx/edi.
            Vec field stores and player-local loop kept. */
-        CPlayerPoolW61 *pp = g_004FC438->m_8;
-        highest = pp->m_30d50;
+        /* B20R44: no pp local; highest loaded direct
+           (asm: mov eax,g / mov eax,[eax+8] / mov
+           ebp,[eax+0x30d50] 0x481123-2b -- the pool reload
+           lives only in scratch eax, no pp register, while
+           ebp=highest is saved push ebp before bs ctor
+           0x4810a8; obj 484 vs orig 486 = one missing
+           save pair, and pp was a pure extra claimant
+           competing with highest/playerPool/par for
+           callee-saved regs in every prior dose). Direct
+           load frees the claimant slot so highest keeps
+           ebp push/pop (+2); vec/bs/loop unchanged.) */
+        highest = g_004FC438->m_8->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]

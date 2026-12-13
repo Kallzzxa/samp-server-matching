@@ -1089,8 +1089,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        tested directly is that shape. Semantics
        identical (temp == optimumEndIndex). */
     {
+        /* B20R44: single volatile read of repMaxLen
+           here (obj 4545 vs orig 4548, -3, /Ob1; R43
+           cur tail read inert, R42 register data
+           inert, R41 end-temp inert). Asm 0x48ca98:
+           mov ecx,[esp+0x44] reloads repMaxLen from
+           its slot for the max compare, after the
+           short-rep price calls -- slot-resident, not
+           carried in a callee-saved register from the
+           initial rep loop. Full volatile repMaxIndex/
+           repMaxLen regressed -16 (B19R3/R4); a single
+           volatile read at this one site forces the
+           slot home + reload only, expected +3..+5
+           bracketing 4548. Semantics identical. */
         unsigned int end = lenMain;
-        end = end < repMaxLen ? repMaxLen : end;
+        unsigned int rml = *(volatile unsigned int *)&repMaxLen;
+        end = end < rml ? rml : end;
         optimumEndIndex = end;
         if (end < 2) {
             *backRes = p->optimum[1].BackPrev;

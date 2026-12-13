@@ -716,9 +716,10 @@ void __stdcall ProcessNetworkPacket(
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);
-        /* B20R43: 0x19-branch pending list member-direct, local dropped (obj 2991 vs orig 2989, +2; R39-R42 register hints inert). Orig rematerializes rakPeer+0x3c4 in this branch -- lea ecx,[ebp+0x3c4] at first PopNode 0x4567d6, lea esi,[ebp+0x3c4] at Advance 0x456916 and loop-tail PopNode 0x456947 -- unlike the 0x1d branch where lea esi once at 0x45698c is kept. The pending local here is an extra callee-saved claimant live across the EH bs block (esi=remote there); member-direct form mirrors orig rematerialization and frees that claimant, targeting the 2B excess. Semantics/EH unchanged. */
-        CNodeB5 *first = rakPeer->m_3c4.PopNode();
-        CNodeB5 *node = first;
+        /* B20R44: revert B20R43 member-direct pending (obj 2991 -> 3039, +48 over orig 2989; allocation flip) restoring the pending local, plus register hints on first/node of this 0x19 branch. Orig seats first in ebx with a spill slot (0x4567e1 mov ebx,eax; 0x4567e5 mov [esp+0x20],ebx) and node in edi (0x4567e9 mov edi,ebx) across the EH bs block, while pending is rematerialized (lea ecx/esi,[ebp+0x3c4]); first/node here never carried hints (R42 hinted the 0x1d trio, inert). Semantics/EH unchanged. */
+        CPendingListB5 *pending = &rakPeer->m_3c4;
+        register CNodeB5 *first = pending->PopNode();
+        register CNodeB5 *node = first;
         while (node) {
             if (node->m_0.Equal(&systemAddress)) {
                 remote =
@@ -740,17 +741,17 @@ void __stdcall ProcessNetworkPacket(
                                             time);
                 }
                 if (node == first) {
-                    rakPeer->m_3c4.Advance();
-                    first = rakPeer->m_3c4.PopNode();
+                    pending->Advance();
+                    first = pending->PopNode();
                     node = first;
                     continue;
                 }
                 node->m_0 = g_004CAC3C;
             }
-            node = rakPeer->m_3c4.PopNode();
+            node = pending->PopNode();
         }
         if (first)
-            rakPeer->m_3c4.SetHead(first);
+            pending->SetHead(first);
         return;
     }
 

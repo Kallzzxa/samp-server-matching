@@ -303,28 +303,27 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
         return 0;
     /* B20R43: do-while outer + && scan (see below). */
     do {
-        char first = (char)Helper00468C60_19(
-            (unsigned char)*sub);
-        /* B20R43: scan as while (*p && helper(*p) !=
-           first) p++; -- orig scan bottom 468caf loads
-           cl=p[1], inc esi, test cl, jnz 468ca2 (the
-           push ecx helper call) and falls through to
-           the peel reload/test at 468cb7 on zero: that
-           is the rotated *p loop-top test of an &&
-           condition, both exits converging on the peel.
-           Current while(cond){p++; if(!*p) break;}
-           needs a separate break jump/test shape.
-           Outer likewise: advance 468d02 cl=p[1]/inc
-           esi/test cl/jnz 468c92 outer top, fallthrough
-           to ret0 -- a do{...}while(*++p) bottom test,
-           not for(;;) with p++/if(!*p) return (jz ret0
-           + jmp top polarity). Entry if(!*p) return
-           kept (468c87 cl/test, push edi, jz ret0).
-           B20R42 ca-in-inner + B20R41 char(char) helper
-           kept; obj 156 push esi vs orig 152 push ebx,
-           excess plausibly the two jump polarities.
+        /* B20R44: unnamed helper(*sub) in the && scan
+           (obj 136 vs orig 152 -- R43 overshot by 20:
+           named first + && scan let the compiler prove
+           the peel compare helper(*p)==helper(*sub)
+           always true at scan exit and delete it).
+           Orig keeps the full peel at 468cb7-468cd9:
+           *p reloaded zero-extended, helper(*p) in DL,
+           helper(*sub) RE-CALLED at 468cc9 (not compared
+           against the scan DL), cmp dl,al/jnz advance --
+           so the source had no named first for the peel
+           to CSE against; the scan DL at 468c92-468ca0
+           (helper(*sub) computed once, cmp al,dl in the
+           loop) is LICM of the invariant unnamed call
+           in the scan condition, as in the B20R32 twin
+           base where the peel survived. && scan shape
+           and do-while outer from R43 kept (scan bottom
+           cl=p[1]/inc/test/jnz call, fallthrough peel;
+           advance cl=p[1]/inc/test/jnz outer top).
            Semantics identical. */
-        while (*p && (char)Helper00468C60_19(*p) != first)
+        while (*p && (char)Helper00468C60_19(*p) !=
+               (char)Helper00468C60_19((unsigned char)*sub))
             p++;
         if (!*p)
             return 0;

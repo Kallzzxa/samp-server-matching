@@ -1327,7 +1327,7 @@ bool CRakPeer::RunUpdateCycle()
                     bytes = 0;
                 }
             } else {
-                bytes = (bitSize + 7) >> 3; /* B20R42: plain snapshot, orig lea ebx,[esi+7] no slot reload */
+                bytes = (bits + 7) >> 3; /* B20R44: volatile bits read restored at else-branch bytes calc too -- R43 restoring volatile at origBytes alone moved obj 4738->4754 (+16 toward orig 4780, still -26), so continue that direction at the symmetric second calc site R42 had made plain; orig stores bits to [esp+0x4c] at both Receive sites (0x458e88/0x4590d0) and reloads [esp+0x4c] at Huffman exit 0x458fd5, i.e. bits is slot-resident, and the else calc lea ebx,[esi+7] at 0x458ff6 consumes that same esi value. Target roughly +16..26. */
             }
 
             // B19R8: upstream dispatch shape -- no

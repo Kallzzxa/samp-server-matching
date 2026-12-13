@@ -300,11 +300,22 @@ int Func0047EDF0(void *amx, register int *params)
         CObjW59 *obj = net->m_14->GetPlayer(
             (unsigned short)params[1], objectid);
         if (obj) {
-            register unsigned int mf = obj->m_96;
-            if (mf & 1) {
-                obj->m_96 = (unsigned char)(mf & 0xfe);
+            /* B20R44: bitfield clone + member Write16.
+               Asm: mov al,[ecx+0x96] / test al,1 /
+               and al,0xfe / mov [ecx+0x96],al is a
+               bitfield test/clear, not the movzx eax,
+               byte of register uint mf (+1 of the +2);
+               Write16 is lea eax,temp / mov [temp],edi
+               (member WORD template, dword store). */
+            struct CObjBF44 {
+                char _pad[0x96];
+                unsigned char m_moving : 1;
+            };
+            CObjBF44 *bf = (CObjBF44 *)obj;
+            if (bf->m_moving) {
+                bf->m_moving = 0;
                 CBitW59 bs;
-                Write16UW59(&bs, objectid);
+                bs.Method0044DF40(objectid);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -533,12 +544,16 @@ int Func0047F7E0(void *amx, register int *params)
            lea ecx,temp/push/lea ecx,bs/mov [temp],eax, then
            xor edx/mov dx,[esi+8] same temp slot. Coupled
            assignment into &(wtemp=...) mirrors that order. */
-        bs.Method0044DF40(
-            (char *)&(wtemp = (unsigned short)params[1]),
-            16, 1);
-        bs.Method0044DF40(
-            (char *)&(wtemp = (unsigned short)params[2]),
-            16, 1);
+        /* B20R44: member Write16 overloads (wtemp decl
+           retained for frame slot). Asm: xor eax /
+           mov ax,[esi+4] / mov [temp],eax, then xor edx /
+           mov dx,[esi+8] / mov [temp],edx -- WORD
+           by-value template zero-extension. Coupled
+           wtemp=(ushort)params[n] assignment compiles
+           to movzx reg,word (2B shorter each, -4 total,
+           obj 477 vs orig 481). */
+        bs.Method0044DF40((unsigned short)params[1]);
+        bs.Method0044DF40((unsigned short)params[2]);
         f3 = *(float *)&params[3];
         *(int *)&f4 = params[4];
         *(int *)&f5 = params[5];
@@ -659,12 +674,16 @@ int Func0047F9D0(void *amx, register int *params)
        direct/v-local-inside-if forms R33-R41; a named
        level claimant heading declaration order (before
        pool/player) was never tried. Same byte. */
-    unsigned char level = (unsigned char)params[2];
+    /* B20R44: matched-sibling reconstruction, level
+       local dropped (R43 inert). Asm: ax=params[1]
+       guard via GetPlayer WORD arg (implicit trunc.,
+       w50 shape), cl=byte[esi+8] store, al=byte[esi+8]
+       reload for Write8, dx=params[1] reload for
+       Send -- no level/playerid claimant exists. */
     CPlayerPoolW59 *pool = g_004FC438->m_8;
-    CPlayerW59 *player =
-        pool->GetPlayer((unsigned short)params[1]);
+    CPlayerW59 *player = pool->GetPlayer(params[1]);
     if (player) {
-        player->m_301f = level;
+        player->m_301f = (unsigned char)params[2];
         /* B20R36: byte temp v declared BEFORE bs (assigned
            after ctor below).  Asm: bs lea ecx,[esp+8], temp
            at esp+4 (lea ecx,[esp+0xc] after two pushes),
@@ -722,7 +741,7 @@ int Func0047F9D0(void *amx, register int *params)
            R33 member fresh cast, R39 member coupled v
            all dl/eax. Helper by-value temp alone mirrors
            EDF0 Write16 helper lea-temp shape. */
-        Write8W59(&bs, level); /* B20R43: level claimant, see decl */
+        bs.Method0044DF40((unsigned char)params[2]); /* B20R44: member BYTE write, al reload/lea ecx,temp */
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -737,8 +756,15 @@ int Func0047F9D0(void *amx, register int *params)
 // stores the style at m_3020 (player object unchecked)
 // and sends playerid+style to streamed-in players and
 // to the player.
-int Func0047FAC0(void *amx, int *params)
+int Func0047FAC0(void *amx, register int *params)
 {
+    /* B20R44: register hint on params (never tried
+       here; EDF0/F7E0/F9D0 all have it). Asm: esi=params
+       retained whole function, bl=byte[esi+8] loaded
+       before di=word[esi+4], [esi+4] reloads xor/mov dx
+       and xor/mov cx for both Sends. Obj +2 after R43
+       Write16 helper inert; explicit esi claimant
+       heads claim order ebx=style/edi=playerid. */
     /* B20R31: orig-asm reconstruction.  Asm evidence:
        edx=[g] net before SEH pushes, eax=[edx+8] pool,
        bl=byte params[2], di=word params[1]; pool null

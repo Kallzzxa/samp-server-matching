@@ -1040,7 +1040,25 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             if (packet->m_10 >= 0x20)
                 goto freePacket;
             CHeap0045F7F0 *heap; // B20R3: single heap local
-            if (packet->m_12 != m_254[packet->m_10]) {
+            /* B20R44: ordered-index compare operand
+               order (obj 2614 vs orig 2613, +1; R43
+               lastAck ternary inert, R42 inc-then-flag
+               inert, R41 unsigned expiry inert). Orig
+               0x45ff58-0x45ff67: movzx edx,byte
+               [ebp+0x10] (channel), mov cx,word
+               [esi+edx*2+0x254] (expected index loaded
+               FIRST into cx), cmp cx,word [ebp+0x12],
+               jnz mismatch -- the m_254 side is the
+               loaded/cmp-left operand and packet->m_12
+               stays a short [ebp+disp8] memory operand.
+               Source wrote packet->m_12 != m_254[...],
+               inviting VC to load m_12 into cx and cmp
+               against the long indexed m_254 operand,
+               reshuffling this block and the drain
+               loop-head pads after it. Swapping the
+               operands mirrors orig load/cmp order;
+               != is symmetric, semantics identical. */
+            if (m_254[packet->m_10] != packet->m_12) {
                 m_3b8++;
                 heap = GetOrderingHeap(packet->m_10);
                 if (heap && heap->m_0 > messageHoleLimit) {

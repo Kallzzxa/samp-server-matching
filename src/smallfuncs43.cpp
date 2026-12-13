@@ -377,8 +377,16 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
         mask58--;
         EU43a(enc, 0x18) = 0;
         mask54--;
-        EU43a(enc, 0x1c) = 0;
-        EU43a(enc, 0x30) = 0;
+        /* B20R44: chained tail zero stores (asm zero=ebp xor
+           at +0x3 live to [0x18]/[0x1c]/[0x30] stores, i=ebx;
+           obj zero CSE wins ebx, i=ebp, push edi hoisted).
+           Register j R43 inert; head zeros already chained
+           R39 but tail 0x1c/0x30 remained two separate literal
+           uses feeding the zero CSE priority. One chained
+           assignment (0x1c store first, then 0x30, as orig)
+           makes that zero an assignment-result temp, may seat
+           i=ebx/zero=ebp. Same stores/values. */
+        EU43a(enc, 0x30) = EU43a(enc, 0x1c) = 0;
         EU43a(enc, 0x58) = mask58;
         EU43a(enc, 0x54) = mask54;
     }
@@ -3897,7 +3905,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
        0x494fd0 keeps it. The pool claimant may reseat
        player=ebx/gm=ebp and restore the pool-load order. */
     register CPlayer43c *player = pool->Get(packet->m_0);
-    register CGameMode43c *gm; /* B20R42: gm declared at top after player, assigned in block below (asm push ebx/esi/edi, packet=edi, player=ebx, gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp/gm=ebx). Register pool R41 inert; gm was always declared inside the nested block, so its claimant was born after bs/state/a/buf colouring. Declaring gm right after player mirrors claimant order player-then-gm at function scope and may seat player=ebx/gm=ebp. Not mangled. */ /* B20R38: register player in pool-restored/plain-gm/state-after-bs/no-pid43 context (asm push ebx/esi/edi, player=ebx xor ebx,ebx Get arm and mov ebx,[ecx+eax*4+0x25d84], gm=ebp pushed inside block, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp, jne before lea). Register player was only tried with pid43/register-gm claimants; now plain gm declared later, so player claimant should claim ebx first and leave ebp to gm. Not mangled. */
+    CGameMode43c *gm; /* B20R44: plain gm in register-packet/register-pool/register-player/gm-decl-top/gm-bound-before-call context (asm push ebx/esi/edi, player=ebx, gm=ebp push ebp inside block; obj push ebp prologue, player=ebp/gm=ebx). Gm bound-before-call R43 inert; register gm dates to R39 before decl-top R42. Dropping the gm claimant now may let earlier player claim ebx and plain gm take ebp. Not mangled. */ /* B20R42: gm declared at top after player, assigned in block below (asm push ebx/esi/edi, packet=edi, player=ebx, gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp/gm=ebx). Register pool R41 inert; gm was always declared inside the nested block, so its claimant was born after bs/state/a/buf colouring. Declaring gm right after player mirrors claimant order player-then-gm at function scope and may seat player=ebx/gm=ebp. Not mangled. */ /* B20R38: register player in pool-restored/plain-gm/state-after-bs/no-pid43 context (asm push ebx/esi/edi, player=ebx xor ebx,ebx Get arm and mov ebx,[ecx+eax*4+0x25d84], gm=ebp pushed inside block, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp, jne before lea). Register player was only tried with pid43/register-gm claimants; now plain gm declared later, so player claimant should claim ebx first and leave ebp to gm. Not mangled. */
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R37: state loaded after bs ctor in pool-restored/plain-player/plain-gm/no-pid43 context (asm mov eax,fs:[0] SEH load first at +0x0, player=ebx, gm=ebp pushed inside block, lea ecx,&bs before jne; obj push -1 first after R36 state-before-bs). State-after-bs fixed the SEH prologue R21 in an older claimant context; R34 pool restore + R35 plain player changed seating since, so the cross-ctor state claimant is now the one flipping prologue scheduling. Semantics identical. */
     /* B20R21: state loaded AFTER the bs ctor
@@ -4593,20 +4601,28 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
             // (orig layout unknown; ==0-first form
             // obj +1, inverted test may shorten a
             // jump by the needed byte).
+            /* B20R44: goto done instead of return on fail arms
+               (asm every fail arm jnz/jz to 0x495694 lea ecx,&bs
+               dtor, shared cleanup; obj 571 vs orig 566).
+               Signed vehw R43 inert at +5; three return
+               statements inside SEH scope were always the form.
+               A single goto to just past the script block
+               mirrors orig shared jump-to-dtor target and may
+               trim duplicated cleanup scheduling. Same paths. */
             if (b2 != 0) {
                 if (vehicle->Method004896D0()) {
-                    return;
+                    goto done495490;
                 }
                 flag = 1;
             } else {
                 if (vehicle->Method00489660()) {
-                    return;
+                    goto done495490;
                 }
                 if (m_c->Method004676E0(*(int *)buf) !=
                     idu.w) { /* R34: word id compare restored
                     (asm cmp ax,word id slot; R33 int compare
                     regressed obj 565 to 563) */
-                    return;
+                    goto done495490;
                 }
                 flag = 0;
             }
@@ -4645,6 +4661,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
                                         0xffff, flag);
                 player->Method00483690((char *)buf);
             }
+            done495490:;
             }
         }
     }
@@ -5317,7 +5334,7 @@ void CUnk00496CE0::Wrap(int id)
        into one cmp; zeroing i inside the branch forces the
        separate head cmp eax,edi/je pair (+2). */
     i = 0; /* B20R43: if-do rotation restored (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end/push ebp/mov ebp,id/push esi, bounds cmp edi,eax/jc, tail inc edi/cmp edi,eax/jnz; obj 497 vs orig 505 after R33 for-rotation, vs 503 if-do era). Guard count!=i, pid inside, do-while tail != mirrors three orig cmps. */
-    if ((unsigned int)m_109 != i) {
+    if (m_109 != (int)i) { /* B20R44: signed head test (asm head mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end, then bounds cmp edi,eax/jc unsigned in Get, tail inc edi/cmp edi,eax/jnz; obj 503 vs orig 505, one cmp merged). R43 if-do restored 497->503; head cast to unsigned makes head test equivalent to bounds test at i=0 so VC merges them. Signed head (m_109 int vs (int)i) is not equivalent to unsigned bounds for negative m_109, forcing separate head cmp eax,edi/je + bounds cmp/jc (+2). i>=0 here, semantics identical. */
         pid = id;
         do {
             // B19R5: Get bounds expanded as ternary

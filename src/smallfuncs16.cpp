@@ -1612,6 +1612,21 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        a one-shot volatile cast read at init, param
        type/mangling unchanged, is untried. */
     char *volatile dest2 = *(char *volatile *)&dest;
+    /* B20R44: plain remaining born before the selection,
+       right after dest2 (CI +0x4: obj loads offset-hi
+       into edx first, 8b542418, then pushes ebx/ebp/esi
+       upfront; orig loads p/m_18/dest, pushes ebx, ebp=
+       offset-lo, cmp ecx,ebp, pushes esi=offset-hi, edi=
+       len, homes dest [esp+0x1c] and remaining [esp+0x10]
+       before the jnz). R43 pp was inert (same diff as
+       pre-R42) and R40 remaining-after-rem makes remaining
+       dead through the selection/walk, freeing a seat so
+       offset-hi hoists to entry. Orig remaining is live
+       and homed before the branch; plain (not register:
+       register remaining took ebp in R37/R39) born here
+       asks node=ebx/offLo=ebp/offHi=esi/remaining=edi
+       staggered prologue. Later declaration removed. */
+    int remaining = len;
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk
@@ -1824,7 +1839,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        ebx=node, ebp/esi=offset then esi=rem; R39 register
        remaining declared after node still took ebp, CI
        +0x11 len disp / +0x12 push esi before cmp). */
-    register int remaining = len;
+    /* B20R44: remaining declaration moved above selection */
     do {
         // Round 11: register avail/n in the copy loop
         // (orig edx=avail, eax=n via cmp edi,edx / mov

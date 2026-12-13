@@ -340,16 +340,14 @@ struct CPoolW35V {
        Clone V is VehCol-only, matched siblings
        untouched; semantics identical. */
     /* B20R40: plain thiscall guard, matched w39 twin shape (orig ecx=pool, ax=id, movzx edx,ax index, esi=params; fastcall guard R33/R34/R39 inert, params/index still swapped edx/esi). */
-    __forceinline int GetSlotState(unsigned short id)
+    /* B20R44: guard returns the slot pointer itself, not int 0/1 (R43 const-ref colours inert, diffs identical +0xe/+0x13/+0x1d/+0x20 params edx/index esi; orig esi=params, ax=word[esi+4], movzx edx,ax, cmp DWORD [ecx+edx*4],0, je fail -- the slot word is tested in memory and no 0/1 result is ever materialised in the guard, success is pure fallthrough to dx=word[esi+0xc]/si=word[esi+8]). Every prior dose kept an int-returning guard (register e / plain / fastcall / manual split all return 0/1), so the allocator colours a guard result value and seats the short-lived index in callee-saved esi, params in scratch edx. Returning register e directly makes the guard a pointer test exactly as orig cmp/je, removing the int result claimant; params (live for both colour words after the test) should take esi and the index scratch edx. V clone is VehCol-only, matched Model twin's int guard untouched; same checks/order/semantics. */
+    __forceinline void *GetSlotState(unsigned short id)
     {
         if (id >= 0x800) {
             return 0;
         }
         register void *e = m_pp[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        return e;
     }
     /* B20R31: __forceinline setter on the V clone,
        mirroring the matched PlayerTextDraw twin

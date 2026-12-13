@@ -1054,7 +1054,7 @@ struct CNode00482F40 {
     int m_103;
     int m_107;
     int m_10b;
-    int m_10f;
+    volatile int m_10f; /* B20R44: single volatile field, see Wrap store order */
     int m_113;
     int m_117;
 };
@@ -1486,10 +1486,11 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // named value obj 137 vs 140 -- three pair slots
     // vs orig two, named result+value is untried).
     /* B20R43: zero stores written before m_10f. Orig xor eax/add esp,0x10 cleanup BEFORE mov [esi+0x10f],edx, then lea/push &value, zero stores m_113/m_10b/m_117. R42 named value moved diff to +0x4a: obj stores m_10f ahead of add-esp cleanup. Writing zeros first materialises xor eax early and ties cleanup ahead of the m_10f store; plain field stores can still schedule m_10f before zero stores as orig. */
+    /* B20R44: m_10f written before zero stores, as orig (add esp cleanup, mov [esi+0x10f],edx, lea/push &value, m_113/m_10b/m_117 zero stores); volatile m_10f pins it after the cleanup, plain zero stores can still sink past lea/push. */
+    node->m_10f = cc;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
-    node->m_10f = cc;
     // Round 4: value assigned after the zero stores and
     // passed by reference with &result as the out arg
     // (orig eax=m_c, lea/push &value, value stores right
@@ -2330,8 +2331,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        obj/item/w hoists were only tried pre-sequential-
        assign. Semantics identical. */
     register CObj00453A50 *obj; /* B20R40: register obj claim, see below */
-    obj = Helper(CId00453A50(b, a), 1, 1); /* B20R41: reversed ctor args, see CId decl */
-    if (!obj) {
+    /* B20R44: assignment-in-condition. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late, call, test eax,eax/jnz -- EAX is both id-temp pointer and Helper return tested in place. Separate assign+test through R43 inert (obj eax=a, dx=b early, diffs +0x1/+0x4..+0x6); folding the assignment into the null test ties obj's home to the EAX return/test, reserving EAX so a seats in EDX and b reloads late into DX. */
+    if (!(obj = Helper(CId00453A50(b, a), 1, 1))) {
         return 0;
     }
     /* B20R43: inits here mirror orig xor ebx/mov esi,0xffff/xor edi/lea ecx,items. */
@@ -3281,7 +3282,8 @@ struct CNode0040C470 {
 };
 
 struct CArg0040C470 {
-    CNode0040C470 *m_0;
+    /* B20R44: volatile arg member. Orig push esi/mov esi,[esp+8]=arg.m_0/test esi/guard, ebx/ebp/edi pushes sunk behind guards, tails reload arg.m_0 from [esp+0x14]; obj 110 vs 109, prefix 8b (arg loaded caller-saved before any push) vs orig 56 push esi, through R43 plain-self. A volatile member makes every arg.m_0 read (prologue + both tail reloads, exactly as orig) a pinned load at its written point, seating node in ESI first and shrink-wrapping remaining pushes behind guard. Distinct from R16 volatile-cast init read (regressed in old claim set, tails plain). */
+    CNode0040C470 *volatile m_0;
     // B19R10: user copy ctor on the by-value arg (orig
     // ecx=this kept throughout, node arg in the first
     // stack slot, plain ret caller cleanup, tails

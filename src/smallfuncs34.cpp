@@ -531,8 +531,8 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     unsigned short *pr = probs;
     int bit;
     unsigned short prob; /* B20R39: prob as unsigned short matching orig movzx edi,word ptr [esi+edi*2] access width (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Prob was unsigned int in every form; a word local materialises via movzx into its own register as orig edi, freeing the idx claimant from ebx and expected +1 push edi to 64, prices unsaved edx, symbol ecx. Same value (prob>>4 unchanged). */
-    unsigned int add;
-    unsigned int term; /* B20R37: split term local (see below) */
+    int add; /* B20R44: signed add/term locals completing B20R43 signed bit (orig ebx=bit, neg ebx/sar ebx,4/and ebx,0x7f signed term in ebx, edi=prob>>4 xor ebx index, mov ebx,[edx+edi*4]; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob-idx=ebx vs orig probs=esi/symbol=ecx/prices=edx/bit=ebx/prob-idx=edi push ebx+edi). Term/add stayed unsigned with casts in B20R43; fully signed locals mirror orig sar live range in ebx, expected to free edi for prob/idx (+1 push edi to 64). Same values (term in 0..0x7f, add non-negative). */
+    int term;
     do {
         /* B20R32: named plain bit/prob locals in orig
            evaluation order (orig ebx=(symbol>>7)&1
@@ -571,8 +571,8 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            unsaved edx, symbol ecx. Same index math. */
         /* B20R38: term reused for the price addend, add local dropped from the loop (orig ebx=bit, neg/sar/and ebx=term, shr edi,4, xor edi,ebx, mov ebx,[edx+edi*4] reusing ebx, shl ecx,1, add eax,ebx; obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx). Separate term+add locals give two claimants; reusing term mirrors orig single ebx live range bit->term->addend, expected to free edi for prob/idx (+1 push edi to 64), prices unsaved edx, symbol ecx. Same index math/order. */
         term = (-bit >> 4) & 0x7f;
-        add = (prob >> 4) ^ (unsigned int)term;
-        term = prices[add];
+        add = (prob >> 4) ^ term; /* B20R44: signed term xor, cast dropped, orig xor edi,ebx */
+        term = (int)prices[add];
         symbol <<= 1;
         price += term;
     } while (symbol < 0x10000);
@@ -1184,7 +1184,7 @@ static void Func0048C6A0(unsigned int index,
            recompute the edi base; an explicit cur live range
            mirrors orig edi claimant and may restore the
            align nop (+1 to 209). Same loads/order. */
-        char *cur = (char *)EP(e, index * 0x30);
+        register char *cur = (char *)EP(e, index * 0x30); /* B20R44: register cur (orig lea eax,[esi+esi*2]/shl eax,4/lea edi,[eax+ecx] cur base held in edi across the if for [edi+0x53c] test and [edi+0x544]/[edi+0x548] loads, edi then reused for oldNext in tail, push edi delayed to after initial loads + nop align at loop head; obj 208 vs orig 209 missing align nop, plain cur B20R43 inert). Claiming edi for cur mirrors orig claimant and may restore push-edi placement/loop-head alignment (+1 to 209). Same loads/order. */
         if (EU(cur, 0x53c) != 0) {
             EU(e, next * 0x30 + 0x54c) = next - 1;
             EU(e, next * 0x30 + 0x550) = 0xffffffff;
@@ -2103,7 +2103,10 @@ void Func0048F000(float w, float x, float y, float z,
     /* B20R39: volatile tail array slots (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,[esp+0x30] m21 / mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[esp+0x30] into the +0xa0 fstp slot, volatile store lvalue B20R38 inert). Volatile was tried on params, separate locals and the store lvalue, never on the tail array elements; volatile element stores must sequence at their assignment points after s21, pinning both parameter loads late as orig. Same stores/values. */
     /* B20R38: s21 store through a volatile float lvalue (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,m21/mov edx,m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[m21] into the +0xa0 fstp slot). Volatile was tried on the m21/m12 parameters and tail locals, never on the store lvalue itself; a volatile store pins its address load to the store point after the doubling, while plain m12 load can still pair before it as orig. Same value/store. */
     /* B20R40: tail array dropped, stores direct through volatile m21/m12 params (orig no frame, fld/fstp only, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8 then fstp [ecx], fxch/fsub/double/fstp [edx]; volatile tail array B20R39 blew obj 205->225 with sub esp frame prefix 0x83 vs orig fld 0xd9). Direct deref of the volatile parameters in the current corrected-formula layout (s21=wx+yz doubled, s12=(yz-wx)*2) removes the stack array/frame, expected back toward 205 with late paired loads. Same stores/values. */
-    *(volatile float *)m21 = s21;
+    /* B20R44: register p21/p12 locals declared after s21 in the current *2.0f/direct-volatile layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, s21 *2.0f B20R43 inert). Register tail locals were only tried with the (t)+(t) sum form (B19R11, hoist at +0xa0); claiming both pointer homes at this point, after the doubling expression, should sequence the paired loads late as orig. Same stores/values. */
+    register float *p21 = m21;
+    register float *p12 = m12;
+    *(volatile float *)p21 = s21;
     /* B20R35: s12 as (yz-wx)*2.0f, a different form
        from s21's (yz-wx)+(yz-wx) (obj 199 vs orig
        205: CSE merged s21/s12 into one computation
@@ -2131,7 +2134,7 @@ void Func0048F000(float w, float x, float y, float z,
        merge; true orig formulas restore the
        fld-dup/fadd and fxch/fsub shapes, +2 to 205. */
     register float s12 = (yz - wx) * 2.0f;
-    *m12 = s12;
+    *p12 = s12; /* B20R44: store through register p12 declared with p21 above, orig edx=m12 paired load at +0xb8 held across fxch/fsub/doubling to fstp [edx] */
 }
 
 // ---- SA-MP member with EH frame ----
@@ -2207,7 +2210,7 @@ void CUnk0048F600::Method()
        dropping its claim lets allocator seat pool/count
        without the competing register demand behind +5/frame
        growth, expected toward 268. EH scope unchanged. */
-    CPool34 *pool =
+    register CPool34 *pool = /* B20R44: register pool restored in struct-view layout with register count (orig edi=pool held across loop for [edi+eax*4+0x24de4]/[edi+eax*4+0x25d84], ebx=count, esi=i, ebp=this, frame 0x118; obj 273 vs orig 268, register count before bs B20R43 and plain pool B20R42 inert). Register pool was dropped before register count existed; claiming both edi/ebx homes together mirrors orig four callee-saved seats, expected -5 toward 268. EH scope unchanged. */
         (CPool34 *)(*(void **)EP(g_004FC438, 8));
     register int i = 0;
     // B19R1: guard compared against i (orig xor

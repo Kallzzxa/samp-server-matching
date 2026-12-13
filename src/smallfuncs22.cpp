@@ -1315,7 +1315,14 @@ struct CUnk00487730 {
     unsigned short m_3022;
     void Method00486270(int i);
     void Method00484290(int a);
-    void Method00483630(unsigned char a);
+    /* B20R44: static decl for 483630 (orig push 8/call
+       483630 with no mov ecx,esi reload after call
+       484290; obj 168 vs orig 166, +0xd disp 95 vs 93,
+       the +2 reload unchanged by dummy-body doses
+       B20R39-B20R43).  A static member call emits
+       exactly push/call, ecx still holds this from
+       the 484290 setup as in orig. */
+    static void Method00483630(unsigned char a);
     // B19R12: shaped inline copy helper, params in
     // z/x/y order (orig loads z/x/y into ECX/EDX/EAX,
     // z pair, push 0/mov ecx,esi, x/y dest-grouped;
@@ -2339,8 +2346,16 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // R1 volatile thr kept 225 vs 224, and references for
     // both subs in Batch 18 R3/R4 put the second mov
     // after both pushes).
-    CSub00483AA0B &subB =
-        *(CSub00483AA0B *)g_pNet00483AA0->m_4; /* B20R43 */
+    /* B20R44: subB as plain pointer, not reference
+       (orig no frame, mov ecx,[eax+4]/test ecx,ecx/
+       mov ebx,[eax], call with ecx already subB;
+       obj 228 vs orig 224, prefix push ecx frame,
+       unchanged by net-reference removal B20R43).
+       With esi/edi/ebp/ebx callee-saved homes taken,
+       the subB reference needs the 4-byte frame slot;
+       a pointer lives in ecx exactly as orig. */
+    CSub00483AA0B *subB =
+        (CSub00483AA0B *)g_pNet00483AA0->m_4;
     // B19R3: subA loaded inside the subB branch, before
     // the call (orig one mov eax,[g], subB into ECX,
     // test ecx, mov ebx,[eax] subA between test and jz,
@@ -2348,9 +2363,9 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // after the call in R2 forced a global reload or a
     // callee-saved net home, 225 vs 224).
     CSub00483AA0A *subA;
-    if (&subB) {
+    if (subB) { /* B20R44: pointer test, see above */
         subA = (CSub00483AA0A *)g_pNet00483AA0->m_0;
-        subB.Method0046C0A0(uid, m_2d53);
+        subB->Method0046C0A0(uid, m_2d53);
     } else {
         subA = (CSub00483AA0A *)g_pNet00483AA0->m_0;
     } /* B20R43: direct global, see net removal */
@@ -4123,7 +4138,12 @@ CUnk00487E90::AddAt00487E90(
        and gives elem/idx a fresh claimant birth
        after the calloc, which should seat id=esi
        and sink ebp past the scan (-1). */
-    CElem00487E90 &elem = m_elem[id]; /* B20R39: member */
+    /* B20R44: widening cast at elem/flag uses (orig
+       movzx ebp,si after calloc, imul ecx,ebp,0x21,
+       ebp reused [ebx+ebp*4+0x8400]=1; int id B20R43
+       overshot 209->206 vs orig 208).  Casts restore
+       the movzx widened-id temp ebp. */
+    CElem00487E90 &elem = m_elem[(unsigned short)id];
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -4173,7 +4193,7 @@ CUnk00487E90::AddAt00487E90(
     elem.m_19 = -1;
     elem.m_1d = f;
     elem.m_1f = g;
-    m_8400[id] = 1; /* B20R39: member */
+    m_8400[(unsigned short)id] = 1; /* B20R44: widened id, see elem above */
     Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }

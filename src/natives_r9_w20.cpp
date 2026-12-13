@@ -284,7 +284,29 @@ int Func004732A0(void *amx, int *params)
        At()-only inside the current layout was never
        tried.  Semantics identical: bound check first,
        then veh non-null. */
-    if (id < 2000 && (veh = pool->At(id))) {
+    /* B20R44: direct slot indexing, At() helper
+       boundary dropped (obj 241 vs orig 237, jae
+       disp +4: guard exact, excess in body; R43
+       separate cast-before assign inert, as were
+       register p R42 and every angle/id/pool-local
+       form). Orig after the jae is one load
+       straight into the callee-saved home: movzx
+       eax,ax / mov esi,[ecx+eax*4+0x3f54] / test
+       esi,esi / je fail -- the slot value is born
+       in ESI and tested there, with no return-value
+       seating move. Every dose in the 241 layout
+       (since the R20 early-return zero arm) kept
+       the __forceinline At(unsigned int) boundary
+       from R18, whose return value VC7.1 seats in
+       EAX for the truthiness test and then moves
+       to ESI for the call-spanning home -- the
+       extra seating move/reload in the body.
+       Direct m_3f54[id] indexing (only tried
+       pre-register-veh/pre-named-p at obj 247,
+       B20R17) lets the load target ESI directly
+       as orig. Semantics identical: same bound,
+       same slot, same veh. */
+    if (id < 2000 && (veh = pool->m_3f54[id])) {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

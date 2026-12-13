@@ -1120,11 +1120,22 @@ void Func00408010(void *a)
        R29/R30 pair was meant to, leaving esi=fn /
        edi=saved, no frame. Mangling unchanged. */
     register int lo2;
-    register __int64 v; /* B20R43: callback middle argument as one __int64 v passed whole (B20R42 __thiscall full-call folded, obj 94 vs orig 95; identity/fastcall/thiscall, casts, comma, volatile, struct-by-value all folded to push dword ptr [esp+..]). Orig mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi: a is materialised into ecx FIRST (right-to-left arg evaluation) and the lo/hi pair pushes as one 8-byte argument hi-then-lo from ebp/ebx, exactly a __int64 argument between saved and a; split int lo/hi lets the a push fold to memory. v=lo2 sign-extends via cdq after the saved load (orig mov edi,[g_004ED544]/cdq/mov ebx,eax/push g_004ED530/mov ebp,edx), pair live across Helper00407E90. Mangling unchanged (local types only). */
-    register int (__cdecl *fn)(void *, __int64, void *) =
-        (int (__cdecl *)(void *, __int64, void *)) *
-        (volatile int (__cdecl **)(void *, __int64, void *)) &
-        g_004ED540; // B20R10F
+    /* B20R44: __int64 v reverted to split lo2/hi ints
+       (B20R43 __int64 whole: obj 93 vs orig 95, worse
+       than R42 split form 94 -- hi rematerialised, ebp
+       push/pop lost). Orig push esi/test esi/push ebx/
+       push ebp/push edi, cdq pair ebx/ebp live across
+       Helper00407E90, pushes a/ebp/ebx/edi: split
+       register lo2/hi seats that pair. Comma duplicate
+       a at the call below is the new +1 axis (R31
+       comma sat beside frame-forcing pair aggregate,
+       never clean beside split lo/hi). Mangling
+       unchanged (local types only). */
+    register int hi;
+    register int (__cdecl *fn)(void *, int, int, void *) =
+        (int (__cdecl *)(void *, int, int, void *)) *
+        (volatile int (__cdecl **)(void *, int, int, void *)) &
+        g_004ED540; // B20R44: split lo/hi fn type restored
     // B19R12: register hint dropped from saved (R11 real
     // types + volatile saved read: obj 93 vs orig 95,
     // fn=edi/saved=esi swapped, ebp hi half lost -- cdq
@@ -1173,7 +1184,7 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    v = lo2; /* B20R43: cdq sign-extension into v, see above. */
+    hi = lo2 >> 31; /* B20R44: cdq sign half into hi, see above. */
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1214,10 +1225,10 @@ void Func00408010(void *a)
            materialising mov ecx,[esp+0x18]/push ecx (+1)
            instead of the folded memory push. */
         __forceinline void go(
-            int (__cdecl *f)(void *, __int64, void *),
-            void *saved, __int64 v)
+            int (__cdecl *f)(void *, int, int, void *),
+            void *saved, int lo, int hi)
         {
-            f(saved, v, this); /* B20R43: __int64 pair push, see above. */
+            f(saved, lo, hi, this); /* B20R44: split pair push, see above. */
         }
     };
     Helper00407E90(g_004ED530);
@@ -2093,7 +2104,21 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        after pushes as orig), bOld second (edi), freeing
        edx for amxArg. Mangling unchanged. */
     CUnk004056E0 *bOld = bParam;
-    Helper00403100(amxOld, bOld->m_8, (int *)&bParam); /* B20R42: alias read at call site, see above. */
+    /* B20R44: m_8 as a named addr temp born after bOld
+       (B20R43 cell temp inert, obj 145 vs orig 143,
+       prefix +0x5 obj 45 mov eax,[ebp+8] vs orig 55
+       mov edx,[ebp+8]). Orig mov edx,[ebp+8]/push esi/
+       push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea
+       eax,[ebp+0xc]/push eax/push ecx/push edx: three
+       caller-saved claimants seat out=eax, addr=ecx,
+       amx=edx in right-to-left arg order; inline
+       bOld->m_8 is not a named claimant, so amx takes
+       eax. A named addr temp (last beside volatile
+       bOld forms R23/R24, never beside plain bOld +
+       alias-read) should restore ecx=addr and seat
+       amx=edx. Mangling unchanged. */
+    int addr = bOld->m_8;
+    Helper00403100(amxOld, addr, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     if (!len.m_0)
         return result;

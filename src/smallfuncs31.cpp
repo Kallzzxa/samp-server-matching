@@ -958,20 +958,42 @@ struct CQueue0045D840 {
     // fused/manual/register-claimant form R1-R8 left
     // obj 249 vs orig 251 with the size arms merged
     // branchlessly and no ebx push/pop).
+    /* B20R44: named register head local inside the
+       inlined Size()/Pop() (obj 246 vs orig 251; R42
+       register self and R41 volatile m_4 inert/regressed,
+       head was only ever a fused Wrap local or a dead
+       declaration, never a local of the inlined queue
+       methods themselves). Orig evidence: ebx=head
+       across both inlined bodies -- mov ebx,[q.m_4] /
+       mov ecx,[q.m_8] / cmp ebx,ecx / ja cap-arm in
+       Size, then inc ebx / cmp ebx,ebp / mov [q.m_4],ebx
+       store and wrap xor ebx,ebx / mov [q.m_4],ebx in
+       Pop, head reloaded mov ebx,[q.m_4] after the inner
+       pushes, ebp=cap cached, ecx=tail scratch. A
+       register head local born from m_4 in each method,
+       with Pop storing through it and the wrap arm
+       zeroing the local before the store, mirrors that
+       register residence and should seat push/pop ebx
+       plus the xor/store wrap shape. Semantics
+       identical: same arms, same stores. */
     __forceinline unsigned int Size() const
     {
-        if (m_4 <= m_8)
-            return m_8 - m_4;
+        register unsigned int head = m_4;
+        if (head <= m_8)
+            return m_8 - head;
         else
-            return m_c - m_4 + m_8;
+            return m_c - head + m_8;
     }
     __forceinline void *Pop()
     {
-        if (++m_4 == m_c)
-            m_4 = 0;
-        if (m_4 == 0)
+        register unsigned int head = ++m_4;
+        if (head == m_c) {
+            head = 0;
+            m_4 = head;
+        }
+        if (head == 0)
             return m_0[m_c - 1];
-        return m_0[m_4 - 1];
+        return m_0[head - 1];
     }
 };
 
@@ -2006,183 +2028,54 @@ struct CUnk00463C60 {
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst, int *out)
 {
-    /* B20R31: asm-faithful reconstruction, alias/register/
-       volatile scaffolding stripped (obj 251 vs orig 254).
-       Orig evidence: frame sub esp,0xc (ctx only; hdr
-       reuses src param slot mov [esp+0x20],al, pad/i share
-       esi, no d/o slots); xor esi,esi / mov [ctx.m_8],esi /
-       ctx constants stored before src-null je, len loaded
-       only after it; decrypt loop entry cmp ebp,esi / jle
-       then lea ecx,[esi+edi+4] / lea edx,[esi+edi] calls;
-       dst loaded mov ebx,[esp+0x28] only AFTER the loop,
-       hdr=dst[0] slot store, pad mov al,[ebx+1] / and al,0xf
-       / movzx esi,al (int pad in i's esi home); sub ebp,esi
-       / lea eax,[ebp-2] / mov ebp,[esp+0x2c] (out loaded
-       between the leas) / lea ecx,[eax+esi+1] / push
-       src+1 / mov [ebp],eax before ctx call; h check
-       mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor cl,al /
-       cmp cl,hdr-slot / jne fail; src==dst memmove arm and
-       rep-movs memcpy arm each reload *out through [ebp]
-       and return 1 in own tail. Plain locals in orig slot
-       order ctx/hdr/pad/i/outLen, direct params, for loop,
-       separate *out store. Semantics identical. */
+    /* B20R44: exactly four register variables, one per
+       orig callee-saved register, declared in push order
+       ebx/ebp/esi/edi, each spanning its orig succession:
+       d=this->dst (mov ebx,ecx ... mov ebx,[esp+0x28]),
+       l=len->out (mov ebp,[esp+0x24] ... mov ebp,
+       [esp+0x2c], tails reload *out via [ebp]), i=counter
+       ->pad (xor esi,esi ... movzx esi,al), s=src (mov
+       edi,[esp+0x20], cmp edi,ebx in tail). Prior doses
+       named only subsets (self/dst R36/R40, out R41, hdr
+       R42, all inert obj 250 vs orig 254 = push ebx + pop
+       ebx in three tails missing) while src/len stayed
+       implicit param-slot values the allocator could
+       reload, so ebx was never seated; hdr is NOT a
+       claimant in orig (stack slot mov [esp+0x20],al /
+       cmp cl,[esp+0x20]) so it goes back to plain, and
+       the separate o alias is folded into l's succession.
+       l is assigned only after the src-null guard, as
+       orig loads len after the jz. Semantics identical. */
     CLocal00463B50 ctx;
-    /* B20R32: i is the sole entry claimant, born
-       initialised (orig sub esp,0xc / push ebx,ebp,
-       esi,edi / mov edi,src / xor esi,esi / cmp
-       edi,esi / mov ebx,this / mov [ctx.m_8],esi /
-       ctx word stores / jz fail -- one zeroing of
-       esi serves ctx.m_8 and the decrypt-loop
-       counter, whose entry test is cmp ebp,esi /
-       jle with no second xor; hdr/pad/outLen are
-       born only after the loop: hdr reuses the src
-       param slot mov [esp+0x20],al, pad movzx
-       esi,al succeeds i in esi, outLen lea
-       eax,[ebp-2] is eax-only.  Declaring hdr/pad/
-       outLen uninitialised at entry plus the double
-       i=0 (decl block + for-init) made VC7.1 hoist
-       the src load between push ebp and push esi
-       (obj 255 vs orig 254, prefix +0x5 orig 56
-       push esi obj 8b mov).  Register i initialised
-       at declaration, for-test on the already-zero
-       i, and hdr/pad/outLen declared at their orig
-       birth points should seat all four pushes
-       before the src load.  Semantics identical. */
+    register unsigned char *d = (unsigned char *)this;
+    register int l;
     register int i = 0;
+    register unsigned char *s = src;
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    /* R34: combined guard restored (R33 split guard
-       regressed obj 255 -> 266: separate return-0
-       tails not merged) plus i reused as the pad
-       count below.  Orig pad lives in esi succeeding
-       the decrypt-loop counter (movzx esi,al) and
-       stays live across the ctx call for the memcpy
-       source offset -- one variable, not a separate
-       pad local competing as a late claimant, which
-       is what hoisted the src load between the entry
-       pushes (+0x5).  Semantics identical. */
-    /* B20R35: separate guards with goto to one shared
-       fail tail (obj 255 vs orig 254, prefix +0x5 orig
-       push esi obj mov -- src load hoists between entry
-       pushes under the combined || guard; split returns
-       R33 regressed to 266 from unmerged tails).  Orig
-       evidence: cmp edi,esi / ctx word stores / jz fail,
-       then len loaded mov ebp,[esp+0x24] / cmp ebp,8 /
-       jl fail, modulo test / jnz fail, and the h check
-       jne to the SAME fail tail (xor al,al / pops /
-       ret 0x10) -- three separate conditional branches
-       in orig order to one shared exit, len not loaded
-       until after the src-null branch.  Goto guards
-       mirror that branch structure exactly while keeping
-       one fail tail, so src need not be loaded early for
-       a combined condition.  Semantics identical. */
-    /* B20R36: combined guard restored plus register
-       self alias (R35 split goto guards regressed obj
-       255 -> 250 vs orig 254; the combined || guard
-       R34 was 255 with only the +0x5 prefix diff, orig
-       push esi vs obj src-load hoist).  Orig evidence:
-       push ebx/ebp/esi/edi, mov edi,src, xor esi,esi,
-       cmp edi,esi, mov ebx,this, ctx stores, jz fail,
-       len in ebp, jl/jnz fail -- ebx is this from entry
-       until dst succeeds it after the loop (mov ebx,
-       [esp+0x28]), a claimant succession no prior dose
-       named (aliases tried were src/len/i only, implicit
-       this left ebx unclaimed at entry so the src load
-       hoisted between the pushes).  Register self born
-       before the guard, used for the decrypt call,
-       should seat push ebx first and delay the src
-       load past all four pushes (-1 hoist -> 254).
-       Semantics identical. */
-    /* B20R40: one register variable for the this->dst
-       succession (obj 250 vs orig 254, register dst
-       alias born after loop R39 inert, ebx never seated).
-       Orig: mov ebx,ecx (this) before src-null jz, ebx
-       live through decrypt loop calls, then mov ebx,
-       [esp+0x28] (dst) after loop, cmp edi,ebx / push ebx
-       / mov edi,ebx in tails -- a single callee-saved
-       claimant spanning both lifetimes. Two separate
-       variables (self, d) let allocator stack-home/reload
-       both; one variable d born as this and reassigned
-       dst forces the ebx seat (+push/pop in 3 tails=+4). */
-    register unsigned char *d = (unsigned char *)this;
-    /* B20R38: three separate goto guards in orig order,
-       now combined with the register self claimant
-       (obj 255 vs orig 254, prefix +0x5 orig push esi
-       obj mov -- src load hoists between entry pushes
-       under the combined || guard; split goto guards
-       alone R35 gave 250, i.e. -4 = push/pop ebx +
-       mov ebx,ecx missing, because self was implicit
-       then; register self R36 was only tried under the
-       combined guard, inert 255).  Orig evidence: push
-       ebx/ebp/esi/edi, mov edi,src, xor esi,esi, cmp
-       edi,esi, mov ebx,this, ctx stores, jz fail, len
-       loaded mov ebp,[esp+0x24] only after that branch,
-       cmp ebp,8 / jl fail, signed len%8 test / jnz fail,
-       all to the one shared fail tail.  Separate guards
-       mirror the branch structure so len is not loaded
-       for a combined condition and src need not hoist
-       between the pushes, while register self seats
-       ebx=this from entry (+4 over R35 -> 254).
-       Semantics identical. */
-    if (!src) {
+    if (!s) {
         goto fail;
     }
-    if (len < 8) {
+    l = len;
+    if (l < 8) {
         goto fail;
     }
-    if (len % 8 != 0) {
+    if (l % 8 != 0) {
         goto fail;
     }
-    for (; i < len; i += 8) {
-        ((CUnk00463C60 *)d)->Method004639C0(src + i, src + i + 4);
+    for (; i < l; i += 8) {
+        ((CUnk00463C60 *)d)->Method004639C0(s + i, s + i + 4);
     }
-    /* B20R39: register dst alias born after the loop
-       (obj 250 vs orig 254 = push ebx + pop ebx in
-       the three tails missing; register self R38 was
-       inert under the goto guards, ebx never seated
-       and dst was stack-reloaded).  Orig evidence:
-       dst is loaded once after the decrypt loop,
-       mov ebx,[esp+0x28], hdr/pad read through ebx,
-       ebx stays live across the ctx call, then
-       cmp edi,ebx (src==dst), push ebx on the
-       memmove arm and mov edi,ebx on the rep-movs
-       arm -- dst is the fourth callee-saved claimant
-       succeeding this in ebx.  A register alias born
-       at that load point, used for every dst access
-       below, should seat ebx (+4 -> 254).
-       Semantics identical. */
-    d = dst; /* B20R40: ebx succession this->dst */
-    /* B20R42: register hdr claimant (obj 250 vs orig 254
-       = push ebx + pop ebx in three tails missing; R41
-       register out alias inert, aliases tried src/len/i/
-       self/dst/out all reloadable from param slots or
-       this). Orig hdr is read mov al,[ebx] before the
-       ctx call and compared cmp cl,[esp+0x20] after it:
-       a computed byte live across the call with no param
-       home, like i in esi. Naming hdr register makes it
-       the fourth callee-saved claimant (src/i/len-out/
-       hdr) and should seat ebx push/pop (+4 -> 254).
-       Semantics identical. */
-    register unsigned char hdr = d[0];
+    d = dst;
+    unsigned char hdr = d[0];
     i = (unsigned char)(d[1] & 0xf);
-    len -= i;
-    int outLen = len - 2;
-    /* B20R41: register out alias born at the store
-       (obj 250 vs orig 254, R40 this->dst single-var
-       inert). Orig succession ebp=len then mov ebp,
-       [esp+0x2c] (out) between the outLen leas, mov
-       [ebp],eax before the ctx call, and both tails
-       reload *out through [ebp] (mov edx,[ebp] /
-       mov ecx,[ebp]) -- out is a callee-saved claimant
-       succeeding len, never named in prior doses
-       (aliases tried: src/len/i/self/dst only). Naming
-       it should seat the missing callee-saved push/pop
-       in the three tails (+4 -> 254). */
-    register int *o = out;
-    *o = outLen;
-    ctx.Method0044E170(src + 1, outLen + i + 1);
+    l -= i;
+    int outLen = l - 2;
+    l = (int)out;
+    *(int *)l = outLen;
+    ctx.Method0044E170(s + 1, outLen + i + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
         h = (unsigned char)(h ^ (h << 4));
@@ -2190,11 +2083,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
             goto fail;
         }
     }
-    if (src == d) {
-        Helper004A0850(d, src + i + 2, *o); /* B20R41: *out via ebp alias */
+    if (s == d) {
+        Helper004A0850(d, s + i + 2, *(int *)l);
         return 1;
     }
-    memcpy(d, src + i + 2, *o); /* B20R41: *out via ebp alias */
+    memcpy(d, s + i + 2, *(int *)l);
     return 1;
 fail:
     return 0;

@@ -510,7 +510,7 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
 }
 
 // ---- 0x0047b810 (PAWN native: GameTextForAll) ----
-int Func0047B810(void *amx, int *params)
+int Func0047B810(void *amx, register int *params) /* B20R44: register params claimant, no par/amxt copies (asm 47b82e edx=[ebp+8] amx, push ebx, 47b832 ebx=[ebp+0xc] params, 47b835 ecx=[ebx+4], lea eax,[ebp+0xc] cell in params home slot; R43 volatile par load + R24 volatile amxt statement inert, obj eax/ecx copies + push ebx at +0x26. Params itself is the ebx claimant as in twin 0x47b970 R31, amx plain scratch edx at the call) */
 {
     /* B20R16: explicit cell local + amx used directly, only
        par is a register claimant. Prior axes kept both amxr
@@ -546,10 +546,7 @@ int Func0047B810(void *amx, int *params)
        as in orig. Same values/order. */
     int len;
     volatile int time; /* B20R24: volatile plain time only (frame imm obj 0x18 vs orig 0x1c at +0x1a: plain time coalesced/overlapped a dead slot; a volatile slot cannot coalesce, frame grows 4, and the later params=(int*)time read becomes orig's reload edx,[ebp-0x10]. Prior: struct-member time, plain time R17 -- never volatile plain time in this shrunk layout) */
-    register int *par;
-    void *amxt = *(void * volatile *)&amx; /* B20R24: statement-level volatile amx load sequenced before par=params (R22 comma inside arg2 still let mov eax,[ebp+0xc] hoist ahead at +0x1f; R21 volatile amx sat in arg1, evaluated last). A volatile statement load cannot sink below the par assignment, so mov edx,[ebp+8] emits first, push ebx shrinkwraps between the loads, then mov ebx,[ebp+0xc] as in orig. Same values/order) */
-    par = *(int *volatile *)&params; /* B20R43: volatile params load sequenced after volatile amx load (asm 47b82e mov edx,[ebp+8]/push ebx/47b832 mov ebx,[ebp+0xc]; CI obj mov ecx,[ebp+0xc]/mov eax,[ebp+8] hoisted ahead of pushes at +0x1f, plain par=params + plain amxt dest let both loads rename/hoist. Volatile read pins par load after amxt statement, dest is ebx claimant) */
-    Helper00403100(amxt, par[1], (int *)&params); /* B20R24: preloaded amxt/par */ /* B21 cell in params slot */
+    Helper00403100(amx, params[1], (int *)&params); /* B20R44: direct amx/params, cell in params slot */
     Helper004031D0((int)params, &len);
     register char *str;
     register int len1;
@@ -558,8 +555,8 @@ int Func0047B810(void *amx, int *params)
     } else {
         str = 0;
     }
-    time = par[2]; /* B20R42: style as register claimant, no style slot (asm 47b888 eax=[ebx+8] time, 47b88b ebx=[ebx+0xc] style overwriting params, 47b88e mov [ebp-0x10],eax time slot only, len -0x14; style Write temp coalesces params slot [ebp+0xc] with late mov [ebp+0xc],ebx at 47b8d4. Volatile style slot R26 + R30 twin Writes obj 345 vs orig 340: extra slot store/reload. Register style was only tried pre-R30 in the old frame layout) */
-    register int style = par[3]; // B20R42: ebx style claimant
+    time = params[2]; // B20R44: params direct /* B20R42: style as register claimant, no style slot (asm 47b888 eax=[ebx+8] time, 47b88b ebx=[ebx+0xc] style overwriting params, 47b88e mov [ebp-0x10],eax time slot only, len -0x14; style Write temp coalesces params slot [ebp+0xc] with late mov [ebp+0xc],ebx at 47b8d4. Volatile style slot R26 + R30 twin Writes obj 345 vs orig 340: extra slot store/reload. Register style was only tried pre-R30 in the old frame layout) */
+    register int style = params[3]; // B20R44: style overwrites ebx params // B20R42: ebx style claimant
     str = str ? str : g_004FC400_A41; // B18R14: ternary fallback (orig test/jnz skip)
     register unsigned int slen = strlen(str); // B18R13: unsigned slen
     if (!slen) // B20R10: flat early return (orig jnz body on strlen flags, xor eax/jmp epilogue; R5 nested guard obj +1)
@@ -647,9 +644,7 @@ int Func0047B970(void *amx, int *params)
        params stays live in ebx to the send, so temps must
        coalesce into the dead style/time member slots, and
        volatile members give orig reload/restore at Writes. */
-    volatile int tw41[2]; /* B20R43: style/time as array elements tw41[0]=style/tw41[1]=time (asm 47ba1e mov [ebp-0x10],eax time, 47ba21 mov [ebp-0x14],ecx style, Writes lea ebp-0x14 style/ebp-0x10 time; CI ec/f0 still swapped after R42 decl swap, R40 assignment swap, R32/R33 plain decl swaps -- seating not decl/assignment driven for separate locals. Array elements ascend deterministically: base -0x14 style, -0x10 time, above fr41 cell/len -0x18/-0x1c as before) */
-    volatile int &style = tw41[0]; // B20R43: style alias tw41[0] ebp-0x14
-    volatile int &time = tw41[1]; // B20R43: time alias tw41[1] ebp-0x10
+    int tw41[2]; /* B20R44: plain tw41 array, direct element access, no volatile/ref aliases (asm frame sub 0x124, time [ebp-0x10]/style [ebp-0x14]/cell lea ebp-0x18/len ebp-0x1c, Write temps lea ebp-0x14/-0x10 coalesced into style/time slots with late restore stores 47ba64/47ba76; CI frame 0x128 cell/len lea -0x1c/-0x20 = one extra slot. R43 volatile array + volatile ref aliases inert: volatile element cannot coalesce with by-value Write32 temp and refs may take a slot, temp takes extra word above fr41. Plain array elements seat deterministically style-0x14/time-0x10 and plain dead slots coalesce with Write temps as orig; values live across bs ctor so still slot-stored) */
     struct Frame41b {
         int len;
         volatile int cell;
@@ -681,8 +676,8 @@ int Func0047B970(void *amx, int *params)
     // Round 12 (b18): time/style loaded/stored in the
     // fallback shadow (orig test esi, eax=time, ecx=style,
     // stores, jnz skip fallback).
-    time = params[3]; /* B20R42: time assigned first again (asm 47ba18 eax=[ebx+0xc] before 47ba1b ecx=[ebx+0x10]; R40 style-first flipped obj loads 10/0c at +0xaa/+0xad vs orig 0c/10 and did not move slots, so seating is decl-driven, handled by decl swap above) */
-    style = params[4]; // B20R42: style assigned second
+    tw41[1] = params[3]; // B20R44: time tw41[1] /* B20R42: time assigned first again (asm 47ba18 eax=[ebx+0xc] before 47ba1b ecx=[ebx+0x10]; R40 style-first flipped obj loads 10/0c at +0xaa/+0xad vs orig 0c/10 and did not move slots, so seating is decl-driven, handled by decl swap above) */
+    tw41[0] = params[4]; // B20R44: style tw41[0] // B20R42: style assigned second
     if (!str) // B19R2: ternary inert (-1); register unsigned slen route
         str = g_004FC400_A41;
     /* B20R36: reuse len1 for strlen (asm: edi=len+1 at
@@ -709,10 +704,10 @@ int Func0047B970(void *amx, int *params)
        takes the extra word above fr41. Self-assign gives the
        volatile reload+late restore, direct &member Write
        needs no temp slot, frame back to 0x124) */
-    Write32A41(&bs, style); /* B20R39: by-value style temp into style slot (asm load edx,[ebp-0x14], push 1/0x20, lea eax,[ebp-0x14] push, lea ecx,bs, state store, late mov [ebp-0x14],edx, call) */
-    Write32A41(&bs, time); // B20R39: by-value time temp into time slot (asm ecx=[ebp-0x10], pushes, lea edx,[ebp-0x10], late store ecx)
-    time = len1; // B20R39: len1 into dead time slot (orig mov [ebp-0x10],edi after lea ecx,bs)
-    bs.Write((char *)&time, 32, 1); // B20R39: direct time slot Write
+    Write32A41(&bs, tw41[0]); // B20R44: plain style element /* B20R39: by-value style temp into style slot (asm load edx,[ebp-0x14], push 1/0x20, lea eax,[ebp-0x14] push, lea ecx,bs, state store, late mov [ebp-0x14],edx, call) */
+    Write32A41(&bs, tw41[1]); // B20R44: plain time element // B20R39: by-value time temp into time slot (asm ecx=[ebp-0x10], pushes, lea edx,[ebp-0x10], late store ecx)
+    tw41[1] = len1; // B20R44: len1 into time element // B20R39: len1 into dead time slot (orig mov [ebp-0x10],edi after lea ecx,bs)
+    bs.Write((char *)&tw41[1], 32, 1); // B20R44: direct time element Write // B20R39: direct time slot Write
     bs.Write2(str, len1); // B20R36: push edi
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E8_A41, &bs,
@@ -750,10 +745,10 @@ int Func0047D495(void *amx, int *params)
     // (de-volatile), no pad local.
     // Round 5: bool slots b6=+0x5f b7=+0x5e b8=+0x5d (decl
     // b,b6,b7,b8), && extraction both strings.
-    bool b5; // B20R43: bool b5 (setnz store, mov al/test al via WriteBit) /* B20R40: plain unsigned char b5-b8 (asm 47d68a mov al,byte[ebp+0x57]/test al,al, likewise +0x5f/+0x5e/+0x5d -- byte load+test al, 5 bytes each; plain bool R39 reads cmp byte[slot],0, 4 bytes each, obj 774 vs orig 778 = -4; volatile bool/uchar R37/R38 read movzx eax,byte/test eax, 6 bytes each, obj 782. Plain uchar assignment setnz byte slot unchanged, read at byte width mov al/test al) */
+    unsigned char b5; /* B20R44: uchar b5 converted to WriteBit(bool) below */ // B20R43: bool b5 (setnz store, mov al/test al via WriteBit) /* B20R40: plain unsigned char b5-b8 (asm 47d68a mov al,byte[ebp+0x57]/test al,al, likewise +0x5f/+0x5e/+0x5d -- byte load+test al, 5 bytes each; plain bool R39 reads cmp byte[slot],0, 4 bytes each, obj 774 vs orig 778 = -4; volatile bool/uchar R37/R38 read movzx eax,byte/test eax, 6 bytes each, obj 782. Plain uchar assignment setnz byte slot unchanged, read at byte width mov al/test al) */
     int x; // B20R11: plain x (volatile blocks by-value temp coalescing into x slot +0x58; orig id/len1a/cell2 temps store late into +0x58)
-    bool b8; // B20R43: bool b8 packing order
-    bool b7; // B20R43: bool b7
+    unsigned char b8; /* B20R44: uchar b8 converted to WriteBit(bool) below */ // B20R43: bool b8 packing order
+    unsigned char b7; /* B20R44: uchar b7 converted to WriteBit(bool) below */ // B20R43: bool b7
     bool b6; // B20R43: bool b6
     volatile unsigned char b; // B19R2: par inert (-2); volatile b reload/restore at Writes
     // B19R7: still -2; x is the reused len2/Write-temp slot --
@@ -1994,7 +1989,7 @@ body41e:;
     {
         arr = e->m_8; // B19R9: plain e read (ecx CSE, after guard as orig 481ea6)
         register char **p; // B19R10: register p (no slot, frame -4)
-        int cntL41; // B20R42: count reload materialised in eax at back-edge cmp
+        register int cntL41; /* B20R44: register cntL41 claimant (asm 481ee4 mov eax,[ebp-8] count reload, inc edi, add edx,4, cmp edi,eax, jl back-edge; plain cntL41 R42/R43 obj 330 vs orig 331, plain local coalesces into count slot giving cmp edi,[ebp-8] memory form 1 byte shorter and no eax reload. Register claimant forces the volatile count read to materialise in eax for cmp edi,eax) */
         p = arr;
         do { // B20R42: unconditional first strcmp (orig jmp 481eb3)
             if (!strcmp((char *)str, *p)) // B20R37: volatile str read per iteration (orig mov ebx,[ebp-4] back-edge reload)

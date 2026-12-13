@@ -1561,9 +1561,23 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                this arm only, as orig; block-local form was
                last tried inline pre-auth (B20R10F), never
                in the post-auth arm position R40 created. */
-            volatile unsigned char reason2;
-            reason2 = 2;
-            bsOut.WriteBits46((char *)&reason2, 8, 1);
+            /* B20R44: plain reason2, assignment inside
+               the WriteBits argument.  Orig name arm
+               order is push 1 / push 8 / lea eax,
+               [reason slot] / mov byte [slot],2 /
+               push eax / jmp shared lea bsOut+call
+               (0x49d422): lea taken before the imm
+               store, i.e. store is part of evaluating
+               the pointer arg after the 1/8 pushes,
+               not a prior statement.  Volatile +
+               separate store (R42, obj 1633/1646)
+               puts store before pushes; volatile
+               assignment-in-arg does not compile
+               (cast discards volatile), plain byte
+               with in-arg assignment is the
+               compile-safe form of that shape. */
+            unsigned char reason2;
+            bsOut.WriteBits46((char *)&(reason2 = 2), 8, 1);
         }
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
@@ -2115,8 +2129,21 @@ int Func0049E480(unsigned int ip,
         char *hostname;
         char *gamemode;
         char *language;
-        int hostLen;
-        int gameLen; // B19R11: back in struct (R5 base)
+        /* B20R44: hostLen/gameLen out of frame struct
+           (register buf R42 inert: obj frame 0x2c,
+           only ebx saved, vs orig sub esp,0x24 /
+           push ebx,ebp,esi,edi).  Orig hostLen has
+           no frame slot: stored into dead ip param
+           slot (mov [esp+0x38],eax at clamp, reload
+           [esp+0x38] total/store/memcpy), gameLen
+           homes ebp (mov ebp,eax/cmp ebp,0x1e/mov
+           ebp,0x1e, add edx,ebp total).  Struct
+           members cannot reuse param slot or home
+           ebp, reserving exactly extra 8 bytes
+           (0x2c vs 0x24); plain/register locals
+           below can.  All use sites updated (the
+           R43 attempt missed total/store/memcpy
+           uses and was dropped compile-failing). */
         int langLen;
         int total;   // B20R6: was plain local below
         // B20R10: password back to a plain local
@@ -2134,6 +2161,8 @@ int Func0049E480(unsigned int ip,
     };
 #pragma pack(pop)
     CFrame46 frame;
+    int hostLen;          /* B20R44: orig ip-slot home */
+    register int gameLen; /* B20R44: orig ebp home */
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2296,13 +2325,13 @@ int Func0049E480(unsigned int ip,
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
         frame.hostname = g_004FC43C_46->GetString46("hostname");
-        frame.hostLen = (int)strlen(frame.hostname);
-        if ((unsigned int)frame.hostLen > 50)
-            frame.hostLen = 50;
+        hostLen = (int)strlen(frame.hostname); /* B20R44 */
+        if ((unsigned int)hostLen > 50)
+            hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        frame.gameLen = (int)strlen(frame.gamemode);
-        if ((unsigned int)frame.gameLen > 30)
-            frame.gameLen = 30;
+        gameLen = (int)strlen(frame.gamemode); /* B20R44 */
+        if ((unsigned int)gameLen > 30)
+            gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");
         frame.langLen = (int)strlen(frame.language);
         if ((unsigned int)frame.langLen > 30)

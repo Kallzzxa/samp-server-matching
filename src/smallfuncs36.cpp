@@ -1635,7 +1635,19 @@ __declspec(noinline) static void *Func004A974D(
        values, mangling and EH shape. */
     int flag = 0;
     CFrameInfo974D frameBuf;
-    savedCatch = *(void **)((char *)pCatch - 4);
+    /* B20R44: split R43's two changes. R43 made both
+       flag and the savedCatch load plain and obj went
+       455 -> 449 (-6, orig 452): each plain form cost
+       3 bytes. Plain flag is authentic (orig and dword
+       [ebp-0x48],0 at 0x4a9765; a volatile flag store
+       encodes mov imm32, +3 and wrong bytes), so keep
+       it. Restore only the volatile savedCatch deref:
+       its load encodes identically to orig mov
+       eax,[edi-4] / mov [ebp-0x38],eax at 0x4a9769,
+       and it was worth +3 of the R43 delta, returning
+       obj to 452 with the plain-flag prolog order
+       (mov ebx,ecx first) intact. */
+    savedCatch = *(void *volatile *)((char *)pCatch - 4);
     frameInfo =
         Helper004A165A((void *)&frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;

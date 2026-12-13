@@ -1514,15 +1514,24 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        p in ebx at +0x24, declaring all three coalescing
        chains up front should color idx=ebx, buf=esi,
        fn/p=edi as orig. */
+    /* B20R44: register trio with data param used
+       directly, no p local (orig push ebx/esi/edi then
+       mov edi,[data], push 0/push len/mov esi,ecx/
+       push edi bs ctor, cmp byte [edi],0x28, fn later
+       mov edi,eax -- data/fn coalesce in edi, idx/bl
+       ebx, this/buf esi; trio+p B20R43 still seated
+       p in ebx at +0x24, fn-only+data-direct B20R36
+       predates the trio -- a p local born before bs
+       claims ebx ahead of idx, the param range should
+       color after the trio locals to edi). */
     register unsigned char idx = 0;
     register char *buf;
     register CRpcFn38 *fn;
-    char *p = data;
-    CBit38 bs(p, len, 0);
+    CBit38 bs(data, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (p[0] == '(') /* B20R37: cmp byte [edi],0x28 via p */
+    if (data[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1635,8 +1644,15 @@ struct CHuff38 {
    dose untested; file-scope clone fixes that.) */
 struct CReliability38B {
     char _pad[0x730];
+    /* B20R44: a is unsigned char, not bool (orig
+       else-arm test bl,bl / setz cl / push ecx with
+       no xor ecx,ecx zero-extend -- only the low
+       byte of the pushed dword is set, as for a
+       byte param; bool clone B20R41 may still
+       zero-extend the bool dword, obj +3 in loop
+       body). */
     void Send(char *data, int bits, int prio, int rel,
-              int channel, bool a, int b,
+              int channel, unsigned char a, int b,
               __int64 time);                    // 0x0045d290 /* B20R42: channel int, see calls */
 };
 unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
@@ -2022,7 +2038,13 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     register int idx = Helper004A1E09() % 256;
     remote->m_cb4 = (unsigned char)idx;
     CBit38 bs2;
-    f.name = g_004E4838[idx];
+    /* B20R44: byte-cast index (orig movzx eax,bl /
+       lea eax,[eax+eax*2] / shl eax,5 name entry;
+       full int index B20R41 lets VC lea eax,[ebx+
+       ebx*2] directly, obj -1 -- cast restores the
+       movzx while int idx keeps the signed %256
+       sequence and ebx home). */
+    f.name = g_004E4838[(unsigned char)idx];
     unsigned char len = (unsigned char)strlen(f.name);
     len++;
     f.c = 0xc;
@@ -2605,44 +2627,23 @@ void *CRak38::Method00457CA0()
        >=5 && byte==0x28 with pkt->m_10+1 inline (inc eax,
        no offset local); plugin result is an if-chain
        (test eax / cmp eax,2), not a switch. */
-    if (!V10())
-        return 0;
-    /* B20R32: packet/node declared before i and plugin
-       loops written as for loops (orig: this=esi at +0x4,
-       i=edi in first loop / ebx in second, packet=edi;
-       obj seated this=ebx, +1 byte. Orig loop heads are
-       test eax,eax/jbe on m_4 with inc/cmp/jc tail --
-       the VC7.1 for(i=0;i<size;i++) unsigned shape). */
-    /* B20R34: drain p declared at the top (obj -2;
-       orig push ecx dummy slot first for p at
-       [esp+0x10], then ebx/ebp/esi/edi -- p declared
-       inside the drain loop may seat the slot/push
-       order differently and lose 2 bytes). */
-    /* B20R35: p declared first (obj -2; orig push
-       ecx dummy for p's slot at [esp+0x10] before
-       push ebx/ebp/esi/edi, p is the first/only
-       stack local while packet/node/i are registers
-       edi/edi/ebx -- declaration order p,packet,
-       node,i mirrors that slot/push order). */
+    /* B20R44: locals declared before the V10 check
+       (orig push ecx dummy p slot / push ebx/ebp/esi,
+       mov esi,ecx, mov eax,[esi], push edi, then call
+       V10 -- every callee-saved reg and the p slot are
+       pushed before the check, packet/i in edi,
+       queue ebp, list/i ebx; declarations after the
+       check in every prior dose may seat pushes/
+       ranges differently, obj -12 with register
+       queue/list B20R43 inert). */
     void *p;
     void *packet;
     void *node;
     unsigned int i;
-    /* B20R37: explicit queue/list pointer locals
-       (orig lea ebp,[esi+0xde8] once after first plugin
-       loop, lea ebx,[esi+0xdd0] at drain head and on
-       every goto-drain re-entry, mov ecx,ebx Head/Next,
-       mov ecx,ebp Push, all queue fields [ebp+N];
-       member addressing recomputes disp32 [esi+0xde8+N]
-       at every access, obj +30). */
-    /* B20R43: queue/list register locals (orig lea
-       ebp,[esi+0xde8] queue held across drain/Size/Pop,
-       lea ebx,[esi+0xdd0] list reloaded at every drain
-       entry, mov ecx,ebx Head/Next, mov ecx,ebp Push;
-       plain locals may spill/recompute and let VC merge
-       the two Head sites, obj -12). */
     register CQueue38 *queue;
     register CList38 *list;
+    if (!V10())
+        return 0;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
     queue = &m_de8;

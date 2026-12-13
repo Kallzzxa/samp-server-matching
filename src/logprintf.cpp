@@ -744,8 +744,24 @@ double GetElapsedTime()
        value live on the x87 stack, so cur_sec cannot
        coalesce away on either tail and the missing
        fxch should emit (+2). Perf branch untouched. */
-    double result = cur_sec;
-    result -= prev_time;
+    /* B20R44: named prev copy in the scalar split-raw
+       form (R43 pre-mutation cur_sec copy inert obj 270
+       vs orig 272, -2 = one fxch; prev copies B19R7/R11
+       predate else block + split raw, and B19R14 dropped
+       the copy in the ctor-static form at 274). Orig
+       init tail fld st0/fld st1/fsubrp st1/fxch/fstp
+       prev_time and steady fld prev_time/fld st1/fsubrp
+       st1/fxch/fstp prev_time both keep cur under the
+       result for the store. Subtracting a named prev
+       copy instead of prev_time itself makes the prev
+       operand a distinct x87 value on both guard paths
+       (init: copy of just-initialised prev_time == cur,
+       steady: loaded prev), so neither tail can coalesce
+       result with cur_sec and drop its fxch (+2).
+       Comma store and compound cur_sec kept; same
+       values/order, perf branch untouched. */
+    double prev = prev_time;
+    double result = cur_sec - prev;
     return (prev_time = cur_sec, result);
     }
 #if 0

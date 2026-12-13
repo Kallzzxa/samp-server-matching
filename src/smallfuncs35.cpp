@@ -786,11 +786,16 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        before the check is a distinct claimant form:
        &bs materializes once ahead of jnz and serves
        ReadBits/Read/dtor. */
+    /* B20R44: asm evidence: orig lea ecx,[esp+0x24] (&bs)
+       before jnz state, ecx reused as ReadBits this and
+       dtor this on jne path; reference+goto (R43) and
+       plain nested if (R41) both rematerialized lea
+       (jnz at +0x65). Reference bsr with plain nested
+       if(state==1) is the untried combination: &bs live
+       across the branch into both ReadBits and the
+       merge-point dtor. */
     CBit35 &bsr = bs;
-    if (state != 1) {
-        goto done495280;
-    }
-    {
+    if (state == 1) {
         a = 0;
         bsr.ReadBits((char *)&a, 8, state);
         bsr.Read(buf, 0x12);
@@ -828,7 +833,6 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             }
         }
     }
-done495280:;
 }
 
 // 0x004953a0 (packet handler: byte + 54-byte block, validated)
@@ -1044,8 +1048,17 @@ void Func00497890(CArg00497890 *arg)
        and plain pool declared after pid/bs, assigned
        after ctor, so claimant order is pid pair then
        pool=esi. */
-    arg = (CArg00497890 *)((char *)arg + 8);
-    CId35 pid = *(CId35 *)arg;
+    /* B20R44: asm evidence: orig push ebx/esi, add
+       eax,8, push edi, mov edi,[eax] lo, mov bx,[eax+4]
+       hi, esi=pool after bs ctor. Mutated arg param
+       (R43) made pid lo first claimant (mov esi,[eax+8]
+       at +0x24). Local char* cursor p=(char*)arg; p+=8
+       forces add eax,8 with p short-lived in eax, pid
+       struct copy from *p keeps R35 claimant order
+       lo=edi/hi=bx, plain pool after bs takes esi. */
+    char *p = (char *)arg;
+    p += 8;
+    CId35 pid = *(CId35 *)p;
     CBit35 bs;
     CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
@@ -1921,7 +1934,18 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        8-byte diff). Tmp as same type as this with
        natural quot=&m_0[i] lets VC strength-reduce
        &m_0[i] against tmp.m_0[i] base into edi diff. */
-    CUnk0049B4C0 tmp;
+    /* B20R44: asm evidence: orig mov edi,edx (this)/
+       lea eax,[esp+0x10] (&tmp)/sub edi,eax byte-diff
+       in edi, per iter lea edx,[edi+esi*4]/lea eax,
+       [esp+edx+0x14] quot=&tmp[i]+diff; same-type tmp
+       with inline diff (R43) folded (obj 235 vs 243).
+       Union tmp (struct view + limb array view) breaks
+       the same-type aliasing that lets VC fold quot to
+       this+i*4, forcing the edi diff computation. */
+    union {
+        CUnk0049B4C0 u;
+        unsigned int m_0[100];
+    } tmp;
     register int i;
     if (divisor == 0) {
         if (rem) {
@@ -2748,13 +2772,23 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            cursors are distinct claimants whose init
            schedules with the loop block after the
            store, matching orig order. */
-        register char *d = dst;
-        register const char *s = name;
+        /* B20R44: asm evidence: orig add esp,8, store
+           calloc result, mov ecx,edi, mov edi,edi pad,
+           dl copy loop; register cursors (R43) still
+           hoisted mov ecx,edi before add esp,8 (+0x72).
+           Goto-label loop with plain cursors puts a
+           block boundary at the copy loop so src cursor
+           init schedules inside the loop block after
+           the store, as orig. */
+        char *d = dst;
+        const char *s = name;
         char c;
-        do {
-            c = *s++;
-            *d++ = c;
-        } while (c != 0);
+    copy49dbb0:
+        c = *s++;
+        *d++ = c;
+        if (c != 0) {
+            goto copy49dbb0;
+        }
     }
     m_c5[idx].m_1 = a1;
     m_c5[idx].m_0 = 2;

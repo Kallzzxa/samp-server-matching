@@ -147,7 +147,16 @@ int Func00479F10(void *amx, int *params)
        with dest declared after the guard R37).
        Dest is the first local of the function,
        declared before the guard as in orig. */
-    int *destTop;
+    /* B20R44: asm evidence: orig lea eax,&dest /
+       push eax, dest reload mov ecx,[slot] for
+       SetString; obj rotated addr=edx/amx=eax/
+       &dest=ecx (R43 register addr inert, same 4
+       bytes). Dest slot typed plain int (not int*)
+       on current destTop-first+register p/elem/
+       addr skeleton: &dest is exact int* for
+       GetAddr, reload is int cast to int* for
+       SetString, changing both claimants' types. */
+    int destTop;
     if (!g_004FC444) {
         return 0;
     }
@@ -360,8 +369,8 @@ int Func00479F10(void *amx, int *params)
            addr alone (never alone on this skeleton)
            seats addr first in ecx. */
         register int addr = p[2];
-        Helper00403100(amx, addr, (int *)&destTop);
-        Helper00403250(destTop, elem->m_d, 0, 0, p[3]);
+        Helper00403100(amx, addr, &destTop);
+        Helper00403250((int *)destTop, elem->m_d, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -457,7 +466,11 @@ int Func00479F70(void *amx, int *params)
        with addr/a locals R37). Dest declared
        first, before guard; direct amx/params[2]
        args, dest reload inline for SetString. */
-    int *destTop;
+    /* B20R44: exact twin of Func00479F10: dest
+       slot typed plain int on destTop-first+
+       register p/elem skeleton (int* since R38),
+       &dest exact int*, reload cast to int*. */
+    int destTop;
     if (!g_004FC444) {
         return 0;
     }
@@ -487,9 +500,16 @@ int Func00479F70(void *amx, int *params)
            the call (R34 volatile pair predated this
            skeleton and had extra a claimant), direct
            amx/&dest args pin addr load first for ecx. */
-        int addr = *(volatile int *)&p[2];
-        Helper00403100(amx, addr, (int *)&destTop);
-        Helper00403250(destTop, elem->m_112, 0, 0, p[3]);
+        /* B20R44: asm evidence: orig push esi/push
+           edi grouped, edi=params; obj R43 volatile
+           addr moved diff to +0x10 (mov esi,[esp+
+           0x10] vs push edi) -- volatile load
+           rescheduled params load into prologue.
+           Register addr as twin (diff only at
+           GetAddr loads) plus int destTop. */
+        register int addr = p[2];
+        Helper00403100(amx, addr, &destTop);
+        Helper00403250((int *)destTop, elem->m_112, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -630,7 +650,15 @@ int Func0047A120(void *amx, int *params)
            BEFORE the vid word load so lea seats ecx
            first and the load falls to eax. */
         unsigned short vid;
-        char *pv = (char *)&vid;
+        /* B20R44: asm evidence: orig xor eax/mov
+           ax,[esi+4] value eax, lea ecx temp, push
+           ecx, lea ecx bs, mov [temp],eax; obj value
+           edx/lea eax temp (R43 plain pv-before-load
+           inert, same 4 bytes). Register pv claimant
+           (never hinted; hints sat on params/vid
+           helpers) seats the lea first in ecx,
+           leaving eax for the word load. */
+        register char *pv = (char *)&vid;
         vid = ((PViewW49 *)p)->m_4;
         bs.Method0044DF40(pv, 16, 1);
         bs.Method0044DF40((unsigned char)p[2]);
@@ -740,7 +768,16 @@ int Func0047A380(void *amx, int *params)
        Explicit volatile pool reload reassignment
        between slot check and GetPlayer forces the
        [net+8] load orig carries. */
-    CPlayerPoolW49 *pool = net->m_8;
+    /* B20R44: asm evidence: orig pool=ecx
+       overwritten by slot load, reload mov
+       ecx,[edx+8] (3 bytes) for GetPlayer; obj
+       260 vs orig 258 with R43 volatile reload
+       through plain pool local (+5 over 255:
+       reload plus stack store/reload of pool).
+       Register pool claimant seats pool in ecx
+       directly so volatile reload is the single
+       mov ecx,[edx+8] orig carries. */
+    register CPlayerPoolW49 *pool = net->m_8;
     if (id < 1000 && pool->m_24de4[id]) {
         pool = *(CPlayerPoolW49 * volatile *)&net->m_8;
         CPlayerW49 *player =

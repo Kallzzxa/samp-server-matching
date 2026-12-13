@@ -282,79 +282,35 @@ int Func00474B40(void *amx, int *params)
            edi=ppool leave esi as the only seat for
            this=pool2. Local clone view only; shared
            CObjPoolW27/CNetW27 untouched. */
-        struct CObjPoolViewW27 {
-            char _pad[0xf46280];
-            CObjW27 *m_f46280[2000];
-            CObjW27 *GetAt(unsigned short oid)
-            {
-                if (oid >= 2000) {
-                    return 0;
-                }
-                return m_f46280[oid];
-            }
-        };
-        /* B20R39: named register pool2 feeding At()
+        /* B20R44: direct ternary array access on the
+           reused pool local, GetAt helper/view removed
            (obj 218 vs orig 221, missing 3B
-           mov esi,[eax+0x14]). Orig seats at the obj
-           load: eax=g (live for mov edi,[eax+8]),
-           ecx=id (cx casts, dword home), edx=movzx
-           index, ebp=obj, edi=ppool -- esi, later the
-           loop counter, is the only seat for pool2,
-           and orig materialises mov esi,[eax+0x14]
-           there. The anonymous cast temporary in R38
-           has no named live range, so the allocator
-           folds the m_14 deref into the ebp load
-           base. A named register pool2 local gives
-           the pool pointer its own live range ending
-           at the GetAt load, seating it in esi and
-           materialising the load. Register pool2 was
-           last tried R11/R12 with ushort id and an
-           unscoped first pool; now combined with
-           R31 int id, R36 scoped pool and R38
-           pool-side At(). Semantics identical. */
-        /* B20R40: named net local feeding both derefs
-           (obj 218 vs orig 221, missing 3B
-           mov esi,[eax+0x14]; R39 register pool2 inert).
-           Orig: cmp cx,2000 / mov eax,g / jb load /
-           xor ebp,ebp / jmp / load: mov esi,[eax+0x14] /
-           movzx edx,cx / mov ebp,[esi+edx*4+0xf46280];
-           test ebp,ebp / mov edi,[eax+8]. One g load in
-           eax serves BOTH the m_14 pool2 deref and the
-           later m_8 ppool deref, so eax is occupied
-           across the obj load and pool2 must seat in
-           esi (later loop i), materialising the load.
-           Two separate g_004FC438-> derefs give eax no
-           named live range, so the allocator reuses it
-           for pool2 and folds the m_14 load. A plain
-           net local declared before pool2, feeding
-           pool2=net->m_14 and ppool=net->m_8, pins
-           that live range. Register net was last tried
-           R14 in the ushort-id era without At() or the
-           R36 scoped pool; now combined with R31 int
-           id (dword home, cx casts) and R38 pool-side
-           At(). Semantics identical. */
-        /* B20R42: combined guard restored + declaration
-           order obj/ppool/highest before pool2 (obj 210
-           vs orig 221; R41 two early returns shrank obj
-           218->210, wrong direction, reverted). Orig
-           seats: ebp=obj, edi=ppool ([eax+8] after test
-           ebp), ebx=highest, esi=pool2 then loop i,
-           eax=g live across obj load for both derefs,
-           ecx=id, edx=movzx index; mov esi,[eax+0x14]
-           materialises because every other seat is
-           claimed. Declaring obj/ppool/highest (orig
-           ebp/edi/ebx claimants) before net/pool2 gives
-           them regalloc priority in that order, leaving
-           esi for pool2 instead of folding the m_14
-           deref into the ebp load base; assignments
-           stay in orig order (pool2, obj, ppool) and
-           the single combined null guard restores the
-           je-to-ret0 block shape. Semantics identical. */
+           mov esi,[eax+0x14]). Orig load arm is exactly
+           a ternary: cmp cx,2000 / mov eax,g / jb load /
+           xor ebp,ebp / jmp done / load:
+           mov esi,[eax+0x14] / movzx edx,cx /
+           mov ebp,[esi+edx*4+0xf46280], with eax=g live
+           for mov edi,[eax+8] after test ebp. Every
+           dose since R22 routed the load through an
+           inline GetAt() helper (pool-side R38, named
+           register pool2 R39, net local R40, decl order
+           R42, pool reuse R43) whose this-pointer live
+           range ends at the indexed load, letting the
+           allocator fold the m_14 deref into the load
+           base. A direct ternary on pool->m_f46280
+           makes pool itself the array base operand in
+           the load arm, so its rematerialisation from
+           g->m_14 must seat in a register (esi, later
+           loop i; eax=g, ecx=id, edx=index, ebp=obj,
+           edi=ppool all claimed). Semantics identical:
+           same bounds check, same element, 0 if id
+           out of range. */
         CObjW27 *obj;
         CPlayerPoolW27 *ppool;
         int highest;
-        obj = ((CObjPoolViewW27 *)pool)->GetAt(
-            (unsigned short)id);
+        obj = (unsigned short)id < 2000
+                  ? pool->m_f46280[(unsigned short)id]
+                  : 0;
         ppool = g_004FC438->m_8;
         if (!obj || !ppool) {
             return 0;

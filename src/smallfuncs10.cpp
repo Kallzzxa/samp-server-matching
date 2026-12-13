@@ -551,10 +551,30 @@ struct CElem00465EA0 {
     // check landed e in EAX + mov ecx,eax, obj 95/93).
     void CallIfFlag(int id)
     {
-        if ((unsigned short)id >= 1000) {
+        /* B20R44: ushort idx temp born inside
+           CallIfFlag, bound+flag both via idx
+           (obj 95 vs orig 93, excess mov ecx,eax,
+           e=EAX; orig ecx=m_pp[i] test, ecx=
+           m_pp2[i] test overwriting same ECX,
+           cmp si,0x3e8, movzx eax,si, dl=[eax+
+           ecx+0x155], push esi, call, no mov).
+           Inline (ushort)id casts let the
+           allocator rotate e into EAX and the
+           movzx index into ECX; a named ushort
+           idx is a distinct short-lived value
+           whose bound cmp stays cmp si,0x3e8
+           (coalesced with id's low word) while
+           its subscript movzx claims EAX,
+           leaving this seated in ECX as flag
+           base + Helper this, deleting
+           mov ecx,eax (-2).  Idx temps were
+           only tried in Wrap, never inside the
+           member. */
+        unsigned short idx = (unsigned short)id;
+        if (idx >= 1000) {
             return;
         }
-        if (!m_flag[(unsigned short)id]) {
+        if (!m_flag[idx]) {
             return;
         }
         Helper(id);
@@ -1638,8 +1658,28 @@ void __stdcall Func00463F80(int id)
                    materialising mov ecx,eax (+2). */
                 if (e && (unsigned short)id < 1024) {
                     unsigned idx = (unsigned short)id;
+                    /* B20R44: self-copy e2 for the call
+                       only, flag via e (obj 95 vs orig
+                       97, e=ECX, no mov; orig eax=
+                       m_pp2[i] test, cmp bx,0x400,
+                       movzx ecx,bx, dl=[ecx+eax+
+                       0x14dd], push ebx, mov ecx,eax,
+                       call -- two homes for the element:
+                       EAX flag base, ECX this).  Single
+                       named e coalesces both uses into
+                       ECX and deletes the mov; an
+                       explicit e2 copy used only as the
+                       Helper receiver mirrors orig's
+                       two homes, so e keeps its EAX
+                       load home, idx takes ECX, flag
+                       byte DL, and the copy materialises
+                       mov ecx,eax (+2).  Self-copy was
+                       only tried pre-idx under manual
+                       loads (B19R3), never under the
+                       const-e + idx twin shape. */
+                    CElem00463F80 *e2 = e;
                     if (e->m_flag[idx]) {
-                        e->Helper(id);
+                        e2->Helper(id);
                     }
                 }
             }

@@ -1901,7 +1901,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
            as obj shows). o born from d in both arms, *o++ store and
            *o terminator below; j kept for the mov eax,edx zeroing
            copy and return value. */
-        char *o;
+        /* B20R44: o declared inside the non-empty arm below */
         /* B20R15: stores via pointer-to-member deref j->*u.mp, mp
            union-aliased from d in each arm (subscript both orders,
            struct/array element, int+int, __based cast+var, reversed
@@ -1916,7 +1916,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         /* B20R40: d loaded via union char* member (signed j B20R39 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats subscript i; every form kept d pointer-derived from dst, so VC7.1 canonicalised d as base. Routing dst through union storage (u.cp=dst; d=u.i in both arms, next patches) breaks pointer provenance: d becomes a plain int and subscript j should seat as base, dst index esi/ecx, same size/homes. */
         union { int i; char CCell00496C30::*mp; char *cp; } u;
         if (i != len) {
-            u.cp = dst; d = u.i; o = (char *)d; // B20R41: out-pointer born in branch
+            u.cp = dst; d = u.i; char *o = (char *)d; /* B20R44: o born inside arm, orig esi push/load only on non-empty path */
             char c;
         loop00496C30:
             c = s[i];
@@ -2149,11 +2149,21 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        orig birth order mov edx,4 then lea; na back to inline
        for-loop trim (orig mov edi,4/lea eax,[ebp+0xc] walk). */
     register unsigned int ia;
-    unsigned int nc;
-    unsigned int ic;
-    /* B20R43: no o local (orig out has no register home: mov eax,[esp+0x24] mid-push, after push nc/ic; register o live at the call alongside aa/bb/na/ia/nc/ic forced a seventh home -- obj nc=ecx/ia=edx vs orig nc=edx/ia=esi, ecx untouched). Volatile out passed directly below. */
-    for (na = 4; na > 0 && aa[na - 1] == 0; na--)
-        ;
+    register unsigned int nc;
+    register unsigned int ic;
+    /* B20R44: register nc/ic + member Core below on no-o body (R43 no-o obj 117 vs orig 119, missing push/pop esi; member Core on o-bearing bodies R41/R42 regressed 124 push ecx, register-all with late oo R40 inert). Orig ecx never written across trims/scans/call = this preserved in ecx for member core, nc=edx ia=esi; register counters raise ia to callee esi (+2) while live this reserves ecx. Explicit na walk mirrors orig mov edi,4/lea eax,[ebp+0xc] cmp/dec/sub/test/ja. */
+    {
+        unsigned int *p;
+        na = 4;
+        p = aa + 3;
+    trimA0049B8F0:
+        if (*p == 0) {
+            na--;
+            p--;
+            if (na > 0)
+                goto trimA0049B8F0;
+        }
+    }
     bb = b;
     {
         unsigned int *p;
@@ -2171,7 +2181,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    Helper0049B720(aa, bb, out, ia, na, ic, nc); /* B20R43: out direct, no o local, see decl */
+    Core(aa, bb, out, ia, na, ic, nc); /* B20R44: member core, this in ecx untouched as orig, out direct */
 }
 
 struct CUnk0049B970 {
@@ -2282,19 +2292,40 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        (B20R39/R40), so live this in ecx for Core should now
        reserve ecx, seating nc=edx as orig mov edx,3/dec edx. */
     register unsigned int ia;
-    unsigned int nc;
-    unsigned int ic;
-    /* B20R43: no o local (orig out homeless: mov eax,[esp+0x24] mid-push after push nc/ic, ecx untouched, nc=edx/ia=esi; register o live at call was the extra claimant forcing nc=ecx in the R35 119-byte form). Volatile out passed directly below. */
-    for (na = 3; na > 0 && aa[na - 1] == 0; na--)
-        ;
+    register unsigned int nc;
+    register unsigned int ic;
+    /* B20R44: register nc/ic + member Core below on no-o body (R43 no-o obj 117 vs orig 119, missing push/pop esi; member Core on o-bearing bodies R41/R42 regressed 124 push ecx, register-all with late oo R40 inert). Orig ecx never written across trims/scans/call = this preserved in ecx for member core, nc=edx ia=esi; register counters raise ia to callee esi (+2) while live this reserves ecx. Explicit na walk mirrors orig mov edi,3/lea eax,[ebp+0x8] cmp/dec/sub/test/ja. */
+    {
+        unsigned int *p;
+        na = 3;
+        p = aa + 2;
+    trimA0049B970:
+        if (*p == 0) {
+            na--;
+            p--;
+            if (na > 0)
+                goto trimA0049B970;
+        }
+    }
     bb = b;
-    nc = Trim(bb, 3);
+    {
+        unsigned int *p;
+        nc = 3; /* B20R44: explicit nc walk, orig mov edx,3/lea eax,[ebx+8] cmp/dec/sub/test/ja, symmetric with na walk */
+        p = bb + 2;
+    trim0049B970:
+        if (*p == 0) {
+            nc--;
+            p--;
+            if (nc > 0)
+                goto trim0049B970;
+        }
+    }
     for (ia = 0; ia < na && aa[ia] == 0; ia++)
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
     /* B20R43: free Helper core again (member Core R41 and R42 both regressed obj 124, push ecx at +0x0 vs orig push ebx: allocator saves this on stack instead of reserving ecx) plus out direct/no o per decl note, on the R35 decl form that proved ia=esi/size 119. */
-    return Helper0049B7C0(aa, bb, out, ia, na, ic, nc);
+    return Core(aa, bb, out, ia, na, ic, nc); /* B20R44: member core, this in ecx untouched as orig, out direct */
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)

@@ -381,7 +381,21 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // sent and load/add/stored only in the reliable
     // priority arm (ackBits += packet->m_30 below):
     // a real dead accumulator local, not steering.
-    volatile int ackBits = 0;
+    /* B20R44: plain ackBits (obj 1610 vs orig 1595,
+       __alldiv reloc +0x1e3 vs orig call +0x1cd; addr
+       construction axes R42/R43 inert). Orig stores
+       the __alldiv quotient hi into the ackBits slot
+       itself at both plugin sites (mov [esp+0x38],edx
+       after the 4 division pushes = [esp+0x28]
+       pre-push, 0x45e7e4 and 0x45eaad), quotient lo
+       kept in EBP for the V9 push -- the timeMs
+       __int64 hi overlaps the dead ackBits slot,
+       which only a plain (non-volatile) dead
+       accumulator permits; volatile ackBits forces a
+       separate timeMs slot and extra hi/lo traffic
+       ahead of the division. Entry zero and the
+       reliable-arm += slot traffic stay as orig. */
+    int ackBits = 0;
     int maxBits;
     /* B20R27: volatile size (obj 1572 vs orig 1595,
        need +23; B20R25 volatile plugin base and
