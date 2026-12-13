@@ -1376,3 +1376,33 @@ to ours, where CI already judged it a mismatch) — not adopted.
 Remaining samp-server pool: 515 (186 known mismatches + 326 natives
 + 5 prolog-split natives already counted in the 186... net 515 =
 3741-3226). Next: mass-template attack on the natives.
+
+Mass-template attack (same round): the 321 never-attempted natives
+were split across 65 parallel workers (src/natives_r9_w00..w64.cpp,
+5 natives each), templated on matched natives Func00471210 /
+Func00472B70 (pool guard via g_004FC438, CBit BitStream ctor
+0x44d8a0/dtor 0x44d9b0, RPC send 0x493c10). Worker 57 found
+n_MoveObject 0x47de70 is also prolog-split in the old inventory
+(60B head + 652B FUN_0047deac, head ends jne into the fragment);
+merged to one 712B function, wrong-pool smallfuncs41 unit row for
+the fragment removed, denominator 3741 -> 3740 (total 5244 -> 5243).
+CI run 49076906950 (commit 178fd4c): **127/321 natives matched
+first shot**, zero regressions (CI [MATCH] lines 3489 -> 3616,
+announce 47 and samp-npc unchanged, no previously matched address
+in the mismatch list), EH funclets 174 -> 175/183 (new credit
+0x4b1c00). matched.txt rebuilt from CI output (union convention):
+samp-server **3354/3740 (89.68%, bytes 496326/652767 = 76.03%)**,
+total **3793/5243 (72.34%, bytes 61.06%)**. New matches by family:
+player ~35, vehicle 18, NetStats 8, actor 7, textdraw 6,
+gangzone 6, db_* 6, object 6, menu 3, AMX file/math (listenport,
+fclose, ftemp, fseek, flength, format, acos/asin/atan/atan2),
+rest misc (Kick, timers, SVar/server getters, 3D text labels).
+Remaining samp-server pool: 386 by progress count (3740-3354);
+CI mismatch units 379 = 194 native mismatches from this attack +
+185 pre-existing (incl. the 5 prolog-split natives and the merged
+MoveObject fragment attempt). Closest misses are +-1..2 bytes (scheduling/shape
+coin-flips: inline cast vs local id, pool CSE, Send id type, CBit
+placement). Next: per-file fix round over the 194 with CI mismatch
+details as feedback. Honest ceiling unchanged: bytes 76.03%,
+100% all-C++ is NOT near; big-function pool (SQLite trio etc.)
+still unmatched.
