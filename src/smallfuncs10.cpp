@@ -752,7 +752,8 @@ void CUnk00465EA0::Wrap(int id)
             if (i != (unsigned short)id && m_pp[i]) {
                 CElem00465EA0 *e = m_pp2[i];
                 if (e && (unsigned short)id < 1000 &&
-                    e->m_flag[(unsigned short)id]) {
+                    *(unsigned char *)((unsigned short)id +
+                                       (char *)e + 0x155)) { // B20R4: id-first raw flag in nested form (subscript nested R3 95/93; raw was in guard/chain forms, EAX=movzx index, ECX=e base+this)
                     e->Helper(id);
                 }
             }
@@ -1306,14 +1307,14 @@ void __stdcall Func00463F80(int id)
             // the cast at flag/call breaks e's
             // this-identity so eax stays its home
             // and mov ecx,eax materialises (+1).
-            void *e = pool->m_pp2[(unsigned short)i];
+            int e = (int)pool->m_pp2[(unsigned short)i]; // B20R4: int e in guard form (void* guard R3, int was chain/Get forms; no this-claim, EAX home, movzx ecx,bx, mov ecx,eax +1)
             if (!e) {
                 continue;
             }
             if ((unsigned short)id >= 1024) {
                 continue;
             }
-            if (!((CElem00463F80 *)e)->m_flag[(unsigned short)id]) {
+            if (!*(unsigned char *)(e + (unsigned short)id + 0x14dd)) {
                 continue;
             }
             ((CElem00463F80 *)e)->Helper(id);

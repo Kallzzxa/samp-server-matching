@@ -645,8 +645,13 @@ void Func00497EF0(CRpc44A *arg)
         // slot esp+0x20 with its own lea ecx into the
         // push tail (+4 to 1089). Version/serial keep
         // WriteByte, max keeps plain Write.
-        CByte44A reason;
-        reason.m_0 = 2;
+        // B20R4: union int/byte name reason (orig mov
+        // byte [esp+0x20],2 own dead slot + lea ecx
+        // into push tail, +4; CByte temp B20R3 shared
+        // the version/serial slot -- int-view union
+        // forces a dword home slot of its own).
+        union { int i; unsigned char b; } reason;
+        reason.b = 2;
         bsOut.Write((char *)&reason, 8, 1);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
@@ -882,10 +887,14 @@ void Func00498340(CRpc44A *arg)
     // R11 filter-into-game reuse (orig movzx esi,si
     // between lea buf and the pushes; the separate
     // ushort pid16 widened into a scratch at push).
-    unsigned short pid16 = (unsigned short)id; // B19R14: id reuse, see above
-    if (filter->Method0046B200(pid16, f.buf)) {
+    // B20R4: in-place truncation on the id-reuse/pool
+    // frame (orig movzx esi,si in place; separate
+    // pid16 live range may pin id to edi, in-place
+    // was only tried on the fresh-pid frame B18R12).
+    id = (unsigned short)id;
+    if (filter->Method0046B200((unsigned short)id, f.buf)) {
         if (f.gamemode) {
-            f.gamemode->Method0046DE60(pid16, f.buf);
+            f.gamemode->Method0046DE60((unsigned short)id, f.buf);
         } else {
             player->Method00484EB0(f.buf, f.len);
         }
@@ -1256,10 +1265,11 @@ void Func00499090(CRpc44A *arg)
     // R1-R10). Scalar-replacement order sender,tick,id
     // may seat id in sender's dead ebx and tick in ebp
     // (loop i reuses it). No size change expected.
-    struct {
-        CId44A sender;
-    } sw; // B20R2: id member removed, see id site
-    sw.sender = arg->m_8;
+    // B20R4: plain sender local, no sw wrapper struct
+    // (frame still +4 sub 0x130 vs orig 0x12c after
+    // B20R3 id16 drop; wrapper home may be the extra
+    // word -- plain struct copy as in 0x498340).
+    CId44A sender = arg->m_8;
     // Batch 18 R13: direct sw.sender access, no
     // reference alias (orig sender edi/bx + slot
     // [esp+0x18] store, esi reload for the final V32;
@@ -1356,7 +1366,7 @@ void Func00499090(CRpc44A *arg)
     // tick-in-highest (untested combo): frame should
     // shrink to 0x12c and id may take sender's dead
     // ebx with tick/i in ebp as orig.
-    int id = g_0051C18C44A->V57(sw.sender);
+    int id = g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
         return;
     }
@@ -1419,7 +1429,7 @@ void Func00499090(CRpc44A *arg)
     // edx/mov dx,[esi+0x30d54]/dword store at the dead
     // highest slot esp+0x14; w should reuse that slot).
     Write16U00499090(&bs, pool->m_30d54);
-    g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sw.sender, 0, 0);
+    g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0); // B20R4: plain sender, see decl
 }
 
 // Worker 44B fragment: 0x00499d50 dialog-response packet handler +
@@ -2641,8 +2651,12 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // [esi+0xc1] for cmp eax,edi/jle as orig (+2);
     // bottom test stays plain m_c1 reload.
     {
-        int &count = m_c1;
-        if (i < count) {
+        // B20R4: pointer-deref flipped guard (orig mov
+        // eax,[esi+0xc1]/cmp eax,edi/jle, +2; reference
+        // alias B20R3 and identity/flip/volatile all
+        // folded to cmp-mem -- *pc>i cannot fold).
+        int *pc = &m_c1;
+        if (*pc > i) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -4599,7 +4613,7 @@ manual:
         // *fv.format per compare (volatile slot deref
         // traffic), switch keeps cached first char
         // (orig movsx ecx,cl). Expected +~4 to 1139.
-        char first = *fv.format;
+        register signed char first = (signed char)*fv.format; // B20R4: register signed first (orig cl cache + movsx ecx,cl; plain char B20R3 -4)
         do {
             nv.next++;
             run++;
@@ -4870,10 +4884,13 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // buffers where char/ushort arrays did not.
     // Expected cookie [ebp-4] + tail check (~7 =
     // delta) and frame toward orig 0x5c.
+    // B20R4: wchar_t[13] digits (orig GS cookie
+    // [ebp-4] + tail check = -7 delta, frame 0x5c;
+    // char/ushort/struct-element buffers all inert
+    // -- wchar_t is the remaining VC7.1 /GS buffer
+    // type class, strict_gs_check already on).
     struct {
-        struct {
-            char c;
-        } m[25];
+        wchar_t m[13];
     } digitsS;
     // B19R14: no digits pointer local (orig lea
     // esi,[ebp-0x30] straight into pd/savedPd; the

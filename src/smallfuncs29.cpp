@@ -327,8 +327,16 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // stp_ptr[hdr-4] makes stp the subscript
         // base operand and hdr the index, the
         // orig base/index assignment.
-        *(int *)&((CHdrPtr00401320 *)hdr)
-                      ->stp[(int)hdr - 4] = 0;
+        // B20R4: named char* temp from the
+        // pointer-typed member, subscript on the
+        // temp (subscript spelling B20R3 inert,
+        // SIB obj 06 [esi+eax-4] vs orig 30
+        // [eax+esi-4]). Named temp (R12) and
+        // pointer member (B20R2) each inert alone;
+        // combined, stp temp is the pointer base
+        // (eax) with hdr=esi as index.
+        char *stp = ((CHdrPtr00401320 *)hdr)->stp;
+        *(int *)&stp[(int)hdr - 4] = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;

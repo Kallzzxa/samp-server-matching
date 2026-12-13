@@ -1335,9 +1335,15 @@ struct CUnk00487730 {
     // still rotated at +0x4a/+0x51/+0x56/+0x57 same
     // size -- claimant order x/y/z should seat the
     // three volatile regs by elimination, z in ecx).
-    __forceinline void Copy00487730(register int x,
+    // B20R4: z/y/x parameter order (orig loads
+    // z=ECX/x=EDX/y=EAX; register x/y/z in B20R3
+    // still rotated at +0x4a/+0x51/+0x56 same size,
+    // as did z/x/y in B19R12 -- z/y/x is the untried
+    // permutation, claimant order should seat z in
+    // ecx by first store use).
+    __forceinline void Copy00487730(register int z,
                                     register int y,
-                                    register int z)
+                                    register int x)
     {
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
@@ -1475,8 +1481,8 @@ void CUnk00487730::Wrap()
         // z=ecx, and the mid-sequence call should seat
         // its arg setup between the pairs; named
         // locals/struct copy/frame temp all rotated).
-        Copy00487730(m_2ff3.m_0, m_2ff3.m_4,
-                     m_2ff3.m_8); // B20R3: register x/y/z
+        Copy00487730(m_2ff3.m_8, m_2ff3.m_4,
+                     m_2ff3.m_0); // B20R4: z/y/x, above
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
         // for Method00484290 hoists between the z pair and
@@ -1761,8 +1767,17 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // +0x8b/+0x8e/+0x93/+0x94 same size -- the
     // reference claimant should seat the xor/mov16
     // load in ecx and its push ahead of mov ecx,pool).
-    unsigned short &pid = m_2d53;
-    pool.Method00467860U(id, pid); // B20R3: pid ref above
+    // B20R4: volatile pid reference, reused at the
+    // second notify site below (orig xor ecx/mov
+    // cx,[esi+2d53]/push ecx/mov ecx,ebp/push ebx at
+    // site 1, movzx eax,pid/push eax/mov ecx,ebx at
+    // site 2; plain reference in B20R3 still diffed
+    // at +0x8b..+0x94 same size -- the volatile load
+    // should pin the xor/mov16 in ecx and its push
+    // ahead of mov ecx,pool, and the shared claimant
+    // should seat site 2's mov ecx between pushes).
+    volatile unsigned short &pid = m_2d53;
+    pool.Method00467860U(id, pid); // B20R4: volatile pid ref
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -1833,7 +1848,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // seat mov ecx,ebx between the pushes).
         (*(CSub00483AA0A *)subA)
             .Method0046ECA0U((unsigned short)uid,
-                             m_2d53); // B19R12: above
+                             pid); // B20R4: pid ref, above
     }
 }
 
@@ -2274,8 +2289,17 @@ struct CPair00482A60 {
         // should color EDX, the free volatile reg
         // beside sret EAX; this ctor is used only at
         // the first insert).
+        // B20R4: register node preloaded before the
+        // second store (orig mov edx,[eax]/mov
+        // [sret+4],1/mov [sret],edx; pointer-direct
+        // store in B20R3 still colored ECX, diff only
+        // +0x5f/+0x6b same size -- register preload
+        // was only tried with the by-value iterator
+        // in B19R11, the named claimant beside sret
+        // EAX should color EDX).
+        register CNode00482A60 *n = f->m_0;
         m_second = sec;
-        m_first = f->m_0; // B20R3: pointer, see above
+        m_first = n;
     }
     // Batch 18 R8: node-pointer overload for the found
     // return (orig node already in EDX from the key
@@ -2663,7 +2687,14 @@ struct CMap00483490 {
                 // B20R2 still colored EAX at +0x75/+0x77
                 // same size -- split live range should
                 // seat the load in edx, free beside esi).
-                CNode00482A60 *right;
+                // B20R4: register right, split decl/
+                // assign kept (orig mov edx,[edi+8]/
+                // push edx; plain split in B20R3 still
+                // colored EAX at +0x75/+0x77 same size
+                // -- register+split+plain is untried,
+                // register was only on the volatile
+                // load in B19R14).
+                register CNode00482A60 *right;
                 right = node->m_right;
                 Method00482730(right); // B20R3: above
                 node = node->m_left;
@@ -2697,7 +2728,13 @@ struct CMap00483490 {
         // EAX at +0x68/+0x6b same size -- split live
         // range should seat head in ecx; later reloads
         // unchanged).
-        CNode00482A60 *head;
+        // B20R4: register head pointer, split decl/
+        // assign kept (orig mov ecx,[esi+4]/mov
+        // ebp,[ecx+4]; plain split in B20R3 still
+        // colored EAX at +0x68/+0x6b same size --
+        // register pointer was untried, register
+        // reference in B19R14 colored EAX).
+        register CNode00482A60 *head;
         head = m_head;
         EraseInline(head->m_parent); // B20R3: above
         CNode00482A60 *h;
@@ -2963,7 +3000,13 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
     // node=ebp second, as the allocator seated the
     // first claimant in ebx in R9; ksize predeclared
     // in R6 was a different claimant).
-    unsigned int count; // B19R10: see above
+    // B20R4: register count claimant (orig 180,
+    // node=EBP/count=EBX single load; register node
+    // + volatile result in B20R3 still overshot --
+    // count declared first should claim EBX and
+    // seat node=EBP second; register count was
+    // untried in this claimant order).
+    register unsigned int count; // B19R10: see above
     // B19R11: register node on top of the R10 count
     // claimant, plain count load below (orig push
     // ebp at +0x6 node=EBP, count=EBX single load,
@@ -3261,8 +3304,13 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // 208 -- lone register id on plain s/self/late-idx
     // should seat id=esi and sink ebp past the scan;
     // register-id-only was only tried on volatile s).
-    char *str = s;
-    char *buf = (char *)Helper004A1F7C(1, strlen(str) + 1);
+    // B20R4: no str local, s used direct (orig push
+    // ebx/esi, ebp pushed after the scan, s=EDI
+    // loaded there; plain str + register id in
+    // B20R3 still pushed ebp at +0x1, 209 vs 208 --
+    // dropping the named live range on the current
+    // self-ref/late-idx shape is untried).
+    char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for
@@ -3303,7 +3351,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // regressed to 221, copy-then-store in R6 was 214,
     // assignment-expression dest in R5 was 221).
     elem.m_0 = buf;
-    strcpy(elem.m_0, str); // B19R6: str local, see above
+    strcpy(elem.m_0, s); // B20R4: direct s, above
     elem.m_4 = a;
     elem.m_8 = b;
     elem.m_c = c;
@@ -3713,7 +3761,15 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // plain dest ref + register str pushed ebp there,
     // obj 199 vs orig 197 -- member-array dest was
     // only tried in the old loop shape).
-    register char *str = s;
+    // B20R4: register str split decl/assign (orig
+    // push edi/mov edi,s at +0x34 after the clear
+    // loop; decl-init register str on volatile s in
+    // B20R3 still pushed ebp there, 199 vs 197 --
+    // split live range should claim edi at the
+    // assignment point, as split forms seated
+    // claims at 0x483490).
+    register char *str;
+    str = s;
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;

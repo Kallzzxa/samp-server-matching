@@ -320,7 +320,14 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // / zero register without volatile traffic.
     // Expected back ~1586 plus init-store reshuffle
     // toward 1595.
-    bool needWrite0b = false;
+    // B20R4: needWrite0b as unsigned char
+    // (plain bool init B20R3, baseline 1586 vs
+    // orig 1595, need +9). Orig is byte slot
+    // traffic (mov byte [slot],0/1, reload at
+    // both loop tests); unsigned char matches
+    // that slot form without volatile bool's
+    // cascade (B20R2 1648).
+    unsigned char needWrite0b = 0;
     unsigned int sent = 0;
     // B19R2: volatile needWrite0 (B19 literal-zero
     // inert 1590/1595). Orig byte slot traffic at

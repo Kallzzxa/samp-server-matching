@@ -311,7 +311,21 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // change). Predicted 2611 -> ~2613 via slot/pad
     // reshuffle toward the orig layout; risk inert like
     // decl reorders elsewhere, watch frame 0x15c/0x154.
-    int messagesLimit;
+    /* B20R4: messagesLimit/acksLimit unsigned int,
+     * the upstream ReliabilityLayer types (obj 2610
+     * vs orig 2613, -3, frame 0x15c vs 0x154; B20R3
+     * heap merge kept).  Orig compares both limits
+     * unsigned (JA at 0x45faf3 ackslimit, 0x45fea5
+     * messageslimit) where ours forced it with
+     * use-site casts on int locals; the cast form
+     * can keep a sign-extended temp alive across
+     * the logprintf arg setup.  messageHoleLimit
+     * stays int: orig diff check is signed JG/JL
+     * (0x45fcda/0x45fce6).  Risk inert (casts
+     * already produced the JA form) -- then the
+     * -3 is pad/slot, not type.  bs/ackRanges EH
+     * scopes untouched. */
+    unsigned int messagesLimit;
     int timeMs;
     int messageHoleLimit;
     // B19R12: channel hoisted to a top local (obj
@@ -404,7 +418,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     } frame;
     CPacket0045F7F0 *&packet = frame.packet;
     bool &hasAcks = frame.hasAcks;
-    int &acksLimit = *(int *)&frame.packet;
+    unsigned int &acksLimit = *(unsigned int *)&frame.packet;
     // B19R6: upstream top locals, used in place of
     // the scoped found/count/i/ping below. Orig
     // count countdown is dec dword [esp+0x14] (the
@@ -501,8 +515,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 m_418 = m_414;
                 m_414 = 0;
             }
-            if ((unsigned int)m_418 >
-                (unsigned int)acksLimit) {
+            if ((unsigned int)m_418 > acksLimit) {
                 Func00491FA0(
                     "[warning] client exceeded "
                     "'ackslimit' %s (%d) Limit: %d/sec",
@@ -684,7 +697,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_40c = m_408;
             m_408 = 0;
         }
-        if ((unsigned int)m_40c > (unsigned int)messagesLimit) {
+        if ((unsigned int)m_40c > messagesLimit) {
             Func00491FA0(
                 "[warning] client exceeded "
                 "'messageslimit' %s (%d) Limit: %d/sec",

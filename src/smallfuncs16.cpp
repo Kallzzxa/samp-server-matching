@@ -1368,7 +1368,14 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // with register remaining declared first, a
     // plain node is the untried claimant order
     // for the ebx/edi seat flip + homing bytes.
-    CNode0040E190 *node;
+    // B20R4: register node with volatile
+    // remaining (volatile remaining B20R3;
+    // plain node B20R2 inert at 224 vs orig
+    // 228). Register node was only tried with
+    // plain/register remaining pre-hoist; with
+    // volatile remaining homing in its slot,
+    // node may claim ebx as orig.
+    register CNode0040E190 *node;
     // B19R1: remaining plain, register hint dropped
     // (orig edi=remaining homed in the push-ecx slot
     // [esp+0x10], reloaded at the loop bottom around

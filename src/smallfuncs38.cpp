@@ -1489,6 +1489,11 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // orig PUSH ESI/PUSH EDI vs obj MOV -- this claim
     // seated late; register self should push ESI/EDI
     // early as orig).
+    // B20R4: dataR claimed before self below (self-first
+    // B20R2/B20R3 inert same-size, +0x24 push order off;
+    // orig PUSH ESI/PUSH EDI grouped, edi=data loaded
+    // before esi=this -- dataR first may seat edi first).
+    register char *dataR = data;
     register CRak38 *self = this;
     // B20R3: register data alias claimed second (R2
     // register self inert, same size, +0x24 orig PUSH
@@ -1496,8 +1501,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // grouped pushes -- dataR should claim EDI at entry
     // beside self=ESI; idx byte store still punns the
     // data param slot below).
-    register char *dataR = data;
-    int diff;
+    int diff; // B20R4: dataR above
     char *buf;
     unsigned char onStack;
     CRpc38 rpc;
@@ -1677,8 +1681,12 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     // inert 805 vs orig 772, +33; register i was the
     // remaining claimant spilling time/bytes -- plain
     // i in the {idx;count} frame shape is untried).
-    unsigned int i;
+    // B20R4: frame struct declared before i (plain i/
+    // plain bytes B20R3 inert +33; i-first decl in every
+    // round may seat i/time claimants ahead of the frame
+    // slots orig homes at ebp-0x14/0x18/0x1c).
     struct { unsigned int idx; unsigned int count; } f;
+    unsigned int i;
     bool flag;
     // B20R2: plain bytes, register i kept (R14 register
     // i inert +33, 805 vs orig 772; register bytes may
@@ -1794,7 +1802,11 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     // missing reload class, indices was cached fine).
     struct {
         volatile unsigned int i;
-        int *indices;
+        // B20R4: volatile indices paired with volatile
+        // i/count/usePlugin (volatile indices alone
+        // B19R14 worsened -35 -> -37, but all-volatile
+        // frame is untried; orig reloads every slot).
+        int *volatile indices;
         volatile unsigned int count;
         char _pad[3];
         // B20R3: volatile usePlugin member (R2 volatile
@@ -1896,7 +1908,11 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // register self inert 565 vs orig 570, -5; orig
     // this=EBP/remote=EDI/id=ESI -- swapping the sole
     // register claimant to remote is untried).
-    CRak38 *self = this;
+    // B20R4: register self paired with register remoteR
+    // in the plain-name shape (register pair B19R11 was
+    // with volatile name, -8; plain name B20R3 inert -5;
+    // orig this=ebp/remote=edi/id=esi, no spill).
+    register CRak38 *self = this;
     register CRemote38 *remoteR = remote;
     CBit38 bs(0xf);
     // B19R5: union scratch (R3 separate slots -15, R4
@@ -2258,7 +2274,12 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
             V12(&bs, 0, 8, 0, *(CId38 *)&idCopy, 1);
             return;
         } else {
-            V12(&bs, 0, 8, 0, id, 0);
+            // B20R4: volatile id copy in the else arm too,
+            // symmetric with eq arm (obj -9, arm tails
+            // still cross-jumped; orig duplicates the
+            // whole V12 call per arm).
+            volatile CId38 idCopy = id;
+            V12(&bs, 0, 8, 0, *(CId38 *)&idCopy, 0);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
             // duplicates the whole V12 call per arm,
@@ -2453,7 +2474,7 @@ void *CRak38::Method00457CA0()
     // in-register across the drain loop -- a register
     // claimant should restore the missing traffic).
     register int pluginResult;
-    int offset;
+    register int offset; // B20R4: register offset (pluginResult register B20R3 inert -10; offset was last plain claimant)
     for (i = 0; i < self->m_3b8.m_4; i++)
         ((CPlugin38 **)self->m_3b8.m_0)[i]->V03(self);
 drain:
@@ -2625,7 +2646,11 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // 1024, unroll shape changed; empty-dtor j<16 was
     // -1, the closest shape -- index-first addressing
     // is the untried +1 lever for the remaining byte).
-    for (int j = 0; j < 16; j++)
+    // B20R4: register j (index-first operand B20R3 inert
+    // -1; orig xor eax,eax/lea esp pad/jl loop with j in
+    // eax unrolled by 4 -- register claimant may restore
+    // the missing byte/pad).
+    for (register int j = 0; j < 16; j++)
         remote->m_89c[j] = packet[j + 1] ^ ((char *)random)[j];
     remote->m_8ac = 1;
     packet++;

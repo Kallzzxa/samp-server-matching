@@ -289,8 +289,14 @@ double GetElapsedTime()
     // store (orig fxch/fstp form) instead of a spill
     // pair; expected -2 to 272. Perf branch untouched.
     const double result = cur_sec - prev_time.t;
-    prev_time.t = cur_sec;
-    return result;
+    // B20R4: prev_time store comma-sequenced in the
+    // return (const result B20R3, obj 274 vs orig
+    // 272). Sequencing the store with the return
+    // value ties it to result on the x87 stack
+    // (orig fxch/fstp prev_time under result) and
+    // may drop the +2 spill pair on one tail.
+    // Perf branch / TU mates untouched.
+    return (prev_time.t = cur_sec, result);
 }
 
 // 0x00492380

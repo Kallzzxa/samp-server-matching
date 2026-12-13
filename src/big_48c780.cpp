@@ -706,8 +706,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * read kept, stores plain. Risk inert like
      * litPrice/newLen hoists -- then -3 is pure
      * scheduling/pad and decl-order route closes. */
-    unsigned int numFastBytes;
-    volatile unsigned int optimumEndIndex;
+    volatile unsigned int optimumEndIndex; /* B20R4 numFastBytes loop-local below */
     unsigned int cur;
     unsigned int i;
     unsigned char *data;
@@ -1021,6 +1020,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * must come from a different local). */
         /* B19R8: litPrice declared at function
          * scope (see there); no in-loop decl. */
+        unsigned int numFastBytes; /* B20R4 upstream loop scope */
         unsigned int posState110;
         /* B19R9: isMatchProb is now a volatile
          * pointer, and the litPrice volatile read

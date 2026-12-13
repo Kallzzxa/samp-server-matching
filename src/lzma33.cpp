@@ -298,7 +298,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // slot under pressure as orig, scalar volatile
     // removal leaves mangling unchanged).
     unsigned int cutValue,
-    unsigned int *volatile distances)
+    unsigned int *distances) /* B20R4 plain */
 {
     // B18R5: delta computed before the loop and
     // recomputed at the tail, plain diff local for
@@ -450,7 +450,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     // recomputed at the tail; delta - 1
                     // expression B18R5-R13 obj 221 vs
                     // orig 227).
-                        distances[1] = --delta;
+                        distances[1] = delta - 1; /* B20R4 upstream */
                         distances += 2;
                     }
                     len = len2;
@@ -626,7 +626,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
         // callee-saved seats (orig ebp=avail pushed
         // last to the helper, ebx=oldPos; B18R5 plain
         // locals shrank obj to 156 vs orig 163).
-        register unsigned int avail = p->m_10;
+        unsigned int avail = p->m_10; /* B20R4 plain */
         if (avail < 3) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
@@ -719,9 +719,9 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // with a mov ecx,edx copy; loading hash
             // while data/crc seats are live should
             // claim ecx for it and drop the copy, -2).
-            hash = p->m_24;
             unsigned int hash2Value =
                 p->m_60[data[0]] ^ data[1];
+            hash = p->m_24; /* B20R4 orig ecx=hash point */
             // B19R11: hash local read from the volatile
             // member right after hash2, stores through it
             // (orig ecx=hash base loaded before the xor,
@@ -1039,9 +1039,11 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // ebx=pos held across the three hash stores
             // and pushed to the helper, ebp=oldPos;
             // plain pos B18R5-R9 obj 203 vs orig 213).
+            hash2Value &= 0x3ff; /* B20R4 masked locals live to stores */
+            hash3Value &= 0xffff;
             p->m_24[hashValue + 0x10400] = p->m_4;
-            p->m_24[(hash3Value & 0xffff) + 0x400] = p->m_4;
-            p->m_24[hash2Value & 0x3ff] = p->m_4;
+            p->m_24[hash3Value + 0x400] = p->m_4;
+            p->m_24[hash2Value] = p->m_4;
             // B18R11: helper pos argument reloaded from
             // the field (orig ebx=pos for the hash
             // stores, then ecx=m_4 reloaded and pushed;
@@ -1337,9 +1339,11 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // orig 171).
             register unsigned int oldPos =
                 p->m_24[hashValue + 0x10400];
+            hash2Value &= 0x3ff; /* B20R4 masked locals */
+            hash3Value &= 0xffff;
             p->m_24[hashValue + 0x10400] = pos;
-            p->m_24[(hash3Value & 0xffff) + 0x400] = pos;
-            p->m_24[hash2Value & 0x3ff] = pos;
+            p->m_24[hash3Value + 0x400] = pos;
+            p->m_24[hash2Value] = pos;
             p->m_28[p->m_14] = oldPos;
             {
                 // B18R2: all four loads first, incs, cmp,

@@ -1595,18 +1595,18 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // found in that slot; accesses may still
         // cache in ebx, targeting +10 over plain
         // without volatile's final reload.
-        int &found = *(int *)&count;
-        found = index;
+        int *foundp = (int *)&count; // B20R4: found via pointer local (ref alias R3, frame-struct 203, volatile 215 vs orig 213; pointer claimant homes slot [esp+0x18] with ebx cache, no final reload)
+        *foundp = index;
         for (; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
-                if (found < *cnt) {
+                if (*foundp < *cnt) {
                     *out = m_33c[index].m_id;
                 }
                 ++out;
-                ++found;
+                ++*foundp;
             }
         }
-        *cnt = (unsigned short)found;
+        *cnt = (unsigned short)*foundp;
         return 0;
     } else {
         register int found;
@@ -2404,7 +2404,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // f3 inline volatile field gives orig
         // mov eax,[eax+0xc] / push eax, and the
         // ebp seat drops (-2 -> 174).
-        int f0;
+        register int f0; // B20R4: register single f0 (plain single R3, two plain/register seated ebp shuttle 176/174; one hinted claimant claims edx=[a2], drops ebp -2)
         return V21(*(volatile int *)&a1,
                    ((CArg00451910 *)a2)->m_c,
                    (f0 = ((CArg00451910 *)a2)->m_0),

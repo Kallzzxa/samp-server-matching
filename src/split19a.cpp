@@ -176,7 +176,7 @@ char *Func00468C80(const char *s, const char *sub)
         // named value should seat DL once at the
         // outer top as orig first=helper(*sub),
         // scan cmp al,dl, dropping the excess byte.
-        char subc = (char)Helper00468C60_19(*sub);
+        register char subc = (char)Helper00468C60_19(*sub); // B20R4: register subc (named subc R3 inert 153/152; hint claims DL home, scan cmp al,dl)
         while ((char)Helper00468C60_19(*p) != subc) {
             p++;
             if (!*p)
@@ -395,24 +395,17 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // callee-saved claimant orig's ebx/edi saves
     // suggest, and direct construction on p keeps
     // frame 0xc, state0/temp2/state1/null-test.
-    CAlloc004910C0 &alloc = m_alloc;
-    // B20R3: allocation moved INSIDE the try
-    // (direct placement + alloc ref B20R2 inert,
-    // obj 141 vs orig 114, frame 0x38 vs 0xc).
-    // Orig state0/temp stores precede the alloc
-    // result test; arming EH before allocate
-    // sequences temp1/state0 ahead of the call
-    // and may drop the materialised-temp frame.
-    CObj004910C0 *p;
-    try {
-        p = alloc.allocate(1);
-        if (p) {
-            new (p) CObj004910C0(a, b, c, d, e);
-        }
-    } catch (...) {
-        alloc.deallocate(p, 1);
-        throw;
-    }
+    // B20R4: plain new-expression (110/114, missing
+    // ebx/edi saves) + volatile self read claimant
+    // (try/alloc forms 141/114 frame 0x38; every
+    // claimant apparatus on plain form was inert,
+    // but a volatile this-read live across operator
+    // new is untried and may seat ebx/edi saves +4).
+    // EH risk: plain-new cleanup funclet vs orig
+    // delete+rethrow handler shape.
+    CTree004910C0 *volatile self = this; // B20R4: volatile self slot
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    (void)self;
     return p;
 }
 #pragma optimize("y", on)
@@ -722,8 +715,8 @@ struct CUnk0049B060 : CUnk0049B000 {
     __declspec(noinline) CUnk0049B060(int a, int b)
         : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
     {
-        m_28.m_4 = b; // B20R3: orig store order
-        m_28.m_0 = a; // B20R3
+        *(volatile int *)&m_28.m_4 = b; // B20R4: volatile stores (POD body R3; sequenced stores may stop vptr interleave, orig m_2c/m_28/vptr last)
+        *(volatile int *)&m_28.m_0 = a; // B20R4
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

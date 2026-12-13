@@ -1405,7 +1405,11 @@ void CUnk00465320::Wrap()
         // pad/push byte). q is next plain cursor
         // claimant for the last callee-saved seat.
         register int *q = &m_v[0][0];
-        int *a = m_a;
+        // B20R4: register hint on a (register q
+        // B20R3, obj 91 vs orig 92, need +1 pad/
+        // push byte). a is next plain cursor
+        // claimant for the last callee-saved seat.
+        register int *a = m_a;
         int *c = m_c;
         do {
             i = Clear00465320(zero, i, b, 1000, w, q, a, c);

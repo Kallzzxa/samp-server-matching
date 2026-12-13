@@ -746,7 +746,7 @@ void Func0049CEA0(CPacket46 *packet)
     // the bsIn copy flag. Direct field tests gave
     // test esi,esi / test eax,eax and imm32 zero stores.
     int dataLen = packet->m_4;
-    char *data = packet->m_0;
+    register char *data = packet->m_0; // B20R4: register data (register playerId R3, obj 1632/1646; orig edi=data live across bs ctors, claimant for missing callee-saved traffic)
     if (!data || !dataLen)
         return;
 
@@ -1755,6 +1755,7 @@ int Func0049E480(unsigned int ip,
     // load into esi at first use.
     unsigned int ipCopy = ip;
     register int lenCopy = len;
+    register char *dataCopy = data; // B20R4: register dataCopy last (plain ipCopy R3 inert, len=esi/edi unclaimed; data=ebx claimant declared last should rotate lenCopy to edi, ip esi)
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig
@@ -1783,7 +1784,7 @@ int Func0049E480(unsigned int ip,
     // scope shrank frame 0x20 -> 0x1c, see above).
     if (lenCopy <= 4)
         return 0;
-    if (*(int *)data != 0x504d4153)  // "SAMP"
+    if (*(int *)dataCopy != 0x504d4153)  // "SAMP"
         return 0;
     if (!g_004FC438_46c || g_004FC438_46c->m_5e != 1)
         return 0;
@@ -1794,16 +1795,16 @@ int Func0049E480(unsigned int ip,
     g_0051C190_46.m_2 = Helper004B225C_46(port);
     g_0051C190_46.m_4 = ipCopy;
     if (g_004FC458_46)
-        Helper00491FA0_46("[query:%c] from %s", data[10],
+        Helper00491FA0_46("[query:%c] from %s", dataCopy[10],
                           Helper004B2258_46(ipCopy));
 
-    switch (data[10]) {
+    switch (dataCopy[10]) {
     case 'p':
         if (Helper0049E2A0_46(ipCopy))
             return 1;
         if (lenCopy != 15)
             return 1;
-        Helper004B2264_46(sock, data, lenCopy, 0, &g_0051C190_46, 16);
+        Helper004B2264_46(sock, dataCopy, lenCopy, 0, &g_0051C190_46, 16);
         return 1;
 
     case 'i': {
@@ -1842,7 +1843,7 @@ int Func0049E480(unsigned int ip,
             g_004FC43C_46->GetString46("password")[0] != 0;
         total = frame.hostLen + frame.gameLen + frame.langLen + 0x1c;
         buf = (char *)Helper0049F654_46(total);
-        memcpy(buf, data, 11);
+        memcpy(buf, dataCopy, 11);
         ptr = buf + 11;
         *ptr++ = password;
         *(unsigned short *)ptr = (unsigned short)playersI;
@@ -1887,7 +1888,7 @@ int Func0049E480(unsigned int ip,
         if (players > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x1d + 0xd);
-        memcpy(buf, data, 11);
+        memcpy(buf, dataCopy, 11);
         ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
@@ -1938,7 +1939,7 @@ int Func0049E480(unsigned int ip,
         if (players > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x22 + 0xd);
-        memcpy(buf, data, 11);
+        memcpy(buf, dataCopy, 11);
         ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
@@ -1981,7 +1982,7 @@ int Func0049E480(unsigned int ip,
             return 1;
         if (Helper0049E320_46(ipCopy))
             return 1;
-        g_004FC43C_46->Method00490770(sock, data, &g_0051C190_46,
+        g_004FC43C_46->Method00490770(sock, dataCopy, &g_0051C190_46,
                                       16);
         return 1;
 
@@ -1995,7 +1996,7 @@ int Func0049E480(unsigned int ip,
         // Orig walks a data pointer: p = data, p += 11,
         // passLen = *(ushort *)p, p += 2, memcpy from p,
         // p += passLen, cmdLen = *(ushort *)p, p += 2.
-        char *p = data;
+        char *p = dataCopy;
         g_0051C1A4_46 = p;
         g_004EBDF4_46 = sock;
         g_0051C1A8_46 = 11;

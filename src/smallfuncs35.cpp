@@ -305,8 +305,12 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     // register claimants aa/idd take ebp/ebx, instead of i
     // competing for ebp as the last claimant.
     union { unsigned short i16; int i32; } iu; // B20R3: first
-    register int aa;
+    // B20R4: idd declared before aa (aa-first claim order
+    // in every round left i claiming ebp, obj -29; first
+    // claimant may take ebx=idd, leaving ebp to aa and
+    // the iu slot homed as orig edx-carried dword).
     register int idd;
+    register int aa;
     CId35 pids[2];
     int highest;
     // B20R2: i as a union { ushort i16; int i32; } (R14
@@ -771,7 +775,12 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // pre-R12 claimant pairings; with register-ptr gm
     // declared first it is the untried combination, and
     // the inline's cmp/jc/xor shape is orig's.
-    CPlayer35 *player = pool->Get(packet->m_0); // B20R2: Get inline
+    // B20R4: ternary Get inline paired with gm live from
+    // entry (Get() + live gm B20R3 inert same-size player=
+    // ebp/gm=ebx; ternary was last tried with gm declared
+    // unassigned, orig cmp ax,1000/jc load vs xor ebx,ebx).
+    CPlayer35 *player = packet->m_0 < 1000
+        ? pool->m_25d84[packet->m_0] : (CPlayer35 *)0;
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -1099,9 +1108,12 @@ void Func00497890(CArg00497890 *arg)
     // expression VC can fold into the field loads, so the
     // add eax,8 / mov edi,[eax] / mov bx,[eax+4] sequence
     // should materialise (+3).
-    register int *pidw = (int *)arg; // B20R3: see above
-    pidw += 2; // B20R3: add eax,8
-    register CId35 *pidp = (CId35 *)pidw; // B20R3
+    // B20R4: arg through a register alias first (pidw += 2
+    // B20R3 inert, obj -3, add eax,8 folded); &a2->m_8 off
+    // a register-held base is not a param-slot address VC
+    // can fold into [eax+8]/[eax+0xc] loads.
+    register CArg00497890 *a2 = arg;
+    register CId35 *pidp = &a2->m_8;
     register unsigned int pidLo = pidp->m_0;
     register unsigned short pidHi = pidp->m_4;
     CBit35 bs;
@@ -1339,6 +1351,7 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos,
     // pos=ebx/cnt=ebp/this=esi); this-direct claimed
     // esi second (push esi at +0x5) in every decl
     // order R2-R7. Claim order p/cnt/self/n.
+    register int n; // B20R4: n before cnt, see below
     register unsigned int cnt;
     // B19R14: plain self pointer (orig push ebx/mov
     // ebx,pos/push ebp/push esi/mov esi,ecx, cnt=ebp
@@ -1370,7 +1383,10 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos,
     // memmove/memset); volatile count (R11) overshot
     // +12, unsigned n + every cnt claimant R2-R10
     // seated cnt=edi/n=ebp (+3). Signed n is untried.
-    register int n;
+    // B20R4: n declared before cnt above (decl order
+    // p/cnt/n in every round, obj +3 push esi at +0x5;
+    // n as second claimant may take edi early, leaving
+    // ebp to cnt and esi to late-bound self as orig).
     // B19R10: cnt as a signed register int, bound
     // after the pos test, unsigned casts at the
     // tests (orig push ebx/mov ebx,pos/push ebp/push
@@ -2196,8 +2212,12 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
             // the pushes, obj -8); inline quot (R12-R13)
             // let VC fold the diff lea pair. Quot local
             // was +8 only in the pre-carry-diff shape.
-            unsigned int *quot =
-                (unsigned int *)((int)fr.tmp + diff + i * 4); // B20R2
+            // B20R4: volatile quot local (two-step diff
+            // B20R3 inert, obj -8, lea pair folded); a
+            // volatile quot must be stored/reloaded for
+            // the call, blocking the quot==&this[i] proof.
+            unsigned int *volatile quot =
+                (unsigned int *)((int)fr.tmp + diff + i * 4);
             Helper0049B1E0(fr.carry,
                            ((unsigned int *)fr.tmp)[i], divisor,
                            quot, &fr.carry);
@@ -2416,7 +2436,10 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         // cap CSE'd in ecx, test eax/sub eax,ecx.
         struct { char *volatile p; } it49; // B20R3: volatile p
         it49.p = str->data(); // B20R2: swapped routes, see above
-        char *q = str->dataFrom(bufp); // B20R2
+        // B20R4: q volatile too (volatile it49.p B20R3
+        // inert, obj -14, pos folded to 0); both evals
+        // volatile-pinned blocks the p==q proof outright.
+        char *volatile q = str->dataFrom(bufp);
         unsigned int pos =
             it49.p ? (unsigned int)(it49.p - q)
                    : (unsigned int)it49.p;
@@ -2597,8 +2620,12 @@ struct CStr0049B860 {
     // state-reset store alone); Assign throw() was +8
     // only with the reference ctor (R6), and the
     // pointer ctor without Assign throw() is R8.
+    // B20R4: Assign throw() dropped in the manual-s
+    // shape (B20R3 placement s still +16, two EH state
+    // resets; Assign throw() pairings were tried only
+    // with automatic s, orig state 0 stored once).
     CStr0049B860 &Assign(const CStr0049B860 &other, unsigned int pos,
-                         unsigned int count) throw(); // B19R12: see dtor
+                         unsigned int count);
 };
 
 struct CUnk0049B860 {
@@ -2859,8 +2886,12 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // R2-R14 rotated the three claimants; a pointer-typed
     // e is the untried claimant class. CElemView fields
     // sit at +0xc5, so e = self + idx*0xd7 as before.
-    register CElemView *e;
     register int idx = m_c1;
+    // B20R4: e declared after idx (pointer e first
+    // B20R2/B20R3 inert same-size rotated this=ebx/idx=
+    // ebp/e=esi; idx first claimant may take ebx as
+    // orig, e ebp at the imul, self esi).
+    register CElemView *e;
     // B19R10: self as a reference to *this, e plain
     // register int (orig push ebx/push esi/mov esi,
     // ecx/mov ebx,[esi+0xc1], idx=ebx/this=esi/e=ebp

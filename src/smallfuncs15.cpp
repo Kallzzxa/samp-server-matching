@@ -448,7 +448,7 @@ static __inline int Scan0046D2A0(const int *s, int prec)
 }
 
 void Func0046D2A0(register char **out, int *rem,
-                  register const int *s, int width,
+                  register const int *s, register int width, // B20R4: register width (pr copy R3 inert, p=edx/prec=ecx swap; width/pad claimant should take edx, leaving ecx for p)
                   int prec)
 {
     // B18R3: volatile rem param pins rem to its stack
@@ -1008,7 +1008,7 @@ int Func004715D0(void *amx, int *volatile params)
     // plain z B18R8 119 -- exactly the push/pop esi
     // pair short. Register obj is the fourth live
     // claimant forcing e into esi).
-    register CPool004715D0::CObj004715D0 *obj;
+    CPool004715D0::CObj004715D0 *obj; // B20R4: plain obj (register obj longstanding through int-res R3; dropping claimant may seat dying e in esi push/pop)
     // B18: checks inside inline Get (obj 123 vs orig
     // 121). Orig loads id into cx before the pool test,
     // cmp cx,2000 / movzx, push esi / mov esi,e / test /

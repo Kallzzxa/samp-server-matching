@@ -854,8 +854,23 @@ void __stdcall ProcessNetworkPacket(
                     packet = Alloc0044FD50(1);
                     packet->m_10[0] = 0x18;
                     packet->m_c = 8;
-                    packet->m_2.m_0 = systemAddress.m_0;
-                    packet->m_2.m_4 = systemAddress.m_4;
+                    /* B20R4: second struct-copy site,
+                     * escalating the B20R3 one-site dose
+                     * at the found packet (obj 2986 vs
+                     * orig 2989, -3).  Upstream assigns
+                     * packet->playerId = playerId whole
+                     * at every fill; if the one-site
+                     * copy moved scheduling at all, a
+                     * second copy tree here (cold cookie
+                     * block, separate from the found
+                     * block) is the next ~+3 step toward
+                     * orig.  Remaining three fills stay
+                     * fieldwise as control.  Risk: B20R3
+                     * was inert and this is too, or it
+                     * already landed exact size and this
+                     * overshoots -- then drop this site
+                     * only.  EH scopes untouched. */
+                    packet->m_2 = systemAddress;
                     packet->m_0 = (unsigned short)
                         rakPeer->Method004538A0(systemAddress, 1);
                     rakPeer->QueuePacket(packet);

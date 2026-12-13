@@ -1801,7 +1801,19 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // making j the subscript and d the pointer
                 // should flip both stores to orig addressing
                 // at identical size.
-                d[(int)j].c = c; // B20R3: struct-element store
+                // B20R4: __based store (B20R3 struct-element
+                // d[(int)j].c inert, same 93, SIB still
+                // [esi+eax]/[ecx+eax] vs orig [eax+esi]/
+                // [eax+ecx]; every subscript/pointer/int/
+                // struct form canonicalises dst as base).
+                // A based pointer is the one source
+                // construct that names the base operand:
+                // offset value d based on j dereferences
+                // as [j + d], seating j=eax as SIB base
+                // and d=esi/ecx as index, as orig, at
+                // identical size. Terminator store below
+                // gets the same form.
+                *(char __based(j) *)(int)d = c; // B20R4
                 j++;
             }
             if (++i != len) {
@@ -1810,7 +1822,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = (CCell00496C30 *)dst; // B20R3: empty arm load
         }
-        d[(int)j].c = 0; // B20R3: struct-element store, see above
+        *(char __based(j) *)(int)d = 0; // B20R4: see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2076,9 +2088,18 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     nc = 4;
     while (nc > 0 && bb[nc - 1] == 0)
         nc--;
-    ia = 0;
-    while (ia < na && aa[ia] == 0)
-        ia++;
+    // B20R4: ia born as a Scan-helper return, like ic
+    // below (B20R3 register ic inert/regressed: obj
+    // 117 vs orig 119, ia xor edx / nc=ecx, esi push
+    // lost; the helper was only ever used for ic).
+    // Orig xor esi,esi / cmp [ebp+esi*4],0 / inc esi
+    // with nc=edx and ic=eax: ia is the counter live
+    // across the ic scan, so a helper-born ia whose
+    // local i must survive that scan should seat in
+    // the remaining callee home esi (restoring the
+    // push/pop, +2), freeing edx for nc. Twin B gets
+    // a trim-helper nc instead, so levers separable.
+    ia = Scan0049B8F0(aa, na);
     // B19R2: R1 register-hint dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax; hints dropped). ic born
@@ -2211,6 +2232,16 @@ struct CUnk0049B970 {
         while (i < n && p[i] == 0)
             i++;
         return i;
+    }
+    // B20R4: trim as a member __forceinline helper
+    // (see nc assignment below; helpers were only
+    // ever used for the ic scan, never a trim).
+    __forceinline unsigned int Trim(unsigned int *p,
+                                    unsigned int n)
+    {
+        while (n > 0 && p[n - 1] == 0)
+            n--;
+        return n;
     }
 };
 
@@ -2461,9 +2492,20 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // (B19R11: bb = b moved to entry, before the
     // a-trim; see B19R11 note there.)
     {
-    nc = 3; // B19R14: plain counters, see decl note
-    for (; nc > 0 && bb[nc - 1] == 0; nc--)
-        ;
+    // B20R4: nc born as a Trim-helper return (B20R3
+    // member Scan ic inert/regressed: obj 117 vs
+    // orig 119, nc=ecx / ia xor edx, esi push lost;
+    // decl order, register hints, block scopes and
+    // scan helpers all inert). Orig mov edx,3 / lea
+    // eax,[ebx+8] / cmp [eax],0 / dec edx / test
+    // edx,edx, then ia=esi / ic=eax, ecx untouched:
+    // nc live across both scans must home in edx
+    // once aa/bb/na/ia claim the callee homes. A
+    // helper-born nc (member helper, this claiming
+    // ecx during allocation) should seat its n in
+    // edx directly and leave esi for ia (+2 push/
+    // pop). Twin A gets a scan-helper ia instead.
+    nc = Trim(bb, 3);
     ia = 0;
     for (; ia < na && aa[ia] == 0; ia++)
         ;

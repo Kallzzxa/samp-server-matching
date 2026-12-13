@@ -489,17 +489,16 @@ struct CNode0040FDA0 {
     __forceinline CNode0040FDA0 *Touch0040FDA0()
     {
         unsigned char &flag = m_b2;
-        CNode0040FDA0 *child = m_8;
-        // B20R3: barrier INSIDE Touch between child
-        // load and reference or (member Touch
-        // B20R2 inert: 47B, or ahead of mov
-        // eax,[esi+8] +0x10). Call-site barriers
-        // split the RMW; inside the inline
-        // instance it fences load-then-or only,
-        // orig order at same size.
-        _ReadWriteBarrier();
+        // B20R4: or BEFORE child load in source,
+        // barrier dropped (barrier inside Touch
+        // B20R3 inert: 47B, or still ahead of mov
+        // eax,[esi+8] at +0x10). Every load-then-or
+        // source order emitted or-first; reversing
+        // the statements is the untried scheduler
+        // anti-order -- orig mov eax,[esi+8] /
+        // or byte ptr [esi+2],1 at same 47B.
         flag |= 1;
-        return child;
+        return m_8;
     }
     char _pad3[0x20 - 0x10];
     unsigned short m_w20;

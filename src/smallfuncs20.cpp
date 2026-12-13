@@ -1154,8 +1154,9 @@ void Func00408010(void *a)
     // local copy must home in a slot and
     // reload mov ecx,[esp+0x18] / push ecx
     // as orig (+1).  Mangling unchanged.
-    void *volatile aCopy = a;
-    fn(saved, lo2, hi, aCopy); // B20R3
+    struct { void *p; } at; // B20R4: frame-struct a temp (volatile aCopy R3 inert 94/95 push folds; aggregate member homes in slot, reload mov ecx,[esp+0x18]/push ecx +1)
+    at.p = a;
+    fn(saved, lo2, hi, at.p); // B20R4
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn;
@@ -1702,7 +1703,8 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // the extra byte. Mangling unchanged.
     bOld = bParam; // B19R8: late assignment, see above
     result = 0; // B19R11: born after bOld, see above
-    Helper00403100(amxOld, bOld->m_8, // B20R3: pointer bOld
+    void *amxArg = *(void *volatile *)&amxOld; // B20R4: volatile amxArg copy with pointer-bOld/int-result (volatile copy was int-bOld era; seats mov edx,[ebp+8] before pushes)
+    Helper00403100(amxArg, bOld->m_8, // B20R4
                    (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a

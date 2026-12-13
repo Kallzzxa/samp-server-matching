@@ -1718,9 +1718,15 @@ int Func004708E0(void *amx, int *params)
     // seat edi late and drop the fail-tail pop,
     // 167 -> 166, keeping the R6 shared-tail
     // layout that gained the other +3).
-    char *name;
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
+    // B20R4: name declared after the virtual
+    // call (pid named B20R3 inert, obj 167 vs
+    // orig 166, push edi at entry + pop edi on
+    // fail tail). Orig push edi only at the
+    // call; declaring name after it should seat
+    // edi late and drop the fail-tail pop, -1.
+    char *name;
     // R7: name computed manually in the caller (orig
     // mov ax,[esi+4] / cmp ax,0x3e8 / jc, xor edi,edi
     // on the bound fail, ecx=g / edx=[ecx+8] / movzx

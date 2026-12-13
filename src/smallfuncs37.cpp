@@ -42,7 +42,13 @@ static char *Helper004039E0_37A(int value, int hex, int width, ...); // B18R6: b
 // 0x00403d30: ecx=&state, ebx=&sign, edi=&width, esi=&prec,
 // &fill/ch on stack in orig; static shaped dummy at file end.
 static int Helper00403D30_37A(int ch, int *state, char *sign,
-                              int *width, int *prec, char *fill);
+                              char *fill, int *prec, int *width);
+    // B20R4: real matched 0x403d30 seat order (c,state,sign,
+    // fill,prec,width; smallfuncs29, mangling D PAH PAD 1 0 0)
+    // in decl/def/call -- never tried here (B19R12 upstream
+    // c,state,sign,width,prec,fill inert, obj 359 vs orig 333).
+    // Orig caller: ecx=&state, ebx=&sign, edi=&width,
+    // esi=&prec, stack ch,&fill. Sole caller 0x403e00.
     // B19R12: upstream formatstate param order (c,state,sign,
     // width,digits,filler; old amxcons has no decpoint). Orig
     // ecx=&state, ebx=&sign, edi=&width, esi=&prec, stack
@@ -270,8 +276,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                               // below buf, reload per compare)
         do { // B19R2: cells param walk (orig ebp), no p copy
             ch = (char)*cells;
-            r = Helper00403D30_37A(ch, &state, &sign, &width,
-                                   &prec, &fill); // B20R2 plain chars
+            r = Helper00403D30_37A(ch, &state, &sign, &fill,
+                                   &prec, &width); // B20R4 seat order
             // B19R10: switch(r) form (orig cmp -1 je putchar
             // block at end, test je max-check, cmp 1 jne end,
             // printvalue fallthrough; R9 if-chain put putchar
@@ -787,6 +793,13 @@ static int Func00405F6037B(int *dst, int *src, register int length,
     int mask;
     int keep;
     int v;
+    register int nmask; // B20R4: hoisted register nmask (orig
+    // ebx=~mask pushed late in packed branch, ebp=length at
+    // entry; scoped plain nmask + register length param
+    // B20R3 still mismatch, pre-B20R3 obj 403 vs orig 401
+    // push ebx vs push ebp at +0x3, len seated ebx. Claiming
+    // ebx for nmask at function scope should free ebp for
+    // length and move the ebx push into the branch)
     // B20R3: length param itself register, len alias dropped
     // (B20R2 decl reorder inert: obj 403 vs orig 401, prefix
     // +0x3 push ebx vs orig push ebp, len copy seated ebx;
@@ -816,7 +829,7 @@ static int Func00405F6037B(int *dst, int *src, register int length,
             cell = dst + (offset >> 2); // B18R10: orig cell walk, dst base kept
             shift = rem * 8;
             mask = (int)(0xffffffffu >> shift);
-            { int nmask = ~mask; // B18R8: orig ebx=~mask reused in loop
+            { nmask = ~mask; // B20R4 hoisted (B18R8 ebx=~mask)
             keep = *cell & nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
@@ -1041,11 +1054,17 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         // dst slot / push eax / shr ebx,2 / lea eax,[edx+ebx*4]
         // / mov edx,edi). Temp births should seat the two
         // slot loads ahead of the shr/push.
+        // B20R4: src/done temps added, all four born in orig
+        // setup order (eax=count slot, ecx=dst slot, push eax,
+        // shr ebx,2 / lea eax,[edx+ebx*4], mov edx,edi; B20R3
+        // cnt/dst temps only, still mismatch, pre-B20R3
+        // same-size diff +0x137 shr/push first).
         { int cntCall = count;
           int *dstCall = dst;
-          result = Func00405F6037B(dstCall,
-                                     src + ((unsigned int)start >> 2),
-                                     cntCall, done); }
+          int *srcCall = src + ((unsigned int)start >> 2);
+          int doneCall = done;
+          result = Func00405F6037B(dstCall, srcCall,
+                                     cntCall, doneCall); }
         // B19R4: twin tail suffixes in both arms (obj +1,
         // prefix push ebx vs orig push ebp; identical return
         // suffixes cross-jump-merge per R4 lever and let
@@ -2853,7 +2872,12 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // edi,0x4baa98 / mov esi,ebx / mov ecx,10 / xor eax /
     // repe cmpsb). Materialising exempt first should seat
     // edi=global ahead of the ecx=10 setup.
-    { const char *exempt = g_sz004BAA98;
+    { register const char *exempt = g_sz004BAA98; // B20R4:
+      // register exempt (B20R3 named pointer still mismatch,
+      // pre-B20R3 obj 390 vs orig 386, prefix +0x1a mov ecx,10
+      // vs orig mov edi,0x4baa98/mov esi,ebx/mov ecx,10/xor
+      // eax/repe cmpsb; register hint should claim edi for
+      // the exempt pointer ahead of the ecx=10 setup)
       if (!memcmp(name, exempt, sizeof(g_sz004BAA98)))
         return; }
     if (!name || !*name)
@@ -3003,8 +3027,9 @@ static __declspec(noinline) char *Helper004039E0_37A(int value, int hex,
     return buf;
 }
 static __declspec(noinline) int Helper00403D30_37A(int ch, int *state,
-                                                   char *sign, int *width,
-                                                   int *prec, char *fill)
+                                                   char *sign, char *fill,
+                                                   int *prec, int *width)
+    // B20R4: seat order as decl (body unchanged)
 { // B19R12: upstream formatstate order (see decl); body unchanged
     // B19R9: upstream formatstate body shape (switch(*state)
     // first, sign/fill/width/prec stores inside cases, no

@@ -798,8 +798,24 @@ bool CRakPeer::RunUpdateCycle()
                     packet = Alloc0044FD50(1);
                     packet->m_10[0] = 0x1d;
                     packet->m_c = 8;
-                    packet->m_2 = req->m_0.m_0;
-                    packet->m_6 = req->m_0.m_4;
+                    /* B20R4: whole-struct playerId copy
+                     * at this one packet fill, extending
+                     * the B20R3 id = remote->m_1 dose
+                     * (obj 4783 vs orig 4780, +3, frame
+                     * 0x91c vs 0x914).  Upstream assigns
+                     * packet->playerId as one packed
+                     * 6-byte struct; ours splits all
+                     * seven fills fieldwise.  Orig fill
+                     * here interleaves the queue lea
+                     * between the word load and store
+                     * (0x458ab4/0x458ab8/0x458abe), the
+                     * single-copy-tree schedule.  Other
+                     * six fills stay fieldwise as
+                     * control.  Risk inert (identical
+                     * dword+word codegen) or a copy temp
+                     * grows the frame; EH scopes
+                     * unchanged. */
+                    *(CId *)&packet->m_2 = req->m_0;
                     packet->m_0 = 0xffff;
                     // Round 9 fresh lever (R8 register
                     // hints inert, obj 4789 vs orig 4780;

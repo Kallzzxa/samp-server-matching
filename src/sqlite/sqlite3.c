@@ -61577,9 +61577,9 @@ case OP_OpenWrite: {
       goto abort_due_to_error;
     }
   }
-  if( p->db, pOp->p4type==P4_KEYINFO ){ /* B20R3 load-order dose: p->db before pOp */
+  if( pOp->p4type==P4_KEYINFO ){ /* B20R4 stmt-order fork: enc store first (p->db load early), discarded dose removed */
+    pOp->p4.pKeyInfo->enc = ENC(p->db);
     u.aw.pKeyInfo = pOp->p4.pKeyInfo;
-    u.aw.pKeyInfo->enc = ENC(p->db);
     u.aw.nField = u.aw.pKeyInfo->nField+1;
   }else if( pOp->p4type==P4_INT32 ){
     u.aw.nField = pOp->p4.i;
@@ -64778,7 +64778,7 @@ SQLITE_API int sqlite3_blob_open(
       zErr = sqlite3MPrintf(db, sqlite3_errmsg(db));
       v = 0;
     }
-  } while( pParse, db, nAttempt<5 && rc==SQLITE_SCHEMA ); /* B20R3 load-order dose: pParse before db */
+  } while( rc==SQLITE_SCHEMA && nAttempt<5 ); /* B20R4 stmt-order fork: && operands swapped, discarded dose removed */
 
   if( rc==SQLITE_ROW ){
     /* The row-record has been opened successfully. Check that the
@@ -71432,8 +71432,8 @@ static void openStatTable(
       sqlite3NestedParse(pParse,
           "CREATE TABLE %Q.%s(%s)", pDb->zName, zTab, aTable[i].zCols
       );
-      aRoot[i] = pParse->regRoot; v; iDb; /* B20R3 load-order dose: v before iDb */
-      aCreateTbl[i] = 1;
+      aCreateTbl[i] = 1; /* B20R4 stmt-order fork: aCreateTbl store before aRoot, discarded dose removed */
+      aRoot[i] = pParse->regRoot;
     }else{
       /* The table already exists. If zWhere is not NULL, delete all entries 
       ** associated with the table zWhere. If zWhere is NULL, delete the
@@ -91587,7 +91587,7 @@ SQLITE_PRIVATE void sqlite3Update(
     aRegIdx = sqlite3DbMallocRaw(db, sizeof(Index*) * nIdx );
     if( aRegIdx==0 ) goto update_cleanup;
   }
-  for(j=0, pParse, aXRef, pIdx=pTab->pIndex; pIdx; pIdx=pIdx->pNext, j++){ /* B20R3 load-order dose: pParse before aXRef */
+  for(pIdx=pTab->pIndex, j=0; pIdx; pIdx=pIdx->pNext, j++){ /* B20R4 stmt-order fork: pIdx init before j=0, discarded dose removed */
     int reg;
     if( chngRowid ){
       reg = ++pParse->nMem;

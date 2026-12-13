@@ -640,10 +640,14 @@ void CUnk004851D0::Wrap()
                 // movzx ecx/test ecx with a tail
                 // test ecx/jmp, +5 total; register
                 // byte in R7 reloaded vw into ecx).
-                if ((gdist = gang->Method0048F2C0(m_2cfd,
-                                                  m_2d01),
-                     gstreamed =
+                // B20R4: gstreamed born before gdist in
+                // the comma (orig streamed byte load
+                // ahead of the dist compare; B20R3
+                // dist-first assignment inert).
+                if ((gstreamed =
                          m_28dd[(unsigned short)gangI],
+                     gdist = gang->Method0048F2C0(m_2cfd,
+                                                  m_2d01),
                      gdist <= thr)) {
                     if (!gstreamed)
                         Method00483DF0(gangI);
@@ -771,7 +775,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // -1 byte).
     register unsigned char bb = b;
     {
-    int aa = a; // B20R3: int aa widening local (orig movzx ebp,[a] pushed full-width, edi=movzx bl; plain ushort aa inert +1 R1, register aa +1)
+    register int aa = a; // B20R4: register int aa (orig movzx ebp,[a] pushed full-width, edi=movzx bl; plain int aa B20R3, register ushort aa +1 -- combo untried)
     // B19R8: separate id locals per callback (orig
     // edx=m_2d53 reloaded for call 2, edi=movzx bl,
     // ebp=a, bl=b; one shared id took edi callee-
@@ -1470,7 +1474,7 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
         // fld const/fadd st1 plus fstp st0, +6).
         if ((m_2d21 = angle) < g422_004B2700)
             m_2d21 += g422_004BB338;
-        else if (m_2d21 >= g422_004BB338) // B20R1: member 2nd cmp
+        else if (angle >= g422_004BB338) // B20R4: angle-local 2nd cmp on unconditional-stores frame (orig second fcom on st0 angle; member cmp B20R1/B20R3 inert +6)
             m_2d21 -= g422_004BB338;
         // B20R3: m_2d09/m_2d0d/Set unconditional after
         // the chain (orig fadd/fsub branches jmp to
@@ -1838,9 +1842,13 @@ void CUnk00487550::Wrap422(CPass422 *src)
             // and/push between fild and fstp; R10
             // masked-first declaration spilled b4 at
             // +0xa4 and sank and/push past fstp).
+            // B20R4: masked declared first, comma
+            // loads unchanged (orig eax=masked byte
+            // widening beside ecx=b4/edx=b5; b4-first
+            // declaration B20R3 inert same size).
+            register int masked;
             register int b4;
             register int b5;
-            register int masked;
             // B20R1: loads interleaved b4/masked/b5
             // (orig movzx ecx,[m_4]; movzx edx,[m_5];
             // xor eax/mov al,[m_3] before b4 spill at
@@ -2213,7 +2221,7 @@ void CUnk00487A50::Wrap422(volatile float a)
             // frame (orig edi=t, ecx=bits, push edi
             // only; plain t took ebp with extra
             // push/pop and bits took edi, +2).
-            register int t = (int)m_30a8;
+            int t = (int)m_30a8; // B20R4: plain t on int-bits frame (orig edi=t, ecx=bits, push edi only; register t B20R3 inert, plain t only tried on float-bits frames)
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2823,9 +2831,12 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // lea eax,[m_58] stores from edx, xor ecx,
     // lea edx,[m_b7] stores from ecx; single z58
     // still zeroed eax first at +0xac, +4 inert R1).
+    // B20R4: zero locals declared in reverse memset
+    // order (orig xor reg per memset head; forward
+    // declaration B20R3 inert).
+    register int zb7 = 0;
     register int z58 = 0;
     register int z4c = 0;
-    register int zb7 = 0;
     memset(&m_4c, z4c, 12);
     memset(&m_58, z58, 12);
     memset(m_b7, zb7, 0x17);
@@ -3089,7 +3100,7 @@ void CUnk00489790::Wrap()
     // pair still flipped to ebx=zero/edi=neg with
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
-    register int neg; // B20R3: register neg, pointer zero (orig or ebx,-1; xor edi,edi, imm0 byte zeros, bl ef stores; plain neg + neg-first inert -3 R1)
+    register int neg = -1; // B20R4: neg born by initializer at declaration (orig or ebx,-1 ahead of xor edi,edi; decl-then-assign B20R3 inert -3)
     void *zero;
     // B19R10: register neg, literal compares at
     // the tail (orig or ebx,-1; xor edi,edi, imm0
@@ -3112,7 +3123,7 @@ void CUnk00489790::Wrap()
     // zero/edi=neg, byte zeros from bl, mov al,
     // 0xff, -3 -- assignment order is the untried
     // permutation, declaration order kept).
-    neg = -1; // B20R1: neg first on pointer-zero frame (orig or ebx,-1; xor edi,edi; zero-first flipped pair, -3)
+    // B20R4: neg initializer at declaration, see above
     zero = 0;
     // Batch 18: register neg/zero in that order (orig
     // or ebx,-1; xor edi,edi, byte zeros imm0, 0xff
@@ -3365,7 +3376,11 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // base+0x10; pad-above shared slot sat both
     // leas 4 low at +0x69/+0x79, same size R1).
     struct {
-        int _pad;
+        // B20R4: dead pad as char[4] (orig shared
+        // write slot below bs with dead dword below;
+        // int pad B20R3 inert -- array pad changes
+        // frame-slot class).
+        char _pad[4];
         union {
             int i;
             unsigned short w;
@@ -3502,7 +3517,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
     // B19R8: volatile want load (orig mov al,[m_82]
     // before push ebx/bl work; register want load
     // sank after the table load, -2 of frame +8).
-    register unsigned char want = m_82; // B20R1: plain want on cl-idx frame (orig mov al,[m_82] before push ebx; volatile want +6)
+    register int want = m_82; // B20R4: int want (orig mov al,[m_82] before push ebx, want+0x70 byte compare; uchar want B20R1/B20R3 inert +6)
     // Batch 18 R9: register bl (orig mov bl,model;
     // add bl,0x18; table load through bl, inc bl at
     // the m_b7 store; plain bl spilled/reloaded
@@ -3895,9 +3910,12 @@ void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
     // idv/bb/aa assignments (orig ebx=a, ebp=id
     // cmp bp, edi=b; aa/idv/bb declaration inert
     // -6 R1, bb/idv/aa decl predated split assigns).
+    // B20R4: declaration aa/bb/idv, assignment order
+    // unchanged (orig aa/bb/idv register homes;
+    // bb/idv/aa declaration B20R3 inert).
+    register int aa;
     register int bb;
     register int idv;
-    register int aa;
     // B20R1: assignment order idv/bb/aa (orig
     // ebx=a, ebp=id cmp bp, edi=b; bb/aa/idv
     // and aa/idv/bb both rotated, -6 bytes).

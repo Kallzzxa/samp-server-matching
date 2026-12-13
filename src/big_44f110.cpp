@@ -716,10 +716,26 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * size back to 2341, sole-cluster readout;
          * risk load still sinks (wall) or slot
          * materialises again (+8). */
-        unsigned int messagesInQueue =
-            s->messagesInInternalOutputQueue;
         const double kbitsPerSecondSent =
             sentBits * inverseElapsedTime * 0.001;
+        /* B20R4: messagesInQueue plain, moved AFTER
+         * both kbits locals (last forest position
+         * before the call; B20R3 between-kbits kept
+         * exact size 2341, sole cluster +0x380, load
+         * still sinking to its push).  Upstream hunt
+         * closed: openmultiplayer/RakNet also has no
+         * RakNetStatistics.cpp (header only, newer
+         * layout), and older upstream bodies use
+         * verbosity 0/1/2 + %s/RakString forms that
+         * do not match this binary's 1/2/4 + %u form
+         * -- SA-MP-era body is not fetchable verbatim.
+         * After-sent puts the [esi+0x108] load tree
+         * immediately ahead of the call staging
+         * forest, closest to orig's +0x380 placement
+         * amid staging stores.  Expected size 2341;
+         * risk load still sinks (permuter wall). */
+        unsigned int messagesInQueue =
+            s->messagesInInternalOutputQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

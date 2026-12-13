@@ -117,7 +117,13 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         // Volatile AmxLoad/ProcessTick tests kept.
         DWORD flags = supports();
         pPluginData->dwSupportFlags = flags;
-        if ((int)(flags & SUPPORTS_VERSION_MASK) > 0x220) { // B19R9: signed, orig jle
+        // B20R4: named version local (flags local
+        // B20R3, obj 361 vs orig 360, need -1).
+        // Masking once into version lets test and
+        // log arg share the masked eax instead of
+        // a second AND; expected -1..-5.
+        int version = (int)(flags & SUPPORTS_VERSION_MASK);
+        if (version > 0x220) { // B19R9: signed, orig jle
             // B20R2: plain flag read for the version
             // log arg (load-local call B19R14: 362 ->
             // 361 vs orig 360, need -1). The volatile
@@ -127,7 +133,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // mov eax,[esi+4]. Volatile tests for
             // AmxLoad/ProcessTick below kept.
             logprintf("  Unsupported version - This plugin requires version %x.",
-                      flags & SUPPORTS_VERSION_MASK); // B20R3
+                      version); // B20R4
         } else {
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {

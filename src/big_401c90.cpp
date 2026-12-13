@@ -808,6 +808,25 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
          * entry/CONT allocation cascade ~+4; risk
          * inert at 5172 (then hea-half swap is next)
          * or cascade past 5176. */
+        /* B20R4: hea half restored too, completing
+         * the stock CONT order (frm, stk, hea, pri,
+         * alt, reset_stk, reset_hea, cip); B20R3
+         * stock order was inert (obj still 5172 vs
+         * orig 5176, -4).  Orig re-stores hea from
+         * EDX at 0x401d68, the register loaded at
+         * entry (0x401cf7) and never clobbered on
+         * the CONT path, so the missing piece is
+         * exactly one 4-byte slot store if obj
+         * likewise still holds hea in a register
+         * (entry hea load + reset_hea volatile
+         * reload); the volatile hea store cannot
+         * be elided the way the plain stk re-store
+         * was.  Risk: obj reloads amx->hea first
+         * (load+store +7 -> 5179, then the -4 is
+         * elsewhere and this half comes back out),
+         * or the extra volatile mention cascades
+         * entry allocation. */
+        hea = amx->hea;
         pri = amx->pri;
         alt = amx->alt;
         reset_stk = amx->reset_stk;

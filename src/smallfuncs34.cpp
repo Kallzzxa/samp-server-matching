@@ -530,8 +530,14 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // should seat prob/idx in edi (push edi),
         // probs in esi, prices unsaved in edx and
         // symbol in ecx.  Mangling/anchor unchanged.
-        bit = (int)prices[idx];
-        price += (unsigned int)bit;
+        // B20R4: direct price add, bit reuse dropped
+        // (register alias pr B20R3 obj 63 vs orig 64;
+        // bit=(int)prices[idx] kept a second live
+        // range for ebx across the add).  Orig mov
+        // ebx,[edx+edi*4] / shl ecx,1 / add eax,ebx:
+        // one load feeding the add directly may free
+        // the scheduling slot that restores the byte.
+        price += prices[idx];
     } while (symbol < 0x10000); /* B19R10 */
     return price;
 }
@@ -772,8 +778,16 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // of the callee-save pushes as orig, pr dead
     // after p1 so no extra save.  Mangling and
     // matched caller Func0048C430 unchanged.
-    register unsigned short *pr = probs;  // B19R14
-    unsigned int p0 = pr[0];  // B19R14
+    // B20R4: p0 loaded from probs before the pr
+    // alias is bound (register probs param B20R3
+    // same size 261, obj pushes ebx,ebp,esi first
+    // vs orig sub esp,8 / mov edx,[esp+c] probs
+    // load before the pushes).  The p0 deref as
+    // the first statement forces the probs stack
+    // load ahead of the callee-save pushes; pr
+    // then serves p1 and the loop bases as before.
+    unsigned int p0 = probs[0];
+    register unsigned short *pr = probs;
     register unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
     // b in the upper local slot, a below it, frame 8),
@@ -1222,7 +1236,14 @@ static void Func0048C6A0(register unsigned int index,
     // the loop, esi=cur / ebp=nextBack / ecx=enc;
     // plain next B18R6-R13 obj 208-212 vs orig 209).
     register unsigned int next = EU(e, index * 0x30 + 0x54c);
-    unsigned int nextBack =  // B19R14: plain, see above
+    // B20R4: register nextBack (opt0 base dropped
+    // B20R3 obj 212 vs orig 209, prefix push ecx
+    // spill vs orig push ebx,ebp,esi / mov esi,eax;
+    // next is register, nextBack plain was the
+    // remaining spill claimant).  Orig ebp=nextBack
+    // from the second load; the register claim may
+    // drop the ecx spill slot and its push.  -3.
+    register unsigned int nextBack =
         EU(e, index * 0x30 + 0x550);
     EI(e, 0x18) = (int)index;
     // B18R13: loop condition on oldNext (orig edi=
@@ -2029,7 +2050,6 @@ void Func0048F000(float w, float x, float y, float z,
     // orig paired mov ecx,m21 / mov edx,m12 at
     // +0xb8 after both sums; named s12 was only
     // judged with register p21/p12 B19R12).
-    float s12 = (yz - wx) + (yz - wx);
     // B20R3: tail stores through reference locals
     // bound after s12 (named s12 + plain p21/p12
     // B20R2 same size 205, obj mov eax,[m21] hoisted
@@ -2041,9 +2061,19 @@ void Func0048F000(float w, float x, float y, float z,
     // lvalue at the binding point after s12, so the
     // paired loads should stay late as orig, same
     // size.  Signature/mangling unchanged.
+    // B20R4: s21 stored between the two sums
+    // (reference locals B20R3 same size 205, obj
+    // mov eax,[m21] still hoisted to +0xa0; orig
+    // paired mov ecx,m21 / mov edx,m12 at +0xb8
+    // after the s21 doubling, fstp [ecx], then
+    // the s12 sub/double, fstp [edx]).  Binding
+    // both references and storing s21 before s12
+    // is computed sequences the volatile slot
+    // loads between the sums as orig.
     float &r21 = *m21;
     float &r12 = *m12;
     r21 = s21;
+    float s12 = (yz - wx) + (yz - wx);
     r12 = s12;
 }
 
@@ -2349,7 +2379,18 @@ void CUnk0048F600::Method()
                 // after the player1 test; predeclared
                 // register player B18R10-R12 obj 271
                 // vs orig 268).
-                register void *player = slot[0x3e8]; /* B20R3 */
+                // B20R4: player by direct second
+                // indexed load (slot[0x3e8] B20R3 obj
+                // 271 vs orig 268; orig mov ecx,[edi+
+                // eax*4+24de4] / test / mov eax,[edi+
+                // eax*4+25d84] / test: two indexed
+                // loads off pool, no slot pointer
+                // claimant).  Direct form was only
+                // tried pre-idx-after-guard; with the
+                // current shape it may drop the extra
+                // lea/mov and seat eax=player.  -3.
+                register void *player =
+                    ((void **)EP(pool, 0x25d84))[(unsigned short)i];
                 if (!player) {
                     continue;
                 }

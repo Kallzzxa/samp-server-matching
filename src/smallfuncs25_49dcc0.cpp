@@ -325,7 +325,13 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // its store), colouring tmp to edx for
             // copy 1 too. Assignment order and
             // barriers unchanged, size unchanged.
-            register int tmp3;
+            // B20R4: register claimant swapped to
+            // tmp below, tmp3 plain (tmp plain +
+            // register tmp3 B20R3; copy1 still eax
+            // vs orig edx). Sole register tmp may
+            // colour edx while plain tmp3 loads
+            // edx too, mov eax,1 between load/store.
+            int tmp3;
             _ReadWriteBarrier();
             // B20R3: tmp plain, register only on
             // tmp3 (tmp3-declared-first B20R2 inert:
@@ -333,7 +339,7 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // 2/3 edx). Sole register claimant tmp3
             // should reserve eax for third load /
             // mov eax,1, colouring plain tmp edx.
-            int tmp = *(int *)&self->m_86;
+            register int tmp = *(int *)&self->m_86; // B20R4
             *(int *)&self->m_3a = tmp;
             _ReadWriteBarrier();
             tmp = *(int *)&self->m_8a;

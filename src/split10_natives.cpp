@@ -296,7 +296,14 @@ int Func00471C40(void *amx, int *params)
     } else {
         str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, p[1], (amx, str)); // B19R12: amx live to tail
+    // B20R4: amx?str:str ternary liveness (ctor
+    // v=0 B20R3 inert, obj 127 vs orig 130; comma
+    // amx use B19R12 inert, len[1] inert). A real
+    // branch on amx at the tail keeps its slot
+    // live past len's range, forcing len's own
+    // [ebp-4] slot: push ecx, frame -0x10, +3.
+    // Twin 0x004774c0 untouched.
+    Helper00495CC0(g_pNetGame, p[1], amx ? str : str);
     return 1;
 }
 

@@ -1015,7 +1015,7 @@ void CUnk0045D840::Wrap()
     // before q but constructed after it in codegen
     // terms -- no ctor/dtor scope change).
     register unsigned int head;
-    register void **pp;
+    void **pp; // B20R4: plain pp (register pp longstanding through register-self R3, base 249/251 no ebx; dropping pp hint may seat head/pp succession in ebx +2)
     register unsigned int cap;
     register CElem0045D840 *e;
     register int i;
@@ -2011,7 +2011,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // excess); a named register alias mirroring the
     // d=dst alias above should seat ebp=out once and
     // shorten the copy-arm reloads (-1 -> 254).
-    int *o = out;
+    register int *o = out; // B20R4: register o in register-d/pad context (plain o through R3 253/254; ebp=len->out succession claimant for +1 byte)
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /

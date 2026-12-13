@@ -614,8 +614,14 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // long jumps as in B18R8; return-inside was the
     // 235-byte shape, now combined with the R12
     // index/obj doses inside the loop).
-    if ((unsigned short)id < 2000) {
-        if (m_2014[oid] && pool) {
+    // B20R4: single && guard chain (orig short
+    // JNC/JZ/JNZ to the cold OR AX,0xffff block
+    // right after the tests; nested ifs in B20R3
+    // still sank cold to the end, 246 vs orig 233
+    // -- && was only tried in pre-frame-struct
+    // shapes B18R3/R7, the single-test chain should
+    // place cold adjacent with short jumps).
+    if ((unsigned short)id < 2000 && m_2014[oid] && pool) {
         // B19R10: count through a temp so the stores
         // order bestdist-imm then count (orig MOV EAX,
         // [ESI+0x30d50]/PUSH EDI/XOR EDI,EDI/TEST EAX/
@@ -662,7 +668,6 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
             } while ((unsigned short)i <= L.count);
         }
         return (unsigned short)L.best; // B19R14: inside, above
-        }
     }
 #undef BESTDIST32
     return 0xffff; // B19R14: literal cold return, above
@@ -1336,10 +1341,16 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // rotating the source by one should land the
     // scheduler's rotation on orig f[1]/f[2]/f[0]
     // into EBX/EBP/EDI with interleaved pushes).
+    // B20R4: L declared before the f register locals
+    // (orig lea ecx,[esp+0x14] idx slot, sub 0xc;
+    // L-after-f in B20R3 still lea'd [esp+0x30] same
+    // total size -- L-first was only tried with
+    // volatile macros/et reads, on the current plain
+    // shape it should shrink the frame to orig).
+    struct { int ret; int e0; int idx; } L;
     register int f0 = f[0];
     register int f1 = f[1];
     register int f2 = f[2];
-    struct { int ret; int e0; int idx; } L;
     // B18R14: store order e0, ret=1, e2, e1 (orig
     // e0 store, lookup pushes with ret=1 sunk between
     // them, then e1/e2 stores to the dead arg slots;
@@ -1484,7 +1495,13 @@ int Func0046FA70(void *out, char *name)
 }
 
 // 0x00470990 (PAWN native: player IP / name message)
-int Func00470990(void *amx, int *params)
+// B20R4: register params parameter (orig PUSH
+// EBX/ESI/EDI grouped, EDI=params; no-alias in
+// B20R2 and register name in B20R3 still diffed
+// at +0x8 orig PUSH EDI vs obj MOV, 266 vs 264 --
+// a register parameter claimant should seat EDI
+// at entry; register is unmangled, no row change).
+int Func00470990(void *amx, register int *params)
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str assigned directly
@@ -1827,7 +1844,16 @@ int Func004717E0(CDef004717E0 *s)
     // should claim EBX, respawn EBP second; the
     // respawn multiply/model compares keep orig
     // order below.
-    respawn = Respawn004717E0(s); // B19R12: see helper note
+    // B20R4: respawn inline compound multiply, helper
+    // call dropped (orig EBP=[ESI+0x20]/CMP -1/IMUL
+    // EBP,1000, PUSH EBX/EBP/ESI; named-local helper
+    // in B20R3 still 193 vs orig 195 -- compound
+    // respawn*=1000 on the register local is untried
+    // and should keep respawn homed in EBP, +2).
+    respawn = s->m_20;
+    if (respawn != -1) {
+        respawn *= 1000;
+    }
     model = s->m_4;
     if (model == 0x21a || model == 0x219) {
         Helper00491FA0(g_sz004BE4F8);
@@ -2076,7 +2102,13 @@ int Func00473B70(void *amx, int *params)
 }
 
 // 0x00473c80 (PAWN native: string with parameter-count checks)
-int Func00473C80(void *amx, int *params)
+// B20R4: register params parameter (orig PUSH
+// ECX/EBX/ESI/EDI grouped, EDI=params; plain str
+// in B20R3 still 199 vs orig 195, +0x4 orig PUSH
+// EBX vs obj MOV -- register parameter claimant
+// should seat EDI at entry and group the pushes;
+// register is unmangled, no row change).
+int Func00473C80(void *amx, register int *params)
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str from _alloca(len+1)
@@ -2358,7 +2390,13 @@ int Func004756B0(void *amx, int *params)
     // the test; plain load since R12 let the pool
     // claim hoist -- pinned AX load should seat
     // the test before the edi push).
-    unsigned short id =
+    // B20R4: register id on the volatile load (orig
+    // MOV AX,[ESI+4]/CMP AX,1000 before PUSH EDI;
+    // comma-preset oid in B20R3 still pushed edi at
+    // +0xc ahead of the CMP, 203 vs 200 -- register
+    // id claimant should seat the AX test first and
+    // sink the EDI claim past it).
+    register unsigned short id =
         ((volatile unsigned short *)params)[2]; // B19R14
     // Round 9: positive guard with the main body inside
     // and return 0 after it, dist in a local.  Orig
@@ -2713,7 +2751,13 @@ int Func00475830(void *amx, int *params)
     // 196 vs orig 197; orig CX=oid kept across the
     // re-check CMP AX,1000 then MOVZX ECX,CX -- a
     // register oid should restore that extension, +1).
-    register unsigned short oid;
+    // B20R4: plain oid, register id below instead
+    // (orig AX=id kept across CMP CX,2000 into CMP
+    // AX,1000, MOVZX ECX,CX; register oid in B20R3
+    // still mismatched at 196/197 -- swapping the
+    // register claim to id should seat AX=id and
+    // restore the oid extension).
+    unsigned short oid;
     CObj00475830 *obj;
     // B19R11: id full-width int, guard/slot/index test
     // the low word, re-check below tests the full
@@ -2739,7 +2783,8 @@ int Func00475830(void *amx, int *params)
     // volatile oid inert 196 vs orig 197; pinned id
     // load should block the CSE that merged the
     // guard/re-check word loads, +1).
-    unsigned short id = ((volatile unsigned short *)p)[2];
+    register unsigned short id =
+        ((volatile unsigned short *)p)[2]; // B20R4: above
     if (id < 1000) {
     // B19R4: pool in an explicit local assigned only
     // after the id test (orig PUSH EBX=params first,

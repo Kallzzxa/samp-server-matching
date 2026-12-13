@@ -1216,7 +1216,17 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // statement with node born at the new result was
     // only tried pre-self-alias, here EDI=self should
     // leave ESI for both the increment temp and node).
-    ++self->m_c;
+    // B20R4: increment through a volatile reference
+    // alias bound to self->m_c (orig mov esi,[edi+0xc]/
+    // inc esi/push 0x11b/mov [edi+0xc],esi, esi then
+    // reused for node; bare ++self->m_c in R3 and every
+    // nid/node-reuse form before it kept the increment
+    // value in EAX or rotated this/node -- a reference
+    // alias makes the counter a named lvalue whose
+    // load/inc/store should claim ESI, node's home,
+    // with the push interleaving before the store).
+    volatile int &cnt = self->m_c;
+    ++cnt;
     register CNode00482F40 *node =
         (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
@@ -1788,7 +1798,19 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // call+return suffixes should unmerge for the
     // missing bytes, with int Helper above seating
     // w in DX).
-    if (g_p00475D30->GetPlayer(p->m_w8) && g_p00475D30->m_18) {
+    // B20R4: register w local read once, used at
+    // GetPlayer and both Helper tails (orig mov
+    // dx,[esi+8]/cmp dx,1000, ecx=global, edi=pool,
+    // push edx at both tails, middle fail block;
+    // direct p->m_w8 reads through R11-R20R3 left w
+    // off DX and obj short -- register w was inert
+    // in R10, but that was before the int Helper
+    // (R12), duplicated return-1 tails and the R3
+    // branch swap; with all three, a w live from
+    // entry to both tails should claim DX and rotate
+    // global/pool/sub/b to ECX/EDI/EAX/CL).
+    register unsigned short w = p->m_w8;
+    if (g_p00475D30->GetPlayer(w) && g_p00475D30->m_18) {
         // B19R14: sign test on m_b4 (R12 duplicated tails
         // overshot obj 92 -> 99 vs orig 98, +1; cmp cl,0x80
         // is 3 bytes where orig's cl sign test is test
@@ -1803,10 +1825,10 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
         // restore cmp/jc layout and the 3 bytes).
         // Mangling unchanged.
         if (p->m_b4 >= 0x80) {
-            ((CObj00475D30 *)0)->Helper(p->m_w8);
+            ((CObj00475D30 *)0)->Helper(w);
             return 1;
         }
-        g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
+        g_p00475D30->m_18->m_pp[p->m_b4]->Helper(w);
         return 1;
     }
     return 0;
@@ -1860,7 +1882,16 @@ struct CUnk00453A50 {
     // esi=esp temp, obj 102 vs 103 -- a volatile read
     // at the use site should stay at the use site;
     // mangling HG unchanged).
-    void *Wrap(volatile int a, unsigned short b);
+    // B20R4: register a parameter, volatile dropped
+    // (orig mov edx,[esp+4]=a first, push ebx/esi/edi,
+    // push 1/1, sub esp,8, mov eax,esp temp, [eax]=edx,
+    // mov dx,b reloaded after the pushes; volatile a
+    // through R20R3 loaded a into EAX first, diff +0x1
+    // -- a register hint on the parameter itself is
+    // untried and should claim EDX, freeing EAX for
+    // the id temp and DX for the b reload; mangling
+    // HG unchanged, register drops).
+    void *Wrap(register int a, unsigned short b);
 };
 
 // B18R11: volatile b as well as volatile a (orig edx=a
@@ -1889,7 +1920,7 @@ CUnk00453A50::Helper(CId00453A50 id, int a, int b)
     return Helper00453A50Sink(this, id.m_0, id.m_w4, a, b);
 }
 
-void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
+void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
 {
     // Orig: id temp at esp (mov eax,esp), no EBP frame, loop
     // walks items in ECX with w in DX, best in ESI, result in
@@ -3052,6 +3083,19 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // 109 in the guarded-do-while shift form --
         // register base/pp/pos/i doses were inert, key
         // is the remaining unhinted callee-saved home).
+        // B20R4: register i declared here, before the
+        // search, assigned at the insert label below
+        // (orig eax=m_0 kept through the search into
+        // cmp eax,edx and the shift loop behind the
+        // 6-byte align pad, esi=node/pp, ebx=key,
+        // ebp=cur, edi=base, edx=pos; i born at the
+        // insert label through every register dose
+        // left obj 108 vs 109, pad 1 short, and the
+        // plain-node R3 form is still short -- an i
+        // claim live across the search should complete
+        // the callee-saved claim set and restore the
+        // full pad without a new value).
+        register int i;
         register unsigned int key = node->m_4; // B20R2
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
@@ -3127,7 +3171,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // eax,edx and the shift loop behind the 6-byte
         // align pad; plain i obj 108 vs 109, register
         // base/pp/pos doses all inert at 108).
-        register int i = self->m_0;
+        i = self->m_0; /* B20R4: declared above */
         // B19R6: revert R5 while shift (obj 114 vs 109,
         // prologue rotated) to the guarded do-while
         // (obj 108) and combine with register key above

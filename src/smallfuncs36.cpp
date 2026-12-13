@@ -1707,8 +1707,13 @@ __declspec(noinline) static void *Func004A974D(
     // (mov ebx,ecx / mov edi,[ebp+0xc] / mov
     // esi,[ebp+8] / mov [ebp-0x20],ebx).  EH
     // shape, slots and mangling unchanged.
-    int excFlag;
+    // B20R4: excTmp declared before excFlag
+    // (flag&=0 in ctor B20R3, obj 454 vs orig
+    // 452). Declaration order is slot/seating
+    // order; swapping the two EH locals may
+    // drop the +2 prolog/slot traffic.
     CExcept36 *excTmp;
+    int excFlag;
     // B19R12: flag=0 now in CFrame974D ctor above.
     frame.savedCatch = *(void **)((char *)pCatch - 4);
     frame.frameInfo =
