@@ -2035,7 +2035,20 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        identity/assign/comma/register-pid forms inert;
        a const this claimant born at the call site is
        untried and should seat mov ecx between pushes. */
-    CPool00483AA0 *const poolPtr = &pool;
+    /* B20R24: register this-temps at both notify
+       sites (orig push pid/mov ecx,this/push id at
+       +0x94 and +0xd1; obj pushes id/uid ahead of
+       mov ecx, exact size).  Const-this B20R20, mid-
+       parameter helpers B20R22, fastcall/comma/
+       assignment/identity/member-pointer forms were
+       inert; a register claimant for the this copy
+       should allocate it in ecx, and since the pid
+       load/push clobbers ecx at site 1 (xor ecx/mov
+       cx,pid/push ecx), the mov ecx,pool copy must
+       schedule after that push and before push id,
+       exactly orig; same at site 2 with mov ecx,ebx
+       between push eax and push edi. */
+    register CPool00483AA0 *poolPtr = &pool;
     /* B20R22: call through the mid-parameter helpers
        defined above but never called (orig push pid /
        mov ecx,this / push id at +0x94 and +0xd1; obj
@@ -2116,7 +2129,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // -- reference-form this was only tried with
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
-        CSub00483AA0A *const subPtr = subA; // B20R20: above
+        register CSub00483AA0A *subPtr = subA; // B20R24: above
         Notify2Mid_00483AA0::Call((unsigned short)uid, subPtr,
                                   Pid00483AA0()); // B20R22: above
     }
@@ -3153,8 +3166,22 @@ struct CMap00483490 {
         // colored EAX at +0x68/+0x6b same size --
         // register pointer was untried, register
         // reference in B19R14 colored EAX).
-        EraseInline((CNodeHead00483490 *)
-                    *(CNode00482A60 *volatile *)&m_head); // B20R14: typed head, above
+        /* B20R24: const-pointer head local born at the
+           EraseInline call (orig mov ecx,[esi+4]/mov
+           ebp,[ecx+4], right mov edx,[edi+8]/push edx;
+           obj colors both transients EAX at +0x68/+0x75,
+           exact size).  Register/plain/split/reference/
+           volatile head locals, getters, fastcall and
+           the B20R22 template EraseInline were inert;
+           a const-pointer pure-value claimant for head
+           was never tried here (const-this seated
+           claims at other sites) and should seat the
+           head load in ecx, cascading right to edx.
+           Same volatile load, same call. */
+        CNodeHead00483490 *const headPtr =
+            (CNodeHead00483490 *)
+            *(CNode00482A60 *volatile *)&m_head;
+        EraseInline(headPtr);
         CNode00482A60 *h;
         h = *(CNode00482A60 *volatile *)&m_head;
         h->m_parent = h;
@@ -3827,7 +3854,19 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // the early claimant pulled the push up; a late
     // declaration claimant should seat idx=ebp there
     // and shrink-wrap its push past the early return).
-    const unsigned int idx = (unsigned int)id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
+    /* B20R24: idx split declaration/assignment, const
+       dropped (obj 209 vs orig 208, ebp pushed at +0x1
+       vs orig push ebx/esi, ebp/edi shrink-wrapped
+       past the scan, movzx ebp,si after calloc).
+       Decl-init idx in plain/register/const forms and
+       the B20R22 At() elem helper were inert; split
+       decl/assign was never tried for idx itself, so
+       its claimant birth moves to the assignment
+       after the calloc, which should seat id=esi in
+       the prologue and sink the ebp push past the
+       early return (-1).  Same widening, same uses. */
+    unsigned int idx;
+    idx = (unsigned int)id;
     /* B20R22: elem through a forceinline At() helper
        (obj 209 vs orig 208, ebp pushed at +0x1 vs
        orig push ebx/esi, ebp/edi shrink-wrapped
@@ -4374,7 +4413,21 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
             return p;
         }
     };
-    register char *str = Str00492E90::Call(s);
+    /* B20R24: register str split declaration/
+       assignment on the B20R22 identity-call base
+       (obj 199 vs orig 197, +0x34 orig push edi/mov
+       edi,s vs obj mov, an ebp push/pop pair seated
+       instead).  Decl-init register/plain/const/
+       reference str and the identity-call birth were
+       inert; split register str was only tried on
+       plain s without the call expression (B20R4).
+       Separating the claimant declaration from the
+       call-expression assignment should claim edi
+       at the assignment point after the clear loop,
+       leaving esi for the dest walk and dropping
+       the extra pair (-2).  Same value, same uses. */
+    register char *str;
+    str = Str00492E90::Call(s);
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;

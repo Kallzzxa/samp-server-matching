@@ -215,10 +215,26 @@ int Func0047E4D0(void *amx, int *params)
     if (!pool || !opool) {
         return 0;
     }
-    if (pool->GetSlotState((unsigned short)params[1]) &&
+    /* B20R24: guard result materialized in a named
+       int ok local, body under if (ok) (obj 434 vs
+       orig 439, -5).  Prior axes were guard shape
+       (nested/flat/early-return/positive &&),
+       declaration order, volatile vec/members,
+       struct-copy vec and ushort id/oid locals --
+       the condition was always branched on directly,
+       letting VC7.1 test the getter result in eax
+       and jump straight to the merged fail tail.
+       Storing the && result first forces the
+       boolean materialization sequence (setne /
+       movzx / test) between the getter call and
+       the body branch, worth the missing ~5B,
+       while short-circuit order and semantics are
+       unchanged. */
+    int ok = pool->GetSlotState((unsigned short)params[1]) &&
         opool->Method0046FE70(
             (unsigned short)params[1],
-            (unsigned short)params[2])) {
+            (unsigned short)params[2]);
+    if (ok) {
         /* B20R23: ushort oid local for the Write +
            second-getter uses only (obj 441 vs orig
            439, +2; struct-copy vec R22 overshot the
@@ -414,10 +430,22 @@ int Func0047EAB0(void *amx, int *params)
     // movzx edx,di, test eax, jne body) and, like
     // GetSlotState, is not CSE'd against the getter,
     // so the re-check survives. Expect 817+6=823.
+    /* B20R24: oid local declared before the slot
+       guard, alongside id (obj 822 vs orig 823, -1).
+       Prior axes were guard/getter-id forms, result
+       and net placement, flag-clear spellings, float
+       locals and comparison/ternary forms -- oid was
+       always loaded after the guard.  Loading
+       params[2] at entry (the natural id/oid pair
+       declaration) keeps oid live across the slot
+       test, shifting register allocation by the
+       missing byte; params[2] read has no side
+       effect, so semantics/order of observable
+       operations are unchanged. */
+    unsigned short oid = (unsigned short)params[2];
     if (!pool->GetSlotPtr(id)) {
         return 0;
     }
-    unsigned short oid = (unsigned short)params[2];
     // B20R11: separate local id for the getter -- the
     // GetSlotPtr(id) guard lets VC7.1 prove id < 1000
     // and delete the getter re-check cmp di,0x3e8 /

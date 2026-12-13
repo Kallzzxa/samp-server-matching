@@ -1725,7 +1725,7 @@ int Func00470990(void *amx, register int *params)
     // (unsigned short)p[1] reads should CSE to AX for
     // guard+index with no &p[1] register, cold block
     // sinks to the end (+8 jumps, -2 seating = +6).
-    void *slot;
+    register void *slot; /* B20R24: register slot claimant (plain slot since B20R21; register name/sz/str/params, name-first, zero-init flips, ip-comma, sz-hoist, cast and ipstr axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Slot is dead after the guard test, so a register slot can claim EBX at entry for the guard and then free it for sz/name reuse exactly as orig EBX=len+1/name, grouping PUSH EBX/ESI/EDI and dropping the late-claim MOV, -2. */
     if ((unsigned short)params[1] < 1000 &&
         (slot = g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) != 0) { /* B20R21: slot pointer in a named local assigned inside the guard (direct m_24de4 test in every prior dose; register name/sz/str/params, frame, ip-comma, sz-hoist and cast axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig tests the slot in ECX; a named slot live range should force load-then-test in ECX instead of a folded memory test, freeing the entry seating so PUSH EBX/ESI/EDI group, -2. Short-circuit order unchanged. */
     g_004FC438->m_40->GetId(&pid.pid, params[1]);
@@ -1999,19 +1999,8 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
     // in B20R3 still 193 vs orig 195 -- compound
     // respawn*=1000 on the register local is untried
     // and should keep respawn homed in EBP, +2).
-    (respawn = s->m_20, model = s->m_4); /* B20R22: respawn/model
-       assignments comma-merged ahead of the multiply branch
-       (separate assigns with model after the branch in every
-       prior dose; decl/assign order, register/plain permutations,
-       helper, gid forms and register s all undershoot, now 189
-       vs orig 195). Model born before the branch is a second
-       early claimant beside respawn, so model/respawn/s should
-       seat EBX/EBP/ESI with orig PUSH EBX/EBP/ESI and the
-       MOV EBX,EAX copy after Create, +6. Same values/order of
-       field reads. */
-    if (respawn != -1) {
-        respawn *= 1000;
-    }
+    respawn = Respawn004717E0(s); /* B20R24: shaped inline respawn helper restored in the register-s/comma/pool/gid form (helper last used pre-B20R4 at 193 vs orig 195, then inline compound multiply, comma-merge, register s and register pool doses undershoot to 190). The helper's distinct r live range beside model/s/pool should seat respawn=EBP with orig PUSH EBX/EBP/ESI and MOV EBX,EAX after Create, +5. Same load/test/multiply values. */
+    model = s->m_4;
     switch (model) {
     case 0x21a:
     case 0x219:
@@ -2393,7 +2382,7 @@ int Func00473C80(void *amx, int *params)
     // slot claim sequenced after the sz load and EBX
     // was claimed late).  Decl order len/sz/str
     // mirrors orig push order.
-    int len;
+    int len = 0; /* B20R24: len decl-initialized to 0 (uninitialized len in every prior dose; R23 else-drop overshot 196->194 vs orig 195). Orig allocs the single len local with PUSH ECX; a zero-initialized frame local should emit PUSH 0 (2B) for that slot instead, restoring exactly the missing byte while sz/str/params keep EBX/ESI/EDI. Init is dead: Helper004031D0 writes len before any read. */
     // B19R10: sz/str decl-initialized to 0 and count
     // read separately below (R9 p alias claimed EBX,
     // sz fell to EDI, count in ECX, obj 199 vs orig
@@ -3223,6 +3212,7 @@ int Func00475830(void *amx, register int *params)
         // orig PUSH EDI before the vec call, MOV ESI,
         // EAX after it, vec=ESI reusing pool -- plain
         // vec folded that copy, register claim +1).
+        register void *amx2 = amx; /* B20R24: amx2 born BEFORE the vec call, live across it (amx2 decl after the vec call in every prior dose; register params/pool/obj/oid/id/vec/amx2, slot local, volatile loads, idx splits and v2 temp inert 196 vs orig 197). Orig PUSH EDI before the vec call with EDI=amx after it; an amx2 live range crossing the call should force that callee-saved PUSH EDI (1B) instead of folding amx into a post-call slot reload, +1 exact. Same value/order of reads. */
         register int *vec = obj->Method0049D8C0();
         // B18R5: no amx2 alias (orig MOV EDI,[amx slot]
         // after the vec call, cell reuses that slot;
@@ -3248,7 +3238,7 @@ int Func00475830(void *amx, register int *params)
         // after -- the pair of register claims should
         // restore the missing copy/push, +1; register
         // amx2 was only tried with plain vec).
-        register void *amx2 = amx;
+        /* B20R24: amx2 decl moved above the vec call */
         Helper00403100(amx2, params[3], (int *)&amx);
         *(int *)amx = vec[0];
         Helper00403100(amx2, params[4], (int *)&amx);

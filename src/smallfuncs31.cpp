@@ -1119,36 +1119,33 @@ void CUnk0045D840::Wrap()
     head = q.m_4;
     for (;;) {
         tail = q.m_8; // B20R10F: hoisted plain tail, see decl
-        /* B20R23: adjustment-form size, Size() hybrid
-           reverted (R22 q.Size() call overshot obj
-           249 -> 265 vs orig 251: the forceinline
-           field reads q.m_4/q.m_8/q.m_c duplicated
-           the head/tail/cap locals instead of reusing
-           them, +16).  Restoring the manual size over
-           the locals returns to the 249 base; the
-           fresh axis is the shape: size = tail - head
-           with a conditional size += cap adjustment
-           when head > tail.  Prior manual forms were
-           the ternary and if/else arm expressions,
-           which VC7.1 merged branchlessly with no ebx;
-           the adjustment form keeps head live as a
-           compare operand after the subtraction and
-           cap live as the addend on the wrap arm, so
-           head/pp succession should seat ebx (push/
-           pop ebx +2 -> 251) while tail stays the ecx
-           load at the loop top as orig.  Semantics
-           identical: head==q.m_4 and cap==q.m_c at
-           the loop top by construction/reload, and
-           tail-head+cap == cap-head+tail unsigned. */
-        register unsigned int size = tail - head;
-        if (head > tail) {
-            size += cap;
+        /* B20R24: revert R23 adjustment-form size
+           (obj 247 vs orig 251; adjustment lost 2
+           from the 249 manual-arm base) to the
+           if/else arm form matching orig arm order
+           (head cmp / ja cap-arm / sub / jmp test /
+           cap-arm sub+add), with register size
+           assigned in both arms, PLUS the fresh
+           axis: merged head increment store
+           q.m_4 = ++head.  Prior doses always kept
+           head++ and q.m_4 = head as separate
+           statements while varying claimant order/
+           hints, self/tail/cnt/pp forms and size
+           shape; the merged form makes head the
+           direct store source in one expression,
+           which should seat head (then pp) in ebx
+           as orig (push/pop ebx +2 over the 249
+           base -> 251).  Semantics identical. */
+        register unsigned int size;
+        if (head <= tail) {
+            size = tail - head;
+        } else {
+            size = cap - head + tail;
         }
         if (!size) {
             break;
         }
-        head++;
-        q.m_4 = head;
+        q.m_4 = ++head;
         if (head == cap) {
             e = (CElem0045D840 *)q.m_0[cap - 1];
             q.m_4 = 0;
@@ -2203,29 +2200,23 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         // materialise xor/inc eax, +1 in one tail).
         return (unsigned char)0;
     }
-    /* B20R23: register d born BEFORE the decrypt
-       loop, loaded through a volatile read of the
-       dst parameter slot (obj 251 vs orig 254, need
-       +3).  Every prior d axis kept d's birth after
-       the loop (register hint R2, lifetime extension
-       to the arms R16, pad load through d R21), so
-       VC7.1 could sink d=dst to a scratch reload of
-       the dst slot in the tail and drop orig ebx=dst
-       home through hdr/pad/copy arms.  Birthing d
-       before the loop makes it live across the
-       Method004639C0 calls alongside src/len/i/this
-       -- five claimants for four callee-saved homes
-       -- and the volatile slot read cannot be sunk
-       or merged with the later dst uses, so the
-       load materialises up front and d should claim
-       ebx succeeding this as orig, restoring the
-       missing bytes.  Volatile-read-of-param-slot
-       and pre-loop alias birth are both untried
-       here (volatile was tried on hdr, on *o reads
-       and on the src parameter, never on dst).
-       Semantics identical: d == dst, read once. */
-    register unsigned char *d =
-        *(unsigned char *volatile *)&dst;
+    /* B20R24: half-dose R23 pre-loop d: register
+       d born before the decrypt loop kept, volatile
+       read of the dst slot dropped (R23 register +
+       volatile-read overshot obj 251 -> 273 vs orig
+       254, frame sub esp,0x10 vs orig 0xc -- the
+       volatile slot read forced an extra frame slot
+       and spill traffic).  Plain register d = dst
+       still lives across the Method004639C0 calls
+       alongside src/len/i/this, so it should claim
+       ebx succeeding this as orig through hdr/pad/
+       copy arms (+3 -> 254) without the volatile
+       materialisation.  Prior d axes: birth after
+       the loop (251), lifetime extension, pad via
+       d, volatile-read pre-loop (273); register
+       pre-loop d with a plain parameter read is
+       the untried middle strength.  d == dst. */
+    register unsigned char *d = dst;
     for (; i < len; i += 8) {
         this->Method004639C0(&src[i], &src[i + 4]);
     }

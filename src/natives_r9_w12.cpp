@@ -246,7 +246,6 @@ int Func00472090(void *amx, int *params)
         CVectorW12 vec;
         int *addr;
     };
-    FrameW12 fr;
     if (!g_004FC438->m_8) {
         return 0;
     }
@@ -285,6 +284,16 @@ int Func00472090(void *amx, int *params)
            local gets different frame slots than orig.
            Volatile-int vec with non-volatile stores is the
            untested combination and matches the twin. */
+        /* B20R24: fr declared at first use inside the
+           player block (twin 0x00472160 R23 axis, never
+           tried here: R16-R23 all declared the vec/addr
+           locals or aggregate at function top). Obj is
+           +2 with only the guard jae disp off (+0x25
+           9c vs 9e), so the extra bytes sit in the copy
+           region; allocating fr after guard/id/player
+           changes its slot base and copy scheduling
+           without touching the R23 struct-copy shape. */
+        FrameW12 fr;
         fr.vec = player->m_d;
         Helper00403100(amx, params[2], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.x;
@@ -348,10 +357,23 @@ int Func00472160(void *amx, int *params)
        scheduling; orig-order fields keep the aggregate
        consecutiveness that separate locals (R16-R20)
        never achieved while restoring *addr stores. */
+    /* B20R24: aggregate holds a plain CVectorW12 vec
+       field + addr, filled by one struct copy, reads
+       via volatile casts -- fr still declared inside
+       the player block (R23). Prior axes: R16 plain
+       vec as separate top local, R21/R22 volatile
+       scalar aggregate at top, R23 volatile scalar
+       aggregate inside; struct copy inside the
+       consecutive aggregate is the untested combo.
+       Remaining diffs are pure frame displacements
+       (+0x63 0c/08, +0x67 08/14, +0x6b 10/0c, +0x75
+       20/1c): scalar cast-stripped stores seat the
+       components in exchanged slots, while a struct
+       copy stores x/y/z in field order (orig loads
+       y/z straight into edx/eax) and volatile-cast
+       reads still force per-call frame reloads. */
     struct FrameW12 {
-        volatile int vx;
-        volatile int vy;
-        volatile int vz;
+        CVectorW12 vec;
         int *addr;
     };
     /* B20R18: volatile-int vec type + direct volatile
@@ -387,15 +409,13 @@ int Func00472160(void *amx, int *params)
            slot base and the copy scheduling without
            touching store/read shapes. */
         FrameW12 fr;
-        *(int *)&fr.vx = *(int *)&player->m_1.x;
-        *(int *)&fr.vy = *(int *)&player->m_1.y;
-        *(int *)&fr.vz = *(int *)&player->m_1.z;
+        fr.vec = player->m_1;
         Helper00403100(amx, params[2], (int *)&fr.addr);
-        *fr.addr = fr.vx;
+        *fr.addr = *(volatile int *)&fr.vec.x;
         Helper00403100(amx, params[3], (int *)&fr.addr);
-        *fr.addr = fr.vy;
+        *fr.addr = *(volatile int *)&fr.vec.y;
         Helper00403100(amx, params[4], (int *)&fr.addr);
-        *fr.addr = fr.vz;
+        *fr.addr = *(volatile int *)&fr.vec.z;
         return 1;
     }
     return 0;

@@ -106,7 +106,19 @@ int Func00481A20(void *amx, int *params)
        the scheduler kept the id load ahead of the
        count load. Same instruction count, reordered. */
     int *p = params;
-    unsigned int cnt = (unsigned int)g_004FC408;
+    /* B20R24: volatile count read -- R23 named p/cnt/id
+       in orig order but the scheduler still emitted the
+       id load + push esi before the count load (CI +0x5:
+       orig 8b 0d <g_004FC408>, obj 8b 42 04 56). A
+       volatile read of the pool count is an observable
+       access the scheduler cannot sink below the id
+       load/push pair, pinning mov ecx,[count] ahead of
+       mov eax,[edx+4] at identical size. Prior axes
+       (declaration order R23, ternary lookup R21, idx
+       placement R22, provenance, preloads) never made
+       the count load itself volatile; cnt stays a plain
+       local so no stack reload is introduced. */
+    unsigned int cnt = *(volatile unsigned int *)&g_004FC408;
     int id = p[1];
     CElemW62 *e = LookupW62A(id, cnt);
     /* B20R22: idx declaration placement -- plain int idx
@@ -226,7 +238,21 @@ int Func00481AC0(void *amx, int *params)
         }
         return 0;
     }
-    int idx = params[2];
+    /* B20R24: volatile provenance moved from the bounds
+       compare to the idx load, and the bounds compare
+       restored to the nf local. R23's volatile e->m_4
+       re-read regressed obj 161->157 vs orig 162: with
+       nf no longer feeding the compare, its live range
+       shrank into the success arm and the callee-saved
+       claimant disappeared. Restoring idx<nf revives
+       that live range; making the params[2] load itself
+       volatile (untried axis here -- prior volatile use
+       was only the R23 field re-read) pins idx's load
+       ahead of the nf load and denies rematerialisation
+       of params[2] in the row index, the remaining ~1B
+       of register-pressure/scheduling delta. Same value,
+       no writes between, semantics identical. */
+    int idx = *(volatile int *)&params[2];
     /* B20R17: field-count preload into named local nf
        used by both the bounds test and the row index
        (obj 160 vs orig 162; prior axes were log return
@@ -253,7 +279,7 @@ int Func00481AC0(void *amx, int *params)
        operand provenance from the index operand.
        Semantics identical: same field, no writes
        between the two reads. */
-    if (idx >= 0 && idx < *(volatile int *)&e->m_4) {
+    if (idx >= 0 && idx < nf) {
         register int row = e->m_10 + 1;
         char *v = e->m_8[row * nf + idx];
         v = v ? v : g_sz004B6404;

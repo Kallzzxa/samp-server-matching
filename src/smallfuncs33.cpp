@@ -546,7 +546,19 @@ struct CParams0047B650 {
     unsigned char m_c;
 };
 
-int Func0047B650(void *amx, CParams0047B650 *params)
+/* B20R24: body routed through a __forceinline Impl defined
+   BEFORE the wrapper (every frame/volatile/dead-claimant/
+   decl-order dose B19R2-B20R23 left the inlined Write16 temp
+   stack-packed into yr's slot, disp -4 at +0x39/+0x4d/+0x60/
+   +0x69; a wrapper was never tried here, and the one wrapper
+   attempt in this file, D7A0 B20R15, never inlined because
+   Impl was only declared at the call site). With params
+   arriving as an inlined argument, the SEH/temp-packing
+   context changes: the Write16 temp should seat in the dead
+   claimant slot one above yr (orig w slot, bs-4) instead of
+   packing into yr. Body and semantics unchanged. */
+static __forceinline int Impl0047B650(void *amx,
+                                      CParams0047B650 *params)
 {
     // B18R4: ushort* alias over params (member Write16 +
     // (ushort)params[i] casts R3 same size, diff). Orig
@@ -846,6 +858,11 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     return 1;
 }
 
+int Func0047B650(void *amx, CParams0047B650 *params)
+{
+    return Impl0047B650(amx, params);
+}
+
 // ---- 0x0047b730 ----
 struct CBit0047B730 {
     char _pad[0x114];
@@ -951,7 +968,16 @@ struct CParams0047B730 {
     unsigned char m_10;
 };
 
-int Func0047B730(void *amx, CParams0047B730 *params)
+/* B20R24: body routed through a __forceinline Impl defined
+   BEFORE the wrapper, twin of 47b650 B20R24 (every frame/
+   volatile/dead-claimant/decl-order dose left the inlined
+   Write16 temp stack-packed into yr's slot, disp -4 at
+   +0x39/+0x4d/+0x60/+0x69; a wrapper was never tried here).
+   Params as an inlined argument changes the SEH/temp-packing
+   context so the Write16 temp should seat in the dead slot
+   one above yr (orig w slot, bs-4). Body unchanged. */
+static __forceinline int Impl0047B730(void *amx,
+                                      CParams0047B730 *params)
 {
     // B18R3: named id local declared after bs (orig xor
     // eax,eax / mov ax,[esi+4] only at the Send; B18R2
@@ -1194,6 +1220,11 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     g0047B730_004FC438->Send0047B730_00493C10(
         g0047B730_004BE8E4, &bs, params->m_4, 3);  // B19R10
     return 1;
+}
+
+int Func0047B730(void *amx, CParams0047B730 *params)
+{
+    return Impl0047B730(amx, params);
 }
 
 // ---- 0x0047c710 ----
@@ -1451,8 +1482,19 @@ struct CParams0047D7A0 {
    assumptions while the register hint still claims esi in
    the prologue and the stack-home load sinks past the pool
    test. */
-int Func0047D7A0(void *amx,
-                 register const CParams0047D7A0 *params)
+/* B20R24: body routed through a __forceinline Impl defined
+   BEFORE the wrapper (B20R15 intended this lever but Impl was
+   only declared at the wrapper call site and defined after,
+   so VC7.1 emitted a call stub and never inlined it -- the
+   wrapper axis itself is still untried; every claimant-order/
+   register/volatile/reference/copy-init/flat-&& dose since
+   left push esi shrink-wrapped past lea ecx,bs at +0x1c..1f).
+   With params arriving as an inlined argument, its esi save
+   may be claimed in the prologue (orig push ebx/push esi/
+   lea ecx,[esp+c]) while the stack-home load still sinks
+   past the pool test. Body and semantics unchanged. */
+static __forceinline int Impl0047D7A0(
+    void *amx, register const CParams0047D7A0 *params)
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -1676,6 +1718,12 @@ int Func0047D7A0(void *amx,
         }
     }
     return 1;
+}
+
+int Func0047D7A0(void *amx,
+                 const CParams0047D7A0 *params)
+{
+    return Impl0047D7A0(amx, params);
 }
 
 // ---- 0x0047f5d0 ----
@@ -3145,7 +3193,15 @@ void CUnk0048A230::Wrap(int a1, int model)
            dose inert). Reference binding is the untried claimant
            form for this: binds at the push-edi point, may claim
            edi and leave esi for slot. Uses adjusted to self. */
-        CUnk0048A230 &self = *this;
+        /* B20R24: register on the self REFERENCE (plain reference
+           self B20R22/B20R23 and register pointer self B19R8 both
+           inert: this=esi/slot=edi vs orig this=edi/slot=esi at
+           +0x28/+0x2a/+0x4a/+0x4c; the register+reference
+           combination was never tried). The register hint on a
+           reference binding raises self's allocation priority at
+           the push-edi point, which may claim edi for self and
+           leave esi for the slot reference as in orig. */
+        register CUnk0048A230 &self = *this;
         register int idx = (unsigned char)(m + 0x18);
         /* B20R23: slot as reference bound from self
            reference (slot pointer/register/const forms

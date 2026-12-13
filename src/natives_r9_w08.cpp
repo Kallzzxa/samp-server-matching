@@ -246,11 +246,23 @@ int Func004714C0(void *amx, int *params)
                params slot, dy/dx via fsubr, squares,
                fcompp, leftover fstp pops) as in orig.
                Same values, one read each. */
+            /* B20R24: plain float argument reads, volatile
+               kept only on the dz member read inside the
+               method (obj 172 vs orig 144). Volatile args
+               B20R14 predated volatile member reads; since
+               B20R18-23 the two volatile layers stack, each
+               volatile arg forcing an fld/fstp temp plus
+               reload orig lacks (orig flds range/x/y/z once,
+               x87-resident). Plain args were only tried with
+               plain member reads (folded ~92) or ctof shapes;
+               plain args + volatile-dz-member anchor +
+               merged tree is untried and should shrink ~28
+               toward 144. Same values, one read each. */
             if (player->Method004714C0(
-                    *(volatile float *)&params[2],
-                    *(volatile float *)&params[3],
-                    *(volatile float *)&params[4],
-                    *(volatile float *)&params[5])) {
+                    *(float *)&params[2],
+                    *(float *)&params[3],
+                    *(float *)&params[4],
+                    *(float *)&params[5])) {
                 return 1;
             }
         }
@@ -404,7 +416,16 @@ int Func00471550(void *amx, int *params)
                axes made all three volatile or none
                (volatile args 99, plain xyz 115, ctof 88);
                volatile x/y + plain z is untried. */
-            float z = *(float *)&params[4];
+            /* B20R24: z volatile, y stays plain (obj 117 vs
+               orig 121). Making y plain B20R23 overshot
+               122->117; volatile z was only tried with
+               volatile x AND y (B20R17/R18, +7 overshoot).
+               Volatile x+z with plain y is untried: z gets
+               the fld/fstp home plus reload push orig shows
+               (z pushed, stored to dead params slot) without
+               y's volatile reload, aiming +4 to 121.
+               Same value, one read. */
+            volatile float z = *(float *)&params[4];
             fDistance = player->Method004840F0(x, y, z);
         }
     }
@@ -505,14 +526,27 @@ int Func004716C0(void *amx, int *params)
        with those in place, params should claim eax
        and net edx (reused for vpool) as in orig.
        Same values/order of tests. */
+    /* B20R24: template-shaped entry -- both ushort ids
+       born BEFORE the net/pool loads, as in the proven
+       natives_tmpl.cpp Is()/At() flips and the matched
+       IsPlayerStreamedIn twin above (entry obj a1 mov
+       eax,[g] vs orig 8b 15 mov edx,[g]; 8b 44 24 08 mov
+       eax,[esp+8] params). Params/ids claim eax first so
+       net must take edx (reused for vpool), ppool ecx.
+       Prior: both ids first only in the old flat chain
+       without register pools/getters/named slot temp;
+       split birth B20R21 and volatile read B20R22 moved
+       one id; ids-inside-guard B20R15/R23 leaves eax free
+       for net. Both-ids-first + current guard/getter/
+       slot shape untried. Same values/test order. */
+    unsigned short vehicleid =
+        (unsigned short)params[1];
+    unsigned short playerid =
+        (unsigned short)params[2];
     CNetW8 *net = g_004FC438;
     register CPlayerPoolW8 *ppool = net->m_8;
     register CVehiclePoolW8 *vpool = net->m_c;
     if (ppool && vpool) {
-        unsigned short vehicleid =
-            (unsigned short)params[1];
-        unsigned short playerid =
-            (unsigned short)params[2];
         /* B20R16: slot tests via inline GetSlotState
            getters (obj 111 vs orig 112; nested-guard/
            pool-local/flat-chain axes recorded, getter
@@ -592,14 +626,28 @@ int Func00471730(void *amx, int *params)
        one flat chain, pool locals before ids) never
        nested the id births inside a pool-only guard.
        Same short-circuit order. */
+    /* B20R24: template-shaped entry -- both ushort ids
+       born BEFORE the net/pool loads (proven
+       natives_tmpl.cpp Is()/At() shape; matched
+       IsPlayerStreamedIn twin above), and call args take
+       the id locals again (obj 117 vs orig 112, entry
+       a1 mov eax,[g] vs orig 8b 15 mov edx,[g] + params
+       in eax). Params/ids claim eax so net takes edx
+       (reused for apool); params then dies, so the
+       B20R22/R23 params re-reads -- which overshot
+       111->117 by keeping params live across both calls
+       -- are dropped for the locals, shrinking toward
+       112. Ids-first was only tried in the old flat
+       chain; with register pools/getters/named slot it
+       is untried. Same values/test order. */
+    unsigned short actorid =
+        (unsigned short)params[1];
+    unsigned short playerid =
+        (unsigned short)params[2];
     CNetW8 *net = g_004FC438;
     register CPlayerPoolW8 *ppool = net->m_8;
     register CActorPoolW8 *apool = net->m_28;
     if (ppool && apool) {
-        unsigned short actorid =
-            (unsigned short)params[1];
-        unsigned short playerid =
-            (unsigned short)params[2];
         /* B20R16: player test split out of the flat
            chain into its own nested if, exactly the
            IsVehicleStreamedIn twin shape above (obj
@@ -677,7 +725,7 @@ int Func00471730(void *amx, int *params)
                named/register slot temp, pool locals;
                argument source untried. */
             CPlayerW8 *player =
-                ppool->Method00463D80(params[2]);
+                ppool->Method00463D80(playerid);
             /* B20R23: Method00465BD0 argument re-read
                from params[1] instead of the actorid
                local (obj 111 vs orig 112). B20R22
@@ -695,7 +743,7 @@ int Func00471730(void *amx, int *params)
                slot temp, pool locals, GetPlayer arg
                source; method arg source untried. */
             if (player &&
-                player->Method00465BD0(params[1])) {
+                player->Method00465BD0(actorid)) {
                 return 1;
             }
         }

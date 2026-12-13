@@ -239,7 +239,22 @@ int Func00476F10(void *amx, int *params)
            params in edx as orig, and p serves id,
            GetPlayer, a-d and td so no params reload
            re-rotates. Same loads/semantics. */
-        register int *p = params;
+        /* B20R24: p plain, register hint dropped
+           (obj 177 vs orig 176, +0x1 orig 0d mov
+           ecx,[g] vs obj 15 mov edx,[g]). p was
+           born register in B20R20 and kept that
+           hint through the named-net B20R21 and
+           volatile-g-read B20R22 doses, so both
+           claimants carry equal register priority
+           and params still wins ecx. Plain p was
+           only ever the raw params parameter
+           before any net claimant existed; with
+           register volatile net now the sole
+           register claimant, net should seat ecx
+           first and plain p fall to edx as orig,
+           dropping the extra reg-move byte. Same
+           loads/semantics. */
+        int *p = params;
         unsigned short id = (unsigned short)p[1];
         if (net->m_8->GetSlotState(id)) {
             {

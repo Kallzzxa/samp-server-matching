@@ -957,7 +957,7 @@ void Func00498340(CRpc44A *arg)
        first (coalescing with u.net), leaving pid to
        sender's dead esi (mov esi,eax) and removing the
        4 swapped-reg diff bytes at +0x19a..+0x1a4. */
-    CFilter44A *filter;
+    register CFilter44A *filter; /* B20R24: register hint on filter itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig game=edi/pid=esi; hints were tried on game/pid/pool and filter was only predeclared plain B20R18, never hinted). Orig game/filter share edi, so hinting the filter claimant may seat it in pool's dead edi and leave pid in sender's dead esi; semantics unchanged. */
     /* B20R23: pid as unsigned int (exact size, diffs only
        game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
        pid=edi vs orig game=edi/pid=esi; decl/birth order,
@@ -1630,7 +1630,17 @@ void Func00499090(CRpc44A *arg)
            callee-saved seat across the 66120 call and may
            push id into sender's dead ebx, leaving ebp for
            tick/i; short-circuit order/semantics unchanged. */
-        __forceinline int Bad(CPlayerPool44A *&pool, int id)
+        /* B20R24: guard helper returns bool instead of int
+           (exact size, diffs only id/tick-i reg bytes
+           +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs
+           orig id=ebx/tick-i=ebp; guard helper axes tried
+           were param by-value/by-ref/order/member-this,
+           return type was always int). Bool return gives
+           the inlined guard a distinct result type class /
+           test materialisation across the 66120 call, which
+           may reseat id in sender's dead ebx and leave ebp
+           for tick/i; short-circuit order/semantics same. */
+        __forceinline bool Bad(CPlayerPool44A *&pool, int id)
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -2712,10 +2722,18 @@ void CUnk0049DFC044C::Wrap(int playerid)
             int x;
             unsigned short w;
         };
-        // B20R6: no frame b member (obj frame +4, x/bs
-        // slots +4 vs orig; body writes via helper temps,
-        // so dead frame x/b plus temp slots = one extra
-        // word -- byte temp should take the b slot).
+        /* B20R24: restore int b member between x union and
+           bs (exact size, diffs only slot offsets +0x124/
+           +0x241 orig 0x14 obj 0x10 and +0x12d/+0x24a orig
+           0x18 obj 0x14: two helper-temp sites sit one word
+           low in obj). B20R6 removed b on the older write
+           baseline when frame was +4; on the current twin-
+           helper baseline the temp slots are -4 vs orig
+           x esp+8/b esp+0xc/bs esp+0x10 layout, so the b
+           word may push temps/bs to orig slots while a
+           helper temp coalesces into b, keeping size;
+           semantics unchanged (b never read). */
+        int b;
         CBit44C bs;
         // Batch 18 R7: member WriteShort (orig xor reg/
         // mov reg16/dword store at x for all three
@@ -5750,7 +5768,17 @@ finish:
                 pd--;
                 if (*pd)
                     break;
-                ndigits--;
+                /* B20R24: compound -= 1 on unsigned ndigits
+                   in trim loop (obj 1027 vs orig 1028, -1;
+                   compound += on byte digits[23] B20R18, on
+                   int exp10 slot B20R21, prefix ++exp10
+                   B20R22, load-add-store B20R20, |= sign
+                   B20R23 all inert, but unsigned ndigits
+                   decrement was never respelled). sub dword
+                   [slot],1 encodes one byte longer than dec
+                   dword [slot] if not normalised, exactly the
+                   missing byte; semantics identical. */
+                ndigits -= 1;
                 /* B20R22: prefix ++exp10 in the trim loop
                    (obj 1027 vs orig 1028, -1; compound +=
                    on digits[23] B20R18 and on the rounding

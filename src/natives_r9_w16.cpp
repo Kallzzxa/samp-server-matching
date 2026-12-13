@@ -320,15 +320,31 @@ int Func00472AD0(void *amx, int *params)
         int m_used[1000];
         int Is(unsigned short i)
         {
-            if (i >= 1000) {
-                return 0;
-            }
             return m_used[i];
         }
     };
-    CPlayerPoolW16 *pool = g_004FC438->m_8;
-    if (((CPoolIsW16 *)pool)->Is(id)) {
-        pool->m_1394[id] = score;
+    /* B20R24: bound split out of Is() into a flat &&
+       first operand, pool load sequenced in the second
+       operand (R23 template Is() fixed the coloring --
+       prefix now matches to +0xf: params ecx, id ax,
+       cmp ax,1000, score edx speculated -- but the
+       pre-loaded pool local / this-arg materialised
+       mov ecx,[g_004FC438] at +0xf where orig has
+       73 26 jae fail, pool load only at +0x11).
+       Short-circuit && cannot evaluate the g->m_8
+       deref before the jae, so orig order cmp / score
+       load / jae / mov ecx,[g] / mov ecx,[ecx+8]
+       should emit; Is() drops its now-redundant bound
+       re-check (single cmp as orig), id/score locals
+       and used[] int return keep the R23 coloring,
+       store reloads g->m_8 CSE'd in ecx. Prior flat
+       && (R13) had direct slot test + params live
+       into the store; pool-inside-guard (R18) had no
+       Is() this-claimant. Same semantics: Is() only
+       reached with id < 1000. */
+    if (id < 1000 &&
+        ((CPoolIsW16 *)g_004FC438->m_8)->Is(id)) {
+        g_004FC438->m_8->m_1394[id] = score;
         return 1;
     }
     return 0;

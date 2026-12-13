@@ -328,7 +328,19 @@ int Func0047B180(void *amx, int *params)
            +3.  Distinct from R22 (register hint/live range,
            int type kept) and R17-R19 vehicleid type/cast axes:
            this is the seat local's width, never varied. */
-        register unsigned short seatid =
+        /* B20R24: seatid plain unsigned short, register
+           hint dropped (obj 490 vs orig 486, +4; R22
+           register int seatid overshot -1 to +~3 and
+           R23 retyping that register local to ushort
+           kept the callee-saved home, still +3/+4 --
+           width was varied, the hint itself never
+           removed since R22 added it). A plain ushort
+           local can live in its stack slot across the
+           Write/getter calls and reload as word/byte
+           at the two uses, dropping the push/pop +
+           register-move the hint forces, aiming at
+           exactly the +4. Same truncation, same uses. */
+        unsigned short seatid =
             (unsigned short)params[3];
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);

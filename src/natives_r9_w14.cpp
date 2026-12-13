@@ -235,41 +235,32 @@ int Func004724A0(void *amx, int *params)
        the fetch bound check, so cmp ax,0x3e8/jae/
        movzx should stay while the reload bytes drop
        (-3 to 70) and id remains the EAX claimant. */
+    /* B20R24: split-source id2 reload restored (R23
+       single int id let VC7.1 prove the bound from
+       GetSlotState and delete cmp ax,0x3e8/jae/movzx
+       plus the reload: obj 58 vs orig 70, -12; the
+       R22 split form was size-exact) paired with a
+       reference-alias player, never tried here --
+       every prior seat axis used a pointer local
+       (named/register/const/condition/pool-reuse/
+       union) or an extractor arg and coalesced with
+       the EAX index. A reference home is coloured
+       as an alias of the At-style load itself and
+       may claim the dying pool's ECX seat at zero
+       byte cost; &player test and m_0 read keep
+       semantics and instruction count. */
     int id = params[1];
     if (!pool->GetSlotState((unsigned short)id)) {
         return -1;
     }
-    /* B20R17: split-source id -- named id feeds only
-       the slot test, GetPlayer re-reads params[1]
-       inline. R16 named id for both uses shrank obj
-       to 60 vs orig 70 (bound re-cmp ax,0x3e8/jae and
-       movzx proven away by the slot test on the same
-       local); pure inline casts (pre-R16) kept the
-       re-check but seated player in EAX. The fresh
-       reload is unrelated to id, so GetPlayer's bound
-       re-check must be emitted again (+~10) while id
-       remains a live claimant through the slot test
-       for the ECX player seat. */
-    /* B20R21: direct array fetch, no GetPlayer call --
-       every prior mode form fetched via GetPlayer()
-       (named/register/const/condition player temps,
-       thiscall/fastcall extractors, union alias, early
-       returns, named/split id, no pool local) and the
-       inlined return-value temp kept coalescing with
-       the EAX index (obj 84/c0/00 vs orig 8c/c9/01).
-       Reading m_25d84[id2] directly removes the
-       return-value home; the int id2 reload preserves
-       orig mov eax,[params+4] / cmp ax,0x3e8 / jae /
-       movzx eax,ax bound re-check, and the plain array
-       load can colour into the dying pool's ECX seat
-       (mov ecx,[ecx+eax*4+0x25d84]). */
-    if ((unsigned short)id >= 1000) {
+    int id2 = params[1];
+    if ((unsigned short)id2 >= 1000) {
         return -1;
     }
-    CPlayerW14 *player =
-        pool->m_25d84[(unsigned short)id];
-    if (player) {
-        return player->m_0;
+    CPlayerW14 &player =
+        *pool->m_25d84[(unsigned short)id2];
+    if (&player) {
+        return player.m_0;
     }
     return -1;
 }
@@ -291,97 +282,58 @@ GetAspectFastW14(CPlayerW14 *player)
     return (float)player->m_1e * g_004BE488 + g_004BE484;
 }
 
+/* B20R24: template-shaped pool access (the shape
+   that flipped GetPlayerTargetPlayer/Actor in
+   natives_tmpl.cpp), never tried on aspect: pack(1)
+   pool view with Is()/At() inline helpers, player
+   decl-init inside the guard. R23 single int id
+   let VC7.1 prove the bound and delete the At
+   re-check plus reload (obj 88 vs orig 100, -12);
+   split-source At((unsigned short)params[1])
+   restores cmp ax,0x3e8/jae/movzx and the reload
+   as in the size-exact pre-R22 form, while Is()/At()
+   supply the fresh ECX-seat colouring lever in
+   place of GetSlotState/GetPlayer/direct fetch.
+   Is() replicates GetSlotState's register slot
+   temp exactly; merged f return and fastcall
+   extractor kept. */
+#pragma pack(push, 1)
+struct CPlayerPoolTmplW14Aspect {
+    char _pad[0x24de4];
+    void *m_slots[1000];
+    CPlayerW14 *m_players[1000];
+    int Is(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_slots[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    CPlayerW14 *At(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_players[id];
+    }
+};
+#pragma pack(pop)
+
 int Func004724F0(void *amx, int *params)
 {
-    /* B20R16: early-return guard inversion -- every
-       prior aspect axis kept the nested-positive
-       shape with f pre-zeroed and a merged return
-       (condition-declared player, thiscall accessor,
-       register+const player, R15 fastcall extractor;
-       all obj 84/c0/48 vs orig 8c/c9/49, player
-       coalescing with the dying EAX index temp).
-       Flat early returns (fail = 0 bits, as f=0.0f
-       gave) put the GetPlayer load in the
-       fall-through block with pool dead and the
-       fail epilogues cross-jumped; that different
-       block/liveness shape may color the player
-       into pool's ECX seat.  The R15 fastcall
-       extractor is kept so only the guard shape
-       changes; early-return was tried on the mode
-       twin, never on this float-return function. */
-    /* B20R17: named unsigned short id + nested-positive
-       merged return (obj 97 vs orig 100 after R16 early
-       returns; R15 fastcall extractor kept).  Every prior
-       aspect form cast params[1] inline at each use, so
-       the index temp died into EAX and the player coalesced
-       with it; a named id is a distinct live claimant
-       spanning the slot test, bound re-check and player
-       load index (the mode twin's R16 lever, never tried
-       on this float function), pushing the player toward
-       pool's ECX seat.  Restoring the pre-zeroed f and
-       merged return also restores the 3 bytes the R16
-       cross-jumped early returns shaved off. */
     float f = 0.0f;
-    CPlayerPoolW14 *pool = g_004FC438->m_8;
-    /* B20R23: single int id feeding both the slot
-       test and the direct fetch, id2 reload dropped
-       (mode twin's R23 lever, never tried here).
-       Obj is orig+3 with the je displacement +3,
-       exactly one extra 3-byte params[1] reload
-       between the pool je and the fail tail; every
-       prior aspect form either cast inline at each
-       use or split-source re-read params[1] into
-       id2 (R22). An int id cast to unsigned short
-       at each use puts a truncation between the
-       slot test's bound proof and the fetch bound
-       check, so cmp ax,0x3e8/jae/movzx should stay
-       while the reload drops (-3 to 100). Nested-
-       positive merged f return, direct fetch and
-       fastcall extractor kept. */
+    CPlayerPoolTmplW14Aspect *pool =
+        (CPlayerPoolTmplW14Aspect *)g_004FC438->m_8;
     int id;
-    /* B20R20: assignment-in-&& -- player assignment
-       and test folded into the outer && chain (w12
-       twin: this form seated player in ECX, nested
-       decl-init seated EAX). Prior aspect forms all
-       decl-init'd player inside the block (84/c0/48
-       vs orig 8c/c9/49). Split-source id, merged f
-       return and fastcall extractor kept. */
-    /* B20R21: pool-variable reuse -- the player value
-       is assigned back into the pool variable itself
-       (cast), merging its live range with pool's ECX
-       this-seat home.  Every prior aspect axis kept a
-       separate player local (condition-declared,
-       thiscall accessor, register+const, fastcall
-       extractor, early returns, named/split id,
-       assignment-in-&& into player) and it always
-       coalesced with the dying EAX index temp (obj
-       84/c0/48 vs orig 8c/c9/49).  Pool reuse was only
-       tried on the zoom twin, never here; split-source
-       id, merged f return and fastcall extractor kept. */
-    /* B20R22: direct array fetch with int id2 reload
-       (the mode twin's R21 lever, never tried on
-       aspect). Every prior aspect form fetched via
-       GetPlayer() -- condition player, thiscall and
-       fastcall extractors, register+const, early
-       returns, named/split id, assignment-in-&& and
-       R21 pool-variable reuse -- and the inlined
-       return-value temp always coalesced with the
-       EAX index (obj 84/c0/48 vs orig 8c/c9/49).
-       Reading pool->m_25d84[(unsigned short)id]
-       directly removes the return-value home; the
-       int id2 reload preserves orig bound re-check
-       (cmp ax,0x3e8/jae/movzx eax,ax) and the plain
-       array load can colour into the dying pool's
-       ECX seat. Nested-positive merged f return,
-       split-source id and fastcall extractor kept;
-       instruction count unchanged. */
-    if (pool && (id = params[1], pool->GetSlotState((unsigned short)id))) {
-        if ((unsigned short)id < 1000) {
-            CPlayerW14 *player =
-                pool->m_25d84[(unsigned short)id];
-            if (player) {
-                f = GetAspectFastW14(player);
-            }
+    if (pool && (id = params[1], pool->Is((unsigned short)id))) {
+        CPlayerW14 *player =
+            pool->At((unsigned short)params[1]);
+        if (player) {
+            f = GetAspectFastW14(player);
         }
     }
     return *(int *)&f;
@@ -535,17 +487,28 @@ int Func00472560(void *amx, int *params)
            seat for the At() load at zero byte cost;
            template pool, split-source id, merged f
            return and fastcall extractor unchanged. */
-        register CPlayerW14 * const player =
-            pool->At((unsigned short)params[1]);
-        /* B20R20: ternary f assignment instead of
-           if(player) -- prior zoom axes (decl order,
-           flat &&, pool reuse, null-init, fastcall,
-           named/split id) all kept the if-form and
-           player coalesced with EAX index (84/c0/48
-           vs orig 8c/c9/49); value-context test may
-           recolor player into dying pool's ECX. */
-        if (player) {
-            f = GetZoomFastW14(player);
+        /* B20R24: union-aliased player -- size is
+           already exact and only the seat differs
+           (obj 84/c0/48 vs orig 8c/c9/49). Prior zoom
+           axes used a plain/register-const/null-init
+           pointer local, pool reuse, flat &&, ternary,
+           fastcall extractor and template Is()/At(),
+           all coalescing with the EAX index temp; a
+           union alias was only tried on the mode twin
+           pre-template. Testing the int member while
+           reading through the pointer member gives
+           the load a second, differently-typed live
+           range that may colour into the dying pool's
+           ECX seat at zero byte cost. Template pool,
+           split-source id, merged f return and
+           fastcall extractor unchanged. */
+        union {
+            CPlayerW14 *p;
+            int i;
+        } player;
+        player.p = pool->At((unsigned short)params[1]);
+        if (player.i) {
+            f = GetZoomFastW14(player.p);
         }
     }
     return *(int *)&f;

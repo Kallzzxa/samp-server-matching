@@ -802,6 +802,30 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * declaration is removed; #define p enc below
      * is unchanged. */
     register CLzmaEnc *enc = p;
+    /* B20R24: single register backRes claimant for
+       the whole function via macro rename, mirroring
+       the enc unification (R20/R21) and the #define
+       p enc shape (B20R11F) (obj 4561 vs orig 4548,
+       +13). Prior backRes axes only touched the
+       early exit: register back0 copy (R19, bloated
+       to 4625 as a second claimant beside the
+       parameter), hint dropped (R20), copy deleted
+       so the parameter is mentioned directly (R23,
+       still 4561) -- but the parameter itself is
+       then reloaded from its arg slot at all seven
+       mentions (early exit, four *backRes stores,
+       Backward tail call), while orig homes backRes
+       in EDI before the early-exit branch (0x48c78e)
+       and never reloads it. Binding one register
+       local born beside enc (EBP) and renaming every
+       later mention to it gives backRes that single
+       EDI claimant, dropping the arg-slot reload
+       traffic (~7 sites) toward the +13. Distinct
+       from volatile/hoist/bind-placement axes and
+       from R19's early-exit-only second claimant:
+       no parameter mention remains after the bind. */
+    register unsigned int *back = backRes;
+#define backRes back
     /* B20R23: back0 copy local removed, early-exit store
        mentions the backRes parameter directly (obj 4561
        vs orig 4548, +13).  R19/R20 only dropped back0's

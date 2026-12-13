@@ -38,13 +38,20 @@ struct CPlayerPoolW7 {
        shrink-wrap push/pop past the jae (orig single
        pop before je to the merged fail), as in the
        flipped template twins. */
-    __forceinline int IsW7(unsigned short id)
-    {
-        if (id >= 1000) {
-            return 0;
-        }
-        return ((int *)m_24de4)[id];
-    }
+    /* B20R24: plain inline IsW7, byte-for-byte the
+       natives_tmpl.cpp Is() shape (R22/R23 claimed
+       template-exact but kept __forceinline, and the
+       pool load still emits before the jae: obj 76 vs
+       orig 75, +0xc 8b vs 73).  The flipped
+       GetPlayerTargetPlayer/Actor twins use a plain
+       in-class inline accessor with a hex bound; the
+       __forceinline instance boundary is the one
+       remaining difference and can pin this-> (pp)
+       evaluation ahead of the bound test.  Dropping
+       it lets VC sink the pp load past the jae and
+       shrink-wrap push/pop esi around the slot
+       load+test as in orig.  Same semantics. */
+    int IsW7(unsigned short id) { if (id >= 0x3e8) return 0; return ((int *)m_24de4)[id]; }
     // B20R10F: sole caller is Func00471410 below.
     // Forceinline string getter (register slot temp,
     // bound re-check eliminated by the caller's

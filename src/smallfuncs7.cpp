@@ -1213,6 +1213,14 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // through every nid/node dose; a register self copy
     // claims edi first, leaving esi for the ++m_c/node
     // value as orig). Mangling unchanged.
+    /* B20R24: cnt declared (uninitialised) before node/self
+       (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47
+       mov eax,[edi+0xc]; cnt char* split load/inc R21/R23 was
+       declared after node/self, so node claimed ESI first and
+       cnt fell to EAX).  First-declared register claimant
+       should take ESI for the increment, node reusing it
+       after operator new, push interleaving before store. */
+    register char *cnt;
     register CNode00482F40 *node; /* B20R11fix: node declared before self */
     register CUnk00482F40 *self = this;
     // B20R3: increment as a bare statement, node
@@ -1335,7 +1343,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        should coalesce into node's ESI home, with the
        comma-folded m_c store letting push 0x11b
        interleave between inc esi and the store). */
-    register char *cnt = (char *)self->m_c;
+    cnt = (char *)self->m_c; /* B20R24: see decl above */
     ++cnt;
     node = (CNode00482F40 *)operator new(
         (self->m_c = (CByte00482F40 *)cnt, 0x11b));
@@ -2060,8 +2068,23 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
                here each branch is a full exit edge,
                which should unmerge both tails for the
                missing bytes while w still pushes DX). */
+            /* B20R24: named register obj receiver in each
+               duplicated tail (obj 91 vs orig 98, -7; named
+               obj was only tried as a single ternary local
+               B20R14 pre direct-pool/duplicated-return, and
+               dropped in B20R20).  Orig tails xor eax/mov
+               ecx,eax and load/mov ecx,eax, each push edx/
+               call/mov eax,1: materialising the receiver
+               as a named EAX-born local per branch should
+               unmerge both tails and restore the mov
+               ecx,eax setups (+bytes) while w pushes DX. */
             if (b4 & 0x80) {
-                ((CObj00475D30 *)0)->Helper(w);
+                register CObj00475D30 *obj = (CObj00475D30 *)0;
+                obj->Helper(w);
+                return 1;
+            } else {
+                register CObj00475D30 *obj = sub->m_pp[b4];
+                obj->Helper(w);
                 return 1;
             } else {
                 sub->m_pp[b4]->Helper(w);
@@ -2246,7 +2269,16 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // uninitialised w claim before the call should
     // reserve DX for the loop w, forcing a into EDX
     // first and b's DX reload after the pushes).
-    register unsigned short w;
+    /* B20R24: w as register int, not unsigned short
+       (obj 100 vs orig 103, -3; every prior dose kept
+       ushort w and steered decl/register/volatile-field/
+       loop-form claims, w in AX cmp ax,0xffff 3-byte vs
+       orig dx/cmp dx 4-byte behind 7-byte pad).  An int w
+       load movzx edx,word [ecx] + cmp edx,0xffff forces
+       the EDX home from the loop head, restoring pad/cmp
+       width toward +3; wi=w then needs no second movzx.
+       Values are ushort loads, semantics identical. */
+    register int w;
     register CObj00453A50 *obj;
     obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
@@ -3673,7 +3705,15 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                 base[i] = base[i - 1];
             } while (--i > pos);
         }
-        self->m_pp[pos] = arg.m_0;
+        /* B20R24: insert tail store through base, not
+           self->m_pp (obj 110 vs orig 109, +1, extra pushes
+           before arg load; R14 moved only the shift source
+           to base[i-1], tail still reloads ecx=self/lea
+           m_pp).  Insert path implies i>pos>=0 so base was
+           assigned in the i>0 guard; base[pos] drops the
+           self reload/lea, trimming the excess byte and
+           freeing ECX pressure in the prologue claim set. */
+        base[pos] = arg.m_0;
         self->m_0++;
     }
 }

@@ -184,9 +184,28 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        mov [esi+0x18],0 (+4 each).  pEarly == pPluginData,
        semantics identical. */
     register PluginData_s *pEarly = pPluginData;
-    pEarly->Load = (Load_t)GetProcAddress(pEarly->hModule, "Load");
-    pEarly->Unload = (Unload_t)GetProcAddress(pEarly->hModule, "Unload");
-    pEarly->Supports = (Supports_t)GetProcAddress(pEarly->hModule, "Supports");
+    /* B20R24: register-qualified GetProcAddress
+       function-pointer local for the trio (obj 348
+       vs orig 360, -12 = imm NULL stores with the
+       ebx xor-zero register gone). Orig caches the
+       GetProcAddress IAT pointer in edi itself and
+       has no ebx; every prior claimant was a data
+       pointer (path/ppData/pFirst/pEarly/pData) or
+       load/supports locals, and the plain pfn local
+       (B19R7) was inert/regressed at the 343 base
+       before those claimants existed and never
+       register-qualified. A register pfn live across
+       the trio claims edi exactly as orig's IAT
+       cache, leaving the ctor zero no callee-saved
+       home (ebx contested by ppData), so it should
+       die in ecx and the three NULL stores go imm
+       mov [esi+0x18],0 (+4 each). Semantics
+       identical: pfn is GetProcAddress itself. */
+    register FARPROC (__stdcall *pfnGetProcAddress)(HMODULE, LPCSTR) =
+        GetProcAddress;
+    pEarly->Load = (Load_t)pfnGetProcAddress(pEarly->hModule, "Load");
+    pEarly->Unload = (Unload_t)pfnGetProcAddress(pEarly->hModule, "Unload");
+    pEarly->Supports = (Supports_t)pfnGetProcAddress(pEarly->hModule, "Supports");
 
     // B20R10F: positive nesting restored (negative
     // guard B20R10 regressed 345 -> 340) plus the

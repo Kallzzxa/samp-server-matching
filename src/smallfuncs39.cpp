@@ -234,7 +234,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // re-xored EDI there, 57 vs 33; earlier zero-var
         // forms used chained/ascending or byte stores).
         zero = 0; /* B20R15: claimant reduction - drop accumulated flags (B20R14) and late self (B20R12) register claimants together, keeping register hostCopy + char* zero combo; orig only host=EBX/this=ESI/zero=EDI callee-saved, extra claimants force EDI reuse and re-xor 33 vs push 57 at +0x1e4 with +2 jump displacements at +0x2f/+0x3c/+0x68; each claimant removed singly before but never both with hostCopy-register+char-zero retained */ // B20R11: char* zero (orig zero=EDI push EDI at +0x1e4, cmp hostCopy vs EDI; void* register zero re-xored EDI there, 57 vs 33)
-        const char *host2 = host; /* B20R23: split host live range -- hostCopy now dies after the socket block and the m_4-block host value is a fresh local defined AFTER zero=0, so zero is the earlier claimant in this block for EDI (CI +0x1e4 orig 57 push edi, obj 33 re-xor, early jumps +2). Prior doses dropped hostCopy's register hint (R20) and split i/pi ranges, but host remained one function-scope local defined before zero in every dose. Same host value/semantics. */
+        const char *&host2 = host; /* B20R24: host2 as reference alias of the host param slot, not a copy local (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Prior doses always kept a real host local live across Method00452200/GetLocalIP in this block (function-scope hostCopy, R23 split host2 copy defined after zero=0); that callee-saved claimant can take EDI and evict zero, forcing the re-xor at the thread pushes. A reference alias has no value of its own to color (cf. a3Copy alias R22, but host was never aliased), so zero should keep EDI from its xor through push edi; cmp/deref/push reload host from its param slot. Same value/semantics. */
         m_7f0 = (int)zero;
         m_7ec = (int)zero;
         m_7e8 = (int)zero;
@@ -1550,15 +1550,8 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        should act as the barrier the volatile m_28
        store alone was not, pinning xor eax,eax
        between the two stores. Same values/order. */
-    struct Store0045D290 {
-        static __forceinline void Run(CPacket0045D290 *p, int bits)
-        {
-            *(volatile int *)&p->m_30 = bits;
-            *(volatile __int64 *)&p->m_28 = 0; /* B20R23: whole volatile __int64 zero store inside the forceinline helper (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior helper/volatile doses always stored m_28 as two volatile int halves, whose first half-store zero is a free node the scheduler floats above m_30; a single 64-bit volatile store is one sequenced access after the volatile m_30 store, so its xor should materialise between the stores. Same values/order. */
-        }
-    }; /* B20R21: store sequence extracted into a __forceinline local-struct helper (CI +0xba orig 89 75 30 33 c0 = mov [packet+0x30],esi / xor eax,eax; obj xor hoisted above the store). Named-zero, comma, assignment-expression and volatile-store barriers (R18/R20 current form) were all inert: in one function body the xor is a free node the scheduler floats above the independent m_30 store. Inside the inlined helper the three stores form one sequenced block whose first store must materialise before the zeroing xor of the second, pinning xor eax,eax between mov [m_30],esi and the m_28 store. Same values/order; volatile dropped inside helper. */
-    /* B20R22: volatile stores INSIDE the forceinline helper (CI +0xba orig 89 75 30 33 c0, obj xor hoisted above m_30 store). R20 volatile m_30/m_28 stores were in the plain body and R21 helper dropped volatile; the combination was never tried. Volatile accesses sequence against each other and the inlined helper is one sequenced block, so the xor for the m_28 zero should materialise between the volatile m_30 store and the volatile m_28 stores instead of floating above both. Same values/order. */
-    Store0045D290::Run(packet, bits);
+    /* B20R24: m_28 zero as direct assignment-expression RHS (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior doses kept the zero in a named local (incl. R17 assignment-expression derivation into that local), a comma sequence (R18), volatile stores (R20/R22/R23) or a forceinline store helper (R21-R23) -- in every form the xor was a free node the scheduler floated above the independent m_30 store. Here the m_28 store value (packet->m_30 = bits) - bits data-depends on the m_30 store itself, so its xor eax,eax cannot schedule above mov [packet+0x30],esi; no zero local/helper/volatile remains. Same values/order; m_1c literal 0 reuses EAX. */
+    packet->m_28 = (packet->m_30 = bits) - bits;
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
@@ -3245,7 +3238,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        xor EBX, movzx EAX,BX, cmp [EBP+EAX*4]). Loop
        form/type/casts unchanged. */
     struct Scan00463E20 {
-        static __forceinline int Run(register unsigned short i, register int *slots) /* B20R21: i as FIRST register parameter, self second (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats self=EBX/i=EBP, orig i=EBX/self=EBP). R20 helper had self as sole parameter and i as its local, so self remained first claimant and still took EBX; decl/init-order swaps in the plain body (R16/R17) were likewise inert. Making i a parameter defined before self at the call Run(0,this) reverses claimant order inside the inlined helper, so i should take EBX (xor ebx, movzx eax,bx) and self EBP (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/casts unchanged. */
+        static __forceinline int Run(register int *slots, register unsigned short i) /* B20R21: i as FIRST register parameter, self second (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats self=EBX/i=EBP, orig i=EBX/self=EBP). R20 helper had self as sole parameter and i as its local, so self remained first claimant and still took EBX; decl/init-order swaps in the plain body (R16/R17) were likewise inert. Making i a parameter defined before self at the call Run(0,this) reverses claimant order inside the inlined helper, so i should take EBX (xor ebx, movzx eax,bx) and self EBP (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/casts unchanged. */
         {
             do {
                 if (!slots[i])
@@ -3256,7 +3249,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
         }
     };
     /* B20R22: ushort scan index as the helper parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self=EBX/i=EBP, orig i=EBX/self=EBP). Ushort i was only tried as a plain-body local (B19R3, spilled); every helper dose kept int i with ushort casts at index/bound. A ushort parameter matches orig inc/cmp BX + movzx index shape natively (template-shaped pool slot type) and changes i claimant class inside the inlined helper, so i should seat EBX and self EBP. Casts dropped, loop form/order unchanged; i max 1024 fits ushort. */
-    register int i = Scan00463E20::Run(0, m_0) /* B20R23: slots int* parameter instead of self class* parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self=EBX/i=EBP, orig i=EBX/self=EBP). Every helper dose passed this as a CUnk* second parameter; a slots pointer was only tried as a plain-body local in the dead R18 block, never as the helper parameter. m_0 decays to the this value, so addressing stays cmp [EBP+EAX*4], but the int* claimant class/order inside the inlined helper differs and should seat i=EBX, slots=EBP. Loop form/type unchanged. */;
+    register int i = Scan00463E20::Run(m_0, 0) /* B20R24: Scan parameter order swapped -- slots first, i LAST (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self/slots=EBX, i=EBP; orig i=EBX, self=EBP). R21 put i first/self second and self still took EBX, consistent with VC7.1 defining parameters right-to-left in the inlined helper, so the last parameter is the first claimant. Every helper dose (R20-R23) had i first or as a local with self/slots last; putting i last should make i the first defined claimant for EBX (xor ebx/movzx eax,bx) and slots second for EBP (mov ebp,ecx/cmp [ebp+eax*4]). Loop form/type/casts unchanged. */ /* B20R23: slots int* parameter instead of self class* parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self=EBX/i=EBP, orig i=EBX/self=EBP). Every helper dose passed this as a CUnk* second parameter; a slots pointer was only tried as a plain-body local in the dead R18 block, never as the helper parameter. m_0 decays to the this value, so addressing stays cmp [EBP+EAX*4], but the int* claimant class/order inside the inlined helper differs and should seat i=EBX, slots=EBP. Loop form/type unchanged. */;
     if (0) {
     /* B20R18: self block-scoped to the scan loop only
        (self was function-scope in every prior dose;
@@ -4353,7 +4346,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
        byte if VC7.1 keeps the add encoding for the
        negative-immediate form instead of folding it
        to dec/sub. Semantics identical. */
-    m_30d4c = m_30d4c - 1; /* B20R23: explicit load-sub-store assignment form (obj 477 vs orig 478, -1). Compound -= 1 (R18) and += -1 (R20) both canonicalised to dec mem (ff 8f disp32, 6 bytes); the plain assignment AST is a distinct form that may keep sub mem,1 (83 af disp32 01, 7 bytes), exactly the missing byte. Semantics identical. */
+    m_30d4c = m_30d4c + -1; /* B20R24: explicit add-negative assignment form (obj 477 vs orig 478, -1). Compound -= 1 (R18), compound += -1 (R20) and plain = x - 1 (R23) all canonicalised to dec mem (ff 8f disp32, 6 bytes); the plain assignment with a negative addend is a distinct AST that may keep add mem,-1 (83 87 disp32 ff, 7 bytes), exactly the missing byte. Semantics identical. */
     Method00466080();
     Method00465C50();
     return 1;

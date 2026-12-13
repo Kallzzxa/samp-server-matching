@@ -1685,28 +1685,29 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                + unmerged jump) without the volatile read
                that cost +68 in R17/R20. Semantics: nothing
                between the reads writes amx->error. */
+            /* B20R24: upstream SLEEP-first else-if branch
+               order on the full operand bind (B20R23
+               rebind landed obj 5244 vs orig 5176, +68,
+               breaking cross-jumping; B20R21 full bind
+               with 0-first compares over-merged at 5168,
+               -8; plain triple read 5172).  Every prior
+               form tested operand==0 first; stock
+               src/amx/amx.c SYSREQ_D tests AMX_ERR_SLEEP
+               first with the error tail in an else-if,
+               a branch order/layout axis never tried in
+               this block.  Dropping the rebind restores
+               the operand-identical shared tail, while
+               SLEEP-first else-if layout should supply
+               the missing ~8 bytes of jump threading
+               over the full-bind form.  Semantics
+               identical (0 falls through to break). */
             operand = amx->error;
-            if (operand == 0)
-                break;
             if (operand == AMX_ERR_SLEEP) {
                 SAVE_SLEEP();
                 return operand;
+            } else if (operand != 0) {
+                RETURN_ERROR(operand);
             }
-            /* B20R23: rebind operand from amx->error before
-               an operand-identical RETURN_ERROR tail (B20R22
-               partial unbind RETURN_ERROR(amx->error) landed
-               obj 5244 vs orig 5176, +68: the direct field
-               read in the tail broke cross-jumping into the
-               shared SYSREQ_C/HALT suffix; B20R21 full bind
-               over-merged at 5168, -8). Re-reading the field
-               into the same operand slot keeps the tail
-               textually identical for the merge while the
-               extra load+store before it supplies ~+8 over
-               the full-bind form, without the volatile read
-               that cost +68 in R17/R20. Nothing between the
-               reads writes amx->error, semantics identical. */
-            operand = amx->error;
-            RETURN_ERROR(operand);
             break;
         case OP_SYMBOL:
             cip = (cell *)((unsigned char *)cip + *cip +

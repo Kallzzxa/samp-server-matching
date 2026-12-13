@@ -1037,8 +1037,17 @@ void __stdcall ProcessNetworkPacket(
         CBitB5 out;
         buffer[0] = 0x27;
         out.Write(buffer, 8, 1);
-        unsigned int pingCopy = pingTime;
-        out.Write((char *)&pingCopy, 32, 1);
+        /* B20R24: drop the pingCopy temp, Write reads
+           pingTime directly (obj 2995 vs orig 2989, +6;
+           mutex seating axes B20R17/R20/R21/R23 all left
+           +6, ba decl/statement axes and found-site
+           copy axes are exhausted).  The copy is a
+           disp8 load+store pair (~6B) with no other
+           reader; pingTime already lives in a stack
+           slot for ReadBits, so passing its address to
+           Write is semantically identical and removes
+           exactly the excess.  EH scopes untouched. */
+        out.Write((char *)&pingTime, 32, 1);
         /* B20R17: ping-block mutex local removed,
            Lock/Unlock called directly on
            rakPeer->m_34c (obj 2986 vs orig 2989, -3).

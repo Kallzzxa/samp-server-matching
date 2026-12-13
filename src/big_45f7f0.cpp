@@ -545,7 +545,25 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (hasAcks) {
         if (!ackRanges.Deserialize(&bs))
             return false;
-        for (unsigned int i = 0; i < ackRanges.Size(); i++) {
+        /* B20R24: both loops actually use the B20R23
+           top-scalar i (obj 2582 vs orig 2613, -31).
+           B20R23 declared i after channel intending to
+           restore the shared slot claim lost in the B21
+           scoping cascade (-32), but both for-inits still
+           declare their own scoped i, shadowing the top
+           one -- so that dose was inert by construction
+           and the shared-i shape has never been tested
+           at this declaration position.  Dropping the
+           declarations here and in the plugin loop below
+           makes the top i the live loop index in both
+           (each resets i=0, ranges never overlap),
+           restoring the pre-B21 slot claim / edi home
+           that drove the ~2610-2614 allocation, targeting
+           +31 back toward 2613.  Prior inert axes:
+           channel order (R21), ackedHistogramCounter
+           per-range hoist (R22), shadowed top decl (R23).
+           bs/ackRanges EH scopes untouched. */
+        for (i = 0; i < ackRanges.Size(); i++) {
             if (ackRanges.At(i)->m_0 > ackRanges.At(i)->m_2)
                 return false;
             m_3d8 += ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0;
@@ -698,7 +716,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // the orig slot map / loop-pad reshuffle (+3).
         {
             int pluginTime = (int)(time / 1000);
-            for (unsigned int i = 0;
+            for (i = 0;
                  i < messageHandlerList.Size(); i++) {
                 messageHandlerList.m_0[i]->OnReceive(
                     packet, m_6fc, systemAddress,

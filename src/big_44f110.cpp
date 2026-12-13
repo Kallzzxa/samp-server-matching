@@ -937,6 +937,29 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         struct QueueOverlay {
             char _pad[0x108];
             unsigned int messagesInInternalOutputQueue;
+            /* B20R24: forceinline member getter for the
+               queue load.  Prior axes varied the local
+               (plain/const/volatile/register/signed/long/
+               enum B20R23), forest position, split
+               assignment, union/overlay direct member
+               read B20R22, pointer-temp deref, and free-
+               helper/comma sequencing of a separate load;
+               the [esi+0x108] load always sank to its
+               push (sole cluster +0x380 orig mov
+               edi,[esi+0x108] amid staging stores, obj
+               mov [esp+0x78],ecx first).  Encapsulating
+               the load itself in an inline member
+               function (this-pointer call node, the
+               shape that flipped the template natives)
+               is untried here: the inlined body load is
+               anchored to the call node ahead of the
+               staging forest and may schedule amid the
+               staging stores held in edi as orig.  Same
+               value/multiset, size should stay 2341. */
+            __forceinline unsigned int QueueCountValue() const
+            {
+                return messagesInInternalOutputQueue;
+            }
         };
         /* B20R23: enum-typed queue local.  Every prior
            dose varied the local's qualifier/storage/
@@ -959,7 +982,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         enum QueueCount { QueueCountDummy };
         register QueueCount messagesInQueue;
         messagesInQueue = (QueueCount)((QueueOverlay *)s)->
-            messagesInInternalOutputQueue;
+            QueueCountValue();
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

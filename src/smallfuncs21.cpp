@@ -1572,8 +1572,23 @@ void CUnk00465320::Wrap()
            Same object, same stores/counts. */
         register CUnk00465320 *self = this;
         register int zero = 0;
-        register int i = 2000;
+        /* B20R24: Wrap local birth order -- cursor b
+           declared before counter i (obj 91 vs orig
+           92).  Declaration order proved to be the
+           allocator seating order (0x49e480 R9), and
+           it was dosed for Clear parameters (B19R10)
+           and for the c/a claimants (B20R23), but the
+           Wrap locals self/zero/i/b have kept this
+           order since B20R22 added self atop the
+           91-byte coloring, with ebp never claimed
+           (pushes ebx/esi/edi only).  Birthing b --
+           the esi cursor in orig -- before i lets b
+           claim its callee-saved seat ahead of the
+           counter, seating zero/i/b/j on ebx/ebp/
+           esi/edi with push/pop ebp net +1 after pad
+           shrink = 92.  Same values, same loop. */
         register int *b = self->m_b;
+        register int i = 2000;
         // B21: w cursor dropped, p derived from b
         // in the helper (see Clear00465320 above);
         // B20R2 register w was inert at obj 91.

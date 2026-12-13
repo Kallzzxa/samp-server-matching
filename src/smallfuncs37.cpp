@@ -248,7 +248,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // return. Plain pair was +16 pre-switch/pre-upstream-
     // param-order; in the current shape a register count
     // should seat edi and trim the slot traffic).
-    int state; // B20R5: state/count decl swapped, see above
+    int state = 0; /* B20R24: state zeroed at declaration, separate state=0 statement dropped (obj 334 vs orig 333, +1). B20R21 birth-initialised count only and left state as a later assignment; prior axes were decl order, slot/register homes, switch/loop-tail/test forms, i scoping and the addr temp. Initialising state at its declaration merges its zero store into the decl sequence beside count's, shedding the extra byte. Semantics identical: both zero before any use. */
     // B20R10: count plain slot + r plain eax local below
     // (obj 345 vs orig 333, printvalue reloc +0xf0 vs orig
     // +0xea; orig count is a frame slot stored/reloaded at
@@ -267,7 +267,6 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
        (orig xor edi count zero at entry) and merge the two
        zero stores into the decl sequence, shedding the extra
        byte. Semantics identical. */
-    state = 0;
     // B19R3: p/i scoped to no-params branch (orig esi=cells
     // walk, eax=i; hoisted pair held slots/registers across
     // the format branch, +19)
@@ -943,7 +942,7 @@ static int Func00405F6037B(int *dst, int *src,
             return 0;
         }
         { // B20R10F: branch-scoped cell/mask/nmask/keep
-            int *cell = dst + (offset >> 2); // B18R10: orig cell walk
+            register int *cell = dst + (offset >> 2); /* B20R24: register hint on cell (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior hints covered length and nmask, plus scoping cell/mask/keep/v, mask placement and the B20R23 loop reorder; cell itself was never hinted. Cell is the packed-branch walk pointer live across the loop and the tail test, so hinting it at its branch-local birth should claim a callee-saved seat late in the branch, drop its slot store/reload traffic (-2) and let length seat ebp at entry. */
             shift = rem * 8;
             int keep; /* B20R20: mask temp eliminated (obj 403 vs
                          orig 401, push ebx at entry vs orig push
@@ -1223,8 +1222,9 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
            params/amx seat esi/ebp first, the ebx push
            defers to the branch, and the extra byte
            (duplicate save) drops. */
-        register int done = 0; // assigned after (orig ebx=start
+        register int done; /* B20R24: done uninitialized at declaration and zeroed by assignment after the start load (obj 385 vs orig 386, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination and the flat-&& align loop; done has always been birth-initialised (done=0 decl) ahead of start=params->m_c, letting VC7.1 fold the xor edi into the decl sequence. Orig loads ebx=start first and xors edi=done after it; splitting done's zeroing into a statement after the start load restores that order and the one missing byte. Semantics identical. */
         start = params->m_c; // pushed late, edi=done zeroed
+        done = 0;
         // after start load; done-before-start decl B19R9
         // through B20R4 temps still same-size call-setup
         // diff +0x137. Decl order only; zeroing/load order
@@ -3036,7 +3036,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     register CElem37E **cur; /* B20R23: register hint on cur (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F) and i (B20R22), plus decl-order and self/tick slot-struct forms; cur itself was never hinted. Orig keeps cur in ebp through the strcmp loop while mutex/vec/self/tick take the four frame slots, so hinting cur should claim that callee-saved seat, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
     CMutex37E *mutex; // B19R10: mutex decl before vec
     CElem37E **vec;   // (orig vec slot [esp+10] below
-    unsigned int count; // mutex [esp+14]; obj swapped)
+    register unsigned int count; /* B20R24: register hint on count (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F), i (B20R22) and cur (B20R23), plus decl-order and self/tick slot-struct forms; count was never hinted. Orig frame holds exactly vec/mutex/self/tick in its four slots, so count must live in the remaining callee-saved register (esi) across the strcmp loop; hinting count should claim it, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
     /* B20R16: slot declared before tick (prior decl
        -order axes permuted i/cur/mutex/vec/count and
        B20R14 made timeout volatile; tick-vs-slot

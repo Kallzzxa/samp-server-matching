@@ -442,7 +442,7 @@ static void Func0048C020(unsigned int *prices)
 // prices should seat it in edx, freeing edi for
 // prob/idx (+1 push edi to 64) and ecx for symbol.
 // Mangling/anchor unchanged.
-static unsigned int Func0048C070(unsigned short *volatile probs,
+static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R24: register hint on the probs parameter itself (register shuffled on symbol B19R4/prices B20R10 and every local, probs only ever volatile-plain or via register alias pr; obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx vs orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Claiming the entry register home for probs should seat it in esi as orig's inferred convention, displacing prices to unsaved edx and freeing edi for symIdx/idx (+1 push edi to 64). Register is not mangled, RAG volatile-pointer mangling and anchor unchanged. */,
                                  unsigned int symbol,
                                  unsigned int *prices)
 {
@@ -1113,7 +1113,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
     b = bpart + t; /* B20R10F */
     unsigned int c = prices[p1c >> 4] + t; /* B20R11F plain c/i */
-    unsigned int i;
+    register unsigned int i; /* B20R24: register i alone, c stays plain (c/i both plain since B20R11F, register c/i only in pre-volatile-prologue B18 shapes; obj 263 vs orig 261, orig ebx=i held across all three loops/calls, ebp=c). Claiming ebx for i at its declaration in the current volatile-slot prologue layout should drop the i spill/reload pair behind the +2 toward 261 without reviving the register-c claimant. Same loop semantics. */
     for (i = 0; i < 8; i++) {
         if (i >= num) {
             return;
@@ -1516,7 +1516,7 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
        toward 209.  Load order/addresses identical. */
     register unsigned int next;
     register unsigned int nextBack;
-    char *opt0 = (char *)e + index * 0x30;
+    register char *opt0 = /* B20R24: register opt0 in the split-decl layout (register opt0 B20R17/plain B20R18 both predated the B20R23 next/nextBack split declaration, which overshot 208->210 vs orig 209 with prefix lea vs orig push ebx; plain e/nnOpt/m4 axes inert). With next/nextBack homes already claimed, a register opt0 should sequence the callee-save pushes (ebx,ebp,esi) ahead of the base lea as orig and drop the extra byte toward 209. Same base address/loads. */ (char *)e + index * 0x30;
     next = *(unsigned int *)(opt0 + 0x54c);
     // B20R4: register nextBack (opt0 base dropped
     // B20R3 obj 212 vs orig 209, prefix push ecx
@@ -2906,7 +2906,9 @@ void CUnk0048F600::Method()
                    jumps to the loop tail, expected -2 toward 268;
                    flag load still only on id<1000, Send only on flag,
                    EH scope (CBit34 bs) unchanged. */
-                if (id < 1000) {
+                /* B20R24: flat && id/flag guard, flag local dropped (nested-positive B20R23 obj 270 vs orig 268; flag was plain/register/int/uchar claimant in every shape, never inlined into a short-circuit && with the id test). One combined test removes the flag live range and one conditional jump to the loop tail, expected -2 toward 268; short-circuit keeps flag load only on id<1000 and Send only on flag, EH scope unchanged. */
+                if (id < 1000 &&
+                    EB((char *)player + id, 0x28dd)) {
                 // B18R12: flag through id-offset base
                 // (orig movzx ecx,cx / mov dl,[ecx+eax+
                 // 0x28dd] SIB; EB(player,0x28dd+id)
@@ -2938,11 +2940,7 @@ void CUnk0048F600::Method()
                    plain flag was only tried pre-slot-
                    form B19R8, register flag B19R9 onward
                    in every later shape). */
-                unsigned char flag =
-                    EB((char *)player + id, 0x28dd);
-                if (flag) {
                     g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);
-                }
                 }
             } while (++i <= count);
         }

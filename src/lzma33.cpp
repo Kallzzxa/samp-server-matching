@@ -421,7 +421,6 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        the remaining edx and eax stays free for len->ebx,
        dropping the +5 rotation.  Loop son[cyclicPos] reload
        below unchanged, semantics identical. */
-    register unsigned int *sonBase = son;
     /* B20R22: named register entry index temp (obj 232 vs orig 227,
        prefix +0x2 orig 54 obj 44 = first load edx vs eax; mp copy/
        reference/decl-order/signedness/pointer-arithmetic/sonBase
@@ -431,7 +430,6 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        ecx=son, ebx=len. A register index temp claims eax for the
        index, forcing mp to edx and len to ebx, dropping the +5
        rotation. Same slot/value. */
-    register unsigned int cycPosEntry = cyclicBufferPos;
     /* B20R23: entry store via forceinline helper, parameters ordered
        value/son/index (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44
        = first load edx vs eax; mp copy/reference/decl-order/signedness/
@@ -450,7 +448,17 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             son[index] = value;
         }
     };
-    CEntryStore0048ADC0::Store(mp, sonBase, cycPosEntry);
+    /* B20R24: entry-store helper called with the raw son/cyclicBufferPos
+       parameters and the sonBase/cycPosEntry register temps removed
+       (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44 = first load
+       edx vs eax).  Those temps (B20R21/B20R22) are extra claimants
+       seated before the helper call and can pre-claim eax/ecx, forcing
+       the volatile mp load into eax and rotating len off eax->ebx for
+       +5; the helper itself (B20R23) was only ever fed through them.
+       Direct arguments let the helper's value/son/index parameter
+       order seat edx=matchPos, ecx=son, eax=cyclicBufferPos as orig,
+       dropping the rotation.  Same store/value. */
+    CEntryStore0048ADC0::Store(mp, son, cyclicBufferPos);
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -935,8 +943,19 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                live across both stores should claim the ecx freed by data,
                pushing crc to edi and dropping the copy, -2. */
             register unsigned int *hash = p->m_24;
-            hash2Value ^= crcValue;
-            hashValue ^= hash2Value;
+            /* B20R24: chained xor merge hashValue ^= (hash2Value ^= crcValue)
+               (obj 165 vs orig 163, +2 mov ecx,edx copy, crc=ebx/hash=edi
+               vs orig crc->mask->pos=edi, hash=ecx, hashValue=edx).  The
+               two xors were always separate statements in every prior
+               dose (decl-at-use, byte1-first, register pos/oldPos/hash,
+               volatile data/mask, index forms); as separate statements
+               hash2Value's live range ends before hashValue's xor, so
+               the allocator seats hash in edi and copies hashValue
+               edx->ecx.  The chained assignment keeps hash2Value live
+               inside hashValue's xor expression, birthing hash2 in eax
+               (xor eax,edi) and hashValue in edx simultaneously, so
+               hash takes the freed ecx and the copy drops, -2. */
+            hashValue ^= (hash2Value ^= crcValue);
             hashValue &= p->m_2c;
             // pos live across the oldPos load (obj mask=ebx
             // hoisted, hash=edi, hashValue copied edx->ecx,
@@ -1171,7 +1190,18 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // the whole hash chain outranks crc for
             // ebx, crc/hash2 take edi; scheduler is
             // free to emit the crc load first as orig).
-            mask = p->m_2c;
+            /* B20R24: volatile read for the mask assignment (obj 210 vs
+               orig 213, -3 = mov edx,eax hash3 copy + long and edx,0xffff
+               coalesced into eax).  In this function the m_2c load was
+               always plain (volatile mask member/read was only used in
+               the 48b7a0/48b930 siblings), so it can sink from here to
+               the hashValue &= mask point, freeing ebx during the xor
+               chain and letting hash3 be born in edx with no copy.  A
+               volatile read pins mask=ebx live across the whole chain
+               as orig, adding the pressure that forces hash3 through
+               eax into the mov edx,eax copy with the long and-form, +3.
+               Same value; struct/mangling unchanged. */
+            mask = *(volatile unsigned int *)&p->m_2c;
             // B19R9: explicit register copies of hash2/hash3
             // taken at the orig copy points, hash base load
             // moved after hashValue to its orig point (orig
@@ -1623,7 +1653,18 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // base; R8 hash-between + plain data collapsed
             // p to eax reloaded per iteration, obj 160 vs
             // orig 171, copies gone, no mov eax,esi tails).
-            register unsigned char *data = p->m_0;
+            /* B20R24: volatile data pointee (obj 163 vs orig 171, -8 =
+               hash2/hash3 copy movs coalesced + short and + head jmp
+               rel8).  Data was plain/register in every prior dose here
+               (volatile pointee only used in 48b7a0), so the byte loads
+               can reorder/sink around the volatile m_24/m_2c loads and
+               hash2/hash3 are born directly in edi/edx.  Volatile byte
+               loads cannot sink below those volatile loads, pinning
+               crc/byte1/dh/crc3 in orig order with hash2/hash3 born in
+               eax, forcing mov edi,eax / mov edx,eax copies and long
+               and-forms; body crosses 127 so head jmp expands rel32, +8.
+               Same bytes read; semantics identical. */
+            register volatile unsigned char *data = p->m_0;
             // B19R5: register crcValue, plain hash trio
             // and hash base below (orig edi=crc,
             // ebp=mask -> ebp=oldPos, ebx=pos, mov

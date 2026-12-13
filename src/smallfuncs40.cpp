@@ -2960,7 +2960,21 @@ struct CObjArg40c {
 // stack slot [esp+0x18] after sub 0xc/push esi; the
 // one-param form loaded it from [esp+0x14], +1).
 // Coordinator: mangling ?Func00470070@@YAGPAXPAUCObjArg40c@@@Z.
-unsigned short Func00470070(void *amx, CObjArg40c *s)
+/* B20R24: register s parameter (orig vec loads
+   eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] with
+   push esi at +0xc; obj 326 vs 324, push edi at
+   +0x8 ahead of the loads).  Every prior dose
+   varied the copy shape/temps/placement inside
+   the body (decl/register/plain/subscript/
+   volatile/&0/init-at-decl/interleaved/helper/
+   ref-axis/comma/memcpy B20R2-B20R23) while s
+   stayed a plain parameter, so id's EDI save
+   hoisted ahead of the loads.  Pinning s from
+   entry (the axis that seated amx at 0x4784b0)
+   raises its callee-saved priority so the
+   esi save/load pair seats after the vec loads
+   and drops the extra bytes. */
+unsigned short Func00470070(void *amx, register CObjArg40c *s)
 {
     // B18R3: vec declared before id (orig vec at
     // esp+0, id=EDI, movzx eax,di at return).
@@ -3454,11 +3468,24 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
             ((int *)&dst)[0] = vx;
         }
     };
+    /* B20R24: vec copy folded into the m_18
+       argument instead of m_1c (orig dec esi at
+       +0x26 then push esi at +0x29, vec store
+       disps esp+0x1c/+0x18; obj swaps dec/push
+       and store disps are -4, same size).  Copy
+       placement was only ever in the m_1c slot
+       (helper/ref/fastcall axes B20R18-B20R23 all
+       kept it there), so only the timeout push
+       preceded the vec stores.  RTL evaluation
+       of the m_18 slot runs after both timeout
+       and m_1c are pushed, putting one more
+       push ahead of the stores (+4 disps) and
+       reseating the dec/push pair. */
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec, s->m_14, s->m_18,
+        s->m_4, (int)&vec, s->m_14,
         (CCopy40d::Go(vec, s->vec),
-         *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_1c),
-        timeout);
+         *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_18),
+        s->m_1c, timeout);
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
     if ((unsigned short)id && (unsigned short)id != 0xffff &&
@@ -4692,7 +4719,19 @@ int Func00475080_40d(void *amx, int *params)
    used at 0x4784b0 B20R16).  Pinning amx from
    entry raises its callee-saved priority so the
    push ebx/mov ebx,amx pair seats as orig. */
-int Func00477ED0_40d(register void *amx, int *params)
+/* B20R24: register params parameter alongside
+   register amx (orig push ebx at +0x9 then mov
+   ebx,amx, params=EDI; obj 584 vs 579 with the
+   amx mov at +0x9 ahead of the ebx save).
+   Register amx param B20R23 and every alias/
+   volatile/plain form B19R2-B20R11F varied amx
+   or local aliases while params stayed a plain
+   parameter, leaving its EDI load to schedule
+   ahead of the save.  Pinning params from entry
+   raises both callee-saved priorities together
+   so push ebx/mov ebx,amx and push edi/mov
+   edi,params seat in orig order, dropping +5. */
+int Func00477ED0_40d(register void *amx, register int *params)
 {
     // B18R3: buf declared before host, reverting
     // B18R2 (orig buf ebp-0x310, host ebp-0x110,
@@ -5404,115 +5443,136 @@ int Func004793F0_40d(void *amx, int *params)
        and may sink pushes below the test, dropping
        +2.  Semantics identical. */
     if (Net40d::Is() == 0) return 0;
-    struct Frame40d {
-        int p1;
-        int p2;
-        int len;
-        int flag;
-        char *str1;
-        int cell;
-    } frame40d;
-#define cell frame40d.cell
-#define str1 frame40d.str1
-#define len frame40d.len
-#define flag frame40d.flag
-#define p2 frame40d.p2
-#define p1 frame40d.p1
-    // B19R2: register amx/params aliases after the
-    // guard (orig test eax,eax, push ebx/esi/edi, jz,
-    // params=ESI, amx=EBX; obj pushed ebx before the
-    // test at +0xb, obj +2).
-    // B19R3: plain aliases, register hints dropped
-    // (orig test eax,eax before push ebx/esi/edi;
-    // register hints B19R2 still hoisted push ebx
-    // ahead of the test at +0xb, obj +2).
-    // B18R3: p1/p2 loads before the flag byte-store
-    // (orig p1 store ebp-0x18, p2 in ECX, flag byte
-    // store after the pushes, p2 store ebp-0x14).
-    // B18R9: flag byte-store between the p1/p2 stores
-    // (orig p1 store, p2 in ECX, pushes, flag byte
-    // store, then p2 store ebp-0x14).
-    // B18R10: p1/p2 loads in one comma expression
-    // (orig eax=params[1], ecx=params[2] loaded
-    // together, p1 store, flag byte store between
-    // the Helper pushes, p2 store last).
-    // B18R11: p2 assigned before p1 (orig eax=params[1],
-    // ecx=params[2] loaded together, p1 store, flag
-    // byte store between the Helper pushes, p2 store
-    // last; comma form B18R10 was -1).
-    // B19R9: p1 assigned before p2 (orig eax=
-    // params[1]/ecx=params[2] loaded together, p1
-    // store ebp-0x18, flag byte store between the
-    // Helper pushes, p2 store ebp-0x14 last; p2-first
-    // R8 swapped the load registers).
-    p1 = params[1];
-    p2 = params[2];
-    *(unsigned char *)&flag = 0;
-    Helper40d_00403100(amx, params[3], &cell);
-    Helper40d_004031D0(cell, &len);
-    if (len > 0) {
-        str1 = (char *)_alloca(len + 1);
-        if (str1) {
-            Helper40d_00403350(str1, cell, 0, len + 1);
+    /* B20R24: whole body in a forceinline helper
+       instance after the guard (orig mov eax,[g]/
+       test eax,eax at +0xb before push ebx/esi/
+       edi; obj 385 vs 383, push ebx at +0xb).
+       Guard-shape axes (plain/volatile/reference/
+       net-local/positive-nest/goto/Is() bool and
+       pointer B19R4-B20R23) and str2/str3/frame
+       placement all kept the body in this frame,
+       so callee-saved allocation was live at the
+       guard test and push ebx hoisted ahead of
+       it.  A separate inline instance for the
+       body (guard helper was tried, body helper
+       never) sequences the test before the body's
+       ebx/esi/edi allocation, which may sink the
+       pushes below test eax,eax and drop +2. */
+    struct Body40d {
+        static __forceinline int Go(void *amx, int *params)
+        {
+        struct Frame40d {
+            int p1;
+            int p2;
+            int len;
+            int flag;
+            char *str1;
+            int cell;
+        } frame40d;
+    #define cell frame40d.cell
+    #define str1 frame40d.str1
+    #define len frame40d.len
+    #define flag frame40d.flag
+    #define p2 frame40d.p2
+    #define p1 frame40d.p1
+        // B19R2: register amx/params aliases after the
+        // guard (orig test eax,eax, push ebx/esi/edi, jz,
+        // params=ESI, amx=EBX; obj pushed ebx before the
+        // test at +0xb, obj +2).
+        // B19R3: plain aliases, register hints dropped
+        // (orig test eax,eax before push ebx/esi/edi;
+        // register hints B19R2 still hoisted push ebx
+        // ahead of the test at +0xb, obj +2).
+        // B18R3: p1/p2 loads before the flag byte-store
+        // (orig p1 store ebp-0x18, p2 in ECX, flag byte
+        // store after the pushes, p2 store ebp-0x14).
+        // B18R9: flag byte-store between the p1/p2 stores
+        // (orig p1 store, p2 in ECX, pushes, flag byte
+        // store, then p2 store ebp-0x14).
+        // B18R10: p1/p2 loads in one comma expression
+        // (orig eax=params[1], ecx=params[2] loaded
+        // together, p1 store, flag byte store between
+        // the Helper pushes, p2 store last).
+        // B18R11: p2 assigned before p1 (orig eax=params[1],
+        // ecx=params[2] loaded together, p1 store, flag
+        // byte store between the Helper pushes, p2 store
+        // last; comma form B18R10 was -1).
+        // B19R9: p1 assigned before p2 (orig eax=
+        // params[1]/ecx=params[2] loaded together, p1
+        // store ebp-0x18, flag byte store between the
+        // Helper pushes, p2 store ebp-0x14 last; p2-first
+        // R8 swapped the load registers).
+        p1 = params[1];
+        p2 = params[2];
+        *(unsigned char *)&flag = 0;
+        Helper40d_00403100(amx, params[3], &cell);
+        Helper40d_004031D0(cell, &len);
+        if (len > 0) {
+            str1 = (char *)_alloca(len + 1);
+            if (str1) {
+                Helper40d_00403350(str1, cell, 0, len + 1);
+            } else {
+                str1 = 0;
+            }
         } else {
             str1 = 0;
         }
-    } else {
-        str1 = 0;
-    }
-    /* B20R20: register str2 at fetch, pairing
-       register str3 below (orig test eax,eax at
-       +0xb before push ebx/esi/edi, str2=EBX
-       str3=ESI, obj 385 vs 383 push ebx first;
-       register pair was only tried declared
-       before the guard, plain str2/register str3
-       at fetch is current -- both callee-saved
-       hints at fetch may reseat allocation so
-       pushes sink below the guard test). */
-    register char *str2;
-    Helper40d_00403100(amx, params[4], &cell);
-    Helper40d_004031D0(cell, &len);
-    if (len > 0) {
-        str2 = (char *)_alloca(len + 1);
-        if (str2) {
-            Helper40d_00403350(str2, cell, 0, len + 1);
+        /* B20R20: register str2 at fetch, pairing
+           register str3 below (orig test eax,eax at
+           +0xb before push ebx/esi/edi, str2=EBX
+           str3=ESI, obj 385 vs 383 push ebx first;
+           register pair was only tried declared
+           before the guard, plain str2/register str3
+           at fetch is current -- both callee-saved
+           hints at fetch may reseat allocation so
+           pushes sink below the guard test). */
+        register char *str2;
+        Helper40d_00403100(amx, params[4], &cell);
+        Helper40d_004031D0(cell, &len);
+        if (len > 0) {
+            str2 = (char *)_alloca(len + 1);
+            if (str2) {
+                Helper40d_00403350(str2, cell, 0, len + 1);
+            } else {
+                str2 = 0;
+            }
         } else {
             str2 = 0;
         }
-    } else {
-        str2 = 0;
-    }
-    register char *str3;
-    Helper40d_00403100(amx, params[5], &cell);
-    Helper40d_004031D0(cell, &len);
-    if (len > 0) {
-        str3 = (char *)_alloca(len + 1);
-        if (str3) {
-            Helper40d_00403350(str3, cell, 0, len + 1);
+        register char *str3;
+        Helper40d_00403100(amx, params[5], &cell);
+        Helper40d_004031D0(cell, &len);
+        if (len > 0) {
+            str3 = (char *)_alloca(len + 1);
+            if (str3) {
+                Helper40d_00403350(str3, cell, 0, len + 1);
+            } else {
+                str3 = 0;
+            }
         } else {
             str3 = 0;
         }
-    } else {
-        str3 = 0;
-    }
-    if (!str1) {
+        if (!str1) {
+            return 0;
+        }
+        // B18R6: short-circuit flag test (orig test str3
+        // jz flag-store, strlen stored to len slot ebp-0x10,
+        // jnz skip; R5 ternary was +10).
+        // B18R12: nested flag tests (orig test str3 jz
+        // flag-store, strlen stored to len ebp-0x10, test
+        // eax jnz skip; short-circuit form B18R11 was -1).
+        // B19R1: single ternary byte store (orig test str3
+        // jz flag-store, strlen to len slot, jnz skip;
+        // nested two-store form was -1).
+        *(unsigned char *)&flag =
+            (!str3 || (len = strlen(str3)) == 0) ? 1 : 0;
+        return g_004FC438_40d->m_38->Method004816D0_40d(
+            p1, p2, str1, str2, 0, flag, amx, str3);
+    ret040d: // B20R11F: shared return-0 tail
         return 0;
-    }
-    // B18R6: short-circuit flag test (orig test str3
-    // jz flag-store, strlen stored to len slot ebp-0x10,
-    // jnz skip; R5 ternary was +10).
-    // B18R12: nested flag tests (orig test str3 jz
-    // flag-store, strlen stored to len ebp-0x10, test
-    // eax jnz skip; short-circuit form B18R11 was -1).
-    // B19R1: single ternary byte store (orig test str3
-    // jz flag-store, strlen to len slot, jnz skip;
-    // nested two-store form was -1).
-    *(unsigned char *)&flag =
-        (!str3 || (len = strlen(str3)) == 0) ? 1 : 0;
-    return g_004FC438_40d->m_38->Method004816D0_40d(
-        p1, p2, str1, str2, 0, flag, amx, str3);
-ret040d: // B20R11F: shared return-0 tail
-    return 0;
+        }
+    };
+    return Body40d::Go(amx, params);
 }
 #undef cell
 #undef str1

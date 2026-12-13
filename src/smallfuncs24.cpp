@@ -2014,8 +2014,26 @@ int Func004708E0(void *amx, int *params)
     {
         unsigned short pid2 =
             *(volatile unsigned short *)&params[1];
+        /* B20R24: explicit else-arm name=0, both arms
+           assign after the virtual call (conditional-
+           only assignment B20R22 + positive Is B20R23
+           obj 163 vs orig 166, -3: the pre-check
+           name=0 plus conditional lea folds to a
+           select, so orig's xor edi,edi bound-fail
+           arm + jmp over the lea never materialise).
+           Assigning on both arms makes the pre-check
+           name=0 a dead store and spells exactly
+           orig's cmp ax,0x3e8 / jc lea edi,[eax+edx+
+           0x26d24] / xor edi,edi / jmp layout, which
+           the select fold cannot absorb. Else-arm
+           name=0 was only tried pre-template at the
+           167 overshoot base (B20R11F, inert); on the
+           current -3 select-folded base it is the
+           missing +3. Semantics identical. */
         if (pid2 < 0x3e8) {
             name = ((Pool24 *)g_004FC438->m_8)->names[pid2];
+        } else {
+            name = 0;
         }
     }
     // R10: Import result in a named ip local before the

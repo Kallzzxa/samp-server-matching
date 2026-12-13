@@ -1146,9 +1146,8 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    __int64 v = lo; /* B20R23: register hint dropped from v, kept on fn/saved (B20R22 volatile-ref wrapper finally materialised the a reload but overshot obj 97 vs orig 95, prefix push ebp vs orig push esi: register v is the ebp-first claimant/homing costing the extra push/pop pair; plain v was only tried pre-volatile-ref, at 93/94/99 in other wrapper contexts). Plain v feeding plain lo2/hi should still seat ebx/ebp by liveness across Helper00407E90 while fn seats esi first, shedding exactly the +2. Mangling unchanged. */
-    int lo2 = (int)v; /* B20R12: register hints dropped from lo2/hi, kept on v/fn/saved (obj 99 vs orig 95, +4 in register-v+getter context; hinting all five claimants fn/saved/v/lo2/hi over-subscribes the four callee-saved seats and forces homing/reload traffic, while plain lo2/hi extracted from register v should still seat ebx/ebp as the cdq pair by liveness across Helper00407E90 -- hint-drop on this pair untried, B19R12 added them in plain-v context) */
-    int hi = lo2 >> 31; // dose: hi from lo2, v hi-half dead
+    int lo2 = lo; /* B20R24: __int64 v local eliminated, lo2 taken directly from lo (obj 97 vs orig 95, prefix push ebp vs orig push esi: even plain v is an extra claimant homed/seated ebp-first costing the +2 push/pop; direct lo/hi split was B18R2 at 94, but only pre-volatile-ref-wrapper, never beside the B20R22 reload that materialised mov ecx,[esp+0x18]/push ecx). lo2/hi live across Helper00407E90 should still seat ebx/ebp via cdq by liveness, fn seats esi first, shedding exactly the +2. Mangling unchanged. */
+    int hi = lo2 >> 31;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1844,7 +1843,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        (esi, xor scheduled after the pushes as orig),
        bOld second (edi), leaving edx for amxArg once
        eax=&bParam and ecx=addr.  Mangling unchanged. */
-    register int amxArg = *(int volatile *)&amxOld; /* B20R23: amxArg retyped scalar int (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: pointer amxArg defers behind the bOld load and bOld takes esi; decl order, result/bOld class swaps, hints and born placement B20R20-22 all closed, but amxArg itself was always void*). A scalar-int amxArg changes its allocator class against the pointer result/bOld pair, so it should seat as the early caller-saved edx load (orig) instead of an eax scratch claimant, leaving esi=result/edi=bOld. Cast back at the call; mangling unchanged. */
+    int amxArg = *(int volatile *)&amxOld; /* B20R24: register hints dropped from BOTH scratch temps amxArg and addr, kept only on result/bOld (obj +0x5 mov eax,[ebp+0xc]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: hinting the short-lived amxArg/addr makes them allocator claimants ahead of the callee-saved pair, so bOld is born into esi and its load hoists first; decl order, class swaps, born placement and amxArg retype all closed, but scratch-temp hints were never dropped). Plain amxArg/addr should take caller-saved edx/ecx as orig, leaving esi=result/edi=bOld. Mangling unchanged. */ /* B20R23: amxArg retyped scalar int (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: pointer amxArg defers behind the bOld load and bOld takes esi; decl order, result/bOld class swaps, hints and born placement B20R20-22 all closed, but amxArg itself was always void*). A scalar-int amxArg changes its allocator class against the pointer result/bOld pair, so it should seat as the early caller-saved edx load (orig) instead of an eax scratch claimant, leaving esi=result/edi=bOld. Cast back at the call; mangling unchanged. */
     /* B20R22: result zeroed BETWEEN the amx load
        and the b/addr load (obj +0x5 mov eax,[ebp+8] /
        push esi / mov esi,[ebp+0xc] vs orig mov
@@ -1859,7 +1858,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        ecx=addr. Born placement between the two loads
        untried; decl order/class/hints closed. */
     result = 0;
-    register int addr =
+    int addr =
         (bOld = *(CUnk004056E0 *volatile *)&bParam)->m_8;
     Helper00403100((void *)amxArg, addr, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);

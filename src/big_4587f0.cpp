@@ -635,7 +635,24 @@ bool CRakPeer::RunUpdateCycle()
        4785 and 4750 shapes, targeting +30 back toward
        4780 without touching lastPing's pong scope or
        any EH scope. */
-    unsigned int lastPing;
+    /* B20R24: lastPing as an anonymous-union member
+       (obj 4751 vs orig 4780, -29; volatile i B20R23
+       added only +1 over the 4750 cascade). Every
+       scalar seat permutation for ping/lastPing/i
+       (B20R12/18/20/21/22) landed on either the 4750
+       cascade or the 4785 both-top shape: slot-claim
+       order is the proven 24-35 byte cascade lever,
+       but the claim TYPE at a fixed seat was never
+       varied. An aggregate (union) member must claim
+       frame storage as an aggregate, not as a scalar
+       that can coalesce/share, so lastPing's end-of-
+       block seat now makes the kind of claim the
+       both-top scalar shape made, targeting the +29
+       back toward 4780 without moving any declaration
+       or touching EH scopes. All lastPing uses are
+       unchanged (anonymous union, C++03); its address
+       is never taken. */
+    union { unsigned int lastPing; unsigned int lastPingAlias; };
     /* B20R23: volatile i (obj 4750 vs orig 4780, -30;
        every ping/lastPing/i declaration permutation
        landed on the 4750 cascade, B20R12/18/20/21/22,

@@ -331,7 +331,25 @@ int Func00471C40(void *amx, int *params)
        twin statement form, amx?str:str tail) kept. */
     struct SLenGet00471C40 {
         int l;
-        __forceinline int operator()(int phys)
+        /* B20R24: return-by-reference functor -- the
+           stateful member-storage temp (B20R22) finally
+           homed len in frame storage but overshot obj
+           136 vs orig 130 (+6, prefix +0x3 orig 51 push
+           ecx vs obj 8b), and dropping the amx ternary
+           (B20R23) was inert, so the +6 is the by-value
+           return copy out of the temporary (reload l,
+           store to a second len home, extra entry mov)
+           on top of the member slot claim. Returning
+           int& to the member lets len alias the
+           temporary's own [ebp-4] home directly: same
+           member-storage claim that seats push ecx at
+           +0x3, no second copy. Prior helper shapes were
+           scalar-local functor (B20R18, slot-shared,
+           127) and by-value member functor (B20R22/23,
+           136); reference return was never tried. The
+           temporary lives to the end of the full
+           expression, so the int& read is valid C++03. */
+        __forceinline int &operator()(int phys)
         {
             Helper004031D0(phys, &l);
             return l;

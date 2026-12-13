@@ -194,12 +194,26 @@ void Func0048E760(register CEnc43a *enc)
        spans the fill loop, so i should claim ebx first and
        zero43 take ebp, sinking push edi below the 0x44 store.
        Scope/lifetime shortening is untried here. */
-        unsigned int zero43 = 0;
-        EU43a(enc, 0x44) = zero43;
-        EU43a(enc, 0x34) = zero43;
-        EU43a(enc, 0x38) = zero43;
-        EU43a(enc, 0x3c) = zero43;
-        EU43a(enc, 0x40) = zero43;
+        /* B20R24: signed int zero43 with signed EI stores
+           (orig xor ebp,ebp +0x3, mov [esi+0x44],ebp +0x9
+           before push edi/lea rc; obj xor ebx,ebx, push edi/
+           lea hoisted, zero wins ebx and i takes ebp).
+           Prior axes: register hints on i/zero in every
+           combo, decl order, signed i, init placement,
+           scoped short-lived zero43, register i in scoped
+           context -- all kept the seat swap with zero43
+           unsigned. Signedness of the zero local itself
+           (and of the five stores) is untried: a signed
+           claimant changes zero43's allocator class/weight
+           vs the signed loop counter i, which may finally
+           seat i=ebx first and zero43=ebp, sinking push
+           edi below the 0x44 store. Values identical. */
+        int zero43 = 0;
+        EI43a(enc, 0x44) = zero43;
+        EI43a(enc, 0x34) = zero43;
+        EI43a(enc, 0x38) = zero43;
+        EI43a(enc, 0x3c) = zero43;
+        EI43a(enc, 0x40) = zero43;
     }
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     unsigned short *probs;
@@ -1394,7 +1408,18 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
         unsigned short uid43 = (unsigned short)id;
         if (uid43 >= 1000)
             goto done43f420;
-        register void *slot43 = pool->m_25d84[uid43];
+        /* B20R24: volatile slot read (obj 470 vs orig
+           472, need +2; orig movzx esi,dx then mov
+           edi,[eax+esi*4+0x25d84] register load + test).
+           Prior axes: volatile uchar len, nested/goto
+           pool-if, named ushort uid, Send widened from
+           uid -- all -2, plain slot load lets VC fold
+           the null test into a memory cmp. A volatile
+           read forces the slot materialised in a register
+           with its own test pair, the missing +2, without
+           touching len/uid/Send shapes. Value identical. */
+        register void *slot43 =
+            *(void * volatile *)&pool->m_25d84[uid43];
         if (!slot43)
             goto done43f420;
         g_p004FC43843a->Send(g_sz004BF20C43a, &bs,
@@ -3846,7 +3871,19 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     unsigned char a;
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
-    CPlayer43c *player = pool->Get(packet->m_0);
+    /* B20R24: register player in the state-after-bs /
+       plain-gm context (CI +0x1b orig 53 push ebx vs obj
+       55 push ebp, +0x34 orig db vs obj ed: player/gm
+       seat swap, SEH prologue already fixed). Prior axes:
+       plain packet param, sibling decl shape, state loaded
+       after bs ctor, plain gm dropping its register hint
+       -- plain player still loses ebx to gm. Register
+       player was only tried with register gm / state-before
+       -bs claimants competing; now it is the sole early
+       claimant, so it should take ebx (pushed in prologue
+       as orig) and leave ebp for plain gm pushed inside
+       the block. */
+    register CPlayer43c *player = pool->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
@@ -5018,10 +5055,22 @@ struct CUnk00496CE0 {
            bounds test forces xor esi,esi ahead of its own
            cmp edi,eax/jb pair, restoring orig head cmp
            eax,edi/je plus separate bounds cmp (+2). */
-        CElem43d *r43 = 0;
-        if (i < (unsigned int)m_109)
-            r43 = m_105[i];
-        return r43;
+        /* B20R24: early-return negative guard in Get
+           (obj 503 vs orig 505, one merged cmp; orig head
+           cmp eax,edi/je plus Get bounds cmp edi,eax/jb
+           with xor esi else arm). Prior axes: positive-
+           return Get, named zero-initialised result local,
+           ternary/caller re-check, count head swap, loop
+           rotations -- all -2 because the single-exit
+           forms let VC fold the bounds cmp into the head
+           -test flags. A negative early return is a
+           second exit shape never tried here: it forces
+           its own cmp edi,eax/jae + xor esi,eax return
+           pair separate from the head cmp, restoring +2.
+           Semantics identical (0 when out of bounds). */
+        if (i >= (unsigned int)m_109)
+            return 0;
+        return m_105[i];
     }
     void Wrap(int id);
 };

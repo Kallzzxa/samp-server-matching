@@ -544,7 +544,17 @@ void CUnk004851D0::Wrap()
                 // merged the two stream-outs, hoisted the
                 // byte load above the fcompp test and
                 // reloaded ecx, +2 bytes).
-                register struct { unsigned short s; } pick; /* B20R23:
+                struct Pick421 { unsigned short s; };
+                Pick421 &pick = *(Pick421 *)&playerPool; /* B20R24:
+                   pick aliased over the dead playerPool slot
+                   (obj 1184 vs orig 1180, +4, esp offset 0x30
+                   vs orig 0x2c at +0x65; register struct pick
+                   B20R23 still took its own frame slot --
+                   playerPool is dead after the player loop,
+                   so aliasing the struct pick onto its
+                   existing slot keeps the cmp di,0x1000 bound
+                   re-check with no new slot, dropping the +4;
+                   playerPool never read again). B20R23:
                    register struct pick (obj 1184 vs orig
                    1180, +4, prefix esp offset 0x30 vs orig
                    0x2c at +0x65 -- the B20R22 struct pick
@@ -868,8 +878,15 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        declaration forces the load/test pair in ecx and
        should drop the extra byte; same null check/call). */
     if (CSub421A *p0 = g421_004FC438->m_0) {
-        register int id2 = m_2d53; // B19R12: see id
-        p0->Method0046E120(id2, aa, bb);
+        struct { int i; } id2; /* B20R24: struct-int id2
+           mirroring struct id (obj 283 vs orig 282, +1;
+           B20R23 struct-wrapped only the first callback
+           id, id2 stayed register int as in every prior
+           frame -- the second callback should get the
+           same struct claimant seating movzx edx,[m_2d53]
+           beside eax=[g], dropping the extra byte). */
+        id2.i = m_2d53;
+        p0->Method0046E120(id2.i, aa, bb);
     }
     }
     // Batch 17 R5: standalone ushort write slot assigned
@@ -2961,23 +2978,22 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        m_4c zero should seat it in eax beside
        z58 in edx and drop the rematerialized
        zero behind the +4.  Same values/order. */
-    register void *z58; /* B20R23: z4c declared after
-       the z58 assignment (obj 469 vs orig 465, +0xac
-       orig xor edx,edx before xor eax,eax, m_58
-       stores from edx, m_4c from eax; both-declared-
-       then-assigned in either order B20R20/B20R21
-       and pointer-typed z58 B20R22 all let the
-       scheduler emit xor eax first by use order --
-       interleaving the z4c declaration after
-       z58=NULL is a sequencing point its xor cannot
-       hoist across, so xor edx emits first while
-       the memsets keep orig lea order m_4c, m_58). */
+    struct { int i; } z58; /* B20R24: struct-int z58
+       (obj 469 vs orig 465, +4, +0xac orig xor edx,edx
+       before xor eax,eax, m_58 stores from edx, m_4c
+       from eax; plain/register/pointer z58 and every
+       declaration/assignment interleaving B20R1-R23 let
+       the scheduler emit xor eax first -- struct-wrapping
+       was never applied to z58, and the struct claimant
+       should seat z58 in edx beside register z4c in eax
+       as struct idv/gid did, emitting xor edx first and
+       dropping the rematerialized zero behind the +4). */
     register int zb7;
-    z58 = NULL;
+    z58.i = 0;
     register int z4c;
     z4c = 0;
     memset(&m_4c, z4c, 12);
-    memset(&m_58, (int)z58, 12);
+    memset(&m_58, z58.i, 12);
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3240,8 +3256,8 @@ void CUnk00489790::Wrap()
     // pair still flipped to ebx=zero/edi=neg with
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
-    register union { int i; unsigned char c; } neg; /* B20R21: register union neg (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg, byte zeros from bl, mov al,0xff; register was tried on plain int neg and union type on plain neg, never register+union together -- the register claimant with a live byte view should take byte-addressable ebx/bl for the ef stores, pushing zero to edi for imm0 byte zeros and cmp ecx,edi, restoring 3 bytes). */
-    register union { int i; unsigned char c; } zero; /* B20R23:
+    register union { int i; unsigned char c; } zero; /* B20R24: register-union pair declared zero-first, neg-second (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg; the symmetric register-union pair B20R21/B20R23 was only ever declared neg-first and the allocator gave ebx to the second-declared zero -- swapping declaration order should give ebx/bl to neg for the ef stores and edi to zero for imm0 byte zeros/cmp ecx,edi, restoring 3 bytes; zero-first was tried only on plain/non-register frames). */ /* B20R21: register union neg (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg, byte zeros from bl, mov al,0xff; register was tried on plain int neg and union type on plain neg, never register+union together -- the register claimant with a live byte view should take byte-addressable ebx/bl for the ef stores, pushing zero to edi for imm0 byte zeros and cmp ecx,edi, restoring 3 bytes). */
+    register union { int i; unsigned char c; } neg; /* B20R23:
        register union zero matching register union neg
        (obj 378 vs orig 381, neg/zero flipped ebx=zero/
        edi=neg; register was tried on plain int zero

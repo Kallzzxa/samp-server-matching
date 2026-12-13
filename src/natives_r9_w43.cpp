@@ -189,9 +189,23 @@ int Func00477C10(void *amx, int *params)
        at 115) should land near 112-1=111 while keeping
        one long-lived ushort claimant declared first
        for callee-saved seating.  Values/order same. */
-    unsigned short labelId = (unsigned short)params[2];
+    /* B20R24: declaration-order dose -- pool born-init
+       BEFORE labelId (obj 112 vs orig 111, prefix byte
+       mismatch at +0x0: orig a1 = mov eax,[g_004FC438],
+       obj 8b = params load for the labelId born-init
+       declared first in B20R23).  Prior axes varied
+       which id is the ushort local (B20R21 both,
+       B20R22 playerId-only, B20R23 labelId-only) and
+       sub/pool order (B20R20), but labelId-first
+       declaration was never reordered against pool:
+       pool-first restores the orig a1 g-load as the
+       first instruction and interleaves the labelId
+       params[2] truncate after the m_8 load, the
+       scheduling behind the 1-byte excess.  Guard
+       order, values and calls unchanged. */
     CSubW43 *sub;
     CPlayerPoolW43 *pool = g_004FC438->m_8;
+    unsigned short labelId = (unsigned short)params[2];
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW43 *player =

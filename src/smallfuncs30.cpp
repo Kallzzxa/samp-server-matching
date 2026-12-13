@@ -1534,7 +1534,19 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        as orig), the zero store lives only in that tail
        so nothing is live across the first test, and one
        tail copy restores 213.  Body/seating untouched. */
-    if (m_33c && m_4 != true) {
+    /* B20R24: bool cast on the m_33c guard operand
+       (guard split/positive shapes R18/R20/R21, off=index
+       seeding R22 and merged tail R23 all still hoist
+       xor edx,edx / cmp eax,edx at +0x6 vs orig test
+       eax,eax / je; the operand type was never touched).
+       A plain pointer truth test lets the allocator keep
+       the shared zero in edx across the guard for the
+       off/tail reuses; converting to bool forces a
+       test eax,eax / je on the pointer itself with no
+       zero register live across it, so edx is zeroed
+       inside the out branch as orig (-2 prefix, +2
+       there, size kept).  Semantics identical. */
+    if ((bool)m_33c && m_4 != true) {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
     // upstream mirror obj 227 vs orig 213: count ptr
@@ -2745,13 +2757,27 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            (+2 push/pop) while the final push t1 replaces
            the volatile a1 read at its slot.  Else branch
            keeps the plain form (eax shuttle there). */
-        register int t1 = *(volatile int *)&a1;
-        return self->V21(t1,
+        /* B20R24: register temp for a5 instead of the
+           head argument a1 (t1 R23 overshot obj 172 ->
+           175 vs orig 174 and seated ebp at +0x7 vs orig
+           push esi; self R21 and t12 R22 were size-inert,
+           a mid-sequence arg temp never tried).  t5 is
+           used at the sixth-argument slot, so it stays
+           live across the tail pushes and the id build
+           but dies before the a4..a1 head pushes -- a
+           shorter live range than t1's whole-sequence
+           span.  That should claim the missing esi seat
+           (+2 push/pop over the 172 baseline) without
+           the ebp displacement and extra byte t1 caused,
+           while a1 returns to its volatile read at its
+           own slot.  Else branch unchanged. */
+        register int t5 = *(volatile int *)&a5;
+        return self->V21(*(volatile int *)&a1,
                    (a2 = (void *)arg->m_c, (int)a2),
                    (a2 = (void *)arg->m_0, (int)a2),
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
-                   *(volatile int *)&a5,
+                   t5,
                    CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,

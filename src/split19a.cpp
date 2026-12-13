@@ -82,7 +82,23 @@
    after a call (the excess byte) that an int
    return removes. Helper is local to this TU and
    only used by Func00468C80; semantics identical. */
-__declspec(noinline) int Helper00468C60_19(char c)
+/* B20R24: helper parameter unsigned char (obj 153
+   vs orig 152, entry je disp 0x7d vs orig 0x7c).
+   Helper signature axes tried: char(char) twin form
+   and int return (B20R23, current) -- the parameter
+   type stayed signed char in every twin-base dose.
+   Orig callers push zero-extended bytes (xor eax /
+   mov al,[ebp] / push eax, cached cl/dl push ecx/edx)
+   and compare al/dl/bl only; a signed char parameter
+   forces a sign-extension at one call site, plausibly
+   the excess byte. An unsigned char parameter (still
+   promoted to int on the stack, int return kept)
+   makes every plain *p/*q argument zero-extend from
+   the cached byte register as orig, and the existing
+   (unsigned char) left-arg casts become identity.
+   Helper is TU-local; semantics identical for all
+   byte values (range test and result unchanged). */
+__declspec(noinline) int Helper00468C60_19(unsigned char c)
 {
     if (c > 0x60 && c < 0x7b)
         return (char)(c - 0x20);
@@ -1052,14 +1068,29 @@ struct CUnk0049B060 : CUnk0049B000 {
            whole-pair copy m_28 = t restores the R5
            store order with vptr last. Size/semantics
            unchanged; CPair itself stays POD. */
+        /* B20R24: local-pair ctor parameters b-first
+           (exact size; obj mov ecx,a / mov eax,b at
+           +0x68, orig mov eax,b / mov edx,a, EH reload
+           ecx, stores m_2c/m_28/vptr). R23 local-pair
+           ctor took (a,b): a as first value parameter
+           coloured ecx. B-first order was only tried
+           in static Fill(t,b,a) (R14, no this claimant)
+           and member Fill took (a,b) (R16, a first).
+           Ctor form combines both untried halves:
+           this=&t carries the ecx preference while
+           y=b is the first value parameter (eax, first
+           store m_4) and x=a second (edx, m_0),
+           leaving ecx for the EH reload as orig.
+           Whole-pair copy m_28 = t keeps store order;
+           semantics identical. */
         struct CLocalPair0049B060 : CPair0049B060 {
-            __forceinline CLocalPair0049B060(int x, int y)
+            __forceinline CLocalPair0049B060(int y, int x)
             {
                 m_4 = y;
                 m_0 = x;
             }
         };
-        CLocalPair0049B060 t(a, b);
+        CLocalPair0049B060 t(b, a);
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

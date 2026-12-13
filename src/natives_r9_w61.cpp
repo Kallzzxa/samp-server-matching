@@ -146,9 +146,28 @@ int Func00480D70(void *amx, int *params)
     if (!g_004FC438 || !g_004FC438->m_8) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (!g_004FC438->m_8->GetSlotStateW61(id)) {
-        return 0;
+    /* B20R24: guard id scoped to the guard block
+       only, dead before the bs EH scope, with a
+       fresh ushort cast of params[1] at Send
+       (obj 381 vs orig 345, +36, SEH-tail dtor
+       reloc off; guard shapes R21 flat/R22 nested/
+       R23 early-return and id placement/reuse
+       R18/R20 all kept one id local live across
+       the bs ctor/WriteT/Send span, and every
+       such round overshot +36..+68 with the dtor
+       tail broken, while the R17 shape whose id
+       was born at the send point was 346 with the
+       tail intact). Ending id's lifetime before
+       bs removes the claimant the allocator/EH
+       funclet must preserve across the scope,
+       targeting the +36 and the dtor tail; the
+       cast into int Send keeps orig xor/mov ax
+       widening. Semantics identical. */
+    {
+        unsigned short id = (unsigned short)params[1];
+        if (!g_004FC438->m_8->GetSlotStateW61(id)) {
+            return 0;
+        }
     }
     // B20R13: model declared before bs, matching
     // orig push edi / mov edi,[esi+8] ahead of the
@@ -190,7 +209,7 @@ int Func00480D70(void *amx, int *params)
        from params[1], targeting exact size while
        keeping the bs dtor tail intact. */
     g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                             id, 2);
+                             (unsigned short)params[1], 2);
     return 0;
 }
 
@@ -372,9 +391,23 @@ int Func00480FF0(void *amx, int *params)
            without touching guard/vec/loop shapes. */
         CBitW61 bs;
         bs.WriteT(actorId);
-        bs.WriteT(vec.m_0);
-        bs.WriteT(vec.m_4);
-        bs.WriteT(vec.m_8);
+        /* B20R24: direct Write on the vec field
+           addresses instead of WriteT<float> copies
+           (obj 467 vs orig 486, -19; plain struct
+           copy R13, volatile fields R11F +15, union
+           alias R23 all let VC7.1 scalarize/forward
+           par[2..4] into the WriteT parameter temps
+           because no vec address ever escaped).
+           Taking &vec.m_0/m_4/m_8 into Write -- the
+           exact call WriteT<float> expands to,
+           32 bits, flag 1 -- forces the vec stack
+           slot to materialise and stay addressable
+           across the calls, restoring orig
+           store/reload pattern (+19) without
+           volatile overshoot. Semantics identical. */
+        bs.Write((char *)&vec.m_0, 32, 1);
+        bs.Write((char *)&vec.m_4, 32, 1);
+        bs.Write((char *)&vec.m_8, 32, 1);
         CPlayerPoolW61 *pp = g_004FC438->m_8;
         int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {

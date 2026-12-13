@@ -174,7 +174,20 @@ struct CPlugin45 {
 
 struct CPlugins45 {
     CPlugin45 **m_0;
-    unsigned int m_4;
+    /* B20R24: plugin count member volatile (obj 1572
+       vs orig 1595, need +23). Every prior axis was
+       i/zero provenance, Size/Pop/Peek shape,
+       volatile/register hints on locals, loop form;
+       the plugins count was always a plain member
+       read, so VC caches it across both plugin
+       loops, while orig reloads the count (noted in
+       the B18R13/R14 optimize comments). A volatile
+       member forces a fresh m_4 load at every
+       iteration test in BOTH plugin loops from one
+       declaration change, adding reload bytes and
+       register pressure toward orig. m_4 is only
+       read in Send; semantics unchanged. */
+    volatile unsigned int m_4;
 };
 
 struct CPool45 {

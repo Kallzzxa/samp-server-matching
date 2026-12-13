@@ -150,10 +150,24 @@ int Func00479F10(void *amx, int *params)
            Name becomes the first materialised value
            in the block, aiming to rotate the lea
            pair back to ecx/eax.  Semantics identical. */
-        char *name = elem->m_d;
+        /* B20R24: named dest local seated before name
+           (size exact, colouring rotation: orig lea
+           ecx name / mov eax cell / push eax, obj lea
+           edx name / mov ecx cell / push ecx).  Prior
+           axes: register elem (R22) and plain name
+           declared before cell (R23) -- name was always
+           the first materialised claimant after the
+           GetAddr call and cell was only an inline cast
+           reload.  Materialising dest=(int*)cell as a
+           named local first, then name, reseeds the
+           allocator order so dest takes eax (push eax)
+           and name falls to ecx, matching orig.
+           Semantics identical. */
         int cell;
         Helper00403100(amx, params[2], &cell);
-        Helper00403250((int *)cell, name, 0, 0, params[3]);
+        int *dest = (int *)cell;
+        char *name = elem->m_d;
+        Helper00403250(dest, name, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -201,9 +215,22 @@ int Func00479F10(void *amx, int *params)
 static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
                                        int *params)
 {
+    /* B20R24: named dest local inside helper, name
+       lea left inline (size exact, same colouring
+       rotation as twin: orig lea ecx name / mov eax
+       cell / push eax, obj lea edx / mov ecx / push
+       ecx).  Prior axes reshaped the helper signature
+       (arg order R22, elem pointer R23) but cell was
+       always an inline cast reload evaluated after
+       the name lea in push order.  A named dest local
+       materialised before the second call becomes
+       the first claimant, aiming to seat dest in eax
+       and push the inline name lea to ecx.
+       Semantics identical. */
     int cell;
     Helper00403100(amx, params[2], &cell);
-    Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
+    int *dest = (int *)cell;
+    Helper00403250(dest, elem->m_112, 0, 0, params[3]);
     return 1;
 }
 
@@ -297,7 +324,18 @@ int Func0047A120(void *amx, int *params)
            missing bytes without touching guard or
            Write colouring.  Semantics identical. */
         const char *rpc = g_sz004BE880;
-        unsigned short sendId = VidOfW49(params);
+        /* B20R24: volatile sendId local (obj 254 vs
+           orig 263, need +9).  Prior axes preloaded
+           rpc/sendId plain (R23) and the reloads were
+           value-numbered away, shrinking obj further;
+           volatile was only ever tried on the Write
+           value reload (R14), never on a Send-arg
+           local.  A volatile ushort sendId forces a
+           real store after VidOfW49 and a reload at
+           the Send push (store+movzx reload ~+9)
+           without touching guard/Write colouring.
+           Semantics identical. */
+        volatile unsigned short sendId = VidOfW49(params);
         CBitW49 bs;
         // B20R11F: size-exact, first Write temp still
         // edx (xor edx/mov dx, lea eax) vs orig eax
@@ -446,8 +484,18 @@ int Func0047A380(void *amx, int *params)
             player->m_2cf5 = 1;
         }
         bs.Method0044DF40(2);
-        g_004FC438->Send00493C10(g_sz004BE888, &bs,
-                                 (unsigned short)params[1], 2);
+        /* B20R24: Send id reuses pid local (obj 263 vs
+           orig 258, need -5).  Prior axes attacked the
+           GetPlayer bound re-cmp (volatile/idx/plain
+           pid, bs placement R23 restored it but
+           overshot +5); the Send argument always
+           reloaded (unsigned short)params[1] fresh.
+           pid already holds that zero-extended value,
+           so pushing pid drops the movzx reload+push
+           encoding (~-5) while leaving the restored
+           re-cmp and guard untouched.
+           Semantics identical. */
+        g_004FC438->Send00493C10(g_sz004BE888, &bs, pid, 2);
         return 1;
     }
     return 0;

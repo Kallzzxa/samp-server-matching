@@ -517,9 +517,25 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
    doubling its allocator weight above p so prec
    should claim edx and p fall to ecx.  Same value,
    same tests, semantics identical. */
+/* B20R24: prec/prec2 passed to the scan helper by
+   const reference instead of by value (exact size
+   126, only p=edx/prec=ecx swapped vs orig p=ecx/
+   prec=edx at +0x6/+0x13/+0x17/+0x1c).  Birth order,
+   register hints, pr/pad copies, volatile prec reads
+   at three placements, arg-order swap, do-while
+   spelling, lim copy, __forceinline, __fastcall and
+   double-prec parameters were all inert: by-value
+   prec is one claimant that p (two loops) outranks
+   for edx.  A reference parameter is a distinct
+   claimant kind in the inlinee model -- __fastcall
+   binds the second parameter (prec's address) to
+   edx, and the lim/loop value loads coalesce into
+   that seat, so the prec/pad chain should claim edx
+   and p fall to ecx.  Same values, same tests,
+   semantics identical. */
 static __forceinline int __fastcall ScanImpl0046D2A0(
-    register const int *s, register int prec,
-    register int prec2)
+    register const int *s, const int &prec,
+    const int &prec2)
 {
     /* B20R16: helper-local register lim copy of prec,
        used for both scan tests (fresh axis: pr/pad copies
@@ -1066,34 +1082,36 @@ int Func004715D0(void *amx, int *volatile params)
        e then needs the fourth seat, callee-saved esi,
        restoring orig push/pop.  Same value read once,
        semantics identical. */
+    /* B20R24: netgame local kept live across the e
+       test, object fetched through a second volatile
+       net->m_c read (obj 115 vs orig 121, missing
+       orig push esi / mov esi,e / test esi,esi /
+       pop esi / jz).  Decl-order, register-e, p-alias,
+       ushort/volatile id, volatile pool, flat-&&,
+       comma and fetch-both axes were inert because
+       only pool/params/id were live at the e test, so
+       e fit a caller-saved seat and pool was freed/
+       reloaded.  Here net must survive the e test for
+       the second m_c fetch (volatile, cannot CSE
+       against pool), making four values live across
+       the test (pool, params, id, net) -- e then
+       needs the next seat, callee-saved esi, restoring
+       orig push/pop around the test.  Pool test and
+       semantics unchanged: net is non-null whenever
+       pool is, and the second fetch reads the same
+       pool pointer. */
+    CNetGame004FC438 *net = g_004FC438;
     CPool004715D0 *pool =
-        *(CPool004715D0 *volatile *)&g_004FC438->m_c;
+        net ? *(CPool004715D0 *volatile *)&net->m_c : 0;
     int *p = params;
-    /* B20R22: id loaded as a volatile 16-bit read
-       (obj 131 vs orig 121 after B20R21 fetch-both
-       added an uneliminated second bounds check;
-       every decl-order/register/flat-&&/comma axis
-       before it left obj 115 with e tested in eax
-       and discarded, missing push esi/mov esi,e/
-       test/pop esi/jz).  A volatile unsigned-short
-       load spells orig mov cx,[edx+4] exactly and
-       makes id non-recomputable from params, so id
-       must stay in cx across the e test while pool
-       (eax, needed for the object load) and params
-       (edx, coords still to load) are also live --
-       e then needs the fourth seat, callee-saved
-       esi, restoring orig push/pop.  Fetch-both
-       reverted to short-circuit nested tests so
-       GetObject's bounds re-check eliminates
-       against GetSlotState's as before.  Same value
-       read once, semantics identical. */
     unsigned short id = *(volatile unsigned short *)&p[1];
     volatile float fDistance = 0.0f;
     if (pool) {
         e = pool->GetSlotState(id);
         if (e) {
             CPool004715D0::CObj004715D0 *obj =
-                pool->GetObject(id);
+                (*(CPool004715D0 *volatile *)&net->m_c)
+                    ->GetObject(id);
             if (obj) {
                 float x = *(float *)&p[2];
                 float y = *(float *)&p[3];

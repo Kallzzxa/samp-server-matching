@@ -115,7 +115,19 @@ int Func004710A0(void *amx, int *params)
     if (!g_004FC438) {
         return 0;
     }
-    CPlayerPoolW6 *pool = g_004FC438->m_8;
+    /* B20R24: volatile pool-pointer read (fresh axis over
+       B20R18 template helpers, B20R20 At re-check, B20R21
+       positive helpers, B20R22 fresh params[1] and B20R23
+       pNetGame guard, which landed at obj 254 vs orig 257).
+       The invented pool guard below already loads m_8 once
+       for its test; making the pool derivation itself a
+       volatile read forces a second, non-CSE-able
+       mov ecx,[eax+8] (exactly the missing 3 bytes) while
+       keeping the single proven Is()/At(id) path and the
+       push-ecx prologue B20R22 broke. Semantics identical:
+       g is already null-checked, m_8 is only re-read. */
+    CPlayerPoolW6 *pool =
+        *(CPlayerPoolW6 *volatile *)&g_004FC438->m_8;
     if (!pool) {
         return 0;
     }
@@ -295,22 +307,36 @@ int Func00471370(void *amx, int *params)
        (push esi/mov esi,slot/test/pop esi/je fail), while
        id stays in eax for the imul inside the helper --
        no params[1] reload (the B20R21 ternary cost). */
+    /* B20R24: continuation helper -- fold the Helper call
+       itself into the this=ecx helper (fresh axis over
+       B20R18 separate Is()/Name(), B20R20 ternary, B20R22
+       register slot and B20R23 NameIf returning a pointer).
+       B20R23 finally seated the jae at +0xc but overshot
+       obj 79 vs orig 75 with jae displacement 0x3e vs orig
+       0x3a: exactly +4 inside the bound block, i.e. the
+       second null test on the returned name pointer
+       (test eax,eax / je fail) after NameIf's own slot
+       test already branched to its xor-eax return.  Orig
+       has one slot test whose je goes straight to the
+       shared fail tail.  Returning the Helper result (or
+       0) from inside the helper removes the redundant
+       test/je pair (-4) while keeping the slot temp
+       internal to a body entered only after the jae, so
+       push/pop esi stays shrink-wrapped there. */
     struct PoolViewW6 : CPlayerPoolW6 {
-        char *NameIf(unsigned short i)
+        int NameCall(void *amx, int *params,
+                     unsigned short i)
         {
             if (m_24de4[i]) {
-                return m_26d24[i];
+                return Helper0046FCB0(amx, params[2],
+                                       m_26d24[i],
+                                       params[3]);
             }
             return 0;
         }
     };
     PoolViewW6 *pool = (PoolViewW6 *)g_004FC438->m_8;
-    char *name = pool->NameIf(id);
-    if (name) {
-        return Helper0046FCB0(amx, params[2],
-                              name,
-                              params[3]);
-    }
+    return pool->NameCall(amx, params, id);
     }
     }
     return 0;

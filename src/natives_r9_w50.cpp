@@ -361,7 +361,18 @@ int Func0047A8A0(void *amx, int *params)
        their register claims), shedding the extra byte
        while the R18 volatile-m_8 getter re-check and
        R20 pool local stay untouched. */
-    int idx;
+    /* B20R24: register unsigned short idx (size
+       matches, diffs +0x7/+0x1c/+0x34 orig push edi /
+       movzx vs obj jae at +0x34: bound jump sits where
+       orig pushes edi for the slot index). Prior idx
+       forms were int register (R12) then plain int
+       (R21) with literal -1 store (R23); idx was never
+       a narrow register claimant. A register ushort
+       idx (the SetPlayerTeam sibling's edi seat in this
+       file) should pull push edi/movzx edi,ax ahead of
+       the m_24de4 test and reseat the early temps,
+       same size. Semantics identical. */
+    register unsigned short idx;
     /* B20R17: early-return guard polarity instead of
        the R12 comma-expression flat && guard (obj 263
        vs orig 260; prior axes net/pool locals, idx
@@ -537,16 +548,19 @@ int Func0047A9B0(void *amx, int *params)
        with no size change; assignment/test unchanged. */
     register void *e;
     CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
-    /* B20R20: register hint on vpool (size matches,
-       ndiff 4 all early register bytes: orig push
-       ebx / ebx-seated temps where obj seats ebp).
-       Prior hints were net/pool/mode/veh/e; vpool
-       itself was never claimed, so VC seats the
-       dying net/pool pair in ebp-family regs.  A
-       register vpool (orig esi=[edx+0xc]) should
-       shift the early allocation to orig's ebx. */
+    /* B20R24: vpool declared/initialised BEFORE pool
+       (size matches; orig push/inc ebx +0x24/+0x2e and
+       push edi +0x35 vs obj push/inc ebp, mov at +0x35
+       -- early claimant seating, even after R23 e-first).
+       Prior axes were register/plain hints on net/pool/
+       vpool/e/player/mode and e's declaration position,
+       never the pool-vs-vpool init order: pool=m_8 was
+       always loaded first. Loading vpool=m_c first (orig
+       esi=[edx+0xc] early) makes vpool the first pool
+       claimant and shifts e/player seats toward orig
+       ebx/edi, same size. Semantics identical. */
     register CVehiclePoolW50 *vpool = net->m_c;
+    CPlayerPoolW50 *pool = net->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
         /* B20R14: inline vehicle slot guard with a single
            dying register entry temp (prior axes: pool/
@@ -622,7 +636,16 @@ int Func0047AB50(void *amx, int *params)
     // orig fresh mov edx/ecx,ds:g reloads at target
     // GetPlayer and Send, fail epilogue at end (+4
     // vs 422).
-    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    /* B20R24: register hint on pool (obj 424 vs orig
+       426, need +2 = one push/pop pair). Prior axes:
+       pool local itself, volatile target getter, nested
+       guard, register e/idx/player/target/mode (R21-R23
+       all inert at 424) -- pool was never claimed, yet
+       it lives through both slot guards and GetPlayer
+       (orig ecx through both checks), so a register
+       pool should add exactly its push/pop pair.
+       Semantics identical. */
+    register CPlayerPoolW50 *pool = g_004FC438->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
         /* B20R12: inline the target slot guard with
            dying register temps (SetPlayerTeam shape in
@@ -798,8 +821,23 @@ int Func0047AD00(void *amx, int *params)
        and the GetPlayer cmp/jb/xor/jmp re-check return
        with orig encoding, but without the volatile
        load's frame/reload overhead that overshot +8. */
-    CPlayerW50 *player =
-        pool->GetPlayer(((unsigned short *)params)[2]);
+    /* B20R24: register ushort id local fed by the
+       R18 union-alias read, and team temp dropped
+       (obj 310 vs orig 289; every team temp form
+       R20-R23 exploded +18..25 over the 285 no-team
+       baseline, so b.m_0 returns to the direct
+       params[2] reload). Need +4 over baseline:
+       plain-cast id local (R14) gained only +1 by
+       folding into guard ax, union-alias direct
+       getter (R18) stayed 285 with no seat -- the
+       combination was never tried. A register id
+       whose value VC cannot prove equals guard ax
+       must materialise the params reload plus its
+       callee-saved push/pop seat before the getter
+       re-check. Semantics identical. */
+    register unsigned short id =
+        ((unsigned short *)params)[2];
+    CPlayerW50 *player = pool->GetPlayer(id);
     /* B20R20: named register team temp feeding both
        the m_2fe9 store and the later b.m_0 write
        (obj 285 vs orig 289, need +4; prior axes
@@ -847,10 +885,9 @@ int Func0047AD00(void *amx, int *params)
        register/stack byte across the 16-bit Write
        without moving frame seats, aiming at orig's
        +4 over baseline instead of the int explosion. */
-    unsigned char team = (unsigned char)params[2];
     x = (unsigned short)params[1];
     bs.Write((char *)&x, 16, 1);
-    b.m_0 = team;
+    b.m_0 = (unsigned char)params[2];
     bs.Write((char *)&b, 8, 1);
     g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
     return 1;

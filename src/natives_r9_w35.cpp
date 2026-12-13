@@ -257,41 +257,34 @@ int Func00476430(void *amx, int *params)
        side effects.  Aggregate-by-member-ref was
        never tried; prior struct locals were separate
        wrappers passed by value. */
-    struct RotFrameW35 {
-        int x;
-        int y;
-        int z;
-        int zoom;
-    };
+    /* B20R24: asymmetric float frame locals for y/z/zoom
+       only, x read straight from params (obj 97 vs orig
+       125, -28: plain/aggregate/const-ref int locals and
+       volatile-read-only all alias to params and delete
+       the sub 0xc frame; all-volatile overshot to 134
+       hoisting copies ahead of the a1 g load; all-float
+       locals with a float setter overshot +14 via x87
+       fld/fstp at every store).  Here exactly the three
+       members that own frame slots in orig (x reuses the
+       params arg slot) are float locals bit-cast in from
+       params[3..5] after the pool load and bit-cast back
+       to int for the existing int setter: the type-pun
+       read cannot forward params, so y/z/zoom must
+       materialise as the 0xc frame with a copy between
+       test ecx,ecx and its je plus an int reload per
+       store (+28 target), while the stores themselves
+       stay int-wise as in orig.  Asymmetric float/int
+       mix was never tried; the prior float form made
+       all four locals and the setter float. */
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    RotFrameW35 f;
-    f.x = params[2];
-    f.y = params[3];
-    f.z = params[4];
-    f.zoom = params[5];
+    float y = *(float *)&params[3];
+    float z = *(float *)&params[4];
+    float zoom = *(float *)&params[5];
     if (pool) {
         if (pool->GetSlotState((unsigned short)params[1])) {
-            /* B20R23: volatile-READ-only frame members
-               (obj 97 vs orig 125: plain/aggregate/const-ref
-               locals alias straight to params, deleting the
-               sub 0xc frame and the y/z/zoom copies, -28;
-               every volatile-local form was volatile write
-               AND read and overshot to 134, hoisting copies
-               ahead of the a1 g load).  Here the aggregate
-               stores stay plain and sequenced after the pool
-               load, but y/z/zoom are read back through a
-               volatile cast for the setter args: a volatile
-               read cannot be copy-propagated to params[3..5],
-               so exactly those three members must materialise
-               as frame slots with int-wise copies + reloads
-               (+28 target), while plain x still aliases
-               params[2] into the params arg slot as in orig.
-               Volatile-read-only was never tried; prior axes
-               always made the locals themselves volatile. */
-            pool->SetPreviewRot((unsigned short)params[1], f.x,
-                                (int)*(volatile int *)&f.y,
-                                (int)*(volatile int *)&f.z,
-                                (int)*(volatile int *)&f.zoom);
+            pool->SetPreviewRot((unsigned short)params[1],
+                                params[2], *(int *)&y,
+                                *(int *)&z, *(int *)&zoom);
             return 1;
         }
     }
@@ -408,9 +401,27 @@ int Func004764B0(void *amx, int *params)
            element reload per colour store (+10 target)
            without the p alias that cost the extra byte.
            This exact combination was never tried. */
-        if (pool->GetSlotState((unsigned short)params[1])) {
-            pool->SetPreviewVehCol((unsigned short)params[1],
-                                   params[2], params[3]);
+        /* B20R24: named ushort id local inside the pool
+           branch, fed to both GetSlotState and the setter
+           (same size, 4 ModRM diffs: +0xe/+0x13 orig
+           reg/rm = esi vs obj edx, +0x1d/+0x20 orig edx
+           vs obj esi -- params and the slot index/lea are
+           swapped; orig params=esi, index=edx).  B20R23's
+           inline id casts re-read params[1] for the
+           setter, so params stays live through the guard
+           and VC seats it in edx, pushing the index into
+           esi.  A named id local (the matched Selectable
+           twin's shape, but here with the template
+           guard+setter and implicit colour conversion --
+           plain id was only ever paired with the manual
+           m_pp guard, B20R15, obj +2) lets the index
+           derive from id in edx while params is only
+           needed for the colour words and takes esi,
+           flipping exactly those four register fields
+           with no size change. */
+        unsigned short id = (unsigned short)params[1];
+        if (pool->GetSlotState(id)) {
+            pool->SetPreviewVehCol(id, params[2], params[3]);
             return 1;
         }
     }

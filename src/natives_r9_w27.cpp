@@ -149,7 +149,27 @@ int Func00474B40(void *amx, int *params)
         return 0;
     }
     int dist;
-    int id;
+    /* B20R24: ushort id local (obj 218 vs orig 221,
+       need +3). Every prior axis seated/folded the
+       pool2 load (register/volatile/plain/comma pool2
+       R11/R12/R18/R20, register net R14, register obj
+       R15, register pool seats R17, if/else arm R18,
+       volatile pool-pointer read R21, At() helper
+       R22, named pool2 + At() R23) while id stayed a
+       plain int local with (unsigned short) casts at
+       the compare, At() and return. The proven
+       natives_tmpl shape that flipped
+       GetPlayerTargetPlayer/Actor pairs the At()
+       helper with a ushort id local: the call result
+       truncates into a 16-bit home (orig cmp cx,0xffff
+       / cmp cx,2000 / movzx edx,cx index / movzx eax,cx
+       return), so id's seat is CX itself rather than a
+       dword home plus cast temporaries, reseating
+       pool2/obj around it and materialising the
+       folded mov esi,[eax+0x14]. Observable semantics
+       identical: compare, At() index and return all
+       already used (unsigned short)id. */
+    unsigned short id;
     L.pos[0] = params[2];
     L.pos[1] = params[3];
     L.pos[2] = params[4];

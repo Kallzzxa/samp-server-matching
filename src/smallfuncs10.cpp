@@ -850,7 +850,30 @@ void CUnk00465EA0::Wrap(int id)
              * order should emit load/test/cmp as orig
              * while register+pointer flag keep e=ECX,
              * no mov ecx,eax, size stays 93. */
-            if (!m_pp[i]) {
+               ecx,eax (-2). */
+            /* B20R24: named register temp for the
+               m_pp test value, distinct from e
+               (obj 95 vs orig 93, excess mov
+               ecx,eax, e=EAX, movzx uid in ECX;
+               orig ecx=m_pp[i] test, ecx=m_pp2[i]
+               overwriting it, movzx eax,si, dl=
+               [eax+ecx+0x155], push esi, call, no
+               mov).  Prior doses either tested
+               m_pp[i] inline (B20R2 guards) or
+               reused e itself for both loads
+               (B19R11/R12, B20R6, B20R23), letting
+               e claim the dead i-index EAX.  A
+               separate register p whose live range
+               ends at the test gives the first
+               load its own ECX home; the m_pp2
+               load into e should inherit that
+               just-freed ECX slot (flag base +
+               Helper this), freeing EAX for movzx
+               eax,si and deleting mov ecx,eax
+               (-2).  The e=m_pp[i] re-read below
+               is a pure CSE of p's load. */
+            register void *p = m_pp[i];
+            if (!p) {
                 continue;
             }
             /* B20R17: uid born BEFORE the e load (obj 95
@@ -1734,9 +1757,31 @@ void __stdcall Func00463F80(int id)
                            mov ecx,eax (+2).  Declaration
                            placement of the copy, not
                            dummy/guard/idx-type axes. */
-                        CElem00463F80 *self =
-                            (CElem00463F80 *)e;
-                        self->Helper(id);
+                        /* B20R24: union-alias self-copy
+                           (obj 95 vs orig 97, e=ECX,
+                           movzx edx,bx, al flag, no mov;
+                           orig eax=m_pp2[i], movzx
+                           ecx,bx, dl flag, push ebx, mov
+                           ecx,eax, call).  The self-copy
+                           was only tried as a plain typed
+                           CElem* (B19R3 before the flag
+                           test, B20R21 after it), which
+                           coalesces with e's ECX
+                           this-home.  Routing the copy
+                           through a union int->CElem*
+                           member access breaks that
+                           typed identity: e stays the
+                           int flag base in EAX, idx
+                           claims ECX for movzx ecx,bx,
+                           and materialising u.p as this
+                           emits mov ecx,eax (+2).  Union
+                           alias was never tried here. */
+                        union {
+                            int i;
+                            CElem00463F80 *p;
+                        } u;
+                        u.i = e;
+                        u.p->Helper(id);
                     }
                 }
             }

@@ -171,6 +171,32 @@ struct PP00471E30 {
         if (i >= 1000) return 0;
         return pl[i];
     }
+    /* B20R24: whole-body member helper Seat() on the
+       pool struct.  Prior axes split the work across
+       boundaries (B20R21 forceinline state/seat tail
+       with outer guards in the native, B20R22 At()
+       bound/slot only with flat guard in the native,
+       B20R23 negated guard) or reshaped control flow
+       in the native body, and VC always laid the seat
+       load fallthrough with merged -1 last (jae/je
+       disps +8, state-3 jne vs orig je).  Moving the
+       ENTIRE bound+slot+state+seat body into one
+       inline member -- the template-shaped helper
+       that flipped the target natives, extended to
+       the whole native -- gives the block placer a
+       single inlined tree whose -1 return is the
+       member fallthrough after cmp cl,2/je seat(+9)
+       /cmp cl,3/je seat(+4), seat load out-of-line
+       after or eax,-1/ret, exactly orig.  Same
+       checks, same returns. */
+    int Seat(unsigned short i)
+    {
+        P00471E30 *p = At(i);
+        if (p && (p->state == 2 || p->state == 3)) {
+            return p->seat;
+        }
+        return -1;
+    }
 };
 #pragma pack(pop)
 
@@ -178,24 +204,5 @@ int Func00471E30(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     PP00471E30 *pp = (PP00471E30 *)g_004FC438->m_8;
-    P00471E30 *p = pp->At(id);
-    /* B20R23: negate the WHOLE flat guard on top of the
-       B20R22 template At() shape.  B20R22's positive
-       p && (state==2||state==3) put the seat load in the
-       if-body and VC laid it fallthrough with merged -1
-       last (jae/je +8, state-3 jne vs orig je); the
-       pre-template !=2&&!=3 dose (B20R10F) was nested
-       inside the player block with the outer bound/player
-       guards separate, so its -1 never merged with the
-       guard fail.  Here !p || (state!=2 && state!=3)
-       makes -1 the if-body and the seat load the post-if
-       statement, swapping which block the placer lays
-       fallthrough: cmp cl,2 / je seat(+9) / cmp cl,3 /
-       je seat(+4) / or eax,-1 / ret / movzx seat / ret,
-       exactly orig, with At's null and state-fail sharing
-       the one -1 block. */
-    if (!p || (p->state != 2 && p->state != 3)) {
-        return -1;
-    }
-    return p->seat;
+    return pp->Seat(id);
 }

@@ -157,7 +157,27 @@ int Func004732A0(void *amx, int *params)
        boundary reuses the zero-extended eax for
        indexing with no re-extension.  Semantics
        identical: same ushort value, bound, index. */
-    unsigned short id = (unsigned short)params[1];
+    /* B20R24: id loaded through an unsigned short
+       pointer deref instead of truncating the int
+       params[1] (obj 241 vs orig 237, prefix diff
+       +0x24 in the guard).  Every prior id form
+       (B20R16/R18/R21 ushort, B20R22 widened int,
+       B20R23 ushort + At(unsigned int)) loaded the
+       full dword and truncated, so VC7.1 seats the
+       value with a dword load plus a separate
+       movzx eax,ax re-extension before the slot
+       lea; orig zero-extends once from memory
+       (movzx eax,word ptr [params+4]), cmp ax,2000
+       on that register and scales eax directly.
+       Dereferencing (unsigned short *)&params[1]
+       forces that single memory movzx; the bound
+       cast below and At(id) promotion then reuse
+       the already zero-extended register, dropping
+       the +4 guard excess.  Semantics identical:
+       same low 16 bits of params[1], same bound
+       and slot index, params still untouched
+       before the pool null check. */
+    unsigned short id = *(unsigned short *)&params[1];
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in
        the guard).  Is(id) tests m_3f54[id] != 0 and the

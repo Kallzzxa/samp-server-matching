@@ -91,7 +91,17 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
    dictSize/a4 pair back to orig edi/ebp and drop
    the extra callee-saved claim behind the +2.
    Top-level register is unmangled, row unchanged. */
-int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
+/* B20R24: register p parameter (obj 376 vs orig 374,
+   +2, prefix push ebp vs orig push edi=dictSize).
+   Register/const/volatile hints were tried on dictSize,
+   a4 and alloc (B20R23) and on pool/hashSizeSum/cyclic/
+   total/hashBytes locals, but never on p itself.  Orig
+   seats p in esi for the whole body; hinting p claims
+   esi first in allocator order, rotating the dictSize/a4
+   pair back to orig edi/ebp and dropping the extra
+   callee-saved claim behind the +2.  Top-level register
+   is unmangled, row unchanged. */
+int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
                  unsigned int a3, register unsigned int a4,
                  unsigned int a5, register CAlloc424 *alloc)
 {
@@ -871,7 +881,18 @@ __declspec(noinline) void Func0048B030(
        the matchPos parameter slot as orig), dropping the
        frame to sub 0xc and the size by the missing 3. */
     register unsigned int len0 = 0;
-    register unsigned int len1 = 0;
+    /* B20R24: plain len1 alone (obj 304 vs orig 301,
+       frame sub 0x10 vs orig 0xc at +0x2: one local too
+       many claims a fourth frame slot).  Register len0
+       alone was B20R18 and register len0+len1 together
+       dates from B19R8; since then register matchPos/
+       ptr0/ptr1/pair/pb/len hints accumulated and plain
+       delta B20R23 changed the claims around them.
+       Dropping only len1's hint lets it keep orig's
+       frame slot without competing for a callee-saved
+       seat, freeing the fourth slot so ptr0 can reuse
+       the matchPos parameter slot as orig. */
+    unsigned int len1 = 0;
     /* B20R16: register ptr0 (obj 304 vs orig 301,
        frame sub 0x10 vs orig 0xc at +0x2: orig frame
        holds only ptr1/len0/len1 and ptr0 reuses the
@@ -1405,7 +1426,19 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            are no longer identical candidates and both
            emit, +20 toward 396.  First tail keeps
            cpos == clim. */
-        if (clim == cpos)
+        /* B20R24: difference-zero compare in this second
+           tail only (obj 376 vs orig 396, -20 = one advance
+           tail cross-jumped).  Volatile clim load B20R23,
+           cmp-operand swap B20R21 and store/decl reversal
+           all differentiated the tail head, but the
+           cross-jumper can still merge the identical
+           suffix from the stores onward.  cpos-clim==0
+           emits sub/test instead of cmp at the very end
+           of the suffix (cpos is dead after the stores),
+           so no identical suffix remains to merge and
+           both advance tails emit, +20 toward 396.
+           First tail keeps cpos == clim. */
+        if (cpos - clim == 0)
             Helper0048AD70_424(p);
     }
     return len;
@@ -1433,7 +1466,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
     unsigned int hash2Value;
-    unsigned int hash3Value;
+    /* B20R24: register hash3Value (obj 445 vs orig 446,
+       -1; register pos/count/len/pp/negDelta/result and
+       the delta2/delta3/matchPos spills B20R10F-R23 are
+       present, hash2/hashValue spills were tried and
+       removed, but hash3Value itself was never hinted).
+       Orig seats hash3 in ebx from its mask through the
+       delta3 load to the hash store; raising its
+       allocator priority against hash2/pos at the mask
+       is the one-byte-class scheduling change left,
+       with declaration order untouched (ICE-prone head). */
+    register unsigned int hash3Value;
     // Batch 18 R2: volatile matchPos (orig matchPos
     // through its slot, reloaded for both calls;
     // plain kept it in a register, as in 0x48b560).

@@ -739,7 +739,18 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        changes entry scheduling/allocation pressure
        without touching the player=ebx/gm=ebp pair or
        any semantics. */
-    register CPlayerPool35 *pool = m_8;
+    /* B20R24: register self claimant born before pool
+       (CI +0x0 orig 64 a1 mov eax,fs:[0] vs obj 6a ff
+       push -1: SEH prolog scheduling; prior axes hinted
+       pool/pkt/playerPtr/player/gm/fs/state and moved
+       bs, never this itself). Orig holds this in esi
+       from entry; a named self claimant as the first
+       entry-born value changes entry allocation/
+       scheduling pressure at the EH boundary without
+       touching the player=ebx/gm=ebp reference order.
+       Same this value, pool load unchanged. */
+    register CUnk00495280 *self = this;
+    register CPlayerPool35 *pool = self->m_8;
     // B19R2: register hint moved from player to gm
     // below (orig player=ebx pushed in prolog, gm=ebp
     // pushed at block entry); hint on player still
@@ -1410,6 +1421,20 @@ void Func00497890(CArg00497890 *arg)
        trio to edi/bx/esi and restore the missing byte.
        Same reads, same order, same values. */
     pidLo = (pidHi = (pidc = arg->m_8).m_4, pidc.m_0); /* B21 hi first */
+    /* B20R24: register rak claimant for the global
+       CRak35, born before the bs ctor and live across
+       it to the V57 call (obj 272 vs orig 273, trio
+       rotated pidLo=esi/pool=ebx/pidHi=di vs orig
+       edi/bx/esi). Prior axes varied pool/pid claimant
+       order/type/signedness, pool placement/volatile
+       read and pid copy shape, but the rak global was
+       always reloaded inline at each call and never a
+       claimant. A fourth value live across the EH ctor
+       call must take a callee-saved home, changing the
+       allocation pressure that rotates the trio and
+       plausibly restoring the missing byte. Same
+       global pointer value, same V57 receiver. */
+    register CRak35 *rak = g_0051C18C_35;
     CBit35 bs;
     // R8: id assigned inside the condition (orig cmp
     // ax,0x3e8/jnc straight off the V57 return, movzx
@@ -1447,7 +1472,7 @@ void Func00497890(CArg00497890 *arg)
            shape that may rotate the trio back and
            restore the missing byte. Same pid values. */
         CId35 pid = pidc;
-        idu = g_0051C18C_35->V57(pid);
+        idu = rak->V57(pid);
     }
     if (idu < 1000) {
         id = idu;
@@ -2389,8 +2414,26 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        div live across every Helper call must take the
        callee-saved ebx home orig uses for divisor:
        +2. Single read, same value, semantics identical. */
-    register unsigned int div =
-        *(volatile unsigned int *)&divisor;
+    /* B20R24: div as a register reference bound to a
+       pack(1) wrapper member (obj 241 vs orig 243 =
+       one missing push/pop pair, orig divisor=ebx).
+       Prior div doses were a plain register copy
+       B20R14 and a volatile-read copy B20R23, both
+       rematerialisable from the divisor param slot, so
+       neither claimed ebx; remp/self/tmp claimants
+       likewise inert. A reference to a packed-struct
+       member is a distinct claimant/storage class
+       (template-shaped pack(1) access flipped the
+       natives_tmpl pool natives): div's home is the
+       wrapper member, not the param slot, so the
+       value live across every Helper call should take
+       the callee-saved ebx home orig pushes (+2).
+       Same divisor value at every use. */
+#pragma pack(push, 1)
+    struct { unsigned int v; } divw;
+#pragma pack(pop)
+    divw.v = *(volatile unsigned int *)&divisor;
+    register unsigned int &div = divw.v;
     /* B20R17: remp claimed at entry and used by both early
        tests (obj 241 vs orig 243 = one missing push/pop pair;
        B20R16 declared register remp only before the divide loop,
@@ -3500,7 +3543,21 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        free-test temp is untried and may rotate the
        trio back, restoring orig's disp32 reloads.
        Same pointer value, cast back for the free call. */
-    register int old = (int)self->m_e35[idx];
+    /* B20R24: old as a volatile int local (obj 251 vs
+       orig 257, this=ebx/idx=ebp/e=esi vs orig idx=ebx/
+       this=esi/e=ebp). Prior old doses were a cached
+       pointer B20R21 and a register int claimant
+       B20R23, both plain values VC could keep in the
+       rotated register set with disp8 reloads; every
+       other axis was idx/self/e/nm claimant order/type
+       or the volatile count load at entry/tail. A
+       volatile old must be stored to and reloaded from
+       its own slot for the test and the free call,
+       restoring orig's longer disp32-style accesses
+       (~+6) and adding slot pressure that may rotate
+       the trio back. Same pointer value, cast back
+       for the free call as before. */
+    register volatile int old = (int)self->m_e35[idx];
     if (old) {
         Helper0049F666((void *)old);
     }

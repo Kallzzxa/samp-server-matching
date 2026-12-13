@@ -398,13 +398,24 @@ double GetElapsedTime()
        helpers were tried; a ctor-arg call node was
        not. Same value/order; perf branch and TU
        mates untouched. */
-    struct SCurSec {
-        __forceinline double operator()(double v) const
-        {
-            return v;
-        }
-    };
-    static SPrevTime prev_time(SCurSec()(cur_sec));
+    /* B20R24: plain cur_sec ctor arg again, identity
+       functor dropped (R21 identity call node was added
+       when obj was 264 with by-value getter/setter to
+       force tail duplication; R22 reference getter and
+       R23 reference setter since made the volatile t
+       accesses themselves duplicate the init/steady
+       tails, and obj is now 273 vs orig 272 with the
+       guard jne at +0xd8 (orig 75) displaced by an x87
+       fld (obj dd) -- the extra call node is the +1
+       and pushes the guard test out of position).
+       Plain arg + reference getter/setter + volatile t
+       was never combined (plain arg predates R22/R23).
+       Removing the functor should restore orig guard
+       test/jne at +0xd8 and drop the extra byte to
+       272 while the reference accessors keep both
+       fxch/fstp prev_time tails. Same value/order;
+       perf branch and TU mates untouched. */
+    static SPrevTime prev_time(cur_sec);
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

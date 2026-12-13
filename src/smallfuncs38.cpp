@@ -1590,11 +1590,23 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        the grouped pushes; rpc.m_8 takes the copy,
        semantics identical) */
     CId38 idR = id;
+    /* B20R24: first packet byte cached in a named byte
+       local before the bs ctor (register claimants for
+       self/idx/buf/fn/dataR/lenR/idR and diff-init
+       B20R2-B20R23 all inert same-size, obj mov
+       ebx,[data] at +0x24 vs orig push esi/push edi/mov
+       edi,[data]; every prior claimant was a pointer/
+       int copy, never a live byte deref of data itself
+       held across the ctor call -- first must own a byte
+       home overlapping the ctor arg evaluation, which
+       may claim bl/ebx and seat data in edi behind the
+       grouped pushes; same byte tested below) */
+    unsigned char first = (unsigned char)data[0];
     CBit38 bs(data, lenR = len, idx);
     rpc.m_e = self;
     rpc.m_8 = idR;
     bs.IgnoreBits(8);
-    if (data[0] == '(') // B20R10F: plain data, above
+    if (first == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     // B19R4: idx local restored with the byte store into
@@ -2164,9 +2176,16 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     register int bs2bits = bs2.m_0;
     self->Method00453AC0(*(char **)&name, bs2bits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
-    // B18R13: assign then test flag separately.
-    remoteR->m_8ac = flag;
-    if (flag) {
+    /* B20R24: flag store merged into the condition
+       (obj 573 vs orig 570, +3; key-copy granularity/
+       memcpy/dst-temp B20R17-B20R23 oscillate -4/+3 and
+       register/id/sysIdx/idx/len doses are recorded --
+       the separate assign-then-test of flag B18R13 was
+       never reshaped; testing the assignment expression
+       lets VC7.1 reuse the stored byte value instead of
+       reloading/testing flag separately, dropping the
+       extra ~3 bytes; same store, same branch) */
+    if (remoteR->m_8ac = flag) {
         /* B20R17: key copy split into four explicit
            dword stores via a named dst pointer
            (obj 566 vs orig 570; register-pair/id
@@ -2778,9 +2797,22 @@ void *CRak38::Method00457CA0()
     int pluginResult;
     int offset;
     /* B20R22: named plugin temp in the first plugin loop (obj 350 vs orig 362, -12; register claimants, queue/list locals, Head-loop shape, second-loop temp inlining B20R20 and nested guard B20R21 all inert -- the first loop still uses the fully inline member-array expression, so a named plugin pointer local here is the untried asymmetry and may restore the missing load/call traffic) */
-    for (i = 0; i < self->m_3b8.m_4; i++) {
-        CPlugin38 *plugin = ((CPlugin38 **)self->m_3b8.m_0)[i];
-        plugin->V03(self);
+    /* B20R24: first plugin loop as guarded do-while
+       (obj 351 vs orig 362, -11; register/queue/list
+       claimants, Head-loop shape, plugin-temp placement,
+       nested 0x28 guard and switch dispatch B20R2-B20R23
+       all inert -- the first loop's for shape itself was
+       never reshaped; an explicit entry guard plus
+       bottom increment/test gives the loop its own
+       branch targets and reload traffic, restoring part
+       of the missing bytes; same iterations, bound
+       re-read each test as before) */
+    i = 0;
+    if (i < self->m_3b8.m_4) {
+        do {
+            CPlugin38 *plugin = ((CPlugin38 **)self->m_3b8.m_0)[i];
+            plugin->V03(self);
+        } while (++i < self->m_3b8.m_4);
     }
     // B20R5: queue/list pointer locals (orig ebp=
     // &m_de8 formed once before the drain, ebx=&m_dd0
@@ -3013,11 +3045,16 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     for (int i = 0; i < 0x14; i += 4)
         *(unsigned int *)((char *)random + i) = Helper0045AF90();
     memset(&r, 0, sizeof(r));
-    r.m[0] = random[0];
-    r.m[1] = random[1];
-    r.m[2] = random[2];
-    r.m[3] = random[3];
-    r.m[4] = random[4];
+    /* B20R24: r payload filled by one 20-byte memcpy
+       from random (obj 1020 vs orig 1024, -4; guard
+       layouts, declaration placement, j-loop shape and
+       in/res copy shapes B20R20-B20R23 recorded -- the
+       five explicit r.m[i]=random[i] stores were never
+       reshaped; memcpy intrinsic expansion for 20 bytes
+       schedules its load/store pairs differently from
+       five indexed stores and may restore the missing
+       bytes; same 20 bytes, upper limbs stay zeroed) */
+    memcpy(&r, random, 5 * sizeof(unsigned int));
     keyObj.Clear();
     *(int *)&keyObj = id;
     ((int *)&keyObj)[1] = 0;

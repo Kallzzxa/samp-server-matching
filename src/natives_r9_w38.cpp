@@ -295,15 +295,34 @@ int Func00476D80(void *amx, int *params)
            nonzero semantics unchanged. */
         register bool prop =
             (bool)(unsigned char)params[3];
+        /* B20R24: named td slot local materialised with
+           prop before the guard (obj 130 vs orig 138).
+           Prior axes all worked on the value/insert side:
+           pack(1) element, bool/int setter param, manual
+           RMW, (bool)v / (v!=0) conversions, xor/and/xor
+           expr, widened unit, and B20R21-23 bool-temp
+           placement (122->130, int widening falsified).
+           The untried axis is a second live local: td is
+           currently re-cast inline at GetSlotState and at
+           the setter, so VC keeps it in cx and prop can
+           still seat in a byte part at the tail, partly
+           collapsing the insert.  A register ushort td
+           born here stays live across the m_24de4 test
+           and inlined GetPlayer alongside prop, claiming
+           another callee-saved register and forcing the
+           full generic SETNE/SHL/XOR/AND/XOR tail (+8).
+           params[2] is only read; semantics unchanged. */
+        register unsigned short td =
+            (unsigned short)params[2];
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             // B20R10F: pack(1)-element writer (above).
             CSubW38P *sub = (CSubW38P *)player->m_2d4b;
             if (sub &&
-                sub->GetSlotState((unsigned short)params[2])) {
+                sub->GetSlotState(td)) {
                 sub->SetProportional(
-                    (unsigned short)params[2], prop);
+                    td, prop);
                 return 1;
             }
         }

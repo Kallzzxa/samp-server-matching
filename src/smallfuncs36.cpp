@@ -1713,8 +1713,25 @@ __declspec(noinline) static void *Func004A974D(
                        scaling.  Same read and final state:
                        state ends as unwind[m_4+1].m_0 either
                        way; EH shape unchanged. */
-                    state = ((CUnwind974D *)unwind)
-                        [state = tryMap->m_4 + 1].m_0;
+                    /* B20R24: unwind entry pointer temp
+                       (R22 scaled-index load folded the
+                       +1 into the +8 displacement: obj
+                       450 vs orig 452; R23 nested state
+                       assignment in the index forced inc
+                       plus a state store/reload: obj 453,
+                       excess before the Func004A961B call
+                       at +0x126).  Materialising the
+                       entry address in a named pointer
+                       temp is the intermediate shape:
+                       lea [unwind+idx*8+8] plus a plain
+                       deref adds ~2 bytes over the R22
+                       folded load without R23's extra
+                       state traffic.  Same read, same
+                       final state, EH unchanged. */
+                    CUnwind974D *uw =
+                        (CUnwind974D *)unwind +
+                        tryMap->m_4 + 1;
+                    state = uw->m_0;
                     break;
                 }
                 tryMap++;

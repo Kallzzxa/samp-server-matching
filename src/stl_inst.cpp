@@ -247,6 +247,33 @@ void *StlBuynodeEarlyAnchor(void *expose,
 // _Lbound stay odr-used by the call anchors below, which
 // proved in round 5 to emit erase/_Lbound, and insert via
 // the inline_depth(0) anchor.
+/* B20R24: first map<string> odr-use moved BEFORE
+   the explicit instantiation lines (obj 136 vs
+   orig 114, catch in-body at +0x72 instead of
+   outlined Catch@00491132).  Every prior first
+   route (R6/R8/R10/R10F early anchor, R21/R22/R23
+   operator[] anchors) sat AFTER these explicit
+   instantiations -- in particular after
+   basic_string<char>, whose copy ctor is the
+   throwing call inside _Buynode's try block, so
+   _Buynode was always instantiated in a TU state
+   already carrying explicit-instantiation
+   COMDATs, a context the orig console TU never
+   had.  This depth-1 operator[] anchor (R23
+   shape, unchanged) is now the first odr-use in
+   the TU, before any explicit instantiation;
+   the later anchors stay as proven emitters for
+   the matched insert/erase/_Lbound COMDATs.
+   Anchor never called. */
+#pragma inline_depth(1)
+void StlBuynodeFirstAnchor(CMapStrStl &m,
+                           const std::string &k)
+{
+    ConsoleVariable_s *&slot = m[k];
+    slot = 0;
+}
+#pragma inline_depth()
+
 template class std::map<unsigned int, void *>;
 template class std::vector<int>;
 template class std::basic_string<char>;

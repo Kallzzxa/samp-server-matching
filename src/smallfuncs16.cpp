@@ -1724,7 +1724,23 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            restoring ~+3 scheduling bytes without
            touching the ternary polarity or the
            remaining<0/node-advance/rem=0 tail order. */
-        register char *src = (char *)node + 4 + rem;
+        /* B20R24: src address computation split
+           into base + rem statements (obj 225 vs
+           orig 228, need +3). B20R23 named the
+           register src local but kept node+4+rem
+           as one expression, which folds into a
+           single lea and stayed inert; register/
+           volatile axes on every other local are
+           exhausted. Splitting asks VC to
+           materialise node+4 first, then add rem
+           as its own lea/add scheduling step
+           before the rep-movs setup, restoring
+           ~+3 bytes (the missing lea ecx pad
+           class) without touching ternary
+           polarity or the loop-tail order. Same
+           address/semantics. */
+        register char *src = (char *)node + 4;
+        src += rem;
         memcpy(dest2, src, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
         dest2 += n;
         remaining -= avail;

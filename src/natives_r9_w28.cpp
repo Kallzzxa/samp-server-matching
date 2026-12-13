@@ -130,7 +130,22 @@ int Func00474C20(void *amx, int *params)
        stack seats with shrink-wrapped pushes.  Prior
        axes were plain id extraction, volatile slot and
        accessor shape -- register ids untried here. */
-    register unsigned short objectid = (unsigned short)params[1];
+    /* B20R24: register int id locals, ushort cast kept
+       only at extraction (obj 200 vs orig 206, -6).
+       Every prior id axis kept the locals themselves
+       unsigned short (plain R14, register R15, mid-
+       stores birth R18), so VC seats them in 16-bit
+       registers and folds the bound cmp / slot index /
+       vehicleid argument conversions into those seats.
+       Widening the locals to int (values still the
+       ushort-truncated params, semantics identical)
+       forces a movzx at each extraction, a 32-bit
+       cmp/index for objectid and a fresh movzx feeding
+       the ushort vehicleid parameter at the call --
+       orig's movzx traffic -- reseating both claimants
+       for the missing +6. Loop/cast axes R16-R23 and
+       volatile slot R12 untouched. */
+    register int objectid = (unsigned short)params[1];
     struct { int rot[3]; int offset[3]; } L;
     L.offset[0] = params[3];
     L.offset[1] = params[4];
@@ -147,7 +162,7 @@ int Func00474C20(void *amx, int *params)
        claimant amid them, forcing the interleaved
        push/reload traffic VC currently shrink-wraps
        away (-7). Values and store order unchanged. */
-    register unsigned short vehicleid = (unsigned short)params[2];
+    register int vehicleid = (unsigned short)params[2];
     L.rot[0] = params[6];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
@@ -386,7 +401,23 @@ int Func00474DA0(void *amx, int *params)
        the missing +2, without touching the volatile
        dword flag read at the call. Value/order of
        frame stores unchanged. */
-    register unsigned char flagv = (unsigned char)params[9];
+    /* B20R24: register int flagv (obj 216 vs orig 218,
+       -2). Prior flag axes: uchar vs int method param,
+       volatile dword call-site read (R10), register
+       uchar flagv born before the rot stores (R21) --
+       the claimant itself was always byte-sized, so VC
+       seats it in a byte register and the L.flag store
+       is a single byte mov. Widening flagv to int
+       (still the uchar-truncated params[9], stored
+       back truncated; semantics identical) makes it a
+       full dword claimant live across the rot stores:
+       movzx at extraction, dword seat/push-pop
+       interleaved amid the stores, byte store from the
+       low byte -- orig's dword flag traffic (MOV
+       ECX,[ESP+8] shape) for the missing +2. Id
+       placement R20/R22, Get() R18, plain obj R23 and
+       volatile dword read untouched. */
+    register int flagv = (unsigned char)params[9];
     L.rot[0] = params[6];
     /* B20R22: attachid born amid the rot stores,
        after rot[0] (obj 216 vs orig 218, -2).
@@ -405,7 +436,7 @@ int Func00474DA0(void *amx, int *params)
     register unsigned short attachid = (unsigned short)params[2];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
-    L.flag = flagv;
+    L.flag = (unsigned char)flagv;
     /* B20R23: plain obj local, register hint dropped
        (obj 216 vs orig 218, -2). R18's Get() dose
        claimed obj materialises as a plain call result
