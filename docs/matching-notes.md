@@ -1439,3 +1439,15 @@ count; CI mismatch units 291 = 106 chunk natives + 185
 pre-existing. Next: fix round 3 over the 106 while yield
 continues. Honest ceiling unchanged: bytes 77.97%, 100% all-C++
 is NOT near.
+
+Fix round 3 (same round): 44 workers over the 106 remaining chunk
+native mismatches. CI run 49081239590 (commit 5a1f39a): **+22
+matched (237/321 chunk natives)**, zero regressions (CI [MATCH]
+lines 3704 -> 3726, announce 47 / samp-npc unchanged, funclets
+175/183). matched.txt union: samp-server **3464/3740 (92.62%,
+bytes 513847/652768 = 78.72%)**, total **3903/5243 (74.44%,
+bytes 63.11%)**. Remaining samp-server pool: 276 by progress
+count; CI mismatch units 269 = 84 chunk natives + 185
+pre-existing. Yield declining (+48/+40/+22); one more fix round
+over the 84, then report. Honest ceiling unchanged: bytes
+78.72%, 100% all-C++ is NOT near.
