@@ -1,0 +1,144 @@
+// Decompiled samp-server PAWN natives, batch 20 round 9
+// worker 20: 0x00473280-0x00473480 (LimitPlayerMarkerRadius,
+// GetVehicleZAngle, GetVehicleRotationQuat, ShowNameTags,
+// ShowPlayerMarkers). Placeholder names encode addresses.
+// Never run the original binary; static analysis only.
+
+extern int Helper00403100(void *amx, int addr, int *out); // amx_GetAddr
+extern void Helper0048F0D0(float *src, float *dst); // matrix -> quat
+
+extern "C" double atan2(double y, double x);
+#pragma intrinsic(atan2)
+
+extern float g_004B2700; // 0.0f
+extern float g_004BB338; // 360.0f
+extern float g_004BB33C; // 180/pi
+
+#pragma pack(push, 1)
+struct CVehicleW20 {
+    char _pad[0xc];
+    float m_c[4];
+    float m_1c;
+    float m_20;
+    char _pad2[0x92 - 0x24];
+    float m_92;
+};
+#pragma pack(pop)
+
+struct CVehPoolW20 {
+    char _pad[0x3f54];
+    CVehicleW20 *m_3f54[2000];
+};
+
+#pragma pack(push, 1)
+struct CNetW20 {
+    char _pad[8];
+    void *m_8;
+    CVehPoolW20 *m_c;
+    char _pad2[0x54 - 0x10];
+    int m_54;
+    unsigned char m_58;
+    char _pad3[0x79 - 0x59];
+    unsigned char m_79;
+    float m_7a;
+};
+#pragma pack(pop)
+
+extern CNetW20 *g_004FC438;
+
+// 0x00473280 (PAWN native: LimitPlayerMarkerRadius)
+// Orig: the float is loaded (fld) before the flag byte
+// store and held on the x87 stack; g_004FC438 is reloaded
+// into EDX for the float store after the byte store
+// (same shape as LimitGlobalChatRadius 0x00473260).
+int Func00473280(void *amx, int *params)
+{
+    float radius = *(float *)&params[1];
+    g_004FC438->m_79 = 1;
+    g_004FC438->m_7a = radius;
+    return 1;
+}
+
+// 0x004732a0 (PAWN native: GetVehicleZAngle)
+// Orig: vehicle pool (g_004FC438->m_c) null-checked before
+// params is touched; (unsigned short) id < 2000, vehicle
+// in ESI across the amx_GetAddr call. Zero m_1c/m_20 pair
+// falls through to the int-bit copy of m_92; otherwise
+// atan2(-m_1c, m_20) * (180/pi) normalised into [0, 360)
+// with the fst/fcomp/fld angle-slot pattern.
+int Func004732A0(void *amx, int *params)
+{
+    int *cell;
+    float angle;
+    CVehPoolW20 *pool = g_004FC438->m_c;
+    if (!pool) {
+        return 0;
+    }
+    if ((unsigned short)params[1] >= 2000) {
+        return 0;
+    }
+    CVehicleW20 *veh = pool->m_3f54[(unsigned short)params[1]];
+    if (!veh) {
+        return 0;
+    }
+    Helper00403100(amx, params[2], (int *)&cell);
+    if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
+        *cell = *(int *)&veh->m_92;
+        return 1;
+    }
+    angle = (float)atan2(-veh->m_1c, veh->m_20) * g_004BB33C;
+    if (angle < g_004B2700)
+        angle += g_004BB338;
+    else if (angle >= g_004BB338)
+        angle -= g_004BB338;
+    *cell = *(int *)&angle;
+    return 1;
+}
+
+// 0x00473390 (PAWN native: GetVehicleRotationQuat)
+// Orig: params in EDI, amx in ESI; 0x48f0d0 converts the
+// vehicle block at +0xc into the 4-float local, then four
+// amx_GetAddr/store pairs (params[2..5], int-bit copies),
+// argument cleanup deferred to a single add esp,0x38.
+int Func00473390(void *amx, int *params)
+{
+    float quat[4];
+    int *cell;
+    CVehPoolW20 *pool = g_004FC438->m_c;
+    if (!pool) {
+        return 0;
+    }
+    if ((unsigned short)params[1] >= 2000) {
+        return 0;
+    }
+    CVehicleW20 *veh = pool->m_3f54[(unsigned short)params[1]];
+    if (!veh) {
+        return 0;
+    }
+    Helper0048F0D0(veh->m_c, quat);
+    Helper00403100(amx, params[2], (int *)&cell);
+    *cell = *(int *)&quat[0];
+    Helper00403100(amx, params[3], (int *)&cell);
+    *cell = *(int *)&quat[1];
+    Helper00403100(amx, params[4], (int *)&cell);
+    *cell = *(int *)&quat[2];
+    Helper00403100(amx, params[5], (int *)&cell);
+    *cell = *(int *)&quat[3];
+    return 1;
+}
+
+// 0x00473460 (PAWN native: ShowNameTags)
+// Orig: setne on params[1] stored as a byte at +0x58.
+int Func00473460(void *amx, int *params)
+{
+    g_004FC438->m_58 = params[1] != 0;
+    return 1;
+}
+
+// 0x00473480 (PAWN native: ShowPlayerMarkers)
+// Orig: params[1] stored as a full dword at +0x54.
+int Func00473480(void *amx, int *params)
+{
+    g_004FC438->m_54 = params[1];
+    return 1;
+}

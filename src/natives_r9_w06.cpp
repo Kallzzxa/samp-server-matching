@@ -1,0 +1,136 @@
+// Batch 20 round 9 worker 6: Pawn natives
+// GetPlayerLastShotVectors, GetPlayerHealth,
+// IsPlayerInVehicle, IsPlayerInAnyVehicle, GetPlayerName.
+// Placeholder names encode addresses. Static analysis only.
+
+extern int Helper00403100(void *amx, int addr, int *out); // amx_GetAddr
+extern int Helper0046FCB0(void *amx, int addr, char *buf, int size);
+
+#pragma pack(push, 1)
+struct CPlayerW6 {
+    char _pad[0x2d09];
+    int m_2d09;
+    char _pad2[0x2f95 - 0x2d0d];
+    unsigned char m_2f95;
+    char _pad3[0x3022 - 0x2f96];
+    unsigned short m_3022;
+    char _pad4[0x307f - 0x3024];
+    char m_307f[0x28];
+};
+#pragma pack(pop)
+
+struct CPlayerPoolW6 {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+    CPlayerW6 *m_25d84[1000];
+    char m_26d24[1000][25];
+    CPlayerW6 *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_25d84[id];
+    }
+};
+
+struct CNetW6 {
+    char _pad[8];
+    CPlayerPoolW6 *m_8;
+};
+
+extern CNetW6 *g_004FC438;
+
+// 0x004710a0 GetPlayerLastShotVectors
+int Func004710A0(void *amx, int *params)
+{
+    if (!g_004FC438->m_8) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW6 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    char *shot = player->m_307f;
+    if (shot) {
+        int *cell;
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = *(int *)(shot + 3);
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = *(int *)(shot + 7);
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = *(int *)(shot + 0xb);
+        Helper00403100(amx, params[5], (int *)&cell);
+        *cell = *(int *)(shot + 0xf);
+        Helper00403100(amx, params[6], (int *)&cell);
+        *cell = *(int *)(shot + 0x13);
+        Helper00403100(amx, params[7], (int *)&cell);
+        *cell = *(int *)(shot + 0x17);
+        return 1;
+    }
+    return 0;
+}
+
+// 0x004711b0 GetPlayerHealth
+int Func004711B0(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        return 0;
+    }
+    CPlayerW6 *player = g_004FC438->m_8->m_25d84[id];
+    if (!player) {
+        return 0;
+    }
+    int *cell;
+    Helper00403100(amx, params[2], (int *)&cell);
+    *cell = player->m_2d09;
+    return 1;
+}
+
+// 0x004712e0 IsPlayerInVehicle
+int Func004712E0(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        return 0;
+    }
+    CPlayerW6 *player = g_004FC438->m_8->m_25d84[id];
+    if (!player) {
+        return 0;
+    }
+    if ((player->m_2f95 == 2 || player->m_2f95 == 3) &&
+        player->m_3022 == params[2]) {
+        return 1;
+    }
+    return 0;
+}
+
+// 0x00471330 IsPlayerInAnyVehicle
+int Func00471330(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        return 0;
+    }
+    CPlayerW6 *player = g_004FC438->m_8->m_25d84[id];
+    if (!player) {
+        return 0;
+    }
+    if (player->m_2f95 == 2 || player->m_2f95 == 3) {
+        return 1;
+    }
+    return 0;
+}
+
+// 0x00471370 GetPlayerName
+int Func00471370(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        return Helper0046FCB0(amx, params[2],
+                              g_004FC438->m_8->m_26d24[id],
+                              params[3]);
+    }
+    return 0;
+}

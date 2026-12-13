@@ -2518,8 +2518,7 @@ address,size,name
 0x0047dab0,337,n_SetObjectPos
 0x0047dc10,334,n_SetObjectRot
 0x0047dd60,257,n_DestroyObject
-0x0047de70,60,n_MoveObject
-0x0047deac,652,FUN_0047deac
+0x0047de70,712,n_MoveObject
 0x0047e140,260,n_StopObject
 0x0047e250,315,n_EditObject
 0x0047e390,307,n_EditPlayerObject

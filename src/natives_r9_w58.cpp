@@ -1,0 +1,290 @@
+// Batch 20 round 9 worker 58: PAWN natives SetPlayerObjectPos,
+// SetPlayerObjectRot, SetPlayerObjectNoCameraCol,
+// DestroyPlayerObject, MovePlayerObject. Shapes copied from
+// matched Func00471210 / Func00472B70 in src/smallfuncs32.cpp;
+// TU-local structs renamed W58. The per-player object pool
+// getters 0x0046fe70 / 0x0046fe30 are plain calls in some
+// natives and fully inlined in others, hence two pool views.
+
+extern char g_sz004BE950[];
+extern char g_sz004B6C84[];
+extern char g_sz004BE964[];
+extern char g_sz004B9FAC[];
+extern char g_sz004BE95C[];
+extern char g_sz004BE958[];
+extern float g_004BE968; // rotation default threshold (-1000.0f)
+extern float g_004BE954; // move-time scale (1000.0f)
+
+struct CBitW58 {
+    char _pad[0x114];
+    CBitW58();
+    ~CBitW58();
+    void Method0044DF40(char *data, int bits, int flag);
+};
+
+// RakNet BitStream::Write<T> by-value temp shapes.
+static __forceinline void WriteW58(CBitW58 *bs, unsigned short v)
+{
+    bs->Method0044DF40((char *)&v, 16, 1);
+}
+static __forceinline void WriteW58(CBitW58 *bs, float v)
+{
+    bs->Method0044DF40((char *)&v, 32, 1);
+}
+
+#pragma pack(push, 1)
+struct CVecW58 {
+    float m_0;
+    float m_4;
+    float m_8;
+};
+
+struct CObjW58 {
+    char _pad[0x3a];
+    float m_3a;
+    float m_3e;
+    float m_42;
+    char _pad2[0x4a - 0x46];
+    float m_4a;
+    float m_4e;
+    float m_52;
+    char _pad3[0x96 - 0x56];
+    unsigned char m_96;
+    unsigned char m_97;
+    void Method0049D8A0(CVecW58 *rot);
+    float Method0049D910(int a, int b, int c, int d, int e, int f,
+                         int g);
+};
+#pragma pack(pop)
+
+struct CPlayerPoolW58 {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+};
+
+struct CPerPlayerObjPoolW58 {
+    void *m_pp[1];
+    CObjW58 *Method0046FE70(unsigned short id, unsigned short oid);
+    CObjW58 *Method0046FE30(unsigned short id, unsigned short oid);
+    int Method004656C0(unsigned short id, unsigned short oid);
+};
+
+// Inlined-getter view of the same pool (0x0047e690 /
+// 0x0047e980 / 0x0047eab0): 0x0046fe70 allows id == 1000 /
+// oid == 2000 and indexes m_pp[id * 2000 + oid] after checking
+// the global-object slot at +0x7a1200; 0x0046fe30 is strict
+// and indexes m_pp[(id + 1001) * 2000 + oid].
+struct CPerPlayerObjPoolW58Inline {
+    union {
+        struct {
+            CObjW58 *m_pp[1];
+        };
+        struct {
+            char _pad[0x7a1200];
+            void *m_7a1200[2001];
+        };
+    };
+    __forceinline CObjW58 *Method0046FE70(unsigned short id,
+                                          unsigned short oid)
+    {
+        if (oid > 2000 || id > 1000) {
+            return 0;
+        }
+        if (!m_7a1200[oid]) {
+            return 0;
+        }
+        return m_pp[id * 2000 + oid];
+    }
+    __forceinline CObjW58 *Method0046FE30(unsigned short id,
+                                          unsigned short oid)
+    {
+        if (oid >= 2000 || id >= 1000) {
+            return 0;
+        }
+        return m_pp[(id + 1001) * 2000 + oid];
+    }
+    int Method004656C0(unsigned short id, unsigned short oid);
+};
+
+struct CNetW58 {
+    char _pad[8];
+    CPlayerPoolW58 *m_8;
+    char _pad2[0x14 - 0xc];
+    CPerPlayerObjPoolW58 *m_14;
+    void Send00493C10(const char *rpc, CBitW58 *bs,
+                       unsigned short id, int type);
+};
+
+extern CNetW58 *g_004FC438;
+
+// 0x0047e4d0 (SetPlayerObjectPos): both pools checked, then
+// the 0x0046fe70 getter; position vec copied from params[3..5]
+// before the BitStream ctor, written after the object id,
+// sent, then stored into the object fetched again via
+// 0x0046fe30 (no null check on the second fetch).
+int Func0047E4D0(void *amx, int *params)
+{
+    if (g_004FC438->m_8 && g_004FC438->m_14 &&
+        (unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        g_004FC438->m_14->Method0046FE70(
+            (unsigned short)params[1], (unsigned short)params[2])) {
+        CBitW58 bs;
+        CVecW58 vec;
+        vec.m_0 = *(float *)&params[3];
+        vec.m_4 = *(float *)&params[4];
+        vec.m_8 = *(float *)&params[5];
+        WriteW58(&bs, (unsigned short)params[2]);
+        WriteW58(&bs, vec.m_0);
+        WriteW58(&bs, vec.m_4);
+        WriteW58(&bs, vec.m_8);
+        g_004FC438->Send00493C10(g_sz004BE950, &bs,
+                                 (unsigned short)params[1], 2);
+        CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
+            (unsigned short)params[1], (unsigned short)params[2]);
+        obj->m_3a = vec.m_0;
+        obj->m_3e = vec.m_4;
+        obj->m_42 = vec.m_8;
+        return 1;
+    }
+    return 0;
+}
+
+// 0x0047e690 (SetPlayerObjectRot): neither pool null-checked;
+// both getters inlined. Rotation vec written after the object
+// id and sent; the object (if the strict getter finds one)
+// then receives the vec via 0x0049d8a0.
+int Func0047E690(void *amx, int *params)
+{
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+            ->Method0046FE70((unsigned short)params[1],
+                             (unsigned short)params[2])) {
+        CBitW58 bs;
+        CVecW58 vec;
+        vec.m_0 = *(float *)&params[3];
+        vec.m_4 = *(float *)&params[4];
+        vec.m_8 = *(float *)&params[5];
+        WriteW58(&bs, (unsigned short)params[2]);
+        WriteW58(&bs, vec.m_0);
+        WriteW58(&bs, vec.m_4);
+        WriteW58(&bs, vec.m_8);
+        g_004FC438->Send00493C10(g_sz004B6C84, &bs,
+                                 (unsigned short)params[1], 2);
+        CObjW58 *obj =
+            ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+                ->Method0046FE30((unsigned short)params[1],
+                                 (unsigned short)params[2]);
+        if (obj) {
+            obj->Method0049D8A0(&vec);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+// 0x0047e860 (SetPlayerObjectNoCameraCol): player pool checked
+// first, object pool after the slot check; sets obj+0x97 and
+// sends just the object id.
+int Func0047E860(void *amx, int *params)
+{
+    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        g_004FC438->m_14) {
+        CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
+            (unsigned short)params[1], (unsigned short)params[2]);
+        if (obj) {
+            obj->m_97 = 1;
+            CBitW58 bs;
+            WriteW58(&bs, (unsigned short)params[2]);
+            g_004FC438->Send00493C10(g_sz004BE964, &bs,
+                                     (unsigned short)params[1], 2);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// 0x0047e980 (DestroyPlayerObject): 0 only when the player
+// pool / id / slot check fails; the inlined strict getter and
+// the 0x004656c0 destroy call gate just the RPC, not the
+// return value.
+int Func0047E980(void *amx, int *params)
+{
+    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        CPerPlayerObjPoolW58Inline *pool =
+            (CPerPlayerObjPoolW58Inline *)g_004FC438->m_14;
+        if (pool->Method0046FE30((unsigned short)params[1],
+                                 (unsigned short)params[2]) &&
+            pool->Method004656C0((unsigned short)params[1],
+                                 (unsigned short)params[2])) {
+            CBitW58 bs;
+            WriteW58(&bs, (unsigned short)params[2]);
+            g_004FC438->Send00493C10(g_sz004B9FAC, &bs,
+                                     (unsigned short)params[1], 2);
+        }
+        return 1;
+    }
+    return 0;
+}
+
+// 0x0047eab0 (MovePlayerObject): player/oid kept in ushort
+// locals, object via the inlined strict getter (player pool
+// not null-checked). A moving object first gets the stop RPC
+// from a scoped BitStream; then current pos, target, speed
+// and rotation (components below the threshold replaced by
+// the object's current rotation) are sent, and the return is
+// the 0x0049d910 move time scaled by g_004BE954.
+int Func0047EAB0(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    unsigned short oid = (unsigned short)params[2];
+    CObjW58 *obj =
+        ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+            ->Method0046FE30(id, oid);
+    float result = 0;
+    if (obj) {
+        if (obj->m_96 & 1) {
+            obj->m_96 = obj->m_96 & 0xfe;
+            CBitW58 bs2;
+            WriteW58(&bs2, oid);
+            g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);
+        }
+        CBitW58 bs;
+        int p3 = params[3];
+        int p4 = params[4];
+        int p5 = params[5];
+        int p6 = params[6];
+        int p7 = params[7];
+        int p8 = params[8];
+        int p9 = params[9];
+        if (*(float *)&p7 < g_004BE968) {
+            p7 = *(int *)&obj->m_4a;
+        }
+        if (*(float *)&p8 < g_004BE968) {
+            p8 = *(int *)&obj->m_4e;
+        }
+        if (*(float *)&p9 < g_004BE968) {
+            p9 = *(int *)&obj->m_52;
+        }
+        WriteW58(&bs, oid);
+        WriteW58(&bs, obj->m_3a);
+        WriteW58(&bs, obj->m_3e);
+        WriteW58(&bs, obj->m_42);
+        WriteW58(&bs, *(float *)&p3);
+        WriteW58(&bs, *(float *)&p4);
+        WriteW58(&bs, *(float *)&p5);
+        WriteW58(&bs, *(float *)&p6);
+        WriteW58(&bs, *(float *)&p7);
+        WriteW58(&bs, *(float *)&p8);
+        WriteW58(&bs, *(float *)&p9);
+        g_004FC438->Send00493C10(g_sz004BE958, &bs, id, 2);
+        result = obj->Method0049D910(p3, p4, p5, p6, p7, p8, p9);
+    }
+    return (int)(result * g_004BE954);
+}

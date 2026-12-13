@@ -1,0 +1,100 @@
+// Decompiled samp-server functions, batch 20 round 9 worker 33:
+// 0x004760d0-0x004761d0 (PAWN natives: global TextDraw
+// letter size / text size / alignment / color / use box).
+// Placeholder names encode addresses; owning modules not
+// identified yet. Never run the original binary; static only.
+
+struct CElemW33 {
+    unsigned char m_useBox : 1;
+};
+
+struct CTextDrawPoolW33 {
+    void *m_pp[0x800];
+    CElemW33 *m_2000[0x800];
+    void Method00466D40(unsigned short id, int a, int b);
+    void Method00466D70(unsigned short id, int a, int b);
+    void Method00466DA0(unsigned short id, unsigned char mode);
+    void Method00466DF0(unsigned short id, int color);
+};
+
+struct CNetW33 {
+    char _pad[0x1c];
+    CTextDrawPoolW33 *m_1c;
+};
+
+extern CNetW33 *g_004FC438;
+
+// 0x004760d0 (PAWN native: TextDrawLetterSize)
+int Func004760D0(void *amx, int *params)
+{
+    CTextDrawPoolW33 *pool = g_004FC438->m_1c;
+    if (!pool) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 0x800 || !pool->m_pp[id]) {
+        return 0;
+    }
+    pool->Method00466D40(id, params[2], params[3]);
+    return 1;
+}
+
+// 0x00476110 (PAWN native: TextDrawTextSize)
+int Func00476110(void *amx, int *params)
+{
+    CTextDrawPoolW33 *pool = g_004FC438->m_1c;
+    if (!pool) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 0x800 || !pool->m_pp[id]) {
+        return 0;
+    }
+    pool->Method00466D70(id, params[2], params[3]);
+    return 1;
+}
+
+// 0x00476150 (PAWN native: TextDrawAlignment)
+int Func00476150(void *amx, int *params)
+{
+    CTextDrawPoolW33 *pool = g_004FC438->m_1c;
+    if (!pool) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 0x800 || !pool->m_pp[id]) {
+        return 0;
+    }
+    pool->Method00466DA0(id, (unsigned char)params[2]);
+    return 1;
+}
+
+// 0x00476190 (PAWN native: TextDrawColor)
+int Func00476190(void *amx, int *params)
+{
+    CTextDrawPoolW33 *pool = g_004FC438->m_1c;
+    if (!pool) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 0x800 || !pool->m_pp[id]) {
+        return 0;
+    }
+    pool->Method00466DF0(id, params[2]);
+    return 1;
+}
+
+// 0x004761d0 (PAWN native: TextDrawUseBox)
+int Func004761D0(void *amx, int *params)
+{
+    CTextDrawPoolW33 *pool = g_004FC438->m_1c;
+    if (!pool) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 0x800 || !pool->m_pp[id]) {
+        return 0;
+    }
+    pool->m_2000[id]->m_useBox = (unsigned char)params[2];
+    return 1;
+}

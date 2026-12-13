@@ -1,0 +1,176 @@
+// PAWN natives, batch 20 round 9 worker 39:
+// PlayerTextDrawSetPreviewModel /
+// PlayerTextDrawSetPreviewRot /
+// PlayerTextDrawSetPreviewVehCol /
+// PlayerTextDrawShow / PlayerTextDrawHide.
+// Placeholder names encode addresses.  Never run
+// the original binary; static only.
+
+#pragma pack(push, 1)
+struct CElemW39 {
+    char _pad[0x29];
+    unsigned short m_29; // preview model
+    char _pad2[0x3b - 0x2b];
+    unsigned short m_3b; // preview vehicle colour 1
+    unsigned short m_3d; // preview vehicle colour 2
+};
+#pragma pack(pop)
+
+struct CSubW39 {
+    void *m_pp[256];
+    CElemW39 *m_400[256];
+    void Method0046FD60(unsigned short id, float a, float b,
+                        float c, float d);
+    void Method00488A20(int id);
+    void Method00488B40(int id);
+};
+
+#pragma pack(push, 1)
+struct CPlayerW39 {
+    char _pad[0x2d4b];
+    CSubW39 *m_2d4b;
+};
+#pragma pack(pop)
+
+struct CPlayerPoolW39 {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+    CPlayerW39 *m_25d84[1000];
+    CPlayerW39 *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_25d84[id];
+    }
+};
+
+struct CNetW39 {
+    char _pad[8];
+    CPlayerPoolW39 *m_8;
+};
+
+extern CNetW39 *g_004FC438;
+
+// 0x00476e90 (PAWN native: PlayerTextDrawSetPreviewModel)
+int Func00476E90(void *amx, int *params)
+{
+    if (!g_004FC438) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW39 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CSubW39 *sub = player->m_2d4b;
+    if (!sub) {
+        return 0;
+    }
+    if ((unsigned short)params[2] >= 256 ||
+        !sub->m_pp[(unsigned short)params[2]]) {
+        return 0;
+    }
+    sub->m_400[(unsigned short)params[2]]->m_29 =
+        (unsigned short)params[3];
+    return 1;
+}
+
+// 0x00476f10 (PAWN native: PlayerTextDrawSetPreviewRot)
+int Func00476F10(void *amx, int *params)
+{
+    if (!g_004FC438) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW39 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CSubW39 *sub = player->m_2d4b;
+    float a = *(float *)&params[3];
+    float b = *(float *)&params[4];
+    float c = *(float *)&params[5];
+    float d = *(float *)&params[6];
+    if (!sub) {
+        return 0;
+    }
+    if ((unsigned short)params[2] >= 256 ||
+        !sub->m_pp[(unsigned short)params[2]]) {
+        return 0;
+    }
+    sub->Method0046FD60((unsigned short)params[2], a, b, c, d);
+    return 1;
+}
+
+// 0x00476fc0 (PAWN native: PlayerTextDrawSetPreviewVehCol)
+int Func00476FC0(void *amx, int *params)
+{
+    if (!g_004FC438) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW39 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CSubW39 *sub = player->m_2d4b;
+    if (!sub) {
+        return 0;
+    }
+    if ((unsigned short)params[2] >= 256 ||
+        !sub->m_pp[(unsigned short)params[2]]) {
+        return 0;
+    }
+    sub->m_400[(unsigned short)params[2]]->m_3b =
+        (unsigned short)params[3];
+    sub->m_400[(unsigned short)params[2]]->m_3d =
+        (unsigned short)params[4];
+    return 1;
+}
+
+// 0x00477050 (PAWN native: PlayerTextDrawShow)
+int Func00477050(void *amx, int *params)
+{
+    if (!g_004FC438) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW39 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CSubW39 *sub = player->m_2d4b;
+    if (!sub) {
+        return 0;
+    }
+    if ((unsigned short)params[2] >= 256 ||
+        !sub->m_pp[(unsigned short)params[2]]) {
+        return 0;
+    }
+    sub->Method00488A20((unsigned short)params[2]);
+    return 1;
+}
+
+// 0x004770c0 (PAWN native: PlayerTextDrawHide)
+int Func004770C0(void *amx, int *params)
+{
+    if (!g_004FC438) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW39 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CSubW39 *sub = player->m_2d4b;
+    if (!sub) {
+        return 0;
+    }
+    if ((unsigned short)params[2] >= 256 ||
+        !sub->m_pp[(unsigned short)params[2]]) {
+        return 0;
+    }
+    sub->Method00488B40((unsigned short)params[2]);
+    return 1;
+}

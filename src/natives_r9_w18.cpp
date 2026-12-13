@@ -1,0 +1,112 @@
+// Batch 20 round 9 worker 18: PAWN natives
+// 0x00472e30-0x00473050 (player facing angle / weapons /
+// world+player time / player clock).
+// Placeholder names encode addresses.  Never run the
+// original binary; static analysis only.
+
+extern int Helper00403100(void *amx, int addr, int *out); // amx_GetAddr
+
+extern char g_sz004BE52C[];
+
+struct CBitW18 {
+    char _pad[0x114];
+    CBitW18();
+    ~CBitW18();
+};
+
+#pragma pack(push, 1)
+struct CPlayerW18 {
+    char _pad[0x2d21];
+    int m_2d21; // facing angle, float bits
+    void Method00485C20(unsigned char a, unsigned char b);
+    void Method00485D00(unsigned char v);
+};
+#pragma pack(pop)
+
+struct CPlayerPoolW18 {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+    CPlayerW18 *m_25d84[1000];
+};
+
+struct CNetW18 {
+    char _pad[8];
+    CPlayerPoolW18 *m_8;
+    void Send00493C10(const char *rpc, CBitW18 *bs,
+                      unsigned short id, int type);
+    void Method00496170(unsigned char v);
+};
+
+extern CNetW18 *g_004FC438;
+
+// 0x00472e30 (PAWN native: GetPlayerFacingAngle)
+int Func00472E30(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000) {
+        CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            int *addr;
+            Helper00403100(amx, params[2], (int *)&addr);
+            *addr = player->m_2d21;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// 0x00472e90 (PAWN native: ResetPlayerWeapons)
+// Orig: pool loaded into ECX before params (ESI); fail
+// epilogue inline after the guard, BitStream ctor only
+// on the success path (frame 0x114, bs at esp+4 after
+// PUSH ESI), id reloaded XOR EAX/MOV AX,[ESI+4] for the
+// Send call.
+int Func00472E90(void *amx, int *params)
+{
+    CPlayerPoolW18 *pool = g_004FC438->m_8;
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !pool->m_24de4[id]) {
+        return 0;
+    }
+    CBitW18 bs;
+    g_004FC438->Send00493C10(g_sz004BE52C, &bs, id, 2);
+    return 1;
+}
+
+// 0x00472f50 (PAWN native: SetWorldTime)
+int Func00472F50(void *amx, int *params)
+{
+    g_004FC438->Method00496170((unsigned char)params[1]);
+    return 1;
+}
+
+// 0x00472f70 (PAWN native: SetPlayerTime)
+int Func00472F70(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        return 0;
+    }
+    CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
+    if (!player) {
+        return 0;
+    }
+    player->Method00485C20((unsigned char)params[2],
+                           (unsigned char)params[3]);
+    return 1;
+}
+
+// 0x00473050 (PAWN native: TogglePlayerClock)
+int Func00473050(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        return 0;
+    }
+    CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
+    if (!player) {
+        return 0;
+    }
+    player->Method00485D00((unsigned char)params[2]);
+    return 1;
+}
