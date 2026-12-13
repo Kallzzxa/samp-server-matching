@@ -1250,11 +1250,14 @@ struct CNode0040E190 {
     CNode0040E190 *m_0;
 };
 
+/* B20R31: m_18 as two int fields (orig loads
+   [edx+0x18] then [edx+0x1c] as separate dwords). */
 struct CUnk0040E190 {
     char _pad[4];
     CNode0040E190 *m_4;
     char _pad2[0x18 - 8];
-    __int64 m_18;
+    int m_18;
+    int m_1c;
     CNode0040E190 *m_20;
 };
 
@@ -1628,8 +1631,9 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        forces the orig entry p/m_18-lo loads and
        the early lo cmp, hi dword second. Same
        semantics (either dword differs). */
-    if (((int *)&p->m_18)[0] != (int)offset ||
-        ((int *)&p->m_18)[1] != (int)(offset >> 32) || !offset) {
+    /* B20R31: plain-field split compare (see struct). */
+    if (p->m_18 != (int)offset ||
+        p->m_1c != (int)(offset >> 32) || !offset) {
     // Batch 18 round 9: register __int64 pos (orig pos
     // lives only in eax/ecx through the walk -- add
     // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,
@@ -1845,7 +1849,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         rem = 0;
     } while (node && remaining > 0);
     p->m_20 = node;
-    p->m_18 = offset + len;
+    *(__int64 *)&p->m_18 = offset + len; /* B20R31 */
     return 0;
 }
 

@@ -175,8 +175,14 @@ int Func00474C20(void *amx, int *params)
        load first, size-neutral. The mid-stores
        vehicleid declaration below becomes a plain
        assignment-free removal: value already held. */
-    register int vehicleid = (unsigned short)params[2];
-    register unsigned short objectid = (unsigned short)params[1];
+    /* B20R31: orig mov dx,[eax+8] first (vehicleid
+       is a plain unsigned short in dx, pushed as
+       edx) and objectid is NOT a local: ax is loaded
+       from params[1] only after the rot[1] store,
+       cmp ax,2000 interleaved with the rot[2] store.
+       Drop the objectid local and widen vehicleid
+       back to ushort; pool then seats in ecx. */
+    unsigned short vehicleid = (unsigned short)params[2];
     struct { int rot[3]; int offset[3]; } L;
     L.offset[0] = params[3];
     L.offset[1] = params[4];
@@ -200,7 +206,7 @@ int Func00474C20(void *amx, int *params)
        reseating the prologue push at +0x6 toward the
        missing -10. objectid already holds the ushort-
        truncated value, so semantics identical. */
-    if ((obj = pool->Get(objectid))) {
+    if ((obj = pool->Get((unsigned short)params[1]))) { /* B20R31: late params[1] re-read, see above */
         obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
                             (CVecW28 *)L.rot);
         // Fix3: revert Fix2 nested-positive (it merged the
@@ -292,9 +298,8 @@ int Func00474C20(void *amx, int *params)
            for an intermediate size between 197 and
            216, aiming 206. Cast/counter/volatile-slot
            axes untouched. */
-        int highest = playerPool->m_30d50;
-        for (int i = 0; i <= highest;
-             i++, highest = playerPool->m_30d50) {
+        int highest = playerPool->m_30d50; /* B20R31: cached once in ebp, never refreshed */
+        for (int i = 0; i <= highest; i++) {
             /* B20R12: volatile slot-pointer read.
              * Prior axes changed the accessor shape
              * (int 1/0 return, register temp, plain
@@ -342,10 +347,10 @@ int Func00474C20(void *amx, int *params)
                only slot addressing (orig movzx shape)
                while plain bound keeps counter seat,
                aiming intermediate +7. */
-            if (i < 1000 &&
+            if ((unsigned short)i < 1000 && /* B20R31: cmp si,0x3e8 / movzx edx,si / push esi */
                 *(void * volatile *)
-                     &playerPool->m_24de4[i]) {
-                obj->Method0049DFC0((unsigned short)i);
+                     &playerPool->m_24de4[(unsigned short)i]) {
+                obj->Method0049DFC0(i);
             }
         }
         return 1;
@@ -437,7 +442,11 @@ int Func00474DA0(void *amx, int *params)
         int rot[3];
         int offset[3];
     } L;
-    register unsigned short objectid = (unsigned short)params[1];
+    /* B20R31: no objectid/flagv locals in orig:
+       offset/rot stores via edx first, si=attachid
+       amid rot stores, dl=flag byte and ax=params[1]
+       loaded late interleaved with rot[2]/flag
+       stores and cmp ax,2000. */
     L.offset[0] = params[3];
     L.offset[1] = params[4];
     L.offset[2] = params[5];
@@ -479,8 +488,8 @@ int Func00474DA0(void *amx, int *params)
        ECX,[ESP+8] shape) for the missing +2. Id
        placement R20/R22, Get() R18, plain obj R23 and
        volatile dword read untouched. */
-    register int flagv = (unsigned char)params[9];
-    L.rot[0] = params[6];
+    L.rot[0] = params[6]; /* B20R31: flag stored directly late, no flagv local */
+    L.rot[1] = params[7];
     /* B20R22: attachid born amid the rot stores,
        after rot[0] (obj 216 vs orig 218, -2).
        R20 birthed it between offset and rot
@@ -507,10 +516,9 @@ int Func00474DA0(void *amx, int *params)
        ushort Method0049DA60I parameter, reseating
        the claimants for the missing +2; value is
        still the ushort-truncated params[2]. */
-    register int attachid = (unsigned short)params[2];
-    L.rot[1] = params[7];
+    unsigned short attachid = (unsigned short)params[2]; /* B20R31: mov si,[eax+8], push esi */
     L.rot[2] = params[8];
-    L.flag = (unsigned char)flagv;
+    L.flag = (unsigned char)params[9];
     /* B20R23: plain obj local, register hint dropped
        (obj 216 vs orig 218, -2). R18's Get() dose
        claimed obj materialises as a plain call result
@@ -554,7 +562,7 @@ int Func00474DA0(void *amx, int *params)
        be seated and tested, restoring the missing
        test/reseat traffic (+2). Semantics identical:
        same Get() call, same null test, same block. */
-    obj = pool->Get(objectid);
+    obj = pool->Get((unsigned short)params[1]); /* B20R31: late params[1] re-read into ax */
     if (obj) {
         // Fix4: register int preload via the int-flag
         // twin (Fix3's uchar-param form was size-neutral

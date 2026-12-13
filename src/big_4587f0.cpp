@@ -1381,19 +1381,27 @@ bool CRakPeer::RunUpdateCycle()
                    isolation) targets roughly -37 back toward
                    4780 without moving any declaration seat
                    or EH scope. Semantics identical. */
-                unsigned short pingShort =
-                    (unsigned short)ping;
+                /* B20R31: no pingShort snapshot; orig pong tail
+                   (0x4592ca..0x459332) keeps ping in eax and stores
+                   ax directly at all three fills (mov [edx],ax;
+                   mov [edi+0x778],ax; movzx edx,ax/push for
+                   Method0045C520), with lastPing movzx esi,word
+                   [edi+edx*8+0x74c], test/jbe, lea esi,[esi+esi*2],
+                   cmp eax,esi/jnc, cmp eax,0x4b0/jnc. The snapshot
+                   local (B20R27) has no orig counterpart; spelling
+                   (unsigned short)ping at each fill restores the
+                   per-site value materialisation orig shows. */
                 if (lastPing <= 0 ||
                     ((ping < lastPing * 3) &&
                      ping < 1200)) {
                     remote->m_74c[remote->m_774].m_0 =
-                        pingShort;
+                        (unsigned short)ping;
                     remote->m_74c[remote->m_774].m_4 =
                         recvTime - ((sendTime + currentTimeMS) >> 1);
                     if (remote->m_778 == 0xffff ||
                         remote->m_778 > (int)ping)
-                        remote->m_778 = pingShort;
-                    rel->Method0045C520(pingShort);
+                        remote->m_778 = (unsigned short)ping;
+                    rel->Method0045C520((unsigned short)ping);
                     remote->m_774++;
                     if (remote->m_774 == 5)
                         remote->m_774 = 0;

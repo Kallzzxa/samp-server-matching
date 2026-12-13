@@ -1080,8 +1080,8 @@ struct CUnk00465320 {
        stores/counts. */
     static int Clear00465320(int zero, int i, int *b,
                              int j); // B20R10F: a/c dropped
-    static void Inner00465320(int zero, int *p, int *q,
-                              int j); // B20R11F: see below
+    static void Inner00465320(int zero, int *p,
+                              int j); // B20R31: q dropped
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1313,9 +1313,9 @@ struct CUnk00465320 {
    remaining callee-saved seat (ebp, push/pop net +1
    after pad shrink = 92) seating zero/i/b/j on
    ebx/ebp/esi/edi as orig.  Same stores/counts. */
+/* B20R31: plain single-cursor inner loop (see body) */
 __forceinline void CUnk00465320::Inner00465320(register int zero,
                                                 register int *p,
-                                                register int *q,
                                                 register int j)
 {
     /* B20R15: inner stores through volatile int casts
@@ -1347,11 +1347,23 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
        counters and aligned pads of orig.  q starts
        at p+2002000 and strides identically, so the
        same addresses/values are stored. */
+    /* B20R31: orig inner loop is ONE cursor edx with
+       stores [edx] and [edx+0x7a3140], single
+       add edx,0x1f40, dec edi/jnz -- no second q
+       cursor, no volatile.  The volatile q walk
+       (R15/R16, atop which a/c-before-call R17 and
+       static helpers R30 built the 91-byte coloring)
+       emits a second stride add orig lacks and
+       shrinks the alignment pads by the missing
+       byte.  Plain displacement store p[2002000]
+       (=0x7a3140/4) atop the current a/c + threaded
+       zero/i/b/j claimants should fold to the orig
+       single-cursor form and restore pad/push
+       layout to 92.  Same addresses/values. */
     do {
-        *(volatile int *)p = zero;
-        *(volatile int *)q = zero;
+        p[0] = zero;
+        p[2002000] = zero;
         p += 2000;
-        q += 2000;
     } while (--j);
 }
 
@@ -1423,7 +1435,7 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
        seat zero/i/b/j on ebx/ebp/esi/edi with p on
        edx and the aligned pads, netting the last
        byte to 92.  Same address stored. */
-    Inner00465320(zero, p, p + 2002000, j);
+    Inner00465320(zero, p, j); /* B20R31: q dropped */
     return i - 1;
 }
 

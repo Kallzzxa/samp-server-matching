@@ -1623,204 +1623,43 @@ __declspec(noinline) static void *Func004A974D(
                     excTmp->m_1c == 0
                         ? (excFlag = 1, excFlag)
                         : (excFlag = 0, excFlag)) {
-            int idx;
-            void *unwind;
-            /* B20R14: typed tryMap array indexing (prior
-               handler axis was only the B21 entry-pointer
-               local; all other recorded axes were prolog
-               scheduling).  Obj is 455 vs orig 452 and the
-               first bad reloc is the Func004A961B call at
-               +0x12d, i.e. ~3 excess bytes before the
-               handler call.  The entry local forces a
-               materialized lea esi,[base+idx*20] plus
-               [esi+4]/[esi+8] derefs each iteration;
-               declaring tryMap as CTryEntry974D* and
-               indexing tryMap[idx] (authentic CRT shape)
-               lets VC7.1 fold the *20 scaling into the
-               scaled-index addressing of the m_4/m_8
-               compares and drop the entry materialization,
-               shrinking the handler toward orig.  Loop,
-               bounds, state update and EH shape unchanged. */
-            /* B20R29: handler locals declaration-initialised
-               in statement order (obj 451 vs orig 452, one
-               byte short after R28 fi removal). Every prior
-               handler dose kept tryMap/tryEnd/state as
-               uninitialised decls followed by separate
-               assignments, reshaping only the indexing.
-               Declaring state first with its initializer,
-               then tryMap/tryEnd initialised from b, ties
-               each register claim to its declaration point
-               and reorders the local slots, which can
-               restore the one missing byte of orig handler
-               traffic before the Func004A961B call. Same
-               values, loop, state update and EH shape;
-               later identical assignments fold away. */
-            int state = ((CReg36 *)pCatch)->m_8;
-            CTryEntry974D *tryMap =
+            /* B20R31: asm-guided handler reconstruction.
+               Orig handler (0x4a9827): ecx=b kept across
+               the loop; unwind=fi->m_8 stored [ebp-0x30]
+               FIRST, state=pCatch->m_8 [ebp-0x28],
+               tryMap=fi->m_10 [ebp-0x2c], idx=0
+               [ebp-0x34]; loop cmp idx,[ecx+0xc] / jae
+               done (unsigned bound vs fi->m_c each
+               iteration, inc idx / jmp head), entry
+               lea esi,[tryMap+idx*20], cmp state,m_4 /
+               jle next, cmp state,m_8 / jg next; match
+               state=m_4+1 STORED, then
+               state=unwind[state].m_0 ([edx+eax*8]).
+               Current pointer-iteration/tryEnd/uw-temp
+               form (obj 451 vs 452) has none of that
+               traffic. Restore it exactly: decl order
+               state/tryMap/unwind/idx = slot order
+               -0x28/-0x2c/-0x30/-0x34, assignment order
+               unwind/state/tryMap/idx as orig, unsigned
+               idx for the jae. Same values/EH shape. */
+            int state;
+            CTryEntry974D *tryMap;
+            CUnwindEntry36 *unwind;
+            unsigned int idx;
+            unwind =
+                (CUnwindEntry36 *)((CFuncInfo974D *)b)->m_8;
+            state = ((CReg36 *)pCatch)->m_8;
+            tryMap =
                 (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
-            CTryEntry974D *tryEnd =
-                tryMap + ((CFuncInfo974D *)b)->m_c;
-            /* B20R25: named CFuncInfo974D *fi local for
-               the repeated b derefs (obj 455 vs orig 452,
-               excess before the Func004A961B call at
-               +0x128). Prior handler axes all reshaped
-               the tryMap/unwind indexing (typed entry
-               R14, flat && R17, pointer end-iteration
-               R20, typed unwind R22, nested state R23,
-               uw temp R24) while b was re-cast and
-               reloaded from its stack slot for m_8
-               and m_10. Naming fi once lets VC7.1 CSE
-               b into one register across both field
-               loads, dropping the redundant
-               [ebp+b] reload bytes toward orig 452.
-               Same reads, loop, state update, EH. */
-            /* B20R28: drop the named fi local entirely,
-               back to ((CFuncInfo974D *)b) casts at the
-               four use sites, under the B20R27 match-
-               path m_8 load (obj 456 vs orig 452, +4).
-               Naming fi (B20R25) grew obj 453 -> 455 and
-               extending it to tryEnd/call (B20R26) grew
-               it to 458/459: fi stays live across the
-               whole tryMap loop and the 961B call,
-               costing a callee-saved register / spill
-               bytes, while b's stack slot reloads only
-               at sites outside the loop (tryMap init,
-               tryEnd, match-path m_8, call arg).  Fi
-               removal was never combined with the R27
-               shortened unwind live range; together
-               they should drop the +4 toward 452.
-               Same reads, loop, state update, EH. */
-            /* B20R30: declaration-initialised handler
-               locals only -- drop the three redundant
-               re-assignments below (R29 kept both the
-               initializers and the old assignment
-               statements expecting them to fold; CI
-               obj grew 451 -> 465 vs orig 452, so
-               VC7.1 kept the duplicate pCatch->m_8 /
-               b->m_10 / b->m_c reloads in the handler
-               funclet). Init-only form was never
-               compiled: it keeps R29's declaration
-               order/slot claims while removing the
-               ~13 excess bytes. Same values, loop,
-               state update and EH shape. */
-            /* B20R20: pointer iteration to an end pointer
-               instead of idx indexing (obj 454 vs orig
-               452, excess before Func004A961B call).
-               Index form re-derives idx*20 scaled
-               addressing for m_4/m_8 and the update;
-               advancing tryMap by one 20-byte entry per
-               iteration folds that into a single add and
-               plain [reg+4]/[reg+8] derefs.  Bounds,
-               compares, state update, EH unchanged. */
-            /* B20R26: reuse the named fi local at the
-               two remaining b reload sites (obj 458 vs
-               orig 452 after R25 named fi; R25 only
-               converted the m_8/m_10 loads, leaving
-               tryEnd and the Func004A961B argument
-               re-casting and reloading b from its stack
-               slot).  fi->m_c here and (CFuncInfo36 *)fi
-               at the call below let VC7.1 keep pFuncInfo
-               in one register across the handler as orig
-               does, dropping the [ebp+b] reload + deref
-               bytes (~3 here, ~2 at the push) toward
-               452.  Prior handler axes reshaped tryMap/
-               unwind indexing only; extending fi's live
-               range to its last uses was never tried.
-               Same pointer value, loop, state, EH. */
-            while (tryMap < tryEnd) {
-                /* B20R17: flat && condition instead of
-                   nested ifs (prior handler axis only
-                   B20R14 typed tryMap indexing / B21
-                   entry-pointer; obj 454 vs orig 452,
-                   first bad reloc Func004A961B call at
-                   +0x12c, ~2 excess bytes before it).
-                   Nested ifs re-materialise tryMap[idx]
-                   scaling for the m_8 compare in a
-                   separate basic block; a single flat &&
-                   tree lets VC7.1 CSE the scaled entry
-                   address across both compares and emit
-                   one shared index computation, dropping
-                   the excess before the 961B call.
-                   Loop bounds, state update, break and
-                   EH shape unchanged. */
-                if (state > tryMap->m_4 &&
-                    state <= tryMap->m_8) {
-                    /* B20R22: typed 8-byte unwind-map entry
-                       access (obj 453 vs orig 452, excess
-                       before Func004A961B call at +0x126).
-                       Prior handler axes: typed tryMap
-                       indexing R14, flat && R17, merged
-                       nested-assignment index R18, pointer
-                       end-iteration R20 -- all kept the
-                       ((int*)unwind)[(state=m_4+1)*2] form,
-                       whose *2-then-*4 scaling plus the
-                       nested state store cannot fold the +1
-                       into a displacement.  The authentic
-                       CRT shape pUnwindMap[tryLow+1].toState
-                       indexes 8-byte entries, so VC7.1 can
-                       emit [unwind+idx*8+8] with the +1 as
-                       displacement and no intermediate state
-                       store, dropping the 1 excess byte
-                       before the 961B call.  Same read,
-                       same final state, EH unchanged. */
-                    struct CUnwind974D {
-                        int m_0;
-                        void *m_4;
-                    };
-                    /* B20R23: nested state assignment inside
-                       the typed unwind index (R22 typed-entry
-                       form overshot: obj 450 vs orig 452;
-                       the pre-R22 int* form was 453, and the
-                       R18 nested-assignment index was only
-                       ever tried with that int* scaling).
-                       Assigning state = m_4+1 as the index
-                       expression forces the +1 to materialize
-                       in a register (inc + index register
-                       instead of folding into the +8
-                       displacement of [base+idx*8+8]),
-                       adding back ~2 bytes toward orig 452
-                       while keeping the typed 8-byte entry
-                       scaling.  Same read and final state:
-                       state ends as unwind[m_4+1].m_0 either
-                       way; EH shape unchanged. */
-                    /* B20R24: unwind entry pointer temp
-                       (R22 scaled-index load folded the
-                       +1 into the +8 displacement: obj
-                       450 vs orig 452; R23 nested state
-                       assignment in the index forced inc
-                       plus a state store/reload: obj 453,
-                       excess before the Func004A961B call
-                       at +0x126).  Materialising the
-                       entry address in a named pointer
-                       temp is the intermediate shape:
-                       lea [unwind+idx*8+8] plus a plain
-                       deref adds ~2 bytes over the R22
-                       folded load without R23's extra
-                       state traffic.  Same read, same
-                       final state, EH unchanged. */
-                    /* B20R27: fi->m_8 loaded only on
-                       the match path instead of into
-                       the unwind local before the loop
-                       (obj 459 vs orig 452, excess
-                       before the Func004A961B call at
-                       +0x12c; handler axes R14-R26 all
-                       reshaped tryMap/unwind indexing
-                       or extended fi, while unwind's
-                       home stayed live across the whole
-                       loop).  Shortening that live range
-                       frees a callee-saved register
-                       across the loop, dropping the
-                       spill/reload bytes before the
-                       961B call toward 452.  Same read,
-                       loop, state update and EH shape;
-                       unwind decl now unused. */
-                    CUnwind974D *uw =
-                        (CUnwind974D *)((CFuncInfo974D *)b)->m_8 +
-                        tryMap->m_4 + 1;
-                    state = uw->m_0;
+            for (idx = 0;
+                 idx < (unsigned int)((CFuncInfo974D *)b)->m_c;
+                 idx++) {
+                if (state > tryMap[idx].m_4 &&
+                    state <= tryMap[idx].m_8) {
+                    state = tryMap[idx].m_4 + 1;
+                    state = unwind[state].m_0;
                     break;
                 }
-                tryMap++;
             }
             Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
                          state);

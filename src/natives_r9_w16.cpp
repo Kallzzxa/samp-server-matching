@@ -332,26 +332,30 @@ int Func00472AD0(void *amx, int *params)
        emit after the jae overwriting ecx; slot temp
        then forced to esi, store via same overlay
        ecx+eax*4+0x1394, merged xor-eax fail. */
-#pragma pack(push, 1)
-    struct CPoolIsW16 {
-        char _pad[0x1394];
-        int m_score[1000];
-        char _pad2[0x24de4 - (0x1394 + 1000 * 4)];
-        int m_used[1000];
-        int Is(unsigned short i)
-        {
-            if (i >= 1000) {
-                return 0;
-            }
-            return m_used[i];
-        }
-    };
-#pragma pack(pop)
+/* B20R31: plain orig-shaped body, no pool local /
+       Is() overlay / register temps (R23/R29 template
+       overlay + score local seated params=edx, pool
+       load before jae: +0x1 obj 54 vs orig 4c, +0xd
+       obj 0d vs orig 51).  Orig asm order is literal:
+       params=ecx, ax=[ecx+4], cmp ax,1000,
+       edx=[ecx+8] speculated between cmp and jae,
+       pool loaded into ecx only after jae, movzx
+       eax,ax, slot temp esi push/pop around
+       load+test, store edx at [ecx+eax*4+0x1394].
+       That is id+score extracted unconditionally
+       (params dead, seats ecx; score load is the
+       independent instruction scheduled between cmp
+       and jae), bound check first in a flat &&, and
+       the pool dereferenced inline only inside the
+       guard (CSE retains ecx for the store), slot
+       temp forced to esi since eax=id/ecx=pool/
+       edx=score.  Prior id+score forms all carried
+       an extra claimant (register e R12, pool local
+       R17/R18, Is() this R23/R29) that stole ecx. */
     unsigned short id = (unsigned short)params[1];
-    CPoolIsW16 *pool = (CPoolIsW16 *)g_004FC438->m_8;
     int score = params[2];
-    if (pool->Is(id)) {
-        pool->m_score[id] = score;
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        g_004FC438->m_8->m_1394[id] = score;
         return 1;
     }
     return 0;

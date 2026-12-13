@@ -127,27 +127,31 @@ struct CUnk00459B40 {
 bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
                         int a3, const char *host)
 {
-    // B18R8: host copy local (orig EBX=host loaded before
-    // the socket check, reloaded after the new[] loop).
+    /* B20R31: upstream RakPeer::Initialize shape restored
+       (src/raknet/Source/RakPeer.cpp:240). Asm evidence:
+       orig callee-saved set is only host=EBX (loaded after
+       cmp m_c18,-1, reloaded after the init loop), this=ESI,
+       zero=EDI (xor edi after rep stosd, push edi at the
+       thread pushes +0x1e4, cmp host,edi); i=EBX in the
+       init loop and i=EDI in the plugin loop is one
+       top-declared unsigned i reused by both plain for
+       loops, and zero is CSE of literal 0/NULL stores and
+       thread args, not a named local. Prior helper
+       extraction (R27/R28), zero/hostCopy/a3Copy locals and
+       aliases kept extra claimants in the main allocator
+       pass and obj re-xored EDI at +0x1e4 (+2 jump disps).
+       Literal-zero descending stores, ipList[10][16],
+       ProcessPacketsThreadID=0 and while(m_5==false) are
+       the upstream forms matching orig store/push order. */
     if (V10())
-        return false; // B19R7: upstream bool return
-    // B20R19: dead top i declaration removed
-    // B18R13: zero test (orig test DI,DI / jbe;
-    // signed <=0 form same size).
-    // B19W03: unsigned <=0 form (orig test DI,DI / jbe;
-    // !x gave test/je, signed <=0 same size).
-    if ((unsigned int)maxConnections <= 0)
         return false;
-    // B18R11: hostCopy loaded after the early checks
-    // (orig EBX=host after cmp m_c18,-1; top decl
-    // hoisted the load ahead of the V10 call).
-    /* B20R25: eliminate the hostCopy local entirely and pass the host parameter directly (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Prior doses dropped hostCopy's register hint (R20), split/aliased the later host2 (R23/R24) and dropped/split every other claimant, but a real hostCopy local live across the socket/new[] calls always remained as a function-scope callee-saved claimant that can take EDI in allocator coloring and evict zero. With no host local at all, the parameter load for CreateBoundSocket can still take EBX on merit while zero keeps EDI through the thread pushes. Same value/semantics. */
+    unsigned int i;
+    if (maxConnections <= 0)
+        return false;
     if (m_c18 == -1) {
         m_c18 = g_00459B40_004F6331.Method00462A10(port, true, host);
         if (m_c18 == -1)
             return false;
-        // B19R8: upstream localPort2 ushort local
-        // (orig test AX,AX / mov [port slot],EAX).
         unsigned short localPort2 =
             g_00459B40_004F6331.Method00462D90(m_c18);
         if (localPort2 != 0)
@@ -157,169 +161,48 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         if (m_a > maxConnections)
             m_a = maxConnections;
         m_8 = maxConnections;
-        m_33c = new CRemote00459B40[maxConnections];
-        // B19R5: byte-offset loop (orig i=EBX, offset=EDI
-        // +=0xcb8, m_33c reloaded per iteration).
-        // B19R2: register i declared apart (R1 obj
-        // xor EDI for i, jumps to return-0 +2; orig
-        // i=EBX xor, off=EDI).
-        // B19R3: off declared/init first, both register
-        // (R2 i-first still xor EDI for i; orig i=EBX,
-        // off=EDI, return block 2 earlier).
-        // B19R4: guarded do-while (orig xor EBX i, cmp
-        // m_8,BX/jbe skip, then xor EDI off; for-init
-        // hoisted xor EDI before the cmp, +2 shift).
-        /* B20R27: new[] init loop extracted into a __forceinline helper taking only self (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Prior doses block-scoped i (R18), dropped off's hint (R17), split pi (R16) and dropped/aliased host/a3 claimants, but i/off always remained claimants in the main allocator pass ahead of zero. Inside the helper i/off are its only locals, so they color locally (i=EBX/off=EDI in the loop) without evicting zero=EDI in the caller through the thread pushes. Loop body/order and m_33c reload per iteration unchanged. */
-        struct Init00459B40 {
-            static __forceinline void Run(CUnk00459B40 *self)
-            {
-                unsigned int i = 0;
-                if (i < self->m_8) {
-                    unsigned int off = 0;
-                    do {
-                        ((char *)self->m_33c + off)[0] = 0;
-                        ((CRemote00459B40 *)((char *)self->m_33c + off))
-                            ->m_10.Method0045B180(*(double *)self->m_c30,
-                                                  self->m_c38, self->m_c3a);
-                        i++;
-                        off += 0xcb8;
-                    } while (i < self->m_8);
-                }
-            }
-        };
-        Init00459B40::Run(this);
+        m_33c = new CRemote00459B40[m_8];
+        for (i = 0; i < m_8; i++) {
+            ((char *)m_33c + i * 0xcb8)[0] = 0;
+            ((CRemote00459B40 *)((char *)m_33c + i * 0xcb8))
+                ->m_10.Method0045B180(*(double *)m_c30, m_c38, m_c3a);
+        }
         m_340.Method00462EF0();
     }
     if (m_4) {
-        char buf[0x9c]; // frame 0xa8 in orig
-        // B18R3: threadId declared right after buf (orig
-        // threadId esp+0xc below buf esp+0x10, overlaying
-        // the EH temp; late decl colored it elsewhere).
-        // B19R5: threadId declared inside the m_5 block
-        // below (orig mov [threadId],EDI sunk into the
-        // pushes, zero=EDI; top decl + m_5==zero test
-        // killed zero, re-xor at the flags push, +2).
-        // Batch 17 r4: threadId uninitialized (orig never stores
-        // to its slot; zero stays in EDI for pushes/cmp/stores.
-        // r1/r3 init-at-decl stored imm 0, r2 late assign
-        // re-materialized xor).
-        // Batch 17 r7: threadId declared after zero below and
-        // initialized from it (orig mov [threadId slot],EDI
-        // after the pushes, zero in EDI throughout; r6 late
-        // assignment emitted xor at the first zero push, +2
-        // before the return block).
-        // Batch 17 r5: named zero used for the memset-adjacent
-        // stores and every later 0 argument/store (orig zero
-        // stays in EDI: push edi/cmp eax,edi/mov [m_374],edi;
-        // literal 0s re-materialized push 0 / imm stores).
-        // Batch 18: register hint on zero (orig zero=EDI
-        // through the CreateThread pushes; r9 plain zero
-        // re-materialized xor esi,esi at the flags push, +2
-        // shifting the return block). Byte stores also
-        // sourced from zero to extend its live range.
-        // B18R12: a3 copy loaded before memset (orig
-        // EDX=a3 ahead of rep stosd, m_c14 store after
-        // the byte stores; param-direct sank the load).
-        register char *zero; /* B20R21: split zero declaration from its init -- declare zero BEFORE a3Copy/memset, assign 0 after memset at the orig xor point (CI +0x1e4 orig 57 push edi, obj 33 re-xor, early jumps +2). Prior doses changed zero type, dropped register claimants (hostCopy/off/i/pi/flags/self) and split i/pi ranges, but zero was always declared+initialized after memset, i.e. after a3Copy which is live across memset to the m_c14 store and can claim EDI ahead of zero in allocator order. Declaring zero first makes it the earlier claimant for EDI while the xor edi,edi still materialises after memset exactly where orig has it. */
-        int &a3Copy = a3; /* B20R22: a3Copy as reference alias of the a3 param slot, not a copy local (CI +0x1e4 orig 57 push edi, obj 33 re-xor, early jumps +2). Prior claimant doses dropped/split hostCopy/off/i/pi/flags/self and split zero decl/init, but a3Copy was always a real int local defined before zero=0 and live across memset to the m_c14 store -- the first defined claimant in the m_4 block, ahead of zero. A reference alias has no value of its own to color, so zero becomes the first defined claimant in the block and should take EDI; the m_c14 load still comes from the a3 slot and can hoist ahead of the memset intrinsic as in orig. */
-        memset(m_3dc, 0, 0x400);
-        // B18R10: zero declared after memset (orig xor
-        // eax/rep stosd, then xor edi for zero; zero
-        // before memset colored zero ahead of it).
-        // B19R11: no zero variable, upstream chained
-        // literal-0 stores (orig zero=EDI CSE'd from
-        // the 0 stores through host cmp to the thread
-        // pushes, no re-xor at +0x1e4; zero-var and
-        // register-zero both rematerialized xor EDI
-        // there, +2 compensated by nop vs lea pad).
-        // B19R12: separate descending zero stores
-        // (orig m_7f0,m_7ec,m_7e8,m_7e4 store order;
-        // R11 chained form rotated to m_7e4 first at
-        // +0x175, same size, zero reg still CSE'd).
-        // B19R14: register zero declared after memset,
-        // descending stores sourced from it (orig zero=EDI
-        // push EDI at +0x1e4; R11/R12 literal stores still
-        // re-xored EDI there, 57 vs 33; earlier zero-var
-        // forms used chained/ascending or byte stores).
-        zero = 0; /* B20R15: claimant reduction - drop accumulated flags (B20R14) and late self (B20R12) register claimants together, keeping register hostCopy + char* zero combo; orig only host=EBX/this=ESI/zero=EDI callee-saved, extra claimants force EDI reuse and re-xor 33 vs push 57 at +0x1e4 with +2 jump displacements at +0x2f/+0x3c/+0x68; each claimant removed singly before but never both with hostCopy-register+char-zero retained */ // B20R11: char* zero (orig zero=EDI push EDI at +0x1e4, cmp hostCopy vs EDI; void* register zero re-xored EDI there, 57 vs 33)
-        const char *&host2 = host; /* B20R24: host2 as reference alias of the host param slot, not a copy local (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Prior doses always kept a real host local live across Method00452200/GetLocalIP in this block (function-scope hostCopy, R23 split host2 copy defined after zero=0); that callee-saved claimant can take EDI and evict zero, forcing the re-xor at the thread pushes. A reference alias has no value of its own to color (cf. a3Copy alias R22, but host was never aliased), so zero should keep EDI from its xor through push edi; cmp/deref/push reload host from its param slot. Same value/semantics. */
-        m_7f0 = (int)zero;
-        m_7ec = (int)zero;
-        m_7e8 = (int)zero;
-        m_7e4 = (int)zero;
-        // B18R2: byte stores literal 0 (orig imm8 stores;
-        // B18 zero-sourced bytes forced mov [..],dil).
+        char ipList[10][16];
+        memset(m_3dc, 0, sizeof(unsigned int) * 256);
+        m_7f0 = 0;
+        m_7ec = 0;
+        m_7e8 = 0;
+        m_7e4 = 0;
         m_364 = 0;
         m_4 = 0;
-        m_c14 = a3Copy;
+        m_c14 = a3;
         Method00452200();
-        g_00459B40_004F6331.Method00462D10(buf);
-        m_238 = (unsigned short)port;
-        // B18R7: positive host test (orig cmp host,zero /
-        // jz buf, cmp [host],0 / jz buf, push host jmp
-        // call, buf block after; R6 negated form same size).
-        // B19R6: host compared against zero reg (orig cmp EBX,EDI
-        // keeps zero=EDI live to the thread pushes; plain truthiness
-        // re-xored EDI at +0x1e4, shifting return block +2).
-        if (host2 != (const char *)zero && *host2) // B20R10F: void* zero cmp // B19R14: zero reg cmp
-            m_234 = Import00459B40_004B2278(host2);
+        g_00459B40_004F6331.Method00462D10(ipList[0]);
+        m_238 = port;
+        if (host == 0 || host[0] == 0)
+            m_234 = Import00459B40_004B2278(ipList[0]);
         else
-            m_234 = Import00459B40_004B2278(buf);
-        // B19R4: zero in the m_5 test extends zero=EDI
-        // live range (orig push EDI args, no re-xor;
-        // !m_5 rematerialized xor EDI in the pushes, +2).
-        // B19R10: upstream ==false test + literal 0 thread
-        // args/threadId (orig zero=EDI push edi args, no
-        // re-xor at +0x1e4; zero-var args rematerialized
-        // xor EDI, +2, compensated by nop vs lea pad).
-        if (m_5 == false) { // B20R10: ==false test with zero-sourced args kept (orig test AL,AL, push EDI at +0x1e4 no re-xor; ==false+literal args R10 re-xored, plain !m_5 R5 re-xored) // B20R5: plain !m_5 test (orig test AL,AL/jnz) retaining zero-sourced thread args (==zero cmp form R3/R4; ==false+literal-args R10 re-xored) // B20R3: m_5 test sourced from zero, extending zero=EDI live range across inet_addr to the thread pushes (orig push EDI at +0x1e4; R2 zero-sourced args alone re-xored EDI there, return jumps +2)
-            // Batch 17 r8: threadId declared+initialized here
-            // with a literal 0 (orig mov [esp+0x24],EDI sunk
-            // into the push sequence, zero=EDI for both push
-            // args/cmp/V09; r7 top init-from-zero emitted an
-            // imm slot store and push-imm args, +4).
-            // Batch 17 r9: threadId init from zero (orig
-            // mov [slot],EDI sunk in pushes, zero=EDI;
-            // r8 literal 0 re-materialized xor edi,edi +2).
-            // B20R2: register zero (R14) + zero-sourced
-            // thread args/threadId/V09/m_374 (orig zero=EDI
-            // push EDI at +0x1e4, cmp EAX,EDI, m_374=EDI;
-            // R14 literal args re-xored EDI at +0x1e4, +2
-            // compensated by pad, return block +2).
-            unsigned int threadId = (unsigned int)zero; // B20R10F: void* zero args
-            // B20R14: flags declared beside zero above
-            m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
-                                            Thread00459B40, this,
-                                            (unsigned int)zero, &threadId);
-            if (m_374 == zero) {
-                V09((int)zero, (int)zero);
+            m_234 = Import00459B40_004B2278(host);
+        if (m_5 == false) {
+            unsigned int ProcessPacketsThreadID = 0;
+            m_374 = Helper00459B40_004A1EF1(0, 0x200000,
+                                            Thread00459B40, this, 0,
+                                            &ProcessPacketsThreadID);
+            if (m_374 == 0) {
+                V09(0, 0);
                 return false;
             }
             Import00459B40_004B2060(m_374);
-            m_374 = zero; // B20R10F: void* zero store
-            // B19R4: plain while wait (orig test/jnz skip,
-            // sleep loop test at bottom; if+do-while form
-            // duplicated the m_5 test).
-            while (!m_5) // B20R5: plain !m_5 wait test (orig test AL,AL at loop head/tail), zero args kept // B20R4: wait test sourced from zero, extending zero=EDI live range past CloseHandle (orig push EDI args/no re-xor; ==false R10 form re-xored, return jumps +2)
+            m_374 = 0;
+            while (m_5 == false)
                 Helper00459B40_0045AE30(10);
         }
     }
-    // B18R9: guarded do-while plugin loop (orig test
-    // m_3bc/jbe skip, inc/cmp/jc tail, m_3b8/m_3bc
-    // reloaded per iteration; for head-test form).
-    // B18R14: i zeroed before the m_3bc test (orig
-    // xor EDI before test EAX; i inside the if obj same).
-    // B19R7: upstream plugin for-loop reusing top i
-    // (orig test/jbe skip, inc/cmp/jc tail, i=EDI).
-    /* B20R28: plugin loop extracted into a __forceinline helper taking only self (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). R27 extracted the new[] init loop (i/off) but pi remained a main-pass claimant; pi is EDI in orig's plugin loop, so its claimant can still evict zero=EDI in the m_4 block during coloring. Inside the helper pi colors locally after zero dies, leaving zero=EDI through the thread pushes. Loop form/order unchanged. */
-    struct Plugins00459B40 {
-        static __forceinline void Run(CUnk00459B40 *self)
-        {
-            for (unsigned int pi = 0; pi < (unsigned int)self->m_3bc; pi++)
-                self->m_3b8[pi]->V02(self);
-        }
-    };
-    Plugins00459B40::Run(this);
+    for (i = 0; i < (unsigned int)m_3bc; i++)
+        m_3b8[i]->V02(this);
     return true;
 }
 
@@ -1476,9 +1359,22 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
                         int reliability, unsigned char channel,
                         bool copy, int mtu, __int64 time)
 {
-    // B19R7: upstream decl shape (bytes/packet at
-    // point of use, headerLength/maxDataSize mid-decl;
-    // top packet/bytes/size decls obj -2).
+    /* B20R31: upstream ReliabilityLayer::Send shape restored
+       (src/raknet/Source/ReliabilityLayer.cpp:942). Asm
+       evidence: packet home slot at esp+0x14 stored between
+       creationTime low/high stores and its address pushed
+       to the queue Push at the end = the packet local itself
+       address-taken by Push(const&), not a packetCopy
+       duplicate; copy byte tested direct from param, prio
+       loaded direct from param slot (mov edx,[esp+0x24]
+       before mov [packet+0x30],esi), plain store sequence
+       dataBitLength/nextActionTime=0/messageNumber/
+       priority/reliability/splitPacketCount=0 with xor
+       eax,eax after the m_30 store (+0xba). Prior
+       packetCopy/doCopy/prio locals + Store helper kept
+       extra nodes and obj hoisted xor above m_30 store.
+       bool splitPacket matches setg cl/test cl. Constants
+       -0x1c/-8 kept from orig asm (older version). */
     if (reliability > 10 || reliability < 0)
         reliability = 8;
     if (priority > 4 || priority < 0)
@@ -1488,189 +1384,43 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     int bytes = (bits + 7) >> 3;
     if (!bits)
         return false;
-    // Batch 17 r6: packet declared at point of use (orig
-    // this=EBX, bits=ESI, bytes=EDI, packet=EBP, sub 8;
-    // r5 top-declared packet spilled to a stack slot with
-    // this=EBP/bits=EBX, +43).
     CPacket0045D290 *packet = m_728.Method0045BD60();
-    // B18R2: doCopy local tested before packet stores
-    // (orig copy byte test AL ahead of packetCopy store,
-    // m_24 store after; param-direct test sank late).
-    // B18R13: packetCopy declared before m_20 store,
-    // assigned between m_20/m_24 (orig slot store
-    // between the two field stores; init-at-decl +10).
-    // B19R10: packetCopy init-at-decl before creationTime
-    // (orig packetCopy slot store between creationTime
-    // low/high stores; assign-after stored high first).
-    CPacket0045D290 *packetCopy;
-    // B19R11: packetCopy assigned after creationTime,
-    // before the copy test (orig low store, mov AL
-    // copy/test, packetCopy slot store, high store;
-    // init-at-decl stored the slot before the low
-    // store, same size scheduling swap).
-    // B19R12: m_20 split into low/high dword stores
-    // around packetCopy (orig low store, mov AL copy/
-    // test, packetCopy slot store, high store, jz;
-    // R11 whole-int64 assign stored high before the
-    // packetCopy slot at +0x7b, same size).
-    // B20R10: time halves via int* casts (no sar) with
-    // doCopy load + packetCopy store between (orig low
-    // store, mov AL copy/test, packetCopy slot, high
-    // store; whole-store B21 put slot before low at
-    // +0x72, split-with-shift R12 obj +5).
-    *(int *)&packet->m_20 = ((int *)&time)[0];
-    bool doCopy = copy;
-    packetCopy = packet;
-    *((int *)&packet->m_20 + 1) = ((int *)&time)[1];
-    if (doCopy) {
+    packet->m_20 = time;
+    if (copy) {
         packet->m_34 = (char *)Helper004A12F1_0045D290(bytes);
         memcpy(packet->m_34, data, bytes);
     } else {
         packet->m_34 = data;
     }
-    // B19R4: orig store order m_30, m_28, m_2c, m_0,
-    // m_8, m_c, m_1c last (chained zeros stored
-    // m_1c/m_2c/m_28 first, m_30 late).
-    // B19R10: upstream store order dataBitLength,
-    // nextActionTime=0 (int64), messageNumber, priority,
-    // reliability, splitPacketCount (orig m_30 store
-    // before xor EAX, m_8 store before m_c/push/mov ecx;
-    // separate m_28/m_2c zero stores swapped both).
-    int prio = priority;
-    /* B20R18: eliminate the zero local entirely; the
-       zero is the RHS of the m_28 store itself, sequenced
-       after the m_30 store by the comma operator
-       (CI +0xba: orig 89 75 30 33 c0 = mov [packet+0x30],
-       esi / xor eax,eax; obj xor hoisted above the store).
-       Every prior dose kept a named zero local (plain/
-       comma/subtraction/volatile/forceinline/register,
-       and R17 assignment-expression derivation), whose
-       xor materialisation is a free-floating node the
-       scheduler hoists above the independent m_30 store.
-       Here there is no zero variable to float: xor
-       eax,eax is tied to the m_28 store node, which is
-       sequenced after (packet->m_30 = bits) by the comma,
-       so it cannot schedule above that store; the literal
-       0 for m_1c reuses the same EAX.  Store order and
-       interleaving loads unchanged. */
-    /* B20R20: m_30 store itself volatile (CI +0xba:
-       orig 89 75 30 33 c0 = mov [packet+0x30],esi /
-       xor eax,eax; obj xor hoisted above the store).
-       Prior doses made the zero store volatile (R18
-       current form) or tied zero to a named local /
-       comma / assignment expression, but a plain
-       m_30 store lets the scheduler float the xor
-       above it. Volatile accesses are sequenced
-       against each other, so a volatile m_30 store
-       should act as the barrier the volatile m_28
-       store alone was not, pinning xor eax,eax
-       between the two stores. Same values/order. */
-    /* B20R24: m_28 zero as direct assignment-expression RHS (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior doses kept the zero in a named local (incl. R17 assignment-expression derivation into that local), a comma sequence (R18), volatile stores (R20/R22/R23) or a forceinline store helper (R21-R23) -- in every form the xor was a free node the scheduler floated above the independent m_30 store. Here the m_28 store value (packet->m_30 = bits) - bits data-depends on the m_30 store itself, so its xor eax,eax cannot schedule above mov [packet+0x30],esi; no zero local/helper/volatile remains. Same values/order; m_1c literal 0 reuses EAX. */
-    /* B20R25: m_28 zero store inside a __forceinline helper whose dummy argument is the m_30 store itself (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above the m_30 store). Prior forceinline helpers (R21-R23) took packet/bits and did the stores in the body, and R24 used an assignment-expression RHS; in both shapes the xor remained a free node in one statement list. Here argument evaluation (packet->m_30 = bits) must complete before the inlined helper body materialises its zero, giving the scheduler an inline-boundary sequence point between mov [packet+0x30],esi and xor eax,eax. Same values/order; m_1c literal 0 reuses EAX. */
-    struct Store0045D290 {
-        /* B20R28: helper returns the zero instead of storing it (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Every prior helper (R21-R23,R25,R27) was void and stored m_28 inside the body, leaving xor a free node in the inlined statement list. A returned value must materialise in EAX as the call result sequenced after argument evaluation (packet->m_30 = bits) and before the caller m_28 store, pinning xor eax,eax between the two stores. Same values/order; m_1c literal 0 reuses EAX. */
-        static __forceinline int Run(int dummy)
-        {
-            return dummy - dummy;
-        }
-    };
-    packet->m_28 = Store0045D290::Run(packet->m_30 = bits);
+    packet->m_30 = bits;
+    packet->m_28 = 0;
     packet->m_0 = m_b4;
-    packet->m_8 = prio;
+    packet->m_8 = priority;
     packet->m_c = reliability;
     packet->m_1c = 0;
-    // B19R6: upstream separate headerLength/maxDataSize locals
-    // (combined size expression obj -2).
-    // B19R7: upstream headerLength/maxDataSize mid-decls
-    // (orig ESI=mtu-headerBytes-0x1c, bytes=EDI).
     int headerLength = (Method0045B1F0(packet) + 7) >> 3;
-    // B19R8: subtraction order mtu-header-0x1c (orig
-    // ESI=mtu / sub ESI,EAX header / sub ESI,0x1c;
-    // mtu-0x1c-header folded to one lea/sub, obj -2).
     int maxDataSize = mtu - headerLength - 0x1c;
     if (m_484.Method00463810())
         maxDataSize -= 8;
-    // Batch 17 r7: tooBig declared at assignment (orig
-    // setg cl / test cl, this=EBX, packet=EBP, sub 8; r6
-    // top-declared tooBig/size, +43).
-    // B18R12: unsigned char tooBig (orig setg CL /
-    // test CL; bool obj +10).
-    register unsigned char tooBig = bytes > maxDataSize ? 1 : 0; // B20R5: ternary tooBig (orig setg CL/test CL at both uses; direct comparison register-uchar R4 obj +5) // B20R4: register uchar tooBig combo (orig setg CL/test CL at both uses; plain uchar/int/bool obj +5, register int R3 no match) // B20R3: register tooBig (orig setg CL/test CL at both uses; R2 plain int obj +5) // B20R2: int tooBig (orig setg CL/test CL; uchar/bool obj +5)
-    if (tooBig)
+    bool splitPacket = bytes > maxDataSize;
+    if (splitPacket)
         m_390++;
     else
         m_38c++;
     m_b4++;
-    // B19R4: sequence-array pointer selected first, one
-    // shared store/inc tail (orig lea eax,[this+chan*2
-    // +0x214/0x1d4] per branch then shared mov/inc;
-    // duplicated branches kept two tails).
-    // B19R4: switch dispatch (orig cmp 10/7 je to the
-    // m_214 block, cmp 9 jne out, single test; nested
-    // if re-tested 10/7 inside, +10).
-    {
-        // B19R5: goto shared seq tail, no seq null test
-        // (orig cmp 10/7 je and cmp 9 jne straight to the
-        // mov/inc tail; seq=0 + if(seq) added the test, +2).
-        unsigned short *seq;
-        unsigned int ch; // B19R5: declared before branch (goto)
-        // B19R9: flat if chain + goto shared tail
-        // (orig cmp 10/je, cmp 7/je, cmp 9/jne;
-        // switch compiled to sub/dec chain, obj -2).
-        if (packet->m_c == 10 || packet->m_c == 7) {
-            packet->m_10 = channel;
-            seq = &m_214[channel];
-            goto seqTail;
-        }
-        if (packet->m_c == 9) {
-            ch = channel;
-            packet->m_10 = channel;
-            seq = &m_1d4[ch];
-        seqTail:
-            packet->m_12 = *seq;
-            ++*seq;
-        }
+    if (packet->m_c == 10 || packet->m_c == 7) {
+        packet->m_10 = channel;
+        packet->m_12 = m_214[channel]++;
+    } else if (packet->m_c == 9) {
+        packet->m_10 = channel;
+        packet->m_12 = m_1d4[channel]++;
     }
-    if (0) {
-        // B18R8: channel load/store duplicated per seq
-        // branch, no chan local (orig AL reload + m_10
-        // store + movzx + lea in both branches, shared
-        // store/inc tail).
-        // B18R9: 10/7 branch first with widened chan
-        // local (orig cmp 10/7 jump to m_214 block, 9
-        // falls into m_1d4, AL channel/movzx/store m_10
-        // /lea seq in both; 9-first form obj -2).
-        // B18R10: duplicated channel load/store/lea
-        // per branch, seq-first in 9 branch (orig AL/
-        // movzx/store/lea asymmetry, shared tail;
-        // chan local obj -4).
-        unsigned short *seq;
-        if (packet->m_c == 10 || packet->m_c == 7) {
-            packet->m_10 = channel;
-            seq = &m_214[channel];
-        } else {
-            // B19R3: widened ch local in 9 branch
-            // (orig movzx EDX, m_10 store, lea seq;
-            // seq-first obj +10).
-            unsigned int ch = channel;
-            packet->m_10 = channel;
-            seq = &m_1d4[ch];
-        }
-        // B18R7: seq store and inc separate (orig mov
-        // DX,[EAX] / store m_12 / inc word [EAX], obj -2).
-        // B19W03: post-increment single expression
-        // (orig mov DX,[EAX] / store m_12 / inc [EAX]).
-        // B19R2: store then prefix inc (R1 post-inc
-        // inert 427; orig mov DX/store/inc word).
-        packet->m_12 = *seq;
-        ++*seq;
-    }
-    if (tooBig) {
+    if (splitPacket) {
         Method0045C120(packet, mtu);
     } else {
-        m_68[packet->m_8].Method0044E2A0(&packetCopy);
+        m_68[packet->m_8].Method0044E2A0(&packet);
     }
-    return true; // B19R7: upstream bool return
+    return true;
 }
 
 // ---- 0x0045d560 (RangeList Serialize to BitStream) ----
@@ -3260,43 +3010,20 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        copy self=EBP (push EBX/push EBP/mov EBP,ecx/
        xor EBX, movzx EAX,BX, cmp [EBP+EAX*4]). Loop
        form/type/casts unchanged. */
-    struct Scan00463E20 {
-        /* B20R27: signed short scan index (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Every prior dose used int i with ushort casts or unsigned short i; orig tail is cmp bx,0x400/jl (signed, 7c) with inc ebx full and movzx eax,bx index -- exactly a signed short i indexed through an unsigned short cast, never tried. The signed-short claimant class should also seat i=EBX and slots=EBP (mov ebp,ecx/cmp [ebp+eax*4]). i range 0..1024 fits short; loop form/order unchanged. */
-        /* B20R28: slots parameter as void* (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Prior helper doses passed self class* (R20-R22) or int* slots (R23-R27); a void* parameter is a different claimant class in the inlined helper and the int* cast at the index keeps cmp [EBP+EAX*4] addressing, so i should seat EBX and slots EBP. Signed-short i (R27) and loop form unchanged; m_0 converts implicitly. */
-        static __forceinline int Run(void *slots, register short i)
-        {
-            do {
-                if (!((int *)slots)[(unsigned short)i])
-                    break;
-                i++;
-            } while (i < 1024);
-            return i;
-        }
-    };
-    /* B20R22: ushort scan index as the helper parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self=EBX/i=EBP, orig i=EBX/self=EBP). Ushort i was only tried as a plain-body local (B19R3, spilled); every helper dose kept int i with ushort casts at index/bound. A ushort parameter matches orig inc/cmp BX + movzx index shape natively (template-shaped pool slot type) and changes i claimant class inside the inlined helper, so i should seat EBX and self EBP. Casts dropped, loop form/order unchanged; i max 1024 fits ushort. */
-    register int i = Scan00463E20::Run(m_0, 0) /* B20R24: Scan parameter order swapped -- slots first, i LAST (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self/slots=EBX, i=EBP; orig i=EBX, self=EBP). R21 put i first/self second and self still took EBX, consistent with VC7.1 defining parameters right-to-left in the inlined helper, so the last parameter is the first claimant. Every helper dose (R20-R23) had i first or as a local with self/slots last; putting i last should make i the first defined claimant for EBX (xor ebx/movzx eax,bx) and slots second for EBP (mov ebp,ecx/cmp [ebp+eax*4]). Loop form/type/casts unchanged. */ /* B20R23: slots int* parameter instead of self class* parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self=EBX/i=EBP, orig i=EBX/self=EBP). Every helper dose passed this as a CUnk* second parameter; a slots pointer was only tried as a plain-body local in the dead R18 block, never as the helper parameter. m_0 decays to the this value, so addressing stays cmp [EBP+EAX*4], but the int* claimant class/order inside the inlined helper differs and should seat i=EBX, slots=EBP. Loop form/type unchanged. */;
-    if (0) {
-    /* B20R18: self block-scoped to the scan loop only
-       (self was function-scope in every prior dose;
-       decl-order R16 and init-order R17 both inert,
-       prefix +0x3 orig e9 obj d9 = obj self=EBX/i=EBP
-       vs orig i=EBX/self=EBP, push EBX/push EBP/mov
-       EBP,ecx/xor EBX).  Narrowing self's scope to the
-       loop makes i the only function-scope register
-       claimant, so the allocator should hand EBX to
-       the long-lived i and EBP to the loop-local self,
-       matching orig prefix and m_0 index base.  Loop
-       form/type/casts unchanged; self is unused after
-       the scan (elem/m_1000/m_0 use this/implicit). */
-    {
-        register CUnk00463E20 *self = this;
-        register int *slots = self->m_0;
-        do {
-            if (!slots[(unsigned short)i])
-                break;
-            i++;
-        } while ((unsigned short)i < 1024);
-    }
+    /* B20R31: plain unsigned short scan index in a for loop,
+       no helper/dead block. Asm evidence: push ebx/push ebp/
+       mov ebp,ecx/xor ebx, movzx eax,bx, cmp [ebp+eax*4],0,
+       je found, inc ebx, cmp bx,0x400, jc loop, then cmp
+       bx,0x400/jnz body, or ax,0xffff return; i stays EBX
+       across calloc/strcpy (movzx edx,bx, push ebx to
+       Method00483C90, mov ax,bx return) and this=EBP for the
+       scan. A ushort i live to the return is the callee-saved
+       claimant; the __forceinline helper returning int put
+       i in EAX and slots in EBX (obj prefix d9/c0/c8/3c). */
+    unsigned short i;
+    for (i = 0; i < 1024; i++) {
+        if (!m_0[i])
+            break;
     }
     if ((unsigned short)i == 1024) {
         return (unsigned short)-1;
@@ -4224,155 +3951,53 @@ struct CUnk00466550 {
 
 int CUnk00466550::Wrap(unsigned short id, int reason)
 {
-    // B18R10: flat early return (orig cmp ax,0x3e8/
-    // jnc and zero tests jump to return-0 tail, body
-    // fallthrough; nested if obj -32).
-    // B19R2: idx=movzx id held for indexing/notify
-    // (orig ESI=movzx AX, this=EDI, zero=EBX; obj -32).
-    // B19R4: idx assigned after the id bound check,
-    // separate early returns (orig mov EAX,[id] dword,
-    // cmp AX,0x3e8/jae, movzx ESI,AX, zero=EBX, frame
-    // 0x120; idx-init-first movzx before jae, zero
-    // =EBP, frame 0x11c, -17).
-    unsigned short idx; /* B20R25: plain ushort idx -- drop the register hint, keep the R22 ushort pool-slot type (obj 477 vs orig 478, -1). Register idx was added when idx was unsigned int (R17) and carried over unchanged when R22 changed the type to ushort; the plain-ushort combination was never tried. Without the hint the allocator seats idx=ESI on live-range merit (movzx held across every call) and the entry push/copy grouping should restore the one folded byte. Values identical (idx<1000). */ /* B20R17: register idx (obj 477 vs orig 478, -1). Prior axes moved zero/r/idCopy/rVal coloring and idx assignment point, but idx itself was always plain; orig idx=ESI movzx held across every call. A register claimant declared first should seat idx in ESI ahead of zero=EBX, restoring the one folded byte in the entry push/copy grouping without touching the proven r/idCopy combo. */ /* B20R22: ushort pool slot idx (obj 477 vs orig 478, -1). Prior axes varied decrement/loop form, zero/r/idCopy/rVal coloring, volatile slots and WriteVal shapes, but idx was always unsigned int (plain, then register R17). Template-shaped pool access with a ushort id local flipped the target natives; here a ushort idx matches the ushort id param and orig movzx ESI,AX held index, and the int conversions at notify/log/index uses should restore the one folded byte. Values identical (idx<1000). */
-    // B19R9: combined check, idx assigned inside
-    // (orig cmp AX/jae long to return-0 tail,
-    // movzx ESI,AX, zero=EBX, frame 0x120; separate
-    // returns inlined the first return block,
-    // zero=EBP, frame 0x11c, obj +11).
-    /* B20R27: entry check as comma-sequenced idx assignment (obj 477 vs orig 478, -1). Prior axes varied idx type/hint, zero/r/idCopy/rVal coloring, volatile slots, WriteVal shapes, decrement encoding and loop form, but idx=id always sat inside the m_24de4 index expression, letting VC7.1 fold the movzx/copy into the entry grouping. Sequencing (idx = id, !m_24de4[idx]) as a comma expression makes the idx definition its own node ahead of the slot test and should restore the one folded byte in the entry push/copy grouping. Short-circuit order identical: idx assigned only when id<1000, m_24de4 tested before m_25d84. */
-    if (id >= 1000 || (idx = id, !m_24de4[idx]) || !m_25d84[idx])
+    /* B20R31: plain locals, no register/volatile/zero/idCopy
+       claimant tricks. Asm evidence: idx=ESI movzx held for
+       every index/notify/log, zero=EBX xor after first slot
+       load and reused as pool-loop counter (inc ebx/cmp
+       ebx,0x7d0/jl, xor ebx after), r=EBP movzx reason byte
+       spilled to home slot below bs and reloaded for log,
+       p then pool then id dword reuse EBP sequentially,
+       bs ctor lea hoisted before the three zero stores,
+       decrement is load/dec/store of m_30d4c. Literal 0
+       stores/args CSE to EBX; prior register/volatile
+       locals forced extra slots/coloring, obj 477 vs 478. */
+    if (id >= 1000 || !m_24de4[id] || !m_25d84[id])
         return 0;
-    // Batch 17 r3: x/b before r, pool/i declared here (orig
-    // zero=EBX, r=EBP, frame 0x120; r2 r-first swapped the
-    // coloring and frame was 0x11c).
-    // Batch 17 r4: pool/i before x/b (orig zero=EBX, r=EBP,
-    // frame 0x120; x/b-first colored zero=EBP, frame 0x11c).
-    // Batch 17 r5: r declared first, assigned after b
-    // (orig zero=EBX, r=EBP, frame 0x120; pool/i-first
-    // colored zero=EBP/r=EBX, frame 0x11c, -4).
-    // Batch 17 r7: id param direct for x/SendAll, no dummy
-    // (orig EBP=id param dword reloaded for x and SendAll,
-    // zero=EBX, r=EBP first, frame 0x120; r6 dummy, -4).
-    // Batch 17 r8: idCopy live to SendAll (orig frame
-    // 0x120, zero=EBX/r=EBP; r7 frame 0x11c, zero/r
-    // swapped, -4).
-    // Batch 17 r9: no idCopy, r declared first, pool/i
-    // last (orig frame 0x120, zero=EBX, r=EBP; r8 idCopy
-    // first kept frame 0x11c and swapped zero/r, -4).
-    // B19R5: unsigned char r (orig EBP=movzx reason
-    // byte, stored to esp+0x1c slot).
-    // B18R6: int r from the reason byte (orig EBP=movzx
-    // reason byte, stored to a slot, push EBP at both
-    // notify calls; uchar r re-widened per push, -12).
-    // B19R3: volatile r slot (orig r=EBP stored to
-    // esp+0x1c slot under bs, frame 0x120; plain
-    // r obj -32).
-    // B19R5: plain r, volatile dose reverted (orig
-    // r=EBP movzx stored to esp+0x1c slot; volatile
-    // r in current context obj +12).
-    // B19R11: zero declared before r, idCopy
-    // declared here too (orig zero=EBX pushed
-    // first, r=EBP with a home slot under bs,
-    // frame 0x120; r-first + late idCopy colored
-    // zero=EBP/r=EBX, no r slot, frame 0x11c, -18).
-    register int zero = 0;
-    // B19R12: volatile r slot in R11 decl context
-    // (orig r=EBP movzx stored to esp+0x1c slot under
-    // bs, frame 0x120; R11 plain r no slot, frame
-    // 0x11c, obj -18; volatile r in R5 context +12).
-    register int idCopy; // B20R10F: register idCopy beside plain r (orig EBP=id dword held, r slot esp+0x1c, frame 0x120; plain idCopy+plain r B20R10 obj -5) // B20R10: plain idCopy beside plain r (orig EBP=id dword held, frame 0x120; volatile idCopy+plain r B21 obj +1, plain idCopy+volatile r obj -1) // B20R3: volatile idCopy before volatile r (orig EBP=id dword, r slot esp+0x1c, frame 0x120; R2 register idCopy obj -1, plain idCopy also -1)
-    volatile int r; // B20R11: volatile r beside register idCopy (orig r=EBP movzx stored to esp+0x1c slot under bs, log reloads slot, frame 0x120; register idCopy+plain r obj -5, plain idCopy+volatile r obj -1, volatile idCopy+volatile r obj +19; register+volatile combo untried)
-    // B18R7: unused x/b/i locals dropped (orig frame
-    // 0x120, bs below the r slot, copy slot below bs,
-    // obj -4).
-    // B18R14: register hint on zero (orig zero=EBX
-    // xor after the m_24de4 load; plain zero obj -32).
-    r = (unsigned char)reason;
-    register int rVal = r; // B20R11F: plain snapshot of volatile r for notify pushes (orig EBP=movzx reason stored to esp+0x1c slot, push EBP at both notify calls, log reloads slot; volatile r alone reloads slot per push, obj +13)
-    g_net00466550->m_4->Method0046AE90(idx, (unsigned char)rVal);
-    if (g_net00466550->m_0) {
-        g_net00466550->m_0->Method0046DC50(idx, (unsigned char)rVal);
-    }
-    register CPlayer00466550 *p = m_25d84[idx];
-    m_24de4[idx] = zero;
+    unsigned short idx = id;
+    int r = (unsigned char)reason;
+    g_net00466550->m_4->Method0046AE90(idx, (unsigned char)r);
+    if (g_net00466550->m_0)
+        g_net00466550->m_0->Method0046DC50(idx, (unsigned char)r);
+    CPlayer00466550 *p = m_25d84[idx];
+    m_24de4[idx] = 0;
     if (p) {
         p->Method00484B00();
         Helper004A1368_00466550(p);
     }
-    // B19R8: bs declared here, ctor lea hoisted before
-    // the zero stores below (orig lea ecx,[bs] after
-    // the delete, m_25d84/m_2cecc/m_23e44 stores, then
-    // ctor call; bs after the stores obj -4).
-    // B19R10: pool/idCopy declared before bs, idCopy
-    // assigned after ctor (orig frame 0x120, r slot
-    // below bs, copy slot below that; late decls
-    // frame 0x11c, no r slot, obj -18).
-    register CObjPool00466550 *pool; /* B20R28: register hint on pool (obj 477 vs orig 478, -1). Prior axes varied idx/zero/r/idCopy/rVal coloring, entry comma, decrement and loop form, but pool was always plain despite orig pool=EBP loaded late after SendAll. A register claimant declared before bs should seat pool in EBP on the late load and restore the one folded byte in push/copy grouping. Declaration point/order unchanged. */
-    CBit00466550 bs; // B19R11: idCopy declared above
-    m_25d84[idx] = (CPlayer00466550 *)zero;
-    m_2cecc[idx] = zero;
-    m_23e44[idx] = zero;
-    // B18R8: int idCopy before bs (orig EBP=id param
-    // dword for the WriteVal copy store and SendAll,
-    // frame 0x120; R7 dropped locals obj -4).
-    // B18R10: idCopy assigned after bs ctor (orig
-    // EBP=id param dword loaded after bs ctor).
-    // B18R13: pool declared before bs, assigned
-    // after SendAll (orig pool=EBP loaded late,
-    // frame 0x120; late decl obj -32).
-    idCopy = *(int *)&id; // B20R4: id dword param load (orig mov EBP,[id slot] after bs ctor; ushort id movzx, obj -1)
-    // B18R9: zero stored to reason slot, byte written
-    // from it (orig reason slot=EBX during id WriteVal,
-    // AL reload, byte store to copy slot; zero-local
-    // write obj -16).
-    reason = zero; // B20R5: reason zeroed before id WriteVal (orig reason slot store sunk into Write push sequence before copy store; zero-after-call obj -1)
-    bs.WriteVal16Dword(idCopy); // B20R4: dword copy store
+    CBit00466550 bs;
+    m_25d84[idx] = 0;
+    m_2cecc[idx] = 0;
+    m_23e44[idx] = 0;
+    int idCopy = *(int *)&id;
+    reason = 0;
+    bs.WriteVal16Dword(idCopy);
     bs.WriteVal((unsigned char)reason);
     g_net00466550->SendAll00493960(g_sz004BB310_00466550, &bs, idCopy, 2);
-    pool = g_net00466550->m_14;
+    CObjPool00466550 *pool = g_net00466550->m_14;
     if (pool) {
-        // B18R3: zero reused as the counter (orig i=EBX
-        // =zero reg, xor ebx,ebx after the loop).
-        zero = 0;
-        do { /* B20R21: explicit do-while pool loop (obj 477 vs orig 478, -1). Prior axes varied decrement encoding (-=1 R18, +=-1 R20, both canonicalised to dec mem), idx/zero/r/idCopy/rVal coloring, volatile slots and WriteVal copy shapes -- the 2000-iteration loop form was never varied. The for-loop lets VC7.1 rotate/fold the entry test+increment into a shorter tail; an explicit do-while with increment after the call should restore the orig inc/cmp/jl tail byte. Pool is non-null here and the count is fixed 2000, so semantics identical. */
-            // B19R8: id dword param reload per iteration
-            // (orig mov ECX,[id slot] / push EBX counter
-            // / push ECX; ushort id movzx form obj -4).
-            pool->Method004656C0(*(int *)&id, zero);
-            zero++;
-        } while (zero < 2000);
-        zero = 0;
+        for (int i = 0; i < 2000; i++)
+            pool->Method004656C0(*(int *)&id, i);
     }
-    // B19R8: log args idx + r slot, not id/reason
-    // (orig push [r slot] / push ESI idx; reason param
-    // was zeroed for the WriteVal, id ushort movzx).
     if (!m_2de6c[idx]) {
         Helper00491FA0_00466550(g_sz004BB2E8_00466550,
                                 m_26d24[idx], idx, r);
     } else {
         Helper00491FA0_00466550(g_sz004BB2BC_00466550,
                                 m_26d24[idx], idx, r);
-        m_2de6c[idx] = zero;
+        m_2de6c[idx] = 0;
     }
-    /* B20R18: expanded-assign decrement (obj 477 vs
-       orig 478, -1; prior axes moved idx/zero/r/
-       idCopy/rVal coloring, volatile slots, decl
-       order and WriteVal copy shapes -- the counter
-       decrement form was never varied).  dec mem
-       (ff 8f disp32, 6 bytes) vs sub mem,1 (83 af
-       disp32 01, 7 bytes) is exactly the missing
-       byte if VC7.1 keeps the sub encoding for
-       -= 1; risk it canonicalises back to dec
-       (inert).  Semantics identical. */
-    /* B20R20: += -1 form (obj 477 vs orig 478, -1;
-       R18 -= 1 was inert, canonicalised to dec mem
-       ff 8f disp32, 6 bytes). add mem,-1 encodes
-       83 87 disp32 ff, 7 bytes -- exactly the missing
-       byte if VC7.1 keeps the add encoding for the
-       negative-immediate form instead of folding it
-       to dec/sub. Semantics identical. */
-    m_30d4c = m_30d4c + -1; /* B20R24: explicit add-negative assignment form (obj 477 vs orig 478, -1). Compound -= 1 (R18), compound += -1 (R20) and plain = x - 1 (R23) all canonicalised to dec mem (ff 8f disp32, 6 bytes); the plain assignment with a negative addend is a distinct AST that may keep add mem,-1 (83 87 disp32 ff, 7 bytes), exactly the missing byte. Semantics identical. */
+    m_30d4c--;
     Method00466080();
     Method00465C50();
     return 1;

@@ -325,10 +325,28 @@ int Func004713C0(void *amx, int *params)
         int used[0x3e8];
         int Is(unsigned short i) { if (i >= 0x3e8) return 0; return used[i]; }
     };
-    PP29 *pp = (PP29 *)g_004FC438->m_8;
-    if (pp->Is(id)) {
-        return Helper0046FCB0(amx, params[2],
-                              pp->names[id], params[3]);
+    /* B20R31: asm-guided: orig jae fail is at +0xc,
+       BEFORE mov ecx,g_004FC438 / mov ecx,[ecx+8] and
+       push esi / mov esi,[ecx+eax*4+0x24de4] / test /
+       pop esi / je fail, so the bound test is sequenced
+       before the pool pointer is evaluated at all; the
+       R29 pp decl-init ahead of Is() lets VC hoist the
+       pool load above the jae (obj 76, +0xc 8b vs 73).
+       Seat pp decl-init inside a positive bound block
+       (single trailing return 0 = merged jae/je fail):
+       jae emits first, pool load and the int Is() slot
+       test (esi, since eax=id for imul 0x19, ecx=pool
+       for lea names, edx=params) follow inside, with
+       the accessor re-check eliminated by the guard.
+       R26 nested-positive ran only with void* IsW7 on
+       the shared struct, never PP29 int-Is + pp
+       decl-init inside the block. Same semantics. */
+    if (id < 0x3e8) {
+        PP29 *pp = (PP29 *)g_004FC438->m_8;
+        if (pp->Is(id)) {
+            return Helper0046FCB0(amx, params[2],
+                                  pp->names[id], params[3]);
+        }
     }
     return 0;
 }

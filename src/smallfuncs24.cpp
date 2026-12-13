@@ -1564,36 +1564,19 @@ struct CNet24 {
     // GetName obj 163 vs orig 166, manual form 162).
     char *GetName(unsigned short id)
     {
-        // B18R12: positive bound test (orig cmp ax,
-        // 0x3e8 / jc to the lea block, xor edi,edi on
-        // bound fail, jmp over the lea; inverted
-        // early-return form obj 163 vs orig 166, missing
-        // exactly the xor+jmp layout).  The positive
-        // form puts the name lea in the taken branch.
-        // B18R13: ternary form (orig cmp ax,0x3e8 / jc
-        // to the lea, xor edi,edi on bound fail, jmp
-        // over the lea edi,[eax+edx+0x26d24]; R12
-        // positive if/return obj 163 vs orig 166, the
-        // xor+jmp still folded).  The conditional
-        // expression's two arms may materialize both
-        // the xor edi,edi arm and the jmp over the lea.
-        // B18R14: if/else assignment to a local,
-        // single return (orig cmp ax,0x3e8 / jc to
-        // the lea, xor edi,edi on bound fail, jmp
-        // over lea edi,[eax+edx+0x26d24]; R13 ternary
-        // obj 163 vs orig 166, R12 positive if/return
-        // also 163, the xor+jmp folded both times).
-        // The named local's two assignment arms may
-        // materialize both the xor edi,edi arm and
-        // the jmp over the lea, where the expression
-        // forms selected without them.
-        char *name;
-        if (id < 1000) {
-            name = m_8->m_26d24[id];
-        } else {
-            name = 0;
+        /* B20R31: early-return bound form (orig
+           0x470921 mov ax,[esi+4] / cmp ax,0x3e8 /
+           jc lea-block, xor edi,edi fallthrough,
+           jmp over lea edi,[eax+edx+0x26d24] with
+           ecx=g / edx=[ecx+8] loaded inside the
+           bound-ok arm; if/else-local form folded
+           to a select, obj 163). Guard-return puts
+           the pool load + lea in the taken arm and
+           the 0 return in the fallthrough arm. */
+        if (id >= 1000) {
+            return 0;
         }
-        return name;
+        return m_8->m_26d24[id];
     }
     void Method004940E0(char *name, char *ip, char *reason);
     void Method00494040(unsigned short playerid);
@@ -1807,71 +1790,24 @@ int Func004708E0(void *amx, int *params)
        with push edi at the virtual call and
        the jmp over the lea restored.
        Semantics identical. Predict 162 -> 166. */
-    register char *name = 0;
-    /* B20R12: two-arg __fastcall element dummy
-       (single-ptr PlayerSet24 B20R6 inert: the
-       element load itself stayed in the caller
-       and coloured edi, push edi at entry; plain
-       PlayerAt24 dummy B19R11 also inert).  Here
-       id seats ecx and pool edx inside the dummy,
-       mirroring orig movzx ecx,ax / edx=[eax+8] /
-       ecx=[edx+ecx*4+0x24de4] / test ecx, so name
-       is the sole edi claimant born at its lea
-       after the call.  Predict 167 -> 166. */
-    /* B20R18: template-shaped pool access, mirroring
-       the proven natives_tmpl.cpp Is()/At() shape
-       (pack(1) pool struct, int used[] at 0x24de4,
-       ushort id local, bound inside Is). Prior doses
-       reshaped name/element-test dummies, volatile
-       direct load, pid/no-pid and pool local, but
-       never the member Is() with early-return bound
-       + int used element (GetPlayer returned a
-       pointer from void*[]). Orig cmp ax,0x3e8 jae
-       fail / movzx ecx,ax / edx=[eax+8] pool /
-       ecx=[edx+ecx*4+0x24de4] test ecx: Is inlined
-       with this=pool should seat element in ecx,
-       name sole edi claimant at its lea after the
-       virtual call, dropping entry push edi +
-       fail-tail pop. Predict 167 -> 166. */
-#pragma pack(push, 1)
-    struct Pool24 {
-        char a[0x24de4];
-        int used[0x3e8];
-        void *pl[0x3e8];
-        char names[0x3e8][25];
-        int Is(unsigned short i)
-        {
-            /* B20R23: positive-bound form inside Is
-               (template Is/At B20R18 + volatile pid2
-               conditional name B20R22 obj 163 vs orig
-               166, -3; every prior axis moved name,
-               pid, element dummy or check shape in
-               the caller, Is itself always kept the
-               early-return i >= 0x3e8 guard). Orig
-               bound layout is cmp ax,0x3e8 with the
-               element test in the taken arm and the
-               fail tail reached by fallthrough/jmp,
-               the same jc-to-work / xor / jmp-over
-               shape as its name recheck; spelling Is
-               as if (i < 0x3e8) return used[i];
-               return 0; puts the element load in the
-               taken branch and materialises the
-               return-0 arm + jmp over it at the sole
-               inline site, instead of the guard form
-               folding both failures into one jae.
-               Semantics identical. Predict +3. */
-            if (i < 0x3e8) return used[i];
-            return 0;
-        }
-        char *At(unsigned short i)
-        {
-            if (i >= 0x3e8) return 0;
-            return names[i];
-        }
-    };
-#pragma pack(pop)
-    unsigned short pid = (unsigned short)params[1];
-    if (!((Pool24 *)g_004FC438->m_8)->Is(pid)) {
+    /* B20R31: direct orig check, accreted template/
+       switch/volatile/register-name forms removed
+       (obj 174 vs orig 166, prefix +0x10 obj 73
+       short jae vs orig 0f83 near jae). Orig
+       0x4708e0: sub esp,8 (id slot), push esi,
+       esi=params, mov ax,[esi+4], cmp ax,0x3e8,
+       jae fail-tail, movzx ecx,ax, eax=g,
+       edx=[eax+8], ecx=[edx+ecx*4+0x24de4],
+       test ecx, je fail-tail; no pid local (ax
+       reloaded at every use), element is the
+       void* slot at pool+0x24de4 tested in ecx,
+       edi not yet pushed (push edi only at the
+       virtual call 0x470914). Raw params-slot
+       reads + goto shared fail tail reproduce
+       that order; name is born after the virtual
+       call below, so edi claim starts there. */
+    if ((unsigned short)params[1] >= 1000 ||
+        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         goto fail;
     }
     {
@@ -2029,95 +1965,14 @@ int Func004708E0(void *amx, int *params)
        pid2 is the same params slot re-read after
        the call as orig does; name stays 0 iff the
        recheck fails.  Predict 162 -> 166. */
-    {
-        unsigned short pid2 =
-            *(volatile unsigned short *)&params[1];
-        /* B20R24: explicit else-arm name=0, both arms
-           assign after the virtual call (conditional-
-           only assignment B20R22 + positive Is B20R23
-           obj 163 vs orig 166, -3: the pre-check
-           name=0 plus conditional lea folds to a
-           select, so orig's xor edi,edi bound-fail
-           arm + jmp over the lea never materialise).
-           Assigning on both arms makes the pre-check
-           name=0 a dead store and spells exactly
-           orig's cmp ax,0x3e8 / jc lea edi,[eax+edx+
-           0x26d24] / xor edi,edi / jmp layout, which
-           the select fold cannot absorb. Else-arm
-           name=0 was only tried pre-template at the
-           167 overshoot base (B20R11F, inert); on the
-           current -3 select-folded base it is the
-           missing +3. Semantics identical. */
-        /* B20R27: bound-ok arm through Pool24::At()
-           instead of the direct names[pid2] lea (obj
-           162 vs orig 166, -4: orig cmp ax,0x3e8 / jc
-           lea edi / xor edi,edi / jmp over lea, obj
-           folds to a select). At() was only used as
-           the unconditional assignment on the R18/R20
-           base, never inside this conditional arm
-           with the else name=0 (R22-R25). The inline
-           member boundary with its own bound recheck
-           in the taken arm may resist the select fold
-           and materialise xor edi,edi + jmp; the
-           recheck is provably redundant so semantics
-           and the lea are unchanged. Predict +4. */
-        /* B20R28: inverted bound arm, xor fallthrough
-           (obj 162 vs orig 166, -4; positive if/else
-           R24/R27 folds to a select). Orig layout is
-           cmp ax,0x3e8 / jc lea edi / xor edi,edi /
-           jmp over lea: the bound-FAIL arm is the
-           fallthrough and the lea is the taken arm.
-           Spelling the fail arm as the then-block
-           (pid2 >= 0x3e8) puts xor edi,edi in the
-           fallthrough slot with the At() lea in the
-           else arm reached by the jc, exactly orig's
-           block order; inverted-arm form was never
-           tried (goto/ternary/default-init/positive
-           if-else all keep lea first). Semantics
-           identical. Predict +4 (xor+jmp materialise). */
-        /* B20R30: switch form for the name bound
-           recheck (obj 162 vs orig 166, -4; if/else
-           both arm orders, goto, ternary, default-
-           init, At() member and pool-local R22-R29
-           all fold orig's cmp ax,0x3e8 / jc lea edi /
-           xor edi,edi / jmp over lea into a select).
-           A switch on the bound predicate is the one
-           control shape never tried here: VC7.1
-           lowers a two-case switch through a real
-           cmp/branch dispatch with separate case
-           blocks rather than the if-conversion select,
-           so the xor edi,edi fallthrough arm and jmp
-           over the lea should materialise. Semantics
-           identical: case 1 is exactly pid2 >= 0x3e8.
-           Predict +4. */
-        switch (pid2 >= 0x3e8) {
-        case 1:
-            name = 0;
-            break;
-        default: {
-            /* B20R29: pool pointer cached in a local
-               inside the bound-ok arm only (obj 162 vs
-               orig 166, -4; inverted arm R28 still
-               folds to a select). The inline At() call
-               on the recomputed g->m_8 expression lets
-               VC hoist the pool load + names lea above
-               the bound cmp and select xor edi,edi
-               over it. A named Pool24* born inside the
-               arm makes the pool load arm-local, so
-               the lea cannot be hoisted past the cmp:
-               orig cmp ax,0x3e8 / jc lea edi,[eax+edx+
-               0x26d24] / xor edi,edi / jmp over lea
-               should materialise. Layout/access-path
-               axis (cache element base in local vs
-               recompute through pool), untried in this
-               arm; template natives cache pp likewise.
-               Semantics identical. Predict +4. */
-            Pool24 *pool = (Pool24 *)g_004FC438->m_8;
-            name = pool->At(pid2);
-            break;
-        }
-        }
-    }
+    /* B20R31: name via CNet24::GetName on the raw
+       params slot (orig reloads ax,[esi+4] after
+       the virtual call, rechecks bound, lea edi
+       or xor edi,edi; switch/volatile pid2 form
+       bloated obj to 174). Inlined guard-return
+       GetName above carries exactly that recheck
+       with pool load inside the bound-ok arm. */
+    char *name = g_004FC438->GetName((unsigned short)params[1]);
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /
     // push g_sz / push eax / call Import / mov ecx,g /

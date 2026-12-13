@@ -461,10 +461,15 @@ struct CBit0047B650 {
        field materialises xor eax/mov ax,[esi+4] directly into the
        address-taken ushort w dword store (+4 back to 211), and the
        reference claimant changes temp packing vs yr slot. */
-    __forceinline void Write16(const unsigned short &v)
+    /* B20R31: RakNet Write<T> by-value, param home is the
+       temp slot (orig w bs-4 / y bs-8, frame bs+8). */
+    __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
-        Write0047B650_0044DF40((char *)&w, 16, 1);
+        Write0047B650_0044DF40((char *)&v, 16, 1);
+    }
+    __forceinline void Write8(unsigned char v)
+    {
+        Write0047B650_0044DF40((char *)&v, 8, 1);
     }
 };
 struct CByte0047B650 {
@@ -814,10 +819,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        with the byte at bs-8 as orig; the dead-between-writes Write16
        temp should stack-pack into yr's upper half at bs-4, frame
        total unchanged (bs+8). Width of the byte struct untried. */
-    struct CByte8_0047B650 { unsigned char m_0; char _pad[7]; };
-    volatile CByte8_0047B650 yr;
-    (void)&yr;
-    yr.m_0 = params->m_c;
+    /* B20R31: no named byte local; Write8 temp below. */
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -855,7 +857,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // is an extra claimant/slot candidate, a
     // reference binds fr.y directly so the lea
     // should materialise in edx with no home).
-    bs.Write0047B650_0044DF40((char *)(CByte0047B650 *)&yr, 8, 1);
+    bs.Write8(params->m_c);  /* B20R31 */
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -884,10 +886,10 @@ struct CBit0047B730 {
        B20R27 here: obj 211 vs orig 213, word store -1/write).
        Reference binding materialises xor eax/mov ax into the
        address-taken w dword store, +2 back to 213. */
-    __forceinline void Write16(const unsigned short &v)
+    /* B20R31: RakNet Write<T> by-value param-home temp. */
+    __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
-        Write0047B730_0044DF40((char *)&w, 16, 1);
+        Write0047B730_0044DF40((char *)&v, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
     // (named id before Send R10 obj 211 vs orig
@@ -900,8 +902,7 @@ struct CBit0047B730 {
     // missing 2 bytes.
     __forceinline void Write8(unsigned char v)
     {
-        unsigned char w = v;
-        Write0047B730_0044DF40((char *)&w, 8, 1);
+        Write0047B730_0044DF40((char *)&v, 8, 1);  /* B20R31 */
     }
 };
 struct CByte0047B730 {
@@ -1159,8 +1160,6 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        once dead, so the Write16 temp should pack into it at orig
        disp. Frame-member/volatile dead slots tried; plain
        standalone claimant untried. */
-    unsigned short dead0047B730;  // B20R25: ushort claimant
-    (void)&dead0047B730;
     bs.Write16(params->m_8);
     bs.Write16(params->m_c);
     // B18R5: no id local, par[2] inline at the Send
@@ -1199,10 +1198,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        no dead claimant). Dead slot is sole pre-write
        claimant, so Write16 temp should pack into it at
        orig w disp (bs-4), yr seats below (bs-8). */
-    volatile CByte0047B730 yr;
-    (void)&yr;
-    yr.m_0 = params->m_10;
-    bs.Write0047B730_0044DF40((char *)(CByte0047B730 *)&yr, 8, 1);
+    bs.Write8(params->m_10);  /* B20R31 */
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -1303,16 +1299,9 @@ struct CBit0047D7A0 {
     CBit0047D7A0();
     ~CBit0047D7A0();
     void Write(char *data, int bits, int flag);
-    // B18R8: member Write16 (free Write16U helper +
-    // typed params R7 same size, diff). Orig push
-    // edi / mov edi,[esi+8] / push 1/16 / lea edx,
-    // [esp+14] / push edx / lea ecx,bs / mov [esp+18],
-    // eax: ecx=this is materialised after the temp
-    // address push, flag kept in edi across the call.
     __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
-        Write((char *)&w, 16, 1);
+        Write((char *)&v, 16, 1);  /* B20R31: param-home temp */
     }
 };
 
@@ -1528,7 +1517,7 @@ struct CParams0047D7A0 {
    const params kept, PBU mangling preserved) plus Is()/At()
    pool helpers above. */
 int Func0047D7A0(void *amx,
-                 register const CParams0047D7A0 *params)
+                 const CParams0047D7A0 *params)  /* B20R31 */
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -1550,179 +1539,12 @@ int Func0047D7A0(void *amx,
     // B20R2 still pushed esi after the ctor, diff
     // +0x1c same size -- claimant order pool/par
     // should claim ebx/esi in the prologue in order).
-    register CPool0047D7A0 *pool;
-    // B21: register flag split-declared before bs
-    // (flag split inside if(pool) B20R5: push esi
-    // shrink-wrapped into branch, lea ecx,[esp+8] vs
-    // orig push ebx/push esi/lea ecx,[esp+c]).
-    // Claimant order pool/flag ahead of bs may claim
-    // ebx/esi/edi in prologue order while params
-    // load sinks to first use after pool test.
-    // B20R10F: plain flag, register dropped
-    // (register pool/flag/id before bs B20R10:
-    // same size, push esi shrink-wrapped past
-    // lea ecx,bs at +0x1c vs orig push ebx /
-    // push esi / lea ecx,[esp+c]). Register flag
-    // claims edi prologue priority and defers
-    // params' esi save into the branch; plain
-    // flag shrink-wraps edi inside Check as
-    // orig, freeing prologue for ebx/esi.
-    // B20R10: register id split-declared before bs,
-    // assigned inside if(pool) (register pool/flag +
-    // register params B21: same size, push esi
-    // shrink-wrapped past lea ecx,bs at +0x1c vs
-    // orig push ebx/push esi/lea ecx,[esp+c]).
-    // Claimant order pool/flag/id ahead of bs is a
-    // fresh combination; id's early declaration may
-    // claim the prologue saves in orig order while
-    // the params load still sinks past pool test.
-    // B20R4: par alias dropped, register params used
-    // directly (register params + par B19R14/B20R3
-    // same size, diff at the params load; plain
-    // params no-alias B19R11 and const B19R12 were
-    // pre-register).  Orig mov esi,[esp+134] only
-    // after the pool test, esi=params through the
-    // body: one register claimant, no alias copy.
-    // B19R10: register par declared uninit before
-    // bs, assigned inside if(pool) below (R9 alias
-    // init after pool assignment: same size 250,
-    // mov esi,[esp+134] hoisted ahead of SEH store
-    // + pool je at +0x30; orig SEH/je first, esi
-    // load inside). R4 uninit-alias-inside lacked
-    // register pool; pool+par both declared before
-    // bs should keep push ebx/push esi prologue
-    // while the load sinks inside the branch.
-    // B19R11: par alias dropped (see signature note).
-    // B20R11F: flag/id split-declared BEFORE bs
-    // (plain flag + register id after bs: same
-    // size, first diff +0x1c lea ecx,[esp+8] vs
-    // orig push esi / lea ecx,[esp+c] -- esi save
-    // shrink-wrapped into if(pool)). Claimant
-    // order pool/flag/id ahead of bs (register
-    // flag variant B20R10 diffed; plain flag is
-    // the fresh combination) may claim push ebx /
-    // push esi in the prologue while the params
-    // load still sinks past the pool test.
-    int flag;
-    /* B20R14: register id with plain flag, both split-declared
-       before bs (register flag+id B20R10 and plain flag+register
-       id after bs B20R11F both shrink-wrapped push esi past
-       lea ecx,bs at +0x1c; this exact claimant combination --
-       plain flag for edi, register id ahead of bs -- is untried
-       and may claim push ebx/push esi in prologue order while
-       the params load still sinks past the pool test). */
-    /* B20R26: id initialized at declaration (uninitialized
-       register id in every dose since B20R10/B20R14, with
-       pool/flag/pr/p/bs claimant, register, reference,
-       copy-init, flat-&& and template-pool axes all leaving
-       push esi shrink-wrapped past lea ecx,bs at +0x1c..1f).
-       An initialized claimant starts its live range before
-       bs, which may claim the callee-saved saves in prologue
-       order (orig push ebx/push esi/lea ecx,[esp+c]); the
-       zero store is dead (id assigned in the guard comma
-       before any read) and should be eliminated, size exact. */
-    register unsigned short id = 0;
-    /* B20R22: reference alias bound before bs, pointer p derived
-       from it (register pointer p B20R20 + copy-init bs B20R21:
-       same size, only +0x1c..1f lea ecx,[esp+8]/push esi vs orig
-       push esi/lea ecx,[esp+c]; every pointer-alias/register/
-       volatile/claimant-order dose left esi save shrink-wrapped
-       past bs lea). A reference binding is a distinct claimant
-       form never tried here: it must materialise params' address
-       in a callee-saved register at binding, claiming esi in the
-       prologue, while p=&pr coalesces to the same register and
-       all uses below are unchanged. */
-    register const CParams0047D7A0 &pr0047D7A0 = *params;
-    register const CParams0047D7A0 *p = &pr0047D7A0;
-    /* B20R21: copy-initialisation form for bs (register p
-       B20R20: same size, only +0x1c..1f -- obj lea ecx,
-       [esp+8] / push esi vs orig push esi / lea ecx,
-       [esp+c]; every claimant-order/register/volatile/
-       alias dose left the esi save shrink-wrapped one
-       instruction past the bs lea). Direct-init bs lets
-       the lea schedule ahead of the esi save; copy-init
-       from a temporary (elided, same ctor/SEH) is an
-       untried declaration form that may claim the callee-
-       saved saves in the prologue before materialising
-       the bs address, restoring orig push order. */
-    CBit0047D7A0 bs = CBit0047D7A0();
-    // B18R14: named net local feeding pool and both
-    // sends (plain flag R13 same size, diff; id
-    // local, reversed Write16U, typed params, par
-    // alias, register flag forms all same size).
-    // Orig mov eax,[4fc438] / mov ebx,[eax+8] pool
-    // test, then mov ecx,[4fc438] late at each send
-    // after the id/bs pushes: a named net evaluated
-    // once may keep the global load in eax for the
-    // pool deref and reload ecx only at the sends,
-    // instead of three separate global accesses.
-    // B18R15: named net same->245/250, direct global restored.
-    pool = g_p0047D7A0_004FC438->m_8;  // B19R7: see above
-    // B19R9: register par alias initialised AFTER the
-    // pool assignment, volatile params kept (R8
-    // volatile + no alias obj 284 vs orig 250, +34:
-    // every direct params-> use reloads the volatile
-    // home; R6 volatile + alias after bs was 250 with
-    // push ebx/esi prologue order right but mov esi,
-    // [esp+134] before the SEH store/pool je, first
-    // diff +0x30; R5/R7 plain params load position
-    // right but push esi shrink-wrapped). Alias init
-    // after the pool load, first par use inside
-    // if(pool): the esi load should sink past the
-    // pool test to orig position while the volatile
-    // home + register par keep push ebx/push esi in
-    // the prologue. Expected back to 250, load sunk.
-    // B19R10: par assigned inside if(pool) below.
-    // B18R5: ushort* par alias at EVERY id site, with
-    // the Check method (Check + (ushort)params[1]
-    // casts R4 same size, diff; par alias without
-    // Check R2 diff). Orig reloads the low word at
-    // each use -- mov ax,[esi+4]/cmp ax,3e8/movzx ecx,
-    // ax for Check, movzx eax,word [esi+4] for the
-    // m_2de6c index, xor ecx/mov cx,[esi+4] and xor
-    // eax/mov ax,[esi+4] at the sends -- genuine
-    // ushort lvalue loads par[2], never a kept id.
-    // B18R9: named ushort id for Check+Write only,
-    // pool test nested (member Write16 + typed
-    // params R8 same size, diff; par-alias/Check/
-    // flag forms R3-R7 all same size). Orig esi=
-    // params only after the pool null test, mov ax,
-    // [esi+4] with eax still holding the net ptr,
-    // cmp ax,3e8 / movzx ecx,ax, then the Write
-    // temp store mov [slot],eax reuses that ax with
-    // no xor/reload, while the index and both sends
-    // reload word [esi+4] fresh. One id local bound
-    // after the pool test and used only for Check
-    // and Write16 should reproduce that reuse.
-    // B18R11: early-return guards instead of nested
-    // ifs (reversed Write16U + id local R10 same
-    // size, diff; typed params/member Write16/par
-    // alias/flag forms all same size). Orig pool
-    // null test jumps straight to the return-1
-    // cleanup and Check failure likewise, with esi=
-    // params loaded only after the pool test: guard
-    // form may lay out those jumps and the params
-    // load as in orig.
-    // B18R12: REVERT R11 early-return guards (obj
-    // 271 vs orig 250, +21) to nested ifs; lever on
-    // top is register flag below (register flag was
-    // R5 with par alias, not with id local+reversed
-    // Write16U). Orig push edi / edi=[esi+8] before
-    // the Write pushes, test edi / pop edi right
-    // after: register may shrink-wrap edi there.
-    /* B20R23: flat && guard with comma id assignment
-       (nested if(pool)/if(Check) in every dose since
-       B18R12 reverted early-return guards; claimant/
-       register/volatile/reference/copy-init axes all
-       left push esi shrink-wrapped past lea ecx,bs at
-       +0x1c..1f). One combined condition makes params/
-       p live in the guard expression itself at the bs
-       lea point, which may claim push esi in prologue
-       order (orig push ebx/push esi/lea ecx,[esp+c])
-       while id load still sinks past the pool test via
-       short-circuit comma. Inner block keeps braces. */
+    /* B20R31: natural decl order bs/pool/id (see above). */
+    CBit0047D7A0 bs;
+    CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
+    unsigned short id;
     if (pool &&
-        (id = (unsigned short)p->m_4, pool->Is(id))) {
+        (id = (unsigned short)params->m_4, pool->Is(id))) {
         {
         // B18R6: plain int flag, no register keyword
         // (par alias + Check + register flag R5 same
@@ -1741,7 +1563,7 @@ int Func0047D7A0(void *amx,
         // right after the write: a plain local may
         // shrink-wrap edi to that region instead of
         // the register keyword pinning its allocation.
-        flag = p->m_8;  // B20R5: split, above
+        int flag = params->m_8;  /* B20R31 */
         /* B20R27: member Write16 in current flat-guard/template-pool
            shape (free reversed Write16U in every dose since B18R10;
            member form only tried B18R8 pre-id-local/pre-flat-guard).
@@ -1756,10 +1578,10 @@ int Func0047D7A0(void *amx,
         // for a ushort argument -- +2 per send, 245->249
         // expected, remaining -1 elsewhere.
         if (flag ||
-            pool->At((unsigned short)p->m_4)) {  // B19R9
+            pool->At((unsigned short)params->m_4)) {  /* B20R31 */
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)p->m_4, 2);  // B19R9
+                (unsigned short)params->m_4, 2);  /* B20R31 */
         }
         g_p0047D7A0_004FC438->Send00493C10(
             g_sz0047D7A0_004BE944, &bs,
@@ -3263,88 +3085,11 @@ void CUnk0048A230::Wrap(int a1, int model)
            reference binding raises self's allocation priority at
            the push-edi point, which may claim edi for self and
            leave esi for the slot reference as in orig. */
-        register CUnk0048A230 &self = *this;
-        register int idx = (unsigned char)(m + 0x18);
-        /* B20R23: slot as reference bound from self
-           reference (slot pointer/register/const forms
-           and self pointer/reference aliases all inert:
-           this=esi/slot=edi vs orig this=edi/slot=esi
-           at +0x28/+0x2a/+0x4a/+0x4c; slot reference was
-           only tried in cast-this era B18R7/B20R3, never
-           reference-from-reference). A reference slot
-           must materialise its address in a callee-saved
-           register at binding like self, changing the
-           claimant pair coloring toward orig edi/esi. */
-        /* B20R25: register on the slot REFERENCE (register
-           self reference B20R24 and plain slot reference
-           B20R23 both inert: this=esi/slot=edi vs orig
-           this=edi/slot=esi at +0x28/+0x2a/+0x4a/+0x4c;
-           register was tried on slot pointers B19R9/B20R5
-           and on self reference, never on the slot
-           reference itself). Raising slot's allocation
-           priority at its binding should claim esi for slot
-           and seat self/this in edi as in orig. */
-        /* B20R29: slot bound through a local 1-byte element-struct
-           view of m_b7 (layout/access-path axis; plain uchar-array
-           subscript + every self/slot register/reference/const dose
-           left this=esi/slot=edi vs orig this=edi/slot=esi at
-           +0x28/+0x2a/+0x4a/+0x4c). Member access through the
-           differently-typed element pointer changes the lea shape
-           (lea esi,[ecx+edi+b7] in orig), may claim esi for slot. */
-        struct CElem0048A230 { unsigned char v; };
-        /* B20R30: slot bound by pointer arithmetic on the
-           element-struct view (subscript form B20R29 and every
-           self/slot register/reference/const dose left
-           this=esi/slot=edi vs orig this=edi/slot=esi at
-           +0x28/+0x2a/+0x4a/+0x4c, same size). Base+index
-           pointer form changes the lea claimant shape
-           (orig lea esi,[ecx+edi+b7]) and may claim esi for
-           slot, seating self/this in edi as in orig. */
-        register unsigned char &slot =
-            ((CElem0048A230 *)self.m_b7 + g_table0048A230[idx])->v;
-        // B18R6: named byte c for the slot test
-        // (direct *p tests + m local R5 obj 260 vs
-        // orig 261; cast form R4 also 260). Orig mov
-        // cl,[esi] / test cl,cl / jz / movzx edx,cl /
-        // dec edx / cmp edx,eax: one byte load kept
-        // in CL across both tests, as a named local.
-        // B18R11: int c local (volatile ptr-to-
-        // volatile slot + uchar c R10 obj 260 vs
-        // orig 261; volatile/plain slot ref also
-        // 260, ushort model 264). Orig mov cl,[esi]
-        // / test cl,cl / jz / movzx edx,cl / dec edx
-        // / cmp edx,eax: an int c materialises the
-        // byte once (movzx) and derives c-1 from it,
-        // which may restore the missing byte.
-        // B18R12: REVERT int c (R11 obj 258 vs orig
-        // 261; uchar c R10 obj 260); lever is named
-        // a local at the Send below.
-        // B19R10: self alias bound AFTER slot, used
-        // for the m_64 sites below (R9 no-alias +
-        // register slot, R8 register self before
-        // slot, R7 plain self before slot all inert:
-        // this=esi/slot=edi vs orig this=edi/slot=
-        // esi, +0x28/+0x2a/+0x4a/+0x4c). Slot computed
-        // from ecx=this first should claim esi
-        // (push esi +0x4a); the later self copy then
-        // claims edi (push edi +0x28, mov edi,ecx).
-        /* B20R27: plain c, register dropped (register c in every
-           dose since slot-reference era; nested c test R26 inert,
-           esi/edi swap +0x28/+0x2a/+0x4a/+0x4c). Lowering c claimant
-           priority in current register self/slot-reference shape may
-           recolor this=edi/slot=esi as orig, size exact. */
-        unsigned char c = slot;
-        /* B20R26: c test split into nested ifs (flat &&
-           in every dose; guard polarity/nested-positive was
-           tried on the range test B20R11F/B20R21, never on
-           the c test, and every self/slot register, alias,
-           reference, const and decl-order dose left the
-           esi/edi swap at +0x28/+0x2a/+0x4a/+0x4c). Nested
-           branches keep slot/self live across two branch
-           points instead of one combined condition, which
-           may recolor this=edi/slot=esi as in orig; both
-           tests still jump to the same exit, size exact. */
-        if (c) if (c - 1 == idx) {
+        /* B20R31: natural this/slot/idx/c (see above). */
+        int idx = (unsigned char)(m + 0x18);
+        unsigned char *slot = &m_b7[g_table0048A230[idx]];
+        unsigned char c = *slot;
+        if (c && c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).
             // Orig both writes use the SAME slot (lea
@@ -3365,7 +3110,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // address-taken gives xor/mov ax/dword
             // store; pun keeps the same slot for the
             // full-ebx model store.
-            unsigned short w = (unsigned short)self.m_64;  // B20R10F
+            unsigned short w = (unsigned short)m_64;  /* B20R31 */
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
@@ -3377,8 +3122,8 @@ void CUnk0048A230::Wrap(int a1, int model)
             // a1 ahead of the id load and arg pushes.
             int a = a1;
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, (unsigned short)self.m_64, a, 2);  // B20R10F
-            slot = 0; // B20R4: slot ptr above
+                g_sz0048A230, &bs, (unsigned short)m_64, a, 2);  /* B20R31 */
+            *slot = 0;  /* B20R31 */
         }
     }
 }

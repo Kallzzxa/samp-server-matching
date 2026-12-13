@@ -337,12 +337,27 @@ void *StlBuynodeEarlyAnchor(void *expose,
 struct StlConsoleLike
 {
     CMapStrStl m;
-    void Register(const std::string &k)
-    {
-        ConsoleVariable_s *&slot = m[k];
-        slot = 0;
-    }
+    void Register(const std::string &k);
 };
+/* B20R31: Register defined OUT-OF-LINE (obj 136 vs
+   orig 114, catch in-body at +0x72; orig _Buynode
+   0x4910c0 hot path ends ret 0x14 at +0x72 and its
+   catch is the separate Catch@00491132 funclet:
+   deallocate [ebp-0x14] + rethrow). R30 put the
+   first operator[] odr-use in a console-like
+   member but defined it in-class, i.e. an inline
+   function -- the orig console TU reaches
+   _Insert/_Buynode from out-of-line CConsole
+   member definitions in console.cpp, never from
+   an in-class inline body. Out-of-line definition
+   is the untried instantiation context; pragmas
+   and position unchanged, anchor not a unit,
+   matched COMDATs keep their routes. */
+void StlConsoleLike::Register(const std::string &k)
+{
+    ConsoleVariable_s *&slot = m[k];
+    slot = 0;
+}
 #pragma auto_inline(on)
 #pragma optimize("", on)
 

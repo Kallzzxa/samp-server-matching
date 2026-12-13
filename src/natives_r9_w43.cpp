@@ -240,7 +240,22 @@ int Func00477C10(void *amx, int *params)
        asks VC to push esi at that point and sink
        the params[1] load below the je, matching
        the orig prefix. Hint only, semantics same. */
-    register CSubW43 *sub;
+    /* B20R31: asm-guided -- drop the register hint on
+       sub (obj 112 vs orig 111, je disp 0x5f vs 0x5e).
+       Orig asm/text/func_00477c10.s: esi is the playerId
+       index (movzx esi,ax at 0x477c2b, slot element in
+       edi push/pop) and is then reused for the label
+       element (mov esi,[ecx+eax*4+0x8400] at 0x477c63);
+       sub itself lives in ecx (mov ecx,[eax+0x2d4f] at
+       0x477c5a, array base and thiscall this, never a
+       callee-saved register).  The B20R25 register hint
+       (added before B20R26 deferred labelId into the
+       player guard) makes sub claim esi, forcing the
+       label element / this setup around it -- the
+       1-byte excess.  Plain sub should seat in ecx as
+       in orig, freeing esi for playerId/label element.
+       Semantics identical. */
+    CSubW43 *sub;
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     /* B20R26: labelId declaration deferred inside the
        player guard (CI diff at +0xa: orig 56 74 5e =

@@ -739,23 +739,29 @@ void CUnk00465EA0::Wrap(int id)
     unsigned short i = 0;
     if (highest >= 0) {
         do {
+            /* B20R31: orig order is self-skip cmp bx,si,
+               ecx=m_pp[i] test, ecx=m_pp2[i] test (same
+               ECX overwritten), THEN cmp si,0x3e8, movzx
+               eax,si, dl=[eax+ecx+0x155], push esi, call
+               with no mov -- i.e. e comes from the inline
+               Get(i) getter (m_pp test inside, m_pp2
+               return) and the bound/flag tests sit in one
+               nested && after the e null test, unlike the
+               matched siblings 0x465e40/0x465f00 (bound
+               before e load, no e test, e=EAX+mov).  The
+               current bound-before-load guard order is
+               exactly the CI diff at +0x28 (obj cmp si
+               where orig loads m_pp2).  Get(i) + nested &&
+               reconstructs orig test order/polarity and
+               seats e in ECX as flag base + Helper this. */
             if (i == (unsigned short)id) {
                 continue;
             }
-            if (!m_pp[i]) {
-                continue;
+            CElem00465EA0 *e = Get(i);
+            if (e && (unsigned short)id < 1000 &&
+                e->m_flag[(unsigned short)id]) {
+                e->Helper(id);
             }
-            if ((unsigned short)id >= 1000) {
-                continue;
-            }
-            CElem00465EA0 *e = m_pp2[i];
-            if (!e) {
-                continue;
-            }
-            if (!e->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            e->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -1373,18 +1379,26 @@ void __stdcall Func00463F80(int id)
                byte in DL, and the thiscall
                materialises push ebx / mov ecx,eax
                (+1 net to 97). */
-            register unsigned int idx =
-                (unsigned short)id;
-            if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i]) {
-                CElem00463F80 *e =
-                    (CElem00463F80 *)pool->m_pp2[
-                        (unsigned short)i];
-                if (e && idx < 1024 &&
-                    *(unsigned char *)((char *)e +
-                                       idx + 0x14dd)) {
-                    e->Helper(id);
-                }
+            /* B20R31: orig is cmp si,0x3e8 / movzx eax,si
+               / ecx=m_pp[i] test / eax=m_pp2[i] test /
+               cmp bx,0x400 / movzx ecx,bx / dl=[ecx+eax+
+               0x14dd] / push ebx / mov ecx,eax / call --
+               the i bound + m_pp test + m_pp2 load are
+               the inline pool Get(i) (return value homes
+               in EAX overwriting the dead index, hence
+               mov ecx,eax for the thiscall), with e/bound/
+               flag in one nested && after it.  The B20R30
+               register idx claimant bloated obj to 105
+               vs orig 97 (jz disp 0x54 vs 0x4c at +0xf);
+               dropping idx and routing through the
+               existing CPool00463F80::Get reconstructs
+               orig order, seats and size. */
+            CElem00463F80 *e =
+                ((CPool00463F80 *)pool)->Get(
+                    (unsigned short)i);
+            if (e && (unsigned short)id < 1024 &&
+                e->m_flag[(unsigned short)id]) {
+                e->Helper(id);
             }
         } while (++i != 1000);
     }

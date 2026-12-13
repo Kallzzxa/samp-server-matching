@@ -169,7 +169,18 @@ int Func00474B40(void *amx, int *params)
        folded mov esi,[eax+0x14]. Observable semantics
        identical: compare, At() index and return all
        already used (unsigned short)id. */
-    unsigned short id;
+    /* B20R31: id is int, not ushort (obj 218 vs orig 221).
+       Orig home is dword: mov [esp+0xc],ecx after the
+       create call and mov ecx,[esp+0x10] reload after
+       each spawn call, while cmp cx,0xffff / cmp cx,2000
+       / movzx edx,cx / movzx eax,cx are the (unsigned
+       short) casts at compare/At/return. R24 made id a
+       ushort local and every dose since kept it, so the
+       home store/reload shape never matched orig and
+       the pool load stayed folded. Int id restores the
+       dword home in the dist slot; casts already present
+       at all three uses, semantics identical. */
+    int id;
     L.pos[0] = params[2];
     L.pos[1] = params[3];
     L.pos[2] = params[4];

@@ -815,8 +815,15 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        and data (ESI), which is the +13 reload/
        push traffic the unification added over the
        4545 base. Semantics identical. */
-    unsigned int *back = backRes;
-    register CLzmaEnc *enc = p;
+    /* B20R31: parameters mentioned directly, no back/enc
+       binds or macro renames (asm: mov ebp,[esp+0x74]
+       homes p in EBP from the prologue; backRes is
+       loaded into EDI only for the early exit
+       0x48c78f and RELOADED from its arg slot at
+       0x48c8ef/0x48c91f/0x48c960/0x48cab7/0x48d926 -
+       no single callee-saved backRes claimant; data
+       takes ESI 0x48c824, curByte the dead p-arg byte
+       slot [esp+0x80]). */
     /* B20R24: single register backRes claimant for
        the whole function via macro rename, mirroring
        the enc unification (R20/R21) and the #define
@@ -839,7 +846,6 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        from volatile/hoist/bind-placement axes and
        from R19's early-exit-only second claimant:
        no parameter mention remains after the bind. */
-#define backRes back
     /* B20R23: back0 copy local removed, early-exit store
        mentions the backRes parameter directly (obj 4561
        vs orig 4548, +13).  R19/R20 only dropped back0's
@@ -854,11 +860,11 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        from volatile/hoist/bind-placement/enc-unification
        axes: this deletes a local, no mention form of enc
        or cur changes. */
-    if (EU(enc, 0x18) != EU(enc, 0x1c)) {
-        cur = EU(enc, 0x1c);
-        unsigned int len = enc->optimum[cur].PosPrev - cur;
-        *backRes = enc->optimum[cur].BackPrev;
-        EU(enc, 0x1c) = enc->optimum[cur].PosPrev;
+    if (EU(p, 0x18) != EU(p, 0x1c)) {
+        cur = EU(p, 0x1c);
+        unsigned int len = p->optimum[cur].PosPrev - cur;
+        *backRes = p->optimum[cur].BackPrev;
+        EU(p, 0x1c) = p->optimum[cur].PosPrev;
         return len;
     }
     /* B20R21: pre-#define mentions use enc, not
@@ -879,15 +885,15 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        untried (prior doses were volatile
        locals, hoists, bind placement).
        Mangling unchanged. */
-    EU(enc, 0x18) = EU(enc, 0x1c) = 0;
+    EU(p, 0x18) = EU(p, 0x1c) = 0;
 
-    if (EU(enc, 0x30) == 0) {
-        lenMain = ReadMatchDistances(enc, (unsigned int *)&numPairs);
+    if (EU(p, 0x30) == 0) {
+        lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs);
     } else {
-        lenMain = EU(enc, 0x20);
-        numPairs = EU(enc, 0x24);
+        lenMain = EU(p, 0x20);
+        numPairs = EU(p, 0x24);
     }
-    numAvailableBytes = EU(enc, 0x28);
+    numAvailableBytes = EU(p, 0x28);
     if (numAvailableBytes < 2) {
         *backRes = 0xffffffff;
         return 1;
@@ -918,7 +924,6 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        be single encoder claimant in orig EBP home, frame
        back to 0x6c. */
     unsigned char curByte;
-#define p enc /* B20R11F: main-loop p mentions use enc, not address-taken param */
     data = GetData(p);
     curByte = data[0];
     repMaxIndex = 0;
@@ -994,7 +999,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        single site, expected +3..+6 bracketing 4548
        without the full-volatile cascade; all other
        state mentions stay plain. */
-    p->optimum[0].State = *(volatile unsigned int *)&state;
+    p->optimum[0].State = state; /* B20R31: asm mov [ebp+0x538],ebx - state stored direct from its EBX home, no volatile slot reload */
     {
         unsigned short *litProbs = LiteralProbs(p, position, data[-1]);
         // orig: literal call first, IsMatch price added after
@@ -1023,7 +1028,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                    precedent: +16/+6), expected +3..+6
                    bracketing 4548; all other posState
                    mentions stay plain. */
-                *(volatile unsigned int *)&posState) * 2));
+                posState) * 2)); /* B20R31: asm mov edx,[esp+0x1c] reloads posState slot after literal call naturally (caller-saved clobber), no volatile needed */
     }
     p->optimum[1].Price = price;
     p->optimum[1].BackPrev = 0xffffffff;

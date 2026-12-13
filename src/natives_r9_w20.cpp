@@ -353,55 +353,32 @@ int Func004732A0(void *amx, int *params)
                before fnstsw, fadd/fsub mem on the
                stacked value, one shared fstp), never
                yet assembled inside this layout. */
-            float &angle = frame.angle;
-            /* B20R29: cast placement -- drop the inner
-               (float) cast on atan2 so the multiply by
-               g_004BB33C stays double-width and only the
-               assignment to angle narrows (obj 241 vs
-               orig 237, prefix exact through jae, excess
-               +4 in body; R28 non-compound adjust inert).
-               Inner cast forces an fstp/fld float
-               round-trip of the atan2 result before the
-               fmul -- exactly one 4-byte x87 pair, the
-               excess. All prior doses kept this cast
-               while varying id/pool/frame/alias/adjust
-               forms. Semantics identical. */
-            angle = (float)(atan2(-veh->m_1c, veh->m_20) *
-                    g_004BB33C);
-            /* B20R28: non-compound adjust in the current
-               layout (obj 241 vs orig 237, prefix exact
-               through the jae opcode at +0x22, disp byte
-               at +0x24 differs -- excess is in this body,
-               not the guard; R27 register veh fixed the
-               guard). Compound +=/-= through the reference
-               alias loads the 360 const first (fld const/
-               fadd st1, +2 per arm = +4, B20R11F note);
-               angle = angle +/- 360 is the smallfuncs40
-               fadd/fsub mem form on the stacked value.
-               Non-compound was only tried pre-frame/
-               shared-tail (R11F) or with shared tail
-               (R15, obj 247); never with early-return
-               zero arm (R20) + plain ushort id (R26) +
-               register veh (R27). Semantics identical. */
-            /* B20R30: ternary select for the 0/360
-               adjust (obj 241 vs orig 237; guard exact,
-               jae disp +4, so excess is one 4-byte x87
-               fstp in this body). Every prior dose kept
-               if/else-if arms (compound or non-compound,
-               alias or direct, cast variants), each arm
-               fstp-ing angle separately; orig shares ONE
-               fstp -- fadd arm jmps to it, fsub falls
-               through, no-adjust jne skips to int store.
-               A single ternary assignment forces that
-               shared-store tail: both adjust arms leave
-               the value on the x87 stack and jump to the
-               one fstp of the assignment. Semantics
-               identical. */
-            angle = (angle < g_004B2700)
-                ? angle + g_004BB338
-                : (angle >= g_004BB338
-                       ? angle - g_004BB338
-                       : angle);
+            /* B20R31: direct frame.angle member with
+               if/else-if compound adjust, no reference
+               alias, no ternary (obj 231 vs orig 237;
+               ternary R30 shrank -10 from the 241
+               alias form). Orig adjust asm: fst angle /
+               fcomp 0 / fld angle / fnstsw / jp second
+               check; fadd 360 then jmp to the single
+               fstp angle; second check fcomp 360
+               consuming the reload / jne skip store;
+               fld angle / fsub 360 / fstp angle. That
+               is if (angle<0) angle+=360; else if
+               (angle>=360) angle-=360; on a directly
+               accessed float slot -- the alias form
+               cost +4 (241) and the ternary collapsed
+               the reload/fcomp sequence (-6 under).
+               Direct member access in the current
+               register-veh/early-return layout was
+               never tried (R14 direct was shared-tail
+               layout). Cast form from R29 kept. */
+            frame.angle = (float)(atan2(-veh->m_1c,
+                    veh->m_20) * g_004BB33C);
+            if (frame.angle < g_004B2700) {
+                frame.angle += g_004BB338;
+            } else if (frame.angle >= g_004BB338) {
+                frame.angle -= g_004BB338;
+            }
         }
         *frame.cell = *(int *)&frame.angle;
         return 1;

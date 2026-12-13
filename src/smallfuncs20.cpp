@@ -1312,8 +1312,8 @@ void Func00408010(void *a)
        the push, exactly +1, with no new local,
        home or frame. Mangling unchanged (call-
        site cast only). */
-    register void *aArg = *(void *volatile *)&a; /* B20R28: named register copy seeded by a volatile slot deref, variadic cast dropped (obj 94 vs orig 95: a folds to 4-byte push dword ptr [esp+...] instead of orig mov ecx,[esp+0x18]/push ecx; plain register copy B19R14, volatile deref at the call B20R2 and volatile local B20R3 each folded alone, variadic cast R27 inert). The combination is untried: a non-volatile named copy whose only definition is a volatile read of a's slot cannot be value-numbered back to the parameter slot, so passing aArg should materialise the mov ecx reload and push ecx, exactly +1, with no home or frame. Mangling unchanged. */
-    fn(saved, lo2, hi, aArg);
+    /* B20R31: &a volatile copy dropped (obj 97 vs orig 95, prefix push ebp vs orig push esi: taking a's address forces the ebp frame, +2, same mechanism as B20R26 reference wrapper). Orig reloads a as mov ecx,[esp+0x18] / push ecx (5B) instead of folded push dword ptr [esp+...] (4B, the 94 form). Reading a twice in the call -- comma use in the first argument plus the last argument -- value-numbers a into a register loaded once from its slot, so the last-argument push should materialise as mov ecx,[esp+0x18] / push ecx, exactly +1 over the 94 direct form, no address taken, no frame, fn seats esi first. Self-assignment (a=a) B20R18 folded; duplicate comma use untried. Mangling unchanged. */
+    fn((a, saved), lo2, hi, a);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F

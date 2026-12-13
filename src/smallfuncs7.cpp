@@ -1358,26 +1358,18 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        variable, letting push 0x11b interleave between
        inc esi and the m_c store. Semantics identical. */
     /* B20R29: counter load via raw char* base+0xc view (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc]). Every prior form loaded cnt through self->m_c member access and took EAX. A named char* base claimant for self plus differently-typed pointer deref at +0xc recolors the access path: base should home in EDI, freeing cnt/node to claim ESI with push interleaving before the m_c store. */
-    register char *base = (char *)self;
-    register CByte00482F40 *cnt = *(CByte00482F40 *volatile *)(base + 0xc);
-    ++cnt;
-    /* B20R27: explicit cnt->node copy before the alloc
-       (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj
-       47 mov eax,[edi+0xc], inc/store in EAX before push
-       0x11b; orig inc esi/push 0x11b/mov [edi+0xc],esi,
-       esi then node). Prior reuse forms assigned node
-       the increment expression itself; a separate copy
-       statement from the split cnt load/inc is untried:
-       it adds a coalescing edge cnt->node in the register
-       graph, so cnt should claim node's ESI home and the
-       comma-folded m_c store let push 0x11b interleave
-       between inc esi and the store. The copy is dead
-       (node overwritten by operator new), semantics
-       identical. */
-    node = (CNode00482F40 *)cnt;
-    /* B20R30: m_c store through node, not cnt (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc], inc/store EAX before push). R27 added cnt->node copy but store still read cnt, so cnt stayed the live claimant and took EAX. Storing (CByte*)node makes node itself live into the alloc argument, completing cnt->node coalescing into node's ESI home with push 0x11b interleaving before the store. Semantics identical: node==cnt here. */
-    node = (CNode00482F40 *)operator new(
-        (self->m_c = (CByte00482F40 *)node, 0x11b));
+    /* B20R31: id born from the increment, live to the
+       pair below. Orig: mov esi,[edi+0xc]/inc esi/push
+       0x11b/mov [edi+0xc],esi/call new/mov esi,eax --
+       the increment value seats in ESI, node's home,
+       and push interleaves before the store; pair id
+       and return are both reloaded mov eax,[edi+0xc]
+       (rematerialised from m_c). A named id consumed
+       by the pair construction is the live range that
+       seats the increment in ESI; base/cnt/node-copy/
+       comma contortions took EAX and stored pre-push. */
+    int id = (int)++self->m_c;
+    node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1468,7 +1460,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // B19R11: id reloaded from volatile m_c, nid dead
     // after its store above (see m_c decl; R10 id=nid
     // was the EBX claim, obj 141 vs 140).
-    int id = (int)self->m_c; /* B20R10 */
+    /* B20R31: id from the increment above; orig reloads mov eax,[edi+0xc] here (rematerialisation). */
     // B19R3: named value local passed by value (orig
     // lea/push &value, ecx=this, id/node stores into the
     // value slot right before the call, m_c reload after;
@@ -1985,165 +1977,23 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
        which should keep w in DX from entry through
        GetPlayer and both Helper push edx tails instead
        of a late copy. */
-    register unsigned short w;
-    w = p->m_w8;
-    // B20R10F: register g assigned after an explicit
-    // w>=1000 guard, all global access via g (orig mov
-    // dx,[esi+8]/cmp dx,1000/jnc fail/ecx=global/push
-    // edi/edi=pool/movzx eax,dx/player/pop edi/eax=m_18/
-    // cl=m_b4/push edx at both tails; B20R10 early-return
-    // shape obj 90 vs 98, w off DX, no edi pool/movzx,
-    // tails merged -- a register g claim should seat
-    // global in ECX, rotating w/pool/sub/b to DX/EDI/
-    // EAX/CL and unmerging the tails; the explicit guard
-    // keeps the global load behind cmp/jnc as orig and
-    // GetPlayer's own >=1000 re-check should eliminate).
-    register CGlobal00475D30 *g; /* B20R10F: assigned below */
-    // Dose: named player temp for the GetPlayer result
-    // (obj 90 vs 98, ax=w, edx=global, ecx=pool/player/
-    // sub, dl=m_b4, push eax hoisted over merged tails;
-    // orig dx=w, ecx=global, push edi/edi=pool,
-    // movzx eax,dx, eax=player, pop edi, eax=m_18,
-    // cl=m_b4, push edx at both tails -- a player value
-    // born in EAX should force w into DX, rotating
-    // global/pool/sub/b to ECX/EDI/EAX/CL and
-    // unmerging the tails for the missing bytes).
-    // B20R10: early-return player check, nested-positive
-    // m_18, no player temp (orig jnc/jz into the middle
-    // fail block, eax=m_18/test/jne over it to success,
-    // edi=pool, push edx at both tails; flat && + player
-    // temp obj 90 vs 98, ax=w, edx=global, tails merged
-    // -- merged return-0s should sit in the middle with
-    // the m_18 jne over them, unmerging the tails and
-    // rotating w/global/pool/sub/b to DX/ECX/EDI/EAX/CL).
-    /* B20R12: sub declared before the guards and
-       assigned in the m_18 test itself (orig eax=m_18
-       kept across the middle fail block into the
-       Helper tails, obj 97 vs 98; prior doses moved
-       w/g/pool/b4 claims and branch shapes, never
-       sub's declaration point in this shape -- an
-       early sub claim live across both guards should
-       seat sub in EAX from the test onward and
-       restore the missing byte). */
-    /* B20R18: register sub in the current register-w/g/b4
-       shape (obj 96 vs orig 98, need +2). Register sub was
-       only tried in the old volatile-pool steering form
-       (B18R11/B18R14), never with register w/g, split w,
-       named obj and the bit-test b4 check. Sub is live
-       from the m_18 test through the obj load/Helper
-       this-setup; a register claimant here may take a
-       callee-saved seat (push/pop pair = the missing 2)
-       or reseat eax=sub/cl=b4/dx=w as orig, instead of
-       the plain local folding into the test register. */
-    register CSub00475D30 *sub;
-    if (w >= 1000) { /* B20R10F: see g above */
-        return 0;
-    }
-    g = g_p00475D30; /* B20R10F */
-    /* B20R21: direct register-pool slot access in Wrap,
-       GetPlayer inline dropped (obj 91 vs orig 98, -7;
-       orig push edi/edi=m_8 pool/movzx eax,dx/player
-       load/pop edi/eax=m_18, dx=w, ecx=global, push
-       edx at both tails).  Direct pool access was only
-       tried in the old steering forms (rounds 4-7,
-       obj 92, pre register-w/g/sub, split w, bit-test
-       b4 and duplicated tails); the GetPlayer inline
-       in the current claim set folds the pool into
-       g's register and drops the edi save/movzx.  A
-       register pool born here, indexed by ushort w,
-       should restore push edi/edi=pool/movzx eax,dx/
-       pop edi (+6..7) and reseat w/global/sub/b4 to
-       DX/ECX/EAX/CL.  Semantics identical: the
-       w>=1000 guard above already covers GetPlayer's
-       own re-check. */
-    {
-        register CPool00475D30 *pool = g->m_8;
-        /* B20R25: named register player temp for the
-           direct-pool slot load (obj 91 vs orig 98, -7;
-           orig push edi/edi=pool/movzx eax,dx/player
-           load/pop edi/eax=m_18, dx=w, ecx=global).
-           A player temp was only tried on the GetPlayer
-           inline result (obj 90, pre direct-pool R21),
-           and R21's direct pool test folds pool into
-           g's register, dropping the edi save/movzx.
-           A register player born from pool->m_pp[w]
-           in the current register w/g/sub + bit-test +
-           duplicated-tail shape is a distinct EAX
-           claimant live to the null test: pool must
-           materialise in EDI to feed it (push/pop edi,
-           movzx eax,dx index), rotating w/global/sub/b4
-           to DX/ECX/EAX/CL and unmerging the tails
-           for the missing bytes. Semantics identical. */
-        /* B20R27: explicit int index cast on the direct
-           pool slot load (obj 91 vs orig 98; orig push
-           edi/edi=pool/movzx eax,dx/player load/pop edi).
-           An int cast at the index was only tried inside
-           GetPlayer (round 10), never on the direct-pool
-           load in the register w/g/sub + bit-test +
-           duplicated-tail shape: the widened index must
-           materialise as movzx eax,dx, which needs the
-           pool base in a second register (EDI, push/pop)
-           instead of folding into g's register, restoring
-           the missing bytes. Semantics identical. */
-        /* B20R28: slot-address pool load (obj 91 vs orig 98, -7;
-           orig push edi/edi=pool/movzx eax,dx/player load/pop edi).
-           Prior axes steered register claims, branch/tail shape and
-           the index cast, never materialising the slot address: a
-           named void** slot born from &pool->m_pp[(int)w] needs the
-           pool base plus widened index in separate registers (lea
-           into EDI, push/pop) instead of folding into g's register,
-           restoring missing bytes; player load/test unchanged. */
-        /* B20R29: raw base+offset pool slot load (obj 91 vs orig 98; orig push edi/edi=pool/movzx eax,dx/player load/pop edi). Prior access was pool->m_pp[w] / &pool->m_pp[(int)w] slot-address, folding pool into g. Explicit (char*)pool+0x24de4+w*4 arithmetic is the untried layout path: it needs pool base and widened index in separate registers (EDI push/pop, movzx eax,dx), restoring missing bytes. */
-        register void *player = *(void **)((char *)pool + 0x24de4 + (int)w * 4);
-        if (!player) {
-            return 0;
-        }
-    }
-    {
-        if ((sub = g->m_18) != 0) {
-            register unsigned char b4 = p->m_b4;
-            /* B20R14: named obj local for the ternary result
-               (obj 97 vs 98; prior doses steered w/g/sub/b4
-               claims and branch shape, never materialised
-               the Helper receiver as a named local -- orig
-               tails xor eax/mov ecx,eax and load/mov ecx,eax,
-               so a named obj born in EAX then moved to ECX
-               for this should restore the missing byte and
-               keep w pushed from DX). */
-            /* B20R17: bit-test form for the b4 sign check
-               (obj 97 vs orig 98, -1; every prior dose kept
-               b4 >= 0x80 and steered w/g/sub/obj claims,
-               branch shape and Helper type -- VC7.1 folds
-               the unsigned >= 0x80 test on the register
-               byte to the 2-byte test cl,cl/js, while
-               orig keeps the 3-byte test cl,0x80 form.
-               (b4 & 0x80) forces the imm8 test, +1,
-               b4 stays in CL for movzx ecx,cl at the
-               index load and w still pushes from DX). */
-            /* B20R20: duplicated Helper tails, ternary obj
-               dropped (obj 96 vs 98; orig has two tails
-               xor eax/mov ecx,eax and load/mov ecx,eax, each
-               push edx/call/mov eax,1 -- explicit if/else
-               receivers in current register w/g/sub shape
-               should unmerge the tails for the missing 2). */
-            /* B20R23: return 1 duplicated inside each
-               Helper branch (obj 91 vs orig 98; orig has
-               two full tails each ending mov eax,1/pop/
-               ret, current if/else shares one return 1
-               so VC merges the call suffixes. Duplicated
-               returns were only tried pre register-w/g/
-               sub, bit-test b4 and direct-pool shapes;
-               here each branch is a full exit edge,
-               which should unmerge both tails for the
-               missing bytes while w still pushes DX). */
-            if (b4 & 0x80) {
-                ((CObj00475D30 *)0)->Helper(w);
-                return 1;
-            } else {
-                /* B20R30: receiver via raw sub+b4*4 view (obj 91 vs orig 98; orig movzx ecx,cl then load receiver, push edx Helper tail). Raw base+offset was only tried on the pool slot (R29), never the sub receiver: explicit byte arithmetic needs b4 widened in its own register (CL) plus sub base, instead of folding into the indexed member access, restoring missing bytes. Semantics identical. */
-                (*(CObj00475D30 **)((char *)sub + (int)b4 * 4))->Helper(w);
-                return 1;
-            }
+    /* B20R31: natural && chain + duplicated Helper tails.
+       Orig: dx=[esi+8]/cmp dx,1000/jnc fail, ecx=global,
+       push edi/edi=m_8 pool/movzx eax,dx/player/pop edi,
+       eax=m_18/test/jne over middle fail block, cl=[esi+4]/
+       cmp cl,0x80/jc load-branch, two full tails each
+       push edx/call/mov eax,1/pop esi/ret. Direct field
+       reads keep w live in DX to both push edx tails;
+       sub dead after receiver load seats in EAX; the
+       >=0x80 if/else with return 1 in each branch gives
+       the duplicated tails and cmp cl,0x80 form. */
+    if (g_p00475D30->GetPlayer(p->m_w8) && g_p00475D30->m_18) {
+        if (p->m_b4 >= 0x80) {
+            ((CObj00475D30 *)0)->Helper(p->m_w8);
+            return 1;
+        } else {
+            g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
+            return 1;
         }
     }
     return 0;
@@ -2323,217 +2173,35 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // uninitialised w claim before the call should
     // reserve DX for the loop w, forcing a into EDX
     // first and b's DX reload after the pushes).
-    register unsigned short w;
-    register CObj00453A50 *obj;
-    obj = Helper(CId00453A50(a, b), 1, 1);
+    /* B20R31: natural form. Orig prologue edx=a/push
+       ebx,esi,edi/push 1,1/sub esp,8/eax=esp temp/
+       [eax]=edx/dx=b/[eax+4]=dx/call; loop init order
+       xor ebx=result/mov esi,0xffff=best/xor edi=i/lea
+       ecx,items, 7-byte align pad, dx=[ecx]/cmp dx,0xffff
+       jz done/movzx edx,dx/cmp edx,esi/jge skip/
+       ebx=[ecx+4] result BEFORE esi=edx best/inc edi/
+       add ecx,8/cmp edi,5/jl. Single w widened in place,
+       break on sentinel, result assigned before best,
+       i initialised before item lea. */
+    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
         return 0;
     }
-    // B19R10: register w declared before result/best/i
-    // (orig mov dx,[ecx]/cmp dx,0xffff 4-byte form behind
-    // the 7-byte align pad; w declared after i took AX,
-    // cmp ax,0xffff 3-byte form = the missing byte, obj
-    // 102 vs 103 -- first-declared register local should
-    // claim DX, freeing the pad to its full 7 bytes).
-    /* B19R12: w declared before the call, see above */
-    // Batch 18 R2: i in the for-init (orig loop head carries
-    // a 7-byte lea esp,[esp] align pad before the dx load;
-    // separate i + for and do-while forms both came up
-    // 1 byte short without the pad).
-    // B19R6: register result/best/i (orig xor ebx=result,
-    // mov esi,0xffff=best, xor edi=i, lea ecx=items, then
-    // 7-byte align pad at loop head; plain locals in every
-    // decl order obj 102 vs 103, pad 1 short -- register
-    // hints on all three callee-saved homes change the
-    // claim set and should restore the pad; only item
-    // was register before).
-    /* B20R14: item declared before result/best/i
-       (obj 102 vs 103, w in AX cmp ax,0xffff 3-byte
-       vs orig dx/cmp dx 4-byte behind 7-byte pad;
-       prior doses moved w/obj/best/i declarations and
-       register hints, item was only moved pre-call or
-       to its assignment after result/best/i -- item
-       first in the post-call claim set should claim
-       ECX early, rotating w to DX and restoring the
-       missing cmp byte/pad). */
-    /* B20R27: item initialised as &obj->m_items[0]
-       instead of array decay (obj 100 vs orig 103; orig
-       xor ebx/mov esi,0xffff/xor edi/lea ecx,items then
-       the 7-byte align pad, dx=w/cmp dx,0xffff). Prior
-       axes steered declaration order/register hints/loop
-       form/sentinel/wi, never the item address form: an
-       explicit element-address lea is a distinct ECX
-       claimant born at the lea, which may reseat the
-       loop-head align pad and cmp dx form toward orig
-       (+3). Semantics identical. */
-    /* B20R29: item via raw (char*)obj+0x74c base+offset (obj 100 vs orig 103; orig lea ecx,items behind xor ebx/mov esi,0xffff/xor edi, 7-byte align pad, dx=w/cmp dx,0xffff). Prior forms used array decay / &obj->m_items[0] element address. Explicit byte-offset arithmetic is the untried layout path: lea ecx,[obj+0x74c] born as a raw-address claimant may reseat loop-head pad and cmp dx form toward orig (+3). */
-    register CItem00453A50 *item = (CItem00453A50 *)((char *)obj + 0x74c);
-    register void *result = 0;
-    // B19R14: best as unsigned short (R12 w-before-call
-    // inert, obj 102 vs 103, w still in AX: cmp ax,0xffff
-    // 3-byte form vs orig cmp dx,0xffff 4-byte). best is
-    // the other 0xffff claimant; as a ushort it should
-    // take AX, rotating w to DX for the loop compare.
-    // Dose: best back to int in the current combination
-    // (exact size now, but obj edi=best/esi=i, xor edx
-    // before the loop, cmp dx,di/jae; orig esi=best,
-    // edi=i, movzx edx,dx/cmp edx,esi/jge -- w already
-    // sits in DX, so an int best should restore the
-    // movzx/signed compare and the esi/edi seats at
-    // the same size, freeing eax for the id temp).
-    // B20R10: i declared before best, best ushort again
-    // (orig xor ebx/mov esi,0xffff=best/xor edi=i/lea
-    // ecx,items, dx=w/cmp dx,0xffff/movzx edx,dx/cmp
-    // edx,esi; int best + item++-first obj 102 vs 103,
-    // edi=best/esi=i, cmp dx,di -- ushort best was +1
-    // byte in R14 but seated edi with best declared
-    // first; i-first decl should seat i=EDI, best=ESI
-    // and restore movzx/signed compare at 103).
-    /* B20R15: best unsigned short again, now with
-       the B20R14 item-first claim set and register
-       ctor a (obj 100 vs orig 103). Ushort best was
-       only tried before item-first (R14: +1 byte,
-       w rotated to DX; R10 i-first variant seated
-       edi=best) and was reverted to int for the
-       movzx/signed compare. In the current claim
-       set the ushort best init/compare widening
-       (movzx/cmp dx forms) should add back the
-       missing bytes while item-first keeps
-       esi=best/edi=i. */
-    /* B20R18: best/i initialised at declaration again,
-       in the current claim set (obj 100 vs orig 103).
-       The split assignments were R16's dose and shrank
-       obj to 100 with ushort best; R17 restored int best
-       but kept the split, still 100.  Init-at-decl was
-       only ever tried before the item-first declaration,
-       register ctor a and register w/obj claim set, where
-       it seated edi=best/esi=i at 102.  In the current
-       set, init-at-decl best=0xffff / i=0 should restore
-       orig xor ebx / mov esi,0xffff / xor edi / lea ecx,
-       items sequencing and the full 7-byte align pad /
-       cmp dx,0xffff form, growing back toward 103 while
-       item-first keeps esi=best/edi=i. */
-    register int best = 0xffff;
-    register int i = 0;
-    // Round 9: unsigned short w local with explicit int cast
-    // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
-    // movzx edx,dx, cmp edx,esi; R8 direct field reads and
-    // the plain w local both took AX, obj 1 short).
-    // Batch 18 R3: while loop with the increments at the body
-    // end (orig loop head at +0x40 behind a 7-byte align pad,
-    // test at the bottom; for-init/do-while forms came up
-    // 1 byte short without the pad).
-    // Round 4: for loop with i in the init clause and
-    // item++ at the body end (orig edi=i, ecx=item, loop
-    // head behind the 7-byte align pad, cmp edi,5/jl at
-    // the bottom; while form came up 1 byte short).
-    // Round 5: item++ in the for-update clause (orig inc
-    // edi/add ecx,8/cmp edi,5/jl loop bottom behind the
-    // 7-byte align pad; body-end item++ came up 1 short).
-    // Round 8: i declared before the loop, initialised in
-    // the for-init (orig edi=i, ecx=item, loop head behind
-    // the 7-byte align pad, cmp edi,5/jl at the bottom;
-    // for-init declaration came up 1 byte short).
-    // B19R3: i initialised before the for, empty init
-    // clause (orig xor ebx/mov esi,0xffff/xor edi/lea
-    // ecx,items behind 7-byte align pad at loop head;
-    // i init in for-init obj 102 vs 103, pad 1 short --
-    // separate xor edi before lea should restore pad).
-    // B19R8: w declared outside the loop, assigned in
-    // body (orig dx=item->m_w0/cmp dx,0xffff/movzx
-    // edx,dx behind 7-byte pad; w-in-loop through
-    // R3-R7 register/dummy doses obj 102 vs 103 pad
-    // 1 short -- w outside was last tried before the
-    // register result/best/i + dummy combination).
-    // B19R9: register w (orig dx=item->m_w0/cmp dx,0xffff
-    // 4-byte form behind the 7-byte align pad; plain w
-    // took AX, cmp ax,0xffff 3-byte form = the missing
-    // byte, obj 102 vs 103 through R3-R8 decl doses --
-    // register hint should seat w in DX).
-    // B20R5: item++ before i++ (orig inc edi=i/add ecx,8
-    // item at loop tail; i-first may schedule add first).
-    /* B20R20: while loop, increments at body end
-       (obj 100 vs 103; for form in current item-first/
-       register w/obj/ctor-a claim set leaves pad/cmp
-       short -- while rotation untried in this set and
-       may restore the 7-byte align pad + cmp dx form). */
-    /* B20R23: loop test i != 5 instead of i < 5
-       (obj 100 vs orig 103; prior axes steered w/obj/
-       item/best/i declarations, register hints, ctor
-       claims and for/while rotation, never the loop
-       condition form. Orig bottom cmp edi,5/jl behind
-       the 7-byte align pad; a != test is a distinct
-       exit-edge shape that may reseat the loop-head
-       pad and cmp dx,0xffff form in the current
-       item-first/register-w/while claim set, +3.
-       i counts 0..4 by ones, semantics identical). */
-    while (i != 5) {
-        // B18R13: w declared inside the loop with volatile
-        // a/b and no aa (orig dx=item->m_w0, cmp dx,0xffff,
-        // movzx edx,dx, cmp edx,esi behind the 7-byte pad;
-        // w outside the loop obj 102 vs 103 -- in-loop w
-        // was only tried before the volatile params).
-        w = item->m_w0; /* B19R8: w declared above */
+    void *result = 0;
+    int best = 0xffff;
+    int i = 0;
+    CItem00453A50 *item = obj->m_items;
+    unsigned short w;
+    for (; i < 5; i++) {
+        w = item->m_w0;
         if (w == 0xffff) {
-            /* B20R21: direct return of result on the
-               sentinel, break dropped (obj 100 vs orig
-               103, -3; orig cmp dx,0xffff/jz epilogue
-               behind the 7-byte align pad).  Break and
-               goto-done forms were tried in older claim
-               sets, a direct return never: it makes the
-               sentinel edge a full exit edge in the
-               current item-first/register w/obj/while
-               shape, which should reseat the loop-head
-               align pad and cmp dx form toward orig
-               (+3) instead of merging into the shared
-               loop-exit epilogue.  Semantics identical:
-               result is exactly what the post-loop
-               return yields. */
-            return result;
+            break;
         }
-        /* B20R25: register wi (obj 100 vs orig 103,
-           -3; orig mov dx,[ecx]/cmp dx,0xffff 4-byte
-           form/movzx edx,dx/cmp edx,esi behind the
-           7-byte align pad, esi=best, edi=i, ecx=item).
-           Prior axes steered w/obj/item/best/i
-           declarations and register hints, ctor/param
-           claims, loop form/test and sentinel return,
-           never wi itself -- it stayed a plain int
-           since introduction. A register wi claimant
-           born from w inside the loop should seat the
-           widened compare value in EDX (movzx edx,dx)
-           and w in DX for cmp dx,0xffff, restoring
-           the pad/cmp bytes toward 103. Semantics
-           identical. */
-        /* B20R28: wi as register unsigned short (obj 100 vs
-           orig 103, -3; orig mov dx,[ecx]/cmp dx,0xffff
-           4-byte form/movzx edx,dx/cmp edx,esi behind the
-           7-byte align pad). wi stayed int since introduction
-           (only register hint added R25); a ushort wi born
-           from w is a distinct DX claimant whose widening
-           for wi<best should materialise movzx edx,dx and
-           keep cmp dx,0xffff form, restoring pad/cmp bytes
-           toward 103. Semantics identical: w!=0xffff here
-           and best starts 0xffff, values compare as before. */
-        register unsigned short wi = w;
-        if (wi < best) {
-            /* B20R12: best assigned before result
-               (orig dx=w/cmp dx,0xffff 4-byte form
-               behind the 7-byte align pad, esi=best,
-               ebx=result, obj 102 vs 103 with w in AX;
-               prior doses moved declarations, register
-               hints, ctor/param claims and loop form,
-               never the assignment order inside this
-               block -- consuming w into best first,
-               before the item->m_4 load claims EAX,
-               should rotate w to DX and restore the
-               missing cmp byte). */
-            /* B20R30: best assigned from wi, not w (obj 100 vs orig 103; orig mov dx,[ecx]/cmp dx,0xffff/movzx edx,dx/cmp edx,esi, esi=best). wi (register ushort, R25/R28) was only consumed by the compare; best=w lets w die at the compare and folds the widening. best=(int)wi keeps wi live into the store, materialising movzx edx,dx then mov esi,edx as orig and restoring pad/cmp bytes. Semantics identical: wi==w here. */
-            best = (int)wi;
+        if ((int)w < best) {
             result = item->m_4;
+            best = w;
         }
         item++;
-        i++;
     }
     return result;
 }
@@ -3775,8 +3443,16 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // reloads arg from [esp+0x14]; arg.m_0 here forced
         // the insert-style reload on both paths).
         /* B20R29: append tail via raw base+offset views (obj 110 vs orig 109, prefix arg offset 0x10 vs 0x8 from extra pushes). Prior tails used self->m_pp[i]/self->m_0 member access, reloading ecx=self. (char*)self+4 array view plus *(int*)self count view is the untried layout path and should drop a reload/push pressure byte, letting pushes shrink-wrap behind guards. */
-        ((CNode0040C470 **)((char *)self + 4))[i] = node;
-        ++*(int *)self;
+        /* B20R31: append stores arg.m_0, not node. Orig
+           loop-exit path reloads mov esi,[esp+0x14] before
+           mov [ecx+eax*4+4],esi/mov eax,[ecx]/inc eax/mov
+           [ecx],eax, while jle append entry keeps esi=node
+           -- node is dead after key=[esi+4] (pp reuses ESI
+           in the search loop), so keeping node live to the
+           append tail adds the extra callee-saved claim
+           behind the +0x4 arg-offset prefix diff. */
+        self->m_pp[i] = arg.m_0;
+        self->m_0++;
         return;
     insert:
         // Round 9: for-loop shift (orig cmp eax,edx/jle skip,

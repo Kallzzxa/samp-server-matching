@@ -549,300 +549,63 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
    loops) should claim ecx, leaving edx for the
    prec/pad chain.  s stays esi by live range.
    Body, tests and semantics unchanged. */
-static __forceinline int __fastcall ScanImpl0046D2A0(
-    char *p, register const int *s, const int &prec,
-    const int &prec2)
+static __inline int Scan0046D2A0(const int *s, int prec)
 {
-    /* B20R16: helper-local register lim copy of prec,
-       used for both scan tests (fresh axis: pr/pad copies
-       were caller-side B19R10/R12/B20R3/B20R6, volatile
-       prec reads B20R12/R14/R15, arg-order swap B20R10 and
-       do-while B20R10F all inert -- exact size, p=edx /
-       prec=ecx swapped vs orig p=ecx / prec=edx).  The
-       prec value chain gains a second named claimant born
-       inside the inline helper whose two loop mentions
-       add to prec's allocator weight above p (two loops),
-       so the coalesced prec/lim value should claim edx
-       (pad coalescing there) and p fall to ecx.  Copy
-       coalesces, no new instruction expected. */
-    register int lim = prec;
     int n = 0;
-    if (n < lim) {
-        do {
-            if (!s[n])
-                break;
-            n++;
-        } while (n < prec2);
-    }
+    while (n < prec && s[n])
+        n++;
     return n;
 }
-#define Scan0046D2A0(prec_, s_) ScanImpl0046D2A0(p, s_, prec_, prec_)
 
 void Func0046D2A0(register char **out, int *rem,
-                  register const int *s, int width, // B20R10: plain width again, see Scan note
-                  register int prec) // B20R11F: register prec in Scan-helper shape
+                  register const int *s, int width,
+                  int prec)
 {
-    // B18R3: volatile rem param pins rem to its stack
-    // slot (B18R2 plain rem, obj 128 vs orig 126). Orig
-    // reloads rem mov edi,[esp+0x14] after the count
-    // loop, pushing only ebx/esi/edi; plain rem is kept
-    // in a callee-saved register across the count (the
-    // extra push/pop pair).
-    // Mangling: RAPADPAHPBHH -> RAPADQAHPBHH.
-    // B18R2: declaration order o, p, n matching orig
-    // instruction order (ebx=out / ecx=*ebx / push esi /
-    // esi=s / xor eax,eax); B18 declared n between o
-    // and p, zeroing eax before the *out load.
-    // B19: register o only, p/r/i plain (same size;
-    // orig push ebx/mov ebx,[esp+8]/mov ecx,[ebx]/
-    // push esi/esi=s, edi=rem at clamp, ebp counter.
-    // Accumulated register p+r+i R11-R14 coloured
-    // ebx=rem at entry; with o the sole claimant
-    // p/s/rem/i should seat ecx/esi/edi/ebp as
-    // their live ranges demand).
-    // B19R2: register o + register s alias pair only
-    // (R1 register o alone, same size 126, obj coloured
-    // ebx=s / push ebp early -- s claimed ebx ahead of
-    // o. Orig ebx=out / ecx=p / esi=s / edi=rem /
-    // ebp=i. The o+s pair was never tried: R10 register
-    // s sat on top of register p+r and shrank to 121,
-    // R11-R14 accumulated p/r/i and coloured ebx=rem.
-    // p/r/i stay plain so ecx/edi/ebp seat by live
-    // range alone).
-    // B19R3: register s alias REVERTED (dose response:
-    // R2 o+s shrank 126 -> 121 vs orig 126, same shrink
-    // as R10 register s; R1 register o alone was exact
-    // size but ebx=s). Plain s used directly below and
-    // r becomes the second register claimant instead
-    // (orig ebx=out / ecx=p / esi=s / edi=rem / ebp=i;
-    // register r was only tried beside register p,
-    // B18R12, and in the p/r/i accumulation that
-    // coloured ebx=rem -- o+r pair is untried).
-    // B19R8: PLAIN p, register hint dropped (R7 exact
-    // size 126, only entry/scan diffs: obj p=edx /
-    // prec=ecx vs orig p=ecx / prec=edx, pad=edx --
-    // the register hint boosts p into edx, the first
-    // caller-saved preference, ahead of prec; plain p
-    // in this exact-size twin shape is untried, p's
-    // long live range should still seat it caller-
-    // saved but in ecx, leaving edx for prec/pad).
-    // B19R10: pr alias declared FIRST, assigned after
-    // the null test; register prec dropped (R9
-    // register prec inert: obj still p=edx/prec=ecx
-    // vs orig p=ecx/prec=edx, exact size 126, and
-    // the two orig prec tests merged into one
-    // test/jl/jle + 3-byte lea pad vs orig
-    // test/jl/test/jle/nop).  A first-declared pr
-    // claimant should take edx (prec/pad seat),
-    // leaving ecx for p; the nested pr>0 do-while
-    // scan below spells both orig tests at source
-    // level.  Mangling unchanged.
-    // B19R11: pad declared FIRST (uninitialised),
-    // register p, pr alias dropped, prec direct
-    // (R10 pr-first inert: exact size 126, obj
-    // p=edx/prec+pad=ecx vs orig p=ecx/prec+pad=
-    // edx, tests merged).  Prec and pad already
-    // coalesce into one seat in both; making pad
-    // itself the first-declared claimant should
-    // claim edx for the prec/pad chain and leave
-    // ecx for p, where the pr copy (born after
-    // the null test) never outranked p.  Twin
-    // 0x46d320 matched R10 with register p +
-    // n-uninitialised/n=0-in-arms (below), which
-    // also fixes the merged prec test here.
-    // B19R12: pr alias assigned FIRST, before p is
-    // born, + twin R11 scan shape below (R11 pad-first
-    // inert: exact size 126, obj seats p=edx/s=edi/
-    // prec+pad=ecx/r=esi vs orig p=ecx/s=esi/prec+
-    // pad=edx/r=edi -- a pure rotation; obj caller-
-    // saved seats went edx-then-ecx in birth order
-    // p-then-prec, orig is the reverse).  R10 pr was
-    // declared first but assigned after the null
-    // test, so p was still born first.  Assigning pr
-    // at declaration reverses caller-saved birth
-    // order (pr first -> edx, p second -> ecx); the
-    // scheduler may still sink the pr load to its
-    // orig slot after the s load/test.  Mangling
-    // unchanged.
-    // B20R2: plain p, register hint dropped (helper
-    // scan R14 same size, p=edx/prec=ecx swapped vs
-    // orig p=ecx/prec=edx at +0x6/+0x13; register p
-    // boosts p into edx, first caller-saved seat.
-    // Plain p was only tried pre-helper, R8).
-    // B20R3: register pr copy born BEFORE p, used
-    // for the prec test/scan (plain p R2 inert:
-    // same size, p=edx/prec=ecx swapped vs orig
-    // p=ecx/prec=edx; pr-first was B19R12 pre-
-    // helper, inert when the scan was inline).
-    // With the Scan helper boundary, pr as first
-    // caller-saved claimant should take edx and
-    // leave ecx for p.
-    /* B20R12: volatile self-read of prec BEFORE p is
-       born (exact size, only p=edx/prec=ecx swapped vs
-       orig p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c).
-       Every birth-order/register/pr-copy dose was inert
-       because the scheduler sank the prec load after
-       the *out load, so p stayed first caller-saved
-       claimant.  A volatile read cannot sink: prec is
-       materialised first and should claim edx (pad
-       coalescing there), leaving ecx for p.  Identity
-       assignment, semantics unchanged. */
-    char *p = *out; // plain p born first: ecx seat, as orig mov ecx,[ebx]
-    /* B20R14: volatile prec self-read moved AFTER p
-       is born (B20R12 read-before-p backfired at
-       entry: obj mov ecx,[esp+0x14] first, prec
-       took ecx and push ebx sank; orig push ebx /
-       mov ebx,[esp+8] / mov ecx,[ebx]).  First-born
-       caller-saved claimant takes ecx, so p first
-       seats ecx and the reborn prec value after it
-       should take edx, pad coalescing there --
-       the reverse placement of the R12 dose, not a
-       repeat.  Identity assignment, size unchanged
-       in R12. */
-    // B18R7: revert B18R6 (register p + dropped r
-    // regressed 128 -> 144 vs orig 126): plain p and
-    // the named r copy restored, r assigned only after
-    // the count loops (orig ebx=out / ecx=*ebx / esi=s,
-    // edi=rem loaded at the clamp after the count,
-    // *edi tested/decremented in the pad loop).
-    // Symbol stays RAPADRAH (volatile pointers).
-    // B18R11: register p, r kept, plain s below (orig
-    // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
-    // counter; B18R10 register s alias shrank to 121
-    // vs orig 126, B18R9 plain form was same size --
-    // register p alone, with r kept, was never tried:
-    // B18R6 combined it with dropping r, 144).
-    // B18R12: register r (orig edi=rem loaded at the
-    // clamp after the count, *edi through clamp/pad;
-    // B18R11 register p + plain r was same size 126,
-    // byte diffs -- r is the unseated claimant).
-    // B19R11: n uninitialised here, n=0 inside
-    // both arms (twin 0x46d320 R10 winning shape;
-    // n=0 at top let the compiler merge the
-    // while-entry n<prec test into the prec<0
-    // flags -- obj test/jl/jle + lea pad vs orig
-    // test/jl/test/jle/nop).
-    // B19R12: n=0 at top (twin R11 winning shape;
-    // wide R11 copied twin R10 n-in-arms and the
-    // prec tests still merged: obj test/jl/jle +
-    // lea pad vs orig test/jl/test/jle/nop, xor
-    // eax sunk after the s test vs orig xor before
-    // it).  Nested pr>0 below is the distinct
-    // second test; n=0 here should hoist xor eax
-    // ahead of the null test as in the twin.
-    register int n = 0;
-    // B18R10: register s alias used throughout (orig
-    // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
-    // counter, width reloaded from its slot; B18R9
-    // width-in-place was same size 126, byte diffs --
-    // s itself is the unseated claimant).
-    if (!s) {
-        return;
-    }
-    /* B20R15: volatile prec self-read moved AFTER the
-       null-s early return (B20R12 before p and B20R14
-       after p both hoisted to entry: obj mov
-       ecx,[esp+0x14] first vs orig push ebx / mov
-       ebx,[esp+8] / mov ecx,[ebx]).  A volatile read
-       cannot be speculated above the if(!s) return, so
-       prec is reborn only after p has claimed ecx and
-       should take edx, pad coalescing there.  Identity
-       assignment, semantics unchanged. */
-    prec = *(volatile int *)&prec;
-    // B19R6: twin scan verbatim with prec (inverted
-    // prec<0 strlen arm first + for-loop scan; orig
-    // test edx,edx / jl strlen / test edx,edx / jle
-    // done / nop / cmp [esi+eax*4],0 / je / inc /
-    // cmp eax,edx / jl, as matched in 0x46d320).
-    // B19R7: arms swapped, bounded scan fallthrough
-    // first (R6 obj 128 vs orig 126: compiler merged
-    // the prec tests into jge, placed the strlen arm
-    // first with a lea pad, and coloured p=edx /
-    // prec=ecx / pad=ecx; orig bounded loop is the
-    // fallthrough -- test prec / jl strlen arm placed
-    // after it, second test prec / jle done from the
-    // while entry, nop pad, cmp [esi+eax*4],0 -- with
-    // p=ecx and prec/pad sharing edx).  Spelling the
-    // bounded arm as the prec>=0 fallthrough with a
-    // while-&& scan (distinct entry test from the
-    // prec<0 test, so both tests materialise) should
-    // reproduce orig block order and seat p in ecx
-    // ahead of the prec claimant in edx.  Expected
-    // 128 -> 126.
-    // B19R10: nested pr>=0 / pr>0 tests + do-while
-    // scan (R7-R9 while-&& entry test merged with
-    // the pr<0 test into a single test/jl/jle and a
-    // 3-byte lea pad; orig has test edx,edx/jl
-    // strlen, test edx,edx/jle clamp, nop, loop
-    // cmp [esi+eax*4],0/je/inc/cmp eax,edx/jl).
-    // Two explicit source tests cannot fold into
-    // one flag test as freely, and the do-while
-    // break form is the orig loop body verbatim.
-    // B19R11: twin R10 scan verbatim (while-&&,
-    // n=0 in arms; R10 nested pr tests still
-    // merged into one test/jl/jle).
-    /* B20R27: r born BEFORE the scan, not after it
-       (exact size 126, only p=edx/prec=ecx swapped
-       vs orig p=ecx/prec=edx).  Every prec-boosting
-       dose (birth order, register hints, pr/pad
-       copies, volatile prec reads, arg order,
-       do-while, lim copy, __forceinline, __fastcall,
-       double-prec by ref, p as first fastcall param)
-       was inert: during the scan only p/prec/s
-       compete and p's two loops win edx.  r live
-       across the scan adds the missing fourth
-       claimant of orig's seat map (ebx=out, ecx=p,
-       esi=s, edi=rem, edx=prec/pad), changing the
-       global coloring order so p falls to ecx and
-       prec/pad take edx; the scheduler can still
-       sink the rem load to the clamp as orig
-       mov edi,[esp+0x14] there.  r-before-scan was
-       only ever avoided pre-helper (B18R7), never
-       tried in the Scan-helper shape. */
+    /* B20R31: orig-asm reconstruction, twin 0x46d320
+       matched shape.  Orig: push ebx / mov ebx,out /
+       mov ecx,[ebx] (p=ecx) / push esi / mov esi,s /
+       xor eax,eax / test esi,esi / jz ret / mov edx,
+       prec / test edx,edx / push edi / jl strlen /
+       test edx,edx / jle clamp / nop / cmp [esi+eax*4],
+       0 / je / inc eax / cmp eax,edx / jl; strlen arm
+       mov edx,[esi+eax*4]/inc/test/jnz/dec; clamp
+       mov edi,rem / mov edx,[edi] / cmp eax,edx / jle /
+       mov eax,edx / sub edx,eax / mov [edi],edx /
+       mov edx,width / sub edx,eax (pad reuses edx);
+       copy ebp counter, mov al,[esi] / mov [ecx],al /
+       inc ecx / add esi,4; pad dec edx / mov [ecx],0x20;
+       mov [ebx],ecx.  Scaffolding removed as it
+       contradicts asm: volatile prec self-read (orig
+       loads prec once), q alias (orig ecx=p through
+       both loops and final store), __fastcall force-
+       inline helper with lim/double-prec (orig scan
+       is the plain while-&& of the matched twin),
+       register prec (twin plain).  r born at top:
+       orig push edi is hoisted before the jl strlen
+       and edi=rem seats ahead of esi=s (twin s=edi /
+       rem=esi, wide reversed), while the rem load
+       itself sinks to the clamp mov edi,[esp+0x14]. */
+    register char *p = *out;
     register int *r = rem;
+    register int n = 0;
+    if (!s)
+        return;
     if (prec >= 0) {
-        n = Scan0046D2A0(prec, s); // B20R10: swapped, see Scan note
+        n = Scan0046D2A0(s, prec);
     } else {
         while (s[n++]) {
         }
         n--;
     }
-    // B19R5: twin tail verbatim (see header).
     if (n > *r) {
         n = *r;
     }
     *r -= n;
-    // B19R12: pad born here, twin shape (R11 pad
-    // predeclared first inert, see pr note above).
-    // B20R6: pr REUSED as pad, pad variable dropped
-    // (every birth-order/register dose inert at exact
-    // 126: obj p=edx, prec and pad coalesced in ecx
-    // vs orig p=ecx, prec/pad chain in edx).  As two
-    // variables prec/pad are coloured by their separate
-    // weights and p (two loops) outranks each; as ONE
-    // variable pr carries scan tests/cmp plus pad
-    // test/dec/test, outranking p for the first
-    // caller-saved seat edx and leaving ecx for p.
-    // Same load/sub/test/dec shape, no extra insn.
-    register int pad = width - n; // B20R10: separate pad again
-    /* B20R28: q alias for BOTH copy and pad loops
-       plus the final store, p itself dying at q=p
-       (exact size 126, only p=edx/prec=ecx swapped
-       vs orig p=ecx/prec=edx; B20R20 q covered only
-       the pad loop+store while p kept the copy
-       loop, splitting p into two ranges, obj 136).
-       With both loops on q, p's scan-phase range
-       carries only its birth and the q copy, so
-       its allocator weight falls below the
-       prec/pad chain: p should seat ecx, prec/pad
-       edx, and q coalesce into p's ecx seat for
-       the loops as orig.  Copy should coalesce,
-       no new instruction expected. */
-    char *q = p;
+    register int pad = width - n;
     if (n != 0) {
         register int i = n;
         do
-            *q++ = (char)*s++;
+            *p++ = (char)*s++;
         while (--i);
     }
     if (pad > 0) {
@@ -851,10 +614,10 @@ void Func0046D2A0(register char **out, int *rem,
                 break;
             (*r)--;
             pad--;
-            *q++ = ' ';
+            *p++ = ' ';
         } while (pad > 0);
     }
-    *out = q;
+    *out = p;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -1114,8 +877,17 @@ int Func004715D0(void *amx, int *volatile params)
        Prior plain shape tested a void* e (115, e in
        eax, pool reloaded); int-typed Is test plus
        id-first birth order is the untried axis. */
-    unsigned short id = (unsigned short)params[1];
+    /* B20R31: birth order pool/id/fDistance per orig
+       asm (sub esp,8 / mov eax,[g_004FC438] a1 /
+       mov eax,[eax+0xc] / test eax,eax / mov edx,
+       params / mov cx,[edx+4] / mov [esp],0 / jz fail
+       / cmp cx,2000).  Id-first birth (B20R26) made
+       obj load params first (8b at +0x3 vs orig a1)
+       and overshoot 123 vs 121; pool-first spells
+       the orig load order, params then seats edx
+       and id stays in cx through the bound test. */
     CPool004715D0 *pool = g_004FC438->m_c;
+    unsigned short id = (unsigned short)params[1];
     float fDistance = 0.0f;
     if (pool && (int)pool->GetSlotState(id)) {
         CPool004715D0::CObj004715D0 *obj =

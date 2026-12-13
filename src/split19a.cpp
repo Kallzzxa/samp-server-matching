@@ -319,8 +319,28 @@ char *Func00468C80(register const char *p,
            an explicit claimant should seat DL for
            cmp al,dl ahead of d/q and drop the one
            excess byte, 153 -> 152. Semantics same. */
+        /* B20R31: subc from a volatile read of *sub.
+           Asm evidence: orig peel re-calls BOTH helpers
+           (468cbf push eax/call helper(*p) -> dl, then
+           468cc9 xor eax/mov al,[ebp]/push eax/call
+           helper(*sub), add esp,8, cmp dl,al) even though
+           scan exit already proved helper(*p)==dl=subc.
+           Obj is 140 vs orig 152: the R30 volatile LHS
+           restored the left peel call, but RHS helper(*q)
+           with q==sub is still value-numbered equal to
+           the plain-read subc and elided (~12 bytes:
+           mov ecx,ebp/xor eax/mov al,[ebp]/push/call).
+           Deriving subc from a volatile *sub read makes
+           the plain inner *q read unprovable against it,
+           forcing the orig RHS peel call, while inner
+           iterations keep the dl=q[1] preload/push edx
+           forwarding (468ce0) since *q itself stays
+           non-volatile. Outer-top load shape unchanged:
+           xor eax/mov al,[ebp]/push eax/call/mov dl,al
+           (468c92). Semantics identical. */
         register char subc =
-            (char)Helper00468C60_19((unsigned char)*sub);
+            (char)Helper00468C60_19(
+                (unsigned char)*(volatile const char *)sub);
         /* B20R14: flat && scan condition (obj 153 vs
          * orig 152, entry je32 disp +1 at +0xd; prior
          * axes on this twin base were operand swap,
@@ -983,7 +1003,24 @@ struct CUnk0049B060 : CUnk0049B000 {
         // exact and body stores after the base
         // call are sequenced statements the vptr
         // store cannot interleave ahead of.
-    } m_28;
+    };
+    /* B20R31: plain int members m_28/m_2c instead of
+       the CPair subobject (see ctor mem-init below).
+       Asm evidence: orig tail loads args directly
+       (mov eax,[esp+0x34]=b / mov edx,[esp+0x30]=a /
+       mov ecx,[esp+0x20] EH prev) then stores
+       [esi+0x2c]=eax, [esi+0x28]=edx, vptr imm last
+       -- two independent dword member stores, no pair
+       copy/temp. Every pair form (member/local/ctor/
+       aggregate/union/reversed, variant sweeps A+B)
+       seats a in ecx and interleaves the vptr store
+       (+0x76/+0x77). Plain int members at the same
+       offsets 0x28/0x2c, mem-initialised in the ctor,
+       are the untried post-helper-throw() shape
+       (const scalars B18R8 predate the size fix).
+       Layout/size unchanged. */
+    int m_28;
+    int m_2c;
     // B19R3: ctor defined inline in the class
     // (noinline outlined definition + throw() pair
     // ctor B19R2 inert, 153 vs orig 144, EH state -1
@@ -1009,7 +1046,8 @@ struct CUnk0049B060 : CUnk0049B000 {
     // credited funclet 0x4b1ca0 (temp cleanup) state
     // map may change with the COMDAT form.
     __declspec(noinline) CUnk0049B060(int a, int b)
-        : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
+        : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
+          m_28(a), m_2c(b) /* B20R31: mem-init plain ints, orig direct arg loads/stores m_2c,m_28,vptr-last */
     {
         // B20R6: aggregate-init local pair (R5 local
         // pair + assignments exact size 144, only
@@ -1280,12 +1318,10 @@ struct CUnk0049B060 : CUnk0049B000 {
            as orig; cross-assigning t.x/t.y into
            m_28 fields keeps a at +0x28, b at +0x2c.
            CPair stays POD; semantics/size same. */
-        struct CRevPair0049B060 {
-            int x;
-            int y;
-        } t = {b, a};
-        m_28.m_4 = t.x;
-        m_28.m_0 = t.y;
+        /* B20R31: body empty; m_28/m_2c mem-initialised
+           above (orig has no local pair temp: args load
+           straight from [esp+0x30]/[esp+0x34] to edx/eax
+           and store to [esi+0x28]/[esi+0x2c]). */
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

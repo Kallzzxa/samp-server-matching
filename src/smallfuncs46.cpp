@@ -665,12 +665,9 @@ struct CBig46 {
        goto done/reject edges, toward the -26 gap.
        Empty body, no member offset moves; only
        Func0049CEA0 uses this type. */
-    __forceinline CBig46()
-    {
-    }
-    __forceinline ~CBig46()
-    {
-    }
+    /* B20R31: no ctor/dtor: orig big at esp+0x5c0 has no
+       construction/destruction call and no EH state of
+       its own (states 0/1/2/3 = bsIn/bsOut/s1-s2/s). */
     unsigned char Method0049CD80(char *data, int len,
                                  unsigned char *a,
                                  unsigned char *b); // 0x0049cd80
@@ -722,9 +719,9 @@ struct CFrame46s {
        and growing toward orig without moving any
        member offset.  Only Func0049CEA0 uses this
        type, so no matched function is affected. */
-    __forceinline ~CFrame46s()
-    {
-    }
+    /* B20R31: no frame dtor: orig destructs bsOut then
+       bsIn explicitly at done (lea esp+0x170/0x58, state
+       0 then -1); arrays have no cleanup. */
 };
 
 struct CPool46 {
@@ -1303,8 +1300,13 @@ void Func0049CEA0(CPacket46 *packet)
            it forces the separate slot store/reload
            traffic orig keeps. Cast strips volatile
            for the char* convention. */
-        volatile unsigned char reason2 = 2;
-        bsOut.WriteBits46((char *)&reason2, 8, 1);
+        /* B20R31: reason2 is small.reason itself: orig
+           lea eax,[esp+0x18] with two pushes pending =
+           reason slot esp+0x10, mov byte [esp+0x18],2
+           stores into that same slot; only the WriteBits
+           setup is duplicated, not the byte. */
+        small.reason = 2;
+        bsOut.WriteBits46((char *)&small.reason, 8, 1);
         goto rejectSend; // B20R10F
     }
 
@@ -1356,51 +1358,25 @@ void Func0049CEA0(CPacket46 *packet)
             // new lever this round; preset revert
             // restores the 1632 base it is measured
             // against.
-            small.reason = 1;
-            if (small.out == 0) { // B19R12: union slot
-                // B18R10: revert R9 goto out of the s1
-                // scope -- inert (obj still 1573 vs
-                // orig 1646) and suspected of costing
-                // the 2 EH funclets.  Back to the
-                // nested-if form as the base.
+            /* B20R31: per-arm reason stores, no preset:
+               orig stores reason=1 only on out!=0 arm
+               (0x49d2f3 join), s1-too-big arm (ja
+               0x49d2f7) and s2-fail arm, reason=0 only
+               on s2-pass (0x49d2ec); size compares read
+               [eax+0x14] straight from B860 return. */
+            if (small.out == 0) {
                 CStr46 s1 = big.Method0049B860(0x10);
-                /* B20R23: volatile CStr size reads (obj
-                   1630 vs orig 1646, -16).  Volatile was
-                   tried on small.reason/length/mod/
-                   challenge/version bytes and reason2
-                   (B18R11-B20R20), never on the s1/s2
-                   m_14 size fields: plain reads let VC
-                   keep each size in a register straight
-                   from the B860 sret temp and fold the
-                   cmp, while orig reloads the size from
-                   the s1/s2 frame slot (esp+0x3c/0x28c
-                   +0x14) at each compare.  Volatile
-                   reads force those slot reloads,
-                   restoring missing traffic toward the
-                   -16 gap without touching layout, the
-                   reason preset/else stores, or the EH
-                   scope shape.  Semantics identical. */
-                if (*(volatile unsigned int *)&s1.m_14 <= 0x28) {
+                if (s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
-                    /* B20R12: explicit else reason=1 store
-                       kept ON TOP of the preset (obj 1639
-                       vs orig 1646, -7).  Per-arm stores
-                       WITHOUT the preset regressed twice
-                       (B19R5/R9), but orig does store
-                       reason=1 on the failing arm after
-                       the s2 size compare (0x49d2f7) while
-                       the preset-only form merges that
-                       store away entirely.  small.reason
-                       is volatile, so the redundant else
-                       store cannot be eliminated and adds
-                       back the missing store traffic
-                       without touching the proven preset
-                       or the EH scope shape. */
-                    if (*(volatile unsigned int *)&s2.m_14 > 1)
+                    if (s2.m_14 > 1)
                         small.reason = 0;
                     else
                         small.reason = 1;
+                } else {
+                    small.reason = 1;
                 }
+            } else {
+                small.reason = 1;
             }
         }
         if (small.reason != 0) {
@@ -1464,7 +1440,10 @@ void Func0049CEA0(CPacket46 *packet)
                16 bytes without touching layout, the
                EH scope shape, or the bool-failed form.
                Semantics identical. */
-            char *volatile authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
+            /* B20R31: plain authStr: orig cmp [eax+0x18],0x10 /
+               jc lea eax,[eax+4] else mov eax,[eax+4], pushed
+               directly, no slot store/reload. */
+            char *authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
             // B18R3: bool failed (obj 1524 vs orig 1646;
             // orig mov ebx,eax / neg ebx / sbb bl,bl /
             // inc bl after AddPlayer, bl tested after
@@ -1478,7 +1457,10 @@ void Func0049CEA0(CPacket46 *packet)
             if (failed) {
                 g_0051C18C_46->CloseConnection46(small.addr);
             } else {
-                char *volatile remote =
+                /* B20R31: plain remote: orig test eax,eax /
+                   mov byte [eax+0xcb6],1 straight from
+                   GetRemote return, no slot. */
+                char *remote =
                     (char *)g_0051C18C_46->GetRemote46(addr2); // B20R11: orig addr2 slot
                 if (remote) {
                     remote[0xcb6] = 1;
@@ -2101,202 +2083,24 @@ int Func0049E480(unsigned int ip,
        go through lenCopy, whose volatile read below
        precedes any password write).  Semantics and
        mangling unchanged. */
-    bool &password = *(bool *)&len;
-    // B20R2: ipCopy declared BEFORE lenCopy, both
-    // last (R14 ipCopy-after-lenCopy inert, same
-    // size, len=esi sharing, edi never claimed;
-    // R9 ipCopy-first was at function top on old
-    // base).  Adjacent last pair in ip-then-len
-    // order: ipCopy claims esi, lenCopy is then
-    // the fourth claimant for edi (orig push
-    // ebx,ebp,esi,edi / mov edi,len / cmp edi,4).
-    // B20R3: plain ipCopy, lenCopy sole register
-    // copy (ip-before-len R2 inert, same size,
-    // +0x6 obj mov vs orig push edi: len shares
-    // esi with ip, edi never claimed; orig push
-    // ebx/ebp/esi/edi, edi=len, ebx=data, esi=ip
-    // loaded after htons).  Dropping ip's hint
-    // lets lenCopy claim edi at entry and ip
-    // load into esi at first use.
-    // B20R5: ipCopy dropped, direct ip parameter
-    // (register dataCopy last B20R4 inert, same
-    // size, len=esi sharing, edi never claimed;
-    // orig mov edi,len / mov ebx,data at entry,
-    // ip loaded into esi only after the htons
-    // call). The ipCopy initializer forces an
-    // entry ip load competing for esi with
-    // lenCopy; direct ip lets the allocator
-    // home it at first use (after htons, as
-    // orig) while register lenCopy/dataCopy
-    // claim edi/ebx at entry.
-    // B20R10F: register ipCopy declared FIRST of the
-    // copies but assigned only after the htons call
-    // below, all later ip uses through it (same size,
-    // first diff +0x6: obj push ebx,ebp,esi / mov
-    // esi,len vs orig push ebx,ebp,esi,edi / mov
-    // edi,len, data=ebx, ptr=ebp, ip=esi loaded after
-    // htons).  Every ipCopy dose so far initialised
-    // at declaration, forcing an entry ip load that
-    // competed with lenCopy at the prolog; orig loads
-    // ip into esi only after htons and every ip use
-    // (sockaddr store, log, throttles) is after that
-    // point, so a deferred assignment reproduces the
-    // orig live range exactly.  Declared ahead of
-    // lenCopy/dataCopy, ipCopy is the esi claimant
-    // and lenCopy the fourth callee-saved claimant
-    // for edi.  Mangling unchanged.
-    register unsigned int ipCopy; // B20R10F: assigned after htons
-    register char *dataCopy;
-    /* B20R12: lenCopy declared LAST of the register
-       copies (dataCopy/lenCopy declaration swap only;
-       assignment order unchanged).  R12 last-declared
-       lenCopy was on a base with no ipCopy/dataCopy/
-       register maxPlayers, and every copy dose since
-       (R14, B20R2-R5, R10F, R11F) left lenCopy
-       second-to-last with dataCopy after it: obj same
-       size, first diff +0x6 orig push edi / mov
-       edi,len vs obj mov esi,len, edi never claimed.
-       Making lenCopy the final register declaration
-       makes it the fourth callee-saved claimant in
-       declaration order (ptr=ebp, ipCopy=esi,
-       dataCopy=ebx already seated), so it should take
-       edi and restore push ebx,ebp,esi,edi. */
-    /* B20R16: initialized declaration -- the
-       volatile len read moves into the declaration
-       initializer (was R14: uninitialized register
-       decl, then a separate volatile assignment
-       after all copy declarations; inert, lenCopy
-       still shared esi with ipCopy, edi unclaimed,
-       first diff +0x6 orig push edi / mov edi,len
-       vs obj mov esi,len).  An initializer starts
-       lenCopy's live range at its declaration point
-       in allocator declaration order, before the
-       dataCopy assignment below, instead of at a
-       later statement the scheduler can sink past
-       the ipCopy esi claim; combined with the
-       non-rematerialisable volatile read it is the
-       fourth callee-saved claimant for edi (orig
-       push ebx,ebp,esi,edi / mov edi,len).  Prior
-       axes were declaration order of uninitialized
-       copies and the separate volatile assignment,
-       never an initialized register copy here.
-       Semantics identical; mangling unchanged. */
-    /* B20R17: comma-bound copy order -- dataCopy is
-       assigned inside lenCopy's initializer, before the
-       volatile len read (obj first diff +0x6 orig push
-       edi/mov edi,len vs obj mov esi,len, edi never
-       claimed).  Prior axes permuted declaration order
-       and split/merged separate assignment statements
-       (B19R7-B20R16), which the scheduler could sink
-       past the ipCopy esi claim; a comma expression in
-       the initializer fixes dataCopy=ebx birth strictly
-       before lenCopy's live range starts, making lenCopy
-       the last-born callee-saved claimant for edi.
-       Semantics identical; mangling unchanged. */
-    /* B20R20: const register lenCopy (same size,
-       first diff +0x6 orig push edi/mov edi,len vs
-       obj mov esi,len, edi never claimed; every
-       declaration-order/hint/volatile/comma dose
-       B19R7-B20R18 left lenCopy sharing esi with
-       ipCopy).  Const-ness is the untried axis:
-       lenCopy is never assigned after its
-       initializer, and a const register local is
-       a distinct allocator class in VC7 (no home
-       slot needed for address-taking/writeback),
-       which may seat it as the fourth callee-saved
-       claimant in edi instead of sharing esi.
-       Semantics/mangling unchanged. */
-    register const int lenCopy = (dataCopy = data, *(volatile int *)&len);
-    /* B20R18: ipCopy assignment moved to immediately
-       after lenCopy's initializer (was deferred to
-       after the htons call, B20R10F). Prior axes
-       permuted declaration order, hints, volatile
-       and comma-bound dataCopy (B19R7-B20R17), all
-       with ipCopy either initialised before lenCopy
-       or born after htons -- in both cases lenCopy
-       shares esi and edi is never claimed (first
-       diff +0x6 orig push edi/mov edi,len vs obj
-       mov esi,len). Birthing ipCopy right after
-       lenCopy makes ip a live esi claimant from the
-       prolog while lenCopy is already born, so len
-       cannot share esi and should rotate to edi,
-       restoring push ebx,ebp,esi,edi; the ip param
-       slot is never written or addressed, so the
-       load itself can still sink toward its first
-       use after htons as in orig. The later
-       ipCopy = ip assignment is removed below.
-       Semantics identical; mangling unchanged. */
-    /* B20R22: volatile ip read (obj first diff +0x6 orig
-       push edi/mov edi,len vs obj mov esi,len, edi never
-       claimed).  Volatile was tried on the len read
-       (B20R14-R17) and const on lenCopy (B20R20), never on
-       ipCopy: a plain ipCopy=ip is rematerialisable from
-       the ip parameter slot, so the allocator gives esi
-       to lenCopy and reloads ip at each use instead of
-       homing it.  A volatile read makes ipCopy
-       non-rematerialisable, forcing a true callee-saved
-       home (esi, as orig loads ip to esi after htons);
-       lenCopy then cannot share esi and should rotate
-       to edi, restoring push ebx,ebp,esi,edi / mov
-       edi,len.  Semantics/mangling unchanged. */
-    ipCopy = *(volatile unsigned int *)&ip;
-    /* B20R27: one volatile __int64 clobber over the
-       adjacent data+len parameter slots replaces the
-       two dword clobbers of the ip/len slots (obj
-       2002 vs orig 1986, +16: B20R25/B20R26 each
-       added a load+store pair).  data and len are
-       adjacent parameter slots and neither is read
-       again (all uses go through dataCopy/lenCopy),
-       so a single qword volatile store destroys both
-       rematerialisation sources at once -- dataCopy
-       must keep its ebx home and lenCopy cannot
-       reload from the len slot, forcing the fourth
-       callee-saved home (edi, orig push ebx,ebp,esi,
-       edi / mov edi,len) -- for roughly half the
-       store traffic of the two separate clobbers.
-       ipCopy's volatile read (B20R22) already makes
-       it non-rematerialisable, so the ip-slot clobber
-       is the redundant one.  Semantics identical;
-       mangling unchanged. */
-    /* B20R28: byte-width volatile clobber of the
-       len slot only (obj 2002 vs orig 1986, +16).
-       The qword clobber above costs a shift/or/
-       qword-store sequence (~16 bytes, the whole
-       overshoot); the two dword clobbers before it
-       (B20R25/B20R26) likewise each added a load+
-       store pair.  A single volatile byte store
-       into the len parameter slot still destroys
-       lenCopy's rematerialisation source (volatile
-       alias clobber) so lenCopy must keep its
-       callee-saved home, at a fraction of the
-       bytes: one byte store from lenCopy's low
-       byte.  data/len params are never read again
-       (all uses go through dataCopy/lenCopy), so
-       semantics identical; mangling unchanged. */
-    *(volatile unsigned char *)&len =
-        (unsigned char)lenCopy;
-    /* B20R23: register sockCopy, all later sock uses
-       through it via the macro below (obj same size,
-       first diff +0x6 orig push edi/mov edi,len vs obj
-       mov esi,len, edi never claimed).  Every copy dose
-       B19R7-B20R22 copied ip/data/len/maxPlayers only:
-       ipCopy stays rematerialisable from the ip param
-       slot, so lenCopy shares esi with it and only
-       three callee-saved homes (ebx/ebp/esi) are ever
-       needed.  Sock is the one parameter never copied:
-       it is live across the throttle/GetBool/GetString
-       calls in every case and used at all six
-       sendto/Method00490770/global-store sites, so a
-       volatile-read register copy is a genuine fourth
-       callee-saved claimant that cannot share esi with
-       lenCopy; seating it should restore push edi and
-       rotate lenCopy to edi (orig push ebx,ebp,esi,edi
-       / mov edi,len / cmp edi,4), with sockCopy taking
-       the remaining home.  The macro keeps every use
-       site textually unchanged; semantics identical,
-       mangling unchanged. */
-    register int sockCopy = *(volatile int *)&sock;
-#define sock sockCopy
+    /* B20R31: direct parameters, plain bool password.
+       Orig homes len=edi/data=ebx/ip=esi/ptr=ebp but
+       keeps every parameter in its slot and reloads
+       from there: len from [esp+0x44] at each 'x'
+       check, sock from [esp+0x48] at each sendto, ip
+       from [esp+0x38] in the bad-RCON log; password
+       is a plain byte local slot-sharing the dead
+       len slot (setnz [esp+0x44]).  The register
+       copies + volatile clobber + sockCopy + bool&
+       alias forced rematerialisation traffic orig
+       lacks (obj frame 0x28, only ebx saved, vs orig
+       sub esp,0x24 / push ebx,ebp,esi,edi).  Macros
+       map the copy names onto the parameters so all
+       use sites read the parameter slots as orig. */
+    bool password;
+#define lenCopy len
+#define dataCopy data
+#define ipCopy ip
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig
@@ -2379,11 +2183,15 @@ int Func0049E480(unsigned int ip,
         if (!pool)
             return 1;
         playersI = pool->Count46();
-        maxPlayers = g_004FC43C_46->GetInt46("maxplayers") -
-                     pool->NpcCount46();
+        /* B20R31: split maxPlayers: orig GetInt first
+           (mov edi,eax), then NpcCount, sub edi,eax. */
+        maxPlayers = g_004FC43C_46->GetInt46("maxplayers");
+        maxPlayers -= pool->NpcCount46();
         password = // B20R10: plain local (above)
             g_004FC43C_46->GetString46("password")[0] != 0;
-        frame.total = frame.hostLen + frame.gameLen + frame.langLen + 0x1c;
+        /* B20R31: orig total = langLen+gameLen+hostLen+0x1c
+           (add edx,ebp / lea eax,[edx+esi+0x1c], esi=hostLen). */
+        frame.total = frame.langLen + frame.gameLen + frame.hostLen + 0x1c;
         buf = (char *)Helper0049F654_46(frame.total);
         memcpy(buf, dataCopy, 11);
         ptr = buf + 11;
@@ -2439,8 +2247,8 @@ int Func0049E480(unsigned int ip,
         // loops -- xor ebx / inc ebx / cmp
         // ebx,1000 -- a plain int competes for a
         // frame slot).
+        /* B20R31: no global pool re-read; orig reloads pool from its frame slot [esp+0x44] around Score, never g_004FC438->m_8 in the loop. */
         for (int i = 0; i < 1000; i++) { // B19R4: case-local
-            pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)
@@ -2490,8 +2298,8 @@ int Func0049E480(unsigned int ip,
         // loops -- xor ebx / inc ebx / cmp
         // ebx,1000 -- a plain int competes for a
         // frame slot).
+        /* B20R31: no global pool re-read; orig reloads pool from its frame slot [esp+0x44] around Score, never g_004FC438->m_8 in the loop. */
         for (int i = 0; i < 1000; i++) { // B19R4: case-local
-            pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)

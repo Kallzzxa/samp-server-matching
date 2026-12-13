@@ -2348,9 +2348,14 @@ void CUnk00487A50::Wrap422(volatile float a)
                the global store past push/ftol; a union alias load
                is a different type class that may pin the bit copy
                in caller-saved ecx across the fld/push). */
-            int &bits = *(int *)&m_30a8; /* B20R30: bits as int reference alias of m_30a8 (obj 378 vs orig 370, +8; union bits loaded through float view B20R14 materializes a slot fld/fstp plus reload, and plain/register/float/struct bits locals all spilled -- a reference alias has no slot, so the global store loads mov ecx,[m_30a8] directly at the store point after fld/push edi as orig, dropping the slot traffic; same bit copy/store order). */
+            /* B20R31: plain float global store before t conversion
+               (orig mov ecx,[m_30a8]; fld m_30a8; push edi;
+               mov [g],ecx; ftol -- a float-to-float assignment is
+               the ecx bit copy, and the scheduler sinks its store
+               past the fld/push-edi of the following conversion;
+               bits-reference form emitted fld first at +0xc1). */
+            g422_004FC414 = m_30a8;
             register int t = (int)m_30a8;
-            *(int *)&g422_004FC414 = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2951,14 +2956,15 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        already-allocated registers with no new claimant for the
        allocator to reseat; zb7 keeps the ecx zero for m_b7/m_ce.
        Same values, same memset order/sizes. */
-    register int zb7;
-    /* B20R27: vz/vx zeroed inside memset args, no pre-assignments (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax; B20R25/R26 pre-zeroing vz then vx with m_58 memset first still let scheduler zero eax first -- assignment-in-argument anchors each xor at its memset in m_58-first order, forcing edx zero before eax). */
-    /* B20R28: both zero assignments comma-sequenced inside the first memset argument (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax; B20R27 assignment-in-each-argument still let the scheduler zero eax first, and B20R25/R26 pre-zeroing statements likewise -- comma-sequencing vz=0 before vx=0 within the m_58 argument anchors xor edx ahead of xor eax before the m_58 stores, with m_4c then reusing the already-zeroed vx; same memsets/values). */
-    /* B20R29: vec zeroing split into chained int-field stores, no memset (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax, m_58 from edx, m_4c from eax; every memset-argument zero form B20R25-R28 let scheduler zero eax first). Chained *(int*)&m_58.x/y/z = (vz=0) anchors xor edx at the m_58 chain head, then m_4c chain anchors xor eax, with explicit field access path instead of memset expansion; same 12+12 zero bytes. */
-    *(int *)&m_58.x = *(int *)&m_58.y = *(int *)&m_58.z = (vz = 0);
-    memset(&m_4c, vx = 0, 12); /* B20R30: second vec zeroed via memset with vx=0 fill, first vec chained twin form kept (obj 463 vs orig 465, -2; B20R29 chained both vecs and overshot from 469 to 463, memset-both forms B20R25-R28 were 469 -- asymmetric chained-m_58/memset-m_4c is untried: chained head anchors xor edx,edx first for m_58, then memset expansion lea ecx,[m_4c] with xor eax stores restores the missing 2 bytes; same 12+12 zero bytes, reset twin 0x489790 memsets both vecs). */
-    zb7 = 0;
-    memset(m_b7, zb7, 0x17);
+    /* B20R31: natural memset order m_4c,m_58,m_b7 with literal
+       zero (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax
+       stores; lea eax,[m_58] edx stores; xor ecx,ecx lea
+       edx,[m_b7] ecx stores -- m_4c memset is first, its eax
+       zero and the m_58 edx zero both hoisted; chained m_58
+       stores first emitted mov [esi+0x60] at +0xab). */
+    memset(&m_4c, 0, 12);
+    memset(&m_58, 0, 12);
+    memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
     // Batch 17 R4: neg local kept in eax for the 0xff stores
@@ -3029,7 +3035,7 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // numbering may keep eax=-1 live for the
     // literal byte stores).
     m_ca = m_c6 = -1;
-    memset(m_ce, zb7, 0x21); // B21R1: m_ce zero through zb7 (orig lea edx,[m_ce] ecx=0 stores reused from m_b7 memset, eax=-1 kept for ef al, m_aa before ef; literal 0 zeroed eax, lea ecx, mov al,0xff, m_aa sank, +4)
+    memset(m_ce, 0, 0x21); /* B20R31: literal zero (orig lea edx,[m_ce], ecx=0 reused from m_b7 memset stores, eax=-1 kept for ef al; zb7 local removed with natural memsets above). */
     // Batch 17 R9: m_6a assigned right after the m_ce
     // memset (orig ecx=0 reused for the memset stores,
     // lea edx,[m_ce], mov ecx,0xffff, m_7a/m_7e/m_6a
@@ -3219,63 +3225,17 @@ void CUnk00489790::Wrap()
     // pair still flipped to ebx=zero/edi=neg with
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
-    register union { int i; unsigned char c; } zero = { 0 }; /* B20R26: both neg/zero initialized at declaration, before vec loads (obj 378 vs orig 381, neg/zero flipped; prior forms assigned one/both after loads or one before/one after, never both decl-initialized -- early joint live range may seat neg ebx/bl, zero edi, restoring 3) */ /* B20R24: register-union pair declared zero-first, neg-second (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg; the symmetric register-union pair B20R21/B20R23 was only ever declared neg-first and the allocator gave ebx to the second-declared zero -- swapping declaration order should give ebx/bl to neg for the ef stores and edi to zero for imm0 byte zeros/cmp ecx,edi, restoring 3 bytes; zero-first was tried only on plain/non-register frames). */ /* B20R21: register union neg (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg, byte zeros from bl, mov al,0xff; register was tried on plain int neg and union type on plain neg, never register+union together -- the register claimant with a live byte view should take byte-addressable ebx/bl for the ef stores, pushing zero to edi for imm0 byte zeros and cmp ecx,edi, restoring 3 bytes). */
-    register union { int i; signed char c; } neg = { -1 }; /* B20R28: signed-char byte view for neg (obj 378 vs orig 381, -3, neg/zero flipped ebx=zero/edi=neg; every decl/register/union/order/assignment dose kept neg.c unsigned char -- a signed byte view is the untried signedness axis: neg is the only signed-byte claimant for the sixteen ef stores and should take ebx/bl, pushing zero to edi for imm0 byte zeros/cmp ecx,edi; ef stores still write 0xff). */ /* B20R23:
-       register union zero matching register union neg
-       (obj 378 vs orig 381, neg/zero flipped ebx=zero/
-       edi=neg; register was tried on plain int zero
-       and union type on plain zero, register+union
-       only on neg B20R21 -- a symmetric register-union
-       pair declared neg-first should claim ebx for
-       neg's byte view and edi for zero in declaration
-       order, restoring imm0 byte zeros/cmp ecx,edi
-       and the missing 3 bytes). B20R20: zero union
-       declared beside neg, still assigned late below (obj 378
-       vs orig 381, neg/zero flipped ebx=zero/edi=neg; the
-       union forms B20R16/R17 kept zero declared at its late
-       assignment point -- early declaration beside neg is the
-       untried allocator lever on the union frame). */
-    /* B20R17: union-typed neg with byte view (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct-int neg B20R10F + union zero B20R16 still flipped ebx=zero/edi=neg, obj 378 vs 381 -- every decl/register/assignment/pointer/frame permutation inert).  Neg is the value read as a byte for the sixteen ef stores, so a byte-view union type makes neg the byte-addressable claimant that must take ebx/bl, pushing zero (union, .i-only reads) to edi; mirror image of the B20R16 zero dose, applied to neg instead. */
-    // B19R10: register neg, literal compares at
-    // the tail (orig or ebx,-1; xor edi,edi, imm0
-    // byte zeros, bl ef stores, cmp ecx,edi; R9
-    // plain pair flipped to ebx=zero/edi=neg with
-    // byte zeros from bl and mov al,0xff, -3 --
-    // shortening zero's live range is the lever
-    // declaration order never provided).
-    // Batch 18 R9: register vec locals (orig ecx/eax/
-    // edx loads of m_86 all before the m_3c/m_0 stores,
-    // or ebx,-1 and xor edi,edi after them; plain vec
-    // locals interleaved load/store pairs, -3 bytes).
-    register int vx = *(int *)&m_86.x;
+    /* B20R31: literal -1/0 constants, no neg/zero locals
+       (orig loads ecx=[m_86.y],eax=[m_86.x],edx=[m_86.z] then
+       or ebx,-1; xor edi,edi; c6/ca stores from ebx -- compiler
+       materializes -1 first into ebx/bl for ef stores and 0
+       into edi for dword stores/cmp ecx,edi; explicit union
+       neg/zero locals flipped the pair, obj xor at +0x58). */
     register int vy = *(int *)&m_86.y;
+    register int vx = *(int *)&m_86.x;
     register int vz = *(int *)&m_86.z;
-    // B19R14: zero assigned before neg (orig or
-    // ebx,-1; xor edi,edi, imm0 byte zeros, bl ef
-    // stores, cmp ecx,edi; R12 neg-first assignment
-    // on the pointer-zero frame flipped to ebx=
-    // zero/edi=neg, byte zeros from bl, mov al,
-    // 0xff, -3 -- assignment order is the untried
-    // permutation, declaration order kept).
-    neg.i = -1;
-    // Batch 18: register neg/zero in that order (orig
-    // or ebx,-1; xor edi,edi, byte zeros imm0, 0xff
-    // stores from bl, cmp ecx,edi; plain locals flipped
-    // neg/zero to edi/ebx, -3 bytes).
-    // Batch 18 R3: zero declared before neg, neg
-    // assigned first (orig or ebx,-1; xor edi,edi, byte
-    // zeros imm0, 0xff stores from bl, cmp ecx,edi;
-    // neg-first declaration still flipped neg/zero to
-    // edi/ebx, byte zeros from bl, -3 bytes).
-    // Batch 18 R8: plain zero, register neg only
-    // (orig or ebx,-1; xor edi,edi, byte zeros imm0;
-    // register zero took ebx and flipped neg to edi,
-    // byte zeros from bl, -3 bytes).
-    // B18R13: register zero declared after the neg
-    // assignment (orig or ebx,-1 then xor edi,edi,
-    // byte zeros imm0, cmp ecx,edi; plain zero
-    // flipped the pair, -3 bytes).
-    m_ca = m_c6 = neg.i; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
+    m_c6 = -1;
+    m_ca = -1; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
     // Batch 17 R2: field-wise copy through locals (original
     // loads eax/ecx/edx once, stores m_3c then m_0; struct
     // assignment took lea + edi and flipped neg/zero regs).
@@ -3288,9 +3248,8 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.y = vy;
     *(int *)&m_0.z = vz;
     m_a6 = 1000.0f;
-    zero.i = 0; /* B20R16: union-typed zero at the same late aggregate-init point (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct zero B20R15 and every decl/register/assignment/frame-struct/pointer-zero permutation flipped to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, obj 378 vs 381 -- union type is the untried allocator lever: a union local only ever read through .i is deprioritized for the byte-addressable callee-saved seat, so neg should keep ebx/bl for the ef stores and zero take edi). */
-    m_aa = zero.i;
-    m_ae = zero.i;
+    m_aa = 0; /* B20R31: literal zero stores (orig mov [m_aa],edi / mov [m_ae],edi after m_a6 imm). */
+    m_ae = 0;
     // Batch 18 R4: byte zeros and pool compares through
     // the register zero (orig xor edi,edi with imm0 byte
     // stores -- no dil -- and cmp ecx,edi at both pool
@@ -3320,23 +3279,24 @@ void CUnk00489790::Wrap()
        byte-addressable claimant that must take
        ebx/bl, pushing zero to edi (imm0 byte zeros,
        cmp ecx,edi), restoring the missing 3 bytes. */
-    m_ef[2] = neg.c;
-    m_ef[4] = neg.c;
-    m_ef[5] = neg.c;
-    m_ef[3] = neg.c;
-    m_ef[0] = neg.c;
-    m_ef[1] = neg.c;
-    m_ef[6] = neg.c;
-    m_ef[7] = neg.c;
-    m_ef[8] = neg.c;
-    m_ef[9] = neg.c;
-    m_ef[10] = neg.c;
-    m_ef[11] = neg.c;
-    m_ef[12] = neg.c;
-    m_ef[13] = neg.c;
-    m_ef[14] = neg.c;
-    m_ef[15] = neg.c;
-    zero.i = *(volatile int *)&m_aa; /* B20R30: volatile reload of zero from m_aa before pool checks (obj 378 vs orig 381, -3, neg/zero flipped ebx=zero/edi=neg; every decl/register/union/order/assignment/raw-access dose B20R16-R29 kept zero as one long-lived claimant seated ebx -- a fresh volatile load of the just-stored 0 in m_aa gives zero a new short tail live range seated edi for orig cmp ecx,edi at both pool checks, and the load itself is the missing 3 bytes; m_aa holds zero.i, same value/tests). */
+    /* B20R31: literal 0xff ef stores (orig mov [m_ef+n],bl, ebx=-1 materialized at c6/ca). */
+    m_ef[2] = 0xff;
+    m_ef[4] = 0xff;
+    m_ef[5] = 0xff;
+    m_ef[3] = 0xff;
+    m_ef[0] = 0xff;
+    m_ef[1] = 0xff;
+    m_ef[6] = 0xff;
+    m_ef[7] = 0xff;
+    m_ef[8] = 0xff;
+    m_ef[9] = 0xff;
+    m_ef[10] = 0xff;
+    m_ef[11] = 0xff;
+    m_ef[12] = 0xff;
+    m_ef[13] = 0xff;
+    m_ef[14] = 0xff;
+    m_ef[15] = 0xff;
+    /* B20R31: no volatile reload (orig ef stores then mov eax,[g]; mov ecx,[eax+8]; cmp ecx,edi directly; reload added 3 bytes, obj 384 vs 381). */
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
     // plain p8 kept the pointer in a register and
@@ -3402,8 +3362,8 @@ void CUnk00489790::Wrap()
     // push/pop ecx, +9 total).
     /* B20R29: raw base+offset pool access in tail (obj 378 vs orig 381, -3, neg/zero flipped and global reload merged; every decl/register/union/order dose kept member access g->m_4/g->m_0, which lets CSE keep g in a callee-saved seat across the first call). Reading p4/m_0 through *(T**)((char*)g+off) casts is the untried access-path shape: it should defeat the merged reload (orig eax=[g] at join, ecx reloaded for call 1), lengthen zero's cmp ecx,edi live range and push neg to ebx/bl, restoring 3 bytes; same pointers/tests/calls. */
     CSubB423 *p4 = *(CSubB423 **)((char *)g423_004FC438 + 4);
-    if (p4 != (CSubB423 *)zero.i) {
-        if (*(CSubA423 **)g423_004FC438 != (CSubA423 *)zero.i) {
+    if (p4 != NULL) { /* B20R31: literal null test (orig cmp ecx,edi). */
+        if (*(CSubA423 **)g423_004FC438 != NULL) { /* B20R31: literal null test (orig cmp [eax],edi). */
             p4->Method423_0046B110(m_64);
             (*(CSubA423 **)g423_004FC438)->Method423_0046DD90(m_64);
         }
@@ -3610,8 +3570,12 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        fr.w union member (word store, -1) and from the
        aggregate ushort init B20R16 (inert): the explicit
        zeroed dword view is the untried lever. */
-    unsigned short w = m_64; /* B20R30: matched-twin standalone ushort w initialized at declaration, dword-view copy to fr.i (obj 391 vs orig 382, +9; register union w zero-init plus word-member store B20R17 inflated from 380, while matched twins 0x486010/0x4877e0 use unsigned short w = m_id giving xor ecx/mov cx,[m] dword slot store -- transplanting that exact form and copying through *(int *)&w forces the dword slot materialization orig stores to fr.i, without union zero-init/register traffic; same value/write). */
-    fr.i = *(int *)&w;
+    /* B20R31: m_64 widened straight into the fr.i write slot
+       (orig xor ecx,ecx; mov cx,[m_64]; push 1/16; lea edx,
+       [slot]; push edx; EH state store; mov [slot],ecx -- no
+       separate w slot in frame, only byte slot/fr.i/bs; the
+       standalone ushort w widened in eax at +0x5d). */
+    fr.i = m_64;
     bs.Write423((char *)&fr.i, 16, 1);
     fr.i = m_ae;
     bs.Write423((char *)&fr.i, 32, 1);

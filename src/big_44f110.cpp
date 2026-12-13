@@ -1019,13 +1019,22 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            tree may schedule amid the staging stores
            held in edi as orig. Enum/register local
            and split assignment kept. */
-        struct QueueOverlay {
-            unsigned int m_fields[0x43];
-        };
-        enum QueueCount { QueueCountDummy };
-        register QueueCount messagesInQueue;
-        messagesInQueue = (QueueCount)((QueueOverlay *)s)->
-            m_fields[0x42];
+        /* B20R31: queue count inline as a plain sprintf
+           argument (below), no local at all.  Asm evidence:
+           orig has no home slot for it -- a single direct
+           load mov edi,[esi+0x108] at +0x380, held in edi
+           across mov [esp+0x78],ecx / fmul 0.001 / the sent
+           conversion and instKbits fstp, then push edi as
+           the first push after the reserved tail doubles.
+           That is the shape of an inline argument tree
+           evaluated with the tail arguments, not of a
+           pre-call local (every local form B19R6-B20R30 --
+           plain/const/volatile/register/enum/overlay --
+           either sank the load to its push or materialised
+           a slot +8).  Inline was only ever measured with
+           the pre-B18R14 forest (ndiff 74, six clusters);
+           with the current const-conversion forest whose
+           sole cluster is +0x380 it is untried. */
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"
@@ -1121,7 +1130,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->orderedMessagesOutOfOrder,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,
-            messagesInQueue, // assigned in last argument, below
+            s->messagesInInternalOutputQueue, /* B20R31 inline */
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent,

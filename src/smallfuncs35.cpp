@@ -724,378 +724,37 @@ NETGAME35(CUnk00495280)
 
 void CUnk00495280::Wrap(CPacket35 *packet)
 {
-    // R3: plain a/buf locals as in the matched 494f00/4953a0
-    // handlers (a immediately below buf, buf[20] pads the
-    // 0x12 read up to the bs slot at +0x24); the packed
-    // CFrame struct cost extra lea/addressing (+13).
+    /* B20R31: asm-guided clean reconstruction. Orig:
+       edi=packet, ax=[edi] cmp 1000/jc, esi=this,
+       ecx=[esi+8], ebx=player (xor ebx on >=1000),
+       bs ctor, eax=[esi+0x5e] cmp 1, push eax (state
+       itself, not literal) / push 8 / lea+push &a /
+       mov byte [a],0, Read buf 0x12, ebp=[esi] loaded
+       after player call beside ecx=[esi+4] test.
+       Only packet/this/player are long-lived
+       callee-saved values; pool/state/fs/gm are
+       short-lived, so no register/reference/int-pkt
+       claimants. */
     unsigned char a;
-    // R7: buf exactly the 0x12 read (orig buf at esp+0x10,
-    // a at esp+0xf, bs at esp+0x24); buf[20] shifted the
-    // buf/a slots two bytes up.
     char buf[18];
-    // R10: pool cached in a local as in the matched
-    // 494f00/4953a0 handlers (orig mov esi,ecx after the
-    // packet-id cmp, ecx=[esi+8] for the Get inline);
-    // m_8->Get direct was same-size, bytes off.
-    /* B20R21: register hint on pool, the one entry-born
-       claimant never hinted (every prior axis hinted/
-       reordered player/gm/fs/state or moved bs; CI +0x0
-       orig 64 a1 mov eax,fs:[0] vs obj 6a ff push -1 is
-       pure SEH-prolog scheduling at entry). Pool is born
-       first and dies at the Get inline; hinting it
-       changes entry scheduling/allocation pressure
-       without touching the player=ebx/gm=ebp pair or
-       any semantics. */
-    /* B20R24: register self claimant born before pool
-       (CI +0x0 orig 64 a1 mov eax,fs:[0] vs obj 6a ff
-       push -1: SEH prolog scheduling; prior axes hinted
-       pool/pkt/playerPtr/player/gm/fs/state and moved
-       bs, never this itself). Orig holds this in esi
-       from entry; a named self claimant as the first
-       entry-born value changes entry allocation/
-       scheduling pressure at the EH boundary without
-       touching the player=ebx/gm=ebp reference order.
-       Same this value, pool load unchanged. */
-    register CUnk00495280 *self = this;
-    register CPlayerPool35 *pool = self->m_8;
-    // B19R2: register hint moved from player to gm
-    // below (orig player=ebx pushed in prolog, gm=ebp
-    // pushed at block entry); hint on player still
-    // gave player=ebp/gm=ebx, same-size.
-    // B19R3: register hints on BOTH player and gm
-    // below, player first (orig player=ebx prolog,
-    // gm=ebp at block entry); either hint alone left
-    // the pair swapped, same-size.
-    // B19R4: gm declared (unassigned) before player
-    // (orig player=ebx pushed in prolog, gm=ebp pushed
-    // at block entry); gm declared inside the block
-    // took ebx and pushed player to ebp, same-size.
-    // B19R5: player declared (register) BEFORE gm
-    // (orig player=ebx pushed in prolog, gm=ebp pushed
-    // at block entry); gm-first decl gave player=ebp/
-    // gm=ebx (push ebp at +0x1b, xor ebp at +0x34),
-    // same-size. Mirror of the R4 order, both register.
-    // B19R6: player plain (as in matched 494f00/
-    // 4953a0) and gm as a register int declared inside
-    // the player block below (orig player=ebx pushed
-    // in prolog, gm=ebp pushed at block entry); every
-    // register-hint/decl-order pairing of pointer
-    // player/gm left the pair swapped ebx<->ebp.
-    // B19R7: Get() inlined by hand as flipped ternary
-    // (orig cmp ax,1000/jc load vs xor ebx,ebx/jmp,
-    // player=ebx pushed in prolog, gm=ebp at block
-    // entry); Get() call form + every register/decl
-    // pairing left player=ebp/gm=ebx same-size. Get
-    // itself untouched (matched 494f00/4953a0 mates).
-    // B19R8: player as a register int (orig player=
-    // ebx pushed in prolog, gm=ebp pushed at block
-    // entry); pointer-typed player claimed ebp ahead
-    // of gm in every decl-order/register pairing
-    // R2-R7. Int claimant class may seat ebx first.
-    // B19R10: gm register int declared BEFORE player,
-    // assigned inside the player block below (orig
-    // player=ebx pushed in prolog, gm=ebp pushed at
-    // block entry); both-int player-first (R9) gave
-    // player=ebp/gm=ebx, so mirror the decl order --
-    // first claimant took ebp, second ebx. The lea
-    // bs scheduling diff may follow the register fix.
-    // B19R11: gm as a plain (non-register) int declared
-    // before player (orig player=ebx pushed in prolog,
-    // gm=ebp pushed at block entry); register gm first
-    // (R10) and register player first (R9) both seated
-    // player=ebp/gm=ebx, same-size. Dropping gm's
-    // register hint may let player claim ebx first and
-    // leave ebp to gm as the remaining claimant.
-    // B19R14: gm as a register pointer declared before
-    // a plain pointer player (orig player=ebx pushed
-    // in prolog, gm=ebp at block entry, obj same-size
-    // player=ebp/gm=ebx); plain-int gm + register
-    // pointer player (R12) and every int/ptr pairing
-    // R2-R11 left the pair swapped. Register-pointer
-    // gm first + plain player is untried.
-    // B20R3: gm initialised from m_0 at its declaration
-    // (B20R2 pool->Get() + register-ptr gm declared-first
-    // inert, same size, player=ebp/gm=ebx vs orig player=
-    // ebx/gm=ebp, lea bs order off). A gm live from entry
-    // is the longest live range and should claim ebp,
-    // leaving ebx to player; the m_0 load itself is
-    // independent of the reads before its use, so the
-    // scheduler can still sink mov ebp,[esi] to orig's
-    // post-call position.
-    // B20R5: gm declared register but unassigned here,
-    // bound after the player call below (B20R4 ternary +
-    // gm-live-from-entry inert same-size player=ebp/gm=
-    // ebx; orig player=ebx pushed in prolog, ebp pushed
-    // at block entry, mov ebp,[esi] after the call).
-    // Declaring without a live range may leave ebx to
-    // player and ebp as the late claimant for gm.
-    // B21: no early gm claimant (register gm declared
-    // first B20R5 still seated gm=ebx/player=ebp vs orig
-    // player=ebx/gm=ebp pushed at block entry); gm is
-    // born as a reference at the bind point below.
-    // Reference claimant class untried for gm.
-    // B19R12: player as a register pointer (ternary Get
-    // inline) with plain-int gm declared before it
-    // (orig player=ebx pushed in prolog, gm=ebp pushed
-    // at block entry); register-int player + plain-int
-    // gm (R11) and every int/int, ptr/int, int/ptr
-    // pairing R2-R10 left player=ebp/gm=ebx same-size.
-    // Pointer player + int gm is the untried claimant
-    // class mix in the ternary shape.
-    // B20R2: player via pool->Get() inline, as in the
-    // matched 494f00/4953a0 handlers (R14 register-ptr gm
-    // first + plain player ternary inert, same size,
-    // player=ebp/gm=ebx vs orig player=ebx/gm=ebp, lea
-    // bs/jne order off at +0x65). Get() was last tried
-    // pre-R12 claimant pairings; with register-ptr gm
-    // declared first it is the untried combination, and
-    // the inline's cmp/jc/xor shape is orig's.
-    // B20R4: ternary Get inline paired with gm live from
-    // entry (Get() + live gm B20R3 inert same-size player=
-    // ebp/gm=ebx; ternary was last tried with gm declared
-    // unassigned, orig cmp ax,1000/jc load vs xor ebx,ebx).
-    // B20R10: player via pool->Get() inline paired with
-    // the reference gm below (ternary + reference gm
-    // same-size, player=ebp/gm=ebx vs orig player=ebx/
-    // gm=ebp, and jnc at +0x31 vs orig jc to the load).
-    // Get() was last tried with pointer/int gm claimants;
-    // its if>=1000-return-0 inline shape is orig's cmp
-    // ax,1000/jc load vs xor ebx,ebx/jmp, and the changed
-    // claimant mix may rotate player/gm back.
-    // B20R10F: player as register unsigned int (pointer
-    // player + reference gm B20R10 same-size player=ebp/
-    // gm=ebx vs orig player=ebx/gm=ebp). Unsigned-int
-    // claimant class untried with Get()+reference gm;
-    // casts at the two deref sites below.
-    // B20R11F: player as a reference (split decl/assign
-    // B20R11 inert, same size, player=ebp/gm=ebx vs orig
-    // player=ebx pushed in prolog/gm=ebp at block entry,
-    // push ebp at +0x1b, xor ebp at +0x34). Reference
-    // claimant class untried for player (gm reference
-    // currently takes ebx); player bound first may take
-    // ebx and leave ebp to gm, lea bs order may follow.
-    /* B20R12: gm reference bound BEFORE player (reference
-       gm was only born inside the block B21/B20R11F, and
-       live-from-entry gm was only pointer/int B20R3/R4;
-       obj player=ebp/gm=ebx vs orig player=ebx/gm=ebp).
-       First reference claimant may take ebp, leaving ebx
-       to player; the m_0 load is independent and may sink
-       to orig's speculative post-call position. */
-    /* B20R14: bs (the only dtor local) constructed BEFORE
-       the gm/player references, as in matched 494f00/4953a0
-       (pool/player/bs order there); CI now differs at +0x0:
-       orig 64 a1 (mov eax,fs:[0] first) vs obj 6a ff 64 a1
-       (push -1 first) -- SEH prolog scheduling, not the
-       player/gm register pair every prior claimant dose
-       chased. Get() is a pure array load and gm is a bare
-       address bind, so semantics are unchanged. */
-    /* B20R15: state loaded BEFORE the bs (only dtor local)
-       construction, keeping bs-before-references B20R14
-       which fixed the player/gm pair but left the SEH
-       prolog order flipped (CI +0x0: orig 64 a1 mov
-       eax,fs:[0] first vs obj 6a ff push -1 first). A
-       non-EH member load ahead of the EH object, as the
-       pool/player loads precede bs in matched 494f00/
-       4953a0, may schedule mov eax,fs:[0] first again;
-       state is short-lived (eax/ecx) so the claimant
-       order bs/gm/player is untouched. Prior axes only
-       moved bs/gm/player/pool claimants, never state. */
-    /* B20R17: state loaded AFTER the bs ctor but
-       BEFORE the gm/player references (obj 282 vs
-       orig 274: state-before-bs B20R15 keeps state
-       live across the bs ctor call, forcing a
-       callee-saved home/spill = the excess 8, and
-       literal-1 ReadBits B20R16 did not shrink it
-       because state still crosses the ctor to reach
-       the cmp). Matched 494f00/4953a0 both load
-       state after bs; here bs-before-references
-       (B20R14, fixed player/gm pair) is kept and
-       only state moves to the twin slot, so state
-       is born and dies at the cmp in eax/ecx with
-       no ctor crossing. State-after-bs was only
-       tried pre-R14 with player/gm claimants ahead
-       of it. Predict 282 -> 274. */
-    /* B20R18: player pointer fetched BEFORE the bs (EH)
-       construction, reference alias bound after it
-       (CI +0x0 orig 64 a1 mov eax,fs:[0] vs obj 6a ff
-       push -1: SEH prolog order, same size). Bs-before-
-       references B20R14 fixed player=ebx/gm=ebp but
-       broke the prolog because pool's only use (Get)
-       sank below the EH object; state moves B20R15/R17
-       did not restore it. Matched twins 494f00/4953a0
-       load pool/player before bs. Splitting pointer
-       (pre-bs, dies at bind) from reference claimant
-       (post-bs, after gm) is untried: Get inline loads
-       issue before EH setup as twins, while the
-       reference claimant order bs/state/gm/player that
-       fixed the register pair is preserved. Get is a
-       pure bounds-checked array load, semantics same. */
-    /* B20R22: packet held in a register int claimant
-       (CI +0x0 orig 64 a1 mov eax,fs:[0] vs obj 6a ff
-       push -1: SEH prolog scheduling; prior axes
-       hinted/reordered pool/player/gm/fs/state and
-       moved bs, never packet itself). Orig holds
-       packet in edi for the m_0 reloads; an int-typed
-       alias born at entry is a new claimant class that
-       changes entry allocation/scheduling pressure and
-       may schedule mov eax,fs:[0] ahead of push -1 as
-       orig. Same pointer value, same derefs. */
-    register int pkt = (int)packet;
-    /* B20R23: register hint on playerPtr, the one
-       pre-bs claimant never hinted (prior axes hinted
-       pool B20R21 / pkt B20R22 / player-gm pair and
-       moved bs/state; CI +0x0 orig 64 a1 mov eax,fs:[0]
-       vs obj 6a ff push -1 is SEH-prolog scheduling).
-       playerPtr is born at the Get inline and lives
-       across the bs (EH) ctor until the reference bind,
-       so hinting it changes entry allocation pressure
-       at exactly the EH boundary without touching the
-       player=ebx/gm=ebp reference order or semantics. */
-    register CPlayer35 *playerPtr = pool->Get(((CPacket35 *)pkt)->m_0);
-    /* B20R27: state declared (unassigned) BEFORE the bs
-       (EH) construction, loaded after it as now (CI +0x0
-       orig 64 a1 mov eax,fs:[0] vs obj 6a ff push -1:
-       SEH prolog scheduling, same size). Prior state axes
-       moved the load itself across the ctor (before = live
-       across call +8, after = current) or vs the gm bind;
-       split decl/assign puts the state claimant ahead of
-       the EH object in declaration order with no live
-       range across the ctor, changing entry allocation/
-       scheduling pressure at the EH boundary only. */
-    int state;
-    CBit35 bs(((CPacket35 *)pkt)->m_10,
-              ((CPacket35 *)pkt)->m_8, 0);
-    /* B20R20: player reference bound after the bs ctor
-       (reference-before-bs left SEH prolog push -1 first
-       vs orig mov eax,fs:[0] at +0x0, same size); pointer
-       fetch stays pre-bs as in matched twins. */
-    CPlayer35 &player = *playerPtr;
-    /* B20R26: gm reference bound BEFORE the state load
-       (CI +0x0 orig 64 a1 mov eax,fs:[0] vs obj 6a ff
-       push -1: SEH prolog scheduling, same size). Prior
-       axes moved bs/state/player/gm across the bs ctor
-       and hinted self/pool/pkt/playerPtr, but in the
-       current post-bs shape gm always bound after the
-       state load. Binding the gm reference claimant
-       first changes entry allocation/scheduling pressure
-       at the EH boundary without touching player=ebx/
-       gm=ebp reference order vs player or any semantics
-       (bare address bind, state load independent). */
-    /* B20R29: gm/state member loads routed through the
-       register self claimant instead of this (self died
-       at the pool load, so this was re-materialised as a
-       separate claimant at the EH boundary; CI +0x0 orig
-       64 a1 mov eax,fs:[0] vs obj 6a ff push -1, SEH
-       prolog scheduling, same size). Extending self's
-       live range past the bs ctor to these loads makes
-       one claimant carry this through the member loads
-       as orig's esi does, changing entry allocation
-       pressure. Same object, same fields. */
-    CGameMode35 &gm = *self->m_0; // B20R12
-    state = self->m_5e; // B20R27: split decl, see above
+    CPlayerPool35 *pool = m_8;
+    CPlayer35 *player = pool->Get(packet->m_0);
+    CBit35 bs(packet->m_10, packet->m_8, 0);
+    int state = m_5e;
     if (state == 1) {
-        // B18R14: a zeroed via comma in the first
-        // ReadBits argument, evaluated last (orig push
-        // state/push 8/lea+push &a, then mov byte
-        // [a],0); a=0 before the call was same-size,
-        // bytes off.
-        /* B20R16: ReadBits third arg as literal 1 instead
-           of state (state placement was the B20R15 axis:
-           loaded before the bs construction, which left
-           state live across the bs ctor call and obj 282
-           vs orig 274, dtor reloc shifted at +0xfb; prior
-           axes only moved bs/gm/player/pool claimants).
-           Inside this branch state==1 by construction, so
-           the literal is identical, and state now dies at
-           the cmp instead of needing a callee-saved home /
-           frame spill across the ctor -- plausibly the
-           excess 8 bytes.  Matched 495860 passes literal 1
-           to ReadBits the same way. */
-        bs.ReadBits((a = 0, (char *)&a), 8, 1);
+        a = 0;
+        bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
-        if (&player) { // B20R11F
-            // B19R7: gm plain pointer, declared
-            // unassigned before the player call and
-            // assigned after it (orig push ebp at block
-            // entry, mov ebp,[esi] after the call);
-            // register-int gm claimed ebx ahead of
-            // player in the Get() shape.
-            // B19R9: gm as a register int paired with the
-            // register-int player (orig player=ebx pushed
-            // in prolog, gm=ebp pushed at block entry);
-            // int player + pointer gm (R8) and pointer
-            // player + int gm (R6) both left the pair
-            // swapped ebx<->ebp, same-size. Both-int is
-            // the untried claimant pairing.
-            // R9: gm declared (unassigned) before the
-            // player call so ebp is pushed at block entry
-            // (orig push ebp before the buf arg lea, ebp
-            // loaded later from [esi]); declaring gm after
-            // the call was same-size, bytes off.
-            player.Method004876A0(buf); // B20R11F
-            // R4: m_4/m_0 tested directly (orig mov ecx,[esi+4]
-            // / test / mov ebp,[esi] speculative / test ebp)
-            // and pid passed as a plain unsigned-short cast
-            // expression (orig xor edx,edx / mov dx,[edi] /
-            // push edx); the R2 gm cache + union pid took
-            // slots the orig does not have.
-            // R6: gm loaded unconditionally before the m_4
-            // test (orig mov ecx,[esi+4] / test ecx / mov
-            // ebp,[esi] speculative / jz / test ebp); the
-            // R5 assignment-in-condition scheduled the load
-            // after the branch.
-            // R8: nested ifs (orig test ecx/jz end, test
-            // ebp/jz end as separate branches, bf30 zero
-            // jumps forward to the 63da0 block, eb60
-            // nonzero jumps to end); the &&/|| compound
-            // was same-size, bytes off.
-            // R11: filter-scripts pointer cached in fs
-            // (orig mov ecx,[esi+4] / test ecx, ecx kept
-            // for the bf30 call); m_4 direct reloaded it,
-            // same-size, bytes off.
-            // R12: fs loaded before gm (orig mov ecx,
-            // [esi+4] / test ecx / mov ebp,[esi]
-            // speculative / jz / test ebp); gm-first
-            // reversed the two loads, same-size.
-            {
-                /* B20R30: fs bound through self (B20R29 routed
-                   only gm/state through self; fs still re-
-                   materialised this inside the block). Extending
-                   self's live range to this bind makes one claimant
-                   carry this past the bs ctor to the tail as orig's
-                   esi, changing SEH-prolog scheduling pressure
-                   (CI +0x0 orig 64 a1 vs obj 6a ff). Same field. */
-                CFilterScripts35 &fs = *self->m_4;
-                // B21: fs as a reference like gm/player
-                // (orig mov ecx,[esi+4] / test ecx kept in
-                // ecx for the bf30 call, mov ebp,[esi]
-                // speculative between the fs test and its
-                // jz); pointer fs was same-size with the
-                // player/gm pair swapped. Reference
-                // claimant class untried for fs.
-                if (&fs) {
-                if (&gm) { // B21
-                    // R13: explicit goto mirroring orig
-                    // branches (bf30 zero falls into the
-                    // 63da0 block, eb60 nonzero jumps to
-                    // the end); the || compound was
-                    // same-size, bytes off.
-                    /* B20R28: tail id loads routed through pkt,
-                       extending its live range to the end (pkt
-                       died at the bs ctor; orig holds packet
-                       in edi for the m_0 reloads). A claimant
-                       live across every call changes entry
-                       allocation/SEH-prolog scheduling. */
-                    if (fs.Method0046BF30(((CPacket35 *)pkt)->m_0)) {
-                        if (gm.Method0046EB60(((CPacket35 *)pkt)->m_0)) { // B19R14
-                            goto done495280;
-                        }
+        if (player) {
+            player->Method004876A0(buf);
+            CFilterScripts35 *fs = m_4;
+            CGameMode35 *gm = m_0;
+            if (fs && gm) {
+                if (!(fs->Method0046BF30(packet->m_0) &&
+                      gm->Method0046EB60(packet->m_0))) {
+                    if (m_8->Method00463DA0(packet->m_0)) {
+                        player->m_2d55 = 0;
                     }
-                    if (m_8->Method00463DA0(((CPacket35 *)pkt)->m_0)) {
-                        player.m_2d55 = 0; // B20R11F
-                    }
-                done495280:;
-                }
                 }
             }
         }
@@ -1245,360 +904,24 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
-    // Orig frame is bs alone (0x114): pid lives in edi/bx loaded
-    // from arg->m_8 before the bs ctor, pool in esi, id in eax;
-    // funclet 4b1bcb lea [ebp-234h] = bs. R6 struct copy took a
-    // slot (298), R7 arg->m_8 direct kept arg in esi (286).
-    // R8 scalar lo/hi promoted but rotated (pidLo=esi,
-    // pidHi=di, pool=ebx; orig edi/bx/esi) and loaded via
-    // [eax+8]/[eax+c] where orig does add eax,8 then [eax]/
-    // [eax+4]. Materialize &arg->m_8 first and declare pool
-    // ahead of the pid locals (assigned after the bs ctor,
-    // as orig) to rotate allocation back.
-    // R2: declare pool first (assigned after the bs ctor,
-    // as orig) so allocation order is pool/pidLo/pidHi =
-    // esi/edi/bx.
-    // R3: materialize arg+8 as a byte pointer so the loads
-    // are [eax]/[eax+4] after add eax,8 (orig), not
-    // [eax+8]/[eax+0xc] off the arg base (-3).
-    // R9: pid copied through a byte-pointer cast of
-    // arg+8 (orig add eax,8 / mov edi,[eax] / mov
-    // bx,[eax+4] before the bs ctor); the pidp local
-    // form was same-size, bytes off.
-    // B19R2: pool declared after bs (orig pid=edi/bx,
-    // pool=esi loaded after bs ctor); pool-first decl
-    // was +2.
-    // R6: pid as a by-value struct copy of arg->m_8 passed
-    // directly to both calls (orig add eax,8 / mov edi,
-    // [eax] / mov bx,[eax+4] before the bs ctor, edi/bx
-    // held across both calls); the R5 arg+1 pointer plus
-    // scalar pidLo/pidHi folded the add away (-3).
-    // R7: &arg->m_8 materialized before the copy (orig
-    // add eax,8 / mov edi,[eax] / mov bx,[eax+4]); the
-    // plain copy loaded [eax+8]/[eax+0xc] off arg.
-    // B19R4: pool declared before pid, assigned after
-    // the bs ctor (orig pid=edi/bx, pool=esi loaded
-    // after ctor); pool-after-bs decl gave pid=esi.
-    // B19R5: register hint on the pid struct copy,
-    // pool plain declared after pid (orig pid=edi/bx
-    // loaded before bs ctor, pool=esi after); pool
-    // register-first gave pidLo=esi (mov esi,[eax] at
-    // +0x27), same-size. Claim order pid then pool.
-    // B19R6: register hints on BOTH pool (declared
-    // first, assigned after the bs ctor) and pid
-    // (orig pid=edi/bx, pool=esi; obj rotation was
-    // pid=esi/di, pool=ebx); either hint alone and
-    // plain-pool-after-pid all left the rotation.
-    // B19R7: register pid copy direct from arg->m_8
-    // declared FIRST, pool plain declared after bs
-    // (orig push ebx/esi, add eax,8, push edi, mov
-    // edi,[eax]/mov bx,[eax+4], pool=esi after ctor);
-    // pool-first/register-pool rotated pid=esi/di,
-    // pool=ebx. Direct member copy (not byte-ptr cast)
-    // is the untried pairing with register pid.
-    // B19R8: pid copy through a byte-pointer cast of
-    // arg+8 (orig add eax,8 / push edi / mov edi,[eax]
-    // / mov bx,[eax+4]); direct member copy (R7) loaded
-    // [eax+8]/[eax+0xc] and rotated the push edi.
-    // Byte-ptr cast was tried pre-register-pid only.
-    // B19R9: pid as scalar register locals + pool as a
-    // register int (orig push ebx/esi, add eax,8, push
-    // edi, mov edi,[eax]/mov bx,[eax+4], pool=esi after
-    // the bs ctor); struct pid + pointer pool rotated
-    // pid=esi/di, pool=ebx in every decl/register
-    // pairing R2-R8. Scalars are rebuilt into the
-    // by-value arg block at each call site below.
-    // B19R10: pool register int declared first
-    // (unassigned, loaded after the bs ctor) + pid
-    // scalars loaded through a materialized arg+8
-    // byte pointer (orig push ebx/esi, add eax,8,
-    // push edi, mov edi,[eax]/mov bx,[eax+4], pool=
-    // esi after ctor); pid-first scalars (R9) rotated
-    // pidLo=esi/pidHi=di/pool=ebx and folded the add
-    // eax,8 away (-3). Claim order pool/pidLo/pidHi.
-    // B19R11: pool as a register pointer declared first
-    // (orig push ebx/esi, add eax,8, push edi, mov
-    // edi,[eax]/mov bx,[eax+4], pool=esi after the bs
-    // ctor); register-int pool first (R10) was -3 with
-    // the add folded. Pointer claimant class untried
-    // with scalar pidLo/pidHi.
-    // B21: decl order pidHi/pool/pidLo (obj rotation
-    // pool=ebx/pidLo=esi/pidHi=edi vs orig pidHi=ebx/
-    // pool=esi/pidLo=edi, add eax,8 folded, obj -3).
-    // Allocation followed pool/pidLo/pidHi decl order;
-    // declaring in orig register order may rotate the
-    // trio back. Loads below stay lo-then-hi as orig.
-    // B20R11F: register hint on pool ONLY, declared first,
-    // pid scalars plain (obj rotation pidLo=esi/pidHi=di/
-    // pool=ebx vs orig pidLo=edi/pidHi=bx/pool=esi, first
-    // diff +0x27 push edi). Register-hinted pool should
-    // claim esi first; plain pidLo/pidHi then take edi/ebx
-    // in load order. Inverse of B19R5 (register pid, plain
-    // pool); untried in the B20R11 struct-assignment shape.
-    register CPlayerPool35 *pool;
-    /* B20R12: pidHi declared before pidLo (pool-first
-       register + struct-assignment shape B20R11/R11F had
-       pidLo before pidHi and rotated pidLo=esi/pidHi=edi/
-       pool=ebx vs orig pidLo=edi/pidHi=bx/pool=esi, push
-       edi at +0x27; B21 pidHi-first was in the scalar-load
-       shape with pool in the middle). Claim order
-       pool/pidHi/pidLo may map esi/ebx/edi; loads below
-       stay lo-then-hi as orig. */
-    /* B20R14: register hints on BOTH pid scalars in the
-       current struct-assignment shape (CI +0x27: orig 57
-       push edi / 8b 38 mov edi,[eax] vs obj 8b 30 mov
-       esi,[eax] / 57 push edi -- pidLo still rotates to
-       esi). Prior register-scalar dose B19R9 was in the
-       scalar-load shape without register pool/pidc; here
-       pool+pidc are register and pidLo/pidHi plain, so the
-       long-lived scalars are the unhinted claimants. */
-    /* B20R23: pidHi as signed short (obj 272 vs orig
-       273, trio rotated pidLo=esi/pool=ebx/pidHi=di vs
-       orig edi/bx/esi). Prior signedness dose B20R21
-       flipped pidLo only; pidHi was unsigned short in
-       every decl/register/volatile/comma shape. Signed
-       claimant class for the word claimant may rotate
-       allocation back and restore the missing byte;
-       the mov bx load and pid.m_4 store bits are
-       unchanged. */
-    register short pidHi;
-    /* B20R21: pidLo signed (obj 272 vs orig 273, trio
-       rotated pidLo=esi/pool=ebx/pidHi=di vs orig
-       edi/bx/esi; prior axes were decl/register order,
-       pool placement/volatile read, struct-copy shape,
-       never pidLo signedness). Signed claimant class
-       may rotate allocation and restore the missing
-       byte; bits stored to pid.m_0 are unchanged. */
-    register int pidLo;
-    // B19R12: pid scalars loaded through a reference to
-    // arg->m_8 (orig add eax,8 / mov edi,[eax] / mov
-    // bx,[eax+4] before the bs ctor, pool=esi after);
-    // byte-pointer pidp (R8-R11) folded the add eax,8
-    // into [eax+8]/[eax+0xc] loads (-3). A reference
-    // materializes &arg->m_8 in eax first.
-    // B19R14: pid scalars through a register pointer
-    // local to arg->m_8 (orig add eax,8 / mov edi,[eax]
-    // / mov bx,[eax+4] before the bs ctor, pool=esi
-    // after, obj -3); the reference form (R12) folded
-    // the add eax,8 into [eax+8]/[eax+0xc] loads.
-    // Pointer local was same-size pre-register-pool;
-    // pairing with register pool/scalars is untried.
-    // B20R2: pidp via integer add (R14 register pointer
-    // to &arg->m_8 inert, obj 270 vs orig 273, add eax,8
-    // folded into [eax+8]/[eax+0xc] loads). (int)arg + 8
-    // is not a member address VC can fold into the field
-    // loads, so the add eax,8 / mov edi,[eax] / mov
-    // bx,[eax+4] sequence should materialise (+3).
-    // B20R3: pidp via int-pointer increment (B20R2 integer
-    // add (int)arg + 8 inert, obj 270 vs orig 273, add eax,8
-    // folded into [eax+8]/[eax+0xc] loads). An int* += 2 is a
-    // mutation of a named pointer local, not an address
-    // expression VC can fold into the field loads, so the
-    // add eax,8 / mov edi,[eax] / mov bx,[eax+4] sequence
-    // should materialise (+3).
-    // B20R4: arg through a register alias first (pidw += 2
-    // B20R3 inert, obj -3, add eax,8 folded); &a2->m_8 off
-    // a register-held base is not a param-slot address VC
-    // can fold into [eax+8]/[eax+0xc] loads.
-    // B20R5: a2 mutated by +8 before the pid loads
-    // (B20R4 register alias + &a2->m_8 inert, obj -3,
-    // add eax,8 folded into [eax+8]/[eax+0xc]). A
-    // read-modify-write of the register base itself
-    // cannot fold into field displacements, so orig
-    // add eax,8 / mov edi,[eax] / mov bx,[eax+4]
-    // should materialise (+3).
-    // B20R10: pidp via pointer-to-member deref (a2 +8
-    // mutation B20R5 inert, obj 270 vs orig 273, add
-    // eax,8 folded into [eax+8]/[eax+0xc] loads). A
-    // pointer-to-member value is a runtime offset VC
-    // applies to the base register, so orig add eax,8 /
-    // mov edi,[eax] / mov bx,[eax+4] should materialise
-    // (+3) instead of folding into field displacements.
-    // B20R10F: arg mutated through a union alias
-    // (pointer-to-member B20R10 inert obj 270 vs orig
-    // 273, add eax,8 folded). Writing the char* view
-    // of the union is a store VC cannot fold into
-    // [eax+8]/[eax+0xc] field displacements, so orig
-    // add eax,8 / mov edi,[eax] / mov bx,[eax+4]
-    // should materialise (+3).
-    register CId35 pidc; // B21: register struct copy claimant
-    /* B20R15: pool assigned BEFORE the pid copy, giving it
-       the longest live range (CI +0x27: orig 57 push edi /
-       8b 38 mov edi,[eax] vs obj 8b 30 mov esi,[eax] --
-       pidLo still rotates to esi, pool to ebx, pidHi to
-       di). Every prior axis varied declaration/register
-       claimant order with pool assigned after the bs ctor;
-       a pool value live from before the pid loads should
-       claim esi first, leaving edi/bx to pidLo/pidHi. The
-       global deref is independent of the pid loads and bs
-       default ctor, so the scheduler can still sink the
-       actual load to orig's post-ctor position. */
-    /* B20R16: pool loaded through a volatile read
-       (obj 272 vs orig 273, +0x27 pidLo=esi/pool=ebx/
-       pidHi=di vs orig edi/bx/esi).  Every prior axis
-       varied declaration/register claimant order or
-       pool assignment point (B20R15 pool-before-pid),
-       but the plain global deref still sinks below
-       the pid loads in scheduling, so pool claims a
-       register last.  A volatile read cannot sink:
-       pool is born first and should claim esi,
-       leaving edi/bx to pidLo/pidHi.  Same single
-       read of the same field, semantics identical. */
-    pool = *(CPlayerPool35 *volatile *)&g_004FC438_35->m_8;
-    /* B20R17: pid copy as an assignment expression
-       feeding pidLo directly. Prior axes varied
-       declaration/register claimant order, pool
-       assignment point and volatile pool read
-       (B20R15/B20R16, obj 272 vs orig 273, pidLo=esi/
-       pool=ebx/pidHi=di vs orig edi/bx/esi), but the
-       struct copy was always a standalone statement
-       followed by separate field loads, letting VC
-       schedule pidLo's load first into esi. Chaining
-       (pidc = arg->m_8).m_0 makes the copy result the
-       pidLo source in one expression, so the copy's
-       address materialisation (add eax,8) and the
-       edi/bx loads bind together before pool's claim
-       resolves. Same values, same order of reads. */
-    /* B20R18: pidLo/pidHi loads merged into one comma
-       expression (obj 272 vs orig 273, pidLo=esi/
-       pool=ebx/pidHi=di vs orig edi/bx/esi). Prior axes
-       varied declaration/register claimant order, pool
-       assignment point and volatile pool read, but the
-       two pid field loads were always separate
-       statements, letting the scheduler birth pidLo
-       first into esi. Binding copy, lo load and hi
-       load in a single expression tree (comma keeps
-       lo-before-hi order) makes pidHi's claim part of
-       the same allocation event, which may rotate the
-       trio to edi/bx/esi and restore the missing byte.
-       Same reads, same order, same values. */
-    pidLo = (pidHi = (pidc = arg->m_8).m_4, pidc.m_0); /* B21 hi first */
-    /* B20R24: register rak claimant for the global
-       CRak35, born before the bs ctor and live across
-       it to the V57 call (obj 272 vs orig 273, trio
-       rotated pidLo=esi/pool=ebx/pidHi=di vs orig
-       edi/bx/esi). Prior axes varied pool/pid claimant
-       order/type/signedness, pool placement/volatile
-       read and pid copy shape, but the rak global was
-       always reloaded inline at each call and never a
-       claimant. A fourth value live across the EH ctor
-       call must take a callee-saved home, changing the
-       allocation pressure that rotates the trio and
-       plausibly restoring the missing byte. Same
-       global pointer value, same V57 receiver. */
-    /* B20R26: rak as a PLAIN local (obj 276 vs orig 273
-       = +3; register rak B20R24 overshot from 272 by
-       +4, i.e. its callee-saved push/pop plus load,
-       while the pre-rak shape was -1). A plain rak
-       keeps the fourth-claimant pressure across the bs
-       ctor that B20R24 introduced but without forcing
-       the extra callee-saved home, plausibly netting
-       +1 over the 272 shape instead of +4. Same global
-       pointer value, same V57 receiver. */
-    /* B20R27: rak as a reference to the global pointer
-       (obj 276 vs orig 273 = +3; no rak local was
-       272, register rak B20R24 and plain rak B20R26
-       both 276 -- the cached load plus its home
-       overshoots by 3). A reference keeps the fourth
-       claimant across the bs ctor that B20R24
-       introduced for allocation pressure but emits
-       no load/home of its own: rak->V57 reloads the
-       global as orig does at its call sites.
-       Predict 276 -> 273. Same receiver value. */
-    CRak35 *&rak = g_0051C18C_35;
-    /* B20R28: idu/id declared (unassigned) BEFORE the bs
-       (EH) construction, assigned after it as now (obj
-       272 vs orig 273; pool/pid/rak claimants all sit
-       pre-bs, idu/id were the only post-bs claimants).
-       Declaration order ahead of the EH object changes
-       allocation pressure without a live range across
-       the ctor. */
-    unsigned short idu;
-    int id;
+    /* B20R31: asm-guided clean reconstruction. Orig:
+       eax=arg, add eax,8, edi=[eax], bx=[eax+4] (pid
+       copy) BEFORE bs default ctor; then ecx=[4fc438],
+       esi=[ecx+8] pool, rak vtbl call +0xe4 with pid
+       block, cmp ax,1000/jnc, movzx eax,ax indexing
+       [esi+eax*4+0x24de4] then [esi+eax*4+0x2cecc]
+       tests; Write2(V69(g_4ebdd4),0x138); V32(4c00ac,
+       &bs,1,8,0,pid,0,0) reusing edi/bx. No pool/
+       rak/pidLo/pidHi/id/slot claimants, pool born
+       after bs ctor as orig. */
+    CId35 pid = arg->m_8;
     CBit35 bs;
-    // R8: id assigned inside the condition (orig cmp
-    // ax,0x3e8/jnc straight off the V57 return, movzx
-    // eax,ax for the pool indexing); the separate id
-    // initializer was same-size, bytes off.
-    // R13: id as a plain int with the bound test cast
-    // back to ushort (orig cmp ax,0x3e8/jnc then movzx
-    // eax,ax once, eax indexing both pool arrays); the
-    // ushort id was +2.
-    // B18R14: register hint on id (orig movzx eax,ax
-    // once, eax indexing both pool arrays, no id slot);
-    // plain int id was +2.
-    // B19R9: idu ushort first, id widened inside
-    // (orig cmp ax,1000/jae straight off the V57
-    // return, then movzx eax,ax once for indexing);
-    // int id with cast bound (R8) emitted movzx
-    // before the cmp, same-size.
-    /* B20R20: plain id (declared pre-bs B20R28) */
-    // R10: nested tests (orig cmp ax,0x3e8/jnc, then each
-    // pool array tested with its own jz to the epilogue);
-    // the && compound was same-size, bytes off.
-    {
-        /* B20R22: pid struct-copied from pidc (obj 272
-           vs orig 273, trio rotated pidLo=esi/pool=ebx/
-           pidHi=di vs orig edi/bx/esi; prior axes were
-           decl/register claimant order, pool placement/
-           volatile read, pidLo signedness, and field-
-           wise pid rebuilds in both call blocks). pidc
-           already holds arg->m_8 verbatim, so copying
-           it extends pidc's live range across the bs
-           ctor to this call while pidLo/pidHi stay live
-           for the V32 block -- a new claimant-pressure
-           shape that may rotate the trio back and
-           restore the missing byte. Same pid values. */
-        CId35 pid = pidc;
-        idu = rak->V57(pid);
-    }
-    if (idu < 1000) {
-        id = idu;
-        /* B20R29: m_24de4 element pointer cached in a
-           named local, second array still recomputed
-           through pool (obj 272 vs orig 273 = -1; every
-           prior axis was pool/pid claimant order/type/
-           signedness or pid copy shape, pool arrays were
-           always both subscripted inline). Caching one
-           element address is the layout/access-path
-           shape natives_tmpl twins use; the slot claimant
-           live across the nested calls changes allocation
-           pressure on the rotated pidLo/pool/pidHi trio
-           and plausibly restores the missing byte. Same
-           element, same test. */
-        int *slot24 = &pool->m_24de4[id];
-        if (*slot24) {
-            if (pool->m_2cecc[id]) { // B19R11: pointer pool
-                // R11: global pid copied into a local
-                // first (orig mov esi,[4ebdd4] / mov
-                // si,[4ebdd8] struct-arg copy before the
-                // V69 ecx/vtable loads); passing the
-                // global directly was same-size, bytes off.
-                // B19R3: global pid passed directly again
-                // (orig mov esi,[4ebdd4] / mov si,[4ebdd8]
-                // partial-register copy into the sub-8
-                // arg block, esi freed by pool death);
-                // the pid2 local form is +2 in the
-                // current pool-after-bs shape, direct
-                // was same-size in the older shape.
-                /* B20R30: V69/V32 receivers via rak reference
-                   (rak claimant died at V57; tail calls reloaded
-                   the global directly). Reference reloads the same
-                   global, but rak's claimant live range now spans
-                   every call, changing allocation pressure on the
-                   rotated pidLo/pool/pidHi trio (obj 272 vs 273). */
-                bs.Write2(rak->V69(g_004EBDD4_35),
-                          0x138);
-                {
-                    CId35 pid;
-                    pid.m_0 = pidLo;
-                    pid.m_4 = pidHi;
-                    rak->V32((int)&g_004C00AC_35,
-                                       (int)&bs, 1, 8, 0, pid,
-                                       0, 0);
-                }
-            }
-        }
+    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    unsigned short id = g_0051C18C_35->V57(pid);
+    if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
+        bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
+        g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
+                           pid, 0, 0);
     }
 }
 // Decompiled small self-contained functions from samp-server.exe
@@ -2431,34 +1754,19 @@ struct CUnk0049B4C0 {
 
 int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
 {
-    // B19: tmp/carry declared at function top (orig
-    // sub esp,0x194 frame at entry, carry at esp+0xc,
-    // tmp at esp+0x10, no ebp/and esp,-8 align
-    // prologue); declaring them after the early
-    // returns reintroduced the align frame (+8).
-    // B19R6: tmp as a plain char array (orig sub
-    // esp,0x194 frame, no ebp/and esp,-8 align
-    // prologue); unsigned int tmp[100] triggered the
-    // 8-byte stack-alignment frame (+8) in every
-    // decl-order/register-hint variant tried.
-    // B19R9: align(4) on tmp (orig sub esp,0x194, no
-    // ebp/and esp,-8 align prologue, esi/edi pushed
-    // only after the divisor==1 test); plain char
-    // tmp[400] still triggered the 8-byte alignment
-    // frame in R6-R8 (obj -7 with the align prologue
-    // and a scan pad). Explicit 4-alignment untried.
-    // B19R10: tmp inside a pack(1) struct (orig sub
-    // esp,0x194, no ebp/and esp,-8 align prologue);
-    // align(4) char tmp[400] (R9) still emitted the
-    // alignment frame, as did plain char/uint arrays
-    // R6-R8 -- the array type itself carries the
-    // alignment demand, a packed struct's is 1.
-    // B19R11: carry+tmp as one frame struct in orig
-    // slot order (carry at frame+0, tmp at frame+4,
-    // sub esp,0x194, &carry lea'd for the divide call,
-    // quot = &tmp[i]+diff); separate packed tmp + plain
-    // carry (R10) was -8, member addressing may restore
-    // the lea/diff arithmetic orig emits.
+    /* B20R31: asm-guided clean reconstruction. Orig:
+       sub esp,0x194, push ebx, ebx=divisor param,
+       edx=this, rem reloaded from its param slot at
+       each use (divisor==0 stores ebx, ==1 stores 0);
+       rep movsd tmp=this, rep stosd this=0, carry=0;
+       scan esi=99, eax=&tmp[97], checks [eax+8]/
+       [eax+4]/[eax] (tmp[99]/[98]/[97]), i-=3/eax-=12,
+       jg loop; edi=diff=this-tmp, loop push &carry,
+       ecx=tmp[i], lea edx,[edi+esi*4], lea eax,
+       [esp+edx+0x14] quot, edx=carry, push quot/ebx/
+       ecx/edx. No div wrapper/volatile remp/register
+       self/tmp/quot claimants; frame split kept only
+       to avoid the alignment prologue orig lacks. */
 #pragma pack(push, 1)
     // B20R10F: frame split into carry + two separate
     // 200-byte locals tmpA/tmpB (single 404-byte fr with
@@ -2483,244 +1791,35 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                      m90, m91, m92, m93, m94, m95, m96, m97, m98, m99;
     } tmpB; // B20R10F
 #pragma pack(pop)
-    // B19R4: i/sp/diff declared at function top,
-    // assigned later (orig sub esp,0x194 frame at
-    // entry, no ebp prologue); declaring them after
-    // the early returns gave push ebp (+8).
-    // B19R5: register hints on i/sp/diff (orig frame
-    // sub esp,0x194 = tmp+carry only, i=esi, diff=edi,
-    // sp=eax, no ebp); plain locals took slots and an
-    // ebp frame (push ebp at +0x0), +8.
     register int i;
-    /* B20R26: diff as register UNSIGNED int (obj 241 vs
-       orig 243 = one missing push/pop pair, orig
-       divisor=ebx beside i=esi/diff=edi). Every prior
-       claimant (div copy/volatile/reference, remp, self
-       pointer, tmp pointer) was rematerialisable and
-       never claimed ebx; diff's signedness was never
-       varied. Unsigned claimant class for the edi
-       claimant may rotate allocation so div takes the
-       third callee-saved home (+2). Bits unchanged:
-       diff assignments and qoff arithmetic wrap the
-       same, qoff converts back to int. */
-    register unsigned int diff; // B19R12: register diff, see below
-    /* B20R14: divisor copied into a register local at
-       entry and both early tests read it (obj 241 vs orig
-       243 = -2, exactly a missing push/pop pair; orig
-       divisor=ebx per the divide-loop notes, i=esi,
-       diff=edi). Every prior dose worked on frame/scan/
-       quot shape; no dose hinted divisor itself. The
-       loop arg below still reads the param, which VC
-       should coalesce with div once div claims ebx. */
-    /* B20R23: div initialised through a volatile read
-       of the divisor param slot (obj 241 vs orig 243 =
-       one missing push/pop pair; prior claimants div/
-       remp/self/tmp/i/diff were all plain copies VC
-       rematerialises from param slots or lea, so none
-       claimed ebx). A volatile load cannot be repeated
-       to rematerialise div at each divide-loop use, so
-       div live across every Helper call must take the
-       callee-saved ebx home orig uses for divisor:
-       +2. Single read, same value, semantics identical. */
-    /* B20R24: div as a register reference bound to a
-       pack(1) wrapper member (obj 241 vs orig 243 =
-       one missing push/pop pair, orig divisor=ebx).
-       Prior div doses were a plain register copy
-       B20R14 and a volatile-read copy B20R23, both
-       rematerialisable from the divisor param slot, so
-       neither claimed ebx; remp/self/tmp claimants
-       likewise inert. A reference to a packed-struct
-       member is a distinct claimant/storage class
-       (template-shaped pack(1) access flipped the
-       natives_tmpl pool natives): div's home is the
-       wrapper member, not the param slot, so the
-       value live across every Helper call should take
-       the callee-saved ebx home orig pushes (+2).
-       Same divisor value at every use. */
-    /* B20R28: div as a register reference bound directly
-       to the divisor param, dropping the pack(1) divw
-       wrapper local (obj 248 vs orig 243, prefix orig
-       81 sub esp vs obj 55 push ebp: an ebp/alignment
-       frame returned). Prior div forms were copy/
-       volatile copy/reference-to-wrapper-member; the
-       extra 4-byte wrapper slot is a frame claimant
-       orig lacks. Reference-to-param keeps the same
-       claimant class with no local slot. */
-    /* B20R29: div as a conversion-operator wrapper local
-       (obj 248 vs orig 243, prefix orig 81 sub esp vs obj
-       55 push ebp: the B20R28 reference-to-param brought
-       back the ebp frame, ~+5 over orig; plain/volatile
-       copies and reference-to-wrapper-member all left
-       241, one push/pop short). A wrapper value local is
-       a distinct storage/claimant class: no param-slot
-       reference forcing the frame pointer, but div's
-       home is its own slot live across every Helper
-       call, so it should claim the third callee-saved
-       register (ebx, orig divisor) for +2 over the 241
-       copy shape while dropping the ebp frame (-5 from
-       248). Reads convert to the same divisor value. */
-    /* B20R30: div wrapper as pack(1) struct (plain wrapper
-       B20R29 obj 248 vs orig 243, prefix push ebp vs orig
-       sub esp,0x194: wrapper alignment brought the ebp/
-       align frame; copy shapes without it were 241, one
-       push/pop short). Pack(1) drops wrapper alignment to
-       1 while keeping its own-slot claimant live across
-       every Helper call to claim ebx. Same value/conversion. */
-#pragma pack(push, 1)
-    struct CDiv29 {
-        unsigned int v;
-        operator unsigned int() const { return v; }
-    } div;
-#pragma pack(pop)
-    div.v = divisor;
-    /* B20R17: remp claimed at entry and used by both early
-       tests (obj 241 vs orig 243 = one missing push/pop pair;
-       B20R16 declared register remp only before the divide loop,
-       where VC rematerialized it from the rem param slot and it
-       never claimed a callee-saved register). Live from entry
-       across the early returns and the loop, remp should take
-       the third callee-saved home (ebx beside esi/edi) orig
-       pushes; the loop tail below reads remp as before. */
-    /* B20R21: remp as a register pointer again, now
-       paired with the register self claimant below
-       (obj 241 vs orig 243 = exactly one missing
-       push/pop pair; the reference alias claims no
-       register and VC rematerializes rem from its param
-       slot at the tail, while register remp B20R17 was
-       only tried before self existed as a claimant).
-       Live from entry across memcpy/memset and every
-       divide call to the tail store, remp must take a
-       callee-saved home beside i=esi/diff=edi: +2. */
-    /* B20R27: remp born via a volatile read of the rem
-       param slot (obj 241 vs orig 243 = one missing
-       push/pop pair, orig divisor=ebx beside i=esi/
-       diff=edi). Plain/reference remp (B20R17/R21)
-       was rematerialised from the param slot at the
-       tail and never claimed ebx, as were div/self/
-       tmp claimants; a volatile load cannot be
-       repeated to rematerialise remp, so the value
-       live from entry across memcpy/memset and every
-       divide call to the tail store must take the
-       third callee-saved home (+2). Single read,
-       same pointer value, semantics identical. */
-    register unsigned int *remp =
-        *(unsigned int *volatile *)&rem;
-    /* B20R20: register self claimant (obj -2 = missing
-       push/pop pair; div/remp/i/diff claimants tried).
-       self live across memcpy/memset until diff below
-       should claim ebx beside esi/edi. */
-    register CUnk0049B4C0 *self = this;
-    if (div == 0) {
-        if (remp) {
-            *remp = div;
+    register int diff;
+    if (divisor == 0) {
+        if (rem) {
+            *rem = divisor;
         }
         return 1;
     }
-    if (div == 1) {
-        if (remp) {
-            *remp = 0;
+    if (divisor == 1) {
+        if (rem) {
+            *rem = 0;
         }
         return 0;
     }
-    // R8 body matched orig except the ebp/and esp,-8 align
-    // prologue (+esi/edi pushed early, loop-align pad): the
-    // CBig struct local carries 8-byte stack alignment. A
-    // plain limb array is 4-aligned, as orig sub esp,0x194.
-    // R2: tmp declared before carry (orig carry slot sits
-    // below tmp: [esp+0xc] vs tmp at [esp+0x10]) and the
-    // top-limb scan as a condition loop (orig unrolls it
-    // by 3: tmp[i]/tmp[i-1]/tmp[i-2] per iteration).
-    // B20R11: memcpy size as constant sizeof sum (orig
-    // mov ecx,0x64 / rep movsd inline; the B20R10F
-    // address-difference size is not a compile-time
-    // constant, forcing a real memcpy call sequence,
-    // obj 263 vs orig 243 = +20). Constant 400 should
-    // restore the inline rep movsd.
-    memcpy(&tmpA, self, sizeof(tmpA) + sizeof(tmpB)); // B20R20
-    // B19R9: carry zeroed after the memset (orig xor
-    // eax,eax ahead of the rep stosd, mov [carry],eax
-    // after it); carry=0 before (R9) scheduled as an
-    // imm32 store after the memset, +4.
-    memset(self->m_0, 0, 400); // B20R20
+    memcpy(&tmpA, this, sizeof(tmpA) + sizeof(tmpB));
+    memset(m_0, 0, 400);
     fr.carry = 0;
-    // R4: indexed top-limb scan with signed i (orig esi=99,
-    // lea eax,[esp+0x194]=&tmp[97], tests [eax+8]/[eax+4]/
-    // [eax] unrolled by 3 with sub esi,3/sub eax,0xc, exit
-    // dec esi / sub esi,2 fixups, then test esi,esi/jl and
-    // the divide loop dec esi/jns); the R3 pointer walk
-    // did not unroll (-24).
-    // R5: scan as while+break (orig unroll-by-3 tests
-    // tmp[i]/tmp[i-1]/tmp[i-2] from lea eax,&tmp[97],
-    // sub esi,3 / sub eax,0xc, dec/sub-2 exit fixups);
-    // the for-condition form did not unroll (-8).
-    // R6: scan in condition form (orig unroll-by-3 from
-    // lea eax,&tmp[97] testing [eax+8]/[eax+4]/[eax], sub
-    // esi,3 / sub eax,0xc, jg loop, dec/sub-2 exit
-    // fixups); the R5 while+break form did not unroll (-8).
-    // R8: scan in break form (orig unroll-by-3 tests
-    // tmp[i]/tmp[i-1]/tmp[i-2] from lea eax,&tmp[97], sub
-    // esi,3 / sub eax,0xc, test esi,esi/jg loop, dec/sub-2
-    // exit fixups, tmp[0] never scan-tested, then test
-    // esi,esi/jl into the divide loop); the condition
-    // form stayed rolled (-8).
-    // R9: scan written as an explicit triple test
-    // (orig unroll-by-3: tmp[i]/tmp[i-1]/tmp[i-2] from
-    // lea eax,&tmp[97], sub esi,3 / sub eax,0xc, test
-    // esi,esi/jg, dec/sub-2 exit fixups, tmp[0] never
-    // scan-tested); every rolled form stayed -8.
-    // R13: scan through a descending pointer (orig lea
-    // eax,&tmp[97], tests [eax+8]/[eax+4]/[eax], sub
-    // esi,3 / sub eax,0xc, dec/sub-2 exit fixups); the
-    // R9 indexed triple test was -7.
-    // B18R14: scan as an unconditional-entry loop with
-    // the i>0 test at the bottom (orig esi=99 entry
-    // straight into the triple test, sub esi,3/sub
-    // eax,0xc/test esi,esi/jg back, dec/sub-2 exit
-    // fixups); the for pre-test form was -7.
-    // B19R2: scan as while(1) with decrement+bottom
-    // i>0 test inside (orig entry straight into the
-    // triple test, sub esi,3/sub eax,0xc/test esi/jg
-    // back, dec/sub-2 exits); for pre-test was -7,
-    // B18 do-while condition form overshot +15.
-    // B19R6: scan as the plain condition loop (orig
-    // optimizer unroll-by-3 from lea eax,&tmp[97],
-    // tests [eax+8]/[eax+4]/[eax], sub esi,3/sub
-    // eax,0xc, dec/sub-2 exits, tmp[0] never tested);
-    // the hand-written triple-test/sp forms peeled
-    // the first iteration and stayed longer. Paired
-    // with the char tmp above (untried combination:
-    // condition scan predates the frame fix).
-    // B19R7: explicit triple-test scan mirroring orig
-    // unroll-by-3 (lea eax,&tmp[97], [eax+8]/[eax+4]/
-    // [eax], sub esi,3/sub eax,0xc, dec/sub-2 exits,
-    // tmp[0] never tested); condition loop in the
-    // char-tmp shape stayed rolled (-7). Triple form
-    // was -7 only in the old align-frame shape.
-    // B19R8: explicit pointer-walk scan with goto
-    // exits (orig lea eax,&tmp[97] / test [eax+8] /
-    // test [eax+4] / cmp [eax],0 / sub esi,3 / sub
-    // eax,0xc / test esi,esi / jg back, dec/sub-2
-    // exit fixups, tmp[0] never tested); indexed
-    // triple-test while stayed rolled (-7) in the
-    // char-tmp shape, pointer form was -7 only in
-    // the old align-frame shape.
     {
-        // B19R9: sp at tmp+96, tests sp[3]/sp[2]/sp[1]
-        // (orig lea eax,[esp+0x194]=&tmp[97], tests
-        // [eax+8]/[eax+4]/[eax], sub esi,3/sub eax,0xc);
-        // sp=tmp+97 (R8) shifted the base to &tmp[98]
-        // with [eax+4]/[eax]/[eax-4] tests.
-        unsigned int *sp = (unsigned int *)&tmpB + 46; // B20R10F: tmpB ref
+        unsigned int *sp = (unsigned int *)&tmpB + 47;
         i = 99;
     scan49b4c0:
-        if (sp[3] != 0) {
-            goto done49b4c0;
-        }
         if (sp[2] != 0) {
-            i--;
             goto done49b4c0;
         }
         if (sp[1] != 0) {
+            i--;
+            goto done49b4c0;
+        }
+        if (sp[0] != 0) {
             i -= 2;
             goto done49b4c0;
         }
@@ -2731,113 +1830,18 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
     done49b4c0:;
     }
-    // R11: this-tmp difference hoisted into its own
-    // local before the divide loop (orig mov edi,edx /
-    // lea eax,[esp+0x10] / sub edi,eax once, then lea
-    // edx,[edi+esi*4] / lea eax,[esp+edx+0x14] per
-    // iteration); the inline difference expression
-    // was -7.
-    {
-        // B19R12: diff computed via &fr.carry (orig mov
-        // edi,edx / lea eax,[esp+0x10] / sub edi,eax
-        // once, then lea edx,[edi+esi*4] / lea eax,
-        // [esp+edx+0x14] per iteration, divisor=ebx,
-        // this=edx, i=esi); diff=(char*)this-fr.tmp
-        // (R10-R11) let VC prove quot==&this[i] and
-        // fold the 8-byte diff computation (-8). The
-        // carry-member route breaks that proof.
-        // B20R2: diff/quot through integer casts (R14 quot
-        // local inert, obj 235 vs orig 243, lea edx,[edi+
-        // esi*4] / lea eax,[esp+edx+0x14] pair folded).
-        // Pointer arithmetic let VC prove quot == &this[i];
-        // integer diff and quot break that proof, so both
-        // leas should materialise (+8).
-        // B20R3: diff computed in two steps (B20R2 integer-
-        // cast diff/quot inert, obj 235 vs orig 243, lea edx,
-        // [edi+esi*4] / lea eax,[esp+edx+0x14] pair folded).
-        // diff = this first, then diff -= &carry + 4, is a
-        // read-modify-write of the edi home orig emits as
-        // mov edi,edx / lea eax,[esp+0x10] / sub edi,eax;
-        // the one-expression form let VC prove quot ==
-        // &this[i] and fold both leas (-8).
-        diff = (int)self; // B20R20
-        diff -= (int)&fr.carry + 4; // B20R3
-        /* B20R18: inner remp shadow removed. The
-           B20R17 entry remp was meant to live across
-           the loop and claim ebx, but this inner
-           register remp = rem shadowed it, so the
-           entry copy died after the early tests and
-           the inner copy was rematerialized from the
-           param slot before the loop -- neither ever
-           claimed a callee-saved register (obj 241
-           vs orig 243, one missing push/pop pair).
-           With the shadow gone, the single entry
-           remp is read by the early tests and after
-           the divide loop, live across every Helper
-           call, forcing the third callee-saved home
-           (ebx beside esi=i/edi=diff) orig pushes.
-           Predict +2, 241 -> 243. */
-        /* B20R22: register tmp pointer claimant live
-           across the divide loop (obj 241 vs orig 243 =
-           one missing push/pop pair; prior claimants
-           were div/remp/self/i/diff and quot/qoff/scan/
-           frame shapes, never a named tmp base). tmp is
-           read by the loop's tmp[i] load across every
-           Helper call, so it needs the third callee-
-           saved home (ebx beside esi=i/edi=diff) orig
-           pushes, instead of recomputing the tmpA
-           address per iteration. Same array/elements. */
-        register unsigned int *tmp = (unsigned int *)&tmpA;
+    if (i >= 0) {
+        diff = (int)this - (int)&tmpA;
         for (; i >= 0; i--) {
-            // R12: quot materialized in its own local
-            // (orig lea edx,[edi+esi*4] / lea eax,
-            // [esp+edx+0x14] computed before the carry
-            // load and the pushes); the inline quot
-            // expression was -7.
-            // B19R3: quot inline in the argument list
-            // (orig push &carry/mov ecx,tmp[i]/lea
-            // edx,[edi+esi*4]/lea eax,[esp+edx+0x14]/
-            // mov edx,carry/pushes); the quot local
-            // computed the lea before the pushes, +8.
-            // B19R14: quot materialized in its own local
-            // from the carry-based diff (orig lea edx,
-            // [edi+esi*4] / lea eax,[esp+edx+0x14] before
-            // the pushes, obj -8); inline quot (R12-R13)
-            // let VC fold the diff lea pair. Quot local
-            // was +8 only in the pre-carry-diff shape.
-            // B20R4: volatile quot local (two-step diff
-            // B20R3 inert, obj -8, lea pair folded); a
-            // volatile quot must be stored/reloaded for
-            // the call, blocking the quot==&this[i] proof.
-            // B20R5: quot routed through &fr.carry
-            // (B20R4 volatile quot inert, obj -8, lea
-            // edx,[edi+esi*4] / lea eax,[esp+edx+0x14]
-            // folded). Basing quot on the carry slot
-            // instead of fr.tmp breaks the quot==&this[i]
-            // proof the tmp-based form allowed.
-            // B20R11F: qoff temp materialized (obj -2 vs
-            // orig 243; orig lea edx,[edi+esi*4] / lea
-            // eax,[esp+edx+0x14] pair, the one-expression
-            // quot folds to a single SIB lea). Named qoff
-            // local should keep both leas.
-            int qoff = diff + i * 4; // B20R11F
-            unsigned int *volatile quot =
-                (unsigned int *)((int)&fr.carry + 4 +
-                                 qoff); // B20R11F
-            /* B20R15: loop reads div, not the divisor param
-               (obj -2 = missing push/pop pair; B20R14 added
-               register div but left the loop on the param, so
-               div died after the early tests and never claimed
-               ebx). Reading div in the divide call extends its
-               live range across the loop, forcing the callee-
-               saved ebx home orig uses for divisor. */
-            Helper0049B1E0(fr.carry,
-                           tmp[i], div,
-                           quot, &fr.carry);
+            Helper0049B1E0(fr.carry, ((unsigned int *)&tmpA)[i],
+                           divisor,
+                           (unsigned int *)((char *)&tmpA + diff +
+                                            i * 4),
+                           &fr.carry);
         }
-        if (remp) {
-            *remp = fr.carry;
-        }
+    }
+    if (rem) {
+        *rem = fr.carry;
     }
     return 0;
 }
@@ -3512,369 +2516,43 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
                                   unsigned char a5, unsigned char a6,
                                   int a7, int a8, unsigned char a9)
 {
-    // Orig regs: idx=ebx, this=esi, e=ebp (pushed at its
-    // computation), name=edi (loaded from its slot after the
-    // memset). Plain this/name form: no self/n caches, which
-    // rotated allocation in earlier rounds.
-    // B19R2: self pointer local declared before idx
-    // (orig idx=ebx pushed first, this=esi, e=ebp at
-    // the imul, name=edi after memset); register idx
-    // alone gave this=ebx/idx=ebp, same-size.
-    // B19R3: register idx/e/nm declared in orig
-    // allocation order with this used directly (orig
-    // push ebx/push esi/mov esi,ecx, ebp pushed at
-    // the imul, edi=name after memset); the self
-    // local took ebx and pushed idx to esi.
-    // B19R5: self pointer local declared AFTER idx
-    // (orig idx=ebx pushed first, this=esi, e=ebp at
-    // imul, name=edi after memset); this-direct gave
-    // this=ebx/idx=ebp (mov ebx,ecx at +0x1), same-
-    // size. Self-before-idx (R2) gave self=ebx; mirror
-    // order is the untried pairing. All member access
-    // routed through self below.
-    // B19R7: idx initialized from m_c1 BEFORE self
-    // is declared (orig push ebx/push esi/mov esi,ecx/
-    // mov ebx,[esi+0xc1], idx=ebx/this=esi/e=ebp);
-    // idx declared-unassigned + self=this gave
-    // self=ebx/idx=ebp (mov ebx,ecx at +0x1).
-    // B19R9: idx/self/e all register ints (orig push
-    // ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1],
-    // idx=ebx/this=esi/e=ebp pushed at the imul,
-    // name=edi after memset); mixed int/pointer
-    // claimants rotated idx=ebp/self=ebx/e=esi in
-    // every decl/register pairing R2-R8. All-int
-    // claimant class untried (cf. 495280 both-int).
-    // B19R11: early member access via this directly,
-    // self reference declared after the free test below
-    // (orig push ebx/push esi/mov esi,ecx/mov ebx,
-    // [esi+0xc1], idx=ebx/this=esi/e=ebp pushed at the
-    // imul, name=edi after memset); self reference
-    // declared up front (R10) claimed ebx and rotated
-    // idx=ebp/e=esi, same-size. Late self may seat
-    // idx first.
-    // B19R12: e declared (unassigned) BEFORE idx
-    // (orig push ebx/push esi/mov esi,ecx/mov ebx,
-    // [esi+0xc1], idx=ebx/this=esi/e=ebp pushed at
-    // the imul, name=edi after memset); idx-first
-    // decl (R9-R11, late self reference) seated
-    // this=ebx/idx=ebp/e=esi same-size. First
-    // claimant may take ebp (e), leaving ebx to idx.
-    // B20R2: e as a register CElemView pointer (R14 late
-    // plain self inert, same size, this=ebx/idx=ebp/e=esi
-    // vs orig idx=ebx/this=esi/e=ebp). Every int-e pairing
-    // R2-R14 rotated the three claimants; a pointer-typed
-    // e is the untried claimant class. CElemView fields
-    // sit at +0xc5, so e = self + idx*0xd7 as before.
-    // B20R10: idx loaded via integer route (reference e
-    // B21 inert same-size, this=ebx/idx=ebp/e=esi vs orig
-    // idx=ebx/this=esi/e=ebp, mov ebx,ecx at +0x1). The
-    // member load materialises this as first pointer
-    // claimant taking ebx; (char*)this+0xc1 keeps this
-    // an integer expression so idx may claim ebx first
-    // and this seat in esi at its later member uses.
-    // B20R10F: idx as register unsigned int (integer-route
-    // signed idx B20R10 inert same-size this=ebx/idx=ebp/
-    // e=esi vs orig idx=ebx/this=esi/e=ebp). Unsigned
-    // claimant class untried; bound test casts back to
-    // int for orig signed jge.
-    /* B20R12: nm declared (unassigned) BEFORE idx, bound
-       after the memset below (register nm born after
-       memset B20R5 and every idx/self/e claimant pairing
-       left this=ebx/idx=ebp/e=esi vs orig idx=ebx/this=
-       esi/e=ebp, mov ebx,ecx at +0x1). A fourth claimant
-       declared first without a live range may rotate the
-       trio back while the name load still sinks to orig's
-       post-memset edi point. */
-    /* B20R14: nm register-hinted while declared before
-       idx (CI +0x1: orig 56 push esi / 8b f1 mov esi,ecx
-       vs obj 8b d9 mov ebx,ecx / 55 push ebp -- this still
-       claims ebx). Plain nm-first B20R12/B21 and register
-       nm born after memset B20R5 were tried; a register
-       fourth claimant declared first with no live range
-       until post-memset (orig edi point) is the untried
-       combination and may rotate idx/self/e back. */
-    /* B20R15: nm bound to name at declaration, live from
-       entry (CI +0x1: orig 56 push esi / 8b f1 mov esi,ecx
-       vs obj 8b d9 mov ebx,ecx / 55 push ebp -- this still
-       claims ebx, idx ebp, e esi). Prior nm axes were
-       unassigned-declared-first (B20R12/B20R14) or born
-       after the memset (B20R5); a fourth claimant with a
-       real live range from entry, held across the free/
-       memset calls toward orig's edi, is untried and may
-       rotate idx/self/e back to ebx/esi/ebp. The param
-       load is independent and may sink to orig's
-       post-memset point; the later nm = name self-assign
-       is eliminated. */
-    /* B20R28: nm as a volatile pointer local (obj 251 vs
-       orig 257 = -6; prior volatile axes were the count
-       loads and old, nm was only register/plain/bound-
-       early). Volatile nm must spill/reload around the
-       strlen/strcpy reads, restoring ~6 bytes and slot
-       pressure that may rotate idx/self/e back. */
-    /* B20R29: nm as a reference to the name param
-       (obj 267 vs orig 257 = +10; volatile nm B20R28
-       overshot from 251 by +16, plain/register nm left
-       251 = -6). Reference claimant class untried for
-       nm: no volatile slot spill/reload at every read,
-       but strlen/strcpy reload the param slot instead
-       of holding edi across calloc, restoring ~+6 over
-       the plain shape without volatile's +16. The later
-       nm = name is a self-assign. Same pointer value. */
-    const char *&nm = name; /* B21: bound after memset */
-    /* B20R16: volatile count load. Every prior axis was
-       claimant declaration/register/type/order (self/e/nm
-       permutations, int/pointer/reference, signed/unsigned,
-       integer-route load) and all rotated this=ebx/idx=ebp/
-       e=esi vs orig idx=ebx/this=esi/e=ebp (mov ebx,ecx at
-       +0x1). A volatile load of m_c1 cannot be sunk or
-       CSE'd with later member access, pinning the idx load
-       at entry as orig's mov ebx,[esi+0xc1] right after
-       mov esi,ecx, so this materializes as the load base
-       (esi) while idx is the first callee-saved result
-       claimant (ebx). Single load, semantics identical. */
-    register unsigned int idx =
-        *(volatile unsigned int *)((char *)this + 0xc1);
-    // B20R4: e declared after idx (pointer e first
-    // B20R2/B20R3 inert same-size rotated this=ebx/idx=
-    // ebp/e=esi; idx first claimant may take ebx as
-    // orig, e ebp at the imul, self esi).
-    // B21: no early e claimant; e is born as a reference
-    // at its computation below (pointer e B20R2-B20R5
-    // rotated this=ebx/idx=ebp/e=esi vs orig idx=ebx/
-    // this=esi/e=ebp pushed at the imul). Reference
-    // claimant class untried for e (int/pointer tried).
-    // B19R10: self as a reference to *this, e plain
-    // register int (orig push ebx/push esi/mov esi,
-    // ecx/mov ebx,[esi+0xc1], idx=ebx/this=esi/e=ebp
-    // pushed at the imul, name=edi after memset);
-    // all-int idx/self/e (R9) rotated self=ebx/idx=
-    // ebp/e=esi. Reference claimant class untried
-    // here; member access via self. below.
-    // B19R11: self reference moved below the free test.
-    // B19R8: register self (orig push ebx/push esi/
-    // mov esi,ecx/mov ebx,[esi+0xc1], idx=ebx/this=
-    // esi/e=ebp); plain self claimed ebx and pushed
-    // idx to ebp in R5/R7. Explicit register on both
-    // idx and self is the untried pairing.
-    // B19R6: register e and e computed after the free
-    // test below (orig idx=ebx/this=esi/e=ebp pushed
-    // at the imul after the free, name=edi); e-before-
-    // free (B19R4/R5) rotated self=ebx/idx=ebp/e=esi.
-    if ((int)idx >= 0x10) { // B20R10F
+    /* B20R31: asm-guided clean reconstruction. Orig:
+       push ebx/esi, esi=this, ebx=[esi+0xc1] idx,
+       cmp ebx,0x10/jge (signed), eax=[esi+ebx*4+
+       0xe35] single load tested and pushed to free;
+       eax=ebx*0xd7, push ebp, ebp=this+eax (fields
+       at +0xc5), push edi, [esi+ebx*4+0xe35]=0,
+       memset ebp+0xc5 0xd7; edi=name, inline strlen
+       +1/calloc(1,n)/strcpy; cl=a1/[ebp+0xc6],
+       strncpy(ebp+0x150,a4,0x40) with [ebp+0xc5]=2,
+       [ebp+0x14f]=a3; tail byte/dword stores a5/a6/
+       a7/a8/a9 at +0x191/+0x192/+0x193/+0x197/
+       +0x19b; eax=[esi+0xc1] reloaded, inc, stored.
+       No nm reference/volatile idx+old/t1..t9 temps/
+       register self; CElemView keeps +0xc5 base. */
+    int idx = m_c1;
+    if (idx >= 0x10) {
         return;
     }
-    // B19R4: e computed before the free test (orig
-    // idx=ebx/this=esi/e=ebp/nm=edi, ebp push sunk to
-    // the imul); e assigned after the free gave
-    // this=ebx/idx=ebp, same-size.
-    // B20R11F: register self + reference e born BEFORE
-    // the free test (obj this=ebx/idx=ebp/e=esi, mov
-    // ebx,ecx at +0x1, vs orig idx=ebx/this=esi/e=ebp
-    // push ebx/push esi/mov esi,ecx/mov ebx,[esi+0xc1]).
-    // Self/e after the free (current) let this claim ebx
-    // first; born before it, idx/self/e are all live
-    // across the Helper0049F666 call as three callee-
-    // saved claimants in decl order, and this dies at
-    // self=this (free test via self->). Reference-e +
-    // register-self + register-nm combo never tried
-    // with e live across the call. Address arithmetic
-    // only, no deref before the free: semantics same.
-    register CUnk0049D770 *self = this; // B20R11F
-    /* B20R20: idx*0xd7 first in e address (obj this=ebx/
-       idx=ebp/e=esi vs orig idx=ebx/this=esi/e=ebp at
-       +0x1; claimant permutations exhausted). Operand
-       order may birth imul result (e) before self. */
-    /* B20R22: e bound via the m_c5 element-array
-       subscript (CI +0x1 this=ebx/idx=ebp/e=esi vs orig
-       idx=ebx/this=esi/e=ebp; every prior axis varied
-       idx/self/e/nm claimant order/type/register or the
-       volatile count load, but e was always formed by
-       cast arithmetic idx*0xd7+(char*)self into a
-       CElemView). Subscripting the packed m_c5[16]
-       array makes VC form e as a member-array element
-       address (imul + lea with the +0xc5 displacement
-       folded), a different address-materialisation
-       event that may birth e last into ebp and rotate
-       idx/self back to ebx/esi. Field names/offsets in
-       CElem0049D770 match CElemView's +0xc5 fields, so
-       every e.m_* access and the memset are unchanged. */
-    register CElem0049D770 &e = self->m_c5[idx];
-    /* B20R21: old element pointer cached in a named
-       register temp (CI +0x1 this=ebx/idx=ebp/e=esi vs
-       orig idx=ebx/this=esi/e=ebp; every prior axis was
-       idx/self/e/nm claimant order/type or the volatile
-       count load, never a fourth named claimant born at
-       the free test). The temp is live across the free
-       call, adding allocation pressure that may rotate
-       the trio back; no intervening write, so the
-       cached value is identical to the reload. */
-    /* B20R23: old as a register int claimant (obj 251
-       vs orig 257, this=ebx/idx=ebp/e=esi vs orig
-       idx=ebx/this=esi/e=ebp). Prior axes varied idx/
-       self/e/nm claimant order/type, volatile count
-       load, e subscript form, and cached old as a
-       pointer B20R21; int claimant class for the
-       free-test temp is untried and may rotate the
-       trio back, restoring orig's disp32 reloads.
-       Same pointer value, cast back for the free call. */
-    /* B20R24: old as a volatile int local (obj 251 vs
-       orig 257, this=ebx/idx=ebp/e=esi vs orig idx=ebx/
-       this=esi/e=ebp). Prior old doses were a cached
-       pointer B20R21 and a register int claimant
-       B20R23, both plain values VC could keep in the
-       rotated register set with disp8 reloads; every
-       other axis was idx/self/e/nm claimant order/type
-       or the volatile count load at entry/tail. A
-       volatile old must be stored to and reloaded from
-       its own slot for the test and the free call,
-       restoring orig's longer disp32-style accesses
-       (~+6) and adding slot pressure that may rotate
-       the trio back. Same pointer value, cast back
-       for the free call as before. */
-    /* B20R26: old as a PLAIN int local (obj 273 vs orig
-       257 = +16; register volatile old B20R24 overshot
-       from 251 by +22, register int old B20R23 was -6).
-       Plain int is the untried middle storage class:
-       a slot spill/reload for the test and free call
-       (~+6 over register int) without volatile forcing
-       disp32 reloads at every access. Same pointer
-       value, cast back for the free call as before. */
-    /* B20R30: old as plain void* (plain int old + volatile
-       re-read test obj 251 vs orig 257; register pointer old
-       B20R21 and plain/register/volatile int old tried, plain
-       pointer in current shape untried). Pointer claimant
-       class may rotate idx/self/e back to ebx/esi/ebp and
-       restore disp32 reloads (+6). Same pointer value. */
-    void *old = self->m_e35[idx];
-    /* B20R27: free test re-reads the element slot through
-       a volatile read (obj 251 vs orig 257 = -6;
-       plain/register-int old B20R23/R26 test the
-       cached value with disp8 reloads, volatile old
-       local B20R24 overshot +22 forcing slot access
-       everywhere). One volatile re-read at the test
-       cannot CSE with old, restoring orig's long
-       disp32 slot test (~+6) while the free call
-       still takes the cached old. No intervening
-       write, same pointer value, semantics same. */
-    if (*(void *volatile *)&self->m_e35[idx]) {
-        Helper0049F666(old);
+    if (m_e35[idx]) {
+        Helper0049F666(m_e35[idx]);
     }
-    // R2: e as an initializer after the free (orig push
-    // ebp at the imul/lea, not in the prolog) and the
-    // calloc store split from strcpy (orig stores eax to
-    // self->m_e35[idx], then inline strcpy eax<-edi, no reload).
-    self->m_e35[idx] = 0; // B19R14
-    memset(&e.m_0, 0, 0xd7); // B20R2: pointer e
-    // B20R5: name cached in a register local after the
-    // memset (B20R4 e-after-idx inert same-size rotated
-    // this=ebx/idx=ebp/e=esi; orig idx=ebx/this=esi/
-    // e=ebp, edi=name loaded from its slot after the
-    // memset). A fourth claimant born at orig's edi
-    // point may rotate idx/self/e back; plain nm local
-    // (B19R6) was consumed by the inline strcpy, the
-    // register form is untried.
-    nm = name; // B20R12: nm declared before idx above
-    // R3: cache the calloc result and strcpy into it
-    // directly (orig stores eax to self->m_e35[idx] then runs
-    // the inline strcpy with eax as dest, no reload of
-    // self->m_e35[idx]); same size, scheduling/bytes off.
-    // R4: strlen+1 in its own local before calloc (orig
-    // inline strlen with lea ebx,[ebx] align, eax=len+1
-    // pushed, name kept in edi for the inline strcpy with
-    // its mov edi,edi head).
-    // R5: strlen+1 inline in the calloc argument (orig
-    // inline strlen, eax=len+1 pushed, name kept in edi
-    // for the inline strcpy); the len local cost a move.
-    // R6: strcpy destination as the assignment expression
-    // (orig calloc eax stored to self->m_e35[idx], inline strcpy
-    // with eax as dest and edi as src, no dst local or
-    // reload); the R5 dst local was +2.
-    // B19R6: name param used directly for strlen/
-    // strcpy (orig edi=name held across calloc,
-    // strcpy src copied to ecx, edi preserved); the
-    // nm local let the inline strcpy consume edi.
-    strcpy((char *)(self->m_e35[idx] =
-                        Helper004A1F7C(1, strlen(nm) + 1)),
-           nm); // B20R5: register nm, see above
-    // R8: tail field stores in orig load/store order
-    // a6/a5/a9/a7/a8 (orig mov al,a6 / mov dl,a5 / mov
-    // ecx,a7 / mov m_cd,al / mov al,a9 / mov m_cc,dl /
-    // mov edx,a8 / mov m_d6,al / mov m_ce,ecx / mov
-    // m_d2,edx, strncpy args not yet cleaned); parameter
-    // order was same-size, bytes off.
-    // R11: head field stores folded into the strncpy
-    // argument evaluation (orig load cl=a1/eax=a4/dl=a3,
-    // push 0x40, store m_1, push eax, lea/push m_8b,
-    // store m_0=2, store m_8a, call); sequential stores
-    // before the call were same-size, bytes off.
-    // R12: head stores comma-sequenced in the third
-    // argument (orig load cl=a1/eax=a4/dl=a3, push 0x40,
-    // store m_1, push eax, lea/push m_8b, store m_0=2,
-    // store m_8a, call; right-to-left arg evaluation);
-    // the R11 second-arg comma stored before push 0x40,
-    // same-size, bytes off.
-    // B18R14: a1/a4/a3 loaded into temps before the
-    // call (orig mov cl,a1 / mov eax,a4 / mov dl,a3
-    // all before push 0x40, stores interleaved with
-    // the pushes); loading them inside the comma
-    // argument was same-size, bytes off.
-    {
-        unsigned char t1 = a1;
-        const char *t4 = a4;
-        unsigned char t3 = a3;
-        Helper004A1970(e.m_8b, t4,
-                       (e.m_1 = t1,
-                        e.m_0 = 2,
-                        e.m_8a = t3, 0x40));
-    }
-    // R9: tail values loaded into temps in orig order
-    // (al=a6 / dl=a5 / ecx=a7, store cd, al=a9, store
-    // cc, edx=a8, store d6/ce/d2); plain sequential
-    // stores were same-size, bytes off.
-    // R10: all tail temps loaded up front in orig load
-    // order a6/a5/a7/a9/a8 before the cd/cc/d6/ce/d2
-    // stores; interleaving the t9/t8 declarations with
-    // the stores was same-size, bytes off.
-    {
-        // R13: tail temps interleaved with the stores
-        // in orig load/store order (al=a6 / dl=a5 /
-        // ecx=a7 / store cd / al=a9 / store cc / edx=a8
-        // / store d6/ce/d2); all-temps-up-front was
-        // same-size, bytes off.
-        unsigned char t6 = a6;
-        unsigned char t5 = a5;
-        int t7 = a7;
-        e.m_cd = t6; // B19R9: int e
-        unsigned char t9 = a9;
-        e.m_cc = t5;
-        int t8 = a8;
-        e.m_d6 = t9;
-        e.m_ce = t7;
-        e.m_d2 = t8;
-    }
-    /* B20R17: count stored as idx+1, extending idx's
-       live range across the strcpy/strncpy calls to
-       the tail (every prior axis was claimant decl
-       order/register/type or the volatile count load
-       B20R16; idx still died at the m_e35[idx] store,
-       leaving this=ebx/idx=ebp/e=esi vs orig idx=ebx/
-       this=esi/e=ebp). A value live across calls to
-       the very end earns first callee-saved priority
-       (ebx); m_c1 still holds idx here (no helper
-       touches it), so the stored value is identical. */
-    /* B20R18: volatile re-read of the count at the tail
-       (obj 251 vs orig 257, need +6; prior axes were
-       claimant decl/register/type permutations, nm
-       placement, volatile count load at entry B20R16,
-       and idx+1 tail B20R17 which shrank the function).
-       m_c1 still holds idx here (no helper touches it),
-       so re-reading it is identical, but the volatile
-       load cannot fold into the lea idx+1: it restores
-       orig's disp32 count load (mov reg,[self+0xc1],
-       6 bytes) plus the increment/store, worth ~+6
-       over the current lea/store tail. */
-    self->m_c1 =
-        *(volatile int *)((char *)self + 0xc1) + 1;
+    CElemView &e = *(CElemView *)((char *)this + idx * 0xd7);
+    m_e35[idx] = 0;
+    memset(&e.m_0, 0, 0xd7);
+    strcpy((char *)(m_e35[idx] =
+                        Helper004A1F7C(1, strlen(name) + 1)),
+           name);
+    e.m_1 = a1;
+    e.m_0 = 2;
+    e.m_8a = a3;
+    Helper004A1970(e.m_8b, a4, 0x40);
+    e.m_cc = a5;
+    e.m_cd = a6;
+    e.m_ce = a7;
+    e.m_d2 = a8;
+    e.m_d6 = a9;
+    m_c1++;
 }
 
 // ---- outlined __finally funclets ----

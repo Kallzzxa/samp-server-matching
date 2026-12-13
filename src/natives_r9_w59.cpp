@@ -180,81 +180,26 @@ int Func0047EDF0(void *amx, int *params)
        and the 8b0d load heads the pool/objPool chain
        with no extra claimant to schedule after the SEH
        pushes.  Same single g read, same values. */
-    CNetW59 &netRef = *g_004FC438;
-    /* B20R26: register hint on pool, not net (size
-       equal, ndiff=4 at +0xa: orig mov ecx,[g] before
-       the SEH pushes, obj sinks it after; prior axes
-       were net register hint R20, volatile g R21,
-       assignment coupling R23, eager objPool R24 and
-       reference binding R25 -- pool's claimant never
-       hinted).  Pool is the eax value born from
-       [ecx+8] and live into GetSlotState; claiming its
-       seat at birth reshuffles the prologue push order
-       and makes the ecx=net load the head of a claimed
-       chain the scheduler places in the SEH gap, as in
-       orig.  Same loads/values, no size change. */
-    /* B20R29: pool bound through a reference local
-       (size equal, ndiff=4 at +0xa; prior axes net
-       register/volatile/coupling/eager objPool/net
-       reference/pool register/objectid init -- pool
-       always a plain/register pointer claimant).
-       Dereferencing netRef.m_8 at the declaration
-       makes the [ecx+8] load a definition chained
-       directly off the g load, so the whole chain
-       schedules in the prologue gap before the SEH
-       pushes as in orig; pool=&poolRef CSEs to the
-       same eax seat. Same values, no size change. */
-    CPlayerPoolW59 &poolRef = *netRef.m_8;
-    register CPlayerPoolW59 *pool = &poolRef;
-    /* B20R24: eager objPool initialization at declaration
-       (size equal, ndiff=4 at +0xa: orig mov ecx,[g]
-       interleaved into the SEH setup, obj sinks it after
-       the SEH pushes; prior axes were net register hint
-       R20, volatile g load R21, assignment coupling R23,
-       mf form and decl order -- never making the second
-       pool load part of the prologue chain).  Loading
-       net->m_14 here lengthens the indivisible chain
-       ecx=net / eax=[ecx+8] / objPool=[ecx+0x14] that
-       must be scheduled as a unit, pulling the g load
-       into the prologue gap; the guard's comma reassign
-       of the same value CSEs away, so size is unchanged.
-       Reading m_14 before the slot test is side-effect
-       free (net is dereferenced for pool already). */
-    CObjPoolW59 *objPool = netRef.m_14;
+    /* B20R31: params-derived locals declared before
+       net/pool, plain net/pool pointers.  Asm evidence:
+       orig prologue is mov edx,[esp+8] (params) THEN
+       mov ecx,[g] THEN SEH pushes, mov eax,[ecx+8];
+       ecx=net retained for [ecx+0x14] at +0x54.  Prior
+       reference/register/eager claimants all sank the
+       g load after the SEH pushes; declaring playerid/
+       objectid first mirrors orig load order so the
+       params load heads the chain and ecx=[g] follows
+       in the SEH gap.  Same values/checks. */
     unsigned short playerid = (unsigned short)params[1];
-    /* B20R28: objectid initialized at declaration
-       (size equal, ndiff=4 at +0xa; prior axes net
-       register/volatile/coupling/eager objPool/
-       reference/pool register -- objectid always
-       uninitialized until the guard comma).  Its
-       params[2] truncated load is a new prologue
-       claimant born before the SEH pushes, reshuffling
-       push scheduling so mov ecx,[g] interleaves into
-       the SEH gap as in orig; guard comma reassigns
-       the identical value and CSEs. */
     unsigned short objectid = (unsigned short)params[2];
+    CNetW59 *net = g_004FC438;
+    CPlayerPoolW59 *pool = net->m_8;
+    CObjPoolW59 *objPool = net->m_14;
     CObjW59 *obj;
-    // B20R11: separate local id for the getter (inline
-    // casts at both accessors overshot obj +2 with
-    // params[1] reloads; orig loads si once and cmp
-    // si,0x3e8 twice).  playerid2 is a distinct local
-    // so the GetSlotState(playerid) bound proof does
-    // not CSE GetPlayer's si<1000 re-check away, while
-    // both locals seat in si with no reload.
     unsigned short playerid2 = (unsigned short)params[1];
-    /* B20R18: nested-positive moving-flag test (flat
-       && guard + in-body mf temp overshot obj 294 vs
-       orig 292; plain/register-byte mf folded to
-       AND-mem at 291, volatile overshot).  Hoisting
-       the mf load into a nested if makes one load
-       serve both the bit-0 test and the clear, so
-       the separate guard load/test disappears (-2)
-       while and al,0xfe / mov [obj+0x96],al remain;
-       prior axes only changed mf's type/placement
-       inside the flat guard, never the guard shape. */
     if (pool->GetSlotState(playerid) &&
         (objectid = (unsigned short)params[2],
-         objPool = netRef.m_14,
+         objPool = net->m_14,
          obj = objPool->GetPlayer(playerid2, objectid))) {
         register unsigned int mf = obj->m_96;
         if (mf & 1) {
@@ -499,140 +444,26 @@ int Func0047F7E0(void *amx, int *params)
 // at m_301f and written as 8 bits.
 int Func0047F9D0(void *amx, int *params)
 {
-    // Fix3: pool local forces orig a1 g load (eax=net,
-    // ecx=pool); inline g->m_8->GetPlayer seats g in
-    // ecx (8b0d, +1, w14 pattern).
-    /* B20R30: net pointer local transplanted from twin
-       Func0047EDF0/FAC0 (obj 236 vs orig 230, +6; prior
-       axes pool/register-player/playerid locals, bs
-       placement, single-exit/early-return and level/
-       playerid2 forms -- net always reloaded from g at
-       the Send).  Holding net from the pool load through
-       the Send drops the second 8b0d g reload (6 bytes)
-       at the Send, seating net in the callee-saved seat
-       orig already claims; pool load and Send target
-       unchanged. */
-    CNetW59 *net = g_004FC438;
-    CPlayerPoolW59 *pool = net->m_8;
-    /* B20R16: register hint on the player pointer
-       (prior axes: pool local, Write8-side level
-       forms, B20R15 single level load; the player
-       claimant itself never hinted).  CI +0x24:
-       orig 8b b4 24 30 (mov esi,[esp+0x30]) where
-       obj has 57 8b bc 24 (push edi / mov edi,...)
-       -- obj seats player in edi and schedules its
-       push late, orig already holds the value in
-       esi.  A register claimant at player's birth
-       should claim esi ahead of the bs frame setup
-       and seat the pushes in orig order.  Mangling
-       unchanged, semantics identical. */
-    /* B20R17: named ushort playerid local live from
-       GetPlayer through the Send (prior axes: pool
-       local, Write8/level forms, single level load,
-       register player B20R16; playerid identity never
-       tried here, unlike twin FAC0). CI +0x24 orig
-       mov esi,[esp+0x30] vs obj push edi/mov edi,...:
-       obj defers the edi push to branch entry because
-       only player is callee-saved-live, while orig
-       already has both seats claimed. A playerid
-       claimant surviving the bs ctor/Write/Send calls
-       forces the second push into the prologue and
-       seats player in esi as in orig. */
-    unsigned short playerid = (unsigned short)params[1];
-    register CPlayerW59 *player =
-        pool->GetPlayer(playerid);
-    /* B20R18: bs constructed before the player guard
-       (obj 224 vs orig 230, -6; prior axes: pool local,
-       Write8/level forms, single level load B20R15,
-       register player B20R16, playerid local B20R17 --
-       bs always lived inside the player branch). The
-       missing ~6 bytes are the bs dtor cleanup orig
-       runs on the return-0 fail path, exactly as
-       bs-before-guards restored in twin Func0047FAC0
-       (B20R14 there); ctor placement relative to the
-       GetPlayer call is unchanged. */
-    /* B20R20: bs truly hoisted before the guard (the
-       B20R18 note described this but bs stayed inside
-       the branch; obj -10 = missing dtor cleanup on
-       the fail path, as in twin FAC0). */
-    /* B20R21: single-exit result local (obj 244 vs orig
-       230, +14 after bs hoisted before the guard R20;
-       prior axes: pool local, level/Write8 forms,
-       register player R16, playerid local R17, bs
-       placement R18/R20 -- always two returns).  With bs
-       live across the guard, return 0 and return 1 each
-       materialize their own dtor cleanup block (dtor
-       call + EH state store); one result local set on
-       the success path and a single return merges both
-       into one cleanup epilogue, dropping ~14 bytes.
-       Semantics identical: 1 iff player, else 0. */
-    /* B20R24: bs back inside the player branch plus a
-       union-aliased level temp (obj 244 vs orig 230, +14
-       with bs hoisted + result/early-return duplicating
-       the dtor cleanup; bs-inside two-return form was 224,
-       -6; single-exit hoisted was 200.  Prior axes were
-       pool/register/playerid locals, bs placement R18/R20,
-       single-exit R21, early return R23 and plain level
-       local/cast/byte-deref forms -- never a union alias).
-       Moving bs into the branch removes the duplicated
-       cleanup (-20 to the known 224 config); the union
-       cell/byte temp then forces a stack-slot store of
-       params[2] and byte reloads for the m_301f store and
-       Write8 temp (~+6), landing at orig 230 with the
-       fail path running no cleanup, as in matched twin
-       Func0047FC10's bs-inside shape.  Same byte stored
-       and written, return 1 iff player. */
+    /* B20R31: orig-asm reconstruction.  Asm evidence:
+       a1 g load (eax=net transient), ecx=[eax+8] pool,
+       esi=params, ax=params[1] cmp 0x3e8 jae fail,
+       eax=[ecx+edx*4+0x25d84] player, je fail; byte
+       store [eax+0x301f]=params[2] BEFORE bs ctor call
+       0x44d8a0; Write8 reloads byte params[2]; Send
+       reloads ecx=[g] (8b0d) and playerid via xor edx/
+       mov dx,[esi+4]; dtor 0x44d9b0 only on success,
+       fail returns 0 with no cleanup.  No net/level/
+       playerid/playerid2 locals exist in orig. */
+    CPlayerPoolW59 *pool = g_004FC438->m_8;
+    CPlayerW59 *player =
+        pool->GetPlayer((unsigned short)params[1]);
     if (player) {
-        /* B20R26: register int level declared before
-           bs (obj 240 vs orig 230, +10: volatile byte
-           R25 overshot +16 from the 224 plain/union
-           form, which itself was -6; prior axes bs
-           placement/single-exit/early-return and
-           plain/cast/union/volatile level forms -- a
-           register claimant for level never tried).
-           Level live across the bs ctor must claim a
-           callee-saved seat (push/pop + full int load
-           + byte extracts at both consumers, ~+6 over
-           the folded plain form) without volatile's
-           repeated reloads.  Same byte stored/written,
-           bs stays inside the branch. */
-        /* B20R28: volatile int level (obj 220 vs orig
-           230, -10; prior level forms plain/union/
-           volatile byte/register int -- never volatile
-           widened int).  Volatile forces the params[2]
-           stack store plus separate reloads at the
-           m_301f store and Write8 temp instead of
-           register byte extracts, restoring ~10 bytes
-           with bs inside the branch. Same byte. */
-        volatile int level = params[2];
-        /* B20R27: duplicate playerid2 claimant for the
-           Send only (obj 220 vs orig 230, -10; prior axes
-           pool/register-player/playerid locals, bs
-           placement, single-exit, early return and level
-           plain/union/volatile/register forms -- never a
-           second id claimant, the EDF0/F7E0 twin pattern).
-           playerid2 loaded before the bs ctor and live
-           across ctor/Write/Send claims a callee-saved
-           seat (push/pop + truncated params[1] load)
-           while playerid stays with GetPlayer, restoring
-           ~10 bytes.  Same truncated value sent. */
-        /* B20R29: playerid2 widened to int (obj 234
-           vs orig 230, +4; prior axes bs placement/
-           single-exit/early-return and level plain/
-           union/volatile/register forms -- playerid2
-           always ushort). Full mov load of params[1]
-           replaces movzx word load (-1) and the int
-           push at the Send avoids a movzx re-extension
-           of the callee-saved seat (-2..3), dropping
-           the extra bytes before the SEH tail. Send
-           takes ushort, so implicit truncation
-           preserves the exact sent value. */
-        int playerid2 = params[1];
+        player->m_301f = (unsigned char)params[2];
         CBitW59 bs;
-        player->m_301f = (unsigned char)level;
-        Write8W59(&bs, (unsigned char)level);
-        net->Send00493C10(g_sz004BE978, &bs,
-                                 playerid2, 2);
+        Write8W59(&bs, (unsigned char)params[2]);
+        g_004FC438->Send00493C10(g_sz004BE978, &bs,
+                                 (unsigned short)params[1],
+                                 2);
         return 1;
     }
     return 0;
@@ -646,167 +477,48 @@ int Func0047F9D0(void *amx, int *params)
 // to the player.
 int Func0047FAC0(void *amx, int *params)
 {
-    // Fix3: orig edx=net retained (store reloads pool
-    // via [edx+8], connected slot in push/pop ebp since
-    // eax=pool/ecx=index/edx=net all live) and the
-    // return-0 block sits inline after the style chain
-    // (short je from pool test / je-valid chain).
-    // Sequential early-return guards + net local; the
-    // flat nested form put fail at the end and reloaded
-    // g for the store (obj +8).
-    /* B20R24: bs constructed before every other local
-       (obj 334 vs orig 333, +1, SEH tail shifted; prior
-       axes were goto layout, inline setter, bs-before-
-       guards R14, sequential style tests R16, playerid2
-       R18, Sends local R20, guard cast R21 and playerid/
-       style decl order R23 -- bs always sat after the
-       net/pool/playerid/style/playerid2 loads).  Making
-       the ctor the first statement moves the params/g
-       loads after the ctor call, so playerid/style/
-       playerid2 claim their seats in a fresh allocation
-       order against the already-live bs frame; that
-       claimant reshuffle is the single extra byte before
-       the SEH tail.  Guard order, values and the fail
-       path dtor cleanup are unchanged. */
-    /* B20R26: claimant-count reduction (obj 344 vs
-       orig 333, +11, SEH tail shifted; bs-first R24
-       and pool-reference R25 each overshot +5, prior
-       axes goto layout/inline setter/style tests/
-       guard cast/Sends local).  Restoring pool as a
-       plain pointer local undoes R25's reload seat,
-       and dropping the duplicate playerid2 claimant
-       (setter takes the already-live playerid) removes
-       its truncated load + callee-saved seat; together
-       ~-11, pulling the SEH tail back to orig.  Guard
-       cast, bs-first order and values unchanged. */
-    CBitW59 bs;
+    /* B20R31: orig-asm reconstruction.  Asm evidence:
+       edx=[g] net before SEH pushes, eax=[edx+8] pool,
+       bl=byte params[2], di=word params[1]; pool null
+       je fail (return 0, no dtor); six separate cmp/je
+       style tests 4,5,6,7,15,16 to valid, fallthrough
+       fail; valid: cmp di,0x3e8 jae return-1 block,
+       ebp=[eax+ecx*4+0x24de4] connected slot push/pop,
+       je return-1; store reloads eax=[edx+8] then
+       [eax+ecx*4+0x25d84]->byte[+0x3020]=bl; ONLY THEN
+       bs ctor 0x44d8a0, Write16 di, Write8 bl; both
+       Sends reload ecx=[g] and playerid xor/mov dx,
+       [esi+4].  bs lives inside the player branch, so
+       fail and missing-player paths run no dtor. */
     CNetW59 *net = g_004FC438;
-    /* B20R25: pool as reference alias of net->m_8
-       (obj 339 vs orig 333, +6, SEH tail shifted;
-       prior axes were goto layout, inline setter,
-       bs-before-guards, sequential style tests,
-       playerid2 R18, Sends local R20, guard cast
-       R21, decl order R23 and bs-first R24 -- pool
-       always a pointer local claiming a seat).
-       Orig keeps edx=net and reloads pool via
-       [edx+8] transiently in eax; a reference alias
-       has no seat of its own, so the null test and
-       GetSlotState guard each reload [net+8] and
-       the push/pop + cached-load seat (~6 bytes)
-       disappears, pulling the SEH tail back to
-       orig.  Same pool value read at each use. */
     CPlayerPoolW59 *pool = net->m_8;
-    /* B20R28: playerid widened to int (obj 335 vs
-       orig 333, +2; prior axes bs placement/style
-       tests/guard cast/claimant count -- playerid
-       always ushort).  Full mov load replaces movzx
-       word load (-1) and int pushes at setter/Write16/
-       Sends avoid a movzx re-extension (-1); every
-       consumer takes ushort, so implicit truncation
-       preserves the exact value. */
-    int playerid = params[1];
     unsigned char style = (unsigned char)params[2];
-    // B20R10F: goto layout kept (B20R10 still obj -6:
-    // push/pop ebp slot temp + [edx+8] pool reload for
-    // the store CSE'd away); dose is the inline setter
-    // at the store below, whose accessor boundary
-    // should restore both.
+    unsigned short playerid = (unsigned short)params[1];
     if (!pool) {
         goto fail;
     }
-    /* B20R16: sequential goto-valid style tests,
-       replacing the flat OR chain (prior axes: goto
-       layout of fail/valid blocks, inline setter,
-       GetSlotState guard, bs-before-guards, playerid
-       local at Sends; obj -19). The OR chain lets VC7.1
-       merge 4..7 / 15..16 into range tests; six
-       separate cmp/je tests as in orig restore the
-       missing bytes, fallthrough to fail unchanged. */
     if (style == 4) goto valid;
     if (style == 5) goto valid;
     if (style == 6) goto valid;
     if (style == 7) goto valid;
-    /* B20R27: 15/16 pair merged into one unsigned range
-       test (obj 335 vs orig 333, +2, SEH tail shifted;
-       prior axes goto layout/inline setter/bs placement/
-       sequential tests R16/guard cast/decl order/bs-first/
-       pool reference/claimant reduction -- the last pair
-       always two cmp/je).  (uchar)(style-15)<=1 is one
-       sub/cmp/ja in place of two cmp/je pairs, dropping
-       ~2 bytes before the SEH tail; 4..7 stay sequential
-       as R16 established.  Same valid set {4,5,6,7,15,16}. */
-    if ((unsigned char)(style - 15) <= 1) goto valid;
+    if (style == 15) goto valid;
+    if (style == 16) goto valid;
 fail:
     return 0;
 valid:
-    {
-        // Fix4: GetSlotState accessor guard -- orig
-        // push/pop ebp around the slot load and reloads
-        // pool via [edx+8] for the store; the inline
-        // slot test CSE'd both away (obj -6).
-        /* B20R21: fresh inline cast at the GetSlotState
-           guard only (obj 322 vs orig 333, -11; prior axes:
-           goto layout, inline setter, bs-before-guards,
-           sequential style tests, playerid at Sends R20,
-           playerid2 at setter R18 -- the guard always took
-           the cached playerid local).  playerid was loaded
-           before the bs ctor call, so passing it lets VC7.1
-           CSE the guard slot index into the setter store;
-           a fresh truncated reload of params[1] after the
-           ctor (twin FC10 guard-cast pattern) breaks that
-           value numbering and restores orig's slot load
-           push/pop plus [edx+8] pool/index recompute at
-           the store, worth the missing ~11 bytes.  Sends
-           and setter keep their locals. */
-        /* B20R29: raw slot-array access path instead
-           of the GetSlotState accessor (obj 341 vs orig
-           333, +8, SEH tail shifted; prior axes goto
-           layout/inline setter/bs placement/style tests/
-           guard cast/claimant count/playerid widening --
-           guard always went through the accessor with
-           its register void* e local and early returns).
-           Indexing pool->m_24de4[id] directly with the
-           bound test in a flat && drops the accessor's
-           e claimant and return-value materialization
-           (~-8), pulling the SEH tail back to orig.
-           Same test: id<1000 and slot non-null. */
-        if ((unsigned short)playerid < 1000 &&
-            pool->m_24de4[(unsigned short)playerid]) {
-            /* B20R17: inline (ushort)params[1] cast at the
-               setter only (prior axes: goto layout, inline
-               setter shape, GetSlotState guard, bs-before-
-               guards, sequential style tests, playerid local
-               at the Sends B20R15; obj 319 vs orig 333).
-               Passing the same playerid local lets VC7.1 CSE
-               the guard's slot pointer/index into the store;
-               a fresh truncated reload of params[1] at the
-               setter breaks that value numbering, restoring
-               orig [edx+8] pool reload + slot index recompute
-               for m_25d84[id]->m_3020. Sends keep playerid. */
-            net->m_8->SetStyleW59(playerid,
-                                  style);
-            Write16UW59(&bs, playerid);
-            Write8W59(&bs, style);
-            /* B20R15: pass the existing playerid local to
-               both Sends instead of re-casting params[1]
-               (prior axes: goto layout, inline setter,
-               GetSlotState guard, bs-before-guards which
-               overshot to obj +5).  Each inline cast
-               reloads/truncates params[1] (movzx from
-               memory + push); the already-live ushort
-               local pushes/movzxes from its register,
-               saving a few bytes across the two Sends. */
-            /* B20R20: Sends take the live playerid local
-               (obj +13; B20R15 note claimed this but the
-               inline casts remained, each reloading and
-               truncating params[1] from memory). */
-            g_004FC438->Send00493A40(g_sz004BE97C, &bs,
-                                     playerid, 2);
-            g_004FC438->Send00493C10(g_sz004BE97C, &bs,
-                                     playerid, 2);
-        }
-        return 1;
+    if (playerid < 1000 && pool->m_24de4[playerid]) {
+        net->m_8->m_25d84[playerid]->m_3020 = style;
+        CBitW59 bs;
+        Write16UW59(&bs, playerid);
+        Write8W59(&bs, style);
+        g_004FC438->Send00493A40(g_sz004BE97C, &bs,
+                                 (unsigned short)params[1],
+                                 2);
+        g_004FC438->Send00493C10(g_sz004BE97C, &bs,
+                                 (unsigned short)params[1],
+                                 2);
     }
+    return 1;
 }
 
 // 0x0047fc10 (SelectTextDraw): pool/id/connected failure

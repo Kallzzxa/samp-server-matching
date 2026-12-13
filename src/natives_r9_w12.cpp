@@ -340,27 +340,34 @@ int Func00472090(void *amx, int *params)
         fr[1] = *(int *)&player->m_d.x;
         fr[2] = *(int *)&player->m_d.y;
         fr[3] = *(int *)&player->m_d.z;
+        /* B20R31: bind a reference to *addr in its own
+           statement before each component store. Orig asm
+           loads the destination pointer BEFORE the value
+           in all three cycles (eax=addr/ecx=x, then
+           ecx=addr/edx=y, then eax=addr/edx=z, store
+           [addr-reg],value-reg); obj evaluates the RHS
+           volatile read first (eax=x/ecx=addr, mov
+           [ecx],eax at +0x88). The R28 vy temp and plain
+           deref stores all keep RHS-first order. A
+           reference initialized in a separate statement
+           sequences the addr load ahead of the volatile
+           RHS read, flipping the coloring to orig while
+           slot layout (addr below x/y/z) is unchanged. */
         Helper00403100(amx, params[2], &fr[0]);
-        *(int *)fr[0] = *(volatile int *)&fr[1];
-        Helper00403100(amx, params[3], &fr[0]);
-        /* B20R28: split ONLY the vy store through a named
-           temp. R27 field swap fixed the copy region; the
-           remaining diffs (+0x7e/+0x82 displacements 14/18
-           exchanged, +0x88 orig 08 obj 01 = mov [eax],ecx
-           vs mov [ecx],eax) are load-order/register coloring
-           in the second component cycle: orig loads the
-           value first into ECX and addr into EAX, obj
-           evaluates *fr.addr first (ECX) and the value
-           second (EAX). A named temp live across the addr
-           load forces value-first evaluation/coloring for
-           vy only, leaving the matching vx/vz expression
-           stores and all slot layout untouched. */
         {
-            int vy = *(volatile int *)&fr[2];
-            *(int *)fr[0] = vy;
+            int &rx = *(int *)fr[0];
+            rx = *(volatile int *)&fr[1];
+        }
+        Helper00403100(amx, params[3], &fr[0]);
+        {
+            int &ry = *(int *)fr[0];
+            ry = *(volatile int *)&fr[2];
         }
         Helper00403100(amx, params[4], &fr[0]);
-        *(int *)fr[0] = *(volatile int *)&fr[3];
+        {
+            int &rz = *(int *)fr[0];
+            rz = *(volatile int *)&fr[3];
+        }
         return 1;
     }
     return 0;
@@ -501,43 +508,35 @@ int Func00472160(void *amx, int *params)
         *(int *)&fr.vec.x = *(int *)&player->m_1.x;
         *(int *)&fr.vec.y = *(int *)&player->m_1.y;
         *(int *)&fr.vec.z = *(int *)&player->m_1.z;
+        /* B20R31: bind a reference to *fr.addr in its own
+           statement before each component store, mirroring
+           the camera-pos twin. Orig asm loads the
+           destination pointer BEFORE the value in all
+           three cycles (eax=addr/ecx=x, ecx=addr/edx=y,
+           eax=addr/edx=z); obj evaluates the RHS volatile
+           read first (eax=x/ecx=addr, mov [ecx],eax at
+           +0x88), and the R28 vy temp / R29 comma chain
+           keep that RHS-first order. A reference
+           initialized in a separate statement sequences
+           the addr load ahead of the volatile RHS read,
+           flipping coloring to orig; the {addr,vec}
+           slot layout that matched the copy region is
+           unchanged. */
         Helper00403100(amx, params[2], (int *)&fr.addr);
-        /* B20R29: comma-chain the vx store with the
-           second Helper call. R27 field swap matched
-           the copy region; remaining diffs (+0x7e/
-           +0x82 disp 14/18 exchanged, +0x88 mov
-           [eax],ecx vs [ecx],eax, +0x97 lea disp 20
-           vs 28) show orig interleaving next-call
-           pushes between the value and addr loads
-           (value first into ECX, addr into EAX),
-           while obj loads addr first. Separate
-           statements (all prior axes R16-R28,
-           incl. R28 vy temp) never let the second
-           call's argument pushes schedule into the
-           vx store; the comma expression puts store
-           and call in one expression tree with
-           guaranteed left-to-right evaluation. */
-        *fr.addr = *(volatile int *)&fr.vec.x,
-            Helper00403100(amx, params[3],
-                           (int *)&fr.addr);
-        /* B20R28: split ONLY the vy store through a named
-           temp. R27 field swap fixed the copy region; the
-           remaining diffs (+0x7e/+0x82 displacements 14/18
-           exchanged, +0x88 orig 08 obj 01 = mov [eax],ecx
-           vs mov [ecx],eax) are load-order/register coloring
-           in the second component cycle: orig loads the
-           value first into ECX and addr into EAX, obj
-           evaluates *fr.addr first (ECX) and the value
-           second (EAX). A named temp live across the addr
-           load forces value-first evaluation/coloring for
-           vy only, leaving the matching vx/vz expression
-           stores and all slot layout untouched. */
         {
-            int vy = *(volatile int *)&fr.vec.y;
-            *fr.addr = vy;
+            int &rx = *fr.addr;
+            rx = *(volatile int *)&fr.vec.x;
+        }
+        Helper00403100(amx, params[3], (int *)&fr.addr);
+        {
+            int &ry = *fr.addr;
+            ry = *(volatile int *)&fr.vec.y;
         }
         Helper00403100(amx, params[4], (int *)&fr.addr);
-        *fr.addr = *(volatile int *)&fr.vec.z;
+        {
+            int &rz = *fr.addr;
+            rz = *(volatile int *)&fr.vec.z;
+        }
         return 1;
     }
     return 0;

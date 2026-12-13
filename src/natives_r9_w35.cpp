@@ -335,6 +335,20 @@ struct CPoolW35V {
         }
         return 1;
     }
+    /* B20R31: __forceinline setter on the V clone,
+       mirroring the matched PlayerTextDraw twin
+       0x00476fc0 (w39 CSubW39): orig loads c2 into dx
+       then c1 into si (right-to-left ushort arg eval),
+       lea eax,[ecx+eax*4+0x2000] slot in eax, element
+       reloaded per store -- the inlined member-setter
+       shape, this=ecx=pool. */
+    __forceinline void SetPreviewVehCol(unsigned short id,
+                                        unsigned short c1,
+                                        unsigned short c2)
+    {
+        m_2000[id]->m_3b = c1;
+        m_2000[id]->m_3d = c2;
+    }
 };
 
 // 0x004764b0 TextDrawSetPreviewVehCol
@@ -509,29 +523,30 @@ int Func004764B0(void *amx, int *params)
            callee-saved esi; the slot lea then takes the
            remaining scratch edx, as in orig.  Guard, slot
            local and nested pool shape unchanged. */
-        register int *p;
-        if (pool->GetSlotState((unsigned short)(p = params)[1])) {
-            /* B20R28: interleave the colour reads with
-               the stores -- slot lea first, c1 read +
-               store, then c2 read from p, store (obj
-               exact-size, params/index swapped edx/esi
-               at +0xe/+0x13/+0x1d/+0x20 through B20R27;
-               c1/c2 were only ever read together before
-               the slot lea, so p dies before the stores
-               and the slot, sole long-lived pointer,
-               claims callee-saved esi while p takes
-               scratch edx).  Reading c2 after the first
-               store keeps register p live across that
-               store alongside slot; two simultaneously
-               live pointers force the earlier-declared
-               register p into esi and the slot lea into
-               the remaining scratch edx, as in orig.
-               Same values/order of stores. */
-            CElemW35 **slot = &pool->m_2000[(unsigned short)p[1]];
-            unsigned short c1 = (unsigned short)p[2];
-            (*slot)->m_3b = c1;
-            unsigned short c2 = (unsigned short)p[3];
-            (*slot)->m_3d = c2;
+        /* B20R31: orig-asm reconstruction -- guard +
+           __forceinline setter with explicit ushort
+           casts, params read directly (asm: push esi
+           between test ecx,ecx and its je, esi=params,
+           ax=word[esi+4] cmp ax,0x800 jae, movzx edx,ax
+           index, cmp [ecx+edx*4],0; then dx=word[esi+0xc]
+           c2, si=word[esi+8] c1, movzx eax,ax,
+           lea eax,[ecx+eax*4+0x2000], [ecx+0x3b]=si,
+           reload, [eax+0x3d]=dx).  Prior forms: named
+           slot/c1/c2 locals + register p bound in the
+           guard (B20R25-R29) seat params in edx and the
+           index/slot in esi (CI diffs +0xe/+0x13/+0x1d/
+           +0x20); B20R23 setter form used the plain
+           (non-forceinline) W setter, W guard without
+           register e, and implicit colour conversion.
+           The matched w39 twin 0x00476fc0 combines
+           register-e GetSlotState + __forceinline
+           setter + explicit casts and seats params in
+           esi, index in edx; that exact combination
+           was never tried here. */
+        if (pool->GetSlotState((unsigned short)params[1])) {
+            pool->SetPreviewVehCol((unsigned short)params[1],
+                                   (unsigned short)params[2],
+                                   (unsigned short)params[3]);
             return 1;
         }
     }

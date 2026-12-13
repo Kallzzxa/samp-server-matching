@@ -209,28 +209,36 @@ int Func00476F10(void *amx, int *params)
     volatile int b;
     volatile int c;
     volatile int d;
+    /* B20R31: orig-asm reconstruction -- restore the
+       matched Show/E90 guard shape in this file.
+       Orig: g in ecx, params edx, ax=params[1] word,
+       cmp ax,1000 jae, pool=[ecx+8], esi=movzx ax,
+       push edi / edi=m_24de4[esi] / test / pop edi /
+       je, GetPlayer recheck cmp ax,1000 + movzx
+       eax,ax, sub=[player+0x2d4b] test ecx, then
+       a-d frame stores, je sub-null, dx=params[2]
+       word cmp 256, cmp m_pp[movzx dx],0. Current
+       source deviates: pool guard via GetSlotState
+       ((ushort)params[1]) with no id local and no
+       player local (chained GetPlayer()->m_2d4b),
+       which seats params in ecx / g in edx (+1).
+       id local + register-e nested guard + player
+       local is the exact shape that matched Show
+       (0x477050) and E90; sub guard stays flat
+       cmp-mem as orig (no edi at td slot). Volatile
+       a-d top kept for sub esp,0x10 frame. */
     if (g_004FC438) {
-        if (g_004FC438->m_8->GetSlotState(
-                (unsigned short)params[1])) {
-            {
-                CSubW39 *sub =
-                    g_004FC438->m_8->GetPlayer(params[1])->m_2d4b;
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000) {
+            register void *e = g_004FC438->m_8->m_24de4[id];
+            if (e) {
+                CPlayerW39 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                CSubW39 *sub = player->m_2d4b;
                 a = params[3];
                 b = params[4];
                 c = params[5];
                 d = params[6];
-                /* B20R15: sub guard via GetSlotState
-                   accessor (obj 178 vs orig 176, +0x1
-                   orig 0d mov ecx,[g] vs obj 15 mov
-                   edx,[g]). Prior axes: flat guard,
-                   volatile a-d top, int id -- the
-                   direct m_pp guard's duplicated
-                   movzx/cmp keeps params/g rotated
-                   and +2. The forceinline accessor
-                   (matched E90/FC0 siblings in this
-                   file) folds bound+slot into one
-                   register-temp test, freeing ecx
-                   for g and edx for params. */
                 if (sub) {
                     if ((unsigned short)params[2] < 256 &&
                         sub->m_pp[(unsigned short)params[2]]) {

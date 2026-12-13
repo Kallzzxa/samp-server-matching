@@ -3777,7 +3777,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        the register claimant should seat id=esi and
        shrink-wrap ebp/edi past the scan (-1). */
     /* B20R30: register id on the current plain-s/split-buf/signed-idx base (obj 209 vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi with ebp/edi shrink-wrapped past scan). Register id was only tried on older claimant bases (volatile s, str/self/idx claimants, nested body); plain id B20R20 plus split buf B20R27 and signed idx B20R28 changed the claimant set since, so a lone register id now should seat id=esi in the prologue and sink ebp past the early return (-1). */
-    register unsigned short id = 0;
+    unsigned short id; /* B20R31: plain id, for-scan below */
     // B20R14: flat && scan condition (orig push
     // ebx/esi only, id=ESI, ebp/edi pushed after
     // the scan; while+break scan on register s/id/
@@ -3787,8 +3787,11 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // shape is untried and its single rotated test
     // should seat id=esi and shrink-wrap ebp past
     // the early return, dropping the extra byte).
-    while (id < 1024 && m_8400[id]) {
-        id++;
+    /* B20R31: for+break scan (orig loop head movzx eax,si / mov ecx,[ebx+eax*4+0x8400] / test ecx,ecx / jz exit, tail inc esi / cmp si,0x400 / jc head: slot tested first, bound only in tail increment -- the for(id=0;id<1024;id++) if(!slot) break rotation, not while(id<1024 && slot) which tests bound first). */
+    for (id = 0; id < 1024; id++) {
+        if (!m_8400[id]) {
+            break;
+        }
     }
     /* B20R15: nested-positive body instead of early
        return (orig push ebx/esi only at +0x1, ebp/edi
@@ -3815,7 +3818,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        the nested branch's extra bytes. Same body,
        same semantics. */
     if (id == 1024) {
-        return (unsigned short)(id | 0xffff);
+        return 0xffff; /* B20R31: orig or ax,0xffff / pop ebx / ret 0x24, plain -1 return */
     }
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -4269,35 +4272,13 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        for str at the loop exit and drop the extra
        pair (-2).  Same pointers, same loop. */
     /* B20R30: q/r split declaration/assignment (obj 199 vs orig 197, ebp push/pop pair seated instead of orig push edi/mov edi,s at +0x34 after the loop). Declaration order q-before-r B20R27 and every str/dest claimant form were inert; split decl/assign was tried for str/i/dest but never for the two loop pointers themselves, whose claimant birth moving to the assignments should reseat claimant order ahead of zero/i/str, leaving edi for str and dropping the extra pair (-2). Same pointers/loop. */
-    unsigned char *q;
-    int *r;
-    q = (unsigned char *)this + 0x41;
-    r = m_1305;
-    /* B20R17: i decl-initialized before zero (obj 199
-       vs orig 197, +0x34 orig push edi/mov edi,s vs obj
-       mov).  Split i with i=12 after zero=0 initializes
-       zero first, reversing orig's mov esi,12 / xor
-       bl,bl claimant order and seating an extra
-       callee-saved register (ebp pair) ahead of str.
-       Decl-init i=12 ahead of zero restores i=esi /
-       zero=bl order, leaving edi free to be pushed at
-       the str assignment after the loop.  Prior axes
-       were all str/dest claimant forms and volatile s;
-       i initialization form/order was never changed. */
-    /* B20R28: zero decl-init before i, both decl-init (obj 199 vs orig 197, +0x34 orig push edi/mov edi,s vs obj mov, ebp pair seated instead). I-before-zero decl-init B20R17 and split-i-after-zero were tried, never zero-first with both decl-init on current split-register-str base; claimant order zero/i should leave edi for str at loop exit and drop extra pair (-2). */
+    /* B20R31: indexed for loop (orig lea ecx,[edx+0x1305] / lea eax,[edx+0x41] / mov esi,12 / xor bl,bl, pad, body [eax-0x20]=bl / [eax]=bl / [ecx]=1 / add eax,0x40 / add ecx,4 / dec esi / jnz: VC7.1 strength-reduced countdown of an indexed for loop over 0x40-stride byte fields at +0x21/+0x41 and m_1305[i]=1, store order +0x21 then +0x41 then int. Explicit q/r pointer locals are extra named claimants seating an ebp push/pop pair, obj 199 vs orig 197; indexed form lets eax/ecx be the induction pointers and leaves edi for s after the loop). */
     unsigned char zero = 0;
-    int i = 12;
-    // Batch 19 R1: do-while countdown (orig esi=12, pad,
-    // body, dec esi / jnz back with no entry test, edi
-    // pushed only after the loop for str; the for-form
-    // pushed edi ahead of the loop setup, 199 vs 197).
-    do {
-        q[-0x20] = zero;
-        q[0] = zero;
-        *r = 1;
-        q += 0x40;
-        r++;
-    } while (--i != 0);
+    for (int i = 0; i < 12; i++) {
+        ((unsigned char *)this)[0x21 + i * 0x40] = zero;
+        ((unsigned char *)this)[0x41 + i * 0x40] = zero;
+        m_1305[i] = 1;
+    }
     // Round 9: str local declared after the clear loop
     // (orig push edi / mov edi,s right after the loop,
     // strcpy dest-src in ESI via lea esi,[edx+1]/sub

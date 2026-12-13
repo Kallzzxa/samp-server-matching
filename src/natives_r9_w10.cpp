@@ -261,20 +261,36 @@ __forceinline int Seat00471E30(PP00471E30 *pp,
 
 int Func00471E30(void *amx, int *params)
 {
+    /* B20R31: orig asm func_00471e30.s: mov eax,[esp+8];
+       mov ax,[eax+4]; cmp ax,1000; jae fail; mov edx,[g];
+       movzx ecx,ax; mov eax,[edx+8];
+       mov eax,[eax+ecx*4+0x25d84]; test eax,eax; je fail;
+       mov cl,[eax+0x2f95]; cmp cl,2; je seat(+9);
+       cmp cl,3; je seat(+4); fail: or eax,-1; ret;
+       seat: movzx eax,byte [eax+0x3021]; ret.  The B20R28
+       bound-first + helper form broke the prefix (obj 66
+       vs 65, byte +6 obj 0x48 mov cx,[eax+4] vs orig 0x40
+       mov ax,[eax+4]) and every ||/else/ternary/helper
+       shape laid the seat load as fallthrough with the
+       merged -1 last.  Two separate ifs each returning
+       the seat give VC two identical seat-return tails
+       to cross-jump into one out-of-line block placed
+       after the -1 fallthrough, exactly orig cmp cl,2/
+       je seat, cmp cl,3/je seat, or eax,-1/ret, seat.
+       Plain nested-positive body (matched GetPlayerColor
+       prefix: id in ax, pool via edx) restores the
+       prefix; state byte CSEs into cl for both cmps. */
     unsigned short id = (unsigned short)params[1];
-    /* B20R28: bound check before materialising pp.
-       Obj loads the pool (mov ecx,[g] at +0xc,
-       mov ecx,[ecx+8] at +0x12) where orig already
-       has jae +0x27 to the merged -1; every prior
-       dose kept pp as a helper argument evaluated
-       before Is()'s bound test.  Testing id in the
-       native first (matched GetPlayerColor prefix
-       order) puts jae before the pool load; Is()'s
-       re-check is known-true on this path and
-       should fold away.  Same checks/returns. */
-    if (id >= 1000) {
-        return -1;
+    if (id < 1000) {
+        CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            if (player->m_2f95 == 2) {
+                return player->m_3021;
+            }
+            if (player->m_2f95 == 3) {
+                return player->m_3021;
+            }
+        }
     }
-    PP00471E30 *pp = (PP00471E30 *)g_004FC438->m_8;
-    return Seat00471E30(pp, id);
+    return -1;
 }

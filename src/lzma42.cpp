@@ -101,298 +101,45 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
    pair back to orig edi/ebp and dropping the extra
    callee-saved claim behind the +2.  Top-level register
    is unmangled, row unchanged. */
-int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
-                 /* B20R28: register a3 parameter (obj 376 vs
-                    orig 374, +2 extra push/pop, prefix push
-                    ebp vs orig push edi=dictSize).  Hints were
-                    tried on p/dictSize/a4/alloc and every local,
-                    but a3/a5 are the only unhinted parameters;
-                    a3 is first-used in the pool accumulation
-                    and the m_40 store, so raising its allocator
-                    priority at that first use rotates the
-                    callee-saved claims around dictSize/a4 toward
-                    orig edi=dictSize/ebp=a4, dropping the extra
-                    claim behind the +2.  Top-level register is
-                    unmangled, row unchanged. */
-                 register unsigned int a3, register unsigned int a4,
-                 /* B20R30: register a5 parameter (obj 376 vs
-                    orig 374, +2 extra push/pop, prefix push
-                    ebp vs orig push edi=dictSize).  R28 hinted
-                    a3, leaving a5 the only unhinted parameter;
-                    a5 is first-used in pool += a5 and the m_44
-                    store, so raising its priority at that use
-                    rotates callee-saved claims around dictSize/
-                    a4 toward orig edi=dictSize/ebp=a4, dropping
-                    the extra claim.  Top-level register is
-                    unmangled, row unchanged. */
-                 register unsigned int a5, register CAlloc424 *alloc)
+int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
+                 unsigned int a3, unsigned int a4,
+                 unsigned int a5, CAlloc424 *alloc)
 {
-    // Round 2: dictSize parameter used directly (edi from
-    // entry); default shift computed first, then overridden.
-    // Batch 17 R2: local order reversed (original edi=
-    // dictSize, ebp=a4); shared fail block via goto.
-    // Batch 17 R4: local order historySize,size,numProbs,
-    // total with an a4 copy (orig edi=dictSize, ebp=a4 kept
-    // for m_20; R2 reversed order gave ebp=dictSize, edi=a4
-    // and a stack reload of a4, +7 bytes).
-    // Batch 17 R5: dictSize copied to a first-declared
-    // local, a4 used directly (orig edi=dictSize, ebp=a4;
-    // R4 a4v copy gave ebp=dictSize, edi=a4 and a stack
-    // reload of a4 for m_20).
-    // Batch 17 R6: R2 form restored (reversed local order,
-    // dictSize parameter direct; R3-R5 dict local / forward
-    // order inflated 373 -> 381) with historySize computed
-    // early in the block as the twist.
-    // Batch 17 R7: numHashBytes declared at function top
-    // (orig edi=dictSize, ebp=a4 kept for m_20, esi=p,
-    // ebx=alloc; block-scope numHashBytes gave ebp=
-    // dictSize, edi=a4 and a stack reload of a4).
-    // Batch 17 R9: dictSize copied to a plain local
-    // declared first (orig edi=dictSize, ebp=a4 kept for
-    // the m_20 store, esi=p, ebx=alloc; R8 register local
-    // declared last still took ebp with a4 loaded late
-    // into edi, an extra add and a stack reload, +7).
-    // Batch 18 R5: register dict/a4v (orig edi=dictSize
-    // from entry, ebp=a4 kept across the helper call
-    // for the m_20 store, esi=p, ebx=alloc; plain dict
-    // local plus parameter a4 reloads, 381 vs 374).
-    // B19R1: plain dict, register a4v only (orig
-    // push edi=dictSize first, ebp=a4, esi=p,
-    // ebx=alloc; register dict took ebp ahead of
-    // a4v, +7 bytes).
-    // B19R2: register dict, plain a4v (orig push
-    // edi=dictSize first, ebp=a4; plain dict +
-    // register a4v pushed ebp first, +7 bytes).
-    // B19R3: dict alone live at entry, a4v/size/
-    // numHashBytes/historySize/numProbs declared
-    // below the early return (orig push edi first,
-    // early return pops only edi, ebx/ebp/esi
-    // shrink-wrapped after the size calc; a4v and
-    // the register set declared at the top pushed
-    // ebp first, +7 bytes).
-    // B19R5: register a4v declared (unassigned) with
-    // dict at the top, assigned after the size calc
-    // (orig push edi=dictSize only at entry, ebp=a4
-    // shrink-wrapped after the early return, esi=p,
-    // ebx=alloc/history; dict alone took ebp and
-    // a4v fell to edi late, +7 bytes).
-    // B19R6: a4v declared before dict (orig push
-    // edi=dictSize first, ebp=a4 shrink-wrapped
-    // after the early return, esi=p, ebx=alloc/
-    // history; dict-first took ebp, a4v fell to
-    // edi late with a stack reload, +7 bytes).
-    // B19R7: dict declared first, assigned as its
-    // own statement, a4v second unassigned (orig
-    // push edi=dictSize first, ebp=a4 shrink-
-    // wrapped after the early return; a4v-first
-    // declaration pushed ebp first at +0, +7 inert
-    // every round).
-    // B19R8: a4v assigned before dict (orig push
-    // edi=dictSize, ebp=a4 shrink-wrapped after
-    // the early return, esi=p, ebx=alloc/history;
-    // dict-first assignment took ebp, a4v fell to
-    // edi late, +7 inert every round).
-    // B19R9: register pv alias declared first,
-    // member accesses through pv (orig edi=dict,
-    // ebp=a4, esi=p, ebx=alloc/history; every
-    // dict/a4v declaration/assignment permutation
-    // R1-R8 inert at +7 with dict in ebp and a4
-    // reloaded from its slot -- seating p in the
-    // allocator order first is the new lever).
-    // B19R14: upstream LzmaEnc_Alloc parameter-direct
-    // form -- dictSize parameter mutated in place,
-    // afterSize (a4) and p used direct, no pv/a4v/
-    // dict copies, no register hint (orig push edi=
-    // dictSize first, ebp=a4 kept for m_20, esi=p,
-    // ebx=alloc; every copy decl/assign/register
-    // permutation R1-R12 inert at +7 with dict=ebp/
-    // a4=edi swap + a4 slot reload.  Parameter-direct
-    // is the one upstream shape not yet judged:
-    // dictSize first-used at entry should claim edi,
-    // a4 ebp across the helper call).
-    // Batch 18 R6: alloc copy used only for the
-    // register-arg helper (orig ebx=alloc loaded
-    // from its parameter slot for 0x48a7e0, then ebx
-    // reused for historySize and alloc reloaded from
-    // the slot at the free/fail branches; the direct
-    // parameter stayed live in ebx, +7 bytes).
-    // B18R12: no allocv copy, alloc parameter direct.
-    // Batch 18 R9: register numHashBytes (orig loaded
-    // once after the helper and compared at 2/3/4/5
-    // from a register; plain numHashBytes took a
-    // frame slot with reloads, +7 bytes).
-    // Batch 18 R10: size/numProbs declared before
-    // numHashBytes/historySize (orig edi=dictSize,
-    // ebp=a4, esi=p, ebx=alloc then historySize,
-    // edx=numHashBytes; the previous declaration
-    // order spilled a frame slot, +7 bytes).
-    // Batch 18 R11: register size/numProbs (orig
-    // eax=size then eax=numProbs, no frame slots;
-    // plain locals spilled, +7 bytes).
-    /* B20R14: size initialized at declaration, before
-       the dictSize range check (obj 372 vs orig 374,
-       -2, edi/ebp dict/a4 swap behind it; register/
-       const/volatile params and every dict/a4v copy
-       permutation B19-B20R12 inert, cyclic register
-       B20R12 closed to -2.  First-using dictSize in
-       an initializer ahead of the check is the
-       untried placement: it lengthens dictSize's
-       live range from entry, toward orig push
-       edi=dictSize first with ebp=a4; the later
-       size = dictSize >> 1 becomes a dead re-store
-       the compiler drops). */
-    unsigned int size = dictSize >> 1;
+    /* B20R31: plain upstream form, all register hints
+       and the CEncHead424 box dropped.  Asm: push edi
+       first, edi=dictSize from entry, ebp=a4 loaded
+       with the pool sums, esi=p, ebx=alloc/history;
+       only four callee-saved regs, no frame.  Obj was
+       +2 (one extra push/pop, push ebp first): the
+       register hints on p/a3/a4/a5/alloc/total/
+       numHashBytes plus q live across the pool sums
+       claim a fifth seat.  First-use order below is
+       orig: dictSize check, size shifts, m_40 store,
+       pool a3+a4+a5, m_44 store, helper call. */
+    unsigned int size;
     if (dictSize > 0xe0000000) {
         Helper0048AA90_424(p, alloc);
         return 0;
     }
-    // Batch 18 R2: reversed ternary size (orig eax=
-    // dict>>1 default, cmp 0xc0000000/jc, dict>>3, else
-    // cmp 0x80000000/jc, dict>>2; forward ternary
-    // compared 0xc0000000 first with an extra jump).
-    // Batch 18 R3: if/else chain in orig order (orig
-    // eax=dict>>1, cmp 0xc0000000/jc to the 0x80000000
-    // test, dict>>3, else dict>>2; the ternary still
-    // tested 0x80000000 first, +1 byte).
-    // B19R4: plain size, register dict kept (orig
-    // push edi=dictSize first, ebp=a4 shrink-wrapped
-    // after the early return; register size took
-    // ebp and pushed it ahead of edi, +7 bytes).
     size = dictSize >> 1;
     if (dictSize >= 0xc0000000)
         size = dictSize >> 3;
     else if (dictSize >= 0x80000000)
         size = dictSize >> 2;
-    // B20R3: p->dictSize (m_50) stored early, upstream
-    // LzmaEnc_Alloc order (const params + total local
-    // B20R2 inert at +7, obj ebp=dict/edi=a4 + a4 slot
-    // reload vs orig push edi=dict first, ebp=a4;
-    // dictSize first stored late in the block gave it
-    // the shorter live range.  Early store lengthens
-    // dict across the helper call toward the edi seat).
-    // B20R4: dictSize store back to the late orig point
-    // (0x48abdb, with hashSizeSum/cyclicBufferSize stores;
-    // B20R3 early store lengthened dict live range).
-    /* B20R15: register pool (obj 372 vs orig 374, -2,
-       edi/ebp dict/a4 swap behind it; register/const/
-       volatile params, dict/a4v copies, register
-       cyclic/hashBytes/historySize and size-init
-       placement B19-B20R14 all inert or closed only
-       to -2, but pool itself was never hinted.  Pool
-       is the first consumer of a4 and dies at the
-       helper argument; hinting it raises a4's
-       allocator priority at its first use, toward
-       orig ebp=a4 kept across the call with
-       edi=dictSize, instead of the swapped pair
-       plus the a4 slot reload). */
-    /* B20R18: a4-first operand order in both pool sums
-       (obj 372 vs orig 374, -2, edi/ebp dict/a4 swap).
-       Every seating permutation tried was declaration/
-       assignment/register/const/volatile placement;
-       operand order was never touched: pool = a3 + a4
-       first-uses a3, so a4 loads late into edi with a
-       slot reload. Writing a4 + a3 and a4 + a5 makes
-       a4 the first-used operand at the pool sums,
-       toward orig ebp=a4 loaded with the sums and kept
-       across the helper call, edi=dictSize. Addition
-       is commutative; same values/order of stores. */
-    /* B20R21: plain pool on the split-accumulation
-       form (obj 376 vs orig 374, +2 = one extra
-       push/pop, prefix push ebp vs orig push edi:
-       dict/a4 seating swap plus an extra callee-saved
-       claim).  Register pool B20R15 was judged when
-       pool was a single a4-first sum; since then pool
-       became split accumulation (pool=a3, +=a4, +=a5)
-       and register hashSizeSum/total/cyclic hints
-       accumulated around it.  Dropping pool's hint on
-       this frame lets the short-lived pool (dies at
-       the helper argument) stay in a caller-saved
-       register, freeing edi for dictSize and ebp for
-       a4 as orig, instead of claiming a third
-       callee-saved seat. */
-    /* B20R29: encoder head viewed through a cloned
-       typed struct for the m_40/m_44 stores (obj
-       376 vs orig 374, +2 extra push/pop, prefix
-       push ebp vs orig push edi=dictSize).
-       Register/const/volatile hints on p/dictSize/
-       a3/a4/alloc and every local, operand order
-       and split pool accumulation are exhausted,
-       but field access was always raw (char*)p+off
-       cast arithmetic via EU424.  A local struct
-       view {char _p[0x40]; m_40; m_44;} with q
-       live across the pool sums changes the
-       access-path/alias shape at a4's first uses,
-       rotating callee-saved claims toward orig
-       edi=dictSize/ebp=a4 and dropping the extra
-       claim.  Clone is function-local; shared
-       CUnk0048AAD0 untouched, same offsets/values. */
-    struct CEncHead424 {
-        char _p[0x40];
-        unsigned int m_40;
-        unsigned int m_44;
-    };
-    CEncHead424 *q = (CEncHead424 *)p;
-    unsigned int pool = a3;
-    q->m_40 = dictSize + a3 + 1;
-    pool += a4;
-    pool += a5;
-    q->m_44 = a4 + a5;
-    // Batch 17 R9: m_20 store before the helper call
-    // (orig ebp=a4 loaded with the pool sums and kept
-    // across the call for the m_20 store after it; a4
-    // first used after the call was reloaded from its
-    // parameter slot).
-    if (!Helper0048A7E0_424(p, ((pool) >> 1) + size + 0x80000,
+    EU424(p, 0x40) = dictSize + a3 + 1;
+    EU424(p, 0x44) = a4 + a5;
+    if (!Helper0048A7E0_424(p, ((a3 + a4 + a5) >> 1) + size + 0x80000,
                             alloc))
         goto fail;
     {
-        // Batch 18 R4: m_20 store after the helper, in
-        // orig order numHashBytes/historySize/m_20/m_54
-        // (ebp=a4 kept across the call either way; the
-        // pre-call store forced an extra reload, +3).
-        register unsigned int numHashBytes = EU424(p, 0x48);
-        // Batch 17 R3: historySize computed early (orig lea
-        // ebx,[dictSize+1] before the m_20/m_54 stores).
-        /* B20R27: plain historySize (obj 376 vs orig 374,
-           +2 extra push/pop, prefix push ebp vs orig push
-           edi=dictSize). Register historySize dates from
-           Batch 17; since then plain pool/hashBytes/cyclic/
-           hashSizeSum drops (B20R21/22/25/26) and register
-           p/a4/alloc changed the callee-saved claims, but
-           historySize's own hint was never dropped. It is
-           born after the helper call and dies at the m_18
-           store/cyclic select with no call between, so
-           dropping its hint lets it take orig's ebx seat
-           naturally instead of claiming the extra seat
-           behind the +2, freeing edi/ebp for dictSize/a4. */
+        unsigned int numHashBytes = EU424(p, 0x48);
         unsigned int historySize = dictSize + 1;
+        unsigned int hashSizeSum;
+        unsigned int hashBytes;
+        unsigned int cyclic;
+        unsigned int total;
         EU424(p, 0x20) = a4;
         EU424(p, 0x54) = 0;
-        // B20R6: upstream hashSizeSum branch var
-        // (orig eax=numProbs/inc/hashSizeSum, edi=
-        // dict, ebp=a4; separate numProbs local took
-        // ecx with dict/a4 swapped, -1 byte).
-        /* B20R17: register hashSizeSum (obj 372 vs orig
-           374, -2; register pool/cyclic/total/hashBytes/
-           historySize/numHashBytes and every dict/a4
-           seating permutation B19-B20R16 inert or -2, but
-           hashSizeSum -- the long-lived plain local mutated
-           by ++ and += hashBytes and consumed by the total
-           lea -- was never hinted).  Hinting it raises its
-           allocator priority as a4 dies at the m_20 store,
-           competing for ebp and freeing dictSize toward
-           orig edi seat, toward the missing push/pop +2. */
-        /* B20R26: plain hashSizeSum (obj 376 vs orig 374,
-           +2 extra push/pop, prefix push ebp vs orig push
-           edi=dictSize). Register hashSizeSum dates from
-           B20R17 on the -2 frame; since then plain pool/
-           hashBytes/cyclic drops and register p/a4/alloc
-           changed callee-saved claims. hashSizeSum has no
-           call between birth and total lea, orig eax
-           caller-saved; dropping its hint lets it stay
-           caller-saved instead of claiming extra seat
-           behind +2, freeing edi/ebp for dictSize/a4. */
-        unsigned int hashSizeSum;
         if (numHashBytes == 2) {
             hashSizeSum = 0xffff;
         } else {
@@ -412,95 +159,21 @@ int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
         }
         EU424(p, 0x2c) = hashSizeSum;
         hashSizeSum++;
-        // Round 2: sequential independent adds (original
-        // add [p+0x54] forms, no folded constants).
         if (numHashBytes > 2)
-            EU424(p, 0x54) = 0x400; // Batch 17: mov imm, not add
+            EU424(p, 0x54) = 0x400;
         if (numHashBytes > 3)
             EU424(p, 0x54) += 0x10000;
         if (numHashBytes > 4)
             EU424(p, 0x54) += 0x100000;
-        // Batch 18 R7: total reuses dict (orig edi=
-        // dictSize, then edi=total at the m_460
-        // compare/store; a separate total local
-        // spilled a frame slot, +7 bytes).
-        // B20R3: m_50 store moved early (see above).
-        // B20R2: total local, dictSize const (see above).
-        // B20R4: upstream hashSizeSum/newSize separate
-        // locals (orig eax=hashSizeSum kept, lea edi,
-        // [ecx+eax]=newSize; mutated total folded in place).
-        /* B20R11F: named tail temps (orig ebp=m_54
-           loaded then add eax,ebp; ecx=historySize
-           copy, lea ecx,[ebx+ebx] if flag, lea
-           edi,[ecx+eax] total; folded add eax,
-           [esi+0x54] and total mutated in place
-           shrink obj to 368 vs orig 374). */
-        /* B20R22: plain hashBytes (obj 376 vs orig 374, +2 =
-           one extra push/pop, prefix push ebp vs orig push
-           edi).  Register hashBytes dates from B20R11F named
-           tail temps on the old -6 frame; since then pool
-           became split accumulation, a4-first sums and plain
-           pool B20R21 changed the callee-saved claims around
-           it.  hashBytes is born and dies in two adjacent
-           statements (load m_54, add into hashSizeSum), so
-           dropping its hint lets it stay caller-saved like
-           orig ebp=m_54 transient, freeing edi for dictSize
-           and ebp for a4 instead of claiming the extra seat
-           behind the +2). */
-        unsigned int hashBytes = EU424(p, 0x54);
+        hashBytes = EU424(p, 0x54);
         hashSizeSum += hashBytes;
         EU424(p, 0x50) = dictSize;
         EU424(p, 0x58) = hashSizeSum;
         EU424(p, 0x18) = historySize;
-        // B20R5: upstream newSize local (orig ecx=
-        // historySize copy, lea ecx,[ebx+ebx] when the
-        // flag byte set, lea edi,[ecx+eax] newSize;
-        // historySize mutated in place + total=
-        // hashSizeSum+historySize folded the copy).
-        /* B20R12: register cyclic (obj 372 vs orig 374, -2;
-           plain cyclic from B20R5 named-newSize dose can fold
-           the historySize copy into the total lea, orig
-           materializes ecx=historySize copy then lea
-           ecx,[ebx+ebx] / lea edi,[ecx+eax].  Register hint
-           on cyclic itself untried -- hashBytes/historySize
-           register doses were different locals). */
-        /* B20R20: cyclic as a ternary (obj 372 vs orig
-           374, -2, edi/ebp dict/a4 swap behind it; every
-           seating/register/operand-order permutation
-           B19-B20R18 inert or -2, but the cyclic doubling
-           has only ever been copy-then-if-add.  Orig
-           materialises ecx=historySize copy then lea
-           ecx,[ebx+ebx] when the flag byte is set -- the
-           ternary's doubled arm is that lea form, and
-           birthing cyclic from a select instead of a
-           copy+add changes its allocator birth against
-           dictSize/a4 upstream). */
-        /* B20R25: plain cyclic on the ternary form (obj
-           376 vs orig 374, +2 = one extra push/pop, prefix
-           push ebp vs orig push edi=dictSize).  Register
-           cyclic dates from B20R12 on the copy-then-if-add
-           form; since then cyclic became a ternary select
-           (B20R20) and plain pool/hashBytes drops changed
-           the callee-saved claims around it.  Cyclic is
-           born at the select and dies at the total lea,
-           orig ecx transient; dropping its hint on this
-           frame lets it stay caller-saved instead of
-           claiming the extra seat behind the +2, freeing
-           edi for dictSize and ebp for a4 as orig. */
-        unsigned int cyclic = EB424(p, 0x1d)
-            ? historySize + historySize
-            : historySize;
-        /* B20R16: register total (obj 372 vs orig 374;
-           register pool/cyclic/hashBytes/historySize,
-           size-init and dict/a4 permutations all inert
-           or -2, but total itself was never hinted --
-           it stayed plain since B20R5 newSize split).
-           Orig lea edi,[ecx+eax] materialises total in
-           edi for m_460 compare/store; hinting total
-           raises its allocator priority at that lea,
-           toward edi seat and the missing 2 bytes,
-           without touching dict/a4 seating upstream. */
-        register unsigned int total = cyclic + hashSizeSum;
+        cyclic = historySize;
+        if (EB424(p, 0x1d))
+            cyclic = historySize + historySize;
+        total = cyclic + hashSizeSum;
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
             Helper0048AA70_424(alloc, p);
@@ -509,11 +182,6 @@ int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
             EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
             if (!buf)
                 goto fail;
-            // B20R10: m_28 store inside the alloc branch
-            // from buf (orig jz exit skips it when the
-            // buffer is reused, lea edx,[eax+ecx*4] from
-            // buf in eax; unconditional store outside
-            // reloads m_24, obj -3).
             EU424(p, 0x28) =
                 (unsigned int)(unsigned long)buf + EU424(p, 0x58) * 4;
         }
@@ -873,383 +541,67 @@ __declspec(noinline) unsigned int *Func0048AEB0(
 // top of register delta inflated frame sub 0x10
 // and ptr0 took ebp, +3 bytes).
 __declspec(noinline) void Func0048B030(
-    // B19R9: plain lenLimit again, register delta
-    // below (orig frame sub 0xc, eax=delta, ebp=
-    // matchPos, dec cutValue slot; R8 volatile
-    // lenLimit + plain delta + register lens kept
-    // frame sub 0x10, +3; scalar volatile is
-    // unmangled so the units row is unchanged).
-    // B19R10: volatile lenLimit again on the
-    // register-delta/register-lens frame (orig
-    // frame sub 0xc, lenLimit reloaded in the
-    // unrolled len loop; R9 plain lenLimit is
-    // -3 at 298 -- the R5 volatile dose added
-    // exactly +3 in the older frame).
-    unsigned int lenLimit, /* B20R4 plain upstream */
-    // B19R12: plain matchPos (R11 TU split inert,
-    // +3 frame sub 0x10 vs orig 0xc; orig ebp=
-    // matchPos register-only and ptr0 reuses the
-    // matchPos parameter slot -- volatile matchPos
-    // since B18 keeps that slot home alive, ptr0
-    // takes a fifth frame slot; twin dose 48aeb0).
-    /* B20R21: register matchPos parameter (obj 304
-       vs orig 301, frame sub 0x10 vs orig 0xc at
-       +0x2: one local too many claims a fourth frame
-       slot, ptr0 not reusing the matchPos parameter
-       slot as orig).  Volatile/plain matchPos and
-       register hints on every local (delta/ptr0/ptr1/
-       len0/len1/pair/pb/len) are exhausted, but a
-       register hint on the matchPos parameter itself
-       was never tried: orig ebp=matchPos register-
-       only, which is exactly what frees its parameter
-       slot for ptr0.  Top-level register is
-       unmangled, row unchanged. */
-    register unsigned int matchPos,
-    // B18R13: plain pos (orig edx=[pos] reload at the
-    // loop tail under register pressure; volatile
-    // pos over-pinned it, +5 bytes).
+    unsigned int lenLimit, unsigned int matchPos,
     unsigned int pos, const unsigned char *cur,
     unsigned int *son, unsigned int cyclicBufferPos,
-    unsigned int cyclicBufferSize,
-    // B20R2: volatile cutValue on the while form
-    // (plain cutValue + while B19R14 overshot
-    // 304 -> 296 vs orig 301; volatile cutValue
-    // was only judged with the if+do-while
-    // emulation at 304.  Orig dec cutValue in
-    // its parameter slot at the loop head and
-    // reloads it for the tail test -- volatile
-    // on the while form should land between,
-    // +5 toward 301; scalar volatile unmangled).
-    unsigned int cutValue)
+    unsigned int cyclicBufferSize, unsigned int cutValue)
 {
-    // Batch 18 R5: ptr1 declared before ptr0 (orig
-    // ptr1 in the frame slot below len0/len1, ptr0
-    // stored over the matchPos parameter slot; ptr0-
-    // first declaration swapped the slots, 304 vs 301).
-    // Batch 18 R6: len0/len1 declared between ptr1
-    // and ptr0 (orig ptr1 slot below len0/len1, ptr0
-    // stored over the matchPos parameter slot; ptr0
-    // declared before the lens swapped the frame
-    // slots, +3 bytes).
-    // B19R6: plain delta declared first, then
-    // ptr1/len0/len1/ptr0 (orig frame sub 0xc,
-    // ptr1 esp+0xc, len0 esp+0x14, len1 esp+0x18,
-    // ptr0 over the matchPos slot, eax=delta,
-    // ebp=matchPos; register delta took ebp and
-    // inflated the frame to sub 0x10, -3 bytes).
-    // B19R9: register delta (see lenLimit above).
-    // B20R10F: ptr1/len0/len1 declared before ptr0
-    // (cyclicPos inline B20R10 inert, frame still
-    // sub 0x10 vs orig 0xc, obj +3: ptr0 claims its
-    // own frame slot instead of reusing the matchPos
-    // parameter slot as orig, ptr1/len0/len1 in the
-    // three frame slots.  This decl order was last
-    // judged in the volatile-param frame B18; on the
-    // plain frame + cyclicPos inline it is the new
-    // combination.  ptr1 assigned after ptr0 below).
-    /* B20R17: register ptr1 (obj 304 vs orig 301,
-       frame sub 0x10 vs orig 0xc at +0x2: one local
-       too many claims a fourth frame slot.  Register
-       delta/pair/pb/len/ptr0 and decl-order permutations
-       are already present/tried; ptr1 is the remaining
-       plain loop-carried local never hinted -- raising
-       its enregistration priority should let the
-       allocator fit ptr1/len0/len1+ptr0-reuse into
-       orig's three frame slots). */
-    register unsigned int *ptr1;
-    /* B20R18: register len0 alone (obj 304 vs orig 301,
-       frame sub 0x10 vs orig 0xc: one local too many claims
-       a fourth frame slot).  Register ptr1/ptr0/delta/
-       pair/pb/len are already present and register
-       len0+len1 together was judged only on the old
-       B19R8 frame; on the current while+/Ob2 skeleton
-       len0 is a remaining plain loop-carried local never
-       hinted singly.  Enregistering len0 frees exactly
-       one frame slot (len1/ptr1 keep theirs, ptr0 reuses
-       the matchPos parameter slot as orig), dropping the
-       frame to sub 0xc and the size by the missing 3. */
-    register unsigned int len0 = 0;
-    /* B20R24: plain len1 alone (obj 304 vs orig 301,
-       frame sub 0x10 vs orig 0xc at +0x2: one local too
-       many claims a fourth frame slot).  Register len0
-       alone was B20R18 and register len0+len1 together
-       dates from B19R8; since then register matchPos/
-       ptr0/ptr1/pair/pb/len hints accumulated and plain
-       delta B20R23 changed the claims around them.
-       Dropping only len1's hint lets it keep orig's
-       frame slot without competing for a callee-saved
-       seat, freeing the fourth slot so ptr0 can reuse
-       the matchPos parameter slot as orig. */
+    /* B20R31: loop shape read off the asm.  Orig frame
+       sub 0xc holds only ptr1/len0/len1, ptr0 reuses
+       the matchPos parameter slot, ebp=matchPos,
+       delta in eax.  Flow: test cutValue at entry and
+       at the tail, dec cutValue slot at the loop head,
+       then cmp delta,cyclicBufferSize/jnc exit, delta
+       recomputed at the tail.  That is while(cutValue)
+       { cutValue--; delta = pos-matchPos; if (delta >=
+       size) break; ... } with delta born/dying inside
+       one iteration -- not while(cutValue-- && delta
+       folded in) plus a dead inner check and tail
+       recompute.  Register hints on ptr1/len0/ptr0/
+       matchPos and the Pair424 struct views dropped:
+       orig ptr1/len0/len1 are frame slots and pair is
+       flat pair[0]/pair[1]/pair+1 (lea edi,[pair+4]). */
+    unsigned int *ptr1;
+    unsigned int len0 = 0;
     unsigned int len1 = 0;
-    /* B20R16: register ptr0 (obj 304 vs orig 301,
-       frame sub 0x10 vs orig 0xc at +0x2: orig frame
-       holds only ptr1/len0/len1 and ptr0 reuses the
-       matchPos parameter slot, while obj gives ptr0
-       a fourth frame slot.  Register delta B20R12
-       and register pair/pb/len B20R14/B20R15 are
-       already present; ptr0 is the remaining plain
-       loop-carried local never hinted -- a register
-       hint raises its enregistration priority so it
-       need not claim the extra slot). */
-    register unsigned int *ptr0 = son + (cyclicBufferPos << 1);
+    unsigned int *ptr0 = son + (cyclicBufferPos << 1);
     ptr1 = ptr0 + 1;
-    // B20R3: upstream SkipMatchesSpec skeleton below --
-    // register delta inside for(;;), combined
-    // cutValue--/delta test, zeroing exit in loop
-    // (volatile cutValue on while form B20R2 obj 296
-    // vs orig 301, -5; twin of 48aeb0 B20R3 package).
-    // B19R8: register len0/len1 (orig frame sub
-    // 0xc ptr1/len slots only, xor esi/ebx lens,
-    // eax=delta, ebp=matchPos; plain lens plus
-    // plain delta inflated frame to sub 0x10, +3).
-    // (len0/len1 declared above, B20R10F.)
-    // Batch 17 R9: R8 matchPos local reverted (316 vs
-    // orig 301, R7 was 291); do-while(cutValue) with
-    // the decrement at the loop head and one shared
-    // zeroing exit, matchPos parameter mutated directly
-    // (orig frame sub 0xc, dec cutValue parameter slot
-    // at the loop head, ebp=matchPos, ptr0/ptr1/len0/
-    // len1 in slots, end test on cutValue).
-    // B19R4: register delta (orig frame sub 0xc
-    // for ptr1/len0/len1, ptr0 over the matchPos
-    // slot, delta in a register; plain delta took
-    // a fourth frame slot, sub 0x10, +3 bytes).
-    // Batch 18 R8: reference aliases for the read-only
-    // parameters the loop reloads, as in 0x48aeb0
-    // (orig ecx=cyclicBufferPos reloaded at the loop
-    // tail, cur reloaded for the len steps and the
-    // pb/cur compare; plain parameters stayed in
-    // registers, -3 bytes).
-    // B18R14: cyclicBufferPos parameter used directly,
-    // no cyclicRef alias (orig ecx=cyclicBufferPos
-    // reloaded at the loop tail under register
-    // pressure; the alias kept a second copy live,
-    // +5 bytes).
-    // B19R1: cur parameter direct, no cur alias
-    // (orig frame sub 0xc, cur reloaded from its
-    // parameter slot; the alias took a frame slot,
-    // sub 0x10, +1 byte).
-    // Batch 18 R10: cyclicBufferSize reference alias
-    // (orig mov edi,[cyclicBufferSize] at the loop
-    // head for the delta test and sbb/and mask;
-    // plain size stayed in a register, -3 bytes).
-    // Batch 18 R11: volatile sizeRef, delta test
-    // through it as in 0x48aeb0 (orig mov edi,
-    // [cyclicBufferSize] at each loop head; plain
-    // reference plus direct test was -4 bytes).
-    // B19R2: cyclicBufferSize parameter direct, no
-    // sizeRef alias (orig frame sub 0xc, size
-    // reloaded from its parameter slot at the loop
-    // head; the volatile alias took a frame slot,
-    // sub 0x10, +1 byte).
-    // B19R14: upstream SkipMatchesSpec loop form --
-    // plain cutValue + while (cutValue-- != 0), twin
-    // of 48aeb0 (orig frame sub 0xc, dec cutValue
-    // slot at loop head, ptr0 over matchPos slot;
-    // if+do-while over volatile cutValue obj 304 vs
-    // orig 301, frame sub 0x10.  Plain cutValue
-    // drops the volatile home keeping ptr0's slot
-    // reuse, -3; mangling unchanged).
-    // B20R11: while skeleton, twin of 48aeb0 --
-    // delta outside, tail recompute, zeroing after
-    // loop (for(;;) combined-exit obj 304 vs orig
-    // 301, frame sub 0x10 vs orig 0xc at +0x2; orig
-    // entry cutValue test, dec slot at loop head,
-    // delta precomputed/tail-recomputed, cyclicPos
-    // reloaded at tail. While form last judged
-    // B19R14 in /Ob1 old decl frame at 296; now
-    // /Ob2 + ptr1-first decls + cyclicPos inline).
-    /* B20R12: register delta on the B20R11 while skeleton
-       (obj 304 vs orig 301, frame sub 0x10 vs orig 0xc at
-       +0x2: plain delta claims the fourth frame slot while
-       orig keeps delta in eax and only ptr1/len0/len1 in
-       frame slots, ptr0 over the matchPos parameter slot.
-       Register delta was judged only on the old
-       if+do-while/volatile-param frames B19, never on
-       while+/Ob2+ptr1-first decls). */
-    /* B20R23: plain delta on the folded-condition
-       frame (obj 304 vs orig 301, frame sub 0x10 vs
-       orig 0xc at +0x2: one local too many claims a
-       fourth frame slot).  Register delta dates from
-       B20R12 on the while skeleton with an in-loop
-       delta break; since then the bound folded into
-       the while condition (B20R22) and register
-       matchPos/ptr0/ptr1/len0/len1/pair/pb/len hints
-       accumulated around it.  Orig keeps delta in
-       eax naturally; dropping its hint on this frame
-       lets it stay caller-saved without claiming the
-       extra slot, toward orig three frame slots with
-       ptr0 reusing the matchPos parameter slot. */
-    unsigned int delta = pos - matchPos;
-    /* B20R22: delta bound folded into the while condition
-       (obj 304 vs orig 301, frame sub 0x10 vs orig 0xc at
-       +0x2).  Register hints on every local/parameter and
-       decl-order permutations are exhausted, but the exit
-       shape was always while(cutValue--) plus an in-loop
-       if(delta>=cyclicBufferSize) break.  Folding the bound
-       into the head test (cutValue-- still evaluated first,
-       so the decrement and zeroing exit are unchanged; the
-       in-loop check becomes dead) shortens delta/
-       cyclicBufferSize live ranges at the loop head, toward
-       orig three frame slots with ptr0 reusing the matchPos
-       parameter slot). */
-    /* B20R28: delta recomputed inside the while
-       condition (obj 304 vs orig 301, frame sub 0x10 vs
-       orig 0xc at +0x2: one local too many claims a
-       fourth frame slot).  Register/plain hints on every
-       local and parameter, decl order and the folded
-       bound B20R22 are exhausted, but delta has always
-       been born before the loop and recomputed at the
-       tail.  Assigning delta in the head test (after
-       cutValue--, so decrement/exit unchanged; matchPos
-       is unchanged since the tail recompute, same value)
-       makes the tail store dead and shortens delta's
-       live range across the iteration boundary, toward
-       orig three frame slots with ptr0 reusing the
-       matchPos parameter slot. */
-    while (cutValue-- != 0 &&
-           (delta = pos - matchPos) < cyclicBufferSize) {
-        /* B20R14: register pair/pb (obj 304 vs orig
-           301, frame sub 0x10 vs orig 0xc at +0x2:
-           one local too many claims a frame slot
-           while orig keeps only ptr1/len0/len1 in
-           slots and ptr0 over the matchPos slot.
-           Register delta B20R12 and register len
-           are already present; pair/pb are the
-           remaining plain loop locals and were
-           never hinted -- seating pb/pair in
-           registers should free the fourth slot
-           and drop the frame to sub 0xc). */
+    while (cutValue != 0) {
+        unsigned int delta;
+        unsigned int *pair;
+        const unsigned char *pb;
+        unsigned int len;
+        cutValue--;
+        delta = pos - matchPos;
         if (delta >= cyclicBufferSize)
             break;
-        /* B20R15: pair/pb/len declared initialized,
-           after the delta break test (obj 304 vs
-           orig 301, frame sub 0x10 vs orig 0xc at
-           +0x2: one local too many claims a frame
-           slot.  Register delta B20R12 and register
-           pair/pb B20R14 on uninitialized decls
-           above the break test left the frame at
-           sub 0x10; birthing all three locals
-           initialized, below the break, is the
-           untried placement -- their live ranges
-           start after the exit test, so the
-           allocator need not reserve the fourth
-           slot and ptr0 can reuse the matchPos
-           parameter slot as orig). */
-        /* B20R26: plain pair alone (obj 304 vs orig 301,
-           frame sub 0x10 vs orig 0xc at +0x2). Register
-           pair/pb together dates from B20R14; pb alone
-           dropped B20R25, delta/len1 plain and bound
-           folded into while since. Pair is born/dies in
-           one iteration, so dropping only its hint lets
-           it stay caller-saved without competing for a
-           callee-saved seat, freeing fourth slot so ptr0
-           reuses matchPos parameter slot as orig. */
-        unsigned int *pair = son + ((cyclicBufferPos - delta +
+        pair = son + ((cyclicBufferPos - delta +
                        (cyclicBufferPos < delta ? cyclicBufferSize
                                                 : 0))
                       << 1);
-        /* B20R25: plain pb alone (obj 304 vs orig 301,
-           frame sub 0x10 vs orig 0xc at +0x2: one local
-           too many claims a fourth frame slot).  Register
-           pair/pb together dates from B20R14 on the old
-           skeleton; since then the delta bound folded
-           into the while condition, register matchPos and
-           plain delta/len1 changed the claims around them.
-           pb is born and dies inside one iteration as the
-           compare pointer, so dropping only its hint lets
-           it stay caller-saved without competing for a
-           callee-saved seat, freeing the fourth slot so
-           ptr0 can reuse the matchPos parameter slot as
-           orig.  Pair/len keep their hints. */
-        const unsigned char *pb = cur - delta;
-        /* B20R27: plain len (obj 304 vs orig 301, frame
-           sub 0x10 vs orig 0xc at +0x2: one local too many
-           claims a fourth frame slot). Plain delta/len1/
-           pb/pair drops B20R23-R26 changed the claims
-           around it; len is the last register-hinted
-           in-loop transient, born from the len0/len1
-           select and dead at the branch stores within
-           one iteration. Dropping only its hint lets it
-           stay caller-saved without competing for a
-           callee-saved seat, freeing the fourth slot so
-           ptr0 reuses the matchPos parameter slot. */
-        unsigned int len = len0 < len1 ? len0 : len1;
-        /* B20R30: Pair424 view hoisted above the len-match
-           block and used for the limit-exit stores too
-           (obj 302 vs orig 301, frame sub 0x10 vs 0xc).
-           R29 struct view on the branch join alone gained
-           -2 (304->302); the limit exit still used raw
-           *pair/pair[1] indexing, keeping pair's array
-           access path live alongside pp.  One struct
-           access path for all pair reads/writes changes
-           ptr0/ptr1 allocator shape toward orig three
-           frame slots, ptr0 over matchPos slot.  Same
-           addresses/values; branch pp decl below kept
-           (shadowing in its own scope is avoided by
-           renaming this one pp0). */
-        struct Pair424x { unsigned int lo; unsigned int hi; };
-        Pair424x *pp0 = (Pair424x *)pair;
+        pb = cur - delta;
+        len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
-            // B20R5: upstream SkipMatchesSpec len loop
-            // break form (orig unrolls one iteration,
-            // then pointer loop, exit cmp len,lenLimit
-            // rechecked after the loop; the && form
-            // was the emulation on the B20R3 skeleton).
             while (++len != lenLimit)
                 if (cur[len] != pb[len])
                     break;
             if (len == lenLimit) {
-                /* B20R20: *pair deref form for pair[0]
-                   (obj 304 vs orig 301, frame sub 0x10
-                   vs orig 0xc: one local too many claims
-                   a fourth frame slot.  Register hints on
-                   every local and decl-order permutations
-                   are exhausted; the pair access form was
-                   never varied -- pair[0] index addressing
-                   may keep pair's base+index form live
-                   differently than plain *pair deref,
-                   shifting which local the allocator
-                   spills to the fourth slot). */
-                *ptr0 = pp0->lo;
-                *ptr1 = pp0->hi;
+                *ptr0 = pair[0];
+                *ptr1 = pair[1];
                 return;
             }
         }
-        // B20R11fix: ptr0/ptr1 swapped in branches,
-        // twin of 48aeb0 (orig pb<cur stores via the
-        // matchPos-slot home [esp+0x24]=son+2*cyclic
-        // and sets it pair+1/len1, else via frame
-        // home [esp+0x10] set to pair/len0; frame
-        // sub 0xc vs obj 0x10 at CI +0x2, obj +3).
-        /* B20R29: son pair viewed as a two-field struct
-           (obj 302 vs orig 301, frame sub 0x10 vs 0xc
-           at +0x2).  Register/plain hints on every
-           local/parameter, decl order, folded bound
-           and *pair deref are exhausted, but the pair
-           access path was always unsigned-int array
-           indexing (pair[0]/pair[1], pair+1).  Viewing
-           the son entry as struct {lo,hi} and taking
-           &pp->hi/&pp->lo changes the access-path
-           shape the allocator sees for ptr0/ptr1/
-           matchPos at the branch join, toward orig
-           three frame slots with ptr0 reusing the
-           matchPos parameter slot.  Same addresses
-           and values. */
-        struct Pair424 { unsigned int lo; unsigned int hi; };
-        Pair424 *pp = (Pair424 *)pair;
         if (pb[len] < cur[len]) {
             *ptr0 = matchPos;
-            ptr0 = &pp->hi;
-            matchPos = pp->hi;
+            ptr0 = pair + 1;
+            matchPos = pair[1];
             len1 = len;
         } else {
             *ptr1 = matchPos;
-            ptr1 = &pp->lo;
-            matchPos = pp->lo;
+            ptr1 = pair;
+            matchPos = pair[0];
             len0 = len;
         }
-        delta = pos - matchPos;
     }
     *ptr0 = 0;
     *ptr1 = 0;
@@ -1696,352 +1048,70 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
 // ---- 0x0048b3a0 Bt4_GetMatches-like (GetMatchesSpec1) ----
 unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
 {
-    // B19R10: volatile lenLimit local (orig
-    // lenLimit stored to its own frame slot
-    // [esp+8] and reloaded for the Spec call;
-    // plain lenLimit overwrote the p parameter
-    // slot at +0xe, twin prefix of 0x48b3a0).
-    // B19R12: cur declared before plain lenLimit
-    // (R11 TU split inert; orig cmp eax,4 then
-    // mov [esp+8],eax own frame slot, cur later
-    // overwrites p slot -- volatile lenLimit R10
-    // homed in p slot with cmp mem, plain-first
-    // also p slot as in 48b210 where orig does
-    // reuse p slot; cur-first declaration should
-    // claim p slot for cur, lenLimit frame slot).
-    /* B20R26: register cur (obj 445 vs orig 446, -1;
-       register hash2/hash3/pos/count/len/pp/negDelta/
-       result and delta spills are present, but cur --
-       live from m_0 load through hash, len loop and
-       Spec call, orig ecx=cur -- was never hinted.
-       Raising its priority against hash2/hash3/pos at
-       the head is the one-byte-class scheduling change
-       left, declaration order untouched). */
-    register unsigned char *cur;
-    /* B20R30: register lenLimit (obj 445 vs orig 446, -1).
-       Register hints tried on cur/hashValue/hash2/hash3/pos/
-       count/len/pp/negDelta/result; lenLimit itself only ever
-       plain or volatile (B19R10).  It lives from entry to the
-       Spec call across both hash branches; hinting it is the
-       remaining one-byte-class allocator rotation, twin
-       B560 seats lenLimit in its own frame slot [esp+8]. */
-    register unsigned int lenLimit = p->m_10;
-    /* B20R27: register hashValue (obj 445 vs orig 446, -1;
-       register cur/hash2/hash3/pos/count/len/pp/negDelta/
-       result and delta2/delta3/matchPos spills are present,
-       hashValue volatile spill was tried/removed, but
-       hashValue itself was never hinted). It is live from
-       the crc xor chain through the mask to the
-       hash[0x10400+hashValue] load/store; raising its
-       priority against hash2/hash3/pos is the one-byte-
-       class scheduling change left, decl order untouched. */
-    register unsigned int hashValue;
-    /* B20R25: register hash2Value (obj 445 vs orig 446,
-       -1; register hash3/pos/count/len/pp/negDelta/result
-       and delta2/delta3/matchPos spills are present, and
-       hash2/hashValue volatile spills were tried and
-       removed, but hash2Value itself was never hinted).
-       Orig seats hash2 in ebp from its 0x3ff mask through
-       the delta loads to the hash store; raising its
-       allocator priority against hash3/pos at the mask is
-       the one-byte-class scheduling change left, with
-       declaration order untouched (ICE-prone head). */
-    register unsigned int hash2Value;
-    /* B20R24: register hash3Value (obj 445 vs orig 446,
-       -1; register pos/count/len/pp/negDelta/result and
-       the delta2/delta3/matchPos spills B20R10F-R23 are
-       present, hash2/hashValue spills were tried and
-       removed, but hash3Value itself was never hinted).
-       Orig seats hash3 in ebx from its mask through the
-       delta3 load to the hash store; raising its
-       allocator priority against hash2/pos at the mask
-       is the one-byte-class scheduling change left,
-       with declaration order untouched (ICE-prone head). */
-    register unsigned int hash3Value;
-    // Batch 18 R2: volatile matchPos (orig matchPos
-    // through its slot, reloaded for both calls;
-    // plain kept it in a register, as in 0x48b560).
-    // Batch 18 R3: plain matchPos, volatile spill
-    // store after the hash load below (orig matchPos
-    // stored once to its slot before the hash stores,
-    // reloaded once per call; volatile matchPos
-    // reloaded on every use, +7 bytes).
+    /* B20R31: plain reconstruction, register hints,
+       delta2 spill, Hash424 struct view and ternary
+       clamp dropped.  Asm: frame sub 0x10, slots are
+       delta3/lenLimit/matchPos/hash2 only, cur reuses
+       the p parameter slot, delta2 stays in edx (no
+       slot store -- the volatile delta2 spill was
+       invented), hash3 in ebx, pos/count in edi, len
+       in eax, hashValue in ecx, flat hash stores at
+       displacements 0/0x1000/0x41000, neg-delta slot
+       reuses the hash2 slot, clamp is cmp eax,3/jnc
+       if-assign.  Decl order kept (ICE-prone head). */
+    unsigned char *cur;
+    unsigned int lenLimit = p->m_10;
+    unsigned int hashValue;
+    unsigned int hash2Value;
+    unsigned int hash3Value;
     unsigned int matchPos;
     unsigned int delta2;
-    /* B20R23: register pos (obj 445 vs orig 446, -1;
-       register count/len/pp/negDelta/result and the
-       delta2/delta3/matchPos spills B20R10F-R22 are
-       present, but pos itself was never hinted).
-       Orig seats pos in edi mid-hash and keeps it
-       across the delta loads to the three hash
-       stores; raising pos's allocator priority
-       against hash2/hash3 at its m_4 load is the
-       one-byte-class scheduling change left, with
-       declaration order untouched (ICE-prone head). */
-    register unsigned int pos;
+    unsigned int pos;
     unsigned int delta3;
-    /* B20R18: register hint on count (obj 445 vs orig
-       446, -1; prior axes: delta2/delta3/matchPos spills,
-       hash forms, named/register/split result B20R14-17,
-       pp split B20R16 -- count itself never hinted).
-       Count is live across the Spec and Advance calls and
-       is the return value; raising its allocator priority
-       against distances/result at the tail is the
-       one-byte-class scheduling change left, without
-       touching the ICE-prone head declaration order. */
-    register unsigned int count;
-    register unsigned int len;
+    unsigned int count;
+    unsigned int len;
     if (lenLimit < 4) {
         Helper0048B160_424(p);
         return 0;
     }
-    // Batch 18: distances parameter used directly
-    // (orig distances in ebp; the dist copy was +6).
     cur = p->m_0;
-    // Batch 17 R7: pos loaded right after cur, before the
-    // hash (statement reorder only, no decl-order change;
-    // orig ecx=cur, edi=crc then edi=pos mid-hash, hash2
-    // through ebp slot, hash3 in ebx, delta2 in edx;
-    // pos after the hash gave edx=cur, ebp=crc, eax=pos,
-    // delta2 through a slot).
-    // Batch 17 R9: pos assigned mid-hash, after hash2
-    // (orig ecx=cur, edi=crc[cur[0]] then edi=pos,
-    // hash2 through the ebp slot, hash3 in ebx, delta2
-    // in edx; R7 pos before the hash scheduled the
-    // whole hash ahead of the pushes with cur in edx).
-    // B20R5: upstream HASH4_CALC unmasked chain,
-    // hash2/hash3 copies masked after hashValue
-    // below (orig eax=hash2 unmasked, ebp=eax copy
-    // and ebp,0x3ff, eax=hash3 unmasked, ebx=eax
-    // copy and ebx,0xffff after delta2; masked-at-
-    // calc hash2/hash3 was the emulation form).
-    // Twin 48b560 gets decl-order dose instead.
-    // B20R6: masked-at-calc HASH4 form, twin of
-    // 48b560 (orig ebp=hash2 slot, ebx=hash3,
-    // edi=pos, frame sub 0x10; unmasked copies
-    // masked late B20R5 frame sub 0x14, obj -3).
     hashValue = p->m_60[cur[0]] ^ cur[1];
     hash2Value = hashValue & 0x3ff;
-    // B19R8: hash2Value spill early, before pos
-    // (orig ebp=hash2 spilled to its slot, ebx=
-    // hash3, edi=pos mid-hash, edx=delta2; no
-    // spill took hash3=ebp/hash2 slot, +7; late
-    // spill was +16 in R6).
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
-    // B20R10F: hash3 masked-at-calc restored (late
-    // mask B20R10 regressed 443 -> 457 vs orig 446:
-    // unmasked hash3 live across the delta2 load
-    // cascaded slot traffic.  New axis is the delta3
-    // spill below, never judged alone on this plain
-    // frame -- orig delta3 in its frame slot,
-    // reloaded for both compares, +3 toward 446).
     hash3Value = hashValue & 0xffff;
-    // Batch 18 R6: delta3 spill only, hash2Value
-    // plain (both spills overshot +20 vs orig, was
-    // +7 with neither; orig delta3 slot reloaded for
-    // both compares, hash2 in ebp through the delta
-    // loads and reloaded once for the hash store).
-    // Batch 18 R7: hash2Value spill only, delta3
-    // plain below (delta3-only was inert at 466;
-    // orig hash2 slot reloaded for the hash store,
-    // as in 0x48b560 where hash2-only improved).
-    // Batch 18 R10: no hash2Value spill (orig hash2
-    // in ebp through the delta loads, reloaded once
-    // for the hash store; the hash2 spill on top of
-    // the matchPos spill overshot the slot traffic).
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
-    // B19R9: hashValue spill after the mask, as in
-    // twin 0x48b560 (orig prefix byte-identical to
-    // b560: ebp=hash2 slot, ebx=hash3, edi=pos,
-    // edx=delta2, hashValue through its slot; b3a0
-    // without it was +9 while b560 with it is -2).
-    // B19R6: hash2Value spill late, after the mask
-    // (orig ecx=cur, edi=crc then edi=pos, ebp=
-    // hash2 spilled to its slot late, ebx=hash3,
-    // lenLimit slot esp+8; the early hash2 spill
-    // scheduled the hash ahead of the pushes with
-    // cur in edx and hash3 in a slot, +8 bytes).
-    // B19R7: no hash2Value spill (R6 late spill
-    // took 454 -> 462; orig ebp=hash2 held through
-    // the delta loads, reloaded once for the store).
-    // Batch 17 R5: matchPos loaded before the deltas
-    // (statement reorder only -- decl-order/no-pos ICEs;
-    // orig ecx=cur, edi=crc, ebp=hash2 spilled, ebx=hash3,
-    // delta2 in edx, delta3/matchPos through ebp slots).
-    // Batch 17 R6: matchPos loaded last, after both deltas
-    // (statement reorder only -- decl-order/no-pos ICEs;
-    // orig delta2 in edx, delta3 to its slot, then matchPos
-    // to its slot, hash ptr in eax throughout; R5 matchPos
-    // first spilled hash2/hash3 and reloaded p->m_24).
-    // Batch 17 R8: hash/distances pointer locals (orig
-    // ecx=cur, edi=crc then edi=pos mid-hash, hash2
-    // through the ebp slot, hash3 in ebx, eax=p->m_24
-    // across the delta loads/stores, distances in ebp;
-    // direct indexing took edx for cur, ebx for the crc
-    // and reloaded p->m_24/distances from slots).
     {
-        // B18R13: direct p->m_24 indexing, no hash
-        // local (orig eax=p->m_24 across the delta
-        // loads/stores; the hash local kept a second
-        // copy live, +6 bytes).
-        // B18R14: hash local for the stores only,
-        // loads direct (orig eax=p->m_24 across the
-        // delta loads/stores; direct indexing for
-        // both reloaded p->m_24 per store, +8 bytes,
-        // hash local for both kept a second copy).
-        // B19R1: hash local for the loads only,
-        // stores direct (orig eax=p->m_24 across
-        // the delta loads/stores; stores-only
-        // local reloaded p->m_24 per load, +6).
-        // B19R3: hash local for loads and stores, no
-        // matchPos spill (orig eax=p->m_24 across the
-        // delta loads/stores, ebp spills for hash2/
-        // delta3/matchPos; loads-only hash was +8,
-        // plus the matchPos spill +9 -- reverting
-        // both R1/R2 doses toward the +6 form).
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
-        /* B20R12: delta2 spill store (obj 443 vs orig 446,
-           -3 = one missing slot store/reload; delta3 and
-           matchPos spills already present B20R10F/B20R11F,
-           hash2/hashValue spills tried and removed in
-           earlier frames, but delta2 itself was never
-           spilled -- forcing its home before the delta3
-           load should add the one slot store orig's
-           delta2 compare/neg-delta reloads imply). */
-        *(volatile unsigned int *)&delta2 = delta2;
         delta3 = pos - hash[0x400 + hash3Value];
-        *(volatile unsigned int *)&delta3 = delta3; /* B20R10F */
-        // B20R3: delta3 spill, twin of 48b560 B19R9
-        // (named-end loop B20R2 obj 440 vs orig 446,
-        // -6; orig delta3 slot reloaded for both
-        // compares, b560 with the spill is -16 with
-        // its own tail issue, b3a0 never had it on
-        // this frame.  One slot dose, +6).
+        *(volatile unsigned int *)&delta3 = delta3;
         matchPos = hash[0x10400 + hashValue];
-        *(volatile unsigned int *)&matchPos = matchPos; /* B20R11F: orig matchPos slot [esp+0x18] reloaded for both calls; delta3-spill frame obj 443 vs orig 446, -3 = one missing slot store/reload, matchPos spill alone untried since B20R4 plain pass stripped it */
-        // B19R7: matchPos spill actually emitted
-        // (R4 comment promised it, no line existed;
-        // orig matchPos through its ebp slot,
-        // reloaded per call).
-        // B19R4: matchPos volatile spill on top of
-        // the both-ways hash local (orig matchPos
-        // through its ebp slot, reloaded per call;
-        // no spill with the hash local was +6, the
-        // spill with loads-only hash was +9).
-        /* B20R29: hash table viewed as a three-array
-           struct (obj 445 vs orig 446, -1).  Register
-           hints on cur/hashValue/hash2/hash3/pos/
-           count/len/pp/negDelta/result, delta spills
-           and clamp/result shapes are exhausted, but
-           the hash stores were always flat array
-           indexing with folded element offsets
-           (0x400/0x10400).  A cloned struct view
-           {a[0x400], b[0x10000], c[1]} makes the
-           three stores member-array accesses at
-           byte displacements 0/0x1000/0x41000, the
-           access-path shape change left, one-byte
-           class at the store cluster.  Same
-           addresses and values; loads untouched. */
-        struct Hash424 {
-            unsigned int a[0x400];
-            unsigned int b[0x10000];
-            unsigned int c[1];
-        };
-        Hash424 *h = (Hash424 *)hash;
-        h->a[hash2Value] = pos;
-        h->b[hash3Value] = pos;
-        h->c[hashValue] = pos;
+        *(volatile unsigned int *)&matchPos = matchPos;
+        hash[hash2Value] = pos;
+        hash[0x400 + hash3Value] = pos;
+        hash[0x10400 + hashValue] = pos;
     }
-    // Batch 18 R4: len zeroed before count (orig xor
-    // eax,eax for len, xor edi,edi for count, in that
-    // order before the delta2 compare; count-first
-    // swapped the pair and spilled len, +7 bytes).
-    // B18R12: chained len/count zeroing.
-    // B19R3: separate len/count zeroing (orig xor
-    // eax,eax for len, xor edi,edi for count; the
-    // chained form emitted xor/mov, same size
-    // wrong bytes on top of the +6 form).
     len = 0;
     count = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
-        // Batch 18 R8: distances[0] and count from len,
-        // as in 0x48b560 (orig mov eax,2; mov [ebp],
-        // eax; mov edi,eax for count; literal 2 stores
-        // rematerialized the constant, +7 bytes).
         len = 2;
         distances[0] = len;
         distances[1] = delta2 - 1;
         count = len;
     }
-    // Batch 17 R2: delta2 overwritten by delta3 (LzFind
-    // shape), index len loop; R1 extra delta local + pointer
-    // loop inflated b3a0 by 80 bytes.
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
-        // Batch 18 R9: delta2 overwritten before the
-        // len/count updates (orig delta3 value reused
-        // in its register for the len loop neg-delta;
-        // assigning last kept both deltas live across
-        // the count bump, +7 bytes).
         delta2 = delta3;
         len = 3;
         count += 2;
     }
     if (count != 0) {
-        // Batch 17 R3: pointer len loop (orig eax=cur+len,
-        // edx=cur+lenLimit, neg-delta slot).
-        // B20R2: walking-pointer len loop restored
-        // (index form B19R14 overshot 448 -> 440
-        // vs orig 446; orig eax=cur+len / edx=cur+
-        // lenLimit / neg-delta slot).  Named end
-        // pointer declared before pp, pp seeded
-        // cur+len, delta applied inline as before
-        // -- pre-B19R14 form recomputed cur+
-        // lenLimit in the condition at obj 448;
-        // named end should drop the recompute
-        // pair, -2 toward 446.
-        /* B20R16: pp declared uninitialized, seeded
-           after negDelta -- prior axes were loop
-           form (pointer/index/named-end), spills and
-           result-pointer shape, never splitting pp's
-           declaration from its seed.  Obj -1: the
-           split reorders the cur+len lea after the
-           negDelta materialisation, a one-byte-class
-           scheduling change in the loop head. */
-        /* B20R21: register pp, split declaration kept
-           (obj 445 vs orig 446, -1; loop form, spills,
-           result shape, register count/len and ++pp
-           B20R14-B20R20 all judged, but pp itself was
-           never hinted -- only its declaration was split
-           from the seed in B20R16).  Hinting the walking
-           pointer raises its allocator priority against
-           negDelta/cur at the loop head, the one-byte-
-           class scheduling change left, away from the
-           ICE-prone head declarations. */
-        register unsigned char *pp;
-        /* B20R22: register negDelta (obj 445 vs orig 446, -1;
-           register count/len/pp/result and ++pp B20R14-B20R21
-           all judged, but negDelta -- read every len-loop
-           iteration as pp[negDelta] -- was never hinted.
-           Raising its priority against pp/cur at the loop
-           head is the one-byte-class scheduling change left,
-           away from the ICE-prone head declarations). */
-        register int negDelta = -(int)delta2;
+        unsigned char *pp;
+        int negDelta = -(int)delta2;
         pp = cur + len;
-        /* B20R20: pre-increment ++pp in the len loop
-           (obj 445 vs orig 446, -1; loop form, spills,
-           result shape and register count B20R18 all
-           judged, but the increment form itself never
-           varied -- post-increment pp++ is the only
-           form this loop has had.  ++pp drops the
-           old-value copy the allocator may be keeping
-           for pp++, a one-byte-class scheduling change
-           at the loop tail, away from the ICE-prone
-           head declarations). */
         while (pp != cur + lenLimit && pp[negDelta] == *pp)
             ++pp;
         len = (unsigned int)(pp - cur);
@@ -2049,55 +1119,13 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
-            // Batch 17 R3: shared advance tail (orig jmp to the
-            // single advance copy, count in edi both paths).
             goto advance;
         }
     }
-    /* B20R28: len clamp as ternary select (obj 445 vs
-       orig 446, -1; register hints on cur/hashValue/
-       hash2/hash3/pos/count/len/pp/negDelta/result,
-       delta spills, loop/result shapes all inert, but
-       the clamp has only ever been if-assign.  A select
-       births len's clamped value as a cmov/branch-merge
-       at the Spec-call argument instead of a conditional
-       store, a one-byte-class codegen change at the tail
-       away from the ICE-prone head declarations). */
-    len = len < 3 ? 3 : len;
-    /* B20R14: named result pointer in its own block
-       (obj 445 vs orig 446, -1; delta2/delta3/matchPos
-       spills B20R10F-R12 already present, hash spills
-       and decl orders exhausted.  The inline
-       call-minus-distances form lets the subtraction
-       fold into the call return sequence; a named
-       result local, as twin 48b210 has, materialises
-       the pointer first and takes the difference as
-       a separate statement, the one-byte-class
-       scheduling change left.  Block scope keeps the
-       goto advance from crossing an initialization). */
+    if (len < 3)
+        len = 3;
     {
-        /* B20R15: register result pointer (obj 445
-           vs orig 446, -1; named result block
-           B20R14 closed to -1, delta2/delta3/
-           matchPos spills and hash/decl axes
-           exhausted.  A register hint on result
-           itself was never tried: it raises the
-           returned pointer's allocator priority
-           over distances/count at the tail, the
-           one-byte-class scheduling change left,
-           without touching the ICE-prone head
-           declarations). */
-        register unsigned int *result; /* B20R17: result
-           declared uninitialized, seeded as its own
-           statement (obj 445 vs orig 446, -1; named result
-           block B20R14 and register result B20R15 both kept
-           declaration+seed fused, pp split B20R16 was the
-           loop pointer not the tail result).  Splitting
-           result's declaration from the Spec call seed
-           reorders its allocator birth against distances/
-           count at the tail, a one-byte-class scheduling
-           change in the call-minus-distances sequence,
-           without touching the ICE-prone head decls. */
+        unsigned int *result;
         result = Func0048AEB0(
             lenLimit, matchPos, p->m_4, cur, p->m_28,
             p->m_14, p->m_18, p->m_30,
@@ -2112,337 +1140,81 @@ advance:
 // ---- 0x0048b560 Bt4_GetMatches-like (GetMatchesSpec2) ----
 unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
 {
-    // B19R10: volatile lenLimit local (orig
-    // lenLimit stored to its own frame slot
-    // [esp+8] and reloaded for the Spec call;
-    // plain lenLimit overwrote the p parameter
-    // slot at +0xe, twin prefix of 0x48b560).
-    // B19R12: cur declared before plain lenLimit
-    // (R11 TU split inert; orig cmp eax,4 then
-    // mov [esp+8],eax own frame slot, cur later
-    // overwrites p slot -- volatile lenLimit R10
-    // homed in p slot with cmp mem, plain-first
-    // also p slot as in 48b210 where orig does
-    // reuse p slot; cur-first declaration should
-    // claim p slot for cur, lenLimit frame slot).
-    // B20R11: hash2Value declared before lenLimit
-    // (obj 434 vs orig 425, prefix diff +0x11:
-    // lenLimit stored to the p parameter slot
-    // [esp+0x18] instead of orig frame slot
-    // [esp+0x8], cur claiming a frame slot and
-    // inflating the frame; delta3 spill B20R10F
-    // did not un-rotate it.  Declaring hash2
-    // first rotates slot assignment so lenLimit
-    // takes a frame slot and cur reuses the p
-    // slot as orig mov [esp+0x24],ecx does).
-    /* B20R14: lenLimit declared uninitialized first,
-       assigned as its own statement (obj 434 vs
-       orig 425, prefix +0x11: lenLimit stored to
-       the p parameter slot [esp+0x18] vs orig frame
-       slot [esp+0x8], cur claiming a frame slot.
-       Every decl-order permutation of the
-       initialized lenLimit B19R12-B20R11F was inert
-       because the initializer copy-propagates into
-       the dead p slot; an uninitialized first
-       declaration claims a frame slot in decl
-       order, letting cur reuse the p slot as orig
-       mov [esp+0x24],ecx does). */
-    /* B20R16: lenLimit as a reference into a
-       single-field struct local (obj 434 vs orig 425,
-       prefix +0x11 lenLimit in p slot [esp+0x18] vs
-       orig frame slot [esp+0x8], cur in a frame slot
-       vs orig p slot).  Every prior axis permuted
-       declaration order / initializer / assignment
-       point of a plain scalar lenLimit (B19R12-
-       B20R15) and it always copy-propagated into the
-       dead p slot.  An aggregate local cannot home
-       in a parameter slot: the box claims a frame
-       slot, the reference keeps every use spelled
-       lenLimit, and cur is freed to reuse the p slot
-       as orig mov [esp+0x24],ecx does. */
-    /* B20R17: aggregate box initialized at declaration
-       (obj 434 vs orig 425, prefix +0x11 lenLimit in p
-       slot [esp+0x18] vs orig frame slot [esp+0x8]).
-       B20R16 box was uninitialized with assignment in
-       the condition (B20R15), so the value still
-       copy-propagated into the dead p slot; initializing
-       the aggregate member at declaration forces the
-       store to the box's own frame slot before cur is
-       declared, freeing the p slot for cur as orig
-       mov [esp+0x24],ecx.  Prior initialized forms were
-       plain scalars, never the aggregate. */
-    /* B20R18: lenLimit as a conversion-operator
-       aggregate, reference alias dropped (obj 434 vs
-       orig 425, prefix +0x11 orig 08 obj 18: lenLimit
-       displacement inflated by the extra frame slots;
-       plain/volatile/decl-order/uninitialized/assign-
-       in-condition lenLimit B19R12-B20R15 all copy-
-       propagated into the dead p slot, and the B20R16/
-       B20R17 box+reference kept TWO homes -- box slot
-       plus the reference pointer slot -- inflating the
-       frame).  An aggregate with operator unsigned int
-       keeps the cannot-home-in-a-parameter-slot
-       property that should seat lenLimit in orig frame
-       slot [esp+8] and free the p slot for cur (orig
-       mov [esp+0x24],ecx), while every use still spells
-       lenLimit via the inline conversion and no
-       reference slot is materialised: frame shrinks
-       toward orig sub 0x10, -9.  Conversion-operator
-       aggregate untried; prior aggregates always kept
-       the reference. */
-    struct SLim0048B560 {
-        unsigned int v;
-        /* B20R30: __forceinline conversion operator (obj
-           458 vs orig 425, +33, prefix +0xb orig 83 obj
-           8d).  The R18 conversion-operator aggregate was
-           judged at obj 434 on the old frame; on the
-           current frame its uses are evidently not all
-           inlining, inflating every lenLimit read.  Forcing
-           the conversion inline restores plain-scalar reads
-           (orig cmp eax,4 / mov [esp+8],eax own frame slot)
-           while keeping the aggregate home that seats
-           lenLimit off the p parameter slot. */
-        __forceinline operator unsigned int() const { return v; }
-    } lenLimit = { p->m_10 };
-    unsigned int hash2Value;
-    // B20R11F: cur declared after lenLimit (B20R11
-    // hash2-first inert: obj 434 vs orig 425, prefix
-    // +0x11 lenLimit still stored [esp+0x18] p slot
-    // vs orig [esp+0x8] frame slot, cur in a frame
-    // slot vs orig p slot [esp+0x24].  Cur-first
-    // claims the first frame slot; declaring cur
-    // after the initialized lenLimit should let
-    // lenLimit take the frame slot and cur reuse
-    // the dead p parameter slot as orig does).
+    /* B20R31: head made identical to twin 0x48b3a0,
+       whose orig head is byte-identical to this one
+       (frame sub 0x10, lenLimit frame slot [esp+8],
+       cur reuses the p parameter slot, delta3/
+       matchPos/hash2 slots, delta2 in edx, hash3 in
+       ebx, pos/count in edi).  The SLim conversion-
+       operator aggregate for lenLimit, the different
+       decl order, the missing matchPos spill and the
+       inline neg-delta are dropped -- obj was +9 with
+       lenLimit displacement 0x18 vs orig 0x8 at +0x11,
+       exactly the aggregate's extra home. */
     unsigned char *cur;
-    unsigned int hash3Value;
+    unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
-    // Batch 18: volatile matchPos (orig matchPos
-    // through its slot, reloaded for the call; plain
-    // kept it in a register, -6 bytes).
-    // Batch 18 R4: plain matchPos with a volatile spill
-    // store after the hash load below (orig matchPos
-    // stored once to its slot, reloaded for the son
-    // store and the Spec2 call; volatile matchPos
-    // reloaded on every use).
+    unsigned int hash2Value;
+    unsigned int hash3Value;
     unsigned int matchPos;
-    // B20R6: pos declared before delta2/delta3
-    // (orig edi=pos mid-hash, ebx=hash3, delta3
-    // slot, frame sub 0x10; pos declared between
-    // deltas spilled pos+hash3, frame sub 0x14,
-    // obj +3).
-    unsigned int pos;
     unsigned int delta2;
+    unsigned int pos;
     unsigned int delta3;
     unsigned int count;
     unsigned int len;
-    /* B20R15: lenLimit assigned inside the
-       early-return condition (obj 434 vs orig 425,
-       prefix +0x11 lenLimit in p slot [esp+0x18]
-       vs orig frame slot [esp+0x8]). Every prior
-       axis permuted declaration order/initializer
-       placement of a standalone assignment, so the
-       value copy-propagated into the dead p slot;
-       orig cmp eax,4 then mov [esp+8],eax shows
-       lenLimit born in eax at the compare and
-       homed only on the fallthrough -- assignment
-       in the condition asks for exactly that birth
-       and late homing, freeing the p slot for cur. */
     if (lenLimit < 4) {
         Helper0048B160_424(p);
         return 0;
     }
-    // Batch 18 R2: dist as a reference alias of the
-    // distances parameter (orig distances in ebp; the
-    // dist copy was +6, as in 0x48b3a0).
-    // Batch 18 R3: distances parameter used directly,
-    // no alias (orig ebp=distances loaded from its
-    // parameter slot after the hash stores, kept for
-    // both stores and the lea at the Spec2 call; the
-    // reference alias eliminated that load, -6 bytes).
     cur = p->m_0;
-    // Batch 17 R7: pos loaded right after cur, before the
-    // hash (statement reorder only, no decl-order change;
-    // orig ecx=cur, edi=crc then edi=pos mid-hash, hash2
-    // through ebp slot, hash3 in ebx, delta2 in edx;
-    // pos after the hash gave edx=cur, ebp=crc, eax=pos,
-    // delta2 through a slot).
-    // Batch 17 R9: pos assigned mid-hash, after hash2
-    // (orig ecx=cur, edi=crc[cur[0]] then edi=pos,
-    // hash2 through the ebp slot, hash3 in ebx, delta2
-    // in edx; R7 pos before the hash scheduled the
-    // whole hash ahead of the pushes with cur in edx).
     hashValue = p->m_60[cur[0]] ^ cur[1];
     hash2Value = hashValue & 0x3ff;
-    // B19R8: twin-copy of 0x48b3a0 hash shape --
-    // hash2 spill early only, no hash3/hashValue/
-    // delta2/delta3 spills below (orig prefix is
-    // byte-identical to 0x48b3a0: ebp=hash2 slot,
-    // ebx=hash3, edi=pos, edx=delta2; six spills
-    // scheduled hash ahead of pushes, +6).
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
     hash3Value = hashValue & 0xffff;
-    // B18R13: hash3Value volatile spill store after
-    // its computation (orig hash3 in ebx through the
-    // delta loads, reloaded once for the hash store;
-    // plain hash3 stayed in a register, -6 bytes).
-    // B19R3: no hash3Value spill (orig ebx=hash3
-    // held through the delta loads/stores, frame
-    // sub 0x10; six spills inflated the frame and
-    // overshot +6, hashValue-spill removal alone
-    // undershot -6 in R1).
-    // Batch 18 R6: hash2Value spill only, delta3
-    // plain below (both spills overshot +8 vs orig,
-    // was -6 with neither; orig hash2 slot reloaded
-    // for the hash store, delta3 slot reloaded for
-    // both compares -- one spill at a time).
-    // Batch 18 R10: no hash2Value spill, delta3 and
-    // matchPos spills below (orig hash2 in ebp
-    // through the delta loads; three spills
-    // overshot the slot traffic, +8 bytes).
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
-    // B19R6: hash2Value spill late, after the mask
-    // with the hash3/hashValue spills (orig pushes
-    // first, ecx=cur, edi=crc then edi=pos, ebp=
-    // hash2 spilled late, ebx=hash3, lenLimit slot
-    // esp+8; the early hash2 spill scheduled the
-    // hash ahead of the pushes, -2 bytes).
-    // B19R4: hash3Value spill late, after the mask
-    // (orig ebx=hash3 through the delta loads,
-    // reloaded once for the hash store; no hash3
-    // spill was -6, the early hash3 spill among
-    // six spills overshot +6).
-    // B19R8: no hash3 spill (twin shape, above).
-    // B19R2: hashValue volatile spill after the
-    // mask (orig hashValue through its slot,
-    // reloaded for the matchPos load and hash
-    // store; removing it in R1 left -6 bytes).
-    // B19R1: no hashValue spill on top of the
-    // hash2/hash3 spills (three spills overshot
-    // the slot traffic, +6 bytes).
-    // Batch 17 R5: matchPos loaded before the deltas
-    // (statement reorder only -- decl-order/no-pos ICEs;
-    // orig ecx=cur, edi=crc, ebp=hash2 spilled, ebx=hash3,
-    // delta2 in edx, delta3/matchPos through ebp slots).
-    // Batch 17 R6: matchPos loaded last, after both deltas
-    // (statement reorder only -- decl-order/no-pos ICEs;
-    // orig delta2 in edx, delta3 to its slot, then matchPos
-    // to its slot, hash ptr in eax throughout; R5 matchPos
-    // first spilled hash2/hash3 and reloaded p->m_24).
-    // Batch 17 R8: hash/distances pointer locals (orig
-    // ecx=cur, edi=crc then edi=pos mid-hash, hash2
-    // through the ebp slot, hash3 in ebx, eax=p->m_24
-    // across the delta loads/stores, distances in ebp;
-    // direct indexing took edx for cur, ebx for the crc
-    // and reloaded p->m_24/distances from slots).
     {
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
-        // B19R7: delta2 spill on the early-hash2
-        // frame (orig delta2 slot reloaded for the
-        // compare/dec pair; early-hash2 form was
-        // -2, one more slot dose toward orig).
-        // B19R8: no delta2 spill (twin shape).
-        // B19R5: no delta2 spill (orig lenLimit slot
-        // esp+8, ecx=cur, edi=crc, ebp=hash2 spilled;
-        // six spills scheduled hash2 before the
-        // pushes and inflated the frame, +6 bytes).
         delta3 = pos - hash[0x400 + hash3Value];
-        // B19R9: delta3 spill restored on the twin
-        // frame (orig delta3 slot reloaded for both
-        // compares; R8 twin-copy without it was -2,
-        // one slot dose short of orig).
-        // Batch 18 R9: delta3 volatile spill store
-        // after its load (orig delta3 slot reloaded
-        // for both compares; plain delta3 stayed in
-        // a register, -2 bytes).
-        // B19R8: no delta3 spill (twin shape).
-        // B20R10F: delta3 spill store alone on the
-        // plain frame (negDelta inline B20R10 obj
-        // 429 vs orig 425, prefix +0x11 lenLimit
-        // slot esp+4 vs orig esp+8 -- slot rotation:
-        // delta3 register-homed, lenLimit took its
-        // slot.  Orig delta3 frame slot reloaded for
-        // both compares, lenLimit esp+8, matchPos
-        // esp+0xc, hash2/negDelta esp+0x10.  The spill
-        // claims delta3's slot, un-rotating the frame;
-        // judged before only among six spills B19,
-        // stripped in the B20R4 plain pass).
         *(volatile unsigned int *)&delta3 = delta3;
         matchPos = hash[0x10400 + hashValue];
+        *(volatile unsigned int *)&matchPos = matchPos;
         hash[hash2Value] = pos;
         hash[0x400 + hash3Value] = pos;
         hash[0x10400 + hashValue] = pos;
     }
-    // Batch 18 R5: len zeroed before count, as in
-    // 0x48b3a0 (orig xor eax,eax for len, xor edi,edi
-    // for count, in that order).
     len = 0;
     count = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
-        // Batch 18 R7: distances[0] and count from len
-        // (orig mov eax,2; mov [ebp],eax; mov edi,eax
-        // for count; literal 2 stores rematerialized
-        // the constant, -2 bytes).
         len = 2;
         distances[0] = len;
         distances[1] = delta2 - 1;
         count = len;
     }
-    // Batch 17 R2: delta2 overwritten by delta3 (LzFind
-    // shape), index len loop; R1 extra delta local + pointer
-    // loop inflated b3a0 by 80 bytes.
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
-        // Batch 18 R8: count bumped before len=3 (orig
-        // mov eax,3; add edi,2 after the store; len
-        // first rematerialized the constant, -2 bytes).
-        // B19R8: delta2 overwritten before len/count
-        // as in twin 0x48b3a0 (orig delta3 register
-        // reused for neg-delta len loop).
         delta2 = delta3;
         len = 3;
         count += 2;
     }
     if (count != 0) {
-        // Batch 17 R3: pointer len loop (orig eax=cur+len,
-        // edx=cur+lenLimit, neg-delta slot).
-        // B20R2: walking-pointer len loop restored
-        // (index form B19R14 collapsed 423 -> 409
-        // vs orig 425; orig eax=cur+len / edx=cur+
-        // lenLimit / neg-delta slot reloaded per
-        // iteration).  Explicit negDelta local
-        // (48b210 shape) on top of the pre-B19R14
-        // pp form at 423 -- inline pp[-(int)delta2]
-        // kept a pp-delta pointer; the named
-        // neg-delta slot traffic is +2 toward 425.
-        // B20R10: negDelta inlined (orig frame sub
-        // 0x10, neg-delta reuses the hash2 slot; the
-        // named negDelta local from B20R2 now claims
-        // its own slot, sub 0x14, obj +3).
-        unsigned char *pp = cur + len;
-        while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
-            pp++;
+        unsigned char *pp;
+        int negDelta = -(int)delta2;
+        pp = cur + len;
+        while (pp != cur + lenLimit && pp[negDelta] == *pp)
+            ++pp;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {
             p->m_28[p->m_14] = matchPos;
-            // B20R3: upstream MovePos at this exit too,
-            // no shared goto tail (negDelta loop B20R2
-            // inert at obj 409 vs orig 425, -16 = one
-            // advance tail minus the jmp; orig
-            // duplicates MovePos at both exits with
-            // count in different homes, the shared
-            // tail cross-jumps them into one).
-            goto advance; /* B20R4 shared orig tail jmp */
+            goto advance;
         }
     }
     if (len < 3)
         len = 3;
-    // B20R2: len first (eax in orig), see dummy note.
     count = (unsigned int)(Helper0048ADC0_424(len, lenLimit, matchPos,
                                               p->m_4, cur, p->m_28,
                                               p->m_14, p->m_18,

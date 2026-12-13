@@ -1179,39 +1179,29 @@ void CUnk0045D840::Wrap()
            loop-carried value stored once, which should
            seat head (then pp) in ebx as orig.
            Semantics identical, incl. cap==1. */
-        if (++head == cap)
-            head = 0;
-        /* B20R28: q.m_4 = head store moved after the e
-           load (obj 247 vs orig 251, need +4).  Prior axes
-           varied claimant order/hints, self/tail/cnt/pp/
-           size forms and pop arm order (R27 upstream pop
-           order dropped 249 -> 247), but the head store
-           always sat before the e selection, letting head
-           die at the store and merge out of ebx.  Keeping
-           head live through both e-load arms as the store
-           source afterwards should seat head (then pp) in
-           ebx as orig (push/pop ebx plus store scheduling
-           +4 -> 251).  Semantics identical: q.m_0 read and
-           q.m_4 write are distinct fields. */
-        /* B20R29: pop element load via explicit pointer
-           arithmetic deref *(q.m_0 + idx) instead of
-           array indexing q.m_0[idx] (same size, 4 byte
-           diffs at +0x45..+0x4f: orig seats ebx/ecx
-           where obj seats edi/eax). Prior axes varied
-           claimant order/hints, self/tail/cnt/pp forms,
-           size/pop arm order and pp byte-offset source,
-           but the queue element access path was always
-           subscript form, which VC7.1 folds into the
-           merged head/pp allocation. The explicit
-           base+index deref is a distinct address
-           computation for the head/cap-indexed load and
-           should reseat head (then pp) in ebx as orig.
-           Semantics identical: same slot loaded. */
-        if (head == 0)
-            e = (CElem0045D840 *)*(q.m_0 + (cap - 1));
-        else
-            e = (CElem0045D840 *)*(q.m_0 + (head - 1));
+        /* B20R31: asm-faithful Pop store order (obj same
+           size 251, head seated edi/tail eax vs orig
+           ebx/ecx at +0x45..+0x4f). Orig: inc ebx /
+           cmp ebx,ebp(cap) / mov [q.m_4],ebx / jnz
+           head==0 test; cap arm loads e=m_0[cap-1]
+           FIRST, then xor ebx,ebx / mov [q.m_4],ebx.
+           Current source zeroed head before the e load
+           and stored q.m_4 only after it, a different
+           dataflow for head. Restore orig order: store
+           incremented head, cap arm loads e then zeroes
+           and re-stores, else head==0/head-1 arms.
+           Semantics identical final state. */
+        ++head;
         q.m_4 = head;
+        if (head == cap) {
+            e = (CElem0045D840 *)*(q.m_0 + (cap - 1));
+            head = 0;
+            q.m_4 = head;
+        } else if (head == 0) {
+            e = (CElem0045D840 *)*(q.m_0 + (cap - 1));
+        } else {
+            e = (CElem0045D840 *)*(q.m_0 + (head - 1));
+        }
         if (!e->m_0) {
             // B20R11F: inner push loop as for over
             // e->m_4+1, cnt guard and volatile cast
@@ -2131,481 +2121,61 @@ struct CUnk00463C60 {
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst, int *out)
 {
-    // R9: register src alias + register i, pad back to
-    // unsigned char (orig edi=src / esi=i / ebp=len /
-    // ebx=this-then-dst, al=dst[1] / and al,0xf /
-    // movzx esi,al / sub ebp,esi / lea eax,[ebp-2];
-    // R8 len-direct + int pad was worse, 255 vs orig
-    // 254 -- ebp=src / edi=i / esi=len rotation plus
-    // xor ecx,ecx / mov cl / and ecx,0xf pad widening.
-    // R7 n-copy was 253 with the same rotation).
-    // B18R8: plain src alias, register hint dropped
-    // (orig edi=src / esi=i-then-pad / ebp=len /
-    // ebx=this-then-dst; B18R7 register s + named
-    // outLen was 255 vs orig 254 -- the hint is the
-    // extra-byte suspect, s should seat edi itself).
-    // B19R2: i declared/zeroed before the s alias
-    // (B19R1 return casts inert, obj 255 vs orig 254,
-    // prefix +0x5 orig push ESI obj mov -- the s load
-    // hoists above push ESI/EDI; orig sub ESP,0xc /
-    // push EBX/EBP/ESI/EDI / mov EDI,[ESP+0x20] / xor
-    // ESI,ESI. Birthing i first should seat the pushes
-    // before the EDI load).
-    // B19R3: register i + register s, i born first
-    // (R2 i-before-s plain was inert, 255 vs orig
-    // 254, prefix +0x5 orig push ESI obj mov -- the
-    // s load still hoists above push ESI/EDI. Both
-    // hinted, esi=i and edi=s are claimants from
-    // entry, so all four pushes should seat before
-    // the edi load: sub esp,0xc / push ebx/ebp/esi/
-    // edi / mov edi,[esp+0x20] / xor esi,esi).
-    // B19R7: register self claimant declared first
-    // (R6 l/i/s claimant order inert, obj 255 vs
-    // orig 254, prefix +0x5 orig push esi obj mov --
-    // src load still interleaves the entry pushes).
-    // Orig push order ebx/ebp/esi/edi = this/len/i/
-    // src homes, but this was the only implicit
-    // claimant, counted last.  Explicit self first
-    // makes all four claimants known in orig push
-    // order from entry, so the pushes should seat
-    // before the edi=src load (-1 hoist byte).
-    // B19R10: ctx/hdr frame locals declared first,
-    // self alias dropped, register claimants born
-    // s/i/l (R9 volatile src inert obj 255 vs orig
-    // 254, rotation ebp=src/edi=i/esi=len vs orig
-    // edi=src/esi=i/ebp=len, ebx=this/dst both, src
-    // load hoisted between pushes; every claimant
-    // permutation with self/l/i/s order R2-R9 kept
-    // that rotation).  Frame-first declaration plus
-    // s/i/l birth order is the untried steering:
-    // claimants should seat edi/esi/ebp in orig
-    // order with all four pushes before the src
-    // load.  Pad below also narrows to unsigned
-    // char (see there).
-    // B19R11: twin-mirror plain locals, all register
-    // hints dropped (R10 frame-first + s/i/l order +
-    // uchar pad overshot 255 -> 253 vs orig 254; the
-    // matched encrypt twin 0x00463b50 in this TU uses
-    // plain ctx/pad/i/hdr locals with no register
-    // hints and seats its homes itself).  Every
-    // claimant permutation/hint dose R2-R10 either
-    // kept the ebp=src rotation or now undershoots;
-    // plain s/i/l/d/pad/o in the R10 declaration
-    // order lets the allocator seat edi=src / esi=i
-    // then pad / ebp=len then out / ebx=this then dst
-    // as in the twin, and a materialised reload is
-    // the +1 back to 254.  Volatile src kept (inert
-    // R9, unmangled); types/order unchanged.
+    /* B20R31: asm-faithful reconstruction, alias/register/
+       volatile scaffolding stripped (obj 251 vs orig 254).
+       Orig evidence: frame sub esp,0xc (ctx only; hdr
+       reuses src param slot mov [esp+0x20],al, pad/i share
+       esi, no d/o slots); xor esi,esi / mov [ctx.m_8],esi /
+       ctx constants stored before src-null je, len loaded
+       only after it; decrypt loop entry cmp ebp,esi / jle
+       then lea ecx,[esi+edi+4] / lea edx,[esi+edi] calls;
+       dst loaded mov ebx,[esp+0x28] only AFTER the loop,
+       hdr=dst[0] slot store, pad mov al,[ebx+1] / and al,0xf
+       / movzx esi,al (int pad in i's esi home); sub ebp,esi
+       / lea eax,[ebp-2] / mov ebp,[esp+0x2c] (out loaded
+       between the leas) / lea ecx,[eax+esi+1] / push
+       src+1 / mov [ebp],eax before ctx call; h check
+       mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor cl,al /
+       cmp cl,hdr-slot / jne fail; src==dst memmove arm and
+       rep-movs memcpy arm each reload *out through [ebp]
+       and return 1 in own tail. Plain locals in orig slot
+       order ctx/hdr/pad/i/outLen, direct params, for loop,
+       separate *out store. Semantics identical. */
     CLocal00463B50 ctx;
-    // B20R10: twin-mirror direct parameters, alias
-    // scaffolding dropped (B20R6 l/i/s claimant
-    // order dropped obj 253 -> 251 vs orig 254;
-    // s-first alias form was 253, rotation ebp=src/
-    // edi=i-then-pad/esi=len-then-out vs orig edi=
-    // src/esi=i-then-pad/ebp=len-then-out, ebx=
-    // this/dst both).  The matched encrypt twin
-    // 0x00463b50 in this TU uses plain ctx/pad/i
-    // locals, an hdr local born at its assignment,
-    // and src/len/dst/out parameters directly -- no
-    // s/l/d/o aliases, no register/volatile hints
-    // -- and the allocator seats its homes itself.
-    // Mirror that form: plain pad/i after ctx, hdr
-    // born at dst[0] below, parameters direct, so
-    // edi=src / esi=i then pad / ebp=len then out
-    // seat as orig (+3 back to 254).
-    unsigned char pad;
-    /* B20R12: volatile hdr frame local (B20R11F plain
-       frame hdr inert, obj 253 vs orig 254 -- the plain
-       local still register-homes or slot-colors without
-       the orig materialisation; every claimant/alias/
-       pad-type/hdr-placement axis R2-R11F either kept
-       the rotation or undershot by this one byte).
-       Orig homes hdr in the reused src param slot:
-       mov al,[ebx] / mov [esp+0x20],al, compared later
-       cmp cl,[esp+0x20] -- a slot store plus a
-       memory-operand compare.  A volatile hdr cannot
-       stay register-homed: the dst[0] assignment must
-       store to its slot and the h != hdr test must
-       reload/compare from that slot, restoring the
-       orig store+cmp-mem materialisation (+1 -> 254)
-       while freeing the register hdr was occupying.
-       Volatile on a local does not mangle; semantics
-       identical (single store, single compare read). */
-    volatile unsigned char hdr;
-    // B20R10F: register i in the twin-mirror form
-    // (B20R10 twin-mirror direct parameters inert,
-    // obj 253 vs orig 254; register i was inert only
-    // in the old s/l/d alias form B19R12, never with
-    // parameters direct and no aliases).  Orig homes
-    // esi=i then pad (xor esi,esi after the four
-    // pushes, movzx esi,al for pad after the decrypt
-    // loop), edi=src, ebp=len then out, ebx=this
-    // then dst.  The single register claimant seats
-    // esi=i from entry so pad succeeds into esi as
-    // orig and the entry pushes seat before the src
-    // load, materialising the missing byte -> 254.
-    // Scope: i read for ctx.m_8 seed and the decrypt
-    // loop only; mangling unchanged (local hint).
-    register int i;
+    unsigned char hdr;
+    int pad;
+    int i;
+    int outLen;
     i = 0;
-    // B19R12: half dose -- register hint on i only
-    // (R11 all-plain overshot down 255 -> 253 vs orig
-    // 254; R10 frame-first + register s/i/l was 255).
-    // One claimant back should restore exactly one
-    // materialised byte (esi=i home known at entry,
-    // orig xor esi,esi after the four pushes) without
-    // the s/l hints that added the second excess byte.
-    // B19R14: register l as second claimant, s stays
-    // plain (dose arithmetic: R10 register s/i/l
-    // obj 255, R11 all-plain 253, R12 register i
-    // only inert at 253 vs orig 254 -- so the s+l
-    // hints together are worth +2 and one of them
-    // should restore exactly +1).  l over s: orig
-    // ebp=len is the second push claimant and its
-    // load sits inside the guard (mov ebp,[esp+0x24]
-    // after the src je), whereas a register s was
-    // the entry load that hoisted between the
-    // pushes in every 255 form.  Register l + i
-    // with plain s should seat ebp=len / esi=i,
-    // keep edi=src load after the four pushes, and
-    // materialise the one missing byte -> 254).
-    // B18R9: ctx.m_8 seeded from i (orig xor esi,esi /
-    // cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi --
-    // the i zero register is the store source; B18R8
-    // ctx.m_8 = 0 was 255 vs orig 254, the separate
-    // zero materialisation is the extra byte).
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    // B18R4: early returns + duplicated return 1 in
-    // both copy arms (orig mov al,1 inside both tails,
-    // between pop ebp and pop ebx; B18R3 goto-fail
-    // single exit was 255 vs orig 254 -- the shared
-    // success tail costs the extra jump).
-    // B18R13: REVERT B18R12 split null check (255 ->
-    // 266 vs orig 254, regression): combined condition
-    // restored, B18R11 form.
     if (!src || len < 8 || len % 8 != 0) {
-        // B19R1: explicit unsigned char return casts
-        // (obj 255 vs orig 254, entry mov scheduled
-        // before push esi; orig mov al,1 in both copy
-        // tails between pop ebp/ebx and xor al,al on
-        // the fail tail -- plain int constants can
-        // materialise xor/inc eax, +1 in one tail).
-        return (unsigned char)0;
+        return 0;
     }
-    /* B20R24: half-dose R23 pre-loop d: register
-       d born before the decrypt loop kept, volatile
-       read of the dst slot dropped (R23 register +
-       volatile-read overshot obj 251 -> 273 vs orig
-       254, frame sub esp,0x10 vs orig 0xc -- the
-       volatile slot read forced an extra frame slot
-       and spill traffic).  Plain register d = dst
-       still lives across the Method004639C0 calls
-       alongside src/len/i/this, so it should claim
-       ebx succeeding this as orig through hdr/pad/
-       copy arms (+3 -> 254) without the volatile
-       materialisation.  Prior d axes: birth after
-       the loop (251), lifetime extension, pad via
-       d, volatile-read pre-loop (273); register
-       pre-loop d with a plain parameter read is
-       the untried middle strength.  d == dst. */
-    register unsigned char *d = dst;
-    /* B20R27: o born here, before the decrypt loop,
-       initialised from out (obj 251 vs orig 254,
-       need +3).  Prior o cells varied hint
-       (register/plain/volatile), scope, lifetime to
-       the arms, volatile pointee reads and R26
-       initialised-at-declaration -- but o was always
-       born after the decrypt loop, so it never
-       crossed the Method004639C0 calls and VC7.1
-       could keep it as a scratch reload of the out
-       slot, dropping orig mov ebp,[esp+0x2c]
-       ebp=len->out succession.  Born alongside d
-       before the loop, o is a sixth value live
-       across those calls (src/len/i/this/d/o),
-       forcing the callee-saved ebp home and its
-       materialisation (+3 -> 254).  The later
-       o = out assignment is kept, a no-op reload.
-       Semantics identical: o == out throughout. */
-    /* B20R28: register o born before the decrypt
-       loop (obj 251 vs orig 254, need +3).  Register o
-       was tried only born after the loop (R17/R20, 251)
-       and plain o only pre-loop (R27, inert 251); the
-       register+pre-loop cell is untried.  A register
-       claimant live across the Method004639C0 calls
-       alongside src/len/i/this/d should claim ebp
-       succeeding len, materialising orig mov
-       ebp,[esp+0x2c] (+3 -> 254).  o == out throughout. */
-    register int *o = out;
-    /* B20R30: matched-twin transplant -- decrypt loop
-       in the encrypt twin 0x00463b50 final-loop form
-       (while + subscript addressing, bare method
-       call), reverting the B20R29 pointer walk
-       (obj 271 vs orig 254, frame sub esp,0x10 vs
-       orig 0xc at +0x2: the walk pointer forced an
-       extra frame slot and spill traffic).  The
-       subscript for-loop base was 251; the twin
-       while rotation (B18R12 flipped the twin) was
-       never tried on this loop, and its entry-test/
-       bottom-reload shape plus i live across the
-       calls in esi should materialise the missing
-       +3 (ebp len->out succession) without the
-       walk frame cost.  Semantics identical:
-       same blocks, same order, i ends >= len. */
-    while (i < len) {
+    for (i = 0; i < len; i += 8) {
         Method004639C0(src + i, src + i + 4);
-        i += 8;
     }
-    // B18R11: named dst alias taken after the decrypt
-    // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]
-    // hdr / mov al,[ebx+1] pad, ebx=dst through the
-    // copy arms; B18R10 inline h check was 255 vs
-    // orig 254 -- dst itself is the unseated claimant
-    // reloaded per use).
-    // B20R2: register d (obj 253 vs orig 254 with
-    // register i+l; register s was the +2 excess in
-    // R10 255 form, d claimant after the loop is
-    // untried and should materialise the +1 byte,
-    // orig ebx=dst through hdr/pad/copy arms).
-    /* B20R23: d born before the loop, see above */
-    hdr = d[0];
-    // B19R9: pad as its own register local, i dead
-    // after the decrypt loop (obj xor ecx,ecx / mov
-    // cl,[ebx+1] / and ecx,0xf / mov edi,ecx widening
-    // vs orig mov al,[ebx+1] / and al,0xf / movzx
-    // esi,al; i-reuse cast form is the +1 excess).
-    // A fresh int pad claimant should take the movzx
-    // directly into a callee-saved home, -1 -> 254.
-    // B19R10: pad narrowed to unsigned char (R9 int
-    // pad widened xor ecx,ecx / mov cl,[ebx+1] / and
-    // ecx,0xf / mov edi,ecx, +2 over orig mov
-    // al,[ebx+1] / and al,0xf / movzx esi,al; the
-    // byte local should emit the movzx directly into
-    // i's dead home, -2, with l-=pad / lea outLen
-    // and the ebp=out arm reloads netting -1 to 254
-    // if the rotation above seats).
-    // B20R3: register pad (register d R2 obj
-    // 253 vs orig 254; orig movzx esi,al pad
-    // in esi through sub/lea/copy arms).
-    // Register int pad was R9, narrowed plain
-    // pad R10; register unsigned char pad is
-    // the untried combination, targeting +1.
-    /* B20R21: pad split into byte load through the
-       register d alias plus compound &= (obj 251 vs
-       orig 254, need +3).  Prior pad axes varied type
-       (int/uchar), register hint and cast form, and
-       B20R16 extended d to the compare/copy arms, but
-       pad was always one cast expression reading the
-       dst parameter directly, letting VC7.1 widen/
-       fold it and reload dst from its slot.  Orig is
-       mov al,[ebx+1] / and al,0xf / movzx esi,al with
-       ebx=dst kept through the arms.  A separate byte
-       load via d then pad &= 0xf makes pad itself the
-       byte accumulator and keeps d live from hdr
-       through pad into the arms, targeting the ebx=dst
-       home plus movzx materialisation.  Semantics
-       identical: d==dst, same low nibble. */
-    pad = d[1];
-    pad &= 0xf;
-    // B18R14: pad narrowed through unsigned char
-    // (orig mov al,[ebx+1] / and al,0xf / movzx
-    // esi,al; B18R13 combined-check form was 255
-    // vs orig 254 -- the int & 0xf expression is
-    // the extra-byte suspect, the byte cast is
-    // the orig movzx shape).
-    // B19R8: register out alias taken here, ebp
-    // succession len -> out (R7 register self inert,
-    // obj 255 vs orig 254, prefix +0x5 -- every entry
-    // claimant permutation R2-R7 inert, so change
-    // route to the tail: orig lea eax,[ebp-2] / mov
-    // ebp,[esp+0x2c] out / lea ecx,[eax+esi+1] / ...
-    // / mov [ebp],eax, and both copy arms reload the
-    // length through [ebp], never the out slot again.
-    // Direct *out uses let VC7.1 reload the out slot
-    // per arm (mov reg,[esp+0x2c] is 2 bytes longer
-    // than mov reg,[ebp] in one arm, the +1..2
-    // excess); a named register alias mirroring the
-    // d=dst alias above should seat ebp=out once and
-    // shorten the copy-arm reloads (-1 -> 254).
-    /* B20R17: register o declared in function
-       scope and used in both copy arms (obj 251
-       vs orig 254; B20R14 comma store, B20R15
-       block-scope o, B20R16 d extension all inert
-       -- o died at the comma store before the ctx
-       call, so VC7.1 stored through a scratch
-       reload of the out slot and dropped orig
-       mov ebp,[esp+0x2c] ebp=out succession).
-       o live across the ctx call and h check to
-       the arms forces the callee-saved ebp home
-       between the leas and length reloads through
-       [ebp] in both arms as orig, +3 -> 254.
-       d extension was the analogous lever for
-       ebx=dst; o-to-arms was never tried. */
-    /* B20R20: register o, volatile pointee reads
-       kept (obj 261 vs orig 254; R17 register o +
-       plain *o was 251, R18 volatile pointer +
-       volatile pointee overshot +10 -- the volatile
-       pointer slot reload at every o use is the
-       excess).  Half dose: o register-homes in ebp
-       succeeding len as orig mov ebp,[esp+0x2c],
-       while *(volatile int *)o in both arms still
-       forces the [ebp] length reloads orig has.
-       Semantics unchanged: same pointer, same reads. */
-    /* B20R25: plain o, register hint dropped, volatile
-       pointee reads in both arms kept (obj 251 vs orig
-       254, need +3).  Prior o cells: register o + plain
-       *o (251), volatile o + volatile pointee (261),
-       register o + volatile pointee (current, 251) --
-       plain o + volatile pointee is the untried cell.
-       Orig materialises mov ebp,[esp+0x2c] with ebp
-       succeeding len and reloads the length through
-       [ebp] in both arms; the register hint lets VC7.1
-       merge o into a scratch reload of the out slot and
-       drop that succession.  A plain o live across the
-       ctx call to both volatile arm reads should take
-       the callee-saved ebp home naturally, restoring
-       the missing materialisation (+3 -> 254).
-       Semantics identical: same pointer, same reads. */
-    /* B20R26: o initialised at declaration,
-       int *o = out, instead of declared
-       uninitialised and assigned inside the
-       block below (obj 251 vs orig 254, need
-       +3).  Prior o cells varied hint (register/
-       plain/volatile), scope (block/function),
-       lifetime to the arms and volatile pointee
-       reads, but o was always born uninitialised
-       with its first assignment after the decrypt
-       loop, so VC7.1 could keep it as a scratch
-       reload of the out slot and drop orig mov
-       ebp,[esp+0x2c] ebp=len->out succession.
-       An o initialised here is live across the
-       guard and the Method004639C0 decrypt-loop
-       calls, forcing a callee-saved home and its
-       materialisation (+3 -> 254); the later
-       o = out assignment is kept and is a no-op
-       reload of the same value.  Semantics
-       identical: o == out throughout. */
-    /* B20R27: o declared before the decrypt loop */
+    hdr = dst[0];
+    pad = dst[1] & 0xf;
+    len -= pad;
+    outLen = len - 2;
+    *out = outLen;
+    ctx.Method0044E170(src + 1, outLen + pad + 1);
     {
-        // R9: len decremented in place, -2 separate
-        // (orig sub ebp,esi / lea eax,[ebp-2] /
-        // lea ecx,[eax+esi+1] for the ctx call length).
-        // B18R6: no outLen local -- *out stored from
-        // len-2 directly and the ctx length written as
-        // len-1+i (orig sub ebp,esi / lea eax,[ebp-2] /
-        // lea ecx,[eax+esi+1] / mov [out],eax before
-        // the call; B18R5 named outLen was 255 vs orig
-        // 254, the extra materialisation is the byte).
-        // B18R7: named outLen + ctx length outLen+i+1
-        // (orig sub ebp,esi / lea eax,[ebp-2] / lea ecx,
-        // [eax+esi+1] / mov [out],eax before the call --
-        // the length is built from the outLen value in
-        // eax, not recomputed from len; B18R6 len-1+i
-        // direct was 257 vs orig 254).
-        len -= pad; /* B20R10 */
-        int outLen = len - 2;
-        /* B20R14: *out store folded into the ctx-call
-           argument evaluation as a comma assignment
-           expression (obj 251 vs orig 254; every prior
-           axis was claimant/register/volatile/type/
-           placement of s/l/d/i/pad/hdr/out aliases --
-           argument evaluation order was never tried).
-           Orig materialises the out pointer in ebp
-           between the two leas (lea eax,[ebp-2] / mov
-           ebp,[esp+0x2c] / lea ecx,[eax+esi+1] / mov
-           [ebp],eax) and reloads the length through
-           [ebp] in both copy arms.  The separate
-           *out statement lets VC7.1 store through a
-           scratch reload of the out slot and drop the
-           ebp=out succession; forcing the store inside
-           the argument list, after outLen is live for
-           the length lea, should seat ebp=out once
-           (+mov ebp,slot) with the store scheduled
-           between the leas as orig, +3 -> 254.
-           Semantics identical: store still completes
-           before the call, length reads outLen. */
-        /* B20R15: register out-pointer alias o born
-         * in this block, comma store through o (obj
-         * 251 vs orig 254; B20R14 comma store through
-         * the raw out parameter still lets VC7.1 store
-         * via a scratch reload of the out slot and
-         * drop the ebp=out succession; register out
-         * alias B19R8 was tried only in the old
-         * s/l/d-alias form with a separate *out
-         * statement, never combined with the comma
-         * argument-evaluation form in the direct-
-         * parameter shape).  Orig lea eax,[ebp-2] /
-         * mov ebp,[esp+0x2c] / lea ecx,[eax+esi+1] /
-         * mov [ebp],eax, length reloaded through
-         * [ebp] in both copy arms.  A register o live
-         * across the ctx call should claim ebp as the
-         * out home between the leas (+3 -> 254).
-         * Semantics identical: same store, same call. */
-        o = out;
-        ctx.Method0044E170(src + 1,
-                           (*o = outLen, outLen + pad + 1));
-    }
-    // B18R10: no h local, header check inline (orig
-    // mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor
-    // cl,al / cmp cl,hdr slot; B18R9 named h was 255
-    // vs orig 254 -- the h slot materialisation is
-    // the extra byte).
-    unsigned char h = (unsigned char)ctx.m_8;
-    h = (unsigned char)(h ^ (h << 4));
-    /* B20R16: copy arms go through the register d
-       alias instead of the dst parameter (prior axes
-       were claimant order/hints, pad/hdr types,
-       volatile hdr, comma *out store, register o;
-       d's lifetime was never extended past hdr).
-       Obj is 251 vs orig 254: d currently dies at
-       hdr=d[0], so VC7.1 reloads dst from its slot
-       in the tail and drops the ebx=dst home orig
-       keeps through both copy arms.  Using d in the
-       compare and both arms keeps d live across the
-       ctx call, forcing the callee-saved home and
-       its materialisation (+3 -> 254).  d==dst, so
-       semantics identical. */
-    /* B20R18: volatile length reads through o in both
-       copy arms (obj 251 vs orig 254; B20R17 extending
-       register o's lifetime to the arms was inert --
-       plain *o is provably outLen, so VC7.1 substitutes
-       the known value, o dies at the comma store, and
-       orig mov ebp,[esp+0x2c] ebp=out succession plus
-       the [ebp] length reloads in both arms never
-       materialise, -3).  A volatile read cannot be
-       replaced by outLen: o must stay live across the
-       ctx call in a callee-saved home (ebp, succeeding
-       len) and each arm must reload the length through
-       [ebp] as orig, restoring the +3.  Volatile-read
-       axis never tried here; prior axes were claimant
-       order/hints, pad/hdr types, volatile hdr, comma
-       store and alias lifetime.  Same value read. */
-    /* B20R22: nested-positive h check (obj 251 vs
-       orig 254, need +3).  Every prior axis varied
-       claimant/register/volatile/pad/hdr/o/d forms
-       and the comma store, but the tail always kept
-       the early-return fail guard if (h != hdr)
-       return 0; ahead of flat copy arms.  Nesting
-       both copy arms under if (h == hdr) with the
-       fail return after them changes the tail block
-       layout/jump threading VC7.1 must emit (success
-       arms inside the positive block, fail tail
-       reached by fall-through past them), which
-       should materialise the missing bytes and let
-       d/o keep their ebx/ebp homes through the arms
-       as orig.  Semantics identical: same compare,
-       same arms, same return values. */
-    if (h == hdr) {
-        if (src == d) {
-            Helper004A0850(d, src + pad + 2, *(volatile int *)o);
-            return (unsigned char)1;
+        unsigned char h = (unsigned char)ctx.m_8;
+        h = (unsigned char)(h ^ (h << 4));
+        if (h != hdr) {
+            return 0;
         }
-        memcpy(d, src + pad + 2, *(volatile int *)o);
-        return (unsigned char)1;
     }
-    return 0;
+    if (src == dst) {
+        Helper004A0850(dst, src + pad + 2, *out);
+        return 1;
+    }
+    memcpy(dst, src + pad + 2, *out);
+    return 1;
 }
 // ---- 0x004645d0 (pool slot allocation) ----
 struct CVec004645D0 {

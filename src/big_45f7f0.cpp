@@ -1062,6 +1062,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                         int size;        // B20R10F
                         indexFound = false;
                         size = heap->m_0;
+                        /* B20R31: orig drain head reloads
+                           heap size into eax, xor bl
+                           (indexFound=false), test eax /
+                           jle nextPacket, then stores eax
+                           as the countdown slot
+                           [esp+0x14] (0x45ffca-0x45ffd6).
+                           Source had size as a dead
+                           assignment and count reloaded
+                           heap->m_0, so the signed size
+                           test was missing entirely
+                           (obj 2598 vs orig 2613). Restore
+                           the test (break -> goto
+                           nextPacket, same target) and
+                           seed count from size below. */
+                        if (size <= 0)
+                            break;
                         /* B20R12: explicit countdown
                          * (obj +17 after R11 volatile
                          * pair; prior axes were slot/
@@ -1075,7 +1091,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                          * after seeding count, targeting
                          * the orig dec/jnz tail and a
                          * smaller frame/EH layout. */
-                        count = heap->m_0;
+                        count = size; /* B20R31: see above */
                         /* B20R20: do-while countdown
                            (obj 2614 vs orig 2613, +1;
                            prior R19 count=heap->m_0

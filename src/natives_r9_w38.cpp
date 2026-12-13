@@ -354,9 +354,17 @@ int Func00476D80(void *amx, int *params)
             if (sub &&
                 sub->GetSlotState(
                     (unsigned short)params[2])) {
-                CTdW38P **slot =
-                    &sub->m_400[(unsigned short)params[2]];
-                (*slot)->m_prop =
+                /* B20R31: element-pointer temp, not slot-pointer.
+                   Orig tail is mov eax,[eax+ecx*4+0x400] then the
+                   byte RMW on [eax] (0x476de0..0x476dfc); the
+                   slot-pointer form adds a deref load (+2, obj
+                   140 vs orig 138, je disp 0x7b vs orig 0x79).
+                   Holding the element pointer itself emits orig's
+                   single load while keeping the explicit temp that
+                   preserves the generic insert. */
+                CTdW38P *elem =
+                    sub->m_400[(unsigned short)params[2]];
+                elem->m_prop =
                     (bool)(unsigned char)params[3];
                 return 1;
             }

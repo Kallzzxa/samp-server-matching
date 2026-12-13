@@ -506,161 +506,27 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     // past the or may restore prologue order + align pad.
     unsigned short *pr = probs; /* B20R25: plain pr alias, register hint dropped (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Register hints were shuffled on symbol/probs/prices/idx/bit/symIdx/add/price and dropped from price/add/m4-style locals, but pr itself was register in every alias form since B19R11. The register claim on pr seats the probs copy in a callee-saved home competing with prices=edi; a plain alias lets probs stay in its inferred esi seat while freeing edi for symIdx/idx (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Same pointer value. */
     do {
-        // B18R6: symbol shifted before the price add
-        // (orig ebx=prices[idx] / shl ecx,1 / add
-        // eax,ebx / cmp ecx,0x10000; B18R5 add-then-
-        // shift still mismatched at the same size).
-        // B18R7: signed int bit, casts dropped (orig
-        // ebx=bit / neg ebx / sar ebx,4 / and ebx,0x7f;
-        // unsigned bit + cast form B18R5-R6 was 63 vs
-        // orig 64).
-        // B18R9: register bit/prob (orig ebx=bit then
-        // ebx=price load, edi=prob/idx, eax=price,
-        // ecx=symbol; reference params B18R8 inert,
-        // obj 63 vs orig 64).
-        /* B20R18: idx declared (uninitialized) BEFORE
-           bit, assigned after bit exactly as before.
-           Obj 63 vs orig 64, only push ebx,
-           symbol=edx/prices=edi/bit=ecx/prob-idx=ebx;
-           orig symbol=ecx/prices=edx unsaved/bit=ebx/
-           prob-idx=edi, push ebx+edi. Every prior axis
-           shuffled register hints/types/anchor shape
-           or split idx load/shift (B20R17), but bit was
-           always declared-and-initialized before idx,
-           so bit's live range claims allocator priority
-           and idx coalesces into ebx. Declaring idx
-           first (split declaration/assignment, never
-           tried for idx) claims the edi home for idx
-           while evaluation order -- bit, idx load,
-           idx shift -- is byte-for-byte the current
-           sequence. */
-        register unsigned int idx;
-        register unsigned int bit = (symbol >> 7) & 1; /* B20R30: unsigned bit, matched-twin transplant (C0B0/C1A0 in this file use unsigned bit with (-(int)bit>>4) term; bit here was signed int in every form, obj 63 vs orig 64 only push ebx). Twin signedness changes bit live-range/allocator priority so idx should claim edi (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Paired with cast in term below. */
-        // B18R10: plain prob, register idx (orig edi=
-        // prob then edi=idx, ebx=bit then ebx=prices
-        // load, eax=price, ecx=symbol; register prob
-        // + plain idx B18R9 obj 63 vs orig 64).
-        // B19R8: register prob, plain idx (plain
-        // prices B19R7 inert, obj same size 64 opening
-        // or edx,0x100: symbol=edx, prices=edi
-        // unsaved, probs=esi, bit=ecx, prob/idx=ebx,
-        // only push ebx; orig push ebx,edi with
-        // symbol=ecx, prices=edx, bit=ebx, prob/idx=
-        // edi).  Pure register permutation: claiming
-        // edi for prob (push edi) should displace
-        // prices to unsaved edx and symbol to ecx,
-        // bit to ebx.  Register prob was only tried
-        // pre-for-header at obj 63 (B18R9); with the
-        // for-header + plain prices + anchor34c form
-        // at 64 it is the new combination.  Mangling
-        // unchanged, anchor call unchanged.
-        // B20R11F: prob temp eliminated, idx is
-        // the single shifted load (obj 63 vs orig
-        // 64, symbol=edx/prices=edi/bit=ecx/
-        // prob-idx=ebx, only push ebx; orig
-        // symbol=ecx/prices=edx unsaved/bit=ebx/
-        // prob-idx=edi, push ebx+edi: orig movzx
-        // edi,word [esi+edi*2] / shr edi,4 keeps
-        // prob and idx in ONE edi live range).
-        // Separate register prob+idx claimants
-        // compete for ebx/edi; one expression
-        // should claim edi for idx, seat bit=ebx,
-        // prices unsaved edx, symbol ecx, +1 push
-        // edi to 64.
-        /* B20R17: two-step idx -- load then separate
-           >>= 4 statement (obj 63 vs orig 64, only
-           push ebx, symbol=edx/prices=edi/bit=ecx/
-           prob-idx=ebx; orig symbol=ecx/prices=edx
-           unsaved/bit=ebx/prob-idx=edi, push ebx+edi,
-           movzx edi,word [esi+edi*2] / shr edi,4).
-           The single-expression idx (B20R11F) and every
-           register-hint shuffle since let the shifted
-           temp coalesce into ebx; splitting load and
-           shift into two statements on the named idx
-           mirrors orig's edi live range literally and
-           should claim edi for idx (+1 push edi to
-           64), seating bit=ebx, prices unsaved edx,
-           symbol ecx.  Value computed is identical. */
-        /* B20R23: register symIdx (named plain symIdx B20R22 inert
-           at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/
-           bit=ecx/prob-idx=ebx; orig symbol=ecx/prices=edx unsaved/
-           bit=ebx/prob-idx=edi, push ebx+edi, edi holds symbol>>8
-           then movzx edi,word [esi+edi*2] / shr edi,4 in one range).
-           Register hints were shuffled on idx/bit/term/add/price/pr
-           but never placed on symIdx, the pre-load index orig seats
-           in edi; claiming it should seat symIdx/idx in edi (+1 push
-           edi to 64), bit=ebx, prices unsaved edx, symbol ecx.
-           Same index value. */
-        unsigned int symIdx = symbol >> 8; /* B20R28: symIdx back to unsigned int (plain ushort B20R27 hurt 63->66 vs orig 64 with xor-eax prefix; register ushort B20R26 also 66, word width forces extra movzx/copy). Reverting the hurt width plus merged price init above should restore push ebx prefix and drop toward 64. */ /* B20R27: plain ushort symIdx, register hint dropped (register ushort B20R26 hurt 63->66 vs orig 64, prefix xor eax vs orig push ebx; plain/register unsigned-int symIdx B20R22/B20R23 inert at 63, but a plain word local was never tried). The register claim on a word local forces the extra movzx/copy pair and prologue regrouping behind the +3; plain symIdx should fold into the pr subscript addressing, dropping back toward 64 with idx taking edi/push edi as orig. Same index value. */ /* B20R26: ushort symIdx local (obj 63 vs orig 64, only push ebx; register/type shuffles on idx/bit/term/add/price/pr and named register symIdx B20R22/B20R23 all inert, symIdx itself was always unsigned int). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 with push ebx+edi; a word-typed index local (the proven ushort-id shape) changes symIdx's home/width claim so idx should take edi (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Symbol is a byte |0x100 shifted while <0x10000, so symIdx<=0xff and the cast is lossless. */ /* B20R22: named symIdx live range for the prob subscript (register/type/decl-order/volatile-read shuffles on idx/bit/term/add/price/pr all inert at obj 63 vs orig 64, only push ebx; symbol>>8 was always inline in the subscript). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 -- one edi range from index through prob to idx. Naming that pre-load index gives the allocator the edi claimant orig shows, expected +1 push edi to 64, bit=ebx, prices unsaved edx, symbol ecx. Same index value. */
-        idx = *(volatile unsigned short *)&pr[symIdx]; /* B20R21: volatile prob read (register/type/decl-order shuffles on idx/bit/term/add/price all inert at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/bit=ecx/prob-idx=ebx; orig movzx edi,word [esi+edi*2] / shr edi,4, push ebx+edi, symbol=ecx/prices=edx unsaved/bit=ebx). A volatile load cannot coalesce into the ebx bit-term sequence, so its result claims the edi prob/idx live range orig shows, seating bit=ebx, prices unsaved in edx and symbol in ecx, +1 push edi to 64. Same prob value, read once. */
-        idx >>= 4;
-        // B21R1: two-step register idx (obj 63 vs orig
-        // 64, symbol=edx/prices=edi/bit=ecx/prob-idx=
-        // ebx, only push ebx, shr prob before and
-        // bit,0x7f; orig symbol=ecx/prices=edx
-        // unsaved/bit=ebx/prob-idx=edi, push ebx+edi,
-        // and ebx,0x7f before shr edi,4 / xor edi,ebx).
-        // idx=prob>>4 then idx^=bit term mirrors the
-        // orig edi sequence and claims edi for idx,
-        // expected to seat bit=ebx, prices unsaved
-        // edx, symbol ecx and add push edi, +1 to 64.
-        // B20R10F: named register term local for the
-        // bit term (register prices B20R10 inert, obj
-        // 63 vs orig 64, symbol=edx/prices=edi/bit=ecx/
-        // prob-idx=ebx, only push ebx; orig symbol=ecx/
-        // prices=edx unsaved/bit-term=ebx/prob-idx=edi,
-        // push ebx+edi).  A separate term live range
-        // mirroring orig neg/sar/and ebx sequence
-        // should claim ebx for the term and edi for
-        // idx, seating prices unsaved in edx and
-        // symbol in ecx, +1 push edi to 64.
-        /* B20R14: signed int term, cast dropped
-           (obj 63 vs orig 64, only push ebx; orig
-           ebx=bit-term via neg/sar/and, edi=prob/idx,
-           push ebx+edi, prices unsaved edx, symbol
-           ecx).  Term was unsigned-with-cast since
-           B20R10F; a signed term mirrors the orig
-           arithmetic-shift sequence in one ebx live
-           range, freeing edi for idx (+1 push edi
-           to 64) and ecx/edx for symbol/prices. */
-        /* B20R16: bit reused for its own term, separate register term claimant dropped (obj 63 vs orig 64, only push ebx; orig ebx=bit then neg/sar/and ebx in one live range, edi=prob/idx, push ebx+edi, prices unsaved edx, symbol ecx). Term was a separate named local since B20R10F (unsigned-cast, then signed B20R14, both inert -1) competing with bit/idx for ebx/edi; overwriting bit mirrors orig's single ebx sequence exactly and should free edi for idx (+1 push edi to 64), seating prices in edx and symbol in ecx. Bit reuse was only tried for the price load (B19R9), never for the term. */
-        bit = (-bit >> 4) & 0x7f;
-        idx ^= bit; /* B20R20: shift moved below add load */
-        // B19R9: bit reused for the price load (register
-        // prob B19R8 inert, obj same size 64 opening or
-        // edx,0x100: symbol=edx, probs=edi, prices=esi,
-        // bit=ecx, prob/idx=ebx, only push ebx; orig
-        // push ebx / xor eax / or ecx,0x100 / push edi,
-        // symbol=ecx, probs=esi, prices=edx unsaved,
-        // bit=ebx then ebx=prices[idx], prob/idx=edi).
-        // Explicitly overwriting bit with the load
-        // extends its live range across idx and claims
-        // the ebx home orig reuses, which by elimination
-        // should seat prob/idx in edi (push edi),
-        // probs in esi, prices unsaved in edx and
-        // symbol in ecx.  Mangling/anchor unchanged.
-        // B20R4: direct price add, bit reuse dropped
-        // (register alias pr B20R3 obj 63 vs orig 64;
-        // bit=(int)prices[idx] kept a second live
-        // range for ebx across the add).  Orig mov
-        // ebx,[edx+edi*4] / shl ecx,1 / add eax,ebx:
-        // one load feeding the add directly may free
-        // the scheduling slot that restores the byte.
-        /* B20R15: named register temp for the price
-           load (obj 63 vs orig 64, only push ebx;
-           orig mov ebx,[edx+edi*4] / shl ecx,1 /
-           add eax,ebx with idx=edi, push ebx+edi,
-           prices unsaved edx, symbol ecx.  The load
-           fed the add directly since B20R4, and before
-           that overwrote bit B19R9; a dedicated add
-           live range mirroring orig's ebx load was
-           never named).  Claiming ebx for add should
-           seat idx in edi (+1 push edi to 64), prices
-           unsaved in edx and symbol in ecx. */
-        unsigned int add = prices[idx]; /* B22: plain add, register hint dropped */
-        symbol <<= 1; /* B20R20: orig load ebx / shl ecx,1 / add eax,ebx */
+        /* B20R31: loop body as the single plain
+           expression the asm evaluates (orig ebx=
+           symbol>>7&1, edi=symbol>>8, movzx edi,
+           word [esi+edi*2], neg/sar/and ebx term,
+           shr edi,4, xor edi,ebx, mov ebx,[edx+
+           edi*4], shl ecx,1, add eax,ebx -- exactly
+           the matched C1A0 twin's expression order,
+           with the price load in its own add local
+           so shl sits between load and add as orig).
+           The named idx/bit/symIdx locals, volatile
+           prob read and split shift/term statements
+           are three extra live-range claimants orig
+           does not show; dropping them should let
+           prob/idx take edi (+1 push edi to 64),
+           bit/term ebx, prices unsaved edx, symbol
+           ecx.  Signature/mangling/anchor unchanged. */
+        unsigned int add = prices[(pr[symbol >> 8] >> 4) ^
+            (unsigned int)((-(int)((symbol >> 7) & 1) >> 4) & 0x7f)];
+        symbol <<= 1;
         price += add;
-    } while (symbol < 0x10000); /* B19R10 */
+    } while (symbol < 0x10000);
     return price;
 }
 
@@ -861,308 +727,68 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 // register-probs form was same-size 261).  Mangling
 // unchanged, matched caller Func0048C430 untouched.
 __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
-                  register unsigned short *probs,
-                  volatile unsigned int posState,
-                  volatile unsigned int num,
-                  unsigned int * volatile out)
+                  unsigned short *probs,
+                  unsigned int posState,
+                  unsigned int num,
+                  unsigned int *out)
 {
-    // B19R1: p0 loaded before the register prices
-    // alias and c/i declared at their orig points
-    // below (orig sub esp,8 / mov edx,[probs] /
-    // push ebx,ebp,esi / mov esi,eax, push edi only
-    // after the p1 load, ebp=c mid-prologue, ebx=i
-    // zeroed after the b/c stores; obj pushed ebx
-    // first at +0x3, same size, through B18R14).
-    // B19R9: register probs alias for the prologue
-    // p0/p1 loads only (volatile a + named t B19R8
-    // obj 263 vs orig 261: volatile probs reloads
-    // from its stack slot for both p0 and p1, push
-    // edi late after b/c, no edi=p1 copy; orig mov
-    // edx,[probs] before push ebx,ebp,esi, movzx
-    // eax,[edx] / movzx ecx,[edx+2], push edi /
-    // mov edi,ecx).  The alias claims the edx home
-    // for the two prologue loads while the loops
-    // keep the volatile probs reloads orig shows;
-    // expected to drop the extra reload bytes and
-    // restore push edi at the p1 copy, 263 -> 261.
-    // Signature/mangling unchanged, matched caller
-    // Func0048C430 untouched.
-    // B19R11: pr alias dropped, p0/p1 loaded
-    // directly from the volatile probs parameter
-    // (register p1 B19R10 inert, obj 263 vs orig
-    // 261: mov ecx,[probs] / push ebx,ebp,esi /
-    // movzx eax,[ecx] / movzx edx,[ecx+2] both
-    // prob loads first, a in edx stored late,
-    // push edi after the b/c adds; orig mov
-    // edx,[probs] before the pushes, eax=p0 /
-    // ecx=p0>>4 / eax=a stored / ecx=p1 / push
-    // edi / mov edi,ecx).  The alias made the p1
-    // load non-volatile, so it hoisted before the
-    // volatile a store; a direct volatile probs
-    // slot read must sequence after that store,
-    // restoring the orig prologue order, probs
-    // in edx and push edi at the p1 copy, -2
-    // toward 261.  Signature/mangling unchanged,
-    // matched caller Func0048C430 untouched.
-    // B19R14: register probs alias pr for the
-    // prologue p0/p1 loads only, loops keep probs
-    // direct (R12 plain probs still obj 261-size
-    // diff +0x3: obj push ebx first vs orig sub
-    // esp,8 / mov edx,[probs] before push
-    // ebx,ebp,esi; alias was only tried under
-    // volatile probs B19R9, where the volatile
-    // slot reloads dominated).  The alias copy
-    // at entry should emit mov edx,[probs] ahead
-    // of the callee-save pushes as orig, pr dead
-    // after p1 so no extra save.  Mangling and
-    // matched caller Func0048C430 unchanged.
-    // B20R4: p0 loaded from probs before the pr
-    // alias is bound (register probs param B20R3
-    // same size 261, obj pushes ebx,ebp,esi first
-    // vs orig sub esp,8 / mov edx,[esp+c] probs
-    // load before the pushes).  The p0 deref as
-    // the first statement forces the probs stack
-    // load ahead of the callee-save pushes; pr
-    // then serves p1 and the loop bases as before.
-    /* B20R12: p0 via a volatile deref of probs as the
-       first statement (register probs param B20R3/B20R10
-       same size, obj pushes ebx,ebp,esi at +0x3 vs orig
-       mov edx,[esp+0xc] probs load before the pushes;
-       volatile was tried on the probs/posState/num/out
-       parameters and on a/b, never as a volatile read
-       of probs[0] itself).  The volatile access must
-       sequence at this point, forcing the probs slot
-       load into edx ahead of the callee-save pushes
-       as orig; pr/prices/a sequence unchanged. */
-    /* B20R14: p0 declared uninitialized, volatile
-       deref as a separate first assignment (obj
-       pushes ebx,ebp,esi at +0x3 vs orig mov
-       edx,[esp+0xc] probs load before the pushes;
-       initialized-at-declaration p0 in every prior
-       form let the scheduler group callee saves
-       ahead of the load).  A standalone assignment
-       statement sequences the volatile probs read
-       before any save grouping, forcing mov edx,
-       [probs] first as orig. */
-    /* B20R17: p0 as unsigned short local (same size,
-       obj pushes ebx,ebp,esi at +0x3 vs orig mov
-       edx,[esp+0xc] probs load before the pushes;
-       volatile p0 read, split assignment, plain
-       p0/prices and register probs axes all left the
-       pushes first, p0's local type was always
-       unsigned int).  A word-typed p0 matches the
-       movzx load width and changes its home/register
-       pressure in the b/t adds, which may defer the
-       callee-save grouping so the probs slot load
-       materialises into edx first as orig; value is
-       a 16-bit prob, promotions keep semantics. */
-    /* B20R18: plain prices alias declared/bound BEFORE the
-       volatile p0 read (obj pushes ebx,ebp,esi at +0x3 vs
-       orig mov edx,[esp+0xc] first-parameter load before
-       the pushes; prices alias was always bound after
-       p0/pr, register B19R1-R14 then plain B20R15, and
-       every prologue dose -- volatile params/p0, pr
-       alias/reference, register probs, ushort p0 -- left
-       the pushes first).  Binding prices as the first
-       statement makes the pricesRef slot load the entry
-       claimant, materialising mov edx,[esp+0xc] ahead of
-       the callee-save pushes as orig; plain hint and all
-       later uses unchanged, same size. */
-    unsigned int *prices = (unsigned int *)*(volatile unsigned int *)&pricesRef; /* B20R22: volatile read of the pricesRef pointer slot itself (plain prices alias bound first B20R18, volatile probs[0] read B20R12/B20R14, pr bound in p0 expr B20R21 all left pushes ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc] before the pushes; volatility was never applied to the first-parameter slot load orig emits). The volatile slot read must materialise at this first statement, sequencing mov edx,[esp+0xc] ahead of callee-save grouping; prices value and all uses unchanged. */
-    unsigned short p0; /* B20R16: plain p0, register hint dropped
-       (obj pushes ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc]
-       probs load before the pushes; register p0 present through
-       volatile-p0-read B20R12/B20R14 and plain-prices B20R15,
-       hints shuffled only on probs/prices/p1).  Orig p0 is
-       transient eax/ecx; a register claimant live into the
-       b/t adds lets the scheduler group callee-save pushes
-       ahead of the probs load, plain p0 should stay transient
-       so the volatile read materialises edx=probs first. */
-    unsigned short *pr; /* B20R21: pr bound inside the p0 assignment expression (reference alias B22 and every separate alias binding B19R9-B20R18 left obj pushes ebx,ebp,esi first at +0x3 vs orig mov edx,[esp+0xc] probs load before the pushes). Evaluating (pr = probs) as the deref operand must materialise the probs stack slot into a register for the volatile p0 read at this statement, sequencing that load ahead of callee-save grouping as orig; pr then serves the p1 load as before, same value. */
-    /* B20R23: volatile read of the probs parameter's own home slot
-       (volatile probs[0] read B20R12/B20R14, volatile pricesRef slot
-       B20R22, pr bound in the p0 expr B20R21 all left obj pushes
-       ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc] probs load
-       before the pushes; volatility was never applied to the probs
-       parameter slot itself, the exact load orig emits first).
-       Taking &probs forces its stack home and the volatile slot
-       read must materialise at this statement, sequencing
-       mov edx,[esp+0xc] ahead of callee-save grouping; pr/p0 values
-       and all later uses unchanged, same size. */
-    p0 = *(volatile unsigned short *)
-        (pr = *(unsigned short *volatile *)&probs);
-    /* B20R15: plain prices alias, register hint
-       dropped (obj pushes ebx,ebp,esi at +0x3 vs orig
-       mov edx,[esp+0xc] probs load before the pushes;
-       register prices has been present since B19R1
-       through every prologue dose -- volatile probs/
-       posState/num/out, pr alias/reference, volatile
-       p0 read, register probs param -- while hints
-       were only shuffled on probs/p1/p1c/base3).  The
-       register claim on prices seats esi at entry and
-       lets the scheduler group all callee-save pushes
-       ahead of the probs slot load; a plain alias
-       defers the esi claim to its first use in the a
-       load, so the volatile p0 read's edx probs load
-       should materialise first as orig, same size. */
-    /* B20R18: prices alias bound above, before p0. */
-    // B18R6: plain b/a locals (b declared first, orig
-    // b in the upper local slot, a below it, frame 8),
-    // register c/i (orig ebp=c, ebx=i), and call-first
-    // addition order out[i] = Func(...) + a/c/b (orig
-    // eax=result / edx=a reload / eax+=edx; loop2
-    // eax+=ebp, loop3 eax+=[b]).  B18R5 struct/union
-    // bases shrank obj to 257 vs orig 261.
-    // B20R5: volatile b (orig b stored [esp+0x14], reloaded
-    // add eax,[esp+0x14] in loop 3; a already volatile for
-    // its stack slot, b plain may be cached in a register).
-    // B20R10F: b plain again, computed below as
-    // bpart + t in one assignment (register probs
-    // restore B20R10 inert, obj 277 vs orig 261 with
-    // first call reloc at +0x7d vs orig +0x6c, so the
-    // +16 sits in the prologue; volatile b forces a
-    // store/reload/store for b += t where orig keeps
-    // b in ecx and stores once to [esp+0x14]).
-    // Plain b via a named bpart local mirrors orig
-    // ecx=b-part / eax=t / ecx+=eax / store b once,
-    // expected to drop the volatile mem ops toward
-    // 261.  b declared here, used in loop 3 below.
-    volatile unsigned int a; /* B20R20: a declared before b (slot order) */
-    // B19R8: volatile a (t-drop B19R7 hurt 262 ->
-    // 263 vs orig 261, named t restored below; obj
-    // prologue pushes ebx,ebp,esi first, probs
-    // loaded after the pushes, a held in edx and
-    // stored only after the p1 load, push edi late
-    // before the b store; orig sub esp,8 / mov
-    // edx,[probs] before the pushes, a in ecx
-    // stored to its slot before the p1 load, push
-    // edi right after it).  A volatile store must
-    // sequence at the assignment point, before the
-    // p1 load, and the loop-1 use reloads a from
-    // its slot as orig mov edx,[a] each iteration;
-    // expected to restore the orig prologue order
-    // and drop the extra byte, 263 -> 261.
-    // Signature/mangling unchanged, matched caller
-    // Func0048C430 untouched.
+    /* B20R31: plain reconstruction from asm (orig
+       sub esp,8 / mov edx,[probs] before push ebx,
+       ebp,esi / mov esi,eax prices / movzx eax,
+       [edx] p0 / ecx=p0>>4 / ecx=prices[ecx] stored
+       a / movzx ecx,[edx+2] p1 / push edi / edi=p1 /
+       ecx^=0x7f0 / eax^=0x7f0 / ecx=prices[ecx>>4] /
+       eax=prices[eax>>4] t / edi>>=4 / ebp=
+       prices[edi] / ecx+=eax stored b / ebp+=eax c /
+       ebx=i; probs/posState/num/out reloaded from
+       stack slots at every loop head/store, a slot
+       reused for base2, base2+0x104 and probs+0x204
+       as char* adds each iteration/once in edi).
+       All volatile/register/alias/ushort tricks are
+       dropped: orig shows plain params and plain
+       unsigned int locals, reloads arising from
+       register pressure (esi=prices, ebp=c, ebx=i,
+       edi=call arg), not volatility.  Top-level
+       volatile/register are not mangled, so the
+       symbol and matched caller Func0048C430 call
+       shape are unchanged. */
+    unsigned int *prices = &pricesRef;
+    unsigned int a;
     unsigned int b;
+    unsigned int p0 = probs[0];
     a = prices[p0 >> 4];
-    // B19R10: register p1 (alias B19R9 inert, obj
-    // 263 vs orig 261: mov ecx,[probs] / push ebx,ebp,
-    // esi / movzx eax,[ecx] / movzx edx,[ecx+2] both
-    // prob loads first, a in edx stored late, push edi
-    // after; orig mov edx,[probs] before the pushes,
-    // eax=p0 / ecx=p0>>4 / eax=a stored / ecx=p1 /
-    // push edi / mov edi,ecx).  Claiming edi for p1 at
-    // its load point should preserve edx=probs through
-    // the a computation, sequence p1 after the a store
-    // and place push edi at the copy as orig, -2
-    // toward 261.  Signature/mangling unchanged,
-    // matched caller Func0048C430 untouched.
-    unsigned short p1 = pr[1]; /* B20R26: plain p1, register hint dropped, ushort type kept (obj 263 vs orig 261; register p1 present since B19R10 through every prologue dose, B20R25 only changed its type to ushort). Orig movzx ecx,[edx+2] transient then push edi / mov edi,ecx for the p1c copy; the register claim on p1 itself forces an extra callee-saved copy/reload pair behind the +2. Plain p1 should stay transient in ecx with p1c taking edi as orig, -2 toward 261. Same prob value, mangling/caller unchanged. */ /* B20R25: ushort p1 local (obj 263 vs orig 261; orig movzx ecx,[edx+2] / push edi / mov edi,ecx, p1c=edi copy then ecx=p1^0x7f0, ebp=c). p0 got the ushort treatment B20R17 but p1 was unsigned int in every form since B19R10; a word-typed p1 matches the movzx load width, changes p1/p1c register pressure in the bpart/t/c adds, and should drop the extra copy/reload bytes behind the +2 toward 261. p1 is a 16-bit prob; promotions in ^0x7f0/>>4 and p1c assignment keep semantics. */
-    // B18R9: p1c copy local dropped, c computed from
-    // p1 directly (orig edi=p1 copy made by the
-    // allocator, ecx=p1^0x7f0 / eax=p0^0x7f0 / ebp=c;
-    // reference params B18R8 inert, obj 263 vs
-    // orig 261).
-    // B18R12: p1c copy local restored for c (orig
-    // edi=p1 copy / ecx=p1^0x7f0 / edi>>=4 / ebp=c;
-    // dropped in B18R9, SIB loop1 B18R11 still
-    // mismatched at the same size).
-    // B19R6: register p1c (volatile out B19R5 inert,
-    // obj 262 vs orig 261, obj pushes ebx first at
-    // +0x3 vs orig sub esp,8 / mov edx,[probs] /
-    // push ebx,ebp,esi / mov esi,eax, push edi only
-    // after the p1 load).  Claiming edi for p1c at
-    // its copy point should move the push edi to
-    // that point as orig and drop the upfront
-    // callee-save grouping behind the +1.  Mangling
-    // unchanged, matched caller Func0048C430
-    // untouched.
-    // B19R7: register p1c reverted to plain (it hurt
-    // 262 -> 263 vs orig 261 in R6) and the named t
-    // local dropped for the upstream LzmaEnc shape,
-    // b/c each adding the prices[(p0^0x7f0)>>4]
-    // expression inline (CSE keeps it in eax as
-    // orig: ecx=p1^0x7f0 load, eax=p0^0x7f0 load,
-    // edi>>=4, ebp=c load, ecx+=eax, ebp+=eax).
-    // The named t live range across both adds is
-    // the suspected extra register claim behind
-    // the remaining +1 and the pushes-first
-    // prologue (orig mov edx,[probs] before
-    // push ebx,ebp,esi).  Expected 263 -> 261.
-    // Signature/mangling unchanged, matched caller
-    // Func0048C430 untouched.
-    unsigned short p1c = p1; /* B20R27: ushort p1c copy local (obj 263 vs orig 261; p0/p1 got ushort treatment B20R17/B20R25 and plain p1 B20R26 inert, register p1c hurt B19R6, but p1c itself was unsigned int in every form). Orig movzx ecx,[edx+2] / push edi / mov edi,ecx with edi>>=4 for c; a word-typed copy matches the movzx width and changes p1c register pressure in the bpart/t/c adds, expected to drop the extra copy/reload pair behind the +2 toward 261. p1 is a 16-bit prob, p1c>>4 promotion keeps semantics. */
-    // B19R8: named t restored (dropping it B19R7
-    // hurt 262 -> 263; the B19R5 form plain p1c +
-    // named t was 262, volatile a above is the new
-    // lever for the last byte).
-    // B20R2: b-part load before t, b summed after
-    // (same size 261, obj pushes ebx first at +0x3
-    // vs orig mov edx,[probs] before the pushes,
-    // esi=prices, edi=p1, ebp=c, b slot; orig load
-    // order a / prices[(p1^0x7f0)>>4] ecx /
-    // prices[(p0^0x7f0)>>4] eax=t / prices[p1>>4]
-    // ebp, then ecx+=eax, ebp+=eax.  Statement
-    // order a/t/b/c in every prior form; upstream
-    // FillDistancesPrices order a/b/t/c is untried
-    // and should hoist the probs load ahead of
-    // the pushes as orig).
-    register unsigned int bpart = prices[(p1 ^ 0x7f0) >> 4]; /* B20R29: register bpart (obj 263 vs orig 261, first call reloc +0x71, so +2 sits in the prologue; hints were shuffled on probs/p1/p1c/t/i/base3 and dropped from p0/prices, but bpart was plain in every form since B20R10F). Orig ecx=bpart held across the t load then ecx+=eax for b; claiming that live range should drop a bpart spill/reload copy behind the +2 toward 261. Same value, caller/mangling unchanged. */
-    register unsigned int t = prices[(p0 ^ 0x7f0) >> 4]; /* B20R28: register t (obj 263 vs orig 261, first call reloc +0x71 vs orig implies prologue +2; t plain in every named-t form since B19R8, hints shuffled on probs/p1/p1c/i/c/base3 but never t). Orig eax=t held across both bpart/c adds (ecx+=eax, ebp+=eax); claiming that live range should drop the t spill/reload copy behind the +2 toward 261. Same value. */
-    b = bpart + t; /* B20R10F */
-    register unsigned int c = prices[p1c >> 4] + t; /* B20R30: register c alone in current layout (obj 263 vs orig 261, +2 in prologue; register i R24, register t R28, register bpart R29 all inert, c plain since B20R11F and register c only in pre-volatile-prologue B18 shapes). Orig ebp=c held across all three loops; claiming ebp for c at its load point should drop a c spill/reload copy behind the +2 toward 261. Same value. */
-    register unsigned int i; /* B20R24: register i alone, c stays plain (c/i both plain since B20R11F, register c/i only in pre-volatile-prologue B18 shapes; obj 263 vs orig 261, orig ebx=i held across all three loops/calls, ebp=c). Claiming ebx for i at its declaration in the current volatile-slot prologue layout should drop the i spill/reload pair behind the +2 toward 261 without reviving the register-c claimant. Same loop semantics. */
+    unsigned int p1 = probs[1];
+    b = prices[(p1 ^ 0x7f0) >> 4] +
+        prices[(p0 ^ 0x7f0) >> 4];
+    unsigned int c = prices[p1 >> 4] +
+        prices[(p0 ^ 0x7f0) >> 4];
+    unsigned int i;
     for (i = 0; i < 8; i++) {
         if (i >= num) {
             return;
         }
-        // B18R11: probs base as SIB index, posState<<4
-        // as base (orig eax=posState<<4 / lea edi,
-        // [eax+edx+4] with edx=probs reloaded; probs-
-        // base form B18R6-R10 still mismatched same size).
         out[i] = Func0048C1A0(
             (unsigned short *)((posState << 4) +
                                (unsigned int)probs + 4),
             3, i, prices) + a;
     }
     if (i < 0x10) {
-        // B18R10: base2 pre-offset by 0x104, stored
-        // once before loop 2 (orig eax=posState<<4 /
-        // add eax,edx / mov [slot],eax, then edi=
-        // [slot] / add edi,0x104 every iteration;
-        // base2 + 0x82 at the call B18R6-R9 obj 263
-        // vs orig 261).
-        // B18R13: base2 stored without the 0x104
-        // offset, added at the call (orig eax=
-        // posState<<4 / add eax,edx / mov [slot],eax,
-        // loop edi=[slot] / add edi,0x104; pre-offset
-        // base2 B18R10-R12 still mismatched same size,
-        // orig shape was only tried pre-p1c-restore).
-        // B18R14: REVERT B18R13 (same size -> 263 vs
-        // orig 261); base2 pre-offset by 0x104 again
-        // as in B18R10-R12.
         unsigned short *base2 =
             (unsigned short *)((char *)probs +
-                               (posState << 4) + 0x104);
+                               (posState << 4));
         for (; i < 0x10; i++) {
             if (i >= num) {
                 return;
             }
-            out[i] = Func0048C1A0(base2, 3, i - 8, prices) + c;
+            out[i] = Func0048C1A0(
+                (unsigned short *)((char *)base2 + 0x104),
+                3, i - 8, prices) + c;
         }
     }
-    // B18R7: c reused for num in loop 3 (orig ebp=c
-    // in loop 2, then mov ebp,[num] / cmp ebx,ebp at
-    // both loop-3 tests; comparing against the num
-    // parameter B18R6 was 263 vs orig 261).
     c = num;
     if (i < c) {
-        // B18R14: register base3 (orig edi=probs+0x204
-        // loaded once before loop 3 and held across
-        // every call, loop head lea edx,[ebx-0x10]
-        // only; plain base3 B18R6-R13 mismatched).
-        register unsigned short *base3 = probs + 0x102;
+        unsigned short *base3 =
+            (unsigned short *)((char *)probs + 0x204);
         for (; i < c; i++) {
             out[i] = Func0048C1A0(base3, 8, i - 0x10,
                                   prices) + b;
@@ -2928,41 +2554,27 @@ void CUnk0048F600::Method()
                     char _pad[0x28dd];
                     unsigned char m_flag[1];
                 };
-                if (id < 1000 &&
-                    ((CPlayer34 *)player)->m_flag[id]) {
-                // B18R12: flag through id-offset base
-                // (orig movzx ecx,cx / mov dl,[ecx+eax+
-                // 0x28dd] SIB; EB(player,0x28dd+id)
-                // B18R5-R11 obj 271 vs orig 268).
-                // B19R4: int flag (second +1 of the
-                // -2 dose correction above; unsigned
-                // char flag gave mov dl,[...] / test
-                // dl,dl, an int flag forces movzx
-                // edx,byte [...] / test edx,edx, one
-                // byte longer, toward orig 268).
-                // B19R8: unsigned char flag restored
-                // (int flag B19R4 was a +1 size dose;
-                // orig mov dl,[ecx+eax+0x28dd] / test
-                // dl,dl, and the x aggregate above now
-                // supplies the size, see its note).
-                // B19R9: register flag (plain unsigned
-                // char flag B19R8 folded to cmp byte
-                // [...],0 vs orig mov dl,[ecx+eax+
-                // 0x28dd] / test dl,dl; the register
-                // claim should materialize dl and test
-                // it as orig, +1 toward 268).
-                /* B20R16: plain flag, register hint
-                   dropped (obj 274 vs orig 268; orig
-                   flag is caller-saved dl, mov dl,[ecx+
-                   eax+0x28dd]/test dl,dl, while count=
-                   ebx -- a register byte local claims
-                   bl, colliding with count's ebx seat
-                   and spilling it, +6/frame growth;
-                   plain flag was only tried pre-slot-
-                   form B19R8, register flag B19R9 onward
-                   in every later shape). */
-                    g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);
+                /* B20R31: id/flag as separate continue
+                   guards with a named register flag
+                   (orig mov cx,[ebp+0xd5] / cmp cx,0x3e8 /
+                   jae inc / movzx ecx,cx / mov dl,
+                   [ecx+eax+0x28dd] / test dl,dl / jz inc /
+                   Send; the merged id<1000 && flag test
+                   folds the flag into cmp byte ptr [...],0,
+                   one byte shorter than mov dl/test dl --
+                   exactly the obj 267 vs orig 268 diff).
+                   Separate guards restore both orig jump
+                   shapes and the register flag local
+                   materialises the dl load/test. */
+                if (id >= 1000) {
+                    continue;
                 }
+                register unsigned char flag =
+                    ((CPlayer34 *)player)->m_flag[id];
+                if (!flag) {
+                    continue;
+                }
+                g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);
                 }
             } while (++i <= count);
         }

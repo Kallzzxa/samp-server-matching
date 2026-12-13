@@ -636,17 +636,19 @@ int Func0047B970(void *amx, int *params)
        fr41 grows to 12 bytes with its top anchored below
        style, so cell/len seat one word lower at e8/e4 and
        the frame grows to 0x24. Same values/order. */
-    struct Frame41b {
+    struct Frame41b { /* B20R31: pad member dropped (see params-live change below) */
         int len;
         volatile int cell;
-        volatile int pad41;
     } fr41;
-    CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
-    register int *par = params; // Round 5: register par (ebx)
-    // Round 7 (b18): flat early-return guard, pool first (orig
-    // body fallthrough, return-0 tail after return 1).
-    if (pool && pool->EntryA41((unsigned short)par[1])) { // B21: EntryA41 inline guard, single par[1] word read (orig mov ax,[ebx+4]; cmp ax,0x3e8; movzx edx,ax; entry test, three far jumps to xor tail; direct double-read guard may cache and reload the id word)
-    Helper00403100(amx, par[2], (int *)&fr41.cell); // B19R8: frame cell addr
+    CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
+    /* B20R31: no par copy; params used directly so it stays
+       live in ebx until the send mov cx,[ebx+4] (orig), and
+       its home slot [ebp+0xc] cannot be coalesced by the
+       plain time local / Write temps. Orig: ecx=pool test,
+       ebx=params, mov ax,[ebx+4] cmp ax,0x3e8 jae, entry
+       [ecx+edx*4+0x24de4] test; extraction mov ecx,[ebx+8]. */
+    if (pool && pool->EntryA41((unsigned short)params[1])) {
+    Helper00403100(amx, params[2], (int *)&fr41.cell);
     Helper004031D0(fr41.cell, (int *)&fr41.len);
     register char *str; // B19R4: signed slen still -1; register str (orig esi home)
     register int len1; // B19R9: len1=len+1 in && (orig edi), plain len test load eax feeds lea edi,[eax+1]
@@ -658,8 +660,8 @@ int Func0047B970(void *amx, int *params)
     // Round 12 (b18): time/style loaded/stored in the
     // fallback shadow (orig test esi, eax=time, ecx=style,
     // stores, jnz skip fallback).
-    time = par[3]; // B20R12: plain time/style stores
-    style = par[4];
+    time = params[3]; /* B20R31: orig eax=[ebx+0xc] store [ebp-0x10], ecx=[ebx+0x10] store [ebp-0x14] in str-fallback shadow */
+    style = params[4];
     if (!str) // B19R2: ternary inert (-1); register unsigned slen route
         str = g_004FC400_A41;
     register int slen = strlen(str); // B19R3: unsigned slen still -1; signed slen (orig edi, test edi)
@@ -674,7 +676,7 @@ int Func0047B970(void *amx, int *params)
     bs.Write2(str, slen);
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E8_A41, &bs,
-                       (unsigned short)par[1], 3);
+                       (unsigned short)params[1], 3); /* B20R31: orig xor ecx,mov cx,[ebx+4] at send; params live to here */
     return 1;
     }
     }
@@ -1409,12 +1411,13 @@ int Func004807F5(void *amx, int *params)
     int &v1 = fr41.v1; // B20R6: plain ref
     CBitB41 bs;
     register char *str; // B19R3: register str (orig esi home)
+    register int len1; /* B20R31: explicit len1 claimant (orig lea ebx,[eax+1] from len load, eax=ebx rounded for _alloca, push ebx as Helper00403350 size; ebx later reused for slen) */
     Helper00403100(amx, par[2], &addr);
     Helper004031D0(addr, &len);
     // Round 7 (b18): && extraction (orig jle/jz to the single
     // fallback block).
-    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, addr, 0, len + 1);
+    if (len > 0 && (str = (char *)_alloca(len1 = len + 1)) != 0) {
+        Helper00403350(str, addr, 0, len1);
     } else {
         str = g_004FC400_B41;
     }
@@ -1428,8 +1431,8 @@ int Func004807F5(void *amx, int *params)
         *(volatile int *)&v2 = parv[4]; /* B20R14: v2 load third */
         addr = parv[6]; /* B20R14: addr via volatile view */
         b = (unsigned char)parv[7]; /* B20R14: b via volatile view */
-        c = (unsigned char)slen; // B20R11F: c byte store last (orig mov [ebp+0x58],bl after b store, before Write call)
-        Write8B41(&bs, c); /* B20R30: by-value volatile c like b Write8B41 below in same function (obj -5: direct lea-only c lacks orig reload+restore of own slot that b already has; twin symmetry c/b byte writes) */
+        c = (unsigned char)slen; /* B20R31: direct c Write (orig push 1/push 8/lea ecx,[ebp+0x58] c slot/push ecx/lea ecx,bs/mov [ebp+0x58],bl late store/call; no c reload/restore -- by-value volatile Write8B41 R30 added reload+restore, obj 498 vs orig 497) */
+        bs.Write((char *)&c, 8, 1);
         bs.Write2(str, (unsigned char)slen);
     }
     /* B20R15: by-value Write32 helper axis (prior: len-temp
@@ -1778,17 +1781,29 @@ int Func00481C60(void *amx, int *params)
     // B19R3: register par/id kept par in ecx (orig edx);
     // matched sibling 0x482330 shape: plain params, id and
     // idm1 locals, inline bounds on idm1.
-    register int *par = params; /* B20R29: register par claimant live across getter (Get41 R28 still hoists m_count load ahead of pushes, obj +0x7=15/+0xd=8b vs orig push ebp/push esi; siblings match with plain params but this fn has extra addr slot/register pressure). A callee-saved par live into the extraction forces the saved-reg pushes before the m_count load and seats edx=params/ecx=id as orig. Prior: manual bounds, Get41 getter, register/plain id -- register par never tried here. Same values/order. */
-    register int id41 = par[1]; /* B20R26: plain params id (sibling shape) */
-    e = (CElemC41 *)g_004FC404_C41.Get41(id41); /* B20R28: forceinline Get41 getter exactly as siblings 0x481df0/0x481f40 (manual bounds with plain/register/condition-assigned mcnt41 R26/R27 still hoists the global m_count load ahead of the ebx/esi pushes, obj +0x7=15/+0xd=8b vs orig 55/56). The getter shape seats edx=params, ecx=id, push ebx/esi, esi=m_count, lea eax,[ecx-1] in the siblings; the manual mcnt claimant is what lets the load float up. Same bounds/entry semantics. */
-    if (!e) { // B20R11F: inline log+return, jnz body over log tail
-        if (g_004FC464_C41)
-            Helper00491FA0(g_sz004BEC30_C41, id41);
-        return 0;
-    }
+    /* B20R31: manual getter in orig layout, no par copy.
+       Orig: edx=params, ecx=[edx+4] id, push ebx, push esi,
+       esi=[m_count], lea eax,[ecx-1], cmp eax,esi, push edi,
+       jae log; esi=[m_pp], eax=[esi+eax*4], test, store
+       e[ebp-0x10], jnz body; log block between, body after.
+       Volatile m_count load cannot hoist above the id load /
+       saved-reg pushes (CI obj mov edx,[m_count] at +0x6,
+       mov ebx,params at +0xd); params stays in edx for the
+       extraction mov ecx,[edx+8]. */
+    register int id41 = params[1];
+    if ((unsigned int)(id41 - 1) >=
+        *(volatile unsigned int *)&g_004FC404_C41.m_count)
+        goto log41c;
+    e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1];
+    if (e)
+        goto body41c;
+log41c:
+    if (g_004FC464_C41)
+        Helper00491FA0(g_sz004BEC30_C41, id41);
+    return 0;
 body41c:
     {
-    Helper00403100(amx, par[2], &addr); // B20R29: par live across getter
+    Helper00403100(amx, params[2], &addr);
     Helper004031D0(addr, (int *)&len);
     // Round 5: && extraction + for loop (revert R4 while;
     // orig rotated loop, str reload on back edge).
@@ -2040,9 +2055,12 @@ int Func00482190(void *amx, int *params)
         if (p[0] == '.' && p[1] == '.') // B19R11: pair test
             return 0;
     }
-    for (char *p = str; *p; p++) { // B19R10: plain ':' scan (orig al kept, mov al,[ecx+1])
-        if (*p == ':')
-            return 0;
+    if (str[0]) { /* B20R31: guarded do-while ':' scan: orig test al,al (str[0] kept in al across the '..' scan) / jz done / mov ecx,edi (p=str inside taken branch) / cmp al,0x3a loop with mov al,[ecx+1], inc ecx, test al, jnz. Plain for hoisted mov ecx,edi above the jz (CI +0xa9 orig 74 11 8b cf obj 8b cf 74 0f). */
+        char *p = str;
+        do {
+            if (*p == ':')
+                return 0;
+        } while (*++p);
     }
     Helper0049F710(buf, g_sz004BED0C_C41, str);
     if (Helper0043A910(buf, &db)) { // B20R4: plain db addr

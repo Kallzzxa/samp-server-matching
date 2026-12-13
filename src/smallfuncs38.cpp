@@ -1488,239 +1488,54 @@ struct CRpc38 {
 
 unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
 {
-    // B19R12: plain data param, no alias/dummy (R11
-    // register alias seated data=ebx vs orig edi, and
-    // the volatile dummy was slot-merged, frame -4;
-    // rpc pad dword above should restore the frame).
-    // B20R2: register self claimed at entry (R14 split
-    // tests fixed the size, now same-size diff +0x24
-    // orig PUSH ESI/PUSH EDI vs obj MOV -- this claim
-    // seated late; register self should push ESI/EDI
-    // early as orig).
-    // B20R4: dataR claimed before self below (self-first
-    // B20R2/B20R3 inert same-size, +0x24 push order off;
-    // orig PUSH ESI/PUSH EDI grouped, edi=data loaded
-    // before esi=this -- dataR first may seat edi first).
-    // B20R10F: plain data param throughout, dataR
-    // alias dropped (register onStack B20R10 inert
-    // same-size, obj data=ebx vs orig edi=data loaded
-    // from its slot after grouped push esi/edi; the
-    // alias copy may seat data in ebx -- plain param
-    // with register self/onStack is untried).
-    /* B20R18: idx declared/claimed BEFORE self, byte
-       width restored.  B20R17 widening idx to unsigned
-       int grew obj 404 -> 405 vs orig 404 (movzx ebx,al
-       for the Method00460AC0 byte result vs orig
-       mov bl,al), so width reverts; but declaration
-       ORDER of the two entry claimants was never tried
-       (idx always followed self, B20R2-B20R17 -- only
-       dataR-before-self B20R4 was shuffled).  Claiming
-       the bl/ebx home first, before esi=self is seated,
-       should push the later data load out of ebx into
-       edi behind the grouped push esi/push edi, as
-       orig.  Semantics identical. */
-    register unsigned char idx = 0;
-    register CRak38 *self = this; /* B20R17: idx widened to unsigned int (every prior dose B20R2-B20R16 kept a byte idx/onStack and only shuffled register claimants, store order, or the ctor-arg read; obj still seats data=ebx vs orig edi=data/bl=idx, first diff +0x21 in the prologue push grouping). A byte local can be homed in a partial register or stack byte and loses the ebx claim to the full-width data pointer; a dword idx live from entry (read as the bs ctor copy arg, B20R16) must own all of ebx, pushing data to edi behind the grouped push esi/edi. Semantics identical: Method00460AC0 returns a byte, the data-slot store stays a byte store, cmp 0xff and onStack 0/1 unchanged. */ /* B20R12: byte locals initialized at entry (register-only claimants B20R6/B20R10/B20R11 inert, obj mov ebx,[data] before push esi vs orig push esi/push edi then mov edi,[data]; an early xor ebx,ebx for idx/onStack should claim bl first and seat data in edi) */ // B20R11: both byte locals register (each alone inert; two ebx claimants may push data from ebx to orig edi)
-    // B20R10: register onStack claimed at entry, idx
-    // plain (register idx B20R6 inert same-size, obj
-    // data=ebx vs orig edi=data/bl=idx+onStack; the
-    // onStack ebx claimant is untried).
-#define onStack idx /* B20R13: orig single bl serves idx then onStack (mov bl,al, later xor bl,bl); one coalesced byte home should claim ebx and seat data in edi */
-    // B20R3: register data alias claimed second (R2
-    // register self inert, same size, +0x24 orig PUSH
-    // ESI/PUSH EDI vs obj MOV; orig EDI=data, ESI=this
-    // grouped pushes -- dataR should claim EDI at entry
-    // beside self=ESI; idx byte store still punns the
-    // data param slot below).
-    /* B20R22: diff initialized at declaration (register claimants for self/idx/onStack/buf/fn/dataR/lenR/idR B20R2-B20R21 all inert same-size, obj mov ebx,[ebp+0x70] at +0x24 vs orig push esi/push edi/mov edi,[ebp+..]; diff is the one entry local never given an initializing store -- an early xor/store claimant seated before buf/rpc/bs may regroup the callee-saved pushes and seat data in edi; diff is overwritten before any read, semantics identical) */
-    int diff = 0;
-    /* B20R14: register buf declared at entry (register
-       self/idx/onStack/fn and dataR aliases all inert
-       same-size, obj data=ebx vs orig edi=data/bl=idx/
-       esi=self+buf; buf is the one untried claimant
-       overlapping fn/onStack -- claiming it early may
-       seat buf=esi and free edi for data, restoring
-       the grouped push esi/push edi at +0x24) */
-    register char *buf;
+    /* B20R31: asm-faithful rewrite. Orig calls IgnoreBits(8)
+       then, if data[0]=='(' (cmp byte [edi],0x28), IgnoreBits
+       (0x28) -- not one merged ternary call; no first/idR/lenR
+       caches (id copied dword+word into rpc.m_8, len read
+       straight from its slot); rpc declared before bs (rpc
+       slot above bs); diff/buf/onStack plain locals, onStack
+       reusing idx's bl (xor bl,bl before alloca test). */
     CRpc38 rpc;
-    // B20R5: bs ctor takes plain data param (register
-    // dataR/self order doses B20R2-R4 all inert same
-    // size, +0x24 push order off; orig edi loaded from
-    // the data slot after the grouped pushes, esi=this
-    // after push len -- plain ctor arg may reschedule
-    // the edi load behind push esi/edi; dataR still
-    // serves the '(' test below).
-    /* B20R15: rpc peer/id stores hoisted above the bs
-       ctor (every register-claimant alias dose inert
-       same-size, obj loads data=ebx before push esi vs
-       orig grouped push esi/push edi then mov edi,
-       [data]; doing the self/id stores first delays
-       the data load for the ctor call behind the
-       callee-saved pushes -- statement order vs the
-       ctor is untried, prior doses only swapped the
-       two stores among themselves) */
-    /* B20R16: idx (initialized 0 at entry) passed as the
-       bs ctor copy argument instead of literal 0.  Every
-       prior register-claimant dose (self/idx/onStack/buf/fn
-       aliases, B20R2-R15) was inert same-size with obj
-       data=ebx vs orig edi=data/bl=idx: idx=0 is a DEAD
-       init (overwritten by Method00460AC0 before any read),
-       so its live range never overlaps data and ebx stays
-       free for data.  Reading idx here makes the xor ebx,ebx
-       live from entry overlapping data, claiming bl first
-       and seating data in edi behind the grouped
-       push esi/push edi; semantics identical (copy=0). */
-    /* B20R20: register lenR claimant passed to bs ctor
-       (idx-before-self B20R18 still same-size, obj mov
-       ebx,[data] before push esi vs orig push esi/push
-       edi/mov edi,[data]; len is the one entry value
-       never claimed -- a live lenR copy overlapping the
-       ctor arg evaluation may take ebx and seat data
-       in edi behind the grouped pushes) */
-    register int lenR; /* B20R23: lenR left uninitialized here, assigned inside the bs ctor argument below (register claimants B20R2-B20R22 and diff-init all inert same-size, obj mov ebx,[data] at +0x24 vs orig push esi/push edi/mov edi,[data]; moving the len load into ctor-arg evaluation order is untried and may regroup the callee-saved pushes, seating data in edi; lenR still holds len for the ctor, semantics identical) */
-    /* B20R21: named id copy claimed before the bs ctor
-       (self/idx/onStack/buf/fn/dataR/lenR register
-       claimants B20R2-B20R20 all inert same-size, obj
-       mov ebx,[data] before push esi vs orig push
-       esi/push edi/mov edi,[data] at +0x24; the by-value
-       id param is the one entry value never copied to a
-       named local -- claiming its 6-byte copy before the
-       ctor arg evaluation schedules the id loads ahead
-       of the data load and may seat data in edi behind
-       the grouped pushes; rpc.m_8 takes the copy,
-       semantics identical) */
-    CId38 idR = id;
-    /* B20R24: first packet byte cached in a named byte
-       local before the bs ctor (register claimants for
-       self/idx/buf/fn/dataR/lenR/idR and diff-init
-       B20R2-B20R23 all inert same-size, obj mov
-       ebx,[data] at +0x24 vs orig push esi/push edi/mov
-       edi,[data]; every prior claimant was a pointer/
-       int copy, never a live byte deref of data itself
-       held across the ctor call -- first must own a byte
-       home overlapping the ctor arg evaluation, which
-       may claim bl/ebx and seat data in edi behind the
-       grouped pushes; same byte tested below) */
-    /* B20R25: first cached as plain signed char, cast dropped (obj 406 vs orig 404, +2 after B20R24's unsigned-char cache; every prior claimant axis was register/alias/order, never the signedness of this byte home -- an unsigned char local promotes via movzx at the '(' compare, while a signed char mirrors data[0]'s own type and can stay a byte cmp, dropping the extra widening bytes; '(' is positive so semantics identical) */
-    /* B20R26: first widened to int (obj 406 vs orig 404,
-       +2; unsigned-char cache B20R24 and signed-char
-       B20R25 both left +2, and every register-claimant
-       axis B20R2-B20R23 was inert with data seated in
-       ebx vs orig edi/bl -- a byte home loses the ebx
-       claim to the full-width data pointer, while a
-       dword first live across the bs ctor must own all
-       of ebx, seating data in edi, and first is dead
-       after the '(' test so idx reuses bl as orig;
-       '(' is positive, semantics identical) */
-    int first = data[0];
-    CBit38 bs(data, lenR = len, idx);
-    rpc.m_e = self;
-    /* B20R29: rpc id stored as two scalar field stores
-       (obj 403 vs orig 404, -1; register/alias/order/
-       first-cache/IgnoreBits-merge doses recorded, but
-       the packed 6-byte CId38 struct copy into rpc.m_8
-       was never split -- scalar m_0/m_4 stores mirror
-       the matched 0x455c60 playerId store shape and
-       change the disp8 store scheduling, restoring the
-       missing byte; same 6 bytes written) */
-    rpc.m_8.m_0 = idR.m_0;
-    rpc.m_8.m_4 = idR.m_4;
-    /* B20R28: the unconditional IgnoreBits(8) and the conditional IgnoreBits(0x28) merged into one call with a ternary bit count (obj 407 vs orig 404, +3; register/alias/order claimants and first-cache width/signedness B20R2-B20R27 recorded, but the two-call IgnoreBits sequence itself was never reshaped -- one call site with cmp/select trims the second call setup/branch traffic; total bits skipped identical: 0x30 for '(' packets, 8 otherwise) */
-    /* B20R27: '(' test narrowed to a byte compare
-       (obj 406 vs orig 404, +2; the int first cache
-       B20R26 kept the +2 the byte caches B20R24/B20R25
-       added, and every register-claimant axis is
-       recorded -- but the test itself still compares
-       the full dword first, while orig compares the
-       packet byte; casting the test to unsigned char
-       lets VC7.1 emit the 2-byte byte cmp instead of
-       the wider dword cmp, trimming the +2 while the
-       dword first still claims ebx across the ctor;
-       '(' is positive, semantics identical) */
-    /* B20R30: '(' test reads data[0] directly instead
-       of the cached first local (obj 409 vs orig 404,
-       +5; cache width/signedness B20R24-B20R27 and the
-       merged IgnoreBits B20R28 / scalar rpc stores
-       B20R29 recorded, but the test always read the
-       named home -- a direct byte cmp on data trims
-       the widening/reload traffic and lets first's
-       home die at the ctor; bs ctor copy=0 does not
-       modify data, same byte tested) */
-    bs.IgnoreBits((unsigned char)data[0] == '(' ? 0x30 : 8);
+    CBit38 bs(data, len, 0);
+    rpc.m_e = this;
+    rpc.m_8 = id;
+    bs.IgnoreBits(8);
+    if (data[0] == '(')
+        bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
-    // B19R4: idx local restored with the byte store into
-    // the data slot (orig BL=idx, cmp bl,0xff, push dword
-    // data slot; no-idx form was inert at +9).
-    idx = self->m_80c.Method00460AC0(len); // B20R6: register idx, above
+    unsigned char idx = m_80c.Method00460AC0(len);
     *(unsigned char *)&data = idx;
-    // B19R14: ReadC and idx tests split into separate
-    // early returns, ReadC first (orig BL=idx, cmp
-    // bl,0xff after the Read, obj +9); the combined
-    // || test (R12-R13) kept the extra branch/merge
-    // traffic. Split form is untried here.
     if (!bs.ReadC(&rpc.m_4, 32, 1))
         return 0;
     if (idx == 0xff)
         return 0;
-    {
-        struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
-        // B20R11F: register fn (CI same-size +0x24 obj
-        // data=ebx vs orig edi=data/bl=idx+onStack,
-        // esi=self/buf, edi=fn; register idx/onStack
-        // B20R11 inert -- fn is the untried edi claimant
-        // overlapping onStack/buf, prioritising it may
-        // seat fn=edi and coalesce data into edi).
-        register CRpcFn38 *fn;
-        fn = (CRpcFn38 *)self->m_80c.Method00460AB0(*(int *)&data);
-        if (!fn)
-            return 0;
-        {
-            if (!rpc.m_4) {
-                rpc.m_0 = 0;
-                fn->m_4(&rpc);
-                // B19R10: shared goto-success tail restored
-                // (R9 direct returns duplicated the bs dtor
-                // + epilogue per exit, 413->439; orig one
-                // shared epilogue, fail xor al,al mid-body).
-                goto success;
-            }
-            // B19R7: single diff local + unsigned char
-            // onStack (orig diff in eax, je on zero, bl
-            // flag; R6 recomputed diff + bool was +35).
-            diff = bs.m_0 - bs.m_8;
-            if (!diff)
-                return 0;
-            {
-                // B19R9: diff reused for the byte count
-                // (obj frame/rpc/bs slots all sat +4 vs
-                // orig, one extra dword local).
-                diff = (diff + 7) >> 3;
-                onStack = 0;
-                if (diff < 0x100000) {
-                    buf = (char *)_alloca(diff);
-                    onStack = 1;
-                } else {
-                    buf = (char *)Helper004A12F1(diff);
-                }
-                // B19R12: direct return 0 at every fail
-                // exit, no shared goto label (R11 goto
-                // fail still placed the fail epilogue at
-                // the end with long je, +9; orig fail
-                // block is the fallthrough of this last
-                // Read test, early je short into it --
-                // cross-jump should merge the identical
-                // return suffixes there).
-                if (!bs.Read((unsigned short *)buf, rpc.m_4, 0))
-                    return 0;
-                rpc.m_0 = buf;
-                fn->m_4(&rpc);
-                if (!onStack && buf)
-                    Helper004A1368(buf);
-                goto success;
-            }
-        }
+    struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
+    CRpcFn38 *fn = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data);
+    if (!fn)
+        return 0;
+    if (!rpc.m_4) {
+        rpc.m_0 = 0;
+        fn->m_4(&rpc);
+        return 1;
     }
-success:
+    int diff = bs.m_0 - bs.m_8;
+    if (!diff)
+        return 0;
+    diff = (diff + 7) >> 3;
+    unsigned char onStack = 0;
+    char *buf;
+    if (diff < 0x100000) {
+        buf = (char *)_alloca(diff);
+        onStack = 1;
+    } else {
+        buf = (char *)Helper004A12F1(diff);
+    }
+    if (!bs.Read((unsigned short *)buf, rpc.m_4, 0))
+        return 0;
+    rpc.m_0 = buf;
+    fn->m_4(&rpc);
+    if (!onStack && buf)
+        Helper004A1368(buf);
     return 1;
 }
 
@@ -1788,167 +1603,76 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                      unsigned char broadcast, int a,
                                      __int64 time)
 {
-    // B19R6: upstream SendImmediate shape (decls at top,
-    // count=0 separate, nested valid-target test with
-    // shared count==0 return, bool useData local;
-    // early-return form was +14).
-    // B19R8: bool flag/useData + volatile indices reload
-    // restored (R7 uchar + no-reload hurt 786->805) and
-    // upstream unsigned sendList/numberOfBytesUsed types
-    // with broadcast==false / count==0 tests.
-    // B19R10: indices reference punns the dead broadcast
-    // param slot (orig alloca ptr stored [ebp+0x24] in
-    // both arms, reloaded per use, i=edi; R9 plain local
-    // homed indices at [ebp-0x18] and i took the broadcast
-    // slot instead, +33). No volatile reload this time.
-    // B19R12: frame struct {idx; count} (R11 {count;
-    // idx} seated count ebp-0x1c/bytes ebp-0x20, frame
-    // +4; orig count ebp-0x14, idx ebp-0x18, bytes
-    // ebp-0x1c), plain i (R11 register i spilled to
-    // ebp-0x14 and edi cached time instead; orig i=edi,
-    // time pushed from param slots) and register bytes
-    // (orig bytes=ebx held across the loop, obj
-    // reloaded it from its slot per iteration).
-    // B19R14: register i paired with the {idx;count}
-    // frame struct + register bytes (orig i=edi held
-    // across the loop, bytes=ebx, time pushed from
-    // param slots, obj +33); plain i (R12-R13) let
-    // edi cache time and spilled i. Register i was
-    // tried only in the {count;idx} frame shape.
-    // B20R3: plain i, plain bytes kept (R2 plain bytes
-    // inert 805 vs orig 772, +33; register i was the
-    // remaining claimant spilling time/bytes -- plain
-    // i in the {idx;count} frame shape is untried).
-    // B20R4: frame struct declared before i (plain i/
-    // plain bytes B20R3 inert +33; i-first decl in every
-    // round may seat i/time claimants ahead of the frame
-    // slots orig homes at ebp-0x14/0x18/0x1c).
-    // B20R6: plain idx/count locals, frame struct
-    // dropped (obj frame +4, extra zeroed slot at
-    // ebp-0x14, i spilled while edi caches time vs
-    // orig i=edi/bytes=ebx, obj +33; struct homes
-    // may force the extra slot).
-    unsigned int idx;
-    unsigned int count;
-    // B20R11F: register i in the plain-locals shape
-    // (obj +33, 805 vs orig 772; orig i=edi held
-    // across the send loop, bytes=ebx, self=esi,
-    // time pushed from param slots -- register i
-    // was only tried in frame-struct shapes, plain
-    // i here lets edi cache time and spills i).
-    register unsigned int i;
-    // B20R10F: plain indices local, broadcast-slot
-    // punn dropped (idx2 arm B20R10 inert +33; orig
-    // indices ptr stored once in the dead broadcast
-    // slot and loaded per use -- the punn may force
-    // reload/CSE traffic a plain local homes in that
-    // slot without).
-    unsigned int *indices;
+    /* B20R31: asm-faithful rewrite. Orig stores the alloca
+       indices pointer into the broadcast param slot
+       ([ebp+0x24]) and reads it from there at every Send;
+       flag byte slot above count, then idx, then bytes
+       (slot order -0xd/-0x14/-0x18/-0x1c); broadcast scan
+       keeps idx in its slot with an edi byte-offset
+       induction (add edi,0xcb8) and returns 0 directly
+       when m_8==0 (jbe); no remote local -- both Sends
+       and the m_780 store recompute m_33c[indices[i]];
+       useData is a byte (mov bl,1/xor bl,bl, setz cl). */
     bool flag;
-    // B20R2: plain bytes, register i kept (R14 register
-    // i inert +33, 805 vs orig 772; register bytes may
-    // be the claimant spilling i/time -- plain bytes
-    // should free EBX/EDI seating as orig).
+    unsigned int count;
+    unsigned int idx;
+    unsigned int i;
     unsigned int bytes = (bits + 7) >> 3;
     flag = false;
     count = 0;
-    if (broadcast == false) {
-        indices = (unsigned int *)_alloca(4);
-        // B20R5: separate idx local in the non-broadcast
-        // arm (orig eax result tested/used directly, no
-        // idx slot store -- ebp-0x18 is only the broadcast
-        // scan counter; idx assignment forced a slot
-        // store/reload pair, obj +33).
-        // B20R10: separate idx2 local in this arm, in
-        // the plain-locals shape (orig eax result used
-        // directly, idx slot is only the broadcast scan
-        // counter; shared idx forces a slot store/reload
-        // pair, obj +33).
+    if (!broadcast) {
+        *(unsigned int **)&broadcast =
+            (unsigned int *)_alloca(4);
         unsigned int idx2 = Method004538A0(id, 1);
         if (idx2 == (unsigned int)-1 ||
             m_33c[idx2].m_cb0 == 1 || m_33c[idx2].m_cb0 == 2 ||
             m_33c[idx2].m_cb0 == 3)
             return 0;
-        (indices)[0] = idx2;
+        (*(unsigned int **)&broadcast)[0] = idx2;
         count = 1;
     } else {
-        indices =
+        *(unsigned int **)&broadcast =
             (unsigned int *)_alloca(m_8 * 4);
-        /* B20R27: broadcast scan as guarded do-while
-           with split count increment, mirroring the
-           matched SendList twin 0x4551a0 (obj 805 vs
-           orig 772, +33; register/frame-struct/indices-
-           punn/idx2 doses B19R6-B20R11 recorded, but this
-           scan loop itself always stayed a for loop with
-           fused count++ -- the twin's entry guard plus
-           bottom ++idx test and split store/increment
-           give the loop orig's branch layout and may
-           drop the extra loop-head traffic; same
-           iterations, bound re-read each test) */
-        if (m_8) {
-            idx = 0;
-            do {
-                if (m_33c[idx].m_0 &&
-                    m_33c[idx].m_1.NotEqual(&id) &&
-                    m_33c[idx].m_1.NotEqual(&g_004CAC3C)) {
-                    (indices)[count] = idx;
-                    count++;
-                }
-            } while (++idx < m_8);
-        }
-        if (count == 0)
+        idx = 0;
+        if (!m_8)
+            return 0;
+        do {
+            if (m_33c[idx].m_0 &&
+                m_33c[idx].m_1.NotEqual(&id) &&
+                m_33c[idx].m_1.NotEqual(&g_004CAC3C)) {
+                (*(unsigned int **)&broadcast)[count] = idx;
+                count++;
+            }
+        } while (++idx < m_8);
+        if (!count)
             return 0;
     }
-    // B19R9: punn + volatile reload dropped (orig single
-    // store of the alloca pointer into the dead broadcast
-    // slot [ebp+0x24], loaded per use; the reload added
-    // a double store/load round-trip, +14). Plain local
-    // should home in that slot on its own.
     for (i = 0; i < count; i++) {
         if (m_c10) {
             for (unsigned int j = 0; j < bytes; j++)
                 m_3c4.m_18[(unsigned char)data[j]]++;
             m_3c4.m_420 += bytes;
         }
-        /* B20R28: named remote pointer local per send-loop iteration (obj 805 vs orig 772, +33; register/frame-struct/indices-punn/idx2 and broadcast-scan do-while doses B19R6-B20R27 recorded, but every send/tail access still recomputes m_33c[indices[i]] with its index reload and 0xcb8-stride multiply across the Send calls -- one remote local formed once per iteration, as in the matched twins' remote locals, should drop that repeated addressing traffic; same remote system, same fields) */
-        CRemote38 *remote = &m_33c[(indices)[i]];
         if (m_3c4.m_41c) {
             CBit38 bs(bytes);
             ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
             m_3c4.m_428 += (bs.m_0 + 7) >> 3;
-            /* B20R30: Huffman-arm Send also recomputes
-               the remote element through the pool array
-               (obj 760 vs orig 772, -12; B20R28 remote
-               local overshot +33 to -13 and B20R29
-               recomputing only the else-arm Send gained
-               just +1 -- the Huffman site still uses the
-               cached remote, so restoring its index/
-               0xcb8-stride addressing adds back the
-               remaining traffic; same remote system) */
-            m_33c[(indices)[i]].m_10.Send(bs.m_c, bs.m_0, prio, rel,
-                              *(int *)&channel, 1, m_c0c, time);
+            m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(
+                bs.m_c, bs.m_0, prio, rel, *(int *)&channel, 1,
+                m_c0c, time);
         } else {
             bool useData =
-                (unsigned char)a && flag == false && i + 1 == count;
-            /* B20R29: else-arm Send recomputes the remote
-               element through the pool array instead of
-               the cached remote local (obj 759 vs orig
-               772, -13; the B20R28 remote local overshot
-               from +33 to -13, so orig keeps the cached
-               element for only part of the loop -- restoring
-               m_33c[indices[i]] addressing at this one Send
-               site, while Huffman arm and m_780 tail keep
-               remote, should add back the index/stride
-               traffic; same remote system) */
-            m_33c[(indices)[i]].m_10.Send(data, bits, prio, rel,
-                              *(int *)&channel, useData == false,
-                              m_c0c, time);
+                (unsigned char)a && !flag && i + 1 == count;
+            m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(
+                data, bits, prio, rel, *(int *)&channel,
+                !useData, m_c0c, time);
             if (useData)
                 flag = true;
         }
         if (rel == 8 || rel == 9 || rel == 10) {
-            remote->m_780 =
-                Helper004A0D10((int)time, (int)(time >> 32), 1000, 0);
+            m_33c[(*(unsigned int **)&broadcast)[i]].m_780 =
+                Helper004A0D10((int)time, (int)(time >> 32),
+                               1000, 0);
         }
     }
     return flag;
@@ -2138,140 +1862,36 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
 void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
                             unsigned char flag)
 {
-    // B19R12: plain self/remote aliases (R11 register
-    // pair still seated this=esi with a spill slot,
-    // remote=ebp, id=edi, frame +4, -8; orig this=ebp,
-    // remote=edi, id=esi, no spill) and volatile name
-    // pointer below (orig name kept in a stack slot and
-    // reloaded; obj cached it in esi, forcing the this
-    // spill).
-    // B19R14: register self alone, remoteR plain
-    // (orig this=ebp, remote=edi, id=esi, no spill,
-    // obj -5); plain pair (R12-R13) and register
-    // pair (R11) both seated this=esi with a spill.
-    // Single register claimant is untried.
-    // B20R2: register remoteR alone, self plain (R14
-    // register self inert 565 vs orig 570, -5; orig
-    // this=EBP/remote=EDI/id=ESI -- swapping the sole
-    // register claimant to remote is untried).
-    // B20R4: register self paired with register remoteR
-    // in the plain-name shape (register pair B19R11 was
-    // with volatile name, -8; plain name B20R3 inert -5;
-    // orig this=ebp/remote=edi/id=esi, no spill).
-    // B20R6: bs constructed before the self/remoteR
-    // aliases (obj frame +4 with a this spill slot,
-    // this=esi vs orig ebp=this/edi=remote/esi=id,
-    // obj -8; alias-after-ctor seating is untried).
+    /* B20R31: asm-faithful rewrite. Orig writes every byte
+       through the one union scratch slot (0x22 stored as a
+       byte there, no named pktId); port write is
+       xor eax/mov ax,[remote+5] (u.x = id->m_4 zero-extend,
+       not zero+word store); sysIdx stored as the full int
+       result (no ushort temp, no idCopy); name indexed by
+       movzx of the bl idx register (no m_cb4 reload);
+       GetTime called inline in the Send argument list
+       (push eax / push 0), bs2.m_c/bs2.m_0 cached in plain
+       locals; flag byte tested and stored to m_8ac as
+       separate ops; key copied as four dword stores with
+       m_cb0=7 stored after the copy. */
     CBit38 bs(0xf);
-    register CRak38 *self = this;
-    register CRemote38 *remoteR = remote;
-    // B19R5: union scratch (R3 separate slots -15, R4
-    // name-slot dose -11; orig c/x share one slot reused
-    // by bs2, union should restore that slot sharing).
-    union { int x; unsigned char c; unsigned short s; } u;
-    // B19R9: no id pointer local (upstream writes
-    // remoteSystem->playerId fields directly; orig
-    // this=ebp, remote reloaded into edi, id ptr esi
-    // formed after the first Write, name kept in a stack
-    // slot; the early id local seated this=edi/remote=
-    // ebp with a this spill, -9).
-    /* B20R30: first packet-id byte in a named unsigned
-       char temp instead of the union scratch (obj 566
-       vs orig 570, -4; register/id/sysIdx/idx/len,
-       key-copy granularity, name re-read, now-cache and
-       idCopy doses recorded, but every Write byte always
-       went through union u -- the matched twin 0x455b00
-       writes its 0x20 id byte from a named padded-struct
-       local; a named byte home adds its store/address
-       traffic here; same byte written) */
-    unsigned char pktId = 0x22;
-    bs.Write((char *)&pktId, 8, 1);
-    // B20R5: id pointer formed after the first Write
-    // (orig lea esi,[edi+1] there, esi=&remote->m_1 held
-    // through the lookup and SendImmediate arg; B19R9
-    // removed only the early id local, late formation
-    // in the register-pair shape is untried, obj -5).
-    register CId38 *id = &remoteR->m_1;
+    union { int x; unsigned char c; } u;
+    u.c = 0x22;
+    bs.Write((char *)&u.c, 8, 1);
+    CId38 *id = &remote->m_1;
     u.x = id->m_0;
     bs.Write((char *)&u.x, 32, 1);
-    // B19R8: named ushort port temp (upstream templated
-    // Write<unsigned short> by-value copy shape; R7 union
-    // ushort member only gained +3 of the needed +11).
-    // B20R10F: union scratch zeroed then ushort store
-    // (int port B20R10 regressed -8 -> -10; orig xor
-    // eax/mov ax,[edi+5]/dword store into the scratch
-    // slot -- explicit zero + word store into u.x
-    // should restore that sequence in the same slot).
-    u.x = 0;
-    *(unsigned short *)&u.x = id->m_4;
+    u.x = id->m_4;
     bs.Write((char *)&u.x, 16, 1);
-    /* B20R14: named unsigned short temp for the lookup
-       result (obj -7; register-pair/id-placement/
-       union-zero/name-punn doses recorded; the port
-       write already uses a zero+word-store shape but
-       this 16-bit index write still stores the full
-       int result -- a ushort temp zero-extended into
-       u.x mirrors the templated Write<unsigned short>
-       copy and may restore the missing bytes; only
-       the low 16 bits are written, so semantics hold) */
-    {
-        /* B20R29: named CId38 copy of *id for the lookup
-           (obj 566 vs orig 570, -4; register/id/sysIdx/
-           idx/len, key-copy granularity/memcpy/flag-merge/
-           m_cb0-order, name re-read and now-cache doses
-           oscillate -4/+3, but the by-value id argument
-           was always formed straight from the id pointer
-           -- caching the packed 6-byte element in a named
-           local first adds its load/store traffic and may
-           restore the missing bytes; same id passed) */
-        CId38 idCopy = *id;
-        unsigned short sysIdx =
-            (unsigned short)self->Method004538A0(idCopy, 1);
-        u.x = sysIdx;
-    }
+    u.x = Method004538A0(*id, 1);
     bs.Write((char *)&u.x, 16, 1);
     u.x = g_004FC470;
     bs.Write((char *)&u.x, 32, 1);
-    /* B20R16: idx as unsigned char local (obj 566
-       vs orig 570; register-pair/id-placement/
-       union-zero/sysIdx-temp/len-split/name-punn
-       doses recorded -- int idx lets the %256
-       result stay a full eax value with casts at
-       both uses, while a byte local mirrors the
-       upstream random-byte shape and may restore
-       the movzx/byte-home traffic behind the -4;
-       value is already mod 256, semantics hold) */
     unsigned char idx =
         (unsigned char)(Helper004A1E09() % 256);
-    remoteR->m_cb4 = idx;
-    // B19R7: bs2 constructed after the rand/index store,
-    // before name/len (orig ctor at +0x104, EH state 1
-    // after it; bs2-at-top was -11).
+    remote->m_cb4 = idx;
     CBit38 bs2;
-    // B20R3: plain name, volatile dropped (R2 register
-    // remoteR inert 565 vs orig 570, -5; volatile name
-    // may pin an extra home store -- plain name should
-    // free the seating toward orig this=EBP/remote=EDI).
-    /* B20R26: name index re-read from remoteR->m_cb4
-       instead of the idx local (obj 566 vs orig 570,
-       -4; register/id/sysIdx/idx-width/len-split and
-       key-copy granularity/memcpy/flag-merge/m_cb0-order
-       doses B20R14-B20R25 oscillate -4/+3, but the name
-       lookup always indexed by the cached idx -- the
-       stored byte at m_cb4 was never re-read, and a
-       movzx reload at disp32 0xcb4 vs movzx from the
-       byte register is exactly the missing traffic;
-       m_cb4 still holds idx, semantics identical) */
-    char *name = g_004E4838[remoteR->m_cb4];
-    // B19R3: unsigned char len (orig inc al / mov bl,al /
-    // movzx edx,bl for Write2; R2 int len was wrong route).
-    /* B20R15: len split into truncate-then-increment
-       (obj -4; register-pair/id-placement/union-zero/
-       sysIdx-temp/name-punn doses recorded -- the
-       fused (uchar)(strlen+1) lets VC7.1 inc the full
-       eax, while separate len++ on the byte local
-       should restore orig inc al/mov bl,al and the
-       missing bytes; wrap semantics identical mod 256) */
+    char *name = g_004E4838[idx];
     unsigned char len = (unsigned char)strlen(name);
     len++;
     u.c = 0xc;
@@ -2279,75 +1899,17 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     u.c = len;
     bs2.Write((char *)&u.c, 8, 1);
     bs2.Write2(name, len);
-    // B20R11F: bs2 data pointer punned into the dead
-    // name slot with bits in a register local (obj -7;
-    // orig mov ecx,bs2.m_c / mov ebx,bs2.m_0 / mov
-    // [name slot],ecx before GetTime, then push ebx and
-    // reload data from the name slot -- the B19R4 bits-
-    // in-name-slot shape loads both fields directly
-    // after the call and merges that spill traffic).
-    *(char **)&name = bs2.m_c;
-    register int bs2bits = bs2.m_0;
-    /* B20R27: send time cached in a named unsigned
-       int local before the call (obj 566 vs orig 570,
-       -4; register/id/sysIdx/idx/len doses and key-copy
-       granularity/memcpy/flag-merge/m_cb0-order/name
-       re-read B20R14-B20R26 oscillate -4/+3, but the
-       GetTime result was always passed inline in the
-       argument list -- a named now local held across
-       the remaining argument evaluation may restore
-       the missing store/reload traffic; same value,
-       same widening to __int64) */
-    __int64 now = Helper0044E910(); /* B20R28: now cached as __int64 instead of unsigned int (obj 566 vs orig 570, -4; register/id/sysIdx/idx/len doses, key-copy granularity/memcpy/flag-merge/m_cb0-order, name re-read and the unsigned-int now cache B20R14-B20R27 oscillate -4/+3, but the cache width itself was never varied -- widening at the cache point forces the sign/zero-extension pair and 8-byte store/reload of now across the remaining argument evaluation instead of a single dword push pair, restoring missing traffic; same time value passed) */
-    self->Method00453AC0(*(char **)&name, bs2bits, 0, 8, 0, *id, 0, 0,
-                   now);
-    /* B20R24: flag store merged into the condition
-       (obj 573 vs orig 570, +3; key-copy granularity/
-       memcpy/dst-temp B20R17-B20R23 oscillate -4/+3 and
-       register/id/sysIdx/idx/len doses are recorded --
-       the separate assign-then-test of flag B18R13 was
-       never reshaped; testing the assignment expression
-       lets VC7.1 reuse the stored byte value instead of
-       reloading/testing flag separately, dropping the
-       extra ~3 bytes; same store, same branch) */
-    if (remoteR->m_8ac = flag) {
-        /* B20R17: key copy split into four explicit
-           dword stores via a named dst pointer
-           (obj 566 vs orig 570; register-pair/id
-           placement/union-zero/sysIdx/idx/len-split
-           doses recorded, the tail struct assignment
-           was never reshaped).  The whole-struct copy
-           lets VC7.1 use its optimized block-copy
-           scheduling; explicit indexed dword stores
-           mirror a fieldwise upstream copy and may
-           restore the key reload/store traffic behind
-           the -4.  Same 16 bytes copied. */
-        /* B20R18: key copy as two 8-byte half-struct
-           copies (whole-struct copy was 566 vs orig 570,
-           four explicit dword stores B20R17 overshot to
-           573; copy granularity was never tried between
-           those extremes).  Half-struct assignment should
-           land between the two schedules, restoring the
-           key reload/store traffic for exactly the -3
-           needed.  Same 16 bytes copied. */
-        /* B20R20: dst temp eliminated, direct cast store
-           (obj 573 vs orig 570, +3; whole-struct copy via
-           the named dst pointer reloads remoteR/key --
-           the direct form may drop that traffic) */
-        /* B20R21: key copy as two direct 8-byte half
-           copies, no dst temp (whole-struct direct copy
-           B20R20 obj 566 vs orig 570, -4; four dword
-           stores B20R17 and half copies via named dst
-           B20R18 both overshot to 573 -- copy granularity
-           direct at half width is the untried middle and
-           may restore exactly the key reload/store
-           traffic; same 16 bytes copied) */
-        /* B20R22: key copy via memcpy (obj 573 vs orig 570, +3; whole-struct copy was -4, four dword stores and half-struct copies via named dst and direct both +3 -- memcpy intrinsic expansion is a different copy shape from struct assignment in VC7.1 and may land between those schedules, dropping the extra reload traffic; same 16 bytes copied) */
-        /* B20R23: named keyDst temp for the memcpy destination (obj 566 vs orig 570, -4; whole-struct copy -4, dword/half copies +3, plain memcpy B20R22 back to -4 -- a named dst pointer was only tried with struct assignment B20R18, never with memcpy; forming/holding keyDst may restore the missing lea/reload traffic; same 16 bytes copied) */
-        /* B20R25: m_cb0=7 store hoisted above the key memcpy (obj 573 vs orig 570, +3; key-copy granularity/memcpy/dst-temp and flag-merge B20R17-B20R24 oscillate -4/+3, but the tail statement ORDER was never swapped -- issuing the state store before the copy lets VC7.1 schedule it into the memcpy load shadow and drop a remoteR reload, trimming the +3; m_cb0 does not overlap the 16-byte key at m_89c, semantics identical) */
-        remoteR->m_cb0 = 7;
-        char *keyDst = remoteR->m_89c;
-        memcpy(keyDst, key, sizeof(CBig4));
+    char *bsdata = bs2.m_c;
+    int bsbits = bs2.m_0;
+    Method00453AC0(bsdata, bsbits, 0, 8, 0, *id, 0, 0,
+                   (unsigned int)Helper0044E910());
+    remote->m_8ac = flag;
+    if (flag) {
+        ((unsigned int *)remote->m_89c)[0] = key->m[0];
+        ((unsigned int *)remote->m_89c)[1] = key->m[1];
+        ((unsigned int *)remote->m_89c)[2] = key->m[2];
+        ((unsigned int *)remote->m_89c)[3] = key->m[3];
+        remote->m_cb0 = 7;
     }
 }
 
@@ -2866,163 +2428,57 @@ void CRak38::Method00457A30(unsigned int a, unsigned int b)
 // ---- 0x00457ca0 (Receive) ----
 void *CRak38::Method00457CA0()
 {
-    // B19R7: goto drain loop, no r/offset locals (orig
-    // jumps back to the queue drain after deallocate /
-    // plugin-consume, plugin result tested in eax,
-    // data+1 inline; R6 do-while packet=0 form was
-    // +45, pre-R6 goto form was +4).
-    // B19R12: plain self alias (R11 register self
-    // seated this=edi, i/node/packet=esi; orig this=esi,
-    // i/node/packet share edi) and plugin loop reuses
-    // i below (orig load/test/jbe entry + reload/cmp/jb
-    // bottom like the first loop; R9 fresh j gave
-    // cmp/jae + jmp-back head, -10).
-    CRak38 *self = this;
-    /* B20R30: V10 emptiness test as ==0 compare form
-       (obj 361 vs orig 362, -1; B20R28 gave Size() the
-       cmp eax,0 form for exactly this missing byte but
-       the entry V10 test always stayed !V10() test/je --
-       cmp eax,0 is one byte wider; same branch) */
-    if (self->V10() == 0)
+    /* B20R31: asm-faithful rewrite. Orig tests V10 with
+       test al,al and Size() with test eax,eax (no cmp
+       eax,0 forms); plugin loops call through the inline
+       array expression (no named plugin temp); queue/list
+       addressed as members (ebp=&m_de8, ebx=&m_dd0
+       recomputed at drain); 0x28 guard is a flat unsigned
+       >=5 && byte==0x28 with pkt->m_10+1 inline (inc eax,
+       no offset local); plugin result is an if-chain
+       (test eax / cmp eax,2), not a switch. */
+    if (!V10())
         return 0;
-    // B20R2: register i too (R14 register packet/node
-    // inert 352 vs orig 362, -10; orig i/node/packet
-    // share EDI -- i was the remaining plain claimant
-    // taking a stack home).
-    register unsigned int i;
-    // B19R14: register packet/node (orig this=esi,
-    // i/node/packet share edi, obj -10); plain
-    // packet/node (R12-R13) took stack homes with
-    // reloads at every use. Register pair claimant
-    // class is untried in the plain-self shape.
-    register void *packet;
-    register void *node;
-    // B19R8: upstream offset/pluginResult locals declared
-    // at top (offset=1 before ShiftIncomingTimestamp,
-    // plugin result in a named slot; inline forms -6).
-    // B20R3: register pluginResult (R2 register i inert
-    // 352 vs orig 362, -10; orig plugin result tested
-    // in-register across the drain loop -- a register
-    // claimant should restore the missing traffic).
-    // B20R10: plain pluginResult/offset (obj -11;
-    // register doses B20R2-R4 all inert -- orig both
-    // are eax temporaries, the extra register claims
-    // may starve i/packet/node of edi/ebx seating).
-    int pluginResult;
-    int offset;
-    /* B20R22: named plugin temp in the first plugin loop (obj 350 vs orig 362, -12; register claimants, queue/list locals, Head-loop shape, second-loop temp inlining B20R20 and nested guard B20R21 all inert -- the first loop still uses the fully inline member-array expression, so a named plugin pointer local here is the untried asymmetry and may restore the missing load/call traffic) */
-    /* B20R24: first plugin loop as guarded do-while
-       (obj 351 vs orig 362, -11; register/queue/list
-       claimants, Head-loop shape, plugin-temp placement,
-       nested 0x28 guard and switch dispatch B20R2-B20R23
-       all inert -- the first loop's for shape itself was
-       never reshaped; an explicit entry guard plus
-       bottom increment/test gives the loop its own
-       branch targets and reload traffic, restoring part
-       of the missing bytes; same iterations, bound
-       re-read each test as before) */
+    unsigned int i;
+    void *packet;
+    void *node;
     i = 0;
-    if (i < self->m_3b8.m_4) {
+    if (i < m_3b8.m_4) {
         do {
-            CPlugin38 *plugin = ((CPlugin38 **)self->m_3b8.m_0)[i];
-            plugin->V03(self);
-        } while (++i < self->m_3b8.m_4);
+            ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
+        } while (++i < m_3b8.m_4);
     }
-    // B20R5: queue/list pointer locals (orig ebp=
-    // &m_de8 formed once before the drain, ebx=&m_dd0
-    // re-formed at the drain label; register doses on
-    // i/packet/node/pluginResult/offset all inert -10,
-    // the member-address claimants are untried).
-    CQueue38 *queue = &self->m_de8;
 drain:
-    {
-        register CList38 *list = &self->m_dd0;
-        // B20R10F: Head before the loop, re-Head at
-        // the bottom before Push, while(node) test
-        // (while(true)+break B20R6 and plain
-        // pluginResult B20R10 left obj -11; orig Head/
-        // test/jz entry, bottom Head held in edi
-        // across Push, test/jnz back -- this shape
-        // should restore that traffic).
-        node = list->Head();
-        while (node) {
-            // B19R9: separate queue-push temp so packet is
-            // never address-taken (orig packet=edi after
-            // Pop; &packet forced a stack home with reloads
-            // at every use, -6).
-            void *p = *(void **)node;
-            list->Next();
-            node = list->Head();
-            queue->Push(&p);
-        }
+    node = m_dd0.Head();
+    while (node) {
+        void *p = *(void **)node;
+        m_dd0.Next();
+        node = m_dd0.Head();
+        m_de8.Push(&p);
     }
-    /* B20R28: Size()==0 compare form (obj 361 vs orig 362, -1; register/queue/list claimants, Head shape, nested guard, switch dispatch, do-while reshapes, named plugin temps and packet/pkt merge B20R2-B20R27 recorded, but the drain-exit emptiness test always stayed !Size() -- cmp eax,0 is one byte wider than test eax,eax and is exactly the missing byte; same branch) */
-    if (queue->Size() == 0)
+    if (!m_de8.Size())
         return 0;
-    /* B20R27: packet/pkt merged into one assignment
-       expression (obj 361 vs orig 362, -1; register
-       claimants, queue/list locals, Head shape, nested
-       guard, switch dispatch, both do-while reshapes
-       and named plugin temps B20R2-B20R26 recorded --
-       the Pop result was always stored to packet then
-       separately cast into pkt; merging the two stores
-       into one expression changes the result's live
-       range/scheduling at the drain exit and may
-       restore the missing byte; same pointer) */
-    CPacket38 *pkt = (CPacket38 *)(packet = queue->Pop());
-    /* B20R21: nested-positive form of the 0x28 guard
-       (obj 350 vs orig 362, -12; register claimants on
-       i/packet/node/pluginResult, queue/list pointer
-       locals, Head-loop shape and plugin-temp inlining
-       B20R2-B20R20 all inert -- the flat && guard shape
-       here was never reshaped; nesting gives each test
-       its own branch target and may restore the missing
-       test/branch traffic; semantics identical) */
-    if ((unsigned int)pkt->m_8 >= 5) {
-        /* B20R29: 0x28 packet byte read through an
-           unsigned char view (obj 361 vs orig 362, -1;
-           register/queue/list claimants, loop reshapes,
-           Size()==0 and packet/pkt merge recorded, but
-           the signed char m_10[0] load width was never
-           varied -- an unsigned char deref changes the
-           load/sign-extension shape at this one test and
-           may restore the missing byte; 0x28 is positive,
-           semantics identical) */
-        if (*(unsigned char *)pkt->m_10 == 0x28) {
-            offset = 1;
-            self->Method00455DC0(pkt->m_10 + offset, pkt->m_2);
-        }
-    }
+    packet = m_de8.Pop();
+    CPacket38 *pkt = (CPacket38 *)packet;
+    if ((unsigned int)pkt->m_8 >= 5 && pkt->m_10[0] == 0x28)
+        Method00455DC0(pkt->m_10 + 1, pkt->m_2);
     if (pkt->m_10[0] == 0x15) {
-        self->Method00450870(pkt->m_10, pkt->m_8, pkt->m_2);
-        self->V15(packet);
+        Method00450870(pkt->m_10, pkt->m_8, pkt->m_2);
+        V15(packet);
         goto drain;
     }
-    /* B20R25: second plugin loop as guarded do-while, mirroring the first loop's B20R24 reshape which gained +1 (obj 351 vs orig 362, -11; register/queue/list claimants, Head shape, plugin-temp placement, nested guard and switch dispatch all inert, and only the FIRST loop got the do-while treatment -- applying it here gives this loop its own entry guard and bottom increment/test branch targets plus bound reloads, restoring missing bytes; same iterations, goto drain exits unchanged) */
     i = 0;
-    if (i < self->m_3b8.m_4) {
+    if (i < m_3b8.m_4) {
         do {
-            /* B20R26: named plugin temp in the second loop,
-               mirroring the first loop's B20R22 named temp
-               (obj 361 vs orig 362, -1; register/queue/list
-               claimants, Head shape, nested guard, switch
-               dispatch and both do-while reshapes recorded,
-               but the second loop still calls through the
-               fully inline member-array expression after
-               B20R20 inlining -- a named plugin pointer here
-               is the untried symmetry and may restore the
-               missing load/call byte; same plugin, same call) */
-            CPlugin38 *plugin =
-                ((CPlugin38 **)self->m_3b8.m_0)[i];
-            pluginResult = plugin->V04(self, packet);
-            switch (pluginResult) {
-            case 0:
-                self->V15(packet);
-                goto drain;
-            case 2:
+            int pluginResult =
+                ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet);
+            if (pluginResult == 0) {
+                V15(packet);
                 goto drain;
             }
-        } while (++i < self->m_3b8.m_4);
+            if (pluginResult == 2)
+                goto drain;
+        } while (++i < m_3b8.m_4);
     }
     return packet;
 }

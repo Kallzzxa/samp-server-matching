@@ -198,10 +198,10 @@ int Func0047B180(void *amx, int *params)
        emit duplicated pool-fail returns/jumps toward orig,
        aiming at the +6. Same order, same values, bs still
        scoped below so no dtor on either failure. */
-    if (!playerPool) {
-        return 0;
-    }
-    if (!vehiclePool) {
+    /* B20R31: merged pool guard (asm: test ecx,ecx /
+       je 0x47b34f and test edx,edx / je 0x47b34f, both
+       pool tests jump to the SAME no-pops epilogue). */
+    if (!playerPool || !vehiclePool) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
@@ -263,9 +263,12 @@ int Func0047B180(void *amx, int *params)
        branches; vehicle side folded the same way below. */
     {
         register void *entry;
+        /* B20R31: plain cast (asm: mov ax,[esi+4] /
+           cmp ax,1000 / movzx eax,ax - id word loaded
+           once, no volatile reload for the slot index). */
         if ((unsigned short)params[1] >= 1000 ||
             !(entry = playerPool->m_24de4[
-                  (unsigned short)*(volatile int *)&params[1]])) {
+                  (unsigned short)params[1]])) {
             return 0;
         }
     }
@@ -283,11 +286,13 @@ int Func0047B180(void *amx, int *params)
        plus the second fail jump; distinct from the
        pre-helper compound && direct guard (+5/+8 in the
        old nested layout). */
-    if ((unsigned short)params[2] >= 2000) {
-        return 0;
-    }
-    if (!vehiclePool->m_2014[
-            (unsigned short)*(volatile int *)&params[2]]) {
+    /* B20R31: merged vehicle guard, plain cast (asm:
+       mov ax,[esi+8] / cmp ax,2000 / jae 0x47b336 /
+       movzx ecx,ax / mov eax,[edx+ecx*4+0x2014] /
+       test eax / je 0x47b336 - same slot-fail epilogue
+       as the player guard, id loaded once). */
+    if ((unsigned short)params[2] >= 2000 ||
+        !vehiclePool->m_2014[(unsigned short)params[2]]) {
         return 0;
     }
     {
@@ -389,14 +394,17 @@ int Func0047B180(void *amx, int *params)
            for the block, aiming at the single missing
            byte.  Same calls, same order, same values. */
         /* B20R27: split success guard into two separate early returns (obj 485 vs orig 486, -1). R21 inverted polarity to the flat || form; the split itself was never tried on this block (splits were slot/pool guards only). Two tests let VC branch on each getter result separately toward orig's bs-dtor fail layout, aiming at the single missing byte. Same order/values. */
-        if (!vehicle) {
+        /* B20R31: merged success guard (asm: test edi,edi /
+           je 0x47b31e, test ebx,ebx / je 0x47b31e - both
+           getter tests jump to the same bs-dtor fail
+           epilogue). */
+        if (!vehicle || !player) {
             return 0;
         }
-        if (!player) {
-            return 0;
-        }
-        player->Method00483AA0(
-            (unsigned short)vehicleid, 0);
+        /* B20R31: no cast (asm: push 0 / push ebp -
+           vehicleid already zero-extended in ebp from
+           xor ebp,ebp / mov bp,[esi+8]). */
+        player->Method00483AA0(vehicleid, 0);
         /* B20R29: tail access via reference locals
            (obj 472 vs orig 486, -14). Prior axes varied
            guards/epilogues, vehicleid/seatid width and
@@ -425,20 +433,21 @@ int Func0047B180(void *amx, int *params)
            stack copy; driver/inVehicle revert to direct
            field stores.  Same fields, values and order;
            vehicle/player already null-checked above. */
-        CVecW51 vec;
-        vec.m_0 = vehicle->m_3c;
-        vec.m_4 = vehicle->m_40;
-        vec.m_8 = vehicle->m_44;
-        unsigned short seatid =
-            (unsigned short)params[3];
-        if ((unsigned short)seatid == 0) {
+        /* B20R31: no vec copy, no seatid local (asm:
+           cmp WORD PTR [esi+0xc],0 / jne, mov cx,[esi+4]
+           / mov [edi+0x6a],cx, mov dx,[esi+8] /
+           mov [ebx+0x3022],dx, then position dwords
+           loaded direct from [edi+0x44/0x40/0x3c] and
+           pushed for BOTH calls - reloaded, not staged
+           through a stack copy). */
+        if ((unsigned short)params[3] == 0) {
             vehicle->m_6a = (unsigned short)params[1];
         }
         player->m_3022 = (unsigned short)params[2];
-        player->Method00486620(vec.m_0, vec.m_4,
-                               vec.m_8, 1);
-        player->Method00483EE0(vec.m_0, vec.m_4,
-                               vec.m_8);
+        player->Method00486620(vehicle->m_3c, vehicle->m_40,
+                               vehicle->m_44, 1);
+        player->Method00483EE0(vehicle->m_3c, vehicle->m_40,
+                               vehicle->m_44);
         /* B20R25: Send receiver via the already-live
            inner net local instead of a fresh g_004FC438
            reload (obj 490 vs orig 486, +4). Prior axes

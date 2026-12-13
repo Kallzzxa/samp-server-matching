@@ -333,6 +333,7 @@ int Func00471C40(void *amx, int *params)
     };
     /* B20R29: lg via a derived struct (obj 129 vs orig 130, -1 = orig push ecx len slot; plain/volatile/array/SLen/functor/named-ctor-object len homes B19R10-B20R28 all slot-shared dead amx [ebp+8]). Inheritance layout never tried: lg is now a derived-class object whose ctor chain (derived + base SLenGet) is sequenced at the first declaration, and len binds to the inherited member lg.l at offset 0, so accesses encode identically. The base-subobject construction node may make VC7.1 home lg in its own [ebp-4] frame slot (push ecx at entry, lea eax,[ebp-4] for &len) instead of reusing the dead amx parameter slot, exactly +1 -> 130. Empty ctors emit no store; body/temps/tail unchanged, twin untouched. */
     struct SOuter00471C40 : SLenGet00471C40 { SOuter00471C40() {} };
+    char *str; /* B20R31: str declared first, twin 0x004774c0 order (orig push ecx len slot first, esi=str) */
     SOuter00471C40 lg;
     /* B20R28: bind int &len = lg.l HERE, before the
        a/p/addr temps kill amx (obj 129 vs orig 130,
@@ -352,7 +353,6 @@ int Func00471C40(void *amx, int *params)
        reference binding never tried (B20R25 bound
        len after GetAddr).  Twin untouched. */
     int &len = lg.l;
-    char *str;
     /* B20R12: actually instantiate the SLen aggregate
        for len under the current a/p/addr temps +
        &params-direct + combined-&& shape (obj 129 vs
@@ -368,6 +368,7 @@ int Func00471C40(void *amx, int *params)
     void *a = amx;
     register int *p = params;
     int addr = p[2];
+    int *cptr; /* B20R31: cptr local homes in dead params slot [ebp+0xc] as orig lea eax,[ebp+0xc]; reloads mov ecx,[ebp+0xc]/mov edx,[ebp+0xc] are cptr, not overwritten params (matched twin 0x004774c0 shape, never combined with lg len home) */
     /* B20R15: SLen len declared after the a/p/addr
        temps, just before GetAddr (SLen aggregate
        and amx-liveness ternary both inert at obj
@@ -394,7 +395,7 @@ int Func00471C40(void *amx, int *params)
        with n still seating edi via lea edi,[eax+1].
        Helper-shape len never tried; SLen definition
        above now unused. */
-    Helper00403100(a, addr, (int *)&params);
+    Helper00403100(a, addr, (int *)&cptr);
     /* B20R22: stateful functor -- len storage is a
        member of the temporary object itself, not a
        scalar local inside the inlined body (obj 129
@@ -440,12 +441,12 @@ int Func00471C40(void *amx, int *params)
        by-value member temp (136) and by-ref temp
        copied to int (136); named-object + reference
        alias never tried. */
-    Helper004031D0((int)params, &len);
+    Helper004031D0((int)cptr, &len);
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);
         if (str) {
-            Helper00403350(str, (int)params, 0, n);
+            Helper00403350(str, (int)cptr, 0, n); /* B20R31: orig mov edx,[ebp+0xc] reload is cptr */
         } else {
             str = g_buf00471C40;
         }

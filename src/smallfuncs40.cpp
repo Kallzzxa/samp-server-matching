@@ -3261,10 +3261,22 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        already ushort, callee returns int) changes
        allocation priority so push edi seats after
        the vec loads, dropping +2. */
+    /* B20R31: vec copy as a standalone statement
+       before the call, comma slot dropped (see
+       vec declaration note).  Asm evidence: orig
+       eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc]
+       loads, push edi, then vec stores
+       interleaved with the timeout/m_1c pushes
+       and the global->m_c load -- scheduler
+       interleave of a copy statement preceding
+       the call, not a copy inside the argument
+       DAG (m_1c comma seated push edi at +0x8
+       ahead of the loads, obj +2). */
+    vec = s->vec;
     register unsigned short id =
         (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
-        (vec = s->vec, s->m_1c), 0x1d4c0);
+        s->m_1c, 0x1d4c0);
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
@@ -3574,21 +3586,23 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
        untried layout axis: register temps born
        from the flat fields in orig load order,
        stores m_4/m_0/m_8 in the m_4 comma slot. */
-    struct CArgFlat40c {
-        int m_0;
-        int m_4;
-        int m_8;
-        int m_c;
-        int m_10;
-    };
-    CArgFlat40c *sp40c = (CArgFlat40c *)s;
-    register int vx40c = sp40c->m_8;
-    register int vy40c = sp40c->m_c;
+    /* B20R31: struct copy vec=s->vec folded into the
+       timeout (rightmost) argument slot, flat clone
+       and vx/vy temps dropped.  Asm evidence: orig
+       mov ecx,[esi+8] / mov edx,[esi+0xc] BEFORE
+       push timeout, then vec+4/vec+0 stores after
+       it, m_10 load/store interleaved with the
+       m_1c push -- the copy is evaluated first
+       (rightmost slot) and its stores interleave
+       with the pending pushes.  The m_4 comma slot
+       (evaluated last) seated vx in EDX / vy in
+       ECX (CI +0x26/+0x29 swapped) and displaced
+       the m_1c load (+0x2e); copy placement walked
+       m_1c->m_18->m_14->m_4 but never the timeout
+       slot in this function. */
     id = g_004FC438_40c->m_c->Method00467530(
-        (((int *)&vec)[1] = vy40c,
-         ((int *)&vec)[0] = vx40c,
-         *(int *)&vec.m_8 = sp40c->m_10, s->m_4),
-        (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
+        s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
+        (vec = s->vec, timeout));
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
     if ((unsigned short)id && (unsigned short)id != 0xffff &&
@@ -5284,8 +5298,8 @@ int Func004784B0_40d(register void *amx, int *params)
         // load, esi already the movzx index; volatile
         // reload for test+index R9 obj +1, plain id40d
         // ternary R8 dropped the check obj -21).
-        unsigned short id2_40d =
-            *(volatile unsigned short *)&params[1];
+        /* B20R31: volatile id2 reload dropped (see
+           second-get note below). */
         // B19R11: explicit if/else second get indexed
         // by id2 (orig cmp ax,1000 / jc movzx eax,ax
         // load+store, else mov [ebp-8],0; ternary
@@ -5357,9 +5371,19 @@ int Func004784B0_40d(register void *amx, int *params)
            obj is missing, else arm stores player=0
            exactly as orig. */
         /* B20R30: direct-index ternary second get, GetInline wrapper dropped (obj 308 vs orig 303, head branch disp +5 at +0x15). The B20R22 outer ternary around GetInline stacks a source cmp ax,1000 on the helper's own ushort cmp, emitting a redundant second check the orig (single second cmp ax,1000, jc movzx load, else player=0) does not have; direct-index ternary was last tried B19R14 before the str2 pre-store/register-str2 shape B20R15/B20R17, so transplanting the single-check form into the current body should drop the +5. */
-        player = id2_40d < 1000
-                     ? pool->m_25d84[id2_40d]
-                     : (CPlayer40d *)0;
+        /* B20R31: second get via pool GetInline fed
+           id40d itself.  Asm evidence: orig second
+           cmp ax,1000 / jc movzx eax,ax index load
+           from m_25d84 / else mov [ebp-8],0, with AX
+           retained from the first check and no
+           params reload -- an inline Get(int) whose
+           ushort cast re-tests the same AX.  B20R21
+           fed the volatile id2 reload (check dropped,
+           obj 299); feeding the register ushort
+           id40d (widened to int, cast back inside)
+           is untried and matches the retained-AX
+           shape. */
+        player = pool->GetInline_40d(id40d);
     }
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
@@ -5768,8 +5792,19 @@ int Func004793F0_40d(register void *amx, register int *params)
         // B19R1: single ternary byte store (orig test str3
         // jz flag-store, strlen to len slot, jnz skip;
         // nested two-store form was -1).
-        *(unsigned char *)&flag =
-            (!str3 || (len = strlen(str3)) == 0) ? 1 : 0;
+        /* B20R31: conditional-only flag byte store.
+           Asm evidence: orig presets byte [ebp-0xc]=0
+           during the first fetch pushes, then at the
+           tail test str3 / jz store-1, strlen result
+           stored to len slot ebp-0x10, jnz skips --
+           the only tail store is mov byte [ebp-0xc],1,
+           no 0-store arm.  The ternary implies both
+           arms; conditional-only store in the current
+           body-helper/union/register-str2+str3 frame
+           is untried (short-circuit form last tried
+           B18R6 in the pre-helper shape). */
+        if (!str3 || (len = strlen(str3)) == 0)
+            *(unsigned char *)&flag = 1;
         return g_004FC438_40d->m_38->Method004816D0_40d(
             p1, p2, str1, str2, 0, flag, amx, str3);
         /* B20R28: dead ret040d label removed

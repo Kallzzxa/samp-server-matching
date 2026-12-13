@@ -1022,12 +1022,14 @@ void Func00498340(CRpc44A *arg)
        call is a callee-saved claimant born from u.pp[1], so
        game/filter may seat in pool's dead edi and pid in
        sender's dead esi as orig; gamemode store stays after. */
-    filter = (CFilter44A *)u.pp[1];
     player = // B20R5: predeclared at entry, see above
         ((CPlayerPool44A *)u.pp[2])->Method00463D80((unsigned short)pid);
+    /* B20R31: orig order -- gamemode slot store BEFORE player null check, filter loaded AFTER it (orig call 63d80/mov ebx,eax/test ebx/mov eax,[edi]/mov [esp+0x14],eax/jz/mov edi,[edi+4]); B20R30 filter-before-call cost +6 (549 vs 543) by keeping filter live across the call. */
+    f.gamemode = (CGamemode44A *)u.pp[0];
     if (!player) {
         return;
     }
+    filter = (CFilter44A *)u.pp[1];
     /* B20R20: filter assigned BEFORE gamemode (exact
        size, diffs only game/pid reg bytes +0x19a..
        +0x1a4, obj game=esi/pid=edi vs orig game=edi/
@@ -1058,7 +1060,7 @@ void Func00498340(CRpc44A *arg)
        changes scheduling vs separate statements, which
        may seat game/filter in pool's dead edi and pid
        in sender's dead esi; semantics identical. */
-    f.gamemode = (CGamemode44A *)u.pp[0]; // B20R30: filter already loaded above
+    /* B20R31: gamemode stored above before null check, orig order. */
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -2865,8 +2867,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
         }
         // B19R9: member WriteShortT removed; the free
         // WriteShortT44C helper above replaces it.
-    } frame;
-    CBit44C &bs = frame.bs;
+    }; /* B20R31: frame struct type only, no instance; plain bs local below (orig sub esp,0x11c = bs 0x114 + two helper-temp words x esp+8 int/ushort and b esp+0xc byte, bs esp+0x10; obj sub 0x120 with bs/temp slots +4 because the frame instance adds a third word below bs). Helper temps themselves are the x/b slots as in orig. */
+    CBit44C bs;
     // B19R12: R11 local-union temps regressed to 761
     // (+31; R10 union-w overlay 745, R9 free helper
     // 740, best 728). Twin-copy the MATCHED sibling
@@ -5998,8 +6000,12 @@ finish:
        materialise the missing byte where the load/or/
        store assignment normalised one byte shorter;
        sign is 0 or 0x8000 so semantics identical. */
-    fr.m_0[5] = (unsigned short)(fr.m_0[5] | sign); /* B20R30: explicit load-or-store on sign word via fr array (obj 1030 vs orig 1028, +2; compound |= on ld.m_a B20R23 inert at -1, compound |= via fr[5] B20R29 overshot to +2). Full assignment form may encode the RMW two bytes shorter than the compound form here, landing exact size; sign 0/0x8000, semantics identical. */
-    *out = ld;
+    /* B20R31: sign-or on a local copy (orig ld fields in edx/ebx/esi/eax, or eax,[sign] at 0x4adf0a, then word store [out+0xa],ax among the field stores -- no RMW on the ld slot; fr-array RMW B20R29/B20R30 cost +2, 1030 vs 1028). Copy r scalar-replaces into regs so the or lands on eax as orig. */
+    {
+        CLd12_44D r = ld;
+        r.m_a = (unsigned short)(r.m_a | sign);
+        *out = r;
+    }
     return retval;
 }
 #undef digits44d // B19R14

@@ -160,20 +160,17 @@ int Func00480D70(void *amx, int *params)
        the last byte. Getter, model-first and float
        order kept. Semantics identical. */
     if (g_004FC438) {
+        /* B20R31: par alias born between the two guard
+           levels (asm: test eax,[g+8] / push esi / je
+           pop-esi / mov esi,params -- the esi save sits
+           BETWEEN the m_8 test and its branch, so a
+           params claimant is live before that branch
+           while its load sinks below it; current nested
+           form sinks push past the je, obj je-to-end).
+           Getter reads par[1]; rest unchanged. */
+        int *par = params;
         if (g_004FC438->m_8) {
-            /* B20R27: pass params[1] raw to the ushort
-               getter (implicit truncation, the matched
-               EditAttachedObject shape below) instead of
-               the explicit cast every prior dose kept.
-               Obj 346 vs orig 345: the explicit cast
-               lets VC7.1 materialise the id with the
-               1-byte-longer xor/mov-ax form and ties it
-               to the send-id proof; implicit truncation
-               at the call boundary should select the
-               shorter movzx/mov-cx form while the getter
-               still hides the <1000 proof, shaving the
-               last byte and realigning the SEH dtor tail. */
-            if (g_004FC438->m_8->GetSlotStateW61(params[1])) {
+            if (g_004FC438->m_8->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -349,13 +346,23 @@ int Func00480FF0(void *amx, int *params)
         register CPlayerPoolW61 *pp = g_004FC438->m_8;
         int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
+            /* B20R31: player local for the m_25d84 load
+               (asm loop: one mov eax,[edi+i*4+0x25d84]
+               reused for the null test and as m_28dd
+               base, playerPool=edi with two base uses;
+               three playerPool references in source flip
+               params/playerPool to edi/ebx vs orig
+               ebx/edi). Nested form keeps check order
+               and all je-to-inc targets. */
             if ((unsigned short)i < 1000 &&
-                playerPool->m_24de4[(unsigned short)i] &&
-                playerPool->m_25d84[(unsigned short)i] &&
-                (unsigned short)params[1] < 1000 &&
-                playerPool->m_25d84[(unsigned short)i]
-                    ->m_28dd[(unsigned short)params[1]]) {
-                g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
+                playerPool->m_24de4[(unsigned short)i]) {
+                CPlayerW61 *player =
+                    playerPool->m_25d84[(unsigned short)i];
+                if (player &&
+                    (unsigned short)params[1] < 1000 &&
+                    player->m_28dd[(unsigned short)params[1]]) {
+                    g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
+                }
             }
         }
         return 1;

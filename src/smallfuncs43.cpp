@@ -208,18 +208,12 @@ void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor 
            vs the signed loop counter i, which may finally
            seat i=ebx first and zero43=ebp, sinking push
            edi below the 0x44 store. Values identical. */
-        int zero43 = i - 12; /* B20R27: zero derived from i (i==12 here, value 0; CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi/lea hoisted: zero keeps winning ebx, i takes ebp). Prior axes: register hints i/zero/spec every combo, decl order, signed i, init placement, scoped zero43, signed/ushort zero43 -- zero was always an independent constant claimant. Deriving zero43 from i makes its birth data-dependent on i materialising first (orig xor ebp, mov ebx,12, 0x44 store), so i should claim ebx first and zero43 ebp, sinking push edi below the 0x44 store. */ /* B20R26: ushort-width zero43 (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero still wins ebx, i takes ebp). Prior axes: register hints on i/zero/spec in every combo, decl order, signed i, init placement, scoped short-lived zero43, signed int zero43 -- zero43 was always a full-width int/uint claimant competing at i's weight. A ushort zero43 (stores widen the known 0 to the same dword xor/store) is a narrower, lower-priority claimant, which may finally seat signed i=ebx first and zero43=ebp, sinking push edi below the 0x44 store. Value identical. */
-        /* B20R29: typed head-struct overlay for the five
-           zero stores (CI +0x3 orig ed xor ebp,ebp vs obj db
-           xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before
-           push edi vs obj push edi/lea hoisted; every prior
-           axis worked on i/zero43 claimants through the
-           EI43a int-cast access path). A local struct type
-           with real int fields at 0x34..0x44 changes the
-           access-path/alias shape the scheduler sees for
-           these stores, which may reseat i=ebx/zero43=ebp
-           and sink push edi below the 0x44 store as orig.
-           Same offsets/values, semantics identical. */
+        /* B20R31: literal 0 stores, no zero local (asm: xor
+           ebp,ebp zero CSE live to final [0x18]/[0x1c]/[0x30]
+           stores and count cmp, i=ebx mov ebx,12 after rc call;
+           obj zero43 variable wins ebx, i=ebp, push edi hoisted
+           above [esi+0x44] store). Orig zero is compiler CSE of
+           literal 0, lower allocator priority than named i. */
         struct CHead43a {
             char _pad[0x34];
             int m_34;
@@ -229,11 +223,11 @@ void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor 
             int m_44;
         };
         CHead43a *head = (CHead43a *)enc;
-        head->m_44 = zero43;
-        head->m_34 = zero43;
-        head->m_38 = zero43;
-        head->m_3c = zero43;
-        head->m_40 = zero43;
+        head->m_44 = 0;
+        head->m_34 = 0;
+        head->m_38 = 0;
+        head->m_3c = 0;
+        head->m_40 = 0;
     }
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     register unsigned short *spec; /* B20R25: register spec, dead probs decl dropped (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero wins ebx, i takes ebp, edi save hoists above the 0x44 store). Prior axes all worked on i/zero43 themselves: register hints every combo, decl order, signed i, init placement, scoped short-lived zero43, signed zero43. The edi claimant (spec, born after the rc-init call) was never hinted and the dead probs decl still sits in the allocator's decl order ahead of it; an explicit register spec declared at its birth point may reseat the whole colouring (i=ebx, zero43=ebp) and sink push edi below the 0x44 store as orig. probs was unused, semantics identical. */
@@ -4422,7 +4416,7 @@ NET43D(CUnk00495490)
 };
 #pragma pack(pop)
 
-void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet param (obj 561 vs orig 566, -5; register vehicle R26 inert). Prior axes: bound/unbound/separate vehicle bind, volatile/plain vehw, pool/id/flag shapes, register vehicle/player in old contexts -- packet was always a plain stack-arg reload. Orig packet=ebp kept across bs/dest/script calls alongside this=edi/player=ebx/vehicle=esi; an explicit packet claimant should force the ebp save/restore + arg mov pair and reseat the other claimants, restoring the missing ~5 bytes. Register param not mangled, semantics identical. */
+void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=ebp, player=ebx, vehicle=esi, this=edi; register packet obj seats packet=ebx, player/vehicle=edi, this=esi) */ /* B20R27: register packet param (obj 561 vs orig 566, -5; register vehicle R26 inert). Prior axes: bound/unbound/separate vehicle bind, volatile/plain vehw, pool/id/flag shapes, register vehicle/player in old contexts -- packet was always a plain stack-arg reload. Orig packet=ebp kept across bs/dest/script calls alongside this=edi/player=ebx/vehicle=esi; an explicit packet claimant should force the ebp save/restore + arg mov pair and reseat the other claimants, restoring the missing ~5 bytes. Register param not mangled, semantics identical. */
 {
     int state = m_5e;
     if (state == 1) {
@@ -4477,13 +4471,17 @@ void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet 
         struct CFlag43d {
             unsigned char b;
             char _pad[3];
-            CFlag43d &operator=(int v)
+            /* B20R31: volatile flag access (asm flag byte imm
+               stores [esp+0x18]=0/1, final dword flag loaded
+               twice mov edx,[esp+0x18] x2; obj CSE one load,
+               push eax twice) */
+            volatile CFlag43d &operator=(int v) volatile
             {
                 b = (unsigned char)v;
                 return *this;
             }
-            operator int() { return *(int *)this; }
-        } flag;
+            operator int() volatile { return *(volatile int *)this; }
+        } volatile flag; /* B20R31: volatile flag, see operator above */
         unsigned char buf[0x43];
         CDest00495490 dest;
         // Batch 17 R8: pool local (orig mov eax,[edi+8] pool
@@ -4507,7 +4505,7 @@ void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet 
         // +0x25d84]; m_8 field form edx reload,
         // player=ebp, obj +1)
         CPlayerPool43d *pool = m_8;
-        register CPlayer43d *player = pool->Get(idu.w); /* B20R28: register player in register-packet/plain-vehw context (obj 561 vs orig 566, -5; register packet R27 and register vehicle R26 both inert). Register player was only tried in old volatile-pad/overshoot contexts (Batch18 R14, dropped B19R9), never alongside register packet+vehicle claimants. Orig player=ebx kept across bs/dest/script calls with packet=ebp/vehicle=esi/this=edi; an explicit player claimant should force the ebx save/restore and reseat the others, restoring missing ~5 bytes. Semantics identical. */
+        CPlayer43d *player = pool->Get(idu.w); /* B20R31: plain player (asm player=ebx no home slot; obj player=edi with home stores both Get arms + final reload) */
         CBit43d bs(packet->m_10, packet->m_8, 0);
         a = 0;
         bs.ReadBits((char *)&a, 8, 1);
@@ -4519,7 +4517,7 @@ void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet 
         // B19R9: veh dword load (orig mov edx,
         // [buf]/cmp dx,7d0/push edx to 467470;
         // ushort vehw + separate int load obj +1).
-        struct { unsigned int i; } vehS; unsigned int &vehw = vehS.i; vehw = *(unsigned int *)buf; /* B20R30: struct-member vehw via reference alias (obj 561 vs orig 566, -5; register packet/player/vehicle + sync-ref R26-R29 inert). Plain vehw CSEs to one register, volatile vehw overshot +15 in old context; struct-member homing is the proven half dose in this TU (price alias), reloading vehw at cmp/index/Method00467470 without volatile semantics for ~+5. Value identical. */ // B20R10F: plain vehw, vehicle unbound kept (unbound inert obj +15; orig veh word loaded once, volatile reloads at cmp/index/method may be the excess)
+        unsigned int vehw = *(unsigned int *)buf; /* B20R31: plain vehw (asm mov edx,[buf]/cmp dx,0x7d0/movzx eax,dx/push edx to 467470; struct-ref vehw obj inert -5, id in ebp) */
         // B19R7: m_53d test before m_2014 test
         // (vehw cache inert at obj +1; test-order
         // swap may shorten a jump by the byte).
@@ -4527,7 +4525,7 @@ void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet 
         // plain flag above (R7 order swap moved
         // obj +1 to +2; CByte flag slot may cost
         // the other byte).
-        register CVehicle43d *vehicle; /* B20R26: register vehicle in the current plain-vehw/nested-if context (obj 561 vs orig 566, -5). Prior axes: bound-in-test, unbound, separate bind B20R12, volatile/plain vehw, pool/id/flag shapes -- register vehicle was only tried in the old volatile-vehw context (B20R4 note on the bind below) when obj was overshooting, never with plain vehw + separate bind. Orig vehicle=esi kept across dest stores and script calls, so an explicit claimant should force the esi save/restore pair and reseat player/packet around it, restoring the missing ~5 bytes. Semantics identical. */ // B20R12: vehicle bound as separate statement in nested-if (bound-in-test obj +15, unbound obj -5; orig mov esi,m_2014[veh]/test esi,esi then vehicle=Method00467470 result in esi -- separate bind may restore esi claimant/push without bound-in-test excess)
+        CVehicle43d *vehicle; /* B20R31: plain vehicle (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi then mov esi,eax; obj cmp dword mem,0, vehicle=edi) */
         if (player && (unsigned short)vehw < 2000) {
             vehicle = m_c->m_2014[(unsigned short)vehw];
             if (vehicle && player->m_53d[(unsigned short)vehw]) {
@@ -4654,9 +4652,11 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
     // field form ebx=gm; register/volatile
     // steering obj -4 frame +8).
     unsigned char buf[0x28]; // B20R5: buf declared before a (a-first obj -10 frame +4; orig a byte packed at buf-1 esp+0x13/buf+0x14 frame 0x144, decl swap may pack a into the pad byte and trim frame/scheduling)
-    volatile unsigned char a; // B20R1: volatile a + state local restored (direct m_5e test wrong-direction -8 to -10, reverted; orig imm a-zero store after ReadBits pushes)
-    int state = m_5e;
-    if (state == 1) {
+    volatile unsigned char a;
+    /* B20R31: direct m_5e test (asm cmp dword [ebx+0x5e],1/jnz
+       with this=ebx; obj state local homes this at [esp+4],
+       player=ebx, frame 0x148 vs orig 0x144) */
+    if (m_5e == 1) {
         // B19R11: plain player init at use (orig
         // player=esi homed slot, this=ebx, frame
         // 0x144; volatile player homed-only +
@@ -4669,7 +4669,7 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
         // claimant may seat esi/ebx as orig; int
         // script dummy params above are the other
         // half of this round's dose)
-        register CPlayer43d *player = m_8->Get(packet->m_0); // B20R4: register player in volatile-a context (volatile player inert obj -10; orig player=esi homed slot this=ebx, register claimant may seat esi/ebx)
+        CPlayer43d *player = m_8->Get(packet->m_0); /* B20R31: plain player (asm this=ebx, player=esi+home slot; register player obj seats player=ebx, this homed) */
         CPlayer43d *volatile playerHome = player; /* B20R30: volatile playerHome copy (obj 392 vs orig 400, -8; sync-ref R29 inert). Prior axes: register/volatile player itself (volatile player overshot +8 old context), decl order, gm field form -- playerHome was always a plain dead copy merged away. Orig homes player in a slot in both Get branches and reloads it after memcpy; a volatile copy forces that homed store and a slot claimant live across memcpy/script calls, restoring ~8 bytes without volatile-player excess. Same pointer. */
         CBit43d bs(packet->m_10, packet->m_8, 0);
         if (player) {
@@ -4729,7 +4729,7 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
                     packet->m_0, sync.m_27, sync.m_0,
                     sync.m_1.w,
                     (char *)buf + 0x1b)) {
-                player->Method00485DB0((char *)buf); // B20R11F: final call via player, playerHome copy dead (orig stores player home slot in both Get branches mov [esp+0x10],esi/ecx and reloads after memcpy clobbers esi; merged playerHome copy collapses to one post-Get store, obj -8)
+                playerHome->Method00485DB0((char *)buf); /* B20R31: final call via homed player (asm mov ecx,[esp+0x10] after memcpy clobbers esi; obj mov ecx,ebx) */ // B20R11F: final call via player, playerHome copy dead (orig stores player home slot in both Get branches mov [esp+0x10],esi/ecx and reloads after memcpy clobbers esi; merged playerHome copy collapses to one post-Get store, obj -8)
             }
         }
     }
@@ -5240,7 +5240,7 @@ void CUnk00496CE0::Wrap(int id)
     // B19R8: plain pid + plain elem (volatile
     // pid overshot obj -2 to +10; register
     // combo inert -2, plain pair untried).
-    register int pid = id; // B20R11F: register int pid (ushort pid obj +1; orig mov ebp,[id arg] full dword, push ebp at Send -- movzx word load is the extra byte, register claimant keeps pid=ebp)
+    register int pid; /* B20R31: pid assigned inside head branch below (asm mov ebp,[id] after head je, before bounds cmp) */ // B20R11F: register int pid (ushort pid obj +1; orig mov ebp,[id arg] full dword, push ebp at Send -- movzx word load is the extra byte, register claimant keeps pid=ebp)
     // Batch 19 R1: id arg passed directly to Send
     // (orig id=ebp loaded inside the loop pre-check,
     // i=edi, elem=esi, this=ebx; register pid copy
@@ -5273,8 +5273,15 @@ void CUnk00496CE0::Wrap(int id)
        / je) before the Get bounds cmp. A register
        count identity forces that load+cmp pair (+2)
        without touching the tail reload or Get. */
-    struct { int i; } countS; int &count = countS.i; count = m_109; /* B20R30: struct-member count via reference alias (obj 513 vs orig 505, +8; volatile count R25 overshot +10 from 503, register count R17 inert at -2). Struct-member homing is the proven half dose in this TU (price alias): count homes in its slot for the head cmp without volatile store/reload semantics, trimming the volatile excess while keeping a separate head cmp from the Get bounds cmp. Value identical. */ /* B20R25: volatile count head-test operand (obj 503 vs orig 505, one merged cmp; orig head cmp eax,edi/je plus Get bounds cmp edi,eax/jb with xor esi else). Prior axes: loop rotations, signed/unsigned/register i, volatile x/pid, positive/early-return Get, assignment-expr i=0, register count temp, head operand swap -- all -2 because the register count lets VC fold the head test into the Get bounds flags. Volatile was tried on x and pid, never on count: a homed volatile count forces its own store plus cmp [slot],edi/je pair ahead of the bounds cmp, restoring the orig two-cmp structure (+2). Value identical. */
-    if (count != (i = 0)) do { /* B20R20: head-test operand swap (obj 503 vs orig 505, one merged cmp; i!=count form lets VC fold head into bounds cmp, count-first forces mov eax,[ebx+0x109]/cmp eax,edi/je as orig before Get bounds cmp edi,eax/jb) */
+    /* B20R31: plain m_109 head test, pid=id inside branch
+       (asm: mov eax,[ebx+0x109], cmp eax,edi, je end, push ebp,
+       mov ebp,id, push esi, cmp edi,eax, jc Get arm; obj countS
+       slot at esp+0x14 shifts b/x to +0xc/+0x10 vs orig
+       b+0x10/x+0x14/bs+0x18 and head cmp edi,eax merged with
+       bounds jc, -2). */
+    if (m_109 != (i = 0)) {
+        pid = id;
+        do {
     {
             // B19R5: Get bounds expanded as ternary
             // (orig bounds cmp edi,eax/jc with xor
@@ -5337,7 +5344,8 @@ void CUnk00496CE0::Wrap(int id)
             }
             bs.Reset();
     }
-    } while (++i != m_109); // B20R11: increment in loop condition (orig tail mov eax,[ebx+0x109] / inc edi / cmp edi,eax / jnz bounds; separate ++i statement obj +1)
+        } while (++i != m_109); /* B20R31: close pid branch */
+    }
 }
 
 // ---- 0x00496f60 (show zone/object entry for player, script

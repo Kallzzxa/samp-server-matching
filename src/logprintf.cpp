@@ -281,7 +281,18 @@ double GetElapsedTime()
            stays live under result and orig fxch/fstp
            prev_time emits on both init and steady tails
            (+2). Same values/order. */
-        volatile double t;
+        /* B20R31: plain double t, volatile dropped
+           from member and accessors (asm: prev_time
+           read by plain fld [prev], stored by plain
+           fstp [prev], guard byte mov cl,[guard] at
+           +0xc5 scheduled BEFORE fmul 0.001; obj
+           273 vs orig 272 with fmul dc at +0xc5 --
+           volatile t (B20R17, predating reference
+           ctor/getter/setter B20R22/23/25 and the
+           cur_sec reference alias B20R30) makes the
+           prev accesses observable and pins the
+           fmul ahead of the guard load). */
+        double t;
         // B20R5: multiply inside the ctor (comma
         // store B20R4 inert, obj 274 vs orig 272;
         // orig mov cl,[guard] BEFORE fmul -- the
@@ -343,7 +354,7 @@ double GetElapsedTime()
            prev_time should emit on both init and
            steady tails (+8). Same values/order; perf
            branch and TU mates untouched. */
-        __forceinline void Set(const volatile double& v)
+        __forceinline void Set(const double& v)
         {
             t = v;
         }
@@ -371,7 +382,7 @@ double GetElapsedTime()
            and steady tails should emit in full
            (+8). Same values/order; perf branch and
            TU mates untouched. */
-        __forceinline const volatile double& Get()
+        __forceinline const double& Get()
         {
             return t;
         }
