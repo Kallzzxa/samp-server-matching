@@ -843,3 +843,78 @@ Proven findings:
   structural changes only), EH funclet parent-frame base
   register, static register-arg TU context, hand-asm CRT
   libm remainder, inventory fragments.
+
+## Batch 18 (mega, 2026-12-13) — 3287 -> 3334/4923
+
+- 16 rounds total (14 fanned-out + 2 solo after worker spawn
+  was rejected by the system): samp-server 2848/3419 ->
+  2895/3420 credited (84.65%), bytes 394454/610891 (64.57%).
+  Round yields (net credited): +11 +5 +4 +2 +2 +4 +1 +2 +3
+  +3 +3 +3 0 0, then solo R15 +0, R16 +1 unit (0x490a40)
+  with funclets 170 -> 168. Two consecutive zero rounds
+  (R13/R14) = pool hardening; remaining pool 334 samp-server
+  mismatches, 89 same-size.
+- /G7 trial (SHA1 0x460b40, pending since batch 17): tried
+  R3, no gain, reverted. Do not repeat.
+- Denominator 4922 -> 4923 and samp-server 3419 -> 3420:
+  inventory correction during the batch.
+- Coordinator cancelled before closing notes; sections for
+  batches 18-19 written at batch 19 close-out from CI logs
+  and git history.
+
+## Batch 19 (mega, 2026-12-13) — 3334 -> 3341/4923
+
+- 2 rounds of 32 workers over the whole 334-mismatch pool,
+  dose/response method (read R(n-1) in-file hypothesis +
+  CI evidence; inert dose = change route, wrong-direction =
+  revert). Round 3 assignments were prepared but worker
+  spawn was rejected by the system ("bootstrap no longer
+  authorized", same as batch 18 R15) — batch closed at R2.
+  Prepared assignments + brief kept outside the repo for the
+  next batch.
+- Yields (CI-verified, credited = units + EH funclets):
+  R1 +1 (2895 -> 2896; units +2: 0x463b50 hdr local,
+  0x490a40 volatile m_18; funclets 170 -> 169).
+  R2 +6 (2896 -> 2902; units +4: 0x41ffb0, 0x41ffc0,
+  0x49f070, 0x4ad56b; funclets 169 -> 171). One R2 edit
+  broke matched Flatten 0x40ade0 (stale assignment data,
+  break->return); reverted and CI-reverified. Final:
+  samp-server 2902/3420 (84.85%), bytes 394916/610891
+  (64.65%); total 3341/4923 (67.87%), bytes 420443/812739
+  (51.73%). samp-npc 392/1373 and announce 47/130 unchanged
+  (regression-checked every round).
+- Proven this batch:
+  - TU-split isolation INERT in three tests (LoadPlugin
+    0x46a5d0 345/360 unchanged; split19a trio 0x468c80/
+    0x4910c0/0x49b060 unchanged; 0x4078c0 281/287
+    unchanged). Split only with a specific new reason.
+  - Reference-to-this is C2102 in VC7.1 (compile error,
+    0x4538a0) — never use as register-steering lever.
+  - Mangling: const struct reference = PCU.. not RAU..
+    (0x4a2d1c, fixed from CI similar-symbol diagnostic);
+    back-reference digits bite (0x48c6a0 IAPA.. predicted,
+    IPA.. actual). Always fix MISSING SYM from the CI
+    diagnostic, never guess twice.
+  - Dead pad slot for frame size: eliminated/inert
+    (0x467860 frame still -4 after pad). Register-alias +
+    pad overshot (0x477ed0 same-size -> +16).
+  - Counted-loop zeroing moves size but not to exact
+    (0x474420 -> -1, 0x4747d0 -> +11).
+  - /Ob2 per-unit does not reproduce orig cross-jumping
+    (0x40e7c0 still byte-mismatch, diff moved). Flag left
+    at /Ob2 in units.csv; next round may revert to /Ob1.
+  - optimize("g",off) exploded 0x49dcc0 163 -> 277 (R1);
+    already on the negative list, reconfirmed.
+- Walls confirmed/near: SHA1 0x460b40 exact size 7195,
+  first diff +0x7b2 immovable = scheduling/permuter wall.
+  StatisticsToString 0x44f110 diff +0x386 immovable after
+  const-qualifier route exhausted = permuter wall. SQLite
+  trio (0x43b030/0x445210/0x4494f0) unchanged, upstream
+  bodies untouched. In-body __finally funclet placement
+  and 0x48966f alignment-pad -1 remain walls.
+- Remaining samp-server pool: 328 mismatches (60 files),
+  0 missing-sym. Dominant class still same-size scheduling
+  coin-flips; yields per mega round now +1..+6 credited, so
+  100% is NOT near (84.85% functions, 64.65% bytes) —
+  progress needs permuter-style structural search or new
+  identification breakthroughs, not more dose rounds alone.
