@@ -72,31 +72,28 @@ extern CNetW17 *g_004FC438;
 // Nested-positive keeps the merged 0xffff fail at end.
 int Func00472CB0(void *amx, int *params)
 {
-    // B20R14: size/prefix exact, only player reg EDX
-    // vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs 80).
-    // Prior axes (named/register player, forceinline
-    // GetPlayer temp, direct array load) all kept the
-    // nested-positive shape and coalesced the player
-    // onto entry's dead EDX.  Fresh axis = control
-    // shape: flat goto-fail with inverted guards, so
-    // the success load is the fallthrough block after
-    // je-fail (fail merged at end as in orig) instead
-    // of a nested branch arm; block/liveness shape,
-    // not the load expression, is the lever for
-    // seating the player temp in EAX (index reg).
+    /* B20R15: R14 goto-fail inverted the layout
+       (+0x23 jne, fail block fallthrough) vs orig
+       je-to-merged-fail.  Restore the nested-positive
+       shape that was size/prefix exact, but add the
+       fresh lever prior doses lacked: a named result
+       temp plus an entry re-check AFTER the field
+       load.  Named/register player temps and the
+       forceinline getter all let the player coalesce
+       onto entry's dead EDX; keeping e live across
+       the player load (re-test of e) should deny EDX
+       and seat the player in EAX (orig 84/80), while
+       the re-test itself is provably true in the
+       if(e) arm and should be eliminated. */
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    if (id >= 1000) {
-        goto fail;
-    }
-    {
+    if (id < 1000) {
         register void *e = pool->m_24de4[id];
-        if (!e) {
-            goto fail;
+        if (e) {
+            unsigned short r = pool->m_25d84[id]->m_3076;
+            return e ? r : 0xffff;
         }
-        return pool->m_25d84[id]->m_3076;
     }
-fail:
     return 0xffff;
 }
 
@@ -106,23 +103,26 @@ fail:
 // local + register entry temp, no accessor.
 int Func00472CF0(void *amx, int *params)
 {
-    // B20R14: size/prefix exact, only player reg EDX
-    // vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs 80).
-    // Prior axes (named local bound to forceinline
-    // GetPlayer, assignment-expression return) kept
-    // the nested if(e) return arm and coalesced the
-    // player onto entry's dead EDX.  Fresh axis =
-    // ternary return as the sole entry test: the
-    // result temp of the ?: expression is the int
-    // return value, so the field load feeding it
-    // should seat its player base in EAX (return/
-    // index register) rather than reusing EDX; the
-    // 0xffff arm merges with the outer fail return.
+    /* B20R15: R14 ternary was inert (still EDX player,
+       +0x26 94 vs 84): its condition is evaluated
+       before the arm, so e is dead during the player
+       load and EDX is free to reuse.  Fresh lever =
+       int result temp loaded first, then an entry
+       re-check as the return condition, keeping e
+       live in EDX across the GetPlayer field load so
+       the player base must seat in EAX; the re-test
+       is provably true inside if(e) and should fold
+       away, preserving exact size.  Prior named-local
+       and assignment-expression doses never kept e
+       live past the load. */
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
-        return e ? pool->GetPlayer(id)->m_3078 : 0xffff;
+        if (e) {
+            int r = pool->GetPlayer(id)->m_3078;
+            return e ? r : 0xffff;
+        }
     }
     return 0xffff;
 }
@@ -139,30 +139,32 @@ int Func00472CF0(void *amx, int *params)
 // materialise the entry with an in-function register
 // temp under a nested bound check (merged fail at
 // end), keeping inline id casts (CSE proven at 145).
+static __forceinline int EntryNonNullW17(void *e)
+{
+    return e != 0;
+}
+
 int Func00472D30(void *amx, int *params)
 {
+    /* B20R15: obj 145 vs orig 146; register/int entry
+       temps, volatile read and the R14 switch
+       scrutinee all folded to cmp dword ptr [mem],0.
+       Fresh lever = forceinline predicate helper
+       shape: passing the entry as a by-value argument
+       materialises the argument temp in a register
+       (mov edx,[ecx+eax*4+0x24de4] / test edx,edx,
+       +1B over the cmp-mem fold = 146) even though
+       the helper only compares it to 0.  Nested
+       bound/pool/slot shape and inline id casts are
+       kept exactly as the proven 145-byte prefix;
+       unlike the whole-accessor dose, no slot state
+       crosses a call boundary here. */
     unsigned char slot = (unsigned char)params[2];
     if (slot < 13) {
         CPlayerPoolW17 *pool = g_004FC438->m_8;
         if ((unsigned short)params[1] < 1000) {
-            // B20R14: obj 145 vs orig 146; register
-            // void*/int entry temps and a volatile
-            // entry read (R11/R12) all folded to
-            // cmp dword ptr [mem],0.  Fresh axis =
-            // switch on the entry value: a switch
-            // scrutinee must materialise in a
-            // register (mov edx,[ecx+eax*4+0x24de4]
-            // / test edx,edx / je fail, +1B over the
-            // cmp-mem fold = 146), with case 0
-            // breaking to the merged return 0 and
-            // default falling through to the body,
-            // matching orig layout.  Semantics
-            // unchanged (same single entry read).
-            void *e = pool->m_24de4[(unsigned short)params[1]];
-            switch ((int)e) {
-            case 0:
-                break;
-            default: {
+            if (EntryNonNullW17(
+                    pool->m_24de4[(unsigned short)params[1]])) {
                 CPlayerW17 *player =
                     pool->m_25d84[(unsigned short)params[1]];
                 int *cell;
@@ -171,7 +173,6 @@ int Func00472D30(void *amx, int *params)
                 Helper00403100(amx, params[4], (int *)&cell);
                 *cell = (short)player->m_3034[slot];
                 return 1;
-            }
             }
         }
     }

@@ -862,10 +862,21 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        player/gm register pair every prior claimant dose
        chased. Get() is a pure array load and gm is a bare
        address bind, so semantics are unchanged. */
+    /* B20R15: state loaded BEFORE the bs (only dtor local)
+       construction, keeping bs-before-references B20R14
+       which fixed the player/gm pair but left the SEH
+       prolog order flipped (CI +0x0: orig 64 a1 mov
+       eax,fs:[0] first vs obj 6a ff push -1 first). A
+       non-EH member load ahead of the EH object, as the
+       pool/player loads precede bs in matched 494f00/
+       4953a0, may schedule mov eax,fs:[0] first again;
+       state is short-lived (eax/ecx) so the claimant
+       order bs/gm/player is untouched. Prior axes only
+       moved bs/gm/player/pool claimants, never state. */
+    int state = m_5e;
     CBit35 bs(packet->m_10, packet->m_8, 0);
     CGameMode35 &gm = *m_0; // B20R12
     CPlayer35 &player = *pool->Get(packet->m_0);
-    int state = m_5e;
     if (state == 1) {
         // B18R14: a zeroed via comma in the first
         // ReadBits argument, evaluated last (orig push
@@ -1254,11 +1265,22 @@ void Func00497890(CArg00497890 *arg)
     // add eax,8 / mov edi,[eax] / mov bx,[eax+4]
     // should materialise (+3).
     register CId35 pidc; // B21: register struct copy claimant
+    /* B20R15: pool assigned BEFORE the pid copy, giving it
+       the longest live range (CI +0x27: orig 57 push edi /
+       8b 38 mov edi,[eax] vs obj 8b 30 mov esi,[eax] --
+       pidLo still rotates to esi, pool to ebx, pidHi to
+       di). Every prior axis varied declaration/register
+       claimant order with pool assigned after the bs ctor;
+       a pool value live from before the pid loads should
+       claim esi first, leaving edi/bx to pidLo/pidHi. The
+       global deref is independent of the pid loads and bs
+       default ctor, so the scheduler can still sink the
+       actual load to orig's post-ctor position. */
+    pool = g_004FC438_35->m_8;
     pidc = arg->m_8; // B20R11
     pidLo = pidc.m_0; // B20R11
     pidHi = pidc.m_4; // B20R11
     CBit35 bs;
-    pool = g_004FC438_35->m_8; // B19R11: pointer pool
     // R8: id assigned inside the condition (orig cmp
     // ax,0x3e8/jnc straight off the V57 return, movzx
     // eax,ax for the pool indexing); the separate id
@@ -2405,8 +2427,15 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
             unsigned int *volatile quot =
                 (unsigned int *)((int)&fr.carry + 4 +
                                  qoff); // B20R11F
+            /* B20R15: loop reads div, not the divisor param
+               (obj -2 = missing push/pop pair; B20R14 added
+               register div but left the loop on the param, so
+               div died after the early tests and never claimed
+               ebx). Reading div in the divide call extends its
+               live range across the loop, forcing the callee-
+               saved ebx home orig uses for divisor. */
             Helper0049B1E0(fr.carry,
-                           ((unsigned int *)&tmpA)[i], divisor, // B20R10F
+                           ((unsigned int *)&tmpA)[i], div,
                            quot, &fr.carry);
         }
     }
@@ -3160,7 +3189,19 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        fourth claimant declared first with no live range
        until post-memset (orig edi point) is the untried
        combination and may rotate idx/self/e back. */
-    register const char *nm; // B20R14: see above
+    /* B20R15: nm bound to name at declaration, live from
+       entry (CI +0x1: orig 56 push esi / 8b f1 mov esi,ecx
+       vs obj 8b d9 mov ebx,ecx / 55 push ebp -- this still
+       claims ebx, idx ebp, e esi). Prior nm axes were
+       unassigned-declared-first (B20R12/B20R14) or born
+       after the memset (B20R5); a fourth claimant with a
+       real live range from entry, held across the free/
+       memset calls toward orig's edi, is untried and may
+       rotate idx/self/e back to ebx/esi/ebp. The param
+       load is independent and may sink to orig's
+       post-memset point; the later nm = name self-assign
+       is eliminated. */
+    register const char *nm = name; // B20R15: see above
     register unsigned int idx =
         *(unsigned int *)((char *)this + 0xc1); // B20R10F
     // B20R4: e declared after idx (pointer e first

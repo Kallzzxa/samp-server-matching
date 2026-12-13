@@ -151,14 +151,18 @@ int Func0047EDF0(void *amx, int *params)
          objPool = net->m_14,
          obj = objPool->GetPlayer(playerid2, objectid)) &&
         (obj->m_96 & 1)) {
-        /* B20R14: volatile byte read for the clear
-           (prior axes: id locals, pool/objPool decl
-           order, deferred objPool load; still obj -1).
-           Plain self-assign folds to a single AND-mem;
-           the volatile load forces mov al,[obj+0x96] /
-           and al,0xfe / mov [obj+0x96],al, +1 byte. */
-        obj->m_96 =
-            *(volatile unsigned char *)&obj->m_96 & 0xfe;
+        /* B20R15: named byte temp for the clear,
+           replacing the volatile read (volatile
+           overshot obj 301 vs orig 292 and crossed
+           the SEH tail boundary; plain self-assign
+           was -1, folding to AND-mem). The temp is
+           the same value the guard just tested, so
+           its load CSEs with the guard load and only
+           and al,0xfe / mov [obj+0x96],al remain:
+           exactly +1 over the AND-mem form, with no
+           volatile reload disturbing the SEH tail. */
+        unsigned char mf = obj->m_96;
+        obj->m_96 = (unsigned char)(mf & 0xfe);
         CBitW59 bs;
         Write16UW59(&bs, objectid);
         g_004FC438->Send00493C10(g_sz004BE95C, &bs,
@@ -166,6 +170,16 @@ int Func0047EDF0(void *amx, int *params)
         return 1;
     }
     return 0;
+}
+
+// B20R15 helper: see guard note in Func0047F7E0.
+static __forceinline CObjW59 *GetObjectW59(CObjPoolW59 *pool,
+                                           unsigned short id)
+{
+    if (id >= 2000) {
+        return 0;
+    }
+    return pool->m_f46280[id];
 }
 
 // 0x0047f7e0 (AttachObjectToPlayer): global object slot
@@ -188,10 +202,19 @@ int Func0047F7E0(void *amx, int *params)
     // Sends reload/truncate; caching both ids once
     // should seat them in callee-saved regs and drop
     // the extra reload encodings (-2).
-    if ((unsigned short)params[1] < 2000 &&
-        net->m_14->m_f46280[(unsigned short)params[1]] &&
-        (unsigned short)params[2] < 1000 &&
-        net->m_8->m_25d84[(unsigned short)params[2]]) {
+    /* B20R15: getter restoration for both guard slots
+       (prior axes: float-slot decl order, int bit-cast
+       hoists and their placement, named id locals tried
+       and reverted; obj still +2).  Raw slot indexing
+       forces a movzx+cmp plus a second truncated reload
+       for the index on each side; inlined pool getters
+       taking the ushort id by value (as orig source
+       CObjectPool/CPlayerPool accessors would) let the
+       bound cmp and slot index share one truncated
+       register, dropping the extra reload encodings. */
+    if (GetObjectW59(net->m_14,
+                     (unsigned short)params[1]) &&
+        net->m_8->GetPlayer((unsigned short)params[2])) {
         // B20R11: f4/f5 declared before bs (orig slots
         // esp+0x18/0x1c just below bs at esp+0x20, while
         // f6/f7/f8 sit at esp+8/0xc/0x10); assignments
@@ -243,24 +266,21 @@ int Func0047F9D0(void *amx, int *params)
     CPlayerW59 *player =
         pool->GetPlayer((unsigned short)params[1]);
     if (player) {
-        player->m_301f = (unsigned char)params[2];
+        /* B20R15: construct bs first, then ONE level load
+           feeding both the m_301f store and the Write8
+           temp.  Prior axes only varied the Write8 side
+           (named level local, its assignment placement,
+           inline cast, byte-deref alias) while the store
+           kept its own params[2] load, so the allocator
+           seated the duplicate load in dl/edx and the
+           temp lea in eax.  A single post-ctor load can
+           stay in al across store+temp-copy, freeing
+           ecx for the temp lea/push as in orig
+           (+0x5e al, +0x65/+0x68 ecx). */
         CBitW59 bs;
-        // B20R12: drop the named level local entirely and
-        // pass the inline cast (B20R11 only moved the
-        // named local's assignment after the ctor; CI
-        // reg diffs remain: orig al/ecx/eax vs obj
-        // dl/eax/edx at +0x5e/+0x65/+0x68/+0x79).  The
-        // by-value temp is then created purely as the
-        // Write8 argument, freeing the register rotation
-        // toward orig al load and ecx temp lea/push.
-        /* B20R14: byte-deref alias for the Write8 arg
-           (prior axes: named uchar level local, its
-           assignment placement, dropping it for the
-           inline cast; reg rotation dl/eax/edx vs orig
-           al/ecx/eax remains).  *(unsigned char*)&params[2]
-           loads mov al,[esi+8] directly into the temp
-           instead of a dword load truncated in dl. */
-        Write8W59(&bs, *(unsigned char *)&params[2]);
+        unsigned char level = (unsigned char)params[2];
+        player->m_301f = level;
+        Write8W59(&bs, level);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
@@ -320,12 +340,19 @@ valid:
             net->m_8->SetStyleW59(playerid, style);
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);
-            g_004FC438->Send00493A40(
-                g_sz004BE97C, &bs,
-                (unsigned short)params[1], 2);
-            g_004FC438->Send00493C10(
-                g_sz004BE97C, &bs,
-                (unsigned short)params[1], 2);
+            /* B20R15: pass the existing playerid local to
+               both Sends instead of re-casting params[1]
+               (prior axes: goto layout, inline setter,
+               GetSlotState guard, bs-before-guards which
+               overshot to obj +5).  Each inline cast
+               reloads/truncates params[1] (movzx from
+               memory + push); the already-live ushort
+               local pushes/movzxes from its register,
+               saving a few bytes across the two Sends. */
+            g_004FC438->Send00493A40(g_sz004BE97C, &bs,
+                                     playerid, 2);
+            g_004FC438->Send00493C10(g_sz004BE97C, &bs,
+                                     playerid, 2);
         }
         return 1;
     }

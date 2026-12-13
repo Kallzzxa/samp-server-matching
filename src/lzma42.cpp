@@ -230,7 +230,19 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
     // B20R4: dictSize store back to the late orig point
     // (0x48abdb, with hashSizeSum/cyclicBufferSize stores;
     // B20R3 early store lengthened dict live range).
-    unsigned int pool = a3 + a4;
+    /* B20R15: register pool (obj 372 vs orig 374, -2,
+       edi/ebp dict/a4 swap behind it; register/const/
+       volatile params, dict/a4v copies, register
+       cyclic/hashBytes/historySize and size-init
+       placement B19-B20R14 all inert or closed only
+       to -2, but pool itself was never hinted.  Pool
+       is the first consumer of a4 and dies at the
+       helper argument; hinting it raises a4's
+       allocator priority at its first use, toward
+       orig ebp=a4 kept across the call with
+       edi=dictSize, instead of the swapped pair
+       plus the a4 slot reload). */
+    register unsigned int pool = a3 + a4;
     EU424(p, 0x40) = dictSize + a3 + 1;
     pool += a5;
     EU424(p, 0x44) = a5 + a4;
@@ -837,30 +849,28 @@ __declspec(noinline) void Func0048B030(
            never hinted -- seating pb/pair in
            registers should free the fourth slot
            and drop the frame to sub 0xc). */
-        register unsigned int *pair;
-        register const unsigned char *pb;
-        register unsigned int len;
         if (delta >= cyclicBufferSize)
             break;
-        // Batch 17 R5: faithful LzFind form -- unsigned
-        // cyclicPos, wrap test against cyclicBufferSize
-        // (orig cmp cyclicBufferPos,delta; sbb/and size;
-        // sub delta; add cyclicBufferPos, branchless; the
-        // signed cyclicPos<0 form emitted a jns branch).
-        // Batch 17 R6: explicit mask form (orig cmp
-        // cyclicBufferPos,delta; sbb/and cyclicBufferSize;
-        // sub delta; add cyclicBufferPos, branchless; the
-        // if-form emitted a jb/add branch).
-        // B20R10: cyclicPos inlined into pair (orig
-        // frame sub 0xc, cyclicPos transient in edx;
-        // the single-use named local claims the extra
-        // frame slot, sub 0x10, obj +3).
-        pair = son + ((cyclicBufferPos - delta +
+        /* B20R15: pair/pb/len declared initialized,
+           after the delta break test (obj 304 vs
+           orig 301, frame sub 0x10 vs orig 0xc at
+           +0x2: one local too many claims a frame
+           slot.  Register delta B20R12 and register
+           pair/pb B20R14 on uninitialized decls
+           above the break test left the frame at
+           sub 0x10; birthing all three locals
+           initialized, below the break, is the
+           untried placement -- their live ranges
+           start after the exit test, so the
+           allocator need not reserve the fourth
+           slot and ptr0 can reuse the matchPos
+           parameter slot as orig). */
+        register unsigned int *pair = son + ((cyclicBufferPos - delta +
                        (cyclicBufferPos < delta ? cyclicBufferSize
                                                 : 0))
                       << 1);
-        pb = cur - delta;
-        len = len0 < len1 ? len0 : len1;
+        register const unsigned char *pb = cur - delta;
+        register unsigned int len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
             // B20R5: upstream SkipMatchesSpec len loop
             // break form (orig unrolls one iteration,
@@ -1452,7 +1462,18 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        scheduling change left.  Block scope keeps the
        goto advance from crossing an initialization). */
     {
-        unsigned int *result = Func0048AEB0(
+        /* B20R15: register result pointer (obj 445
+           vs orig 446, -1; named result block
+           B20R14 closed to -1, delta2/delta3/
+           matchPos spills and hash/decl axes
+           exhausted.  A register hint on result
+           itself was never tried: it raises the
+           returned pointer's allocator priority
+           over distances/count at the tail, the
+           one-byte-class scheduling change left,
+           without touching the ICE-prone head
+           declarations). */
+        register unsigned int *result = Func0048AEB0(
             lenLimit, matchPos, p->m_4, cur, p->m_28,
             p->m_14, p->m_18, p->m_30,
             distances + count, len);
@@ -1503,7 +1524,6 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        mov [esp+0x24],ecx does). */
     unsigned int lenLimit;
     unsigned int hash2Value;
-    lenLimit = p->m_10;
     // B20R11F: cur declared after lenLimit (B20R11
     // hash2-first inert: obj 434 vs orig 425, prefix
     // +0x11 lenLimit still stored [esp+0x18] p slot
@@ -1535,7 +1555,19 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     unsigned int delta3;
     unsigned int count;
     unsigned int len;
-    if (lenLimit < 4) {
+    /* B20R15: lenLimit assigned inside the
+       early-return condition (obj 434 vs orig 425,
+       prefix +0x11 lenLimit in p slot [esp+0x18]
+       vs orig frame slot [esp+0x8]). Every prior
+       axis permuted declaration order/initializer
+       placement of a standalone assignment, so the
+       value copy-propagated into the dead p slot;
+       orig cmp eax,4 then mov [esp+8],eax shows
+       lenLimit born in eax at the compare and
+       homed only on the fallthrough -- assignment
+       in the condition asks for exactly that birth
+       and late homing, freeing the p slot for cur. */
+    if ((lenLimit = p->m_10) < 4) {
         Helper0048B160_424(p);
         return 0;
     }

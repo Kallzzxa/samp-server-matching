@@ -1197,9 +1197,18 @@ void Func00408010(void *a)
        folding into the push; reference-identity shape
        untried here. Mangling unchanged (local types). */
     struct CId00408010 {
-        static __forceinline void *id(void *&p) { return p; }
+        static __forceinline void *id(void *volatile &p) { return p; }
     };
-    fn(saved, lo2, hi, CId00408010::id(at.p)); // B20R14
+    /* B20R15: reference-identity over a volatile alias of
+       at.p (obj 94 vs orig 95; plain reference identity
+       B20R14, register getter B20R10F, volatile deref/local
+       B20R2/R3 and struct-by-value B20R10 all folded to the
+       4-byte push dword ptr [esp+...]). Returning through
+       a void*volatile& makes the read an observable slot
+       load that cannot fold into the push, materialising
+       orig mov ecx,[esp+0x18]/push ecx (+1); volatile-
+       reference identity shape untried here. */
+    fn(saved, lo2, hi, CId00408010::id(*(void *volatile *)&at.p)); // B20R15
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1771,7 +1780,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // bOld's first deref is then the m_8 load through
     // edi as orig, leaving esi for result.
     // Mangling unchanged (local reads only).
-    void *amxArg = *(void *volatile *)&amxOld;
+    register void *amxArg = *(void *volatile *)&amxOld; /* B20R15: register hint on amxArg (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] b-loads first, bOld=esi, vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]; declaration-order swap B20R12 and addr temp B20R14 left the amx volatile load deferred behind the bOld/addr chain). Hinting the short-lived amxArg raises its allocator/scheduler priority so its edx load seats first as in orig, without claiming a callee-saved seat (dies at first call), leaving esi=result/edi=bOld. Register hint on this temp untried; prior hints were on result/bOld only. */
     bOld = *(CUnk004056E0 *volatile *)&bParam; // B20R10
     result = 0; // B19R11: born after bOld, see above
     register int addr = bOld->m_8; /* B20R14: named register temp for m_8 (prior axes loaded m_8 inline in the call arg list via bParam B20R6 / via bOld B20R10, letting the compiler hoist mov eax,[ebp+0xc]/mov edx,[eax+8] ahead of the pushes and seat bOld=esi; a named addr born after both volatile loads forces the deref through the already-seated bOld register with amxArg live across it, aiming at orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8] -- named-temp extraction of this field untried) */

@@ -831,7 +831,14 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // while fr keeps v below w below bs).
     w = m_2d53; // B19R14: standalone w, see decl
     bs.Write((char *)&w, 16, 1);
-    *(int *)&w = *(int *)&a;
+    /* B20R15: second write slot filled from register aa
+       (orig ebp=movzx a held across the callbacks, dword
+       store from ebp; obj 283 vs orig 282 -- every prior
+       aa/bb dose only changed homing/declaration, never
+       the write source, and *(int *)&a reloads the param
+       slot with a longer addressing form than the ebp
+       store, plausibly the extra byte). */
+    *(int *)&w = aa;
     bs.Write((char *)&w, 16, 1);
     *(char *)&fr.v = (char)bb; // B19R10: byte via v
     bs.Write((char *)&fr.v, 8, 1);
@@ -1772,6 +1779,15 @@ void CUnk00487550::Wrap422(CPass422 *src)
     register CPass422 *srcv = src;
     register CPool422 *pool = g422_004FC438->m_c;
     m_3022 = srcv->m_0;
+    /* B20R15: named register ushort id snapshot for both
+       <2000 compares and both pool indexes (orig index
+       register held across the m_pass copy, mov eax,
+       [ecx+edx*4+0x2014] then edi=[ecx+eax*4+0x3f54];
+       obj 329 vs orig 332 -- srcv/pool/exists/obj register
+       doses never named the index itself, and member
+       reloads of m_3022 coalesce 3 bytes short; a callee-
+       saved id home across the copy should restore them). */
+    register unsigned short id = m_3022;
     // Batch 18 R4: existence/obj loads as assignments in
     // the conditions (orig mov eax,[ecx+edx*4+0x2014];
     // test eax and mov edi,[ecx+eax*4+0x3f54]; test edi;
@@ -1786,12 +1802,12 @@ void CUnk00487550::Wrap422(CPass422 *src)
     // copy; volatile exists overshot +5, plain
     // exists coalesced the test at -3).
     register void *exists;
-    if (pool && m_3022 < 2000 &&
-        (exists = pool->m_2014[m_3022]) != NULL) {
+    if (pool && id < 2000 &&
+        (exists = pool->m_2014[id]) != NULL) {
         m_pass = *srcv;
-        if (m_3022 < 2000) {
+        if (id < 2000) {
             register CObj422 *obj; // B21: register obj edi claimant (orig push edi inside body, edi=obj held across SetPos call for ecx=edi SetAll, pop edi before the k branches; plain obj may coalesce the edi home and shift the tail)
-            if ((obj = pool->m_3f54[m_3022]) != NULL) {
+            if ((obj = pool->m_3f54[id]) != NULL) {
                 SetPos422_00486620(obj->m_0, obj->m_4, obj->m_8, 0);
                 obj->SetAll422_00489AE0();
             }
@@ -3205,7 +3221,7 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.y = vy;
     *(int *)&m_0.z = vz;
     m_a6 = 1000.0f;
-    struct { int i; } zero; zero.i = 0; // B20R11F: zero declared/assigned late at first use, shortening its live range so neg wins ebx and zero takes edi (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; zero defined beside neg flipped pair to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, -3)
+    struct { int i; } zero = { 0 }; /* B20R15: aggregate-initialized zero at its late declaration point, not a separate zero.i=0 assignment (prior axes: every declaration/register/assignment order, frame-struct and pointer zero, struct neg, late zero declaration B20R11F -- all flipped to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, -3). An initialized struct local is materialized in declaration order after neg already holds its callee-saved claim, so neg should keep ebx/bl for the ef stores and zero take edi (xor edi,edi, imm0 byte zeros, cmp ecx,edi). Same value/semantics. */
     m_aa = zero.i;
     m_ae = zero.i;
     // Batch 18 R4: byte zeros and pool compares through
@@ -3473,8 +3489,17 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        sequence by 2, and register width was only tried on
        bb2/bb3/tov, never on w itself; a callee-saved home
        for w should restore the missing push/pop pair). */
-    register unsigned short w = m_64; // B20R11F: register ushort temp (orig xor ecx/mov cx,[m_64] then dword store to w slot; fr.i=w full int store keeps dword form)
-    fr.i = w;
+    /* B20R15: struct-wrapped w declared uninitialized,
+       assigned in a separate statement (orig xor ecx/
+       mov cx,[m_64] then dword store to the fr.i slot;
+       obj 380 vs orig 382 -- standalone/register/alias/
+       union-fr.w forms all shrank the sequence by 2, so
+       a struct member home for w, which forces its own
+       slot materialization before the fr.i store, is the
+       untried frame class for restoring the 2 bytes). */
+    register struct { unsigned short s; } w;
+    w.s = m_64;
+    fr.i = w.s;
     bs.Write423((char *)&fr.i, 16, 1);
     fr.i = m_ae;
     bs.Write423((char *)&fr.i, 32, 1);

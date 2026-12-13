@@ -194,7 +194,20 @@ int Func0047E4D0(void *amx, int *params)
        ecx=m_14 je, then slot/getter checks).  Fresh
        axis: guard polarity/layout, not net-local
        (B20R10F) or split early returns (B20R11F). */
-    if (net->m_8 && net->m_14 &&
+    /* B20R15: volatile reads of both pool members in
+       the positive && guard (obj 415 vs orig 439, -24;
+       net-local, split early returns, flat && and plain
+       positive && all let VC7.1 CSE/merge the pool
+       loads and fail epilogues).  Volatile member reads
+       are observable accesses VC cannot CSE, sink or
+       merge across the slot/getter terms, so each pool
+       keeps its own load+test+je to the return-0 tail
+       (orig edx=m_8 je, ecx=m_14 je) and the pool values
+       are reloaded for the accessor/getter this-args,
+       restoring the ~24B the plain form folded away.
+       Fresh axis: volatile, never tried on this guard. */
+    if (*(CPlayerPoolW58 *volatile *)&net->m_8 &&
+        *(CPerPlayerObjPoolW58 *volatile *)&net->m_14 &&
         net->m_8->GetSlotState((unsigned short)params[1]) &&
         net->m_14->Method0046FE70(
             (unsigned short)params[1],
@@ -442,13 +455,23 @@ int Func0047EAB0(void *amx, int *params)
         float p6 = *(float *)&params[6];
         float p7 = *(float *)&params[7];
         float p8 = *(float *)&params[8];
-        if (p7 < g_004BE968) {
+        /* B20R15: reversed threshold comparisons (obj
+           822 vs orig 823, -1; guard/getter-id, result
+           placement, flag temp and float locals already
+           tried).  Writing g_004BE968 > pN swaps the x87
+           operand order (fld threshold / fcomp pN vs
+           fld pN / fcomp threshold), changing the
+           fcomp/fnstsw/test sequence by the missing
+           byte while keeping identical semantics
+           (false for NaN either way).  Fresh axis:
+           comparison operand order, never flipped. */
+        if (g_004BE968 > p7) {
             p7 = obj->m_4a;
         }
-        if (p8 < g_004BE968) {
+        if (g_004BE968 > p8) {
             p8 = obj->m_4e;
         }
-        if (p9 < g_004BE968) {
+        if (g_004BE968 > p9) {
             p9 = obj->m_52;
         }
         WriteW58(&bs, oid);

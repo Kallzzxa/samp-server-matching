@@ -80,9 +80,27 @@ struct CQueue45 {
     // and may reseat queue/packet allocation.
     unsigned int Size()
     {
+        /* B20R15: upstream DS_Queue::Size() algebra
+           for the wrapped arm -- allocationSize -
+           (head - tail) instead of m_c - m_4 + m_8
+           (obj 1586 vs orig 1595, need +9; Pop's
+           internal form was varied in B20R14 and
+           Peek added B19R9, but Size()'s internal
+           statement/algebra form was never touched
+           since the member mirror landed B19R10).
+           The parenthesised head-tail difference
+           forces a separate sub before the capacity
+           subtract at each inline site (ACK Size
+           tests, resend while, priority while),
+           where the flat m_c-m_4+m_8 chain folds
+           into lea/add reuse; that extra sub/reload
+           traffic is the missing bytes and may
+           reseat the queue-head registers toward
+           orig cmp eax,ebx resend test.  Semantics
+           identical (unsigned wrap arithmetic). */
         if (m_4 <= m_8)
             return m_8 - m_4;
-        return m_c - m_4 + m_8;
+        return m_c - (m_4 - m_8);
     }
     CPacket45 *Pop()
     {

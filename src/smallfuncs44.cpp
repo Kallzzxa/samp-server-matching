@@ -916,31 +916,33 @@ void Func00498340(CRpc44A *arg)
        pidTmp/nested/filter-ref axes). Sender is dead after
        this V57, so its esi home should carry the result into
        pid while pool takes edi after the call as orig. */
-    sender.m_0 = (unsigned int)g_0051C18C44A->V57(sender);
-    pool = (CPlayerPool44A *)g_004FC43844A;
-    register int pid;
+    /* B20R15: game/filter through a fresh union alias u
+       (net member) declared before pid is born, pid a plain
+       register local born directly from the V57 result, and
+       filter a plain local from u.net->m_4. B20R14 parking
+       the result in sender.m_0 cost +4 (547 vs orig 543);
+       pool-reuse (B19R3/B20R3), filter-reference alias
+       (B20R13), decl/hint/identity/volatile/split axes all
+       left game/pid swapped. The union's scalar-replacement
+       live range is a new claimant declared ahead of pid, so
+       u.net may take pool's dead edi (orig mov edi,[g] /
+       mov ecx,[edi+8]) while pid, born in eax, falls to
+       sender's dead esi (orig mov esi,eax); dropping the
+       sender.m_0 park store/reload should also remove the
+       +4. Evaluation order kept: V57, then game load. */
+    union {
+        CPlayerPool44A *pp;
+        CNet44A *net;
+    } u;
+    register int pid = g_0051C18C44A->V57(sender);
+    u.net = (CNet44A *)g_004FC43844A;
     player = // B20R5: predeclared at entry, see above
-        ((CNet44A *)pool)->m_8->Method00463D80(
-            (unsigned short)(pid = (int)sender.m_0));
-    // Batch 18 R5: gamemode slot store after the player
-    // test (orig test ebx / mov eax,[edi] / store / jz;
-    // store before the test rotated game/pid regs).
+        u.net->m_8->Method00463D80((unsigned short)pid);
     if (!player) {
         return;
     }
-    f.gamemode = ((CNet44A *)pool)->m_0; // B20R3: game in pool var
-    // Batch 18 R11: filter born into game's own local
-    // (orig mov edi,[edi+4], filter reuses game edi;
-    // a separate filter local competed for esi/ebx).
-    // B19R5: filter into game's variable (see above).
-    pool = (CPlayerPool44A *)((CNet44A *)pool)->m_4; // B20R3
-    // B20R13: filter as reference alias of pool itself
-    // (orig mov edi,[edi+4] in place, game edi / pid
-    // esi; a separate filter local is another claimant
-    // for the edi home -- aliasing it onto pool removes
-    // that live range so pool keeps edi and pid falls
-    // to sender's dead esi)
-    CFilter44A *&filter = (CFilter44A *&)pool;
+    f.gamemode = u.net->m_0;
+    CFilter44A *filter = u.net->m_4;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1503,8 +1505,17 @@ void Func00499090(CRpc44A *arg)
        inlined-param live range across the 66120 call, which
        may seat id in sender's dead ebx and leave ebp for
        tick/i; short-circuit order unchanged). */
+    /* B20R15: guard helper takes id by REFERENCE (B20R12
+       value-param helper was inert; diffs still only the
+       id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj
+       id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp).
+       Address-taken id through the inlined reference gives
+       it a distinct live-range/addressability class from
+       the plain value param, which may reseat id in
+       sender's dead ebx and leave ebp for tick/i; the
+       short-circuit order and semantics are unchanged. */
     struct CIdGuard44A {
-        static __forceinline bool Bad(CPlayerPool44A *pool, int id)
+        static __forceinline bool Bad(CPlayerPool44A *pool, int &id)
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -2807,12 +2818,30 @@ void CUnk0049DFC044C::Wrap(int playerid)
            alone were tried, never combined: the volatile
            access through computed (char*)this+0xc1 cannot be
            the cmp memory operand, so it should load eax first. */
-        if (i < *(volatile int *)((char *)this + 0xc1)) {
-        do {
-            Wrap0049DD70(i, &bs);
-            i++;
-        } while (i != m_c1);
-        }
+        /* B20R15: whole guarded do-while extracted into a
+           local forceinline helper taking i by reference
+           (obj 728 vs orig 730, guard cmp-mem vs orig mov
+           eax,[esi+0xc1]/cmp eax,edi/jle; flip/volatile/
+           identity/getter/bitfield/comparator/subtraction/
+           assignment-expr/volatile-offset guard forms all
+           folded to cmp-mem). Inside the inlined helper the
+           count load feeds a comparison against a reference
+           parameter rather than the plain edi local, so
+           m_c1 should materialize in eax for cmp eax,edi
+           (+2 = whole delta); loop order/semantics same. */
+        struct CLoop44C {
+            static __forceinline void Run(CUnk0049DFC044C *self,
+                                          int &i, CBit44C &bs)
+            {
+                if (i < self->m_c1) {
+                    do {
+                        self->Wrap0049DD70(i, &bs);
+                        i++;
+                    } while (i != self->m_c1);
+                }
+            }
+        };
+        CLoop44C::Run(this, i, bs);
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }
@@ -5126,7 +5155,18 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
        triggering shape is the bare char-array struct).
        Dropping the pad may emit cookie load/store + check
        (+7 toward 1028) with digits reordered near cookie. */
+    /* B20R15: int head before the char[25] digits
+       (orig GS cookie [ebp-4] + tail check = -7 delta,
+       frame 0x5c vs obj 0x54; bare char[25]-in-struct
+       B20R14 and char[25]+int-pad-after B20R11F both
+       emitted no cookie). CCpInfo44D in this file --
+       the cited /GS-triggering shape -- is int-first
+       then char array; mirroring that member order
+       (head never touched, macro unchanged) may trip
+       VC7.1 buffer detection and grows the frame 4
+       toward orig depth. */
     struct {
+        int head;
         char digits[25];
     } digitsSt;
 #define digits44d (digitsSt.digits) // B20R11F: struct digits

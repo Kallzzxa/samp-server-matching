@@ -185,8 +185,15 @@ int Func004796C0(void *amx, int *params)
     pos.m_0 = ((volatile int *)params)[2];
     pos.m_8 = params[4];
     int angle = params[5];
-    int model = params[1];
-    return net->m_28->Method004645D0(model, &pos, angle);
+    /* B20R15: single-local axis (prior: plain stores, angle+
+       model locals, net/pool locals, comma sequencing,
+       volatile x read -- CI +0x8 obj push eax vs orig dec
+       eax, model load hoisted to the top).  Dropping the
+       model local and passing params[1] inline delays its
+       load to the call argument push, after angle/pos are
+       pushed, matching orig late params deref; angle stays
+       a named local for the edx materialization. */
+    return net->m_28->Method004645D0(params[1], &pos, angle);
 }
 
 // 0x00479700 DestroyActor(actorid)

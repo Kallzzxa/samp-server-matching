@@ -634,10 +634,24 @@ void __stdcall ProcessNetworkPacket(
     // buffer 0x1c frame 0x360 (R5 2996) and buffer[8] alias
     // regressed. A struct {char[7]; bool;} forces adjacency.
     struct { char buffer[7]; bool flag; } bf;
-    bf.flag = false;
+    /* B20R15: statement-order dose -- ba assignment and
+     * the systemAddress stores hoisted above
+     * bf.flag=false (flag is not read until the Handle
+     * call, so semantics identical).  Prior axes moved
+     * or split the ba DECLARATION (B20R10F below top
+     * locals, B20R12 split, B20R14 plain) and all sat
+     * at obj 3003 (+14) vs the 2986 decl-first base;
+     * the bf.flag store interleaved between the bf
+     * decl and the ba assignment was never varied.
+     * Seating edi=ba and the systemAddress slot stores
+     * before the flag byte store should restore the
+     * prologue scheduling of the 2986 base without
+     * restoring any prior decl position verbatim.
+     * EH scopes untouched, funclets stay credited. */
     ba = binaryAddress;
     systemAddress.m_0 = ba;
     systemAddress.m_4 = port;
+    bf.flag = false;
 #define buffer bf.buffer
 #define flag bf.flag
     // Round 14 (B18R14): R13 three-loop top-declared

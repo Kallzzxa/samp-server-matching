@@ -113,19 +113,25 @@ int Func00478390(void *amx, int *params)
        xor/ret, and the player test becomes jne +3 over
        it, as in orig.  Pool local also replaces the
        repeated g->m_8 deref. */
+    /* B20R15: else-if chain layout axis (prior: sequential
+       early returns, nested-positive, negated compound guard,
+       and B20R14 positive goto body -- CI still je +0x16 at
+       +0x26 with fail block after the body).  Chaining the
+       two fail arms as if/else-if with the body in the final
+       else gives VC7.1 one merged return-0 block placed
+       between the player test and the else body, i.e. pool
+       je +0x1c / id jae +0xe land on the inline xor/ret and
+       the player test inverts to jne +3 over it, as orig. */
     if (!pool) {
-        goto fail;
+        return 0;
+    } else if (!(player = pool->GetPlayer(
+                     (unsigned short)params[1]))) {
+        return 0;
+    } else {
+        player->Method00486010(params[2],
+                               (unsigned short)params[3]);
+        return 1;
     }
-    if ((player = pool->GetPlayer(
-             (unsigned short)params[1]))) {
-        goto body;
-    }
-fail:
-    return 0;
-body:
-    player->Method00486010(params[2],
-                           (unsigned short)params[3]);
-    return 1;
 }
 
 // 0x00478aa0 (GetPVarNameAtIndex): guard on m_24de4, then the

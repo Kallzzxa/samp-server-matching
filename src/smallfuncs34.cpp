@@ -605,7 +605,19 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // ebx,[edx+edi*4] / shl ecx,1 / add eax,ebx:
         // one load feeding the add directly may free
         // the scheduling slot that restores the byte.
-        price += prices[idx];
+        /* B20R15: named register temp for the price
+           load (obj 63 vs orig 64, only push ebx;
+           orig mov ebx,[edx+edi*4] / shl ecx,1 /
+           add eax,ebx with idx=edi, push ebx+edi,
+           prices unsaved edx, symbol ecx.  The load
+           fed the add directly since B20R4, and before
+           that overwrote bit B19R9; a dedicated add
+           live range mirroring orig's ebx load was
+           never named).  Claiming ebx for add should
+           seat idx in edi (+1 push edi to 64), prices
+           unsaved in edx and symbol in ecx. */
+        register unsigned int add = prices[idx];
+        price += add;
     } while (symbol < 0x10000); /* B19R10 */
     return price;
 }
@@ -893,7 +905,21 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     register unsigned int p0;
     p0 = *(volatile unsigned short *)probs;
     unsigned short *&pr = probs; /* B21: reference alias, no pr copy claimant */
-    register unsigned int *prices = &pricesRef;
+    /* B20R15: plain prices alias, register hint
+       dropped (obj pushes ebx,ebp,esi at +0x3 vs orig
+       mov edx,[esp+0xc] probs load before the pushes;
+       register prices has been present since B19R1
+       through every prologue dose -- volatile probs/
+       posState/num/out, pr alias/reference, volatile
+       p0 read, register probs param -- while hints
+       were only shuffled on probs/p1/p1c/base3).  The
+       register claim on prices seats esi at entry and
+       lets the scheduler group all callee-save pushes
+       ahead of the probs slot load; a plain alias
+       defers the esi claim to its first use in the a
+       load, so the volatile p0 read's edx probs load
+       should materialise first as orig, same size. */
+    unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
     // b in the upper local slot, a below it, frame 8),
     // register c/i (orig ebp=c, ebx=i), and call-first
@@ -1400,19 +1426,34 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
         // missing byte, +1 toward 209.
         register char *curOpt = (char *)e + index * 0x30;
         if (*(unsigned int *)(curOpt + 0x53c) != 0) {
-            EU(e, next * 0x30 + 0x54c) = next - 1;
-            EU(e, next * 0x30 + 0x550) = 0xffffffff;
-            EU(e, next * 0x30 + 0x53c) = 0;
+            /* B20R15: named nextOpt base pointer for the
+               next-slot stores (obj 208 vs orig 209;
+               register curOpt B20R10, register nnBack
+               B20R10F and plain tail B20R14 all inert,
+               next base always left as indexed EU(e,
+               next*0x30+disp) recomputation).  Orig holds
+               eax=next*0x30+enc base for the +0x54c/+0x550/
+               +0x53c and inner +0x50c/+0x51c/+0x520 stores;
+               a named register base live across the m_4
+               test mirrors curOpt/edi on the cur side and
+               should restore the missing byte (base lea /
+               push-nop placement at the loop head) toward
+               209.  next is unchanged inside the block, so
+               semantics identical. */
+            register char *nextOpt = (char *)e + next * 0x30;
+            *(unsigned int *)(nextOpt + 0x54c) = next - 1;
+            *(unsigned int *)(nextOpt + 0x550) = 0xffffffff;
+            *(unsigned int *)(nextOpt + 0x53c) = 0;
             // B18R7: m_4 test through the shifted
             // (cur*3+0x54)<<4 offset (orig lea ebx,
             // [esi+esi*2+0x54] / shl ebx,4 / cmp
             // [ebx+ecx],0; indexed cur*0x30+0x540 form
             // B18R6 was 208 vs orig 209).
             if (EU(e, (index * 3 + 0x54) << 4) != 0) {
-                EU(e, next * 0x30 + 0x50c) = 0;
-                EU(e, next * 0x30 + 0x51c) =
+                *(unsigned int *)(nextOpt + 0x50c) = 0;
+                *(unsigned int *)(nextOpt + 0x51c) =
                     *(unsigned int *)(curOpt + 0x544);
-                EU(e, next * 0x30 + 0x520) =
+                *(unsigned int *)(nextOpt + 0x520) =
                     *(unsigned int *)(curOpt + 0x548);
             }
         }
@@ -2283,7 +2324,20 @@ void Func0048F000(float w, float x, float y, float z,
     // sequences the second volatile slot read
     // at its store as orig paired loads at
     // +0xb8).  Signature unchanged.
-    float *p21 = m21;
+    /* B20R15: p21/p12 as volatile local pointers
+       (obj mov eax,[esp+0x30] m21 load hoisted to
+       +0xa0 into orig fstp st0 slot; volatile was
+       tried on the m21/m12 parameters B19R9-R10 and
+       register/plain/reference/index tail shapes
+       B19R11-B20R14 all left the hoist, but the tail
+       pointer locals themselves were never volatile).
+       Initialising a volatile local is a volatile
+       store that must sequence at its declaration
+       point after the s21/s12 computations, pinning
+       each parameter-slot load to that point so the
+       paired m21/m12 loads stay late at +0xb8 as
+       orig, same size. */
+    float *volatile p21 = m21;
     *p21 = s21;
     /* B20R12: register s12, mirroring register s21
        (obj mov eax,[esp+0x30] m21 load hoisted to
@@ -2297,7 +2351,7 @@ void Func0048F000(float w, float x, float y, float z,
        removing the free slot the m21 load hoists
        into so the paired loads stay late as orig. */
     register float s12 = (yz - wx) + (yz - wx);
-    float *p12 = m12;
+    float *volatile p12 = m12;
     *p12 = s12;
 }
 

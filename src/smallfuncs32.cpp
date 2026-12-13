@@ -1762,7 +1762,14 @@ int Func00470990(void *amx, register int *params)
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
-    g_004FC438->Method00494040(*(unsigned short *)&params[1]);
+    /* B20R15: KickPlayer id as value cast (word-deref
+       form in every prior dose; register/frame/ip/
+       comma/GetName-cast axes inert at 266 vs orig
+       264, prefix +6 PUSH EBX vs MOV).  The deref
+       alias may pin an &params[1] address computation
+       that disturbs entry seating; a value cast lets
+       the WORD arg zero-extend from AX directly, -2. */
+    g_004FC438->Method00494040((unsigned short)params[1]);
     return 1;
     }
     return 0; // B19R12: cold epilogue at end, see guard
@@ -1895,7 +1902,18 @@ int Func004717E0(CDef004717E0 *s)
     register int model;
     register int respawn;
     register int n;
-    register CObj32 *obj;
+    /* B20R15: plain (non-register) obj temp. The
+       register obj claim (B20R10F, added before the
+       ushort gid) now overshoots: obj 198 vs orig
+       195, prefix +0x4 orig 55 push ebp vs obj 56
+       push esi -- obj's callee-saved claim rotates
+       the push order and adds its save/restore.
+       Orig obj is transient (mov ecx,eax into the
+       method call); a plain local should stay
+       caller-saved, restoring push ebp second and
+       dropping the extra bytes. Prior axes moved
+       model/respawn/gid, never obj in the gid form. */
+    CObj32 *obj;
     // B19R7: separate register id for the Create result
     // combined with the R6 goto-epilogue tail (separate
     // id alone was 194/195 in R8, same-local model=id
@@ -2435,7 +2453,16 @@ int Func00473C80(void *amx, int *params)
     } else {
         str = 0;
     }
-    return g_004FC438->m_3c->Method00482FD0(str, params[2], params[3], params, amx);
+    /* B20R15: m_3c receiver in a named register temp
+       sequenced before the return (direct chain in
+       every prior dose; register/decl-order/n/combined-
+       && axes inert at 196 vs orig 195, prefix +4 PUSH
+       EBX vs MOV).  Orig loads g/m_3c into ECX before
+       the params fields; a named receiver live range
+       should force that load order and drop the extra
+       entry MOV, -1. */
+    register CSub00473C80 *sub = g_004FC438->m_3c;
+    return sub->Method00482FD0(str, params[2], params[3], params, amx);
 }
 
 // 0x00473ff0 (PAWN native: hash two strings, store result)
@@ -2935,7 +2962,7 @@ int Func00475830(void *amx, register int *params)
     // register claim to id should seat AX=id and
     // restore the oid extension).
     register unsigned short oid; // B20R11F: register oid + register id combo (obj 196 vs orig 197; orig CX=oid kept across CMP AX,1000 then MOVZX ECX,CX -- register oid was only tried with plain id B20R3, register id only with plain oid B20R4; both register should restore the folded oid extension, +1)
-    CObj00475830 *obj;
+    register CObj00475830 *obj; /* B20R15: register obj (plain obj in every prior dose; register params/pool/oid/id/vec/amx2, slot local, idx split all inert at 196 vs orig 197). Orig keeps obj across the vec call with PUSH EDI before it and MOV ESI,EAX after; a register obj claimant should restore the folded copy/push, +1. */
     // B19R11: id full-width int, guard/slot/index test
     // the low word, re-check below tests the full
     // unsigned value (R10 volatile id2 re-read still

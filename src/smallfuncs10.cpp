@@ -843,10 +843,26 @@ void CUnk00465EA0::Wrap(int id)
             if (!e) {
                 continue;
             }
-            if ((unsigned short)id >= 1000) {
+            /* B20R15: named ushort uid temp shared by
+             * bound and flag (obj 95 vs orig 93, prefix
+             * +0x10 jump offset 0x48 vs orig 0x46,
+             * excess mov ecx,eax with e=EAX; orig ecx=
+             * m_pp[i] test, ecx=m_pp2[i] test
+             * overwriting it, cmp si,0x3e8, movzx
+             * eax,si, dl=[eax+ecx+0x155], push esi,
+             * call, no mov).  Prior doses cast id
+             * inline twice at bound/flag or aliased
+             * the full int id (pid B19R6 reseated loop
+             * arithmetic); one 16-bit uid born after
+             * the e test gives the movzx its own named
+             * claimant for EAX, so e keeps ECX as flag
+             * base + Helper this and mov ecx,eax is
+             * deleted (-2).  Self-skip/Helper keep id. */
+            unsigned short uid = (unsigned short)id;
+            if (uid >= 1000) {
                 continue;
             }
-            if (!*(e->m_flag + (unsigned short)id)) {
+            if (!*(e->m_flag + uid)) {
                 continue;
             }
             e->Helper(id);
@@ -1233,7 +1249,22 @@ static __forceinline void Call00463F80(int e, int id,
 
 void __stdcall Func00463F80(int id)
 {
-    int i = 0;
+    /* B20R15: loop counter itself unsigned short
+     * (obj 95 vs orig 97, e=ECX, movzx edx,bx, al
+     * flag, no mov; orig cmp si,0x3e8 / movzx eax,si
+     * index / ecx=m_pp[i] / eax=m_pp2[i] / cmp
+     * bx,0x400 / movzx ecx,bx / dl=[ecx+eax+0x14dd]
+     * / push ebx / mov ecx,eax / call).  Every prior
+     * dose kept int i and only cast it to ushort at
+     * each subscript, so i homes as a full int and
+     * the flag index is free to take EDX while e
+     * claims ECX as this.  A ushort i lives in SI
+     * as orig (cmp si,1000, movzx eax,si overwriting
+     * the dead index with e in EAX), leaving ECX for
+     * movzx ecx,bx and materialising mov ecx,eax
+     * (+2).  Semantics identical: i counts 0..999
+     * and ++i != 1000 terminates the same. */
+    unsigned short i = 0;
     // R7: nested-&& shape of matched neighbor Func00463FF0
     // with (unsigned short)i indexing (orig movzx eax,si
     // index, e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;

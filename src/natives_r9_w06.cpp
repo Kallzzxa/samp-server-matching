@@ -75,12 +75,21 @@ int Func004710A0(void *amx, int *params)
     // makes the player temp coalesce with the dead
     // pool/this=ecx: xor ecx / mov ecx,[ecx+eax*4+
     // 0x25d84] / lea esi,[ecx+0x307f] as in orig.
-    CPlayerPoolW6 *pool = g_004FC438->m_8;
-    if (!pool) {
+    /* B20R15: union alias home for pool/player. Prior
+       axes (named p/ternary in getter, this-chain, named
+       pool, manual-inline named player, ternary-into-pool,
+       if/else-into-pool) all kept ONE variable whose type
+       changed by cast, so allocator still gave player phi
+       eax preference. Distinct union members sharing one
+       home force player value into pool's ecx slot as a
+       real overlapping live range, not a cast reuse. */
+    union { CPlayerPoolW6 *pool; CPlayerW6 *player; } u;
+    u.pool = g_004FC438->m_8;
+    if (!u.pool) {
         return 0;
     }
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !pool->m_24de4[id]) {
+    if (id >= 1000 || !u.pool->m_24de4[id]) {
         return 0;
     }
     // Fix4: size exact, only player register differed
@@ -141,11 +150,11 @@ int Func004710A0(void *amx, int *params)
        first so layout stays jb-load/xor-fallthrough
        equivalent after block placement. */
     if (pid >= 1000) {
-        pool = 0;
+        u.player = 0;
     } else {
-        pool = (CPlayerPoolW6 *)pool->m_25d84[pid];
+        u.player = u.pool->m_25d84[pid];
     }
-    char *shot = ((CPlayerW6 *)pool)->GetShotW6();
+    char *shot = u.player->GetShotW6();
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
@@ -274,7 +283,14 @@ int Func00471370(void *amx, int *params)
        block also keeps goto fail legal (exiting scope,
        no skipped initialization). */
     CPlayerPoolW6 *pool = g_004FC438->m_8;
-    void *slot;
+    /* B20R15: register slot inside the post-jae block.
+       B20R12 register slot was at function scope (live
+       range seen by prologue, push esi hoisted +0xc);
+       B20R14 block scope dropped register keyword.
+       Combining both: register hint confined to block
+       entered after jae should shrink-wrap push/pop esi
+       between jae and je, single pop, obj 76->75. */
+    register void *slot;
     /* B20R12: named register slot temp in the goto-
        fail form (fresh axis over B20R10 dropped e,
        B20R10F pool local inside bound block, B20R11

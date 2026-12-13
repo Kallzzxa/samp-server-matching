@@ -281,9 +281,9 @@ int Func0047A230(void *amx, int *params)
     // the explicit gap is now a pure extra 4 bytes)
     struct Frame41a {
         volatile float x;
-        volatile int y;
-        volatile int z;
-        volatile int w;
+        volatile float y; /* B20R15: y/z/w are float slots like x (orig fld dword [esi+0xc] then fld dword [esi+8] at +0x83; obj int-copied y/z/w via mov ecx,[esi+8]/[esi+0xc]; B20R14 made only x a volatile float source, y/z/w stayed int temps/slots) */
+        volatile float z;
+        volatile float w;
     } fr41;
     register int *par = params; // B21: par declared before pool41 (orig mov esi,[esp+0x140] between the global load and the ecx=pool deref, after the bs ctor)
     register CPlayerPoolA41 *pool41 = g_004FC438_A41->m_8; // B21: pool41 second (orig eax=global; esi=params; ecx=[eax+8]; mov ax,[esi+4])
@@ -291,17 +291,17 @@ int Func0047A230(void *amx, int *params)
     // after return 1; R9 nested guard je short + body inline).
     if (!pool41->Entry25A41((unsigned short)par[1])) // B20R10F: pool41 guard // B20R4: plain early return (obj +17, goto tail duplicated dtor; orig inline dtor return-0, body fallthrough)
         return 0;
-    register int yv41 = par[3]; // B20R11F: register temps, no home slot below fr41 (CI size-exact but frame/bs/params/SEH offsets all +4 vs orig 0x128/bs+0x18; orig y/z/w only in eax/ecx/edx)
+    register float yv41 = *(volatile float *)&par[3]; /* B20R15: float register temp, volatile source (orig fld [esi+0xc] first, then fld [esi+8] for x; int yv41 gave mov eax,[esi+0xc] before the x fld) */
     fr41.x = *(volatile float *)&par[2]; /* B20R14: volatile-source float read forces fld dword [esi+8]/fstp x slot after eax=par[3] (obj int-copied x via mov ecx,[esi+8] before the par[3] load; prior axes were volatile dest slot + register temps only, never a volatile source read) */
-    register int zv41 = par[4]; // B20R11F: register z temp ecx, no slot
-    register int wv41 = par[5]; // B20R11F: register w temp edx, no slot
+    register float zv41 = *(volatile float *)&par[4]; // B20R15: float z temp
+    register float wv41 = *(volatile float *)&par[5]; // B20R15: float w temp
     fr41.y = yv41; // B20R5: slot stores after loads
     fr41.z = zv41; // B20R5: z store
     fr41.w = wv41; // B20R5: w store
     bs.Write((char *)(float *)&fr41.x, 32, 1); // B20R6: direct x slot Write
-    Write32A41(&bs, fr41.y); // B20R10: by-value y/z/w, temp coalesces dead x slot (orig reload y/z/w slot, store temp at x slot +4, lea temp; R6 direct volatile lea-only obj -23)
-    Write32A41(&bs, fr41.z); // B20R10: by-value z
-    Write32A41(&bs, fr41.w); // B20R10: by-value w
+    WriteFloatA41(&bs, fr41.y); // B20R15: by-value float y (temp coalesces dead x slot, fld/fstp reload+restore of volatile y slot)
+    WriteFloatA41(&bs, fr41.z); // B20R15: by-value float z
+    WriteFloatA41(&bs, fr41.w); // B20R15: by-value float w
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE884_A41, &bs,
                        (unsigned short)par[1], 2);
@@ -507,12 +507,14 @@ int Func0047B810(void *amx, int *params)
     // push ebx / mov ebx,params). Separate initialized
     // register decls tie the ebx push to the par initializer
     // after the amx load into edx.
-    register void *amxr = *(void * volatile *)&amx; /* B20R14: volatile-cast amx read sequenced first (orig mov edx,[ebp+8]); plain initialized decls R12 let the scheduler load params and deref par[1] before amx */
-    register int *par = *(int * volatile *)&params; /* B20R14: volatile-cast params read second, ebx claimant saved between the loads (orig push ebx / mov ebx,[ebp+0xc]); comma sequencing and plain decl order were inert */
+    register void *amxr; /* B20R15: uninitialized register decls, assignments split below (initialized decls R12/R14 hoisted callee-saved pushes: obj mov eax,[ebp+..]/push esi/push edi at +0x1f vs orig mov edx,[ebp+8]/push ebx/mov ebx,[ebp+0xc] at +0x1e; a separate assignment statement ties the ebx save to the par store, after the amx load, instead of the declaration) */
+    register int *par;
     struct Frame41c {
         int len;
         int time;
     } fr41;
+    amxr = *(void * volatile *)&amx; // B20R15: amx volatile read as its own statement first (orig mov edx,[ebp+8])
+    par = *(int * volatile *)&params; // B20R15: par assignment second (orig push ebx / mov ebx,[ebp+0xc])
     Helper00403100(amxr, par[1], (int *)&params);
     Helper004031D0((int)params, &fr41.len);
     register char *str;
@@ -572,10 +574,10 @@ int Func0047B970(void *amx, int *params)
     int time;
     int style;
     struct Frame41b {
+        volatile int gap; /* B20R15: pad as first frame-struct member below len (standalone volatile gap41 R14 was dead-code eliminated: obj frame still 0x120 vs orig 0x124 at +0x1a, esp lea ec vs orig e8 at +0x5c/+0x67; a struct member is allocated with fr41 whose cell/len addresses are taken, growing the frame by 4 and shifting esp-relative lea -4 without moving len-0x1c/cell-0x18/style-0x14/time-0x10 ebp slots and without any extra store instruction) */
         int len;
         volatile int cell;
     } fr41;
-    volatile int gap41; /* B20R14: trailing volatile pad slot below len grows the frame (sub esp 0x20->0x24) and shifts esp-relative lea displacements +4 (orig e8 vs obj ec at +0x5c/+0x67) without moving time/style/cell/len ebp slots; prior axes only rearranged named slots/struct membership, never added the missing dword */
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
     register int *par = params; // Round 5: register par (ebx)
     // Round 7 (b18): flat early-return guard, pool first (orig
@@ -1346,14 +1348,19 @@ int Func004807F5(void *amx, int *params)
         bs.Write((char *)(unsigned char *)&c, 8, 1); // B19R7: cast volatile c addr
         bs.Write2(str, (unsigned char)slen);
     }
-    len = v1; // B20R5: v1 via len temp (obj -12; orig all four dwords reload own slot, store len +0x5c, lea len; direct v1/v2 lea-only short)
-    bs.Write((char *)&len, 32, 1); // B20R5: v1 via len temp
-    len = v2; // B20R5: v2 via len temp
-    bs.Write((char *)&len, 32, 1); // B20R5: v2 via len temp
-    len = v3; // B19R11: v3 via len temp
-    bs.Write((char *)&len, 32, 1); // B19R11: v3 via len temp
-    len = addr; // B19R11: addr via len temp
-    bs.Write((char *)&len, 32, 1); // B19R11: addr via len temp
+    /* B20R15: by-value Write32 helper axis (prior: len-temp
+       slot stores B20R5/B19R11, volatile load ordering
+       B20R14 -- CI +0xd7 orig mov ecx,[esi+0x14]/sub edx
+       vs obj sub eax,edx/mov edx, i.e. dword value load
+       scheduling differs).  Passing v1/v2/v3/addr by value
+       through the forceinline Write32B41 (sibling shape)
+       lets each temp coalesce into the dead len slot with
+       the value loaded into a register first, instead of
+       the explicit len=v store/reload sequence. */
+    Write32B41(&bs, v1);
+    Write32B41(&bs, v2);
+    Write32B41(&bs, v3);
+    Write32B41(&bs, addr);
     Write8B41(&bs, b); // B19R12: by-value volatile b (orig mov dl,[b] reload+restore own slot; R11 direct lea only)
     ((CNetB41u *)g_004FC438_B41)
         ->Send00493C10(g_004B704C_B41, &bs,

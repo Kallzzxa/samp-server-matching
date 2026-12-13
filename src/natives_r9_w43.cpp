@@ -118,11 +118,24 @@ int Func00477C10(void *amx, int *params)
         CPlayerW43 *player =
             pool->GetPlayer((unsigned short)params[1]);
         if (player) {
-            unsigned short labelId =
-                (unsigned short)params[2];
-            if (labelId < 0x400 &&
-                (sub = player->m_2d4f)->m_8400[labelId]) {
-                sub->Method00487F60(labelId);
+            /* B20R15: inline (unsigned short)params[2]
+               casts, no labelId local at all (obj 115
+               vs orig 111, first je disp 0x62 vs 0x5e).
+               Prior axes dropped the register label
+               temp (B20R12) and moved labelId to a
+               born-initialized local (B20R14), but both
+               kept a named labelId homed across the
+               bound/slot tests.  The matched twin
+               Delete3DTextLabel above uses bare inline
+               casts for bound, index and call; doing
+               the same here lets VC reload the word
+               per use instead of homing labelId,
+               plausibly dropping the extra 4 bytes. */
+            if ((unsigned short)params[2] < 0x400 &&
+                (sub = player->m_2d4f)->m_8400[
+                    (unsigned short)params[2]]) {
+                sub->Method00487F60(
+                    (unsigned short)params[2]);
                 return 1;
             }
         }

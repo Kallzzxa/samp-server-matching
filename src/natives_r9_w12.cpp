@@ -193,7 +193,16 @@ int Func00472090(void *amx, int *params)
            vec.x and vec.y stores once ECX frees, as in orig;
            volatile reads of &vec.x/y/z after each call still
            force the copy to materialize in the frame. */
-        vec = player->m_d;
+        /* B20R15: plain scalar stores, no struct copy.
+           R11/R12 volatile scalar and R14 struct copy
+           (obj +2, prefix +0x25) both materialize copy
+           differently; direct non-volatile int stores
+           from player+0xd/+0x11/+0x15 keep disp8 loads,
+           volatile reads still force frame copy, and
+           lea &addr can float between x/y stores. */
+        *(int *)&vec.x = *(int *)&player->m_d.x;
+        *(int *)&vec.y = *(int *)&player->m_d.y;
+        *(int *)&vec.z = *(int *)&player->m_d.z;
         Helper00403100(amx, params[2], (int *)&addr);
         *addr = *(volatile int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
@@ -232,12 +241,18 @@ int Func00472160(void *amx, int *params)
            y stores as in orig; scalar disp8 loads from
            player+1/+5/+9 are kept, avoiding the B20R11
            inc-eax struct-copy shape. */
-        int vx = *(int *)&player->m_1.x;
-        int vy = *(int *)&player->m_1.y;
-        int vz = *(int *)&player->m_1.z;
-        *(int *)&vec.x = vx;
-        *(int *)&vec.y = vy;
-        *(int *)&vec.z = vz;
+        /* B20R15: direct plain scalar stores, dropping
+           vx/vy/vz named temps introduced in R14. Those
+           extra locals plausibly shifted frame slots
+           (diffs +0x7e/+0x82 swapped 0x14/0x18, +0x97
+           0x20 vs 0x28); direct store-through casts keep
+           disp8 player loads and non-volatile store
+           scheduling without temp live ranges/slots.
+           R12 direct stores were volatile-field, R14
+           plain but via temps -- this combo is fresh. */
+        *(int *)&vec.x = *(int *)&player->m_1.x;
+        *(int *)&vec.y = *(int *)&player->m_1.y;
+        *(int *)&vec.z = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&addr);
         *addr = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);

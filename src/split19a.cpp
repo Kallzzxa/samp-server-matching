@@ -226,7 +226,22 @@ char *Func00468C80(const char *s, const char *sub)
          * already tested the first byte), and the
          * post-loop return-0 check is unchanged.
          * Semantics identical. */
-        while (*p && (char)Helper00468C60_19(*p) != subc)
+        /* B20R15: flat scan operands swapped, helper
+           test first (fresh axis; R14 flat *p-first
+           regressed obj 153 -> 136 vs orig 152, the
+           short-circuit NUL test let VC7.1 merge the
+           scan head with the outer for test and drop
+           the separate cl test/reload orig keeps).
+           Testing helper(*p)!=subc first forces the
+           scan loop head to materialise cl=*p and
+           call/compare before the NUL re-test, the
+           orig single-head layout (test cl, helper,
+           cmp al,dl, advance), restoring the merged
+           bytes. Helper on the NUL byte is side-effect
+           free (visible body returns 0) and the
+           post-loop return-0 check is unchanged, so
+           semantics are identical. */
+        while ((char)Helper00468C60_19(*p) != subc && *p)
             p++;
         if (!*p)
             return 0;
@@ -863,16 +878,30 @@ struct CUnk0049B060 : CUnk0049B000 {
          * orig. The t local and m_28 = t copy keep
          * the orig m_2c/m_28/vptr store order;
          * semantics identical. */
+        /* B20R15: Fill parameters in (a,b) declaration
+           order with stores swapped inside (fresh axis;
+           R14 Fill(t,b,a) exact size but obj loads
+           ecx=a / eax=b at +0x68.., orig eax=b /
+           edx=a / EH reload ecx; local assignment
+           order, aggregate init, register claimants
+           and volatile stores all seated a in ecx).
+           Declaring y=a first and x=b second, calling
+           Fill(t,a,b) and storing m_4=x before m_0=y
+           reverses which parameter the allocator
+           seats first: b (first store) should claim
+           eax, a (second store) edx, leaving ecx for
+           the EH reload ahead of m_2c/m_28/vptr
+           stores. Size and semantics unchanged. */
         struct CPairFill0049B060 {
             static __forceinline void Fill(
-                CPair0049B060 &t, int x, int y)
+                CPair0049B060 &t, int y, int x)
             {
                 t.m_4 = x;
                 t.m_0 = y;
             }
         };
         CPair0049B060 t;
-        CPairFill0049B060::Fill(t, b, a);
+        CPairFill0049B060::Fill(t, a, b);
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

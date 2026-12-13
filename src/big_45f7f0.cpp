@@ -854,7 +854,18 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             // must not grow (pointer is register-only).
             unsigned short *expected = &m_254[channel];
             {
-                heap = GetOrderingHeap((unsigned char)*(volatile unsigned int *)&channel); // B20R11: volatile dword slot reload
+                /* B20R15: single-volatile isolation. The R11/R11F
+                 * volatile pair (channel dword reload here +
+                 * messagesLimit reload) overshot obj 2610 -> 2627
+                 * vs orig 2613 and was never split; R12 countdown
+                 * then took it to 2630. Revert ONLY this channel
+                 * volatile read to the plain top-local read (orig
+                 * mov ecx,[esp+0x3c] may come free from the
+                 * frame-struct slot pressure), keeping the
+                 * messagesLimit volatile reload and countdown.
+                 * Distinct from prior slot/decl/countdown axes:
+                 * dose-response split of the known +17 pair. */
+                heap = GetOrderingHeap(channel);
                 // B19R6: upstream ordering-list loop shape
                 // verbatim (src/raknet ReliabilityLayer.cpp):
                 // while (size > 0) { Beginning;

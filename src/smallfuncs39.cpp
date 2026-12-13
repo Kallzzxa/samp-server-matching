@@ -234,8 +234,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // push EDI at +0x1e4; R11/R12 literal stores still
         // re-xored EDI there, 57 vs 33; earlier zero-var
         // forms used chained/ascending or byte stores).
-        register char *zero = 0; // B20R11: char* zero (orig zero=EDI push EDI at +0x1e4, cmp hostCopy vs EDI; void* register zero re-xored EDI there, 57 vs 33)
-        register unsigned int flags = (unsigned int)zero; /* B20R14: flags claimant hoisted to zero's birth, live across Method00452200/GetLocalIP/inet_addr calls so it must take the third callee-saved reg (orig host=EBX/this=ESI/zero=EDI push EDI at +0x1e4; flags declared inside thread block B20R11F and late self B20R12 both still re-xor EDI there, zero/flags type and m_5-test axes exhausted; early flags placement untried) */
+        register char *zero = 0; /* B20R15: claimant reduction - drop accumulated flags (B20R14) and late self (B20R12) register claimants together, keeping register hostCopy + char* zero combo; orig only host=EBX/this=ESI/zero=EDI callee-saved, extra claimants force EDI reuse and re-xor 33 vs push 57 at +0x1e4 with +2 jump displacements at +0x2f/+0x3c/+0x68; each claimant removed singly before but never both with hostCopy-register+char-zero retained */ // B20R11: char* zero (orig zero=EDI push EDI at +0x1e4, cmp hostCopy vs EDI; void* register zero re-xored EDI there, 57 vs 33)
         m_7f0 = (int)zero;
         m_7ec = (int)zero;
         m_7e8 = (int)zero;
@@ -279,18 +278,17 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
             // push EDI at +0x1e4, cmp EAX,EDI, m_374=EDI;
             // R14 literal args re-xored EDI at +0x1e4, +2
             // compensated by pad, return block +2).
-            register CUnk00459B40 *self = this; /* B20R12: late register self claimant inside thread block, used for m_374/m_5/this-arg (orig zero=EDI push EDI at +0x1e4, this in another callee-saved reg; implicit this apparently takes EDI across inet_addr forcing re-xor 33 vs 57 and +2 jump displacements; zero type/flags/test axes all tried, explicit late self untried here) */
             unsigned int threadId = (unsigned int)zero; // B20R10F: void* zero args
             // B20R14: flags declared beside zero above
-            self->m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
-                                            Thread00459B40, self,
-                                            flags, &threadId);
-            if (self->m_374 == zero) {
+            m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
+                                            Thread00459B40, this,
+                                            (unsigned int)zero, &threadId);
+            if (m_374 == zero) {
                 V09((int)zero, (int)zero);
                 return false;
             }
-            Import00459B40_004B2060(self->m_374);
-            self->m_374 = zero; // B20R10F: void* zero store
+            Import00459B40_004B2060(m_374);
+            m_374 = zero; // B20R10F: void* zero store
             // B19R4: plain while wait (orig test/jnz skip,
             // sleep loop test at bottom; if+do-while form
             // duplicated the m_5 test).
@@ -840,12 +838,12 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     int payload;
     int maxDataSize;
     int dataBytes;
-    dataBytes = (pkt->m_30 + 7) >> 3; // B20R11F: dataBytes via pkt extends pkt live range past header call (orig mov EAX,[EBX+0x30] before EBX=mtu, pkt=EBX/header=ESI; packet-param load let pkt die at call, header took EBX, prologue swapped +0x7)
     maxDataSize = mtu - 0x1c;
     if (self->m_484.Method00463810()) // B20R10F: self
         maxDataSize -= 8;
     payload = maxDataSize - header;
-    pkt->m_1c = (dataBytes - 1) / payload + 1; /* B20R14: m_1c store/read via pkt, extending pkt live range past header's death at payload (orig pkt=EBX/header=ESI, mov EBX,packet before push ESI at +0x7; obj colors longer-lived header EBX and pkt ESI; decl-order/register/self-copy axes all tried, pkt live-range extension past header untried) */
+    dataBytes = (pkt->m_30 + 7) >> 3; /* B20R15: dataBytes load sunk after payload so header dies at payload while pkt stays live across encrypt call for the m_30 load, shortening header vs pkt live range (orig pkt=EBX/header=ESI, mov EBX,packet before push ESI at +0x7; decl-order/register/self-copy/live-extension axes tried, statement reorder of dataBytes vs payload untried) */
+    pkt->m_1c = (dataBytes - 1) / payload + 1;
     self->m_394 += pkt->m_1c; // B20R10F: self
     // Batch 17 r7: onStack as unsigned char (orig byte
     // store/test al in the mtu param slot byte; r6 bool
@@ -1524,7 +1522,14 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     // before xor EAX, m_8 store before m_c/push/mov ecx;
     // separate m_28/m_2c zero stores swapped both).
     int prio = priority;
-    int zero = (packet->m_30 = bits, 0); /* B20R14: comma-sequence zero after m_30 store (orig mov [EBP+0x30],ESI then xor EAX at +0xba; subtraction-derived zero B20R12, volatile store, named zero and int-cast all let scheduler hoist independent xor ahead of the store 33 c0 vs 89 75; comma sequence point anchoring xor after the store untried) */
+    struct ZeroStore0045D290 {
+        static __forceinline int Make(CPacket0045D290 *p, int b)
+        {
+            p->m_30 = b;
+            return 0;
+        }
+    }; /* B20R15: forceinline helper shape - store-then-return-0 inside inlined callee anchors xor EAX,EAX after mov [packet+0x30],ESI at +0xba (orig 89 75 30 33; comma-sequence B20R14, subtraction-derived, volatile store and named zero all let scheduler hoist independent xor ahead of store, helper return-value dependency untried) */
+    int zero = ZeroStore0045D290::Make(packet, bits);
     packet->m_28 = zero;
     // B18R11: chained zero stores (orig xor EAX, both
     // stores from EAX interleaved with m_0/m_8 loads;
@@ -2225,7 +2230,17 @@ void CUnk0045DD40::Wrap()
         m_470 = g_004BB058_0045DD40;
         *(int *)&m_438 = ((int *)&t438)[0]; // B20R10F: low half after fld/fstp m_470
         unsigned int pingProd = *(volatile unsigned int *)&m_2d8 * 2000; /* B20R14: volatile m_2d8 read (orig mov EAX,[ESI+0x2d8] at +0xbe before fld g58 at +0xc4; plain pingProd local B20R11F still sinks the load after the fld, only diff is the load/fld swap; volatile read as scheduling barrier untried here) */
-        m_460 = g_004BB058_0045DD40;
+        /* B20R15: volatile double source for m_460 only
+           (orig mov EAX,[ESI+0x2d8] at +0xbe before fld
+           g58 at +0xc4; B20R14 volatile ping read alone
+           was inert -- scheduler still interleaved the
+           plain fld ahead of the mov for FP latency.
+           Making the fld itself a volatile read puts
+           both accesses in the volatile sequence, so
+           fld must stay after the mov; same fld qword
+           encoding, m_468 left plain as its fld already
+           aligns. Volatile FP source untried here.) */
+        m_460 = *(volatile double *)&g_004BB058_0045DD40;
         m_468 = g_004B26F0_0045DD40;
         *((int *)&m_438 + 1) = ((int *)&t438)[1]; // B20R10F: high half after FP trio
         // B20R5: histogram from t438, m_438 high store

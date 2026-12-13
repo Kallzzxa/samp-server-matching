@@ -2,174 +2,27 @@
 // 0x00476360 TextDrawSetProportional,
 // 0x004763b0 TextDrawSetSelectable,
 // 0x004763f0 TextDrawSetPreviewModel,
-// 0x00476430 TextDrawSetPreviewRot,
-// 0x004764b0 TextDrawSetPreviewVehCol.
-// Placeholder names encode addresses. Static analysis only.
-// B20R10 (CI 49082603437: Model 59/64, Rot 139/125
-// prefix+3 8b vs a1, VehCol 82/77 prefix+0xa 75 vs 56):
-// Model = w34 template verbatim (own pool struct,
-// __forceinline register-temp GetSlotState, no local id,
-// inline casts) for orig push/pop esi index + re-movzx
-// eax,ax (+5).  Rot = volatile int locals declared
-// before pool + int setter/fields + inline id: int-wise
-// frame copies (x reusing params arg slot, sub 0xc),
-// copies between test ecx and je, a1 g load, lea-slot
-// element reload per store; float locals overshot +14,
-// plain int locals aliased away in round 3.  VehCol =
-// register int *p=params first (orig push esi before
-// pool je, params in esi) + inline id casts (ax kept,
-// edx slot index, re-movzx eax, dx/si value words),
-// killing the fail-inline layout flip (+5).
-// Fix round 4 dose (CI 49081239590: Proportional/
-// Selectable MATCH, Model obj -5, Rot obj -27, VehCol
-// same size, params/index registers rotated): all three
-// mismatches move to the w34 direct-writer template --
-// local unsigned short id, guard via inline
-// GetSlotState(id), store via inline pool setter, on a
-// duplicated writer pool struct so the matched siblings'
-// CPoolW35 is untouched.  Flat guard indexing m_pp in the
-// caller let VC widen id to eax once for both indices
-// (Model -5: push/pop esi + second movzx CSEd away) and
-// put params in edx / index in esi (VehCol rotation);
-// with id only ever a ushort argument it stays in ax,
-// params takes esi when two value words are live
-// (VehCol dx/si), and the slot index uses the free
-// scratch (esi Model, edx VehCol/Rot).  Rot also goes
-// back to float locals + float setter args + float
-// fields: int locals were pure aliases (no frame, no
-// copies, element loaded once, -27), while float locals
-// materialise as stack slots (int-wise copies hoisted
-// between test ecx,ecx and its je, x reusing the params
-// arg slot) and the setter reloads m_2000[id] per store
-// via the lea'd slot, as in orig.
-// Fix round 3 dose (CI 49079888636: Proportional/Model
-// obj -5, Rot +21, VehCol +2, Selectable MATCH):
-// direct writers keep the inline pool setter (this=ecx
-// blocks the pool->eax/params->ecx/id->dx rotation plain
-// inline-cast writes showed in w33/w34) but drop the
-// local id: a local let VC CSE one movzx eax,ax for the
-// slot test and the element index (-5 = push/pop esi +
-// second movzx). Inline (unsigned short)params[1] at the
-// guard and as the setter arg keeps id in ax across the
-// slot test (push/pop esi scratch, movzx eax,ax after),
-// as in the matched method-call setters (0x00476220).
-// VehCol same drop (nested shape kept: push esi before
-// the pool je, params in esi, value words dx/si from
-// right-to-left setter arg evaluation). Rot: element
-// rot fields are int (bits of the floats) and the setter
-// assigns int args directly -- *(float*)&int forced x87
-// fld/fstp per store (+21); int locals declared before
-// the pool local so sub esp,0xc leads (orig), copies
-// hoisted between test ecx,ecx and its je, frame 0xc
-// with x reusing the params arg slot. Selectable
-// untouched (matched alignment shape 0x00476150).
-
-#pragma pack(push, 1)
-struct CElemW35 {
-    unsigned char _lo : 4;
-    unsigned char m_b4 : 1; // proportional flag, bit 4 of byte 0
-    unsigned char _hi : 3;
-    char _pad[0x28];
-    unsigned short m_29;    // preview model
-    int m_2b;               // preview rot x bits (B20R10)
-    int m_2f;               // preview rot y bits
-    int m_33;               // preview rot z bits
-    int m_37;               // preview zoom bits
-    unsigned short m_3b;    // preview vehicle colour 1
-    unsigned short m_3d;    // preview vehicle colour 2
-};
-#pragma pack(pop)
-
-struct CPoolW35 {
-    void *m_pp[0x800];      // slot state
-    CElemW35 *m_2000[0x800];
-    void Method00466EB0(unsigned short id, unsigned char v);
-    void SetProportional(unsigned short id, bool v)
-    {
-        m_2000[id]->m_b4 = v;
-    }
-};
-
-struct CPoolW35M {
-    void *m_pp[0x800];      // slot state
-    CElemW35 *m_2000[0x800];
-    __forceinline int GetSlotState(unsigned short id)
-    {
-        if (id >= 0x800) {
-            return 0;
-        }
-        register void *e = m_pp[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
-    }
-    void SetPreviewModel(unsigned short id, unsigned short v)
-    {
-        m_2000[id]->m_29 = v;
-    }
-};
-
-struct CPoolW35W {
-    void *m_pp[0x800];      // slot state
-    CElemW35 *m_2000[0x800];
-    int GetSlotState(unsigned short id)
-    {
-        if (id >= 0x800) {
-            return 0;
-        }
-        if (!m_pp[id]) {
-            return 0;
-        }
-        return 1;
-    }
-    void SetPreviewRot(unsigned short id, int x, int y,
-                       int z, int zoom)
-    {
-        m_2000[id]->m_2b = x;
-        m_2000[id]->m_2f = y;
-        m_2000[id]->m_33 = z;
-        m_2000[id]->m_37 = zoom;
-    }
-    void SetPreviewVehCol(unsigned short id, unsigned short c1,
-                          unsigned short c2)
-    {
-        m_2000[id]->m_3b = c1;
-        m_2000[id]->m_3d = c2;
-    }
-};
-
-struct CNetW35 {
-    char _pad[0x1c];
-    CPoolW35 *m_1c;
-};
-
-extern CNetW35 *g_004FC438;
-
-// 0x00476360 TextDrawSetProportional
-int Func00476360(void *amx, int *params)
+// 0x00476430 TextDrawSetPreviewRot
+int Func00476430(void *amx, int *params)
 {
-    CPoolW35 *pool = g_004FC438->m_1c;
-    if (!pool) {
-        return 0;
-    }
-    if ((unsigned short)params[1] >= 0x800 ||
-        !pool->m_pp[(unsigned short)params[1]]) {
-        return 0;
-    }
-    pool->SetProportional((unsigned short)params[1],
-                          (bool)(unsigned char)params[2]);
-    return 1;
-}
-
-// 0x004763b0 TextDrawSetSelectable
-int Func004763B0(void *amx, int *params)
-{
-    CPoolW35 *pool = g_004FC438->m_1c;
+    /* B20R15: direct params arguments, no frame locals
+     * at all (volatile locals + volatile g read B20R12
+     * obj 134 vs orig 125, prefix +0x3 8b vs a1: the
+     * volatile g read emitted mov eax,[g] not a1, and
+     * four volatile locals forced frame copies plus
+     * reload pushes for the setter args).  Every prior
+     * axis kept some local copy (float, plain int,
+     * volatile int); passing p[2]..p[5] straight to the
+     * int setter lets VC push/mov the params dwords
+     * directly into the setter arg slots -- the orig
+     * sub 0xc frame copies between test ecx and je --
+     * and the plain g read restores the a1 encoding. */
+    register int *p = params;
+    CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
     if (pool) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 0x800 && pool->m_pp[id]) {
-            pool->Method00466EB0(id, (unsigned char)params[2]);
+        if (pool->GetSlotState((unsigned short)p[1])) {
+            pool->SetPreviewRot((unsigned short)p[1], p[2],
+                                p[3], p[4], p[5]);
             return 1;
         }
     }
@@ -256,19 +109,22 @@ int Func004764B0(void *amx, int *params)
         // hint should seat it in dx via movzx edx,word[p+4]
         // so edx indexes directly -- cmp dx,0x800 costs +1
         // over cmp ax but the movzx edx,ax (3) dies, net -2.
-        register unsigned short id = (unsigned short)p[1];
+        /* B20R15: plain (non-register) id combined with
+         * the B20R14 implicit argument conversion
+         * (register id + implicit still obj +2, je
+         * displacement at +0xc 0x3e vs orig 0x3c, so the
+         * body is 2B long).  Register id seats in dx,
+         * which the c1 dword load then needs, forcing
+         * id into a callee-saved register with a
+         * push/pop pair (+2) that cancels the implicit
+         * conversion saving; plain id seats in ax
+         * (cmp ax,0x800 is 1B shorter than cmp dx),
+         * indexes via movzx edx,ax, and leaves dx/si
+         * free for the colour words -- plain id was
+         * only ever paired with explicit casts, never
+         * with implicit conversion. */
+        unsigned short id = (unsigned short)p[1];
         if (id < 0x800 && pool->m_pp[id]) {
-            /* B20R14: implicit int->ushort argument
-             * conversion instead of explicit casts
-             * (register id B20R12 still obj +2, prefix
-             * identical through the pool je at +0xc, so
-             * the 2 extra bytes are in the body).  The
-             * explicit (unsigned short) casts force a
-             * movzx reg,word[p+8]/[p+12] (4B each);
-             * implicit conversion lets VC load the full
-             * dword (3B each) since only the low word
-             * is stored, net -2 to orig 77.  Guard and
-             * register id untouched. */
             pool->SetPreviewVehCol(id, p[2], p[3]);
             return 1;
         }

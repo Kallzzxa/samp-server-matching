@@ -190,9 +190,22 @@ int Func00474B40(void *amx, int *params)
            mov edi,[eax+8] off the same eax) gives
            pool2 its own claimant seat esi instead of
            folding, since eax is occupied by net. */
+        /* B20R15: register claimant for obj itself
+           (obj 218 vs orig 221, need +3 = the folded
+           mov esi,[eax+0x14]).  Prior axes seated net
+           (B20R14) or pool2 (register/volatile in-arm
+           B20R11/B20R12, unconditional plain pool2)
+           but obj stayed a plain local, so VC could
+           still fold pool2 into the indexed disp and
+           load obj straight into its seat.  Seating
+           obj in a callee-saved register (orig
+           mov ebp,[esi+edx*4+0xf46280]) alongside
+           register net in eax leaves esi as the only
+           seat for pool2, forcing its load to
+           materialise ahead of the indexed load. */
         register CNetW27 *net = g_004FC438;
         CObjPoolW27 *pool2 = net->m_14;
-        CObjW27 *obj = (unsigned short)id >= 2000
+        register CObjW27 *obj = (unsigned short)id >= 2000
                            ? 0
                            : pool2->m_f46280[(unsigned short)id];
         CPlayerPoolW27 *pool = net->m_8;

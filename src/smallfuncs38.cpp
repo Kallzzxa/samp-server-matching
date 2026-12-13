@@ -1541,13 +1541,18 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // after push len -- plain ctor arg may reschedule
     // the edi load behind push esi/edi; dataR still
     // serves the '(' test below).
-    CBit38 bs(data, len, 0);
-    // B19R8: peer store before id copy + shared goto
-    // success label (R5 id-first + direct returns hurt
-    // 413->439; reverting both should restore +9, then
-    // !m_4 test form may shave the rest).
+    /* B20R15: rpc peer/id stores hoisted above the bs
+       ctor (every register-claimant alias dose inert
+       same-size, obj loads data=ebx before push esi vs
+       orig grouped push esi/push edi then mov edi,
+       [data]; doing the self/id stores first delays
+       the data load for the ctor call behind the
+       callee-saved pushes -- statement order vs the
+       ctor is untried, prior doses only swapped the
+       two stores among themselves) */
     rpc.m_e = self;
     rpc.m_8 = id;
+    CBit38 bs(data, len, 0);
     bs.IgnoreBits(8);
     if (data[0] == '(') // B20R10F: plain data, above
         bs.IgnoreBits(0x28);
@@ -2084,7 +2089,15 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     char *name = g_004E4838[(unsigned char)idx];
     // B19R3: unsigned char len (orig inc al / mov bl,al /
     // movzx edx,bl for Write2; R2 int len was wrong route).
-    unsigned char len = (unsigned char)(strlen(name) + 1);
+    /* B20R15: len split into truncate-then-increment
+       (obj -4; register-pair/id-placement/union-zero/
+       sysIdx-temp/name-punn doses recorded -- the
+       fused (uchar)(strlen+1) lets VC7.1 inc the full
+       eax, while separate len++ on the byte local
+       should restore orig inc al/mov bl,al and the
+       missing bytes; wrap semantics identical mod 256) */
+    unsigned char len = (unsigned char)strlen(name);
+    len++;
     u.c = 0xc;
     bs2.Write((char *)&u.c, 8, 1);
     u.c = len;
@@ -2424,6 +2437,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
         }
+        return; /* B20R15: explicit return ending the broadcast arm (obj 358 vs orig 367, -9 = one lea ecx,[bs] + call ~CBit38 dtor tail; the V12 arms already each carry their own dtor tail via explicit returns B19R14, but the broadcast arm falls through and shares the function-end dtor. Prior axes were eq type, load sequencing/register claimants, volatile reload and arm asymmetry; a broadcast-arm return is untried and should duplicate the dtor tail) */
     } else {
         // B19R12: volatile id copy in the eq arm (R11
         // plain idCopy + return still cross-jumped into
@@ -2772,7 +2786,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // back to j < 16 below (j != 16 B20R10 regressed
     // -1 -> -51, unroll lost; top declaration is the
     // fresh axis for the lea esp pad byte).
-    register unsigned int j; /* B20R12: unsigned j (obj 1023 vs orig 1024, lea-esp pad short; register/operand/bound/indexing doses B20R3-R5/B20R10/B20R11 inert -- signedness of the XOR-loop counter is untried and may flip the unroll remainder test/pad) */
+    register unsigned int j = 0; /* B20R15: j initialized at declaration, for-init dropped below (obj -1, lea-esp pad short; register/signedness/bound/operand/indexing and random-placement doses inert -- an early xor eax,eax claimant for j at entry is untried and may shift frame/regalloc to restore the pad byte) */
     CSub4522A0 keyObj;
     char buf[0x48];
     CBig8E in;

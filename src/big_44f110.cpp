@@ -828,8 +828,23 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            Value/uses unchanged, size should stay
            2341; risk flags canonicalize (cluster
            unchanged) or home slot materialises. */
+        /* B20R15: volatile read at the pre-call
+           position (prior: volatile only at pre-kbits
+           positions, where it materialised a home
+           slot +8; register/const/signed/pointer-index
+           forms here all let the load sink to its
+           push, sole cluster +0x380 orig mov
+           edi,[esi+0x108] amid staging vs obj mov
+           [esp+0x78],ecx first).  A volatile load
+           sequenced at this declaration, immediately
+           before the call, cannot sink into the call
+           staging to its push; it must be emitted
+           ahead of the staging stores and held in
+           edi, as in orig, with a short live range
+           so no home slot is expected.  Same value
+           and instruction multiset, size 2341. */
         register const int messagesInQueue =
-            (&s->splitMessagesWaitingForReassembly)[1]; /* B20R11F: initialized register local (sole cluster +0x380 orig mov edi,[esi+0x108] amid staging, obj sinks load to push; register+uninitialized+last-arg assignment B20R10F/R11 pointer-index form inert). Initializing at declaration right before the call puts the load tree in the pre-call forest with register residency, so it should schedule amid staging stores and hold in edi as orig; last-arg assignment then CSEs to same value. Risk load hoists too early or home slot materialises (+8). */
+            *(volatile int *)&s->messagesInInternalOutputQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

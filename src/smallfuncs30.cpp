@@ -1685,8 +1685,18 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
            iteration count and entry walk; targets +1. */
         if (i > 0) {
             do {
-                if (entry->m_0 && entry->m_cb0 == 8) {
-                    ++found;
+                /* B20R15: nested-positive tests in the
+                   else branch only (obj 212 vs orig 213;
+                   B20R10/B20R14 guard+do-while shapes
+                   never split the flat && entry test).
+                   Orig else tests m_0 then m_cb0==8 as
+                   separate conditional jumps; flat &&
+                   lets VC7.1 fold them one byte shorter.
+                   Nesting only here keeps out-branch
+                   ebp/esi/edi seating untouched. */
+                if (entry->m_0) {
+                    if (entry->m_cb0 == 8)
+                        ++found;
                 }
                 ++entry;
             } while (--i);
@@ -2236,9 +2246,21 @@ struct CUnk00451910 {
                          int a11, int a12);
 };
 
+/* B20R15: plain a6/a7 parameters in the definition
+   (obj 176 vs orig 174, prefix +0x7 orig push esi vs
+   obj push ebp: extra ebp shuttle seat).  Top-level
+   volatile a6/a7 (B19R11) makes each read a volatile
+   home-slot access, giving a6 heavy callee-saved
+   claimant weight displacing the shuttle to ebp; a7
+   word is already read via explicit volatile ushort
+   cast at both ctor sites and a6 read once per
+   branch, so plain parameters keep semantics and
+   mangling (top-level cv unmangled, ignored in
+   function type) while dropping that weight.  Prior
+   doses moved f0/f3/idd/shuttle claimants only. */
 unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
-                                   int a5, volatile unsigned int a6,
-                                   volatile int a7, int a8, int a9,
+                                   int a5, unsigned int a6,
+                                   int a7, int a8, int a9,
                                    int a10, int a11, int a12)
 {
     // Orig id dword is a5 (ebx/esi), id word is (unsigned

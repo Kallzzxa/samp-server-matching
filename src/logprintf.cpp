@@ -355,7 +355,18 @@ double GetElapsedTime()
        the subtraction and the Set(cur_sec) store, so
        orig fxch/fstp prev_time should emit on both
        tails (+2). Perf branch untouched. */
-    double result = cur_sec;
+    /* B20R15: register hint on result (obj 270 vs orig 272,
+       -2 = one fxch pair missing on a duplicated tail; prior
+       axes: const result, split declaration B20R12, compound
+       seeding B20R14, prev copies, comma/assignment stores,
+       forceinline getter/setter -- none used a storage-class
+       hint on an FP local). register asks VC7.1 to keep result
+       x87-resident as a distinct value from cur_sec through
+       the subtraction and Set(cur_sec) store, so cur_sec stays
+       live under result and orig fxch/fstp prev_time emits on
+       both tails (+2). Risk inert if the hint is ignored for
+       FP locals. Perf branch untouched. */
+    register double result = cur_sec;
     result -= prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the
     // return (const result B20R3, obj 274 vs orig

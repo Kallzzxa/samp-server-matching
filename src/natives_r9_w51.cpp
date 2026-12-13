@@ -212,14 +212,28 @@ int Func0047B180(void *amx, int *params)
        helper that shared the single ax load.  Distinct
        from R10F helper / R11 split / R12 plain-direct
        axes, none of which forced the reload. */
+    /* B20R15: separate return 0 in each slot guard
+       instead of goto to one shared fail label
+       (obj 472 vs orig 486, need +14).  Prior axes
+       varied the guard tests themselves (helper
+       B20R10F, sequential split B20R11F, direct
+       vehicle guard B20R12, volatile reloads
+       B20R14) but all funnelled failures into a
+       single epilogue; orig has separate fail
+       epilogues (slot-guard fail pop edi/esi at the
+       end, distinct from pool fail and bs-dtor
+       fail).  A bare return 0 per guard, bs still
+       scoped below so no dtor runs on guard
+       failure, lets VC emit the duplicated
+       xor/pop/pop/ret epilogues orig shows. */
     if ((unsigned short)params[1] >= 1000) {
-        goto fail;
+        return 0;
     }
     {
         register void *entry = playerPool->m_24de4[
             (unsigned short)*(volatile int *)&params[1]];
         if (!entry) {
-            goto fail;
+            return 0;
         }
     }
     /* B20R12: direct sequential vehicle guard instead of
@@ -237,11 +251,11 @@ int Func0047B180(void *amx, int *params)
        pre-helper compound && direct guard (+5/+8 in the
        old nested layout). */
     if ((unsigned short)params[2] >= 2000) {
-        goto fail;
+        return 0;
     }
     if (!vehiclePool->m_2014[
             (unsigned short)*(volatile int *)&params[2]]) {
-        goto fail;
+        return 0;
     }
     {
         CBitW51 bs;
@@ -277,8 +291,6 @@ int Func0047B180(void *amx, int *params)
         }
         return 0;
     }
-fail:
-    return 0;
 }
 
 // 0x0047bb00 (SetPlayerInterior)

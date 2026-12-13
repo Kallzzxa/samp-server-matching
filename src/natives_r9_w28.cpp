@@ -121,8 +121,17 @@ int Func00474C20(void *amx, int *params)
      * that register, the orig interleaved-push shape;
      * obj is -9, consistent with those folded
      * instructions. */
-    unsigned short objectid = (unsigned short)params[1];
-    unsigned short vehicleid = (unsigned short)params[2];
+    /* B20R15: register id locals (obj -7; B20R14 plain
+       ushort objectid gained only +2 of the -9).  Both
+       ids live across the six frame stores and the
+       lookup/method call; register hints should seat
+       them callee-saved with push/pop interleaved amid
+       the stores as in orig, instead of caller-saved/
+       stack seats with shrink-wrapped pushes.  Prior
+       axes were plain id extraction, volatile slot and
+       accessor shape -- register ids untried here. */
+    register unsigned short objectid = (unsigned short)params[1];
+    register unsigned short vehicleid = (unsigned short)params[2];
     struct { int rot[3]; int offset[3]; } L;
     L.offset[0] = params[3];
     L.offset[1] = params[4];
@@ -285,9 +294,19 @@ int Func00474DA0(void *amx, int *params)
              * volatile deref forces the load into a
              * register before the test, +1B, with the
              * IsConnected bounds check kept explicit. */
+            /* B20R15: slot indexed by (unsigned short)i,
+               not plain i (obj -6; volatile slot B20R12
+               and plain objectid B20R14 left the index
+               sign-extended from the int counter).  The
+               16-bit index forces a movzx of i into the
+               index register each iteration -- orig
+               movzx + MOV EAX,[edi+edx*4+disp] shape --
+               and seats i in a 16-bit register, adding
+               the missing bytes without touching the
+               bounds test or call argument. */
             if ((unsigned short)i < 1000 &&
                 *(void * volatile *)
-                     &playerPool->m_24de4[i]) {
+                     &playerPool->m_24de4[(unsigned short)i]) {
                 obj->Method0049DFC0(i);
             }
         }

@@ -1640,10 +1640,22 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         memcpy(dest2, (char *)node + 4 + rem, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
         dest2 += n;
         remaining -= avail;
-        rem = 0;
         if (remaining < 0)
             break;
         node = node->m_0;
+        /* B20R15: rem zeroed after the node advance
+           (obj 226 vs orig 228, need +2). Register/
+           volatile/hoist/selection-layout/loop-
+           polarity axes all tried; rem=0 placement
+           untried -- zeroing before the remaining<0
+           break lets the compiler fold the xor into
+           the memcpy tail, while orig bottom order
+           (sub/js, node advance, test/jg, lea ecx
+           pad) zeroes rem at the loop tail. Moving
+           it past the advance asks for that tail
+           scheduling and the missing pad/homing
+           bytes; break path returns anyway. */
+        rem = 0;
     } while (node && remaining > 0);
     p->m_20 = node;
     p->m_18 = offset + len;

@@ -162,54 +162,57 @@ GetModeFastW14(CPlayerW14 *player)
 
 int Func004724A0(void *amx, int *params)
 {
-    // B20R14: union-alias lever -- pool and player
-    // share one union slot, so the player load must
-    // overwrite the pool's own ECX seat (orig
-    // 8b 8c 81 / test ecx / movzx eax,[ecx]) instead
-    // of coalescing with the EAX index temp (obj
-    // 84/c0/00).  Prior axes kept pool and player as
-    // distinct locals (named/register-first/const/
-    // condition temp/thiscall/fastcall extractor),
-    // all seating player in EAX; a shared storage
-    // slot is a genuinely different coloring input.
-    union {
-        CPlayerPoolW14 *pool;
-        CPlayerW14 *player;
-    } u;
-    u.pool = g_004FC438->m_8;
-    if (u.pool &&
-        u.pool->GetSlotState((unsigned short)params[1])) {
-        u.player = u.pool->GetPlayer((unsigned short)params[1]);
-        if (u.player) {
-            return u.player->m_0;
-        }
+    /* B20R15: early-return guard inversion -- all
+       prior axes kept the nested-positive shape
+       (named/register/const/condition temp, thiscall
+       and fastcall extractors, union alias) and the
+       player always coalesced with the dying EAX
+       index temp (obj 84/c0/00 vs orig 8c/c9/01).
+       Flat early returns put the GetPlayer load in
+       the fall-through block with pool dead and the
+       fail epilogues cross-jumped; that different
+       block/liveness shape may color the player
+       into pool's ECX seat instead. */
+    CPlayerPoolW14 *pool = g_004FC438->m_8;
+    if (!pool ||
+        !pool->GetSlotState((unsigned short)params[1])) {
+        return -1;
     }
-    return -1;
+    CPlayerW14 *player =
+        pool->GetPlayer((unsigned short)params[1]);
+    if (!player) {
+        return -1;
+    }
+    return player->m_0;
 }
 
 // 0x004724f0 (PAWN native: GetPlayerCameraAspectRatio)
+/* B20R15: __fastcall forceinline extractor -- the
+   player is the first fastcall argument, whose home
+   is ECX, so the GetPlayer load should land in ECX
+   (orig 8c/c9/49) instead of coalescing with the
+   EAX index temp (obj 84/c0/48).  Prior aspect axes
+   were condition-declared player, thiscall accessor
+   and register+const player local, all inert; a
+   fastcall arg seat was only tried on the mode
+   twin, never here, and the float return keeps an
+   extra live temp the mode twin lacked. */
+static __forceinline float __fastcall
+GetAspectFastW14(CPlayerW14 *player)
+{
+    return (float)player->m_1e * g_004BE488 + g_004BE484;
+}
+
 int Func004724F0(void *amx, int *params)
 {
     float f = 0.0f;
-    // B20R11: see 0x4724a0 (pool-only guard for params
-    // EDX, condition-declared player for ECX seat).
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        // B20R14: register+const combined lever --
-        // const single-assignment alone (R12) and
-        // register alone (mode twin, current) were
-        // each inert, still EAX (obj 84/c0/48 vs
-        // orig 8c/c9/49); the combination was never
-        // tried in this function.  Register priority
-        // on an SSA const pointer may claim ECX,
-        // overwriting the dying pool, rather than
-        // reusing the EAX index register.
-        register CPlayerW14 * const player =
+        CPlayerW14 *player =
             pool->GetPlayer((unsigned short)params[1]);
         if (player) {
-            int idx = player->m_1e;
-            f = (float)idx * g_004BE488 + g_004BE484;
+            f = GetAspectFastW14(player);
         }
     }
     return *(int *)&f;
@@ -233,25 +236,23 @@ int Func00472560(void *amx, int *params)
     // return as in orig, and the assignment-result
     // temp may seat ECX overwriting the dying pool
     // instead of coalescing with the EAX index.
+    /* B20R15: initialized-to-null player local
+       declared before f/pool -- R12 declared the
+       player first but uninitialized, R13 used a
+       flat && assignment temp, R14 reused the pool
+       variable; all seated the player in EAX (obj
+       84/c0/48 vs orig 8c/c9/49).  A null-initialized
+       local gets its register home assigned at entry
+       (before the index temp exists), which may pin
+       it to ECX, sharing the dying pool seat. */
+    CPlayerW14 *player = 0;
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        // B20R14: pool-variable reuse lever -- the
-        // player pointer is stored back into the
-        // pool local itself (cast), so its load
-        // overwrites pool's ECX seat (orig 8b 8c 81 /
-        // test ecx / [ecx+0x1d]) instead of seating
-        // in EAX (obj 84/c0/48).  Prior zoom axes
-        // (declare-first R12, flat && assignment
-        // R13) kept a distinct player local; pool
-        // reuse was only tried on the mode/aspect
-        // twins, never here, and nested-positive
-        // restores the merged-fail layout.
-        pool = (CPlayerPoolW14 *)pool->GetPlayer(
-            (unsigned short)params[1]);
-        if (pool) {
-            f = ((CPlayerW14 *)pool)->GetZoomW14();
+        player = pool->GetPlayer((unsigned short)params[1]);
+        if (player) {
+            f = player->GetZoomW14();
         }
     }
     return *(int *)&f;

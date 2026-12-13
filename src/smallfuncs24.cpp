@@ -1793,10 +1793,20 @@ int Func004708E0(void *amx, int *params)
             return pool->m_24de4[id] != 0;
         }
     };
+    /* B20R15: named pool local shared by the
+       element test and the name lea below (every
+       prior dose moved name/id or reshaped the
+       element test; g->m_8 was always re-derived
+       inline). A pool claimant seated before the
+       check (orig edx=[eax+8] pool, element in
+       ecx) may keep the element out of edi so
+       name is born at its lea after the virtual
+       call, dropping entry push edi + fail pop. */
+    CPool004708E0 *pool = g_004FC438->m_8;
     if (*(unsigned short *)&params[1] >= 1000 ||
         !PlayerAt24F::Test(
             *(unsigned short *)&params[1],
-            g_004FC438->m_8)) {
+            pool)) {
         goto fail;
     }
     {

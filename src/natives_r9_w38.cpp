@@ -131,9 +131,21 @@ struct CSubW38P {
        (unsigned char)params[3] int (0..255, same
        nonzero semantics) removes that proof, forcing
        the generic setne/shl/xor/and/xor insert. */
+    /* B20R15: explicit nonzero-to-bool conversion
+       inside the setter (prior axes: bool parameter
+       with (bool)(unsigned char) call, int parameter
+       with manual byte RMW, int parameter with plain
+       m_prop = v truncation -- all collapsed the
+       insert, obj now 116 vs orig 138).  Plain
+       assignment to a 1-bit field only keeps v's LSB,
+       so VC emits and 1 / shl / and-or; converting
+       v to bool first forces the test/setne the
+       orig generic SETNE/SHL/XOR/AND/XOR insert
+       starts from, and restores nonzero semantics
+       (any nonzero params[3] byte sets the bit). */
     void SetProportional(unsigned short id, int v)
     {
-        m_400[id]->m_prop = v;
+        m_400[id]->m_prop = (bool)v;
     }
 };
 

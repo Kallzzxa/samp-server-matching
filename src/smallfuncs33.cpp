@@ -711,9 +711,17 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        zero dword + word store should emit orig xor eax /
        mov ax,[esi+4] and xor edx / mov dx,[esi+8] with
        dword stores, direct-Write scheduling kept. */
-    fr.x = 0;
-    fr.w = params->m_4;
-    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
+    /* B20R15: member Write16 with the union frame kept
+       (split stores B20R14 obj 225 vs orig 211: zero dword
+       + word store not merged, +7/write; direct fr.x cast
+       B20R12 movzx obj 207; member Write16 in B18 era was
+       exact size 211 but diffed on slot layout before the
+       frame existed; helper slot-store reached 211 but
+       seated lea bs/SEH early). By-value ushort v +
+       address-taken w temp should emit xor eax/mov ax +
+       dword store at exact size, temp stack-packing into
+       the dead fr.w slot, yr/fr.y layout unchanged. */
+    bs.Write16(params->m_4);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
     // diff; both-free and both-member forms diff).
@@ -724,9 +732,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // register choice ecx vs eax as in orig.
     // B19R12: second write direct, twin of first
     // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
-    fr.x = 0;  // B20R14: split store, see above
-    fr.w = params->m_8;
-    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
+    bs.Write16(params->m_8);  // B20R15: see above
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -994,10 +1000,18 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // xor eax / mov ax,[esi+8] / dword store at
     // the frame slot with orig lea/push/lea/SEH
     // scheduling, same size.
-    fr.x = (unsigned short)*(int *)&params->m_8;
-    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
-    fr.x = (unsigned short)*(int *)&params->m_c;
-    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
+    /* B20R15: member Write16 with the union frame kept
+       (direct fr.x=(ushort)int-alias B20R12 obj 209 vs
+       orig 213: movzx x2, -2/write; member Write16 in
+       B18 era was exact size 213 but diffed on slot
+       layout/scheduling before the frame existed; helper
+       slot-store B19R11/B20R11F reached 213 but seated
+       lea bs/SEH early). By-value ushort v + address-taken
+       w temp should restore xor eax/mov ax + dword store
+       (+4), the helper w temp stack-packing into the dead
+       fr.w slot at orig disp, yr/fr.y layout unchanged. */
+    bs.Write16(params->m_8);
+    bs.Write16(params->m_c);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1302,8 +1316,23 @@ struct CParams0047D7A0 {
 // params in the prologue while the stack-home
 // load still sinks to first use inside if(pool).
 // Mangling unchanged (register not mangled).
+/* B20R15: forceinline Impl wrapper (all claimant-order /
+   register / volatile / alias doses B19R3-B20R14 left push
+   esi shrink-wrapped past lea ecx,bs at +0x1c, same size).
+   Routing the body through a __forceinline helper changes
+   the inlining/SEH shrink-wrap context: params arrives as
+   an inlined argument whose esi save may be claimed in the
+   prologue (orig push ebx/push esi/lea ecx,[esp+c]) while
+   its stack-home load still sinks past the pool test. */
+static __forceinline int Impl0047D7A0(
+    void *amx, register const CParams0047D7A0 *params);
 int Func0047D7A0(void *amx,
-                 register const CParams0047D7A0 *params)  // B19R14
+                 register const CParams0047D7A0 *params)
+{
+    return Impl0047D7A0(amx, params);
+}
+static __forceinline int Impl0047D7A0(
+    void *amx, register const CParams0047D7A0 *params)
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -2900,7 +2929,15 @@ void CUnk0048A230::Wrap(int a1, int model)
            self only after the idx eax computation, right
            before the slot lea, may claim edi at the
            push-edi point and leave esi for slot. */
-        int idx = (unsigned char)(model + 0x18);
+        /* B20R15: idx derived from the ushort m local
+           instead of the int model parameter (every
+           prior dose moved self/slot/c claimants;
+           m always died at the guard). Extending m's
+           live range into the branch overlaps the
+           self/slot allocation window and may recolor
+           this=edi / slot=esi as in orig; low byte is
+           identical, same size expected. */
+        int idx = (unsigned char)(m + 0x18);
         CUnk0048A230 &self = *this;
         register unsigned char * const slot =
             &self.m_b7[g_table0048A230[idx]];

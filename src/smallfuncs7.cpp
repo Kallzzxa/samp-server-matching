@@ -1255,7 +1255,19 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        should let the push 0x11b interleave between inc
        and store and coalesce the temp into node's ESI
        home). */
-    node = (CNode00482F40 *)operator new((++self->m_c, 0x11b));
+    /* B20R15: node itself assigned the incremented
+       counter inside the operator-new argument comma
+       (orig mov esi,[edi+0xc]/inc esi/push 0x11b/mov
+       [edi+0xc],esi, esi then node; B20R14 bare comma
+       increment took EAX and stored before the push,
+       diffs +0x8..+0xc -- plain node-reuse was only
+       tried as separate statements pre-pointer-m_c,
+       here node's own assignment expression inside
+       the argument evaluation should coalesce the
+       increment temp into node's ESI home and let
+       push 0x11b interleave before the m_c store). */
+    node = (CNode00482F40 *)operator new(
+        (node = (CNode00482F40 *)(++self->m_c), 0x11b));
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1843,7 +1855,15 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // branch swap; with all three, a w live from
     // entry to both tails should claim DX and rotate
     // global/pool/sub/b to ECX/EDI/EAX/CL).
-    register unsigned short w = p->m_w8;
+    /* B20R15: w as register int, not unsigned short
+       (obj 97 vs 98; every prior dose kept w ushort
+       and steered register/branch/sub/obj claims --
+       cmp dx,1000 is the 5-byte 66 81 fa form, an int
+       w loaded movzx edx,word [esi+8] then cmp edx,1000
+       is 6 bytes, exactly the missing byte, while
+       GetPlayer/Helper still truncate w to ushort and
+       push edx at both tails as orig). */
+    register int w = p->m_w8;
     // B20R10F: register g assigned after an explicit
     // w>=1000 guard, all global access via g (orig mov
     // dx,[esi+8]/cmp dx,1000/jnc fail/ecx=global/push
@@ -2139,7 +2159,18 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // byte in R14 but seated edi with best declared
     // first; i-first decl should seat i=EDI, best=ESI
     // and restore movzx/signed compare at 103).
-    register int best = 0xffff;
+    /* B20R15: best unsigned short again, now with
+       the B20R14 item-first claim set and register
+       ctor a (obj 100 vs orig 103). Ushort best was
+       only tried before item-first (R14: +1 byte,
+       w rotated to DX; R10 i-first variant seated
+       edi=best) and was reverted to int for the
+       movzx/signed compare. In the current claim
+       set the ushort best init/compare widening
+       (movzx/cmp dx forms) should add back the
+       missing bytes while item-first keeps
+       esi=best/edi=i. */
+    register unsigned short best = 0xffff;
     register int i = 0;
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
@@ -3295,6 +3326,15 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
             // vs 109, both together untried).
             register CNode0040C470 **pp = base;
             register int lim; /* B20R11F: loop-bottom m_0 reload local, see below */
+            /* B20R15: cur declared outside the search
+               loop, assigned inside it (obj 110 vs 109,
+               prefix arg offset +0x10 vs orig +0x8;
+               prior doses steered register hints/loop
+               forms, never cur's declaration point --
+               cur born before the loop should claim
+               EBP once, sequential with lim, trimming
+               the extra prologue byte/pressure). */
+            register CNode0040C470 *cur;
             // B19R14: while-form search loop (R12 static
             // form obj 108 vs 109, pad 1 short; guarded
             // do-while and plain for both tried, while
@@ -3311,7 +3351,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                 // head; plain cur + register key/base/pp/
                 // pos/i obj 108 vs 109 pad 1 short -- cur
                 // is the last unhinted callee-saved home).
-                register CNode0040C470 *cur = *pp;
+                cur = *pp; /* B20R15: see decl above */
                 if (cur->m_4 > key) {
                     goto insert;
                 }

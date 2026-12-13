@@ -228,8 +228,18 @@ int Func0047A6B0(void *amx, int *params)
            distinct value VC cannot prove bounded, so
            cmp ax,1000/jb/xor/jmp re-check returns while
            the load itself replaces the existing reload. */
+        /* B20R15: GetPlayer via fresh g reload, not
+           the pool local (obj 488 vs orig 495).
+           Prior axes: pool local, id local, volatile
+           params[1] (restored re-check, 485->488).
+           Pool-local getter lets VC reuse pool in a
+           register; orig reloads mov ecx,ds:g /
+           mov ecx,[ecx+8] before the getter (cf.
+           spectate siblings' fresh-g getters in this
+           file), worth ~+7 with the re-check kept
+           by the volatile read. */
         register CPlayerW50 *player =
-            pool->GetPlayer(*(int volatile *)&params[1]);
+            g_004FC438->m_8->GetPlayer(*(int volatile *)&params[1]);
         // B20R10F: register skin scoped to the custom
         // block, loaded after GetPlayer (orig mov
         // ecx,ds:custom / test / push ebx / mov
@@ -298,8 +308,19 @@ int Func0047A8A0(void *amx, int *params)
            orig getter re-check (~-9); the volatile load
            is unprovable, restoring cmp/jb/xor/jmp while
            replacing the existing reload byte-for-byte. */
+        /* B20R15: narrow the volatile read to unsigned
+           short (prior axes: net/pool locals, scoping,
+           idx comma guard, R14 int-volatile read which
+           overshot to obj 263 vs orig 260).  The int
+           load leaves the getter a movzx eax,ax to
+           zero-extend for the m_25d84 index; a volatile
+           ushort load is already zero-extended, deleting
+           exactly those 3 bytes while keeping the
+           unprovable value that preserves the getter
+           re-check and the SEH-tail alignment. */
         CPlayerW50 *player =
-            net->m_8->GetPlayer(*(int volatile *)&params[1]);
+            net->m_8->GetPlayer(
+                *(unsigned short volatile *)&params[1]);
         idx = -1;
         player->m_30ad = idx;
         player->m_30ac = 0;
@@ -357,9 +378,21 @@ int Func0047A9B0(void *amx, int *params)
             CBitW50 bs;
             int x;
             CByteW50 b;
+            /* B20R15: named register mode temp loaded
+               before the 16-bit Write and consumed after
+               it (prior axes: pool/vpool locals, volatile
+               vehicle getter, vid removal, inline e guard
+               which gained +2 of the needed +4).  Mode
+               live across the Write call seats in a
+               callee-saved byte register, adding the
+               remaining dying push/pop pair (+2: obj 412
+               vs orig 414); its params[3] load replaces
+               the later b.m_0 load one-for-one. */
+            register unsigned char mode =
+                (unsigned char)params[3];
             x = (unsigned short)params[2];
             bs.Write((char *)&x, 16, 1);
-            b.m_0 = (unsigned char)params[3];
+            b.m_0 = mode;
             bs.Write((char *)&b, 8, 1);
             g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
                                      (unsigned short)params[1], 2);
@@ -476,7 +509,17 @@ int Func0047AD00(void *amx, int *params)
        which the raw params[1] form lets VC fold into
        the guard's ax.  Distinct id local forces the
        reload/seating without touching guard shape. */
-    register unsigned short id = (unsigned short)params[1];
+    /* B20R15: volatile ushort read feeding the R14 id
+       local (prior axes: net/pool scoping, inline dying
+       e/idx guard, plain id local which gained only +1:
+       obj 285 vs orig 289).  The plain cast lets VC fold
+       id into the guard's surviving ax, dropping orig
+       params reload; a volatile load cannot be folded,
+       forcing the movzx reload from params memory plus
+       id's callee-saved seating (+4) without touching
+       guard shape or the getter re-check. */
+    register unsigned short id =
+        *(unsigned short volatile *)&params[1];
     CPlayerW50 *player = pool->GetPlayer(id);
     player->m_2fe9 = (unsigned char)params[2];
     CBitW50 bs;

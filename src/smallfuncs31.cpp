@@ -1195,7 +1195,25 @@ void CUnk0045D840::Wrap()
                Semantics identical: cnt is still only
                the initial entry test, bound re-read
                each iteration. */
-            volatile int cnt = e->m_4 + 1;
+            /* B20R15: cnt via a volatile READ of e->m_4,
+             * plain cnt local (obj 261 vs orig 251: the
+             * B20R14 volatile cnt local overshot +16
+             * from the 245 plain-guard form -- slot
+             * store plus reload-and-test; plain cnt
+             * guard B20R12 was merged away as redundant
+             * against the for test).  A volatile read
+             * is a distinct observable access VC7.1
+             * cannot merge with the for condition's
+             * plain e->m_4 reload, so the separate
+             * entry test (mov edx,[esi+4] / inc edx /
+             * test edx,edx / jle skip, lea ebx,[esi+
+             * 0xd0] only on the entered path) should
+             * materialise without the volatile slot
+             * store/reload pair, landing between 245
+             * and 261 at orig 251 with pp succeeding
+             * head in ebx.  Semantics identical: cnt
+             * is still only the initial entry test. */
+            int cnt = *(volatile int *)&e->m_4 + 1;
             if (cnt > 0) {
                 register void **pp2 = e->m_d0;
                 for (; i < e->m_4 + 1; i++) {
@@ -2201,8 +2219,26 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
            between the leas as orig, +3 -> 254.
            Semantics identical: store still completes
            before the call, length reads outLen. */
+        /* B20R15: register out-pointer alias o born
+         * in this block, comma store through o (obj
+         * 251 vs orig 254; B20R14 comma store through
+         * the raw out parameter still lets VC7.1 store
+         * via a scratch reload of the out slot and
+         * drop the ebp=out succession; register out
+         * alias B19R8 was tried only in the old
+         * s/l/d-alias form with a separate *out
+         * statement, never combined with the comma
+         * argument-evaluation form in the direct-
+         * parameter shape).  Orig lea eax,[ebp-2] /
+         * mov ebp,[esp+0x2c] / lea ecx,[eax+esi+1] /
+         * mov [ebp],eax, length reloaded through
+         * [ebp] in both copy arms.  A register o live
+         * across the ctx call should claim ebp as the
+         * out home between the leas (+3 -> 254).
+         * Semantics identical: same store, same call. */
+        register int *o = out;
         ctx.Method0044E170(src + 1,
-                           (*out = outLen, outLen + pad + 1));
+                           (*o = outLen, outLen + pad + 1));
     }
     // B18R10: no h local, header check inline (orig
     // mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor

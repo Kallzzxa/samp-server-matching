@@ -169,18 +169,21 @@ typedef std::vector<int> CVecIntStl;
 // this TU stay under proven default flags.  If
 // VC7.1 keeps the catch in-section for every
 // _Buynode COMDAT, this is inert, zero regression.
-/* B20R12: optimize-s + inline_depth(0) around the
-   early anchor, now WITHOUT the explicit map<string>
-   instantiation (fresh combination: R8/R10F forcing
-   pragmas were contaminated by that line; R11F natural
-   context without it still left 136 vs 114, catch
-   in-body at +0x72). Size-favoring codegen at the sole
-   implicit-emission point is the remaining lever to
-   outline the catch as orig Catch@00491132 funclet;
-   restores below already return to default flags
-   before the other explicit instantiations. */
-#pragma optimize("s", on) // B20R12
-#pragma inline_depth(0) // B20R12
+/* B20R15: definition-point pragmas removed. R12 put
+   optimize-s + inline_depth(0) around the exposer
+   definition while the early anchor still odr-used
+   _Buynode; R13 then neutralised that anchor but left
+   these pragmas governing the in-class CallBuynode/
+   BuynodeAddr definition point, so the sole remaining
+   emission routes (late inline_depth(0) call anchor +
+   insert/_Insert chain) still instantiate _Buynode
+   from a size-favoring, depth-0 definition context --
+   a combination never isolated (R11F natural context
+   still had the early anchor active). Natural /O2
+   definition point, matching the orig console TU,
+   targets outlining the catch as Catch@00491132
+   (136 -> 114); restores below stay harmless no-ops
+   and the 7 matched COMDATs keep default flags. */
 template <class T> // B20R10F
 void *StlAddrOfEarly(T p) // B20R10F
 {

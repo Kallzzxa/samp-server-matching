@@ -285,10 +285,21 @@ int Func00471C40(void *amx, int *params)
        its own [ebp-4] slot (push ecx, lea eax,[ebp-4],
        frame -0x10), restoring exactly +1; len.v
        accesses encode identically to plain len. */
-    SLen00471C40 len;
     void *a = amx;
     register int *p = params;
     int addr = p[2];
+    /* B20R15: SLen len declared after the a/p/addr
+       temps, just before GetAddr (SLen aggregate
+       and amx-liveness ternary both inert at obj
+       129 vs orig 130: len still shares the dead
+       amx slot [ebp+8], dropping orig's push ecx
+       len slot). Declaration placement after the
+       temps changes slot-assignment order in the
+       aggregate shape and may claim len its own
+       [ebp-4] slot (push ecx, lea eax,[ebp-4]),
+       exactly +1; decl order was only tried with
+       plain int len. */
+    SLen00471C40 len;
     Helper00403100(a, addr, (int *)&params);
     Helper004031D0((int)params, &len.v);
     if (len.v > 0) {

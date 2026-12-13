@@ -1290,9 +1290,22 @@ __forceinline void CUnk00465320::Inner00465320(int zero,
                                                 int *q,
                                                 int j)
 {
+    /* B20R15: inner stores through volatile int casts
+       (obj 69 vs orig 92; nested forceinline Inner call
+       B20R12 flattened even further than the 73-75 walk,
+       q unused and IV interchange erased counters/pads).
+       Volatile member arrays B19R2 / volatile cursor
+       B18R9 were single-boundary forms with no a/c
+       claimants live across an inner boundary; volatile
+       stores only inside Inner make each inner store an
+       observable access that cannot interchange/merge
+       into the flat walk, while a/c/zero/i/b survive the
+       call in Clear -- aiming to restore ebp/edi dec/jnz
+       counters, ebx zero, esi cursor and aligned pads.
+       Same addresses/values stored. */
     do {
-        p[0] = zero;
-        p[2002000] = zero;
+        *(volatile int *)p = zero;
+        *(volatile int *)(p + 2002000) = zero;
         p += 2000;
     } while (--j);
 }

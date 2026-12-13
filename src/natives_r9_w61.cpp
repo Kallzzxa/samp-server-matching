@@ -149,11 +149,22 @@ int Func00480D70(void *amx, int *params)
            fold and forces the xor + 16-bit load
            pair, declared at the send point so the
            reload stays where orig has it. */
+        /* B20R15: aggregate-initialized union send id
+           (fresh axis; uninitialized union + separate
+           sendId.i=0 store R14 overshot obj 360 vs
+           orig 345 and broke the SEH tail dtor reloc,
+           plain ushort cast was -2). Initializing the
+           union in its declaration ({0}) makes the
+           zeroing part of the declaration the scheduler
+           seats with the other locals instead of a
+           separate store inside the bs EH scope, while
+           the low-word store still blocks the movzx
+           fold and forces orig xor eax,eax /
+           mov ax,[esi+4]. Semantics identical. */
         union {
             int i;
             unsigned short s;
-        } sendId;
-        sendId.i = 0;
+        } sendId = {0};
         sendId.s = (unsigned short)params[1];
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
                                  sendId.i, 2);
@@ -232,11 +243,20 @@ int Func00480FF0(void *amx, int *params)
        positive actor test breaks that sharing
        while keeping identical semantics and the
        existing body/closing brace untouched. */
-    if ((unsigned short)par[1] >= 1000) {
-        return 0;
-    }
-    actor = pool->m_1f40[(unsigned short)par[1]];
-    if (actor) {
+    /* B20R15: flat && assignment-in-condition guard,
+       exact matched SetActorFacingAngle twin shape
+       (fresh combination; split early-return R14
+       regressed obj to 476 vs orig 486, register par,
+       struct-copy vec and playerPool loop tests were
+       all added on top of the flat form and never
+       re-tested with it together). The twin proves
+       orig keeps the shared movzx/cmp proof and the
+       actor assignment inside the branch chain; the
+       split form let VC7.1 drop the re-test/reload
+       pair orig retains (+10). Body and closing
+       brace untouched, semantics identical. */
+    if ((unsigned short)par[1] < 1000 &&
+        (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
         // B20R11F: volatile-field vec (w12 camera
         // getters axis).  Plain CVecW61 was scalarized
         // away (obj -21): VC7.1 forwarded par[2..4]

@@ -1257,7 +1257,26 @@ void Func0049CEA0(CPacket46 *packet)
                         small.reason = 0;
                     else
                         small.reason = 1;
+                } else {
+                    /* B20R15: explicit reason=1 stores on
+                       the s1-too-big and out!=0 arms too,
+                       on top of the preset (B20R12 added
+                       only the s2-fail else store, obj
+                       1630 vs orig 1646).  Orig shared
+                       reason=1 arm at 0x49d2f7 is reached
+                       from out!=0, s1-too-big and s2-fail
+                       alike; preset-only merges the first
+                       two stores away.  small.reason is
+                       volatile, so neither redundant store
+                       can be eliminated; each adds back
+                       store traffic orig has, toward the
+                       -16 gap, preset/EH shape untouched
+                       (per-arm stores WITHOUT preset
+                       regressed B19R5/R9). */
+                    small.reason = 1;
                 }
+            } else {
+                small.reason = 1; // B20R15: out!=0 arm
             }
         }
         if (small.reason != 0) {
@@ -1945,8 +1964,23 @@ int Func0049E480(unsigned int ip,
        already seated, the remaining home is edi
        (orig push ebx,ebp,esi,edi / mov edi,len).
        Semantics identical; mangling unchanged. */
+    /* B20R15: dataCopy assigned FIRST via a volatile
+       read of the data parameter, lenCopy second
+       (B20R14 volatile len read alone left lenCopy
+       sharing esi with ipCopy, edi unclaimed, first
+       diff +0x6 orig push edi / mov edi,len vs obj
+       mov esi,len; every prior dose assigned lenCopy
+       before dataCopy or read data plain).  A volatile
+       data read cannot be rematerialised from the
+       parameter slot, so dataCopy is the first heavy
+       callee-saved claimant (ebx, as orig mov ebx,data
+       right after mov edi,len); seating ebx first in
+       assignment order should rotate the later lenCopy
+       volatile read out of esi (ipCopy's deferred home)
+       into the remaining edi, restoring push
+       ebx,ebp,esi,edi.  Semantics identical. */
+    dataCopy = *(volatile char * volatile *)&data;
     lenCopy = *(volatile int *)&len;
-    dataCopy = data;
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig

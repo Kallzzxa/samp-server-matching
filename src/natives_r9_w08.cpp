@@ -26,11 +26,27 @@ struct CPlayerW8 {
     int Method004714C0(float range, float x, float y,
                        float z)
     {
-        float dx = m_2cfd - x;
+        /* B20R15: dz-first computation with dz in a
+           volatile local plus named distSq/rangeSq
+           locals. Orig computes dz first and spills
+           it to the dead params slot, keeps dy/dx
+           x87-resident, then fcompp range^2 vs sum
+           with leftover fstp pops; the dx,dy,dz
+           single-expression return folds into fsub
+           memory operands (obj 102 vs orig 144)
+           through every argument-materialisation
+           dose (by-value/ref ctof, volatile args).
+           A volatile dz must fstp/fld (the orig
+           spill) and named sum/rangeSq force the
+           squares and range product to materialise
+           as separate fstp/fld temps instead of
+           folding. Same order of summation. */
+        volatile float dz = m_2d05 - z;
         float dy = m_2d01 - y;
-        float dz = m_2d05 - z;
-        return dx * dx + dy * dy + dz * dz <=
-               range * range;
+        float dx = m_2cfd - x;
+        float distSq = dx * dx + dy * dy + dz * dz;
+        float rangeSq = range * range;
+        return distSq <= rangeSq;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -195,29 +211,45 @@ int Func00471550(void *amx, int *params)
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            /* B20R14: volatile float reads inline as
-               the three arguments, xyz locals dropped.
-               Obj 115 vs orig 121: named xyz locals let
-               the compiler push their homes / bit-copy
-               the cells, while orig materialises float
-               arg temps (x->[esp+4], y->[esp] over the
-               zero, z bits in edx pushed, y/x reload
-               pushes) -- the shape of ctof float results
-               that cannot fold to push [params+n].  A
-               volatile read must fld each cell, so x/y
-               fstp to arg temps and z pushes from st,
-               restoring the missing ~6 bytes.  Prior
-               axes (volatile frame struct, flat-&&,
-               getters, id local) never touched argument
-               materialisation.  Same values, one read
-               each. */
+            /* B20R15: amx_ctof/amx_ftoc-shaped by-value
+               conversion helpers (local struct, implicitly
+               inline) for both the three arguments and the
+               return, replacing the volatile reads + direct
+               bit-cast return.  Volatile shrank obj to 99
+               vs orig 121 (reads folded to bit-copy pushes,
+               guard compressed); xyz locals were 115.  Orig
+               materialises float arg temps (x->[esp+4],
+               y->[esp] over the zero, z bits in edx pushed
+               and stored to the dead incoming slot, y/x
+               reload pushes) and fstps the call result to
+               the incoming slot before loading eax, while
+               the fail tail loads [esp] -- the shape of
+               by-value ctof results evaluated left-to-right
+               into temps (each return value needs a home
+               before the next) plus a by-value ftoc return
+               conversion, neither tried here before (prior:
+               volatile frame/args, flat-&&, getters, id
+               local, xyz locals, direct *(int*)& return).
+               Same values, one read of each cell. */
+            struct CtofW8Local {
+                static float Convert(int c)
+                {
+                    return *(float *)&c;
+                }
+            };
             fDistance = player->Method004840F0(
-                *(volatile float *)&params[2],
-                *(volatile float *)&params[3],
-                *(volatile float *)&params[4]);
+                CtofW8Local::Convert(params[2]),
+                CtofW8Local::Convert(params[3]),
+                CtofW8Local::Convert(params[4]));
         }
     }
-    return *(int *)&fDistance;
+    struct FtocW8Local {
+        static int Convert(float f)
+        {
+            return *(int *)&f;
+        }
+    };
+    return FtocW8Local::Convert(fDistance);
 }
 
 // 0x00471650 IsPlayerStreamedIn(playerid, forplayerid)
@@ -252,32 +284,38 @@ int Func00471650(void *amx, int *params)
 // Method00465B90(vehicleid) on the player.
 int Func004716C0(void *amx, int *params)
 {
-    /* B20R14: pool locals initialised unconditionally
-       BEFORE the ushort id locals, flat chain on the
-       locals (was ids first + assignment-in-condition).
-       CI +0xf: obj 56 66 8b 70 (push esi; mov si,
-       vehicleid) vs orig 8b 52 0c 56 (mov edx,[edx+0xc]
-       vpool; push esi) -- the id initialisers let the
-       esi/si load hoist above the vpool load.  Birthing
-       net/ppool/vpool first should schedule net edx /
-       params eax / ppool ecx / test / vpool edx and
-       sink the si/ax id loads below both pool loads;
-       CSE already held both pools in registers, so
-       size should stay exact. */
+    /* B20R15: nested pool guard -- ids born INSIDE an
+       outer if (net->m_8 && net->m_c) with repeated net
+       derefs and NO pool locals, replacing the flat
+       chain over ppool/vpool locals.  CI entry: obj
+       a1 38 c4 4f 00 8b 48 08 (mov eax,[g]; mov
+       ecx,[eax+8]) vs orig 8b 15 38 c4 4f 00 8b 44 24 08
+       (mov edx,[g]; mov eax,[esp+8] params).  Pool
+       locals let net take eax and params sink; with net
+       only a deref base for the two pool loads it should
+       take edx (reused for vpool), params hoists to eax,
+       ppool stays in ecx for the slot test/GetPlayer
+       this, and the si/ax id loads sink below both pool
+       tests as in orig.  Prior axes (ids first +
+       assignment-in-condition, pool locals before ids,
+       flat chain) never nested the id births inside a
+       pool-only guard.  Same short-circuit order. */
     CNetW8 *net = g_004FC438;
-    CPlayerPoolW8 *ppool = net->m_8;
-    CVehiclePoolW8 *vpool = net->m_c;
-    unsigned short vehicleid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
-    if (ppool && vpool && vehicleid < 2000 &&
-        vpool->m_2014[vehicleid] &&
-        playerid < 1000 &&
-        ppool->m_24de4[playerid]) {
-        CPlayerW8 *player =
-            ppool->Method00463D80(playerid);
-        if (player &&
-            player->Method00465B90(vehicleid)) {
-            return 1;
+    if (net->m_8 && net->m_c) {
+        unsigned short vehicleid =
+            (unsigned short)params[1];
+        unsigned short playerid =
+            (unsigned short)params[2];
+        if (vehicleid < 2000 &&
+            net->m_c->m_2014[vehicleid] &&
+            playerid < 1000 &&
+            net->m_8->m_24de4[playerid]) {
+            CPlayerW8 *player =
+                net->m_8->Method00463D80(playerid);
+            if (player &&
+                player->Method00465B90(vehicleid)) {
+                return 1;
+            }
         }
     }
     return 0;
@@ -289,32 +327,39 @@ int Func004716C0(void *amx, int *params)
 // < 1000, and Method00465BD0(actorid).
 int Func00471730(void *amx, int *params)
 {
-    /* B20R14: pool locals initialised from net BEFORE
-       the ushort id locals, flat chain on the locals
-       (was net local + id initialisers + repeated
-       net-> derefs in the condition).  CI entry: obj
-       8b 4c 24 08 a1 (mov ecx,[esp+8] params; mov eax,
-       [g]) vs orig 8b 15 38 c4 4f (mov edx,[g]) -- the
-       id initialisers touch params immediately after
-       net is born, so the params load jumps first and
-       takes ecx.  Consuming net into ppool/apool
-       locals before params is touched should pin net
-       in edx via 8b 15, params in eax, ppool in ecx,
-       apool reloaded into edx, as in the vehicle twin;
-       CSE already held both pools, so size stays. */
+    /* B20R15: nested pool guard -- ids born INSIDE an
+       outer if (net->m_8 && net->m_28) with repeated net
+       derefs and NO pool locals, replacing the flat
+       chain over ppool/apool locals (player assignment
+       stays in the inner condition).  CI entry: obj
+       a1 38 c4 4f 00 8b 48 08 (mov eax,[g]; mov
+       ecx,[eax+8]) vs orig 8b 15 38 c4 4f 00 8b 44 24 08
+       (mov edx,[g]; mov eax,[esp+8] params).  Pool
+       locals let net take eax; with net only a deref
+       base for the two pool loads it should take edx
+       (reused for apool), params hoists to eax, ppool
+       stays in ecx, and the si/ax id loads sink below
+       both pool tests as in orig/the vehicle twin.
+       Prior axes (net local + ids + repeated derefs in
+       one flat chain, pool locals before ids) never
+       nested the id births inside a pool-only guard.
+       Same short-circuit order. */
     CNetW8 *net = g_004FC438;
-    CPlayerPoolW8 *ppool = net->m_8;
-    CActorPoolW8 *apool = net->m_28;
-    unsigned short actorid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
-    CPlayerW8 *player;
-    if (ppool && apool && actorid < 1000 &&
-        apool->m_fa0[actorid] &&
-        playerid < 1000 &&
-        ppool->m_24de4[playerid] &&
-        (player = ppool->Method00463D80(playerid)) &&
-        player->Method00465BD0(actorid)) {
-        return 1;
+    if (net->m_8 && net->m_28) {
+        unsigned short actorid =
+            (unsigned short)params[1];
+        unsigned short playerid =
+            (unsigned short)params[2];
+        CPlayerW8 *player;
+        if (actorid < 1000 &&
+            net->m_28->m_fa0[actorid] &&
+            playerid < 1000 &&
+            net->m_8->m_24de4[playerid] &&
+            (player =
+                 net->m_8->Method00463D80(playerid)) &&
+            player->Method00465BD0(actorid)) {
+            return 1;
+        }
     }
     return 0;
 }

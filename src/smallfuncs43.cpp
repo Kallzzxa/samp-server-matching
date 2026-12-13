@@ -169,7 +169,7 @@ void Func0048E760(register CEnc43a *enc)
        exact seat swap; hinting i instead makes i the first
        claimant for ebx, leaving ebp to plain zero, which may
        also sink push edi below the 0x44 store as orig) */
-    unsigned int zero = 0;
+    register unsigned int zero = 0; /* B20R15: register zero AND register i together (B20R12 register-zero alone seated zero=ebx/i=ebp, B20R14 register-i alone left plain zero in ebx with push edi/lea hoisted above the 0x44 store, CI +0x3 db vs orig ed, +0x9 57 vs orig 89; dual hints in decl order i-then-zero may make i the first claimant for ebx and zero second for ebp, sinking push edi below mov [esi+0x44],ebp) */
     EU43a(enc, 0x44) = zero;
     EU43a(enc, 0x34) = zero;
     EU43a(enc, 0x38) = zero;
@@ -1291,7 +1291,7 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
     // mov ax,[ebp+0xd5]/dword temp store; v.x=m_d5
     // movzx, obj -2 -- ushort-param conversion is
     // the xor/mov-ax idiom, retry in pad8 context)
-    v.w = m_d5; // B20R11F: see struct temp note above
+    *(int *)&v.w = U16_43a(m_d5); /* B20R15: U16 conversion into dword cast store (obj 471 vs orig 472; plain v.w=m_d5 word store is movzx+mov [temp],ax, U16-param conversion is the proven xor eax,eax/mov ax,[ebp+0xd5] idiom plus dword temp store = +1; prior U16 dose was into union int field in old frame context, cast-temp dword store untried) */
     bs.Write((char *)&v.w, 0x10, 1);
     *(unsigned char *)&v.w = (unsigned char)len;
     bs.Write((char *)&v.w, 8, 1);
@@ -3777,8 +3777,8 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
     player = pool->Get(packet->m_0);
+    int state = m_5e; /* B20R15: state declared+loaded before bs ctor (this function always had state after bs; sibling 0x494fd0 B20R11 state-before-bs axis untried here -- CI +0x1b push ebp vs orig push ebx, +0x34 xor ebp vs orig xor ebx, +0x65 jne vs orig lea ecx,&bs: state live across the bs ctor adds a claimant/live-range that may reseat player=ebx/gm=ebp and materialise &bs right after the ctor, before cmp/jne, sharing the dtor lea) */
     CBit43c bs(packet->m_10, packet->m_8, 0);
-    int state = m_5e;
     // B19R11: pbs pointer bound before the state
     // test (orig lea ecx,&bs before jne, ecx kept
     // into ReadBits; obj jne first, lea ecx after
@@ -4927,9 +4927,16 @@ struct CUnk00496CE0 {
     int m_109;
     CElem43d *Get(unsigned int i)
     {
-        if (i >= (unsigned int)m_109)
-            return 0;
-        return m_105[i];
+        /* B20R15: positive-return Get (obj -2 = one merged
+           cmp; orig head cmp eax,edi/je then bounds cmp
+           edi,eax/jb with xor esi else arm). The negative
+           early-return form lets VC fold the bounds test
+           into the head cmp flags (ja/xor), and the ternary
+           (B19R5) gave jae; the positive if-return keeps
+           cmp edi,eax/jb as its own instruction pair. */
+        if (i < (unsigned int)m_109)
+            return m_105[i];
+        return 0;
     }
     void Wrap(int id);
 };

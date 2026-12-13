@@ -606,7 +606,6 @@ void Func0046D2A0(register char **out, int *rem,
        the reverse placement of the R12 dose, not a
        repeat.  Identity assignment, size unchanged
        in R12. */
-    prec = *(volatile int *)&prec;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -647,6 +646,16 @@ void Func0046D2A0(register char **out, int *rem,
     if (!s) {
         return;
     }
+    /* B20R15: volatile prec self-read moved AFTER the
+       null-s early return (B20R12 before p and B20R14
+       after p both hoisted to entry: obj mov
+       ecx,[esp+0x14] first vs orig push ebx / mov
+       ebx,[esp+8] / mov ecx,[ebx]).  A volatile read
+       cannot be speculated above the if(!s) return, so
+       prec is reborn only after p has claimed ecx and
+       should take edx, pad coalescing there.  Identity
+       assignment, semantics unchanged. */
+    prec = *(volatile int *)&prec;
     // B19R6: twin scan verbatim with prec (inverted
     // prec<0 strlen arm first + for-loop scan; orig
     // test edx,edx / jl strlen / test edx,edx / jle
@@ -994,7 +1003,16 @@ int Func004715D0(void *amx, int *volatile params)
        that same claimant and the push/pop pair,
        and nesting spells orig pool-jz then e-jz. */
     if (pool) {
-        void *e = pool->GetSlotState(id);
+        /* B20R15: register slot-state local e (obj -6).
+           B20R14 named plain e + nesting still let VC test
+           e in eax and discard it; orig push esi / mov
+           esi,e / test esi,esi / pop esi / jz keeps the
+           dying value in a callee-saved seat because
+           pool/id/params stay live.  A register hint on e
+           alone (prior register doses were on params/id/
+           frame scaffolding, never on e itself) should
+           claim esi and restore the push/pop pair. */
+        register void *e = pool->GetSlotState(id);
         if (e) {
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);

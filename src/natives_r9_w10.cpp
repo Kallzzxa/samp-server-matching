@@ -126,46 +126,26 @@ int Func00471DD0(void *amx, int *params)
 // + player guards unchanged (prefix already matched).
 int Func00471E30(void *amx, int *params)
 {
+    /* B20R15: fully flat negated guard with the
+       player load as an assignment inside the
+       condition. Prior axes kept an outer nested
+       bound block (nested-positive/else/switch/
+       goto/ternary/flat player+state), so the
+       merged -1 sat after the seat fallthrough
+       (jae disp 0x2f vs orig 0x27, player je 0x18
+       vs 0x10, state-3 jne vs orig je). Here every
+       failure jumps forward to the single -1 block
+       immediately after the tests and the seat
+       load is the out-of-line fallthrough after it:
+       jae fail / test player,je fail / cmp cl,2,
+       je seat / cmp cl,3,je seat / or eax,-1 / ret
+       / movzx seat / ret, orig block order. */
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000) {
-        CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
-            // B20R11F: switch (B20R11) range-checked
-            // (cmp cl,2 / jb +0xd, seat inline before
-            // fail, jae disp 0x2f vs orig 0x27).  Orig
-            // je's to an out-of-line seat load after the
-            // merged -1 fallthrough; explicit goto to a
-            // shared seat tail after the inner -1 return
-            // encodes exactly that block order (cmp cl,2
-            // / je seat / cmp cl,3 / je seat / or eax,-1
-            // / ret / movzx seat / ret), state byte CSE'd
-            // into CL across both tests.
-            /* B20R12: inverted ternary, not goto/else/
-               switch/early-return (all kept seat as
-               fallthrough, state-3 jne to merged fail,
-               jae/je disps +8). VC7 ternary lays the
-               true arm as fallthrough and jumps to the
-               false arm (cf. CreateObject ternary flip
-               in natives_r9_w27): state!=2 je seat,
-               state!=3 je seat, or eax,-1 fallthrough,
-               movzx seat out-of-line -- orig layout. */
-            /* B20R14: flat merged guard -- player and
-               state tests in ONE condition, single
-               success return, outer -1 sole fallthrough
-               (obj 68 vs orig 65, jae disp 0x32 vs orig
-               0x27: ret-local merge adds bytes between
-               bound jae and -1 block).  Short-circuit
-               && / || gives test player / je fail /
-               cmp cl,2 / je seat / cmp cl,3 / je seat /
-               or eax,-1 / ret / movzx seat, orig block
-               order with no merge traffic.  Differs from
-               nested-positive/else/switch/goto/early-
-               return/ret-local doses, all of which kept
-               a separate inner block or merge local. */
-        if (player &&
-            (player->m_2f95 == 2 ||
-             player->m_2f95 == 3)) {
-            return player->m_3021;
-        }
+    CPlayerW10 *player;
+    if (id >= 1000 ||
+        !(player = g_004FC438->m_8->m_25d84[id]) ||
+        (player->m_2f95 != 2 && player->m_2f95 != 3)) {
+        return -1;
     }
-    return -1;
+    return player->m_3021;
 }

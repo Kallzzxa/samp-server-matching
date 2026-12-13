@@ -201,8 +201,20 @@ int Func00476F10(void *amx, int *params)
                 b = params[4];
                 c = params[5];
                 d = params[6];
-                if (sub && (unsigned short)params[2] < 256 &&
-                    sub->m_pp[(unsigned short)params[2]]) {
+                /* B20R15: sub guard via GetSlotState
+                   accessor (obj 178 vs orig 176, +0x1
+                   orig 0d mov ecx,[g] vs obj 15 mov
+                   edx,[g]). Prior axes: flat guard,
+                   volatile a-d top, int id -- the
+                   direct m_pp guard's duplicated
+                   movzx/cmp keeps params/g rotated
+                   and +2. The forceinline accessor
+                   (matched E90/FC0 siblings in this
+                   file) folds bound+slot into one
+                   register-temp test, freeing ecx
+                   for g and edx for params. */
+                if (sub &&
+                    sub->GetSlotState((unsigned short)params[2])) {
                     sub->Method0046FD60(params[2], a, b, c, d);
                     return 1;
                 }

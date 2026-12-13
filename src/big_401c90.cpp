@@ -877,16 +877,30 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
         reset_stk = amx->reset_stk;
         reset_hea = amx->reset_hea;
         cip = (cell *)(ucell)amx->cip;
-    } else {
-        if (index < 0 ||
-            index >= (hdr->natives - hdr->publics) / hdr->defsize)
-            return AMX_ERR_INDEX;
+    } else if (index >= 0 &&
+               index < (hdr->natives - hdr->publics) / hdr->defsize) {
+        /* B20R15: nested-positive publics branch (obj 5172 vs
+         * orig 5176, -4; register index/cip, volatile stk/hea/
+         * paramcount reads, CONT re-stores, hdr reloads, SDIV
+         * and SWITCH doses all inert/exhausted -- the branch
+         * STRUCTURE here was never varied, always flat || with
+         * early return). Positive && form with the error return
+         * in the trailing else changes block layout/jump
+         * threading in this cold dispatch branch: the cip load
+         * becomes the fall-through arm and the return a separate
+         * else block, which should cost the missing ~4 bytes of
+         * jump/layout where the early-return form shares the
+         * return tail. Short-circuit order and the defsize
+         * division guard are unchanged, semantics identical.
+         * Risk: VC canonicalises to the same layout (inert). */
         /* B19R11: publics-branch volatile hdr reload,
          * second +4 half of the dose above (orig
          * reloads hdr from its slot here). */
         cip = (cell *)(ucell)*(cell *)(
             amx->base + (*(AMX_HEADER *volatile *)&hdr)->publics +
             index * hdr->defsize);
+    } else {
+        return AMX_ERR_INDEX;
     }
     cip = (cell *)(code + (cell)cip);
 

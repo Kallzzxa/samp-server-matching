@@ -206,8 +206,19 @@ int Func00472AD0(void *amx, int *params)
        +0xc) before the jae; pool then overwrites ecx
        and, with eax=id/ecx=pool/edx=score, the direct
        slot-test temp is forced to esi. */
-    unsigned short id = (unsigned short)params[1];
+    /* B20R15: score local declared/loaded BEFORE
+       id (declaration-order swap; R14 added the
+       register score but kept id first, params
+       still seated edx +0x1 obj 54 vs orig 4c and
+       jae immediately after cmp +0xc obj 73 vs
+       orig 8b). Consuming params[2] first lets
+       params seat ecx for both loads, with the
+       cmp ax,1000 scheduled between the ax load
+       and the score load speculating into edx
+       (orig 8b 51 08) before the jae, pool then
+       overwriting ecx. Guard/store unchanged. */
     register int score = params[2];
+    unsigned short id = (unsigned short)params[1];
     if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
         g_004FC438->m_8->m_1394[id] = score;
         return 1;

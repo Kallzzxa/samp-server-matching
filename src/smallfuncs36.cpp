@@ -1503,10 +1503,25 @@ extern "C" void _ReadWriteBarrier(void);
 // mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword
 // [ebp-0x48],0 / mov eax,[edi-4].  Mangling/EH/slots
 // unchanged (refs bind the same locals).
+/* B20R15: pCatch/pExcept as reference params of the
+   forceinline helper (prior axes: barrier, slot-order
+   decls, comma chain, volatile params/result/flag,
+   register hints, optimize a/w/t, frame struct, and
+   the by-value forceinline boundary R10/R10F/R11F,
+   all inert at +0xd with obj mov edi,[ebp+0xc] / mov
+   esi,[ebp+8] ahead of mov ebx,ecx).  By-value params
+   force those edi/esi loads during call-argument
+   evaluation, before the inlined result=est body;
+   reference binding needs no load at the call site,
+   so the first edi/esi loads move to their uses
+   inside the helper, after the volatile result/flag
+   stores -- orig mov ebx,ecx / mov edi,[ebp+0xc] /
+   mov esi,[ebp+8] / mov [ebp-0x20],ebx.  Same values,
+   mangling/EH/slots unchanged. */
 static __forceinline void Init974D(void *est, void *volatile &result,
-                                   volatile int &flag, void *pCatch,
+                                   volatile int &flag, void *&pCatch,
                                    void *&savedCatch,
-                                   CExcept36 *pExcept,
+                                   CExcept36 *&pExcept,
                                    void *&frameInfo,
                                    CFrameInfo974D &frameBuf) // B20R11F: volatile
     // result/flag refs: B20R11 volatile flag local was cast

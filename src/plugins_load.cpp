@@ -207,20 +207,40 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // (+4 each); push ebx for Load matches push ebp
             // size.  ppData == m_pPluginData decayed, exact.
             register void **ppData = m_pPluginData;
-            if (pPluginData->dwSupportFlags &
+            /* B20R15: second register claimant in the
+             * else arm -- a register alias pData for
+             * pPluginData used at every AmxLoad/
+             * ProcessTick site below (obj 345 vs orig
+             * 360; ppData alone B20R11F, volatile/plain
+             * stores, de-localized tests B20R12 all inert
+             * with the ebx xor-zero register kept for
+             * the NULL stores).  ppData claims one
+             * callee-saved register; pData live across
+             * the three GetProcAddress calls claims
+             * another (edi, evicting the cached IAT
+             * pointer or the zero), so the ctor zero
+             * should die in ecx and the three NULL
+             * stores go imm mov [esi+0x18],0 (+4 each)
+             * as orig, with IAT reloads making up the
+             * rest of the +15.  A register hint on
+             * pPluginData itself was inert in the old
+             * TU; an alias born inside the else arm,
+             * after the Supports call, is untried. */
+            register PluginData_s *pData = pPluginData;
+            if (pData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {
-                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
-                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+                pData->AmxLoad = (AmxLoad_t)GetProcAddress(pData->hModule, "AmxLoad");
+                pData->AmxUnload = (AmxUnload_t)GetProcAddress(pData->hModule, "AmxUnload");
             } else {
-                pPluginData->AmxLoad = NULL; // B20R10F: plain store
-                pPluginData->AmxUnload = NULL; // B20R10F: plain store
+                pData->AmxLoad = NULL; // B20R10F: plain store
+                pData->AmxUnload = NULL; // B20R10F: plain store
             }
 
-            if (pPluginData->dwSupportFlags &
+            if (pData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
-                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
+                pData->ProcessTick = (ProcessTick_t)GetProcAddress(pData->hModule, "ProcessTick");
             } else {
-                pPluginData->ProcessTick = NULL; // B20R10F: plain store
+                pData->ProcessTick = NULL; // B20R10F: plain store
             }
 
             // B19R11: duplicated Load-fail cleanup tail

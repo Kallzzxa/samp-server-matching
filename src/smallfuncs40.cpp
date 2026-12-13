@@ -3088,9 +3088,20 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        scheduler reordered them -- the &0 terms make
        vz depend on vx and vy on vz, forcing the
        orig issue order while folding to nothing). */
-    vx40c = ((int *)&s->vec)[0];
-    vz40c = ((int *)&s->vec)[2] + (vx40c & 0);
-    vy40c = ((int *)&s->vec)[1] + (vz40c & 0);
+    /* B20R15: all three vec loads volatile (orig
+       eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] in
+       that order, mov edx second at +0xb; single
+       volatile vz B20R10F let plain vy issue second
+       and the &0 chain B20R14 folded away, obj +1
+       -- volatile accesses must stay in source
+       order relative to each other, so volatile
+       vx/vz/vy sequences all three loads with
+       identical mov encodings, which should also
+       restore the orig store/push interleave that
+       the swapped order disturbed). */
+    vx40c = ((volatile int *)&s->vec)[0];
+    vz40c = ((volatile int *)&s->vec)[2];
+    vy40c = ((volatile int *)&s->vec)[1];
     ((int *)&vec)[0] = vx40c;
     ((int *)&vec)[2] = vz40c;
     ((int *)&vec)[1] = vy40c;
@@ -3270,9 +3281,18 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        axes never constrained load order, the &0 term
        makes vy depend on vx so vx issues first into
        ECX and vy second into EDX, folding away). */
-    vx40c = ((int *)&s->vec)[0];
-    vy40c = ((int *)&s->vec)[1] + (vx40c & 0);
-    vz40c = ((int *)&s->vec)[2];
+    /* B20R15: all three vec loads volatile (orig
+       mov ecx,[esi+8] at +0x26 then mov edx,[esi+0xc]
+       at +0x29, same size; single volatile vx
+       B20R10F let plain vy issue first and the &0
+       pin B20R14 folded away, still swapped --
+       volatile accesses must stay in source order
+       relative to each other, so making vx AND vy
+       (and vz) volatile sequences the loads while
+       the mov encodings stay identical). */
+    vx40c = ((volatile int *)&s->vec)[0];
+    vy40c = ((volatile int *)&s->vec)[1];
+    vz40c = ((volatile int *)&s->vec)[2];
     // B20R11F: natural vec store order m_0/m_4/m_8
     // with register temps + comma loads kept (orig
     // ecx=[esi+8]/edx=[esi+0xc], vy store first in
@@ -4286,7 +4306,16 @@ int Func00474E80_40d(void *amx, int *params)
         if (str2) {
             Helper40d_00403350(str2, frame40d.cell2, 0, frame40d.len2 + 1);
         } else {
-            str2 = g_004FC400_40d;
+            /* B20R15: alloca-null str2 stays 0, only
+               len2<=0 gets the empty string, mirroring
+               the proven str1 asymmetry (B19R12) on the
+               second string. Both-arms-empty let the
+               compiler merge the stores and prove the
+               later if (!str2) guard dead (obj -2, the
+               missing jmp over the empty-string store);
+               every prior dose worked on color/strlen/
+               pool/loop, never on str2's null arm. */
+            str2 = 0;
         }
     } else {
         str2 = g_004FC400_40d;
@@ -4941,7 +4970,18 @@ int Func004784B0_40d(void *amx, int *params)
             Helper40d_00403350(str1, cell, 0, len + 1);
             Helper40d_00403100(amx, params[3], &cell);
             Helper40d_004031D0(cell, &len);
-            char *str2;
+            /* B20R15: register str2, pairing with the
+               register str1 above (orig obj one byte
+               larger, 303 vs 302; register id40d
+               B20R14 and register str1 B20R12 were
+               each tried alone and stayed -1, register
+               str2 -- live across the Helper40d_00403350
+               fetch into the final method call, as in
+               the matched string-pair twins that declare
+               register str2 -- is untried; pinning it
+               to a callee-saved seat adds the missing
+               push/word byte). */
+            register char *str2;
             if (len > 0) {
                 str2 = (char *)_alloca(len + 1);
                 if (str2) {

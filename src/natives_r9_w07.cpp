@@ -141,14 +141,27 @@ int Func004713C0(void *amx, int *params)
        pop) instead of hoisting it into the prologue.
        Inline g->m_8 twice CSEs pool into ecx; id in
        ax/eax reused for the tail imul. */
-    if (id >= 1000) {
-        return 0;
+    /* B20R15: while-loop guard form (flat &&, De Morgan,
+       nested-positive, goto-merged, getter, register-e,
+       block-scoped e and split early-return+ternary all
+       missed; the split form flipped to jb +0xc, obj 79).
+       A loop header keeps the bound test as a forward
+       jae to the single return-0 after the loop (orig
+       73 at +0xc) with the slot test inside the loop
+       body, so the esi slot temp is born past the jae
+       and shrink-wraps push/pop around load+test; both
+       exits merge on the trailing return 0.  Inline
+       g->m_8 twice CSEs pool into ecx; id in ax/eax is
+       reused for the tail imul.  Body always returns,
+       so no back-edge is emitted. */
+    while (id < 1000) {
+        return g_004FC438->m_8->m_24de4[id]
+            ? Helper0046FCB0(amx, params[2],
+                             g_004FC438->m_8->m_1dc9c[id],
+                             params[3])
+            : 0;
     }
-    return g_004FC438->m_8->m_24de4[id]
-        ? Helper0046FCB0(amx, params[2],
-                         g_004FC438->m_8->m_1dc9c[id],
-                         params[3])
-        : 0;
+    return 0;
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside
@@ -193,11 +206,25 @@ int Func00471410(void *amx, int *params)
        CSEd from the two inline g->m_8) are already
        seated -- orig order: jae, push esi, slot
        load/test, pop esi, je merged fail, imul/lea. */
-    return id < 1000 && g_004FC438->m_8->GetSlotState(id)
-        ? Helper0046FCB0(amx, params[2],
+    /* B20R15: nested inverted ternaries, direct slot
+       test (flat && accessor, string getter with/without
+       caller guard, while-loop, direct test in flat &&
+       and named register e all hoisted push esi above
+       the jae, obj 76 vs orig 75, +0xc 56 vs 73).  The
+       outer ternary's false arm is the merged 0, so the
+       bound emits jae straight to it; the inner inverted
+       slot ternary (==0 ? 0 : Helper) makes the slot
+       load/test a je to that same merged 0 with the
+       esi temp live only between the two branches,
+       shrink-wrapping push/pop esi past the jae (orig
+       single pop).  Inline g->m_8 twice CSEs pool into
+       ecx across slot test and lea; id in ax/eax reused
+       for the tail imul. */
+    return id >= 1000 ? 0
+        : g_004FC438->m_8->m_24de4[id] == 0 ? 0
+        : Helper0046FCB0(amx, params[2],
                          g_004FC438->m_8->m_5214[id],
-                         params[3])
-        : 0;
+                         params[3]);
 }
 
 // 0x00471460 (PAWN native: GetPlayerPoolSize)

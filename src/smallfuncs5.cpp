@@ -883,9 +883,26 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
             char _pad[2];
             unsigned char m_b2;
         };
-        CFlagView0040FDA0 *view =
-            (CFlagView0040FDA0 *)node;
-        view->m_b2 |= 1;
+        /* B20R15: flag view as a REFERENCE to the
+           sibling struct instead of a pointer local
+           (B20R14 pointer-view obj 52 vs orig 47, RMW
+           split again; in-body byte reference B18R8
+           was the 47-byte whole-or form but kept or
+           byte [esi+2],1 ahead of mov eax,[esi+8],
+           and every Touch-helper/pointer/indexed form
+           split to 52).  A struct reference is the
+           untried combination: reference binding
+           should restore the single memory-or like
+           B18R8, while the type-distinct view (pad +
+           m_b2 at known offset, unlike the bare byte
+           reference whose unknown alias blocked the
+           hoist) lets eax=[esi+8] rise ahead of it --
+           orig mov eax,[esi+8] / or byte ptr [esi+2],1
+           / push edi / push eax / mov [esi+0x20],di /
+           call, 52 -> 47 in orig order. */
+        CFlagView0040FDA0 &view =
+            *(CFlagView0040FDA0 *)node;
+        view.m_b2 |= 1;
         Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);

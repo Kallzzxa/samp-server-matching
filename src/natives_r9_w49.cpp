@@ -111,6 +111,18 @@ extern char g_sz004BE888[];
 // shared fail epilogue at end (orig block layout).
 int Func00479F10(void *amx, int *params)
 {
+    /* B20R15: register amx local pinned at entry --
+       R14 volatile params[2] regressed the prologue
+       (diff moved to +0x10: orig push edi/mov edi,
+       [esp+..] params vs obj mov esi,[esp+0x10], i.e.
+       amx dropped from its callee-saved home and params
+       took esi). Prior amx axis was a plain local inside
+       the elem scope (R12), too late/plain to be seated.
+       A register amx declared first should seat esi=amx
+       before the guard, forcing params into edi as orig,
+       which then colours GetAddr ecx=params[2],edx=amx,
+       eax=&cell; volatile read reverted to plain. */
+    register void *a = amx;
     // B20R11F: named register custom-model pool local
     // (proven lever) -- size-exact, only diffs are the
     // GetAddr temp rotation at +0x25/+0x28/+0x2c/+0x2f
@@ -123,30 +135,8 @@ int Func00479F10(void *amx, int *params)
         return 0;
     }
     if (CElemW49 *elem = custom->Method00496EE0(params[1])) {
-        // B20R10F: cell declared in elem scope (was at
-        // function top) -- allocation order rotated the
-        // Helper temps edx/eax/ecx vs orig ecx/edx/eax.
-        /* B20R12: named register addr + named amx local
-           (cell declared first) -- prior axes were cell
-           placement and register pool local, both left
-           GetAddr temps rotated edx/eax/ecx vs orig
-           ecx=params[2],edx=amx,eax=&cell; giving both
-           scalar args named homes in load order may
-           re-seed volatile coloring ecx-first. */
-        // B20R13: cell as 1-elem array; decayed address
-        // node replaces address-of-local node, aiming
-        // to re-seed GetAddr temp coloring ecx-first.
         int *cell[1];
-        /* B20R14: volatile params[2] read -- prior
-           named/register addr locals were inert because
-           VC7.1 rescheduled the plain load into the
-           call-arg sequence (temps edx/eax/ecx). A
-           volatile read pins the load at this statement,
-           before amx/&cell temps exist, aiming to seat
-           it ecx-first as orig (ecx=params[2],edx=amx,
-           eax=&cell); same mov bytes, only order/color. */
-        register int addr = *(volatile int *)&params[2];
-        void *a = amx;
+        register int addr = params[2];
         Helper00403100(a, addr, (int *)cell);
         Helper00403250(cell[0], elem->m_d, 0, 0, params[3]);
         return 1;
@@ -161,44 +151,24 @@ int Func00479F10(void *amx, int *params)
 // early-g / nested-positive-elem layout as above.
 int Func00479F70(void *amx, int *params)
 {
+    /* B20R15: register amx local pinned at entry --
+       same +0x10 prologue regression as the model twin
+       after R14 volatile (orig push edi/mov edi,params
+       vs obj mov esi,[esp+0x10]): amx was never given a
+       named home here, so params took esi and amx is
+       stack-reloaded, rotating GetAddr temps. Pinning
+       register amx first should seat esi=amx, edi=params
+       as orig and colour ecx=params[2],edx=amx,eax=&cell;
+       volatile read reverted to plain addr load. */
+    register void *a = amx;
     if (!g_004FC444) {
         return 0;
     }
     CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
     if (elem) {
-        // B20R11: named addr local declared before
-        // cell -- orig GetAddr temps ecx=params[2],
-        // edx=amx,eax=&cell vs obj rotated edx/eax/ecx
-        // (size-exact); named addr may seat ecx first
-        // in temp coloring, then amx edx, &cell eax.
-        // B20R11F: cell as plain int (address taken
-        // without cast, cast on use) -- size-exact, only
-        // diffs are GetAddr temp rotation +0x25/+0x28/
-        // +0x2c/+0x2f (orig ecx=params[2],edx=amx,
-        // eax=&cell vs obj edx/eax/ecx); removing the
-        // (int *)&cell cast node may shift temp coloring
-        // back to ecx-first, lea/load bytes unchanged.
-        /* B20R12: assignment-expression argument --
-           prior axes were addr-local-before-cell and
-           plain-int cell, both left GetAddr temps
-           rotated edx/eax/ecx vs orig ecx=params[2],
-           edx=amx,eax=&cell; making arg2 an assignment
-           node (addr declared uninitialized) changes
-           temp creation order for the call, aiming to
-           shift coloring one step to ecx/edx/eax. */
-        // B20R13: comma-sequence addr load inside arg1
-        // so its temp is created before amx load,
-        // aiming ecx=params[2], edx=amx, eax=&cell.
-        /* B20R14: volatile params[2] read into addr
-           declared before cell -- prior plain addr,
-           assignment-expression and comma-sequence axes
-           were inert (VC7.1 rescheduled the load into
-           arg evaluation, temps edx/eax/ecx). Volatile
-           pins the load first, aiming ecx=params[2],
-           edx=amx, eax=&cell as orig; same mov bytes. */
-        register int addr = *(volatile int *)&params[2];
+        register int addr = params[2];
         int cell;
-        Helper00403100(amx, addr, &cell);
+        Helper00403100(a, addr, &cell);
         Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -251,16 +221,19 @@ int Func0047A120(void *amx, int *params)
         // B20R13: int-width vid; assignment result is
         // int-typed, aiming to seat zero-extended value
         // in eax (lea ecx temp) as orig, cast folds.
-        /* B20R14: volatile reload of params[1] into a
-           plain ushort vid -- obj is 261 vs orig 263
-           (-2) and prior register/assignment/int-width
-           vid axes reused the getter's proven register
-           value (xor/mov short form). A volatile reload
-           forces a fresh mov ax,[params+4] materialising
-           the Write value (aiming eax, lea ecx temp as
-           orig) and adds the missing ~2 bytes. */
-        unsigned short vid =
-            (unsigned short)*(volatile int *)&params[1];
+        /* B20R15: zero-initialised vid + split plain
+           assignment -- R14 volatile reload still seats
+           the Write value in edx (xor edx/mov dx,[esi+4],
+           lea eax temp) vs orig eax (xor eax/mov ax,
+           lea ecx) at +0x5e..+0x6b; prior axes were
+           register vid, assignment-expression, int-width
+           and volatile, all single-initialiser shapes.
+           An explicit =0 initialiser materialises the
+           zeroing in the return register (xor eax,eax)
+           before the split reload mov ax,[esi+4], aiming
+           to keep the value in eax and free lea ecx. */
+        unsigned short vid = 0;
+        vid = (unsigned short)params[1];
         bs.Method0044DF40(vid);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
@@ -291,7 +264,15 @@ int Func0047A380(void *amx, int *params)
     // the register hint so GetPlayer's cmp ax,0x3e8
     // re-check and edi index save survive.
     CNetW49 *net = g_004FC438;
-    register unsigned short idx;
+    /* B20R15: idx width axis (prior: register/plain net,
+       comma idx, volatile params[1] reload -- obj 257 vs
+       orig 258, exactly one byte short).  Widening the
+       register idx from unsigned short to int turns the
+       66-prefixed word move into the plain dword move
+       (movzx edi,ax vs mov di,ax) for the m_24de4 index,
+       adding the missing byte without touching the guard
+       cast or GetPlayer re-check. */
+    register int idx;
     if ((unsigned short)params[1] < 1000 &&
         (idx = (unsigned short)params[1],
          net->m_8->m_24de4[idx])) {

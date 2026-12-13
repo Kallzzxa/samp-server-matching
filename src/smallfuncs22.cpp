@@ -1533,9 +1533,19 @@ void CUnk00487730::Wrap()
         // claimant type with decl-init z first is the
         // untried signedness axis and should seat
         // z=ecx/x=edx/y=eax by first store use).
-        register unsigned int z = (unsigned int)m_2ff3.m_8;
-        register unsigned int x = (unsigned int)m_2ff3.m_0;
-        register unsigned int y = (unsigned int)m_2ff3.m_4;
+        /* B20R15: reference locals z/x/y (orig loads
+           z/x/y into ECX/EDX/EAX, z pair, push 0/mov
+           ecx,esi, x/y pairs; unsigned register locals
+           + comma-arg z stores B20R14 still colored
+           z=EAX/y=EDI with push 0 ahead of the z pair
+           at +0x4a/+0x56/+0x5b, exact size, as did
+           every named/volatile/struct/helper-param
+           form -- reference claimants defer each load
+           to its first store use, z first, and should
+           seat z=ecx/x=edx/y=eax by use order). */
+        int &z = m_2ff3.m_8;
+        int &x = m_2ff3.m_0;
+        int &y = m_2ff3.m_4;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1942,7 +1952,33 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // which runs after the pid push and before
     // the id push, should seat mov ecx,this
     // between the pushes with no extra code).
-    pool.Method00467860U((&pool, id), pid);
+    /* B20R15: __fastcall local notify helpers (orig
+       push pid/mov ecx,pool/push id at +0x94 and
+       push pid/mov ecx,ebx/push edi at +0xd1; comma
+       this-reference B20R14, register pid B20R13,
+       direct calls B20R12 and plain swapped-param
+       helpers B20R11F all pushed id/uid ahead of
+       mov ecx, exact size -- fastcall claimant
+       slots are untried: site1 pid=ecx/pool=edx
+       seats push ecx then mov ecx,pool, site2
+       subA=ecx seats mov ecx,ebx between pushes
+       with pid in eax by elimination). */
+    struct Notify1_00483AA0 {
+        static __forceinline void __fastcall Call(
+            unsigned short pid, CPool00483AA0 *pool, int id)
+        {
+            pool->Method00467860U(id, pid);
+        }
+    };
+    struct Notify2_00483AA0 {
+        static __forceinline int __fastcall Call(
+            CSub00483AA0A *sub, unsigned short pid,
+            unsigned short id)
+        {
+            return sub->Method0046ECA0U(id, pid);
+        }
+    };
+    Notify1_00483AA0::Call(pid, &pool, id);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2011,9 +2047,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // -- reference-form this was only tried with
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
-        (*(CSub00483AA0A *)subA)
-            .Method0046ECA0U((subA, (unsigned short)uid),
-                             Pid00483AA0()); // B20R12: direct, above
+        Notify2_00483AA0::Call(subA, Pid00483AA0(),
+                               (unsigned short)uid);
     }
 }
 
@@ -2873,7 +2908,16 @@ struct CMap00483490 {
         // explicit (char*)head+4 / (char*)node+8
         // address arithmetic is the untried load shape
         // and should seat the base loads in ecx/edx).
-        CNode00482A60 *root = head->m_parent; // B20R14: field form, above
+        /* B20R15: pointer-index loads for parent/right
+           (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
+           mov edx,[edi+8]/push edx; typed field loads
+           B20R14, byte-offset derefs B20R12, fastcall
+           getters/wrapper and every local form still
+           colored head=EAX/right=EAX at +0x68/+0x75,
+           exact size -- ((node**)base)[n] index-load
+           shape is untried and should seat the
+           transient bases in ecx/edx). */
+        CNode00482A60 *root = ((CNode00482A60 **)head)[1];
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -2939,7 +2983,7 @@ struct CMap00483490 {
                 // register was only on the volatile
                 // load in B19R14).
                 register CNode00482A60 *right =
-                    node->m_right; // B20R14: field form, above // B20R13: register right local into fastcall wrapper (orig mov edx,[edi+8]/push edx/mov ecx,esi; inline byte-offset arg B20R12 still colored right=EAX at +0x75/+0x77, exact size -- named register claimant feeding the edx fastcall slot is untried, register right was only tried with the direct call in B20R4)
+                    ((CNode00482A60 **)node)[2]; // B20R14: field form, above // B20R13: register right local into fastcall wrapper (orig mov edx,[edi+8]/push edx/mov ecx,esi; inline byte-offset arg B20R12 still colored right=EAX at +0x75/+0x77, exact size -- named register claimant feeding the edx fastcall slot is untried, register right was only tried with the direct call in B20R4)
                 Call00482730(right);
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
@@ -3542,12 +3586,19 @@ unsigned short CUnk00487E90::Wrap(register char *s, int a, int b,
     while (id < 1024 && m_8400[id]) {
         id++;
     }
-    if (id == 1024) {
-        // Batch 18 R3: or-form return (orig pop esi /
-        // or ax,0xffff on the movzx'd id; R2 plain -1
-        // return was obj +1).
-        return (unsigned short)(id | 0xffff);
-    }
+    /* B20R15: nested-positive body instead of early
+       return (orig push ebx/esi only at +0x1, ebp/edi
+       pushed after the scan; obj 209 vs 208 pushes ebp
+       at +0x1. Every register-claimant permutation,
+       scan form, str/self/idx placement tried so far
+       kept the early-return shape and stayed 209 --
+       with the whole body inside the id!=1024 branch,
+       ebp (idx) and edi (buf/s) first uses sit inside
+       that branch, giving the shrink-wrapper a block
+       boundary to sink both pushes past the scan;
+       cmp si,0x400/je encoding and the or-form return
+       are preserved, just relocated after the body.) */
+    if (id != 1024) {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
     // ecx = ebp*0x21+this computed once, mov [ecx],eax, ebp
@@ -3669,6 +3720,8 @@ unsigned short CUnk00487E90::Wrap(register char *s, int a, int b,
     m_8400[idx] = 1; // B20R6: member form, above
     Method00487CE0(id); // B20R6: member form, above
     return id;
+    }
+    return (unsigned short)(id | 0xffff);
 }
 
 // 0x00488f20 (add gangzone-like slot)

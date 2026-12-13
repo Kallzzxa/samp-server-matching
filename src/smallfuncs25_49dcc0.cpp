@@ -352,7 +352,18 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // vs orig edx). Sole register tmp may
             // colour edx while plain tmp3 loads
             // edx too, mov eax,1 between load/store.
-            int tmp3;
+            /* B20R15: register tmp3 in its copy-1 role
+               (assignment-expression tmp3 B20R14 still
+               colours copy 1 eax +0x3e/+0x44 vs orig edx,
+               copies 2/3 edx; register was only ever on
+               tmp3 back in B20R3 when tmp3 did copy 3
+               alone and plain tmp did copy 1, and on the
+               single-tmp form B19R14). Now tmp3 is the
+               copy-1 claimant: a register hint should
+               seat it in the just-freed edx (dl flag
+               store) instead of the free eax, same size,
+               barriers/retval split unchanged. */
+            register int tmp3;
             _ReadWriteBarrier();
             // B20R3: tmp plain, register only on
             // tmp3 (tmp3-declared-first B20R2 inert:

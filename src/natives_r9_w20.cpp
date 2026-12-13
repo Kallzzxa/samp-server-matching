@@ -165,12 +165,29 @@ int Func004732A0(void *amx, int *params)
             // B20R11F) predated the frame-struct/shared-
             // tail layout and keep an extra fld/fstp pair
             // in the adjust block.
-            frame.angle = (float)atan2(-veh->m_1c, veh->m_20) *
+            /* B20R15: reference alias to frame.angle
+               plus non-compound adjust, combined in
+               the current frame-struct (B20R10) +
+               shared-tail (B20R12) layout (obj 247 vs
+               orig 237).  Dropping the alias alone
+               (B20R14) overshot +6 from the 241 form;
+               non-compound adjust (B20R11F) was only
+               tried through the alias in the pre-frame,
+               pre-shared-tail layout, and assign-in-
+               compare (B20R10F) likewise.  Alias +
+               separate assign + angle = angle +/- 360
+               is the exact smallfuncs40 vehicle-sync
+               shape (fst angle / fcomp 0 / fld reload
+               before fnstsw, fadd/fsub mem on the
+               stacked value, one shared fstp), never
+               yet assembled inside this layout. */
+            float &angle = frame.angle;
+            angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
-            if (frame.angle < g_004B2700)
-                frame.angle += g_004BB338;
-            else if (frame.angle >= g_004BB338)
-                frame.angle -= g_004BB338;
+            if (angle < g_004B2700)
+                angle = angle + g_004BB338;
+            else if (angle >= g_004BB338)
+                angle = angle - g_004BB338;
         }
         *frame.cell = *(int *)&frame.angle;
         return 1;

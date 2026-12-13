@@ -1777,8 +1777,21 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // -- reverted to a plain char *d assigned in both
         // arms, new axis is the reversed subscript below.
         int d;
+        /* B20R15: stores via pointer-to-member deref j->*u.mp, mp
+           union-aliased from d in each arm (subscript both orders,
+           struct/array element, int+int, __based cast+var, reversed
+           subscript, address-of-member and volatile lvalue all inert:
+           same 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/
+           [eax+ecx]). A data-member-pointer deref is the one node
+           that names its object pointer as the addressing base:
+           object j=eax should seat as SIB base with the member
+           offset u.mp=esi/ecx as index, as orig, same size. Union
+           alias avoids an int-to-member-pointer cast; d/homes and
+           both arm loads unchanged. */
+        union { int i; char CCell00496C30::*mp; } u;
         if (i != len) {
             d = (int)dst; // B20R10F: plain d, see above
+            u.i = d; // B20R15: member offset, see above
             char c;
         loop00496C30:
             c = s[i];
@@ -1851,7 +1864,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    the first operand j=eax should seat as SIB base with
                    d=esi/ecx as index, as orig, at identical size (mov
                    encoding unchanged). Terminator store below same. */
-                *(volatile char *)((int)j + d) = c; // B20R14: volatile store, see above
+                j->*u.mp = c; // B20R15: member-pointer store, see above
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1870,8 +1883,9 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
         } else {
             d = (int)dst; // B20R10F: empty-arm d load
+            u.i = d; // B20R15: member offset, see above
         }
-        *(volatile char *)((int)j + d) = 0; // B20R14: volatile store, see above
+        j->*u.mp = 0; // B20R15: member-pointer store, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2310,7 +2324,17 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // no longer needs o for the ebp push; removing
     // its esi home should seat ia=esi, nc=edx, the
     // volatile read still mov eax,[esp+0x24]/push.
-    Helper0049B720(aa, bb, o = out, ia, na, ic, nc); // B20R10F
+    /* B20R15: o assigned in a comma expression inside the na
+       argument, plain o passed (o arg-assign in its own slot,
+       decl order, register hints, helper-born counters and
+       __fastcall Trim all inert: same 119, nc=ecx/ia=edx vs orig
+       nc=edx/ia=esi -- o claims esi). Right-to-left evaluation
+       reaches na right after the ic push frees eax, exactly where
+       orig reads out (mov eax,[esp+0x24] between ic and na
+       pushes, held in eax across na/ia pushes): birthing o there
+       should seat it in eax for its single push, freeing esi
+       for ia and edx for nc. Twin B commas in ia instead. */
+    Helper0049B720(aa, bb, o, ia, (o = out, na), ic, nc); // B20R15
 }
 
 struct CUnk0049B970 {
@@ -2717,9 +2741,18 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // (o claims esi, ia=edx/nc=ecx vs orig ia=esi/
     // nc=edx; helper-born counters keep the ebp
     // push without o as a claimant).
-    return Helper0049B7C0(aa, bb,
-                          (unsigned int *)(o = (unsigned int)out),
-                          ia, na, ic, nc); // B20R10F
+    /* B20R15: o assigned in a comma expression inside the ia
+       argument, plain o passed (o arg-assign in its own slot,
+       decl order, register hints, signed counters, bb timing,
+       int-typed o and __fastcall Trim all inert: same 119,
+       nc=ecx/ia=edx vs orig nc=edx/ia=esi -- o claims esi).
+       Right-to-left evaluation reaches ia after the na push,
+       one slot later than twin A's na comma: birthing o there
+       should seat it in the eax freed by the ic push (orig mov
+       eax,[esp+0x24] held across na/ia pushes) for its single
+       push, freeing esi for ia and edx for nc. */
+    return Helper0049B7C0(aa, bb, (unsigned int *)o,
+                          (o = (unsigned int)out, ia), na, ic, nc); // B20R15
     }
 }
 
