@@ -1172,3 +1172,22 @@ still [esi+eax], plus a new +0x57 byte) -- SIB wall stands.
 0x401320 named-temp+pointer-member combo inert (SIB 06 vs
 30). Honest ceiling unchanged: 94.12% functions but 79.44%
 bytes -- 100% all-C++ is NOT near.
+
+STL follow-up within round 4 (CI 49068545585, 49068766776,
+49068922519, all success): call-anchors DID emit the _Tree
+bodies; exact mangling from the checker diagnostic
+(V?$_Tmap_traits + backrefs, not the guessed U form) gave
+**+4 more matches**: map<string,ConsoleVariable_s*>::erase
+0x491590 (736B), map<unsigned int,void*>::erase 0x482b20
+(696B), _Tree::_Lbound string 0x490520 (180B; lower_bound
+itself is a 21B stub in this TU), vector<int>::_Insert_n
+0x46a1c0 (480B; insert(it,count,val) is a 5B stub). Round
+total **+5, zero losses: samp-server 3223/3420 (94.24%,
+bytes 487358/610891 = 79.78%), total 3662/4923 (74.39%,
+bytes 63.11%)**; funclets 174/183. Still missing: map
+insert bodies 0x491870 (369B) / 0x482a60 (185B) -- no
+?insert@?$map symbol emitted (inlined into anchors; _Insert
+uint obj is 429 vs orig 185, so orig is the map::insert
+wrapper; next lever inline_depth(0) anchors or explicit
+instantiation of map members) and _Buynode string obj 136
+vs orig 114. amx_Exec hea-half reverted after overshoot.

@@ -825,8 +825,10 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
          * (load+store +7 -> 5179, then the -4 is
          * elsewhere and this half comes back out),
          * or the extra volatile mention cascades
-         * entry allocation. */
-        hea = amx->hea;
+         * entry allocation.  CI B20R4 verdict:
+         * overshot 5172 -> 5184 vs orig 5176
+         * (reload+store + cascade), so the hea
+         * half comes back out; -4 is elsewhere. */
         pri = amx->pri;
         alt = amx->alt;
         reset_stk = amx->reset_stk;
