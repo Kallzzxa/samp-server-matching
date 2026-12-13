@@ -940,3 +940,10 @@ matches 16 functions with per-unit flags (mostly `/Ob0`, several `/DNDEBUG`);
 it is a newer Pawn than SA-MP used, so the rest differ.
 Note: when recording matched.txt, verify per target: samp-npc reuses addresses.
 Adopted from user zip3; CI verification pending at adoption commit.
+CI verification (run 49050895478, success; modern MSVC compile step OK for
+src/amx/ and src/raknet/): all 16 AMX functions matched. The three big
+SQLite functions claimed in zip3 (0x43b030 sqlite3VdbeExec, 0x445210
+sqlite3_blob_open, 0x4494f0 sqlite3Update) still MISMATCH in CI on
+jump-table bytes only, so they are NOT recorded. Funclet 0x4b0dd0 was
+uncredited this run and dropped from matched.txt. Recorded samp-server:
+3140/3420 (91.81%), total 3579/4923 (72.70%).
