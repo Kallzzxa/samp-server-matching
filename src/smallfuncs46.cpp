@@ -1188,14 +1188,19 @@ void Func0049CEA0(CPacket46 *packet)
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
     // before the bs pair in round 9, see above).
-    /* B20R34: orig zeroes modByte (mov byte
-       [esp+0x2b],0) and gpciLen (mov [esp+0x1d],al)
-       interleaved with the version ReadBits pushes;
-       authLen is never pre-zeroed.  The authLen zero
-       store was the wrong slot. */
-    small.modByte = 0;
+    /* B20R38: zero authLen, not modByte.  Orig zero
+       stores at 0x49cfab/b0 sit under three pending
+       pushes (1/0x20/version-ptr), so [esp+0x2b] is
+       frame+0x1f and [esp+0x29] is frame+0x1d: the
+       authLen slot (ReadBits lea [esp+0x27] under two
+       pushes = frame+0x1f) and gpciLen slot (lea
+       [esp+0x25] = frame+0x1d).  modByte at frame+0x2b
+       (ReadBits lea [esp+0x33] under two pushes, compare
+       mov dl,[esp+0x2b]) is never pre-zeroed; the
+       volatile modByte zero store is traffic orig
+       lacks (obj +7). */
+    small.authLen = 0;
     small.gpciLen = 0; // B20R11F: orig mov [esp+0x1d],al
-    bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
@@ -2348,7 +2353,7 @@ int Func0049E480(unsigned int ip,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        unsigned short players =
+        register unsigned short players = /* B20R38: orig players in si (cmp si,0x64/ja, movzx eax,si alloc, mov word [ptr],si), no slot */
             (unsigned short)pool->Count46(); // B19R4: case-local
         if (players > 100)
             return 1;
@@ -2363,7 +2368,7 @@ int Func0049E480(unsigned int ip,
         // ebx,1000 -- a plain int competes for a
         // frame slot).
         /* B20R31: no global pool re-read; orig reloads pool from its frame slot [esp+0x44] around Score, never g_004FC438->m_8 in the loop. */
-        for (int i = 0; i < 1000; i++) { // B19R4: case-local
+        for (register int i = 0; /* B20R38: orig i in ebx (xor ebx, push ebx args, movzx ecx,bx npc index, inc/cmp ebx,1000), no slot */ i < 1000; i++) { // B19R4: case-local
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)
@@ -2408,7 +2413,7 @@ int Func0049E480(unsigned int ip,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        unsigned short players =
+        register unsigned short players = /* B20R38: orig players in si (cmp si,0x64/ja, movzx eax,si alloc, mov word [ptr],si), no slot */
             (unsigned short)pool->Count46(); // B19R4: case-local
         if (players > 100)
             return 1;
@@ -2423,7 +2428,7 @@ int Func0049E480(unsigned int ip,
         // ebx,1000 -- a plain int competes for a
         // frame slot).
         /* B20R31: no global pool re-read; orig reloads pool from its frame slot [esp+0x44] around Score, never g_004FC438->m_8 in the loop. */
-        for (int i = 0; i < 1000; i++) { // B19R4: case-local
+        for (register int i = 0; /* B20R38: orig i in ebx (xor ebx, push ebx args, movzx ecx,bx npc index, inc/cmp ebx,1000), no slot */ i < 1000; i++) { // B19R4: case-local
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)

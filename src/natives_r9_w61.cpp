@@ -175,10 +175,20 @@ int Func00480D70(void *amx, int *params)
        R25-R36 gave pool-null a distinct no-pop exit and
        VC7.1 sank push esi below the je, size exact).
        Pool assigned in-chain, par read in third operand. */
+    /* B20R38: nested-positive guard (asm: g-null je
+       to no-pop epilogue 0x480eb2, but pool test /
+       push esi / je to pop-esi tail 0x480eb1 -- the
+       esi save hoists between pool test and its je,
+       exactly as in matched EditAttachedObject
+       0x480ef3-ef7 test/push esi/push edi/je; flat &&
+       R37 sank push esi below the pool je, the only
+       diff bytes +0x2d..0x30). Getter, model-first,
+       vec copy and ushort SendU kept. */
     register int *par = params;
     CPlayerPoolW61 *pool;
-    if (g_004FC438 && (pool = g_004FC438->m_8) &&
-        pool->GetSlotStateW61(par[1])) {
+    if (g_004FC438)
+        if ((pool = g_004FC438->m_8) &&
+            pool->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -271,7 +281,15 @@ int Func00480ED0(void *amx, int *params)
 // Size exact, only params/playerPool regs swapped
 // (obj edi/ebx, orig ebx/edi, as in the matched
 // SetActorFacingAngle twin).
-int Func00480FF0(void *amx, int *params)
+/* B20R38: parameter itself is the par claimant
+   (asm push ebx/mov ebx,params 0x481032, edi=
+   playerPool 0x481087, ebp=highest 0x48112b;
+   matched twin passes params direct). The extra
+   par alias local R37 (obj 484 vs orig 486) is an
+   added claimant displacing a callee-saved
+   push/pop pair; naming the parameter par keeps
+   every use identical with no alias local. */
+int Func00480FF0(void *amx, int *par)
 {
     /* B20R34: register par alias for every params
        read (fresh in this exact shape; register
@@ -284,7 +302,6 @@ int Func00480FF0(void *amx, int *params)
        below (asm save order esi=i, ebx=params,
        edi=playerPool, ebp=highest; obj 465 vs orig 486
        after R36 dropped playerPool local). */
-    int *par = params;
     /* B20R25: exact matched SetActorFacingAngle twin
        shape (params direct, inline ushort casts in
        guard/WriteT/loop, plain playerPool, pp/highest
@@ -340,7 +357,6 @@ int Func00480FF0(void *amx, int *params)
            contiguous stack slots 0x481060/64, z pushed
            from register copy, WriteT reloads vec fields
            by displacement; field stores R29 shrank twin). */
-        CPlayerPoolW61 *playerPool;
         CVecW61 vec = *(CVecW61 *)&par[2];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
         /* B20R33: playerPool/pp via __forceinline
@@ -373,7 +389,7 @@ int Func00480FF0(void *amx, int *params)
            [g+8] 0x481087, cmp edi,esi/jne 0x48108a, loop
            base edi; R36 direct-check+pp-loop folded it,
            obj 465 vs orig 486). */
-        playerPool = g_004FC438->m_8;
+        CPlayerPoolW61 *playerPool = g_004FC438->m_8;
         if (!playerPool) {
             return 0;
         }

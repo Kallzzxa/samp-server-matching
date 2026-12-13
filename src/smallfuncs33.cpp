@@ -471,12 +471,21 @@ struct CBit0047B650 {
        then dword-stored to bs-4 after the pushes; &v is
        that argument's home, so no extra t claimant shifts
        the temp slot or SEH scheduling. */
+    /* B20R38: plain ushort w temp, genuine RakNet Write<T>
+       shape (offset-struct temp R35-R37: obj lea ecx,bs /
+       SEH=0 seated before the slot-address push at +0x39,
+       orig lea ecx,[esp+10] / push ecx / lea ecx,bs /
+       SEH=0 / mov [slot],eax, then xor edx/mov dx second
+       write lea eax,slot). Plain member Write16 is the
+       form matching D7A0's Write sequence in this file and
+       free-form 489c40; it was last tried here with the yr
+       claimant present (temp packed into yr at bs-8), never
+       with the R34 8-byte Write8 temp and no yr, so w
+       should seat bs-4 and the byte temp span bs-8..bs-1. */
     __forceinline void Write16(unsigned short v)
     {
-        struct W160047B650 { char _pad[4]; unsigned int m_4; };
-        W160047B650 w;
-        w.m_4 = *(unsigned int *)&v;
-        Write0047B650_0044DF40((char *)&w.m_4, 16, 1);
+        unsigned short w = v;
+        Write0047B650_0044DF40((char *)&w, 16, 1);
     }
     /* B20R32: Write8 twin of the const-ref Write16 above
        (orig byte temp at bs-8, ushort temp at bs-4: two
@@ -929,12 +938,17 @@ struct CBit0047B730 {
        then dword-stored to bs-4 after the pushes; &v is
        that argument's home, so no extra t claimant shifts
        the temp slot or SEH scheduling. */
+    /* B20R38: plain ushort w temp, twin of 47b650 B20R38
+       (offset-struct temp R35-R37: obj lea ecx,bs / SEH=0
+       before slot push at +0x39, orig lea ecx,[esp+10] /
+       push ecx / lea ecx,bs / SEH=0 / mov [slot],eax).
+       Plain member Write16 matches D7A0's Write sequence;
+       last tried here with yr claimant present, never with
+       R34 8-byte Write8 temp and no yr. */
     __forceinline void Write16(unsigned short v)
     {
-        struct W160047B730 { char _pad[4]; unsigned int m_4; };
-        W160047B730 w;
-        w.m_4 = *(unsigned int *)&v;
-        Write0047B730_0044DF40((char *)&w.m_4, 16, 1);
+        unsigned short w = v;
+        Write0047B730_0044DF40((char *)&w, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
     // (named id before Send R10 obj 211 vs orig
@@ -1602,8 +1616,16 @@ struct CParams0047D7A0 {
    prologue order (orig push ebx/push esi/lea ecx,[esp+c])
    while params' esi load still sinks past the pool test;
    mangling unchanged. */
+/* B20R38: register hint dropped from params in the plain
+   R37 body (register params kept through every claimant-zoo
+   dose and R37 plain body: push esi shrink-wrapped past
+   lea ecx,bs at +0x1c, orig push ebx / push esi / lea
+   ecx,[esp+c], params load mov esi,[esp+134] only after
+   the pool je). Plain parameter claimant in the simple
+   body (ushort m_4, void* Is pool, member Write16) is the
+   untried combination; mangling unchanged. */
 int Func0047D7A0(void *amx,
-                 register const CParams0047D7A0 *params)
+                 const CParams0047D7A0 *params)
 {
     /* B20R37: claimant zoo dropped, body in orig shape
        (pool/flag/id/pr/p register claimants + copy-init bs
@@ -2942,10 +2964,20 @@ void CUnk0048A230::Wrap(int a1, int model)
            Plain slot (named, so address survives Send) with
            idx expression inlined, flat c test, direct this
            and ushort m_64 (R36) is the untried combination. */
-        unsigned char *slot =
-            &m_b7[g_table0048A230[(unsigned char)(m + 0x18)]];
+        /* B20R38: named idx local born before slot (plain
+           R37 body: this=esi/slot=edi swapped at +0x28/
+           +0x4a, orig push edi/mov edi,ecx between the bx
+           compares, push esi/lea esi,[ecx+edi+b7]). Orig
+           idx lives in eax across the table load, slot lea
+           and c test (mov al,bl/add al,18/movzx eax,al ...
+           movzx edx,cl/dec edx/cmp edx,eax): a named idx
+           claimant allocated before slot may recolor
+           this=edi, slot=esi; idx-bound forms were only
+           tried in the pre-R37 claimant-zoo shape. */
+        unsigned char idx = (unsigned char)(m + 0x18);
+        unsigned char *slot = &m_b7[g_table0048A230[idx]];
         unsigned char c = *slot;
-        if (c && c - 1 == (unsigned char)(m + 0x18)) {
+        if (c && c - 1 == idx) {
             CBit0048A230 bs;
             unsigned short w = m_64;
             bs.Method0044DF40((char *)&w, 16, 1);

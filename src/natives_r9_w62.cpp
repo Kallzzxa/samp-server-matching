@@ -105,22 +105,31 @@ int Func00481A20(void *amx, int *params)
        restored; the log return now sits in the nested
        invalid scope, distinct from the final return. */
     /* B20R37: orig loads params->edx, count->ecx, push esi, id->esi, lea eax,[esi-1], cmp eax,ecx (reg,reg), jae invalid, e=[table+eax*4] in ecx, test ecx/jne valid: count preloaded in a register and no e=0 slot, i.e. count passed as an argument to the forceinline lookup helper (already defined above, currently unused), combined with the R36 nested invalid shape. R21 used the helper with the old CFG + hoisted idx; R36 kept nested shape but reverted to e=0 conditional assign, whose cmp-with-memory lookup is 2B shorter (obj 147 vs orig 149). */
-    int id = params[1];
-    CElemW62 *e = LookupW62A(id, (unsigned int)g_004FC408);
+    /* B20R38: orig prologue order is params->edx,
+       count->ecx, push esi, id=[edx+4]->esi, lea/cmp
+       eax,ecx; obj loaded id before count (+0x5 diff).
+       Mirror it with declaration order: params pointer
+       temp first, explicit count temp second, id third,
+       and use the pointer temp throughout (orig keeps
+       params in edx for [edx+8]/[edx+c]/[edx+10]). */
+    int *p = params;
+    unsigned int cnt = (unsigned int)g_004FC408;
+    int id = p[1];
+    CElemW62 *e = LookupW62A(id, cnt);
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEB90, id);
             return 0;
         }
     } else {
-        int idx = params[2];
+        int idx = p[2];
         if (idx >= 0 && idx < e->m_4) {
             char *name = e->m_8[idx];
-            Helper0046FCB0(amx, params[3],
-                           name ? name : g_sz004B6404, params[4]);
+            Helper0046FCB0(amx, p[3],
+                           name ? name : g_sz004B6404, p[4]);
             return 1;
         }
-        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+        Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);
     }
     return 0;
 }
@@ -163,8 +172,16 @@ int Func00481AC0(void *amx, int *params)
        with no-log falling through to the final return,
        matching orig block order. Plain void log call. */
     /* B20R37: orig loads count->edx first, push esi, params->esi, id->ecx, lea eax,[ecx-1], cmp eax,edx (reg,reg), jae invalid, e=[table+eax*4] in eax, test eax/jne valid: count preloaded in a register, params callee-saved (valid body needs edi for (m_10+1)*m_4+idx and params[3]/[4] after it), no e=0 slot. Same forceinline-helper lookup (defined above, unused) + R36 nested shape; R21 helper had old CFG, R36 nested reverted to e=0 assign (obj 160 vs orig 162). */
+    /* B20R38: orig prologue loads count->edx FIRST
+       (before push esi / params->esi / id->ecx), then
+       lea eax,[ecx-1] / cmp eax,edx. Obj is 1B short
+       with id declared before the count argument is
+       materialised; declare the explicit count temp
+       before id so count is loaded first and params
+       takes the callee-saved register. */
+    unsigned int cnt = (unsigned int)g_004FC408;
     int id = params[1];
-    CElemW62 *e = LookupW62B(id, (unsigned int)g_004FC408);
+    CElemW62 *e = LookupW62B(id, cnt);
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEBC4, id);

@@ -1183,7 +1183,8 @@ void Func00408010(void *a)
     // call; named locals live across that call seat
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
-    Helper00407E90((a, g_004ED530)); // R34 comma duplicate-a, see below
+    register int aArg = (int)a; /* B20R38: aArg copy born BEFORE the Helper00407E90 call, comma duplicate-a dropped (obj 94 vs orig 95: aArg copy right before fn call B20R37 still folds to 4-byte push dword ptr [esp+...]). Orig mov ecx,[esp+0x18]/push ecx reloads a's parameter slot; a copy live across the Helper00407E90 call with esi/edi/ebx/ebp all claimed (fn/saved/lo2/hi) must spill to that slot and reload mov ecx,[esp+0x18]/push ecx, exactly +1. Mangling unchanged. */
+    Helper00407E90(g_004ED530);
     // B19R14: a taken into a short-lived register
     // copy right before the fn call (R12 named
     // lo2/hi: obj 94 vs orig 95, exactly one byte
@@ -1331,7 +1332,7 @@ void Func00408010(void *a)
        orig mov ecx,[esp+0x18] / push ecx, exactly
        +1 over the folded push dword ptr [esp+...].
        Mangling unchanged. */
-    register int aArg = (int)a; /* B20R37: a via int-class register copy at the call (obj 94 vs orig 95: a folds to 4-byte push dword ptr [esp+...]; void* register copy B19R14, volatile deref/local, struct-by-value, getter, self-assignment, wrapper refs, variadic cast and comma duplicate all folded or overshot). Orig mov ecx,[esp+0x18] / push ecx / push ebp / push ebx / push edi / call esi reloads a's slot into ecx; an int-class copy changes allocator class against the pointer saved/fn pair and should materialise that mov/push (+1). Mangling unchanged. */
+    // B20R38: aArg declared above, before Helper00407E90.
     fn(saved, lo2, hi, (void *)aArg);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
@@ -2028,7 +2029,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // seats that second epilogue instead of jumping to
     // the common return.
     if (!len.m_0)
-        return 0;
+        return result; /* B20R38: early return of result itself (obj +0x5 mov eax,[ebp+8]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: bOld seats esi, result edi, amx load eax not edx; decl order, class swaps, hints, born placement, pair struct all closed). Orig xor eax in the len==0 epilogue is result's known zero, and result (xor esi, mov esi,eax, mov eax,esi) out-uses bOld ([edi+8]/[edi+4] loads) yet seats second; naming result in this third epilogue adds a use the allocator weights, so result should claim esi and bOld edi, freeing edx for amxArg. Mangling unchanged. */
     if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf) {

@@ -68,7 +68,21 @@ struct CPlayerW8 {
                        float x, float y,
                        float z)
     {
-        float dz = m_2d05 - z;
+        /* B20R38: volatile dz local (obj 130 vs
+           orig 144). Orig: fld range/x/y/z resident,
+           fld m_2d05 / fsub st(1) dz FIRST, fstp
+           dz to dead params slot [esp+8], fstp pop
+           z, fsubr m_2d01 dy, fld m_2cfd / fsub
+           st(2) dx, squares dx+dy, then fld [esp+8]
+           / fmul [esp+8] dz^2 off the spill home,
+           faddp, fld st(4)/fmul st(5) range^2,
+           fcompp, leftover fstp pops. dz is the
+           only delta with a memory home, stored and
+           reloaded exactly as a volatile local;
+           dy/dx stay x87-resident. Prior volatile
+           axes were on args/member reads, never the
+           dz local itself. Same values/order. */
+        volatile float dz = m_2d05 - z;
         float dy = m_2d01 - y;
         float dx = m_2cfd - x;
         /* B20R34: named sum local + flipped polarity
@@ -442,16 +456,34 @@ int Func00471550(void *amx, int *params)
        at function top force the orig store+reload
        sequence while loads still happen only after
        the player test.  Same values/order. */
-    float x;
-    float y;
-    float z;
+    /* B20R38: coord locals as INT bit homes,
+       transplant of matched twin 0x004715d0 B20R37
+       (obj 115 vs orig 121). Orig coord traffic is
+       pure dword copy, no x87 until final fstp:
+       mov eax,[edx+8] / mov [esp+4],eax (x home),
+       mov eax,[edx+0xc] / mov [esp],eax (y home
+       over fDistance zero), mov edx,[edx+0x10] (z)
+       pushed + mov [esp+0x14],edx spill to dead
+       params slot, y/x dword reload pushes, call,
+       fstp result to params slot; push/pop esi
+       dying slot temp. Float homes fold into direct
+       pushes from cells losing store/reload bytes;
+       int homes whose address is taken by the
+       *(float*)& call casts must materialise in
+       [esp]/[esp+4] with dword stores/reloads, as
+       in the twin. Same bit values/order. */
+    int x;
+    int y;
+    int z;
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            x = *(float *)&p[2];
-            y = *(float *)&p[3];
-            z = *(float *)&p[4];
-            fDistance = player->Method004840F0(x, y, z);
+            x = p[2];
+            y = p[3];
+            z = p[4];
+            fDistance = player->Method004840F0(
+                *(float *)&x, *(float *)&y,
+                *(float *)&z);
         }
     }
     return *(int *)&fDistance;
@@ -718,12 +750,30 @@ int Func004716C0(void *amx, int *params)
        Pool assignment-in-chain untried (R32 assigned
        the ids in the chain, not the pools).
        Same short-circuit order/values. */
+    /* B20R38: pool loads comma-sequenced before
+       any test. Orig: mov edx,[g] / mov eax,params
+       / mov ecx,[edx+8] ppool / test ecx / mov
+       edx,[edx+0xc] vpool / push esi / mov
+       si,[eax+4] / mov ax,[eax+8] / push edi / je
+       ppool / test edx vpool -- BOTH pool loads
+       and both id loads hoist above the branches,
+       vpool load before push esi/si/ax. R37
+       assignment-in-&&-chain matched entry through
+       test ecx but push esi/si/ax still scheduled
+       before the conditional vpool load (CI +0xf
+       obj 56 vs orig 8b 52 0c). Comma sequencing
+       makes the vpool load unconditional and
+       sequenced ahead of the tests (as orig, which
+       loads it before je ppool), anchoring it
+       before the id-load block; ids-first keeps
+       params eax / net edx. Same tests/values. */
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
     CPlayerPoolW8 *ppool;
     CVehiclePoolW8 *vpool;
-    if ((ppool = g_004FC438->m_8) &&
-        (vpool = g_004FC438->m_c) && vehicleid < 2000 &&
+    if ((ppool = g_004FC438->m_8),
+        (vpool = g_004FC438->m_c), ppool && vpool &&
+        vehicleid < 2000 &&
         vpool->m_2014[vehicleid] && playerid < 1000 &&
         ppool->m_24de4[playerid]) {
         CPlayerW8 *player =
@@ -892,12 +942,28 @@ int Func00471730(void *amx, int *params)
        eax and net in edx.  Pool assignment-in-chain
        untried (R32 assigned the ids in the chain).
        Same short-circuit order/values. */
+    /* B20R38: pool loads comma-sequenced before
+       any test (vehicle twin dose). Orig: mov
+       edx,[g] / mov eax,params / mov ecx,[edx+8]
+       ppool / test ecx / mov edx,[edx+0x28] apool
+       / push esi / mov si,[eax+4] / mov ax,[eax+8]
+       / push edi / je ppool / test edx apool --
+       both pool loads and id loads above the
+       branches, apool load before push esi/si/ax.
+       R37 assignment-in-&&-chain matched entry
+       through test ecx but push esi/si/ax scheduled
+       before the conditional apool load (CI +0xf
+       obj 56 vs orig 8b 52 28). Comma sequencing
+       makes apool load unconditional/sequenced
+       ahead of tests as orig; ids-first keeps
+       params eax / net edx. Same tests/values. */
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
     CPlayerPoolW8 *ppool;
     CActorPoolW8 *apool;
-    if ((ppool = g_004FC438->m_8) &&
-        (apool = g_004FC438->m_28) && actorid < 1000 &&
+    if ((ppool = g_004FC438->m_8),
+        (apool = g_004FC438->m_28), ppool && apool &&
+        actorid < 1000 &&
         apool->m_fa0[actorid] && playerid < 1000 &&
         ppool->m_24de4[playerid]) {
         CPlayerW8 *player =

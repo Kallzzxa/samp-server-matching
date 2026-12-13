@@ -239,19 +239,43 @@ int Func00474B40(void *amx, int *params)
            dereferenced off the live eax, seating pool2
            in esi instead of folding. Local view struct
            only; shared CNetW27 untouched. */
-        struct CNetObjViewW27 {
-            char _pad[0x14];
-            CObjPoolW27 *m_14;
-            CObjW27 *GetObj(unsigned short oid)
+        /* B20R38: pool-side At() with int id + scoped
+           pool (obj 218 vs orig 221, missing 3B
+           mov esi,[eax+0x14]). Orig: cmp cx,2000 /
+           mov eax,g / jb load / xor ebp,ebp / jmp /
+           load: mov esi,[eax+0x14] / movzx edx,cx /
+           mov ebp,[esi+edx*4+0xf46280]; test ebp /
+           mov edi,[eax+8]. The bounds cmp precedes
+           the g load and pool2 materialises in esi
+           (later loop i) as the array base, so the
+           getter's this is the pool pointer itself,
+           sunk into the in-range arm, not the net
+           pointer (R37 net-view GetObj folded the
+           m_14 deref into the ebp load base). Pool-
+           side At() was last tried R22/R23 stacked
+           with a ushort id local and unscoped first
+           pool; with R31 int id (dword home
+           mov [esp+0xc],ecx / reload mov ecx,
+           [esp+0x10] after each spawn call, cx casts
+           at cmp/index/return) and R36 scoped pool,
+           ecx=id, eax=g, edx=index, ebp=obj,
+           edi=ppool leave esi as the only seat for
+           this=pool2. Local clone view only; shared
+           CObjPoolW27/CNetW27 untouched. */
+        struct CObjPoolViewW27 {
+            char _pad[0xf46280];
+            CObjW27 *m_f46280[2000];
+            CObjW27 *GetAt(unsigned short oid)
             {
                 if (oid >= 2000) {
                     return 0;
                 }
-                return m_14->m_f46280[oid];
+                return m_f46280[oid];
             }
         };
-        CObjW27 *obj = ((CNetObjViewW27 *)g_004FC438)
-                            ->GetObj((unsigned short)id);
+        CObjW27 *obj =
+            ((CObjPoolViewW27 *)g_004FC438->m_14)
+                ->GetAt((unsigned short)id);
         CPlayerPoolW27 *ppool = g_004FC438->m_8;
         if (obj && ppool) {
             int highest = ppool->m_30d50;

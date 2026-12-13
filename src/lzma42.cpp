@@ -103,7 +103,21 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
    is unmangled, row unchanged. */
 int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                  unsigned int a3, unsigned int a4,
-                 unsigned int a5, CAlloc424 *alloc)
+                 /* B20R38: volatile alloc pointer (obj 376
+                    vs orig 374, prefix push ebp vs orig
+                    push edi=dictSize; asm alloc is never
+                    homed in a callee-saved reg across
+                    calls -- ebx=alloc only as the a7e0
+                    arg, then ebx=history, and alloc is
+                    reloaded from its parameter slot
+                    [esp+0x28] at 0x48abfd and 0x48ac31.
+                    Plain alloc claims the fifth callee-
+                    saved seat behind the extra push/pop
+                    +2 and rotates dict/a4 off edi/ebp.
+                    Register alloc B20R23 inert; volatile
+                    alloc untried, top-level volatile on
+                    the pointer is unmangled). */
+                 unsigned int a5, CAlloc424 * volatile alloc)
 {
     /* B20R31: plain upstream form, all register hints
        and the CEncHead424 box dropped.  Asm: push edi
@@ -631,7 +645,13 @@ __declspec(noinline) void Func0048B030(
        the fourth frame home behind the +3). */
     unsigned int matchPosReg = matchPos;
     unsigned int *&ptr0 = *(unsigned int **)&matchPos;
-    ptr0 = son + (cyclicBufferPos << 1);
+    /* B20R38: cyclicBufferPos evaluated first (obj
+       308 vs orig 301, prefix +0x4 orig 4c obj 44;
+       asm mov ecx,[esp+0x24] cyclicBufferPos before
+       mov eax,[esp+0x20] son, lea eax,[eax+ecx*8]
+       ptr0, lea edx,[eax+4] ptr1 -- son-first
+       expression loads eax=son first). */
+    ptr0 = (cyclicBufferPos << 1) + son;
     ptr1 = ptr0 + 1;
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
@@ -650,7 +670,15 @@ __declspec(noinline) void Func0048B030(
        register hint on delta itself untried since
        the R31/R32 loop-shape rewrite). */
     register unsigned int delta = pos - matchPosReg;
-    while (cutValue != 0) {
+    /* B20R38: entry test + do-while tail test (asm
+       test edi,edi/jz exit at entry, dec cutValue
+       slot at loop head 0x48b071, tail mov ecx,
+       [esp+0x3c]/test ecx,ecx/jz exit 0x48b132,
+       jmp head -- exactly one slot reload+test per
+       iteration at the tail; while(cutValue) with
+       volatile cutValue reloads+tests at the head
+       as well as the dec, the +7 over orig). */
+    if (cutValue != 0) do {
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
@@ -709,7 +737,7 @@ __declspec(noinline) void Func0048B030(
         }
         /* B20R32: tail delta recompute (0x48b12e). */
         delta = pos - matchPosReg;
-    }
+    } while (cutValue != 0);
     }
     *ptr0 = 0;
     *ptr1 = 0;
@@ -1236,8 +1264,20 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            reload out of the loop, -5). */
         volatile int negDelta = -(int)delta2;
         pp = cur + len;
-        while (pp != cur + lenLimit && pp[negDelta] == *pp)
-            ++pp;
+        /* B20R38: named end pointer (obj 444 vs orig
+           446; asm ecx=lenLimit loaded before the
+           count test, eax=cur+len, lea edx,[ebx+ecx]
+           end, cmp eax,edx, lea ecx,[ecx] loop head
+           preserving lenLimit in ecx for the later
+           call pushes, negDelta slot reload ebx per
+           iteration -- end is its own edx home while
+           lenLimit stays in ecx; the cur+lenLimit
+           condition form folds the pair, -2). */
+        {
+            unsigned char *end = cur + lenLimit;
+            while (pp != end && pp[negDelta] == *pp)
+                ++pp;
+        }
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {
@@ -1394,8 +1434,20 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         volatile int &negDelta = *(volatile int *)&hash2Value;
         negDelta = -(int)delta2;
         pp = cur + len;
-        while (pp != cur + lenLimit && pp[negDelta] == *pp)
-            ++pp;
+        /* B20R38: named end pointer (obj 426 vs orig
+           425, frame sub 0x14 vs orig 0x10 at +0x2;
+           asm edx=lenLimit slot reload, eax=cur+len,
+           lea ecx,[ebx+edx] end in ecx, cmp eax,ecx,
+           lea ecx,[ecx] loop head, negDelta slot
+           reload ebx -- end is a single ecx home and
+           lenLimit is not kept in a register; the
+           cur+lenLimit condition form homes both,
+           the fifth frame slot behind the +1). */
+        {
+            unsigned char *end = cur + lenLimit;
+            while (pp != end && pp[negDelta] == *pp)
+                ++pp;
+        }
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {
@@ -1437,11 +1489,19 @@ advance:
         cbp++;
         ccur++;
         cpos++;
-        p->m_4 = cpos;
-        p->m_14 = cbp;
-        p->m_0 = ccur;
-        if (cpos == clim)
-            Helper0048AD70_424(p);
+        /* B20R38: posCheck copy, twin 0x48b3a0 form
+           (asm inc edx / mov eax,edx / cmp eax,ecx
+           before the m_4/m_14/m_0 stores -- compare
+           value copied to eax, edx still feeds the
+           m_4 store; never tried here). */
+        {
+            unsigned int posCheck = cpos;
+            p->m_4 = cpos;
+            p->m_14 = cbp;
+            p->m_0 = ccur;
+            if (posCheck == clim)
+                Helper0048AD70_424(p);
+        }
     }
     return count;
 }

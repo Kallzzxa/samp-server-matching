@@ -171,7 +171,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     }
     if (m_4) {
         char ipList[10][16];
-        int zero; /* B20R35: plain zero, register hint dropped (orig xor EDI right after rep stosd, EDI live through descending stores/cmp host,edi/push EDI thread args/cmp EAX,EDI; register zero R33/R34 obj re-xored EAX at +0x1e4 +2 -- register hint forces EDI claimant conflicting with memset dest/plugin-loop i, plain zero lets allocator CSE literal 0 into free EDI) */
+        register void *zero; /* B20R38: register void* zero (asm evidence: orig xor EDI,EDI right after rep stosd where EDI was memset dest pointer, EDI live through descending stores/cmp EBX,EDI host/push EDI flags+security/mov threadID slot,EDI/cmp EAX,EDI/push EDI V09/mov m_374,EDI; int zero plain R35-R37 and register int R33/R34 both obj xor reg,reg at +0x1e4 +2; pointer type matches host/security/m_374 uses and memset-dest claimant, untried) B20R35: plain zero, register hint dropped (orig xor EDI right after rep stosd, EDI live through descending stores/cmp host,edi/push EDI thread args/cmp EAX,EDI; register zero R33/R34 obj re-xored EAX at +0x1e4 +2 -- register hint forces EDI claimant conflicting with memset dest/plugin-loop i, plain zero lets allocator CSE literal 0 into free EDI) */
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
         /* B20R33: explicit register zero declared after the
            memset (asm evidence: orig xor EDI,EDI right after
@@ -186,10 +186,10 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
            zero declared at function top was tried and lost,
            post-memset declaration is the untried axis). */
         zero = 0;
-        m_7f0 = zero;
-        m_7ec = zero;
-        m_7e8 = zero;
-        m_7e4 = zero;
+        m_7f0 = (int)zero;
+        m_7ec = (int)zero;
+        m_7e8 = (int)zero;
+        m_7e4 = (int)zero;
         m_364 = 0;
         m_4 = 0;
         m_c14 = a3;
@@ -209,15 +209,15 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
                reg,reg at +0x1e4 +2 jump disps = int zero to
                unsigned flags conversion breaks CSE with the
                EDI zero claimant, literal 0 CSEs to push EDI) */
-            m_374 = Helper00459B40_004A1EF1((void *)zero, 0x200000,
+            m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
                                             Thread00459B40, this, 0,
                                             &ProcessPacketsThreadID);
-            if (m_374 == (void *)zero) {
-                V09(zero, zero);
+            if (m_374 == zero) {
+                V09((int)zero, (int)zero);
                 return false;
             }
             Import00459B40_004B2060(m_374);
-            m_374 = (void *)zero;
+            m_374 = zero;
             while (m_5 == false)
                 Helper00459B40_0045AE30(10);
         }
@@ -773,9 +773,18 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     register int header;
     register CUnk0045C120 *self;
     pkt = packet;
+    /* B20R38: self assigned before the header call and
+       pkt used only through dataBytes (asm evidence: orig
+       push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this/
+       push EBX/mov [EBP-8],EDI/store m_1c/call header, then
+       EBX reused for mtu and packet reloaded from [EBP+8]
+       for the m_1c store; obj push ESI at +0x7 = pkt colored
+       ESI/header EBX because self was born after the call and
+       pkt stayed live across the encrypt call competing for
+       EBX with maxDataSize) */
+    self = this;
     pkt->m_1c = 1;
     header = (Method0045B1F0(pkt) + 7) >> 3;
-    self = this;
     // B21: locals declared reverse (orig slots array/this/chunk/
     // payload/offset/dataBytes ebp-4..-0x18; upstream order put
     // dataBytes at ebp-0xc and swapped pkt/header coloring).
@@ -791,8 +800,8 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     if (self->m_484.Method00463810()) // B20R10F: self
         maxDataSize -= 8;
     payload = maxDataSize - header;
-    pkt->m_1c = (dataBytes - 1) / payload + 1;
-    self->m_394 += pkt->m_1c; // B20R10F: self
+    packet->m_1c = (dataBytes - 1) / payload + 1; /* B20R38: packet param direct (orig mov ECX,[EBP+8]/mov [ECX+0x1c],EAX, pkt dead after dataBytes so EBX holds mtu) */
+    self->m_394 += packet->m_1c; // B20R10F: self
     // Batch 17 r7: onStack as unsigned char (orig byte
     // store/test al in the mtu param slot byte; r6 bool
     // with volatile packet reloads, +58).
@@ -2058,7 +2067,7 @@ void CUnk0045DD40::Wrap()
     // high store delayed past the histogram; R11
     // whole assign stored low before the fld at
     // +0xac, same size).
-    __int64 histEnd; /* B20R34: histEnd scoped out so m_440 store can interleave with zero stores below */
+    register __int64 histEnd; /* B20R38: register histEnd (asm evidence: orig no frame, push EBX first, histEnd pair EDX:EAX via mov EAX,ECX/add EDX,250000/adc EAX,EBX then stores delayed past zero stores; obj sub esp frame +5 = plain histEnd/hist spilled to slots. Register pair claimant EDX:EAX, untried) B20R34: histEnd scoped out so m_440 store can interleave with zero stores below */
     {
         // B20R10: whole m_438 direct assign + FP trio
         // direct in contiguous context (orig fld g, low
@@ -2089,7 +2098,7 @@ void CUnk0045DD40::Wrap()
            3B slot reload of spilled t438 low. Volatile
            member read forces the 6B member reload, high
            half stays EDX from t438) */
-        __int64 hist = t438;
+        register __int64 hist = t438; /* B20R38: register hist pair EAX:ECX (orig add EAX,EDI/adc ECX,EDX, stores m_448 EAX/ECX, mov EAX,ECX for histEnd; plain hist slot caused frame) */
         *(int *)&hist = *(volatile int *)&m_438;
         /* B20R16: named __int64 hist temp feeding both
            stores (orig at +0x103: 89 8e 4c 04 = mov
@@ -3585,12 +3594,20 @@ void CUnk00465560::Wrap(float dt)
     // (orig highest slot cmp at outer tail, pool
     // slot reloaded at head; R11 plain both obj -1,
     // R9 volatile both reloads at entry obj -1).
-    CPool00465560 *volatile pool = g_net00465560->m_8; // B20R2: volatile pool declared before highest (orig pool slot esp+0xc, highest esp+0x18; R14 highest-first obj -1)
-    volatile int highest; // B20R3: volatile highest beside volatile pool, pool-first order (orig pool slot esp+0xc reloaded at head, highest esp+0x18 cmp at tail; R2 volatile pool + plain highest obj -1; volatile-highest-only and highest-first both-volatile also -1)
-    if (!pool) {
-        return;
+    CPool00465560 *volatile pool; // B20R2: volatile pool declared before highest (orig pool slot esp+0xc, highest esp+0x18; R14 highest-first obj -1)
+    /* B20R38: pool via temp, store after test (asm
+       evidence: orig mov ECX,[EAX+8]/test ECX,ECX at +0xe/
+       mov [ESP+0xc],ECX/jz; obj mov store before test at
+       +0xe from volatile pool initializer. Temp in ECX
+       tested first, then stored to pool slot) */
+    {
+        CPool00465560 *poolTmp = g_net00465560->m_8;
+        if (!poolTmp)
+            return;
+        pool = poolTmp;
     }
-    highest = pool->m_30d50;
+    volatile int highest; // B20R3: volatile highest beside volatile pool, pool-first order (orig pool slot esp+0xc reloaded at head, highest esp+0x18 cmp at tail; R2 volatile pool + plain highest obj -1; volatile-highest-only and highest-first both-volatile also -1)
+    highest = pool->m_30d50; /* B20R38: null test moved to poolTmp above (orig single test/jz) */
     // B18R3: int i in a slot, ushort cast only for the
     // bound check (orig cmp ax,0x3e8 / inc eax / movzx
     // edi,ax / i slot; ushort i colored apart, +5).
@@ -3604,8 +3621,13 @@ void CUnk00465560::Wrap(float dt)
         // at head; per-iteration idx movzx at head,
         // cmp EAX,highest, obj -2).
         register unsigned int idx = 0; // B20R5: register idx (orig idx=EDI xor before loop, movzx EDI,AX at tail; plain idx obj -1)
-        /* B20R32: for-loop rotation (asm evidence: orig xor EDI,EDI / push EBP / jmp head over 7-byte pad, head cmp AX,0x3e8, tail inc EAX / movzx EDI,AX / cmp EDI,highest / store i / jle head = rotated for loop with i++/idx widen in the increment and highest test at tail, entry test proven by highest>=0 guard; do-while source falls into head with no entry jmp, obj -2). */
-        for (; (int)idx <= highest; i++, idx = (unsigned short)i) {
+        /* B20R38: do-while restored, for-loop reverted
+           (asm evidence: orig entry jmp straight to head
+           cmp AX,0x3e8 with no highest test at entry/head,
+           highest cmp only at tail after inc/movzx; for
+           form R32 duplicated entry condition, obj +14 vs
+           do-while -2. Entry proven by highest>=0 guard) */
+        do {
             if ((unsigned short)i < 1000 && pool->m_24de4[idx]) {
                 // Batch 17 r4: explicit countdown slot (orig
                 // frame 0x10 with [esp+0x10]=0x7d0 before the
@@ -3647,8 +3669,9 @@ void CUnk00465560::Wrap(float dt)
                     used++;
                 } while (--countdown);
             }
-            /* B20R32: i++/idx widen moved to for increment (orig tail inc EAX/movzx EDI,AX/cmp EDI,EDX/store i/jle head). */
-        }
+            i++; /* B20R38: split inc/widen at tail (orig inc EAX/movzx EDI,AX/cmp EDI,EDX/store i slot/jle head) */
+            idx = (unsigned short)i;
+        } while ((int)idx <= highest);
     }
     // B19R7: flag-pointer iteration with explicit
     // element offsets (orig ESI=&m_f44340[j] +=4, used

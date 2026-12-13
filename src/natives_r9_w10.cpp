@@ -365,7 +365,27 @@ int Func00471E30(void *amx, int *params)
                bound/player guards keep the matched
                prefix (id in ax, jae/je to merged -1)
                and cross-jump into the member -1. */
-            return ((P00471E30 *)player)->Seat();
+            /* B20R38: switch with default FIRST.
+               Orig: mov cl,[eax+0x2f95]; cmp cl,2;
+               je seat(+9); cmp cl,3; je seat(+4);
+               or eax,-1; ret; seat: movzx eax,
+               [eax+0x3021]; ret.  Prior switch doses
+               (R32 cases-first, R33 +default last)
+               laid seat fallthrough, -1 last.  VC
+               emits switch bodies in source order
+               after the cmp/je dispatch, so putting
+               default (-1) first makes it the
+               dispatch fallthrough and the shared
+               case body (seat) out-of-line after
+               it -- exactly orig.  Outer bound/
+               player -1 cross-jumps into default. */
+            switch (((P00471E30 *)player)->state) {
+            default:
+                return -1;
+            case 2:
+            case 3:
+                return ((P00471E30 *)player)->seat;
+            }
         }
     }
     return -1;

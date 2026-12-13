@@ -3346,51 +3346,26 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        sequencing loads the temps in orig axis
        order inside the rightmost-arg DAG, then
        stores interleave with the pending pushes. */
-    register int vx40c;
-    register int vz40c;
-    register int vy40c;
+    /* B20R38: standalone struct assignment vec=s->vec
+       before the create call, comma temps dropped.
+       Asm evidence: orig mov eax,[esi+8] / mov
+       edx,[esi+0x10] / mov ecx,[esi+0xc], push edi,
+       vec stores m_0/m_8/m_4 interleaved with the
+       timeout/m_1c pushes and the global->m_c load
+       -- scheduler interleave of a 12-byte struct
+       copy statement preceding the call (VC7.1
+       struct-copy expansion loads x/z/y), not a
+       copy inside the argument DAG.  Standalone
+       struct copy B20R31 predates the body helper
+       R33 and register ushort id; comma volatile
+       load/store pairs B20R35-B20R37 still issue
+       vy second (mov ecx,[esi+0xc] at +0xc, obj
+       325 vs 324). */
+    vec = s->vec;
     register unsigned short id =
         (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
-        /* B20R35: all three vec temp loads volatile
-           inside the timeout comma slot (orig mov
-           eax,[esi+8] / mov edx,[esi+0x10] / mov
-           ecx,[esi+0xc], push edi, vec stores m_0/m_8/
-           m_4 interleaved with pushes; obj 325 vs 324,
-           vy load issued second, mov ecx at +0xc).
-           Volatile loads were only tried standalone
-           (B20R15), comma temps only plain (R34):
-           volatile accesses stay in source order,
-           sequencing vx,vz,vy in the comma DAG. */
-        s->m_1c, (vx40c = *(volatile int *)&s->vec.m_0,
-                  /* B20R36: load/store pairs interleaved
-                     per axis inside the comma slot (orig
-                     eax=[esi+8]/edx=[esi+0x10]/ecx=
-                     [esi+0xc] then push edi, stores
-                     interleaved with pushes; obj 325 vs
-                     324, vy load second at +0xc despite
-                     volatile comma loads B20R35).
-                     Interleaving was only tried standalone
-                     (B20R17), never in the comma DAG: each
-                     vec store through the address-taken
-                     local may alias s, so the next axis
-                     load cannot hoist above it, pinning
-                     vx,vz,vy issue order. */
-                  *(volatile int *)&vec.m_0 = vx40c,
-                  vz40c = *(volatile int *)&s->vec.m_8,
-                  *(volatile int *)&vec.m_8 = vz40c,
-                  vy40c = *(volatile int *)&s->vec.m_4,
-                  /* B20R37: vec stores volatile too
-                     (orig loads eax=[esi+8]/edx=
-                     [esi+0x10]/ecx=[esi+0xc] in that
-                     order; obj issues vy second,
-                     mov ecx,[esi+0xc] at +0xc, +1).
-                     Volatile loads with plain stores
-                     B20R35/B20R36 still let vy hoist
-                     above the plain vec stores;
-                     volatile load/store pairs must
-                     sequence vx,vz,vy exactly. */
-                  *(volatile int *)&vec.m_4 = vy40c, 0x1d4c0));
+        s->m_1c, 0x1d4c0);
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
@@ -3756,7 +3731,22 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
     register int vx40c;
     register int vy40c;
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec, s->m_14, s->m_18,
+        s->m_4, (int)&vec, s->m_14,
+        /* B20R38: m_18 arg load volatile too (orig
+           mov eax,[esi+0x1c] first after push
+           timeout, vec.m_4 store, global load,
+           vec.m_0 store, ecx=[esi+0x10], push eax,
+           eax=[esi+0x14], store vec.m_8, ecx=pool,
+           edx=[esi+0x18], push edx/push eax(m_14);
+           obj loads m_18 at +0x2e where orig loads
+           m_1c, diverges +0x34).  Volatile m_1c
+           alone B20R36 does not order the plain
+           m_18 load, which hoists above it;
+           volatile accesses sequence relative to
+           each other, and RTL arg evaluation reads
+           m_1c before m_18, while plain m_14 stays
+           free to load between them as orig. */
+        *(volatile int *)&s->m_18,
         /* B20R36: m_1c arg load volatile (orig mov
            eax,[esi+0x1c] first after push timeout,
            then vec.m_4 store, global load, vec.m_0
@@ -5235,7 +5225,22 @@ int Func00477ED0_40d(register void *amx, register int *params)
     // params=EDI until str2, strlen results stored
     // to ebp+0xc; plain cell local B18R4 got its own
     // slot, p/cast form was +16).
-    int &cell = *(int *)&params;
+    /* B20R38: plain int cell local, reference to
+       the params slot dropped.  Asm evidence: orig
+       push ebx / mov ebx,[ebp+8] / push esi / push
+       edi / mov edi,[ebp+0xc], ecx=[edi+4], lea
+       eax,[ebp+0xc] as &cell, strlen results stored
+       to [ebp+0xc] -- cell occupies the dead home
+       slot of the register-cached params (EDI),
+       normal slot reuse, while obj 584 vs 579 loads
+       amx ahead of push ebx at +0x9.  The reference
+       binding (B18R10, pre-body-helper/register-
+       params) forces the params address live at
+       entry and can pull the amx/params loads ahead
+       of the callee-saved saves; a plain local lets
+       allocation reuse the slot and seat push ebx
+       first. */
+    int cell;
     /* B20R26: params[1] read through a volatile
        cast at first use (orig push ebx at +0x9
        then mov ebx,amx, params=EDI; obj 584 vs
@@ -6079,26 +6084,25 @@ int Func004793F0_40d(register void *amx, register int *params)
            tail arg still memory-pushes, 1 byte short).
            Born-at-call register temp forces the
            load-then-push shape, +1 to orig size. */
+        /* B20R38: tail temps declared in orig load
+           order amx/flag/p1/p2.  Asm evidence: orig
+           mov eax,[ebp+8] (amx), ecx=global->m_38,
+           push esi(str3), push eax, mov eax,[ebp-0xc]
+           (flag), push eax, mov eax,[ebp-0x18] (p1),
+           push 0, push ebx(str2), push edx(str1),
+           mov edx,[ebp-0x14] (p2), push edx, push
+           eax -- every tail arg load-then-push; obj
+           382 vs 383, one arg still memory-pushes.
+           Temps were declared p1/p2/flag/amx
+           (B20R32-R35 added one at a time), reverse
+           of the load order, so one born-at-call
+           temp coalesces into a memory push;
+           declaring in load order starts live
+           ranges as orig. */
+        register void *amxv40d = amx;
+        register int flagv40d = flag;
         register int p1v40d = p1;
         register int p2v40d = p2;
-        /* R34: flag through a register temp too.
-           Asm evidence: orig mov eax,[ebp-0xc] /
-           push eax for flag, like p1's mov eax,
-           [ebp-0x18]/push eax and p2's mov edx,
-           [ebp-0x14]/push edx; obj 382 vs 383
-           after the p1/p2 temps (R33), so one
-           tail arg still memory-pushes 1 byte
-           short.  Born-at-call register temp
-           forces the load-then-push shape. */
-        register int flagv40d = flag;
-        /* B20R35: amx through a register temp too
-           (orig mov eax,[ebp+8] / push esi(str3) /
-           push eax(amx), like flag/p1/p2 load-then-
-           push; obj 382 vs 383 after the p1/p2/flag
-           temps R33/R34, so amx still memory-pushes
-           1 byte short).  Born-at-call register temp
-           forces the load-then-push shape, +1. */
-        register void *amxv40d = amx;
         /* B20R36: str1 through a register temp too
            (orig mov edx,[ebp-8] / test edx at the
            str1-null check, push edx after push ebx

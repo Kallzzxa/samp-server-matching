@@ -1087,8 +1087,24 @@ struct CPair00482F40 {
        with by-value params, body-assign only by value)
        and should schedule both stores after the sret
        push as orig. */
+    /* B20R38: body-assign ctor, const-ref params kept.
+       Orig lea/push &value, zero stores, eax=m_c,
+       lea edx=&result, push edx (sret), mov ecx,edi,
+       mov [esp+0x10],eax value.m_0, mov [esp+0x14],esi
+       value.m_4, call: both value stores after the sret
+       push, m_0 before m_4. Init-list const-ref (R37,
+       current) hoists the m_4 store ahead of push edx
+       (CI +0x71 orig 52 push edx vs obj 89 74 24 10 mov
+       [esp+0x10],esi). Body assigns were only tried
+       with by-value params; sequential body statements
+       with const-ref params keep m_0-then-m_4 written
+       order and should schedule both stores after the
+       sret push as orig. Semantics identical. */
     CPair00482F40(const int &a, CNode00482F40 *const &b)
-        : m_0(a), m_4(b) {}
+    {
+        m_0 = a;
+        m_4 = b;
+    }
 };
 
 extern void Helper004A1970(char *dst, const char *src, int size);
@@ -2292,10 +2308,27 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        operator=, so field assigns are the faithful form;
        the named local still coalesces into the by-value
        arg temp at esp. */
+    /* B20R38: obj declared (uninitialised) before the
+       id assigns, assigned at the Helper call. Orig
+       mov edx,[esp+4]=a first, push ebx/esi/edi, push
+       1,1, sub esp,8, mov eax,esp id temp, mov
+       [eax],edx, mov dx,b reloaded late, mov [eax+4],dx;
+       obj born at the call (current) preloads a into
+       EAX and b into DX ahead of the pushes (diffs
+       +0x1/+0x4..+0x6, exact size). EAX is obj's home
+       (call return, then lea ecx,[eax+0x74c]) and the
+       id-temp pointer; an obj claim live from before
+       the id assigns reserves EAX for that temp, so a
+       seats in EDX first and b reloads into DX after
+       the pushes as orig. Hoisting result/best/i (R34)
+       claimed ebx/esi/edi but left EAX unclaimed;
+       obj/item/w hoists were only tried pre-sequential-
+       assign. Semantics identical. */
+    CObj00453A50 *obj;
     CId00453A50 id;
     id.m_0 = a;
     id.m_w4 = b;
-    CObj00453A50 *obj = Helper(id, 1, 1);
+    obj = Helper(id, 1, 1);
     if (!obj) {
         return 0;
     }
@@ -3393,7 +3426,22 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* R34: static r
        should still home in ESI naturally, letting the
        remaining pushes shrink-wrap behind the guard and
        trimming the extra byte. Semantics identical. */
-    CNode0040C470 *node;
+    /* B20R38: register node in the current claim set.
+       Orig push esi first, mov esi,[esp+8]=arg.m_0,
+       test esi, guard, ebx/ebp/edi pushes sunk behind
+       the guards; obj 110 vs 109, prefix orig 56 push
+       esi vs obj 8b mov (arg loaded into a caller-saved
+       reg before any push). Plain node (R27) in the
+       pre-pos-before-base/plain-base set let node start
+       in EAX; register node was last tried pre-lim-
+       removal/cur-reuse/mixed-shift (overshot 116).
+       With pos-before-base (R37), plain base/cur and
+       cur-reused-as-limit, ESI is node's natural home
+       (pp cursor reuses it in the search loop), so a
+       register hint should restore push esi/mov esi,
+       arg first and shrink-wrap the rest behind the
+       guard, trimming the extra byte. Semantics same. */
+    register CNode0040C470 *node;
     /* B20R18: flat || guard, one shared early return
        (obj 110 vs orig 109, prefix +0x4 arg offset
        0x10 vs orig 0x8 -- obj pushes two extra

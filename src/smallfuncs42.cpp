@@ -2378,7 +2378,10 @@ void CUnk00487A50::Wrap422(volatile float a)
                after the conversion must land before the
                ftol call, past fld/push edi). */
             register int t; /* B20R37: comma float global store, no bits local (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj 372 vs orig 370 -- the bits local is an extra claimant whose load/store pair costs the +2; a float-to-float store in the comma's second operand is the same ecx bit copy with no named local, and the sequence point keeps it after the fld/push-edi setup yet before the ftol call) */
-            (t = (int)m_30a8, g422_004FC414 = m_30a8);
+            /* B20R38: volatile int bits load before the conversion, int-view global store after it (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj fld/push/call first at +0xc1, same size -- comma float store sank past ftol; a volatile load cannot sink past the fld, and bits in caller-saved ecx must store before the ftol call, past fld/push edi) */
+            int bits = *(volatile int *)&m_30a8;
+            t = (int)m_30a8;
+            *(int *)&g422_004FC414 = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -3017,8 +3020,9 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        of the literal memset zeros; vz-vz/vx-vx as the
        actual fills tie each xor to its register with
        no extra pair, declaration order pins edx first). */
-    memset(&m_4c, 0, 12);
+    /* B20R38: m_58 memset before m_4c memset (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax stores; xor ecx,ecx; lea eax,[m_58] edx stores; lea edx,[m_b7] ecx stores; obj 469 vs orig 465, xor eax first at +0xac -- m_4c-first source order zeroes eax first and rematerializes a zero; issuing the m_58 fill first makes its edx zero the first claimant while scheduler still emits m_4c stores first) */
     memset(&m_58, 0, 12);
+    memset(&m_4c, 0, 12);
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3316,6 +3320,7 @@ void CUnk00489790::Wrap()
     neg.i = -1;
     m_c6 = neg.i;
     m_ca = neg.i; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
+    m_ef[2] = (unsigned char)neg.i; /* B20R38: first ef byte store moved up beside c6/ca (orig or ebx,-1; xor edi,edi; c6/ca from ebx, imm0 byte zeros, ef stores from bl after calls, cmp ecx,edi; obj 378 vs orig 381 neg/zero flipped -- neg's first byte use was after both calls, so allocator gave ebx/bl to zero for the byte-zero stores and rematerialized mov al,0xff; a byte use of neg before the zero/byte-zero cluster claims ebx/bl first, scheduler sinks the store into the ef cluster) */
     // Batch 17 R2: field-wise copy through locals (original
     // loads eax/ecx/edx once, stores m_3c then m_0; struct
     // assignment took lea + edi and flipped neg/zero regs).
@@ -3368,8 +3373,7 @@ void CUnk00489790::Wrap()
        ebx/bl, pushing zero to edi (imm0 byte zeros,
        cmp ecx,edi), restoring the missing 3 bytes. */
     /* B20R31: literal 0xff ef stores (orig mov [m_ef+n],bl, ebx=-1 materialized at c6/ca). */
-    m_ef[2] = (unsigned char)neg.i; /* B20R32: ef stores from byte ff (orig bl) */
-    m_ef[4] = (unsigned char)neg.i;
+    m_ef[4] = (unsigned char)neg.i; /* B20R38: ef[2] store moved up beside c6/ca, see above */
     m_ef[5] = (unsigned char)neg.i;
     m_ef[3] = (unsigned char)neg.i;
     m_ef[0] = (unsigned char)neg.i;
@@ -3516,7 +3520,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // late between the m_aa/m_ae stores, ebp=tov;
     // register bb3 took ebx early, swapped the
     // dword stores and pushed ebx, -6).
-    register unsigned char bb2;
+    unsigned char bb2; /* B20R38: plain bb2 (orig dl=[a4] caller-saved, pushes ebp/esi only in prologue, ebx pushed late in to-block; obj 384 vs orig 382 -- register bb2 on the interleaved arg-load frame claims bl with an early push/pop ebx pair, the +2; plain bb2/bb3 with interleaved assignments keep dl/al) */
     unsigned char bb3;
     /* B20R37: arg loads/stores interleaved in orig order
        (orig eax=[a3]; dl=[a4]; push ebp/esi; ecx=[a2];

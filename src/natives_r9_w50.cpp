@@ -356,17 +356,27 @@ int Func0047A8A0(void *amx, int *params)
        pool load sank.  Loading the playerid word first
        claims eax/ax so net takes edx and pool ecx,
        cf. matched w08 ids-first seating). */
+    /* B20R38: pool declared before net (asm mov
+       edx,ds:g 8b15 / mov ecx,[edx+8] before sub
+       esp,0x118; CI obj mov ecx,ds:g 8b0d with sub
+       esp at +0x1b and the pool load sunk -- net won
+       the ecx claim despite pid-first. Declaration
+       order is claim order, cf. w59 pool-first: pool
+       claims ecx, net takes edx; eager pool=net->m_8
+       anchors the load pre-frame, guard via pool,
+       getter reloads [edx+8] below). */
     unsigned short pid = (unsigned short)params[1];
+    CPlayerPoolW50 *pool;
     register CNetW50 *net = g_004FC438;
-    if (net->m_8->GetSlotState(pid)) {
+    pool = net->m_8;
+    if (pool->GetSlotState(pid)) {
         /* B20R34: volatile m_8 reload for the getter
            (obj 259 vs orig 260; orig cmp ax,1000 / mov
            ecx,[edx+8] / jb -- the plain net->m_8 getter
            lets VC keep a pool copy in the net register
            instead of reloading through it, net -1).
            Write(int) overload for the toggle dword. */
-        CPlayerPoolW50 *pool =
-            *(CPlayerPoolW50 *volatile *)&net->m_8;
+        pool = *(CPlayerPoolW50 *volatile *)&net->m_8;
         /* B20R36: neg-form getter (orig cmp ax,1000 /
            mov ecx,[edx+8] / jb / xor eax / jmp / movzx). */
         /* B20R37: getter takes raw params[1], not pid
@@ -436,9 +446,18 @@ int Func0047A9B0(void *amx, int *params)
        includes net/fresh seating eax via a1 loads.
        Pid word first claims eax/ax, net takes edx,
        pool ecx, cf. w08 ids-first). */
+    /* B20R38: pool declared before net (asm mov
+       edx,ds:g 8b15 / mov ecx,[edx+8] before sub
+       esp,0x11c, params ebx, ax guard, esi idx;
+       obj -3 includes a1-style net/fresh seats.
+       Declaration order is claim order: pool ecx,
+       net edx retained for [edx+0xc] vehicle guard
+       and [edx+8] GetPlayer reload). */
     unsigned short pid = (unsigned short)params[1];
+    CPlayerPoolW50 *pool;
     register CNetW50 *net = g_004FC438;
-    if (net->m_8->GetSlotState(pid)) {
+    pool = net->m_8;
+    if (pool->GetSlotState(pid)) {
         if (net->m_c->GetSlotState((unsigned short)params[2])) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                mov edx,[edx+8] / jb / xor edi / jmp). */
@@ -470,10 +489,16 @@ int Func0047A9B0(void *amx, int *params)
                the jb/xor block). */
             unsigned short vid =
                 *(volatile unsigned short *)&params[2];
+            /* B20R38: vpool declared before fresh
+               (asm mov ax,[ebx+8] / cmp ax,2000 / mov
+               edx,ds:g 8b15 / mov ecx,[edx+0xc] / jb;
+               claim order vpool ecx, fresh edx). */
+            CVehiclePoolW50 *vpool;
             register CNetW50 *fresh =
                 *(CNetW50 *volatile *)&g_004FC438;
+            vpool = fresh->m_c;
             CVehicleW50 *veh =
-                ((CVehiclePoolW50Neg *)fresh->m_c)->Get(vid);
+                ((CVehiclePoolW50Neg *)vpool)->Get(vid);
             player->Method00486620(veh->m_3c, veh->m_40,
                                    veh->m_44, 1);
             player->Method00483EE0(veh->m_3c, veh->m_40,
@@ -526,9 +551,15 @@ int Func0047AB50(void *amx, int *params)
        retained; obj -2 = net/fresh seating eax via a1
        loads.  Pid word first claims eax/ax so the
        register net takes esi and pool ecx). */
+    /* B20R38: pool declared before net (asm params
+       ebx, ax guard, mov esi,ds:g 8b35 / mov
+       ecx,[esi+8] pool retained through both guards
+       and GetPlayer; obj -1 = one a1 seat. Claim
+       order: pool ecx first, net callee-saved esi). */
+    CPlayerPoolW50 *pool;
     unsigned short pid = (unsigned short)params[1];
     register CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
+    pool = net->m_8;
     if (pool->GetSlotState(pid)) {
         if (pool->GetSlotState((unsigned short)params[2])) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
@@ -557,10 +588,16 @@ int Func0047AB50(void *amx, int *params)
                jb/xor block). */
             unsigned short tid =
                 *(volatile unsigned short *)&params[2];
+            /* B20R38: tpool declared before fresh
+               (asm mov ax,[ebx+8] / cmp ax,1000 / mov
+               edx,ds:g 8b15 / mov ecx,[edx+8] / jb;
+               claim order tpool ecx, fresh edx). */
+            CPlayerPoolW50 *tpool;
             register CNetW50 *fresh =
                 *(CNetW50 *volatile *)&g_004FC438;
+            tpool = fresh->m_8;
             CPlayerW50 *target =
-                ((CPlayerPoolW50Neg *)fresh->m_8)
+                ((CPlayerPoolW50Neg *)tpool)
                     ->GetPlayer(tid);
             player->Method00486620(target->m_2cfd,
                                    target->m_2d01,
@@ -640,13 +677,25 @@ int Func0047AD00(void *amx, int *params)
        push/pop pairs (-4) = obj 284 vs orig 289.
        Register net kept live via net->m_8 getter
        restores edx pressure; neg clone lays jb/xor). */
+    /* B20R38: pid first, pool declared before net,
+       getter via pool not net->m_8 (asm mov edx,ds:g
+       8b15 / mov ecx,[edx+8] pool tested / push esi /
+       je / params esi / ax / push ebx / push edi
+       dying guard temps / pop edi / test ebx / pop
+       ebx / getter cmp ax,jb via retained ecx -- net
+       dead after the pool load, no [edx+8] reload.
+       Obj -5 = a1 net seat -1 plus missing push/pop
+       ebx/edi -4. Pid claims eax, pool ecx, net edx,
+       leaving ebx/edi for the clone accessor idx/e;
+       raw-params getter keeps the re-check). */
+    unsigned short pid = (unsigned short)params[1];
+    CPlayerPoolW50 *pool;
     register CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
+    pool = net->m_8;
     if (pool &&
-        ((CPlayerPoolW50Team *)pool)->GetSlotState(
-            (unsigned short)params[1])) {
+        ((CPlayerPoolW50Team *)pool)->GetSlotState(pid)) {
         CPlayerW50 *player =
-            ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
+            ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
         CBitW50 bs;
         int x;

@@ -350,6 +350,9 @@ void *StlBuynodeEarlyAnchor(void *expose,
 struct StlConsoleLike
 {
     CMapStrStl m;
+    /* B20R38: out-of-line ctor/dtor declared (obj 136 vs orig 114, catch in-body at +0x72 instead of outlined Catch@00491132; orig func_004910c0.s hot path ret 0x14 at +0x72, catch deallocate [ebp-0x14]+rethrow separate). Every prior first odr-use reached the map through a Register/anchor call on an already-constructed map; the orig console TU first odr-uses map<string,...> from CConsole's ctor/dtor constructing/destroying its map member. Declaring/defining those here makes ctor/dtor the first instantiation context, untried in R6-R37. */
+    StlConsoleLike();
+    ~StlConsoleLike();
     /* B20R37: Register takes the value pointer too,
        mirroring the orig console TU caller shape
        (see definition below). */
@@ -369,6 +372,13 @@ struct StlConsoleLike
    is the untried instantiation context; pragmas
    and position unchanged, anchor not a unit,
    matched COMDATs keep their routes. */
+/* B20R38: ctor/dtor defined out-of-line BEFORE Register, so map ctor/dtor are the first odr-uses of map<string,...> in this TU, as in the orig console TU (see struct comment). Anchor class is not a unit; later anchors keep emitting the matched COMDATs, risk bounded to _Buynode staying 136. */
+StlConsoleLike::StlConsoleLike()
+{
+}
+StlConsoleLike::~StlConsoleLike()
+{
+}
 void StlConsoleLike::Register(const char *k,
                               ConsoleVariable_s *v)
 {

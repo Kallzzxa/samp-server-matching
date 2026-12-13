@@ -554,7 +554,16 @@ int Func00474DA0(void *amx, int *params)
        seat it callee-saved with the interleaved push
        for the missing +1. Same truncated value. */
     /* B20R36: attachid born here (see above). */
-    int attachid = (unsigned short)params[2]; /* B20R36: orig mov si,[eax+8] here, between rot[1]/rot[2] stores */
+    /* B20R38: attachid back to unsigned short (obj 219 vs orig 218, +1;
+       prefix +0x6 orig 48 mov ecx,[eax+14] vs obj 50 mov edx). Orig loads
+       attachid as 66 8b 70 08 mov si,WORD PTR [eax+8] (4B) between the
+       rot[1]/rot[2] stores and pushes esi at the call; the int local
+       (R35/R36, added when obj was -1) forces movzx esi,word ptr [eax+8]
+       (5B). R37's late flagv/objectid locals added +2 (217->219), so the
+       movzx padding byte is now the excess: a ushort local emits the
+       orig 4B mov si and Method0049DA60I takes unsigned short, so push
+       esi is unchanged. Same truncated value, same birth point. */
+    unsigned short attachid = (unsigned short)params[2];
     L.rot[2] = params[8];
     /* B20R37: late flagv/objectid locals in orig load
        order (obj 217 vs orig 218, -1). Orig after the

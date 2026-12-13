@@ -1484,8 +1484,25 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         }
 
         matchPrice = price + GetPrice1(p, *isMatchProb);
+        /* B20R38: single volatile read of state at the
+           main-loop repMatchPrice derivation (obj 4545 vs
+           orig 4548, -3, /Ob1). Asm 0x48d007 reloads state
+           from its slot [esp+0x1c] for the IsRep index
+           after the matchPrice derivation, and 0x48cf72
+           reloads the same slot for the state>=7 literal
+           branch: state is slot-resident through the main
+           loop, stored in reconstruction (0x48cdbe/ce35).
+           Source state is plain and can stay in a
+           callee-saved register across the literal calls.
+           R25 dosed a volatile state read only at the head
+           optimum[0].State store (inert, reverted R31 where
+           asm shows EBX home); the main-loop slot phase was
+           never dosed. One volatile read here forces the
+           slot home + reload, expected +3..+6 bracketing
+           4548; other state mentions stay plain. */
         repMatchPrice =
-            matchPrice + GetPrice1(p, EW(p, 0x32588 + state * 2));
+            matchPrice + GetPrice1(p, EW(p, 0x32588 +
+                *(volatile unsigned int *)&state * 2));
 
         /* B20R37: short-rep cluster back to index
            form, correctly braced (obj 4481 vs orig

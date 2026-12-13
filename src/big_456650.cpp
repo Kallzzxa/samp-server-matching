@@ -1092,7 +1092,7 @@ void __stdcall ProcessNetworkPacket(
            mov ecx,esi at both calls, removing the
            disp32 re-lea (~-6). EH scopes untouched,
            funclets stay credited. */
-        register CMutexB5 *mutex = &rakPeer->m_34c;
+        /* B20R38: mutex decl sunk to Lock site (see there) */
         /* B20R24: drop the pingCopy temp, Write reads
            pingTime directly (obj 2995 vs orig 2989, +6;
            mutex seating axes B20R17/R20/R21/R23 all left
@@ -1156,6 +1156,22 @@ void __stdcall ProcessNetworkPacket(
            base without the B20R18 cookie field-push
            dose now in place.  EH scopes untouched,
            funclets stay credited. */
+        /* B20R38: register mutex pointer declared at the Lock
+           site, after the second ping Write (obj 2991 vs orig
+           2989, +2; R36/R37 register hints on outBytes/outData
+           both inert). Orig lea esi,[ebp+0x34c] sits at
+           0x456fff, after the pingTime Write returns, with
+           mov ecx,esi at Lock/Unlock -- the mutex address is
+           not live across that Write. Source declared it
+           between the Writes (R28), making it a callee-saved
+           claimant across the Write call; register pointer
+           at the Lock site itself was never tried (R21
+           register reference / R23 plain pointer there,
+           R26/R27 above Writes, R28 between Writes).
+           Sinking the decl to orig's lea point frees the
+           register during Write and should drop the 2B
+           pad/allocation excess; EH scopes untouched. */
+        register CMutexB5 *mutex = &rakPeer->m_34c;
         mutex->Lock();
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());

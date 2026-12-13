@@ -500,10 +500,33 @@ int Func004732A0(void *amx, int *params)
                fst angle / fcomp 0 / fld reload / fadd mem
                on the stacked reload / jmp shared fstp.
                Semantics identical. */
+            /* B20R38: assignment fused into the first
+               compare through the reference alias (obj
+               241 vs orig 237, jae disp +4: guard exact,
+               excess in body). Orig angle block: fpatan /
+               fmul 180/pi / fst [esp+4] (no pop) / fcomp
+               0 / fld [esp+4] reload / fnstsw / test
+               ah,5 / jp second check, fadd 360 on the
+               reload jmping to the single shared fstp,
+               fcomp 360 consuming the reload. A separate
+               assign-then-compare through the alias
+               (current form) fstp's the product and fld's
+               it back for the compare -- one extra
+               4-byte fld [esp+4], exactly the excess.
+               Fused assignment keeps the product on the
+               x87 stack: fst stores the float, fcomp
+               consumes it, the single fld reload feeds
+               fadd/fcomp-360 as orig. Prior fused forms
+               were direct-member (B20R32/R33) or alias
+               pre-frame/shared-tail (B20R10F); alias +
+               fused + non-compound adjust + cast-before-
+               multiply in the current pack-frame/
+               register-veh/early-return layout was never
+               tried. Semantics identical. */
             float &angle = frame.angle;
-            angle = (float)atan2(-veh->m_1c, veh->m_20) *
-                    g_004BB33C;
-            if (angle < g_004B2700) {
+            if ((angle = (float)atan2(-veh->m_1c,
+                                      veh->m_20) *
+                         g_004BB33C) < g_004B2700) {
                 angle = angle + g_004BB338;
             } else if (angle >= g_004BB338) {
                 angle = angle - g_004BB338;

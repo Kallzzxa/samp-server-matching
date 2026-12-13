@@ -263,7 +263,25 @@ int Func00476F10(void *amx, int *params)
         register int *p = params;
         unsigned short id = (unsigned short)p[1];
         if (id < 1000) {
-            register CPlayerPoolW39 *pool =
+            /* B20R38: pool/player/sub plain again,
+               only net/p/e keep register (obj 177 vs
+               orig 176, +0x1 orig 0d mov ecx,[g] vs
+               obj 15 mov edx,[g]). Orig colors one
+               sequential ecx chain g->pool [ecx+8]->
+               player [ecx+eax*4+0x25d84]->sub
+               [ecx+0x2d4b] with params edx and esi
+               movzx id; the matched twins E90/Show
+               in this file keep player/sub plain and
+               only e register. R33/R34 added register
+               sub/pool/player before the R36 p copy
+               and R37 a-d move existed, leaving six
+               register claimants (net/p/pool/e/
+               player/sub) oversubscribing the queue
+               so p still wins ecx. Plain sequential
+               links reuse ecx naturally, leaving net
+               first claimant for ecx and p for edx.
+               Same loads/order/semantics. */
+            CPlayerPoolW39 *pool =
                 net->m_8;
             register void *e = pool->m_24de4[id];
             if (e) {
@@ -313,9 +331,9 @@ int Func00476F10(void *amx, int *params)
                    the chain should win ecx and params fall
                    to edx, dropping the extra reg-move byte.
                    Same loads/order/semantics. */
-                register CPlayerW39 *player =
+                CPlayerW39 *player =
                     pool->GetPlayer(p[1]);
-                register CSubW39 *sub = player->m_2d4b;
+                CSubW39 *sub = player->m_2d4b;
                 /* B20R37: a-d declared here, after sub
                    load/test and before the sub-null je
                    (asm 0x476f5b-0x476f7f stores p[3..6]

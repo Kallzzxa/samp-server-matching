@@ -95,11 +95,24 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         (Load_t)GetProcAddress(pPluginData->hModule, "Load");
     pPluginData->Unload =
         (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
-    pPluginData->Supports =
+    /* B20R38: orig never reloads Supports from
+       [esi+0x10]: GPA result stays in eax across
+       mov ecx,[esi+8] / test ecx / test eax /
+       call eax, and the flags value likewise stays
+       in eax (mov [esi+4],eax / and eax,0xffff /
+       cmp eax,0x220 / jle) while later uses reload
+       the member (version log mov eax,[esi+4],
+       flag tests test dword [esi+4],imm). Capture
+       Supports in a local (stored to the member,
+       tested/called from the local) and put the
+       flags assignment in the version condition so
+       both values live in eax as in orig instead of
+       member re-reads reseating registers. */
+    Supports_t pfnSupports =
         (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
-    if (pPluginData->Load && pPluginData->Supports) {
-        pPluginData->dwSupportFlags = pPluginData->Supports();
-        if ((int)(pPluginData->dwSupportFlags &
+    pPluginData->Supports = pfnSupports;
+    if (pPluginData->Load && pfnSupports) {
+        if ((int)((pPluginData->dwSupportFlags = pfnSupports()) &
                   SUPPORTS_VERSION_MASK) > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
                       *(volatile DWORD *)&pPluginData->dwSupportFlags &

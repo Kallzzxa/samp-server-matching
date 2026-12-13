@@ -368,8 +368,10 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     register int diff;
     register unsigned int len2;
     /* B20R35: delta born before son store (obj 232 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 44 mov eax; orig edx=matchPos/ecx=son/eax=cyclicBufferPos then ecx=pos-matchPos delta at entry. Delta claimant born first forces matchPos into edx for the sub, son ecx, len eax->ebx, dropping +5 rotation) */
-    register unsigned int delta = pos - matchPos;
+    /* B20R38: son store before delta, asm edx=matchPos/ecx=son/eax=cyclicBufferPos store, then ecx=pos, ecx-=edx delta (obj 229 vs orig 227, prefix pushes grouped before loads) */
+    register unsigned int delta;
     son[cyclicBufferPos] = matchPos;
+    delta = pos - matchPos;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -853,13 +855,14 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                hash2 xor, hash base into the freed ecx; the early
                register pos/hashPool/Step/signed claimants have no
                asm counterpart and cost the extra byte. */
-            unsigned int hash2Value = data[1];
+            /* B20R38: single hv chain, asm eax=data[1] / xor eax,edi crc / xor edx,eax / and eax,0x3ff at store - hash2 is eax itself, no separate copy claimant (obj 165 vs orig 163) */
+            unsigned int hv = data[1];
             unsigned int hashValue = (unsigned int)data[2] << 8;
             unsigned int *hash = p->m_24;
-            hash2Value ^= crcValue;
+            hv ^= crcValue;
             /* B20R37: explicit mask local at orig load point, asm eax^=edi / mov edi,[esi+0x2c] / xor edx,eax / and edx,edi (obj 165 vs orig 163) */
             unsigned int mask = p->m_2c;
-            hashValue ^= hash2Value;
+            hashValue ^= hv; /* B20R38: xor edx,eax */
             hashValue &= mask;
             /* B20R33: plain oldPos in R32 context (obj 165 vs orig 163,
                +2 mov ecx,edx copy, crc/mask=ebx hash=edi pos=edx vs
@@ -879,8 +882,8 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             register unsigned int oldPos = hash[hashValue + 0x400];
             register unsigned int pos = p->m_4;
             hash[hashValue + 0x400] = pos;
-            hash2Value &= 0x3ff;
-            hash[hash2Value] = pos;
+            hv &= 0x3ff; /* B20R38: and eax,0x3ff */
+            hash[hv] = pos;
                 Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
@@ -1111,7 +1114,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                as orig, adding the pressure that forces hash3 through
                eax into the mov edx,eax copy with the long and-form, +3.
                Same value; struct/mangling unchanged. */
-            mask = *(volatile unsigned int *)&p->m_2c;
+            /* B20R38: mask load moved to orig point below (obj 212 vs orig 213) */
             // B19R9: explicit register copies of hash2/hash3
             // taken at the orig copy points, hash base load
             // moved after hashValue to its orig point (orig
@@ -1194,6 +1197,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                mov edx,eax + long and-form, +3). */
             register unsigned int crcValue = p->m_60[data[0]];
             unsigned int hv = data[1];
+            mask = *(volatile unsigned int *)&p->m_2c; /* B20R38: ebx=mask after byte1, before dh=data[2] */
             /* B20R36: byte2 temp born in orig load position (obj 212 vs orig 213, -1; asm dh=data[2] loaded before ecx=crc[data[3]] and before eax^=edi hash2 xor, while current data[2] load sits in the hv^= after the hash2 copy, letting one and-form coalesce short. Named byte2 claimant at the orig point, as in the 48b930 sibling, pins the load order in the hv context) */
             register unsigned int byte2Value = (unsigned int)data[2] << 8;
             register unsigned int crc3Value = p->m_60[data[3]];
@@ -1673,7 +1677,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             hv ^= byte2Value;
             hashValue = crc3Value;
             hashValue ^= hv;
-            hash3Value = hv; /* B20R36: drop duplicate hashValue ^= hv (obj 174 vs orig 171; asm has exactly one xor ecx,eax at 48b973 after shl ecx,5, then and ecx,ebp at 48b975 -- current source xors hv into hashValue twice, cancelling it semantically and emitting the extra xor) */
+            /* B20R38: hash3 copy moved after &= mask below (obj 176 vs orig 171) */
             // B19R12: hash3Copy taken after hashValue,
             // twin of the 48b850 reorder (orig edi=crc->
             // hash2 copy, ebp=mask->oldPos, ebx=pos,
@@ -1713,6 +1717,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // hash3Copy=edx; in-place &= gives the long
             // and-forms, +5).
             hashValue &= mask; /* B20R11F: and ecx,ebp */
+            hash3Value = hv; /* B20R38: mov edx,eax after and ecx,ebp, before eax=hash base */
             // Single hash local at the orig load point
             // (field base reloads eax/ebp/edx per store,
             // obj 176 vs orig 171; orig eax=hash once,

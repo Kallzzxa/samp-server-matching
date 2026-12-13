@@ -566,7 +566,25 @@ void Func00497EF0(CRpc44A *arg)
         // (orig byte in dead sender-word slot; the 4-byte
         // CByte temp took its own slot, +17).
         /* B20R36: early reject via forceinline WriteByte like max/version/serial/name (obj 1095 vs orig 1089, +6; early was always plain Write own temp, and max/name forceinline doses were inert). Orig early Write is its own call site but with the identical push suffix; making all five sites the same inlined shape may let the early suffix cross-jump partially, removing the +6 without merging the distinct V32/V11 tail. Semantics unchanged. */
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(4);
+        /* B20R38: early reject back to plain Write with an
+           explicit CByte temp, now that max is also plain
+           (obj 1099 vs orig 1089, +10). Orig early site is
+           push 1/push 8/lea ecx,[esp+0x18]/push ecx/lea
+           ecx,bsOut/mov byte [esp+0x1c],4/call Write -- the
+           plain-Write shape, like max (push 1/8/lea
+           eax,[esp+0x18]/mov byte 4/push eax/jmp Write
+           call) -- while version/serial/name mov byte in
+           dead slots 0x10/0x10/0x20, lea ecx and jmp one
+           push tail (the forceinline WriteByte shape).
+           Early-plain was only tried before max returned
+           to plain B20R37; with both distinct sites plain
+           and v/s/name WriteByte, suffix merging should
+           match orig and remove the +10. Semantics same. */
+        {
+            CByte44A reason;
+            reason.m_0 = 4;
+            bsOut.Write((char *)&reason, 8, 1);
+        }
         // Batch 18 R4: distinct sender copy for the early
         // tail -- plain Write (R3) still cross-jumped the
         // identical V32 sequence into the chain tail (-33);
@@ -802,7 +820,7 @@ void Func00498340(CRpc44A *arg)
     }
     bs.Read(f.buf, (unsigned char)f.len);
     f.buf[(unsigned char)f.len] = 0;
-    int id = g_0051C18C44A->V57(sender);
+    register int id = g_0051C18C44A->V57(sender); /* B20R38: register hint on the first V57 id itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/push esi; hints were tried on game/pid/pool/filter/player/sender, id was always plain). Orig id is a short eax-only range feeding cmp ax,1000 and the pool index; hinting that claimant reseats allocator priority ahead of the game/pid pair, which may leave pool's dead edi for game/filter and sender's dead esi for pid. Semantics unchanged. */
     if ((unsigned short)id >= 1000 || !pool->m_24de4[(unsigned short)id]) {
         return;
     }
@@ -1552,7 +1570,9 @@ void Func00499090(CRpc44A *arg)
        changes allocator priority at the head of the
        callee-saved picks, which may leave sender's dead
        ebx for id and ebp for tick/i; semantics same. */
-    register CPlayerPool44A *pool = g_004FC43844A->m_8;
+    struct CPoolLocal00499090 : CPlayerPool44A {}; /* B20R38: pool through a local derived-class clone type (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx; pool was always plain CPlayerPool44A* with/without register hint). Orig pool=esi is seated ahead of the id/tick pair; a distinct derived type class for that claimant changes allocator weighting/priority at the head of the callee-saved picks, which may leave sender's dead ebx for id and ebp for tick/i. Layout/members inherited unchanged, semantics identical. */
+    register CPoolLocal00499090 *pool =
+        (CPoolLocal00499090 *)g_004FC43844A->m_8;
     // Batch 18 R5: tick/id declared after bs/pool (orig
     // id=ebx tick=ebp born at their calls; top-scope
     // declarations rotated sender/pool at exact size).
@@ -3339,7 +3359,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                 do {
                     ((CUnk0049DFC044C *)this)->Wrap0049DD70(i, &bs); /* B20R35 */
                     i++;
-                } while (i != m_c1); /* B20R35: bottom reload through this */
+                } while (i != this->*mp44); /* B20R38: bottom test also through the member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom inc edi/mov eax,[esi+0xc1]/cmp edi,eax/jne; mp44 was only used at the guard, bottom always plain m_c1). Keeping mp44 live across the loop makes the count access a member-pointer deref at both sites, so the guard load should materialise in eax for cmp eax,edi (+2 = whole delta) instead of folding to cmp-mem, and the bottom reload stays mov eax,[esi+0xc1]/cmp edi,eax. Semantics unchanged. */
             }
             char _pad0049DFC0[0xc1]; /* B20R35: layout clone, m_c1 at +0xc1 */
             int m_c1;

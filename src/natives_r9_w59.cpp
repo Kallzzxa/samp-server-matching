@@ -250,9 +250,18 @@ int Func0047EDF0(void *amx, register int *params)
        mirrors orig claim order; the assignment statement
        makes net's load head a statement the scheduler
        places in the prologue gap. Same values/checks. */
+    /* B20R38: single-statement coupling pool=(net=g)->m_8
+       with pool declared first, net second uninitialized.
+       Asm: mov edx,[esp+8] params, mov ecx,[g] net BEFORE
+       SEH pushes, mov eax,[ecx+8] pool after SEH reg.
+       R36 split assignment sank ecx=[g] past pushes (CI
+       +0xa orig=8b obj=6a); R23 coupling had net declared
+       first. Pool first claimant (eax), net subexpression
+       head (ecx) makes g-load+pool-load one chain headed
+       in prologue gap. Same single g read/values. */
     CPlayerPoolW59 *pool;
-    CNetW59 *net = g_004FC438;
-    pool = net->m_8;
+    CNetW59 *net;
+    pool = (net = g_004FC438)->m_8;
     unsigned short playerid = (unsigned short)params[1];
     if (pool->GetSlotState(playerid)) {
         unsigned short objectid = (unsigned short)params[2];
@@ -329,9 +338,16 @@ int Func0047F7E0(void *amx, int *params)
        Declaration order is claim order: objPool first
        claimant takes ecx, net second takes edx.  Same
        single g read, same loads. */
-    CObjPoolW59 *objPool;
-    CNetW59 *net = g_004FC438;
-    objPool = net->m_14;
+    /* B20R38: register net declared first, objPool second
+       initialized from it. Asm: mov edx,[g] net before SEH
+       pushes, mov ecx,[edx+0x14] objPool, later ecx=[edx+8].
+       Obj seats net=ecx (CI +0x7 orig=15 obj=0d) under
+       objPool-first (R36), plain net-first (R32) and
+       register objPool (R35); register hint on net itself
+       never tried here -- net is orig's retained edx
+       claimant, objPool the transient ecx. Same g read. */
+    register CNetW59 *net = g_004FC438;
+    CObjPoolW59 *objPool = net->m_14;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -427,6 +443,17 @@ int Func0047F7E0(void *amx, int *params)
            the slot (frame 0x130, bs +0x20) with no code,
            while plain f3 again folds into the temp slot
            (fld params[3]/fstp [esp+4], lea temp=&slot). */
+        /* B20R38: explicit dword wtemp slot declared first,
+           used as direct sink temp for both Write16s below.
+           Asm: frame sub esp,0x130, bs esp+0x20, Write16 temp
+           esp+4 stored as full dword (xor eax/mov ax,[esi+4]/
+           mov [temp],eax; second xor edx/mov dx,[esi+8]/mov
+           [temp],edx), lea ecx,temp then lea ecx,bs. Obj frame
+           0x12c (CI +0x20 orig=30 obj=2c): member-overload
+           unnamed temp folds into f3 slot and volatile pad37
+           allocated nothing. A named used dword temp forces
+           the seventh slot + orig temp shape. Same bits. */
+        unsigned int wtemp;
         float f3;
         float f4;
         float f5;
@@ -443,8 +470,17 @@ int Func0047F7E0(void *amx, int *params)
            ctor lets the allocator interleave the int
            loads into the Write16 temp setup and drop
            the extra register copies (-2). */
-        bs.Method0044DF40((unsigned short)params[1]);
-        bs.Method0044DF40((unsigned short)params[2]);
+        /* B20R38: both Write16s via explicit wtemp direct
+           sink (see wtemp decl): orig xor eax/mov ax,[esi+4],
+           lea ecx,temp/push/lea ecx,bs/mov [temp],eax, then
+           xor edx/mov dx,[esi+8] same temp slot. Coupled
+           assignment into &(wtemp=...) mirrors that order. */
+        bs.Method0044DF40(
+            (char *)&(wtemp = (unsigned short)params[1]),
+            16, 1);
+        bs.Method0044DF40(
+            (char *)&(wtemp = (unsigned short)params[2]),
+            16, 1);
         f3 = *(float *)&params[3];
         *(int *)&f4 = params[4];
         *(int *)&f5 = params[5];
@@ -588,8 +624,16 @@ int Func0047F9D0(void *amx, int *params)
            assignment into &(v=...) makes the byte load
            part of the call-argument evaluation, mirroring
            orig al/ecx seating.  Same byte written. */
-        bs.Method0044DF40(
-            (char *)&(v = (unsigned char)params[2]), 8, 1);
+        /* B20R38: Write8 via static Write8W59 helper.
+           Asm: mov al,[esi+8], push 1, push 8, lea ecx,temp,
+           push ecx, lea ecx,bs, mov [temp],al -- value al,
+           temp ptr ecx. Member overload (R33), v-before-bs
+           (R36) and coupled direct sink (R37) all seat dl/eax
+           (CI +0x5e orig=46 obj=56, +0x65 orig=4c obj=44);
+           the by-value helper param temp (matched Write8
+           shape elsewhere) was never tried in this function.
+           v assignment coupled into helper arg keeps its slot below bs. Same byte written. */
+        Write8W59(&bs, v = (unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -659,7 +703,12 @@ int Func0047FAC0(void *amx, int *params)
        as dword edi exactly as orig (-2).  GetSlotState/
        Write16UW59 still take ushort (implicit trunc.),
        cmp di shape preserved via the getter param. */
-    unsigned int playerid = (unsigned short)params[1];
+    /* B20R38: playerid back to unsigned short (R37 uint
+       left obj +2, 335 vs 333). Asm: mov di,[esi+4],
+       cmp di,0x3e8, movzx ecx,di slot index -- a ushort
+       local in di exactly; the +2 is the Write16 temp
+       form below, not the index. Same value/checks. */
+    unsigned short playerid = (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
                  style == 16)) {
@@ -681,7 +730,15 @@ valid:
     if (pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
         net->m_8->m_25d84[playerid]->m_3020 = style;
         CBitW59 bs;
-        Write16UW59(&bs, playerid);
+        /* B20R38: Write16 via member by-value overload.
+           Asm: push 1, push 0x10, lea eax,temp, push eax,
+           lea ecx,bs, mov [temp],edi -- full dword temp
+           store of di local. Write16UW59 helper temp is a
+           word store plus movzx reload (+2, obj 335 vs
+           orig 333, SEH tail shifted); member overload
+           temp slot is dword (EDF0 Write16 shape: mov
+           [temp],edi). Same 16 bits written. */
+        bs.Method0044DF40(playerid);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],

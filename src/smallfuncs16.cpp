@@ -1440,7 +1440,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        (R35/R36); dropping the hint should home
        remaining in [esp+0x10] with edi reloads as
        orig and free ebp for offset-lo/cmp order. */
-    int remaining; /* B20R36: assigned after dest2 below */
+    /* B20R38: remaining declaration moved below node (see there) */
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov
@@ -1459,6 +1459,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // volatile remaining homing in its slot,
     // node may claim ebx as orig.
     register CNode0040E190 *node;
+    int remaining; /* B20R38: declared after node, mirroring orig push ebx(node) first / push edi(remaining) last; assignment order dest2 then remaining=len unchanged */
     // B19R1: remaining plain, register hint dropped
     // (orig edi=remaining homed in the push-ecx slot
     // [esp+0x10], reloaded at the loop bottom around

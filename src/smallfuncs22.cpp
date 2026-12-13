@@ -1382,9 +1382,32 @@ struct CUnk00487730 {
 // Same-TU body (noinline): orig has no mov ecx,this before the
 // Method00483630 call, so the original TU defined 0x00484290
 // alongside and VC7.1 knew it preserves ECX (stores via ECX only).
+/* B20R38: faithful 0x00484290 body instead of the fake
+   m_2cf9=a store (orig 484290: push arg, call 4841a0
+   with ecx=this, cmp eax,-1; -1: and byte [ecx+0xa2],
+   0xc0; else mov [eax+ecx+0x3068],dl / mov [ecx+0x3075],
+   dl -- it never touches m_2cf9, yet orig Wrap stores
+   m_2cf9=1 right before call(0) and loads z/x/y into
+   ECX/EDX/EAX with push 0/mov ecx,esi between the z
+   pair and x/y pairs; obj fake body colors z=EAX/y=EDI
+   and hoists push 0 ahead of the z pair at +0x4a/+0x56/
+   +0x5b, exact size, as did every local/param shape.
+   The real body's byte stores through this and ECX
+   preservation are the alias/scheduling facts the
+   orig compiler had; restoring them should reseat
+   z=ecx/x=edx/y=eax and the arg setup). */
+struct CFind00487730 {
+    int Method004841A0(int a);
+};
 __declspec(noinline) void CUnk00487730::Method00484290(int a)
 {
-    m_2cf9 = a;
+    int r = ((CFind00487730 *)this)->Method004841A0(a);
+    if (r == -1) {
+        ((unsigned char *)this)[0xa2] &= 0xc0;
+    } else {
+        ((unsigned char *)this)[r + 0x3068] = (unsigned char)a;
+        ((unsigned char *)this)[0x3075] = (unsigned char)a;
+    }
 }
 
 void CUnk00487730::Wrap()
@@ -2132,7 +2155,16 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         IdWrap00483AA0(int x) : v(x) {}
         operator int() const { return v; }
     };
-    Notify1_00483AA0::Call(&pool, pid = m_2d53, IdWrap00483AA0(id));
+    /* B20R38: direct member call, fastcall helper and
+       IdWrap dropped at site 1 (orig xor ecx/mov cx,pid/
+       push ecx/mov ecx,ebp/push ebx; fastcall+IdWrap+
+       register-pid-assignment base still pushes ebx
+       ahead of mov ecx at +0x94, exact size. Direct
+       calls B20R12 predated register pid assignment
+       R33/B20R37; plain member call with assignment
+       pid arg is the untried combo and matches orig
+       call shape). */
+    pool.Method00467860U(id, pid = m_2d53);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2201,8 +2233,11 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // -- reference-form this was only tried with
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
-        Notify2_00483AA0::Call(subA, pid = m_2d53,
-                               (unsigned short)IdWrap00483AA0(uid)); // B20R35
+        /* B20R38: direct member call at site 2, as
+           site 1 (orig movzx eax,pid/push eax/mov
+           ecx,ebx/push edi; obj pushes edi ahead of
+           mov ecx at +0xd1, exact size). */
+        subA->Method0046ECA0U((unsigned short)uid, pid = m_2d53);
     }
 }
 
@@ -3356,8 +3391,15 @@ struct CMap00483490 {
            scheduler split the pair around the pop; one
            sequenced expression should keep both stores
            together after pop edi.  Same stores/order. */
-        (*(CNode00482A60 *volatile *)&m_head = 0,
-         *(volatile int *)&m_size = 0);
+        /* B20R38: plain zero stores, volatile dropped
+           (orig pop edi, then mov [esi+4],ebx /
+           mov [esi+8],ebx, then pop esi; volatile comma
+           stores B20R37 still split around pop edi at
+           +0xd2..+0xd5, exact size. Volatile was added
+           B19R5 at 229 vs 231 for size, not scheduling;
+           plain stores on the exact-size base should
+           group after the pop as orig). */
+        (m_head = 0, m_size = 0);
     }
 };
 
@@ -4060,7 +4102,16 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        the register claimant should seat id=esi and
        shrink-wrap ebp/edi past the scan (-1). */
     /* B20R30: register id on the current plain-s/split-buf/signed-idx base (obj 209 vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi with ebp/edi shrink-wrapped past scan). Register id was only tried on older claimant bases (volatile s, str/self/idx claimants, nested body); plain id B20R20 plus split buf B20R27 and signed idx B20R28 changed the claimant set since, so a lone register id now should seat id=esi in the prologue and sink ebp past the early return (-1). */
-    unsigned short id; /* B20R31: plain id, for-scan below */
+    /* B20R38: register id on the fastcall-helper base
+       (orig push ebx/esi only, id=ESI, ebp/edi pushed
+       after scan; obj 211 vs 208 pushes ebp at +0x1.
+       Register id was tried on single-body bases
+       B20R30 and older, never with the B20R35/R37
+       void fastcall tail helper; a register claimant
+       for id in the caller should seat id=esi in the
+       prologue and shrink-wrap ebp/edi past the
+       early return). */
+    register unsigned short id;
     // B20R14: flat && scan condition (orig push
     // ebx/esi only, id=ESI, ebp/edi pushed after
     // the scan; while+break scan on register s/id/

@@ -101,9 +101,17 @@ struct CQueue45 {
            tested m_8<m_4 (cmp tail,head/jb) and computed
            m_c-(m_4-m_8); mirror head>tail test and
            cap-head+tail evaluation order. */
-        if (m_4 > m_8)
-            return m_c - m_4 + m_8;
-        return m_8 - m_4;
+        /* B20R38: upstream plain-first Size (obj 1627
+           vs orig 1595 after R37 wrapped-first m_4>m_8;
+           B20R16 was wrapped-first m_8<m_4). Orig both
+           sites: edx=head/ecx=tail/cmp edx,ecx/ja wrapped,
+           plain sub ecx,edx/mov eax,ecx fallthrough, jmp
+           merge; wrapped eax=cap/sub eax,edx/add eax,ecx.
+           head<=tail plain-first is that exact layout;
+           wrapped-first forces inverted layout/jmps. */
+        if (m_4 <= m_8)
+            return m_8 - m_4;
+        return m_c - m_4 + m_8;
     }
     CPacket45 *Pop()
     {

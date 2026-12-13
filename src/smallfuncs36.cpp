@@ -1651,7 +1651,12 @@ __declspec(noinline) static void *Func004A974D(
                +3 = one slot reload mov eax,[ebp-0x28] at
                the loop-exit merge). Register hint keeps
                the EH slot stores but pushes eax direct. */
-            register int state;
+            /* B20R38: plain state/idx, register hints dropped
+               (R32/R35 hints inert singly; orig eax/edx caching
+               with EH homing stores [ebp-0x28]/[ebp-0x34] is
+               natural allocation, and the merge reload
+               mov eax,[ebp-0x28] +3 persisted under the hints). */
+            int state;
             CTryEntry974D *tryMap;
             CUnwindEntry36 *unwind;
             /* B20R35: register idx + fi local dropped
@@ -1680,7 +1685,7 @@ __declspec(noinline) static void *Func004A974D(
                duplicate idx store/reload at the
                increment merge (-3, the R33 excess)
                dies.  Same values/EH shape/mangling. */
-            register unsigned int idx;
+            unsigned int idx; /* B20R38: plain, see state note */
             unwind =
                 (CUnwindEntry36 *)((CFuncInfo974D *)b)->m_8;
             state = ((CReg36 *)pCatch)->m_8;
@@ -1716,13 +1721,17 @@ __declspec(noinline) static void *Func004A974D(
                it in ebx across the m_8 check. Block-scoped
                entry/tryLow temps mirror esi/ebx exactly
                with no frame slot. Same values/EH shape. */
+            /* B20R38: direct tryMap[idx] indexing restored;
+               R37 entry/tryLow block temps regressed obj
+               455 -> 461 (+6: EH-homed temp slot traffic).
+               Orig esi=entry / ebx=[esi+4] is what direct
+               indexing already generated in the 455 form. */
             for (idx = 0;
                  idx < (unsigned int)((CFuncInfo974D *)b)->m_c;
                  idx++) {
-                CTryEntry974D *entry = &tryMap[idx];
-                int tryLow = entry->m_4;
-                if (state > tryLow && state <= entry->m_8) {
-                    state = tryLow + 1;
+                if (state > tryMap[idx].m_4 &&
+                    state <= tryMap[idx].m_8) {
+                    state = tryMap[idx].m_4 + 1;
                     state = unwind[state].m_0;
                     break;
                 }

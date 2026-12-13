@@ -1633,7 +1633,16 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        zeroed inside the out branch as orig), and the
        else entry=list below drops its reload.  Helper
        struct left unused; body/seating untouched. */
-    CEntry0044FF40 *list = m_33c;
+    /* B20R38: register hint on the list copy (switch
+       guard R36 regressed obj 213 -> 226, prefix still
+       xor edx at +0x6 vs orig 85 test eax,eax; named
+       copy R32 was plain).  Orig seats eax=[ecx+0x33c],
+       tests eax in place and carries it into the
+       out==0 walk as entry base; a register list
+       claims that eax seat at declaration so the test
+       is on the seated register with no shared zero
+       live across it, edx zeroed inside out branch. */
+    register CEntry0044FF40 *list = m_33c;
     /* B33W28: goto shared tail (every guard spelling
        R18-R32 -- split early-return, positive combined,
        nested positive, bool-cast, forceinline helper,
@@ -1673,10 +1682,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        zero register live across it, so edx is zeroed
        inside the out branch as orig.  m_4 guard,
        body and tail untouched, size kept. */
-    switch ((int)list) {
-    case 0:
-        goto tail0044FF40;
-    }
+    if (!list) goto tail0044FF40;
     if (m_4 == true) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -3100,13 +3106,25 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            directly (as the else branch already does)
            drops push/pop ebp (-2 -> 174) restoring
            push esi, vtable still loaded for the call. */
+        /* B20R38: a6 id dword via explicit volatile cast
+           at the ctor slot in both branches (obj 172 vs
+           orig 174, one callee-saved seat short; every
+           other stack arg already reads volatile, a6
+           alone plain since R20).  Orig loads ebx=a6
+           (if) / esi=a6 (else) early, right after the
+           a12/a11 shuttle pushes, and holds it across
+           the remaining pushes to the in-place id store;
+           a volatile home-slot read at exactly the ctor
+           argument position should claim that ebx/esi
+           seat (+2 push/pop -> 174) like the other
+           volatile reads claim the shuttle. */
         return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(a6,
+                   CId30(*(volatile unsigned int *)&a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
@@ -3208,7 +3226,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         return self->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(a6,
+                   CId30(*(volatile unsigned int *)&a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,

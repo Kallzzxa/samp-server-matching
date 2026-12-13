@@ -2127,7 +2127,11 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     unsigned int nc;
     register unsigned int ia;
     unsigned int ic;
-    register unsigned int *o;
+    /* B20R38: no o local; volatile out passed directly (orig: out
+       reloaded mov eax,[esp+0x24] mid-push, no callee home for it;
+       obj register o claimed esi, displacing ia to edx and nc to
+       ecx vs orig ia=esi/nc=edx/ecx untouched). Dropping o frees
+       esi for ia (live across ic scan to call) and edx for nc. */
     for (na = 4; na > 0 && aa[na - 1] == 0; na--)
         ;
     bb = b;
@@ -2136,8 +2140,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    o = out;
-    Helper0049B720(aa, bb, o, ia, na, ic, nc);
+    Helper0049B720(aa, bb, out, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
@@ -2228,7 +2231,11 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     unsigned int ia;
     register unsigned int nc;
     unsigned int ic;
-    register unsigned int *o;
+    /* B20R38: no o local; volatile out passed directly (orig: out
+       reloaded mov eax,[esp+0x24] mid-push, no callee home for it;
+       obj register o claimed esi, displacing ia to edx and nc to
+       ecx vs orig ia=esi/nc=edx/ecx untouched). Dropping o frees
+       esi for ia (live across ic scan to call) and edx for nc. */
     for (na = 3; na > 0 && aa[na - 1] == 0; na--)
         ;
     bb = b;
@@ -2245,8 +2252,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    o = out;
-    return Helper0049B7C0(aa, bb, o, ia, na, ic, nc);
+    return Helper0049B7C0(aa, bb, out, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)

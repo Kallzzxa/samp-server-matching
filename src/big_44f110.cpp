@@ -122,7 +122,23 @@ struct RakNetStatistics {
     unsigned int packetsReceivedGood;               // 0xd8
     unsigned int packetsReceivedBad;                // 0xdc
     unsigned __int64 actualBitsReceived;            // 0xe0 (good)
-    unsigned __int64 badBitsReceived;               // 0xe8
+    /* B20R38: const on badBitsReceived. Asm evidence:
+       sole cluster +0x380 is bracketed by this
+       field's loads -- orig mov eax,[esi+0xe8] at
+       +0x37a, then mov edi,[esi+0x108] (queue),
+       mov [esp+0x78],ecx (reliableData spill),
+       fmul 0.001, mov ecx,[esi+0xec] (badBits high);
+       obj emits the spill store before the queue
+       load. Const was dosed on the queue field
+       (R34), competitor reliableData field (B20R36)
+       and FP locals (B18R14, proven tie-break input
+       at this slot), never on the field whose two
+       loads bracket the swap. Read-only in TU;
+       loads/vararg slots bit-identical, size should
+       return to 2341 with the B20R38 revert above.
+       Risk: qualifier canonicalizes (cluster stays)
+       or medium/low reads reschedule. */
+    const unsigned __int64 badBitsReceived;         // 0xe8
     unsigned int acksReceivedGood;                  // 0xf0
     unsigned int duplicateAcksReceived;             // 0xf4
     unsigned int messagesReceivedValid;             // 0xf8
@@ -171,7 +187,15 @@ struct RakNetStatistics {
        one read in the TU; size should stay 2341.
        Risk: flag canonicalizes (cluster unchanged) or
        the sequenced load pins too late/early. */
-    const volatile int messagesInInternalOutputQueue; // 0x108
+    /* B20R38: revert B20R37 volatile (regressed:
+       obj 2349 vs orig 2341, prefix diff +0xe orig
+       test esi,esi / push edi vs obj push edi first
+       -- volatile member flipped prologue scheduling
+       and added 8 bytes, same home-slot cost as
+       every prior volatile form). Back to const int,
+       the exact-size 2341 form with sole cluster
+       +0x380. */
+    const int messagesInInternalOutputQueue;        // 0x108
     char _pad10c[4];                                // 0x10c
     double bitsPerSecondOverLastSecond;             // 0x110
     unsigned int connectionStartTime;               // 0x118

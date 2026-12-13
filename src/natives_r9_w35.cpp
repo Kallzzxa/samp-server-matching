@@ -600,7 +600,9 @@ int Func004764B0(void *amx, register int *params) /* B20R32: register param clai
            sink to their orig slots after the slot test.
            Params array always carries [2]/[3]; values,
            guard and stores unchanged. */
-        if (pool->GetSlotState((unsigned short)params[1])) {
+        /* B20R38: word-pointer alias for params (obj exact-size 77, params/index swapped edx/esi at +0xe/+0x13/+0x1d/+0x20 through R37 register param + register c1 declared-first; orig esi=params and EVERY params access is a word load: ax=word[esi+4] id, dx=word[esi+0xc] c2, si=word[esi+8] c1 -- params is never read as int[]). Viewing params through a register unsigned short* (sp[2]=id, sp[4]=c1, sp[6]=c2) is the faithful type shape and was never tried; every prior form cast int params[i] down per access. The alias claims esi for the word array, leaving scratch edx for movzx edx,ax slot index. */
+        register unsigned short *sp = (unsigned short *)params;
+        if (pool->GetSlotState(sp[2])) {
             /* B20R36: register c1 local inside the guard
                branch, c2 read first (R35 colours-before-
                guard obj 82 vs orig 77, je disp +0xc 0x41
@@ -632,10 +634,9 @@ int Func004764B0(void *amx, register int *params) /* B20R32: register param clai
                params into esi to share it and the guard
                index into scratch edx. */
             register unsigned short c1;
-            unsigned short c2 = (unsigned short)params[3];
-            c1 = (unsigned short)params[2];
-            pool->SetPreviewVehCol((unsigned short)params[1],
-                                   c1, c2);
+            unsigned short c2 = sp[6];
+            c1 = sp[4];
+            pool->SetPreviewVehCol(sp[2], c1, c2);
             return 1;
         }
     }

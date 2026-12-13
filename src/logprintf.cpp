@@ -659,8 +659,23 @@ double GetElapsedTime()
        result from cur_sec then -= prev_time keeps
        cur a distinct x87 value across the guard so
        both tails emit in full (+8). */
-    double result = cur_sec;
-    result -= prev_time;
+    /* B20R38: result born as the subtraction in the
+       split-raw form (R37 compound seed obj 270 vs
+       orig 272, -2 = one fxch; born-as-subtraction
+       R35 predates the cur_raw split and merged the
+       tails at 264). Orig steady tail fld prev_time /
+       fld st1 / fsubrp / fxch / fstp prev_time and
+       init tail fld st0 / fld st1 / fsubrp / fxch /
+       fstp prev_time: the subtraction is one cur-prev
+       expression with cur kept under the result for
+       the fxch store on BOTH tails. Compound seeding
+       result=cur_sec lets one tail coalesce result
+       with cur_sec and drop its fxch; born-as-
+       subtraction ties the prev load to the cur value
+       on the x87 stack, restoring fxch on both tails
+       (+2) while the split raw keeps the duplicated
+       init/steady tails and guard/fmul order. */
+    double result = cur_sec - prev_time;
     prev_time = cur_sec;
     return result;
     }

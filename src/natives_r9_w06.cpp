@@ -260,31 +260,29 @@ int Func00471330(void *amx, int *params)
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    CShotPoolW6 *pool;
-    int e;
-    /* B20R37: asm cmp ax,1000 / jae +0x3a to the shared
-       xor eax,ret tail at end, pool load after, push
-       esi / esi=used[id] / test esi / pop esi / je to
-       same tail, then imul 25 / lea names[id], load
-       params[3] then params[2], push size/name/amx
-       reload/addr/amx.  R36 early returns inverted
-       bound check to jb success with inline fail
-       (obj 79 vs 75, +0xc 72 vs orig 73).  Goto to a
-       single forward fail label preserves jae/je
-       polarity and shared tail; pool/e declared
-       uninitialised so goto crosses no init and esi
-       save shrink-wraps around the volatile used
-       load only. */
-    if (id >= 1000) {
-        goto fail;
+    /* B20R38: asm mov edx,params / mov ax,[edx+4] /
+       cmp ax,1000 / jae shared xor-eax tail, only then
+       pool load, movzx eax,ax, push esi / esi=used[id]
+       / test esi / pop esi / je tail, imul eax,25 /
+       lea names[id], ecx=params[3], edx=params[2].
+       R37 goto form kept jae but VC hoisted push esi
+       above it (+0xc 56 vs orig 73, obj 76 vs 75):
+       pool/e declared at function top made esi's save
+       function-scoped.  Scoping pool/e inside the
+       positive bound block (GetPlayerHealth shape in
+       this file, which flips to jae-to-tail) confines
+       esi's live range to that block so its push/pop
+       shrink-wraps around the used load after jae.
+       e stays a named int: eax=id, ecx=pool, edx=params
+       all live across the test, forcing e into esi. */
+    if (id < 1000) {
+        CShotPoolW6 *pool =
+            (CShotPoolW6 *)g_004FC438->m_8;
+        int e = pool->m_used[id];
+        if (e) {
+            return Helper0046FCB0(amx, params[2],
+                pool->m_names[id], params[3]);
+        }
     }
-    pool = (CShotPoolW6 *)g_004FC438->m_8;
-    e = pool->m_used[id];
-    if (!e) {
-        goto fail;
-    }
-    return Helper0046FCB0(amx, params[2],
-        pool->m_names[id], params[3]);
-fail:
     return 0;
 }

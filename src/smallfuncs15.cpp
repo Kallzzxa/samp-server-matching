@@ -635,7 +635,25 @@ void Func0046D2A0(register char **out, int *rem,
        register hints on width/prec removes the
        competing param claimants that kept p in
        edx.  Same values/tests. */
-    register int pr = prec;
+    /* B20R38: register pad declared BEFORE p, pr
+       copy dropped (exact 126, only p=edx/prec=ecx
+       swapped vs orig p=ecx/prec=edx at +0x6/+0x13/
+       +0x17/+0x1c; register width B20R32, register
+       prec B33, plain p B20R35, pr-before-p B20R37
+       all inert).  Orig prec seats edx (mov edx,
+       [esp+0x1c] direct param load, test/jl, scan
+       cmp eax,edx) and pad coalesces into the same
+       edx once prec dies (mov edx,width / sub edx,
+       eax), while p holds ecx from mov ecx,[ebx]
+       through both loops.  Pad is the long-lived
+       edx-chain value (live across copy+pad loops)
+       but was born after the scan as a late claimant;
+       declaring it register before p makes it the
+       first caller-saved claimant for edx, prec
+       (non-overlapping) coalesces there, p falls to
+       ecx.  Prec read directly as orig param load.
+       Same values/tests. */
+    register int pad;
     /* B20R35: p plain, register hint dropped (exact
        size 126, only p=edx/prec=ecx swapped vs orig
        p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
@@ -653,8 +671,8 @@ void Func0046D2A0(register char **out, int *rem,
     register int n = 0;
     if (!s)
         return;
-    if (pr >= 0) {
-        n = Scan0046D2A0(s, pr);
+    if (prec >= 0) {
+        n = Scan0046D2A0(s, prec);
     } else {
         while (s[n++]) {
         }
@@ -664,7 +682,7 @@ void Func0046D2A0(register char **out, int *rem,
         n = *r;
     }
     *r -= n;
-    register int pad = width - n;
+    pad = width - n;
     if (n != 0) {
         register int i = n;
         do
@@ -1009,9 +1027,26 @@ int Func004715D0(void *amx, int *volatile params)
        dying slot temp into esi as orig.  B20R27 int
        x/y was a different shape (born before the
        test, no z, no cast call).  Same bit values. */
-    int x;
-    int y;
-    int z;
+    /* B20R38: float x/y homes + volatile int z home
+       (obj 93 vs orig 121 after int homes B20R37;
+       float homes at top B20R35 reached 115).  Orig
+       coord traffic is dword bit-copy into named
+       homes: x->[esp+4], y->[esp] over the fDistance
+       zero, z in edx pushed AND spilled mov
+       [esp+0x14],edx to the dead params slot, then
+       y/x dword reload pushes, fstp result to the
+       params slot; slot temp dying in esi push/pop
+       (pool eax + id ecx + params edx live).  Int
+       homes with *(float*)& casts folded into direct
+       pushes from the params cells (93).  Float x/y
+       restore the store/reload-push homes; z alone
+       as a volatile int must materialise its home
+       store (the orig dead spill) and reload for the
+       call, without the fld/fstp pair a volatile
+       float would add.  Same bit values/order. */
+    float x;
+    float y;
+    volatile int z;
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /
@@ -1042,12 +1077,11 @@ int Func004715D0(void *amx, int *volatile params)
                locals should restore the missing
                ~16 bytes of stores/reload pushes and
                the fstp/reload tail.  Same values. */
-            x = p[2];
-            y = p[3];
+            x = *(float *)&p[2];
+            y = *(float *)&p[3];
             z = p[4];
-            fDistance = obj->Wrap(*(float *)&x,
-                                  *(float *)&y,
-                                  *(float *)&z);
+            fDistance = obj->Wrap(x, y,
+                                  *(float *)(int *)&z);
         }
     }
     return *(int *)&fDistance;

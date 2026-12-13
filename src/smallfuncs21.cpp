@@ -1078,7 +1078,7 @@ struct CUnk00465320 {
        Call sites unchanged (static members remain
        callable via self-> and unqualified), same
        stores/counts. */
-    static int Clear00465320(int zero, int i, int *b,
+    static void Clear00465320(int zero, int i, int *b, /* B20R38: void, no dead i-1 return (see definition) */
                              int j, CUnk00465320 *self); /* B20R36: self for i-indexed p */
     static void Inner00465320(int zero, int zero2, int *p,
                               int *q, int j); /* B20R33: zero2 (see body) */
@@ -1396,7 +1396,7 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
     } while (--j);
 }
 
-__forceinline int CUnk00465320::Clear00465320(register int zero,
+__forceinline void CUnk00465320::Clear00465320(register int zero, /* B20R38: void Clear, i is only ClearAll's dec/jnz counter as in orig */
                                               register int i,
                                               register int *b,
                                               register int j,
@@ -1494,8 +1494,7 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
        seat zero/i/b/j on ebx/ebp/esi/edi with p on
        edx and the aligned pads, netting the last
        byte to 92.  Same address stored. */
-    Inner00465320(zero, zero2, p, p + 2002000, j); /* B20R33 */
-    return i - 1;
+    Inner00465320(zero, zero2, p, p + 2002000, j); /* B20R33 */ /* B20R38: dead return i-1 dropped */
 }
 
 /* B20R34: outer loop in its own forceinline member

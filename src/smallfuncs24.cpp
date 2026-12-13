@@ -1836,7 +1836,20 @@ int Func004708E0(void *amx, int *params)
        edx as in orig and push the element test into
        ecx, leaving name the sole edi user born at its
        lea and dropping the fail-tail pop. -1. */
-    CPool004708E0 *pool;
+    /* B20R38: pool/pid named locals removed, direct
+       orig form under the R37 nested-positive guard
+       (obj 167 vs orig 166, push edi at +0x10 + pop
+       edi fail tail). Orig has no pool/pid locals:
+       edx=[eax+8] pool and edx=[esi+4] pid are
+       transient arg/index loads, index is movzx
+       ecx,ax reusing the bound ax, element tested
+       in ecx, edi first pushed at the virtual call.
+       Pool local (R34), word-load index (R35) and
+       pid local (R36) were each inert alone on the
+       early-return base; removing all three extra
+       claimants together under nested-positive is
+       untried and should seat element in ecx with
+       name sole edi user born at its lea. */
     /* B20R35: index via word-pointer load (obj 167
        vs orig 166, push edi at entry +0x10 + pop edi
        fail tail: the (unsigned short)params[1] value
@@ -1864,7 +1877,7 @@ int Func004708E0(void *amx, int *params)
        mirrors orig jump-to-tail layout and should sink
        push edi past both checks, dropping fail pop. */
     if ((unsigned short)params[1] < 1000 &&
-        (pool = g_004FC438->m_8)->m_24de4[*(unsigned short *)&params[1]]) {
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
     // R5: name declared before id, assigned after the
     // virtual call (orig push edi at the call, name in
     // EDI; name declared at assignment obj 163/166).
@@ -1904,8 +1917,7 @@ int Func004708E0(void *amx, int *params)
        ecx=[edx+ecx*4+0x24de4] / test ecx) and leave
        name sole edi user born at its lea, dropping
        the entry push + fail-tail pop. -1. */
-    int pid = params[1];
-    g_004FC438->m_40->Method004708E0(&id, pid);
+    g_004FC438->m_40->Method004708E0(&id, params[1]);
     // B20R4: name declared after the virtual
     // call (pid named B20R3 inert, obj 167 vs
     // orig 166, push edi at entry + pop edi on

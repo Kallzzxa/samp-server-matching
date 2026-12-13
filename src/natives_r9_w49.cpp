@@ -140,6 +140,14 @@ int Func00479F10(void *amx, int *params)
        preload to direct amx/params/elem derefs with a
        plain cell, so no second preload can absorb the
        seat.  Semantics identical. */
+    /* B20R38: asm evidence: orig push ecx (cell slot)
+       is the very first instruction, before the
+       g-null check; GetAddr loads ecx=params[2],
+       edx=amx, eax=&dest (obj rotated edx/eax/ecx
+       with dest declared after the guard R37).
+       Dest is the first local of the function,
+       declared before the guard as in orig. */
+    int *destTop;
     if (!g_004FC444) {
         return 0;
     }
@@ -168,7 +176,6 @@ int Func00479F10(void *amx, int *params)
        and passed directly to SetString with no cast
        reload claimant: &dest is the eax lea orig
        carries and dest reload seats ecx. */
-    int *destTop;
     register CElemW49 *elem =
         g_004FC444->Method00496EE0(params[1]);
     if (elem) {
@@ -396,29 +403,22 @@ int Func00479F70(void *amx, int *params)
        addr/a locals add 8 bytes.  Inline the body
        directly mirroring the twin: register elem,
        plain cell, direct amx/params args. */
+    /* B20R38: asm evidence: exact twin of
+       Func00479F10 -- push ecx cell slot first,
+       before g check; GetAddr loads ecx=params[2],
+       edx=amx, eax=&dest (obj rotated edx/eax/ecx
+       with addr/a locals R37). Dest declared
+       first, before guard; direct amx/params[2]
+       args, dest reload inline for SetString. */
+    int *destTop;
     if (!g_004FC444) {
         return 0;
     }
     register CElemW49 *elem =
         g_004FC444->Method00496F20(params[1]);
     if (elem) {
-        /* B20R36: asm evidence: orig loads ecx=params[2]
-           first, then edx=amx, eax=&cell; obj rotated
-           edx/eax/ecx.  Register addr claimant alone
-           (plain cell/elem shape otherwise) seats the
-           first-loaded arg in ecx. */
-        /* B20R37: asm evidence: orig loads
-           ecx=params[2] first, edx=amx second,
-           eax=&cell last; obj rotated edx/eax/ecx
-           with register addr alone (R36). Plain
-           addr then amx locals materialised in orig
-           load order (no &cell claimant, R32 had
-           pc too) seat ecx/edx, leaving eax for lea. */
-        int cell;
-        int addr = params[2];
-        void *a = amx;
-        Helper00403100(a, addr, &cell);
-        Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
+        Helper00403100(amx, params[2], (int *)&destTop);
+        Helper00403250(destTop, elem->m_112, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -501,15 +501,15 @@ int Func0047A120(void *amx, int *params)
            int vid zero-extends via movzx eax,word
            (4 bytes) = obj 261 vs orig 263.  Unsigned
            short vid forces xor+mov ax load. */
-        unsigned short vid = (unsigned short)params[1];
-        /* B20R37: asm evidence: orig xor eax/mov ax,
+        /* B20R38: asm evidence: orig xor eax/mov ax,
            [esi+4] value in eax, lea ecx temp, dword
-           store mov [temp],eax -- a by-value template
-           var slot, not &vid direct (obj value edx,
-           lea eax temp with direct (char*)&vid R36).
-           Template instantiation copies vid into its
-           own var slot, seating value eax/lea ecx. */
-        bs.Method0044DF40(vid);
+           store mov [temp],eax; obj value edx/lea
+           eax with named vid local copied into the
+           template var slot (R37). Direct cast
+           expression as template argument (as the
+           matching uchar Write below) materialises
+           the cast in eax, temp lea in ecx. */
+        bs.Method0044DF40((unsigned short)params[1]);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1],
@@ -592,8 +592,17 @@ int Func0047A380(void *amx, int *params)
            shape) breaks bound propagation while VC CSEs
            the cast onto ax, restoring re-cmp + edi
            index + pool reload. */
+        /* B20R38: asm evidence: orig pool reload
+           mov ecx,[edx+8] (3 bytes) before the
+           m_25d84 load, edx=net kept live, ecx
+           clobbered by slot load; obj 255 vs orig
+           258 = exactly that reload CSEd away.
+           Volatile pool reload from net forces
+           mov ecx,[edx+8] for GetPlayer. */
+        CPlayerPoolW49 *pool =
+            *(CPlayerPoolW49 * volatile *)&net->m_8;
         CPlayerW49 *player =
-            net->m_8->GetPlayer((unsigned short)params[1]);
+            pool->GetPlayer((unsigned short)params[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

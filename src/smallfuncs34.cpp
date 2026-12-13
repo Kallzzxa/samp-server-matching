@@ -543,10 +543,11 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            ebx=term held while edi=prob/idx, expected
            to free edi (+1 push edi to 64), prices
            unsaved edx, symbol ecx. Same index math. */
+        /* B20R38: term reused for the price addend, add local dropped from the loop (orig ebx=bit, neg/sar/and ebx=term, shr edi,4, xor edi,ebx, mov ebx,[edx+edi*4] reusing ebx, shl ecx,1, add eax,ebx; obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx). Separate term+add locals give two claimants; reusing term mirrors orig single ebx live range bit->term->addend, expected to free edi for prob/idx (+1 push edi to 64), prices unsaved edx, symbol ecx. Same index math/order. */
         term = (unsigned int)((-(int)bit >> 4) & 0x7f);
-        add = prices[(prob >> 4) ^ term];
+        term = prices[(prob >> 4) ^ term];
         symbol <<= 1;
-        price += add;
+        price += term;
     } while (symbol < 0x10000);
     return price;
 }
@@ -1110,7 +1111,8 @@ static void Func0048C6A0(unsigned int index,
        base materialisation orig keeps after the two
        indexed loads (+2, nop align may drop -1, net
        +1 to 209). Loop body unchanged. */
-    COpt34 *opt = (COpt34 *)EP(e, index * 0x30 + 0x53c);
+    /* B20R38: register opt element pointer (orig lea eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx materialising the element base in eax even though the loop recomputes edi, push edi, mov [ecx+0x18],esi, nop align; obj 208 vs orig 209). Plain opt B20R37 lets VC7.1 drop/merge the dead add eax,ecx base materialisation; a register claim on opt forces the base into a register as orig, expected +1 to 209. Same loads/order. */
+    register COpt34 *opt = (COpt34 *)EP(e, index * 0x30 + 0x53c);
     unsigned int next = opt->m_10;
     register unsigned int nextBack = opt->m_14;
     EI(e, 0x18) = (int)index;
@@ -1999,7 +2001,8 @@ void Func0048F000(float w, float x, float y, float z,
     float *tail[2];
     tail[0] = m21;
     tail[1] = m12;
-    *tail[0] = s21;
+    /* B20R38: s21 store through a volatile float lvalue (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,m21/mov edx,m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[m21] into the +0xa0 fstp slot). Volatile was tried on the m21/m12 parameters and tail locals, never on the store lvalue itself; a volatile store pins its address load to the store point after the doubling, while plain m12 load can still pair before it as orig. Same value/store. */
+    *(volatile float *)tail[0] = s21;
     /* B20R35: s12 as (yz-wx)*2.0f, a different form
        from s21's (yz-wx)+(yz-wx) (obj 199 vs orig
        205: CSE merged s21/s12 into one computation
@@ -2479,7 +2482,8 @@ void CUnk0048F600::Method()
                 if (id >= 1000) {
                     continue;
                 }
-                register unsigned char flag =
+                /* B20R38: plain flag, register hint dropped in the struct-view form (orig mov dl,byte [ecx+eax+0x28dd]/test dl,dl, flag in caller-saved dl only, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118; obj 273 vs orig 268, dtor reloc late). Register flag arrived with the separate-guard form B20R31 and was never dropped with the CPlayer34 m_flag[id] access; the claim competes with count=ebx/id claimants behind the +5, dl needs no claim. EH scope unchanged. */
+                unsigned char flag =
                     ((CPlayer34 *)player)->m_flag[id];
                 if (!flag) {
                     continue;

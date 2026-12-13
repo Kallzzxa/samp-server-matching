@@ -612,7 +612,21 @@ bool CRakPeer::RunUpdateCycle()
        any declaration seat or EH scope. Semantics
        identical; address never taken. */
     volatile unsigned int numberOfBitsUsed;
-    int bits, bytes;
+    /* B20R38: volatile bits (obj 4743 vs orig 4780,
+       -37). Volatile was tried on ping/lastPing/i/
+       socket/numberOfBitsUsed, never on bits. Orig
+       keeps bits slot-resident: mov [esp+0x4c],esi
+       after both Receive sites (0x458e88/0x4590d0)
+       and reload mov esi,[esp+0x4c] at Huffman exit
+       0x458fd5 before the dispatch fills. A volatile
+       bits must store to and reload from its frame
+       slot at the while test, origBytes, bytes calc
+       and three packet->m_c fills instead of riding
+       esi/CSE, targeting the missing +37 without
+       moving any declaration seat or EH scope.
+       Semantics identical; address never taken. */
+    volatile int bits;
+    int bytes;
     char *data;
     int error;
     int result;

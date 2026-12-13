@@ -1507,19 +1507,20 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        m_e and id word stores after the bs lea). */
     register unsigned char idx;
     struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
-    register CRpcFn38 *fn;
-    /* B20R37: explicit register p declared after idx/fn
-       (orig push ebx/esi/edi, mov edi,[data], push edi
-       to bs ctor, cmp byte [edi],0x28, fn later mov
-       edi,eax; param data direct seated ebx ahead of
-       idx -- a declared register local after idx should
-       claim edi while idx keeps bl). */
-    register char *p = data;
-    CBit38 bs(p, len, 0);
+    /* B20R38: fn is char* and data used directly, no p
+       (orig push ebx/esi/edi, mov edi,[data] for the bs
+       ctor and cmp byte [edi],0x28, fn later mov
+       edi,eax reusing data's edi, idx/onStack in bl;
+       a char* fn coalesces with the char* data range
+       into edi, leaving ebx/bl for the byte idx -- the
+       CRpcFn38* fn plus separate register p seated
+       p in ebx ahead of idx). */
+    register char *fn;
+    CBit38 bs(data, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (p[0] == '(') /* B20R37: cmp byte [edi],0x28 via p */
+    if (data[0] == '(') /* B20R38: cmp byte [edi],0x28 via data */
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1528,12 +1529,12 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
         return 0;
     if (idx == 0xff)
         return 0;
-    fn = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data); /* B20R36: fn declared at top */
+    fn = (char *)m_80c.Method00460AB0(*(int *)&data); /* B20R38: fn char* in edi */
     if (!fn)
         return 0;
     if (!rpc.m_4) {
         rpc.m_0 = 0;
-        fn->m_4(&rpc);
+        ((CRpcFn38 *)fn)->m_4(&rpc); /* B20R38: call [edi+4] */
         return 1;
     }
     int diff = bs.m_0 - bs.m_8;
@@ -1699,14 +1700,16 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         if (m_3c4.m_41c) {
             CBit38 bs(bytes);
             ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
-            /* B20R36: bsbits named local (orig mov
-               eax,[bs.m_0] held across m_428 update
-               and pushed as Send bits, bs.m_c loaded
-               late between pushes). */
-            int bsbits = bs.m_0;
-            m_3c4.m_428 += (bsbits + 7) >> 3;
+            /* B20R38: no bsbits local, bs.m_0 inline in
+               both uses (orig mov eax,[bs.m_0] held in
+               eax across the m_428 update -- lea
+               ecx,[eax+7]/sar/add -- and push eax as
+               Send bits, bs.m_c loaded late into edx
+               between pushes; the named bsbits local
+               spills to a slot store+push, obj +5). */
+            m_3c4.m_428 += (bs.m_0 + 7) >> 3;
             m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(
-                bs.m_c, bsbits, prio, rel, *(int *)&channel, 1,
+                bs.m_c, bs.m_0, prio, rel, *(int *)&channel, 1,
                 m_c0c, time);
         } else {
             /* B20R36: explicit if/else useData (orig
@@ -1944,22 +1947,24 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        byte writes keep the union scratch slot). */
     bs.Write((char *)&u.c, 8, 1);
     CId38 *id = &remote->m_1;
-    /* B20R37: volatile int scratch locals (orig every
-       int Write goes through the one scratch slot:
-       mov ecx,[edi+1]/mov [scratch],ecx addr, xor eax/
-       mov ax,[edi+5]/mov [scratch],eax port, mov
+    /* B20R38: every int Write through the one union
+       scratch u.x (orig mov ecx,[edi+1]/mov
+       [scratch],ecx addr, xor eax/mov ax,[edi+5]/mov
+       [scratch],eax port -- zero store plus word
+       store merged in eax, not movzx -- mov
        [scratch],eax sysIdx, mov ecx,[g_004FC470]/mov
        [scratch],ecx global, lea scratch pushed each
-       time; plain named locals let VC substitute the
-       source address/value and skip slot stores, -10). */
-    volatile int addr = id->m_0;
-    bs.Write((char *)&addr, 32, 1);
-    volatile int port = id->m_4;
-    bs.Write((char *)&port, 16, 1);
-    volatile int sysIdx = Method004538A0(*id, 1);
-    bs.Write((char *)&sysIdx, 16, 1);
-    volatile int global = g_004FC470;
-    bs.Write((char *)&global, 32, 1);
+       time; volatile named locals each got their own
+       slot and port widened via movzx, obj -10). */
+    u.x = id->m_0;
+    bs.Write((char *)&u.x, 32, 1);
+    u.x = 0;
+    *(unsigned short *)&u.x = id->m_4;
+    bs.Write((char *)&u.x, 16, 1);
+    u.x = Method004538A0(*id, 1);
+    bs.Write((char *)&u.x, 16, 1);
+    u.x = g_004FC470;
+    bs.Write((char *)&u.x, 32, 1);
     /* B20R35: int idx (obj -10; orig full signed
        mod sequence and ebx,0x800000ff/jns/dec/or/
        inc, then mov [remote+0xcb4],bl and movzx
@@ -2576,15 +2581,17 @@ void *CRak38::Method00457CA0()
     void *packet;
     void *node;
     unsigned int i;
-    /* B20R37: explicit queue/list pointer locals
+    /* B20R38: register queue/list pointer locals
        (orig lea ebp,[esi+0xde8] once after first plugin
        loop, lea ebx,[esi+0xdd0] at drain head and on
        every goto-drain re-entry, mov ecx,ebx Head/Next,
-       mov ecx,ebp Push, all queue fields [ebp+N];
-       member addressing recomputes disp32 [esi+0xde8+N]
-       at every access, obj +30). */
-    CQueue38 *queue;
-    CList38 *list;
+       mov ecx,ebp Push, all queue fields [ebp+N],
+       packet/node in edi, i in edi then ebx, p the
+       only stack slot via push ecx; plain queue/list
+       locals were slot-homed/short-addressed, obj
+       -12 -- register homes seat ebp/ebx as orig). */
+    register CQueue38 *queue;
+    register CList38 *list;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
     queue = &m_de8;

@@ -225,6 +225,31 @@ char *Func00468C80(const char *s, register const char *sub)
        is DL, inner BL only because DL holds q[1]
        preload -- unnamed results reproduce that split.
        Semantics identical. */
+    /* B20R38: explicit peel + named inner ca (obj 156
+       vs orig 152, push esi first vs orig ebx). Orig
+       peel at 468cb7 is its own expression: *p reload
+       zero-extended (xor eax/mov al,[esi], not the cl
+       scan cache), push eax, ecx=q=sub set between
+       push and call, result in DL, helper(*sub)
+       re-called, single add esp,8, cmp dl,al/jnz
+       advance -- then edi=p-sub and the inner body
+       entered directly at the q[1] preload (468ce0:
+       dl=[ecx+1]/inc ecx/test dl/je found), inner LHS
+       result in BL (mov bl,al), push edx for *q,
+       single add esp,8, cmp bl,al/je body, fallthrough
+       advance. A rotated while(cond){q++;if(!*q)...}
+       (current) makes peel and inner the same unnamed
+       temporary; orig DL peel vs BL inner split plus
+       body-first entry is an explicit peel if followed
+       by for(;;){if(!*++q) return; if((ca=helper(
+       p[q-sub]))!=helper(*q)) break;} -- assignment in
+       the condition keeps both calls in one full
+       expression (deferred add esp,8, orig), and named
+       ca declared ahead of p is the first claimant for
+       ebx/bl exactly like ca in matched twin 468d50,
+       restoring push ebx first. Peel is redundant
+       after the scan match, semantics identical. */
+    char ca;
     register const char *p = s;
     if (!*p)
         return 0;
@@ -238,13 +263,17 @@ char *Func00468C80(const char *s, register const char *sub)
         }
         if (!*p)
             return 0;
-        const char *q = sub;
-        while ((char)Helper00468C60_19(
-                   (unsigned char)p[q - sub]) ==
-               (char)Helper00468C60_19(*q)) {
-            q++;
-            if (!*q)
-                return (char *)p;
+        if ((char)Helper00468C60_19((unsigned char)*p) ==
+            (char)Helper00468C60_19((unsigned char)*sub)) {
+            const char *q = sub;
+            for (;;) {
+                if (!*++q)
+                    return (char *)p;
+                if ((ca = (char)Helper00468C60_19(
+                         (unsigned char)p[q - sub])) !=
+                    (char)Helper00468C60_19(*q))
+                    break;
+            }
         }
         p++;
         if (!*p)

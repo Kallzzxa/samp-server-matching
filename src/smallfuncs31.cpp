@@ -1030,50 +1030,29 @@ void CUnk0045D840::Wrap()
        ebx succeeding into pp, plain tail should
        load as the ecx scratch, restoring the orig
        cmp/ja arm shape.  Semantics identical. */
-    register unsigned int head; // B20R30: see above; was plain B20R5: plain head (plain pp R4, base 249/251 no ebx; dropping head hint in plain-pp context may seat head/pp succession in ebx +2)
-    /* B20R20: register pp revived now that pp is
-       live again (obj 249 vs orig 251, need push/pop
-       ebx +2).  Register pp was only tried while pp
-       was dead/block-local pp2 replaced it (R16/R18);
-       since R18 pp is the entry-order claimant
-       assigned lea ebx,[esi+0xd0] on the entered path
-       succeeding head.  A register hint on this live
-       entry claimant should seat head/pp succession
-       in ebx.  Semantics unchanged. */
-    /* B20R35: dead pp claimant declaration removed
-       (obj 249 vs orig 251, need push/pop ebx +2).
-       R34 replaced the pp walk with children[i]
-       indexing but left register void **pp declared
-       and unused; orig has exactly four callee-saved
-       claimants (ebx=head then the strength-reduced
-       children address lea ebx,[esi+0xd0], ebp=cap,
-       esi=e, edi=i) plus self stack-homed.  A dead
-       register claimant still occupies a slot in
-       VC7.1's allocation order ahead of cap/e/i,
-       which can keep head/children-address merged
-       out of ebx; removing it leaves the orig four
-       claimants head/cap/e/i in push order.
-       Semantics identical: pp was never used. */
-    register unsigned int cap;
+    /* B20R38: dead head/cap/tail declarations removed
+       (obj 256 vs orig 251, reloc at +0xf8 crosses
+       parent/tail boundary; upstream while(q.Size())/
+       e=q.Pop() R37 overshot +7 from the fused 249).
+       Orig evidence: exactly four callee-saved
+       claimants push ebx/ebp/esi/edi -- ebx=head then
+       children walk lea ebx,[esi+0xd0], ebp=cap,
+       esi=this then e, edi=i -- plus self stack-homed
+       mov [esp+0x10],esi, frame sub esp,0x14 (q 16B +
+       self slot).  Head/cap/tail are compiler-generated
+       from inlined Size()/Pop() field reads (mov ebp,
+       [q.m_c] / mov ebx,[q.m_4] before the loop, mov
+       ecx,[q.m_8] at loop top, cap/head reloaded after
+       inner pushes), not source locals; since R37 the
+       register head/cap and plain tail declarations are
+       dead but still occupy claimant/slot order ahead
+       of e/i (cf. dead pp removal R35), distorting the
+       allocation and adding the +5.  Removing them
+       leaves register e/i as the only source claimants
+       in the upstream loop.  Semantics identical:
+       head/cap/tail were never used. */
     register CElem0045D840 *e;
     register int i;
-    // B20R10F: plain tail hoisted into the claimant
-    // block before q (B20R10 register self after q
-    // inert, obj 249 vs orig 251, no ebx; plain tail
-    // born inside the loop since B20R3, register tail
-    // inside the loop overshot 262 in B20R2 -- hoisted
-    // plain tail is untried).  Orig loop top loads
-    // tail into ecx (mov ecx,[esp+0x1c] / cmp ebx,ecx)
-    // with ebx=head then pp, ebp=cap, esi=e, edi=i.
-    // A loop-carried tail claimant known at entry in
-    // claimant order adds the fourth callee-saved
-    // pressure at the loop top without a register
-    // hint, seating head/pp succession in ebx
-    // (push/pop ebx +2 -> 251) while tail itself
-    // stays the ecx load.  Scope: tail assigned and
-    // read only inside the loop each iteration;
-    // EH scope unchanged (q only; tail is POD).
-    unsigned int tail; // B20R30: plain tail, ecx scratch
     // B19R12: explicit plain self alias, used for both
     // the root push and the Release call (R11 claimant
     // declaration order inert, obj 249 vs orig 251, no
@@ -2212,7 +2191,32 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        load past all four pushes (-1 hoist -> 254).
        Semantics identical. */
     register CUnk00463C60 *self = this;
-    if (!src || len < 8 || len % 8 != 0) {
+    /* B20R38: three separate goto guards in orig order,
+       now combined with the register self claimant
+       (obj 255 vs orig 254, prefix +0x5 orig push esi
+       obj mov -- src load hoists between entry pushes
+       under the combined || guard; split goto guards
+       alone R35 gave 250, i.e. -4 = push/pop ebx +
+       mov ebx,ecx missing, because self was implicit
+       then; register self R36 was only tried under the
+       combined guard, inert 255).  Orig evidence: push
+       ebx/ebp/esi/edi, mov edi,src, xor esi,esi, cmp
+       edi,esi, mov ebx,this, ctx stores, jz fail, len
+       loaded mov ebp,[esp+0x24] only after that branch,
+       cmp ebp,8 / jl fail, signed len%8 test / jnz fail,
+       all to the one shared fail tail.  Separate guards
+       mirror the branch structure so len is not loaded
+       for a combined condition and src need not hoist
+       between the pushes, while register self seats
+       ebx=this from entry (+4 over R35 -> 254).
+       Semantics identical. */
+    if (!src) {
+        goto fail;
+    }
+    if (len < 8) {
+        goto fail;
+    }
+    if (len % 8 != 0) {
         goto fail;
     }
     for (; i < len; i += 8) {
