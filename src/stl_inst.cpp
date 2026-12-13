@@ -190,20 +190,20 @@ void *StlAddrOfEarly(T p) // B20R10F
     return *reinterpret_cast<void **>(&p); // B20R10F
 }
 
-struct StlBuynodeExpose : CMapStrStl // B20R6
-{
-    void *CallBuynode(const value_type &v) // B20R6
-    {
-        return (void *)_Buynode(0, 0, 0, v, 0); // B20R6
-    }
-    void *BuynodeAddr() // B20R10F
-    {
-        return StlAddrOfEarly( // B20R10F
-            (_Nodeptr (StlBuynodeExpose::*)(_Nodeptr,
-                _Nodeptr, _Nodeptr, const value_type &,
-                char))&StlBuynodeExpose::_Buynode);
-    }
-};
+/* B20R18: exposer class definition removed entirely
+   (obj 136 vs orig 114, catch in-body at +0x72).  R13
+   neutralised the early anchor call and R16 removed the
+   late CallBuynode call, R15 removed definition-point
+   pragmas, R17 removed the natural insert call -- but
+   this concrete (non-template) derived class definition
+   remained in every round, and its in-class member
+   bodies odr-use _Buynode in a non-template context, so
+   VC7.1 may instantiate the _Buynode COMDAT at this
+   definition point regardless of any call.  Deleting
+   the definition (no anchor references it any more;
+   expose params are void*) leaves insert/_Insert as the
+   sole instantiation route, as in the orig console TU,
+   which may outline the catch as Catch@00491132. */
 
 // Early anchor: forces the implicit instantiation above.
 // Never called; result returned so the call stays.

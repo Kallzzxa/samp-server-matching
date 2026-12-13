@@ -146,11 +146,22 @@ int Func0047EDF0(void *amx, int *params)
     // not CSE GetPlayer's si<1000 re-check away, while
     // both locals seat in si with no reload.
     unsigned short playerid2 = (unsigned short)params[1];
+    /* B20R18: nested-positive moving-flag test (flat
+       && guard + in-body mf temp overshot obj 294 vs
+       orig 292; plain/register-byte mf folded to
+       AND-mem at 291, volatile overshot).  Hoisting
+       the mf load into a nested if makes one load
+       serve both the bit-0 test and the clear, so
+       the separate guard load/test disappears (-2)
+       while and al,0xfe / mov [obj+0x96],al remain;
+       prior axes only changed mf's type/placement
+       inside the flat guard, never the guard shape. */
     if (pool->GetSlotState(playerid) &&
         (objectid = (unsigned short)params[2],
          objPool = net->m_14,
-         obj = objPool->GetPlayer(playerid2, objectid)) &&
-        (obj->m_96 & 1)) {
+         obj = objPool->GetPlayer(playerid2, objectid))) {
+        register unsigned int mf = obj->m_96;
+        if (mf & 1) {
         /* B20R15: named byte temp for the clear,
            replacing the volatile read (volatile
            overshot obj 301 vs orig 292 and crossed
@@ -176,13 +187,13 @@ int Func0047EDF0(void *amx, int *params)
            [obj+0x96] (one byte longer than mov al,[obj+0x96])
            feeding and al,0xfe / mov [obj+0x96],al, exactly
            the +1, with no extra reload or SEH-tail change. */
-        register unsigned int mf = obj->m_96;
         obj->m_96 = (unsigned char)(mf & 0xfe);
         CBitW59 bs;
         Write16UW59(&bs, objectid);
         g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                  playerid, 2);
         return 1;
+        }
     }
     return 0;
 }
@@ -238,9 +249,19 @@ int Func0047F7E0(void *amx, int *params)
        block beside the guard (or invert one test),
        dropping the extra byte before the SEH tail.
        Getter order/semantics unchanged. */
-    if (!GetObjectW59(net->m_14,
-                      (unsigned short)params[1]) ||
-        !net->m_8->GetPlayer((unsigned short)params[2])) {
+    /* B20R18: raw int params to both ushort getters
+       (implicit truncation, matched w50 GetPlayer/Get
+       shape) plus revert of the R17 f3 hoist below:
+       obj 490 vs orig 481 (+9) after f3 joined
+       f4..f8 -- the sixth slot shifted the bs frame
+       encodings.  Removing f3 restores the +1 frame;
+       dropping the explicit ushort casts lets the
+       truncated ax/cx from the bound cmp feed the
+       slot index with no movzx reload (-1).  Prior
+       axes: id locals, getter restoration with casts,
+       early-return guard, float decl order/hoists. */
+    if (!GetObjectW59(net->m_14, params[1]) ||
+        !net->m_8->GetPlayer(params[2])) {
         return 0;
     }
     {
@@ -259,7 +280,6 @@ int Func0047F7E0(void *amx, int *params)
            all six loads schedule as one block after
            the ctor, dropping the extra lea/reload
            encoding (-1) before the SEH tail. */
-        float f3;
         float f4;
         float f5;
         float f6;
@@ -274,7 +294,6 @@ int Func0047F7E0(void *amx, int *params)
            ctor lets the allocator interleave the int
            loads into the Write16 temp setup and drop
            the extra register copies (-2). */
-        *(int *)&f3 = params[3];
         *(int *)&f4 = params[4];
         *(int *)&f5 = params[5];
         *(int *)&f6 = params[6];
@@ -282,7 +301,7 @@ int Func0047F7E0(void *amx, int *params)
         *(int *)&f8 = params[8];
         Write16UW59(&bs, (unsigned short)params[1]);
         Write16UW59(&bs, (unsigned short)params[2]);
-        WriteFloatW59(&bs, f3);
+        WriteFloatW59(&bs, *(float *)&params[3]);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
         WriteFloatW59(&bs, f6);
@@ -332,6 +351,17 @@ int Func0047F9D0(void *amx, int *params)
     unsigned short playerid = (unsigned short)params[1];
     register CPlayerW59 *player =
         pool->GetPlayer(playerid);
+    /* B20R18: bs constructed before the player guard
+       (obj 224 vs orig 230, -6; prior axes: pool local,
+       Write8/level forms, single level load B20R15,
+       register player B20R16, playerid local B20R17 --
+       bs always lived inside the player branch). The
+       missing ~6 bytes are the bs dtor cleanup orig
+       runs on the return-0 fail path, exactly as
+       bs-before-guards restored in twin Func0047FAC0
+       (B20R14 there); ctor placement relative to the
+       GetPlayer call is unchanged. */
+    CBitW59 bs;
     if (player) {
         /* B20R15: construct bs first, then ONE level load
            feeding both the m_301f store and the Write8
@@ -344,7 +374,7 @@ int Func0047F9D0(void *amx, int *params)
            stay in al across store+temp-copy, freeing
            ecx for the temp lea/push as in orig
            (+0x5e al, +0x65/+0x68 ecx). */
-        CBitW59 bs;
+
         unsigned char level = (unsigned char)params[2];
         player->m_301f = level;
         Write8W59(&bs, level);
@@ -375,6 +405,16 @@ int Func0047FAC0(void *amx, int *params)
     CPlayerPoolW59 *pool = net->m_8;
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
+    /* B20R18: separate playerid2 ushort local for the
+       setter, declared beside playerid (inline cast at
+       the setter B20R17 overshot obj 338 vs orig 333:
+       fresh truncated reload of params[1] at the store
+       costs more than orig [edx+8] pool reload + index
+       recompute). A distinct local breaks CSE of the
+       guard slot index into the store (twin EDF0
+       playerid2 pattern) while seating in a register,
+       dropping the reload/truncation bytes (-5). */
+    unsigned short playerid2 = (unsigned short)params[1];
     /* B20R14: bs constructed before the pool/style
        guards, as in matched twins Func00471210 /
        Func00472B70 (prior axes: goto layout, inline
@@ -425,7 +465,7 @@ valid:
                setter breaks that value numbering, restoring
                orig [edx+8] pool reload + slot index recompute
                for m_25d84[id]->m_3020. Sends keep playerid. */
-            net->m_8->SetStyleW59((unsigned short)params[1],
+            net->m_8->SetStyleW59(playerid2,
                                   style);
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);

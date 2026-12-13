@@ -1243,10 +1243,25 @@ void CUnk0045D840::Wrap()
                    ebx succeeding head, so pp2 should
                    seat ebx without the hint forcing
                    the merged allocation. */
-                void **pp2 = e->m_d0;
+                /* B20R18: reuse the pre-q pp claimant
+                   (obj 249 vs orig 251, need push/pop
+                   ebx +2).  pp is declared before q in
+                   orig claimant order head/pp/cap/e/i
+                   but has been dead since the inner
+                   walk moved to a block-local pp2
+                   (plain pp2 R16 inert); a claimant
+                   known at entry, assigned lea
+                   ebx,[esi+0xd0] on the entered path
+                   succeeding head, should seat ebx
+                   where the late-born pp2 merged into
+                   edi/ebp.  Prior axes: every register/
+                   plain/volatile variant of head, pp2,
+                   cap, e, i, tail, self and cnt, but
+                   never reviving the entry-order pp. */
+                pp = e->m_d0;
                 for (; i < e->m_4 + 1; i++) {
-                    q.Method0044E2A0(pp2);
-                    pp2++;
+                    q.Method0044E2A0(pp);
+                    pp++;
                 }
                 cap = q.m_c;
                 head = q.m_4;
@@ -2306,11 +2321,26 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        ctx call, forcing the callee-saved home and
        its materialisation (+3 -> 254).  d==dst, so
        semantics identical. */
+    /* B20R18: volatile length reads through o in both
+       copy arms (obj 251 vs orig 254; B20R17 extending
+       register o's lifetime to the arms was inert --
+       plain *o is provably outLen, so VC7.1 substitutes
+       the known value, o dies at the comma store, and
+       orig mov ebp,[esp+0x2c] ebp=out succession plus
+       the [ebp] length reloads in both arms never
+       materialise, -3).  A volatile read cannot be
+       replaced by outLen: o must stay live across the
+       ctx call in a callee-saved home (ebp, succeeding
+       len) and each arm must reload the length through
+       [ebp] as orig, restoring the +3.  Volatile-read
+       axis never tried here; prior axes were claimant
+       order/hints, pad/hdr types, volatile hdr, comma
+       store and alias lifetime.  Same value read. */
     if (src == d) {
-        Helper004A0850(d, src + pad + 2, *o); /* B20R10 */
+        Helper004A0850(d, src + pad + 2, *(volatile int *)o);
         return (unsigned char)1;
     }
-    memcpy(d, src + pad + 2, *o);
+    memcpy(d, src + pad + 2, *(volatile int *)o);
     return (unsigned char)1;
 }
 

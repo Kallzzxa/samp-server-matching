@@ -971,8 +971,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                                     (CPacket0045F7F0 *)
                                     heap->Extract();
                                 m_c.Push(&extracted);
-                                (*expected)++; // B20R10
+                                /* B20R18: statement-order swap
+                                   only (obj 2614 vs orig 2613,
+                                   +1; R17 single-extracted
+                                   identity kept, prior axes
+                                   slot/decl/volatile/countdown).
+                                   Setting indexFound before the
+                                   expected-word increment lets
+                                   VC seat the bl flag store in
+                                   the Push call shadow and sink
+                                   the inc word [ebp] to the loop
+                                   tail, targeting the 1-byte pad
+                                   excess without touching slots,
+                                   EH scopes or the extracted
+                                   identity. */
                                 indexFound = true;
+                                (*expected)++; // B20R10
                             } else {
                                 heap->Advance(0);
                             }

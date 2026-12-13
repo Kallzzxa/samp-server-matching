@@ -521,17 +521,24 @@ int Func0047B810(void *amx, int *params)
        time local is the orig [ebp-0x10] slot itself,
        stored once from par[2] and reloaded at its
        Write, shrinking the frame by 4. */
-    struct Frame41c {
-        int len;
-    } fr41;
+    /* B20R18: len as a plain int local, frame struct
+       dropped (CI frame imm 0x20 vs orig 0x1c at +0x1a,
+       par load hoisted at +0x1f). Prior axes made time
+       plain (R17) and cell explicit (R16) but len stayed
+       a struct member, whose slot can never coalesce
+       with the dead params home slot; a plain len local
+       can, shrinking the frame by the extra word and
+       tying the par load to the Helper00403100 pushes
+       as in orig. Same values/order. */
+    int len;
     int time;
     int cell;
     register int *par = params;
     Helper00403100(amx, par[1], &cell);
-    Helper004031D0(cell, &fr41.len);
+    Helper004031D0(cell, &len);
     register char *str;
     register int len1;
-    if (fr41.len > 0 && (str = (char *)_alloca(len1 = fr41.len + 1)) != 0) {
+    if (len > 0 && (str = (char *)_alloca(len1 = len + 1)) != 0) {
         Helper00403350(str, cell, 0, len1);
     } else {
         str = 0;
@@ -596,6 +603,18 @@ int Func0047B970(void *amx, int *params)
        locals outside the struct were never tried. */
     volatile int time;
     volatile int style;
+    /* B20R18: one volatile gap word between style and fr41
+       (CI now frame imm 0x20 vs orig 0x24 at +0x1a, cell/len
+       lea disp obj 0xec/0xe8 vs orig 0xe8/0xe4, i.e. every
+       slot 4 too high after B20R17 dropped the gap and made
+       time/style volatile). Gap words B20R15/R16 were tried
+       only with plain time/style, where fr41 overlapped the
+       style slot and the gap just grew the frame below the
+       overlap; with volatile time/style pinning -0x10/-0x14,
+       a volatile gap (cannot be coalesced away) should seat
+       at -0x18 and push cell/len to orig -0x1c/-0x20 with
+       frame 0x124. Unused, semantics unchanged. */
+    volatile int gap41b;
     struct Frame41b {
         int len;
         volatile int cell;
@@ -1199,7 +1218,17 @@ int Func004802D5(void *amx, int *params)
     Helper00403100(amx, par[2], &addr);
     Helper004031D0(addr, &len);
     // Round 5: && ++len extraction, uchar slen (bl cmp 0x90).
-    if (len > 0 && (str = (char *)_alloca(++len)) != 0) {
+    /* B20R18: nonzero len test instead of signed len > 0
+       (same size, CI +0x34 orig 75 jne vs obj 7d jge,
+       +0x38 inc esi vs inc edi; prior axes were guard
+       shape/entry-player seating/volatile state/by-value
+       id temp/Write2 length source, never the extraction
+       test itself).  len is the Helper004031D0 string
+       length (nonnegative), so len != 0 is the same
+       domain test, but it emits test/jne to the alloca
+       body as in orig instead of cmp/jge, and the flag
+       form may reseat the ++len register to esi. */
+    if (len != 0 && (str = (char *)_alloca(++len)) != 0) {
         Helper00403350(str, addr, 0, len);
     } else {
         str = g_004FC400_B41;
@@ -1942,19 +1971,22 @@ int Func00482190(void *amx, int *params)
     void *db; // B20R4: plain db, zero store moved to call site below (same-size +0xc; orig mov [db],0 interleaved in arg pushes before call)
     int len; // B19R6: volatile len reloads, str in esi vs orig edi; plain len + register len1 (esi) below
     char buf[260]; // B20R3: str claimant decl delayed below (same-size +0xc orig mov edx,[ecx+4]/push ebx vs obj push ebx/esi/edi first)
-    int p1 = params[1]; /* B20R16: plain named p1 temp initialized as its own statement before db=0/call (orig mov ecx,params/mov edx,[ecx+4] at +0xc BEFORE push ebx/esi/edi; inline params[1] B20R11F lets scheduler sink the load below the shrink-wrapped pushes, register arg41 claimant took eax; a standalone plain load statement gives the scheduler a hoistable edx load with no callee-saved claimant) */
-    db = 0; // B20R10F: db zero stmt before call, store interleaved in pushes
-    /* B20R17: amx read through a volatile alias at the call
-       (prior axes: plain p1 temp B20R16, register arg claimant,
-       db-zero placement, str decl delay). CI +0xa/+0xd/+0xf:
-       orig mov ecx,[ebp+0xc]/mov edx,[ecx+4]/push ebx/push esi,
-       obj mov eax,[ebp+0xc]/mov eax,[eax+4]/mov edx,[ebp+8] --
-       VC preloads amx into edx before the shrink-wrapped pushes,
-       pushing p1 into eax. A volatile read of the amx slot cannot
-       be hoisted above the pushes, so p1 takes edx as in orig and
-       amx is pushed straight from its slot interleaved with the
-       callee-saved pushes. */
-    Helper00403100(*(void *volatile *)&amx, p1, (int *)&params); // B20R17: volatile amx arg
+    int p1 = params[1];
+    /* B20R18: db=0 sequenced into the amx argument via a
+       comma expression (prior: plain p1 temp B20R16, register
+       claimant, db-zero statement placement, volatile amx
+       read B20R17 -- all left obj mov eax,[params] / mov
+       eax,[eax+4] / mov edx,[amx] at +0x9, amx preloaded
+       into edx ahead of the shrink-wrapped push ebx/esi/edi
+       and p1 forced into eax; orig mov ecx,params / mov
+       edx,[ecx+4] / push ebx / push esi / push edi with the
+       db zero store interleaved in the arg pushes).  VC
+       evaluates args right-to-left, so the comma in the
+       first argument runs last: the db=0 store and the amx
+       load land at the push-amx point, after the callee-
+       saved pushes, leaving edx free for p1 as in orig.
+       Same values and side-effect order. */
+    Helper00403100((db = 0, amx), p1, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

@@ -245,12 +245,25 @@ int Func00472AD0(void *amx, int *params)
        (orig 8b 51 08 at +0xc) between cmp ax,1000 and
        jae, and the named pool then overwrites ecx for
        the slot test/store, slot temp forced to esi. */
+    /* B20R18: pool local born INSIDE the id guard
+       (declaration-placement axis; R17 named pool before
+       the flat &&, R10 nested-positive had no locals,
+       R12-R16 kept pool inline/setter-this). With pool
+       not yet born, params is dead after the id/score
+       loads and can seat ecx (orig mov ecx,[esp+8],
+       +0x1 4c not obj 54), score speculates into edx
+       between cmp ax,1000 and jae (orig 51 at +0xd),
+       then pool overwrites ecx after the jae for the
+       slot test/store, slot temp forced to esi, merged
+       xor-eax fail at end. */
     unsigned short id = (unsigned short)params[1];
     int score = params[2];
-    CPlayerPoolW16 *pool = g_004FC438->m_8;
-    if (id < 1000 && pool->m_24de4[id]) {
-        pool->m_1394[id] = score;
-        return 1;
+    if (id < 1000) {
+        CPlayerPoolW16 *pool = g_004FC438->m_8;
+        if (pool->m_24de4[id]) {
+            pool->m_1394[id] = score;
+            return 1;
+        }
     }
     return 0;
 }

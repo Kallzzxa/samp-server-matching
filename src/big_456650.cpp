@@ -843,8 +843,9 @@ void __stdcall ProcessNetworkPacket(
                 // force one disp32 parameter reload
                 // (+3) while remaining sites keep the
                 // alias form.
+                /* B20R18: single-site systemAddress.m_0 at the cookie-reply SendTo (obj 2986 vs orig 2989, -3). All-four-sites field form (B19R9, +41) and single-site port-parameter doses (CSE-inert) differ: this len-3 site is not part of the shared len-2 SendTo tail, and orig pushes the disp8 systemAddress field here, so one field load (push [esp+0x10], 4B) in place of the ba register push (1B) should net exactly +3 without unmerging any tail. EH scopes untouched, funclets stay credited. */
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
-                                  ba, port);
+                                  systemAddress.m_0, port);
                 return;
             }
         }

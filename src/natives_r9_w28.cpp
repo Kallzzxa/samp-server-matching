@@ -131,11 +131,23 @@ int Func00474C20(void *amx, int *params)
        axes were plain id extraction, volatile slot and
        accessor shape -- register ids untried here. */
     register unsigned short objectid = (unsigned short)params[1];
-    register unsigned short vehicleid = (unsigned short)params[2];
     struct { int rot[3]; int offset[3]; } L;
     L.offset[0] = params[3];
     L.offset[1] = params[4];
     L.offset[2] = params[5];
+    /* B20R18: vehicleid extracted between the offset
+       and rot stores (obj 199 vs orig 206). Prior axes
+       extracted both register ids up front (R14/R15),
+       varied volatile slot (R12) and loop-index casts
+       (R16/R17, 215/199); the twin DA0 note has orig
+       loading its second id amid the frame stores with
+       callee-saved pushes interleaved there. Declaring
+       vehicleid mid-stores keeps params live across the
+       offset stores and births the second register
+       claimant amid them, forcing the interleaved
+       push/reload traffic VC currently shrink-wraps
+       away (-7). Values and store order unchanged. */
+    register unsigned short vehicleid = (unsigned short)params[2];
     L.rot[0] = params[6];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
@@ -303,8 +315,23 @@ int Func00474DA0(void *amx, int *params)
     L.rot[2] = params[8];
     L.flag = (unsigned char)params[9];
     CObjW28 *obj;
-    if (objectid < 2000 &&
-        (obj = pool->m_f46280[objectid])) {
+    /* B20R18: template-shaped pool access via the
+       forceinline Get() helper (obj 221 vs orig 218,
+       prefix +0x5 orig 8b mov vs obj 83 sub esp).
+       Prior axes here were id declaration order/type,
+       register hints, frame-struct placement and the
+       volatile flag/slot reads -- the manual
+       objectid<2000 && slot test in the caller was
+       never replaced by the Is()/At()-style helper
+       shape that flipped GetPlayerTargetPlayer/Actor
+       (CI 49103310799) and that twin CF0 already uses
+       via GetPlayer.  Get()'s id>=2000 early-out
+       inverts the bound branch and materialises obj
+       as a plain call result, reseating the prologue
+       pushes/sub and trimming the 3 excess bytes;
+       semantics identical (null on out-of-range or
+       empty slot). */
+    if ((obj = pool->Get(objectid))) {
         // Fix4: register int preload via the int-flag
         // twin (Fix3's uchar-param form was size-neutral
         // in CI: conversion let VC push the frame dword

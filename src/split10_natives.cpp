@@ -299,26 +299,31 @@ int Func00471C40(void *amx, int *params)
        [ebp-4] slot (push ecx, lea eax,[ebp-4]),
        exactly +1; decl order was only tried with
        plain int len. */
-    SLen00471C40 len;
+    /* B20R18: len produced by a forceinline functor
+       whose address-taken local l lives inside the
+       inlined call (obj 127 vs orig 130; plain/volatile/
+       array/SLen-aggregate len B19R11-B20R17 all shared
+       the dead amx slot [ebp+8], dropping orig push ecx
+       len slot + mov ebp,esp epilogue, and amx/a liveness
+       extensions were inert or regressed).  A local born
+       inside an inlined helper body is homed by the
+       inliner's frame layout, not by parameter-slot
+       reuse: l should claim its own [ebp-4] slot (push
+       ecx, lea eax,[ebp-4], mov eax,[ebp-4] for the
+       return value, frame -0x10), exactly +3 -> 130,
+       with n still seating edi via lea edi,[eax+1].
+       Helper-shape len never tried; SLen definition
+       above now unused. */
     Helper00403100(a, addr, (int *)&params);
-    Helper004031D0((int)params, (int *)&len.v);
-    /* B20R17: volatile SLen member + single-read n
-       split (obj 129 vs orig 130; plain aggregate
-       B20R12, decl placement B20R15, comma-a B20R16
-       all inert -- len still shares dead amx slot
-       [ebp+8], dropping orig push ecx len slot;
-       volatile plain len B19R11 regressed in the
-       old direct shape, volatile aggregate member
-       never tried).  A volatile member read must
-       materialise from len's own storage, and the
-       single read into n (test n, ++n) avoids the
-       second load orig lacks: mov eax,[ebp-4] /
-       test eax / lea edi,[eax+1] with push ecx
-       claiming the slot, exactly +1 -> 130.  The
-       (int*) cast keeps Helper004031D0's int* arg
-       exact; n split is the statement-split axis
-       not tried under temps+SLen. */
-    int n = len.v;
+    struct SLenGet00471C40 {
+        __forceinline int operator()(int phys) const
+        {
+            int l;
+            Helper004031D0(phys, &l);
+            return l;
+        }
+    };
+    int n = SLenGet00471C40()((int)params);
     if (n > 0) {
         ++n;
         str = (char *)_alloca(n);

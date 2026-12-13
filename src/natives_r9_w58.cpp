@@ -167,92 +167,46 @@ int Func0047E4D0(void *amx, int *params)
     // (a1) with pool/opool derived from it in edx/ecx;
     // unnamed CSE freed eax for the index, folding
     // 1B short.
-    CNetW58 *net = g_004FC438;
-    // B20R11F: sequential split of the || pool guard
-    // (obj 438 vs orig 439): orig is two separate
-    // test/je-to-fail-epilogue checks (edx=m_8 je,
-    // then ecx=m_14 je, fallthrough body); the ||
-    // form lets VC7.1 merge into jne/jmp, 1B short.
-    // B20R12: flat && guard (obj 430 vs orig 439 after
-    // the B20R11F split early returns, which let VC7.1
-    // share/merge the fail epilogues and shrank the
-    // function by 8; the earlier ||-guard + inner-if
-    // was 438).  One four-term && chain is a different
-    // shape from both: each term gets its own
-    // test/je to the single return-0 tail (orig edx=m_8
-    // je, ecx=m_14 je, then slot/getter checks), with
-    // no early-return blocks to merge.
-    /* B20R14: positive && guard with body inside (obj
-       415 vs orig 439).  The B20R12 comment described a
-       flat && chain but the code landed as negated-||
-       early return, letting VC7.1 merge the fail
-       epilogues and shrink ~23B vs the old ||+inner-if
-       438.  Matched twins 0x0047e690 / 0x0047e860 /
-       0x0047e980 all use positive && with the body
-       inside and one return-0 tail; each term keeps
-       its own test/je to that tail (orig edx=m_8 je,
-       ecx=m_14 je, then slot/getter checks).  Fresh
-       axis: guard polarity/layout, not net-local
-       (B20R10F) or split early returns (B20R11F). */
-    /* B20R15: volatile reads of both pool members in
-       the positive && guard (obj 415 vs orig 439, -24;
-       net-local, split early returns, flat && and plain
-       positive && all let VC7.1 CSE/merge the pool
-       loads and fail epilogues).  Volatile member reads
-       are observable accesses VC cannot CSE, sink or
-       merge across the slot/getter terms, so each pool
-       keeps its own load+test+je to the return-0 tail
-       (orig edx=m_8 je, ecx=m_14 je) and the pool values
-       are reloaded for the accessor/getter this-args,
-       restoring the ~24B the plain form folded away.
-       Fresh axis: volatile, never tried on this guard. */
-    /* B20R16: named pool/opool locals derived from the
-       net local, guard through them (obj 422 vs orig
-       439; prior axes: pool+opool straight from g
-       B20R10F at 438, net alone, split/flat/positive
-       guards, volatile member reads B20R15 which only
-       recovered 415->422).  Two named claimants off net
-       should seat g in eax (a1) with pools in edx/ecx
-       and restore the slot-index/slot dying-temp
-       push/pop reloads the volatile-member form still
-       folds, without the g-derived CSE of B20R10F. */
-    CPlayerPoolW58 *pool = net->m_8;
-    CPerPlayerObjPoolW58 *opool = net->m_14;
-    if (pool && opool &&
-        pool->GetSlotState((unsigned short)params[1]) &&
-        opool->Method0046FE70(
-            (unsigned short)params[1],
-            (unsigned short)params[2])) {
-        /* B20R17: volatile vec (obj 420 vs orig 439).
-           Unlike matched twin 0x0047e690, where &vec is
-           passed to Method0049D8A0, here vec's address is
-           never taken, so VC7.1 scalarizes/forwards the
-           params[3..5] floats straight to the Write temps
-           and the obj field stores and drops the vec slot
-           stores (~19B).  A volatile vec is observable
-           memory: the three params stores materialize in
-           real vec slots before the BitStream ctor and
-           the Writes/obj stores reload from them, as in
-           orig.  Prior axes were guard polarity, net/
-           pool/opool locals and volatile pool members --
-           volatile vec was never tried. */
-        volatile CVecW58 vec;
-        vec.m_0 = *(float *)&params[3];
-        vec.m_4 = *(float *)&params[4];
-        vec.m_8 = *(float *)&params[5];
-        CBitW58 bs;
-        WriteW58(&bs, (unsigned short)params[2]);
-        WriteW58(&bs, vec.m_0);
-        WriteW58(&bs, vec.m_4);
-        WriteW58(&bs, vec.m_8);
-        g_004FC438->Send00493C10(g_sz004BE950, &bs,
-                                 (unsigned short)params[1], 2);
-        CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
-            (unsigned short)params[1], (unsigned short)params[2]);
-        obj->m_3a = vec.m_0;
-        obj->m_3e = vec.m_4;
-        obj->m_42 = vec.m_8;
-        return 1;
+    /* B20R18: nested two-level positive guard, pool/opool
+       straight from g, plain vec, ushort id/oid locals
+       (obj 420 vs orig 439). The 438 form was pool+opool
+       straight from g with a two-part guard; every
+       single-chain form since (split early returns R11F,
+       flat && R12, positive && R14, volatile members
+       R15, net-derived locals R16, volatile vec R17)
+       let VC7.1 merge fail epilogues / fold vec stores
+       and shrink 17-24B. Nesting pool-null checks in an
+       outer if and slot/getter in an inner if (never
+       tried as two levels) keeps each test/je to its
+       own tail, and template-shaped ushort id/oid
+       locals (the lever that flipped
+       GetPlayerTargetPlayer/Actor) seat ax=id once for
+       slot index + getter pushes instead of repeated
+       params casts. Plain vec restores the 438 vec
+       stores. Same semantics/order. */
+    CPlayerPoolW58 *pool = g_004FC438->m_8;
+    CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
+    register unsigned short id = (unsigned short)params[1];
+    register unsigned short oid = (unsigned short)params[2];
+    if (pool && opool) {
+        if (pool->GetSlotState(id) &&
+            opool->Method0046FE70(id, oid)) {
+            CVecW58 vec;
+            vec.m_0 = *(float *)&params[3];
+            vec.m_4 = *(float *)&params[4];
+            vec.m_8 = *(float *)&params[5];
+            CBitW58 bs;
+            WriteW58(&bs, oid);
+            WriteW58(&bs, vec.m_0);
+            WriteW58(&bs, vec.m_4);
+            WriteW58(&bs, vec.m_8);
+            g_004FC438->Send00493C10(g_sz004BE950, &bs, id, 2);
+            CObjW58 *obj = g_004FC438->m_14->Method0046FE30(id, oid);
+            obj->m_3a = vec.m_0;
+            obj->m_3e = vec.m_4;
+            obj->m_42 = vec.m_8;
+            return 1;
+        }
     }
     return 0;
 }
@@ -477,7 +431,18 @@ int Func0047EAB0(void *amx, int *params)
                flag temp, direct &0xfe, &=, reversed
                comparisons, result placement, guard/id --
                mask signedness/width never tried. */
-            obj->m_96 = obj->m_96 & ~1;
+            /* B20R18: explicit unsigned-char truncation
+               cast on the ~1 clear (width axis; R15 plain
+               & 0xfe direct store was 822/-1, R16 &= and
+               R17 bare ~1 both 830/+7). The cast forces
+               the byte-width movzx/and/store form, dropping
+               the int-width sequence bare ~1 emitted while
+               keeping one byte over the plain al & 0xfe
+               form: 830-7=823. Prior axes: flag temp,
+               direct member, &=, mask spelling, reversed
+               comparisons, result placement, guard/id --
+               truncation cast never tried. */
+            obj->m_96 = (unsigned char)(obj->m_96 & ~1);
             CBitW58 bs2;
             WriteW58(&bs2, oid);
             g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);

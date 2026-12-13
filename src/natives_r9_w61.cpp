@@ -109,10 +109,20 @@ int Func00480D70(void *amx, int *params)
        VC7.1 re-test/reload g_004FC438->m_8 per level
        instead of sharing the flat-&& proof, the +4
        orig keeps; getter still hides id<1000 proof. */
+    /* B20R18: template-shaped ushort id local born
+       before the guard and reused at Send (the
+       natives_tmpl Is()/At() shape that flipped
+       GetPlayerTargetPlayer/Actor; prior here: guard
+       cast + separate sendId local at the send point
+       R17 obj 346 vs orig 345, plain cast 343). One
+       id live across the bs EH scope packs into the
+       frame pad and widens once at Send (xor/mov ax),
+       shaving the extra byte the second params[1]
+       reload cost, dtor tail intact. */
+    unsigned short id = (unsigned short)params[1];
     if (g_004FC438) {
     if (g_004FC438->m_8) {
-    if (g_004FC438->m_8->GetSlotStateW61(
-            (unsigned short)params[1])) {
+    if (g_004FC438->m_8->GetSlotStateW61(id)) {
         // B20R13: model declared before bs, matching
         // orig push edi / mov edi,[esi+8] ahead of the
         // bs ctor call; bs-first decl lets VC7.1 sink
@@ -144,9 +154,8 @@ int Func00480D70(void *amx, int *params)
            instead of the cast form's single movzx (+2),
            with no aggregate/EH-scope materialisation, so
            the bs dtor tail stays intact. */
-        unsigned short sendId = (unsigned short)params[1];
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                 sendId, 2);
+                                 id, 2);
     }
     }
     }
@@ -268,13 +277,24 @@ int Func00480FF0(void *amx, int *params)
            reseating params/playerPool toward orig ebx/edi.
            m_30d50 is not written between here and the loop,
            so semantics identical. */
-        CPlayerPoolW61 *pp = g_004FC438->m_8;
-        int highest = pp->m_30d50;
+        /* B20R18: pp/highest back after the writes
+           (twin placement; B20R17 pp-before-bs regressed
+           obj 484->473) plus a named unsigned short
+           actorId local for the WriteT id (fresh axis:
+           register par, guard forms, vec forms, pp
+           placement tried; a named ushort id claimant
+           never). actorId live across the bs ctor
+           should materialise orig xor/mov ax id load
+           (+2 over the inline-cast movzx) toward 486,
+           as the named sendId did in RemoveBuilding. */
+        unsigned short actorId = (unsigned short)par[1];
         CBitW61 bs;
-        bs.WriteT((unsigned short)par[1]);
+        bs.WriteT(actorId);
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
+        CPlayerPoolW61 *pp = g_004FC438->m_8;
+        int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R12: loop tests via playerPool, pp
                only for highest -- exact shape of the

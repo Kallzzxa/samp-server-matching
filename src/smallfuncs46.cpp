@@ -882,11 +882,28 @@ void Func0049CEA0(CPacket46 *packet)
         char _pad1[3];
         CAddr46 addr;
         char _pad2[3];
-        unsigned char gpciLen;
-        unsigned char nameLen;
-        unsigned char authLen;
+        /* B20R18: volatile length/mod bytes INSIDE
+           CSmall46 (obj 1630 vs orig 1646, -16; volatile
+           challenge/version B20R16 and reason2 B20R17
+           inert).  Volatile length bytes were only tried
+           as plain locals (B19R1, near-inert +2 and each
+           owned a dword slot, wrecking frame packing,
+           reverted B19R3) -- never as frame-struct
+           members, where the explicit pads fix layout
+           so volatility costs no slot growth.  Plain
+           members let VC cache authLen/gpciLen/nameLen/
+           modByte in registers across the ReadBits/
+           ReadCompressed/strlen calls and fold the
+           reject compares; volatile members force the
+           slot reload (movzx from esp+0x1d..0x1f/0x2b)
+           at every test orig keeps, restoring missing
+           traffic without moving any offset.  ReadBits
+           casts already strip volatile. */
+        volatile unsigned char gpciLen;
+        volatile unsigned char nameLen;
+        volatile unsigned char authLen;
         char _pad3[11];
-        unsigned char modByte;
+        volatile unsigned char modByte;
         union {
             CPool46 *pool;
             unsigned int out; // B19R12: orig slot overlap
@@ -1985,6 +2002,26 @@ int Func0049E480(unsigned int ip,
        the last-born callee-saved claimant for edi.
        Semantics identical; mangling unchanged. */
     register int lenCopy = (dataCopy = data, *(volatile int *)&len);
+    /* B20R18: ipCopy assignment moved to immediately
+       after lenCopy's initializer (was deferred to
+       after the htons call, B20R10F). Prior axes
+       permuted declaration order, hints, volatile
+       and comma-bound dataCopy (B19R7-B20R17), all
+       with ipCopy either initialised before lenCopy
+       or born after htons -- in both cases lenCopy
+       shares esi and edi is never claimed (first
+       diff +0x6 orig push edi/mov edi,len vs obj
+       mov esi,len). Birthing ipCopy right after
+       lenCopy makes ip a live esi claimant from the
+       prolog while lenCopy is already born, so len
+       cannot share esi and should rotate to edi,
+       restoring push ebx,ebp,esi,edi; the ip param
+       slot is never written or addressed, so the
+       load itself can still sink toward its first
+       use after htons as in orig. The later
+       ipCopy = ip assignment is removed below.
+       Semantics identical; mangling unchanged. */
+    ipCopy = ip;
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig

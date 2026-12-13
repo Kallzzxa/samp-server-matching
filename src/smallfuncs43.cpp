@@ -169,13 +169,24 @@ void Func0048E760(register CEnc43a *enc)
        exact seat swap; hinting i instead makes i the first
        claimant for ebx, leaving ebp to plain zero, which may
        also sink push edi below the 0x44 store as orig) */
+    i = 12; /* B20R18: i assigned BEFORE zero is
+       initialized (orig xor ebp,ebp +0x3, mov
+       [esi+0x44],ebp +0x9 before push edi/lea; obj
+       xor ebx,ebx, zero=ebx/i=ebp seat swap). Prior:
+       register/decl-order/init axes R12-R17 all had
+       zero's value born before i's (i uninit or
+       assigned after the stores), so zero won ebx by
+       first materialisation. Birthing i's value first
+       makes i the first callee-save claimant (ebx)
+       and zero second (ebp); mov ebx,12 can sink
+       below the zero stores since i is unused until
+       the fill loop. Signed i R17 kept. */
     register unsigned int zero = 0; /* B20R15: register zero AND register i together (B20R12 register-zero alone seated zero=ebx/i=ebp, B20R14 register-i alone left plain zero in ebx with push edi/lea hoisted above the 0x44 store, CI +0x3 db vs orig ed, +0x9 57 vs orig 89; dual hints in decl order i-then-zero may make i the first claimant for ebx and zero second for ebp, sinking push edi below mov [esi+0x44],ebp) */
     EU43a(enc, 0x44) = zero;
     EU43a(enc, 0x34) = zero;
     EU43a(enc, 0x38) = zero;
     EU43a(enc, 0x3c) = zero;
     EU43a(enc, 0x40) = zero;
-    i = 12;
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     unsigned short *probs;
     unsigned short *spec;
@@ -1350,7 +1361,19 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
        esi,dx / slot test order preserved. */
     if (pool) {
         if ((unsigned short)id < 1000) {
-            if (pool->m_25d84[(unsigned short)id]) {
+            /* B20R18: named register slot temp, At()-shaped
+               (obj 470 vs orig 472; prior axes flat/nested
+               guard shapes B20R16/R17, named/register uid,
+               volatile/register id param -- all -2 or
+               overshoot, never a named slot value).  Orig
+               movzx esi,dx then mov edi,[eax+esi*4+0x25d84]
+               with test edi,edi/je: the slot pointer is a
+               register value, not a cmp-mem test.  A register
+               claimant for the loaded slot should seat it in
+               edi (data2's dead register) and emit the
+               mov+test pair, +2 over the merged mem test. */
+            register void *slot43 = pool->m_25d84[(unsigned short)id];
+            if (slot43) {
                 g_p004FC43843a->Send(g_sz004BF20C43a, &bs,
                                      id, 2);
             }
@@ -3785,39 +3808,24 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     // fs/gm/pool field form, packet->m_0 per
     // call; bs-first + pid/fs/gm locals same
     // size, push -1 prolog, ebp player).
-    register int state; /* B20R17: register state claimant
-       -- prior state axes were placement only (after bs,
-       before bs, split decl first R16), CI still +0x0
-       push -1 vs orig mov eax,fs:[0].  State is live
-       across the bs ctor to the cmp/ReadBits push, so a
-       register hint seats it in a callee-saved register
-       (edi class) whose prologue push scheduling may
-       hoist the fs:[0] load ahead of push -1 as orig,
-       and reseat player=ebx/gm=ebp. */ /* B20R16: state split decl/assign, declared
-       first but still loaded after player=pool->Get and
-       before bs (prior: state after bs, then B20R15 state
-       declared+loaded before bs -- CI regressed to +0x0
-       push -1 vs orig mov eax,fs:[0], i.e. prologue SEH
-       scheduling flipped). Split placement keeps the
-       B20R15 load timing/live-range but makes state the
-       first slot claimant ahead of a/buf/pool, which may
-       restore the fs:[0] load hoisted before push -1 and
-       the player=ebx/gm=ebp seats. */
-    unsigned char a; // B20R11F: exact matched-twin 0x4953a0 decl shape on top of register gm (obj push ebp at +0x1b vs orig push ebx, jc at +0x2e vs orig mov ecx,[esi+8] before jc; a-first packs a below buf at esp+0xf, pool local forces ecx=[esi+8] load before Get cmp/jc, plain player leaves ebx to player and ebp to register gm pushed at block entry)
-    register CPlayer43c *player; /* B20R14: player declared
-       uninitialized before buf/pool, assigned below (CI +0x1b
-       orig 53 push ebx vs obj 55 push ebp, +0x34 orig db xor
-       ebx vs obj ed xor ebp: player seated ebp, gm ebx/ebp
-       swapped; prior doses only toggled register on the
-       initialized player/gm declarations in place -- declaring
-       the player claimant ahead of the buf/pool slots with a
-       split assignment is the untried placement axis, may make
-       player the first callee-save claimant taking ebx and
-       leave ebp to register gm pushed inside the block) */
+    /* B20R18: exact sibling decl shape (0x494fd0/0x495140
+       in this TU): plain a, buf, pool, plain player
+       init-declared from pool->Get, plain state
+       init-declared before bs. CI diff is at +0x0:
+       orig 64 a1 (mov eax,fs:[0] SEH load first) vs obj
+       6a ff 64 a1 (push -1 first). Prior doses here kept
+       register/split state and player claimants declared
+       ahead of a/buf (B20R14-R17), which flips SEH
+       prologue scheduling; the plain sibling order was
+       never restored on top of the nested-if/goto script
+       check and register gm below. Removing those early
+       claimants should let the fs:[0] load hoist ahead of
+       push -1 and seat player=ebx/gm=ebp as orig. */
+    unsigned char a;
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
-    player = pool->Get(packet->m_0);
-    state = m_5e; /* B20R15: state declared+loaded before bs ctor (this function always had state after bs; sibling 0x494fd0 B20R11 state-before-bs axis untried here -- CI +0x1b push ebp vs orig push ebx, +0x34 xor ebp vs orig xor ebx, +0x65 jne vs orig lea ecx,&bs: state live across the bs ctor adds a claimant/live-range that may reseat player=ebx/gm=ebp and materialise &bs right after the ctor, before cmp/jne, sharing the dtor lea) */
+    CPlayer43c *player = pool->Get(packet->m_0);
+    int state = m_5e;
     CBit43c bs(packet->m_10, packet->m_8, 0);
     // B19R11: pbs pointer bound before the state
     // test (orig lea ecx,&bs before jne, ecx kept
@@ -5108,7 +5116,22 @@ void CUnk00496CE0::Wrap(int id)
             // B19R9: Get(i) inline (orig cmp edi,
             // eax/jb + xor esi else; ternary jae
             // obj -2, Get in do-while combo new).
-            elem = Get(i);
+            /* B20R18: explicit bounds re-check around
+               Get (obj 503 vs orig 505, one merged cmp;
+               orig head cmp eax,edi/je plus Get bounds
+               cmp edi,eax/jb with xor esi else).  Loop
+               rotations, signed/unsigned/register i,
+               volatile x/pid, positive-return Get
+               B20R15, assignment-expr i=0 B20R16 and
+               register count temp B20R17 all left VC
+               merging the head and bounds cmps.  A
+               caller-side re-check feeding Get is
+               untried: the ternary cmp can absorb the
+               head-test flags while Get keeps its own
+               bounds cmp+jb, restoring the orig
+               two-cmp structure (+2).  Semantics
+               identical (Get returns 0 out of bounds). */
+            elem = (i < (unsigned int)m_109) ? Get(i) : 0;
             x = i;
             bs.Write((char *)&x, 32, 1);
             x = m_109;

@@ -219,10 +219,22 @@ int Func00476430(void *amx, int *params)
        back between test ecx,ecx and its je after the a1
        g load, x reusing the params arg slot, sub 0xc --
        targeting both the prefix byte and the +9. */
+    /* B20R18: asymmetric volatile frame copies -- x plain
+       struct, y/z/zoom volatile struct members (obj 97 vs
+       orig 125 after B20R17 all-plain struct locals aliased
+       away like plain int locals -27; all-volatile locals
+       overshot to 134, float locals +14).  Orig frame is
+       sub 0xc with x reusing the params arg slot and only
+       y/z/zoom owning frame slots, copies between test
+       ecx,ecx and its je; making exactly those three
+       volatile materialises three slot copies + reloads
+       (+28 target) while plain x keeps aliasing params[2]
+       into the params slot, matching the 0xc frame.  Prior
+       axes always gave all four locals the same type. */
     struct { int i; } x;
-    struct { int i; } y;
-    struct { int i; } z;
-    struct { int i; } zoom;
+    struct { volatile int i; } y;
+    struct { volatile int i; } z;
+    struct { volatile int i; } zoom;
     CPoolW35W *pool =
         (CPoolW35W *)(*(CNetW35 * volatile *)&g_004FC438)->m_1c;
     x.i = params[2];
@@ -243,10 +255,27 @@ int Func00476430(void *amx, int *params)
 int Func004764B0(void *amx, int *params)
 {
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    // B20R10F: nested positive-if layout; obj +3 with
-    // jne at +0xa where orig has push esi then je to
-    // fail at end (fail block sat mid-function).
-    if (pool) {
+    /* B20R18: early-return pool guard, mirroring the
+       matched Model twin 0x004763f0 in this file (obj
+       78 vs orig 77, prefix +0x5 obj 56 push esi vs
+       orig 8b mov ecx,pool; B20R17 moving register p
+       inside the nested if(pool) branch was inert --
+       the nested shape has a single shared return-0
+       tail, so VC7.1 hoists the esi push to entry and
+       the fail path pays the pop, +1).  Model's shape
+       (if(!pool) return 0; positive guard; return 1;
+       return 0;) is the proven shrink-wrap form in
+       this TU: the pool load/test/je come first, push
+       esi seats after the je on the success path only,
+       and the two return-0 tails merge at the end.
+       Nested-positive was kept since B20R10F and never
+       replaced by the twin's early-return shape here;
+       id width, manual guard and setter conversion
+       are unchanged.  Semantics identical. */
+    if (!pool) {
+        return 0;
+    }
+    {
         /* B20R17: register p declared inside the pool
            branch (obj 78 vs orig 77, prefix +0x5 obj 56
            push esi vs orig 8b mov ecx,pool; prior axes

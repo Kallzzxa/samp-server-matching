@@ -302,7 +302,7 @@ double GetElapsedTime()
         // Forcing the inline keeps the multiply sequenced
         // after the guard load while dropping the call
         // and spill; perf branch / TU mates untouched.
-        __forceinline SPrevTime(double v) : t(v * 0.001) {}
+        __forceinline SPrevTime(double v) : t(v) {}
         // B20R10F: inline setter for the prev_time store
         // (separate store statement B20R10 obj 270 vs
         // orig 272, -2 = one fxch pair on a tail; orig
@@ -321,7 +321,19 @@ double GetElapsedTime()
         // tails and the fxch form emits in full (+2).
         __forceinline double Get() { return t; }
     };
-    static SPrevTime prev_time(cur_raw); // B20R5
+    /* B20R18: cur_sec multiply hoisted ABOVE the static
+       prev_time declaration, ctor now plain t(v) (split
+       cur_raw + multiply-in-ctor B20R2/B20R5 sequenced
+       the fmul after the guard load; CI now diffs at
+       +0xcb orig dc 0d (fmul qword) vs obj b8 02 00 00
+       (mov eax,2 guard-bit test), i.e. orig fmuls
+       BEFORE the guard test). Computing cur_sec first
+       and passing it to the ctor puts fmul ahead of
+       mov eax,2 as orig; volatile t / getter / setter
+       / register result axes kept. Same values/order
+       of observable stores. */
+    double cur_sec = cur_raw * 0.001;
+    static SPrevTime prev_time(cur_sec);
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline
@@ -333,7 +345,6 @@ double GetElapsedTime()
        instead of coalescing with result, restoring
        orig fxch/fstp prev_time on both tails (+2).
        Perf branch / TU mates untouched. */
-    double cur_sec = cur_raw * 0.001;
     // B19R14: prev copy dropped, result born directly
     // from prev_time.t (R12 ctor static overshot
     // 264 -> 274 vs orig 272: tail duplication landed

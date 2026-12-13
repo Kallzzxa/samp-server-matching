@@ -945,6 +945,19 @@ void Func00498340(CRpc44A *arg)
        u.net pool's dead edi (orig mov edi,[g] /
        mov ecx,[edi+8] / mov esi,eax).  Evaluation
        order V57 then game load unchanged. */
+    /* B20R18: filter predeclared (uninitialized)
+       BEFORE pid/u, assigned at its usual point below.
+       Prior axes: decl/birth order of game/pid/player,
+       hints, identity, volatile, split pid16, pool/id
+       reuse, sender parking, union claimant; filter was
+       always born after player as a fresh local.  Orig
+       game/filter share edi (mov edi,[g]/mov ecx,
+       [edi+8], later [edi+4]); a filter claimant
+       declared ahead of pid may claim pool's dead edi
+       first (coalescing with u.net), leaving pid to
+       sender's dead esi (mov esi,eax) and removing the
+       4 swapped-reg diff bytes at +0x19a..+0x1a4. */
+    CFilter44A *filter;
     int pid;
     union {
         CPlayerPool44A *pp;
@@ -958,7 +971,7 @@ void Func00498340(CRpc44A *arg)
         return;
     }
     f.gamemode = u.net->m_0;
-    CFilter44A *filter = u.net->m_4;
+    filter = u.net->m_4;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1595,7 +1608,21 @@ void Func00499090(CRpc44A *arg)
     // Batch 18 R11: Write16U helper above (orig xor
     // edx/mov dx,[esi+0x30d54]/dword store at the dead
     // highest slot esp+0x14; w should reuse that slot).
-    Write16U00499090(&bs, pool->m_30d54);
+    /* B20R18: extend id's live range past the loop via a
+       discarded comma operand in the final write (exact
+       size, diffs only id/tick-i reg bytes +0x77/+0x85/
+       +0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/
+       tick-i=ebp; decl/hint/identity/ushort/split/
+       claimant/comma-guard/guard-helper/union axes all
+       inert). id currently dies at the m_4274 store
+       before the loop, so the long-lived tick/i range
+       out-weights it for ebx; a post-loop use makes id
+       live across the whole loop (as orig's ebx seat
+       implies), which may reseat id in sender's dead
+       ebx and tick/i in ebp. The comma value is the
+       register itself, no load or size change expected;
+       evaluation order/semantics unchanged. */
+    Write16U00499090(&bs, (u44.id, pool->m_30d54));
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0); // B20R4: plain sender, see decl
 }
 
@@ -2905,14 +2932,21 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    against edi -- it cannot fold back into
                    a cmp memory operand through the
                    reference parameter (+2 = whole delta). */
-                struct CGt44C {
-                    static __forceinline bool Gt(const int &c,
-                                                 int v)
-                    {
-                        return v < c;
-                    }
-                };
-                if (CGt44C::Gt(self->m_c1, i)) {
+                /* B20R18: guard count read through a
+                   union alias (obj 728 vs orig 730,
+                   guard cmp-mem vs orig mov eax,
+                   [esi+0xc1]/cmp eax,edi/jle; flip/
+                   volatile/identity/getter/bitfield/
+                   comparator by-value and by-reference/
+                   subtraction/assignment-expr/register-
+                   volatile count all folded to cmp-mem).
+                   A type-pun union member access is
+                   not the plain m_c1 lvalue, so the
+                   load should materialise in eax for
+                   cmp eax,edi (+2 = whole delta);
+                   bottom test unchanged. */
+                union CCount44C { int c; };
+                if (i < ((CCount44C *)&self->m_c1)->c) {
                     do {
                         self->Wrap0049DD70(i, &bs);
                         i++;
@@ -5549,7 +5583,16 @@ finish:
     } else {
         if (ndigits > 24) {
             if (digits44d[23] >= 5) // B19R14: no digits local
-                digits44d[23]++;
+                /* B20R18: compound += 1 (obj 1027 vs orig
+                   1028, -1; R16 indexed terminator store
+                   closed 1021->1027, R17 ep temp inert).
+                   add byte [digits+23],1 encodes one byte
+                   longer than inc byte [digits+23] at this
+                   untouched rounding spot; prior axes were
+                   GS buffer shapes, decl/slot order, register
+                   hints, ep split -- compound-assignment
+                   encoding here never tried. */
+                digits44d[23] += 1;
             pd--;
             exp10++;
             ndigits = 24;

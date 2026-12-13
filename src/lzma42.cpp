@@ -242,10 +242,21 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
        orig ebp=a4 kept across the call with
        edi=dictSize, instead of the swapped pair
        plus the a4 slot reload). */
-    register unsigned int pool = a3 + a4;
+    /* B20R18: a4-first operand order in both pool sums
+       (obj 372 vs orig 374, -2, edi/ebp dict/a4 swap).
+       Every seating permutation tried was declaration/
+       assignment/register/const/volatile placement;
+       operand order was never touched: pool = a3 + a4
+       first-uses a3, so a4 loads late into edi with a
+       slot reload. Writing a4 + a3 and a4 + a5 makes
+       a4 the first-used operand at the pool sums,
+       toward orig ebp=a4 loaded with the sums and kept
+       across the helper call, edi=dictSize. Addition
+       is commutative; same values/order of stores. */
+    register unsigned int pool = a4 + a3;
     EU424(p, 0x40) = dictSize + a3 + 1;
     pool += a5;
-    EU424(p, 0x44) = a5 + a4;
+    EU424(p, 0x44) = a4 + a5;
     // Batch 17 R9: m_20 store before the helper call
     // (orig ebp=a4 loaded with the pool sums and kept
     // across the call for the m_20 store after it; a4
@@ -787,7 +798,18 @@ __declspec(noinline) void Func0048B030(
        allocator fit ptr1/len0/len1+ptr0-reuse into
        orig's three frame slots). */
     register unsigned int *ptr1;
-    unsigned int len0 = 0;
+    /* B20R18: register len0 alone (obj 304 vs orig 301,
+       frame sub 0x10 vs orig 0xc: one local too many claims
+       a fourth frame slot).  Register ptr1/ptr0/delta/
+       pair/pb/len are already present and register
+       len0+len1 together was judged only on the old
+       B19R8 frame; on the current while+/Ob2 skeleton
+       len0 is a remaining plain loop-carried local never
+       hinted singly.  Enregistering len0 frees exactly
+       one frame slot (len1/ptr1 keep theirs, ptr0 reuses
+       the matchPos parameter slot as orig), dropping the
+       frame to sub 0xc and the size by the missing 3. */
+    register unsigned int len0 = 0;
     unsigned int len1 = 0;
     /* B20R16: register ptr0 (obj 304 vs orig 301,
        frame sub 0x10 vs orig 0xc at +0x2: orig frame
@@ -1278,7 +1300,16 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned int delta2;
     unsigned int pos;
     unsigned int delta3;
-    unsigned int count;
+    /* B20R18: register hint on count (obj 445 vs orig
+       446, -1; prior axes: delta2/delta3/matchPos spills,
+       hash forms, named/register/split result B20R14-17,
+       pp split B20R16 -- count itself never hinted).
+       Count is live across the Spec and Advance calls and
+       is the return value; raising its allocator priority
+       against distances/result at the tail is the
+       one-byte-class scheduling change left, without
+       touching the ICE-prone head declaration order. */
+    register unsigned int count;
     unsigned int len;
     if (lenLimit < 4) {
         Helper0048B160_424(p);
@@ -1605,8 +1636,29 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        declared, freeing the p slot for cur as orig
        mov [esp+0x24],ecx.  Prior initialized forms were
        plain scalars, never the aggregate. */
-    struct { unsigned int v; } lenLimitBox = { p->m_10 };
-    unsigned int &lenLimit = lenLimitBox.v;
+    /* B20R18: lenLimit as a conversion-operator
+       aggregate, reference alias dropped (obj 434 vs
+       orig 425, prefix +0x11 orig 08 obj 18: lenLimit
+       displacement inflated by the extra frame slots;
+       plain/volatile/decl-order/uninitialized/assign-
+       in-condition lenLimit B19R12-B20R15 all copy-
+       propagated into the dead p slot, and the B20R16/
+       B20R17 box+reference kept TWO homes -- box slot
+       plus the reference pointer slot -- inflating the
+       frame).  An aggregate with operator unsigned int
+       keeps the cannot-home-in-a-parameter-slot
+       property that should seat lenLimit in orig frame
+       slot [esp+8] and free the p slot for cur (orig
+       mov [esp+0x24],ecx), while every use still spells
+       lenLimit via the inline conversion and no
+       reference slot is materialised: frame shrinks
+       toward orig sub 0x10, -9.  Conversion-operator
+       aggregate untried; prior aggregates always kept
+       the reference. */
+    struct SLim0048B560 {
+        unsigned int v;
+        operator unsigned int() const { return v; }
+    } lenLimit = { p->m_10 };
     unsigned int hash2Value;
     // B20R11F: cur declared after lenLimit (B20R11
     // hash2-first inert: obj 434 vs orig 425, prefix

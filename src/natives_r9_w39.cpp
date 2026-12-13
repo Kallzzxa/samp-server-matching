@@ -192,12 +192,24 @@ int Func00476F10(void *amx, int *params)
            claimant (ecx, as orig) and params the
            second (edx); id's unmasked int load then
            lands in eax. Same loads, same semantics. */
-        CPlayerPoolW39 *pool = g_004FC438->m_8;
-        int id = params[1];
-        if (pool->GetSlotState(id)) {
+        /* B20R18: pool local dropped, ushort id,
+           direct g->m_8 chain (obj 177 vs orig 176,
+           +0x0 orig 8b mov ecx,[g] vs obj a1 mov
+           eax,[g]). Pool-first B20R17 shrank 178->177
+           but the named pool claimant seats pool in
+           ecx and g in eax; int id (B20R14) also needs
+           a movzx truncation for the slot index.
+           Matched twins E90/Hide in this file use
+           ushort id + direct chain and seat g in ecx,
+           params in edx; that shape was never tried
+           on Rot with the sub GetSlotState accessor
+           (B20R15) and volatile a-d frame in place.
+           Same loads, same semantics. */
+        unsigned short id = (unsigned short)params[1];
+        if (g_004FC438->m_8->GetSlotState(id)) {
             {
                 CPlayerW39 *player =
-                    pool->GetPlayer(params[1]);
+                    g_004FC438->m_8->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
                 a = params[3];
                 b = params[4];

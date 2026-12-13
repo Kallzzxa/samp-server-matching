@@ -1500,7 +1500,25 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // instead of the immediate store), and a register
     // else-found should flip the coloring to orig and
     // remove the count reloads + base/cursor pair, -16).
-    if (m_33c == 0 || m_4 == true) {
+    /* B20R18: split the combined guard into two ifs with
+       identical tails (fresh axis in the current body:
+       split guard was only tried at R7 with volatile count
+       in the pre-seating body, obj 205; since R8 the guard
+       stayed combined through every seating/cached/nesting
+       dose).  CI first diff +0x6: orig 85 c0 0f 84 (test
+       eax,eax / je tail, then cmp m_4,1 / je tail) vs obj
+       33 d2 3b c2 (xor edx,edx / cmp eax,edx): the combined
+       || lets the allocator materialise the shared zero in
+       edx before the m_33c test and compare against it.
+       Two separate guards each branch straight to the
+       merged *count=0 tail, so no zero is live across the
+       first test -- test eax,eax / je, cmp byte m_4,1 / je
+       as orig, tails cross-jumped to one copy, size kept. */
+    if (m_33c == 0) {
+        *count = 0;
+        return 0;
+    }
+    if (m_4 == true) {
         *count = 0;
         return 0;
     }
@@ -2285,8 +2303,20 @@ struct CUnk00451910 {
    mangling (top-level cv unmangled, ignored in
    function type) while dropping that weight.  Prior
    doses moved f0/f3/idd/shuttle claimants only. */
+/* B20R18: volatile a6 only, a7 stays plain (prior:
+   volatile a6+a7 B19R11 and plain a6+a7 B20R15, both
+   in the 176 context; both-inline fields B20R17 now
+   obj 172 vs orig 174, -2 = one missing push/pop
+   callee-saved seat).  Splitting the pair is untried:
+   a6 is the id dword orig seats in ebx (if) / esi
+   (else) early, so a volatile a6 home-slot read at
+   the ctor slot should claim that callee-saved seat
+   (+2 push/pop) while plain a7 keeps its explicit
+   volatile-ushort word read late in bx/si without
+   the extra claimant weight that seated the ebp
+   shuttle at 176.  Top-level cv is unmangled. */
 unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
-                                   int a5, unsigned int a6,
+                                   int a5, volatile unsigned int a6,
                                    int a7, int a8, int a9,
                                    int a10, int a11, int a12)
 {

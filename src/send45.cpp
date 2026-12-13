@@ -112,12 +112,27 @@ struct CQueue45 {
            reloads and mov [edi+4],ebx wrap stores --
            the fused ++m_4 lets obj fold the increment
            into the compare operand and skip reloads. */
-        m_4++;
-        if (m_4 == m_c)
-            m_4 = 0;
-        if (m_4 == 0)
+        /* B20R18: head held in a named local across
+           the increment/wrap/index (obj 1586 vs orig
+           1595, need +9). Prior Pop axis was only the
+           B20R14 statement split of ++m_4, and Size
+           axes were algebra B20R15 / CFG B20R16, all
+           inert; member accesses here still reload
+           m_4 at every step. A named head local live
+           across both inline sites (resend + priority)
+           is the claimant orig shows (head in EBP,
+           inc/cmp, mov [edi+4],ebx wrap store, lea+mov
+           array reloads) and adds the missing register
+           pressure toward the ebx zero. The local is
+           written back before either return, so the
+           queue state and semantics are identical. */
+        unsigned int head = m_4 + 1;
+        if (head == m_c)
+            head = 0;
+        m_4 = head;
+        if (head == 0)
             return m_0[m_c - 1];
-        return m_0[m_4 - 1];
+        return m_0[head - 1];
     }
     void Insert(CPacket45 **packet, int pos);      // 0x00450f10
     void InsertSequenced(unsigned short seq,

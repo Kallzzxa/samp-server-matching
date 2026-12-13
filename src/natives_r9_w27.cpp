@@ -214,26 +214,28 @@ int Func00474B40(void *amx, int *params)
            register obj and plain net in eax, should claim
            esi/edi/ebp as orig and force both pool loads
            to materialise ahead of the indexed obj load. */
+        /* B20R18: orig load order restored with an
+           if/else obj arm (obj 215 vs orig 221 after
+           B20R17 register pool2/pool + B20R16 pool
+           hoist folded both pool loads, -6). Orig:
+           cmp cx,2000 / mov eax,g / jb / mov esi,
+           [eax+0x14] / movzx edx,cx / mov ebp,[esi+
+           edx*4+0xf46280], mov edi,[eax+8] only later.
+           So: plain net in eax, plain pool2 declared
+           only inside the else arm (register/volatile
+           in-arm ternary B20R11/B20R12 folded; explicit
+           branch arm is untried), register obj, and
+           the player-pool load after obj as in orig.
+           Both pool loads should materialise (+6). */
         CNetW27 *net = g_004FC438;
-        register CObjPoolW27 *pool2 = net->m_14;
-        /* B20R16: player-pool load hoisted above the
-           obj ternary (obj 218 vs orig 221, need +3 =
-           folded mov esi,[eax+0x14]).  Prior axes
-           seated net (B20R14), obj (B20R15), or pool2
-           (register/volatile in-arm, unconditional
-           plain) but always loaded net->m_8 after
-           obj, so pool2 had no live neighbour and
-           folded into the indexed disp.  Loading
-           pool first makes it live across the ternary
-           (orig mov edi,[eax+8] value held while
-           esi=pool2 feeds mov ebp,[esi+edx*4+...]),
-           claiming edi early and forcing pool2 to
-           materialise in esi ahead of the load.
-           Loads are side-effect free, order exact. */
-        register CPlayerPoolW27 *pool = net->m_8;
-        register CObjW27 *obj = (unsigned short)id >= 2000
-                           ? 0
-                           : pool2->m_f46280[(unsigned short)id];
+        register CObjW27 *obj;
+        if ((unsigned short)id >= 2000) {
+            obj = 0;
+        } else {
+            CObjPoolW27 *pool2 = net->m_14;
+            obj = pool2->m_f46280[(unsigned short)id];
+        }
+        CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {
             int highest = pool->m_30d50;
             for (int i = 0; i <= highest; i++) {

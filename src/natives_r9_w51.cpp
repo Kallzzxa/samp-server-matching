@@ -266,20 +266,21 @@ int Func0047B180(void *amx, int *params)
         return 0;
     }
     {
-        CBitW51 bs;
-        bs.Method0044DF40((unsigned short)params[2]);
-        bs.Method0044DF40((unsigned char)params[3]);
-        /* B20R17: vehicleid local retyped int (obj 488 vs
-           orig 486, +2; prior axes all steered the slot
-           guards/epilogues, never this local's type).  The
-           unsigned-short register local must be re-extended
-           (movzx) for the int id argument of Method00483AA0,
-           while the getter's WORD argument truncates at the
-           push; an int local holding the same zero-extended
-           value pushes the register for both calls, trimming
-           the extension bytes toward orig. */
+        /* B20R18: vehicleid declared/initialized BEFORE the
+           BitStream writes (obj 483 vs orig 486, -3; R17
+           retyped it int after the writes, prior axes all
+           steered guards/epilogues/local type, never its
+           live range).  Holding the zero-extended id in a
+           register local across both Write calls forces a
+           callee-saved home (push/pop + register move)
+           instead of a fresh params[2] reload after the
+           writes, restoring ~3 bytes toward orig; the
+           Write still takes the same unsigned-short value. */
         register int vehicleid =
             (unsigned short)params[2];
+        CBitW51 bs;
+        bs.Method0044DF40((unsigned short)vehicleid);
+        bs.Method0044DF40((unsigned char)params[3]);
         // B20R10: obj was 497 vs orig 486 with two separate
         // g->pool getter exprs.  Orig loads g once into ebx
         // after the writes (mov ebx,[g] / mov ecx,[ebx+0xc]

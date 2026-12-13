@@ -163,8 +163,16 @@ struct CSubW38P {
        Nonzero semantics preserved via (v != 0). */
     void SetProportional(unsigned short id, int v)
     {
-        unsigned char *byte = (unsigned char *)m_400[id];
-        *byte = *byte ^ ((*byte ^ ((v != 0) << 4)) & 0x10);
+        /* B20R18: plain bitfield store on the B20R17 widened
+           unsigned-int allocation unit (that dose widened the
+           field but left the B20R16 explicit byte xor/and/xor
+           expression in place, so the widened unit was never
+           exercised and obj stayed 116 vs orig 138). Storing
+           (v != 0) into the 32-bit-unit 1-bit field forces the
+           generic dword SETNE/SHL/XOR/AND/XOR insert orig
+           emits; prior plain-store collapses were all on the
+           unsigned-char unit. Nonzero semantics preserved. */
+        m_400[id]->m_prop = (v != 0);
     }
 };
 

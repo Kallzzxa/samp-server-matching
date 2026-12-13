@@ -41,9 +41,22 @@ struct CPlayerW8 {
            squares and range product to materialise
            as separate fstp/fld temps instead of
            folding. Same order of summation. */
-        volatile float dz = m_2d05 - z;
-        float dy = m_2d01 - y;
-        float dx = m_2cfd - x;
+        /* B20R18: volatile reads of the position members
+           (obj 102 vs orig 144; volatile was tried on the
+           four arguments B20R14, on dz B20R15 and on the
+           squares/sums B20R17, but the member reads stayed
+           plain, so they still fold into fsub memory
+           operands against the parameter temps and the
+           x87-resident sequence never materialises).  A
+           volatile member read must fld [this+offset] as
+           its own x87 value before the subtraction, in
+           dz/dy/dx order, mirroring orig's resident dz
+           spilled to the dead params slot, dy/dx via
+           fsubr, squares and leftover fstp pops.  Same
+           values, one read of each member. */
+        volatile float dz = *(volatile float *)&m_2d05 - z;
+        float dy = *(volatile float *)&m_2d01 - y;
+        float dx = *(volatile float *)&m_2cfd - x;
         /* B20R17: volatile square/sum/range temps
            (obj 102 vs orig 144; plain named squares
            B20R16 still folded into fsub/fmul memory
@@ -276,7 +289,22 @@ int Func00471550(void *amx, int *params)
                shows. Same values, one read each. */
             volatile float x = *(float *)&params[2];
             volatile float y = *(float *)&params[3];
-            volatile float z = *(float *)&params[4];
+            /* B20R18: z plain, x/y stay volatile. R17
+               volatile x/y/z direct reads overshot obj
+               128 vs orig 121 (+7) with prefix a1 (global
+               load) vs orig 83 (sub esp). Orig homes only
+               x->[esp+4] and y->[esp] in the frame; z is
+               loaded in edx, pushed, and stored to the
+               dead params slot -- no frame home. A
+               volatile z forces an extra fld/fstp home
+               plus fld/fstp reload push (~+7) that orig
+               does not have; a plain z local lets VC7.1
+               load-and-push it as orig, shrinking the
+               frame back toward sub esp,8-first. Prior
+               axes made all three volatile or none
+               (volatile args 99, plain xyz 115, ctof 88);
+               volatile x/y + plain z is untried. */
+            float z = *(float *)&params[4];
             fDistance = player->Method004840F0(x, y, z);
         }
     }
@@ -365,7 +393,17 @@ int Func004716C0(void *amx, int *params)
            lever and should restore that callee-saved
            temp (+1..2) while keeping getter bounds
            and vehicle-then-player order. */
-        void *vehicleSlot =
+        /* B20R18: register hint on the named vehicle
+           slot temp (obj 111 vs orig 112; nested pool
+           guard B20R15, getter slot tests B20R16 and
+           the plain named temp B20R17 all left the
+           dying vehicle slot in a caller-saved reg).
+           Orig homes it in ebx with a push/pop pair
+           across the player slot test; a register
+           claimant at the temp's birth should claim
+           that callee-saved seat and restore the
+           missing byte, order/semantics unchanged. */
+        register void *vehicleSlot =
             net->m_c->GetSlotState(vehicleid);
         if (vehicleSlot &&
             net->m_8->GetSlotState(playerid)) {
@@ -433,7 +471,23 @@ int Func00471730(void *amx, int *params)
            restore the missing byte (xor/test shape
            on the slot temp) while keeping actor-
            then-player order.  Same semantics. */
-        if (net->m_28->GetSlotState(actorid) &&
+        /* B20R18: actor slot bound to a named temp
+           local tested on its own, player slot test
+           second (obj 111 vs orig 112). Mirror of
+           the vehicle twin's B20R17 named-temp dose,
+           never applied here: R15 nested guard, R16
+           player split and R17 getter tests all left
+           the actor slot an anonymous && operand, so
+           the dying slot homes in a caller-saved reg
+           and orig's push/pop dying-temp pair is
+           dropped. A named actorSlot identity live
+           across the player slot test should restore
+           that callee-saved temp (+1) while keeping
+           getter bounds and actor-then-player order.
+           Same semantics. */
+        void *actorSlot =
+            net->m_28->GetSlotState(actorid);
+        if (actorSlot &&
             net->m_8->GetSlotState(playerid)) {
             CPlayerW8 *player =
                 net->m_8->Method00463D80(playerid);

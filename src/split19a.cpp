@@ -257,6 +257,20 @@ char *Func00468C80(const char *s, const char *sub)
             ;
         if (!*p)
             return 0;
+        /* B20R18: declaration order swap -- register d
+           declared before register q (obj 153 vs orig
+           152, entry je disp +1 at +0xd).  Prior axes:
+           operand swaps, named/register subc, uchar
+           casts, register p/q/d individually, nc
+           preload forms, flat && / for scan shapes,
+           unnamed *++q -- claimant ORDER of q vs d
+           never changed.  VC7.1 seats register
+           claimants in declaration order; d (orig BL,
+           live across the second helper call) claiming
+           before q (orig ECX inner walk) should seat
+           bl/ecx as orig without the extra shuffle
+           byte.  Semantics identical. */
+        register char d;
         register const char *q = sub; // B20R5: register q (register subc R4, obj 153/152; q claimant should seat ecx inner walk, drop excess byte)
         // B20R6: named register d for the inner left
         // helper result (obj 153 vs orig 152: subc
@@ -268,7 +282,6 @@ char *Func00468C80(const char *s, const char *sub)
         // pushing subc to DL; DL then dies across
         // the peel helper(*p) call, forcing the orig
         // helper(*sub) re-call. Expected 153 -> 152.
-        register char d;
         while ((d = (char)Helper00468C60_19(
                     (unsigned char)p[q - sub])) ==
                (char)Helper00468C60_19(*q)) { // B20R10: see subc
@@ -949,16 +962,28 @@ struct CUnk0049B060 : CUnk0049B000 {
            as orig. Prior static Fill forms were
            plain __cdecl (all args stack-seated, a
            coloured ecx). Size/semantics unchanged. */
+        /* B20R18: value-returning Pass helper for b
+           (exact size 144; obj mov ecx,[esp+0x30]=a /
+           mov eax,[esp+0x34]=b, orig mov eax,b / mov
+           edx,a then EH reload ecx; assignment order,
+           aggregate init, register claimants, volatile
+           stores, static/member/__fastcall Fill all
+           seated a in ecx).  A return value has an
+           eax home preference no void Fill parameter
+           had: Pass(b) should birth b in eax for the
+           first store t.m_4, leaving a to load into
+           edx for t.m_0 and ecx free for the EH
+           reload ahead of m_2c/m_28/vptr stores.
+           Size/semantics unchanged. */
         struct CLocalPair0049B060 : CPair0049B060 {
-            static __forceinline void __fastcall
-            Fill(CLocalPair0049B060 *t, int y, int x)
+            static __forceinline int Pass(int v)
             {
-                t->m_4 = x;
-                t->m_0 = y;
+                return v;
             }
         };
         CLocalPair0049B060 t;
-        CLocalPair0049B060::Fill(&t, a, b);
+        t.m_4 = CLocalPair0049B060::Pass(b);
+        t.m_0 = a;
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

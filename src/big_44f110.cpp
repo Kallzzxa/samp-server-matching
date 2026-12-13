@@ -869,7 +869,25 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            latency slot (qualifier-flag precedent
            B18R14 proved such flags move this cluster).
            Union alias dropped, plain direct load. */
-        register const long messagesInQueue =
+        /* B20R18: declaration/assignment split for
+           messagesInQueue (every prior form was an
+           initialized declaration at some forest
+           position, varying const/volatile/register/
+           signedness/long/union/pointer-index, or a
+           reassignment anchored in the last argument;
+           sole cluster +0x380 orig mov edi,[esi+0x108]
+           amid staging stores before received-kbits
+           fmul, obj mov [esp+0x78],ecx first and load
+           sunk to its push). An uninitialized register
+           local plus a separate assignment statement
+           is a distinct IL shape: the store to the
+           register home is sequenced as its own
+           statement ahead of the call staging, which
+           may pin the load amid the staging stores
+           held in edi as orig. Same value/multiset,
+           size should stay 2341. */
+        register long messagesInQueue;
+        messagesInQueue =
             (long)s->messagesInInternalOutputQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"

@@ -181,8 +181,25 @@ int Func00472090(void *amx, int *params)
        Declaring addr first shifts vec's slot assignment
        by one dword toward orig without touching the
        store/read shapes R16 settled. */
+    /* B20R18: vec split into three volatile-int scalars
+       with addr declared BETWEEN vx and vy. R17 addr-
+       before-vec and R16 volatile-struct type were both
+       inert: size exact, frame displacements still
+       swapped (+0x7e orig 0x14 obj 0x18, +0x82 orig
+       0x18 obj 0x14, +0x88 orig 0x08 obj 0x01, +0x97
+       orig 0x20 obj 0x28) -- a pair of frame slots is
+       exchanged, not shifted. A struct local's fields
+       take consecutive slots in field order and addr
+       takes the slot after/before the whole block, so
+       no struct-level declaration order can swap one
+       component slot with addr's; interleaving addr
+       between scalar components can. Stores stay
+       cast-stripped plain int stores, reads stay
+       volatile, exactly as R16/R17 settled. */
+    volatile int vx;
     int *addr;
-    CVectorVolW12 vec;
+    volatile int vy;
+    volatile int vz;
     if (!g_004FC438->m_8) {
         return 0;
     }
@@ -221,15 +238,15 @@ int Func00472090(void *amx, int *params)
            local gets different frame slots than orig.
            Volatile-int vec with non-volatile stores is the
            untested combination and matches the twin. */
-        *(int *)&vec.x = *(int *)&player->m_d.x;
-        *(int *)&vec.y = *(int *)&player->m_d.y;
-        *(int *)&vec.z = *(int *)&player->m_d.z;
+        *(int *)&vx = *(int *)&player->m_d.x;
+        *(int *)&vy = *(int *)&player->m_d.y;
+        *(int *)&vz = *(int *)&player->m_d.z;
         Helper00403100(amx, params[2], (int *)&addr);
-        *addr = vec.x;
+        *addr = vx;
         Helper00403100(amx, params[3], (int *)&addr);
-        *addr = vec.y;
+        *addr = vy;
         Helper00403100(amx, params[4], (int *)&addr);
-        *addr = vec.z;
+        *addr = vz;
         return 1;
     }
     return 0;
@@ -257,7 +274,19 @@ int Func00472160(void *amx, int *params)
        slot displacements toward orig without changing any
        instruction selection or size. */
     int *addr;
-    CVectorW12 vec;
+    /* B20R18: volatile-int vec type + direct volatile
+       field reads, combined with the R17 addr-first
+       declaration order -- exactly the current camera-pos
+       twin shape. R11/R12 had the volatile vec type but
+       vec-first with volatile stores; R16/R17 kept the
+       plain CVectorW12 type (frame displacements still
+       swapped +0x7e/+0x82 0x14/0x18, +0x97 0x20 vs 0x28,
+       so declaration order alone was inert). The twin
+       flipped its slot assignment only when the vec local
+       took the volatile-int type identity; stores stay
+       plain cast-stripped int stores so lea &addr can
+       still float between the x/y stores. */
+    CVectorVolW12 vec;
     if (!g_004FC438->m_8) {
         return 0;
     }
@@ -267,37 +296,15 @@ int Func00472160(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        /* B20R14: plain (non-volatile) scalar stores through
-           int* casts + direct &addr, no paddr local. Prior
-           volatile-field stores (B20R11 struct copy, B20R12
-           scalar) left the identical diff as the camera-pos
-           twin: lea ecx,&addr sunk below the vec.y store
-           (+0x64 orig 8d 4c .. 08 89 vs obj 89 54 .. 10 8b),
-           i.e. volatile stores barrier the lea scheduling.
-           Removing volatile from the stores (reads of vec.x/y/z
-           stay volatile, forcing frame materialization and
-           post-call reloads) lets lea float between the x and
-           y stores as in orig; scalar disp8 loads from
-           player+1/+5/+9 are kept, avoiding the B20R11
-           inc-eax struct-copy shape. */
-        /* B20R15: direct plain scalar stores, dropping
-           vx/vy/vz named temps introduced in R14. Those
-           extra locals plausibly shifted frame slots
-           (diffs +0x7e/+0x82 swapped 0x14/0x18, +0x97
-           0x20 vs 0x28); direct store-through casts keep
-           disp8 player loads and non-volatile store
-           scheduling without temp live ranges/slots.
-           R12 direct stores were volatile-field, R14
-           plain but via temps -- this combo is fresh. */
         *(int *)&vec.x = *(int *)&player->m_1.x;
         *(int *)&vec.y = *(int *)&player->m_1.y;
         *(int *)&vec.z = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&addr);
-        *addr = *(volatile int *)&vec.x;
+        *addr = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
-        *addr = *(volatile int *)&vec.y;
+        *addr = vec.y;
         Helper00403100(amx, params[4], (int *)&addr);
-        *addr = *(volatile int *)&vec.z;
+        *addr = vec.z;
         return 1;
     }
     return 0;

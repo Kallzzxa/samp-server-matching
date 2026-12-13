@@ -678,8 +678,22 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     struct CFrame0047B650 {
         CByte0047B650 y;
     };
-    CFrame0047B650 fr;
-    CByte0047B650 &yr = fr.y;
+    /* B20R18: volatile fr{y} with cast-away yr bound at
+       declaration, byte assignment back AFTER the two
+       Write16s (B20R17 assign-before: size exact but byte
+       load mov al,[esi+c] seated at +0x2c ahead of orig
+       xor eax/mov ax,[esi+4] -- the load did not sink;
+       B20R16 assign-after: temp stack-packed into fr.y,
+       disp -4). Volatile fr was only tried with standalone
+       w (B20R3/B20R4: w disp fixed, volatile byte store
+       could not sink) -- never with member-Write16 temp
+       and fr{y}-only. A volatile fr needs its own home, so
+       the Write16 temp cannot pack into y and seats one
+       slot above it as orig, while yr cast away from
+       volatile keeps the byte load/store sinkable to the
+       orig position after the 2nd write. */
+    volatile CFrame0047B650 fr;
+    CByte0047B650 &yr = *(CByte0047B650 *)&fr.y;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
     // helper: same size 211, first diff +0x39 lea
@@ -733,7 +747,6 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        the 2nd write, while y's live range across the
        writes keeps its home distinct and seats the
        temp in the slot above it as orig. */
-    yr.m_0 = params->m_c;
     bs.Write16(params->m_4);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
@@ -746,6 +759,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // B19R12: second write direct, twin of first
     // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
     bs.Write16(params->m_8);  // B20R15: see above
+    yr.m_0 = params->m_c;  // B20R18: after writes, see above
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -983,10 +997,6 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        applied here; prior fr{y} form B19R14 used standalone
        w + direct writes, never member Write16. Frame
        shrinks 4 to orig, temp takes orig w slot above y. */
-    struct CFrame0047B730 {
-        CByte0047B730 y;
-    };
-    CFrame0047B730 fr;
     /* B20R16: drop the now-unused w reference (member
        Write16 B20R15: frame 0x120 vs orig 0x11c at +0x17,
        bs disp +4 at +0x1f/+0x28, helper w-temp lea disp
@@ -1000,7 +1010,6 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        let the Write16 temp stack-pack into the dead fr.w
        slot at orig disp; yr/fr.y and both writes are
        unchanged. */
-    CByte0047B730 &yr = fr.y;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write, twin of 47b650
     // B19R12 (R11 slot-store helper same size 213,
@@ -1040,8 +1049,24 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        w temp should restore xor eax/mov ax + dword store
        (+4), the helper w temp stack-packing into the dead
        fr.w slot at orig disp, yr/fr.y layout unchanged. */
+    /* B20R18: fr/yr declared AFTER the two Write16s
+       (fr{y}-only B20R17: size exact, temp disp -4 at
+       +0x39/+0x4d/+0x60/+0x69 -- the inlined Write16
+       temp, allocated after fr, seats below fr.y;
+       orig temp sits above y, below bs). Prior axes
+       changed frame shape/volatile/refs/write form
+       but fr always preceded the writes. Declaring
+       fr after them gives y the lowest slot and lets
+       the temp pack between y and bs at orig disp;
+       fr is uninitialized until the byte assign
+       below, so semantics identical. */
     bs.Write16(params->m_8);
     bs.Write16(params->m_c);
+    struct CFrame0047B730 {
+        CByte0047B730 y;
+    };
+    CFrame0047B730 fr;
+    CByte0047B730 &yr = fr.y;
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -3010,11 +3035,21 @@ void CUnk0048A230::Wrap(int a1, int model)
            that should take esi and coalesce into slot
            (lea esi,[ecx+edi+b7] folds the base), seating
            this in edi as in orig. Same size expected. */
+        /* B20R18: address-of-subscript slot, base
+           local dropped (obj 262 vs orig 261; the
+           B20R16 base claimant added the extra byte).
+           Prior slot forms were all base+off arithmetic
+           (member-array pointer, reference, register+
+           member, const, cast-this, base local) with
+           this=esi/slot=edi vs orig this=edi/slot=esi.
+           &self.m_b7[table[idx]] is an untried address
+           form: one fewer claimant should restore 261
+           and the subscript lea may claim esi for slot,
+           seating this in edi as in orig. */
         CUnk0048A230 &self = *this;
-        unsigned char *base = self.m_b7;
         int idx = (unsigned char)(m + 0x18);
         register unsigned char * const slot =
-            base + g_table0048A230[idx];
+            &self.m_b7[g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov

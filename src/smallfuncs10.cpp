@@ -886,7 +886,18 @@ void CUnk00465EA0::Wrap(int id)
                ecx,eax is deleted (-2).  Register was tried on
                e (B20R14), never on the uid temp; all other
                axes were dummy/getter/guard/nested/reuse forms. */
-            if (uid >= 1000) {
+            /* B20R18: bound compares (ushort)id inline,
+               uid used only as flag index (uid-before-e
+               B20R17 still obj 95 vs orig 93, excess
+               mov ecx,eax: uid shared by bound+flag
+               seats uid in ECX for cmp cx,1000 and e in
+               EAX). Prior axes moved/typed/registered
+               uid but always shared it across bound and
+               flag. Splitting them lets orig cmp si,1000
+               stand while uid materialises as movzx
+               eax,si index, freeing ECX for e as flag
+               base + Helper this, deleting mov ecx,eax. */
+            if ((unsigned short)id >= 1000) {
                 continue;
             }
             if (!*(e->m_flag + uid)) {
@@ -1472,10 +1483,38 @@ void __stdcall Func00463F80(int id)
             // e in EAX, materialising mov ecx,eax (+2).
             // Shape otherwise unchanged from B20R10.
             // Expect 95 -> 97.
+            /* B20R18: template-shaped pool access -- local
+               pack-layout pool struct with Is()/At() inline
+               helpers (obj 95 vs orig 97, e=ECX, movzx
+               edx,bx, al flag, no mov; orig ecx=m_pp[i],
+               eax=m_pp2[i], movzx ecx,bx, dl flag, push
+               ebx, mov ecx,eax). Every prior dose used
+               direct m_pp/m_pp2 subscripts, named e/idx
+               temps, dummies or guard reshapes; the pool
+               test/load never sat behind a helper boundary.
+               Is(i) seats the m_pp test in ecx, At(i)
+               return value homes e in eax (index-overwrite
+               home), leaving ecx for movzx ecx,bx and
+               materialising mov ecx,eax (+2). Inline cast
+               of pool, no extra local claimant; idx/flag/
+               call shape unchanged. */
+            struct CPoolX00463F80 {
+                char _pad[0x24de4];
+                void *m_pp[1000];
+                CElem00463F80 *m_pp2[1000];
+                __forceinline bool Is(unsigned short i)
+                {
+                    return i < 1000 && m_pp[i] != 0;
+                }
+                __forceinline CElem00463F80 *At(
+                    unsigned short i)
+                {
+                    return m_pp2[i];
+                }
+            };
             CElem00463F80 *e;
-            if ((unsigned short)i < 1000 &&
-                (e = (CElem00463F80 *)
-                         pool->m_pp[(unsigned short)i])) {
+            if (((CPoolX00463F80 *)pool)->Is(
+                    (unsigned short)i)) {
                 /* B20R14: ushort idx born BEFORE the
                  * m_pp2 load, so its live range crosses
                  * e's definition (B20R12 idx temp was
@@ -1511,8 +1550,8 @@ void __stdcall Func00463F80(int id)
                    thiscall emits mov ecx,eax (+2). */
                 register int idx =
                     (unsigned short)id;
-                e = (CElem00463F80 *)
-                        pool->m_pp2[(unsigned short)i];
+                e = ((CPoolX00463F80 *)pool)->At(
+                        (unsigned short)i);
                 if (e && (unsigned short)id < 1024) {
                     // B20R11F: flag address e-first
                     // ((int)e + idx; B20R10F idx-first

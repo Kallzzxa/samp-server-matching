@@ -187,8 +187,23 @@ int Func004724A0(void *amx, int *params)
        ECX seat instead of coalescing with the index
        temp.  Guard shape and semantics unchanged. */
     CPlayerPoolW14 *pool = g_004FC438->m_8;
+    if (!pool) {
+        return -1;
+    }
+    /* B20R18: id extracted after the pool null test.
+       CI +0xa: orig 74 36 (je fail) then 8b 54 (params
+       load); obj loads params first because the R17
+       named id is extracted before the combined guard.
+       Splitting the guard so the pool test precedes the
+       params[1] read restores orig prologue order while
+       keeping R17's split-source id (slot test on id,
+       GetPlayer re-reads params[1]) for the bound
+       re-check and ECX player seat. Prior axes varied
+       player/id form inside a combined or nested guard;
+       extraction placement relative to the pool test
+       was never the lever. */
     unsigned short id = (unsigned short)params[1];
-    if (!pool || !pool->GetSlotState(id)) {
+    if (!pool->GetSlotState(id)) {
         return -1;
     }
     /* B20R17: split-source id -- named id feeds only
@@ -260,7 +275,19 @@ int Func004724F0(void *amx, int *params)
     unsigned short id = (unsigned short)params[1];
     float f = 0.0f;
     if (pool && pool->GetSlotState(id)) {
-        CPlayerW14 *player = pool->GetPlayer(id);
+        /* B20R18: split-source id -- named id feeds only
+           the slot test, GetPlayer re-reads params[1]
+           inline (the mode twin's R17 lever, never tried
+           on aspect). R17 named id for both uses shrank
+           obj to 93 vs orig 100: VC7.1 proved the bound
+           re-check (re-cmp ax,0x3e8/jae/movzx) away from
+           the slot test on the same local. The fresh
+           params[1] reload is unrelated to id, so the
+           re-check must be emitted again (+~7 toward 100)
+           while id stays a live claimant through the slot
+           test for the ECX player seat. Nested-positive
+           merged f return and fastcall extractor kept. */
+        CPlayerW14 *player = pool->GetPlayer((unsigned short)params[1]);
         if (player) {
             f = GetAspectFastW14(player);
         }
@@ -336,7 +363,18 @@ int Func00472560(void *amx, int *params)
        on zoom). */
     unsigned short id = (unsigned short)params[1];
     if (pool && pool->GetSlotState(id)) {
-        player = pool->GetPlayer(id);
+        /* B20R18: split-source id (obj 103 vs orig 111, -8).
+           R17 named id fed BOTH GetSlotState and GetPlayer, so
+           VC7.1 proved id<1000 from the slot test and deleted
+           GetPlayer's bound re-check (re-cmp ax,0x3e8/jae/
+           movzx, ~8 bytes, as orig emits).  Re-reading
+           params[1] inline for GetPlayer makes that bound
+           unprovable, restoring the re-check, while named id
+           stays live through the slot test as the EAX claimant
+           for the ECX player seat.  Split-source was the mode
+           twin's R17 lever, never tried on zoom; guard shape,
+           null-init player and fastcall extractor unchanged. */
+        player = pool->GetPlayer((unsigned short)params[1]);
         if (player) {
             f = GetZoomFastW14(player);
         }

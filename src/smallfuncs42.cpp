@@ -607,9 +607,23 @@ void CUnk004851D0::Wrap()
             // cl with a tail test/jmp, +5 -- the R6
             // direct-member dose predated the register
             // gangI/highest frame).
+            /* B20R18: struct gid + explicit bound
+               re-check before the gang VW load (obj
+               1174 vs orig 1180, -6 = one cmp di,imm/
+               jae pair; vehicle iv B20R10F, player piv
+               B20R11 and object nested guard B20R11F
+               restored their re-checks, gang VW was
+               always a bare m_0 cast index under the
+               outer <1000 guard, so its GetVW-style
+               re-check is CSE-eliminated). Struct gid
+               defeats that CSE as iv/piv did; gid<1000
+               is already true here, semantics same. */
+            struct { unsigned short s; } gid;
+            gid.s = (unsigned short)gangI;
             if ((gang = (CGang421 *)gangPool->m_1f40[
                      (unsigned short)gangI]) != NULL &&
-                vw == gangPool->m_0[(unsigned short)gangI]) {
+                gid.s < 1000 &&
+                vw == gangPool->m_0[gid.s]) {
                 // Batch 18 R8: streamed byte in a named
                 // local before the distance branch (orig
                 // mov al,[edi+esi+0x28dd] between fnstsw
@@ -2914,10 +2928,24 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     register int z58;
     register int z4c;
     int zb7;
-    z58 = 0; // B20R11F: z58 zeroed standalone first, z4c/zb7 zeroed inside their memset args (orig xor edx,edx before xor eax,eax at +0xac, xor ecx,ecx only at m_b7 head, ecx reused for m_ce; three upfront assignments zeroed eax first and rematerialized a zero, +4)
-    memset(&m_58, z58, 12); /* B20R17: m_58 memset before m_4c, register z58/z4c kept (orig xor edx,edx before xor eax,eax at +0xac, lea ecx,[m_4c] stores from eax, lea eax,[m_58] stores from edx; obj xors eax first, +4). Memset order was only swapped with plain literal memsets B19R4/R5 and zero-local decl/assignment placement B20R1-R16 kept m_4c memset first, so z4c's in-argument zeroing always emitted xor eax ahead of z58's xor edx by use order; putting the m_58 memset first under register zeros makes z58 the first use, emitting xor edx first, while the scheduler can still order the disjoint lea/store blocks m_4c-then-m_58 as orig. Same fields/values. */
-    memset(&m_4c, z4c = 0, 12);
-    memset(m_b7, zb7 = 0, 0x17);
+    /* B20R18: each zero assigned standalone immediately
+       before its own memset, sequenced between the
+       memsets (B20R11F/B20R17: z58 standalone but
+       z4c/zb7 zeroed inside memset args, so the
+       scheduler emitted z4c's xor eax ahead of z58's
+       xor edx: obj 469 vs orig 465, +0xac orig d2
+       xor edx,edx vs obj c0 xor eax,eax). Standalone
+       sequenced assignments pin use order z58, z4c,
+       zb7 = orig xor edx / xor eax / xor ecx, with
+       register z58/z4c kept; prior axes varied decl
+       order, memset order and in-argument zeroing,
+       never standalone-between-memsets. Same fields. */
+    z58 = 0;
+    memset(&m_58, z58, 12);
+    z4c = 0;
+    memset(&m_4c, z4c, 12);
+    zb7 = 0;
+    memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
     // Batch 17 R4: neg local kept in eax for the 0xff stores
@@ -3255,22 +3283,31 @@ void CUnk00489790::Wrap()
     // ef,f0,f5..fe scheduling), not a pointer loop (which the
     // compiler collapsed to unaligned dword stores).
     // Batch 17 R4: orig store order f1,f3,f4,f2,ef,f0,f5..fe.
-    m_ef[2] = (unsigned char)neg.i;
-    m_ef[4] = (unsigned char)neg.i;
-    m_ef[5] = (unsigned char)neg.i;
-    m_ef[3] = (unsigned char)neg.i;
-    m_ef[0] = (unsigned char)neg.i;
-    m_ef[1] = (unsigned char)neg.i;
-    m_ef[6] = (unsigned char)neg.i;
-    m_ef[7] = (unsigned char)neg.i;
-    m_ef[8] = (unsigned char)neg.i;
-    m_ef[9] = (unsigned char)neg.i;
-    m_ef[10] = (unsigned char)neg.i;
-    m_ef[11] = (unsigned char)neg.i;
-    m_ef[12] = (unsigned char)neg.i;
-    m_ef[13] = (unsigned char)neg.i;
-    m_ef[14] = (unsigned char)neg.i;
-    m_ef[15] = (unsigned char)neg.i;
+    /* B20R18: ef stores through the union byte view
+       neg.c (obj 378 vs orig 381; union neg declared
+       B20R17 but stores still cast neg.i, so the byte
+       view was never live and neg/zero stayed flipped
+       ebx=zero/edi=neg with mov al,0xff).  Reading
+       neg.c for all sixteen stores makes neg the
+       byte-addressable claimant that must take
+       ebx/bl, pushing zero to edi (imm0 byte zeros,
+       cmp ecx,edi), restoring the missing 3 bytes. */
+    m_ef[2] = neg.c;
+    m_ef[4] = neg.c;
+    m_ef[5] = neg.c;
+    m_ef[3] = neg.c;
+    m_ef[0] = neg.c;
+    m_ef[1] = neg.c;
+    m_ef[6] = neg.c;
+    m_ef[7] = neg.c;
+    m_ef[8] = neg.c;
+    m_ef[9] = neg.c;
+    m_ef[10] = neg.c;
+    m_ef[11] = neg.c;
+    m_ef[12] = neg.c;
+    m_ef[13] = neg.c;
+    m_ef[14] = neg.c;
+    m_ef[15] = neg.c;
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
     // plain p8 kept the pointer in a register and
@@ -3709,10 +3746,23 @@ bool CUnk00489FC0::Wrap(int to, int model)
            sharing the && fallthrough test, worth the
            missing byte (extra conditional jump / pad
            flip) without disturbing any register seat. */
-        if (!p0->Method423_0046E8B0((unsigned short)tov, m_64,
-                                    modelv) ||
-            !p4->Method423_0046BC00((unsigned short)tov, m_64,
-                                    modelv)) {
+        /* B20R18: positive && with the fail block in
+           the else arm (obj 617 vs orig 618; De Morgan
+           flat || B20R17 was inert at -1 and !(A && B)
+           before it also -1, want/bl/cl/fr/modelv/Send
+           axes never touched callback polarity beyond
+           those two equivalent negated forms).  The
+           empty then-arm forces VC7.1 to branch over
+           the out-of-line else fail block on the
+           success path instead of falling through the
+           shared negated test, worth the missing byte
+           (extra short jump) with identical short-
+           circuit order, arguments and semantics. */
+        if (p0->Method423_0046E8B0((unsigned short)tov, m_64,
+                                   modelv) &&
+            p4->Method423_0046BC00((unsigned short)tov, m_64,
+                                   modelv)) {
+        } else {
             CBit423 bs;
             // Round 4: unsigned short write local (xor ecx,ecx;
             // mov cx,[m_64]), model stored over the full slot.

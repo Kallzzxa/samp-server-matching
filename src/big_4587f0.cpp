@@ -576,7 +576,6 @@ bool CRakPeer::RunUpdateCycle()
      * both-top and 4750 both-scoped shapes and
      * should restore roughly half the cascade,
      * toward 4780.  EH scopes unchanged. */
-    unsigned int ping;
     unsigned int numberOfBitsUsed;
     int bits, bytes;
     char *data;
@@ -604,7 +603,18 @@ bool CRakPeer::RunUpdateCycle()
     // to ~4778 if isolated, alignment pads
     // permitting; EH scopes unchanged.
     unsigned char callerDataAllocationUsed;
-    CStats *stats;
+    CStats *stats;    /* B20R18: ping declaration moved to the END of the
+       top block (obj 4750 vs orig 4780, -30; R12 ping in
+       upstream seat + lastPing scoped landed at the
+       both-scoped 4750 cascade, both-top was 4785).
+       Slot-claim order is the known cascade lever here
+       (top-scalar claims moved size by 24-30 in prior
+       rounds); seating ping last, after stats, is the
+       untried intermediate claim order between the
+       4785 and 4750 shapes, targeting +30 back toward
+       4780 without touching lastPing's pong scope or
+       any EH scope. */
+    unsigned int ping;
     // B19R1 (one hypothesis; B18R15 socket-local
     // revert above kept, expected back to ~4789 vs
     // orig 4780, +9): data/bits hoisted to the top

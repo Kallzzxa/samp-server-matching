@@ -740,8 +740,21 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        cascading the entry schedule +4.  The proven +4
        volatile hdr reload (B19R6) is kept, moved onto
        cod's initialiser. */
-    register cell dat = hdr->dat;
-    register cell cod = (*(AMX_HEADER *volatile *)&hdr)->cod;
+    /* B20R18: plain (non-register) dat/cod temps.
+       B20R16 named register temps plus B20R17
+       volatile error re-read landed obj 5244 vs
+       orig 5176 (+68), up from the 5172 baseline;
+       the cold-tail volatile read prices at ~+3,
+       so the register claimants cascaded the entry
+       allocation.  Storage class of these temps is
+       the fresh axis (anonymous expression temps
+       -> register only, plain named never tried):
+       keeping the names/order and the proven +4
+       volatile hdr reload on cod while releasing
+       the callee-saved claim should shed the
+       cascade back toward 5172-5176. */
+    cell dat = hdr->dat;
+    cell cod = (*(AMX_HEADER *volatile *)&hdr)->cod;
     codesize = (cell)(ucell)(dat - cod);
     code = amx->base + cod;
     data = (amx->data != 0) ? amx->data

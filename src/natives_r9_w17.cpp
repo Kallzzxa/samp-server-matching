@@ -167,36 +167,42 @@ int Func00472CF0(void *amx, int *params)
 // materialise the entry with an in-function register
 // temp under a nested bound check (merged fail at
 // end), keeping inline id casts (CSE proven at 145).
+#pragma pack(push, 1)
+struct P00472D30 { char z[0x3034]; int w[13]; unsigned char a[13]; };
+struct PP00472D30 { char a[0x24de4]; int used[1000]; P00472D30 *pl[1000];
+    int Is(unsigned short i) { if (i >= 1000) return 0; return used[i]; }
+    P00472D30 *At(unsigned short i) { if (i >= 1000) return 0; return pl[i]; } };
+#pragma pack(pop)
 int Func00472D30(void *amx, int *params)
 {
-    /* B20R17: obj 145 vs orig 146. By-value forceinline
-       predicate (R15), register/int entry temps, volatile
-       read and switch scrutinee all folded to cmp dword
-       ptr [mem],0 instead of orig mov edx,[mem]/test
-       edx,edx (+1B). Fresh lever = entry re-check AFTER
-       the player load (twin CB0/CF0 axis, untried here):
-       named e re-tested once player is loaded must stay
-       live in a register across that load, so the first
-       test cannot fold to a memory compare; re-test is
-       provably true inside if(e) and should eliminate.
-       Slot/pool/nested shape, inline id casts kept. */
+    /* B20R18: template-shaped pool access, the proven
+       lever that flipped GetPlayerTargetPlayer/Actor
+       in natives_tmpl.cpp, untried for this native.
+       Prior axes here (forceinline predicate, register/
+       int entry temps, volatile read, switch, e re-check
+       after player load) all kept the direct
+       pool->m_24de4[id] test and folded to cmp dword
+       ptr [mem],0, obj 145 vs orig 146.  pack(1) structs
+       with Is()/At() inline helpers and a ushort id
+       local make Is() return used[id] as a value that
+       must be materialised/tested (orig mov edx,[mem]/
+       test edx,edx, +1B), with At()'s bound re-check
+       eliminated.  Slot check stays first (orig slot
+       cmp/jae first, slot spilled), id local before pool
+       local seats id in AX and pool in ECX between cmp
+       ax,1000 and jae as in the flipped twins. */
     unsigned char slot = (unsigned char)params[2];
     if (slot < 13) {
-        CPlayerPoolW17 *pool = g_004FC438->m_8;
-        if ((unsigned short)params[1] < 1000) {
-            void *e = pool->m_24de4[(unsigned short)params[1]];
-            if (e) {
-                CPlayerW17 *player =
-                    pool->m_25d84[(unsigned short)params[1]];
-                if (!e)
-                    return 0;
-                int *cell;
-                Helper00403100(amx, params[3], (int *)&cell);
-                *cell = player->m_3068[slot];
-                Helper00403100(amx, params[4], (int *)&cell);
-                *cell = (short)player->m_3034[slot];
-                return 1;
-            }
+        unsigned short id = (unsigned short)params[1];
+        PP00472D30 *pp = (PP00472D30 *)g_004FC438->m_8;
+        if (pp->Is(id)) {
+            P00472D30 *player = pp->At(id);
+            int *cell;
+            Helper00403100(amx, params[3], (int *)&cell);
+            *cell = player->a[slot];
+            Helper00403100(amx, params[4], (int *)&cell);
+            *cell = (short)player->w[slot];
+            return 1;
         }
     }
     return 0;

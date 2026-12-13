@@ -811,21 +811,20 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     if (numAvailableBytes > 0x111)
         numAvailableBytes = 0x111;
 
-    data = GetData(p);
-    /* B20R12: register hint on enc (obj 4593 vs orig
-     * 4548, +45, frame 0x68 vs orig 0x6c; R11 curByte
-     * reference homes address-taken p in its arg slot and
-     * R11F routed every later p mention through plain
-     * enc, which the allocator can home in a frame slot
-     * and reload at each EU/EP/optimum mention -- the
-     * +45 bloat). Orig keeps the encoder in EBP for the
-     * whole function; a register hint on enc (never
-     * actually applied, despite the R11F comment) claims
-     * that callee-saved home, eliminating enc slot
-     * reloads and freeing the frame slot toward 0x6c. */
+    /* B20R18: enc/curByte bound BEFORE the GetData call
+       (obj 4593 vs orig 4548, frame sub 0x68 vs orig
+       0x6c; register hint R12 inert because enc was
+       born after the call, so nothing forced a
+       callee-saved home and EU/EP mentions reload it
+       from a frame slot, +45).  Binding enc before
+       GetData makes it live across a call, claiming
+       orig's EBP home and killing the reloads; the
+       curByte dead-arg-slot reference is unchanged.
+       GetData argument is the same pointer. */
     register CLzmaEnc *enc = p;
     unsigned char &curByte = *(unsigned char *)&p; /* B20R11: dead p-arg slot home */
 #define p enc /* B20R11F: main-loop p mentions use enc, not address-taken param */
+    data = GetData(p);
     curByte = data[0];
     repMaxIndex = 0;
     // R7: plain index form (SDK source shape).  Orig strength-

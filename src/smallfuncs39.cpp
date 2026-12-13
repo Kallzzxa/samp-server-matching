@@ -170,8 +170,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // B19R4: guarded do-while (orig xor EBX i, cmp
         // m_8,BX/jbe skip, then xor EDI off; for-init
         // hoisted xor EDI before the cmp, +2 shift).
-        i = 0; // B19R7: top-declared unsigned i (orig
-               // i=EBX inc/cmp vs movzx m_8)
+        unsigned int i = 0; /* B20R18: block-scoped i shadowing the top decl (orig zero=EDI push edi at +0x1e4, obj re-xors edi 33 vs 57, early jumps +2). Prior claimant doses dropped flags/self (R15), split plugin counter pi (R16) and dropped off's register hint (R17), but the used i remained the function-scope top declaration (B19R7) whose coloring is decided function-wide and can claim EDI ahead of the later zero despite disjoint ranges. A block-scoped i live only inside the m_8 new[] loop leaves the top i dead and should free EDI for zero through the thread pushes, while i still takes EBX/EDI locally in its loop. Same loop semantics. */
         if (i < m_8) {
             unsigned int off = 0; /* B20R17: drop register claimant on off (orig off=EDI in new[] loop, zero=EDI push edi at +0x1e4; obj re-xors edi 33 vs 57, early jump displacements +2). Prior claimant doses dropped flags/self (R15) and split plugin counter pi (R16), but off kept its register hint: a function-scope register claimant colored EDI for the early loop can evict the later zero from EDI in allocator order even though ranges are disjoint. Plain off should still take EDI inside its loop while leaving zero=EDI through the thread pushes. */
             do {
@@ -1522,33 +1521,27 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     // before xor EAX, m_8 store before m_c/push/mov ecx;
     // separate m_28/m_2c zero stores swapped both).
     int prio = priority;
-    /* B20R17: zero derived from the m_30 assignment
-       expression itself (CI +0xba: orig 89 75 30
-       33 c0 = mov [packet+0x30],esi / xor eax,eax;
-       obj 33 c0 89 75 30 = xor hoisted above the
-       store).  Plain/comma/subtraction/volatile/
-       forceinline/register zero (B20R16) all let
-       the independent xor hoist.  Here the zero is
-       (packet->m_30 = bits) - bits: the subtraction
-       operand is the assignment node, sequenced
-       after the store, so xor eax,eax is data-
-       dependent on mov [packet+0x30],esi and cannot
-       schedule above it; m_28/m_1c still store the
-       same zero from EAX.  Assignment-expression
-       derivation differs from standalone bits-bits
-       subtraction tried before. */
-    register int zero = (packet->m_30 = bits) - bits;
-    packet->m_28 = zero;
-    // B18R11: chained zero stores (orig xor EAX, both
-    // stores from EAX interleaved with m_0/m_8 loads;
-    // separate stores obj +10).
-    // B18R14: m_1c chained into the zero stores (orig
-    // xor EAX, m_28/m_2c stores, m_1c store after the
-    // m_0/m_8/m_c loads; separate m_1c obj +10).
+    /* B20R18: eliminate the zero local entirely; the
+       zero is the RHS of the m_28 store itself, sequenced
+       after the m_30 store by the comma operator
+       (CI +0xba: orig 89 75 30 33 c0 = mov [packet+0x30],
+       esi / xor eax,eax; obj xor hoisted above the store).
+       Every prior dose kept a named zero local (plain/
+       comma/subtraction/volatile/forceinline/register,
+       and R17 assignment-expression derivation), whose
+       xor materialisation is a free-floating node the
+       scheduler hoists above the independent m_30 store.
+       Here there is no zero variable to float: xor
+       eax,eax is tied to the m_28 store node, which is
+       sequenced after (packet->m_30 = bits) by the comma,
+       so it cannot schedule above that store; the literal
+       0 for m_1c reuses the same EAX.  Store order and
+       interleaving loads unchanged. */
+    packet->m_28 = (packet->m_30 = bits, 0);
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
-    packet->m_1c = zero;
+    packet->m_1c = 0;
     // B19R6: upstream separate headerLength/maxDataSize locals
     // (combined size expression obj -2).
     // B19R7: upstream headerLength/maxDataSize mid-decls
@@ -3218,12 +3211,26 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        loop form/type/casts unchanged, unlike all prior
        loop/register/decl-order doses. */
     register int i = 0;
-    register CUnk00463E20 *self = this;
-    do {
-        if (!self->m_0[(unsigned short)i])
-            break;
-        i++;
-    } while ((unsigned short)i < 1024);
+    /* B20R18: self block-scoped to the scan loop only
+       (self was function-scope in every prior dose;
+       decl-order R16 and init-order R17 both inert,
+       prefix +0x3 orig e9 obj d9 = obj self=EBX/i=EBP
+       vs orig i=EBX/self=EBP, push EBX/push EBP/mov
+       EBP,ecx/xor EBX).  Narrowing self's scope to the
+       loop makes i the only function-scope register
+       claimant, so the allocator should hand EBX to
+       the long-lived i and EBP to the loop-local self,
+       matching orig prefix and m_0 index base.  Loop
+       form/type/casts unchanged; self is unused after
+       the scan (elem/m_1000/m_0 use this/implicit). */
+    {
+        register CUnk00463E20 *self = this;
+        do {
+            if (!self->m_0[(unsigned short)i])
+                break;
+            i++;
+        } while ((unsigned short)i < 1024);
+    }
     if ((unsigned short)i == 1024) {
         return (unsigned short)-1;
     }
@@ -4278,7 +4285,17 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
                                 m_26d24[idx], idx, r);
         m_2de6c[idx] = zero;
     }
-    m_30d4c--;
+    /* B20R18: expanded-assign decrement (obj 477 vs
+       orig 478, -1; prior axes moved idx/zero/r/
+       idCopy/rVal coloring, volatile slots, decl
+       order and WriteVal copy shapes -- the counter
+       decrement form was never varied).  dec mem
+       (ff 8f disp32, 6 bytes) vs sub mem,1 (83 af
+       disp32 01, 7 bytes) is exactly the missing
+       byte if VC7.1 keeps the sub encoding for
+       -= 1; risk it canonicalises back to dec
+       (inert).  Semantics identical. */
+    m_30d4c -= 1;
     Method00466080();
     Method00465C50();
     return 1;

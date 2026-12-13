@@ -330,7 +330,27 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                    assignment form at this site untried.
                    count address never escapes, so the
                    unspecified RHS read order is safe. */
-                count = count + Func00403AA0(params[count], ch, sign, amx, width); // check, putchar last)
+                /* B20R18: named addr temp extracted
+                   before the printvalue call (obj 343
+                   vs orig 333, printvalue reloc +0xed
+                   vs orig +0xea -- 3 excess bytes in
+                   the call setup).  Prior axes were
+                   slot decl order, count/state homes,
+                   switch/loop-tail shape and the
+                   count=count+call assignment form
+                   (B20R17, inert); params[count] has
+                   always been evaluated inline among
+                   the right-to-left argument pushes,
+                   forcing VC to keep params/count live
+                   across the width/amx/sign/ch setup
+                   and re-derive the indexed load late.
+                   A named temp born first seats the
+                   addr value in eax (orig eax=addr for
+                   printvalue) before the pushes and
+                   frees params/count, trimming the
+                   setup excess; semantics identical. */
+                { int addr = params[count];
+                  count = count + Func00403AA0(addr, ch, sign, amx, width); } // check, putchar last)
                 state = 0;
                 break;
             case 0:
@@ -797,7 +817,7 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
 static int Func00405F6037B(int *dst, int *src,
-                           register int length, /* B20R14: register length param in the current shape (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R3 register length predates the branch-split v B20R11 and scoped register nmask B20R12, and B20R10 stripped both hints when cell/mask/keep were still hoisted. With nmask now claiming ebx at its packed-branch birth, a register hint on length should claim ebp at entry as orig instead of length seating ebx pushed first. Mangling unchanged) */ // B20R10: register length
+                           int length, /* B20R18: plain length param in current shape (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length). Register hints claim ebx, the first callee-saved seat, pushed at entry -- exactly the symptom; orig ebp=length with ebx=~mask pushed late. Plain length was only tried with plain/hoisted nmask (B20R10 stripped both) or before scoped register nmask (B20R12), deferred packed v (B20R17) and dead-v removal (B20R16). Now register nmask claims ebx at its branch birth, so unhinted length should seat ebp naturally and drop the extra push/pop pair. Mangling unchanged. */ /* B20R14: register length param in the current shape (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R3 register length predates the branch-split v B20R11 and scoped register nmask B20R12, and B20R10 stripped both hints when cell/mask/keep were still hoisted. With nmask now claiming ebx at its packed-branch birth, a register hint on length should claim ebp at entry as orig instead of length seating ebx pushed first. Mangling unchanged) */ // B20R10: register length
     // + register nmask both stripped (obj 403 vs orig 401,
     // prefix +0x3 push ebx vs orig push ebp/mov ebp,length;
     // register hints claim ebx first callee-saved seat and
@@ -1146,7 +1166,21 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
            start reserves ebx for it, so params/amx
            seat esi/ebp and the ebx push defers to
            the branch, shedding the extra byte. */
-        int done = 0; // assigned after (orig ebx=start
+        /* B20R18: register done alongside register start
+           (obj 387 vs orig 386, prefix +0x3 push ebx vs
+           orig push ebp; register start alone B20R17 was
+           inert, register amx B20R14 claimed ebx at
+           entry, register params B20R16 inert). Orig
+           seats amx=ebp/params=esi at entry and pushes
+           ebx=start / edi=done late inside the packed
+           branch. Hinting only start left done free to
+           be allocated early and an entry local still
+           claims ebx; hinting both branch-born locals
+           reserves ebx/edi for the branch pair, so
+           params/amx seat esi/ebp first, the ebx push
+           defers to the branch, and the extra byte
+           (duplicate save) drops. */
+        register int done = 0; // assigned after (orig ebx=start
         start = params->m_c; // pushed late, edi=done zeroed
         // after start load; done-before-start decl B19R9
         // through B20R4 temps still same-size call-setup
@@ -2953,19 +2987,21 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        slot assignment to orig (self above tick)
        without touching types, the volatile tick
        loads, or the self reloads. */
-    struct { CUnk004519C0 *self; } slot; // B18R11: orig this slot reloads
-    volatile int tick; // B18R6: orig tick slot loads
-    /* B20R17: tick assigned before the self slot store
-       (R16 decl-order swap slot-before-tick was inert:
-       +0xc orig 1c vs obj 18 and +0x19 orig 18 vs obj
-       1c, self/tick frame slots still swapped).  Slot
-       assignment follows first-assignment order, so
-       storing tick first should seat tick at the lower
-       slot [esp+18] and self above it at [esp+1c] as
-       orig; this rides in ebp across the tick call and
-       is stored after, which may also let mutex reuse
-       ebp via add ebp,394 (orig 81 c5 at +0x58) instead
-       of lea esi,[ebp+394] (obj 8d b5). */
+    /* B20R18: tick and self in ONE frame struct,
+       tick member first (CI +0xc orig 1c vs obj 18,
+       +0x19 orig 18 vs obj 1c: self/tick frame slots
+       swapped, and +0x58 orig 81 c5 add ebp,394 vs
+       obj 8d b5 lea esi,[ebp+394]).  Decl-order swap
+       (B20R16) and assignment-order swap (B20R17)
+       were both inert -- separate locals get slots
+       in allocator order, not source order.  Struct
+       members keep declaration layout, so tick sits
+       at the lower slot [esp+18] and self above it
+       at [esp+1c] as orig; freeing ebp from the
+       self-store seat may also let mutex reuse ebp
+       via add.  Volatile tick / self reloads kept. */
+    struct { volatile int tick; CUnk004519C0 *self; } slot;
+#define tick slot.tick
     tick = Helper0044E910_37E();
     slot.self = this;
 #define self slot.self

@@ -269,7 +269,18 @@ int Func0047A6B0(void *amx, int *params)
         // ebx,[edi+8], pop ebx before spawned je).
         {
             register int skin = params[2];
-            int r;
+            /* B20R18: register hint on the mapping result
+               r (obj 493 vs orig 495, need +2; prior axes
+               were pool/id locals, volatile params[1]/g/m_8
+               reads, skin scoping/register, register player
+               -- r itself was never hinted). r is born in
+               the Method00497120 call result and stored to
+               m_2fea while skin (ebx) is still live for
+               m_2fee, so a register claimant for r should
+               force one extra callee-saved push/pop pair
+               (+2) around the custom-skin block, matching
+               orig's push/pop ebx framing. Semantics same. */
+            register int r;
             if (g_004FC444 && skin > 20000 &&
                 (r = g_004FC444->Method00497120(skin)) != -1) {
                 player->m_2fea = r;
@@ -371,8 +382,25 @@ int Func0047A8A0(void *amx, int *params)
            the m_30ad/m_30ac stores and bs construction
            instead of homing player through a caller-saved
            copy.  Semantics unchanged. */
+        /* B20R18: volatile read of the m_8 pool field
+           for GetPlayer (obj 255 vs orig 260, need +5;
+           prior axes net/pool locals, idx comma guard,
+           volatile params[1] int/ushort, register
+           player, R17 early-return polarity which
+           dropped 263 -> 255).  The plain net->m_8
+           getter lets VC CSE the pool pointer loaded
+           for the m_24de4 guard and reuse it, deleting
+           orig pool reload before the getter; a
+           volatile field read is an observable access
+           that cannot CSE with the guard load, forcing
+           the mov reg,[edx+8] reload pair (and its
+           dying-temp shuffle) back while keeping the
+           R17 early-return guard and volatile params
+           re-check.  Cf. SetPlayerSkin sibling R17
+           volatile-m_8 lever in this file, untried
+           here.  Semantics identical. */
         register CPlayerW50 *player =
-            net->m_8->GetPlayer(
+            (*(CPlayerPoolW50 *volatile *)&net->m_8)->GetPlayer(
                 *(unsigned short volatile *)&params[1]);
         idx = -1;
         player->m_30ad = idx;
@@ -424,9 +452,23 @@ int Func0047A9B0(void *amx, int *params)
        SEH setup), volatile g (duplicate load),
        inline e guard, register mode/veh -- a
        register hint on pool itself is untried. */
-    register CPlayerPoolW50 *pool = g_004FC438->m_8;
+    /* B20R18: register net local feeding both pool
+       loads (obj size now matches but +0x6 orig
+       mov edx,ds:g before the SEH pushes vs obj
+       push -1: the R17 register pool load still
+       sank past SEH setup, R16 volatile g duplicated
+       the load +6).  Net is a two-use claimant
+       (m_8 pool, then m_c vpool as orig esi=[edx+0xc])
+       dying at vpool, so its single plain load must
+       seat in edx at entry ahead of the pushes with
+       no CSE into the fresh-g GetPlayer/Get/Send
+       reloads (the early plain-net overshoot kept net
+       live to Send).  Prior axes: plain/register pool,
+       volatile g, inline e guard, register mode/veh. */
+    register CNetW50 *net = g_004FC438;
+    CPlayerPoolW50 *pool = net->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
-        CVehiclePoolW50 *vpool = g_004FC438->m_c;
+        CVehiclePoolW50 *vpool = net->m_c;
         /* B20R14: inline vehicle slot guard with a single
            dying register entry temp (prior axes: pool/
            vpool locals, volatile vehicle getter, vid
@@ -612,8 +654,20 @@ int Func0047AD00(void *amx, int *params)
        shape in this file) keeps the unprovable value that
        preserves orig GetPlayer cmp/jb/xor/jmp re-check and
        the params reload, without the id seat/push-pop. */
+    /* B20R18: union-alias ushort view of params for the
+       getter id (prior: plain id local B20R14 obj 285,
+       volatile read via id B20R15 / direct B20R17 obj
+       297 vs orig 289 -- volatile costs +12, need only
+       +4 over plain).  Reading the id as
+       ((unsigned short *)params)[2] is a different-typed
+       lvalue from the guard's (unsigned short)params[1],
+       so VC7.1 alias analysis cannot prove it equals the
+       guard-proven ax: the movzx reload from params+4
+       and the GetPlayer cmp/jb/xor/jmp re-check return
+       with orig encoding, but without the volatile
+       load's frame/reload overhead that overshot +8. */
     CPlayerW50 *player =
-        pool->GetPlayer(*(unsigned short volatile *)&params[1]);
+        pool->GetPlayer(((unsigned short *)params)[2]);
     player->m_2fe9 = (unsigned char)params[2];
     CBitW50 bs;
     int x;

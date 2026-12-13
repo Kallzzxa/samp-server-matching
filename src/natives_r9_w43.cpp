@@ -109,37 +109,40 @@ int Func00477C10(void *amx, int *params)
        reached over the whole body should shorten the
        first je span by the excess 4 bytes.  Short-
        circuit order and calls are unchanged. */
+    /* B20R18: result-preset nested-positive form
+       (obj 115 vs orig 111, first je disp 0x62 vs
+       orig 0x5e; prior axes were pool local,
+       GetSlotState shape, GetPlayer cast, dropping
+       the register label temp, born-init player/
+       labelId, inline label casts, flat early-
+       return guards B20R16 and flat final label
+       guard B20R17 -- every form returned literal
+       1/0 from separate tails).  The matched
+       IsPlayerNPC twin below presets result=0 in
+       eax and sets result=1 on success; adopting
+       that shape here deletes the shared xor eax
+       return-0 tail and one jump to it, shortening
+       the body and the first je span by the excess
+       4.  Guard order, short-circuiting, sub
+       assignment point and the call are unchanged. */
+    int result = 0;
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     CSubW43 *sub;
-    if (!pool ||
-        !pool->GetSlotState((unsigned short)params[1])) {
-        return 0;
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
+        CPlayerW43 *player =
+            pool->GetPlayer((unsigned short)params[1]);
+        if (player &&
+            (unsigned short)params[2] < 0x400 &&
+            (sub = player->m_2d4f)->m_8400[
+                (unsigned short)params[2]]) {
+            sub->Method00487F60((unsigned short)params[2]);
+            result = 1;
+        }
     }
-    CPlayerW43 *player =
-        pool->GetPlayer((unsigned short)params[1]);
-    if (!player) {
-        return 0;
-    }
-    /* B20R17: flat early-return final label guard
-       (B20R16 flattened only the pool/slot/player
-       guards and stayed obj 115 vs orig 111, first je
-       disp 0x62 vs 0x5e; the final label test kept the
-       nested-positive shape in every prior dose).
-       Inverting it to >=0x400 || !slot -> return 0
-       lets its fail exit merge with the shared
-       return-0 tail above instead of jumping over a
-       private xor eax/ret after the call, shortening
-       the body by the excess 4 and the first je span
-       to 0x5e.  Short-circuit order, sub assignment
-       point and call are unchanged. */
-    if ((unsigned short)params[2] >= 0x400 ||
-        !(sub = player->m_2d4f)->m_8400[
-            (unsigned short)params[2]]) {
-        return 0;
-    }
-    sub->Method00487F60((unsigned short)params[2]);
-    return 1;
+    return result;
 }
+
 
 // 0x00477c80 (PAWN native: Attach3DTextLabelToPlayer)
 int Func00477C80(void *amx, int *params)

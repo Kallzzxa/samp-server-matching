@@ -168,13 +168,25 @@ int Func00471E30(void *amx, int *params)
                returns tail-merge into one out-of-line block:
                cmp cl,2/je seat(+9)/cmp cl,3/je seat(+4)/
                or eax,-1/ret/movzx seat/ret, orig order. */
-            if (player->m_2f95 == 2) {
-                return player->m_3021;
-            } else if (player->m_2f95 == 3) {
-                return player->m_3021;
-            } else {
-                return -1;
+            /* B20R18: single-exit result local initialized
+               to -1, seat assigned conditionally, one return.
+               Prior axes all kept multiple return statements
+               (combined ||/&&, else arm, switch, goto, ternary,
+               flat negated guard, sequential ifs, else-if ladder
+               B20R17) and VC laid the seat load as fallthrough
+               with the merged -1 last (jae/je disps +8, state-3
+               jne vs orig je). With no seat return to place, the
+               -1 value is materialised before the state cmps and
+               both equality tests jump forward over the return
+               to the single seat assignment, matching orig
+               cmp cl,2/je +9/cmp cl,3/je +4/or eax,-1/ret/
+               movzx seat/ret block order. */
+            int result = -1;
+            if (player->m_2f95 == 2 ||
+                player->m_2f95 == 3) {
+                result = player->m_3021;
             }
+            return result;
         }
     }
     return -1;

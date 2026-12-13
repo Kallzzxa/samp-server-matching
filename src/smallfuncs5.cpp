@@ -893,33 +893,35 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
            rise ahead of it (orig order), w20
            assignment arg sinking after both pushes.
            Predict 52 -> 47. */
-        struct CFlagView0040FDA0 {
-            char _pad[2];
-            union {
-                unsigned char m_b2;
-                unsigned char m_b2alias;
-            };
+        /* B20R18: whole recursion step inside a
+           local-class forceinline helper instance
+           (orig mov eax,[esi+8] / or byte ptr
+           [esi+2],1 / push edi / push eax / mov
+           [esi+0x20],di / call at +0x10; obj emits
+           the or first, same size).  Touch helpers
+           B19R9-B20R13 only wrapped flag+child and
+           split the RMW to 52; view/union/reference
+           flag forms B20R14-B20R17 kept the whole or
+           ahead of the child load in this frame.
+           Wrapping flag-or + recursive call + next
+           advance in one inline instance (method-like
+           body, node as parameter) is untried: inside
+           it the child argument load can materialise
+           ahead of the reference memory-or as in
+           orig, keeping the single or byte ptr form.
+           Semantics identical. */
+        struct CStep0040FDA0 {
+            static __forceinline CNode0040FDA0 *Go(
+                CNode0040FDA0 *node, unsigned short value)
+            {
+                unsigned char &flag = node->m_b2;
+                flag |= 1;
+                Walk0040FDA0(node->m_8,
+                             node->m_w20 = value);
+                return node->m_c;
+            }
         };
-        CFlagView0040FDA0 &view =
-            *(CFlagView0040FDA0 *)node;
-        /* B20R17: bare byte reference bound to the
-           union-alias member -- direct union-member
-           or (B20R16) and pointer/reference view
-           (B20R14/R15) all split the RMW, obj 52 vs
-           orig 47; the bare reference form (B18R8)
-           is the known whole or byte ptr [esi+2],1
-           emitter at 47 but kept the or ahead of
-           mov eax,[esi+8].  Binding that reference
-           through the type-distinct union alias is
-           untried: reference or should emit whole,
-           while the alias-distinct binding may let
-           the child load rise ahead of it (orig
-           order), w20 arg store sinking after the
-           pushes.  Predict 52 -> 47. */
-        unsigned char &flag = view.m_b2alias;
-        flag |= 1;
-        Walk0040FDA0(node->m_8, node->m_w20 = value);
-        node = node->m_c;
+        node = CStep0040FDA0::Go(node, value);
     } while (node);
 }
 

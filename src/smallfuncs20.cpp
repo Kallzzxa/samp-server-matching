@@ -1195,7 +1195,20 @@ void Func00408010(void *a)
        (orig push esi) and land at 95, the folded
        push dword[esp+..] offset by the register-v
        cdq pair. Mangling unchanged. */
-    fn(saved, lo2, hi, a); // B20R16
+    /* B20R18: last argument as self-assignment
+       expression (a = a) (obj 94 vs orig 95; register
+       copy B19R14, volatile deref B20R2, volatile local
+       B20R3, struct-by-value B20R10 and getter wrapper
+       B20R10F/B20R15 all still folded to the 4-byte
+       push dword ptr [esp+...] or overshot).  An
+       assignment expression is an lvalue-producing
+       store node the scheduler must materialise: the
+       parameter slot is loaded into a register, stored
+       back, and the register pushed -- orig mov
+       ecx,[esp+0x18] / push ecx reload, exactly +1,
+       without a new local, wrapper type or volatile
+       home.  Self-assignment argument form untried. */
+    fn(saved, lo2, hi, (a = a)); // B20R18
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1767,8 +1780,21 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // bOld's first deref is then the m_8 load through
     // edi as orig, leaving esi for result.
     // Mangling unchanged (local reads only).
+    result = 0; /* B20R18: result zeroed BEFORE the
+       amxArg volatile load (B20R16 zeroed it after
+       amxArg and merged bOld's birth into addr, yet
+       obj +0x5 still mov eax,[ebp+0xc]/mov esi,
+       [ebp+0xc] with bOld=esi/result=edi vs orig mov
+       edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]).
+       Zeroing result first makes it the first-born
+       callee-saved claimant (esi) ahead of both the
+       volatile amx load and bOld's merged birth in
+       addr, so bOld should take edi and the amx edx
+       load lead; result-before-volatile-load order
+       untried (prior: born-last B19R11, after-amxArg
+       B20R16, decl-order B20R12). */
     register void *amxArg = *(void *volatile *)&amxOld; /* B20R15: register hint on amxArg (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] b-loads first, bOld=esi, vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]; declaration-order swap B20R12 and addr temp B20R14 left the amx volatile load deferred behind the bOld/addr chain). Hinting the short-lived amxArg raises its allocator/scheduler priority so its edx load seats first as in orig, without claiming a callee-saved seat (dies at first call), leaving esi=result/edi=bOld. Register hint on this temp untried; prior hints were on result/bOld only. */
-    result = 0; /* B20R16: bOld born inside the addr
+    /* B20R16: bOld born inside the addr
        assignment-expression below, after result is zeroed
        (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] b-loads
        first, bOld=esi/result=edi, vs orig mov edx,[ebp+8]/

@@ -1286,14 +1286,25 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        inlined function boundary re-colors the increment
        temp against node's return-value home; helper
        shape never tried here). */
-    struct MakeNode00482F40 {
-        static __forceinline CNode00482F40 *Go(CUnk00482F40 *s)
-        {
-            ++s->m_c;
-            return (CNode00482F40 *)operator new(0x11b);
-        }
-    };
-    node = MakeNode00482F40::Go(self);
+    /* B20R18: natural new-expression allocation
+       (orig mov esi,[edi+0xc]/inc esi/push 0x11b/mov
+       [edi+0xc],esi, esi then node; every explicit
+       operator new(0x11b) form -- bare/nid/node-reuse/
+       comma/+=/forceinline helper R17 -- took the EAX
+       increment temp and stored before the push,
+       diffs +0x8..+0xc at exact size).  A new-expression
+       was never tried: the 0x11b push is compiler-
+       synthesised for the allocation and node is born
+       as the new result in its callee-saved home, so
+       the preceding volatile increment should coalesce
+       into that same ESI home with the synthesised
+       push interleaving between inc and the m_c store,
+       as in the presumed original ++m_c; new Node
+       source.  No parens: default-initialisation, no
+       zeroing; trivial implicit ctor, same operator
+       new(0x11b) call and failure behaviour. */
+    ++self->m_c;
+    node = new CNode00482F40;
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1940,7 +1951,17 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
        early sub claim live across both guards should
        seat sub in EAX from the test onward and
        restore the missing byte). */
-    CSub00475D30 *sub;
+    /* B20R18: register sub in the current register-w/g/b4
+       shape (obj 96 vs orig 98, need +2). Register sub was
+       only tried in the old volatile-pool steering form
+       (B18R11/B18R14), never with register w/g, split w,
+       named obj and the bit-test b4 check. Sub is live
+       from the m_18 test through the obj load/Helper
+       this-setup; a register claimant here may take a
+       callee-saved seat (push/pop pair = the missing 2)
+       or reseat eax=sub/cl=b4/dx=w as orig, instead of
+       the plain local folding into the test register. */
+    register CSub00475D30 *sub;
     if (w >= 1000) { /* B20R10F: see g above */
         return 0;
     }
@@ -2218,10 +2239,21 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        (movzx/cmp dx forms) should add back the
        missing bytes while item-first keeps
        esi=best/edi=i. */
-    register int best; /* B20R17: best int again in the current claim set (ushort best R15 + split assignments R16 shrank obj to 100 vs orig 103; int best was only tried before the item-first declaration and register ctor a, where it seated edi=best/esi=i.  Orig is mov esi,0xffff=best with movzx edx,dx / cmp edx,esi signed compare -- an int best in the item-first set should restore the movzx/signed-compare byte count and esi=best/edi=i seats, growing back toward 103; split best/i assignments kept) */
-    register int i;
-    best = 0xffff;
-    i = 0;
+    /* B20R18: best/i initialised at declaration again,
+       in the current claim set (obj 100 vs orig 103).
+       The split assignments were R16's dose and shrank
+       obj to 100 with ushort best; R17 restored int best
+       but kept the split, still 100.  Init-at-decl was
+       only ever tried before the item-first declaration,
+       register ctor a and register w/obj claim set, where
+       it seated edi=best/esi=i at 102.  In the current
+       set, init-at-decl best=0xffff / i=0 should restore
+       orig xor ebx / mov esi,0xffff / xor edi / lea ecx,
+       items sequencing and the full 7-byte align pad /
+       cmp dx,0xffff form, growing back toward 103 while
+       item-first keeps esi=best/edi=i. */
+    register int best = 0xffff;
+    register int i = 0;
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
     // movzx edx,dx, cmp edx,esi; R8 direct field reads and
@@ -3315,8 +3347,22 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        after push esi, with ecx=self kept and no
        volatile home; tails still reload arg.m_0. */
     register CNode0040C470 *node;
-    if (!(node = arg.m_0)) return;
-    if (!node->m_b9) return;
+    /* B20R18: flat || guard, one shared early return
+       (obj 110 vs orig 109, prefix +0x4 arg offset
+       0x10 vs orig 0x8 -- obj pushes two extra
+       callee-saved regs before loading arg.m_0, orig
+       pushes only esi, loads/tests, and sinks the
+       rest behind the guards).  Prior axes steered
+       node register/plain/volatile/uninitialised
+       forms and loop shapes, never the guard shape:
+       two separate early returns give VC two exit
+       edges to shrink-wrap around, pulling the
+       pushes ahead of the load.  One combined
+       short-circuit guard is a single exit edge, so
+       the remaining pushes should sink behind it as
+       orig and drop the extra align byte; semantics
+       identical (m_b9 read only when node non-null). */
+    if (!(node = arg.m_0) || !node->m_b9) return;
     {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop

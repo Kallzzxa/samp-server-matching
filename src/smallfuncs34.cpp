@@ -519,6 +519,23 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // ebx=price load, edi=prob/idx, eax=price,
         // ecx=symbol; reference params B18R8 inert,
         // obj 63 vs orig 64).
+        /* B20R18: idx declared (uninitialized) BEFORE
+           bit, assigned after bit exactly as before.
+           Obj 63 vs orig 64, only push ebx,
+           symbol=edx/prices=edi/bit=ecx/prob-idx=ebx;
+           orig symbol=ecx/prices=edx unsaved/bit=ebx/
+           prob-idx=edi, push ebx+edi. Every prior axis
+           shuffled register hints/types/anchor shape
+           or split idx load/shift (B20R17), but bit was
+           always declared-and-initialized before idx,
+           so bit's live range claims allocator priority
+           and idx coalesces into ebx. Declaring idx
+           first (split declaration/assignment, never
+           tried for idx) claims the edi home for idx
+           while evaluation order -- bit, idx load,
+           idx shift -- is byte-for-byte the current
+           sequence. */
+        register unsigned int idx;
         register int bit = (symbol >> 7) & 1;
         // B18R10: plain prob, register idx (orig edi=
         // prob then edi=idx, ebx=bit then ebx=prices
@@ -565,7 +582,7 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
            should claim edi for idx (+1 push edi to
            64), seating bit=ebx, prices unsaved edx,
            symbol ecx.  Value computed is identical. */
-        register unsigned int idx = pr[symbol >> 8];
+        idx = pr[symbol >> 8];
         idx >>= 4;
         // B21R1: two-step register idx (obj 63 vs orig
         // 64, symbol=edx/prices=edi/bit=ecx/prob-idx=
@@ -929,6 +946,19 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        callee-save grouping so the probs slot load
        materialises into edx first as orig; value is
        a 16-bit prob, promotions keep semantics. */
+    /* B20R18: plain prices alias declared/bound BEFORE the
+       volatile p0 read (obj pushes ebx,ebp,esi at +0x3 vs
+       orig mov edx,[esp+0xc] first-parameter load before
+       the pushes; prices alias was always bound after
+       p0/pr, register B19R1-R14 then plain B20R15, and
+       every prologue dose -- volatile params/p0, pr
+       alias/reference, register probs, ushort p0 -- left
+       the pushes first).  Binding prices as the first
+       statement makes the pricesRef slot load the entry
+       claimant, materialising mov edx,[esp+0xc] ahead of
+       the callee-save pushes as orig; plain hint and all
+       later uses unchanged, same size. */
+    unsigned int *prices = &pricesRef;
     unsigned short p0; /* B20R16: plain p0, register hint dropped
        (obj pushes ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc]
        probs load before the pushes; register p0 present through
@@ -954,7 +984,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        defers the esi claim to its first use in the a
        load, so the volatile p0 read's edx probs load
        should materialise first as orig, same size. */
-    unsigned int *prices = &pricesRef;
+    /* B20R18: prices alias bound above, before p0. */
     // B18R6: plain b/a locals (b declared first, orig
     // b in the upper local slot, a below it, frame 8),
     // register c/i (orig ebp=c, ebx=i), and call-first
@@ -1440,7 +1470,19 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
        curOpt/nextOpt inside the loop and should
        restore the missing lea/add bytes toward 209.
        Same addresses loaded, semantics identical. */
-    register char *opt0 = (char *)e + index * 0x30;
+    /* B20R18: plain opt0 base local, register hint
+       dropped (obj 208 vs orig 209 after R17 restored
+       register opt0 from 207). Orig holds the initial
+       base in caller-saved EAX (lea eax,[esi+esi*2] /
+       shl eax,4 / loads [eax+ecx+0x54c/0x550]), never a
+       callee-saved seat; the register claim steers opt0
+       toward a saved register and shrinks the loop-head
+       alignment nop. Plain opt0 was only judged in the
+       pre-B20R3 212-byte spill layout, never with
+       nextOpt/m4/plain-tail present; dropping the claim
+       should seat the base in EAX as orig and restore
+       the missing byte toward 209. Same address. */
+    char *opt0 = (char *)e + index * 0x30;
     register unsigned int next = *(unsigned int *)(opt0 + 0x54c);
     // B20R4: register nextBack (opt0 base dropped
     // B20R3 obj 212 vs orig 209, prefix push ecx
@@ -2785,7 +2827,20 @@ void CUnk0048F600::Method()
                 // tried pre-idx-after-guard; with the
                 // current shape it may drop the extra
                 // lea/mov and seat eax=player.  -3.
-                register void *player = slot[0x3e8]; /* B20R10 */
+                /* B20R18: plain player, register hint
+                   dropped (obj 274 vs orig 268, frame/
+                   count spill; prior axes x forms, slot
+                   forms, flag/id claimant drops B20R16/
+                   B20R17, count decl split).  Orig
+                   player2 lives only in caller-saved eax
+                   for test + flag load; the register
+                   hint (present since B18R10, plain only
+                   in pre-slot shapes) claims a callee-
+                   saved seat colliding with count=ebx,
+                   spilling it (+6).  Plain player should
+                   stay in eax, seat count in ebx and
+                   shrink frame toward 268. */
+                void *player = slot[0x3e8];
                 if (!player) {
                     continue;
                 }

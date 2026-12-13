@@ -472,7 +472,8 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // / je / inc verbatim) -- raising prec's allocator
 // weight above p without new instructions, so prec
 // should claim edx and p fall to ecx.
-static __inline int Scan0046D2A0(register int prec, const int *s)
+/* B20R18: Scan as __forceinline instead of __inline (exact size, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx). Every birth-order, register-hint, pr/pad-copy, volatile-prec placement, arg-order and lim-copy dose was inert under /Ob1 discretionary inlining; __forceinline removes the inline-cost heuristic from the helper boundary, changing how prec's live range is weighted against p when the scan is spliced in, so prec should claim edx (pad coalescing there) and p fall to ecx. Body and semantics unchanged. */
+static __forceinline int Scan0046D2A0(register int prec, const int *s)
 {
     /* B20R16: helper-local register lim copy of prec,
        used for both scan tests (fresh axis: pr/pad copies
@@ -1001,17 +1002,27 @@ int Func004715D0(void *amx, int *volatile params)
     int *p = params;
     unsigned short id = (unsigned short)p[1];
     volatile float fDistance = 0.0f;
-    if (pool) {
-        if ((e = pool->GetSlotState(id)) != 0) {
-        CPool004715D0::CObj004715D0 *obj =
-            pool->GetObject(id);
-        if (obj) {
-            float x = *(float *)&p[2];
-            float y = *(float *)&p[3];
-            float z = *(float *)&p[4];
-            fDistance = obj->Wrap(x, y, z);
-        }
-        }
+    /* B20R18: flat && combining slot-state and object
+       tests, obj declared before the condition (obj
+       115 vs orig 121, missing push esi/mov esi,e/
+       test/pop esi/jz; register-e-first B20R16 and
+       every decl/type/volatile axis before it left e
+       tested in eax and discarded because the nested
+       ifs let e die at its own test).  In a single
+       && condition e stays nominally live across the
+       GetObject load/test as the first conjunct, so
+       VC7.1 should seat it in callee-saved esi with
+       the orig push/pop, +6.  Same short-circuit
+       order and semantics: obj is only fetched when
+       the slot state is non-null, Wrap only when
+       both are non-null. */
+    CPool004715D0::CObj004715D0 *obj;
+    if (pool && (e = pool->GetSlotState(id)) != 0 &&
+        (obj = pool->GetObject(id)) != 0) {
+        float x = *(float *)&p[2];
+        float y = *(float *)&p[3];
+        float z = *(float *)&p[4];
+        fDistance = obj->Wrap(x, y, z);
     }
     return *(int *)&fDistance;
 }

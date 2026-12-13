@@ -1615,6 +1615,16 @@ int Func00470990(void *amx, register int *params)
     // before len/pid/ip (orig PUSH EBX grouped at
     // entry, prefix +6 orig 53 vs obj 8b; len-first
     // decl order claimed EBX only at the alloca).
+    /* B20R18: register name declared FIRST, before sz/str
+       (register name B20R11F was added after sz/str, so
+       sz was the first EBX claimant and name claimed EBX
+       late: obj 266 vs orig 264, +0x6 orig PUSH EBX vs
+       obj MOV). Orig PUSH EBX/ESI/EDI grouped at entry
+       with name=EBX in the tail and sz (len+1) reusing
+       EBX disjointly; making name the first claimant
+       should seat EBX at entry, str=ESI, params=EDI,
+       dropping the extra entry MOV (-2). Same values. */
+    register char *name;
     register int sz;
     register char *str;
     // B19R9: register params alias p claimed third,
@@ -1648,7 +1658,6 @@ int Func00470990(void *amx, register int *params)
     // from B20R3 may claim EBX at entry and disturb
     // the grouped PUSH EBX/ESI/EDI; plain name was
     // only tried before register params).
-    register char *name; // B20R11F: register name WITH register params (combo untried: register name B20R3 predated register params B20R4, plain name since B20R5; obj 266 vs orig 264, diff +0x6 orig PUSH EBX vs obj MOV -- name claimant disjoint from sz should share EBX and group PUSH EBX/ESI/EDI at entry, params seated EDI)
     // B20R10F: frame struct reverted (B20R10 full
     // struct regressed 266->270), pid pad widened
     // to int below instead (scalar form frame 0xc
@@ -1913,7 +1922,22 @@ int Func004717E0(CDef004717E0 *s)
     // should restore that copy, +2 toward 195).
     register int model;
     register int respawn;
-    register int n;
+    /* B20R18: plain (non-register) n. Register n dates
+       from B19R2 when the function undershot at 193 and
+       extra callee-saved claims were wanted; in the
+       current gid form obj overshoots 198 vs orig 195
+       with prefix +0x4 push esi vs orig push ebp, i.e.
+       s claims the second seat ahead of respawn=ebp.
+       Plain obj (B20R15) and plain gid (B20R16) were
+       both inert, so the remaining early claimant
+       rotating the push order is register n, whose live
+       range only starts at the division (orig PUSH EDI
+       late, just before it). A plain n still lives
+       across the Create call so it should take edi
+       naturally at that late point, letting model/
+       respawn/s seat ebx/ebp/esi in orig push order
+       and dropping the extra save bytes. */
+    int n;
     /* B20R15: plain (non-register) obj temp. The
        register obj claim (B20R10F, added before the
        ushort gid) now overshoots: obj 198 vs orig
@@ -2482,7 +2506,20 @@ int Func00473C80(void *amx, int *params)
        merge the str-null branch into the len branch,
        -1, and sequence the EBX=len+1 claim with the
        entry pushes. */
-    if (len > 0 && (str = (char *)_alloca(sz = len + 1)) != 0) {
+    /* B20R18: sz=len+1 split out and hoisted above the
+       len/alloca test (sz was only ever assigned inside
+       the _alloca argument here; register/decl-order/n/
+       combined-&&/cell-slot/receiver-temp axes inert at
+       196 vs orig 195, prefix +4 orig PUSH EBX vs obj
+       MOV).  Born before the branch, sz is a claimant at
+       block entry like orig lea ebx,[len+1] feeding the
+       alloca push, so EBX should group with the entry
+       PUSH ECX/ESI/EDI instead of being claimed late
+       inside the condition, dropping the extra MOV.
+       Semantics identical: len+1 has no side effect and
+       sz is only read when len>0. */
+    sz = len + 1;
+    if (len > 0 && (str = (char *)_alloca(sz)) != 0) {
         Helper00403350(str, (int)params, 0, sz);
     } else {
         str = 0;
@@ -3110,7 +3147,7 @@ int Func00475830(void *amx, register int *params)
     // MOV AX,[EBX+4] would be +4 against the long-
     // jump gains, net still toward orig 197).
     if (oid < 2000 && ((volatile unsigned short *)params)[2] < 1000) {
-    int idx = id + 1001;
+    unsigned int idx = id + 1001; /* B20R18: unsigned idx (signed idx in every prior dose; register pool/oid/id/obj/vec/amx2, slot local, volatile loads and the B20R16 compound split all inert at obj 196 vs orig 197). Orig zero-extends the ushort id/oid into the index (MOVZX ECX,CX); an unsigned idx chain should keep that extension explicit through the multiply/add instead of folding it into a signed lea, restoring the missing byte. Value range unchanged. */
     idx *= 2000; /* B20R16: compound split of the idx algebra
        (obj 196 vs orig 197; named idx B20R12 as one fused
        idx=idx*2000+oid statement, register obj/vec/amx2,

@@ -1660,7 +1660,20 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         // vs orig 228 -- register n now claims a
         // callee-saved seat/home the orig never pays).
         // Predict -3 toward orig.
-        int avail = 0x3fc - rem; // B19R8: plain avail, orig edx
+        /* B20R18: register avail in the current flattened-
+           selection/break-block/do-while/plain-join-rem
+           combo (obj 223 vs orig 228, need +5). Register
+           avail was only tried pre-flatten (R11/B18R14,
+           then plain from B19R8 through every hoist/
+           volatile/loop-polarity dose). Avail is live
+           across the memcpy intrinsic (rep movs clobbers
+           esi/edi/ecx) into remaining-=avail; a register
+           claimant may take a callee-saved seat with
+           push/pop + homing/reload around rep movs,
+           restoring orig edx=avail scheduling bytes and
+           the lea ecx pad, without touching node/
+           remaining/rem seats. */
+        register int avail = 0x3fc - rem;
         int n = remaining < avail ? remaining : avail;
         memcpy(dest2, (char *)node + 4 + rem, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
         dest2 += n;

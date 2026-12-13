@@ -191,9 +191,25 @@ int Func004796C0(void *amx, int *params)
        across the net load) seats in ecx and y (dead at its
        store) in edx; register pressure sinks the g load
        past the y store instead of seating net in ecx. */
-    CNetW46 *net = g_004FC438;
+    /* B20R18: x-temp preload + net assigned between the
+       y and x stores (prior: net initialized before both
+       stores B20R17 -- CI +0x8 obj 50 vs orig 48, +0x9
+       obj 0c vs orig 08, +0xb obj 0d vs orig 50: obj
+       loads/stores y first; net between stores with x
+       inline B20R14; register y-temp B20R16).  Orig loads
+       x into ecx first (8b 48 08), then y into edx
+       (8b 50 0c), stores y, loads g into edx, then stores
+       x.  A named x temp read before the y store forces
+       that load order (x live across y/net seats ecx, y
+       and then net reuse edx), while delaying the net
+       assignment to between the stores keeps the g load
+       after the y store instead of claiming edx up front
+       as B20R17 did. */
+    CNetW46 *net;
+    int x = ((volatile int *)params)[2];
     pos.m_4 = params[3];
-    pos.m_0 = ((volatile int *)params)[2];
+    net = g_004FC438;
+    pos.m_0 = x;
     pos.m_8 = params[4];
     int angle = params[5];
     /* B20R15: single-local axis (prior: plain stores, angle+

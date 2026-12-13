@@ -2007,7 +2007,22 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        should schedule after mov ecx,pool/subA instead
        of before it; id=id / uid=uid emit no code and
        keep ebx/edi as the pushed registers. */
-    Notify1_00483AA0::Call(pid, &pool, Id00483AA0::Call(id));
+    /* B20R18: member-function-pointer call at both
+       notify sites (orig push pid/mov ecx,this/push
+       id at +0x94 and +0xd1; fastcall helpers B20R15,
+       identity-call stack arg B20R17, assignment args
+       B20R16, comma this-ref, register pid, direct
+       calls and param swaps all pushed id/uid ahead
+       of mov ecx, exact size).  A member-pointer
+       call expression evaluates the this object as
+       part of the callee node, before the argument
+       pushes complete, so mov ecx,pool/subA should
+       seat between push pid and push id/uid; the
+       constant fn local should fold to the direct
+       reloc-masked call, keeping exact size. */
+    void (CPool00483AA0::*fn1)(int, unsigned short) =
+        &CPool00483AA0::Method00467860U;
+    (pool.*fn1)(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2925,7 +2940,7 @@ struct CMap00483490 {
     // m_right field loads on a typed head param
     // are the untried load shape and should seat
     // the transient bases in ecx/edx).
-    __forceinline void EraseInline(register CNodeHead00483490 *head)
+    __forceinline void EraseInline(CNodeHead00483490 *head)
     {
         // B20R12: byte-offset derefs for parent/right
         // (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
@@ -2972,8 +2987,25 @@ struct CMap00483490 {
            pinning its claimant order should cascade
            the two short-lived transient loads off
            EAX to ECX/EDX.  Same load, same size. */
+        /* B20R18: claimant order node-before-root,
+           plain head parameter, inline right arg
+           (orig mov ecx,[esi+4]/mov ebp,[ecx+4],
+           right mov edx,[edi+8]/push edx; obj colors
+           both transients EAX at +0x68/+0x75, exact
+           size). Register head param and root-before-
+           node declaration order were never swapped:
+           node (EDI) declared first, root (EBP)
+           second, head hint dropped, and the right
+           load inlined into the __fastcall wrapper's
+           edx slot (inline arg was only tried into
+           the direct thiscall B20R12, register local
+           into the wrapper B20R13) should cascade
+           both short-lived loads off EAX to ECX/EDX.
+           Same loads, same semantics. */
+        register CNode00482A60 *node;
         register CNode00482A60 *root;
         root = ((CNode00482A60 **)head)[1];
+        node = root;
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -2992,7 +3024,6 @@ struct CMap00483490 {
         // +0x68/+0x75, exact size -- register node
         // claimant, inlined into ClearInline, should
         // shift the short-lived loads off eax).
-        register CNode00482A60 *node = root;
         // Round 5: faithful Dinkumware _Tree::_Erase -- root and
         // working node both live (orig root in EBP pushed in the
         // prologue, working node in EDI, mov ebp,edi per round;
@@ -3038,9 +3069,7 @@ struct CMap00483490 {
                 // -- register+split+plain is untried,
                 // register was only on the volatile
                 // load in B19R14).
-                register CNode00482A60 *right =
-                    ((CNode00482A60 **)node)[2]; // B20R14: field form, above // B20R13: register right local into fastcall wrapper (orig mov edx,[edi+8]/push edx/mov ecx,esi; inline byte-offset arg B20R12 still colored right=EAX at +0x75/+0x77, exact size -- named register claimant feeding the edx fastcall slot is untried, register right was only tried with the direct call in B20R4)
-                Call00482730(right);
+                Call00482730(((CNode00482A60 **)node)[2]); // B20R18: inline right arg, above
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
                 // operator delete at all three 483490 sites
@@ -3665,7 +3694,21 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        boundary to sink both pushes past the scan;
        cmp si,0x400/je encoding and the or-form return
        are preserved, just relocated after the body.) */
-    if (id != 1024) {
+    /* B20R18: early-return shape restored on the
+       plain-s/plain-idx/register-id base (obj 211
+       vs orig 208, +0x1 orig 56 push esi vs obj 55
+       push ebp). Nested-positive B20R15 was added
+       on register-s/register-idx and grew 209->211;
+       plain idx B20R16 and plain s B20R17 never
+       recovered it. Early return was only tried
+       with register/volatile claimants or plain id;
+       on the current claimant base the flat exit
+       should sink ebp/edi past the scan and drop
+       the nested branch's extra bytes. Same body,
+       same semantics. */
+    if (id == 1024) {
+        return (unsigned short)(id | 0xffff);
+    }
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
     // ecx = ebp*0x21+this computed once, mov [ecx],eax, ebp
@@ -3787,8 +3830,6 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     m_8400[idx] = 1; // B20R6: member form, above
     Method00487CE0(id); // B20R6: member form, above
     return id;
-    }
-    return (unsigned short)(id | 0xffff);
 }
 
 // 0x00488f20 (add gangzone-like slot)
@@ -4226,7 +4267,20 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        paired with register/reference/array str, never
        split-register dest ahead of const-pointer str
        in the actual declaration order. */
-    register char *dest;
+    /* B20R18: const-pointer dest initialized before the
+       const str (obj 199 vs orig 197, +0x34 orig push edi /
+       mov edi,s vs obj mov, an ebp push/pop pair seated
+       instead).  Split register dest B20R16 was declared
+       before str but assigned only at the strcpy, so its
+       claimant never seated esi and str took ebp; a const-
+       pointer dest was never tried (const str B20R11 and
+       register/plain/reference/array dest all were).  Two
+       pure value claimants in dest-then-str order should
+       seat dest=esi and str=edi at +0x34, the lea
+       esi,[edx+1] sinking to the strcpy since dest is
+       unused until then and edx=this is preserved,
+       dropping the extra push/pop pair (-2). */
+    char *const dest = m_1;
     char *const str = s;
     m_1301 = 1;
     m_321 = zero;
@@ -4234,12 +4288,7 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     if (strlen(str) >= 32) {
         str[31] = zero;
     }
-    // Batch 18 R3: member-array dest (orig lea
-    // esi,[edx+1] / mov eax,edi / sub esi,edi inline
-    // copy; R2 named dest local and R1 cast-expression
-    // dest were both obj +2).
-    dest = m_1;
-    strcpy(dest, str); // B20R11F: dest claimant, above
+    strcpy(dest, str);
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

@@ -85,7 +85,31 @@ int Func004732A0(void *amx, int *params)
        null test and m_3f54[id], dropping the global
        reload chain in the guard. Params still
        untouched before the pool check, as orig. */
-    CVehPoolW20 *pool = g_004FC438->m_c;
+    /* B20R18: template-shaped pool access -- pack-layout
+       local pool struct with Is()/At() inline helpers and
+       the ushort id local (named pool B20R17 and named id
+       B20R16 both inert at obj 247 vs orig 237, prefix
+       diff +0x24 in guard; all prior doses worked angle/
+       frame/alias or plain named locals, never a helper
+       boundary on the pool test/load). Is(id) seats cmp
+       ax,2000/jae and the slot test, At(id) return value
+       homes veh in esi across amx_GetAddr as orig, CSE
+       merging the duplicate slot load. Pool null check
+       still before params is touched. */
+    struct CPool004732A0 {
+        char _pad[0x3f54];
+        CVehicleW20 *m_3f54[2000];
+        __forceinline bool Is(unsigned short i)
+        {
+            return i < 2000 && m_3f54[i] != 0;
+        }
+        __forceinline CVehicleW20 *At(unsigned short i)
+        {
+            return m_3f54[i];
+        }
+    };
+    CPool004732A0 *pool =
+        (CPool004732A0 *)g_004FC438->m_c;
     if (!pool) {
         return 0;
     }
@@ -103,8 +127,7 @@ int Func004732A0(void *amx, int *params)
        the pool null check so params is still untouched
        before it, as orig. */
     unsigned short id = (unsigned short)params[1];
-    if (id < 2000 &&
-        (veh = pool->m_3f54[id])) {
+    if (pool->Is(id) && (veh = pool->At(id))) {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

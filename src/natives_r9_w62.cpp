@@ -102,7 +102,16 @@ int Func00481A20(void *amx, int *params)
         return 0;
     }
     {
-        int idx = params[2];
+        /* B20R18: register hint on idx (prior axes were CFG
+           flatten, log/bounds return provenance, dst/len preload
+           which regressed, and statement coalesce -- idx itself
+           was never a named register claimant; obj 147 vs orig
+           149, -2 = one push/pop pair). idx is live across the
+           bounds-arm Helper call for the idx^idx return, so a
+           register home forces a callee-saved push/pop instead
+           of a params[2] reload folded into the xor, restoring
+           the missing 2 bytes. Semantics identical. */
+        register int idx = params[2];
         /* B20R16: preload dst/len into named locals before
          * the bounds branch and pass them to both Helper
          * calls (obj 147 vs orig 149; prior axes were CFG
@@ -193,7 +202,20 @@ int Func00481AC0(void *amx, int *params)
     if (idx < 0 || idx >= nf) {
         Helper0046FCB0(amx, params[3], g_sz004B6404,
                        params[4]);
-        return 0;
+        /* B20R18: bounds-return provenance idx^idx
+           (obj 160 vs orig 162). Prior axes here were
+           log-branch r^r provenance, dst/len preload
+           (regressed), statement coalesce and the
+           B20R17 nf preload, which left size at -2;
+           the bounds tail was never given its own
+           provenance in this function (the sibling
+           db_field_name B20R17 dose is untried here).
+           idx^idx folds to xor eax,eax but is
+           IR-distinct from the plain return-0 tails,
+           denying the tail merger the 2-byte
+           cross-jump so orig's duplicated epilogue
+           is restored. Semantics identical. */
+        return idx ^ idx;
     }
     {
         register int row = e->m_10 + 1;

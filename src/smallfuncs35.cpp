@@ -888,10 +888,26 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        no ctor crossing. State-after-bs was only
        tried pre-R14 with player/gm claimants ahead
        of it. Predict 282 -> 274. */
+    /* B20R18: player pointer fetched BEFORE the bs (EH)
+       construction, reference alias bound after it
+       (CI +0x0 orig 64 a1 mov eax,fs:[0] vs obj 6a ff
+       push -1: SEH prolog order, same size). Bs-before-
+       references B20R14 fixed player=ebx/gm=ebp but
+       broke the prolog because pool's only use (Get)
+       sank below the EH object; state moves B20R15/R17
+       did not restore it. Matched twins 494f00/4953a0
+       load pool/player before bs. Splitting pointer
+       (pre-bs, dies at bind) from reference claimant
+       (post-bs, after gm) is untried: Get inline loads
+       issue before EH setup as twins, while the
+       reference claimant order bs/state/gm/player that
+       fixed the register pair is preserved. Get is a
+       pure bounds-checked array load, semantics same. */
+    CPlayer35 *playerPtr = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     CGameMode35 &gm = *m_0; // B20R12
-    CPlayer35 &player = *pool->Get(packet->m_0);
+    CPlayer35 &player = *playerPtr;
     if (state == 1) {
         // B18R14: a zeroed via comma in the first
         // ReadBits argument, evaluated last (orig push
@@ -1329,8 +1345,20 @@ void Func00497890(CArg00497890 *arg)
        address materialisation (add eax,8) and the
        edi/bx loads bind together before pool's claim
        resolves. Same values, same order of reads. */
-    pidLo = (pidc = arg->m_8).m_0;
-    pidHi = pidc.m_4; // B20R11
+    /* B20R18: pidLo/pidHi loads merged into one comma
+       expression (obj 272 vs orig 273, pidLo=esi/
+       pool=ebx/pidHi=di vs orig edi/bx/esi). Prior axes
+       varied declaration/register claimant order, pool
+       assignment point and volatile pool read, but the
+       two pid field loads were always separate
+       statements, letting the scheduler birth pidLo
+       first into esi. Binding copy, lo load and hi
+       load in a single expression tree (comma keeps
+       lo-before-hi order) makes pidHi's claim part of
+       the same allocation event, which may rotate the
+       trio to edi/bx/esi and restore the missing byte.
+       Same reads, same order, same values. */
+    pidHi = (pidLo = (pidc = arg->m_8).m_0, pidc.m_4);
     CBit35 bs;
     // R8: id assigned inside the condition (orig cmp
     // ax,0x3e8/jnc straight off the V57 return, movzx
@@ -2451,16 +2479,21 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         // &this[i] and fold both leas (-8).
         diff = (int)this; // B20R3: two-step diff, see above
         diff -= (int)&fr.carry + 4; // B20R3
-        /* B20R16: rem copied into a register local before
-           the divide loop and read after it (obj 241 vs
-           orig 243 = one missing push/pop pair; prior
-           register hints covered i/diff/div but never rem,
-           the other value live across every Helper call).
-           A register remp should claim the third callee-
-           saved register orig pushes (ebx beside esi/edi),
-           +2; div/i/diff allocation and loop body are
-           unchanged. */
-        register unsigned int *remp = rem;
+        /* B20R18: inner remp shadow removed. The
+           B20R17 entry remp was meant to live across
+           the loop and claim ebx, but this inner
+           register remp = rem shadowed it, so the
+           entry copy died after the early tests and
+           the inner copy was rematerialized from the
+           param slot before the loop -- neither ever
+           claimed a callee-saved register (obj 241
+           vs orig 243, one missing push/pop pair).
+           With the shadow gone, the single entry
+           remp is read by the early tests and after
+           the divide loop, live across every Helper
+           call, forcing the third callee-saved home
+           (ebx beside esi=i/edi=diff) orig pushes.
+           Predict +2, 241 -> 243. */
         for (; i >= 0; i--) {
             // R12: quot materialized in its own local
             // (orig lea edx,[edi+esi*4] / lea eax,
@@ -3438,7 +3471,19 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        the very end earns first callee-saved priority
        (ebx); m_c1 still holds idx here (no helper
        touches it), so the stored value is identical. */
-    self->m_c1 = idx + 1;
+    /* B20R18: volatile re-read of the count at the tail
+       (obj 251 vs orig 257, need +6; prior axes were
+       claimant decl/register/type permutations, nm
+       placement, volatile count load at entry B20R16,
+       and idx+1 tail B20R17 which shrank the function).
+       m_c1 still holds idx here (no helper touches it),
+       so re-reading it is identical, but the volatile
+       load cannot fold into the lea idx+1: it restores
+       orig's disp32 count load (mov reg,[self+0xc1],
+       6 bytes) plus the increment/store, worth ~+6
+       over the current lea/store tail. */
+    self->m_c1 =
+        *(volatile int *)((char *)self + 0xc1) + 1;
 }
 
 // ---- outlined __finally funclets ----

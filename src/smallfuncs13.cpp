@@ -1889,7 +1889,23 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    (matched load s[i] is [edx+ebx]), so j=eax should
                    become base with d=esi/ecx index, as orig, same
                    size/homes. Terminator store below same form. */
-                ((unsigned int)j)[(char *)d] = c; // B20R17: see above
+                /* B20R18: reference-bound store slot (every
+                   direct addressing node inert at size 93:
+                   subscript both orders, struct/array
+                   element, int+int, __based, volatile
+                   lvalue, pointer-to-member, register j,
+                   integral subscript B20R17; SIB stays
+                   [esi+eax]/[ecx+eax] vs orig [eax+esi]/
+                   [eax+ecx]). Binding the computed byte
+                   to a char& first is a distinct node:
+                   the reference initializer names j's
+                   subscript value as the address base
+                   operand, aiming to seat j=eax as SIB
+                   base with d=esi/ecx index, same size.
+                   Terminator store below same form. */
+                char &slot00496C30 =
+                    ((unsigned int)j)[(char *)d];
+                slot00496C30 = c; // B20R18: see above
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1910,7 +1926,11 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             d = (int)dst; // B20R10F: empty-arm d load
             u.i = d; // B20R15: member offset, see above
         }
-        ((unsigned int)j)[(char *)d] = 0; // B20R17: see above
+        {
+            char &term00496C30 =
+                ((unsigned int)j)[(char *)d];
+            term00496C30 = 0; // B20R18: see above
+        }
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2235,7 +2255,21 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        clobbers -- it must claim callee esi (xor esi,esi
        sinks past the trim, which never touches esi),
        freeing edx for nc, ecx untouched as orig. */
-    ia = 0;
+    /* B20R18: drop the redundant ia re-zero before the nc
+       trim.  B20R17 born bb/ia before the na trim to claim
+       four callee homes, but this second ia=0 (left over
+       from B20R16) made R17's early ia=0 a dead store --
+       ia is not read between the two zeroes -- so the
+       allocator eliminated it and ia's live range never
+       actually extended across either trim (obj stayed
+       117 vs orig 119, ebp push/pop missing, ia in a
+       volatile home, nc pushed to ecx).  With the re-zero
+       gone, the single ia=0 above is live across both
+       trim loops, which clobber eax/ecx/edx, forcing ia
+       into the remaining callee home esi alongside
+       aa=ebp/bb=ebx/na=edi, freeing edx for nc and
+       restoring the ebp push/pop (+2 -> 119).  Value
+       unchanged: ia still starts its scan at 0. */
     nc = Trim0049B8F0(bb, 4);
     // B20R4: ia born as a Scan-helper return, like ic
     // below (B20R3 register ic inert/regressed: obj
@@ -2723,6 +2757,17 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // ecx during allocation) should seat its n in
     // edx directly and leave esi for ia (+2 push/
     // pop). Twin A gets a scan-helper ia instead.
+    /* B20R18: ia pre-zeroed before the nc trim, scan inline on
+       the pre-zeroed counter (twin 0x0049b8f0 B20R16 shape;
+       here prior axes were decl order, register hints, signed
+       counters, bb timing, o type/comma birth, helper-born
+       counters, __fastcall Trim and self alias at entry/just
+       before call, all inert nc=ecx/ia=edx vs orig nc=edx/
+       ia=esi). ia=0 live across the nc trim loop cannot home
+       in a volatile register the trim clobbers, so ia must
+       claim callee esi (xor esi,esi sinks past the trim),
+       freeing edx for nc, ecx untouched as orig. */
+    ia = 0;
     nc = Trim(bb, 3);
     // B20R5: ia via the member Scan helper (B20R4
     // trim-helper nc still nc=ecx/ia xor edx class diff
@@ -2731,9 +2776,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // twin A). ia live across the ic scan as a helper
     // return should claim the callee esi home, freeing
     // edx for nc, ecx untouched as orig.
-    for (ia = 0; ia < na; ia++)
-        if (aa[ia] != 0)
-            break;
+    while ((unsigned int)ia < na && aa[ia] == 0)
+        ia++; /* B20R18: inline scan on pre-zeroed ia, see above */
     // B20R3: ic via the member Scan helper (B20R2 nc-before-ia
     // decl order inert, same 119, nc=ecx vs orig nc=edx, ia
     // xor edx vs orig ia=esi). The member helper's implicit

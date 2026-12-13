@@ -1332,9 +1332,15 @@ __forceinline int CUnk00465320::Clear00465320(int zero, int i,
 {
     register int *a = b - 2000; // B20R11: local a/c/q claimants (threaded a/c drop B20R10F collapsed obj 90 -> 73 vs orig 92; local derived cursors with a/c stores after the inner loop keep a/c live across it like the threaded form, q walks m_v beside p, restoring callee-saved ebx/ebp/esi/edi + aligned pads; store locations/values unchanged, arrays disjoint)
     register int *c = b - 2004000;
-    b[0] = zero;
-    register int *p = b - 4004000;
-    register int *q = p + 2002000;
+    /* B20R18: outer stores in orig a/b/c order with
+       p/q born only after them (obj 91 vs orig 92
+       after R17 moved a/c before Inner; b-store first
+       plus p/q live across the outer stores is the
+       remaining non-orig shape -- orig stores
+       [esi-0x1f40]/[esi]/[esi-0x7a5080] then derives
+       edx from esi at the inner head).  Deferring p/q
+       birth past the outer stores aims at the last
+       callee-saved seat/pad (+1).  Same stores. */
     /* B20R12: actually CALL Inner00465320 (obj 75 vs
        orig 92; B20R11F defined the nested forceinline
        inner helper but Clear still duplicated its loop
@@ -1358,7 +1364,10 @@ __forceinline int CUnk00465320::Clear00465320(int zero, int i,
        with callee-saved seats and aligned pads. Same
        addresses/values stored. */
     a[0] = zero;
+    b[0] = zero;
     c[0] = zero;
+    register int *p = b - 4004000;
+    register int *q = p + 2002000;
     Inner00465320(zero, p, q, j);
     return i - 1;
 }

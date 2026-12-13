@@ -3126,14 +3126,30 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        store (possible aliasing), pinning vx,vz,vy
        issue order while keeping the same temps,
        types and final vec contents. */
-    {
-        register int vx40d = ((int *)&s->vec)[0];
-        ((int *)&vec)[0] = vx40d;
-        register int vz40d = ((int *)&s->vec)[2];
-        ((int *)&vec)[2] = vz40d;
-        int vy40d = ((int *)&s->vec)[1];
-        ((int *)&vec)[1] = vy40d;
-    }
+    /* B20R18: whole vec copy inside a local-class
+       forceinline helper instance (orig eax=[esi+8]/
+       edx=[esi+0x10]/ecx=[esi+0xc] loads in that order,
+       push esi at +0xc; obj 325 vs 324, mov ecx second).
+       Every prior dose (decl order, register/plain mix,
+       subscript, volatile, &0 chain, init-at-decl,
+       interleaved load/store B20R17) kept the three
+       loads as independent statements in this frame,
+       so the scheduler issued vy second.  A separate
+       inline instance whose dst/src are parameters is
+       untried here: inside it the loads are sequenced
+       against stores through the dst parameter, which
+       may pin vx,vz,vy issue order and drop the extra
+       byte.  Semantics identical bit copy. */
+    struct CCopy40c {
+        static __forceinline void Go(CVec40c *dst,
+                                     CObjArg40c *src)
+        {
+            ((int *)dst)[0] = ((int *)&src->vec)[0];
+            ((int *)dst)[2] = ((int *)&src->vec)[2];
+            ((int *)dst)[1] = ((int *)&src->vec)[1];
+        }
+    };
+    CCopy40c::Go(&vec, s);
     // B18R13: int id (orig edi=eax full, movzx eax,di
     // only at return; ushort id forced a movzx on
     // assignment). R12 switch reverted below (325 ->
@@ -3330,12 +3346,25 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        ranges in load order at the declaration point, as
        in the 0x470070 twin B20R16, seating vx in ECX
        first and vy in EDX second; outer temps unused. */
+    /* B20R18: load/store pairs interleaved per axis
+       (orig mov ecx,[esi+8] at +0x26 then mov
+       edx,[esi+0xc] at +0x29; grouped init temps
+       B20R17 and every decl/register/volatile/
+       subscript/&0-pin permutation before it issued
+       vy first into EDX and vx second into ECX,
+       same size).  Storing vx to the address-taken
+       vec between the vx and vy loads puts a memory
+       store that may alias s between successive
+       loads, so the scheduler cannot hoist the vy
+       load above it -- the twin 0x470070 B20R17
+       axis, never tried here.  Same temps/types and
+       final vec contents; only issue order pinned. */
     {
         register int vx40d = ((int *)&s->vec)[0];
-        register int vy40d = ((int *)&s->vec)[1];
-        register int vz40d = ((int *)&s->vec)[2];
         *(int *)&vec.m_0 = vx40d;
+        register int vy40d = ((int *)&s->vec)[1];
         *(int *)&vec.m_4 = vy40d;
+        register int vz40d = ((int *)&s->vec)[2];
         *(int *)&vec.m_8 = vz40d;
     }
     id = g_004FC438_40c->m_c->Method00467530(
@@ -4332,7 +4361,20 @@ int Func00474E80_40d(void *amx, int *params)
     // empty-string fallback stored to the str1 slot;
     // plain str2 R8 seated str2=EDI/str1=EBX and
     // folded the fallback to str1=0, obj -2).
-    register char *str2;
+    /* B20R18: plain str2/str3 at fetch points, register
+       hints dropped (obj 385 vs orig 383, +0xb orig 85
+       test eax,eax vs obj 53 push ebx). Plain-at-fetch
+       B20R10 was only tried with the frame struct ahead
+       of the guard, and register-at-fetch only with
+       frame-after-guard/inverted-plain-goto B20R17; the
+       register hints force ebx/esi claimant allocation
+       live at the guard test, hoisting push ebx ahead
+       of it. Plain locals in this exact frame-after
+       shape are untried: allocator may still seat
+       str2=ebx/str3=esi from their fetch-point live
+       ranges, but with pushes sinking below the test
+       as orig, dropping the +2. */
+    char *str2;
     Helper40d_00403100(amx, params[5], &frame40d.cell2);
     Helper40d_004031D0(frame40d.cell2, &frame40d.len2);
     if (frame40d.len2 > 0) {
@@ -4516,7 +4558,7 @@ int Func00475080_40d(void *amx, int *params)
     }
     unsigned char a = (unsigned char)params[3];
     unsigned char b = (unsigned char)params[4];
-    register char *str3;
+    char *str3;
     Helper40d_00403100(amx, params[5], &cell);
     Helper40d_004031D0(cell, &len);
     if (len <= 0) {
@@ -4975,20 +5017,30 @@ int Func004784B0_40d(register void *amx, int *params)
         // pre-store B20R4, ternary forms B19R14/
         // B20R3 and if/else + frame R12 all obj +1;
         // explicit goto layout untried).
-        if (id2_40d >= 1000)
-            goto zero40d;
-        // B20R11F: second get indexed by id2+0 int temp
-        // (orig cmp ax,1000/jc movzx eax,ax load+store
-        // ebp-8; params[1] cast index B20R11 let the
-        // compiler reuse the first movzx esi,ax, obj
-        // -3; id2 is a distinct volatile-loaded value
-        // so +0 forces its own movzx eax,ax).
-        player = pool->m_25d84[id2_40d + 0];
-        goto done40d;
-    zero40d:
-        player = 0;
-    done40d:
-        ;
+        /* B20R18: template-shaped At() forceinline
+           helper for the second get (obj 304 vs orig
+           303, branch disp +1 at +0x15; goto cross-jump
+           B20R5, ternary/if-else/inverted/pre-store
+           second-get forms and register amx/id/str
+           hints all stayed +/-1).  The pack(1)/Is()/At()
+           pool shape flipped GetPlayerTargetPlayer/
+           Actor (CI 49103310799); here At(pool,id2)
+           with the ushort id local keeps the second
+           cmp ax,1000 (id2 is a volatile reload, not
+           provably <1000) while removing the goto/
+           label/id2+0 scaffolding, which should drop
+           the extra byte and shorten the head branch. */
+        struct At40d {
+            static __forceinline CPlayer40d *Call(
+                CPlayerPool40d *p, unsigned short id)
+            {
+                if (id >= 1000) {
+                    return 0;
+                }
+                return p->m_25d84[id];
+            }
+        };
+        player = At40d::Call(pool, id2_40d);
     }
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);

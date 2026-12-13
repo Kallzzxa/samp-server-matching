@@ -149,17 +149,29 @@ int Func00478390(void *amx, int *params)
        it into the body, as in orig.  Duplicate-arm merging
        is untried; every prior form had exactly one fail
        block for the layout pass to sink past the body. */
-    if (pool) {
-        player = pool->GetPlayer((unsigned short)params[1]);
-        if (!player) {
-            return 0;
-        }
-        player->Method00486010(params[2],
-                               (unsigned short)params[3]);
-        return 1;
-    } else {
+    /* B20R18: named-id + sequential early
+       returns (CI pool je +0x32/id jae +0x24/player je +0x16
+       vs orig +0x1c/+0x0e/jne +3: R17 duplicate nested arms
+       still sank the merged fail past the body).  The proven
+       natives_tmpl shape uses a named ushort id local;
+       here that named id plus two plain sequential
+       guards (no nesting, no duplicate arm, no compound
+       condition) lets cross-jumping fold the pool fail into
+       the player fail block that physically sits between the
+       player test and the body, inverting it to jne +3.
+       Prior sequential forms cast params[1] inline at the
+       GetPlayer call; named-id sequential form is untried. */
+    unsigned short id = (unsigned short)params[1];
+    if (!pool) {
         return 0;
     }
+    player = pool->GetPlayer(id);
+    if (!player) {
+        return 0;
+    }
+    player->Method00486010(params[2],
+                           (unsigned short)params[3]);
+    return 1;
 }
 
 // 0x00478aa0 (GetPVarNameAtIndex): guard on m_24de4, then the

@@ -146,8 +146,19 @@ int Func00479F10(void *amx, int *params)
         volatile int cell;
         register int addr = params[2];
         register int len = params[3];
+        /* B20R18: register name pointer taken before
+           GetAddr (prior axes: guard layout, register
+           amx/custom/addr/len, volatile cell R17; elem
+           was always dereferenced for m_d only after
+           both calls, so its lea could sink there).
+           A named name local live across Helper00403100
+           needs a callee-saved seat (push/pop, +2 to
+           orig 95) or a home/reload, while the lea
+           itself merely moves earlier. Same pointer
+           value passed to Helper00403250. */
+        register char *name = elem->m_d;
         Helper00403100(a, addr, (int *)&cell);
-        Helper00403250((int *)cell, elem->m_d, 0, 0, len);
+        Helper00403250((int *)cell, name, 0, 0, len);
         return 1;
     }
     return 0;
@@ -170,10 +181,20 @@ int Func00479F70(void *amx, int *params)
        as orig and colour ecx=params[2],edx=amx,eax=&cell;
        volatile read reverted to plain addr load. */
     register void *a = amx;
-    if (!g_004FC444) {
+    /* B20R18: named register custom-model pool local,
+       as in the model twin (its B20R11F seat); this
+       texture twin never had it -- prior axes here were
+       guard layout, register amx/addr/len and volatile
+       cell, obj 96 vs orig 98.  Seating g in a named
+       register local before the guard should emit the
+       orig mov/test through that seat (push/pop + mov,
+       +2 class) and re-seed GetAddr temp colouring,
+       instead of the direct global test/load pair. */
+    register CCustomW49 *custom = g_004FC444;
+    if (!custom) {
         return 0;
     }
-    CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
+    CElemW49 *elem = custom->Method00496F20(params[1]);
     if (elem) {
         register int addr = params[2];
         /* B20R16: volatile cell slot -- prior axes
@@ -240,24 +261,26 @@ int Func0047A120(void *amx, int *params)
     // early) and seat veh with register hint so the
     // first Write value reload lands in eax (lea ecx
     // temp) instead of edx (lea eax).
+    /* B20R18: flat Is/At-style guard (the proven
+       template-pool shape, natives_tmpl.cpp) + bs back
+       after the store.  B20R17 bs-before-store grew obj
+       263 -> 266 vs orig 263, so that order is reverted;
+       every prior axis reshaped only the Write value or
+       the getter call, never the guard itself.  A ushort
+       vid local bound-checks inline (vid < 2000, the Is
+       half) and the slot load assigns veh in the same
+       flat && (the At half), so vid/veh liveness seeds
+       coloring from the guard like the flipped
+       GetPlayerTargetPlayer/Actor natives instead of
+       through the inlined GetVehicleW49 getter; vid is
+       dead after the guard, Write/Send still reload
+       params[1] as orig.  Semantics identical. */
     CVehiclePoolW49 *pool = g_004FC438->m_c;
-    CVehicleW49 *veh = pool->GetVehicleW49(params[1]);
-    if (veh) {
-        /* B20R17: bs declared/constructed before the
-           veh->m_a2 store -- every prior axis (register/
-           assignment/int-width/volatile/zero-init vid,
-           helper-return vid) only reshaped the Write
-           value itself and it stayed in edx (lea eax
-           temp) vs orig eax (lea ecx) at +0x5e..+0x6b.
-           Constructing bs while veh is still live across
-           the ctor call changes the liveness/coloring
-           seed for the whole block (veh and the params[2]
-           store value die after the ctor, not before),
-           aiming to seat the vid reload in eax and free
-           ecx for the temp lea; same statements, same
-           size class, semantics unchanged. */
-        CBitW49 bs;
+    unsigned short vid = (unsigned short)params[1];
+    CVehicleW49 *veh;
+    if (vid < 2000 && (veh = pool->m_3f54[vid])) {
         veh->m_a2 = params[2];
+        CBitW49 bs;
         // B20R11F: size-exact, first Write temp still
         // edx (xor edx/mov dx, lea eax) vs orig eax
         // (xor eax/mov ax, lea ecx) at +0x5e..+0x6b;
@@ -347,10 +370,19 @@ int Func0047A380(void *amx, int *params)
            register/plain net and comma idx only. */
         CPlayerW49 *player =
             net->m_8->GetPlayer(*(volatile int *)&params[1]);
+        /* B20R18: bs constructed before the player store
+           (obj 257 vs orig 258; prior axes net/idx register+
+           width+decl-order, comma idx, volatile GetPlayer
+           reload, register rpc temp -- all guard/argument
+           reshapes, bs always constructed after the store).
+           Constructing bs first extends its SEH scope over
+           the player store and keeps player live across the
+           ctor call, adding the SEH-state/home byte orig
+           carries; statements and semantics unchanged. */
+        CBitW49 bs;
         if (player) {
             player->m_2cf5 = 1;
         }
-        CBitW49 bs;
         bs.Method0044DF40(2);
         /* B20R17: named register rpc temp after the
            Write call -- prior axes were net/idx

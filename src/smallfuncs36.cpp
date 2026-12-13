@@ -1666,8 +1666,22 @@ __declspec(noinline) static void *Func004A974D(
                    EH shape unchanged. */
                 if (state > tryMap[idx].m_4 &&
                     state <= tryMap[idx].m_8) {
-                    state = tryMap[idx].m_4 + 1;
-                    state = ((int *)unwind)[state * 2];
+                    /* B20R18: merged state update in one
+                       expression (obj 454 vs orig 452,
+                       excess before Func004A961B call at
+                       +0x12c). Prior handler axes were
+                       typed tryMap indexing (R14) and
+                       flat && (R17); the two-statement
+                       update still stores state=m_4+1 to
+                       its home and reloads it for the
+                       unwind index scaling. Folding
+                       (m_4+1)*2 directly into the index
+                       keeps the intermediate in a register
+                       and drops that store/reload pair
+                       (~2 bytes) before the 961B call.
+                       Same reads, order and result. */
+                    state = ((int *)unwind)
+                        [(tryMap[idx].m_4 + 1) * 2];
                     break;
                 }
                 idx++;

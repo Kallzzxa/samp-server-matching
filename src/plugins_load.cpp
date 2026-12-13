@@ -75,8 +75,25 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // Volatile stores cannot use the zero register, so
     // ebx should die entirely: -push/pop/xor, imm stores
     // +4 each, tests shrink.  Predict +20 toward orig.
+    /* B20R18: register path alias born BEFORE the new,
+       live across the PluginData_s ctor zeroing and
+       used for LoadLibraryA (obj 351 vs orig 360;
+       pEarly born after the ctor B20R17 gained +6 but
+       the ebx xor-zero register is still kept for the
+       three NULL stores: imm stores would be +4 each
+       = +12, minus push/pop/xor ebx = net +9, exactly
+       the deficit). Every prior claimant (ppData,
+       pData, pEarly) was born after the ctor zero was
+       already seated in ebx; a register value live
+       across the new itself contests that seat during
+       the phase where the zero is allocated, so the
+       ctor zero should die in ecx as orig and the
+       NULL stores go imm. A register hint on the
+       szPluginPath parameter was inert in the old TU;
+       a named alias spanning the new is untried. */
+    register const char *path = szPluginPath;
     PluginData_s *pPluginData = new PluginData_s();
-    pPluginData->hModule = LoadLibraryA(szPluginPath);
+    pPluginData->hModule = LoadLibraryA(path);
     if (!pPluginData->hModule) {
         delete pPluginData;
         return FALSE;

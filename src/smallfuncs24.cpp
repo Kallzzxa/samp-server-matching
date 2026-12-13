@@ -1786,39 +1786,41 @@ int Func004708E0(void *amx, int *params)
        ecx=[edx+ecx*4+0x24de4] / test ecx, so name
        is the sole edi claimant born at its lea
        after the call.  Predict 167 -> 166. */
-    struct PlayerAt24F {
-        static __forceinline bool __fastcall
-        Test(unsigned short id, CPool004708E0 *pool)
+    /* B20R18: template-shaped pool access, mirroring
+       the proven natives_tmpl.cpp Is()/At() shape
+       (pack(1) pool struct, int used[] at 0x24de4,
+       ushort id local, bound inside Is). Prior doses
+       reshaped name/element-test dummies, volatile
+       direct load, pid/no-pid and pool local, but
+       never the member Is() with early-return bound
+       + int used element (GetPlayer returned a
+       pointer from void*[]). Orig cmp ax,0x3e8 jae
+       fail / movzx ecx,ax / edx=[eax+8] pool /
+       ecx=[edx+ecx*4+0x24de4] test ecx: Is inlined
+       with this=pool should seat element in ecx,
+       name sole edi claimant at its lea after the
+       virtual call, dropping entry push edi +
+       fail-tail pop. Predict 167 -> 166. */
+#pragma pack(push, 1)
+    struct Pool24 {
+        char a[0x24de4];
+        int used[0x3e8];
+        void *pl[0x3e8];
+        char names[0x3e8][25];
+        int Is(unsigned short i)
         {
-            return pool->m_24de4[id] != 0;
+            if (i >= 0x3e8) return 0;
+            return used[i];
+        }
+        char *At(unsigned short i)
+        {
+            if (i >= 0x3e8) return 0;
+            return names[i];
         }
     };
-    /* B20R15: named pool local shared by the
-       element test and the name lea below (every
-       prior dose moved name/id or reshaped the
-       element test; g->m_8 was always re-derived
-       inline). A pool claimant seated before the
-       check (orig edx=[eax+8] pool, element in
-       ecx) may keep the element out of edi so
-       name is born at its lea after the virtual
-       call, dropping entry push edi + fail pop. */
-    /* B20R17: pool local dropped, volatile element
-       load via g->m_8 direct (obj 168 vs orig 166,
-       prefix +0x0 orig 83 sub esp,8 vs obj 8b mov:
-       the pool-init load is the first executable
-       statement and schedules ahead of the frame
-       alloc, and the pool claimant added a byte on
-       top of the 167 base when volatile R16 landed).
-       Volatile-direct was only tried pre-id-first/
-       pre-else-arm-name (R2 era, broke g CSE then);
-       with id declared first and name assigned on
-       both arms, the direct g load should seat eax=g
-       retained for m_40, edx=pool, element test in
-       ecx, sub esp first as orig, and name sole edi
-       claimant at its lea. Predict 168 -> 166. */
-    if (*(unsigned short *)&params[1] >= 1000 ||
-        !*(void *volatile *)&g_004FC438->m_8->m_24de4[
-            *(unsigned short *)&params[1]]) {
+#pragma pack(pop)
+    unsigned short pid = (unsigned short)params[1];
+    if (!((Pool24 *)g_004FC438->m_8)->Is(pid)) {
         goto fail;
     }
     {

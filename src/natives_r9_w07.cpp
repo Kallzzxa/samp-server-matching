@@ -180,12 +180,26 @@ int Func004713C0(void *amx, int *params)
        shrink-wrapped between the branches.  Positive-arm
        ternary nesting untried here.  Inline g->m_8 twice
        CSEs pool into ecx; id ax/eax reused for imul. */
-    return id < 1000
-        ? (g_004FC438->m_8->m_24de4[id] == 0 ? 0
-           : Helper0046FCB0(amx, params[2],
-                            g_004FC438->m_8->m_1dc9c[id],
-                            params[3]))
-        : 0;
+    /* B20R18: template-shaped pool access, the proven
+       natives_tmpl.cpp shape (positive ternary R17 obj
+       79 vs orig 75, jae disp +0xd 3e vs orig 3a = body
+       4 too long; flat &&/getter-with-caller-guard/
+       nested ternaries all duplicated the esi pop).
+       Named pool local pp seated before the Is-style
+       GetSlotState(id) call -- no caller bound guard,
+       bound+register slot temp live only inside the
+       forceinline accessor, pp in ecx reused for the
+       m_1dc9c lea, id ax/eax reused for the imul, and
+       the single trailing return 0 is the merged fail
+       for both jae and je.  Distinct from R10 guard &&
+       accessor (pool load forced after jae, no pp
+       local) and R17 direct-slot ternary. */
+    CPlayerPoolW7 *pp = g_004FC438->m_8;
+    if (pp->GetSlotState(id)) {
+        return Helper0046FCB0(amx, params[2],
+                              pp->m_1dc9c[id], params[3]);
+    }
+    return 0;
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside
@@ -269,15 +283,22 @@ int Func00471410(void *amx, int *params)
        the push into the prologue and duplicating the
        pop on the bound-fail path.  Inline g_004FC438->m_8
        twice CSEs pool into ecx; id ax/eax reused imul. */
-    if (id >= 1000) {
-        return 0;
-    } else {
-        register void *e = g_004FC438->m_8->m_24de4[id];
-        if (e) {
-            return Helper0046FCB0(amx, params[2],
-                                  g_004FC438->m_8->m_5214[id],
-                                  params[3]);
-        }
+    /* B20R18: template-shaped pool access, the proven
+       natives_tmpl.cpp lever (pool local + Is()-style
+       forceinline accessor owning bound+slot, caller
+       lea): prior gpci forms kept inline g->m_8 twice
+       with a caller bound guard or direct slot test
+       (obj 76-79, jb 72 at +0xc vs orig jae 73).  Here
+       pp is bound once before the test and GetSlotState
+       (register slot temp inside) is the sole owner of
+       the jae/je pair, so both fails merge on the
+       trailing return 0 and pp seats in ecx across
+       slot test and m_5214 lea, id in ax/eax for imul. */
+    CPlayerPoolW7 *pp = g_004FC438->m_8;
+    if (pp->GetSlotState(id)) {
+        return Helper0046FCB0(amx, params[2],
+                              pp->m_5214[id],
+                              params[3]);
     }
     return 0;
 }

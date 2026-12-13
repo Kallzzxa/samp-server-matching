@@ -1507,12 +1507,20 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // from its slot after grouped push esi/edi; the
     // alias copy may seat data in ebx -- plain param
     // with register self/onStack is untried).
-    register CRak38 *self = this;
-    // B20R6: register idx declared at entry (same-size
-    // regalloc-only diff: obj data=ebx vs orig edi=data,
-    // esi=this, bl=idx; an early ebx claimant for idx
-    // should push dataR to edi).
-    register unsigned int idx = 0; /* B20R17: idx widened to unsigned int (every prior dose B20R2-B20R16 kept a byte idx/onStack and only shuffled register claimants, store order, or the ctor-arg read; obj still seats data=ebx vs orig edi=data/bl=idx, first diff +0x21 in the prologue push grouping). A byte local can be homed in a partial register or stack byte and loses the ebx claim to the full-width data pointer; a dword idx live from entry (read as the bs ctor copy arg, B20R16) must own all of ebx, pushing data to edi behind the grouped push esi/edi. Semantics identical: Method00460AC0 returns a byte, the data-slot store stays a byte store, cmp 0xff and onStack 0/1 unchanged. */ /* B20R12: byte locals initialized at entry (register-only claimants B20R6/B20R10/B20R11 inert, obj mov ebx,[data] before push esi vs orig push esi/push edi then mov edi,[data]; an early xor ebx,ebx for idx/onStack should claim bl first and seat data in edi) */ // B20R11: both byte locals register (each alone inert; two ebx claimants may push data from ebx to orig edi)
+    /* B20R18: idx declared/claimed BEFORE self, byte
+       width restored.  B20R17 widening idx to unsigned
+       int grew obj 404 -> 405 vs orig 404 (movzx ebx,al
+       for the Method00460AC0 byte result vs orig
+       mov bl,al), so width reverts; but declaration
+       ORDER of the two entry claimants was never tried
+       (idx always followed self, B20R2-B20R17 -- only
+       dataR-before-self B20R4 was shuffled).  Claiming
+       the bl/ebx home first, before esi=self is seated,
+       should push the later data load out of ebx into
+       edi behind the grouped push esi/push edi, as
+       orig.  Semantics identical. */
+    register unsigned char idx = 0;
+    register CRak38 *self = this; /* B20R17: idx widened to unsigned int (every prior dose B20R2-B20R16 kept a byte idx/onStack and only shuffled register claimants, store order, or the ctor-arg read; obj still seats data=ebx vs orig edi=data/bl=idx, first diff +0x21 in the prologue push grouping). A byte local can be homed in a partial register or stack byte and loses the ebx claim to the full-width data pointer; a dword idx live from entry (read as the bs ctor copy arg, B20R16) must own all of ebx, pushing data to edi behind the grouped push esi/edi. Semantics identical: Method00460AC0 returns a byte, the data-slot store stays a byte store, cmp 0xff and onStack 0/1 unchanged. */ /* B20R12: byte locals initialized at entry (register-only claimants B20R6/B20R10/B20R11 inert, obj mov ebx,[data] before push esi vs orig push esi/push edi then mov edi,[data]; an early xor ebx,ebx for idx/onStack should claim bl first and seat data in edi) */ // B20R11: both byte locals register (each alone inert; two ebx claimants may push data from ebx to orig edi)
     // B20R10: register onStack claimed at entry, idx
     // plain (register idx B20R6 inert same-size, obj
     // data=ebx vs orig edi=data/bl=idx+onStack; the
@@ -2149,11 +2157,17 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
            mirror a fieldwise upstream copy and may
            restore the key reload/store traffic behind
            the -4.  Same 16 bytes copied. */
-        unsigned int *dst38 = (unsigned int *)remoteR->m_89c;
-        dst38[0] = key->m[0];
-        dst38[1] = key->m[1];
-        dst38[2] = key->m[2];
-        dst38[3] = key->m[3];
+        /* B20R18: key copy as two 8-byte half-struct
+           copies (whole-struct copy was 566 vs orig 570,
+           four explicit dword stores B20R17 overshot to
+           573; copy granularity was never tried between
+           those extremes).  Half-struct assignment should
+           land between the two schedules, restoring the
+           key reload/store traffic for exactly the -3
+           needed.  Same 16 bytes copied. */
+        struct CHalf38 { unsigned int m[2]; };
+        ((CHalf38 *)remoteR->m_89c)[0] = ((CHalf38 *)key)[0];
+        ((CHalf38 *)remoteR->m_89c)[1] = ((CHalf38 *)key)[1];
         remoteR->m_cb0 = 7;
     }
 }
@@ -2490,7 +2504,20 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         } else {
             register int bsbits = bs.m_0;
             register char *bsdata = bs.m_c;
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
+            /* B20R18: volatile id copy in the broadcast else arm
+               only (prior axes were eq type, bs-field load
+               sequencing/register/per-arm claimants, volatile
+               Write2 reload, named-now asymmetry and broadcast
+               return, all inert obj 358 vs orig 367; volatile
+               idCopy was only ever dosed in the non-broadcast
+               V12 arms). The forced 6-byte copy traffic breaks
+               this arm's suffix identity with the eq arm at the
+               id pushes, so VC stops cross-jumping into the
+               shared arg tail and duplicates orig's per-arm
+               sequence (+~9). Semantics identical. */
+            volatile CId38 idCopy = id;
+            Method00453AC0(bsdata, bsbits, 0, 8, 0,
+                           *(CId38 *)&idCopy, 0, 0,
                            (unsigned int)Helper0044E910());
         }
         return; /* B20R15: explicit return ending the broadcast arm (obj 358 vs orig 367, -9 = one lea ecx,[bs] + call ~CBit38 dtor tail; the V12 arms already each carry their own dtor tail via explicit returns B19R14, but the broadcast arm falls through and shares the function-end dtor. Prior axes were eq type, load sequencing/register claimants, volatile reload and arm asymmetry; a broadcast-arm return is untried and should duplicate the dtor tail) */
@@ -2844,8 +2871,17 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // fresh axis for the lea esp pad byte).
     register unsigned int j = 0; /* B20R15: j initialized at declaration, for-init dropped below (obj -1, lea-esp pad short; register/signedness/bound/operand/indexing and random-placement doses inert -- an early xor eax,eax claimant for j at entry is untried and may shift frame/regalloc to restore the pad byte) */
     CSub4522A0 keyObj;
-    CBig8E in;
+    /* B20R18: res/in declaration order swapped (obj 1023
+       vs orig 1024, lea-esp pad short; placement of j,
+       random, buf and id and all j bound/operand/register
+       and dtor-shape doses inert, but in/res slot order
+       never tried).  Both are 0x20 locals, so frame size
+       is unchanged, yet every disp8/disp32 encoding for
+       the early in copy/memcmp and the late res memcpy
+       shifts by 0x20, which may restore the missing
+       pad byte in frame setup/addressing. */
     CBig8E res;
+    CBig8E in;
     // B19R4: r declared and zeroed at the top (orig zero
     // stores interleave with the keyObj ctor zeroing;
     // zeroing r at its later use was inert at -33).
