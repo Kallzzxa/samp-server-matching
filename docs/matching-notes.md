@@ -1701,3 +1701,21 @@ Remaining pool: 237 by progress. Yield at 48 focused workers
 stays satuan/round (+3 -> +2 -> +1 -> +0 -> +1); honest
 ceiling unchanged: bytes 80.45%, 100% all-C++ still NOT near,
 plateau phase.
+
+## Batch 20 round 17 (2026-12-13)
+
+48 workers over the 144 closest samp-server mismatches
+(68 Pawn natives first, max 4 per file; sqlite3.c excluded;
+already-matched samp-server addresses excluded), feedback CI
+49101395410; 147 dose patches proposed, 144 applied (3 duplicate
+addresses). CI 49102757122 failed host compile (big_4587f0,
+smallfuncs15, smallfuncs20, smallfuncs32); doses in those four
+files dropped. CI 49102989677 success: **+0 matched, zero
+losses** ([MATCH] lines 3765 unchanged incl. 183 lib, announce
+47 / samp-npc 392 unchanged). matched.txt union unchanged:
+samp-server **3503/3740 (93.66%, bytes 525177/652768 =
+80.45%)**, total **3942/5243 (75.19%, bytes 64.44%)**.
+Remaining pool: 237 by progress. Yield at 48 focused workers
+stays satuan/round at best (+3 -> +2 -> +1 -> +0 -> +1 -> +0);
+honest ceiling unchanged: bytes 80.45%, 100% all-C++ still NOT
+near, plateau phase.
