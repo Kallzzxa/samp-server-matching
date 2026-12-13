@@ -1785,7 +1785,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        the matched load s[i]=[edx+ebx] seats its subscript; a signed
        subscript j (stores below drop the unsigned cast) is the one
        plain-integer type not yet tried for j. j++/return unchanged. */
-    long j; /* B20R49: long j/d, goto loop, plain stores; see rationale */
+    int j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1890,7 +1890,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx])
         // -- reverted to a plain char *d assigned in both
         // arms, new axis is the reversed subscript below.
-        long d; /* B20R49 */
+        int d;
         /* B20R41: stores via incremented out-pointer o (union-provenance
            d B20R40 and every subscript/int/helper addressing node inert
            at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1917,8 +1917,8 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         /* B20R45: union provenance dropped (B20R40 inert for SIB, and with o-pointer stores B20R41-R44 obj 94 push esi first vs orig push ebx; orig has no frame/local storage -- dst loaded straight from arg slot mov esi,[esp+0x10] non-empty / mov ecx,[esp+0xc] empty). Direct int cast in both arms below removes the union claimant. */
         if (i != len) {
             d = (int)dst; /* B20R46: o claimant dropped (R41-R45 o-pointer obj 94, push esi first vs orig push ebx s=ebx/push edi/push esi inside branch); direct dst load orig mov esi,[esp+0x10] */
-            /* B20R49: goto loop (orig lea pad head, bottom inc edx/cmp/jne) */
-        loop00496C30: ;
+            /* B20R47: natural for-loop instead of hand-rotated goto loop (R46 post-inc subscript in goto form obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; every addressing node/helper/o-pointer form inert or worse). Orig is a rotated natural loop: 7-byte lea esp,[esp] pad at 16-aligned head 0x60, bottom inc edx/cmp edx,edi/jne, j=eax induction value seated as SIB base with dst=esi index. A compiler-rotated for loop gives VC7.1 induction-variable recognition for i/j that the goto form bypasses, aiming to seat j as base and drop the extra byte. i/j zeroing and arm structure unchanged. */
+            for (; i != len; ++i) {
             char c = s[i];
         // B19R10: stores written *(j + d) / *(j + dst),
         // j incremented as its own statement (R9 plain

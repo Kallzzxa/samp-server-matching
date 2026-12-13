@@ -1583,13 +1583,9 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    scheduling should keep statement order (ebx claim
    first) while /Os shape/EH/mangling stay. Restored
    after the function. */
-/* B20R49: g-off (R48) regressed obj 452 -> 582, dropped;
-   est itself is the result (see decl note below), plain
-   register param. COORDINATOR units.csv symbol:
-   ?Func004A974D@@YAPAXRAXPAXPAUCExcept36@@1H11H@Z ->
-   ?Func004A974D@@YAPAXPAX0PAUCExcept36@@0H00H@Z */
+#pragma optimize("g", off)
 __declspec(noinline) static void *Func004A974D(
-    register void *est, void *dummyEdx,
+    void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
     void *pCatch, int a, void *b, void *c, int d)
 {
@@ -1647,13 +1643,7 @@ __declspec(noinline) static void *Func004A974D(
        Hint claims ebx for result at its declaration
        point, before the edi/esi param homing loads.
        Same slot/values/mangling/EH shape. */
-    /* B20R49: no separate result local; est param is
-       reused as result (authentic CRT form). Orig slot
-       [ebp-0x20] is est's home: stored at prolog,
-       overwritten by catch-call eax at 0x4a97cc, zeroed
-       in handler, cmp in finally, returned. Param-home
-       allocation claims ebx before edi/esi stack-param
-       homing, as orig. */
+    register void *result = est;
     CExcept36 *excTmp;
     int excFlag;
     /* B20R39: handler locals declared at top level
@@ -1714,8 +1704,8 @@ __declspec(noinline) static void *Func004A974D(
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            est =
-                Helper004A16EF(pCatch, b, est, c, d);
+            result =
+                Helper004A16EF(pCatch, b, result, c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&
