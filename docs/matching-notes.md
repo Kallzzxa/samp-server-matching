@@ -1661,3 +1661,24 @@ Yield at 48 focused workers stays satuan/round
 exclude already-matched samp-server addresses from the
 pool explicitly -- cross-binary duplicate mismatch lines
 (samp-npc/announce) otherwise re-dose matched twins.
+
+## Batch 20 round 15 (2026-12-13)
+
+48 workers over the 144 closest samp-server mismatches
+(68 Pawn natives first, max 4 per file; sqlite3.c excluded;
+already-matched samp-server addresses excluded explicitly per
+round 14 lesson), feedback CI 49098776482; 144 dose patches
+applied (3 duplicate-address proposals rejected). CI
+49099674381 failed host compile (misplaced dose at top of
+natives_r9_w35 again; dropped). CI 49099810657 failed host
+compile (natives_r9_w62 idx redefinition, smallfuncs37
+brace break, smallfuncs46 volatile conversion; doses in
+those three files dropped). CI 49099945402 success:
+**+0 matched, zero losses** ([MATCH] lines 3764 unchanged,
+announce 47 / samp-npc 392 unchanged). matched.txt union
+unchanged: samp-server **3502/3740 (93.64%, bytes
+525011/652768 = 80.43%)**, total **3941/5243 (75.17%,
+bytes 64.42%)**. Remaining pool: 238 by progress. First
+zero-gain round at 48 focused workers (+3 -> +2 -> +1 ->
++0); honest ceiling unchanged: bytes 80.43%, 100% all-C++
+still NOT near, plateau phase, gains satuan/round at best.
