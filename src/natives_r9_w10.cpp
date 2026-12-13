@@ -100,15 +100,13 @@ int Func00471DD0(void *amx, int *params)
 int Func00471E30(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return -1;
-    }
-    CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return -1;
-    }
-    if (player->m_2f95 == 2 || player->m_2f95 == 3) {
-        return player->m_3021;
+    if (id < 1000) {
+        CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            if (player->m_2f95 == 2 || player->m_2f95 == 3) {
+                return player->m_3021;
+            }
+        }
     }
     return -1;
 }

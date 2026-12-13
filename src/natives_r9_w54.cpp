@@ -3,11 +3,15 @@
 // senders).  Placeholder names encode addresses; never run
 // the original binary, static only.
 //
-// Shape follows the matched worker-55 natives (0x47ce10,
-// 0x47d010, 0x47d2c0): pool local loaded at entry (ecx,
+// Fix round 2: the four player natives use sequential
+// early-return guards (id >= 1000, then empty slot), which
+// places the merged return-0 block between guard and body
+// with short jae/jne jumps as in orig; the previous nested
+// positive form put the fail block at the end with long
+// jumps (+4/+8 bytes).  Pool local loaded at entry (ecx,
 // retained across the guard), inline (unsigned short)
 // params casts against pool->m_24de4, BitStream declared
-// inside the guard (no dtor on the return-0 path), writes
+// after the guards (no dtor on the return-0 path), writes
 // are by-value Write<T> temps in the slot below bs, and
 // the Send id parameter is unsigned short (xor/mov16
 // materialisation).  Send scheduling fingerprint: a named
@@ -66,48 +70,54 @@ extern CNetW54 *g_004FC438;
 int Func0047C920(void *amx, int *params)
 {
     CPlayerPoolW54 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW54 bs;
-        bs.Write(params[2]);
-        CNetW54 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE914, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
     }
-    return 0;
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
+    }
+    CBitW54 bs;
+    bs.Write(params[2]);
+    CNetW54 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE914, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047ca00 (GivePlayerWeapon)
 int Func0047CA00(void *amx, int *params)
 {
     CPlayerPoolW54 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW54 bs;
-        bs.Write(params[2]);
-        bs.Write(params[3]);
-        g_004FC438->Send00493C10(g_sz004BE918, &bs,
-                                 (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
     }
-    return 0;
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
+    }
+    CBitW54 bs;
+    bs.Write(params[2]);
+    bs.Write(params[3]);
+    g_004FC438->Send00493C10(g_sz004BE918, &bs,
+                             (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047caf0 (SetPlayerArmedWeapon)
 int Func0047CAF0(void *amx, int *params)
 {
     CPlayerPoolW54 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW54 bs;
-        bs.Write(params[2]);
-        CNetW54 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE91C, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
     }
-    return 0;
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
+    }
+    CBitW54 bs;
+    bs.Write(params[2]);
+    CNetW54 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE91C, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047cbd0 (SetVehicleZAngle)
@@ -136,17 +146,19 @@ int Func0047CBD0(void *amx, int *params)
 int Func0047CCF0(void *amx, int *params)
 {
     CPlayerPoolW54 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW54 bs;
-        bs.Write(params[2]);
-        bs.Write(params[3]);
-        bs.Write(params[4]);
-        bs.Write(params[5]);
-        CNetW54 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE924, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
     }
-    return 0;
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
+    }
+    CBitW54 bs;
+    bs.Write(params[2]);
+    bs.Write(params[3]);
+    bs.Write(params[4]);
+    bs.Write(params[5]);
+    CNetW54 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE924, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }

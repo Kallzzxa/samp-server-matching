@@ -98,8 +98,18 @@ int Func004741E0(void *amx, int *params)
         pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW26 *player =
             pool->GetPlayer((unsigned short)params[1]);
-        if (player->m_2f95 == 1 && player->m_be) {
-            return (short)player->m_be;
+        if (player->m_2f95 == 1) {
+            // Named local loaded after the state check:
+            // orig mov eax,[eax+0xbe] / test eax,eax /
+            // movsx eax,ax (player dies into the return
+            // register).  The flat && form with the field
+            // read in both condition and return merged
+            // the load into ECX (mov ecx / test ecx /
+            // movsx eax,cx, same 88 bytes, 3 bytes off).
+            int anim = player->m_be;
+            if (anim) {
+                return (short)anim;
+            }
         }
     }
     return 0;

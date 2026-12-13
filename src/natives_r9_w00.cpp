@@ -32,12 +32,19 @@ static __declspec(noinline) int Helper00405120W0(int *cells,
 // file/size/utf8 to the stack.
 static __declspec(noinline) int Helper00404EF0W0(int *dst, ...)
 {
-    // Fix dose: extra claimant live across the call; the
-    // plain dummy seated dst in esi, orig has edi.
-    int keep = dst[1];
-    if (dst[0])
-        dst[1] = Helper0049FA47W0(0);
-    return dst[0] + keep;
+    // Fix dose 2: mirror the proven 0x00418b00 dummy in
+    // src/smallfuncs17.cpp (keep claims esi first, the
+    // parameter written only after the call seats edi).
+    // Dose 1 (int keep = dst[1], dst used before the
+    // call) still seated dst in esi: only the push/pop
+    // and lea register bytes differed from orig.
+    int *keep = (int *)dst[0];
+    int r = Helper0049FA47W0(keep);
+    if (keep[0])
+        dst[1] = r;
+    else
+        dst[0] = (int)keep;
+    return dst[0];
 }
 
 // 0x00404ed0 (listenport): dgramPort = (short)params[1]
@@ -60,11 +67,15 @@ int Func004056C0(void *amx, int *params)
 int Func00405830(void *amx, int *params)
 {
     unsigned int result;
-    // Fix dose: value hoisted into a local (orig loads
-    // params[2] once into eax before the branch, params
-    // seated in ecx; obj was +3 with params in eax).
+    // Fix dose 2: utf8 local loaded before value (orig:
+    // ecx=params, eax=params[3], sub esp,8, test eax,
+    // eax=params[2], je raw arm). Dose 1 hoisted value
+    // alone and obj still seated params in eax with a
+    // push eax; loading params[3] first should seat
+    // params in ecx with both loads dying in eax.
+    int utf8 = params[3];
     int value = params[2];
-    if (params[3]) {
+    if (utf8) {
         int str[2];
         str[0] = value;
         str[1] = 0;

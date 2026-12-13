@@ -103,19 +103,20 @@ extern CNetW59 *g_004FC438;
 int Func0047EDF0(void *amx, int *params)
 {
     unsigned short playerid = (unsigned short)params[1];
+    unsigned short objectid;
+    CObjW59 *obj;
     if (playerid < 1000 &&
-        g_004FC438->m_8->m_24de4[playerid]) {
-        unsigned short objectid = (unsigned short)params[2];
-        CObjW59 *obj =
-            g_004FC438->m_14->GetPlayer(params[1], objectid);
-        if (obj && (obj->m_96 & 1)) {
-            obj->m_96 = obj->m_96 & 0xfe;
-            CBitW59 bs;
-            Write16UW59(&bs, objectid);
-            g_004FC438->Send00493C10(g_sz004BE95C, &bs,
-                                     playerid, 2);
-            return 1;
-        }
+        g_004FC438->m_8->m_24de4[playerid] &&
+        (objectid = (unsigned short)params[2],
+         obj = g_004FC438->m_14->GetPlayer(params[1],
+                                           objectid)) &&
+        (obj->m_96 & 1)) {
+        obj->m_96 = obj->m_96 & 0xfe;
+        CBitW59 bs;
+        Write16UW59(&bs, objectid);
+        g_004FC438->Send00493C10(g_sz004BE95C, &bs,
+                                 playerid, 2);
+        return 1;
     }
     return 0;
 }
@@ -135,19 +136,18 @@ int Func0047F7E0(void *amx, int *params)
         CBitW59 bs;
         Write16UW59(&bs, (unsigned short)params[1]);
         Write16UW59(&bs, (unsigned short)params[2]);
-        float f[6];
-        f[0] = *(float *)&params[3];
-        f[1] = *(float *)&params[4];
-        f[2] = *(float *)&params[5];
-        f[3] = *(float *)&params[6];
-        f[4] = *(float *)&params[7];
-        f[5] = *(float *)&params[8];
-        WriteFloatW59(&bs, f[0]);
-        WriteFloatW59(&bs, f[1]);
-        WriteFloatW59(&bs, f[2]);
-        WriteFloatW59(&bs, f[3]);
-        WriteFloatW59(&bs, f[4]);
-        WriteFloatW59(&bs, f[5]);
+        float f3 = *(float *)&params[3];
+        float f4 = *(float *)&params[4];
+        float f5 = *(float *)&params[5];
+        float f6 = *(float *)&params[6];
+        float f7 = *(float *)&params[7];
+        float f8 = *(float *)&params[8];
+        WriteFloatW59(&bs, f3);
+        WriteFloatW59(&bs, f4);
+        WriteFloatW59(&bs, f5);
+        WriteFloatW59(&bs, f6);
+        WriteFloatW59(&bs, f7);
+        WriteFloatW59(&bs, f8);
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
                                  (unsigned short)params[2], 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
@@ -161,8 +161,8 @@ int Func0047F7E0(void *amx, int *params)
 // at m_301f and written as 8 bits.
 int Func0047F9D0(void *amx, int *params)
 {
-    CPlayerW59 *player = g_004FC438->m_8->GetPlayer(
-        (unsigned short)params[1]);
+    CPlayerW59 *player =
+        g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
         CBitW59 bs;
@@ -184,11 +184,11 @@ int Func0047FAC0(void *amx, int *params)
 {
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
-    if (g_004FC438->m_8 &&
+    CPlayerPoolW59 *pool = g_004FC438->m_8;
+    if (pool &&
         (style == 4 || style == 5 || style == 6 ||
          style == 7 || style == 15 || style == 16)) {
-        if (playerid < 1000 &&
-            g_004FC438->m_8->m_24de4[playerid]) {
+        if (playerid < 1000 && pool->m_24de4[playerid]) {
             g_004FC438->m_8->m_25d84[playerid]->m_3020 =
                 style;
             CBitW59 bs;
@@ -213,8 +213,7 @@ int Func0047FC10(void *amx, int *params)
 {
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        if (g_004FC438->m_8->GetPlayer(
-                (unsigned short)params[1])) {
+        if (g_004FC438->m_8->GetPlayer(params[1])) {
             CBitW59 bs;
             bs.Method0044DE90();
             Write32W59(&bs, params[2]);

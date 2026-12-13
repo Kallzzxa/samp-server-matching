@@ -42,9 +42,20 @@ struct CNetW24 {
 extern CNetW24 *g_004FC438;
 
 // 0x00473e30 (PAWN native: GetPlayerKeys)
+// R9 fix2: orig frame is PUSH ECX only, with leftright in
+// that slot and the amx_GetAddr out-pointer in the dead
+// params arg slot (lea ecx,[esp+0x1c]), amx in ESI, keys
+// in EBX, updown in EBP -- same slot assignment as matched
+// GetPlayerVelocity (w42), where the first stack local
+// takes the frame slot and a later int *cell local reuses
+// the params slot. The previous (int *)&params form let
+// VC7.1 enregister leftright and push amx from the stack
+// (obj 187 vs orig 191); a real cell local declared after
+// the snapshot locals should restore the spill + ESI=amx.
 int Func00473E30(void *amx, int *params)
 {
     int keys, updown, leftright;
+    int *cell;
     if ((unsigned short)params[1] < 1000) {
         CPlayerW24 *player =
             g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
@@ -55,12 +66,12 @@ int Func00473E30(void *amx, int *params)
                 keys = player->m_2d35;
                 updown = player->m_2d33;
                 leftright = player->m_2d31;
-                Helper00403100(amx, params[2], (int *)&params);
-                *(int *)params = keys;
-                Helper00403100(amx, params[3], (int *)&params);
-                *(int *)params = updown;
-                Helper00403100(amx, params[4], (int *)&params);
-                *(int *)params = leftright;
+                Helper00403100(amx, params[2], (int *)&cell);
+                *cell = keys;
+                Helper00403100(amx, params[3], (int *)&cell);
+                *cell = updown;
+                Helper00403100(amx, params[4], (int *)&cell);
+                *cell = leftright;
                 return 1;
             }
         }

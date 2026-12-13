@@ -122,14 +122,19 @@ int Func00470F70(void *amx, int *params)
 
 // 0x00470fb0 (PAWN native: GetVehicleVirtualWorld)
 // Orig: id check first, ECX=g->m_c, AX=id kept across the
-// occupied check into the inline getter's re-check.
+// occupied check into the inline getter's re-check
+// (cmp ax,0x7d0 / movzx eax,ax). Local unsigned short id
+// + early return + raw params[1] to the getter, mirroring
+// matched GetPlayerVirtualWorld above: the flat inline-
+// cast && chain let VC7.1 widen id to EAX and CSE away
+// 3 bytes (obj 54 vs orig 57).
 int Func00470FB0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
-        return g_004FC438->m_c->GetVirtualWorldW5(params[1]);
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 2000 || !g_004FC438->m_c->m_2014[id]) {
+        return 0;
     }
-    return 0;
+    return g_004FC438->m_c->GetVirtualWorldW5(params[1]);
 }
 
 // 0x00470ff0 (PAWN native: GetPlayerPos)

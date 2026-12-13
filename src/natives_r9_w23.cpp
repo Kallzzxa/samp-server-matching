@@ -51,6 +51,17 @@ struct CPlayerW23 {
 struct CPlayerPoolW23 {
     char _pad[0x25d84];
     CPlayerW23 *m_25d84[1000];
+    // Inline getter, positive form (w5/w6/w12 template):
+    // orig cmp ax,0x3e8 / jae straight to the -1 block,
+    // single m_25d84 load reused for the null test and
+    // the weapon byte, jne over the -1 block to success.
+    CPlayerW23 *GetPlayer(unsigned short id)
+    {
+        if (id < 1000) {
+            return m_25d84[id];
+        }
+        return 0;
+    }
 };
 
 struct CNetW23 {
@@ -105,26 +116,37 @@ int Func00473AF0(void *amx, int *params)
 }
 
 // 0x00473c40 (PAWN native: GetPlayerWeapon)
+// Single lookup via the inline getter (raw params[1],
+// implicit truncation): the flat && chain re-loaded
+// m_25d84[id] for the return and laid success out
+// fallthrough with the -1 block last; orig reuses the
+// pointer in eax and places or eax,-1 before success.
 int Func00473C40(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
-        return g_004FC438->m_8->m_25d84[(unsigned short)params[1]]
-            ->m_a2 & 0x3f;
+    CPlayerW23 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    if (player) {
+        return player->m_a2 & 0x3f;
     }
     return -1;
 }
 
 // 0x00473dd0 (PAWN native: GetPlayerArmour)
+// Orig asm is byte-identical to matched GetPlayerHealth
+// (0x004711b0, w6) except the field offset m_2d0d vs
+// m_2d09, so copy that shape exactly: local unsigned
+// short id, nested positive guard, player local kept
+// in esi across amx_GetAddr, cell local inside.
 int Func00473DD0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
-        int *cell;
-        Helper00403100(amx, params[2], (int *)&cell);
-        *cell = g_004FC438->m_8->m_25d84[(unsigned short)params[1]]
-            ->m_2d0d;
-        return 1;
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000) {
+        CPlayerW23 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            int *cell;
+            Helper00403100(amx, params[2], (int *)&cell);
+            *cell = player->m_2d0d;
+            return 1;
+        }
     }
     return 0;
 }

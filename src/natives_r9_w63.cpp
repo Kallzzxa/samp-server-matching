@@ -20,9 +20,9 @@ struct CVecW63 {
     __forceinline void *GetW63(int id)
     {
         int idm1 = id - 1;
-        if ((unsigned int)idm1 < m_count)
-            return m_pp[idm1];
-        return 0;
+        if ((unsigned int)idm1 >= m_count)
+            return 0;
+        return m_pp[idm1];
     }
 };
 

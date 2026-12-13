@@ -124,30 +124,36 @@ extern CNetW58 *g_004FC438;
 // 0x0046fe30 (no null check on the second fetch).
 int Func0047E4D0(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && g_004FC438->m_14) {
-        if ((unsigned short)params[1] < 1000 &&
-            g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-            g_004FC438->m_14->Method0046FE70(
-                (unsigned short)params[1],
-                (unsigned short)params[2])) {
+    // Fix2: early-return pool guard (orig has a separate
+    // no-esi fail epilogue before push esi; the nested
+    // form merged epilogues, obj -24) and vec filled
+    // before the BitStream ctor (orig slot order
+    // temp/vec/bs, ctor after the vec stores).
+    if (!g_004FC438->m_8 || !g_004FC438->m_14) {
+        return 0;
+    }
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        g_004FC438->m_14->Method0046FE70(
+            (unsigned short)params[1],
+            (unsigned short)params[2])) {
+        CVecW58 vec;
+        vec.m_0 = *(float *)&params[3];
+        vec.m_4 = *(float *)&params[4];
+        vec.m_8 = *(float *)&params[5];
         CBitW58 bs;
-            CVecW58 vec;
-            vec.m_0 = *(float *)&params[3];
-            vec.m_4 = *(float *)&params[4];
-            vec.m_8 = *(float *)&params[5];
-            WriteW58(&bs, (unsigned short)params[2]);
-            WriteW58(&bs, vec.m_0);
-            WriteW58(&bs, vec.m_4);
-            WriteW58(&bs, vec.m_8);
-            g_004FC438->Send00493C10(g_sz004BE950, &bs,
-                                     (unsigned short)params[1], 2);
-            CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
-                (unsigned short)params[1], (unsigned short)params[2]);
-            obj->m_3a = vec.m_0;
+        WriteW58(&bs, (unsigned short)params[2]);
+        WriteW58(&bs, vec.m_0);
+        WriteW58(&bs, vec.m_4);
+        WriteW58(&bs, vec.m_8);
+        g_004FC438->Send00493C10(g_sz004BE950, &bs,
+                                 (unsigned short)params[1], 2);
+        CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
+            (unsigned short)params[1], (unsigned short)params[2]);
+        obj->m_3a = vec.m_0;
         obj->m_3e = vec.m_4;
-            obj->m_42 = vec.m_8;
-            return 1;
-        }
+        obj->m_42 = vec.m_8;
+        return 1;
     }
     return 0;
 }
@@ -163,11 +169,14 @@ int Func0047E690(void *amx, int *params)
         ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
             ->Method0046FE70((unsigned short)params[1],
                              (unsigned short)params[2])) {
-        CBitW58 bs;
+        // Fix2: vec filled before the BitStream ctor
+        // (orig temp/vec/bs slot order); bs-first changed
+        // register allocation (obj +2).
         CVecW58 vec;
         vec.m_0 = *(float *)&params[3];
         vec.m_4 = *(float *)&params[4];
         vec.m_8 = *(float *)&params[5];
+        CBitW58 bs;
         WriteW58(&bs, (unsigned short)params[2]);
         WriteW58(&bs, vec.m_0);
         WriteW58(&bs, vec.m_4);
@@ -215,8 +224,12 @@ int Func0047E980(void *amx, int *params)
 {
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        // Fix2: params[1] raw (implicit truncation) so
+        // VC7 cannot prove id<1000 from the outer guard
+        // and keeps the getter re-check cmp ax,1000/jae
+        // (obj was -10, exactly that block).
         if (((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
-                    ->Method0046FE30((unsigned short)params[1],
+                    ->Method0046FE30(params[1],
                                      (unsigned short)params[2]) &&
             ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
                     ->Method004656C0((unsigned short)params[1],
@@ -257,13 +270,17 @@ int Func0047EAB0(void *amx, int *params)
             g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);
         }
         CBitW58 bs;
+        // Fix2: p9 loaded first (orig fld params[9]/fst
+        // slot, value kept on the x87 stack across the
+        // p7/p8 fcomp checks; loading it last forced a
+        // reload fld before the p9 compare, obj +4).
+        float p9 = *(float *)&params[9];
         int p3 = params[3];
         int p4 = params[4];
         int p5 = params[5];
         int p6 = params[6];
         float p7 = *(float *)&params[7];
         float p8 = *(float *)&params[8];
-        float p9 = *(float *)&params[9];
         if (p7 < g_004BE968) {
             p7 = obj->m_4a;
         }

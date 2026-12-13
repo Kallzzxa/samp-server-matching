@@ -45,6 +45,27 @@ struct CPlayerPoolW60 {
     }
 };
 
+// Duplicate pool with positive-form getter for
+// SetPlayerVelocity only: orig check sequence is
+// cmp ax,1000 / jae fail / movzx / load / test /
+// jne body with the return-0 epilogue between
+// check and body, which is the positive getter
+// inlined under negation.  The shared early-
+// return getter above (kept for the matched
+// CancelSelectTextDraw re-check) compiled this
+// function 1 byte long (264 vs 263).
+struct CPlayerPoolW60B {
+    char _pad[0x25d84];
+    CPlayerW60 *m_25d84[1000];
+    CPlayerW60 *GetPlayer(unsigned short id)
+    {
+        if (id < 1000) {
+            return m_25d84[id];
+        }
+        return 0;
+    }
+};
+
 struct CVehicleW60 {
     char _pad[0x6a];
     unsigned short m_6a;              // driver playerid
@@ -118,7 +139,8 @@ int Func0047FD20(void *amx, int *params)
 // forced long jumps, +7 net).
 int Func0047FE30(void *amx, int *params)
 {
-    if (!g_004FC438->m_8->GetPlayer((unsigned short)params[1])) {
+    if (!((CPlayerPoolW60B *)g_004FC438->m_8)->GetPlayer(
+            (unsigned short)params[1])) {
         return 0;
     }
     CBitW60 bs;

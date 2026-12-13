@@ -101,7 +101,8 @@ int Func00471980(void *amx, int *params)
     CVehiclePoolW9 *vehiclePool = g_004FC438->m_c;
     CPlayerPoolW9 *playerPool = g_004FC438->m_8;
     if (vehiclePool && playerPool) {
-        CVehicleW9 *veh = vehiclePool->Get((unsigned short)params[1]);
+        unsigned short id = (unsigned short)params[1];
+        CVehicleW9 *veh = vehiclePool->Get(id);
         if (veh) {
             veh->m_3c = params[2];
             veh->m_40 = params[3];

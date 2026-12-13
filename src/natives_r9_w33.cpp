@@ -82,16 +82,22 @@ int Func00476190(void *amx, int *params)
 }
 
 // 0x004761d0 (PAWN native: TextDrawUseBox)
+// Fix dose: inline-cast id at each use instead of a local
+// (orig keeps id in ax across the slot test: push esi /
+// movzx esi,ax scratch index, pop esi, then a second
+// movzx eax,ax for the element load; a local id let VC
+// CSE a single movzx eax,ax, -5 bytes: obj 70 vs orig 75).
 int Func004761D0(void *amx, int *params)
 {
     CTextDrawPoolW33 *pool = g_004FC438->m_1c;
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x800 || !pool->m_pp[id]) {
+    if ((unsigned short)params[1] >= 0x800 ||
+        !pool->m_pp[(unsigned short)params[1]]) {
         return 0;
     }
-    pool->m_2000[id]->m_useBox = (unsigned char)params[2];
+    pool->m_2000[(unsigned short)params[1]]->m_useBox =
+        (unsigned char)params[2];
     return 1;
 }

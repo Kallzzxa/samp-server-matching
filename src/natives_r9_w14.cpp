@@ -29,6 +29,25 @@ struct CPlayerPoolW14 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW14 *m_25d84[1000];
+    // w26/w27 matched template: register temp gives orig
+    // push esi / mov esi,m_24de4[id] / test / pop esi in
+    // the getters, and GetPlayer's bound check is not
+    // CSE'd against it (orig re-cmp ax,0x3e8 / jae /
+    // movzx eax,ax after the slot test).  In
+    // SetCameraBehindPlayer esi already holds params, so
+    // the same inline seats the slot temp in eax
+    // (mov eax,[ecx+edx*4+0x24de4] / test / jne).
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     CPlayerW14 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
@@ -64,11 +83,16 @@ extern CNetW14 *g_004FC438;
 // apart from the RPC string: early-return guard puts
 // the fail epilogue inline after the slot test (jne
 // to the success block), pool via CSE on g_004FC438
-// (no pool local), unsigned short Send id.
+// (no pool local), unsigned short Send id.  Guard via
+// negated GetSlotState (fix round 2): the flat
+// >=1000 || !slot form was obj 189 vs orig 188; the
+// single inline accessor test should drop the extra
+// boolean-materialisation byte and emit orig's
+// mov eax,slot / test eax,eax / jne success.
 int Func004723E0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    if (!g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1])) {
         return 0;
     }
     CBitW14 bs;
@@ -77,19 +101,23 @@ int Func004723E0(void *amx, int *params)
     return 1;
 }
 
-// Getters below: single && chain with inline id casts
-// (no id local, no nested pool if).  With a local id
-// VC7.1 proved id<1000 inside the block and deleted
-// GetPlayer's re-check (cmp ax,0x3e8 / jae / movzx)
-// plus the push esi/pop esi around the m_24de4 slot
-// test: obj was 11 bytes short on each getter.  Orig
-// prologue matches GetPlayerAnimationIndex (0x4741e0).
+// Getters below (fix round 2): pool local + inline
+// GetSlotState guard (register slot temp: orig push
+// esi / mov esi,m_24de4[id] / test / pop esi) then
+// GetPlayer with the same inline cast, whose bound
+// re-check VC7.1 does not CSE against GetSlotState
+// (orig re-cmp ax,0x3e8 / jae / movzx eax,ax).  The
+// previous flat pool && id<1000 && slot chain was
+// 5 bytes short on each getter (re-check + push/pop
+// deleted, partly offset by a dead movzx/reload).
+// Shape copied from GetPlayerAnimationIndex
+// (0x4741e0, natives_r9_w26, size-exact).
 // 0x004724a0 (PAWN native: GetPlayerCameraMode)
 int Func004724A0(void *amx, int *params)
 {
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool && (unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
             pool->GetPlayer((unsigned short)params[1]);
         if (player) {
@@ -104,8 +132,8 @@ int Func004724F0(void *amx, int *params)
 {
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool && (unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
             pool->GetPlayer((unsigned short)params[1]);
         if (player) {
@@ -120,8 +148,8 @@ int Func00472560(void *amx, int *params)
 {
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool && (unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
             pool->GetPlayer((unsigned short)params[1]);
         if (player) {

@@ -42,14 +42,15 @@ struct CPlayerPoolW30 {
 struct CPerPlayerObjPoolW30 {
     void *m_pp[1];
     CObjW30 *Method0046FE30(unsigned short id, unsigned short oid);
-    void *Get(unsigned short id, unsigned short oid)
+    __forceinline void *Get(unsigned short id, unsigned short oid)
     {
-        if (oid < 2000) {
-            if (id < 1000) {
-                return m_pp[(id + 1001) * 2000 + oid];
-            }
+        if (oid >= 2000) {
+            return 0;
         }
-        return 0;
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_pp[(id + 1001) * 2000 + oid];
     }
 };
 
@@ -61,7 +62,7 @@ struct CNetW30 {
     char _pad3[0x5c - 0x18];
     unsigned char m_5c;
     void Send00493C10(const char *rpc, CBitW30 *bs,
-                      unsigned short id, int type);
+                      int id, int type);
 };
 
 extern CNetW30 *g_004FC438;
@@ -73,7 +74,17 @@ int Func004755D0(void *amx, int *params)
 {
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        if (g_004FC438->m_8->GetPlayer((unsigned short)params[1])) {
+        // params[1] passed raw (implicit truncation):
+        // orig re-checks cmp ax,1000 / jae inside the
+        // inlined GetPlayer; the explicit ushort cast
+        // lets VC7 prove id<1000 from the outer check
+        // and eliminate the re-check + movzx (obj -10,
+        // same as SelectObject in natives_r9_w29.cpp).
+        // Send id is int: orig xor ecx,ecx / mov cx,
+        // [esi+4] zero-extends the ushort cast.
+        CPlayerW30 *player =
+            g_004FC438->m_8->GetPlayer(params[1]);
+        if (player) {
             CBitW30 bs;
             g_004FC438->Send00493C10(g_sz004BE718, &bs,
                                      (unsigned short)params[1], 2);
@@ -127,13 +138,17 @@ int Func00475900(void *amx, int *params)
 }
 
 // 0x00475960 (IsValidPlayerObject): inline per-player object
-// pool Get (oid<2000 re-check, then id<1000 re-check, index
+// pool Get (oid>=2000 / id>=1000 early returns, index
 // (id+1001)*2000+oid); m_14 itself is not null-checked.
+// params[1] passed raw (implicit truncation) so VC7 cannot
+// prove id<1000 from the outer check and keeps the getter
+// re-check cmp ax,1000 / jae plus the movzx/add/imul index
+// sequence and the ebx/edi slot-load shape (obj was -25).
 int Func00475960(void *amx, int *params)
 {
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-        g_004FC438->m_14->Get((unsigned short)params[1],
+        g_004FC438->m_14->Get(params[1],
                               (unsigned short)params[2])) {
         return 1;
     }

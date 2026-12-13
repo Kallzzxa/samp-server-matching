@@ -63,8 +63,12 @@ int Func00472E30(void *amx, int *params)
 // Send call.
 int Func00472E90(void *amx, int *params)
 {
+    // Pool local: orig loads g_004FC438 into EAX
+    // (a1, 5 bytes) then pool into ECX; the inline
+    // CSE loaded g into ECX (8b 0d, 6 bytes), +1.
+    CPlayerPoolW18 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        !pool->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     CBitW18 bs;
@@ -81,18 +85,23 @@ int Func00472F50(void *amx, int *params)
 }
 
 // 0x00472f70 (PAWN native: SetPlayerTime)
+// Early-return layout like matched TogglePlayerClock:
+// orig fail block is inline (jae +0x17, jne +3 over
+// xor eax/ret); nested-positive put success inline
+// and fail at the end (jae +0x2d, je).
 int Func00472F70(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000) {
-        CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
-        if (player) {
-            player->Method00485C20((unsigned char)params[2],
-                                   (unsigned char)params[3]);
-            return 1;
-        }
+    if (id >= 1000) {
+        return 0;
     }
-    return 0;
+    CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
+    if (!player) {
+        return 0;
+    }
+    player->Method00485C20((unsigned char)params[2],
+                           (unsigned char)params[3]);
+    return 1;
 }
 
 // 0x00473050 (PAWN native: TogglePlayerClock)

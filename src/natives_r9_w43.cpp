@@ -28,6 +28,17 @@ struct CPlayerPoolW43 {
         }
         return m_25d84[id];
     }
+    // R9 fix2: inline IsNPC accessor (IsConnected shape of
+    // matched GetPlayerDrunkLevel, natives_r9_w42): orig
+    // cmp dx,1000 / push esi / movzx esi,dx / push edi /
+    // mov edi,m_24de4[esi] / test / movzx edx,dx /
+    // mov esi,m_2de6c[edx] / test -- the plain && chain in
+    // the native let VC CSE the index and use cmp-mem
+    // tests (obj 67 vs orig 72).
+    int IsNPC(unsigned short id)
+    {
+        return id < 1000 && m_24de4[id] && m_2de6c[id];
+    }
 };
 
 struct CPoolW43 {
@@ -67,8 +78,14 @@ int Func00477C10(void *amx, int *params)
     if (g_004FC438->m_8 &&
         (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        // R9 fix2: raw params[1] (implicit truncation) so
+        // the inlined getter re-check survives: orig second
+        // cmp ax,1000 / jae / movzx eax,ax before the
+        // m_25d84 load; identical cast in guard + getter
+        // let VC prove the bound and delete it (obj 109
+        // vs orig 111).
         CPlayerW43 *player = g_004FC438->m_8->GetPlayer(
-            (unsigned short)params[1]);
+            params[1]);
         if (player && (unsigned short)params[2] < 0x400 &&
             player->m_2d4f->m_8400[(unsigned short)params[2]]) {
             player->m_2d4f->Method00487F60(
@@ -118,9 +135,7 @@ int Func00478120(void *amx, int *params)
 {
     int result = 0;
     if (g_004FC438 && g_004FC438->m_8 &&
-        (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-        g_004FC438->m_8->m_2de6c[(unsigned short)params[1]]) {
+        g_004FC438->m_8->IsNPC((unsigned short)params[1])) {
         result = 1;
     }
     return result;

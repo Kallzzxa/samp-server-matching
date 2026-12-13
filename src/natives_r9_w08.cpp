@@ -12,13 +12,25 @@ struct CPlayerW8 {
     float m_2d01;
     float m_2d05;
     float Method004840F0(float x, float y, float z);
-    // 0x00484130 inlined here (dx/dy/dz locals).
-    float Method00484130(float x, float y, float z)
+    // R9 fix2: inlined range test taking all four
+    // floats (range, x, y, z) as parameters.  Orig
+    // flds range/x/y/z in that order and keeps them
+    // x87-resident (dz first off the stack top,
+    // spilled to the params slot, dy via fsubr, dx,
+    // squares, fcompp range^2 vs sum, leftover
+    // fstp pops) -- the shape of inlined float
+    // parameters materialised left-to-right, not of
+    // float locals (fix1 locals + 3-arg squared-
+    // distance inline folded the loads into fsub
+    // memory operands, obj 103 vs orig 144).
+    int Method004714C0(float range, float x, float y,
+                       float z)
     {
         float dx = m_2cfd - x;
         float dy = m_2d01 - y;
         float dz = m_2d05 - z;
-        return dx * dx + dy * dy + dz * dz;
+        return dx * dx + dy * dy + dz * dz <=
+               range * range;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -70,22 +82,12 @@ int Func004714C0(void *amx, int *params)
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CPlayerW8 *player =
             g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
-        // R9 fix: range/x/y/z extracted as float locals
-        // in this order, distance via inlined
-        // Method00484130 (obj was 129 vs orig 144: orig
-        // flds range/x/y/z up front and keeps them on
-        // the x87 stack -- dz spilled to the params
-        // slot, dy via fsubr, leftover fstp pops --
-        // the direct expression loaded on demand).
-        if (player) {
-            float range = *(float *)&params[2];
-            float x = *(float *)&params[3];
-            float y = *(float *)&params[4];
-            float z = *(float *)&params[5];
-            if (player->Method00484130(x, y, z) <=
-                range * range) {
-                return 1;
-            }
+        if (player &&
+            player->Method004714C0(*(float *)&params[2],
+                                   *(float *)&params[3],
+                                   *(float *)&params[4],
+                                   *(float *)&params[5])) {
+            return 1;
         }
     }
     return 0;
@@ -122,7 +124,14 @@ int Func00471550(void *amx, int *params)
         volatile int ix;
     } c;
     c.iy = 0;
-    CPlayerW8 *player;
+    // R9 fix2: register player (obj 123 vs orig 121,
+    // prefix identical through the pool-null je;
+    // orig loads player straight into ecx, the
+    // thiscall seat, and keeps it there through the
+    // coord loads -- a plain player likely seats in
+    // eax with a mov ecx,eax before the call, the
+    // exact +2 surplus).
+    register CPlayerW8 *player;
     if (!pool || id >= 1000 || !pool->m_24de4[id]) {
         return c.iy;
     }
@@ -170,21 +179,24 @@ int Func00471650(void *amx, int *params)
 // Method00465B90(vehicleid) on the player.
 int Func004716C0(void *amx, int *params)
 {
-    // R9 fix: net local first (exact size, entry
-    // register swap: orig mov edx,[g] / mov eax,
-    // params / mov ecx,[edx+8] / mov edx,[edx+0xc];
-    // obj loaded g into eax and re-dereferenced it
-    // for the second pool).
-    CNetW8 *net = g_004FC438;
-    CPlayerPoolW8 *playerPool = net->m_8;
-    CVehiclePoolW8 *vehiclePool = net->m_c;
+    // R9 fix2: net/pool locals dropped, ids first and
+    // pools inline via g_004FC438 (fix1 net local:
+    // exact size but entry swap persisted -- obj
+    // mov eax,[g] / mov ecx,[eax+8] vs orig mov
+    // edx,[g] / mov eax,params / mov ecx,[edx+8] /
+    // mov edx,[edx+0xc].  Named pool locals claim
+    // the allocator's first seats; inline derefs
+    // CSE into ecx/edx with net dying in edx and
+    // params in eax, as in matched 0x00471650).
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    if (playerPool && vehiclePool && vehicleid < 2000 &&
-        vehiclePool->m_2014[vehicleid] && playerid < 1000 &&
-        playerPool->m_24de4[playerid]) {
+    if (g_004FC438->m_8 && g_004FC438->m_c &&
+        vehicleid < 2000 &&
+        g_004FC438->m_c->m_2014[vehicleid] &&
+        playerid < 1000 &&
+        g_004FC438->m_8->m_24de4[playerid]) {
         CPlayerW8 *player =
-            playerPool->Method00463D80(playerid);
+            g_004FC438->m_8->Method00463D80(playerid);
         if (player && player->Method00465B90(vehicleid)) {
             return 1;
         }
@@ -198,21 +210,21 @@ int Func004716C0(void *amx, int *params)
 // < 1000, and Method00465BD0(actorid).
 int Func00471730(void *amx, int *params)
 {
-    // R9 fix: net local first (exact size, entry
-    // register swap: orig mov edx,[g] / mov eax,
-    // params / mov ecx,[edx+8] / mov edx,[edx+0x28];
-    // obj loaded g into eax and re-dereferenced it
-    // for the second pool).
-    CNetW8 *net = g_004FC438;
-    CPlayerPoolW8 *playerPool = net->m_8;
-    CActorPoolW8 *actorPool = net->m_28;
+    // R9 fix2: same dose as 0x004716c0 (net/pool
+    // locals dropped, ids first, pools inline via
+    // g_004FC438; fix1 exact size, entry swap:
+    // obj mov eax,[g] vs orig mov edx,[g] / mov
+    // eax,params / mov ecx,[edx+8] / mov
+    // edx,[edx+0x28]).
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    if (playerPool && actorPool && actorid < 1000 &&
-        actorPool->m_fa0[actorid] && playerid < 1000 &&
-        playerPool->m_24de4[playerid]) {
+    if (g_004FC438->m_8 && g_004FC438->m_28 &&
+        actorid < 1000 &&
+        g_004FC438->m_28->m_fa0[actorid] &&
+        playerid < 1000 &&
+        g_004FC438->m_8->m_24de4[playerid]) {
         CPlayerW8 *player =
-            playerPool->Method00463D80(playerid);
+            g_004FC438->m_8->Method00463D80(playerid);
         if (player && player->Method00465BD0(actorid)) {
             return 1;
         }

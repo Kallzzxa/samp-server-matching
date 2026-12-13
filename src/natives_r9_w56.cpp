@@ -15,13 +15,18 @@ struct CBitW56 {
     CBitW56();  // 0x0044d8a0
     ~CBitW56(); // 0x0044d9b0
     void Write(char *data, int bits, int flag); // 0x0044df40
-};
-
-// byte-sized Write value at the low byte of its stack
-// slot (a plain unsigned char local lands at slot+3)
-struct CByteW56 {
-    unsigned char m_0;
-    char _pad[3];
+    __forceinline void Write(unsigned char v)
+    {
+        Write((char *)&v, 8, 1);
+    }
+    __forceinline void Write(unsigned short v)
+    {
+        Write((char *)&v, 16, 1);
+    }
+    __forceinline void Write(int v)
+    {
+        Write((char *)&v, 32, 1);
+    }
 };
 
 struct CPlayerPoolW56 {
@@ -69,12 +74,12 @@ struct CNetW56 {
     char _pad2[4];
     CObjPoolW56 *m_14;    // object pool
     void Send00493C10(const char *rpc, CBitW56 *bs,
-                      unsigned short id, unsigned char type);
+                      unsigned short id, int type);
     void Send00493B20(const char *rpc, CBitW56 *bs,
                       unsigned short id, unsigned short except,
-                      unsigned char type);
+                      int type);
     void Send00493960(const char *rpc, CBitW56 *bs,
-                      unsigned short except, unsigned char type);
+                      unsigned short except, int type);
 };
 
 extern CNetW56 *g_004FC438;
@@ -92,11 +97,10 @@ int Func0047D3B0(void *amx, int *params)
     if ((unsigned short)params[1] < 1000 &&
         pool->m_24de4[(unsigned short)params[1]]) {
         CBitW56 bs;
-        CByteW56 x;
-        x.m_0 = (unsigned char)params[2];
-        bs.Write((char *)&x, 8, 1);
-        g_004FC438->Send00493C10(g_sz004BE93C, &bs,
-                                 (unsigned short)params[1], 2);
+        bs.Write((unsigned char)params[2]);
+        CNetW56 *net = g_004FC438;
+        net->Send00493C10(g_sz004BE93C, &bs,
+                          (unsigned short)params[1], 2);
         return 1;
     }
     return 0;
@@ -120,14 +124,12 @@ int Func0047D8A0(void *amx, int *params)
         (unsigned short)params[2] < 2000 &&
         pool->m_3f54[(unsigned short)params[2]]) {
         CBitW56 bs;
-        int x;
-        x = (unsigned short)params[1];
-        bs.Write((char *)&x, 16, 1);
-        x = (unsigned short)params[2];
-        bs.Write((char *)&x, 16, 1);
-        g_004FC438->Send00493B20(g_sz004BE948, &bs,
-                                 (unsigned short)params[1],
-                                 0xffff, 2);
+        bs.Write((unsigned short)params[1]);
+        bs.Write((unsigned short)params[2]);
+        CNetW56 *net = g_004FC438;
+        net->Send00493B20(g_sz004BE948, &bs,
+                          (unsigned short)params[1],
+                          0xffff, 2);
     }
     return 1;
 }
@@ -144,12 +146,11 @@ int Func0047D9D0(void *amx, int *params)
     if ((unsigned short)params[1] < 2000 &&
         pool->m_3f54[(unsigned short)params[1]]) {
         CBitW56 bs;
-        int x;
-        x = (unsigned short)params[1];
-        bs.Write((char *)&x, 16, 1);
-        g_004FC438->Send00493B20(g_sz004BE94C, &bs,
-                                 (unsigned short)params[1],
-                                 0xffff, 2);
+        bs.Write((unsigned short)params[1]);
+        CNetW56 *net = g_004FC438;
+        net->Send00493B20(g_sz004BE94C, &bs,
+                          (unsigned short)params[1],
+                          0xffff, 2);
     }
     return 1;
 }
@@ -181,16 +182,12 @@ int Func0047DAB0(void *amx, int *params)
         obj->m_3e = pos[1];
         obj->m_42 = pos[2];
         CBitW56 bs;
-        int x;
-        x = (unsigned short)params[1];
-        bs.Write((char *)&x, 16, 1);
-        x = *(int *)&pos[0];
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&pos[1];
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&pos[2];
-        bs.Write((char *)&x, 32, 1);
-        g_004FC438->Send00493960(g_sz004BE950, &bs, 0xffff, 2);
+        bs.Write((unsigned short)params[1]);
+        bs.Write(*(int *)&pos[0]);
+        bs.Write(*(int *)&pos[1]);
+        bs.Write(*(int *)&pos[2]);
+        CNetW56 *net = g_004FC438;
+        net->Send00493960(g_sz004BE950, &bs, 0xffff, 2);
     }
     return 1;
 }
@@ -217,16 +214,12 @@ int Func0047DC10(void *amx, int *params)
     if (obj) {
         obj->Method0049D8A0((CVecW56 *)rot);
         CBitW56 bs;
-        int x;
-        x = (unsigned short)params[1];
-        bs.Write((char *)&x, 16, 1);
-        x = rot[0];
-        bs.Write((char *)&x, 32, 1);
-        x = rot[1];
-        bs.Write((char *)&x, 32, 1);
-        x = rot[2];
-        bs.Write((char *)&x, 32, 1);
-        g_004FC438->Send00493960(g_sz004B6C84, &bs, 0xffff, 2);
+        bs.Write((unsigned short)params[1]);
+        bs.Write(rot[0]);
+        bs.Write(rot[1]);
+        bs.Write(rot[2]);
+        CNetW56 *net = g_004FC438;
+        net->Send00493960(g_sz004B6C84, &bs, 0xffff, 2);
     }
     return 1;
 }

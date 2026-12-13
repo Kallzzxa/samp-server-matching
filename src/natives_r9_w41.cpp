@@ -58,9 +58,12 @@ struct CNetW41 {
     unsigned char m_5b;
     char _pad4[0x76 - 0x5c];
     unsigned char m_76;
-    // int id view: orig reloads id xor eax / mov ax,[esi+4]
-    // for the call (w46 template), not a ushort push.
-    void Send00493C10(const char *rpc, CBitW41 *bs, int id, int type);
+    // unsigned short id view: orig reloads id xor eax /
+    // mov ax,[esi+4] for the call (w46 matched template;
+    // int id emitted a 2-byte-shorter movzx).  Only caller
+    // is Func00477700, so matched siblings are unaffected.
+    void Send00493C10(const char *rpc, CBitW41 *bs,
+                      unsigned short id, int type);
     void Send00493960(const char *rpc, CBitW41 *bs, int id, int type);
 };
 
@@ -106,23 +109,26 @@ int Func00477640(void *amx, int *params)
 // 0x00477700 (PAWN native: EnableStuntBonusForPlayer)
 int Func00477700(void *amx, int *params)
 {
-    // Pool local + direct && slot test (w53/w56 template):
-    // orig hoists ecx=[g+8] before the frame and the
-    // return-0 block sits early with short jae/jne, unlike
-    // the Get() form.  No pool-null check in orig.
+    // Early-return guard: orig hoists ecx=[g+8] before the
+    // frame and the return-0 block sits inline right after
+    // the guard (short jae to it, short jne over it to the
+    // body).  The nested-positive form sank the fail block
+    // to the end, making both guard jumps near (+8), partly
+    // offset by the int-id movzx (-2) = obj +6.  No
+    // pool-null check in orig.
     CPlayerPoolW41 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        if (params[2] != 1) {
-            params[2] = 0;
-        }
-        CBitW41 bs;
-        bs.WriteBitW41((bool)params[2]);
-        g_004FC438->Send00493C10(g_sz004BE800, &bs,
-                                 (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000 ||
+        !pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
     }
-    return 0;
+    if (params[2] != 1) {
+        params[2] = 0;
+    }
+    CBitW41 bs;
+    bs.WriteBitW41((bool)params[2]);
+    g_004FC438->Send00493C10(g_sz004BE800, &bs,
+                             (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x004777f0 (PAWN native: DisableInteriorEnterExits)

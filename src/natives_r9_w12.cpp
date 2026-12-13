@@ -33,12 +33,17 @@ struct CPlayerPoolW12 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW12 *m_25d84[1000];
+    // Positive form (w5 GetPlayerPos template): orig
+    // re-checks ax<1000 after the slot test in all three
+    // users below; the early-return >= form let VC7.1
+    // delete that re-check in the camera getters and
+    // cost +2 bytes in GetPlayerSpecialAction.
     CPlayerW12 *GetPlayer(unsigned short id)
     {
-        if (id >= 1000) {
-            return 0;
+        if (id < 1000) {
+            return m_25d84[id];
         }
-        return m_25d84[id];
+        return 0;
     }
 };
 
@@ -79,11 +84,12 @@ int Func00472010(void *amx, int *params)
 int Func00472040(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
-        if (player && player->m_2f95 == 1) {
-            return player->m_a3;
-        }
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    if (player && player->m_2f95 == 1) {
+        return player->m_a3;
     }
     return 0;
 }
@@ -96,19 +102,20 @@ int Func00472090(void *amx, int *params)
     if (!g_004FC438->m_8) {
         return 0;
     }
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
-        if (player) {
-            vec = player->m_d;
-            Helper00403100(amx, params[2], (int *)&addr);
-            *addr = *(int *)&vec.x;
-            Helper00403100(amx, params[3], (int *)&addr);
-            *addr = *(int *)&vec.y;
-            Helper00403100(amx, params[4], (int *)&addr);
-            *addr = *(int *)&vec.z;
-            return 1;
-        }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    if (player) {
+        vec = player->m_d;
+        Helper00403100(amx, params[2], (int *)&addr);
+        *addr = *(int *)&vec.x;
+        Helper00403100(amx, params[3], (int *)&addr);
+        *addr = *(int *)&vec.y;
+        Helper00403100(amx, params[4], (int *)&addr);
+        *addr = *(int *)&vec.z;
+        return 1;
     }
     return 0;
 }
@@ -121,19 +128,20 @@ int Func00472160(void *amx, int *params)
     if (!g_004FC438->m_8) {
         return 0;
     }
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
-        if (player) {
-            vec = player->m_1;
-            Helper00403100(amx, params[2], (int *)&addr);
-            *addr = *(int *)&vec.x;
-            Helper00403100(amx, params[3], (int *)&addr);
-            *addr = *(int *)&vec.y;
-            Helper00403100(amx, params[4], (int *)&addr);
-            *addr = *(int *)&vec.z;
-            return 1;
-        }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    if (player) {
+        vec = player->m_1;
+        Helper00403100(amx, params[2], (int *)&addr);
+        *addr = *(int *)&vec.x;
+        Helper00403100(amx, params[3], (int *)&addr);
+        *addr = *(int *)&vec.y;
+        Helper00403100(amx, params[4], (int *)&addr);
+        *addr = *(int *)&vec.z;
+        return 1;
     }
     return 0;
 }

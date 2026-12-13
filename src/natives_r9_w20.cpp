@@ -68,13 +68,18 @@ int Func00473280(void *amx, int *params)
 // with the fst/fcomp/fld angle-slot pattern.
 int Func004732A0(void *amx, int *params)
 {
-    // R9 fix: && guard with veh assigned in the condition
-    // (orig pool-null fail is a bare xor/add esp,8/ret
-    // before push esi, id/veh fails share the pop-esi
-    // epilogue at the end; early-return pool/veh locals
-    // merged the fail blocks, obj 4 bytes small).
+    // R9 fix2: early-return pool guard + nested-positive
+    // id/veh guard (w02 ChangeVehiclePaintjob shape).
+    // Orig: test ecx / jne +6 over bare xor/add esp,8/ret
+    // (no push yet), then cmp ax,2000 / push esi / jae
+    // to the shared pop-esi fail at the end. The flat
+    // && chain pushed esi before the pool branch
+    // (+0xd obj=56 vs orig=75, obj 239 vs 237).
     CVehicleW20 *veh;
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
+    if (!g_004FC438->m_c) {
+        return 0;
+    }
+    if ((unsigned short)params[1] < 2000 &&
         (veh = g_004FC438->m_c->m_3f54[(unsigned short)params[1]])) {
         int *cell;
         float angle;
@@ -101,14 +106,19 @@ int Func004732A0(void *amx, int *params)
 // argument cleanup deferred to a single add esp,0x38.
 int Func00473390(void *amx, int *params)
 {
-    // R9 fix: && guard with veh assigned in the condition
-    // (orig pool-null fail is a bare xor/add esp,0x14/ret
-    // before push edi/esi, id/veh fails share the
-    // pop-esi/pop-edi epilogue at the end; early-return
-    // pool/veh locals merged the fail blocks, obj 8
-    // bytes small).
+    // R9 fix2: early-return pool guard + nested-positive
+    // id/veh guard (w02 ChangeVehiclePaintjob shape).
+    // Orig: test ecx / jne +6 over bare xor/add esp,0x14/
+    // ret (no pushes yet), push edi (params) before the
+    // id cmp, push esi (amx) only after the veh test;
+    // id/veh fails share the pop-edi epilogue at the
+    // end. The flat && chain hoisted both pushes and
+    // merged the fail blocks (obj 196 vs 198).
     CVehicleW20 *veh;
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
+    if (!g_004FC438->m_c) {
+        return 0;
+    }
+    if ((unsigned short)params[1] < 2000 &&
         (veh = g_004FC438->m_c->m_3f54[(unsigned short)params[1]])) {
         float quat[4];
         int *cell;

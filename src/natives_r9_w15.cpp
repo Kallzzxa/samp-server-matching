@@ -54,10 +54,14 @@ extern CNetW15 *g_004FC438;
 // 0x004725f0 (PAWN native: SetVehicleParamsEx)
 int Func004725F0(void *amx, int *params)
 {
-    if (g_004FC438->m_c &&
-        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
+    // Pool local: orig mov eax,g / mov ecx,[eax+0xc],
+    // pool held in ecx through GetSlotState/GetAt; the
+    // CSE form loaded g into a non-eax register (8b
+    // prefix, +1) and reloaded m_c (+5..+10 total).
+    CVehiclePoolW15 *pool = g_004FC438->m_c;
+    if (pool && pool->GetSlotState((unsigned short)params[1])) {
         CVehicleW15 *veh =
-            g_004FC438->m_c->GetAt((unsigned short)params[1]);
+            pool->GetAt((unsigned short)params[1]);
         CParamsW15 p = *(CParamsW15 *)veh->Method004899C0();
         p.m_0[0] = (char)params[2];
         p.m_0[1] = (char)params[3];
@@ -75,9 +79,13 @@ int Func004725F0(void *amx, int *params)
 // 0x004726b0 (PAWN native: GetVehicleParamsEx)
 int Func004726B0(void *amx, int *params)
 {
-    if (g_004FC438->m_c &&
-        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
-        char *s = g_004FC438->m_c->GetAt((unsigned short)params[1])
+    // Pool local: orig mov eax,g / mov ecx,[eax+0xc],
+    // pool held in ecx through GetSlotState/GetAt; the
+    // CSE form loaded g into a non-eax register (8b
+    // prefix, +1) and reloaded m_c (+5..+10 total).
+    CVehiclePoolW15 *pool = g_004FC438->m_c;
+    if (pool && pool->GetSlotState((unsigned short)params[1])) {
+        char *s = pool->GetAt((unsigned short)params[1])
                       ->Method004899C0();
         int *addr;
         Helper00403100(amx, params[2], (int *)&addr);
@@ -102,10 +110,14 @@ int Func004726B0(void *amx, int *params)
 // 0x004727d0 (PAWN native: SetVehicleParamsCarDoors)
 int Func004727D0(void *amx, int *params)
 {
-    if (g_004FC438->m_c &&
-        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
+    // Pool local: orig mov eax,g / mov ecx,[eax+0xc],
+    // pool held in ecx through GetSlotState/GetAt; the
+    // CSE form loaded g into a non-eax register (8b
+    // prefix, +1) and reloaded m_c (+5..+10 total).
+    CVehiclePoolW15 *pool = g_004FC438->m_c;
+    if (pool && pool->GetSlotState((unsigned short)params[1])) {
         CVehicleW15 *veh =
-            g_004FC438->m_c->GetAt((unsigned short)params[1]);
+            pool->GetAt((unsigned short)params[1]);
         CParamsW15 p = *(CParamsW15 *)veh->Method004899C0();
         p.m_0[8] = (char)params[2];
         p.m_0[9] = (char)params[3];
@@ -120,9 +132,13 @@ int Func004727D0(void *amx, int *params)
 // 0x00472880 (PAWN native: GetVehicleParamsCarDoors)
 int Func00472880(void *amx, int *params)
 {
-    if (g_004FC438->m_c &&
-        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
-        char *s = g_004FC438->m_c->GetAt((unsigned short)params[1])
+    // Pool local: orig mov eax,g / mov ecx,[eax+0xc],
+    // pool held in ecx through GetSlotState/GetAt; the
+    // CSE form loaded g into a non-eax register (8b
+    // prefix, +1) and reloaded m_c (+5..+10 total).
+    CVehiclePoolW15 *pool = g_004FC438->m_c;
+    if (pool && pool->GetSlotState((unsigned short)params[1])) {
+        char *s = pool->GetAt((unsigned short)params[1])
                       ->Method004899C0();
         int *addr;
         Helper00403100(amx, params[2], (int *)&addr);
@@ -141,10 +157,14 @@ int Func00472880(void *amx, int *params)
 // 0x00472950 (PAWN native: SetVehicleParamsCarWindows)
 int Func00472950(void *amx, int *params)
 {
-    if (g_004FC438->m_c &&
-        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
+    // Pool local: orig mov eax,g / mov ecx,[eax+0xc],
+    // pool held in ecx through GetSlotState/GetAt; the
+    // CSE form loaded g into a non-eax register (8b
+    // prefix, +1) and reloaded m_c (+5..+10 total).
+    CVehiclePoolW15 *pool = g_004FC438->m_c;
+    if (pool && pool->GetSlotState((unsigned short)params[1])) {
         CVehicleW15 *veh =
-            g_004FC438->m_c->GetAt((unsigned short)params[1]);
+            pool->GetAt((unsigned short)params[1]);
         CParamsW15 p = *(CParamsW15 *)veh->Method004899C0();
         p.m_0[12] = (char)params[2];
         p.m_0[13] = (char)params[3];

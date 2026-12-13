@@ -25,6 +25,20 @@ struct CPlayerPoolW16 {
     char _pad2[0x24de4 - (0x2334 + 1000 * 4)];
     void *m_24de4[1000]; // slot state
     CPlayerW16 *m_25d84[1000];
+    // Register temp seats slot in esi (orig push esi /
+    // mov esi,m_24de4[id] / test / pop esi in
+    // SetPlayerScore; cf. matched w26/w27 template).
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CVehW16 {
@@ -33,9 +47,24 @@ struct CVehW16 {
 
 struct CVehPoolW16 {
     char _pad[0x2014];
-    int m_2014[2000]; // slot state
+    void *m_2014[2000]; // slot state
     CVehW16 *m_3f54[2000];
-    CVehW16 *Get(unsigned short id)
+    // w15/w27 shape: register temp = orig esi slot
+    // load/test, so GetAt's bound re-check (orig
+    // re-cmp ax,2000 / jb / xor ecx,ecx) is not
+    // CSE'd away (plain guard + Get was 8B short).
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        register void *e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    CVehW16 *GetAt(unsigned short id)
     {
         if (id >= 2000) {
             return 0;
@@ -55,9 +84,12 @@ extern CNetW16 *g_004FC438;
 // 0x00472a00 (PAWN native: GetVehicleParamsCarWindows)
 int Func00472A00(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
-        char *s = g_004FC438->m_c->Get(params[1])
+    // Pool local: orig mov eax,g / mov ecx,[eax+0xc],
+    // pool in ecx through GetSlotState/GetAt (w15
+    // GetVehicleParamsCarDoors, identical orig asm).
+    CVehPoolW16 *pool = g_004FC438->m_c;
+    if (pool && pool->GetSlotState((unsigned short)params[1])) {
+        char *s = pool->GetAt((unsigned short)params[1])
                       ->Method004899C0();
         int *cell;
         Helper00403100(amx, params[2], (int *)&cell);
@@ -76,10 +108,14 @@ int Func00472A00(void *amx, int *params)
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
 {
-    int score = params[2];
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        g_004FC438->m_8->m_1394[(unsigned short)params[1]] = score;
+    // GetSlotState guard (register slot temp = orig
+    // push/pop esi) and params[2] read in the body:
+    // orig params in ecx, score speculated into edx
+    // between cmp ax,1000 and jae, pool in ecx.
+    if (g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1])) {
+        g_004FC438->m_8->m_1394[(unsigned short)params[1]] =
+            params[2];
         return 1;
     }
     return 0;
@@ -88,21 +124,28 @@ int Func00472AD0(void *amx, int *params)
 // 0x00472b10 (PAWN native: GetPlayerScore)
 int Func00472B10(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000) {
-        if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-            return g_004FC438->m_8->m_1394[(unsigned short)params[1]];
-        }
+    // Early-return guard: orig jae to the xor eax,eax
+    // block in the middle, slot test jne over it to
+    // the score load (nested form laid success inline
+    // with je to a trailing fail block).
+    if ((unsigned short)params[1] >= 1000 ||
+        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        return 0;
     }
-    return 0;
+    return g_004FC438->m_8->m_1394[(unsigned short)params[1]];
 }
 
 // 0x00472b40 (PAWN native: GetPlayerMoney)
 int Func00472B40(void *amx, int *params)
 {
+    // Unsigned short id local (inline casts seated
+    // pool in eax via 5B mov eax,g, obj 47 vs orig
+    // 48; orig id in ax/eax, pool in ecx loaded
+    // between cmp and jae).
+    unsigned short id = (unsigned short)params[1];
     CPlayerPoolW16 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        return pool->m_2334[(unsigned short)params[1]];
+    if (id < 1000 && pool->m_24de4[id]) {
+        return pool->m_2334[id];
     }
     return 0;
 }
@@ -110,10 +153,12 @@ int Func00472B40(void *amx, int *params)
 // 0x00472c50 (PAWN native: GetPlayerAmmo)
 int Func00472C50(void *amx, int *params)
 {
+    // Unsigned short id local, as GetPlayerMoney
+    // (obj 82 vs orig 83; orig id ax/eax, pool ecx).
+    unsigned short id = (unsigned short)params[1];
     CPlayerPoolW16 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW16 *player = pool->m_25d84[(unsigned short)params[1]];
+    if (id < 1000 && pool->m_24de4[id]) {
+        CPlayerW16 *player = pool->m_25d84[id];
         int slot = player->Method004841A0(player->m_3075);
         if (slot == -1) {
             return 0;

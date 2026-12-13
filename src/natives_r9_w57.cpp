@@ -38,8 +38,8 @@ struct CObjW57 {
     int m_42;
     char _pad2[0x96 - 0x46];
     unsigned char m_96;
-    float Method0049D910(float x, float y, float z, float w,
-                         float a, float b, float c);
+    float Method0049D910(int x, int y, int z, int w,
+                         int a, int b, int c);
 };
 
 struct CPlayerW57 {
@@ -88,7 +88,8 @@ struct CNetW57 {
     CPlayerPoolW57 *m_8;
     char _pad2[0x14 - 0xc];
     CObjPoolW57 *m_14;
-    void Send00493C10(const char *rpc, CBitW57 *bs, int id, int type);
+    void Send00493C10(const char *rpc, CBitW57 *bs,
+                      unsigned short id, int type);
     void Send00493960(const char *rpc, CBitW57 *bs, int except,
                       int type);
 };
@@ -136,35 +137,24 @@ int Func0047DE70(void *amx, int *params)
             g_004FC438->Send00493960(g_sz004BE95C, &bs2, 0xffff, 2);
         }
         CBitW57 bs;
-        float p2 = *(float *)&params[2];
-        float p3 = *(float *)&params[3];
-        float p4 = *(float *)&params[4];
-        float p5 = *(float *)&params[5];
-        float p6 = *(float *)&params[6];
-        float p7 = *(float *)&params[7];
-        float p8 = *(float *)&params[8];
-        int x;
+        int p2 = params[2];
+        int p3 = params[3];
+        int p4 = params[4];
+        int p5 = params[5];
+        int p6 = params[6];
+        int p7 = params[7];
+        int p8 = params[8];
         Write16W57(&bs, id);
-        x = obj->m_3a;
-        bs.Write((char *)&x, 32, 1);
-        x = obj->m_3e;
-        bs.Write((char *)&x, 32, 1);
-        x = obj->m_42;
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&p2;
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&p3;
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&p4;
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&p5;
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&p6;
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&p7;
-        bs.Write((char *)&x, 32, 1);
-        x = *(int *)&p8;
-        bs.Write((char *)&x, 32, 1);
+        Write32W57(&bs, obj->m_3a);
+        Write32W57(&bs, obj->m_3e);
+        Write32W57(&bs, obj->m_42);
+        Write32W57(&bs, p2);
+        Write32W57(&bs, p3);
+        Write32W57(&bs, p4);
+        Write32W57(&bs, p5);
+        Write32W57(&bs, p6);
+        Write32W57(&bs, p7);
+        Write32W57(&bs, p8);
         g_004FC438->Send00493960(g_sz004BE958, &bs, 0xffff, 2);
         result = obj->Method0049D910(p2, p3, p4, p5, p6, p7, p8);
     }
@@ -196,24 +186,28 @@ int Func0047E140(void *amx, int *params)
 // marks a global object.
 int Func0047E250(void *amx, int *params)
 {
-    if (g_004FC438->m_8 &&
-        (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-        g_004FC438->m_14) {
-        unsigned short oid = (unsigned short)params[2];
-        CObjW57 *obj = g_004FC438->m_14->Get(oid);
-        CPlayerW57 *player =
-            g_004FC438->m_8->GetPlayer(params[1]);
-        if (player && obj) {
-            CBitW57 bs;
-            bs.Method0044DE70();
-            Write16W57(&bs, oid);
-            g_004FC438->Send00493C10(g_sz004BE960, &bs,
-                                     (unsigned short)params[1],
-                                     2);
-            player->m_2d3d = 1;
+    // w29 SelectObject nested shape: local id in the guard
+    // but raw params[1] to GetPlayer, so VC7.1 cannot prove
+    // the bound and orig's cmp ax,1000 / jae re-check stays.
+    if (g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id] &&
+            g_004FC438->m_14) {
+            unsigned short oid = (unsigned short)params[2];
+            CObjW57 *obj = g_004FC438->m_14->Get(oid);
+            CPlayerW57 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
+            if (player && obj) {
+                CBitW57 bs;
+                bs.Method0044DE70();
+                Write16W57(&bs, oid);
+                g_004FC438->Send00493C10(
+                    g_sz004BE960, &bs,
+                    (unsigned short)params[1], 2);
+                player->m_2d3d = 1;
+            }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }
@@ -222,26 +216,30 @@ int Func0047E250(void *amx, int *params)
 // comes from the per-player pool getter and Write1 marks it.
 int Func0047E390(void *amx, int *params)
 {
-    if (g_004FC438->m_8 &&
-        (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-        g_004FC438->m_14) {
-        unsigned short oid = (unsigned short)params[2];
-        CObjW57 *obj =
-            ((CPerPlayerObjPoolW57 *)g_004FC438->m_14)
-                ->Method0046FE30((unsigned short)params[1], oid);
-        CPlayerW57 *player =
-            g_004FC438->m_8->GetPlayer(params[1]);
-        if (player && obj) {
-            CBitW57 bs;
-            bs.Method0044DE90();
-            Write16W57(&bs, oid);
-            g_004FC438->Send00493C10(g_sz004BE960, &bs,
-                                     (unsigned short)params[1],
-                                     2);
-            player->m_2d3d = 1;
+    // Same nested shape as EditObject: id local held in si
+    // across the 0x0046fe30 call (orig push esi), oid/edi
+    // only inside the guard, raw params[1] to GetPlayer.
+    if (g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id] &&
+            g_004FC438->m_14) {
+            unsigned short oid = (unsigned short)params[2];
+            CObjW57 *obj =
+                ((CPerPlayerObjPoolW57 *)g_004FC438->m_14)
+                    ->Method0046FE30(id, oid);
+            CPlayerW57 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
+            if (player && obj) {
+                CBitW57 bs;
+                bs.Method0044DE90();
+                Write16W57(&bs, oid);
+                g_004FC438->Send00493C10(
+                    g_sz004BE960, &bs,
+                    (unsigned short)params[1], 2);
+                player->m_2d3d = 1;
+            }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }

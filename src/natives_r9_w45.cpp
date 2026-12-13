@@ -110,8 +110,10 @@ extern CNetW45 *g_004FC438;
 // in matched Func00471210 (pool tested before params[1] read).
 int Func00479080(void *amx, int *params)
 {
+    void *entry;
     if (g_004FC438->m_8 &&
-        g_004FC438->m_8->EntryW45((unsigned short)params[1])) {
+        (entry = g_004FC438->m_8->EntryW45(
+             (unsigned short)params[1]))) {
         CPlayerW45 *player =
             g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
         return player->m_2f95 == 1 ? player->m_1d >> 6 : -1;
@@ -126,19 +128,21 @@ int Func00479080(void *amx, int *params)
 int Func004790E0(void *amx, int *params)
 {
     int *cell;
-    if (g_004FC438 && g_004FC438->m_c &&
-        g_004FC438->m_c->EntryW45((unsigned short)params[1])) {
-        CVehicleW45 *veh = g_004FC438->m_c->GetVehicle(
-            (unsigned short)params[1]);
-        Helper00403100(amx, params[2], (int *)&cell);
-        *cell = veh->m_ae;
-        Helper00403100(amx, params[3], (int *)&cell);
-        *cell = veh->m_aa;
-        Helper00403100(amx, params[4], (int *)&cell);
-        *cell = veh->m_b2;
-        Helper00403100(amx, params[5], (int *)&cell);
-        *cell = veh->m_b3;
-        return 1;
+    if (g_004FC438 && g_004FC438->m_c) {
+        if (g_004FC438->m_c->EntryW45(
+                (unsigned short)params[1])) {
+            CVehicleW45 *veh = g_004FC438->m_c->GetVehicle(
+                (unsigned short)params[1]);
+            Helper00403100(amx, params[2], (int *)&cell);
+            *cell = veh->m_ae;
+            Helper00403100(amx, params[3], (int *)&cell);
+            *cell = veh->m_aa;
+            Helper00403100(amx, params[4], (int *)&cell);
+            *cell = veh->m_b2;
+            Helper00403100(amx, params[5], (int *)&cell);
+            *cell = veh->m_b3;
+            return 1;
+        }
     }
     return 0;
 }
@@ -168,11 +172,12 @@ int Func004791C0(void *amx, int *params)
 // then hands it to the player with the slot index params[2].
 int Func00479230(void *amx, int *params)
 {
+    CPlayerW45 *player;
+    CAttachW45 obj;
     if (g_004FC438->m_8 &&
         g_004FC438->m_8->EntryW45((unsigned short)params[1])) {
-        CPlayerW45 *player = g_004FC438->m_8->GetPlayer(
+        player = g_004FC438->m_8->GetPlayer(
             (unsigned short)params[1]);
-        CAttachW45 obj;
         obj.m_0 = params[3];
         obj.m_4 = params[4];
         obj.m_8 = params[5];

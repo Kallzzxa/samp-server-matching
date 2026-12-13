@@ -89,17 +89,19 @@ int Func00474C20(void *amx, int *params)
         (obj = pool->m_f46280[(unsigned short)params[1]])) {
         obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
                             (CVecW28 *)L.rot);
+        // Fix2: nested-positive playerPool (orig duplicated
+        // pop-edi return-0 epilogue inline after TEST EDI;
+        // early-return form was obj -1/-2).
         CPlayerPoolW28 *playerPool = g_004FC438->m_8;
-        if (!playerPool) {
-            return 0;
-        }
-        int highest = playerPool->m_30d50;
-        for (int i = 0; i <= highest; i++) {
-            if (playerPool->IsConnected(i)) {
-                obj->Method0049DFC0(i);
+        if (playerPool) {
+            int highest = playerPool->m_30d50;
+            for (int i = 0; i <= highest; i++) {
+                if (playerPool->IsConnected(i)) {
+                    obj->Method0049DFC0(i);
+                }
             }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }
@@ -122,13 +124,16 @@ int Func00474CF0(void *amx, int *params)
     L.rot[1] = params[8];
     L.rot[2] = params[9];
     CObjW28 *obj = pool->GetPlayer(playerid, objectid);
-    if (!obj) {
-        return 0;
+    // Fix2: nested-positive (orig JE to fail block after
+    // success; early-return placed fail block mid-function,
+    // branch displacements at +0x58/+0x5f/+0x78 differed).
+    if (obj) {
+        obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
+                            (CVecW28 *)L.rot);
+        obj->Method0049DFC0(playerid);
+        return 1;
     }
-    obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
-                        (CVecW28 *)L.rot);
-    obj->Method0049DFC0(playerid);
-    return 1;
+    return 0;
 }
 
 // 0x00474da0 (PAWN native: AttachObjectToObject)
@@ -156,17 +161,19 @@ int Func00474DA0(void *amx, int *params)
         (obj = pool->m_f46280[(unsigned short)params[1]])) {
         obj->Method0049DA60(attachid, (CVecW28 *)L.offset,
                             (CVecW28 *)L.rot, L.flag);
+        // Fix2: nested-positive playerPool (orig duplicated
+        // pop-edi return-0 epilogue inline after TEST EDI;
+        // early-return form was obj -1/-2).
         CPlayerPoolW28 *playerPool = g_004FC438->m_8;
-        if (!playerPool) {
-            return 0;
-        }
-        int highest = playerPool->m_30d50;
-        for (int i = 0; i <= highest; i++) {
-            if (playerPool->IsConnected(i)) {
-                obj->Method0049DFC0(i);
+        if (playerPool) {
+            int highest = playerPool->m_30d50;
+            for (int i = 0; i <= highest; i++) {
+                if (playerPool->IsConnected(i)) {
+                    obj->Method0049DFC0(i);
+                }
             }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }

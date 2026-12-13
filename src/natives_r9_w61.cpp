@@ -78,11 +78,16 @@ int Func00480D70(void *amx, int *params)
         (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CBitW61 bs;
-        bs.WriteT(params[2]);
-        bs.WriteT(*(float *)&params[3]);
-        bs.WriteT(*(float *)&params[4]);
-        bs.WriteT(*(float *)&params[5]);
-        bs.WriteT(*(float *)&params[6]);
+        int model = params[2];
+        float radius = *(float *)&params[6];
+        float x = *(float *)&params[3];
+        float z = *(float *)&params[5];
+        float y = *(float *)&params[4];
+        bs.WriteT(model);
+        bs.WriteT(x);
+        bs.WriteT(y);
+        bs.WriteT(z);
+        bs.WriteT(radius);
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
                                  (unsigned short)params[1], 2);
     }
@@ -95,7 +100,7 @@ int Func00480ED0(void *amx, int *params)
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CPlayerW61 *player =
-            g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
+            g_004FC438->m_8->GetPlayer(params[1]);
         if (player && player->Method00484490(params[2])) {
             CBitW61 bs;
             bs.WriteT(params[2]);
@@ -109,7 +114,7 @@ int Func00480ED0(void *amx, int *params)
 }
 
 // 0x00480ff0 (PAWN native: SetActorPos)
-int Func00480FF0(void *amx, int *params)
+int Func00480FF0(void *amx, register int *params)
 {
     int i = 0;
     CActorPoolW61 *pool = g_004FC438->m_28;
@@ -168,7 +173,8 @@ int Func004811E0(void *amx, int *params)
         CBitW61 bs;
         bs.WriteT((unsigned short)params[1]);
         bs.WriteT(*(float *)&params[2]);
-        int highest = g_004FC438->m_8->m_30d50;
+        CPlayerPoolW61 *pp = g_004FC438->m_8;
+        int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             if ((unsigned short)i < 1000 &&
                 playerPool->m_24de4[(unsigned short)i] &&
@@ -197,12 +203,16 @@ extern void Helper00491FA0(const char *fmt, ...);
 int Func00481950(void *amx, int *params)
 {
     int id = params[1];
-    if ((unsigned int)(id - 1) < (unsigned int)g_004FC408 &&
-        g_004FC404[id - 1]) {
-        return g_004FC404[id - 1]->m_0;
+    CElemW61 *e = 0;
+    int idm1 = id - 1;
+    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
+        e = g_004FC404[idm1];
     }
-    if (g_004FC464) {
-        Helper00491FA0(g_sz004BEAFC, id);
+    if (!e) {
+        if (g_004FC464) {
+            Helper00491FA0(g_sz004BEAFC, id);
+        }
+        return 0;
     }
-    return 0;
+    return e->m_0;
 }

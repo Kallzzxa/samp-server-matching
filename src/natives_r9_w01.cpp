@@ -88,12 +88,22 @@ int Func00470350(void *amx, int *params)
 // 0x00470420 (PAWN native: RepairVehicle)
 int Func00470420(void *amx, int *params)
 {
-    if (!g_004FC438->m_c || (unsigned short)params[1] >= 2000 ||
-        !g_004FC438->m_c->m_3f54[(unsigned short)params[1]]) {
+    // Sequential early-return guards (w02 AddVehicleComponent
+    // shape): orig fail block sits before the success block
+    // (slot test jne +3 over xor/ret) and the slot load is
+    // CSE'd into ecx for the call; the flat || chain with
+    // else put success inline, reloaded the slot (+11B) and
+    // used je over the success block.
+    if (!g_004FC438->m_c) {
         return 0;
-    } else {
-        g_004FC438->m_c->m_3f54[(unsigned short)params[1]]
-            ->Method00489F80();
-        return 1;
     }
+    if ((unsigned short)params[1] >= 2000) {
+        return 0;
+    }
+    if (!g_004FC438->m_c->m_3f54[(unsigned short)params[1]]) {
+        return 0;
+    }
+    g_004FC438->m_c->m_3f54[(unsigned short)params[1]]
+        ->Method00489F80();
+    return 1;
 }

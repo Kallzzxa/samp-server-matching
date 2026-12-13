@@ -75,6 +75,7 @@ int Func00481A20(void *amx, int *params)
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEB90, id);
+            return 0;
         }
     } else {
         int idx = params[2];
@@ -101,6 +102,7 @@ int Func00481AC0(void *amx, int *params)
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEBC4, id);
+            return 0;
         }
     } else {
         int idx = params[2];

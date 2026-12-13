@@ -26,10 +26,10 @@ struct CPlayerPoolW6 {
     char m_26d24[1000][25];
     CPlayerW6 *GetPlayer(unsigned short id)
     {
-        if (id >= 1000) {
-            return 0;
+        if (id < 1000) {
+            return m_25d84[id];
         }
-        return m_25d84[id];
+        return 0;
     }
 };
 
@@ -43,18 +43,17 @@ extern CNetW6 *g_004FC438;
 // 0x004710a0 GetPlayerLastShotVectors
 int Func004710A0(void *amx, int *params)
 {
-    CPlayerPoolW6 *pool = g_004FC438->m_8;
-    if (!pool) {
+    int *cell;
+    if (!g_004FC438->m_8) {
         return 0;
     }
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !pool->m_24de4[id]) {
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayerW6 *player = pool->GetPlayer(id);
+    CPlayerW6 *player = g_004FC438->m_8->GetPlayer(params[1]);
     char *shot = player->m_307f;
     if (shot) {
-        int *cell;
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
         Helper00403100(amx, params[3], (int *)&cell);
@@ -126,12 +125,11 @@ int Func00471330(void *amx, int *params)
 // 0x00471370 GetPlayerName
 int Func00471370(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return Helper0046FCB0(
-            amx, params[2],
-            g_004FC438->m_8->m_26d24[(unsigned short)params[1]],
-            params[3]);
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        return Helper0046FCB0(amx, params[2],
+                              g_004FC438->m_8->m_26d24[id],
+                              params[3]);
     }
     return 0;
 }

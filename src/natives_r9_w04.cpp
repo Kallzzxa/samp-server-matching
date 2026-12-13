@@ -51,18 +51,29 @@ struct CPlayerPoolW4 {
     };
     __forceinline CPlayerW4 *GetPlayer(unsigned short id)
     {
-        if (id < 1000) {
-            return m_25d84[id];
+        if (id >= 1000) {
+            return 0;
         }
-        return 0;
+        return m_25d84[id];
+    }
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
     }
 };
 
 struct CNetW4 {
     char _pad[8];
     CPlayerPoolW4 *m_8;
-    void Send00493C10(const char *rpc, CBitW4 *bs, int id,
-                       int type);
+    void Send00493C10(const char *rpc, CBitW4 *bs,
+                       unsigned short id, int type);
 };
 
 extern CNetW4 *g_004FC438;
@@ -79,9 +90,8 @@ extern char g_sz004BE4F0[];
 int Func00470BC0(void *amx, int *params)
 {
     CPlayerPoolW4 *pool = g_004FC438->m_8;
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && pool->m_24de4[id]) {
-        return pool->m_2cecc[id];
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        return pool->m_2cecc[(unsigned short)params[1]];
     }
     return 0;
 }
@@ -89,12 +99,13 @@ int Func00470BC0(void *amx, int *params)
 // 0x00470c00 SetSpawnInfo
 int Func00470C00(void *amx, int *params)
 {
-    if (!g_004FC438->m_8) {
+    CPlayerPoolW4 *pool = g_004FC438->m_8;
+    if (!pool) {
         return 0;
     }
     CPlayerW4 *player;
     if ((unsigned short)params[1] < 1000 &&
-        (player = g_004FC438->m_8->m_25d84[(unsigned short)params[1]])) {
+        (player = pool->m_25d84[(unsigned short)params[1]])) {
         CSpawnW4 s;
         int r;
         if (g_004FC444 && params[3] > 20000 &&
@@ -130,8 +141,9 @@ int Func00470C00(void *amx, int *params)
 // 0x00470d90 ForceClassSelection
 int Func00470D90(void *amx, int *params)
 {
+    CPlayerPoolW4 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW4 bs;
         g_004FC438->Send00493C10(g_sz004BE4F0, &bs,
                                  (unsigned short)params[1], 2);
@@ -145,7 +157,7 @@ int Func00470E50(void *amx, int *params)
 {
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return g_004FC438->m_8->GetPlayer((unsigned short)params[1])
+        return g_004FC438->m_8->GetPlayer(params[1])
             ->m_2fe9;
     }
     return -1;

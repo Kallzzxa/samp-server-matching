@@ -27,6 +27,13 @@ struct CPlayerPoolW42 {
     {
         return id < 1000 && m_24de4[id];
     }
+    CPlayerW42 *GetPlayer(unsigned short id)
+    {
+        if (id < 1000) {
+            return m_25d84[id];
+        }
+        return 0;
+    }
     int GetDrunkLevel(unsigned short id)
     {
         if (id >= 1000) {
@@ -81,10 +88,16 @@ int Func00477820(void *amx, int *params)
 // after test esi, loaded into EBX in the fail path) -- an
 // address-taken float zero written via *(int *)&zero
 // (amx_ftoc style); int zero let VC shrink it (obj -4).
+// R9 fix2: orig cmp ax,1000 / jb load-block / xor esi,esi
+// fallthrough / jmp join, with g->m_8 loaded inside the
+// load block. The ternary form flipped it (jae over the
+// load, xor after). Positive-form inline pool getter
+// with raw params[1] (implicit truncation) is the proven
+// shape for that layout (w5/w12 GetPlayer templates).
 int Func00477830(void *amx, int *params)
 {
-    CPlayerW42 *player = (unsigned short)params[1] < 1000 ?
-        g_004FC438->m_8->m_25d84[(unsigned short)params[1]] : 0;
+    CPlayerW42 *player =
+        g_004FC438->m_8->GetPlayer(params[1]);
     float zero = 0.0f;
     int *cell;
     if (player && player->m_2f95 == 1) {

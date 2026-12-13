@@ -56,11 +56,41 @@ struct CPlayerPoolW53 {
         }
         return m_25d84[id];
     }
+    // Fix round 2: inline slot-state accessor (w14/w26
+    // register-temp form) instead of the flat
+    // id < 1000 && m_24de4[id] guard.  The flat form
+    // cost +1..+8 bytes across these five (boolean
+    // materialisation / bound CSE against GetPlayer /
+    // callee-saved push placement); with params in
+    // esi/edi the register temp seats in eax/edx as
+    // in orig, and GetPlayer's re-check is retained.
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CVehiclePoolW53 {
     char _p1[0x2014];
-    int m_2014[2000];                // occupied slots
+    void *m_2014[2000];              // occupied slots
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        register void *e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CNetW53 {
@@ -90,8 +120,7 @@ extern char g_sz004BE910[];
 int Func0047C130(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    if (pool->GetSlotState((unsigned short)params[1])) {
         CBitW53 bs;
         float f[6];
         f[0] = *(float *)&params[2];
@@ -128,8 +157,7 @@ int Func0047C130(void *amx, int *params)
 int Func0047C300(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    if (pool->GetSlotState((unsigned short)params[1])) {
         CBitW53 bs;
         float f[6];
         f[0] = *(float *)&params[2];
@@ -168,8 +196,7 @@ int Func0047C300(void *amx, int *params)
 int Func0047C4D0(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    if (pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW53 *player =
             pool->GetPlayer((unsigned short)params[1]);
         if (player) {
@@ -192,10 +219,8 @@ int Func0047C4D0(void *amx, int *params)
 int Func0047C5D0(void *amx, int *params)
 {
     CNetW53 *net = g_004FC438;
-    if ((unsigned short)params[2] < 1000 &&
-        net->m_8->m_24de4[(unsigned short)params[2]] &&
-        (unsigned short)params[1] < 2000 &&
-        net->m_c->m_2014[(unsigned short)params[1]]) {
+    if (net->m_8->GetSlotState((unsigned short)params[2]) &&
+        net->m_c->GetSlotState((unsigned short)params[1])) {
         CBitW53 bs;
         bs.WriteW53((unsigned short)params[1]);
         bs.WriteW53((unsigned char)params[3]);
@@ -213,7 +238,7 @@ int Func0047C5D0(void *amx, int *params)
 int Func0047C820(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+    if (g_004FC438->m_8->GetSlotState(id)) {
         CBitW53 bs;
         bs.WriteW53((unsigned char)params[2]);
         bs.WriteW53((unsigned short)params[3]);

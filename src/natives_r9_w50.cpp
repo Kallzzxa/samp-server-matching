@@ -7,9 +7,12 @@
 // Func00472B70 (src/smallfuncs32.cpp): player pool at
 // g_004FC438->m_8 with the connected array m_24de4 and the
 // player array m_25d84 (GetPlayer re-checks id < 1000;
-// positive-form getter + raw int params[n] arg, so VC
-// cannot prove the checked cast < 1000 and drop the
-// re-check -- all five were 11-26 bytes undersize), the
+// positive-form getter, guard on a local unsigned short
+// id but raw int params[n] arg to the getter, so VC
+// cannot prove the bound and drop the re-check -- the
+// identical inline cast in guard + raw arg still let it
+// prove and delete the re-check, 11-26 bytes undersize;
+// local-id shape as in matched 0x0047fd20), the
 // 0x114-byte BitStream (ctor 0x0044d8a0, dtor 0x0044d9b0,
 // Reset 0x0044d9d0, Write 0x0044df40, Write2 0x0044dff0).
 // The BitStream is constructed late (inside the success
@@ -139,8 +142,8 @@ int Func0047A6B0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && pool->m_24de4[id]) {
         CPlayerW50 *player =
             pool->GetPlayer(params[1]);
         int r;
@@ -180,8 +183,8 @@ int Func0047A6B0(void *amx, int *params)
 // BitStream is constructed.
 int Func0047A8A0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
         CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
         player->m_30ad = -1;
         player->m_30ac = 0;
@@ -202,28 +205,29 @@ int Func0047A8A0(void *amx, int *params)
 // player is teleported to the vehicle pos, state 9.
 int Func0047A9B0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-        (unsigned short)params[2] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[2]]) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
-        player->m_30ad = (unsigned short)params[2];
-        player->m_30ac = 2;
-        CVehicleW50 *veh =
-            g_004FC438->m_c->Get(params[2]);
-        player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
-        player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
-        player->Method00483630(9);
-        CBitW50 bs;
-        int x;
-        CByteW50 b;
-        x = (unsigned short)params[2];
-        bs.Write((char *)&x, 16, 1);
-        b.m_0 = (unsigned char)params[3];
-        bs.Write((char *)&b, 8, 1);
-        g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
-                                 (unsigned short)params[1], 2);
-        return 1;
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        unsigned short vid = (unsigned short)params[2];
+        if (vid < 2000 && g_004FC438->m_c->m_2014[vid]) {
+            CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+            player->m_30ad = (unsigned short)params[2];
+            player->m_30ac = 2;
+            CVehicleW50 *veh =
+                g_004FC438->m_c->Get(params[2]);
+            player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
+            player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
+            player->Method00483630(9);
+            CBitW50 bs;
+            int x;
+            CByteW50 b;
+            x = (unsigned short)params[2];
+            bs.Write((char *)&x, 16, 1);
+            b.m_0 = (unsigned char)params[3];
+            bs.Write((char *)&b, 8, 1);
+            g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
+                                     (unsigned short)params[1], 2);
+            return 1;
+        }
     }
     return 0;
 }
@@ -233,29 +237,30 @@ int Func0047A9B0(void *amx, int *params)
 // teleported to the target pos, state 9.
 int Func0047AB50(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-        (unsigned short)params[2] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[2]]) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
-        player->m_30ad = (unsigned short)params[2];
-        player->m_30ac = 1;
-        CPlayerW50 *target = g_004FC438->m_8->GetPlayer(params[2]);
-        player->Method00486620(target->m_2cfd, target->m_2d01,
-                               target->m_2d05, 1);
-        player->Method00483EE0(target->m_2cfd, target->m_2d01,
-                               target->m_2d05);
-        player->Method00483630(9);
-        CBitW50 bs;
-        int x;
-        CByteW50 b;
-        x = (unsigned short)params[2];
-        bs.Write((char *)&x, 16, 1);
-        b.m_0 = (unsigned char)params[3];
-        bs.Write((char *)&b, 8, 1);
-        g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
-                                 (unsigned short)params[1], 2);
-        return 1;
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        unsigned short tid = (unsigned short)params[2];
+        if (tid < 1000 && g_004FC438->m_8->m_24de4[tid]) {
+            CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+            player->m_30ad = (unsigned short)params[2];
+            player->m_30ac = 1;
+            CPlayerW50 *target = g_004FC438->m_8->GetPlayer(params[2]);
+            player->Method00486620(target->m_2cfd, target->m_2d01,
+                                   target->m_2d05, 1);
+            player->Method00483EE0(target->m_2cfd, target->m_2d01,
+                                   target->m_2d05);
+            player->Method00483630(9);
+            CBitW50 bs;
+            int x;
+            CByteW50 b;
+            x = (unsigned short)params[2];
+            bs.Write((char *)&x, 16, 1);
+            b.m_0 = (unsigned char)params[3];
+            bs.Write((char *)&b, 8, 1);
+            g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
+                                     (unsigned short)params[1], 2);
+            return 1;
+        }
     }
     return 0;
 }
@@ -264,19 +269,21 @@ int Func0047AB50(void *amx, int *params)
 // stored, then broadcast to all except 0xffff (0x00493960).
 int Func0047AD00(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
-        player->m_2fe9 = (unsigned char)params[2];
-        CBitW50 bs;
-        int x;
-        CByteW50 b;
-        x = (unsigned short)params[1];
-        bs.Write((char *)&x, 16, 1);
-        b.m_0 = (unsigned char)params[2];
-        bs.Write((char *)&b, 8, 1);
-        g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
-        return 1;
+    if (g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+            player->m_2fe9 = (unsigned char)params[2];
+            CBitW50 bs;
+            int x;
+            CByteW50 b;
+            x = (unsigned short)params[1];
+            bs.Write((char *)&x, 16, 1);
+            b.m_0 = (unsigned char)params[2];
+            bs.Write((char *)&b, 8, 1);
+            g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
+            return 1;
+        }
     }
     return 0;
 }

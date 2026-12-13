@@ -30,6 +30,22 @@ struct CPlayerPoolW40 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW40 *m_25d84[1000];
+    // w26/w14 matched template: register temp seats the
+    // slot value in a dying callee-saved register (orig
+    // push edi / mov edi,m_24de4[id] / test edi,edi /
+    // pop edi, index in esi), and GetPlayer's bound
+    // re-check is not CSE'd against it.
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     CPlayerW40 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
@@ -58,22 +74,21 @@ struct CNetW40 {
 extern CNetW40 *g_004FC438;
 
 // 0x00477130 (PAWN native: PlayerTextDrawDestroy)
-// B20R9 fix: obj was 99 vs orig 112 -- exactly the 13-byte
-// inline GetPlayer re-check (cmp ax,1000/jb/xor ecx/jmp/
-// movzx eax,ax) that VC7.1 proved redundant when the guard
-// and the GetPlayer argument were the identical inline
-// (unsigned short)params[1] cast.  Guard on a local id but
-// pass params[1] (implicit truncation) to GetPlayer, as in
-// the matched smallfuncs32 player-sub-object natives, so
-// the re-check survives; keep the nested positive && shape
-// (the early-return form in natives_r9_w39 folds the
-// transient push edi/pop edi occupancy test into a memory
-// compare, -3 on the identical Show/Hide bodies).
+// B20R9 fix2: obj 109 vs orig 112.  The local-id guard
+// restored the GetPlayer re-check (99 -> 109) but the
+// occupancy test folded into cmp dword ptr [ecx+esi*4+
+// 0x24de4],0 (8B) instead of orig push edi / mov edi,
+// [ecx+esi*4+0x24de4] / test edi,edi / pop edi (11B):
+// exactly -3.  Guard through the inline GetSlotState
+// accessor (register temp, w26/w14 matched template)
+// instead of the direct m_24de4[id] test, keeping the
+// nested-positive shape and the raw params[1] pass to
+// GetPlayer so its re-check survives.  Predicted +3.
 int Func00477130(void *amx, int *params)
 {
     if (g_004FC438) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        if (g_004FC438->m_8->GetSlotState(
+                (unsigned short)params[1])) {
             CSubW40 *sub =
                 g_004FC438->m_8->GetPlayer(params[1])->m_2d4b;
             if (sub && (unsigned short)params[2] < 256 &&

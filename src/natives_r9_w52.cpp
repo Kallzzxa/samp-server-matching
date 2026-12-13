@@ -53,7 +53,7 @@ struct CNetW52 {
     char _pad2[0x14 - 0xc];
     CObjPoolW52 *m_14;
     void Send00493C10(const char *rpc, CBitW52 *bs,
-                       unsigned short id, int type);
+                       int id, int type);
 };
 
 extern CNetW52 *g_004FC438;
@@ -62,94 +62,95 @@ extern CNetW52 *g_004FC438;
 int Func0047BBE0(void *amx, int *params)
 {
     CPlayerPoolW52 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW52 bs;
-        bs.WriteT((unsigned char)params[2]);
-        g_004FC438->Send00493C10(g_sz004BE8F0, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000 ||
+        !pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
     }
-    return 0;
+    CBitW52 bs;
+    bs.WriteT((unsigned char)params[2]);
+    CNetW52 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE8F0, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047bcc0 (PAWN native: SetPlayerCameraPos)
 int Func0047BCC0(void *amx, int *params)
 {
     CPlayerPoolW52 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW52 bs;
-        CVecW52 vec;
-        vec.m_0 = *(float *)&params[2];
-        vec.m_4 = *(float *)&params[3];
-        vec.m_8 = *(float *)&params[4];
-        bs.WriteT(vec.m_0);
-        bs.WriteT(vec.m_4);
-        bs.WriteT(vec.m_8);
-        g_004FC438->Send00493C10(g_sz004BE8F4, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000 ||
+        !pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
     }
-    return 0;
+    CBitW52 bs;
+    CVecW52 vec;
+    vec.m_0 = *(float *)&params[2];
+    vec.m_4 = *(float *)&params[3];
+    vec.m_8 = *(float *)&params[4];
+    bs.WriteT(vec.m_0);
+    bs.WriteT(vec.m_4);
+    bs.WriteT(vec.m_8);
+    g_004FC438->Send00493C10(g_sz004BE8F4, &bs,
+                              (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047bde0 (PAWN native: SetPlayerCameraLookAt)
 int Func0047BDE0(void *amx, int *params)
 {
     CPlayerPoolW52 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW52 bs;
-        CVecW52 vec;
-        vec.m_0 = *(float *)&params[2];
-        vec.m_4 = *(float *)&params[3];
-        vec.m_8 = *(float *)&params[4];
-        unsigned char cut = (unsigned char)params[5];
-        if (cut < 1 || cut > 2) {
-            cut = 2;
-        }
-        bs.WriteT(vec.m_0);
-        bs.WriteT(vec.m_4);
-        bs.WriteT(vec.m_8);
-        bs.WriteT(cut);
-        g_004FC438->Send00493C10(g_sz004BE8F8, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000 ||
+        !pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
     }
-    return 0;
+    CBitW52 bs;
+    CVecW52 vec;
+    vec.m_0 = *(float *)&params[2];
+    vec.m_4 = *(float *)&params[3];
+    vec.m_8 = *(float *)&params[4];
+    unsigned char cut = (unsigned char)params[5];
+    if (cut < 1 || cut > 2) {
+        cut = 2;
+    }
+    bs.WriteT(vec.m_0);
+    bs.WriteT(vec.m_4);
+    bs.WriteT(vec.m_8);
+    bs.WriteT(cut);
+    g_004FC438->Send00493C10(g_sz004BE8F8, &bs,
+                              (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047bf20 (PAWN native: AttachCameraToObject)
 int Func0047BF20(void *amx, int *params)
 {
-    CPlayerPoolW52 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]] &&
-        (unsigned short)params[2] < 2000 &&
-        g_004FC438->m_14->m_f46280[(unsigned short)params[2]]) {
-        CBitW52 bs;
-        bs.WriteT((unsigned short)params[2]);
-        g_004FC438->Send00493C10(g_sz004BE8FC, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    CNetW52 *net = g_004FC438;
+    if ((unsigned short)params[1] >= 1000 ||
+        !net->m_8->m_24de4[(unsigned short)params[1]] ||
+        (unsigned short)params[2] >= 2000 ||
+        !net->m_14->m_f46280[(unsigned short)params[2]]) {
+        return 0;
     }
-    return 0;
+    CBitW52 bs;
+    bs.WriteT((unsigned short)params[2]);
+    g_004FC438->Send00493C10(g_sz004BE8FC, &bs,
+                              (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047c020 (PAWN native: AttachCameraToPlayerObject)
 int Func0047C020(void *amx, int *params)
 {
-    CPlayerPoolW52 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]] &&
-        g_004FC438->m_14->Get((unsigned short)params[1],
-                              (unsigned short)params[2])) {
-        CBitW52 bs;
-        bs.WriteT((unsigned short)params[2]);
-        g_004FC438->Send00493C10(g_sz004BE8FC, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    CNetW52 *net = g_004FC438;
+    if ((unsigned short)params[1] >= 1000 ||
+        !net->m_8->m_24de4[(unsigned short)params[1]] ||
+        !net->m_14->Get(params[1],
+                        (unsigned short)params[2])) {
+        return 0;
     }
-    return 0;
+    CBitW52 bs;
+    bs.WriteT((unsigned short)params[2]);
+    g_004FC438->Send00493C10(g_sz004BE8FC, &bs,
+                              (unsigned short)params[1], 2);
+    return 1;
 }

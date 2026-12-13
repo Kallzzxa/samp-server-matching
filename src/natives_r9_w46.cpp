@@ -138,23 +138,36 @@ int Func004796C0(void *amx, int *params)
 {
     CVecW46 pos;
     // Orig stores y first ([esp+4]), then x ([esp]), then z,
-    // with the g load interleaved; assigning in that order
-    // is the dose for the 1-byte-short obj (lea [esp] vs
-    // orig lea [esp+4] after pushing the angle).
+    // with the g load interleaved as mov edx,[g] (6 bytes,
+    // params still live in eax, x in ecx) right after the y
+    // store; obj was 1 byte short, i.e. the inline g in the
+    // return expression let the scheduler load it into eax
+    // (a1 form, 5 bytes) once params was dead.  A net local
+    // declared between the y and x stores pins the load to
+    // that point, where only edx is free; net then dies at
+    // the m_28 deref and edx is reused for the angle.
     pos.m_4 = params[3];
+    CNetW46 *net = g_004FC438;
     pos.m_0 = params[2];
     pos.m_8 = params[4];
-    return g_004FC438->m_28->Method004645D0(params[1], &pos, params[5]);
+    return net->m_28->Method004645D0(params[1], &pos, params[5]);
 }
 
 // 0x00479700 DestroyActor(actorid)
 int Func00479700(void *amx, int *params)
 {
-    // Entry getter, no pool null test: params dies after the
-    // id load, so orig is movzx edx,ax / push esi / mov esi,
-    // [ecx+edx*4+0xfa0] / test / pop esi, then push eax (id).
-    if (g_004FC438->m_28->EntryW46((unsigned short)params[1])) {
-        g_004FC438->m_28->Method00464810((unsigned short)params[1]);
+    // Entry getter, no pool null test: orig starts mov
+    // eax,[g] (a1 form, 5 bytes), mov edx,params, mov
+    // ecx,[eax+0x28], mov ax,[edx+4] -- the id word lands in
+    // ax over the dead net pointer, so the later push eax
+    // passes it with dirty upper bits.  Obj was 1 byte long
+    // starting 8b (g loaded into a non-eax register, 6
+    // bytes).  A net local as the first statement pins the
+    // g load first into eax; the inline casts stay so the
+    // id CSEs in ax exactly as orig.
+    CNetW46 *net = g_004FC438;
+    if (net->m_28->EntryW46((unsigned short)params[1])) {
+        net->m_28->Method00464810((unsigned short)params[1]);
         return 1;
     }
     return 0;

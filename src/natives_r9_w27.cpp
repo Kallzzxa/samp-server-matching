@@ -127,9 +127,11 @@ int Func00474B40(void *amx, int *params)
     // ECX held as this through to the call; the CSE form
     // loaded the pool into EAX instead).
     CObjPoolW27 *pool = g_004FC438->m_14;
-    if (!pool) {
-        return 0;
-    }
+    // Locals hoisted above the null check (orig MOV
+    // ECX,[EAX+0x14] / SUB ESP,0x1c / TEST ECX, with
+    // ADD ESP,0x1c in the early return; declaring them
+    // after the check let the frame allocation sink
+    // past it and dropped that ADD, obj 218 vs 221).
     // Orig frame 0x1c: pos top, rot below, dist/id
     // coalesced at the bottom (dist home store, then id
     // dword store/reload in the same slot).
@@ -137,6 +139,9 @@ int Func00474B40(void *amx, int *params)
     int rot[3];
     int dist;
     int id;
+    if (!pool) {
+        return 0;
+    }
     pos[0] = params[2];
     pos[1] = params[3];
     pos[2] = params[4];

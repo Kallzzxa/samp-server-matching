@@ -87,20 +87,27 @@ int Func0047CE10(void *amx, int *params)
 // (stored before the bs ctor, reloaded into the Write temp
 // slot below it), RPC to playerid.  Send id materialises in
 // eax with this loaded between the arg pushes, so no named
-// net local here (unlike the other four).
+// net local here (unlike the other four).  Sequential
+// separate early-return guards (matched TogglePlayerClock
+// shape): orig return-0 block sits inline right after the
+// guard (short jae to it, short jne over it to the body);
+// the nested-positive form sank it to the end, making both
+// guard jumps near (obj 229 vs orig 221 = +8).
 int Func0047CF30(void *amx, int *params)
 {
     CPlayerPoolW55 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        float armour = *(float *)&params[2];
-        CBitW55 bs;
-        bs.Method0044DF40(armour);
-        g_004FC438->Send00493C10(g_sz004BE92C, &bs,
-                                 (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
     }
-    return 0;
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
+    }
+    float armour = *(float *)&params[2];
+    CBitW55 bs;
+    bs.Method0044DF40(armour);
+    g_004FC438->Send00493C10(g_sz004BE92C, &bs,
+                             (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047d010 SetPlayerMarkerForPlayer(playerid,
@@ -127,31 +134,40 @@ int Func0047D010(void *amx, int *params)
 
 // 0x0047d130 SetPlayerMapIcon(playerid, iconid, Float:x,
 // Float:y, Float:z, markertype, color, style): BYTE iconid
-// < 100 wraps the bs ctor; player then checked in m_25d84
-// (pool loaded after the ctor, dtor on that fail path, both
-// fails share the single return-0 tail).  Writes BYTE
-// iconid, float x/y/z, BYTE markertype, DWORD color, BYTE
-// style (byte temp and dword temp in distinct slots).
+// checked before the bs ctor; player then checked in
+// m_25d84 (pool loaded after the ctor, dtor on that fail
+// path, both fails share the single return-0 tail).  Writes
+// BYTE iconid, float x/y/z, BYTE markertype, DWORD color,
+// BYTE style (byte temp and dword temp in distinct slots).
+// Sequential separate early-return guards: orig icon jae
+// goes short to the shared return-0 tail, the player dtor
+// fail block sits inline after its guard (short jae to it,
+// short jne over it and the tail to the body); the nested
+// form sank the fail blocks to the end, making the guard
+// jumps near (obj 402 vs orig 389 = +13).
 int Func0047D130(void *amx, int *params)
 {
-    if ((unsigned char)params[2] < 100) {
-        CBitW55 bs;
-        if ((unsigned short)params[1] < 1000 &&
-            g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
-            bs.Method0044DF40((unsigned char)params[2]);
-            bs.Method0044DF40(*(float *)&params[3]);
-            bs.Method0044DF40(*(float *)&params[4]);
-            bs.Method0044DF40(*(float *)&params[5]);
-            bs.Method0044DF40((unsigned char)params[6]);
-            bs.Method0044DF40(params[7]);
-            bs.Method0044DF40((unsigned char)params[8]);
-            CNetW55 *net = g_004FC438;
-            net->Send00493C10(g_sz004BE934, &bs,
-                              (unsigned short)params[1], 2);
-            return 1;
-        }
+    if ((unsigned char)params[2] >= 100) {
+        return 0;
     }
-    return 0;
+    CBitW55 bs;
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
+    }
+    if (!g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
+        return 0;
+    }
+    bs.Method0044DF40((unsigned char)params[2]);
+    bs.Method0044DF40(*(float *)&params[3]);
+    bs.Method0044DF40(*(float *)&params[4]);
+    bs.Method0044DF40(*(float *)&params[5]);
+    bs.Method0044DF40((unsigned char)params[6]);
+    bs.Method0044DF40(params[7]);
+    bs.Method0044DF40((unsigned char)params[8]);
+    CNetW55 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE934, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047d2c0 RemovePlayerMapIcon(playerid, iconid): pool

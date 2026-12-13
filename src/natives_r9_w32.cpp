@@ -22,6 +22,25 @@ struct CPlayerPoolW32 {
     char _pad[0x24de4];
     void *m_24de4[1000]; // connected flags/players
     CPlayerW32 *m_25d84[1000];
+    // Slot-state accessor (w02/w26/w27 matched template):
+    // the register temp gives orig push esi / mov
+    // esi,m_24de4[id] / test esi,esi / pop esi, and the
+    // separate GetPlayerW32 bound check is NOT CSE'd
+    // against it (orig re-cmps ax,1000 after the slot
+    // test).  A plain id<1000 && m_24de4[id] guard let
+    // VC7.1 prove the bound and delete both the re-check
+    // block and the push/pop (obj 61-67 vs orig 82).
+    int GetSlotStateW32(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     // Inline getter: orig re-checks id < 1000 (second
     // CMP AX,0x3e8, JB to the load; fallthrough XOR ECX,ECX
     // then byte load off ECX+0x3020) after the connected
@@ -86,18 +105,24 @@ int Func00475EE0(void *amx, int *params)
 // PUSH ESI / ESI=m_24de4[id] / TEST / POP ESI connected
 // check, then inline GetPlayerW32 re-checks AX<1000 (JB to
 // the m_25d84 load, fallthrough XOR ECX,ECX) and byte
-// [player+0x3020] is returned unchecked; else 4.  Pool and
-// id locals with nested checks (GetPlayerCameraMode shape):
-// the flat && chain with inline casts let VC7.1 CSE away
-// the re-check and the PUSH/POP ESI (obj 67 vs orig 82).
+// [player+0x3020] is returned unchecked; else 4.  Exact
+// analog of GetVehicleModel 0x00470690 (w02, w27 matched
+// template; orig 77 = this 82 minus mov eax,4 vs xor
+// eax,eax and the two 1-byte-shorter dword field loads):
+// inline g->m_8 chain (pool CSE'd in ECX, no pool local),
+// GetSlotStateW32 guard, player local, unchecked deref.
+// The previous pool/id locals + nested id<1000 &&
+// m_24de4[id] guard let VC7.1 prove the bound inside
+// GetPlayerW32 and delete the re-check block plus the
+// PUSH/POP ESI (obj 61 vs orig 82).
 int Func00475F10(void *amx, int *params)
 {
-    CPlayerPoolW32 *pool = g_004FC438->m_8;
-    if (pool) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && pool->m_24de4[id]) {
-            return pool->GetPlayerW32(id)->m_3020;
-        }
+    if (g_004FC438->m_8 &&
+        g_004FC438->m_8->GetSlotStateW32(
+            (unsigned short)params[1])) {
+        CPlayerW32 *player = g_004FC438->m_8->GetPlayerW32(
+            (unsigned short)params[1]);
+        return player->m_3020;
     }
     return 4;
 }
