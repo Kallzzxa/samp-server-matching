@@ -862,7 +862,7 @@ Proven findings:
   batches 18-19 written at batch 19 close-out from CI logs
   and git history.
 
-## Batch 19 (mega, 2026-12-13) — 3334 -> 3341/4923
+## Batch 19 (mega, 2026-12-13) — 3334 -> 3651/4923 (R1-R2 below; R3-R13 + close-out at end of file)
 
 - 2 rounds of 32 workers over the whole 334-mismatch pool,
   dose/response method (read R(n-1) in-file hypothesis +
@@ -959,3 +959,76 @@ CI verification (run 49053031683, success): all 6 CRT lib functions matched
 round-8 gains, zero losses. Recorded samp-server: 3150/3420 (92.11%),
 total 3589/4923 (72.90%). This was the user's final zip; iteration
 continues in-house from here.
+
+## Batch 19 continued (R3-R13, 2026-12-13) + close-out
+
+The R1-R2 section above was written by a concurrent committer at
+stale numbers; the batch actually continued to R13. Final
+CI-verified state (record commit after R13 solo, CI success):
+**total 3651/4923 (74.16%), bytes 509389/812739 (62.68%);
+samp-server 3212/3420 (93.92%), bytes 483862/610891 (79.21%)**;
+samp-npc 392/1373 and announce 47/130 unchanged every round.
+EH funclets credited 174/183. Remaining samp-server pool:
+196 mismatches, 0 missing-sym.
+
+Round yields (net credited, total): R1 +1, R2 +6, R3 +2, R4 +4,
+R5 +35 (incl. RakNet 2.52 zip adoption, 28 units, SHA1
+0x460b40 wall broken), zip2 CRT lib adoption +175, R6 +2,
+R7 +20 (incl. Pawn AMX zip3 adoption, 16 units), R8 +10
+(incl. zip4 large CRT lib units), R9 +5, R10 +25, R11 +19,
+R12 +12, R13 +1 (coordinator solo). Worker spawn authorization
+was exhausted before R13 fan-out ("bootstrap no longer
+authorized", same wall as batch 18 R15 / batch 19 R3 attempt);
+R13 ran as a 2-edit coordinator solo round and the batch was
+closed there. A fresh coordinator/session is needed for batch 20
+mega rounds — yields were still positive (+12 at R12), so this
+is a tooling wall, not a pool wall.
+
+Biggest levers this batch, in order: (1) upstream identification
++ adoption (RakNet 2.52 tree, Pawn AMX tree, SQLite 3.7.0.1
+statics hunted one by one in R9-R12, CRT lib: units with
+lib_matched evidence); (2) inventory-boundary fixes (obj size =
+orig + jump/index table tail after RET: 0x403d30, 0x490ce0,
+0x41c290, 0x41c8b0, 0x421f10, 0x424790 — verify gap bytes in
+the unpacked exe read-only, extend asm inventory); (3) worker
+dose/response (volatile-param, shaped dummies/dummy-side
+steering, decl-order/register steering, frame-struct temps,
+scalar stores vs struct copy, cross-jump suffixes, twin-copy,
+inline bound+entry helper, callee param-order to upstream).
+Notable single finds: FixUnderflow 0x45cfd0 was an SA-MP source
+typo (memset sizeof(source), not upstream sizeof(*root));
+fgets_cell 0x404ef0 matched after source-form guard
+`if (max<=0)` (orig test/ja; /Ob0,/Ob1,/Ox all inert);
+InsertPacketIntoResendList 0x45c490 adoption is same-size,
+2-byte struct-offset diff (0x728 vs 0x6d8) — SA-MP
+InternalPacket layout differs, do not churn the header.
+
+Negative, do not repeat: /G4 and /G5 on the SQLite load-swap
+quartet (0x43b030/0x445210/0x4494f0/0x420800) INERT
+byte-identical, /Ob0 inert earlier — scheduler flags exhausted;
+only route left is forking statement order out of verbatim
+sqlite3.c. AMX adoptions amx_StrPack/n_strmid worse than mirror.
+LZMA TU split inert. CRT lib trials _realloc/___crtLCMapStringA/
+___convertcp/___crtGetStringTypeA/_raise/___strgtold12 mismatch
+as lib units (__access was evidence-backed and matched).
+__restrict is C4235 in VC7.1 — one use silently dropped all 83
+smallfuncs5 units from the R12 check (CI failure, fixed in
+record). EH-shape changes cost funclets (R11 -2, R12 net +1):
+check credited funclets every round.
+
+Remaining walls: SQLite load-swap quartet (above);
+StatisticsToString 0x44f110 (obj 2349 vs orig 2341);
+in-body __finally/__except funclet placement (0x4a1035,
+0x4ac853, 0x4aee74, 0x4af66d, 0x4afd16); mid-function
+fragments 0x47deac/0x47d490; alignment pad 0x48966f;
+amx_Init 0x401320 single SIB byte (base/index canonicalisation
+resists pointer, struct-member, named-temp and integer-add
+forms); big functions amx_Exec 0x401c90, ProcessNetworkPacket
+0x456650, RunUpdateCycle 0x4587f0, ReliabilityLayer receive
+0x45f7f0, LZMA GetOptimum 0x48c780. Closest remaining:
+0x401320 (1 byte), 0x45c490 (2 bytes), 0x482a60 (2 bytes),
+0x496c30 (3 bytes, same SIB canonicalisation), then ~45
+same-size small-diff and delta-1/2 functions. Honest ceiling:
+93.92% functions but 79.21% bytes — 100% all-C++ is NOT near;
+the remaining pool is the hardest scheduling/register walls
+plus the big functions.
