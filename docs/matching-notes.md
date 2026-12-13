@@ -1977,3 +1977,28 @@ unchanged: samp-server **3511/3740 (93.88%, bytes
 bytes 64.51%)**. Remaining: 229. Fifth straight zero-gain
 round; rotated pool + twin-transplant also yielded zero.
 Plateau deep; 100% all-C++ not near.
+
+## Batch 20 round 31 (2026-12-13)
+
+Approach change after five straight +0 rounds (26-30) of
+variant/twin guessing: orig-asm-guided reconstruction —
+each worker reads asm/text/func_<ADDR>.s for its targets
+and rewrites the body to match frame/slots/access
+widths/check order+polarity/call order from evidence.
+48 workers over the 136 closest samp-server mismatches
+(60 Pawn natives first, max 4 per file, file-exclusive;
+sqlite3.c excluded), feedback CI 49118763335; 255 dose
+patches proposed, 248 applied over 58 files (7 over
+per-addr cap). CI 49120007113 failed host compile
+(lzma33, smallfuncs30/33/37); those doses dropped. CI
+49120141559 success: **+3 matched, zero losses**
+([MATCH] 3745 -> 3748; announce 47 / samp-npc 392
+unchanged). Gains: natives AttachObjectToVehicle
+0x474c20 (206B), PlayerTextDrawSetProportional
+0x476d80 (138B), db_open 0x482190 (317B). matched.txt
+union: samp-server **3514/3740 (93.96%, bytes
+526473/652768 = 80.65%)**, total **3953/5243 (75.40%,
+bytes 64.59%)**. Remaining: 226. Asm-guided
+reconstruction broke the zero streak — keep it as the
+default round method. Plateau otherwise unchanged;
+100% all-C++ not near.
