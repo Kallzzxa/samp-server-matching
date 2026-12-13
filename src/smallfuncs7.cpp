@@ -1452,7 +1452,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        ordered locals pin the a/b/c load order
        while store order stays as orig. */
     int aa = *(volatile int *)&a; /* B20R48: aa loaded via volatile deref of a. Orig mov eax,[esp+0x30]=a/mov ecx,[esp+0x34]=b/mov edx,[esp+0x38]=c together before stores; CI +0x2b orig 44 vs obj 4c (a loaded into ECX) since R47 volatile cc pinned the c load and rotated a off EAX. A pinned volatile a read at aa's written init, ahead of bb/cc, should restore eax=a/ecx=b/edx=c load order. */
-    int bb = b;
+    int bb = *(volatile int *)&b; /* B20R49: bb loaded via volatile deref of b. Orig mov eax,[esp+0x30]=a/mov ecx,[esp+0x34]=b/mov edx,[esp+0x38]=c together before stores m_107=ecx/m_ff=eax/m_103=eax; CI +0x2f orig 4c vs obj 54 and +0x33 orig 54 vs obj 4c: obj loads c into EDX before b into ECX because volatile aa/cc pin first/third loads while plain bb sinks between them, swapping bb/cc homes (+0x37 store m_107 from EDX). Volatile bb pins the middle load in written a/b/c order, restoring eax=a/ecx=b/edx=c. R48 node-reuse fixed prologue (first diff now +0x2f), continue load-order direction. */
     register int cc = *(volatile int *)&c; /* B20R47: cc loaded via volatile deref of c. Orig mov eax,[esp+0x30]=a / mov ecx,[esp+0x34]=b / mov edx,[esp+0x38]=c all before stores m_107=ecx/m_ff=eax/m_103=eax, m_10f=edx after add-esp cleanup; register cc R46 inert (CI +0x32 orig 8b mov edx,c vs obj 89 store m_107: plain c load still sinks past the first store). A volatile read of c at cc's written init point is a pinned load the scheduler cannot sink past the m_107 store, so a/b/c load together in EDX order as orig while value construction still ties cleanup ahead of m_10f. */
     node->m_107 = bb;
     node->m_ff = aa;
@@ -2337,7 +2337,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     unsigned short best;
     int i;
     register int aa = a; /* B20R46: see obj above */    /* B20R44: assignment-in-condition. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late, call, test eax,eax/jnz -- EAX is both id-temp pointer and Helper return tested in place. Separate assign+test through R43 inert (obj eax=a, dx=b early, diffs +0x1/+0x4..+0x6); folding the assignment into the null test ties obj's home to the EAX return/test, reserving EAX so a seats in EDX and b reloads late into DX. */
-    if (!(obj = Helper(CId00453A50(*(volatile unsigned short *)&b, aa), 1, 1))) { /* B20R47: b read via volatile deref at ctor arg. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,[esp+0x24]=b reloaded late, mov [eax+4],dx; obj preloads eax=a/dx=b ahead of pushes (CI +0x1 orig 54 vs obj 44, +0x4 orig 53 vs obj 66) through R46 obj-before-aa. Volatile-deref b was last tried B19R9 pre reversed-forceinline ctor/obj/aa claim set; now ctor arg evaluation (aa last-declared evaluated first) plus a pinned volatile b read at its use site should seat aa in EDX and delay the b reload past the pushes as orig. */
+    if (!(obj = Helper(CId00453A50(b, aa), 1, 1))) { /* B20R49: plain b, volatile deref dropped. Orig mov edx,[esp+4]=a, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,[esp+0x24]=b late, mov [eax+4],dx. R48 hoist fixed edx=a (first diff moved +0x1 to +0x4) but obj still loads b into EAX before any push (8b 44 24 08): the volatile b read is pinned at ctor-arg evaluation, ahead of the callee-saved pushes. Plain b was only tried before the result/best/i hoist; now aa seats in EDX and a plain b load can sink to the m_w4 body-assign store after the pushes, reloading into DX as orig. */
         return 0;
     }
     result = 0;
@@ -3484,7 +3484,8 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain
        single guard exit as orig, trimming the extra
        align byte. Semantics identical. */
     /* B20R48: two separate guard returns. Orig push esi/mov esi,[esp+8]=arg.m_0/test esi/jz tail, mov al,[esi+9]/test al/jz tail, ebx/ebp/edi pushes sunk behind both guards - two distinct jz edges to the shared tail. Obj 110 vs 109, prefix 8b (arg caller-saved before any push) through R47 plain key; flat || guard since R18 (negated R20) in every claim set since. Separate ifs give two exit edges matching orig branch shape, which may shrink-wrap remaining pushes behind guards and seat node in ESI first, trimming extra byte. Separate guards untried with volatile arg/register node/plain key. */
-    if (!(node = arg.m_0)) {
+    node = arg.m_0; /* B20R49: node load split into its own statement before the guard. Orig push esi/mov esi,[esp+8]=arg.m_0/test esi/jz tail, mov al,[esi+9]/test al/jz tail, ebx/ebp/edi pushes sunk behind both guards. Obj 110 vs 109, prefix 8b arg loaded caller-saved before any push through R48 separate guards with assignment folded in guard test. Split load was last tried R25 pre volatile-arg/register-node/plain-key/separate-guards; as standalone first statement the volatile arg load pins at prologue, seating register node in ESI first and shrink-wrapping remaining pushes behind guards, trimming extra byte. */
+    if (!node) {
         return;
     }
     if (!node->m_b9) {

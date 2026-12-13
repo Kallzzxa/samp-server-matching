@@ -815,7 +815,23 @@ double GetElapsedTime()
        no ctor/setter call node (those overshot
        273/274). Same values/order. */
     double prev = prev_time;
-    double result = cur_sec - prev;
+    /* B20R49: explicit cur copy as the subtraction operand
+       (R48 delta-copy and R47 perf-init goto inert, obj 270
+       vs orig 272; prev copy alone R44/R46 also 270). Orig
+       both fallback tails duplicate cur on the x87 stack:
+       init fld st0/fld st1/fsubrp st1/fxch/fstp prev_time,
+       steady fld prev_time/fld st1/fsubrp st1/fxch/fstp
+       prev_time -- prev loaded first, cur loaded again via
+       fld st1, result formed in prev's slot with the
+       original cur kept underneath for the fxch store.
+       Subtracting cur_sec itself lets VC use the shorter
+       fsubr st,st1 against the cur already under prev
+       (-2). A named cur_copy distinct from the cur_sec
+       kept live for the volatile store forces the fld st1
+       duplication and fsubrp form on both tails (+2).
+       Same values/order; perf branch untouched. */
+    double cur_copy = cur_sec;
+    double result = cur_copy - prev;
     return (*(volatile double *)&prev_time = cur_sec, result);
     }
 #if 0

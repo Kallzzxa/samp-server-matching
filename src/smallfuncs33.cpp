@@ -911,9 +911,29 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        B20R17), never named-w direct writes + y-after-bs. The
        byte load/store may sink past the Write calls to orig
        mov cl,[esi+c] after the 2nd write. */
-    w = params->m_4;  /* B20R44: y assign back after Write16s, see volatile y above */
+    /* B20R49: by-value ushort assign helper into volatile
+       int home (R48 volatile-int wv + ushort alias inert,
+       obj -2: alias assignment is word-width, losing orig
+       xor eax/mov ax,[esi+..]/dword mov [bs-4],eax and
+       xor edx/mov dx/dword store at 2nd write, -1/write).
+       Orig value materialisation is exactly a by-value
+       ushort argument (xor/mov ax, as member Write16 temp
+       and ushort Send args emit) stored dword-width into
+       the bs-4 home; an assign-only forceinline helper
+       (no Write call inside, unlike Write16U slot helper
+       which seated lea bs/SEH early) should restore
+       xor/mov ax + dword store while volatile wv/y homes
+       keep w bs-4 / y bs-8 distinct. */
+    struct SetW0047B650 {
+        static __forceinline void Do(volatile int &dst,
+                                     unsigned short v)
+        {
+            dst = v;
+        }
+    };
+    SetW0047B650::Do(wv, params->m_4);
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
-    w = params->m_8;
+    SetW0047B650::Do(wv, params->m_8);
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     /* B20R29: yr widened to a local 8-byte struct and the dead
        claimant dropped (layout axis: temp packs into 4-byte yr
@@ -1356,9 +1376,29 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        bs-8 distinct). y live across both writes forces w to
        its own bs-4 home; assign-before untried with named-w
        direct writes + y-after-bs. */
-    w = params->m_8;  /* B20R44: y assign back after Write16s, see volatile y above */
+    /* B20R49: by-value ushort assign helper into volatile
+       int home (R48 volatile-int wv + ushort alias inert,
+       obj -2: alias assignment is word-width, losing orig
+       xor eax/mov ax,[esi+..]/dword mov [bs-4],eax and
+       xor edx/mov dx/dword store at 2nd write, -1/write).
+       Orig value materialisation is exactly a by-value
+       ushort argument (xor/mov ax, as member Write16 temp
+       and ushort Send args emit) stored dword-width into
+       the bs-4 home; an assign-only forceinline helper
+       (no Write call inside, unlike Write16U slot helper
+       which seated lea bs/SEH early) should restore
+       xor/mov ax + dword store while volatile wv/y homes
+       keep w bs-4 / y bs-8 distinct. */
+    struct SetW0047B730 {
+        static __forceinline void Do(volatile int &dst,
+                                     unsigned short v)
+        {
+            dst = v;
+        }
+    };
+    SetW0047B730::Do(wv, params->m_8);
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
-    w = params->m_c;
+    SetW0047B730::Do(wv, params->m_c);
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
@@ -1844,7 +1884,22 @@ int Func0047D7A0(void *amx,
        pre-p-ref/register-pool/register-params combo, may
        claim esi save in prologue. Semantics identical. */
     /* B20R48: while+break guard shape (nested-positive R45-R47, flat-&& R39, goto-exit R42, register/copy/ref claimants all inert: push esi shrink-wrapped past lea ecx,bs at +0x1c, orig push ebx/push esi/lea ecx,[esp+0xc] with mov esi,[esp+0x134] only after pool je). Orig je/jnc/jz all jump forward to the single dtor epilogue and esi save is in the prologue despite params loading after the pool test -- a loop header makes params/pool live across a back-edge in the allocator's view, which may claim the esi save in prologue order while the load still sinks past the pool je. Semantics identical: body runs at most once. */
-    while (pool && pool->Is(p.m_4)) {
+    /* B20R49: early-return guards (while+break R48, nested
+       R45-R47, goto R42, flat-&& R39 all inert: push esi
+       shrink-wrapped past lea ecx,bs at +0x1c; orig push
+       ebx/push esi/lea ecx,[esp+0xc], pool je / cmp ax,3e8
+       jnc / Is jz all forward to the single dtor epilogue,
+       mov esi,[esp+0x134] only after pool je). Two separate
+       early returns mirror orig exit polarity literally --
+       each guard is an exit test, not a positive body test --
+       untried in this body; params claimant may claim the
+       esi save in the prologue while its load sinks past
+       the pool je. Semantics identical (return 1 either way). */
+    if (!pool)
+        return 1;
+    if (!pool->Is(p.m_4))
+        return 1;
+    {
         int flag = p.m_8;
         bs.Write16(p.m_4);
         if (flag || pool->At(p.m_4)) {
@@ -1855,7 +1910,6 @@ int Func0047D7A0(void *amx,
         g_p0047D7A0_004FC438->Send00493C10(
             g_sz0047D7A0_004BE944, &bs,
             (unsigned short)p.m_4, 2);
-        break;
     }
     return 1;
 }
@@ -3137,7 +3191,6 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        this-use may take esi allocation priority, seating
        this in edi; slot-at-top was only tried in claimant-
        zoo shape (B19R6), never plain R37+ body. */
-    register unsigned char *slot;
     register unsigned short m = (unsigned short)model;  /* B20R47: register m in current shape (R46 int idx inert: this=esi/slot=edi swapped +0x28/+0x4a, orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+b7]). Orig ebx=m/model is the first callee-saved claimant (push ebx, mov ebx,[esp+130] before edi/esi saves); register m was only tried B19R1 in the old 260-byte shape, never with register slot-at-top + int idx + register model. Formalising m's priority may recolor this=edi, slot=esi. */
     // B20R11F: guard polarity flipped to early
     // return, body in a plain block (same size
@@ -3216,7 +3269,17 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            in claimant-zoo shape); hint may claim esi for slot
            ahead of this=edi. */
         /* B20R48: slot via table-value + array-decay operand order (register m R47, register slot-at-top R45, int idx R46, reference/nested/direct axes all inert: this=esi/slot=edi swapped at +0x28/+0x2a/+0x4a/+0x4c, orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig lea index=ecx (table byte) base=edi (this): writing the expression table-first mirrors that index/base assignment and may recolor slot=esi, this=edi. Address-of-subscript form was the only slot expression in the plain body. */
-        slot = g_table0048A230[idx] + m_b7;  /* B20R48: see above */
+        /* B20R49: const slot pointer declared at the lea
+           (register slot-at-top R45, register m R47, table-
+           first operand order R48 all inert: this=esi/slot=edi
+           swapped at +0x28/+0x4a; orig push edi/mov edi,ecx
+           between bx compares, push esi/lea esi,[ecx+edi+0xb7],
+           mov cl,[esi], final mov byte [esi],0). A const
+           pointer is an invariant claimant born at the lea,
+           like orig slot which is never reseated; const-slot
+           untried (only const self / register / volatile ref).
+           May recolor slot=esi, this=edi. */
+        unsigned char *const slot = g_table0048A230[idx] + m_b7;
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx

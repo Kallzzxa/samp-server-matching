@@ -580,7 +580,8 @@ enum OPCODE {
  * (VC7.1 ignores the hint, cod stays in EBP) or
  * cascade past 5176 via the publics/CONT index
  * reloads, then revert. */
-extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
+/* B20R49: register hint on the amx parameter (obj 5160 vs orig 5176, -16; R47/R48 volatile hdr reloads inert, MAIN/code volatile axis dead). First diff is the amx/data callee-saved swap: orig 0x401c94 push edi / 0x401c95 mov edi,[esp+0x3c] amx=EDI, data=ESI claimed later at 0x401cd4 push esi / 0x401cd5 mov esi,[eax+0x10] dat, while obj pushes esi for amx (+0x4 orig 57 obj 56) and seats data in EDI. register data (B18R1), register index/cip/pri and the R38 seeded-data entry all left the swap in place; a register hint on amx itself was only ever tried in the round-5 all-register experiment, before &pri forced pri home-slot syncs and before the current hint set existed, never isolated in this configuration. Adding it changes the allocator priority/order input for the parameter claimant pair without touching any statement: if VC seats register parameters ahead of register locals in reverse order, amx/data rotate to orig EDI/ESI (size-neutral, encodings equal length) and the entry schedule resyncs; risk inert (hint ignored, swap persists at 5160) or amx claims ESI harder / pri displaced from EBX (cascade, then revert and the swap is a pure allocator coin-flip). Semantics identical. */
+extern "C" int amx_Exec(register AMX *amx, cell *retval, register int index)
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates

@@ -1538,7 +1538,7 @@ int Func0046FA70(void *out, char *name)
 // at +0x8 orig PUSH EDI vs obj MOV, 266 vs 264 --
 // a register parameter claimant should seat EDI
 // at entry; register is unmangled, no row change).
-int Func00470990(void *amx, register int *params) /* B20R47: register params in current register-name/plain-str/no-sz/no-id/manual-tail form (inline len+1 R46 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped then MOV EDI,params, AX=[EDI+4] guard, EDI=params whole function (tail [EDI+4] reloads); register params (unmangled) is the EDI entry claimant after name=EBX/str=ESI, grouping pushes, -2. */ /* R34: plain params (register params since B20R4, predates register name/sz/str/id + slot form; obj 270 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV -- register param load hoists ahead of grouped PUSH EBX/ESI/EDI; params live whole function should seat EDI naturally after the pushes). Register unmangled, no row change. */
+int Func00470990(void *amx, int *params) /* B20R49: plain params in current plain-name/register-str/no-sz/manual-tail form (register params R47 + plain-name/register-str R48 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig SUB ESP,0x10/PUSH EBX/ESI/EDI grouped, only then MOV EDI,params, AX=[EDI+4]; a register parameter load hoists ahead of the grouped pushes (obj MOV at +6). Plain params live whole function (tail [EDI+4] reloads) should seat EDI naturally after the pushes, -2. Register unmangled, no row change. */ /* B20R47: register params in current register-name/plain-str/no-sz/no-id/manual-tail form (inline len+1 R46 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped then MOV EDI,params, AX=[EDI+4] guard, EDI=params whole function (tail [EDI+4] reloads); register params (unmangled) is the EDI entry claimant after name=EBX/str=ESI, grouping pushes, -2. */ /* R34: plain params (register params since B20R4, predates register name/sz/str/id + slot form; obj 270 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV -- register param load hoists ahead of grouped PUSH EBX/ESI/EDI; params live whole function should seat EDI naturally after the pushes). Register unmangled, no row change. */
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str assigned directly
@@ -2037,9 +2037,7 @@ int Func004717E0(CDef004717E0 *s) /* B20R42: plain s in gid form (register s sin
     if (respawn != -1) {
         respawn *= 1000;
     }
-    switch (model) {
-    case 0x21a:
-    case 0x219:
+    if (model == 0x21a || model == 0x219) { /* B20R49: sequential if-|| model test in current gid/model-first form (model-assign-up R48 inert 197 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig CMP EBX,0x21a/JZ cold-log at end (long), CMP EBX,0x219/JZ same cold (short), main fallthrough, cold epilogue POP ESI/EBP/XOR EAX/POP EBX -- two sequential compares to one sunk cold block, not a switch dispatch; if-|| shape should sink the log/return block to the end and reseat model/respawn/s as PUSH EBX/EBP/ESI, -2. */
         Helper00491FA0(g_sz004BE4F8);
         return 0;
     }
@@ -2597,8 +2595,13 @@ int Func00473C80(void *amx, int *params)
        dead; removing the else block merges the cold path into
        the fallthrough, dropping the extra branch/store byte
        and letting sz/str/params group PUSH ECX/EBX/ESI/EDI. */
-    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) { /* B20R46: inline len+1, see decl note */
-        Helper00403350(str, *(int *)&params, 0, len + 1);
+    if (len > 0) { /* B20R49: nested StrParam macro shape in current else-if/struct-tail/register-str form (combined && since B20R14, else-if guard R48 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig TEST len/JLE XOR ESI, alloca, TEST ESI/JZ same XOR ESI, GetString, JMP over it -- two distinct str=0 paths merging, the nested if(len>0){str=alloca; if(str) GetString else str=0}else str=0 shape of matched twins; combined && merges tests differently and rotates entry seats. Nested form should group PUSH ECX/EBX/ESI/EDI, -1. */
+        str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, *(int *)&params, 0, len + 1);
+        } else {
+            str = 0;
+        }
     } else {
         str = 0;
     }
@@ -2893,8 +2896,9 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     /* B20R37: nested positive guard, goto main over adjacent cold return; orig CMP AX,1000/PUSH EDI/short JNC cold, pool EDI, slot EDX test/short JNZ main, cold XOR EAX epilogue between guard and main -- two early returns invert first test to JC over inline cold (+7, prefix +0x10) */
     CPlayerPool32 *pool; /* B20R45: plain pool in register-params form (plain pool R39 was plain-params, register pool R40/R43 + register params inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig PUSH ESI/MOV ESI,params/MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC cold, EDI=pool only after CMP, slot EDX/short JNZ main, EDI reused for oid; register pool is surplus entry claimant sinking cold, plain pool born after CMP should seat EDI there keeping cold adjacent, -7. */
     /* B20R46: combined || early-return guard, main inline (goto cold/main since B18R5, plain pool R45 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig CMP AX,1000/PUSH EDI/short JNC cold, EDI=pool, slot EDX/short JNZ main, cold XOR EAX epilogue adjacent between guard and main, ECX=g live into MOV ECX,[ECX+0x14]. One short-circuit early return should place the cold epilogue right after the guard with short jumps, -7. */
-    if ((unsigned short)params[1] >= 1000 || /* B20R47: guard reads params[1] directly, no id local (combined || R46 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long JNC, cold sank). Orig MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC cold, MOVZX EDX,AX slot index, AX transient never homed; removing named id claimant lets pool=EDI claim after CMP and cold stay adjacent short jumps, -7. */
-        !(pool = g_004FC438->m_8)->m_24de4[(unsigned short)params[1]]) {
+    if ((unsigned short)params[1] < 1000 && /* B20R49: positive && guard, cold in else (combined || early-return R46/R47 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank to end). Orig MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC adjacent cold, ECX=g/EDI=pool/MOVZX EDX,AX slot/TEST EDX/short JNZ main, cold POP EDI/XOR EAX/POP ESI/RET between guard and main, ECX=g live into MOV ECX,[ECX+0x14] -- positive test branching over adjacent cold, not negative early return; polarity flip should keep cold adjacent with short jumps, -7. */
+        (pool = g_004FC438->m_8)->m_24de4[(unsigned short)params[1]]) {
+    } else {
         return 0;
     }
     {

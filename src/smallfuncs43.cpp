@@ -374,22 +374,14 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
         // B19R11: mask54 computed first (orig
         // edx=mask58/eax=mask54 dec interleaved;
         // mask58-first swapped eax/edx, obj -6)
-        unsigned int mask58 = 1 << EU43a(enc, 0x50); // B20R13: mask58 first + explicit decs interleaved with zero stores (orig edx=1<<[0x50], eax=1<<[0x4c], dec edx, pop edi, [0x18]=ebp, dec eax, [0x1c]=ebp; mask54-first fused -1 form swapped eax/edx seats)
+        /* B20R49: i reused as mask58, live to tail (asm zero=ebp xor at +0x3 live to [0x18]/[0x1c]/[0x30] tail stores, i=ebx mov ebx,12 dec fill, mask58=edx dec before pop edi/[0x18] store; obj zero CSE wins ebx, i=ebp, push edi hoisted). R41 reused i only for fill counters, still dead before tail while zero lives to end, so zero outranks i; carrying mask58 in i extends i's live range to the final [0x58] store, matching zero's span and raising i above zero CSE so i claims ebx/zero ebp. Same values/order. */
+        i = 1 << EU43a(enc, 0x50);
         unsigned int mask54 = 1 << EU43a(enc, 0x4c);
-        mask58--;
+        i--;
         mask54--;
-        /* B20R45: all three tail zeros in one chained assignment
-           (asm zero=ebp xor at +0x3, tail [0x18]=ebp/dec eax/
-           [0x1c]=ebp/[0x30]=ebp, i=ebx; obj zero CSE wins ebx,
-           i=ebp, push edi hoisted). R44 chained only 0x1c/0x30
-           and was inert; the separate 0x18 literal remained a
-           third zero-CSE use feeding its priority over i. One
-           chain (stores 0x18,0x1c,0x30 in orig order, dec eax
-           free to schedule between) leaves two zero expressions
-           total, may seat i=ebx/zero=ebp. Same stores/values. */
         EU43a(enc, 0x30) = EU43a(enc, 0x1c) =
             EU43a(enc, 0x18) = 0;
-        EU43a(enc, 0x58) = mask58;
+        EU43a(enc, 0x58) = i;
         EU43a(enc, 0x54) = mask54;
     }
 }
@@ -3906,7 +3898,8 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
        Pool was dropped R28 when pid43 existed; sibling
        0x494fd0 keeps it. The pool claimant may reseat
        player=ebx/gm=ebp and restore the pool-load order. */
-    register CPlayer43c *player = pool->Get(packet->m_0);
+    register CPlayer43c *player; /* B20R49: split player decl/assign (asm push ebx/esi/edi prologue, packet=edi, player=ebx xor ebx,ebx/mov ebx,[ecx+eax*4+0x25d84], gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp/gm=ebx). Player was always init-declared from Get in every claimant context; declaring the register claimant before pool's Get evaluation (assign on next line) births player claimant ahead of gm/state/bs colouring, may seat player=ebx/gm=ebp. Same value. */
+    player = pool->Get(packet->m_0);
     CGameMode43c *gm; /* B20R44: plain gm in register-packet/register-pool/register-player/gm-decl-top/gm-bound-before-call context (asm push ebx/esi/edi, player=ebx, gm=ebp push ebp inside block; obj push ebp prologue, player=ebp/gm=ebx). Gm bound-before-call R43 inert; register gm dates to R39 before decl-top R42. Dropping the gm claimant now may let earlier player claim ebx and plain gm take ebp. Not mangled. */ /* B20R42: gm declared at top after player, assigned in block below (asm push ebx/esi/edi, packet=edi, player=ebx, gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp/gm=ebx). Register pool R41 inert; gm was always declared inside the nested block, so its claimant was born after bs/state/a/buf colouring. Declaring gm right after player mirrors claimant order player-then-gm at function scope and may seat player=ebx/gm=ebp. Not mangled. */ /* B20R38: register player in pool-restored/plain-gm/state-after-bs/no-pid43 context (asm push ebx/esi/edi, player=ebx xor ebx,ebx Get arm and mov ebx,[ecx+eax*4+0x25d84], gm=ebp pushed inside block, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp, jne before lea). Register player was only tried with pid43/register-gm claimants; now plain gm declared later, so player claimant should claim ebx first and leave ebp to gm. Not mangled. */
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R37: state loaded after bs ctor in pool-restored/plain-player/plain-gm/no-pid43 context (asm mov eax,fs:[0] SEH load first at +0x0, player=ebx, gm=ebp pushed inside block, lea ecx,&bs before jne; obj push -1 first after R36 state-before-bs). State-after-bs fixed the SEH prologue R21 in an older claimant context; R34 pool restore + R35 plain player changed seating since, so the cross-ctor state claimant is now the one flipping prologue scheduling. Semantics identical. */
@@ -4633,7 +4626,10 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
             // esp+0x10 xor ecx/mov cx).
             CScript43d *fs = m_4; /* B20R46: fs/gm locals (asm mov ecx,[edi+4]/test ecx/mov edi,[edi] gm overwrites this/jz fs/test edi gm, fs=ecx and gm=edi this-args at script calls; obj 571 vs orig 566). Register vehw R45 inert; field form m_4/m_0 dates to Batch17R6, long before current claimant context. Named fs/gm claimants mirror orig ecx/edi seats and speculative gm load, may trim +5 spill/reload excess. Same values/order. */
             CScript43d *gm = m_0;
-            if (fs && gm &&
+            /* B20R49: nested fs/gm ifs (asm mov ecx,[edi+4]/test ecx/mov edi,[edi] speculative gm/jz fs, test edi/jz gm, then script calls, all fail arms jz/jnz to shared dtor lea; obj 571 vs orig 566). Fs/gm locals R46 inert in the &&-chain form, which was always the shape here; nested ifs mirror orig separate test/jz layout (as sibling 0x494dc0) and may trim +5 scheduling excess. Same checks/order. */
+            if (fs) {
+            if (gm) {
+            if (
                 // Batch 18 R5: plain buf word/byte args
                 // (orig movzx edx,word [buf]/movzx byte
                 // buf+2; redundant double casts, obj +1).
@@ -4664,6 +4660,8 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
                                         *(int *)(buf + 0x3f),
                                         0xffff, flag);
                 player->Method00483690((char *)buf);
+            }
+            }
             }
             done495490:;
             }
@@ -5344,7 +5342,7 @@ void CUnk00496CE0::Wrap(int id)
        into one cmp; zeroing i inside the branch forces the
        separate head cmp eax,edi/je pair (+2). */
     i = 0; /* B20R43: if-do rotation restored (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end/push ebp/mov ebp,id/push esi, bounds cmp edi,eax/jc, tail inc edi/cmp edi,eax/jnz; obj 497 vs orig 505 after R33 for-rotation, vs 503 if-do era). Guard count!=i, pid inside, do-while tail != mirrors three orig cmps. */
-    if (m_109 != (int)i) { /* B20R44: signed head test (asm head mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end, then bounds cmp edi,eax/jc unsigned in Get, tail inc edi/cmp edi,eax/jnz; obj 503 vs orig 505, one cmp merged). R43 if-do restored 497->503; head cast to unsigned makes head test equivalent to bounds test at i=0 so VC merges them. Signed head (m_109 int vs (int)i) is not equivalent to unsigned bounds for negative m_109, forcing separate head cmp eax,edi/je + bounds cmp/jc (+2). i>=0 here, semantics identical. */
+    if (*(volatile int *)&m_109 != (int)i) { /* B20R49: volatile head count load (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end, then bounds cmp edi,eax/jc, tail inc edi/cmp edi,eax/jnz; obj 503 vs orig 505, head cmp merged into bounds). Signed i/head R44/R46 and ternary Get R45 inert; volatile was tried on x/pid, never on the head m_109 load. A volatile load cannot be merged/CSEd with Get's bounds load, forcing separate head cmp eax,edi/je + bounds cmp/jc (+2). Same value. */ /* B20R44: signed head test (asm head mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end, then bounds cmp edi,eax/jc unsigned in Get, tail inc edi/cmp edi,eax/jnz; obj 503 vs orig 505, one cmp merged). R43 if-do restored 497->503; head cast to unsigned makes head test equivalent to bounds test at i=0 so VC merges them. Signed head (m_109 int vs (int)i) is not equivalent to unsigned bounds for negative m_109, forcing separate head cmp eax,edi/je + bounds cmp/jc (+2). i>=0 here, semantics identical. */
         pid = id;
         do {
             // B19R5: Get bounds expanded as ternary

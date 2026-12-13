@@ -400,7 +400,26 @@ int Func004732A0(void *amx, int *params)
         Frame004732A0 frame;
         float &angle = frame.angle;
         int *&cell = frame.cell;
-        Helper00403100(amx, p[2], (int *)&cell);
+        /* B20R49: explicit addr temp for the amx_GetAddr
+           second argument (obj 241 vs orig 237, jae disp
+           be vs c2: guard byte-exact, +4 excess in body;
+           R48 alias-liveness dose was dropped compile-
+           failing, not retried here). Orig arg loads in
+           order: mov edx,[edx+8] (p[2] first, reusing
+           the params EDX homed since the id load), then
+           mov eax,[esp+0x10] (amx reload), lea ecx,
+           [esp+8] (&cell), pushes ecx/edx/eax. Every
+           prior dose passed p[2] inline in the call, so
+           VC7.1 chooses its own evaluation order for
+           amx/p[2]/&cell and reloads the params pointer
+           for p[2] after seating the other args -- one
+           extra 4-byte mov in the call setup. A named
+           addr temp loaded as its own statement mirrors
+           orig's p[2]-first load order and homes the
+           value in EDX for the push. Semantics
+           identical. */
+        int addr = p[2];
+        Helper00403100(amx, addr, (int *)&cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps

@@ -643,7 +643,8 @@ __declspec(noinline) void Func0048B030(
     unsigned int * volatile ptr1;
     unsigned int len0 = 0;
     /* B20R48: register len1 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea ptr0, xor ebx,ebx len1 zero, len1 slot store -- len1 is first callee-saved home seated, plain len1 lets lea emit before push ebx). */
-    register unsigned int len1 = 0;
+    /* B20R49: len1 zeroed inside the ptr block below, before the ptr0 lea (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea eax ptr0 -- len1 is ebx's value, zeroing it at declaration sinks xor/push behind the lea; birth before ptr0tmp seats ebx first). */
+    register unsigned int len1;
     /* R34: matchPos copied to a register local and
        ptr0 aliased onto the dead matchPos parameter
        slot (obj 304 vs orig 301, frame sub 0x10 vs
@@ -695,6 +696,7 @@ __declspec(noinline) void Func0048B030(
        spelled ptr1 = ptr0tmp + 1 after matchPosReg,
        so the lea sinks behind push ebp). */
     {
+        len1 = 0; /* B20R49: len1 born before ptr0 lea, push ebx first */
         unsigned int *ptr0tmp =
             &((Pair424 *)son)[cyclicBufferPos].a;
         ptr1 = ptr0tmp + 1; /* B20R47: volatile store first */
@@ -1048,18 +1050,13 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                direct; posCheck copy is the compare shape
                tail2 lacks, differentiating suffixes). */
             /* B20R48: field increments with clim/cpos locals (R47 spelled tail1 regressed obj378->376 vs orig396; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8, incs, mov eax,edx cmp eax,ecx, stores -- R41 field form was 378, clim loaded first + cpos/posCheck copy keeps compare shape tail2 lacks). */
+            /* B20R49: plain field increments in asm inc order m_14/m_0/m_4, compare after (R48 clim/cpos locals regressed obj378->376 vs orig396; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8, inc ebx/edi/edx, mov eax,edx cmp eax,ecx, stores m_14/m_0/m_4 -- clim-first local load is what sank this tail into tail2's shape; bare field form was the 378 shape). */
             {
-                unsigned int clim = p->m_8;
-                unsigned int cpos;
                 p->m_14++;
                 p->m_0++;
-                cpos = p->m_4 + 1;
-                {
-                    unsigned int posCheck = cpos;
-                    p->m_4 = cpos;
-                    if (posCheck == clim)
-                        Helper0048AD70_424(p);
-                }
+                p->m_4++;
+                if (p->m_4 == p->m_8)
+                    Helper0048AD70_424(p);
             }
             /* B20R44: return count, not literal 2 (R43
                hint swap inert obj378 vs orig396; asm
@@ -1289,7 +1286,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     }
     cur = p->m_0;
     hashValue = p->m_60[cur[0]] ^ cur[1];
-    hash2Value = hashValue & 0x3ff;
+    /* B20R49: hash2Value born through volatile slot store (asm ebp=hash2, mov [esp+0x1c],ebp before delta2, reload at hash store; plain birth + volatile read R43/R47 inert at 444, R48 late self-assign 458 -- birth placement untried). */
+    *(volatile unsigned int *)&hash2Value = hashValue & 0x3ff;
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
     /* B20R42: explicit mask/crc3 temps in asm birth
@@ -1316,8 +1314,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned int *dist;
     {
         unsigned int *hash = p->m_24;
-        /* B20R48: explicit hash2 spill store before delta2 (obj444 vs orig446; asm mov ebp,hash2 / mov [esp+0x1c],ebp slot store before sub edx delta2, reload ebp,[esp+0x1c] at hash store -- R43/R47 volatile read alone inert, store half untried). */
-        *(volatile unsigned int *)&hash2Value = hash2Value;
+        /* B20R49: R48 hash2 self-assign spill removed (regressed obj444->458 vs orig446); slot store moved to hash2Value birth below instead. */
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
@@ -1506,7 +1503,8 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     }
     cur = q->m_0;
     hashValue = q->m_60[cur[0]] ^ cur[1];
-    hash2Value = hashValue & 0x3ff;
+    /* B20R49: hash2Value born through a volatile slot store (obj419 vs orig425; asm ebp=hash2 stored [esp+0x1c] at 0x48b5c1 before delta2 sub, reload ebp,[esp+0x1c] at hash store -- plain birth + volatile read at store R47 leaves the slot store missing; volatile birth store, not R48 twin self-assign after finalisation which regressed b3a0). */
+    *(volatile unsigned int *)&hash2Value = hashValue & 0x3ff;
     pos = q->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
     /* B20R46: direct hash finalisation, hash3Value

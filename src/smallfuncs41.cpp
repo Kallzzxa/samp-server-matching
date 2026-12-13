@@ -510,7 +510,7 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
 }
 
 // ---- 0x0047b810 (PAWN native: GameTextForAll) ----
-int Func0047B810(void *amx, register int *params) /* B20R44: register params claimant, no par/amxt copies (asm 47b82e edx=[ebp+8] amx, push ebx, 47b832 ebx=[ebp+0xc] params, 47b835 ecx=[ebx+4], lea eax,[ebp+0xc] cell in params home slot; R43 volatile par load + R24 volatile amxt statement inert, obj eax/ecx copies + push ebx at +0x26. Params itself is the ebx claimant as in twin 0x47b970 R31, amx plain scratch edx at the call) */
+int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keyword dropped (asm 47b82e mov edx,[ebp+8] amx / push ebx / 47b832 mov ebx,[ebp+0xc] params / 47b835 mov ecx,[ebx+4]; CI obj mov ecx,[ebp+0xc] first at +0x1f and frame 0x120 vs orig 0x11c -- register params claimant R44 gets a home slot and pre-loads ecx, plain params direct as in twin 0x47b970 R31 seats ebx at the push with no extra slot) */ /* B20R44: register params claimant, no par/amxt copies (asm 47b82e edx=[ebp+8] amx, push ebx, 47b832 ebx=[ebp+0xc] params, 47b835 ecx=[ebx+4], lea eax,[ebp+0xc] cell in params home slot; R43 volatile par load + R24 volatile amxt statement inert, obj eax/ecx copies + push ebx at +0x26. Params itself is the ebx claimant as in twin 0x47b970 R31, amx plain scratch edx at the call) */
 {
     /* B20R16: explicit cell local + amx used directly, only
        par is a register claimant. Prior axes kept both amxr
@@ -705,8 +705,9 @@ int Func0047B970(void *amx, int *params)
        0x124 with fr41 shifted -4, i.e. one extra slot
        above fr41; the separate register slen is the only
        local orig has no slot/register distinction for). */
-    int len1; /* B20R46: strlen assigned in the test condition (asm 47ba37 sub eax,edx / 47ba39 mov edi,eax / 47ba3b jz far -- branch reuses strlen sub flags, no test edi,edi; separate decl-init + if(len1) R45 lets obj emit test edi,edi +2, obj +1 net. Assignment-in-condition ties test to the intrinsic result as cnt41 bounds form R39) */
-    if ((len1 = strlen(str)) != 0) { // B20R46: jz on sub flags
+    /* B20R49: strlen reuses dead fr41.len slot, len1 local dropped (asm frame 0x124, cell lea ebp-0x18/len ebp-0x1c, edi=strlen, mov [ebp-0x10],edi, push edi Write2 -- no strlen-local slot; CI frame 0x128 cell/len -0x1c/-0x20 one extra claimant above fr41 through R44-R48) */
+    /* B20R46: strlen assigned in the test condition (asm 47ba37 sub eax,edx / 47ba39 mov edi,eax / 47ba3b jz far -- branch reuses strlen sub flags, no test edi,edi; separate decl-init + if(len1) R45 lets obj emit test edi,edi +2, obj +1 net. Assignment-in-condition ties test to the intrinsic result as cnt41 bounds form R39) */
+    if ((fr41.len = strlen(str)) != 0) /* B20R49: strlen into dead len slot */ { // B20R46: jz on sub flags
     CBitA41 bs;
     // B18R14: revert R13 direct slot Writes (393->381)
     // to by-value temps.
@@ -724,9 +725,9 @@ int Func0047B970(void *amx, int *params)
        needs no temp slot, frame back to 0x124) */
     Write32A41(&bs, tw41[0]); // B20R44: plain style element /* B20R39: by-value style temp into style slot (asm load edx,[ebp-0x14], push 1/0x20, lea eax,[ebp-0x14] push, lea ecx,bs, state store, late mov [ebp-0x14],edx, call) */
     Write32A41(&bs, tw41[1]); // B20R44: plain time element // B20R39: by-value time temp into time slot (asm ecx=[ebp-0x10], pushes, lea edx,[ebp-0x10], late store ecx)
-    tw41[1] = len1; // B20R44: len1 into time element // B20R39: len1 into dead time slot (orig mov [ebp-0x10],edi after lea ecx,bs)
+    tw41[1] = fr41.len; // B20R49: edi into time slot // B20R44: len1 into time element // B20R39: len1 into dead time slot (orig mov [ebp-0x10],edi after lea ecx,bs)
     bs.Write((char *)&tw41[1], 32, 1); // B20R44: direct time element Write // B20R39: direct time slot Write
-    bs.Write2(str, len1); // B20R36: push edi
+    bs.Write2(str, fr41.len); // B20R49: push edi // B20R36: push edi
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E8_A41, &bs,
                        (unsigned short)params[1], 3); /* B20R31: orig xor ecx,mov cx,[ebx+4] at send; params live to here */
@@ -1479,7 +1480,7 @@ int Func004807F5(void *amx, int *params)
         volatile int v1; /* B20R48: volatile v1/v2/v3 members (asm stores 4808de mov [ebp+0x48],edx v1 / 4808e4 mov [ebp+0x4c],eax v2 / 4808d6 mov [ebp+0x50],ecx v3 interleaved after strlen, then reloads each slot at its Write 48090f eax=[ebp+0x48] / 480928 edx=[ebp+0x4c] / 480941 ecx=[ebp+0x50] with late store into len slot; plain members obj 492 vs orig 497 let compiler keep/reload from par[] and drop slot store+reload pairs. R47 dose dropped untested. Volatile members force both; addr stays plain, its address is taken) */
         volatile int v2; // B20R48: volatile v2
         volatile int v3; // B20R48: volatile v3
-        int addr;
+        volatile int addr; /* B20R49: volatile addr like v1/v2/v3 (asm 4808e1 edx=[esi+0x18], 4808f1 mov [ebp+0x54],edx slot store in first Write pushes, 48095a eax=[ebp+0x54] reload at its Write; plain addr obj 492 vs orig 497 drops store/reload. R48 volatile v1-v3 inert as accesses already volatile-cast; addr accesses were plain) */
         volatile unsigned char c;
         char _pad41u[3];
         int len;
@@ -1489,14 +1490,14 @@ int Func004807F5(void *amx, int *params)
     volatile unsigned char &b = fr41.b;
     int &len = fr41.len;
     volatile unsigned char &c = fr41.c;
-    int &addr = fr41.addr;
+    volatile int &addr = fr41.addr; // B20R49: volatile ref
     volatile int &v3 = fr41.v3; // B20R48: volatile ref
     volatile int &v2 = fr41.v2; // B20R48: volatile ref
     volatile int &v1 = fr41.v1; // B20R48: volatile ref
     CBitB41 bs;
     register char *str; // B19R3: register str (orig esi home)
     register int len1; /* B20R31: explicit len1 claimant (orig lea ebx,[eax+1] from len load, eax=ebx rounded for _alloca, push ebx as Helper00403350 size; ebx later reused for slen) */
-    Helper00403100(amx, par[2], &addr);
+    Helper00403100(amx, par[2], (int *)&addr); // B20R49: cast volatile addr
     Helper004031D0(addr, &len);
     // Round 7 (b18): && extraction (orig jle/jz to the single
     // fallback block).

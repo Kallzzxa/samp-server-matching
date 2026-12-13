@@ -343,10 +343,18 @@ int Func0047EDF0(void *amx, register int *params)
                    statement before sink; coupling into
                    &(wt.x=...) makes store part of arg
                    evaluation as in orig. Same 16 bits. */
-                struct WTemp46 { int x; };
-                WTemp46 wt;
+                /* B20R49: member ushort overload, wt
+                   dropped. Asm: push 1/push 0x10/lea
+                   eax,temp/push eax/lea ecx,bs/mov
+                   [temp],edi -- ushort by-value param
+                   home is the dword temp slot (matched
+                   w50 shape). Obj +1 (293 vs 292) under
+                   R46-R48 wrapper coupled assignment;
+                   named wt claimant costs the extra
+                   byte, member temp seats lea eax +
+                   dword edi store directly. Same bits. */
                 bs.Method0044DF40(
-                    (char *)&(wt.x = objectid), 16, 1);
+                    (unsigned short)objectid);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -609,14 +617,29 @@ int Func0047F7E0(void *amx, register int *params)
            (CI +0x20 30/34, +0x72 20/24): member temp is
            an 8th slot beside the 7-slot struct. Coupled
            assignment into the f3 slot removes it. */
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 =
-                          (unsigned short)params[1]),
-            16, 1);
-        bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 =
-                          (unsigned short)params[2]),
-            16, 1);
+        /* B20R49: Write16s via ushort-by-value
+           helper into fs.f3 slot. Asm: xor eax/mov
+           ax,[esi+4]/lea ecx,temp/mov [temp],eax,
+           then xor edx/mov dx,[esi+8] same temp
+           (esp+4=f3 slot, bs esp+0x20). Obj -4
+           (477 vs 481): coupled int assignment
+           materialises movzx (2B shorter per write,
+           R44 note); member overload alone gave
+           xor/mov16 but an 8th temp slot (R47 frame
+           0x134). Ushort by-value param home forces
+           xor+mov16, dst=&fs.f3 keeps orig temp
+           slot/frame. Same bits/order. */
+        struct W16_49 {
+            static __forceinline void
+            Write(CBitW59 *bs, float *dst,
+                  unsigned short v)
+            {
+                *(int *)dst = v;
+                bs->Method0044DF40((char *)dst, 16, 1);
+            }
+        };
+        W16_49::Write(&bs, &fs.f3, params[1]);
+        W16_49::Write(&bs, &fs.f3, params[2]);
         fs.f3 = *(float *)&params[3];
         *(int *)&fs.f4 = params[4];
         *(int *)&fs.f5 = params[5];
@@ -844,29 +867,18 @@ int Func0047F9D0(void *amx, register int *params)
            _pad[3] (matched CByteVal shape) puts m_0 at
            slot base; coupling load into sink arg
            mirrors al/ecx interleave. Same byte. */
-        struct BTemp47 { unsigned char m_0; char _pad[3]; };
-        BTemp47 bt;
-        /* B20R48: level via uchar-return helper.
-           Asm: mov al,[esi+8] / push 1 / push 8 /
-           lea ecx,temp / push ecx / lea ecx,bs /
-           mov [temp],al -- value seats al, temp ptr
-           ecx. Obj seats dl/eax (CI +0x5e 46/56,
-           +0x65 4c/44, +0x68 51/50, +0x79 44/54)
-           under member/helper-by-value/direct/v-local
-           and R47 padded coupled forms: the free byte
-           load is the second claimant. A uchar return
-           value must materialize in al, forcing temp
-           ptr to ecx as orig. Same byte. */
-        struct Level48 {
-            static __forceinline unsigned char
-            Get(int *p)
-            {
-                return (unsigned char)p[2];
-            }
-        };
-        bs.Method0044DF40(
-            (char *)&(bt.m_0 = Level48::Get(params)),
-            8, 1);
+        /* B20R49: member uchar overload, bt and
+           Level48 dropped. Asm: mov al,[esi+8]/
+           push 1/push 8/lea ecx,temp/push ecx/lea
+           ecx,bs/mov [temp],al -- uchar by-value
+           param home forces al value + lea ecx
+           temp (matched w50 Write8 shape). Obj
+           seats dl/eax (CI +0x5e 46/56, +0x65
+           4c/44, +0x68 51/50, +0x79 44/54) under
+           R46-R48 named-bt forms: bt address is
+           first claimant (eax), value second (dl).
+           No named temp claimant now. Same byte. */
+        bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -903,7 +915,18 @@ int Func0047FAC0(void *amx, register int *params)
        Sends reload ecx=[g] and playerid xor/mov dx,
        [esi+4].  bs lives inside the player branch, so
        fail and missing-player paths run no dtor. */
-    CNetW59 *net = g_004FC438;
+    /* B20R49: register net. Asm: mov edx,[g]
+       before SEH pushes, eax=[edx+8] pool, edx
+       retained across style chain to mov
+       eax=[edx+8] reload before player load --
+       net is the retained edx claimant. Obj +2
+       (335 vs 333) under R46-R48 write-temp
+       forms; register hint tried on params
+       (R44) but never on net here. A g reload
+       (8b15, 6B) vs [edx+8] (3B) accounts for
+       the +2 with one shorter encoding elsewhere.
+       Same single g read/values. */
+    register CNetW59 *net = g_004FC438;
     /* R34: no pool local (obj -6; orig reloads
        eax=[edx+8] before the player-array load and
        seats the slot in ebp push/pop -- the pool local

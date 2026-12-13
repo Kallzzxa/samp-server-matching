@@ -1262,26 +1262,48 @@ void CUnk0045D840::Wrap()
     for (;;) {
         unsigned int tail = q.m_8;
         unsigned int size;
-        if (head <= tail)
-            size = tail - head;
-        else
+        /* B20R49: orig branch polarity/arm order in
+           size and pop (obj 245 vs orig 251; claimant
+           order R48 lost a byte, fused head/cap R47
+           246). Orig size: cmp ebx,ecx / ja cap-arm,
+           fallthrough mov eax,ecx / sub eax,ebx / jmp
+           test, cap-arm mov eax,ebp / sub eax,ebx /
+           add eax,ecx. Orig pop: inc ebx / cmp ebx,ebp
+           / mov [q.m_4],ebx / jne head==0-test, wrap
+           arm fallthrough mov esi,[eax+ebp*4-4] / xor
+           ebx,ebx / mov [q.m_4],ebx. Mirroring ja and
+           jne polarity with wrap as the else arm keeps
+           both fallthroughs and the duplicated
+           cap-1 loads in orig positions. Semantics
+           identical. */
+        if (head > tail)
             size = cap - head + tail;
+        else
+            size = tail - head;
         if (!size)
             break;
         ++head;
         q.m_4 = head;
-        if (head == cap) {
+        if (head != cap) {
+            if (head == 0) {
+                e = (CElem0045D840 *)q.m_0[cap - 1];
+            } else {
+                e = (CElem0045D840 *)q.m_0[head - 1];
+            }
+        } else {
             e = (CElem0045D840 *)q.m_0[cap - 1];
             head = 0;
             q.m_4 = head;
-        } else if (head == 0) {
-            e = (CElem0045D840 *)q.m_0[cap - 1];
-        } else {
-            e = (CElem0045D840 *)q.m_0[head - 1];
         }
         if (!e->m_0) {
             i = 0;
-            if (i < e->m_4 + 1) {
+            /* B20R49: guard on the count itself (obj
+               245 vs orig 251). Orig mov edx,[esi+4] /
+               xor edi,edi / inc edx / test edx,edx /
+               jle skip -- the m_4+1 value is tested
+               directly, i is only zeroed beside it;
+               if(i<e->m_4+1) ties the guard to i. */
+            if (e->m_4 + 1 > 0) {
                 pp = &e->m_d0[0];
                 do {
                     q.Method0044E2A0(pp);
@@ -2094,8 +2116,22 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     if (l % 8 != 0) {
         goto fail;
     }
-    for (; i < l; i += 8) {
-        self->Method004639C0(s + i, s + i + 4);
+    /* B20R49: explicit pre-test + do-while loop shape
+       (obj 250 vs orig 254; claimant/hdr axes R44-R48
+       inert). Orig loop is cmp ebp,esi / jle skip
+       before entry, body lea ecx,[esi+edi+4] push /
+       lea edx,[esi+edi] push / mov ecx,ebx / call,
+       then add esi,8 / cmp esi,ebp / jl back -- an
+       if(i<l) do{...}while(i<l) rotation written in
+       source, not a for-loop the compiler rotates
+       itself. Mirroring that shape keeps i/l/s/self
+       live ranges in orig form across the calls.
+       Semantics identical. */
+    if (i < l) {
+        do {
+            self->Method004639C0(s + i, s + i + 4);
+            i += 8;
+        } while (i < l);
     }
     /* B20R45: register hdr as fifth claimant (obj 250
        vs orig 254; R44 four register successions
@@ -2131,9 +2167,16 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     *o = outLen;
     ctx.Method0044E170(s + 1, outLen + i + 1);
     {
+        /* B20R49: shifted byte is the accumulator
+           (obj 250 vs orig 254). Orig mov al,[ctx.m_8]
+           / mov cl,al / shl cl,4 / xor cl,al / cmp cl,
+           [hdr slot] / jne fail -- cl holds the shifted
+           copy and accumulates the xor, al keeps the
+           original; h=h^(h<<4) makes h the accumulator.
+           A distinct shifted local mirrors cl. */
         unsigned char h = (unsigned char)ctx.m_8;
-        h = (unsigned char)(h ^ (h << 4));
-        if (h != hdr) {
+        unsigned char shifted = (unsigned char)(h << 4);
+        if ((unsigned char)(shifted ^ h) != hdr) {
             goto fail;
         }
     }

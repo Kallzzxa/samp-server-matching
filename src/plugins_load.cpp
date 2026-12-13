@@ -131,10 +131,28 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        Supports stays in eax, never reloaded from
        [esi+0x10]); casts only where delete/push_back
        need the plain pointer. */
-    PluginData_s volatile *pPluginData =
-        (PluginData_s volatile *)new PluginDataLocal0046A5D0();
+    /* B20R49: plain pPluginData + pfnGetProcAddress for
+       ALL five resolutions (obj 342 vs orig 360, R48
+       local used only for Load/Unload). Orig: edi loaded
+       once (mov edi,[0x4b20ac]) and call edi x5 through
+       ProcessTick, so edi stays live across the flag
+       else-arms -- no callee-saved zero register, imm
+       mov [esi+0x18/0x1c/0x14],0 stores, test dword
+       [esi+4],0x10000/0x20000 in memory (eax flags value
+       already destroyed by and eax,0xffff). Direct
+       GetProcAddress calls for Supports/AmxLoad/
+       AmxUnload/ProcessTick end the named local's
+       liveness at Unload, freeing edi as zero register.
+       Orig also homes pPluginData in the pushed-ecx slot
+       (mov [esp+0xc],esi before LoadLibrary, lea
+       eax,[esp+0xc] as push_back arg) = plain local
+       passed by const-ref; R47 volatile pointee was
+       inert and its casts force a temp copy instead.
+       hModule reloads stay via hGpaModule temps. */
+    PluginData_s *pPluginData =
+        (PluginData_s *)new PluginDataLocal0046A5D0();
     if (!(pPluginData->hModule = LoadLibraryA(szPluginPath))) {
-        delete (PluginData_s *)pPluginData;
+        delete pPluginData;
         return FALSE;
     }
     /* B20R48: explicit GetProcAddress pointer local
@@ -209,7 +227,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     hGpaModule =
         *(HMODULE volatile *)&pPluginData->hModule;
     Supports_t pfnSupports =
-        (Supports_t)GetProcAddress(hGpaModule, "Supports"); /* B20R41: mov edx,[esi] before push name */
+        (Supports_t)pfnGetProcAddress(hGpaModule, "Supports"); /* B20R49: call edi, result stays eax */
     pPluginData->Supports = pfnSupports;
     /* B20R43: orig block layout is goto-cleanup shaped,
        not nested-else (obj 341 vs orig 360, R42 polarity
@@ -263,7 +281,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             SUPPORTS_AMX_NATIVES) {
             hGpaModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hGpaModule, "AmxLoad");
+            pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(hGpaModule, "AmxLoad"); /* B20R49: call edi */
             hGpaModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hGpaModule, "AmxUnload");

@@ -584,6 +584,20 @@ static __inline char *__fastcall SeatP0046D2A0(char *p)
     return p;
 }
 
+/* B20R49: __fastcall second-arg seat for prec (R48 plain out
+   inert, exact 126, p=edx/prec=ecx swapped vs orig p=ecx/
+   prec=edx). Orig prec is born mov edx,[esp+0x1c], test/jl,
+   scan cmp eax,edx, and pad coalesces in edx (mov edx,width/
+   sub edx,eax), while p holds ecx mov ecx,[ebx] through both
+   loops. Seating p via fastcall first-arg (R47) was inert;
+   routing prec through a fastcall helper as the SECOND
+   parameter binds it to edx in the inlinee model, directly
+   claiming prec/pad's orig seat so p falls to ecx. */
+static __inline int __fastcall SeatPrec0046D2A0(int dummy, int prec)
+{
+    return prec;
+}
+
 static __inline int Scan0046D2A0(const int *s, int prec)
 {
     int n = 0;
@@ -743,7 +757,8 @@ void Func0046D2A0(char **out, int *rem,
        load, no new instruction), claiming edx ahead
        of p so p falls to ecx; pad is overwritten by
        width-n before any use.  Same values/tests. */
-    register int pad = prec;
+    register int pr = SeatPrec0046D2A0(0, prec); /* B20R49: prec seated edx via fastcall second arg, see helper note */
+    register int pad = pr;
     /* B20R35: p plain, register hint dropped (exact
        size 126, only p=edx/prec=ecx swapped vs orig
        p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
@@ -780,8 +795,8 @@ void Func0046D2A0(char **out, int *rem,
     int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;
-    if (prec >= 0) {
-        n = Scan0046D2A0(s, prec);
+    if (pr >= 0) { /* B20R49: seated prec copy, orig test edx,edx/jl + cmp eax,edx */
+        n = Scan0046D2A0(s, pr);
     } else {
         while (s[n++]) {
         }
@@ -1247,7 +1262,7 @@ int Func004715D0(void *amx, int *volatile params)
        register push+spill sequence; plain z should materialise
        mov eax,edx/push/spill (+~5 bytes) while volatile x/y keep
        their store/reload homes. Same values/order. */
-    int z;
+    register int z; /* B20R49: register z (R48 plain z regressed obj 116->104 vs orig 121; volatile z was 116). Orig z alone is register-resident: mov edx,[edx+0x10] / mov eax,edx / push eax / mov [esp+0x14],edx dead spill to params slot, never a home reload like x/y (mov eax,[esp+8] / mov edx,[esp+4] reload pushes). Plain z folded the whole coord sequence; register z should claim edx, materialise the eax copy push + dead spill, while volatile x/y keep store/reload homes. Same values/order. */
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /

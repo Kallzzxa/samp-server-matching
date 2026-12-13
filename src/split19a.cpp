@@ -373,42 +373,40 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
            named subc/d + volatile apparatus (158),
            never on the current clean do-while base.
            Semantics identical incl. empty sub. */
-        while ((char)Helper00468C60_19(*p) !=
-                   (char)Helper00468C60_19((unsigned char)*sub) &&
-               *++p)
-            ;
+        /* B20R49: classic inner while + *p-first scan
+           (obj 126 vs orig 152; R48 helper-first &&
+           scan let the compiler prove the explicit peel
+           helper(*p)==helper(*sub) from scan exit and
+           delete it, -29 bytes). Orig 468cb7-468cd9 peel
+           is the rotated first test of a classic inner
+           while(helper(p[q-sub])==helper(*q)): q=sub set
+           in ecx between peel push/call (468cc0), first
+           test loads p[0]/*sub zero-extended with result
+           in DL, edi=p-sub computed only after it passes
+           (468cdb), body preloads dl=q[1]/inc ecx/test/
+           je found (468ce0), subsequent tests put LHS in
+           BL because DL holds the *q preload. Written
+           this way the first test is p[q-sub] vs *q, not
+           textually the scan-exit equality, so it cannot
+           be proven away. Scan restored to *p-first
+           while (pre-R48 base kept the peel, 155) with
+           unnamed invariant helper(*sub) LICM-hoisted
+           into DL at outer top 468c92, cl=p[1] advance.
+           ca assignment kept in the condition for the
+           ebx/bl claimant (push ebx first). Semantics
+           identical incl. empty sub. */
+        while (*p && (char)Helper00468C60_19(*p) !=
+                   (char)Helper00468C60_19((unsigned char)*sub))
+            p++;
         if (!*p)
             return 0;
         {
-            /* B20R45: ca declared before q, assigned in
-               the inner condition (obj 155 vs orig 152,
-               push esi vs orig ebx). Orig inner loop is
-               one full expression with deferred cleanup:
-               helper(p[q-sub]) call, push edx (*q arg),
-               mov bl,al, helper(*q) call, single
-               add esp,8, cmp bl,al at 468ce8-468cfe.
-               Current separate ca initializer statement
-               (B20R42) forces its own add esp,4 after the
-               first call plus another after the second --
-               exactly the 3 excess bytes. Condition
-               assignment was only tried on the named-first
-               explicit-peel base (B20R38-R40, 156); on the
-               current unnamed-first do-while/&&-scan base
-               (R43/R44, peel restored, 155) it is untried.
-               Declaring ca ahead of q also makes it the
-               first local claimant for ebx/bl (orig push
-               ebx first). Semantics identical. */
             const char *q = sub;
-            if ((char)Helper00468C60_19((unsigned char)*p) ==
-                (char)Helper00468C60_19((unsigned char)*sub)) {
-                for (;;) {
-                    if (!*++q)
-                        return (char *)p;
-                    if ((ca = (char)Helper00468C60_19(
-                             (unsigned char)p[q - sub])) !=
-                        (char)Helper00468C60_19(*q))
-                        break;
-                }
+            while ((ca = (char)Helper00468C60_19(
+                        (unsigned char)p[q - sub])) ==
+                   (char)Helper00468C60_19(*q)) {
+                if (!*++q)
+                    return (char *)p;
             }
         }
     } while (*++p);

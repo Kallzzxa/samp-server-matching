@@ -1107,7 +1107,7 @@ struct COpt34 {
    EU accesses in orig order let VC7.1 form the same
    lea/shl bases transiently in eax/edi/ebx as orig.
    Same loads, stores, order and semantics. */
-static void Func0048C6A0(unsigned int index,
+__declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noinline (orig push ebx,ebp,esi/mov esi,eax index/enc=ecx unsaved/next=edx/nextBack=ebp/push edi delayed/nop align at loop head 0x48c6c0, imm-0 stores; obj 208 vs orig 209 missing align nop, next struct view B20R48 inert). This static and C070 are the only loop statics in the TU without noinline (matched BED0/BF20/C110/C150/C1A0/C1E0/C270/C320 all carry it); without it VC7.1 treats the body as an inlining candidate into anchor34d, skewing the inferred register convention and loop-head alignment. Noinline forces the standalone orig seating, expected +1 align nop to 209. Signature/mangling unchanged. */
                          CEnc34 * volatile enc,
                          unsigned int *out)
 {
@@ -2168,8 +2168,8 @@ void Func0048F000(float w, float x, float y, float z,
     /* B20R38: s21 store through a volatile float lvalue (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,m21/mov edx,m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[m21] into the +0xa0 fstp slot). Volatile was tried on the m21/m12 parameters and tail locals, never on the store lvalue itself; a volatile store pins its address load to the store point after the doubling, while plain m12 load can still pair before it as orig. Same value/store. */
     /* B20R40: tail array dropped, stores direct through volatile m21/m12 params (orig no frame, fld/fstp only, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8 then fstp [ecx], fxch/fsub/double/fstp [edx]; volatile tail array B20R39 blew obj 205->225 with sub esp frame prefix 0x83 vs orig fld 0xd9). Direct deref of the volatile parameters in the current corrected-formula layout (s21=wx+yz doubled, s12=(yz-wx)*2) removes the stack array/frame, expected back toward 205 with late paired loads. Same stores/values. */
     /* B20R44: register p21/p12 locals declared after s21 in the current *2.0f/direct-volatile layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, s21 *2.0f B20R43 inert). Register tail locals were only tried with the (t)+(t) sum form (B19R11, hoist at +0xa0); claiming both pointer homes at this point, after the doubling expression, should sequence the paired loads late as orig. Same stores/values. */
-    register float *p21 = m21;
-    register float *p12 = m12;
+    float *p21 = m21; /* B20R49: plain p21/p12, register hints dropped (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into +0xb2 fld slot, plain yz/wx B20R48 inert). Register p21/p12 arrived B20R44 when yz/wx were register-claimed; with products now plain, the pointer register claims are the remaining claimants the scheduler materialises early into the dup slot. Plain locals sequenced after s21 mirror orig caller-saved ecx/edx homes with no claim, expected paired loads late at +0xb8, same size/value/order. */
+    float *p12 = m12;
     *p21 = s21; /* B20R47: plain s21 store through register p21, volatile store lvalue dropped (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld slot, left-constant doubling B20R46 and plain s21 B20R45 inert). The volatile store lvalue (B20R38, direct-deref layout) pins the store but leaves its address load free to hoist into the dup slot; a plain store through the register p21/p12 pair declared after s21 ties both loads to the store sequence as orig, expected paired loads late at +0xb8, same size/value. */
     /* B20R35: s12 as (yz-wx)*2.0f, a different form
        from s21's (yz-wx)+(yz-wx) (obj 199 vs orig
@@ -2332,6 +2332,7 @@ void CUnk0048F600::Method()
            the +5, expected toward 268. EH scope of
            bs unchanged, count trivial. */
         int count; /* B20R47: register count restored with plain i (orig edi=pool/esi=i/ebx=count loaded after Write16/ebp=this, push ebx before bs ctor, frame 0x118, dtor 0x44d9b0 after rep stosd/stosw; obj 273 vs orig 268 dtor reloc late, plain i B20R46 and plain count B20R45 inert). Register count was only ever paired with register i (R9-B20R44 claimant stack); with i now plain, claiming ebx for count while pool keeps edi mirrors orig seats without the competing i claim behind the +5, expected toward 268. EH scope of bs unchanged, count trivial. */ /* B20R45: plain count, register hint dropped with register pool/struct-view layout kept (orig edi=pool across loop, esi=i, ebx=count loaded after Write16, ebp=this, frame 0x118, dtor call 0x44d9b0 after rep stosd/stosw zeroing; obj 273 vs orig 268, dtor reloc late, register pool+register count B20R44 inert). Plain count was only tried with plain pool (pre-B20R44); claiming both edi/ebx homes together is the current +5 claimant pair. Dropping count claim while pool keeps edi lets allocator seat count=ebx from its load point without competing demand, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, count trivial. */
+        unsigned short x; /* B20R49: x declared before bs, assigned after ctor below (orig lea ecx,[esp+0x14] bs ctor call 0x44d8a0 first, then xor ecx,ecx/mov cx,[ebp+0xd5]/mov [esp+0x1c],ecx x dword store, lea edx x for Write16: x slot sits BELOW bs in orig frame; obj 273 vs orig 268 dtor reloc late, plain count+i B20R48 inert). Declaration order count/bs/x in every prior form puts x above bs; split decl before bs with assignment after the ctor mirrors orig slot order and ctor-then-load sequence, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, x trivial. */
         CBit34 bs;
         // R7: Write16U ushort local (orig xor ecx,ecx /
         // mov cx,[ebp+0xd5] / mov [x],ecx; R6 zero-int /
@@ -2432,7 +2433,7 @@ void CUnk0048F600::Method()
         // store (+2 to 268); in the current
         // pool/i/count seating it may keep the
         // 266-form frame.  EH scope unchanged.
-        unsigned short x = m_d5;  // B19R14
+        x = m_d5;  // B19R14, B20R49 split decl above
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
             // B18R11: count declared at its load point
@@ -2850,6 +2851,31 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
        mangling unchanged. */
     unsigned short *probs =
         (unsigned short *)(enc + idx * 0x600);
+    /* B20R49: conditional anchor call mirroring orig
+       caller 0x48c9bd (probs=esi lea-computed long
+       before, movzx ecx,byte [esp+0x80] symbol loaded
+       BEFORE cmp ebx,7/jc, lea edx,[ebp+0x30d34]
+       prices inside the taken branch immediately
+       before call 0x48c070; obj 63 vs orig 64, only
+       push ebx, prices=edi/bit=ecx/prob-idx=ebx vs
+       orig probs=esi unsaved/symbol=ecx/prices=edx
+       unsaved/bit=ebx/prob-idx=edi, push ebx+edi).
+       Every prior anchor shape called unconditionally
+       (straight-through/fastcall/named/inline/two-call);
+       loading symbol before a conditional branch with
+       prices lea inside it mirrors orig arg load order
+       and should steer the static convention to
+       symbol=ecx/prices=edx, freeing edi for prob/idx
+       (+1 push edi to 64). Anchor not a matched unit;
+       signature/mangling unchanged. */
+    unsigned int symbol = (unsigned char)enc[0x80];
+    if (idx <= 7) {
+        return (int)Func0048C070(
+            probs, symbol,
+            (unsigned int *)(enc + 0x30d34));
+    }
+    return (int)symbol;
+#if 0
     /* R34: second call site, as orig caller
        0x48c780 calls 0x48c070 twice (both times
        probs=esi lea-computed, symbol=ecx movzx
@@ -2882,6 +2908,7 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
     return (int)(r1 + Func0048C070(
         probs2, (unsigned char)enc[0x81],
         (unsigned int *)(enc + 0x30d34)));
+#endif
 }
 
 // B19R8: separate straight-through anchor for

@@ -918,8 +918,26 @@ void __stdcall ProcessNetworkPacket(
         remote =
             rakPeer->Method00453950(systemAddress, 1, 1);
         if (remote && remote->m_748 != 1) {
-            int mode = remote->m_cb0;
-            if (mode == 8 || mode == 1 || mode == 2) {
+            /* B20R49: drop the mode local, compare the member
+               direct (obj 2991 vs orig 2989, +2; R48 packet hint
+               and R39-R47 register hints all inert, so a
+               structural claimant removal instead of another
+               hint). Orig loads connectMode exactly once into
+               the register remote itself occupied, with no
+               spill slot: 0x456cd0 mov esi,[esi+0xcb0], then
+               cmp esi,8 / cmp esi,1 / cmp esi,2 -- remote is
+               dead after this test (the not-in-set path jumps
+               to 0x456a6d and re-fetches it), so no separate
+               claimant exists in orig. Source's plain mode
+               local is the last unvaried scalar claimant in
+               the cookie branch (R46 only noted it has no
+               intervening call); removing it lets the three
+               compares CSE onto that single esi load and
+               drops one coloring claimant, targeting the 2B
+               pad excess. No call between the compares, so
+               semantics/EH unchanged. */
+            if (remote->m_cb0 == 8 || remote->m_cb0 == 1 ||
+                remote->m_cb0 == 2) {
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,

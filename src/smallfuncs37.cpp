@@ -923,17 +923,17 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length) /* B20R48
     if ((unsigned int)*src > 0xffffff) {
         rem = offset & 3;
         if (rem == 0) { /* B20R32: floor4 local eliminated, pad only (obj 403 vs orig 401, prefix push ebx vs orig push ebp). Orig aligned arm keeps everything in eax/edi: memcpy size ((len+3)>>2)<<2 pushed, edi=dst+offset, then eax=(len>>2)<<2, edi+=eax, cmp ebp,eax, pad in eax, rep stos memset -- no floor/pad locals at all. Two branch locals are extra allocator claimants behind the entry ebx push; inlining floor4 (CSE'd in eax) and keeping only pad removes one. Semantics identical. */
-            /* B20R44: pad local restored + dst mutated in place (obj 419 vs orig 401; R42 ternary-inline pad grew 403->419 recomputing floor at each use, R43 form dropped untested in file-level compile-fail revert). Orig aligned arm: edi=dst mutated add edi,edx at 00405f8f, memcpy(edi,src,ceil4), eax=floor4, edi+=eax, cmp ebp,eax, pad once in eax, rep stos; ebp=length/esi=src/edi=dst entry, ebx=~mask late at 00405fec. Recomputed (char*)dst+offset+floor keeps dst live across memcpy as claimant behind entry push ebx vs orig push ebp. Semantics identical: dst not read after. */
-            dst = (int *)((char *)dst + offset);
+            /* B20R49: named d copy mutated instead of dst param (obj all-stack prefix mov eax,[esp+8] vs orig sub esp,0xc/push ebp since R44 dst-param mutation; R45-R48 register hints/param reorder inert). Orig edi is a mutated copy of ecx=dst (mov edi,ecx 00405f72, add edi,edx 00405f8f, edi+=floor4 00405fa3) while eax=src/edx=offset stay register args; mutating the dst param itself gives it a stack home and kills the static register-arg convention. A branch-local d copy mirrors edi and leaves dst a pure register arg. Semantics identical: dst unread after. */
+            char *d = (char *)dst + offset;
             Helper004A085037B(
-                dst, src,
+                d, src,
                 (int)(((unsigned int)(length + 3) >> 2) * 4));
             {
                 int pad = length == (int)(((unsigned int)length >> 2) * 4)
                               ? 4
                               : (int)(((unsigned int)length >> 2) * 4) - length + 4;
                 if (pad > 0)
-                    memset((char *)dst +
+                    memset(d +
                                (int)(((unsigned int)length >> 2) * 4), 0, pad);
             }
             return 0;
@@ -1120,8 +1120,10 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     int len; /* B20R48: plain len+count locals, cnt union dissolved and volatile count reverted (obj 393 vs orig 386 after R47 volatile count grew +6 from 387). Orig len and count share the params arg slot ([esp+0x1c] count store 00406744, len lea [esp+0x34] over params slot at StrLen call) and count lives in eax through both clamps (cmp eax,edx/lea eax,[ecx-1]/store slot), so plain disjoint-lifetime locals slot-color onto the arg slot; volatile forced reloads at every clamp. Semantics identical. */
     int count;
     /* B20R40: src+dst as members of one ptrs struct (obj 387 vs orig 386, prefix +0x3 obj 53 push ebx vs orig 55 push ebp; R39 plain params inert). Orig src is a frame slot reloaded at every use (mov ecx,[esp+0xc]/cmp [ecx],0xffffff; mov edx,[esp+0xc] before second packed test; lea eax,[edx+ebx*4]) and dst likewise (mov ecx,[esp+0x14] at pack call, mov edx,[esp+0x10] unpacked), with ebp=amx/esi=params/edi=done and ebx=start pushed late only. Plain src live across three calls claims ebx at entry; volatile src overshot in older shape. Aggregate members (twin 0x406930 dst struct-slot form) keep both addressable in the two frame slots without a callee-saved home, dst member stays volatile. Semantics identical. */
-    int *src; /* B20R48: plain src/dst locals, ptrs struct dissolved (obj 393 vs orig 386). Orig src overlays the saved-esi slot (lea eax,[esp+0xc] &src at first GetAddr, reload mov edx,[esp+0xc] 004067a2) and dst the saved-ebp slot (lea edx,[esp+0x1c] &dst, reload mov ecx,[esp+0x14] with ebx pushed at pack call) -- address-taken plain locals slot-colored onto saved-register slots, frame sub 0x8 only. Struct members force distinct frame slots and an extra callee-saved claimant (push ebx at entry vs orig push ebp). Semantics identical. */
-    int *dst;
+    /* B20R49: src/dst ptrs struct restored, plain len/count kept (obj 358 vs orig 386, -28 after R48 dissolved both structs). Orig src/dst are frame slots reloaded at every use (lea eax,[esp+0xc] &src, mov edx,[esp+0xc] 004067a2 retest, mov ecx,[esp+0x14] dst at pack call 004067f7, mov edx,[esp+0x10] dst unpacked 00406819) with frame sub 0x8 and ebp=amx/esi=params/edi=done; plain locals seat registers and shrink 28 bytes. Struct members force the orig slot homes/reloads; plain len/count (R48) retained as the untried combination. Semantics identical. */
+    struct { int *src; int *dst; } ptrs37B;
+#define src ptrs37B.src
+#define dst ptrs37B.dst
     // B19R3: start/done scoped to packed branch, shared result
     // (orig ebx=start pushed late in packed branch, edi=done;
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
@@ -1300,7 +1302,7 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
     }
     if (*dst == 0) {
         if ((unsigned int)*src > 0xffffff)
-            Func00405F6037B(dst, src, lenSrc, 0); // B19R12 upstream order
+            Func00405F6037B(src, dst, 0, lenSrc); /* B20R49: caller missed by R48 reorder; orig pack eax=src/ecx=dst/edx=offset=0/length=lenSrc stack */
         else
             Helper0040610037B(src, lenSrc, dst);
         return 1;
@@ -2969,7 +2971,7 @@ struct CUnk004519C0 {
     void Method(char *name, int timeout);
 };
 
-void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10 at +0x2; R42 register-param copy-drop inert, R43 plain-name dropped untested in file-level compile-fail revert). Orig ebx=name loaded from arg slot after tick call (004519d2 mov ebx,[esp+0x24]) and reloaded from that arg slot after inline strcmp clobbers bl (00451a7d), frame holding only vec/mutex/tick/self. Register param cannot reload from arg slot, forcing a fifth frame spill; plain param reloads arg slot as orig while still seating ebx, dropping frame to sub 0x10. Mangling unchanged. */, volatile int timeout) /* B20R42: name is the register param itself, copy local dropped below (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10). Orig ebx=name loaded from its arg slot after the tick call (mov ebx,[esp+0x24] at 004519d2) and reloaded from that arg slot after the strcmp loop clobbers ebx (00451a7d); frame holds only vec/mutex/tick/self. The separate register name copy beside nameIn param is the fifth slot claimant. Param name not in mangling. Semantics identical: name never assigned. */ /* B20R14: volatile timeout param (obj 377 vs orig 386, -9 after the B20R12 ternary shrink overshot from 390; plain timeout seats a register held across the strcmp loop and both expiry sites, while orig reads the timeout arg slot at each expiry test/add. Volatile param forces slot reloads at the !timeout test and both tick+timeout adds and frees that register, growing toward orig. Top-level volatile is not in the mangling; register name / volatile tick / self slot axes untouched) */
+void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10 at +0x2; R42 register-param copy-drop inert, R43 plain-name dropped untested in file-level compile-fail revert). Orig ebx=name loaded from arg slot after tick call (004519d2 mov ebx,[esp+0x24]) and reloaded from that arg slot after inline strcmp clobbers bl (00451a7d), frame holding only vec/mutex/tick/self. Register param cannot reload from arg slot, forcing a fifth frame spill; plain param reloads arg slot as orig while still seating ebx, dropping frame to sub 0x10. Mangling unchanged. */, int timeout) /* B20R49: plain timeout in current shape (obj 398 vs orig 386; volatile timeout B20R14 predates plain name/i/cur/mutex/vec). Orig loads timeout arg slot ONCE per expiry site and reuses it for test+add (mov eax,[esp+0x28]/test/jnz/add ecx,eax at 00451ab6 loop site; mov ecx,[esp+0x30]/test/add edx,ecx at 00451aa4 tail site); volatile forces a second reload for tick+timeout at each site, bytes orig lacks. Plain param slot-colors to arg slot with ebx/ebp/edi/esi taken by name/cur/i/elem. Mangling unchanged. */ /* B20R42: name is the register param itself, copy local dropped below (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10). Orig ebx=name loaded from its arg slot after the tick call (mov ebx,[esp+0x24] at 004519d2) and reloaded from that arg slot after the strcmp loop clobbers ebx (00451a7d); frame holds only vec/mutex/tick/self. The separate register name copy beside nameIn param is the fifth slot claimant. Param name not in mangling. Semantics identical: name never assigned. */ /* B20R14: volatile timeout param (obj 377 vs orig 386, -9 after the B20R12 ternary shrink overshot from 390; plain timeout seats a register held across the strcmp loop and both expiry sites, while orig reads the timeout arg slot at each expiry test/add. Volatile param forces slot reloads at the !timeout test and both tick+timeout adds and frees that register, growing toward orig. Top-level volatile is not in the mangling; register name / volatile tick / self slot axes untouched) */
 {
     // B19R3: name register alias (orig ebx=name, arg-slot reload
     // after strcmp loop; param-direct form was +4, prefix

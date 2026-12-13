@@ -310,8 +310,28 @@ int Func0047B180(void *amx, int *params)
        retained eax g temp for the direct m_c guard/
        slot uses, so vehiclePool cannot coalesce into
        eax. Same loads/tests/order/values. */
-    register CPlayerPoolW51 *playerPool = g_004FC438->m_8;
+    /* B20R49: net-first restored, playerPool plain,
+       sole register hint stays on vehiclePool below
+       (R46 pool-first shrank obj 486 -> 484, R47 named
+       plain vehiclePool and R48 both-register pools
+       inert at 484; net-first was exact size with only
+       the 4 regalloc bytes obj playerPool=edx /
+       vehiclePool=eax vs orig ecx/edx, and a register
+       hint on vehiclePool alone was never tried in the
+       net-first layout -- R35 both pools, R37 net,
+       R41 playerPool only). Asm: mov eax,[g] /
+       mov ecx,[eax+8] / test ecx,ecx / je pool-fail /
+       mov edx,[eax+0xc] / test edx,edx / je pool-fail,
+       then edx survives the whole player slot guard
+       (esi/ax/edi churn) as vehicle slot base
+       [edx+ecx*4+0x2014] while ecx is the player slot
+       base [ecx+eax*4+0x24de4]. Sole register priority
+       on vehiclePool claims edx right after eax=net,
+       so it cannot coalesce into the dying eax and
+       push plain playerPool to edx; playerPool takes
+       the remaining ecx. Load/test order unchanged. */
     CNetW51 *net = g_004FC438;
+    CPlayerPoolW51 *playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /

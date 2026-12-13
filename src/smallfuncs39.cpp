@@ -256,8 +256,20 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
        after zero dies removes that conflict) */
     /* B20R46: zero reused as plugin counter (orig xor
        EDI,EDI plugin counter, same EDI as zero) */
-    for (zero = 0; zero < (unsigned int)m_3bc; zero++)
-        m_3b8[zero]->V02(this);
+    /* B20R49: separate plugin counter, signed zero dies
+       inside m_4 block (asm evidence: orig zero=EDI xor
+       after rep stosd, live to push EDI flags+security at
+       +0x1e4/cmp EAX,EDI/push EDI V09/mov m_374,EDI, then
+       a fresh xor EDI,EDI plugin counter at +0x257; obj
+       xor reg,reg at +0x1e4 +2 jump disps with zero merged
+       into the plugin counter R46/R47, whose live range
+       spans the whole function and lets the allocator
+       rematerialize zero at the thread pushes. Separate
+       counter was tried R41/R45 only with unsigned/void*
+       zero, not with the signed int zero of R47) */
+    for (register int pluginIndex = 0;
+         pluginIndex < (unsigned int)m_3bc; pluginIndex++)
+        m_3b8[pluginIndex]->V02(this);
     return true;
 }
 
@@ -840,8 +852,20 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     int header; /* B20R47: header plain, pkt sole register claimant (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX in both decl orders with both register R37/R43/R45/R46. Dropping the register hint on the longer-lived header lets register pkt claim EBX first, header takes next callee-saved ESI; pkt-only register was tried R9 only without slot-locals-first decls) */
     pkt = packet;
     pkt->m_1c = 1;
-    header = (Method0045B1F0(pkt) + 7) >> 3;
-    dataBytes = (pkt->m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
+    /* B20R49: header result in a temp, header computed
+       after dataBytes (asm evidence: orig push EBX/mov
+       EBX,packet at +0x6, push ESI/push EDI/mov EDI,ECX,
+       mov ESI,EAX header result, mov EAX,[EBX+0x30]
+       dataBytes load is pkt's last use, then add ESI,7/
+       sar ESI,3; obj push ESI at +0x7 = pkt ESI/header
+       EBX with header assigned directly from the call
+       before dataBytes in every decl-order/register dose
+       R33-R47. Computing header only after pkt dies
+       mirrors orig claimant birth order pkt=EBX first,
+       header=ESI second) */
+    int headerTmp = Method0045B1F0(pkt);
+    dataBytes = (pkt->m_30 + 7) >> 3;
+    header = (headerTmp + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
     maxDataSize = mtu - 0x1c;
     if (m_484.Method00463810()) // B20R10F: self
         maxDataSize -= 8;
@@ -2162,8 +2186,21 @@ void CUnk0045DD40::Wrap()
            Reading m_438 member with pingProd in EAX
            clobbering t438 low forces the natural member
            reload, high stays EDX) */
-        __int64 hist = pingProd; /* B20R47: hist born as zero-extended pingProd, m_438 added as separate step (asm evidence: orig imul EAX,ping, mov EDI,[ESI+0x438] low reload, xor ECX,ECX zero-extension, add EAX,EDI/adc ECX,EDX, then add EAX,0x7a120/adc ECX,EBX second add, high store mov [ESI+0x43c],EDX delayed past both adcs; obj 396 vs orig 405 with combined hist=pingProd+m_438 R46, which CSEs t438 low in a register and merges the extension. Separate hist=pingProd init mirrors orig xor ECX step and forces the m_438 add as its own add/adc pair) */
-        hist += m_438;
+        /* B20R49: hist = pingProd + m_438 low member +
+           t438 high half, then += 500000 (asm evidence:
+           orig imul EAX,pingProd, mov EDI,[ESI+0x438] 6B
+           low reload, xor ECX,ECX, add EAX,EDI/adc ECX,EDX
+           high still in EDX from the timer call, then add
+           EAX,0x7a120/adc ECX,EBX; obj 396 vs orig 405
+           with hist=pingProd then hist+=m_438 R47, which
+           CSEs t438 low in a register/memory add and
+           merges the extension. Plain low-member plus
+           high-half addition (no volatile, no and/or as
+           in R45's 411) forces the member reload while
+           high stays EDX) */
+        __int64 hist = (__int64)pingProd +
+                       (unsigned int)*(int *)&m_438 +
+                       (t438 >> 32 << 32);
         hist += 500000;
         m_448 = hist;
         /* B20R33: named histEnd computed before the m_28

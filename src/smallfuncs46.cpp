@@ -1313,7 +1313,7 @@ void Func0049CEA0(CPacket46 *packet)
        assigned on the short-circuit path that reaches
        FindByName, exactly as orig, and is 0 whenever
        control falls through to the auth block. */
-    register int findResult; /* B20R39: orig reuses FindByName eax zero, no init */
+    int findResult; /* B20R49: plain, orig eax zero reuse (below) */
     if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
         small.nameLen < 3 || small.nameLen > 0x14 ||
@@ -1561,7 +1561,7 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                this arm only, as orig; block-local form was
                last tried inline pre-auth (B20R10F), never
                in the post-auth arm position R40 created. */
-            volatile unsigned char reason2;
+            volatile unsigned char &reason2 = small.reason; /* B20R49: orig slot esp+0x10 */
             reason2 = 2;
             bsOut.WriteBits46((char *)&reason2, 8, 1);
         }
@@ -2112,28 +2112,33 @@ int Func0049E480(unsigned int ip,
        only, semantics/mangling unchanged. */
 #pragma pack(push, 1)
     struct CFrame46 {
+        /* B20R49: members are orig reserved slots in
+           ascending order langLen esp+0x10, playersI
+           0x18, hostname 0x1c, gamemode 0x20,
+           language 0x24, total 0x28, plus a password
+           slot; hostLen orig reuses ip param slot
+           (mov [esp+0x38],eax) and gameLen homes in
+           ebp (mov ebp,eax/cmp ebp,0x1e/mov ebp,0x1e),
+           so neither reserves a struct slot. Obj
+           frame 0x2c/only ebx vs orig sub esp,0x24/
+           push ebx,ebp,esi,edi: 7-member struct plus
+           separate playersI/password overshoots by
+           two slots. R43-R48 variants were dropped
+           before CI for incomplete use-site renames;
+           this dose renames every hostLen/gameLen use
+           and aliases playersI/password decls. */
+        int langLen;
+        int playersI;
         char *hostname;
         char *gamemode;
         char *language;
-        int hostLen;
-        int gameLen; // B19R11: back in struct (R5 base)
-        int langLen;
-        int total;   // B20R6: was plain local below
-        // B20R10: password back to a plain local
-        // below (R6 both-in-struct: obj frame 0x28
-        // vs orig 0x24, first diff +0x2, len still
-        // esi/edi unclaimed; pre-R6 both-plain frame
-        // was 0x20).  Orig total owns its slot
-        // (esp+0x28) but password is a byte in the
-        // dead len-parameter slot (setnz [esp+0x44],
-        // reload [esp+0x48] after the malloc push):
-        // total-in-struct + plain password is the
-        // split that should land the frame on 0x24
-        // exactly, with password slot-sharing as
-        // orig instead of reserving a struct slot.
+        int total;
+        int password;
     };
 #pragma pack(pop)
     CFrame46 frame;
+    int hostLen; /* B20R49: orig ip-slot reuse */
+    register int gameLen; /* B20R49: orig ebp home */
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2150,7 +2155,7 @@ int Func0049E480(unsigned int ip,
     // ebp,eax / cmp ebp,0x1e / mov ebp,0x1e -- while
     // hostLen/langLen own frame slots; a plain int
     // competes for a slot like its neighbours).
-    int playersI;
+    int &playersI = frame.playersI; /* B20R49: struct slot above */
     // B18R13: register maxPlayers (size already =
     // orig; R12 register ptr inert).  Orig homes
     // maxPlayers in edi in the 'i' case (mov
@@ -2225,7 +2230,7 @@ int Func0049E480(unsigned int ip,
        register straight to the store and drop the
        slot store/reload pair.  Volatile forces
        both; single write/read site. */
-    volatile bool password;
+    volatile bool &password = *(volatile bool *)&frame.password; /* B20R49: struct slot above */
 #define lenCopy len
 #define dataCopy data
 #define ipCopy ip

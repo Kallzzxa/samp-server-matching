@@ -1608,7 +1608,7 @@ bool CRakPeer::RunUpdateCycle()
             if (((unsigned char)data[0]) == 0x22 && bytes == 13) {
                 // Connection request.
                 bool allow = remote->m_cb0 == 5 || remote->m_cb0 == 4 || m_dc4;
-                bool isState5 = (remote->m_cb0 == 5);
+                volatile bool isState5 = (remote->m_cb0 == 5); /* B20R49: volatile isState5 (obj 4774 vs orig 4780, -6; R48 plain lastPing overshot -16 from 4790). Orig 0x22 keeps isState5 slot-resident: cmp edx,5/setz bl 0x4597b7, mov [esp+0x3b],bl spill 0x4597bf, test bl at first use 0x459832, reload mov al,[esp+0x3b]/test al at second use 0x459964 -- a named slot home plain bool need not claim (can ride bl and rematerialise). Volatile was tried on bits/bitSize/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on isState5/allow; volatile forces the slot store plus a reload at each of the two !isState5 tests, targeting roughly +6 without moving any declaration seat or EH scope. Semantics identical; address never taken. */
                 if (!allow) {
                     Method00455B00(id, 1, 0);
                     goto free_data;

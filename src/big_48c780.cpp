@@ -727,7 +727,16 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        slot (toward 0x6c) and reseats the disp32
        arg-slot traffic, expected +3. Semantics
        identical: each phase still assigns 0 first. */
-    unsigned int pairIndex;
+    /* B20R49: pairIndex aliases i -- orig homes both in the
+       single dead-arg slot [esp+0x80]: main rep-loop i stored
+       0x48d1ef, incremented 0x48d503-0x48d50e; pairIndex zeroed/
+       stored/reloaded in that same slot at initial match
+       0x48cbd0/0x48cbee, clamp 0x48d54e-0x48d558 (via EAX) and
+       main match 0x48d5c6/0x48d5de/0x48d6b6. Live ranges never
+       overlap (each phase resets it to 0; rep loop resets i).
+       Two function-scope claimants keep an extra frame slot/
+       claimant vs orig's one; aliasing drops it toward +13. */
+#define pairIndex i
     /* B20R42: register hint on data (obj 4545 vs orig
      * 4548, -3; R41 end-temp inert). Asm: data homed
      * in ESI from 0x48c824 (mov esi,eax / dec esi),

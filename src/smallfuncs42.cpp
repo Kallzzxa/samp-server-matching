@@ -826,7 +826,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        the extra homing byte). */
     /* B20R48: bb declared+initialized before aa (orig mov bl,byte [b] homing first, then movzx ebp,word [a], movzx edi,bl, byte store from bl; obj 283 vs orig 282 +1, register id2 B20R47 inert on aa-first volatile-read frame -- bb-first decl-init predates volatile aa read + dword param reload second write + register id2 frame, so on this frame declaration order matching orig load order is the fresh lever to drop the extra homing byte; same values). */
     register unsigned char bb = b;
-    int aa = *(volatile unsigned short *)&a; /* B20R30: volatile ushort read of parameter a, plain int aa (obj 290 vs orig 282, +8; volatile int aa B20R29 forced slot reload at every callback/w use and overshot from plain/register int 276, ushort aa was 283 -- volatile only on the initial parameter read forces orig movzx ebp,[a] homing once, then aa stays register-homed for both callbacks and w=aa with no reload traffic, landing between 276 and 290 at orig 282; same value). */ /* B20R29: volatile int aa (obj 276 vs orig 282, -6; plain int aa B20R28 and register int aa B20R27 both collapsed the orig movzx ebp,[a] homing/widening traffic, ushort aa was 283). Volatile aa forces slot store plus reload/widen at each callback and the w write, restoring the missing homing bytes without the ushort extra byte; same value. */
+    register int aa = *(volatile unsigned short *)&a; /* B20R49: register aa on volatile-read frame (orig mov bl,[b]; movzx ebp,word [a]; movzx edi,bl; push ebp both callbacks, dword [a] reload for second write; obj 283 vs orig 282 +1, bb-first decl order B20R48 inert and register aa B20R27 predated the volatile ushort read -- register hint + volatile read combo seats aa directly in ebp at the movzx, dropping the extra homing byte; same value). */ /* B20R30: volatile ushort read of parameter a, plain int aa (obj 290 vs orig 282, +8; volatile int aa B20R29 forced slot reload at every callback/w use and overshot from plain/register int 276, ushort aa was 283 -- volatile only on the initial parameter read forces orig movzx ebp,[a] homing once, then aa stays register-homed for both callbacks and w=aa with no reload traffic, landing between 276 and 290 at orig 282; same value). */ /* B20R29: volatile int aa (obj 276 vs orig 282, -6; plain int aa B20R28 and register int aa B20R27 both collapsed the orig movzx ebp,[a] homing/widening traffic, ushort aa was 283). Volatile aa forces slot store plus reload/widen at each callback and the w write, restoring the missing homing bytes without the ushort extra byte; same value. */
     {
     // B19R8: separate id locals per callback (orig
     // edx=m_2d53 reloaded for call 2, edi=movzx bl,
@@ -3242,7 +3242,7 @@ struct CUnk00489790 {
 
 void CUnk00489790::Wrap()
 {
-    int negb = -1; /* B20R48: int negb=-1 declared first, literal zeros elsewhere (orig push ebx first, or ebx,-1 after vec loads, xor edi,edi, c6/ca dword stores from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, uchar negb B20R46 and sign-extended c6/ca B20R47 both inert -- a byte-only negb claimant plus separate literal -1 lets zero take ebx/bl and neg edi with mov al,0xff; one int negb serving both dword c6/ca and byte ef widths must take ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1/0xff values). */
+    int negb; /* B20R49: negb declared uninitialized, assigned below at orig materialization point (see m_c6). */ /* B20R48: int negb=-1 declared first, literal zeros elsewhere (orig push ebx first, or ebx,-1 after vec loads, xor edi,edi, c6/ca dword stores from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, uchar negb B20R46 and sign-extended c6/ca B20R47 both inert -- a byte-only negb claimant plus separate literal -1 lets zero take ebx/bl and neg edi with mov al,0xff; one int negb serving both dword c6/ca and byte ef widths must take ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1/0xff values). */
     memset(m_c, 0, 0x40);
     memset(&m_4c, 0, 12);
     memset(&m_58, 0, 12);
@@ -3377,6 +3377,7 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.y = *(int *)&m_86.y;
     *(int *)&m_0.x = *(int *)&m_86.x;
     *(int *)&m_0.z = *(int *)&m_86.z;
+    negb = -1; /* B20R49: negb assigned here, after vec loads/copies (orig memset zeros, mov ecx,[m_86.y]/eax,[m_86.x]/edx,[m_86.z], or ebx,-1, xor edi,edi, c6/ca from ebx, ef from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, int negb=-1 at top B20R48 inert -- materializing -1 at function top before memsets lets zero claim ebx/bl and neg edi with mov al,0xff; assigning at orig or ebx,-1 point, after vec loads, makes negb the byte+dword claimant taking ebx/bl and literal zero edi, restoring 3 bytes; same -1). */
     m_c6 = negb; /* B20R48: c6/ca direct from int negb (orig mov [m_c6],ebx / mov [m_ca],ebx). */
     m_ca = negb;
     m_a6 = 1000.0f;
@@ -3793,8 +3794,9 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         p4 = g423_004FC438->m_4;
         p0 = g423_004FC438->m_0;
         if (p0 && p4) {
-            p4->Method423_0046C640(m_64, tov.s); /* B20R47: ushort view at calls (orig movzx edi,bp once, push edi both calls). */
-            p0->Method423_0046F150(m_64, tov.s);
+            int tov16 = tov.s; /* B20R49: explicit widened tov16 born inside branch (orig test ebx/test ecx, movzx edx,[m_64], push edi inside branch, movzx edi,bp, push edi at both callbacks; obj 384 vs orig 382 +2 = extra push/pop pair, plain p0/p4 B20R48 and union tov B20R47 inert -- passing tov.s twice lets widening claimant be born at entry; a named int local initialized after both tests mirrors edi born after tests, shrink-wrapping push/pop edi inside branch; same ushort value). */
+            p4->Method423_0046C640(m_64, tov16);
+            p0->Method423_0046F150(m_64, tov16);
         }
     }
     ((CNet423u *)g423_004FC438)
@@ -4282,14 +4284,9 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
     // B20R4: declaration aa/bb/idv, assignment order
     // unchanged (orig aa/bb/idv register homes;
     // bb/idv/aa declaration B20R3 inert).
-    union { int i; unsigned short s; } idv = { id }; /* B20R48: idv aggregate-initialized at declaration, declared first (orig push ebx=a, ebp=id cmp bp,0xffff before esi/edi pushes, edi=b, movzx eax,bp at both callbacks, push ebp at send; obj 373 vs orig 379 -6 rotated ebx=b/ebp=a/edi=id, idv-declared-first B20R47 inert because aa.i=a assignment still birthed aa before idv -- initializing idv at its declaration makes the 16-bit claimant born first in allocator order, seating id in ebp and aa/bb in ebx/edi, restoring cmp bp imm16 + two movzx eax,bp, +6; same id value, volatile param read once). */
-    struct { int i; } aa;
-    struct { int i; } bb;
-    // B20R1: assignment order idv/bb/aa (orig
-    // ebx=a, ebp=id cmp bp, edi=b; bb/aa/idv
-    // and aa/idv/bb both rotated, -6 bytes).
-    aa.i = a; // B20R11F: assignment order aa/idv/bb = orig load order (ebx=a, ebp=id cmp bp, edi=b; struct aa/bb/idv frame with idv/bb/aa assigns obj -6, aa/idv/bb assign order untried in struct frame)
-    bb.i = b; /* B20R48: idv.i=id assignment removed, idv initialized at declaration above. */
+    struct { int i; } aa = { a }; /* B20R49: decl-init in orig load order aa,idv,bb (orig push ebx/mov ebx,[a], push ebp/mov ebp,[id], cmp bp,0xffff, push esi/edi, mov edi,[b], movzx eax,bp both callbacks, push ebp at send; obj 373 vs orig 379 -6 rotated ebx=b/ebp=a/edi=id, idv-first aggregate init B20R48 inert because idv born before aa contrary to orig aa-first load -- initializing all three at declaration in aa/idv/bb order makes allocator claimants born in orig ebx/ebp/edi sequence, restoring cmp bp imm16 + two movzx eax,bp, +6; same values, volatile id read once). */
+    union { int i; unsigned short s; } idv = { id };
+    struct { int i; } bb = { b }; /* B20R48: idv.i=id assignment removed, idv initialized at declaration above. */
     if (idv.s != 0xffff) { /* B20R30: compare through union ushort view idv.s (obj 373 vs orig 379, -6, registers rotated ebx=b/ebp=a/edi=id; B20R29 declared union idv but the compare and calls still cast (unsigned short)idv.i, so the .s view was never live -- reading idv.s makes idv the 16-bit claimant for orig cmp bp,0xffff/movzx eax,bp, seating id in ebp and aa/bb in ebx/edi, restoring 6 bytes; full-width .i kept for pkt.v/send). */
         // Batch 18 R9: first volatile as well as second
         // (orig both callback pointers through frame

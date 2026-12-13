@@ -1210,7 +1210,38 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                  * messagesLimit volatile reload and countdown.
                  * Distinct from prior slot/decl/countdown axes:
                  * dose-response split of the known +17 pair. */
-                heap = GetOrderingHeap(channel);
+                /* B20R49: dword channel-slot load for
+                   GetOrderingHeap (obj 2614 vs orig
+                   2613, +1; R48 sequenced nextSeq, R47
+                   ack-body order, R46 two-identity
+                   channel all inert). Orig in-order arm
+                   0x45ff7e stores channel as a byte
+                   (mov [esp+0x40],bl after the Push
+                   arg push) then reloads the whole
+                   slot dword for the call: 0x45ff8d
+                   mov ecx,[esp+0x3c] / push ecx -- no
+                   movzx anywhere on this path, the
+                   unsigned char callee reads the low
+                   byte. A plain unsigned char local
+                   read invites VC to emit movzx
+                   ecx,byte ptr [esp+0x3c] (5 bytes)
+                   instead of the orig dword load
+                   (4 bytes), exactly the +1 excess.
+                   Reading the slot as unsigned int
+                   and truncating back to unsigned
+                   char forces the orig dword-load
+                   form; low byte is channel, upper
+                   bytes are discarded by the cast
+                   exactly as the orig callee
+                   discards them. Distinct from the
+                   B20R15 volatile-read revert (that
+                   forced a volatile reload in a pair
+                   dose); this is a plain width change
+                   at the single call site, slots/EH
+                   untouched, semantics identical. */
+                heap = GetOrderingHeap(
+                    (unsigned char)*(unsigned int *)
+                        &channel);
                 // B19R6: upstream ordering-list loop shape
                 // verbatim (src/raknet ReliabilityLayer.cpp):
                 // while (size > 0) { Beginning;

@@ -907,7 +907,25 @@ void CUnk00465EA0::Wrap(int id)
                e2 load/test, bound, flag, call. */
             if (i != (unsigned short)id && m_pp[i]) {
                 CElem00465EA0 * const e2 = m_pp2[i];
-                if (e2 && (unsigned short)id < 1000) {
+                /* B20R49: bound split into its own if,
+                   e2 test alone in outer if (obj 95 vs
+                   orig 93, excess mov ecx,eax, e2=EAX;
+                   orig ecx=m_pp[i] test jz tail, ecx=
+                   m_pp2[i] test jz tail overwriting same
+                   ECX, cmp si,0x3e8 jnc tail, movzx
+                   eax,si, dl=[eax+ecx+0x155], push esi,
+                   call, no mov -- each test its own
+                   branch to tail). Every prior dose kept
+                   e2&&bound in one && (R46/R48 nested
+                   const-e2+idx+late copy inert); the
+                   combined && join may pull e2 into EAX.
+                   Split ifs mirror orig branch structure
+                   and may seat e2 in ECX overwriting the
+                   dead m_pp test register, freeing EAX
+                   for movzx eax,si, deleting mov
+                   ecx,eax (-2). */
+                if (e2) {
+                if ((unsigned short)id < 1000) {
                     /* B20R48: idx as unsigned short, not
                        unsigned (obj 95 vs orig 93, excess
                        mov ecx,eax, e2=EAX; orig cmp bx,si
@@ -929,6 +947,7 @@ void CUnk00465EA0::Wrap(int id)
                         CElem00465EA0 *e3 = e2;
                         e3->Helper(id);
                     }
+                }
                 }
             }
         } while (++i <= highest);
@@ -1696,7 +1715,23 @@ void __stdcall Func00463F80(int id)
                    home with flag byte DL and
                    materialising mov ecx,eax (+2). */
                 if (e && (unsigned short)id < 1024) {
-                    unsigned idx = (unsigned short)id;
+                    /* B20R49: dead unsigned idx claimant
+                       removed (obj 95 vs orig 97, e=ECX,
+                       no mov; orig eax=m_pp2[i] test, cmp
+                       bx,0x400, movzx ecx,bx, dl=[ecx+eax+
+                       0x14dd], test dl,dl, push ebx, mov
+                       ecx,eax, call -- a single index
+                       value). B20R48 added ushort idx2 at
+                       the flag test but left this dead
+                       unsigned idx from B20R41 in the decl
+                       list as an extra allocator claimant
+                       ahead of idx2/e; orig has one index.
+                       Removing it renumbers coloring so
+                       idx2 may claim ECX for movzx ecx,bx,
+                       e keep EAX load home, flag DL, late
+                       e2 copy materialise push ebx / mov
+                       ecx,eax (+2). Semantics identical:
+                       idx was unused. */
                     /* B20R44: self-copy e2 for the call
                        only, flag via e (obj 95 vs orig
                        97, e=ECX, no mov; orig eax=

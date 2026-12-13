@@ -3368,9 +3368,8 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R45: volatile int loads for manual vec stores x/z/y. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] then push edi; obj 325 vs 324, prefix +0xc orig 56 (edx load) vs obj 4e (ecx vy load second, R44 manual stores). Volatile loads tried standalone pre-body-helper (B20R15), never with manual int stores in helper shape; volatile accesses sequence x,z,y while encodings stay dword movs. */
     /* B20R46: volatile manual stores in source order x/y/z. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc]; obj 325 vs 324, +0xc orig 56 vs obj 4e (vy load second despite volatile x/z/y source order R45, scheduler swaps 2nd/3rd). Mirroring the observed swap in source order should issue vz second in EDX as orig. */
     /* B20R48: volatile vec destination stores too, x/z/y load-store pairs. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi, stores interleaved with pushes; obj 325 vs 324 vy load second at +0xc despite volatile loads (R45) and volatile s (R47 inert). Volatile dst stores sequence each load against its store (encodings unchanged dword movs), untried standalone in body-helper shape. */
-    *(volatile int *)&vec.m_0 = *(volatile int *)&s->vec.m_0;
-    *(volatile int *)&vec.m_8 = *(volatile int *)&s->vec.m_8;
-    *(volatile int *)&vec.m_4 = *(volatile int *)&s->vec.m_4;
+    /* B20R49: struct copy vec from s->vec, volatile load/store pairs dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] all three loads before push edi and any vec store, stores interleaved with pushes; obj 325 vs 324 store (89) at +0xb right after first load (R48 volatile pairs sequence each store against its load). 12-byte struct-copy expansion loads x/z/y first then stores interleaved; standalone struct copy last tried R38 pre-volatile-s/register-id combination. */
+    vec = *(const CVec40c *)&s->vec;
     /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
     /* B20R43: register int id in body-helper+standalone-struct-copy shape. Asm: orig vec loads eax/edx/ecx then push edi at +0x11, edi=eax full; obj 326 vs 324 push edi at +0x8 (R42 plain outer s inert, R39/R40 plain ushort/int id). Register id last tried R27 pre-helper; pinning EDI result may sink its save below vec loads. */
     register int id =
@@ -3433,7 +3432,8 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
     // vs obj; size-first declaration B19R5 kept the
     // push ahead of the second load, same size).
     int timeout;
-    int size;
+    /* B20R49: register size. Asm: orig size=EBX callee-saved (mov ebx,eax/sar ebx,2, cmp ebx,9 late), timeout transient EAX, frame sub esp,0xc push ebx/push esi no ebp; obj 397 vs 396 push ebp at +0x4 despite R48 dropping transient register hints. size plain since early rounds; pinning the EBX live range may remove ebp-frame pressure. */
+    register int size;
     size = s->m_0 / 4;
     // B18R8: timeout if-form (orig eax=m_20, cmp -1/jz
     // skip imul, timeout in EAX pushed first; B18R7
@@ -5273,7 +5273,8 @@ int Func00477ED0_40d(register void *amx, register int *params)
        of the callee-saved saves; a plain local lets
        allocation reuse the slot and seat push ebx
        first. */
-    int cell;
+    /* B20R49: volatile int cell. Asm: orig stores every strlen result to [ebp+0xc] (mov [ebp+0xc],eax x4: str1/str2/host-var/s) then tests flags; obj 567 vs 579, exactly -12 = four dropped 3-byte slot stores, plain cell kept in register since B20R38. Volatile cell forces each store, identical encoding; cast at helper out-param. */
+    volatile int cell;
     /* B20R26: params[1] read through a volatile
        cast at first use (orig push ebx at +0x9
        then mov ebx,amx, params=EDI; obj 584 vs
@@ -5287,7 +5288,7 @@ int Func00477ED0_40d(register void *amx, register int *params)
        whole-alias axis, never a single volatile
        element read), pinning entry scheduling
        so push ebx seats first. */
-    Helper40d_00403100(amx, *(volatile int *)&params[1], &cell);
+    Helper40d_00403100(amx, *(volatile int *)&params[1], (int *)&cell);
     Helper40d_004031D0(cell, &frame40d.len);
     if (frame40d.len > 0) {
         frame40d.str1 = (char *)_alloca(frame40d.len + 1);
@@ -5520,7 +5521,8 @@ int Func004784B0_40d(register void *amx, register int *params)
        allocation priority so it takes a callee-saved
        seat / word op, adding the missing byte
        while keeping the word cmp form). */
-    register unsigned short id40d = (unsigned short)params[1];
+    /* B20R49: plain id40d, register hint dropped. Asm: orig ax=params[1] word load, cmp ax,1000 twice with AX retained, movzx esi,ax / movzx eax,ax index loads, no callee-saved id seat; obj 302 vs 303 (R48 register params inert, R46/R47 pool/str hints inert). Register id40d kept since B20R14 through second-get/nested-str2 reshapes; plain ushort in current shape untried, may restore missing head byte. */
+    unsigned short id40d = (unsigned short)params[1];
     if (id40d >= 1000) {
         return 0;
     }

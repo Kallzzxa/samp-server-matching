@@ -1543,17 +1543,18 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        to coalesce in edi). */
     register unsigned char idx;
     register char *buf;
+    /* B20R49: register p as third register local, fn
+       plain (orig push ebx/esi/edi then mov edi,[data]
+       for bs ctor push and cmp byte [edi],0x28, idx in
+       bl, buf reusing esi, fn mov edi,eax reusing
+       data's edi; idx/buf/fn trio + plain p seated p
+       in ebx at +0x24 -- declaring p itself register
+       third, after idx/buf, colors idx=ebx, buf=esi,
+       p=edi in declaration order, and plain fn born
+       after p dies coalesces into edi). */
+    register char *p = data;
     CRpcFn38 *fn;
-    CBit38 bs(data, len, 0);
-    /* B20R47: p copy declared after bs construction
-       (orig push ebx/esi/edi then mov edi,[data] for
-       the bs ctor push and cmp byte [edi],0x28, fn
-       later mov edi,eax; data-direct and p-at-top
-       both seat data in ebx at +0x24 -- a p born
-       after bs, colored after the idx/buf/fn decls,
-       should coalesce with fn in edi while the load
-       hoists ahead of the ctor). */
-    char *p = data;
+    CBit38 bs(p, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
@@ -1801,11 +1802,17 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                char clone param B20R44 still obj +3 in the
                loop body -- a plain byte variable's !useData
                should materialize as setz cl only). */
-            unsigned char useData;
-            if ((unsigned char)a && !f.flag && i + 1 == f.count)
-                useData = 1;
-            else
-                useData = 0;
+            /* B20R49: useData is a bool initialized by the
+               single && expression (orig mov al,[a]/test,
+               mov al,[flag]/test, cmp i+1,count, then
+               mov bl,1 vs xor bl,bl materialization and
+               test bl,bl/setz cl for the Send arg -- a
+               bool expression assignment materializes
+               exactly that branch-to-bl pattern, while
+               the if/else uchar 1/0 stores kept obj +3
+               in the loop body in every type combo). */
+            bool useData = (unsigned char)a && !f.flag &&
+                           i + 1 == f.count;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
                 !useData, m_c0c, time); /* B20R41: clone Send, bool !useData setz cl/push ecx */
@@ -2105,7 +2112,14 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        inc al; unsigned char len promoted full-width
        into Write2 forces inc eax, obj -1 in every
        prior len dose). */
-    register int len = strlen(f.name);
+    /* B20R49: len is signed char (orig strlen loop
+       sub eax,ecx / inc al / push 1 / mov bl,al, len
+       byte-stored to scratch, movzx edx,bl for
+       Write2 -- a signed char len keeps the increment
+       byte-width inc al and the bl home, while int
+       len with byte casts went obj -2 and unsigned
+       char len promoted full-width forced inc eax). */
+    register char len = (char)strlen(f.name);
     len++;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
@@ -2761,14 +2775,23 @@ drain:
        -12 -> -16, no rotation -- explicit initial
        test plus do-while bottom test keeps both
        Head call sites in orig order). */
-    node = list->Head();
-    if (node) {
-        do {
-            p = *(void **)node;
-            list->Next();
-            node = list->Head();
-            queue->Push((void **)&p);
-        } while (node);
+    /* B20R49: drain as for(;;) with Head+break at top
+       (orig two Head sites: initial mov ecx,ebx/call
+       Head/test edi,jz skip, body p=*node store
+       [esp+0x10], Next, second Head scheduled before
+       lea/push &p for Push, mov edi,eax/test edi,jnz
+       body -- that is VC rotation of a single Head
+       test at loop top; explicit two-site do-while
+       merged back to one site obj -12, while/for/
+       goto shapes likewise, for(;;)+break is the
+       remaining rotation candidate). */
+    for (;;) {
+        node = list->Head();
+        if (!node)
+            break;
+        p = *(void **)node;
+        list->Next();
+        queue->Push((void **)&p);
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the

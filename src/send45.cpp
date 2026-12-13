@@ -501,7 +501,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // that slot form without volatile bool's
     // cascade (B20R2 1648).
     unsigned char needWrite0b; /* B20R32: no init -- orig byte slot [esp+0x44] (dead mtuSize slot) is only stored 0/1 inside the ACK arms, never at entry; all arms assign */
-    unsigned int sent = 0;
+    volatile unsigned int sent = 0; /* B20R49: volatile sent -- orig sent is pure slot [esp+0x18] traffic at every site (entry store 0 beside ackBits, imm store 1 in ACK arm, load/inc/store in both loop tails 0x45e8ad/0x45eb3d, load at return); plain sent was never varied (prior volatile axes: ackBits/reliable/needWrite0b/size/plugin base-count) and lets VC cache it across calls, shrinking obj 1577 vs orig 1595 */
     // B19R2: volatile needWrite0 (B19 literal-zero
     // inert 1590/1595). Orig byte slot traffic at
     // every site: mov byte [slot],0/1 stores, mov
@@ -602,7 +602,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     if (currentTime > m_28) {
         if (m_1c.Size() > 0) {
             bitStream->Write1();
-            sent++;
+            sent = 1; /* B20R49: orig imm store mov [sent slot],1 at 0x45e68c sunk before Serialize call; sent is 0 here so identical, and with volatile sent a ++ would load/inc/store instead of the imm store */
             /* B20R12: i = mtuSize - mtuSize moved BEFORE
                the Serialize call (B20R11F placed it after
                the m_368 add: obj 1586 vs orig 1595, adc

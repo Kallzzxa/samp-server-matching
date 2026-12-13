@@ -327,8 +327,9 @@ int Func004714C0(void *amx, int *params)
     register float x;
     register float y;
     register float z;
-    CPlayerPoolW8 *pool = g_004FC438->m_8;
-    unsigned short id = (unsigned short)params[1];
+    /* B20R49: register pool+id (plain here; register trio only tried in 0x471550, inert there but this fn has register range/x/y/z float claimants instead). Orig seats pool=eax live through slot [eax+ecx*4+0x24de4] and player [eax+ecx*4+0x25d84] loads, params=edx, id cx->ecx movzx chain, so dying slot value needs push esi/mov esi/test/pop esi (obj 138 vs orig 144). Plain pool/id are weak claimants letting slot die caller-saved; register pool/id claim eax/ecx priority as orig. Same values/order. */
+    register CPlayerPoolW8 *pool = g_004FC438->m_8;
+    register unsigned short id = (unsigned short)params[1];
     /* B20R46: explicit register slot-state temp e in nested ifs (obj 138 vs orig 144). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load. The && inline test lets it die in a caller-saved seat folding those bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
     if (pool) {
         /* B20R47: test helper int result directly;
@@ -636,7 +637,8 @@ int Func00471550(void *amx, int *params)
            register e moved inside GetSlotState (see
            helper note; caller e B20R46 inert). */
         if (pool->GetSlotState(id)) {
-        CPlayerW8 *player = pool->GetPlayerW8(id);
+        /* B20R49: register player (untried; register pool/p/id R42-R44 inert obj 116 vs orig 121). Orig player is ecx chain: mov ecx,[eax+ecx*4+0x25d84] reusing id's ecx, test ecx,ecx, ecx stays this for call 0x4840f0 while p=edx coord loads x->[esp+4]/y->[esp]/z edx push+spill [esp+0x14]. Plain player is weak claimant letting coords fold to direct pushes; register player claims ecx/this priority forcing orig coord homes+reload pushes. Same values/order. */
+        register CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
             x = p[2];
             y = p[3];

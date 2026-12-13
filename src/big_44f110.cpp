@@ -121,7 +121,17 @@ struct RakNetStatistics {
     unsigned int orderedMessagesInOrder;            // 0xd4
     unsigned int packetsReceivedGood;               // 0xd8
     unsigned int packetsReceivedBad;                // 0xdc
-    unsigned __int64 actualBitsReceived;            // 0xe0 (good)
+    /* B20R49: const on actualBitsReceived field. Asm: sole cluster
+       +0x380 orig mov edi,[esi+0x108] before mov [esp+0x78],ecx /
+       fmul 0.001; that fmul tails this field's conversion tree
+       (loads [esi+0xe0]/[esi+0xe4], fmul st1 at +0x378 immediately
+       before the swap). Const was dosed on competitor 0x90 field
+       (B20R36), bracketing badBits 0xe8 (B20R38) and queue 0x108
+       (R34), register on every FP local incl. receivedBits
+       (B20R44) and elapsedTime (B20R48), all inert; never const
+       on this field whose loads feed the fmul closing the swap.
+       Read-only in TU; loads/conversion/slots bit-identical. */
+    const unsigned __int64 actualBitsReceived;      // 0xe0 (good)
     /* B20R38: const on badBitsReceived. Asm evidence:
        sole cluster +0x380 is bracketed by this
        field's loads -- orig mov eax,[esi+0xe8] at

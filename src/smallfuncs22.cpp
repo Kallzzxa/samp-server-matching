@@ -1489,7 +1489,9 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
        defeats it.  Dummy only; real 484290 matched
        in smallfuncs5. */
     /* B20R48: single direct member store dummy, m_a2 read-modify-write dropped (orig call 484290/push 8/call 483630, no mov ecx,esi reload; obj 168 vs 166, +0xd disp 95 vs 93; two-store direct dummy B20R47 inert, as were overlay/switch/staticmethod forms). The m_a2 &= load/store is the only read in the dummy and may defeat known-callee ECX-preservation tracking; a lone byte store through ECX is the minimal body that tracking works on (smallfuncs.cpp Init stores only). Dummy only; real 484290 matched in smallfuncs5. */
-    m_3075 = (unsigned char)a;
+    /* B20R49: dummy stores to a static local, not through ECX (orig call 484290/push 8/call 483630 with no mov ecx,esi reload; obj 168 vs 166, +0xd disp 95 vs 93; single member-store dummy B20R48 inert, as were overlay/switch/static-decl forms -- every prior dummy body wrote through this/ECX). A body that never touches ECX at all is the clearest known-callee ECX-preservation case; static local has no init guard, call retained. Dummy only; real 484290 matched in smallfuncs5. */
+    static int s_dummy00487730;
+    s_dummy00487730 = a;
 }
 
 void CUnk00487730::Wrap()
@@ -2301,7 +2303,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        ecx,this with push id/uid after. */
     pid = m_2d53;
     /* B20R48: void-cast call expression, arithmetic node dropped (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94, movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes ebx/edi ahead of mov ecx, exact size; arithmetic +0 B20R47 inert, as were helper/assignment/comma/identity/member-pointer/reference forms). A cast node wrapping the whole call is a fresh evaluation node for the call sequence, which should seat mov ecx,this between the pid and id pushes. Same callee/args. */
-    (void)pool.Method00467860U(id, pid);
+    /* B20R49: comma callee expression at both notify sites (orig push pid/mov ecx,this/push id at +0x94/+0xd1; void-cast whole-call B20R48 inert, comma was only tried inside arguments B20R14/B20R39, never in the callee expression itself). Sequencing the this-object as the left comma operand makes the callee node evaluate after the right-to-left pid push and before the id push, seating mov ecx,pool/subA between them; comma emits no code. */
+    (pool, pool).Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2404,8 +2407,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
            forces a stack home since esi/edi/ebp/ebx
            are taken; reloading the field as orig
            lets pid die at site 1 and drops the frame. */
-        (void)subA->Method0046ECA0U((unsigned short)uid,
-                              m_2d53); /* B20R48: void-cast, as site 1 */
+        (*subA, *subA).Method0046ECA0U((unsigned short)uid,
+                              m_2d53); /* B20R49: comma callee, as site 1 */
     }
 }
 
@@ -4032,7 +4035,8 @@ struct CUnk00487E90 {
    boundary born inside the id!=1024 branch should
    shrink-wrap ebp/edi past the scan (-1).  Sole
    caller: Wrap below. */
-__forceinline void
+/* B20R49: plain __inline tail helper, __forceinline dropped (orig push ebx/esi only, ebp/edi shrink-wrapped past scan/early return, movzx ebp,si after calloc; obj 209 vs 208 pushes ebp at +0x1; register-id B20R48 and no-idx elem B20R47 inert on the forceinline-helper base). __forceinline was never relaxed since helper introduced R33; a plain inline hint lets the inliner/scheduler treat the tail body as a shrink-wrappable branch-local block, sinking ebp/edi past the -1 return. Sole caller Wrap below, still inlined at /Ob2. */
+__inline void
 CUnk00487E90::AddAt00487E90(
     char *s,
     int a, int b, int c, int d, int e,

@@ -1744,7 +1744,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        inside the out branch as orig.  m_4 guard,
        body and tail untouched, size kept. */
     /* B20R46: explicit equality guards (negation/bool-true spelling R43-R45 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig cmp byte [ecx+4],1/je is an integer equality, and m_33c dword ==0 equality test need not share a materialised zero). */
-    if (m_33c == 0) goto tail0044FF40;
+    /* B20R49: guard-only volatile cast read of m_33c (R48 off=found inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 0f 84 test eax,eax/je; volatile member R30 regressed +13 from reloads everywhere, but a volatile cast at the guard alone was never tried). Orig mov eax,[ecx+0x33c]/test eax,eax/je tail, edx zeroed only inside out branch. A volatile guard load is a standalone side-effect read the allocator cannot CSE against the shared edx zero materialised for off/index, so it should test eax in place; loop reads of m_33c stay plain, size kept. */
+    if (*(volatile unsigned int *)&m_33c == 0) goto tail0044FF40;
     if (m_4 == 1) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -3149,7 +3150,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            (+2 push/pop -> 174) while the else self
            keeps its spare seat, union exactly
            ebx/esi/edi as orig. */
-        register CUnk00451910 *self = this;
+        /* B20R49: plain self, register hint dropped in if branch (register self added R36 at obj 172 inert; t8/t10 claimants R47/R48 now overshoot obj 175 vs orig 174, prefix +0x7 push ebp vs orig push esi). Orig keeps ecx=this untouched through the edi shuttle pushes until mov esi,[ecx] late, seats exactly ebx=a6/bx word, esi=vtable, edi=shuttle. With t10 claiming the third seat, the register-self hint is the excess claimant displacing a seat to ebp; plain self can stay in ecx as orig, aiming 174 with push ebx/esi/edi. Else branch untouched. */
+        CUnk00451910 *self = this;
         /* B20R39: register idd assigned at the ctor slot
            (obj 172 vs orig 174, one callee-saved seat
            short; register arg/self/volatile-a6 R35-R38

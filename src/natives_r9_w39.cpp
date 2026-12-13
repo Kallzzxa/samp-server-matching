@@ -332,8 +332,43 @@ int Func00476F10(void *amx, int *params)
                 float c = *(float *)&params[5];
                 float d = *(float *)&params[6];
                 if (sub) {
+                    /* B20R49: slot guard via __forceinline
+                       thiscall on a cloned sub struct (obj
+                       177 vs orig 176, +0x1 orig 0d mov
+                       ecx,[g] vs obj 15 mov edx,[g]; R48
+                       float bit-cast inert, as were net/
+                       pool/this-net/fastcall claimants).
+                       Orig 0x476f8c-93: movzx eax,dx /
+                       cmp DWORD [ecx+eax*4],0 / je, with
+                       ecx=sub already seated since the
+                       0x476f5e sub load and kept as this
+                       for the 0x46fd60 call. Flat
+                       sub->m_pp[td] in source gives sub
+                       no this-forced use until the call,
+                       so params (live to the dx load)
+                       wins ecx and sub moves late (+1).
+                       Routing only the guard through an
+                       inline member call makes sub the
+                       this pointer at the guard too,
+                       extending its ecx web back over
+                       the a-d stores to the pool/player
+                       chain, while the inlined body is
+                       still the orig cmp-mem/je (no edi
+                       slot load). Clone is guard-only;
+                       the Method0046FD60 call keeps the
+                       original CSubW39 type/symbol.
+                       Same loads/order/semantics. */
+                    struct CSubGuardW39 {
+                        void *m_pp[256];
+                        __forceinline int HasSlot(
+                            unsigned short id)
+                        {
+                            return m_pp[id] != 0;
+                        }
+                    };
                     if ((unsigned short)params[2] < 256 &&
-                        sub->m_pp[(unsigned short)params[2]]) {
+                        ((CSubGuardW39 *)sub)->HasSlot(
+                            (unsigned short)params[2])) {
                         sub->Method0046FD60(
                             (unsigned short)params[2],
                             *(int *)&a, *(int *)&b,

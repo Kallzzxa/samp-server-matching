@@ -257,9 +257,22 @@ int Func00480D70(void *amx, int *params)
        while the esi save still hoists between test
        and je. Slot via GetSlotStateW61, body/send
        unchanged. */
+    /* B20R49: register par declared (uninitialized)
+       BEFORE the g/pool guard, assigned only inside
+       the pool level (asm: pool test / push esi /
+       je pop-esi tail / mov esi,params AFTER je
+       0x480d9b-a4; par born+init inside pool R48
+       sank push esi below je, par born+init before
+       guard R46 hoisted mov esi above je). Split
+       decl/assign starts the esi claimant region
+       before the pool branch so its save hoists
+       between test and je, while the params load
+       stays dominated by the je. Guard/body/send
+       unchanged. */
+    register int *par;
     if (g_004FC438) {
       if (g_004FC438->m_8) {
-        register int *par = params;
+        par = params;
         if (g_004FC438->m_8->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
@@ -591,8 +604,19 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            load frees the claimant slot so highest keeps
            ebp push/pop (+2); vec/bs/loop unchanged.) */
         /* B20R46: pp reload in scratch, assign register highest declared before bs (asm 0x481123-2b) */
-        CPlayerPoolW61 *pp = g_004FC438->m_8;
-        highest = pp->m_30d50;
+        /* B20R49: highest loaded direct, no pp local,
+           combined with register highest declared
+           before bs (asm: mov eax,g / mov eax,[eax+8]
+           / mov ebp,[eax+0x30d50] 0x481123-2b -- pool
+           reload lives only in scratch eax, ebp is
+           highest, saved push ebp before bs ctor
+           0x4810a8; obj 484 vs orig 486 = one missing
+           push/pop pair). No-pp R44 had highest born
+           after the writes; pp reload R46/R48 keeps an
+           extra claimant competing for ebp. Direct
+           load frees the callee-saved slot for the
+           early-declared register highest. */
+        highest = g_004FC438->m_8->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]

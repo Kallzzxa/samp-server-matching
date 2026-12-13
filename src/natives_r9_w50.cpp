@@ -530,8 +530,18 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
        second after pool=g->m_8 untried -- pool destination
        ecx forces g temp edx, register hint keeps edx live
        from the head of the load chain). */
-    CPlayerPoolW50 *pool = g_004FC438->m_8;
-    register CNetW50 *net = g_004FC438;
+    /* B20R49: net declared first, pool from net, getter
+       pool reload pinned volatile (asm mov edx,ds:g 8b15
+       BEFORE SEH pushes / mov ecx,[edx+8] pool after SEH /
+       vehicle guard vpool esi=[edx+0xc] / GetPlayer reload
+       mov edx,[edx+8] clobbering net; R48 pool-first +
+       register net inert, g load still sunk past SEH at
+       +0x6, R47 net-first headed the load chain but lost
+       exactly the 3-byte getter reload to CSE obj 411.
+       Net-first restores prologue order, volatile m_8
+       read forces the [edx+8] reload back). */
+    CNetW50 *net = g_004FC438;
+    CPlayerPoolW50 *pool = net->m_8;
     unsigned short pid = (unsigned short)params[1];
     if (pool->GetSlotState(pid)) {
         /* B20R46: eager vpool local + vguard word
@@ -554,8 +564,9 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
                prove the bound and delete it, obj 398 vs
                orig 414). */
             register CPlayerW50 *player = /* B20R43: register player claimant, clean re-apply of dropped-untested R42 axis (asm player edi retained across veh getter/teleports/state/Write/Send, push edi after ax cmp) */
-                ((CPlayerPoolW50Neg *)net->m_8)
-                    ->GetPlayer(params[1]);
+                ((CPlayerPoolW50Neg *)
+                     *(CPlayerPoolW50 *volatile *)&net->m_8)
+                    ->GetPlayer(params[1]); /* B20R49: volatile m_8 reload, see net-first note above (asm mov edx,[edx+8] before jb/xor edi) */
             /* B20R34: volatile m_30ad reload (orig
                movzx ecx,word [ebx+8] after GetPlayer;
                plain cast can CSE the vehicle-guard idx
@@ -775,7 +786,18 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                forcing unnamed g temp into edx; prior
                register-tpool form was paired with
                register-fresh volatile g, never plain). */
-            register CPlayerPoolW50 *tpool = g_004FC438->m_8;
+            /* B20R49: tpool from volatile g read (asm mov
+               ax,[ebx+8] / cmp ax,1000 / mov edx,ds:g 8b15 /
+               mov ecx,[edx+8] / jb over xor esi; obj -1 =
+               one a1 seat, plain g read can hoist before
+               the tid word load while eax is free and seat
+               a1. Volatile g read is ordered after the
+               volatile tid read above, so it stays in the
+               cmp/jb gap with ax live, forcing edx 8b15;
+               prior volatile forms were inline getter
+               without the register tpool local). */
+            register CPlayerPoolW50 *tpool =
+                (*(CNetW50 *volatile *)&g_004FC438)->m_8;
             register CPlayerW50 *target =
                 ((CPlayerPoolW50Neg *)tpool)->GetPlayer(tid);
             player->Method00486620(target->m_2cfd,
@@ -965,7 +987,14 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
         bs.Write((char *)&x, 16, 1);
         b.m_0 = (unsigned char)params[2];
         bs.Write((char *)&b, 8, 1);
-        g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
+        /* B20R49: Send this from volatile g read (asm
+           mov ecx,ds:g 8b0d / push 2 / push 0xffff / lea
+           eax bs / push eax / push rpc; obj +1 with dtor
+           shifted +2 = a1 eax seat + mov ecx,eax pair at
+           Send this, eax free there. Volatile read pins
+           the load at the call with ecx destination). */
+        (*(CNetW50 *volatile *)&g_004FC438)
+            ->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
         return 1;
     }
     return 0;

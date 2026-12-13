@@ -408,11 +408,23 @@ int Func0047A120(void *amx, int *params)
        shape: pool local only, direct array guard+store,
        plain params, template Write ushort/uchar casts,
        g->Send reload; no net/veh/p claimants. */
+    /* B20R49: asm evidence: orig loads the vehicle
+       slot exactly once (movzx edx,ax index,
+       eax=[ecx+edx*4+0x3f54], test eax, then
+       ecx=params[2] stored straight to [eax+0xa2]);
+       obj is +4, consistent with re-evaluating the
+       (ushort)params[1] cast/slot for the store
+       access (mov ax,[esi+4] reload). Capture the
+       slot in a veh local via assignment inside the
+       guard so guard test and store share the one
+       eax slot load, as orig. (Getter form R39-R47
+       carried its own bound check; this is direct
+       array + assignment.) */
     CVehiclePoolW49 *pool = g_004FC438->m_c;
+    CVehicleW49 *veh;
     if ((unsigned short)params[1] < 2000 &&
-        pool->m_3f54[(unsigned short)params[1]]) {
-        pool->m_3f54[(unsigned short)params[1]]->m_a2 =
-            params[2];
+        (veh = pool->m_3f54[(unsigned short)params[1]])) {
+        veh->m_a2 = params[2];
         CBitW49 bs;
         bs.Method0044DF40((unsigned short)params[1]);
         bs.Method0044DF40((unsigned char)params[2]);
@@ -495,7 +507,26 @@ int Func0047A380(void *amx, int *params)
        net->m_8 both times (net live in edx, pool clobbered
        + reloaded [edx+8]), fresh (ushort)params[1] cast
        per call preserves re-cmp, plain params. */
-    CNetW49 *net = g_004FC438;
+    /* B20R49: asm evidence: orig edx=g live, ecx=
+       [edx+8] pool is overwritten by the slot load
+       (mov ecx,[ecx+edi*4+0x24de4], index push edi/
+       movzx edi,ax/pop edi because eax=id, ecx=pool,
+       edx=g, esi=params are all busy and ax must
+       survive for the GetPlayer re-cmp), then pool
+       is reloaded mov ecx,[edx+8]. Obj -5 keeps
+       pool in ecx and indexes in eax (CSE of
+       net->m_8 across both calls). A volatile m_8
+       member in a local clone struct forbids that
+       CSE: each net->m_8 access reloads [edx+8],
+       making pool short-lived so the slot load
+       clobbers ecx and the index needs edi, exactly
+       orig. (Volatile net local R36 was a different
+       claimant; member was never volatile.) */
+    struct CNetSpawnW49 {
+        char _pad[8];
+        CPlayerPoolW49 *volatile m_8;
+    };
+    CNetSpawnW49 *net = (CNetSpawnW49 *)g_004FC438;
     if (net->m_8->GetSlotW49((unsigned short)params[1])) {
         CPlayerW49 *player =
             net->m_8->GetPlayer((unsigned short)params[1]);

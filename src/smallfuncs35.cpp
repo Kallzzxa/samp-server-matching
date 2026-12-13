@@ -775,11 +775,19 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        of cmp/jnz and serves ReadBits/Read/dtor. */
     int state;
     CBit35 bs(packet->m_10, packet->m_8, 0);
+    /* B20R49: asm evidence: orig lea ecx,[esp+0x24] (&bs)
+       at +0x65 before jnz state, ecx reused as ReadBits
+       this and dtor this on jnz edge. State-declared-first
+       (R48) still emitted jnz at +0x65; reference bound
+       after state load (R47) likewise. Binding bsr=&bs
+       BEFORE the state load materializes &bs in ecx ahead
+       of cmp/jnz, and bsr calls keep ecx as this. */
+    CBit35 &bsr = bs;
     state = m_5e;
     if (state == 1) {
         a = 0;
-        bs.ReadBits((char *)&a, 8, state);
-        bs.Read(buf, 0x12);
+        bsr.ReadBits((char *)&a, 8, state);
+        bsr.Read(buf, 0x12);
         if (player) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
@@ -1071,10 +1079,18 @@ void Func00497890(CArg00497890 *arg)
        address base += 8 cannot fold into a displacement,
        forcing add eax,8 with lo/hi loads [eax]/[eax+4],
        hi/pool/lo claimant order unchanged. */
-    unsigned int base = (unsigned int)arg;
-    base += 8;
-    lo = *(unsigned int *)base;
-    hi = *(unsigned short *)(base + 4);
+    /* B20R49: asm evidence: orig mov eax,[esp+0x124] arg,
+       add eax,8, mov edi,[eax] lo, mov bx,[eax+4] hi
+       before bs ctor, esi=pool after ctor. Integer base
+       (R48) and src-pointer (R47) forms folded +8 into
+       displacements (obj 270 vs orig 273). A const
+       reference bound to arg->m_8 materializes the
+       sender address itself (add eax,8) before the
+       lo/hi loads through it, hi/pool/lo claimant
+       order unchanged. */
+    const CId35 &sender = arg->m_8;
+    lo = sender.m_0;
+    hi = sender.m_4;
     CBit35 bs;
     pool = g_004FC438_35->m_8;
     CId35 pid;
@@ -2065,9 +2081,20 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                Named dst=m_0 local: quot &dst[i] against
                tmp.m_0[i] load gives IV optimization two
                distinct bases, forming edi diff at entry. */
-            unsigned int *dst = m_0;
-            Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &dst[i], &carry);
+            /* B20R49: asm evidence: orig loop entry
+               mov edi,edx (this)/lea eax,[esp+0x10]/
+               sub edi,eax byte-diff in edi, per iter
+               tmp load [esp+esi*4+0x14], lea edx,
+               [edi+esi*4], lea eax,[esp+edx+0x14] quot
+               anchored at tmp stack base. Named dst=m_0
+               (R48) still folded diff (obj 235 vs 243).
+               Named src=&tmp.m_0[0] anchors the load side
+               at the tmp base; quot &m_0[i] against src[i]
+               gives IV optimization the two bases whose
+               difference is the edi diff. */
+            unsigned int *src = &tmp.m_0[0];
+            Helper0049B1E0(carry, src[i], divisor,
+                           &m_0[i], &carry);
         }
     }
     if (rem) {
@@ -2872,12 +2899,22 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            in exact orig store order cd/cc/d6/ce/d2 (d6
            third, untried) let loads hoist a6/a5/a7 ahead
            as orig without volatile pinning. */
-        CElemView *e = (CElemView *)((char *)this + idx * 0xd7);
-        e->m_cd = a6;
-        e->m_cc = a5;
-        e->m_d6 = a9;
-        e->m_ce = a7;
-        e->m_d2 = a8;
+        /* B20R49: asm evidence: orig loads al=a6, dl=a5,
+           ecx=a7, stores m_cd, loads al=a9, stores m_cc,
+           loads edx=a8, stores m_d6/m_ce/m_d2, all via
+           ebp=this+idx*0xd7 with disp 0x191..0x19b. Plain
+           e-pointer stores in that order (R48) still
+           swapped a5/a6 loads (+0xb9) and loaded a9
+           before a7. Natural m_c5[idx] member stores in
+           exact orig order cd/cc/d6/ce/d2 (untried combo:
+           R46 member form had d6 last) make the element
+           base a CSE temp in ebp and schedule loads in
+           store order. */
+        m_c5[idx].m_cd = a6;
+        m_c5[idx].m_cc = a5;
+        m_c5[idx].m_d6 = a9;
+        m_c5[idx].m_ce = a7;
+        m_c5[idx].m_d2 = a8;
     }
     m_c1++;
 }

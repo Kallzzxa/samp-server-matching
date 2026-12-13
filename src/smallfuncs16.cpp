@@ -1615,7 +1615,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        PARAM was tried pre-hoist (RAD, RMW per use);
        a one-shot volatile cast read at init, param
        type/mangling unchanged, is untried. */
-    char *volatile dest2 = *(char *volatile *)&dest;
+    /* B20R49: no dest2 local; dest param updated in its arg slot (orig sole local slot is push ecx=remaining home, dest homed/updated [esp+0x1c]=dest arg slot, reloaded edi at loop head; volatile dest2 local demands a second home slot, distorting seats: cachedLo/dest eax/ecx swapped +0x6/+0x9, remaining ebp=len +0x11). */
     /* B20R44: plain remaining born before the selection,
        right after dest2 (CI +0x4: obj loads offset-hi
        into edx first, 8b542418, then pushes ebx/ebp/esi
@@ -1902,7 +1902,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            the rep-movs should restore ~+5 of orig
            slot traffic without touching node/
            remaining/rem seats. */
-        volatile int avail = 0x3fc - rem;
+        int avail = 0x3fc - rem; /* B20R49: plain avail (orig edx=avail caller-saved, no slot) */
         /* B20R22: register n in the current flattened-
            selection/break-block/do-while/register-join-rem/
            volatile-avail combo (obj 225 vs orig 228, need
@@ -1951,7 +1951,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            address/semantics. */
         register char *src = (char *)node + 4;
         src += rem;
-        memcpy(dest2, src, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
+        memcpy(dest, src, n); /* B20R49: dest param, orig mov edi,[esp+0x1c] */
         /* B20R25: remaining update before dest2
            update (obj 225 vs orig 228, need +3).
            Register/volatile/hoist/selection/loop-
