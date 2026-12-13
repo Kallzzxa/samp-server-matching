@@ -1831,3 +1831,21 @@ unchanged: samp-server **3509/3740 (93.82%, bytes
 bytes 64.49%)**. Remaining: 231. Yield satuan/round,
 zero-gain rounds recurring (+3 -> +0 -> +0 -> +0); honest
 ceiling unchanged: plateau, 100% all-C++ not near.
+
+## Batch 20 round 23 (2026-12-13)
+
+48 workers over the 139 closest samp-server mismatches
+(63 Pawn natives first, max 4 per file, file-exclusive;
+sqlite3.c excluded; already-matched excluded), feedback CI
+49109384945; 141 dose patches proposed, 139 applied over 61
+files (2 duplicate addresses). CI 49110373601 failed host
+compile (natives_r9_w39, smallfuncs22, smallfuncs41,
+smallfuncs43); those doses dropped. CI 49110509749 success:
+**+1 matched, zero losses** ([MATCH] 3743 -> 3744;
+announce 47 / samp-npc 392 unchanged). Gain: native
+CreateActor 0x4796c0 (61B). matched.txt union: samp-server
+**3510/3740 (93.85%, bytes 525687/652768 = 80.53%)**, total
+**3949/5243 (75.32%, bytes 64.50%)**. Remaining: 230. Yield
+satuan/round, zero-gain rounds recurring (+3 -> +0 -> +0 ->
++0 -> +1); honest ceiling unchanged: plateau, 100% all-C++
+not near.
