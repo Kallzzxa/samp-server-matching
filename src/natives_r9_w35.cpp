@@ -2,44 +2,7 @@
 // 0x00476360 TextDrawSetProportional,
 // 0x004763b0 TextDrawSetSelectable,
 // 0x004763f0 TextDrawSetPreviewModel,
-// 0x00476430 TextDrawSetPreviewRot
-/* B20R14: forceinline helper shape.  Volatile locals
- * in the native body hoisted ahead of the g load in
- * every prior arrangement (declared-top B20R10F,
- * comma condition B20R11F obj +9, volatile g read
- * B20R12 obj +9 with 8b at +0x3 vs orig a1), and the
- * added p alias claimed esi.  Moving the volatile
- * copies and guard into a __forceinline helper whose
- * pool argument is the g deref anchors the a1 load
- * and pool->ecx test ahead of the frame copies at
- * the inline boundary, with params passed straight
- * through (no p local).  Semantics identical. */
-static __forceinline int RotNativeW35(CPoolW35W *pool,
-                                      int *params)
-{
-    volatile int x;
-    volatile int y;
-    volatile int z;
-    volatile int zoom;
-    x = params[2];
-    y = params[3];
-    z = params[4];
-    zoom = params[5];
-    if (pool) {
-        if (pool->GetSlotState((unsigned short)params[1])) {
-            pool->SetPreviewRot((unsigned short)params[1], x,
-                                y, z, zoom);
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int Func00476430(void *amx, int *params)
-{
-    return RotNativeW35((CPoolW35W *)g_004FC438->m_1c,
-                        params);
-}
+// 0x00476430 TextDrawSetPreviewRot,
 // 0x004764b0 TextDrawSetPreviewVehCol.
 // Placeholder names encode addresses. Static analysis only.
 // B20R10 (CI 49082603437: Model 59/64, Rot 139/125
