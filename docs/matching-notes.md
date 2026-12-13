@@ -2503,3 +2503,25 @@ Round 59 doses are committed but UNVERIFIED — first CI run
 that starts must check for gains, losses, and compile
 failures before any number changes. Plateau, satuan/round
 at best; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 60 (2026-12-14)
+
+CI retest: rerun of run 49163778320 (attempt 3) failed
+identically — job completed in seconds, no runner assigned,
+zero steps. Actions is enabled for the repo
+(allowed_actions=all), so this is consistent with exhausted
+private-repo Actions minutes/billing (windows-latest bills
+at a multiplier), not a code or workflow failure. No new
+doses this round: round 59 doses (bdd0dfc) are still
+UNVERIFIED, and stacking more unverified changes risks a
+compile-failure pileup while burning the token budget the
+user asked to conserve until 2026-12-17. Numbers remain
+last CI-verified: samp-server **3545/3740 (94.79%, bytes
+532512/652768 = 81.58%)**, total **3984/5243 (75.99%,
+bytes 65.30%)**. Remaining: 195. Unblock needs the user:
+check GitHub billing/Actions minutes for Kallzzxa (free
+minutes reset monthly; windows runners consume them
+faster), or approve a cheaper CI shape. First CI run that
+starts must verify round 59 for gains/losses/compile
+failures before any number changes. Plateau, satuan/round
+at best; 100% all-C++ not near, link step not done.
