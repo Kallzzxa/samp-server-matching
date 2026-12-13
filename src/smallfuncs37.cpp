@@ -264,13 +264,13 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // B19R3: p/i scoped to no-params branch (orig esi=cells
     // walk, eax=i; hoisted pair held slots/registers across
     // the format branch, +19)
-    if (*cells) { /* B20R15: single hoisted *cells guard (obj 343 vs orig 333, printvalue reloc +0xed vs orig +0xea; both arms currently re-test *cells -- inner if in the no-params arm and else-if in the format arm -- duplicating a load/test/branch pair orig does not have room for. Prior axes were decl order, slot/register homes, switch shape, param order and loop-tail inc; guard hoisting is untried and block order/layout is unchanged) */
-        if (!params) {
+    if (!params) {
         // B20R6: *cells checked before p is born (orig
         // ecx=cells/edx=*cells/xor eax, esi=cells copy only
         // inside the loop; p-first seated p in esi at entry,
         // obj +12 frame sub 78 vs orig 7c).
-            int i = 0;
+        int i = 0;
+        if (*cells) {
             int *p = cells;
             do {
                 buf[i++] = (char)*p;
@@ -284,7 +284,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                 buf[i] = 0;
                 Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
             }
-        } else {
+        }
+    } else if (*cells) {
         int chInt; // B20R10F: int ch temp born first (obj 345
         // vs orig 333, printvalue reloc +0xf0 vs orig +0xea;
         // orig movsx eax,byte[ebp] / push eax / mov [ch],al
@@ -824,8 +825,7 @@ static int Func00405F6037B(int *dst, int *src,
 #define rem slots37B[0]
 #define shift slots37B[1]
 #define shift2 slots37B[2]
-    /* B20R15: dead function-scope v removed (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R11 split v per branch leaving this function-scope v unused/shadowed in both arms, yet it still enters allocator analysis and claims ebx pushed/popped at entry = +2. Deleting it should free length to seat ebp and defer ebx to nmask in the packed branch. Prior axes: register length/nmask, decl reorder, branch scoping -- none removed the dead decl) */
-    // B20R10F: cell/mask/keep/nmask scoped into the
+    int v; // B20R10F: cell/mask/keep/nmask scoped into the
     // packed-unaligned block below (obj 403 vs orig 401,
     // prefix +0x3 push ebx vs orig push ebp/mov ebp,length;
     // B20R10 plain length+nmask still seats a hoisted
@@ -1017,7 +1017,7 @@ struct CUnk004066C0 {
     int m_14;
 };
 
-int Func004066C037B(void *amxIn, /* B20R14: register amx param (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp; orig ebp=amx loaded at entry, ebx=start pushed late in packed branch. Volatile amx B19R5 overshot +5 via slot reloads and plain amx lets an early local claim ebx pushed at entry; a register hint on the amx param itself is untried and should claim ebp as the first callee-saved home, deferring the ebx push to the packed branch. Mangling unchanged) */
+int Func004066C037B(register void *amx, /* B20R14: register amx param (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp; orig ebp=amx loaded at entry, ebx=start pushed late in packed branch. Volatile amx B19R5 overshot +5 via slot reloads and plain amx lets an early local claim ebx pushed at entry; a register hint on the amx param itself is untried and should claim ebp as the first callee-saved home, deferring the ebx push to the packed branch. Mangling unchanged) */
                     CUnk004066C0 *params)
     // B19R6: plain amx (orig ebp=amx arg-slot load at entry;
     // R5 volatile amx preload edx + push ebx, +1 -> +5).
@@ -1042,7 +1042,6 @@ int Func004066C037B(void *amxIn, /* B20R14: register amx param (obj 387 vs orig 
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
     int result;
     int endAddr;
-    register void *amx = amxIn; /* B20R15: named register amx copy born after cnt/src/dst/result/endAddr decls (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp; B20R14 register amx param still claims ebx as first callee-saved home pushed at entry, plain amx B19R6 likewise, volatile amx B19R5 overshot +5. A register local copy entering the allocator after the earlier locals should seat ebp=amx as orig and defer the ebx push to start in the packed branch. Param name not in mangling; all uses below read the copy) */
     Helper0040310037B(amx, params->m_8, &src); // B20R12 plain src
     Helper0040310037B(amx, params->m_4, (int **)&dst); // B20R2 volatile dst
     Helper004031D037B(src, &len);
@@ -2882,7 +2881,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     // loop, mutex ebp+slot; obj ebp=i, edi=cur, esi=mutex)
     unsigned int i;
     CElem37E **cur;
-    register CMutex37E *mutex; /* B20R15: register mutex (same size, +0x58 orig 81 c5 add ebp,394 vs obj 8d b5 lea esi,[ebp+394], plus 0x18/0x1c slot swap at +0xc/+0x19; name already register=ebx, so a second register local should claim ebp for mutex as orig -- this in ebp destroyed by the add, mutex slot-stored, cur later reuses ebp -- instead of plain mutex seating esi. Prior axes: register name, volatile timeout, decl order i/cur/mutex/vec; register mutex untried) */ // B19R10: mutex decl before vec
+    CMutex37E *mutex; // B19R10: mutex decl before vec
     CElem37E **vec;   // (orig vec slot [esp+10] below
     unsigned int count; // mutex [esp+14]; obj swapped)
     volatile int tick; // B18R6: orig tick slot loads

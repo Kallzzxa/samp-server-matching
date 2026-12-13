@@ -76,15 +76,6 @@ int Func004819E0(void *amx, int *params)
 int Func00481A20(void *amx, int *params)
 {
     int id = params[1];
-    /* B20R15: idx loaded at function top, before the
-     * result lookup and the !e log call (obj -2; prior
-     * axes attacked log-epilogue provenance, CFG shape
-     * and name coalesce, never idx placement).  Live
-     * across the Helper00491FA0W62 call, idx must seat
-     * in a callee-saved register, restoring the
-     * push/pop pair (+2) orig has; the later
-     * int idx = params[2] declaration is dropped. */
-    int idx = params[2];
     CElemW62 *e = 0;
     int idm1 = id - 1;
     if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
@@ -144,16 +135,6 @@ int Func00481A20(void *amx, int *params)
 int Func00481AC0(void *amx, int *params)
 {
     int id = params[1];
-    /* B20R15: idx loaded at function top, live across
-     * the !e log call, so it seats callee-saved with
-     * the push/pop pair (+2) orig has (obj -5 after
-     * the B20R14 dst/len preload overshot from -2;
-     * idx placement was never tried -- prior axes were
-     * r^r provenance, negative bounds, register row,
-     * dst/len preload).  The dst/len locals are
-     * reverted to inline params[3]/params[4] below to
-     * undo that -3 overshoot and isolate this axis. */
-    int idx = params[2];
     CElemW62 *e = 0;
     int idm1 = id - 1;
     if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
