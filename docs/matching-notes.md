@@ -2291,3 +2291,20 @@ samp-server **3543/3740 (94.73%, bytes 531840/652768 =
 81.47%)**, total **3982/5243 (75.95%, bytes 65.22%)**.
 Remaining: 197. Yield satuan/round; plateau otherwise
 unchanged; 100% all-C++ not near.
+
+## Batch 20 round 48 (2026-12-14)
+
+Orig-asm-guided reconstruction again (round 31 method),
+45 workers over the 106 closest samp-server mismatches
+(36 Pawn natives first; sqlite3.c excluded), feedback CI
+49142032569; 166 dose patches proposed, 148 applied over
+45 files (18 over per-addr cap). CI 49143256411 failed
+compile (natives_r9_w20/w27, smallfuncs38/39/43/46);
+those doses dropped. CI 49143472336 success: **+0
+matched, zero losses** ([MATCH] 3806 -> 3806 unique
+addr+symbol; announce 47 / samp-npc 392 unchanged).
+matched.txt unchanged: samp-server **3543/3740 (94.73%,
+bytes 531840/652768 = 81.47%)**, total **3982/5243
+(75.95%, bytes 65.22%)**. Remaining: 197. Zero-gain
+round; plateau otherwise unchanged; 100% all-C++ not
+near.
