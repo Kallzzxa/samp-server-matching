@@ -1313,7 +1313,7 @@ void Func0049CEA0(CPacket46 *packet)
        assigned on the short-circuit path that reaches
        FindByName, exactly as orig, and is 0 whenever
        control falls through to the auth block. */
-    int findResult; /* B20R48: plain findResult: orig keeps FindByName zero in eax (push eax/push eax/mov [out],eax at 0x49d261-74), never a callee-saved home; register hint claims one. No init, as orig. */
+    register int findResult; /* B20R39: orig reuses FindByName eax zero, no init */
     if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
         small.nameLen < 3 || small.nameLen > 0x14 ||
@@ -2116,18 +2116,9 @@ int Func0049E480(unsigned int ip,
         char *gamemode;
         char *language;
         int hostLen;
+        int gameLen; // B19R11: back in struct (R5 base)
         int langLen;
-        /* B20R48: gameLen/total out of the struct (obj
-           frame 0x2c, only ebx saved, vs orig sub
-           esp,0x24/push ebx,ebp,esi,edi). Orig gameLen
-           has no slot: mov ebp,eax strlen / cmp
-           ebp,0x1e / mov ebp,0x1e / add edx,ebp / mov
-           [ptr],ebp; total owns esp+0x28 but as a plain
-           local can slot-share with the c/d/x case
-           locals. Struct members cannot share, so the
-           7-member block plus playersI/password/spills
-           overshoots the frame by 8 and starves the
-           callee-saved pool. */
+        int total;   // B20R6: was plain local below
         // B20R10: password back to a plain local
         // below (R6 both-in-struct: obj frame 0x28
         // vs orig 0x24, first diff +0x2, len still
@@ -2143,8 +2134,6 @@ int Func0049E480(unsigned int ip,
     };
 #pragma pack(pop)
     CFrame46 frame;
-    register int gameLen; /* B20R48: orig ebp home, see above */
-    int total; /* B20R48: plain, slot-shares with case locals */
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2311,7 +2300,7 @@ int Func0049E480(unsigned int ip,
         if ((unsigned int)frame.hostLen > 50)
             frame.hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        gameLen = (int)strlen(frame.gamemode);
+        frame.gameLen = (int)strlen(frame.gamemode);
         if ((unsigned int)frame.gameLen > 30)
             frame.gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");

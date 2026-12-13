@@ -171,19 +171,9 @@ int Func00474B40(void *amx, int *params)
        local beside the 7-int L forces 0x20. Union
        keeps R46's member-dist store (L addresses
        escape) at orig frame size/offsets. */
-    /* B20R48: id is a member of L (anon union
-       overlaying dist), not a sibling union
-       member (R47: frame 0x1c restored but
-       218 vs orig 221; R46 dist-member +
-       separate id was 221 at frame 0x20).
-       Orig id home is the bottom slot of the
-       same block: mov [esp+0xc],ecx store
-       after the create call, mov ecx,
-       [esp+0x10] reload after each spawn
-       call. Member access on the escaped
-       aggregate forces that dword home. */
+    union {
     struct {
-        union { int dist; int id; };
+        int dist;
         int rot[3];
         int pos[3];
     } L;
@@ -218,7 +208,8 @@ int Func00474B40(void *amx, int *params)
        the pool load stayed folded. Int id restores the
        dword home in the dist slot; casts already present
        at all three uses, semantics identical. */
-
+    int id;
+    };
     /* B20R36: pool local scoped to guard + create call.
        Orig mov eax,g / mov ecx,[eax+0x14] / test ecx,ecx
        with ecx held as this through the params copy
@@ -279,7 +270,7 @@ int Func00474B40(void *amx, int *params)
         L.rot[1] = params[6];
         L.rot[2] = params[7];
         L.dist = params[8];
-        L.id = pool->Method00465380(params[1], (void *)L.pos,
+        id = pool->Method00465380(params[1], (void *)L.pos,
                                   (void *)L.rot, L.dist);
     }
     if ((unsigned short)id != 0xffff) {

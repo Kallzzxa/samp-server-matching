@@ -124,7 +124,7 @@ extern void Helper43a0048DDE0(CEnc43a *enc);
 // Batch 18 R6: register enc param (orig enc=esi, 0x44
 // store before push edi/lea rc; plain param hoisted
 // push+lea above it, same size).
-void Func0048E760(CEnc43a *enc) /* B20R48: plain enc in probInit/register-j/tail-chain context (asm push ebx/push ebp/xor ebp,ebp, enc=esi mov esi,[esp+0x10], [esi+0x44]=ebp before push edi, i=ebx mov ebx,12; obj xor ebx,ebx zero wins ebx, i=ebp, push edi hoisted). Register enc dates to R36, before chained head/tail zeros, unsigned i, i-reuse, register spec/j and probInit R46 inert; dropping the enc claimant now may reseat i=ebx/zero=ebp. Not mangled. */ /* B20R36: register enc in literal-zero/register-i context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, i=ebx mov ebx,12 after prob leas; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted). Register enc was dropped R30 while a named zero43 claimant existed; with literal-0 CSE (R31) and register i (R35) the enc claimant seating esi first may leave ebx to i and ebp to zero. Not mangled. */ /* B20R30: plain enc param (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi hoisted; zero43 keeps winning ebx over i). Prior axes worked on i/zero43/spec claimants, decl order, signedness, scoped/derived zero43, head overlay -- enc was always the register param, first claimant ahead of i. Dropping it may let i claim ebx first and zero43 ebp, sinking push edi below the 0x44 store. Not mangled, semantics identical. */
+void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero/register-i context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, i=ebx mov ebx,12 after prob leas; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted). Register enc was dropped R30 while a named zero43 claimant existed; with literal-0 CSE (R31) and register i (R35) the enc claimant seating esi first may leave ebx to i and ebp to zero. Not mangled. */ /* B20R30: plain enc param (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi hoisted; zero43 keeps winning ebx over i). Prior axes worked on i/zero43/spec claimants, decl order, signedness, scoped/derived zero43, head overlay -- enc was always the register param, first claimant ahead of i. Dropping it may let i claim ebx first and zero43 ebp, sinking push edi below the 0x44 store. Not mangled, semantics identical. */
 {
     // Batch 17 R5: rc declared last + comma sequence (orig
     // store 0x44, push edi, lea rc, stores 0x34..; R3/R4 both
@@ -3933,7 +3933,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
             /* B20R42: gm decl moved to top after player, see there */ /* B20R39: register gm alongside register player (asm push ebx/esi/edi prologue, player=ebx xor ebx,ebx in Get arm, gm=ebp push ebp inside block before player call, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp, gm wins ebx). Register gm alone (plain player) won ebx and plain gm with register player still wins ebx; both-register claimant order player-then-gm may seat player=ebx first and gm=ebp. Not mangled, semantics identical. */ /* R33: plain gm in no-pid43 context (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x2e orig mov ecx,[esi+8] vs obj jc: register gm wins ebx, player ebp, Get cmp merged early). Dropping gm claimant may seat player=ebx/gm=ebp pushed inside block. */ /* B20R27: register gm in the pid43 + 63da0-reload context (obj 319 vs orig 314, +5 after R26 reload overshot the -4). Register gm was only tried pre-pid43 (B20R11, dropped B20R22 when plain player lost ebx to it); now register player + pid43 claimants sit ahead of gm, so a gm claimant should take ebp cleanly (orig gm=ebp pushed inside block) instead of homed slot store/reload traffic, trimming the +5 excess without touching the reload widening. */ /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
-            /* B20R48: gm bound after player call below, with fs (asm push ebp is only the save before push 0/lea buf/call 487040; gm value loaded after call mov ecx,[esi+4]/test ecx/mov ebp,[esi]/jz; obj push ebp prologue, player=ebp/gm=ebx). Gm-before-call R43 and register fs R46 inert; orig load order is fs-then-gm after the call. */
+            gm = m_0; /* B20R43: gm bound before player call (asm push ebp immediately before push 0/lea buf/call 487040, gm=ebp, player=ebx; obj push ebp prologue, player=ebp/gm=ebx). Gm decl-to-top R42 inert; gm assignment was always after the call. Binding gm before the call makes it live across it, matching orig push-ebp-before-call, may seat player=ebx/gm=ebp. */
             player->Method00487040(buf, 0);
             // B20R6: nested-if/goto script check, fs cached,
             // gm loaded unconditionally (a-separate inert same
@@ -3944,7 +3944,6 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
             // nested form mirrors those branches)
             {
                 register CFilterScripts43c *fs = m_4; /* B20R46: register fs (asm fs=ecx mov ecx,[esi+4]/test ecx/mov ebp,[esi] speculative gm load/jz, player=ebx, gm=ebp push ebp inside block; obj push ebp prologue, player=ebp/gm=ebx). Plain pool R45 inert; fs was always a plain late claimant. A register fs claimant born after the player call adds a late colouring claimant mirroring orig ecx fs and may reseat player=ebx/gm=ebp. Not mangled. */ /* B20R43: gm bound before player call above, fs loaded after it (asm mov ecx,[esi+4] after call) */
-                gm = m_0; /* B20R48: gm loaded after fs, orig order, see above */
                 if (fs) {
                     if (gm) {
                         if (fs->Method0046BF30(packet->m_0)) {
@@ -4542,7 +4541,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         if (player &&
             (vehw = *(unsigned int *)buf,
              (unsigned short)vehw < 2000)) {
-            register CVehicle43d *vehicle = /* B20R48: register vehicle in goto/register-vehw/fs-gm context (asm vehicle=esi mov esi,[ecx+eax*4+0x2014], test esi, mov esi,eax from Method00467470 kept across dest stores/script calls, player=ebx/packet=ebp/this=edi; obj 572 vs orig 566). Plain vehicle since R39; register vehw R45 and fs/gm locals R46 inert, so an esi claimant on vehicle may drop home/reload excess. Not mangled. */
+            CVehicle43d *vehicle =
                 m_c->m_2014[(unsigned short)vehw];
             if (vehicle && player->m_53d[(unsigned short)vehw]) {
             // Batch 18 R13: register vehicle (orig
@@ -5371,7 +5370,7 @@ void CUnk00496CE0::Wrap(int id)
                bounds cmp+jb, restoring the orig
                two-cmp structure (+2).  Semantics
                identical (Get returns 0 out of bounds). */
-            elem = (unsigned int)i < (unsigned int)m_109 ? m_105[i] : 0; /* B20R48: call-site bounds ternary in if-do/signed-i context (asm head cmp eax,edi/je end, bounds cmp edi,eax/jc to m_105 load, xor esi,esi else arm, tail inc edi/cmp edi,eax/jnz to bounds; obj 503 vs orig 505, one cmp merged). Ternary inside Get R45 and signed i R46 inert; call-site ternary was last tried B19R5 before if-do rotation. Explicit ternary at loop head may force its own bounds cmp/jc pair (+2). Semantics identical. */
+            elem = Get(i); /* B20R21: inline Get(i) restored in the
                count-head-swap context (obj 503 vs orig 505, one
                merged cmp; orig head cmp eax,edi/je plus Get bounds
                cmp edi,eax/jb with xor esi else arm). The explicit
