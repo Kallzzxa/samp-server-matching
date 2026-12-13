@@ -1523,8 +1523,28 @@ __forceinline void CUnk00465320::Clear00465320(register int zero, /* B20R38: voi
     *(volatile int *)a = zero;
     *(volatile int *)&d[-2000] = zero;
     *(volatile int *)c = zero;
-    Inner00465320(zero, zero2, &self->m_w[0][2000 - i],
-                  &self->m_v[0][2000 - i], j);
+    /* B20R45: p/q derived from b cursor atop volatile
+       outer stores. Orig single-cursor form: esi=&m_b[col],
+       outer stores [esi-0x1f40]/[esi]/[esi-0x7a5080], then
+       lea edx,[esi-0xf46280] inner cursor, stores [edx]/
+       [edx+0x7a3140], ebp=2000, ebx=0, edi=1000. Current
+       obj (91 vs 92) is two-base: stores [ecx+edx-disp]
+       outer and [ecx+eax-0xf46280]/[eax] inner, i=ebx,
+       zero=edi, j=esi, ebp never claimed -- because p/q
+       are i-indexed off self while b walks from m_b, IV
+       keeps a base+offset family. R42 b-derived p/q
+       collapsed 91->74, but that was before R43 volatile
+       outer stores (which restored/held 91); volatile
+       a/b/c stores now block the interchange that
+       flattened R42, so deriving p=b-4004000 (=esi-
+       0xf46280) and q=b-2002000 (=p+2002000, the
+       [edx+0x7a3140] store) should rebase the IV family
+       on the single b cursor, kill the ecx base and the
+       now-dead i/self claimants in Clear, and claim ebp
+       for the outer counter (push/pop net +1 = 92).
+       Same addresses: b=&m_b[2000-i], so b-4004000=
+       &m_w[0][2000-i], b-2002000=&m_v[0][2000-i]. */
+    Inner00465320(zero, zero2, b - 4004000, b - 2002000, j);
 }
 
 /* B20R34: outer loop in its own forceinline member

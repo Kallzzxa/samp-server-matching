@@ -760,9 +760,25 @@ double GetElapsedTime()
        result with cur_sec and drop its fxch (+2).
        Comma store and compound cur_sec kept; same
        values/order, perf branch untouched. */
+    /* B20R45: prev_time store sequenced BEFORE the
+       subtraction, result born in the return (R44 prev
+       copy + comma store after result inert obj 270 vs
+       orig 272, -2 = one fxch). Orig steady tail fld
+       prev_time/fld st1/fsubrp st1/fxch/fstp prev_time
+       and init fld st0/fld st1/fsubrp st1/fxch/fstp
+       prev_time: the store is emitted after the
+       subtraction with cur kept under the result, i.e.
+       a store written before `return cur - prev` sunk
+       past the subtraction (prev copy makes it
+       alias-free). Writing it in that order ties cur_sec
+       as a distinct live x87 value under the return
+       subtraction on both guard paths, so the sunk
+       store needs the fxch on both tails (+2) instead
+       of coalescing with a named result. Same values;
+       perf branch untouched. */
     double prev = prev_time;
-    double result = cur_sec - prev;
-    return (prev_time = cur_sec, result);
+    prev_time = cur_sec;
+    return cur_sec - prev;
     }
 #if 0
     double result = cur_sec - prev_time.Get();

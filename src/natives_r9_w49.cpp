@@ -368,9 +368,23 @@ int Func00479F10(void *amx, int *params)
            direct amx/&dest args: register hint on
            addr alone (never alone on this skeleton)
            seats addr first in ecx. */
-        register int addr = p[2];
-        Helper00403100(amx, addr, &destTop);
-        Helper00403250((int *)destTop, elem->m_d, 0, 0, p[3]);
+        /* B20R45: asm evidence: orig loads ecx=[edi+8]
+           addr first, edx=amx, lea eax=&dest, push
+           eax/ecx/edx; obj rotated addr=edx/amx=eax/
+           &dest=ecx (register addr R43/R44 inert, same
+           4 bytes). Params as register struct-field view
+           (offsets 8/c as orig [edi+8]/[edi+0xc]) instead
+           of indexed p[2]/p[3] plus addr claimant: field
+           loads are distinct claimants, pv seated before
+           the call aiming addr=ecx, amx=edx, &dest=eax. */
+        struct PViewW49F {
+            char _pad[8];
+            int m_8;
+            int m_c;
+        };
+        register PViewW49F *pv = (PViewW49F *)p;
+        Helper00403100(amx, pv->m_8, &destTop);
+        Helper00403250((int *)destTop, elem->m_d, 0, 0, pv->m_c);
         return 1;
     }
     return 0;
@@ -507,9 +521,19 @@ int Func00479F70(void *amx, int *params)
            rescheduled params load into prologue.
            Register addr as twin (diff only at
            GetAddr loads) plus int destTop. */
-        register int addr = p[2];
-        Helper00403100(amx, addr, &destTop);
-        Helper00403250((int *)destTop, elem->m_112, 0, 0, p[3]);
+        /* B20R45: exact twin of Func00479F10: orig
+           ecx=[edi+8] addr, edx=amx, lea eax=&dest;
+           obj rotated edx/eax/ecx, register addr inert.
+           Register struct-field view of params (offsets
+           8/c) replaces indexed loads + addr claimant. */
+        struct PViewW49T {
+            char _pad[8];
+            int m_8;
+            int m_c;
+        };
+        register PViewW49T *pv = (PViewW49T *)p;
+        Helper00403100(amx, pv->m_8, &destTop);
+        Helper00403250((int *)destTop, elem->m_112, 0, 0, pv->m_c);
         return 1;
     }
     return 0;
@@ -649,18 +673,17 @@ int Func0047A120(void *amx, int *params)
            inert). Materialise pv=&vid lea claimant
            BEFORE the vid word load so lea seats ecx
            first and the load falls to eax. */
-        unsigned short vid;
-        /* B20R44: asm evidence: orig xor eax/mov
-           ax,[esi+4] value eax, lea ecx temp, push
-           ecx, lea ecx bs, mov [temp],eax; obj value
-           edx/lea eax temp (R43 plain pv-before-load
-           inert, same 4 bytes). Register pv claimant
-           (never hinted; hints sat on params/vid
-           helpers) seats the lea first in ecx,
-           leaving eax for the word load. */
-        register char *pv = (char *)&vid;
-        vid = ((PViewW49 *)p)->m_4;
-        bs.Method0044DF40(pv, 16, 1);
+        /* B20R45: asm evidence: orig xor eax/mov
+           ax,[esi+4] value eax, lea ecx temp, push ecx,
+           lea ecx bs, mov [temp],eax; obj value edx/lea
+           eax temp (register pv R44 inert, same 4 bytes).
+           Template Write of the word-field value directly
+           (matched w51/w55 sibling shape; R38 template
+           used dword cast, R40 word-view used named vid
+           + pv, never combined): template var slot is
+           the temp, word load is sole value claimant
+           for eax, &var lea falls to ecx. */
+        bs.Method0044DF40(((PViewW49 *)p)->m_4);
         bs.Method0044DF40((unsigned char)p[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)p[1],
@@ -777,11 +800,18 @@ int Func0047A380(void *amx, int *params)
        Register pool claimant seats pool in ecx
        directly so volatile reload is the single
        mov ecx,[edx+8] orig carries. */
-    register CPlayerPoolW49 *pool = net->m_8;
+    /* B20R45: asm evidence: orig ax=id preserved
+       across slot load (push edi/movzx edi,ax/pop edi
+       index, slot overwrites pool ecx, re-cmp ax,1000,
+       pool reload mov ecx,[edx+8]); obj 260 vs 258
+       with register pool + volatile reload (R44
+       inert). Same id local into GetPlayer (fresh
+       cast p[1] let ax die) makes ax live across the
+       slot load, forcing edi index + pool clobber +
+       natural [net+8] reload; plain pool, no volatile. */
+    CPlayerPoolW49 *pool = net->m_8;
     if (id < 1000 && pool->m_24de4[id]) {
-        pool = *(CPlayerPoolW49 * volatile *)&net->m_8;
-        CPlayerW49 *player =
-            pool->GetPlayer((unsigned short)p[1]);
+        CPlayerW49 *player = net->m_8->GetPlayer(id);
         if (player) {
             player->m_2cf5 = 1;
         }

@@ -1047,9 +1047,22 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                local is semantics-identical; sizeP may
                reuse the dead volatile slot. */
             int sizeP = GetPacketSize(packet) + packet->m_30;
+            /* B20R45: delete-test spelled currentTime >
+               sum (obj 1593 vs orig 1595 after R44 plain
+               ackBits 1610->1593). Orig 0x45e9f9: mov
+               ebp,[esp+0x50] currentTime hi / cmp ebp,ecx
+               sum hi / jl skip / jg delete / cmp
+               [esp+0x4c],edx sum lo / jbe skip -- the
+               same currentTime-on-left polarity as the
+               entry currentTime > m_28 test, keeping hi
+               in EBP for the plugin division/AddResend
+               pushes. Obj sum<currentTime emits cmp
+               ecx,[esp+0x50] / jg / jl / cmp edi,lo /
+               jae, 2 bytes shorter and hi reloaded
+               downstream. Flip operand order only. */
             if (m_38 != 0 &&
                 (packet->m_c == 6 || packet->m_c == 7) &&
-                packet->m_20 + m_38 < currentTime) {
+                currentTime > packet->m_20 + m_38) {
                 if (packet->m_34)
                     Helper004A1368_45(packet->m_34);
                 m_728.Release(packet);

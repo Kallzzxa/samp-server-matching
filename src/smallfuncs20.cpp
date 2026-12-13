@@ -1120,11 +1120,11 @@ void Func00408010(void *a)
        R29/R30 pair was meant to, leaving esi=fn /
        edi=saved, no frame. Mangling unchanged. */
     register int lo2;
-    register __int64 v; /* B20R43: callback middle argument as one __int64 v passed whole (B20R42 __thiscall full-call folded, obj 94 vs orig 95; identity/fastcall/thiscall, casts, comma, volatile, struct-by-value all folded to push dword ptr [esp+..]). Orig mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi: a is materialised into ecx FIRST (right-to-left arg evaluation) and the lo/hi pair pushes as one 8-byte argument hi-then-lo from ebp/ebx, exactly a __int64 argument between saved and a; split int lo/hi lets the a push fold to memory. v=lo2 sign-extends via cdq after the saved load (orig mov edi,[g_004ED544]/cdq/mov ebx,eax/push g_004ED530/mov ebp,edx), pair live across Helper00407E90. Mangling unchanged (local types only). */
-    register int (__cdecl *fn)(void *, __int64, void *) =
-        (int (__cdecl *)(void *, __int64, void *)) *
-        (volatile int (__cdecl **)(void *, __int64, void *)) &
-        g_004ED540; // B20R10F
+    register int hi; /* B20R45: split lo/hi again, see Helper00407E50 temp below. */
+    register int (__cdecl *fn)(void *, int, int, void *) =
+        (int (__cdecl *)(void *, int, int, void *)) *
+        (volatile int (__cdecl **)(void *, int, int, void *)) &
+        g_004ED540; // B20R45
     // B19R12: register hint dropped from saved (R11 real
     // types + volatile saved read: obj 93 vs orig 95,
     // fn=edi/saved=esi swapped, ebp hi half lost -- cdq
@@ -1173,7 +1173,7 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    v = lo2; /* B20R43: cdq sign-extension into v, see above. */
+    hi = lo2 >> 31; /* B20R45: cdq sign half into hi. */
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /

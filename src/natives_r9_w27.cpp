@@ -208,8 +208,25 @@ int Func00474B40(void *amx, int *params)
        the same pool local, with R31 int id and the
        R42 combined guard/decl order, is untried.
        Semantics identical: same pool pointer. */
-    CObjPoolW27 *pool = g_004FC438->m_14;
+    /* B20R45: pool scoped to guard+create again, paired
+       with fresh g->m_14 ternary below (obj 218 vs orig
+       221, missing 3B mov esi,[eax+0x14]). R43/R44 kept
+       one pool local live across the create call and
+       reused it in the ternary, so the allocator seats
+       it in callee-saved esi across the call and the
+       indexed load needs no reload. Orig reloads:
+       cmp cx,2000 / mov eax,g / jb load / xor ebp /
+       load: mov esi,[eax+0x14] / movzx edx,cx /
+       mov ebp,[esi+edx*4+0xf46280], eax=g then live
+       for mov edi,[eax+8] -- a fresh GetObjectPool()
+       deref after the call, which the compiler cannot
+       CSE across the call. Scoped pool (R36) was only
+       ever paired with inline GetAt helpers whose this
+       could reuse the esi seat; direct ternary (R44)
+       only on the reused pool. This combination forces
+       the m_14 reload into esi. Semantics identical. */
     {
+        CObjPoolW27 *pool = g_004FC438->m_14;
         if (!pool) {
             return 0;
         }
@@ -309,7 +326,7 @@ int Func00474B40(void *amx, int *params)
         CPlayerPoolW27 *ppool;
         int highest;
         obj = (unsigned short)id < 2000
-                  ? pool->m_f46280[(unsigned short)id]
+                  ? g_004FC438->m_14->m_f46280[(unsigned short)id]
                   : 0;
         ppool = g_004FC438->m_8;
         if (!obj || !ppool) {

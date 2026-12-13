@@ -471,7 +471,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
        its hint frees the allocator to seat idx in
        edi (+1 push edi to 64), bit in ebx, prices
        unsaved in edx and symbol in ecx. */
-    unsigned int price = 0; /* B20R28: price initialized at declaration, split init merged (obj 66 vs orig 64, prefix xor eax vs orig push ebx; split price=0 statement present since B18R15 in every seating, merged init only in pre-B18R15 shapes). Declaring price=0 as one statement groups xor eax,eax with the callee-save pushes as orig push ebx / xor eax / or ecx,0x100. */
+    int price = 0; /* B20R45: signed price accumulator (orig push ebx/xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx] align, ebx=bit neg/sar/and signed term, edi=idx/prob, mov ebx,[edx+edi*4], shl ecx,1/add eax,ebx signed addend into eax; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob-idx=ebx, signed bit/term/add B20R43-B20R44 inert). Price stayed unsigned in every form while term/addend became signed; a signed eax accumulator mirrors orig add eax,ebx live range and may free edi for prob/idx (+1 push edi to 64), prices unsaved edx, symbol ecx. Same values (price non-negative), return conversion unchanged. */ /* B20R28: price initialized at declaration, split init merged (obj 66 vs orig 64, prefix xor eax vs orig push ebx; split price=0 statement present since B18R15 in every seating, merged init only in pre-B18R15 shapes). Declaring price=0 as one statement groups xor eax,eax with the callee-save pushes as orig push ebx / xor eax / or ecx,0x100. */
     // B18R14: symbol parameter mutated in place with
     // register price declared first (orig push ebx /
     // xor eax,eax / or ecx,0x100 / push edi / lea
@@ -1170,7 +1170,7 @@ static void Func0048C6A0(unsigned int index,
        decls mirror orig edi/ebp tail homes across iterations
        and may restore loop-head alignment (+1 to 209).
        Same loads/stores/order. */
-    unsigned int oldNext;
+    register unsigned int oldNext; /* B20R45: register oldNext (orig tail mov edi,edx oldNext/test edi,edi early, edx=nn/ebp=nnBack indexed loads, slot stores, mov esi,edi last, jnz loop head with nop align at 0x48c6c0, edi also cur base in loop head, push edi delayed after initial loads; obj 208 vs orig 209 missing align nop, register cur B20R44/tail decls B20R42/do-while B20R41 inert). oldNext was plain in every clean form; claiming its edi home across iterations mirrors orig edi claimant shared cur->oldNext and may restore push-edi placement/loop-head alignment (+1 to 209). Same loads/stores/order. */
     unsigned int nn;
     unsigned int nnBack;
     do {
@@ -1984,7 +1984,7 @@ void Func0048F000(float w, float x, float y, float z,
        used for s12) is one expression tree whose dup/fadd/
        fadd-doubling sequence should stay contiguous with
        paired loads late. Same value/order. */
-    register float s21 = (wx + yz) * 2.0f;
+    float s21 = (wx + yz) * 2.0f; /* B20R45: plain s21, register hint dropped in the *2.0f layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, register p21/p12 B20R44 and *2.0f B20R43 inert). Register s21 has been present since B20R10 through every tail shape; its x87 live-range claim is what leaves the fld-dup slot schedulable for the independent m21 load. A plain s21 lets VC7.1 keep the dup/fadd/fadd sequence contiguous as one expression tree, expected paired loads late at +0xb8, same size. Same value/order. */
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -2254,7 +2254,7 @@ void CUnk0048F600::Method()
            ebx from the ctor point should seat count=ebx
            without the spill slot behind +5. EH scope of bs
            unchanged, count trivial. */
-        register int count;
+        int count; /* B20R45: plain count, register hint dropped with register pool/struct-view layout kept (orig edi=pool across loop, esi=i, ebx=count loaded after Write16, ebp=this, frame 0x118, dtor call 0x44d9b0 after rep stosd/stosw zeroing; obj 273 vs orig 268, dtor reloc late, register pool+register count B20R44 inert). Plain count was only tried with plain pool (pre-B20R44); claiming both edi/ebx homes together is the current +5 claimant pair. Dropping count claim while pool keeps edi lets allocator seat count=ebx from its load point without competing demand, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, count trivial. */
         CBit34 bs;
         // R7: Write16U ushort local (orig xor ecx,ecx /
         // mov cx,[ebp+0xd5] / mov [x],ecx; R6 zero-int /

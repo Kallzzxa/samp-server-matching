@@ -150,10 +150,13 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        push the string first and load after; an explicit
        short-lived temp born before each call mirrors the
        orig evaluation order/register-arg loading. */
-    HMODULE hUnloadModule =
+    /* B20R45: one reused GPA hModule temp (orig reloads
+       [esi] into ecx/edx/eax per call, single frame slot;
+       five distinct R41 temps dropped obj 345->341). */
+    HMODULE hGpaModule =
         *(HMODULE volatile *)&pPluginData->hModule;
     pPluginData->Unload =
-        (Unload_t)GetProcAddress(hUnloadModule, "Unload");
+        (Unload_t)GetProcAddress(hGpaModule, "Unload");
     /* B20R38: orig never reloads Supports from
        [esi+0x10]: GPA result stays in eax across
        mov ecx,[esi+8] / test ecx / test eax /
@@ -167,10 +170,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        flags assignment in the version condition so
        both values live in eax as in orig instead of
        member re-reads reseating registers. */
-    HMODULE hSupportsModule =
+    hGpaModule =
         *(HMODULE volatile *)&pPluginData->hModule;
     Supports_t pfnSupports =
-        (Supports_t)GetProcAddress(hSupportsModule, "Supports"); /* B20R41: mov edx,[esi] before push name */
+        (Supports_t)GetProcAddress(hGpaModule, "Supports"); /* B20R41: mov edx,[esi] before push name */
     pPluginData->Supports = pfnSupports;
     /* B20R43: orig block layout is goto-cleanup shaped,
        not nested-else (obj 341 vs orig 360, R42 polarity

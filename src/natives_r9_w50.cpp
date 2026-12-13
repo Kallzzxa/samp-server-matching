@@ -416,8 +416,16 @@ int Func0047A8A0(void *amx, register int *params) /* B20R41: register params cla
            249 vs orig 260.  Raw params truncation is
            not range-tracked, cf. R31 form; pid stays
            only as the guard/seating word). */
+        /* B20R45: volatile m_8 field read for getter
+           (asm cmp ax,1000 / mov ecx,[edx+8] / jb at
+           +0x4d; CI first diff +0x51 obj jb directly,
+           pool reload CSE-dropped despite R44 pool-
+           first seating fixing prologue/guard. Volatile
+           field read cannot CSE against pool local). */
         CPlayerW50 *player =
-            ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
+            ((CPlayerPoolW50Neg *)
+             (*(CPlayerPoolW50 *volatile *)&net->m_8))
+                ->GetPlayer(params[1]);
         /* B20R32: register neg claimant (orig or edi,-1 reusing guard idx reg, m_30ad store from edi, edi retained across Write/Send calls for SEH state store mov [esp+0x128],edi before dtor; literal -1 form obj -1). */
         register int neg = -1;
         player->m_30ad = neg;
@@ -507,7 +515,14 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
     CNetW50 *net = g_004FC438;
     unsigned short pid = (unsigned short)params[1];
     if (pool->GetSlotState(pid)) {
-        if (net->m_c->GetSlotState((unsigned short)params[2])) {
+        /* B20R45: volatile m_c field read for vehicle
+           guard (asm mov cx,[ebx+8] / cmp cx,2000 /
+           mov esi,[edx+0xc] / jae at +0x4e; CI first
+           diff +0x57 obj jae directly, vpool load sunk
+           past branch. Volatile read executes on both
+           paths, pinning it in cmp/jae gap). */
+        if ((*(CVehiclePoolW50 *volatile *)&net->m_c)
+                ->GetSlotState((unsigned short)params[2])) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                mov edx,[edx+8] / jb / xor edi / jmp). */
             /* B20R37: getter raw params[1] not pid
@@ -701,10 +716,18 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                target esi overwriting net temp, pos
                [esi+0x2cfd/2d01/2d05] reloaded for both
                teleports, pop esi both epilogues). */
+            /* B20R45: tpool local initialized from
+               g->m_8 (asm mov ax,[ebx+8] / cmp ax,1000 /
+               mov edx,ds:g 8b15 / mov ecx,[edx+8] / jb,
+               target esi; obj -1 = fresh g a1 eax seat
+               under inline volatile-g getter, R44
+               register target inert. Tpool destination
+               ecx forces unnamed g temp into edx, cf.
+               sibling R44 vpool form; prior tpool forms
+               were uninit/register-fresh). */
+            CPlayerPoolW50 *tpool = g_004FC438->m_8;
             register CPlayerW50 *target =
-                ((CPlayerPoolW50Neg *)
-                 (*(CNetW50 *volatile *)&g_004FC438)->m_8)
-                    ->GetPlayer(tid);
+                ((CPlayerPoolW50Neg *)tpool)->GetPlayer(tid);
             player->Method00486620(target->m_2cfd,
                                    target->m_2d01,
                                    target->m_2d05, 1);
@@ -829,9 +852,17 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
        ecx, net edx kept live by getter expression,
        params esi, pid ax: clone idx/e have no
        caller-saved seat left, forcing ebx/edi). */
-    register CPlayerPoolW50 *pool;
-    register CNetW50 *net = g_004FC438;
-    pool = net->m_8;
+    /* B20R45: pool local initialized from g first,
+       net second, both plain (asm mov edx,ds:g 8b15
+       before SEH, mov ecx,[edx+8] pool-null test, ax
+       guard, dying push ebx/push edi clone idx/e;
+       obj -5 = a1 net seat + missing push/pop pair,
+       R44 register pool/net inert. Pool=g->m_8 forces
+       g temp edx, net=g CSEs onto retained edx kept
+       live by getter net->m_8, cf. sibling R44
+       template that fixed A8A0/A9B0 seating). */
+    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    CNetW50 *net = g_004FC438;
     unsigned short pid = (unsigned short)params[1];
     if (pool &&
         ((CPlayerPoolW50Team *)pool)->GetSlotState(pid)) {

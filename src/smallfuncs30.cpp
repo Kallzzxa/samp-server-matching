@@ -1775,7 +1775,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // from its slot load and free edi for index, letting
     // cnt claim ebp; vfound initialized from the zeroed
     // index register below kills the immediate store).
-    int index;
+    /* B20R45: register index (dword m_33c member R44 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; index stayed plain since R12 seating). Orig seats edi=index zeroed inside out branch (xor edi after xor ebx, cmp m_8,di) with edx offset zeroed later inside loop guard; a register index claims edi seat at declaration so its zero materialises in-branch, leaving no shared zero live across m_33c guard. */
+    register int index;
     // B19R10: branch-local found -- volatile in the out
     // branch, plain in the else branch -- plus walking
     // *out store (R9 register cnt inert, obj 227 vs orig
@@ -3247,7 +3248,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            than t5, which dies two pushes earlier --
            and should claim the missing callee-saved
            seat (+2 push/pop -> 174). */
-        register int t3 = *(volatile int *)&a3;
+        /* B20R45: plain t3, register hint dropped (register t3 R44 overshot obj 172->176, prefix push ebp vs orig push esi; baseline one callee-saved seat short). Orig pushes a3 via edi shuttle after in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. Plain t3 loaded before call stays live across tail pushes+id build to late a3 slot at lower claimant priority, aiming claim missing seat without displacing shuttle to ebp. */
+        int t3 = *(volatile int *)&a3;
         return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,

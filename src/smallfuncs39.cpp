@@ -192,32 +192,47 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
            form R31 failed only with shared init/plugin i,
            now pluginIndex is separate R41, so literal-zero
            plus separate index is the untried combination) */
+        /* B20R45: register zero born right after memset,
+           used for every zero store/cmp/arg (asm evidence:
+           orig xor EDI,EDI immediately after rep stosd,
+           EDI live through descending stores, cmp EBX,EDI,
+           push EDI flags+security at +0x1e4, mov threadID,
+           EDI, cmp EAX,EDI, push EDI V09, mov m_374,EDI;
+           obj re-xors at +0x1e4 with literal zero R42/R43
+           even after i moved inside the m_8 block. Named
+           zero was tried R33-R41 only with top-declared i
+           conflicting with zero's live range; register zero
+           assigned at the orig xor point, with i block-local
+           and separate pluginIndex, is the untried combo) */
+        register int zero;
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
-        m_7f0 = 0;
-        m_7ec = 0;
-        m_7e8 = 0;
-        m_7e4 = 0;
-        m_364 = 0;
-        m_4 = 0;
+        zero = 0;
+        m_7f0 = zero;
+        m_7ec = zero;
+        m_7e8 = zero;
+        m_7e4 = zero;
+        m_364 = (unsigned char)zero;
+        m_4 = (unsigned char)zero;
         m_c14 = a3;
         Method00452200();
         g_00459B40_004F6331.Method00462D10(ipList[0]);
         m_238 = port;
-        if (host == 0 || host[0] == 0)
+        if (host == (const char *)zero || host[0] == 0)
             m_234 = Import00459B40_004B2278(ipList[0]);
         else
             m_234 = Import00459B40_004B2278(host);
         if (m_5 == false) {
-            unsigned int ProcessPacketsThreadID = 0;
-            m_374 = Helper00459B40_004A1EF1(0, 0x200000,
-                                            Thread00459B40, this, 0,
+            unsigned int ProcessPacketsThreadID = (unsigned int)zero;
+            m_374 = Helper00459B40_004A1EF1((void *)zero, 0x200000,
+                                            Thread00459B40, this,
+                                            (void *)zero,
                                             &ProcessPacketsThreadID);
-            if (m_374 == 0) {
-                V09(0, 0);
+            if (m_374 == (void *)zero) {
+                V09(zero, zero);
                 return false;
             }
             Import00459B40_004B2060(m_374);
-            m_374 = 0;
+            m_374 = (void *)zero;
             while (m_5 == false)
                 Helper00459B40_0045AE30(10);
         }
@@ -788,23 +803,16 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        the header claimant first, pkt second, assignments
        still in orig order, should color header=ESI and
        pkt=EBX) */
-    register int header;
-    register CPacket0045C120 *pkt;
-    pkt = packet;
-    /* B20R38: self assigned before the header call and
-       pkt used only through dataBytes (asm evidence: orig
-       push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this/
-       push EBX/mov [EBP-8],EDI/store m_1c/call header, then
-       EBX reused for mtu and packet reloaded from [EBP+8]
-       for the m_1c store; obj push ESI at +0x7 = pkt colored
-       ESI/header EBX because self was born after the call and
-       pkt stayed live across the encrypt call competing for
-       EBX with maxDataSize) */
-    pkt->m_1c = 1;
-    header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R43: header assigned here, claimant declared before pkt above */ /* B20R42: register header, pkt+header register with this direct (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX with register pkt + plain header + this direct R41. All-register R37 included a self claimant rotating allocation; register pkt+header only, in orig push order, this direct is untried) */
-    // B21: locals declared reverse (orig slots array/this/chunk/
-    // payload/offset/dataBytes ebp-4..-0x18; upstream order put
-    // dataBytes at ebp-0xc and swapped pkt/header coloring).
+    /* B20R45: slot locals declared before pkt/header
+       claimants (asm evidence: orig push EBX/mov EBX,
+       packet at +0x6, push ESI/push EDI/mov EDI,ECX,
+       header=ESI from call, slots array/this/chunk/
+       payload/offset/dataBytes ebp-4..-0x18; obj push
+       ESI at +0x7 = pkt ESI/header EBX in every decl
+       order with pkt/header declared first R33-R43.
+       Declaring the seven slot locals first changes
+       claimant numbering before pkt/header are born,
+       assignments still in orig order) */
     CPacket0045C120 **array;
     int i;
     int chunk;
@@ -812,6 +820,11 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     int payload;
     int maxDataSize;
     int dataBytes;
+    register int header;
+    register CPacket0045C120 *pkt;
+    pkt = packet;
+    pkt->m_1c = 1;
+    header = (Method0045B1F0(pkt) + 7) >> 3;
     dataBytes = (pkt->m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
     maxDataSize = mtu - 0x1c;
     if (m_484.Method00463810()) // B20R10F: self
@@ -2114,20 +2127,20 @@ void CUnk0045DD40::Wrap()
            3B slot reload of spilled t438 low. Volatile
            member read forces the 6B member reload, high
            half stays EDX from t438) */
-        __int64 hist = t438; /* B20R43: hist from t438 local again, register histEnd born-at-assignment kept (asm evidence: orig hist EAX:ECX add EAX,EDI/adc ECX,EDX/add 500000/adc ECX,EBX, high store mov [ESI+0x43c],EDX delayed past adc, histEnd EDX:EAX; hist-from-member R41/R42 obj 394 vs orig 405, hist-from-t438 context R33 was obj -3. Reverting the member read while keeping R42 register histEnd is the untried combination in the closer direction) */
-        /* B20R16: named __int64 hist temp feeding both
-           stores (orig at +0x103: 89 8e 4c 04 = mov
-           [esi+0x44c],ecx, high half stored straight
-           from ECX; obj inserts 8b c1 mov eax,ecx
-           first because m_440=m_448+250000 reloads/
-           recolors the high half into EAX.  A named
-           hist temp keeps one live __int64 value for
-           both m_448 and m_440, so the high half can
-           stay in ECX and store directly; prior axes
-           were t438 split halves, pingProd and
-           volatile FP/ping reads, never a named
-           histogram result temp). */
-        hist += 500000 + pingProd;
+        /* B20R45: hist low half reloaded volatile from
+           m_438 member, high half from t438, pingProd and
+           500000 added in two separate 64-bit adds (asm
+           evidence: orig mov EDI,[ESI+0x438] 6B reload,
+           xor ECX,ECX zero-extension, add EAX,EDI/adc
+           ECX,EDX, then add EAX,0x7a120/adc ECX,EBX as a
+           second add; obj 394 vs orig 405 with hist=t438
+           and combined hist+=500000+pingProd R43, which
+           CSEs the reload and merges the two adcs.
+           Separate adds + member low reload restore both) */
+        __int64 hist = (t438 & ~(__int64)0xffffffff) |
+                       (unsigned int)*(volatile int *)&m_438;
+        hist += pingProd;
+        hist += 500000;
         m_448 = hist;
         /* B20R33: named histEnd computed before the m_28
            copy (asm evidence: orig mov [ESI+0x448],EAX /
@@ -3704,12 +3717,14 @@ void CUnk00465560::Wrap(float dt)
     // n=EBX; index form and flag+index hybrid obj -13).
     {
         register int *flag = self->m_f44340; // B20R10F: register flag + signed j (orig flag=ESI/j=EDI/n=EBX mov EBX,0x7d0; register n alone B20R10 obj -1 pad)
-        /* B20R43: j declared before n in orig lea/xor/mov
-           order (asm evidence: orig lea ESI,[EBX+0xf44340]
-           flag, xor EDI,EDI j, mov EBX,0x7d0 n; obj -1
-           with flag/n/j decl order through R42. Claimant
-           order flag,j,n mirrors orig birth order) */
-        int j = 0;
+        /* B20R45: register j in second loop (asm
+           evidence: orig lea ESI,flag/xor EDI,EDI j/mov
+           EBX,0x7d0 n, all three callee-saved, inc EDI/
+           push EDI per iteration; obj -1 with flag+n
+           register but plain j through R43 decl-order
+           dose. Register hint on j completes the orig
+           flag/j/n claimant set in birth order) */
+        register int j = 0;
         register int n = 2000;
         do {
             if (!flag[-2002000] && flag[0]) {

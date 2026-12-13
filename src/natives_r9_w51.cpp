@@ -403,7 +403,31 @@ int Func0047B180(void *amx, int *params)
        was last tried in the old nested layout (R10F/
        R11, both pools); player-only in the current
        exact-size layout is the regalloc lever. */
-    if (!net->m_8->GetSlotState(
+    /* B20R45: player slot guard through the register
+       playerPool local itself, not a fresh net->m_8
+       expression (R44 register playerPool + direct
+       net->m_c vehicle pool was inert: same 4 bytes
+       obj playerPool=edx/vehiclePool=eax vs orig
+       ecx/edx -- but R44 left this guard spelled
+       net->m_8->GetSlotState, so playerPool's live
+       range ended at the null test and the slot
+       guard's this was a separate CSE temp competing
+       for ecx). Asm: mov eax,[g] / mov ecx,[eax+8] /
+       test ecx,ecx / je pool-fail / mov edx,[eax+0xc]
+       / test edx,edx, then mov edi,[ecx+eax*4
+       +0x24de4] -- the SAME ecx value flows from pool
+       load/test into the player slot base, while net
+       stays in eax for the m_c load and vehiclePool
+       takes edx for [edx+ecx*4+0x2014]. Calling
+       GetSlotState on playerPool makes that one
+       register local the inline this/slot base, so
+       its allocation preference is ecx from the
+       first load; net remains live in eax through
+       the direct m_c guard/slot uses, leaving edx
+       for the vehicle pool temp. Same pointer value
+       (playerPool == net->m_8, already null-tested),
+       same guard order/values. */
+    if (!playerPool->GetSlotState(
             (unsigned short)params[1])) {
         return 0;
     }

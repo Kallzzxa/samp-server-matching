@@ -100,7 +100,8 @@ struct CPlayerW8 {
            exactly as dz, keeping y resident for the
            fsubr. Same values/order. */
         volatile float dz = m_2d05 - z;
-        volatile float dy = m_2d01 - y;
+        /* B20R45: dy register, volatile dropped (obj still starts 51 push ecx vs orig a1 global load after register range/x/y/z R43/R44 -- a 4-byte frame home orig lacks). Orig dy has NO memory home: fsubr m_2d01 leaves dy x87-resident, its square is fld st(2)/fmul st(3) resident, while dz alone spills fstp [esp+8] to the dead params slot and reloads fld/fmul [esp+8]. Volatile dy claims the push ecx frame home; register dy must stay resident as orig, dz volatile keeping its spill. Same values/order. */
+        register float dy = m_2d01 - y;
         float dx = m_2cfd - x;
         /* B20R34: named sum local + flipped polarity
            (obj 130 vs orig 144).  Orig preloads
@@ -602,7 +603,8 @@ int Func00471550(void *amx, int *params)
         if (player) {
             x = p[2];
             y = p[3];
-            z = p[4];
+            /* B20R45: z fed by a volatile cell read (obj 116 vs orig 121 after register pool R44 inert at 116). Orig z sequence is mov edx,[edx+0x10] / push edx / mov [esp+0x14],edx spill to dead params slot / y/x reload pushes -- 5 bytes over a folded push dword [edx+0x10], exactly the deficit. Plain z=p[4] substitutes through the *(float*)&z cast (volatile lost in cast) into that direct push; a volatile read makes z's value non-substitutable so it materialises in edx, stores to its params-slot home and reloads/pushes as orig. x/y plain (their volatile homes already store/reload). Same value/order. */
+            z = *(volatile int *)&p[4];
             fDistance = /* B20R42: plain float assignment, see float-home note above */
                 player->Method004840F0(
                     *(float *)(int *)&x,

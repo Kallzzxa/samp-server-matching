@@ -1387,7 +1387,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_7.m_0 = ip;
                 remote->m_7.m_4 = port;
                 packet = Alloc0044FD70(7, (int)data);
-                packet->m_c = bits; /* B20R41: volatile bits at this fill only */
+                packet->m_c = bitSize; /* B20R45: plain snapshot at this fill too (obj 4790 vs orig 4780, +10; R44 volatile else-branch read overshot 4754->4790). Orig 0x1e-branch fill is mov [eax+0xc],esi at 0x4591f4 -- bits rides esi with no [esp+0x4c] slot reload, exactly like the other two fills already using bitSize; the volatile read here (R41) is the smallest remaining artificial reload, removing it targets roughly -10 while keeping R43/R44 calc doses. bitSize==bits (unmodified since loop head). */
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;

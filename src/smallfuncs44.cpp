@@ -732,7 +732,10 @@ void Func00497EF0(CRpc44A *arg)
            lea ecx / jmp tail, version/serial slot 0x10) without
            the pad struct's extra lea/frame cost, expected -6.
            Max/early keep plain Write. Semantics unchanged. */
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(2); /* B20R40: name back to shared WriteByte, keeping early-reject WriteByte (obj 1099 vs orig 1089, +10; R39 combined early-WriteByte restore + distinct name helper and stayed 1099, while early-plain alone was +4 from 1095, so distinct name helper cost the +4 the early restore should have removed). Orig name mov byte [esp+0x20],2/lea ecx/jmp shared push tail is the same suffix as version/serial; shared helper on this early-WriteByte/max-plain baseline is untried and should cross-jump, expected -4 toward 1089. Semantics unchanged. */
+        { /* B20R45: name reject as bare unsigned char temp + plain Write, same shape as early/max sites (obj 1095 vs orig 1089, +6; R43 early bare-uchar inert, R41 max bare-uchar moved 1099->1095, name was shared WriteByte since R40 / plain only on old baselines before early+max became bare-plain). Orig name mov byte [esp+0x20],2/lea ecx,[esp+0x20]/jmp shared push tail: its byte sits in a distinct dead slot from version/serial esp+0x10, like a branch-scope bare temp; with early/max/name all bare-plain the identical suffixes may cross-jump as orig, removing part of +6. Semantics unchanged. */
+            unsigned char reason = 2;
+            bsOut.Write((char *)&reason, 8, 1);
+        } /* B20R40: name back to shared WriteByte, keeping early-reject WriteByte (obj 1099 vs orig 1089, +10; R39 combined early-WriteByte restore + distinct name helper and stayed 1099, while early-plain alone was +4 from 1095, so distinct name helper cost the +4 the early restore should have removed). Orig name mov byte [esp+0x20],2/lea ecx/jmp shared push tail is the same suffix as version/serial; shared helper on this early-WriteByte/max-plain baseline is untried and should cross-jump, expected -4 toward 1089. Semantics unchanged. */
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -776,7 +779,8 @@ void Func00498340(CRpc44A *arg)
        is the ebx third pick; hinting that claimant may seat
        ebx first in allocator priority, freeing the edi/esi
        order for game/filter vs pid; semantics unchanged. */
-    register CPlayer44A *player;
+    struct CPlayerLocal00498340 : CPlayer44A {}; /* B20R45: player through a local derived-class clone type, keeping register hint (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si, player=mov ebx,eax; clone axes tried on pool/filter here and bs/pool in 0x499090, player was always plain CPlayer44A* predeclared/hinted). Orig player=ebx is the third callee-saved pick whose seating frees edi/esi order for game/filter vs pid; a distinct derived type class for that claimant reseats allocator priority. Layout/members inherited, semantics identical. */
+    register CPlayerLocal00498340 *player;
     // Batch 17 R4: orig loads arg->m_4 into edx before the
     // m_0 test completes (named length local, as in 0x498ea0).
     // Batch 18 R14: data stored to the union slot before
@@ -1100,7 +1104,7 @@ void Func00498340(CRpc44A *arg)
        game/filter may seat in pool's dead edi and pid in
        sender's dead esi as orig; gamemode store stays after. */
     player = // B20R5: predeclared at entry, see above
-        ((CPlayerPool44A *)u.pp[2])->Method00463D80((unsigned short)pid); // R34W15
+        (CPlayerLocal00498340 *)((CPlayerPool44A *)u.pp[2])->Method00463D80((unsigned short)pid); // R34W15 /* B20R45: cast to player clone type, see decl */
     /* B20R31: orig order -- gamemode slot store BEFORE player null check, filter loaded AFTER it (orig call 63d80/mov ebx,eax/test ebx/mov eax,[edi]/mov [esp+0x14],eax/jz/mov edi,[edi+4]); B20R30 filter-before-call cost +6 (549 vs 543) by keeping filter live across the call. */
     f.gamemode = (CGamemode44A *)u.pp[0]; // R34W15
     if (!player) {
@@ -1550,7 +1554,10 @@ void Func00499090(CRpc44A *arg)
     // (frame still +4 sub 0x130 vs orig 0x12c after
     // B20R3 id16 drop; wrapper home may be the extra
     // word -- plain struct copy as in 0x498340).
-    register CId44A sender = arg->m_8; /* B20R30: register hint on sender itself (exact size, id/tick-i reg bytes swapped; hints tried on id/i/tick/highest/pool, sender always plain). Orig sender=edi/bx is the head callee-saved claimant whose dead ebx id should inherit; hinting sender reseats allocator priority at the head, may leave ebx for id and ebp for tick/i. */
+#pragma pack(push, 1)
+    struct CSenderLocal00499090 : CId44A {}; /* B20R45: sender through a pack(1) local derived-class clone type, keeping register hint (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov edi,[arg+8]/mov bx,[arg+0xc]/mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx; clone axes tried on bs/pool, sender was always plain CId44A with/without register hint). Orig sender=edi/bx is the head callee-saved claimant whose dead ebx id should inherit; a distinct derived type class reseats allocator priority at the head of the picks, which may leave ebx for id and ebp for tick/i. Pack(1) keeps 6-byte layout, members inherited, semantics identical. */
+#pragma pack(pop)
+    register CSenderLocal00499090 sender = *(CSenderLocal00499090 *)&arg->m_8; /* B20R30: register hint on sender itself (exact size, id/tick-i reg bytes swapped; hints tried on id/i/tick/highest/pool, sender always plain). Orig sender=edi/bx is the head callee-saved claimant whose dead ebx id should inherit; hinting sender reseats allocator priority at the head, may leave ebx for id and ebp for tick/i. */
     // Batch 18 R13: direct sw.sender access, no
     // reference alias (orig sender edi/bx + slot
     // [esp+0x18] store, esi reload for the final V32;
@@ -3359,7 +3366,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                 /* B20R36: guard through a member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flip/volatile/identity/getter/bitfield/comparator/subtraction/assignment-expr/union/helper/this-clone axes all folded to cmp-mem). Dereferencing this->*mp cannot fold into a cmp memory operand the way the plain member does: the count should materialise in eax for cmp eax,edi (+2 = whole delta); bottom test unchanged, semantics identical. */
                 ECnt0049DFC0 CLoop44C::*mp44 = &CLoop44C::m_c1; /* B20R39: enum count via member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; m_c1 int through all prior guard axes, never enum). Enum member-pointer deref is a distinct load class that may materialise eax for cmp eax,edi (+2 = delta); offset/semantics unchanged. */
                 ECnt0049DFC0 cnt44 = this->*mp44; /* B20R43: guard count in a named enum local compared against i (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; R41 count>0 wrap inert, plain int count local folded pre-enum/member-pointer, enum member R39 + member-pointer R36 + >0 R41 all folded). A named enum local is a distinct load claimant from the member-pointer deref: its initializer should materialise m_c1 in eax for cmp eax,edi (+2 = whole delta), i=0 entry keeps semantics, bottom reload unchanged. */
-                if (cnt44 > i) { /* B20R41: guard vs literal 0 wrapped around the do-while, not vs i with early return (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; every prior guard form compared count against i and folded to cmp-mem). Orig edi is i=0 (xor edi,edi at entry, unchanged before the guard), so cmp eax,edi is a count>0 test using the known-zero register and jle skips the whole loop: source shape if (count > 0) do..while(i != count), whose left-operand count should load into eax for cmp eax,edi/jle (+2 = whole delta). Bottom test unchanged, semantics identical for i=0 entry. */
+                if (cnt44 > (ECnt0049DFC0)i) { /* B20R45: guard compares enum count against i cast to the same enum type (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; named enum cnt local R43 inert, enum member R39/member-pointer R36/>0 R41 all folded, i was always long in the comparison). Enum-vs-enum is a distinct comparison class from enum-vs-long: both operands must materialise as enum values, so cnt44 should load into eax for cmp eax,edi (+2 = whole delta); i=0 entry, semantics unchanged. */ /* B20R41: guard vs literal 0 wrapped around the do-while, not vs i with early return (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; every prior guard form compared count against i and folded to cmp-mem). Orig edi is i=0 (xor edi,edi at entry, unchanged before the guard), so cmp eax,edi is a count>0 test using the known-zero register and jle skips the whole loop: source shape if (count > 0) do..while(i != count), whose left-operand count should load into eax for cmp eax,edi/jle (+2 = whole delta). Bottom test unchanged, semantics identical for i=0 entry. */
                 do {
                     ((CUnk0049DFC044C *)this)->Wrap0049DD70(i, &bs);
                     i++;

@@ -328,28 +328,34 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
         if (!*p)
             return 0;
         {
+            /* B20R45: ca declared before q, assigned in
+               the inner condition (obj 155 vs orig 152,
+               push esi vs orig ebx). Orig inner loop is
+               one full expression with deferred cleanup:
+               helper(p[q-sub]) call, push edx (*q arg),
+               mov bl,al, helper(*q) call, single
+               add esp,8, cmp bl,al at 468ce8-468cfe.
+               Current separate ca initializer statement
+               (B20R42) forces its own add esp,4 after the
+               first call plus another after the second --
+               exactly the 3 excess bytes. Condition
+               assignment was only tried on the named-first
+               explicit-peel base (B20R38-R40, 156); on the
+               current unnamed-first do-while/&&-scan base
+               (R43/R44, peel restored, 155) it is untried.
+               Declaring ca ahead of q also makes it the
+               first local claimant for ebx/bl (orig push
+               ebx first). Semantics identical. */
+            char ca;
             const char *q = sub;
             if ((char)Helper00468C60_19((unsigned char)*p) ==
                 (char)Helper00468C60_19((unsigned char)*sub)) {
                 for (;;) {
                     if (!*++q)
                         return (char *)p;
-                    /* B20R42: char ca initializer as its own
-                       statement, exact matched-twin 468d50
-                       idiom (char ca = helper(*a); if (ca !=
-                       helper(*b++))). Orig inner: push edx
-                       (*q arg) then mov bl,al then call, cmp
-                       bl,al -- the deferred byte store of a
-                       named char local, ebx/bl first push.
-                       Prior explicit-peel doses kept ca a
-                       top-declared char/register/register-int
-                       assigned inside the condition (R38-R41,
-                       all 156 push esi); an int ca can force
-                       a dword mov ebx,eax plus byte compare
-                       shuffle. Semantics identical. */
-                    char ca = (char)Helper00468C60_19(
-                        (unsigned char)p[q - sub]);
-                    if (ca != (char)Helper00468C60_19(*q))
+                    if ((ca = (char)Helper00468C60_19(
+                             (unsigned char)p[q - sub])) !=
+                        (char)Helper00468C60_19(*q))
                         break;
                 }
             }

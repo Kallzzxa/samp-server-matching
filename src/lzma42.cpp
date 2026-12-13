@@ -643,7 +643,15 @@ __declspec(noinline) void Func0048B030(
        ptr0 stored to [esp+0x24] matchPos slot, ebp=
        matchPos never stored back -- plain ptr0 took
        the fourth frame home behind the +3). */
-    unsigned int matchPosReg = matchPos;
+    /* B20R45: matchPosReg born after ptr0/ptr1 below
+       (obj 308 vs orig 301, prefix +0x4 orig 4c obj 44;
+       asm mov ecx,[esp+0x24] cyclicBufferPos first, mov
+       eax,[esp+0x20] son, lea eax,[eax+ecx*8] ptr0, lea
+       edx,[eax+4] ptr1, only then mov ebp,[esp+0x1c]
+       matchPos -- initializing matchPosReg at declaration
+       loads matchPos into eax before the ptr0 lea, giving
+       the 44 prefix; pair-struct index R44 inert). */
+    unsigned int matchPosReg;
     unsigned int *&ptr0 = *(unsigned int **)&matchPos;
     /* B20R38: cyclicBufferPos evaluated first (obj
        308 vs orig 301, prefix +0x4 orig 4c obj 44;
@@ -665,8 +673,19 @@ __declspec(noinline) void Func0048B030(
        iteration; register cyclicReg + uint arithmetic
        seats cyclic in eax and omits the slot reload). */
     struct Pair424 { unsigned int a; unsigned int b; };
-    ptr0 = &((Pair424 *)son)[cyclicBufferPos].a;
-    ptr1 = ptr0 + 1;
+    /* B20R45: ptr0 lea into a temp, matchPos read, then
+       ptr0/ptr1 stores (asm lea eax ptr0, lea edx ptr1,
+       mov ebp,matchPos, ptr1 slot store, ptr0 stored to
+       the matchPos parameter slot only at 0x48b05f --
+       reading matchPos after the ptr0 alias store would
+       read ptr0 back). */
+    {
+        unsigned int *ptr0tmp =
+            &((Pair424 *)son)[cyclicBufferPos].a;
+        matchPosReg = matchPos;
+        ptr0 = ptr0tmp;
+        ptr1 = ptr0tmp + 1;
+    }
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
        before the entry cutValue test, and again
@@ -782,7 +801,15 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // to its slot and reloaded for both calls, neg-delta
     // reusing the hash slot; plain matchPos kept both
     // values in registers, -18 bytes).
-    unsigned int matchPos; /* B20R4 plain */
+    /* B20R45: volatile matchPos (obj 378 vs orig 396;
+       asm matchPos ebp stored to frame slot [esp+0x10]
+       at 0x48b285, reloaded from slot for both the
+       0x48b030 call push and the 0x48aeb0 call push,
+       never register-resident across the len loop --
+       plain matchPos B20R4 on the current tail shape
+       keeps it in a register and the slot store/reload
+       traffic vanishes, part of the -18). */
+    volatile unsigned int matchPos;
     unsigned int delta2;
     unsigned int pos;
     /* B20R26: register count (obj 376 vs orig 396, -20
@@ -1228,16 +1255,25 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        crc3, xor ecx,eax, and ecx,edx -- mask and the
        shifted crc3 are separate register values;
        direct &= p->m_2c folds to and-mem, -2). */
+    /* B20R45: hash3Value born after delta2 (obj 444 vs
+       orig 446; R44 dist copy inert. Asm mov ebx,eax
+       holds hashValue-with-cur2 unmasked across the
+       hashValue finalisation and the delta2 sub, and
+       ebx,0xffff only at 0x48b40a after sub edx delta2,
+       then delta3 -- masking hash3 before hashValue is
+       finalised lets the compiler drop the ebx home). */
+    unsigned int hashValue2;
     {
         unsigned int mask = p->m_2c;
         unsigned int crc3 = p->m_60[cur[3]] << 5;
-        hash3Value = hashValue & 0xffff;
+        hashValue2 = hashValue;
         hashValue = (hashValue ^ crc3) & mask;
     }
     unsigned int *dist;
     {
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
+        hash3Value = hashValue2 & 0xffff;
         delta3 = pos - hash[0x400 + hash3Value];
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
@@ -1423,13 +1459,26 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     hash2Value = hashValue & 0x3ff;
     pos = q->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
-    hash3Value = hashValue & 0xffff;
-    hashValue ^= q->m_60[cur[3]] << 5;
-    hashValue &= q->m_2c;
+    /* B20R45: mask/crc3 temps + hash3Value born after
+       delta2, twin 0x48b3a0 form (obj 419 vs orig 425;
+       R44 dist copy inert. Asm mov edx,[esi+0x2c] mask,
+       shl ecx,5 crc3, xor ecx,eax, and ecx,edx, mov
+       ebx,eax unmasked hashValue held across delta2
+       sub, and ebx,0xffff only after it -- direct
+       ^= crc3 / &= m_2c folds to and-mem and early
+       hash3 mask drops the ebx home, -6). */
+    unsigned int hashValue2;
+    {
+        unsigned int mask = q->m_2c;
+        unsigned int crc3 = q->m_60[cur[3]] << 5;
+        hashValue2 = hashValue;
+        hashValue = (hashValue ^ crc3) & mask;
+    }
     unsigned int *dist;
     {
         unsigned int *hash = q->m_24;
         delta2 = pos - hash[hash2Value];
+        hash3Value = hashValue2 & 0xffff;
         delta3 = pos - hash[0x400 + hash3Value];
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];

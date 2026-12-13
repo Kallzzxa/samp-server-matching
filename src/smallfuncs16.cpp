@@ -1626,6 +1626,11 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        register remaining took ebp in R37/R39) born here
        asks node=ebx/offLo=ebp/offHi=esi/remaining=edi
        staggered prologue. Later declaration removed. */
+    /* B20R45: whole register __int64 off copy born
+       before remaining (orig ebp/esi=offset claimed
+       before edi=remaining; CI ebp=len, push esi
+       before cmp, cachedLo/dest seats swapped). */
+    register __int64 off = offset;
     int remaining = len;
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
@@ -1764,15 +1769,15 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        selection branches, __allrem reloc at +0x73 vs
        orig join call +0x66) and selection loads through
        pp (orig edx=p, [edx+0x1c]/[edx+0x20]/[edx+0x4]). */
-    if (cachedLo == (int)offset &&
-        pp->m_1c == (int)(offset >> 32) && offset) {
+    if (cachedLo == (int)off &&
+        pp->m_1c == (int)(off >> 32) && off) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;
     node = pp->m_4;
     while (node) {
         pos += 0x3fc;
-        if (pos > offset) {
+        if (pos > off) {
             break;
         }
         node = node->m_0;

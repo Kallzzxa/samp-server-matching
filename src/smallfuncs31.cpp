@@ -986,10 +986,23 @@ struct CQueue0045D840 {
     }
     __forceinline void *Pop()
     {
+        /* B20R45: wrap arm returns directly with its
+           own last-element load (obj 246 vs orig 251;
+           R44 register head local inert, fallthrough
+           wrap-then-head==0 lets VC7.1 merge the two
+           identical loads into one). Orig duplicates
+           the 5-byte load: wrap arm mov esi,[eax+ebp*4-4]
+           / xor ebx,ebx / mov [q.m_4],ebx / jmp, and
+           head==0 arm mov esi,[eax+ebp*4-4] / jmp --
+           exactly the 5 missing bytes. An explicit
+           return in the wrap arm (store zero, return
+           m_0[m_c-1]) keeps the two loads on separate
+           continuations as orig; the head==0 arm stays
+           a separate return. Semantics identical. */
         register unsigned int head = ++m_4;
         if (head == m_c) {
-            head = 0;
-            m_4 = head;
+            m_4 = 0;
+            return m_0[m_c - 1];
         }
         if (head == 0)
             return m_0[m_c - 1];
@@ -2069,7 +2082,21 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         ((CUnk00463C60 *)d)->Method004639C0(s + i, s + i + 4);
     }
     d = dst;
-    unsigned char hdr = d[0];
+    /* B20R45: register hdr as fifth claimant (obj 250
+       vs orig 254; R44 four register successions
+       d/l/i/s inert, register hdr alone R42 inert in
+       the older context). Orig push ebx/ebp/esi/edi
+       with ebx=this->dst, ebp=len->out, esi=i->pad,
+       edi=src all live across the ctx call, while hdr
+       itself is stack-homed (mov [esp+0x20],al before
+       the call, cmp cl,[esp+0x20] after). Naming hdr
+       register makes five values live across that
+       call for four callee-saved homes, so the four
+       successions must seat ebx/ebp/esi/edi (push ebx
+       + pop ebx in three tails = the 4 missing bytes)
+       and hdr spills to its orig stack slot.
+       Semantics identical. */
+    register unsigned char hdr = d[0];
     i = (unsigned char)(d[1] & 0xf);
     l -= i;
     int outLen = l - 2;

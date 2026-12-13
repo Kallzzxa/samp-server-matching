@@ -1914,9 +1914,9 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
            alias avoids an int-to-member-pointer cast; d/homes and
            both arm loads unchanged. */
         /* B20R40: d loaded via union char* member (signed j B20R39 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats subscript i; every form kept d pointer-derived from dst, so VC7.1 canonicalised d as base. Routing dst through union storage (u.cp=dst; d=u.i in both arms, next patches) breaks pointer provenance: d becomes a plain int and subscript j should seat as base, dst index esi/ecx, same size/homes. */
-        union { int i; char CCell00496C30::*mp; char *cp; } u;
+        /* B20R45: union provenance dropped (B20R40 inert for SIB, and with o-pointer stores B20R41-R44 obj 94 push esi first vs orig push ebx; orig has no frame/local storage -- dst loaded straight from arg slot mov esi,[esp+0x10] non-empty / mov ecx,[esp+0xc] empty). Direct int cast in both arms below removes the union claimant. */
         if (i != len) {
-            u.cp = dst; d = u.i; char *o = (char *)d; /* B20R44: o born inside arm, orig esi push/load only on non-empty path */
+            d = (int)dst; char *o = (char *)d; /* B20R45: direct dst load, orig mov esi,[esp+0x10] inside branch; o born inside arm per B20R44 */
             char c;
         loop00496C30:
             c = s[i];
@@ -2037,7 +2037,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             *o = 0;
             return (int)(o - (char *)d);
         } else {
-            u.cp = dst; d = u.i;
+            d = (int)dst; /* B20R45: direct dst load, orig mov ecx,[esp+0xc] empty path */
             ((char *)d)[j] = 0;
             return (int)j;
         }

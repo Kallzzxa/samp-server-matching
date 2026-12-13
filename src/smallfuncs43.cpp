@@ -375,18 +375,18 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
         unsigned int mask58 = 1 << EU43a(enc, 0x50); // B20R13: mask58 first + explicit decs interleaved with zero stores (orig edx=1<<[0x50], eax=1<<[0x4c], dec edx, pop edi, [0x18]=ebp, dec eax, [0x1c]=ebp; mask54-first fused -1 form swapped eax/edx seats)
         unsigned int mask54 = 1 << EU43a(enc, 0x4c);
         mask58--;
-        EU43a(enc, 0x18) = 0;
         mask54--;
-        /* B20R44: chained tail zero stores (asm zero=ebp xor
-           at +0x3 live to [0x18]/[0x1c]/[0x30] stores, i=ebx;
-           obj zero CSE wins ebx, i=ebp, push edi hoisted).
-           Register j R43 inert; head zeros already chained
-           R39 but tail 0x1c/0x30 remained two separate literal
-           uses feeding the zero CSE priority. One chained
-           assignment (0x1c store first, then 0x30, as orig)
-           makes that zero an assignment-result temp, may seat
-           i=ebx/zero=ebp. Same stores/values. */
-        EU43a(enc, 0x30) = EU43a(enc, 0x1c) = 0;
+        /* B20R45: all three tail zeros in one chained assignment
+           (asm zero=ebp xor at +0x3, tail [0x18]=ebp/dec eax/
+           [0x1c]=ebp/[0x30]=ebp, i=ebx; obj zero CSE wins ebx,
+           i=ebp, push edi hoisted). R44 chained only 0x1c/0x30
+           and was inert; the separate 0x18 literal remained a
+           third zero-CSE use feeding its priority over i. One
+           chain (stores 0x18,0x1c,0x30 in orig order, dec eax
+           free to schedule between) leaves two zero expressions
+           total, may seat i=ebx/zero=ebp. Same stores/values. */
+        EU43a(enc, 0x30) = EU43a(enc, 0x1c) =
+            EU43a(enc, 0x18) = 0;
         EU43a(enc, 0x58) = mask58;
         EU43a(enc, 0x54) = mask54;
     }
@@ -3897,7 +3897,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
     unsigned char a;
     char buf[0x44];
     /* B20R28: pool local dropped, m_8 field form for Get (obj 319 vs orig 314, +5 after register gm R27). Prior axes: pid43 local, 63da0 reload, register player/gm -- pool was always cached in a local claimant used only for this one Get, unlike siblings where it also feeds later checks. Inlining m_8->Get removes that claimant and its slot traffic, trimming toward orig and possibly reseating player/gm. Semantics identical. */
-    register CPlayerPool43c *pool = m_8; /* B20R41: register pool in register-packet/register-player/register-gm context (asm push ebx/esi/edi, packet=edi, pool ecx=[esi+8] loaded after cmp ax,3e8 before jc, player=ebx, gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp). Register packet R40 inert; pool was always plain claimant. A register pool claimant born before player may reseat colouring so player claims ebx and gm ebp. Not mangled. */ /* R34: pool local restored in
+    CPlayerPool43c *pool = m_8; /* B20R45: plain pool in plain-gm/gm-decl-top/gm-bound-before-call context (asm pool=ecx mov ecx,[esi+8] single load feeding Get inline, player=ebx, gm=ebp push ebp inside block; obj push ebp prologue, player=ebp/gm=ebx). Register pool R41 predates plain gm R44 and was inert then; orig pool never occupies a callee-save, so dropping its claimant now may reseat player=ebx/gm=ebp. Not mangled. */ /* B20R41: register pool in register-packet/register-player/register-gm context (asm push ebx/esi/edi, packet=edi, pool ecx=[esi+8] loaded after cmp ax,3e8 before jc, player=ebx, gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp). Register packet R40 inert; pool was always plain claimant. A register pool claimant born before player may reseat colouring so player claims ebx and gm ebp. Not mangled. */ /* R34: pool local restored in
        no-pid43/plain-gm context (asm mov ax,[edi]/cmp ax,3e8/
        mov esi,ecx/mov ecx,[esi+8]/jc, player=ebx; obj push ebp
        at +0x1b, jc merged at +0x2e where orig loads pool).
@@ -4513,7 +4513,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // B19R9: veh dword load (orig mov edx,
         // [buf]/cmp dx,7d0/push edx to 467470;
         // ushort vehw + separate int load obj +1).
-        int vehw; /* B20R43: signed vehw (asm mov edx,[buf]/cmp dx,0x7d0/movzx eax,dx/push edx full dword to Method00467470(int); obj 571 vs orig 566). Plain a R42 inert at +5; vehw always unsigned with int conversion at call. Signed vehw matches int parameter directly, may trim excess. Word cast kept. */ /* R34: vehw loaded inside the player
+        register int vehw; /* B20R45: register vehw (asm vehw=edx mov edx,[buf]/cmp dx,0x7d0/movzx eax,dx, push edx full dword to Method00467470 with no slot store/reload; obj 571 vs orig 566). Signed vehw R43 inert; vehw was plain/volatile, never register. A register claimant keeps it in edx across vehicle load/test, trimming the ~5B home/reload excess. Not mangled. */ /* B20R43: signed vehw (asm mov edx,[buf]/cmp dx,0x7d0/movzx eax,dx/push edx full dword to Method00467470(int); obj 571 vs orig 566). Plain a R42 inert at +5; vehw always unsigned with int conversion at call. Signed vehw matches int parameter directly, may trim excess. Word cast kept. */ /* R34: vehw loaded inside the player
            test below (asm test ebx,jz / mov edx,[buf] / cmp
            dx,7d0; obj 563 vs orig 566). Init-declared vehw let
            the load hoist above the player test; comma-assign
@@ -5197,9 +5197,15 @@ struct CUnk00496CE0 {
            its own cmp edi,eax/jae + xor esi,eax return
            pair separate from the head cmp, restoring +2.
            Semantics identical (0 when out of bounds). */
-        if (i >= (unsigned int)m_109)
-            return 0;
-        return m_105[i];
+        /* B20R45: ternary Get in if-do/signed-head context
+           (asm head cmp eax,edi/je end, bounds cmp edi,eax/jc
+           to load, xor esi,esi else arm, jmp join; obj 503 vs
+           orig 505, head cmp merged into bounds). Signed head
+           R44 inert; negative-guard Get dates to R24 before
+           if-do rotation R43. Positive ternary mirrors orig
+           jc-to-load/xor-else layout and may force its own
+           bounds cmp pair (+2). Semantics identical. */
+        return i < (unsigned int)m_109 ? m_105[i] : 0;
     }
     void Wrap(int id);
 };

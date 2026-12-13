@@ -657,7 +657,17 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        Non-EH locals seat reverse-decl below bs, so y declared
        last should take bs-8 and w bs-4 with exact frame;
        named-y-after-bs + named-w-before-bs untried. */
-    unsigned short w;
+    /* B20R45: volatile w home via non-volatile alias (R44
+       volatile y inert: w still packs into y at bs-8, disp
+       -4 at +0x39/+0x4d/+0x60/+0x69, orig w bs-4 / y bs-8
+       distinct, bs-4 a hole). Mirror the y trick on w: a
+       volatile home is never reused by stack packing, so w
+       cannot share y's slot and seats bs-4 filling the hole,
+       frame unchanged; alias keeps xor eax/mov ax/dword
+       store and lea slot scheduling at both writes. */
+    struct CW0047B650 { unsigned short m_0; char _pad[2]; };
+    volatile CW0047B650 wv;
+    unsigned short &w = (unsigned short &)wv.m_0;
     CBit0047B650 bs;
     /* B20R44: volatile y home (R43 assign-before: byte load
        mov al,[esi+c] hoisted to +0x2c ahead of orig xor eax/
@@ -1157,7 +1167,15 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        into y bs-8). Orig y bs-8/w bs-4/bs frame 0x11c;
        reverse-decl seating should put last-declared y at
        bs-8, w at bs-4, exact frame. */
-    unsigned short w;
+    /* B20R45: volatile w home via non-volatile alias, twin
+       of 47b650 (R44 volatile y inert: w packs into y at
+       bs-8, disp -4 at +0x39/+0x4d/+0x60/+0x69, orig w bs-4
+       / y bs-8 distinct). Volatile w home cannot be reused
+       by packing, seats bs-4; alias keeps xor/mov ax/dword
+       store scheduling. */
+    struct CW0047B730 { unsigned short m_0; char _pad[2]; };
+    volatile CW0047B730 wv;
+    unsigned short &w = (unsigned short &)wv.m_0;
     CBit0047B730 bs;
     /* B20R44: volatile y home, twin of 47b650 (R43 assign-
        before hoisted mov al,[esi+0x10] to +0x2c ahead of orig
@@ -1785,21 +1803,29 @@ int Func0047D7A0(void *amx,
        to the shared bs-dtor epilogue exactly as orig je
        47d86a, changing shrink-wrap context; semantics
        identical. */
-    if (!pool || !pool->Is(p.m_4))
-        goto done;
-    {
-        int flag = p.m_8;
-        bs.Write16(p.m_4);
-        if (flag || pool->At(p.m_4)) {  /* B20R41: p reference */
-            g_p0047D7A0_004FC438->SendC00493A40(
+    /* B20R45: nested-positive guards with current claimants
+       (flat-|| goto R42-R44 inert: push esi shrink-wrapped
+       past lea ecx,bs at +0x1c, orig push ebx/push esi/lea
+       ecx,[esp+c], pool je / cmp ax,3e8 jnc / Is jz all to
+       single epilogue, mov esi,[esp+134] after pool je).
+       Nested if(pool){if(Is){body}} mirrors orig branch
+       targets as positive tests; nested was only tried
+       pre-p-ref/register-pool/register-params combo, may
+       claim esi save in prologue. Semantics identical. */
+    if (pool) {
+        if (pool->Is(p.m_4)) {
+            int flag = p.m_8;
+            bs.Write16(p.m_4);
+            if (flag || pool->At(p.m_4)) {
+                g_p0047D7A0_004FC438->SendC00493A40(
+                    g_sz0047D7A0_004BE944, &bs,
+                    (unsigned short)p.m_4, 2);
+            }
+            g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)p.m_4, 2);  /* B20R41: p reference */
+                (unsigned short)p.m_4, 2);
         }
-        g_p0047D7A0_004FC438->Send00493C10(
-            g_sz0047D7A0_004BE944, &bs,
-            (unsigned short)p.m_4, 2);
     }
-done:
     return 1;
 }
 
@@ -3072,6 +3098,15 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
     // give slot allocation priority for esi and
     // seat this in edi, with push esi still shrink-
     // wrapped to the assignment point.
+    /* B20R45: register slot declared at function top,
+       assigned at the lea below (R44 direct *slot inert:
+       this=esi/slot=edi swapped +0x28/+0x4a, orig push edi/
+       mov edi,ecx between bx compares, push esi/lea
+       esi,[ecx+edi+b7]). Slot claimant born before m/idx/
+       this-use may take esi allocation priority, seating
+       this in edi; slot-at-top was only tried in claimant-
+       zoo shape (B19R6), never plain R37+ body. */
+    register unsigned char *slot;
     unsigned short m = (unsigned short)model;
     // B20R11F: guard polarity flipped to early
     // return, body in a plain block (same size
@@ -3142,7 +3177,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            register slot untried (register only as volatile ref
            in claimant-zoo shape); hint may claim esi for slot
            ahead of this=edi. */
-        register unsigned char *slot = &m_b7[g_table0048A230[idx]];
+        slot = &m_b7[g_table0048A230[idx]];  /* B20R45: declared at top */
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx

@@ -206,36 +206,22 @@ int Func00480D70(void *amx, int *params)
        the esi save into the fallthrough instead.
        Guard/getter/model/vec/send shapes unchanged.) */
     /* B20R41: outer g-only nest, inner pool+slot flat, no pool local (asm: g test je no-pop epilogue 0x480d92, then pool load/test, push esi BETWEEN test and je 0x480d9b-9e to pop-esi tail -- exactly matched EditAttachedObject's inner-condition hoist test/push esi/push edi/je 0x480ef3-f7; flat && R37/R39/R40 and nested pool-local R38 all sank push esi below je, sole diff +0x2d..0x30. Params direct/getter/body unchanged.) */
-    if (g_004FC438) {
-        /* B20R42: register par alias born INSIDE the
-           outer g nest, before the inner pool test
-           (asm: g test je no-pop epilogue 0x480d92,
-           pool load/test, push esi BETWEEN test and
-           je 0x480d9b-9e to pop-esi tail, mov
-           esi,params only after the je 0x480da4;
-           outer-nest params-direct R41 and flat/nested
-           shapes R37-R40 all sank push esi below the
-           pool je, sole diff +0x2d..0x30, and register
-           par was only tried born at function top
-           pre-guard). A claimant whose region starts
-           after the g test but before the pool test
-           forces the esi save to dominate the pool
-           branch while its assignment still sinks
-           below the je, exactly orig; getter/body/
-           send unchanged, body params reads coalesce
-           onto esi. */
+    /* B20R45: g-null as sole early return, pool/slot
+       nested in a bare block (asm: g test je to no-pop
+       epilogue 0x480d92, but pool test / push esi / je
+       to pop-esi tail 0x480d9b-9e shared with slot-fail
+       and body exit, single xor eax return; outer-nest
+       R41-R44 let pool-null shortcut to the no-pop
+       epilogue, sinking push esi below the je, sole
+       diff +0x2d..0x30). Early g return makes pool-null
+       fall through to the same final return as the body,
+       so the esi save must dominate the pool branch;
+       par/pool/body unchanged.) */
+    if (!g_004FC438) {
+        return 0;
+    }
+    {
         register int *par = params;
-        /* B20R44: pool as separate-statement local inside
-           the outer nest (asm: mov eax,[g+8] / test eax /
-           push esi / je pop-esi tail 0x480d98-9e, esi=params
-           loaded after je; direct g->m_8 in-condition R41-R43
-           and assignment-in-condition pool R38 / in-chain
-           pool R37 all sank push esi below the pool je, sole
-           diff +0x2d..0x30). A named pool claimant born
-           before the inner test, dead after the slot check
-           (scratch eax, as orig), changes the guard-block
-           scheduling so the esi save fills the test/je gap;
-           getter/body/send unchanged.) */
         CPlayerPoolW61 *pool = g_004FC438->m_8;
         if (pool && pool->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
@@ -348,7 +334,7 @@ int Func00480ED0(void *amx, int *params)
    added claimant displacing a callee-saved
    push/pop pair; naming the parameter par keeps
    every use identical with no alias local. */
-int Func00480FF0(void *amx, int *par)
+int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter itself */
 {
     /* B20R34: register par alias for every params
        read (fresh in this exact shape; register
@@ -515,7 +501,7 @@ int Func00480FF0(void *amx, int *par)
            R26 included). Early claimant region mirrors the
            ebp save placement and should restore the missing
            push/pop pair (+2 over the 484 copy shape). */
-        register int highest;
+        /* B20R45: plain highest restored after writes (see below) */
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec.m_0);
@@ -542,7 +528,9 @@ int Func00480FF0(void *amx, int *par)
            callee-saved regs in every prior dose). Direct
            load frees the claimant slot so highest keeps
            ebp push/pop (+2); vec/bs/loop unchanged.) */
-        highest = g_004FC438->m_8->m_30d50;
+        /* B20R45: pp reload + plain highest, matched twin shape (asm mov eax,g / mov eax,[eax+8] / mov ebp,[eax+0x30d50] 0x481123-2b, reload in scratch eax) */
+        CPlayerPoolW61 *pp = g_004FC438->m_8;
+        int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]

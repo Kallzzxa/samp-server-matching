@@ -764,6 +764,14 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     CPlayerPool35 *pool = m_8;
     CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
+    /* B20R45: asm evidence: orig lea ecx,[esp+0x24] (&bs)
+       before jnz state, ecx reused as ReadBits this and
+       dtor this; bsr bound after state (R44) still gave
+       jnz at +0x65 with lea rematerialized. Binding bsr
+       immediately after bs construction, before the state
+       load, makes &bs the claimant materialized ahead of
+       cmp/jnz instead of after it. */
+    CBit35 &bsr = bs;
     int state = m_5e;
     /* B20R41: asm evidence: orig lea ecx,[esp+0x24] (&bs)
        before jnz state, ecx reused as ReadBits this and
@@ -794,7 +802,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        if(state==1) is the untried combination: &bs live
        across the branch into both ReadBits and the
        merge-point dtor. */
-    CBit35 &bsr = bs;
+    /* B20R45: bsr bound above, before the state load. */
     if (state == 1) {
         a = 0;
         bsr.ReadBits((char *)&a, 8, state);
@@ -1056,10 +1064,17 @@ void Func00497890(CArg00497890 *arg)
        forces add eax,8 with p short-lived in eax, pid
        struct copy from *p keeps R35 claimant order
        lo=edi/hi=bx, plain pool after bs takes esi. */
+    /* B20R45: asm evidence: orig push ebx/esi, add eax,8,
+       push edi, mov edi,[eax] lo, mov bx,[eax+4] hi, lea
+       ecx bs ctor, esi=pool after ctor. Pid declared
+       before bs (R44) gave mov esi,[eax+8] at +0x24 (lo
+       first claimant, add folded). Declaring bs first,
+       then cursor/pid, then pool changes claimant order
+       while pid loads still hoist above the ctor call. */
+    CBit35 bs;
     char *p = (char *)arg;
     p += 8;
     CId35 pid = *(CId35 *)p;
-    CBit35 bs;
     CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
@@ -1942,10 +1957,13 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        Union tmp (struct view + limb array view) breaks
        the same-type aliasing that lets VC fold quot to
        this+i*4, forcing the edi diff computation. */
-    union {
-        CUnk0049B4C0 u;
-        unsigned int m_0[100];
-    } tmp;
+    /* B20R45: asm evidence: orig mov edi,edx (this), lea
+       eax,[esp+0x10] (&tmp), sub edi,eax byte-diff in edi,
+       per iter lea edx,[edi+esi*4] / lea eax,[esp+edx+0x14]
+       quot; union tmp (R44) still folded (obj 235 vs 243).
+       Plain same-type tmp object with quot written m_0+i
+       below lets strength reduction form the edi diff. */
+    CUnk0049B4C0 tmp;
     register int i;
     if (divisor == 0) {
         if (rem) {
@@ -2012,10 +2030,14 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                byte-diff recomputed in the quot
                expression lets LICM hoist it to edi
                at loop entry exactly as orig. */
+            /* B20R45: asm evidence: orig quot lea eax,
+               [esp+edx+0x14] with edx=edi+i*4, edi=this-&tmp
+               diff; inline byte-diff quot (R43/R44) folded
+               to this+i*4 (obj 235 vs 243). Pointer-arithmetic
+               quot m_0+i against tmp.m_0[i] load is the form
+               strength reduction anchors at the tmp base. */
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           (unsigned int *)((char *)&tmp.m_0[i] +
-                               ((char *)this - (char *)&tmp)),
-                           &carry);
+                           m_0 + i, &carry);
             i--;
         } while (i >= 0);
     }
@@ -2751,6 +2773,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            cursors reproduces dl load/inc/store/inc. */
         char *dst = (char *)Helper004A1F7C(1, strlen(name) + 1);
         m_e35[idx] = dst;
+        /* B20R45: asm evidence: orig add esp,8, store calloc
+           result to m_e35[idx], mov ecx,edi, mov edi,edi pad,
+           dl copy loop with dst in eax: the strcpy intrinsic
+           expansion with dst taken from the stored slot.
+           Manual cursor loops (R40-R44) all hoisted
+           mov ecx,edi before add esp,8 at +0x72. */
+        strcpy((char *)m_e35[idx], name);
         /* B20R41: asm evidence: orig add esp,8 / store
            calloc result / mov ecx,edi / mov edi,edi pad /
            dl copy loop; obj hoisted mov ecx,edi before
@@ -2780,15 +2809,8 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            block boundary at the copy loop so src cursor
            init schedules inside the loop block after
            the store, as orig. */
-        char *d = dst;
-        const char *s = name;
-        char c;
-    copy49dbb0:
-        c = *s++;
-        *d++ = c;
-        if (c != 0) {
-            goto copy49dbb0;
-        }
+        /* B20R45: manual copy loop removed; strcpy intrinsic
+           above emits orig mov ecx,edi/mov edi,edi/dl loop. */
     }
     m_c5[idx].m_1 = a1;
     m_c5[idx].m_0 = 2;

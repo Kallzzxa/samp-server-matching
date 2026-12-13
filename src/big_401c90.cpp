@@ -898,7 +898,9 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
         // (then drop this half, keep code= only).
         if ((*(AMX_HEADER *volatile *)&hdr)->cip < 0)
             return AMX_ERR_INDEX;
-        cip = (cell *)(ucell)hdr->cip;
+        /* B20R45: MAIN branch adds code itself and jumps past the shared add (obj 5172 vs orig 5176, -4; volatile index R44 inert). Orig duplicates the code-slot load per path: MAIN 0x401d3b mov eax,[esp+0x2c] / jmp 0x401da6 add ebp,eax, while CONT/publics load code again at 0x401da2 before the same add. Source has one joined cip=code+cip after the branch, so VC emits a single code load -- exactly one 4-byte mov short. Computing cip=code+hdr->cip here and goto-ing past the shared add mirrors orig's duplicated load; semantics identical. Risk: VC cross-jumps the two adds/loads back into one (inert). */
+        cip = (cell *)(code + hdr->cip);
+        goto cip_ready;
     } else if (index == AMX_EXEC_CONT) {
         frm = amx->frm;
         /* B20: upstream CONT form restores stk/hea too
@@ -1025,6 +1027,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
         return AMX_ERR_INDEX;
     }
     cip = (cell *)(code + (cell)cip);
+cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
+    ;
 
     /* B20R28: volatile reads of amx->stp and amx->hlw
        at the entry stack/heap checks (obj 5172 vs orig

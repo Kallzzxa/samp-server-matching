@@ -822,8 +822,21 @@ void __stdcall ProcessNetworkPacket(
              * the other packet sites are already fieldwise. */
             packet->m_2.m_0 = systemAddress.m_0;
             packet->m_2.m_4 = systemAddress.m_4;
-            packet->m_0 = 0xffff;
+            /* B20R45: statement-order dose in the found
+             * packet fill (obj 2991 vs orig 2989, +2;
+             * R39-R44 register hints all inert, found
+             * copy/fieldwise axes exhausted). Orig order
+             * at 0x456a38-0x456a58: m_2.m_0/m_4 stores,
+             * lea esi,[ebp+0xdd0] (queue), add esp,4,
+             * mov ecx,esi, THEN mov word ptr [edi],0xffff
+             * (m_0) immediately before InsertNode call.
+             * Source stores m_0 before the queue
+             * declaration; sinking it below the queue
+             * decl mirrors orig scheduling of the queue
+             * lea vs the m_0 store and targets the 2B
+             * excess. Semantics/EH unchanged. */
             CPacketListB5 *queue = &rakPeer->m_dd0;
+            packet->m_0 = 0xffff;
             queue->InsertNode()->m_0 = packet;
             queue->Push();
         }

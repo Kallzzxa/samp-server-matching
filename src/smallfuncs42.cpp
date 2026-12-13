@@ -2422,10 +2422,17 @@ void CUnk00487A50::Wrap422(volatile float a)
                caller-saved ecx claimant whose store must
                land past push edi, before the ftol call) */
             /* B20R44: float-struct bits + plain t (orig mov ecx,[m_30a8]; fld; push edi; mov [g],ecx; ftol; obj 372 vs 370, R43 int-struct comma bits+register t inert) */
+            /* B20R45: int-view global store from float-struct
+               bits (orig mov ecx,[m_30a8]; fld m_30a8; push edi;
+               mov [g],ecx; ftol; obj same size, fld first at
+               +0xc1 and a second fld at +0xc8 -- R44 float store
+               let compiler do fld/fstp for g; int-view store
+               forces gp ecx bit copy, which must issue before
+               ftol call and hoists ahead of fld/push edi) */
             struct { float f; } bits;
             bits.f = m_30a8;
             int t = (int)m_30a8;
-            g422_004FC414 = bits.f;
+            *(int *)&g422_004FC414 = *(int *)&bits.f;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -3034,12 +3041,14 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     *(int *)&m_3c.y = *(int *)&m_86.y;
     *(int *)&m_3c.z = *(int *)&m_86.z;
     /* B20R44: manual dword zero stores m_58/m_4c, memset only m_b7 (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax stores; xor ecx,ecx; lea eax,[m_58] edx stores; lea edx,[m_b7] ecx stores; obj 469 vs 465 xor eax first at +0xac, R43 memset swap inert) */
-    *(int *)&m_58.x = 0;
-    *(int *)&m_58.y = 0;
-    *(int *)&m_58.z = 0;
-    *(int *)&m_4c.x = 0;
-    *(int *)&m_4c.y = 0;
-    *(int *)&m_4c.z = 0;
+    /* B20R45: memsets m_4c/m_58 restored in natural order
+       (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax
+       stores; xor ecx,ecx; lea eax,[m_58] edx stores; lea
+       edx,[m_b7] ecx stores; R44 manual dword zeros used
+       ebx for all, -6 to 463 vs orig 465 -- memset intrinsic
+       materializes distinct eax/edx/ecx zero regs) */
+    memset(&m_4c, 0, 12);
+    memset(&m_58, 0, 12);
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3111,7 +3120,25 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // numbering may keep eax=-1 live for the
     // literal byte stores).
     m_ca = m_c6 = -1;
-    memset(m_ce, 0, 0x21); /* B20R31: literal zero (orig lea edx,[m_ce], ecx=0 reused from m_b7 memset stores, eax=-1 kept for ef al; zb7 local removed with natural memsets above). */
+    /* B20R45: manual m_ce dword stores through zero local
+       (orig lea edx,[m_ce], ecx=0 reused from m_b7 memset,
+       eax=-1 kept for ef al stores, pop edi after ef;
+       memset(m_ce) form in 469-byte frame zeroed eax for
+       the expansion and rematerialized mov al,0xff -- a
+       named zero claimant reuses ecx=0 from m_b7 memset,
+       preserving eax=-1 across the stores) */
+    {
+        int zce = 0;
+        *(int *)(m_ce + 0x00) = zce;
+        *(int *)(m_ce + 0x04) = zce;
+        *(int *)(m_ce + 0x08) = zce;
+        *(int *)(m_ce + 0x0c) = zce;
+        *(int *)(m_ce + 0x10) = zce;
+        *(int *)(m_ce + 0x14) = zce;
+        *(int *)(m_ce + 0x18) = zce;
+        *(int *)(m_ce + 0x1c) = zce;
+        m_ce[0x20] = (unsigned char)zce;
+    }
     // Batch 17 R9: m_6a assigned right after the m_ce
     // memset (orig ecx=0 reused for the memset stores,
     // lea edx,[m_ce], mov ecx,0xffff, m_7a/m_7e/m_6a
@@ -3345,16 +3372,21 @@ void CUnk00489790::Wrap()
        issue loads in that order, hoisted ahead of the
        neg materialization, with no local claimants) */
     /* B20R44: vec stores before neg assignment, no early ef[2] (orig ecx=[m_86.y],eax=[m_86.x],edx=[m_86.z] loads, or ebx,-1, xor edi,edi, c6/ca, m_3c/m_0 stores; obj 383 vs 381 x-first at +0x48, R43 neg-first inert) */
-    struct { int i; } neg;
+    /* B20R45: literal -1/0xff, no neg local (orig vec loads
+       ecx=[m_86.y],eax=[m_86.x],edx=[m_86.z]; or ebx,-1;
+       xor edi,edi; c6/ca from ebx; aa/ae from edi; imm0 byte
+       zeros; ef from bl; cmp ecx,edi; obj 378 vs 381 neg/zero
+       flipped -- struct neg claimant seats zero in ebx/bl;
+       literal -1 used dword+byte must take ebx/bl, literal
+       0 dword+cmp takes edi) */
     *(int *)&m_3c.y = *(int *)&m_86.y;
     *(int *)&m_3c.x = *(int *)&m_86.x;
     *(int *)&m_3c.z = *(int *)&m_86.z;
     *(int *)&m_0.y = *(int *)&m_86.y;
     *(int *)&m_0.x = *(int *)&m_86.x;
     *(int *)&m_0.z = *(int *)&m_86.z;
-    neg.i = -1;
-    m_c6 = neg.i;
-    m_ca = neg.i;
+    m_c6 = -1;
+    m_ca = -1;
     m_a6 = 1000.0f;
     m_aa = 0; /* B20R31: literal zero stores (orig mov [m_aa],edi / mov [m_ae],edi after m_a6 imm). */
     m_ae = 0;
@@ -3396,22 +3428,22 @@ void CUnk00489790::Wrap()
        ebx/bl, pushing zero to edi (imm0 byte zeros,
        cmp ecx,edi), restoring the missing 3 bytes. */
     /* B20R31: literal 0xff ef stores (orig mov [m_ef+n],bl, ebx=-1 materialized at c6/ca). */
-    m_ef[2] = (unsigned char)neg.i; /* B20R44: ef[2] back in orig f1-first sequence */
-    m_ef[4] = (unsigned char)neg.i;
-    m_ef[5] = (unsigned char)neg.i;
-    m_ef[3] = (unsigned char)neg.i;
-    m_ef[0] = (unsigned char)neg.i;
-    m_ef[1] = (unsigned char)neg.i;
-    m_ef[6] = (unsigned char)neg.i;
-    m_ef[7] = (unsigned char)neg.i;
-    m_ef[8] = (unsigned char)neg.i;
-    m_ef[9] = (unsigned char)neg.i;
-    m_ef[10] = (unsigned char)neg.i;
-    m_ef[11] = (unsigned char)neg.i;
-    m_ef[12] = (unsigned char)neg.i;
-    m_ef[13] = (unsigned char)neg.i;
-    m_ef[14] = (unsigned char)neg.i;
-    m_ef[15] = (unsigned char)neg.i;
+    m_ef[2] = 0xff; /* B20R44: ef[2] back in orig f1-first sequence */
+    m_ef[4] = 0xff;
+    m_ef[5] = 0xff;
+    m_ef[3] = 0xff;
+    m_ef[0] = 0xff;
+    m_ef[1] = 0xff;
+    m_ef[6] = 0xff;
+    m_ef[7] = 0xff;
+    m_ef[8] = 0xff;
+    m_ef[9] = 0xff;
+    m_ef[10] = 0xff;
+    m_ef[11] = 0xff;
+    m_ef[12] = 0xff;
+    m_ef[13] = 0xff;
+    m_ef[14] = 0xff;
+    m_ef[15] = 0xff;
     /* B20R31: no volatile reload (orig ef stores then mov eax,[g]; mov ecx,[eax+8]; cmp ecx,edi directly; reload added 3 bytes, obj 384 vs 381). */
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
@@ -3753,41 +3785,27 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        push/pop pair somewhere; declaration-init makes
        tov a single ebp claimant born at its load with
        no separate assignment claimant) */
-    /* B20R44: parameter to directly, no tov local (orig mov ebp,[to] after writes; cmp bp,0xffff; movzx edi,bp; push ebp; obj 386 vs 382, R43 direct-g inert) */
-    if ((unsigned short)to != 0xffff) {
-        // Batch 17 R5: plain p4 again (R4 volatile was part
-        // of the +4 frame inflation).
-        // Batch 18 R3: p4 declared before p0, p0 tested
-        // first (orig ecx=p4, push ebx, ebx=p0, test
-        // ebx then ecx, edi=movzx bp; p0-first swapped
-        // the load/test registers, -1 byte).
-        /* B20R39: p0 declared before p4, assigned p4 then
-           p0 (orig mov eax,[g]; mov ecx,[eax+4]; push ebx;
-           mov ebx,[eax]; test ebx,ebx; je; test ecx,ecx --
-           p4 is the caller-saved ecx load issued first, p0
-           the callee-saved ebx claimant; obj 384 vs orig
-           382 with dtor reloc 2 late at +0x162; decl+init
-           p4-first gives p4 allocator priority for a
-           callee-saved home, while declaring p0 first
-           seats it in ebx and assignment order keeps the
-           orig ecx-then-ebx load sequence) */
-        /* B20R43: direct g member access, no p0/p4
-           locals (orig mov eax,[g]; mov ecx,[eax+4];
-           push ebx; mov ebx,[eax]; test ebx,ebx; je;
-           test ecx,ecx; je; movzx edx,[m_64]; push edi;
-           movzx edi,bp; calls via ecx then ebx; obj 384
-           vs orig 382, dtor reloc 2 late -- R42 tov
-           decl-init inert, extra push/pop pair; p0/p4
-           locals are the extra claimants, direct member
-           tests keep m_4 in caller-saved ecx and m_0 in
-           ebx saved inside the branch only) */
-        if (g423_004FC438->m_0 && g423_004FC438->m_4) {
-            g423_004FC438->m_4->Method423_0046C640(m_64, (unsigned short)to);
-            g423_004FC438->m_0->Method423_0046F150(m_64, (unsigned short)to);
+    /* B20R45: tov declaration-init restored, register p0/p4
+       assigned p4-first (orig mov ebp,[to] after writes;
+       cmp bp,0xffff; mov eax,[g]; mov ecx,[eax+4]; push ebx;
+       mov ebx,[eax]; test ebx; test ecx; movzx edi,bp; push
+       ebp at send; R44 direct-to obj 386 vs 382, tov frame
+       was 384 -- direct g access keeps g claimant across
+       calls costing extra push/pop; register p0 seats ebx
+       saved inside branch, p4 caller-saved ecx load first) */
+    int tov = to;
+    if ((unsigned short)tov != 0xffff) {
+        register CSubA423 *p0;
+        register CSubB423 *p4;
+        p4 = g423_004FC438->m_4;
+        p0 = g423_004FC438->m_0;
+        if (p0 && p4) {
+            p4->Method423_0046C640(m_64, (unsigned short)tov);
+            p0->Method423_0046F150(m_64, (unsigned short)tov);
         }
     }
     ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BF134, &bs, m_64, to, 2); /* B20R40: plain tov push ebp, see above */
+        ->SendB423_00493B20(g423_sz004BF134, &bs, m_64, tov, 2);
 }
 
 // ---- 0x00489fc0 (attach object check + send) ----

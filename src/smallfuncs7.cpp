@@ -1456,6 +1456,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_107 = bb;
     node->m_ff = aa;
     node->m_103 = aa;
+    CPair00482F40 value(node, (int)m_c); /* B20R45: value constructed before m_10f store. Orig stores m_107/m_ff/m_103, xor eax, add esp,0x10 cleanup, mov [esi+0x10f],edx, lea/push &value, zero stores; volatile m_10f R44 inert (obj m_10f before cleanup, +0x4a). Value slot stores are esp-relative and its address lea/push materialises right after m_10f in orig, so construction written here ties cleanup ahead of the m_10f store; plain-sinking value stores still land at call. */
     // Batch 18 R2: value declared before result (orig result
     // slot at [esp+8], value at [esp+0x10] -- value is the
     // higher/earlier slot; result-first swapped the lea
@@ -1536,8 +1537,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // value + explicit out rotated the lea/store order).
     /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
     /* B20R42: named value local ctor-init, then Helper(value). Orig lea ecx,[esp+8]/push ecx (&value low slot), zero stores, mov eax,[edi+0xc], lea edx,[esp+0x14]/push edx (&result sret), mov ecx,edi, mov [esp+0x10],eax (value.m_0), mov [esp+0x14],esi (value.m_4), call. Temp-in-call through R37-R41 (init-list/body/mixed/forceinline/reversed) hoists m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89). A named value constructed as its own statement before the call is a distinct construction boundary; its slot is the low frame slot as orig and both stores should schedule after the sret push. */
-    CPair00482F40 value(node, (int)m_c);
-    CPair00482F40 result = Helper(value);
+    CPair00482F40 result = Helper(value); /* B20R45: value constructed above */
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
@@ -2330,9 +2330,10 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        claimed ebx/esi/edi but left EAX unclaimed;
        obj/item/w hoists were only tried pre-sequential-
        assign. Semantics identical. */
+    register int aa = a; /* B20R45: register aa local for a. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; assign-in-condition R44 inert (obj eax=a, dx=b early). A named register aa born as first statement is the EDX claimant orig shows, distinct from bare register param a; b still read only at ctor. */
     register CObj00453A50 *obj; /* B20R40: register obj claim, see below */
     /* B20R44: assignment-in-condition. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late, call, test eax,eax/jnz -- EAX is both id-temp pointer and Helper return tested in place. Separate assign+test through R43 inert (obj eax=a, dx=b early, diffs +0x1/+0x4..+0x6); folding the assignment into the null test ties obj's home to the EAX return/test, reserving EAX so a seats in EDX and b reloads late into DX. */
-    if (!(obj = Helper(CId00453A50(b, a), 1, 1))) {
+    if (!(obj = Helper(CId00453A50(b, aa), 1, 1))) { /* B20R45: aa, see above */
         return 0;
     }
     /* B20R43: inits here mirror orig xor ebx/mov esi,0xffff/xor edi/lea ecx,items. */
@@ -3486,8 +3487,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain
        so the remaining pushes shrink-wrap behind the
        single guard exit as orig, trimming the extra
        align byte. Semantics identical. */
-    node = arg.m_0;
-    if (!node || !node->m_b9) {
+    if (!(node = arg.m_0) || !node->m_b9) { /* B20R45: assignment-in-guard with volatile arg member. Orig push esi/mov esi,[esp+8]=arg.m_0/test esi/jz, mov al,[esi+9] guard, ebx/ebp/edi pushes sunk behind guards; volatile arg R44 with standalone load inert (obj 110 vs 109, prefix 8b arg in caller-saved before any push). Folding volatile load into guard test pins it as first action seating node in ESI; assign-in-test was only tried pre-volatile-arg (R17). */
         return;
     }
     {

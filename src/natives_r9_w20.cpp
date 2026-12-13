@@ -391,10 +391,24 @@ int Func004732A0(void *amx, int *params)
            frame-struct + pool-helper + alias layout;
            early return predates all three.  Angle arm
            keeps the shared store/return below. */
-        if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
-            *cell = *(int *)&veh->m_92;
-            return 1;
-        } else {
+        /* B20R45: twin condition polarity, angle arm as
+           the if-branch (obj 241 vs orig 237, jae disp +4:
+           guard exact, excess in body; R44 direct slot
+           inert, as were register p R42 and every angle/
+           id/pool form -- all kept the zero-first
+           == && condition). Orig zero checks are fld 0 /
+           fld [esi+1c] / fucompp / test ah,44 / jp angle,
+           same for m_20: jp is jump-if-not-equal straight
+           to the angle block at 0x47332a, with the zero
+           arm as the fallthrough between the checks and
+           the angle block -- exactly if (m_1c != 0 ||
+           m_20 != 0) { angle } else { zero } layout, the
+           form the matched twin 0x467860 uses for the
+           same m_1c/m_20 pair. The == && zero-first form
+           inverts both float compares against that branch
+           structure. Semantics identical. */
+        if (veh->m_1c != g_004B2700 ||
+            veh->m_20 != g_004B2700) {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
             // B19R5 shape: same m_1c/m_20 atan2 + 0/360
@@ -655,6 +669,9 @@ int Func004732A0(void *amx, int *params)
             } else if (angle >= g_004BB338) {
                 angle -= g_004BB338;
             }
+        } else {
+            *cell = *(int *)&veh->m_92;
+            return 1;
         }
         *cell = *(int *)&angle;
         return 1;

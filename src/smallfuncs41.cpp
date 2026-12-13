@@ -549,9 +549,17 @@ int Func0047B810(void *amx, register int *params) /* B20R44: register params cla
     Helper00403100(amx, params[1], (int *)&params); /* B20R44: direct amx/params, cell in params slot */
     Helper004031D0((int)params, &len);
     register char *str;
-    register int len1;
-    if (len > 0 && (str = (char *)_alloca(len1 = len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len1);
+    /* B20R45: len1 local eliminated, ++len in the alloca
+       (asm frame sub 0x11c, len slot [ebp-0x14], time
+       [ebp-0x10], edi=len+1 lea/push edi, no len1 slot or
+       store anywhere; obj frame 0x120 = one extra slot with
+       register str+len1 both declared, R44 register-params
+       axis left frame +4 and params load ecx-first. ++len
+       keeps edi=len+1 for alloca rounding and the Helper
+       push, len slot dead after so its store can drop, as
+       in matched sibling 0x47b370 ++len1 copy form) */
+    if (len > 0 && (str = (char *)_alloca(++len)) != 0) {
+        Helper00403350(str, (int)params, 0, len);
     } else {
         str = 0;
     }
@@ -667,9 +675,18 @@ int Func0047B970(void *amx, int *params)
     Helper00403100(amx, params[2], (int *)&fr41.cell);
     Helper004031D0(fr41.cell, (int *)&fr41.len);
     char *str; /* B20R37: plain str/len1, register keyword dropped (CI frame 0x128 vs orig 0x124, cell/len lea ebp-0x1c/-0x20 vs orig -0x18/-0x1c, all other bytes equal: one extra slot above fr41. Asm has no slot for str/len1 -- esi=str, edi=len+1/strlen only, [ebp-0x10] is time. Register locals get a home slot in this EH frame pushing fr41 down 4; plain locals live across calls still enregister esi/edi) */
-    int len1; // B19R9: len1=len+1 in && (orig edi), plain len test load eax feeds lea edi,[eax+1]
-    if (fr41.len > 0 && (str = (char *)_alloca(len1 = fr41.len + 1)) != 0) { // B19R9: len1 form
-        Helper00403350(str, fr41.cell, 0, len1); // B19R9: push edi len1
+    /* B20R45: extraction len1 eliminated via ++fr41.len,
+       len1 declared at the strlen below (asm frame 0x124,
+       edi=len+1 lea/push edi, len slot [ebp-0x1c] never
+       stored after Helper004031D0, edi later strlen; obj
+       frame 0x128 cell/len lea -0x1c/-0x20 through R44
+       plain-array axis = one extra slot above fr41 from the
+       extraction len1 claimant, plain R37 and register
+       pre-R37 both inert. ++fr41.len keeps edi=len+1, slot
+       store dead, and the strlen len1 declared late can
+       coalesce into the dead cell/len slots) */
+    if (fr41.len > 0 && (str = (char *)_alloca(++fr41.len)) != 0) { // B20R45: ++len form
+        Helper00403350(str, fr41.cell, 0, fr41.len); // B20R45: push edi len+1
     } else {
         str = 0;
     }
@@ -687,7 +704,7 @@ int Func0047B970(void *amx, int *params)
        0x124 with fr41 shifted -4, i.e. one extra slot
        above fr41; the separate register slen is the only
        local orig has no slot/register distinction for). */
-    len1 = strlen(str);
+    int len1 = strlen(str); // B20R45: late len1 decl (see extraction note above)
     if (len1) {
     CBitA41 bs;
     // B18R14: revert R13 direct slot Writes (393->381)
@@ -727,7 +744,16 @@ int Func0047B970(void *amx, int *params)
 struct CBit41dW {
     static __forceinline void WriteBit(CBitA41 *bs, bool v)
     {
-        if (v)
+        /* B20R45: register char temp for the bit test (asm
+           47d68a mov al,byte[ebp+0x57]/test al,al/lea ecx,bs/
+           jz Write0, likewise +0x5f/+0x5e/+0x5d, 5 bytes each;
+           plain bool R43, uchar->bool R44, plain uchar R40 and
+           plain temp R42 all obj 774 vs orig 778 = cmp
+           byte[slot],0 4 bytes each, volatile movzx obj 782.
+           A register char claimant must materialise the byte
+           in al for test al,al, +1 x4) */
+        register char c41d = v;
+        if (c41d)
             bs->Write1();
         else
             bs->Write0();
@@ -1994,7 +2020,7 @@ body41e:;
         do { // B20R42: unconditional first strcmp (orig jmp 481eb3)
             if (!strcmp((char *)str, *p)) // B20R37: volatile str read per iteration (orig mov ebx,[ebp-4] back-edge reload)
                 goto found41;
-            cntL41 = count; /* B20R43: count reload before i++/p++ (asm 481ee4 mov eax,[ebp-8] count, 481ee7 inc edi, 481ee8 add edx,4, cmp edi,eax, jl; R42 assignment-in-while-condition sequenced reload after increments, obj still 330 vs orig 331. Volatile reload statement first matches orig scheduling) */
+            cntL41 = IntA41(count); /* B20R45: identity-helper count load (asm 481ee4 mov eax,[ebp-8], inc edi, add edx,4, cmp edi,eax, jl -- count materialises in eax for the cmp; plain cntL41 R42/R43 and register cntL41 R44 both inert obj 330 vs orig 331, hint ignored and cntL41 coalesces into the count slot giving cmp edi,[ebp-8] memory form. IntA41 parameter binding forces the register load, proven mechanism at 0x4798d0 R39/R40) */
             i++;
             p++;
         } while (i < cntL41); // B20R43: cmp edi,eax/jl on preloaded count

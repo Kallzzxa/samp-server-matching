@@ -1524,9 +1524,17 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        predates the trio -- a p local born before bs
        claims ebx ahead of idx, the param range should
        color after the trio locals to edi). */
-    register unsigned char idx = 0;
-    register char *buf;
-    register CRpcFn38 *fn;
+    /* B20R45: idx-only register, no init (orig push
+       ebx/esi/edi, mov edi,[data], idx born in bl from
+       Method00460AC0's al and reused xor bl,bl as
+       onStack, buf reusing esi, fn reusing edi; trio
+       B20R44 still seated data in ebx at +0x24 -- the
+       buf/fn register decls plus idx=0 init at the top
+       claim ranges ahead of data, idx alone with its
+       first def at the call should leave data to edi). */
+    register unsigned char idx;
+    char *buf;
+    CRpcFn38 *fn;
     CBit38 bs(data, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
@@ -1757,11 +1765,19 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                test a/test flag/cmp i+1,count then
                mov bl,1 vs xor bl,bl, setz cl for the
                Send arg). */
-            bool useData;
+            /* B20R45: useData is unsigned char, not bool
+               (orig mov bl,1 / xor bl,bl, then test bl,bl /
+               setz cl / push ecx with no zero-extend for
+               the byte Send arg, test bl,bl again for the
+               flag store; bool useData with the unsigned
+               char clone param B20R44 still obj +3 in the
+               loop body -- a plain byte variable's !useData
+               should materialize as setz cl only). */
+            unsigned char useData;
             if ((unsigned char)a && !f.flag && i + 1 == f.count)
-                useData = true;
+                useData = 1;
             else
-                useData = false;
+                useData = 0;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
                 !useData, m_c0c, time); /* B20R41: clone Send, bool !useData setz cl/push ecx */
@@ -2046,9 +2062,15 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        sequence and ebx home). */
     f.name = g_004E4838[(unsigned char)idx];
     unsigned char len = (unsigned char)strlen(f.name);
-    len++;
+    /* B20R45: len++ deferred past the 0xc Write (orig
+       inc al / mov bl,al = 4 bytes, len in bl across
+       both byte Writes and movzx edx,bl for Write2;
+       obj -1 consistent with inc eax / mov bl,al when
+       the increment precedes any call -- incrementing
+       after the Write forces the byte-register inc). */
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
+    len++;
     f.c = len;
     bs2.Write((char *)&f.c, 8, 1);
     bs2.Write2(f.name, len);
@@ -2670,13 +2692,26 @@ drain:
        inside if B20R41 -12 -- while(node) with the
        re-Head as last body statement is the remaining
        loop shape that keeps both Head sites). */
+    /* B20R45: explicit goto drain loop (orig two Head
+       sites: initial mov ecx,ebx/call Head/test edi,edi/
+       jz skip, body p=*node store [esp+0x10], Next,
+       second Head scheduled before lea/push &p for Push,
+       mov edi,eax/test edi,edi/jnz body; while/for/
+       do-while shapes B20R39-R44 all merged to one Head
+       site, obj -12 = one Head call+test+jump -- a goto
+       loop keeps the initial test and bottom test as
+       separate blocks VC cannot rotate together). */
     node = list->Head();
-    while (node) {
-        p = *(void **)node;
-        list->Next();
-        node = list->Head();
-        queue->Push(&p);
-    }
+    if (!node)
+        goto sized;
+drain_body:
+    p = *(void **)node;
+    list->Next();
+    node = list->Head();
+    queue->Push(&p);
+    if (node)
+        goto drain_body;
+sized:;
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the
        wrap arm, then test eax,eax -- while the direct

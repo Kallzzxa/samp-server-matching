@@ -570,14 +570,29 @@ struct CElem00465EA0 {
            mov ecx,eax (-2).  Idx temps were
            only tried in Wrap, never inside the
            member. */
-        unsigned short idx = (unsigned short)id;
-        if (idx >= 1000) {
-            return;
+        /* B20R45: single short-circuit && chain
+           (bound && flag) inside CallIfFlag, idx
+           temp and two-return form dropped (obj
+           95 vs orig 93, excess mov ecx,eax,
+           e=EAX; orig ecx=m_pp[i] test, ecx=
+           m_pp2[i] test overwriting same ECX,
+           cmp si,0x3e8 jae tail, movzx eax,si,
+           dl=[eax+ecx+0x155], test dl,dl jz
+           tail, push esi, call, no mov -- both
+           failing tests branch straight to the
+           inc tail, the && short-circuit shape).
+           B20R44 idx temp was inert; the two
+           early returns give the member two
+           exit blocks whose join may pull e
+           into EAX.  One && chain has a single
+           fallthrough to Helper with this
+           seated in ECX as flag base + Helper
+           this and movzx eax,si index, deleting
+           mov ecx,eax (-2). */
+        if ((unsigned short)id < 1000 &&
+            m_flag[(unsigned short)id]) {
+            Helper(id);
         }
-        if (!m_flag[idx]) {
-            return;
-        }
-        Helper(id);
     }
     /* B20R28: GetFlag returns unsigned char, not
        bool (obj 95 vs orig 93, prefix +0x10 jump
@@ -1677,8 +1692,27 @@ void __stdcall Func00463F80(int id)
                        only tried pre-idx under manual
                        loads (B19R3), never under the
                        const-e + idx twin shape. */
-                    CElem00463F80 *e2 = e;
+                    /* B20R45: e2 self-copy born INSIDE
+                       the flag branch, after the flag
+                       test (obj 95 vs orig 97, e=ECX,
+                       no mov; orig eax=m_pp2[i] test,
+                       cmp bx,0x400, movzx ecx,bx,
+                       dl=[ecx+eax+0x14dd], test dl,dl,
+                       push ebx, mov ecx,eax, call --
+                       the ECX copy materialises only
+                       at the call, after push).  B20R44
+                       declared e2 before the flag test,
+                       so e carried the Helper this-claim
+                       through the flag load and both
+                       homes coalesced into ECX.  Born
+                       after the test, e has no this
+                       claim during the flag load and
+                       keeps its EAX load home, idx
+                       takes ECX, flag byte DL, and the
+                       late copy emits push ebx /
+                       mov ecx,eax (+2). */
                     if (e->m_flag[idx]) {
+                        CElem00463F80 *e2 = e;
                         e2->Helper(id);
                     }
                 }

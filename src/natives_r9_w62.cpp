@@ -163,9 +163,24 @@ int Func00481A20(void *amx, int *params)
                R16 preloaded dst+len before the bounds
                check for both calls and regressed; both
                inside the valid branch only is untested. */
-            int len = p[4];
-            int dst = p[3];
             char *name = e->m_8[idx];
+            /* B20R45: name loaded/tested first, then
+               register len/dst (orig test eax; mov
+               ecx,[edx+10]; mov edx,[edx+c]; push ecx;
+               je push-empty; push eax; jmp; push empty).
+               R44 plain len/dst preloads before the name
+               load were inert (obj 147 vs orig 149,
+               ternary materialized jne/mov eax,empty)
+               because the loads rematerialize from p in
+               edx at the call, clobbering the params ptr
+               and forcing the ternary into eax first.
+               Register locals assigned after the name
+               load seat len/dst in ecx/edx exactly as
+               orig, leaving only the amx stack reload
+               after the pushes, so the ternary can stay
+               in push position (branch-push, +2). */
+            register int len = p[4];
+            register int dst = p[3];
             Helper0046FCB0(amx, dst,
                            name ? name : g_sz004B6404, len);
             return 1;
@@ -239,12 +254,25 @@ int Func00481AC0(void *amx, int *params)
        (orig dst->edx before cell deref, len->ecx
        after test/pop edi) so the ternary stays in
        push position instead of materializing. */
-    int id = params[1];
-    CElemW62 *e = 0;
-    int idm1 = id - 1;
-    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
-        e = g_004FC404[idm1];
-    }
+    /* B20R45: no named id local; vec member-Get on
+       inline params[1], register p=params declared
+       after the lookup. R44 plain lookup CI obj starts
+       8b 4c 24 08 (mov ecx,[esp+8] params first) vs
+       orig 8b 15 <g_004FC408> (count->edx first),
+       push esi, mov esi,[esp+0xc] params, mov
+       ecx,[esi+4] id, lea eax,[ecx-1], cmp eax,edx,
+       jae log-test, mov edx,<table>, mov
+       eax,[edx+eax*4] e, test/jne valid, log arm
+       push ecx (id still in ecx). A named id local
+       (R41 vec / R44 plain) claims callee-saved esi
+       and leaves params volatile; with id unnamed
+       and p the only long-lived local (params[2..4]
+       after the edi cell math), params claims esi,
+       id stays volatile in ecx through to the log
+       push, and the member m_count load schedules
+       first as in orig. */
+    CElemW62 *e = ((CVecW62B *)&g_004FC404)->GetW62B(params[1]);
+    register int *p = params;
     /* B20R42: same early-return !e arm as db_field_name
        above: explicit return 0 on both log and no-log
        paths, valid body un-nested. Orig je (log
@@ -257,13 +285,13 @@ int Func00481AC0(void *amx, int *params)
        2B jmp (+2 to orig size). */
     if (!e) {
         if (g_004FC464) {
-            Helper00491FA0(g_sz004BEBC4, id);
+            Helper00491FA0(g_sz004BEBC4, p[1]);
             return 0;
         }
         return 0;
     }
     {
-        int idx = params[2];
+        int idx = p[2];
         if (idx >= 0 && idx < e->m_4) {
             /* B20R43: dst preloaded into a named local
                before the cell load, valid branch only.
@@ -278,14 +306,23 @@ int Func00481AC0(void *amx, int *params)
                in edx early exactly as orig and leaves
                the ternary in push position; len stays
                inline so it loads after the test. */
-            int dst = params[3];
-            int len = params[4];
+            /* B20R45: register dst only, len inline
+               (orig mov edx,[esi+0xc] dst before the
+               cell deref, test eax, mov ecx,[esi+0x10]
+               len after pop edi, push ecx, je
+               push-empty, push eax, jmp, push empty).
+               R44 plain dst+len preloads left the
+               ternary materialized; register dst seats
+               in edx early and inline len loads after
+               the test, so the ternary stays in push
+               position. */
+            register int dst = p[3];
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
             Helper0046FCB0(amx, dst,
-                           v ? v : g_sz004B6404, len);
+                           v ? v : g_sz004B6404, p[4]);
             return 1;
         }
-        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+        Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);
     }
     return 0;
 }

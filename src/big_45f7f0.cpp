@@ -858,7 +858,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
            cascade toward 2582 if the volatile was
            the allocation anchor; diff/diffv never
            written after init, semantics identical. */
-        short diffv = diff;
+        /* B20R45: diffv as a reference alias of diff
+           (obj 2614 vs orig 2613, +1; R44 ordered-cmp
+           operand swap inert, R43 ternary inert).
+           Orig holds ONE diff identity purely in AX:
+           mov ax,[ebp] / sub ax,[esi+0x434]
+           (0x45fcc6), movsx ecx,ax hole test
+           (0x45fcd5), test ax,ax (0x45fcec),
+           cmp ax,0x8000 (0x45fd3b), movzx ebx,ax
+           (0x45fd6f) -- no second copy, no slot.
+           R35 dropped the last volatile reload but
+           kept diffv as a plain copy identity for the
+           hole/==0/>0x8000 sites while diff feeds
+           Size/GetCircular; R32/R33 routing changes
+           through diffv were inert, so the remaining
+           candidate excess is the copy identity
+           itself forcing a second home/schedule.
+           A reference alias makes diffv literally
+           diff (single AX identity as orig) without
+           touching any use site; neither is written
+           after init, semantics identical. */
+        short &diffv = diff;
         if (diffv > messageHoleLimit ||
             diffv < -messageHoleLimit) {
             Func00491FA0(

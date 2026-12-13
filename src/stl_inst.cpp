@@ -54,6 +54,23 @@
 // not a pure STL body) and funclet 0x004b19d0 (STL container
 // dtor funclet, must not be aliased; it may credit itself
 // once a real container dtor body exists in this TU).
+/* B20R45: <windows.h> included before <map> (obj _Buynode
+   136 vs orig 114, catch in-body at +0x72 instead of outlined
+   Catch@00491132; R44 AddVariable-shape dose inert, as were
+   R6-R43 route/pragma/caller-shape doses). Every prior dose
+   varied odr-use route, pragmas and caller shape inside a TU
+   whose first headers were <map>/<string>; the orig console
+   TU reaches xtree only after main.h/console.h include
+   <windows.h> (and <mmsystem.h>/<stdio.h>) ahead of
+   <map>/<string>, so the _Buynode definition point in xtree
+   was parsed in a windows.h-preceded preprocessor/pragma
+   state this TU never reproduced. Orig func_004910c0.s hot
+   path ends ret 0x14 at +0x72 with catch deallocate
+   [ebp-0x14]+rethrow as separate funclet; reproducing the
+   orig include order is the untried context that may outline
+   it. Anchor/matched COMDAT routes untouched, risk bounded
+   to _Buynode staying 136. */
+#include <windows.h>
 #include <map>
 #include <string>
 #include <vector>

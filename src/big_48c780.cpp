@@ -709,6 +709,25 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     volatile unsigned int optimumEndIndex; /* B20R4 numFastBytes loop-local below */
     unsigned int cur;
     unsigned int i;
+    /* B20R45: one function-scope pairIndex for all
+       three match phases (obj 4545 vs orig 4548, -3,
+       frame sub 0x64 vs orig 0x6c; R44 repMaxLen read,
+       R43 cur read, R42 register data, R41 end-temp all
+       inert). Orig homes pairIndex in ONE slot, the
+       dead p-arg slot [esp+0x80] disp32, at every
+       phase: initial match stores 0 there before the
+       scan (0x48cbd0), stores the scanned index
+       (0x48cbee) and reloads it after the inlined
+       dist-price (0x48cc85); main match likewise
+       (0x48d5c6/0x48d8a3, R7 note). Source declares
+       three separate block-local pairIndex variables,
+       letting each alias a disp8 loop-temp slot and
+       keeping the frame two slots short. One
+       function-scope claimant claims its own frame
+       slot (toward 0x6c) and reseats the disp32
+       arg-slot traffic, expected +3. Semantics
+       identical: each phase still assigns 0 first. */
+    unsigned int pairIndex;
     /* B20R42: register hint on data (obj 4545 vs orig
      * 4548, -3; R41 end-temp inert). Asm: data homed
      * in ESI from 0x48c824 (mov esi,eax / dec esi),
@@ -1179,7 +1198,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     // initial main match prices
     {
         unsigned int len = repLens[0] + 1;
-        unsigned int pairIndex = 0;
+        pairIndex = 0; /* B20R45: function-scope pairIndex */
         if (len < 2)
             len = 2;
         price = matchPrice + GetPrice(p, EW(p, 0x32588 + state * 2));
@@ -1751,7 +1770,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
 
         // main match, and match + literal + rep
         if (lenMain > numFastBytes) {
-            unsigned int pairIndex = 0;
+            pairIndex = 0; /* B20R45: function-scope pairIndex */
             while (numFastBytes > EU(p, 0x30f34 + pairIndex * 4))
                 pairIndex += 2;
             EU(p, 0x30f34 + pairIndex * 4) = numFastBytes;

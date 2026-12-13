@@ -724,15 +724,20 @@ void Func0046D2A0(register char **out, int *rem,
        history) reorders the caller-saved queue so
        prec/pad claim edx and p falls to ecx.
        Same values/tests/order. */
-    const int *ss = s;
+    /* B20R45: ss copy reverted (R43 regressed entry:
+       obj +0x0 8b vs orig 53 push ebx, exact-126 shape
+       lost) + pad two-step below.  Orig entry push ebx /
+       mov ebx,out / mov ecx,[ebx] p / push esi / mov
+       esi,s; s parameter mutated directly in copy loop
+       add esi,4 as in pre-R43 exact-size shape. */
     char *p = *out;
     register int n = 0;
-    if (!ss)
+    if (!s)
         return;
     if (prec >= 0) {
-        n = Scan0046D2A0(ss, prec);
+        n = Scan0046D2A0(s, prec);
     } else {
-        while (ss[n++]) {
+        while (s[n++]) {
         }
         n--;
     }
@@ -740,7 +745,17 @@ void Func0046D2A0(register char **out, int *rem,
         n = *r;
     }
     *r -= n;
-    pad = width - n;
+    /* B20R45: pad two-step load/subtract (pre-R43 exact
+       126, only p=edx/prec=ecx swapped vs orig p=ecx/
+       prec=edx).  Orig pad chain is mov edx,width /
+       sub edx,eax in prec's edx seat (prec mov edx,
+       [esp+0x1c], scan cmp eax,edx), p=ecx from mov
+       ecx,[ebx].  Spelling pad=width then pad-=n makes
+       pad a load-then-subtract edx-chain value rather
+       than a width-n expression temp, so prec/pad
+       should claim edx and p fall to ecx.  Same value. */
+    pad = width;
+    pad -= n;
     /* B20R42: split-p/q reverted (R41 obj 136 vs orig
        126, prefix mismatch +0x0 orig=53 obj=8b; single
        p was exact 126).  Orig p is one ecx value through
@@ -750,7 +765,7 @@ void Func0046D2A0(register char **out, int *rem,
     if (n != 0) {
         register int i = n;
         do
-            *p++ = (char)*ss++;
+            *p++ = (char)*s++; /* B20R45: s direct, ss reverted */
         while (--i);
     }
     if (pad > 0) {
@@ -1187,7 +1202,20 @@ int Func004715D0(void *amx, int *volatile params)
        seating params there instead; plain pointer
        test (as sibling 0x4714c0 shape) removes that
        claimant.  Same test/value. */
-    if (pool && pool->GetSlotState(id)) {
+    /* B20R45: explicit register slot-state temp e in a
+       nested if (obj 116 vs orig 121; register trio
+       pool/p/id R41-R43 inert at 116).  Orig slot value
+       is a named dying temp in callee-saved esi while
+       pool=eax, params=edx, id=ecx stay live: push esi /
+       mov esi,[eax+ecx*4+0x2014] / test esi,esi / pop
+       esi / jz fail, then obj load into ecx.  The &&
+       inline test lets the slot value die in a caller-
+       saved seat and fold those bytes; a register local
+       e spelled as its own statement should claim esi
+       exactly as orig.  Same checks/order/values. */
+    if (pool) {
+        register void *e = pool->GetSlotState(id);
+        if (e) {
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {
@@ -1212,6 +1240,7 @@ int Func004715D0(void *amx, int *volatile params)
                 obj->Wrap(*(float *)(int *)&x,
                           *(float *)(int *)&y,
                           *(float *)(int *)&z);
+        }
         }
     }
     return *(int *)&fDistance; /* B20R41: bit-cast return, orig fstp+mov eax reload / fail mov eax,[esp] */

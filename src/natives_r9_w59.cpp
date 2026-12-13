@@ -291,7 +291,16 @@ int Func0047EDF0(void *amx, register int *params)
        pushes (CI +0xa); removing the getter claimant
        heads the net->pool->slot chain in prologue gap. */
     if (playerid < 1000 && pool->m_24de4[playerid]) { /* B20R43: retained pool eax, see decl */
-        unsigned short objectid = (unsigned short)params[2];
+        /* B20R45: objectid widened to unsigned int.
+           Asm: di=word params[2], cmp di,0x7d0, index
+           movzx edx,di, Write16 temp dword mov
+           [temp],edi (upper edi zero from earlier
+           movzx edi,si). Obj +1 (293 vs 292) after R44
+           bitfield/member Write16; uint local loads
+           movzx edi,word, indexes mov edx,edi and
+           stores temp dword edi exactly (-1). Getter/
+           Write16 still take ushort (implicit trunc.). */
+        unsigned int objectid = (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
            against GetSlotState via named playerid;
@@ -315,7 +324,7 @@ int Func0047EDF0(void *amx, register int *params)
             if (bf->m_moving) {
                 bf->m_moving = 0;
                 CBitW59 bs;
-                bs.Method0044DF40(objectid);
+                bs.Method0044DF40((unsigned short)objectid); /* B20R45: cast for uint objectid, member WORD temp dword store edi */
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -399,7 +408,14 @@ int Func0047F7E0(void *amx, register int *params)
        register claimant likely folded a 4-byte pool reload.
        Same g read, loads and checks. */
     CNetW59 *net = g_004FC438;
-    CObjPoolW59 *objPool = net->m_14;
+    /* B20R45: register objPool combined with register
+       params (R43). Asm: edx=[g] net, ecx=[edx+0x14]
+       objPool, esi=params; obj seats net=ecx/objPool=edx
+       (CI +0x7 orig=15 obj=0d, +0x1c orig=4a obj=51).
+       Register objPool alone (R35) predates register
+       params; both explicit claimants (ecx objPool,
+       esi params) leave net the retained edx. */
+    register CObjPoolW59 *objPool = net->m_14;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -522,14 +538,23 @@ int Func0047F7E0(void *amx, register int *params)
            unnamed temp folds into f3 slot and volatile pad37
            allocated nothing. A named used dword temp forces
            the seventh slot + orig temp shape. Same bits. */
-        unsigned int wtemp;
+        /* B20R45: float slots as struct with pad member.
+           Asm slot map: f3 esp+4, f6 +8, UNUSED +0xc,
+           f7 +0x10, f8 +0x14, f4 +0x18, f5 +0x1c, bs
+           +0x20, frame sub esp,0x130; obj frame 0x12c
+           (CI +0x20 orig=30 obj=2c) -- wtemp/pad37
+           allocated nothing. A struct member pad forces
+           the seventh slot with no code, member order =
+           orig slot order. Same bits written. */
         float f3;
-        float f4;
-        float f5;
-        volatile float pad37;
-        float f6;
-        float f7;
-        float f8;
+        struct FSlots45 {
+            float f6;
+            float pad;
+            float f7;
+            float f8;
+            float f4;
+            float f5;
+        } fs;
         CBitW59 bs;
         /* B20R14: all five int bit-cast hoists moved
            before the Write16s (prior axes: f4/f5 decl
@@ -555,11 +580,11 @@ int Func0047F7E0(void *amx, register int *params)
         bs.Method0044DF40((unsigned short)params[1]);
         bs.Method0044DF40((unsigned short)params[2]);
         f3 = *(float *)&params[3];
-        *(int *)&f4 = params[4];
-        *(int *)&f5 = params[5];
-        *(int *)&f6 = params[6];
-        *(int *)&f7 = params[7];
-        *(int *)&f8 = params[8];
+        *(int *)&fs.f4 = params[4];
+        *(int *)&fs.f5 = params[5];
+        *(int *)&fs.f6 = params[6];
+        *(int *)&fs.f7 = params[7];
+        *(int *)&fs.f8 = params[8];
         /* B20R21: params[3] written via the int32 helper
            (obj 482 vs orig 481; prior f3 axis was a hoist
            local R17, which overshot +9 by shifting the bs
@@ -741,7 +766,23 @@ int Func0047F9D0(void *amx, register int *params)
            R33 member fresh cast, R39 member coupled v
            all dl/eax. Helper by-value temp alone mirrors
            EDF0 Write16 helper lea-temp shape. */
-        bs.Method0044DF40((unsigned char)params[2]); /* B20R44: member BYTE write, al reload/lea ecx,temp */
+        /* B20R45: Write8 via local-struct static helper
+           taking unsigned char. Asm: mov al,[esi+8],
+           push 1, push 8, lea ecx,temp, push ecx, lea
+           ecx,bs, mov [temp],al. Obj seats dl/eax (CI
+           +0x5e orig=46 obj=56, +0x65 orig=4c obj=44,
+           +0x68, +0x79) under member overload R33/R39/
+           R44, free helper R38/R40, direct sink R35/R37
+           and level local R43; local-struct static
+           helper claimant untried in this function. */
+        struct Write8D45 {
+            static __forceinline void Go(CBitW59 *b,
+                                         unsigned char v)
+            {
+                b->Method0044DF40((char *)&v, 8, 1);
+            }
+        };
+        Write8D45::Go(&bs, (unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -850,6 +891,15 @@ valid:
        Write8 member form (orig lea ecx,temp/bl). */
     if (pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
         net->m_8->m_25d84[playerid]->m_3020 = style;
+        /* B20R45: explicit wtemp+btemp slots before bs.
+           Asm: Write8 temp esp+0xc, Write16 temp
+           esp+0x10, bs esp+0x14, frame sub esp,0x11c --
+           two distinct temp slots below bs. Obj +2
+           (335 vs 333) under helper/member/wtemp-only
+           (R41) and Write16D (R43); both temps named
+           and direct-sunk below is untried. */
+        unsigned int wtemp;
+        unsigned char btemp;
         CBitW59 bs;
         /* B20R38: Write16 via member by-value overload.
            Asm: push 1, push 0x10, lea eax,temp, push eax,
@@ -876,15 +926,13 @@ valid:
            (335 vs 333) under ushort helper/member and
            R41 named wtemp direct sink; by-value uint
            param temp home slot mirrors dword store. */
-        struct Write16D {
-            static __forceinline void Go(CBitW59 *b,
-                                         unsigned int v)
-            {
-                b->Method0044DF40((char *)&v, 16, 1);
-            }
-        };
-        Write16D::Go(&bs, playerid);
-        bs.Method0044DF40(style);
+        /* B20R45: direct sink via named temps (see decl):
+           orig lea eax,wtemp / mov [wtemp],edi dword,
+           then lea ecx,btemp / mov [btemp],bl. Coupled
+           assignments mirror load/store order. */
+        bs.Method0044DF40((char *)&(wtemp = playerid),
+                          16, 1);
+        bs.Method0044DF40((char *)&(btemp = style), 8, 1);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],
                                  2);

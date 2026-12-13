@@ -1300,7 +1300,16 @@ struct CVec00487730 {
 struct CUnk00487730 {
     char _pad[0x84];
     CVec00487730 m_84;
-    char _pad2[0x2cf9 - 0x90];
+    /* B20R45: direct m_a2 field for the 484290 dummy
+       below (orig call 484290, push 8, call 483630
+       with no mov ecx,esi reload; static decl B20R44
+       grew obj 168->169).  Direct member stores in
+       the same-TU dummy are the shape known-callee
+       ECX tracking works on; overlay-reference
+       stores B20R42/B20R43 did not convey it. */
+    char _pad2a[0xa2 - 0x90];
+    unsigned char m_a2;
+    char _pad2[0x2cf9 - 0xa3];
     int m_2cf9;
     CVec00487730 m_2cfd;
     char _pad3[0x2d53 - 0x2d09];
@@ -1313,6 +1322,8 @@ struct CUnk00487730 {
     int m_301b;
     char _pad7[0x3022 - 0x301f];
     unsigned short m_3022;
+    char _pad8[0x3075 - 0x3024]; /* B20R45: see m_a2 */
+    unsigned char m_3075;
     void Method00486270(int i);
     void Method00484290(int a);
     /* B20R44: static decl for 483630 (orig push 8/call
@@ -1322,7 +1333,7 @@ struct CUnk00487730 {
        B20R39-B20R43).  A static member call emits
        exactly push/call, ecx still holds this from
        the 484290 setup as in orig. */
-    static void Method00483630(unsigned char a);
+    void Method00483630(unsigned char a); /* B20R45: member form restored, static B20R44 grew obj 168->169; orig push 8/call with ecx=this already set */
     // B19R12: shaped inline copy helper, params in
     // z/x/y order (orig loads z/x/y into ECX/EDX/EAX,
     // z pair, push 0/mov ecx,esi, x/y dest-grouped;
@@ -2385,8 +2396,16 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
            site 1 (orig movzx eax,pid/push eax/mov
            ecx,ebx/push edi; obj push edi ahead of
            mov ecx at +0xd1, exact size). */
+        /* B20R45: pid field reloaded at site 2, local
+           pid not reused (orig movzx eax,[esi+0x2d53]/
+           push eax/mov ecx,ebx/push edi, no frame;
+           obj 228 vs 224, prefix push ecx frame).
+           Reusing register pid across the subB call
+           forces a stack home since esi/edi/ebp/ebx
+           are taken; reloading the field as orig
+           lets pid die at site 1 and drops the frame. */
         subA->Method0046ECA0U((unsigned short)uid,
-                              pid); /* B20R40: above */
+                              m_2d53);
     }
 }
 
@@ -4143,7 +4162,15 @@ CUnk00487E90::AddAt00487E90(
        ebp reused [ebx+ebp*4+0x8400]=1; int id B20R43
        overshot 209->206 vs orig 208).  Casts restore
        the movzx widened-id temp ebp. */
-    CElem00487E90 &elem = m_elem[(unsigned short)id];
+    /* B20R45: single named widening idx (orig one
+       movzx ebp,si after calloc, imul ecx,ebp,0x21,
+       ebp reused for [ebx+ebp*4+0x8400]=1; two
+       separate casts B20R44 grew obj 206->213 vs
+       orig 208, ebp at +0x1).  One idx born after
+       the calloc gives exactly one movzx into ebp
+       shared by elem offset and flag store. */
+    int idx = (unsigned short)id;
+    CElem00487E90 &elem = m_elem[idx];
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -4193,7 +4220,7 @@ CUnk00487E90::AddAt00487E90(
     elem.m_19 = -1;
     elem.m_1d = f;
     elem.m_1f = g;
-    m_8400[(unsigned short)id] = 1; /* B20R44: widened id, see elem above */
+    m_8400[idx] = 1; /* B20R45: shared idx, see elem above */
     Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }

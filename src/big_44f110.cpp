@@ -809,7 +809,32 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            2341. Risk: hint canonicalizes. */
         register const double receivedBits =
             (double)s->actualBitsReceived;
-        const double sentBits = (double)s->actualBitsSent;
+        /* B20R45: register on sentBits only. Asm
+           evidence: sole cluster +0x380 -- orig mov
+           edi,[esi+0x108] (queue load) BEFORE mov
+           [esp+0x78],ecx (reliableMessageDataBitsResent
+           low spill, ecx loaded [esi+0x90] at +0x33c),
+           then fmul 0.001 at +0x38a; obj emits the
+           spill first, queue load one slot late
+           (B20R44 register on receivedBits inert,
+           same cluster). This local's conversion tree
+           brackets the swap on the other side: its
+           actualBitsSent loads mov edi,[esi+0xc0] at
+           +0x329 and mov edi,[esi+0xc4] at +0x356
+           precede the competitor load, and its fild
+           qword at +0x39a / fmul st1 / fmul 0.001 /
+           fstp [esp+0x10] follow the cluster.
+           Register was dosed on receivedBits (B20R44),
+           kbitsPerSecondReceived (B20R26),
+           kbitsPerSecondSent (B20R41) and
+           inverseElapsedTime (B20R42), all inert, but
+           never on sentBits, the remaining conversion
+           local (const since B18R14, proven tie-break
+           input at this slot). Storage-class flag on
+           that tree is the fresh input; value and
+           instruction multiset unchanged, size should
+           stay 2341. Risk: hint canonicalizes. */
+        register const double sentBits = (double)s->actualBitsSent;
         // B19R2: const elapsed/inst too, completing the
         // qualifier set (const kbits R1 inert, same diff
         // +0x386 orig mov [esp+0x78],ecx staging store

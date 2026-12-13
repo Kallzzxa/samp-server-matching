@@ -151,6 +151,39 @@ struct CNetW39 {
 
 extern CNetW39 *g_004FC438;
 
+/* B20R45: clone net struct whose Impl method carries
+   the whole 0x476f10 body, so the net value enters
+   as the implicit this pointer (see Func00476F10). */
+struct CNetW39Rot {
+    char _pad[8];
+    CPlayerPoolW39 *m_8;
+    __forceinline int Impl(int *params)
+    {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000) {
+            register void *e = m_8->m_24de4[id];
+            if (e) {
+                CPlayerW39 *player =
+                    m_8->GetPlayer(params[1]);
+                volatile int a = params[3];
+                CSubW39 *sub = player->m_2d4b;
+                volatile int b = params[4];
+                volatile int c = params[5];
+                volatile int d = params[6];
+                if (sub) {
+                    if ((unsigned short)params[2] < 256 &&
+                        sub->m_pp[(unsigned short)params[2]]) {
+                        sub->Method0046FD60(
+                            (unsigned short)params[2], a, b, c, d);
+                        return 1;
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+};
+
 // 0x00476e90 (PAWN native: PlayerTextDrawSetPreviewModel)
 int Func00476E90(void *amx, int *params)
 {
@@ -264,56 +297,29 @@ int Func00476F10(void *amx, int *params)
        after jae) and claim order pool-then-p, so
        pool seats ecx and p edx. Same loads/order/
        semantics; a-d/td tail unchanged. */
+    /* B20R45: this-pointer claimant axis (obj 177 vs
+       orig 176, +0x1 orig 0d mov ecx,[g] vs obj 15
+       mov edx,[g]; R44 wholesale claimant elimination
+       inert, as were net-first/net-elim/pool-first/
+       register links R21-R43). Orig loads ecx=g
+       before sub esp,0x10, tests ecx, and only loads
+       edx=params after the je -- exactly the shape
+       of a member call g->Impl(params) with this in
+       ecx and params the sole explicit argument in
+       edx, the pool/player/sub chain then reusing
+       ecx ([ecx+8], m_24de4/m_25d84 bases, sub test
+       ecx, this=ecx for the 0x46fd60 call). Every
+       prior dose kept the body a free function where
+       params (7 uses, live to the params[2] load)
+       out-claims the short-lived chain links for
+       ecx. Moving the unchanged body (R37/R44 a-d
+       placement kept) into a __forceinline method
+       of a cloned net struct gives the chain head
+       this-pointer coloring instead of another
+       named-local claimant. Same loads/order/
+       semantics; shared structs untouched. */
     if (g_004FC438) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000) {
-            /* B20R44: wholesale claimant elimination --
-               exact matched Show (0x477050) shape in
-               this file plus R37 a-d placement and R43
-               inline td (obj 177 vs orig 176, +0x1 orig
-               0d mov ecx,[g] vs obj 15 mov edx,[g];
-               R40 pool-first, R41 p-plain, R42 register
-               player+sub, R43 td-elim all inert). Orig
-               colors one unnamed chain ecx throughout:
-               g, pool=[ecx+8], m_24de4 base, GetPlayer
-               m_25d84 base, player, sub=[ecx+0x2d4b],
-               test ecx, m_pp base, this=ecx; params is
-               the only other long-lived value, in edx
-               (ax word, a-d stores, dx word, push edx).
-               Current source names pool/p/player/sub as
-               separate register/plain claimants competing
-               for ecx; Show/E90 match with the direct
-               g->m_8 chain, raw params, plain player/sub
-               and register e only. That wholesale shape
-               was never combined with a-d declared after
-               sub (R37) -- R31-R33 had a-d at top, and
-               by R37 pool/p/register links existed.
-               Also mirror orig 0x476f5b-64: eax=p[3]
-               loads before ecx=sub/test, a stores after
-               the test, so a is declared before sub and
-               b-d after it; je sub-null stays after all
-               four frame stores as orig 0x476f7f.
-               Same loads/order/semantics. */
-            register void *e =
-                g_004FC438->m_8->m_24de4[id];
-            if (e) {
-                CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
-                volatile int a = params[3];
-                CSubW39 *sub = player->m_2d4b;
-                volatile int b = params[4];
-                volatile int c = params[5];
-                volatile int d = params[6];
-                if (sub) {
-                    if ((unsigned short)params[2] < 256 &&
-                        sub->m_pp[(unsigned short)params[2]]) {
-                        sub->Method0046FD60(
-                            (unsigned short)params[2], a, b, c, d);
-                        return 1;
-                    }
-                }
-            }
-        }
+        return ((CNetW39Rot *)g_004FC438)->Impl(params);
     }
     return 0;
 }
