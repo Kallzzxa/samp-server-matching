@@ -2144,3 +2144,21 @@ matched.txt union unchanged: samp-server **3532/3740
 **3971/5243 (75.74%, bytes 65.04%)**. Remaining: 208.
 Zero-gain round after +3; plateau otherwise unchanged;
 100% all-C++ not near.
+
+## Batch 20 round 40 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 117 closest samp-server mismatches
+(44 Pawn natives first; sqlite3.c excluded), feedback CI
+49132024500; 165 dose patches proposed, 165 applied over
+52 files. CI 49132977844 failed compile
+(natives_r9_w62 pseudocode placeholder, smallfuncs38
+local-class Send); those doses dropped. CI 49133120849
+success: **+1 matched, zero losses** ([MATCH] 3795 ->
+3796 unique addr+symbol; announce 47 / samp-npc 392
+unchanged). Gain: native GetPlayerName 0x471370 (75B).
+matched.txt union: samp-server **3533/3740 (94.47%,
+bytes 530391/652768 = 81.25%)**, total **3972/5243
+(75.76%, bytes 65.05%)**. Remaining: 207. Yield
+satuan/round; plateau otherwise unchanged; 100% all-C++
+not near.
