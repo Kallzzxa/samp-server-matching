@@ -2357,3 +2357,19 @@ PlayerSpectateVehicle 0x0047a9b0 (414B). samp-server
 total **3984/5243 (75.99%, bytes 65.30%)**. Remaining:
 195. Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 52 (2026-12-14)
+
+Orig-asm-guided reconstruction (round 31 method), pool
+kept on the rotated tier that yielded rounds 50-51, 45
+workers over 103 samp-server mismatches (23 Pawn natives;
+sqlite3.c excluded), feedback CI 49148896953; 127 dose
+patches proposed, 122 applied over 45 files (5 skipped:
+cap/non-unique). CI 49150584323 success first try (no
+compile failures): **+0 matched, zero losses** ([MATCH]
+3808 -> 3808 unique addr+symbol; announce 47 / samp-npc
+392 unchanged). matched.txt unchanged: samp-server
+**3545/3740 (94.79%, bytes 532512/652768 = 81.58%)**,
+total **3984/5243 (75.99%, bytes 65.30%)**. Remaining:
+195. Zero-gain round; plateau, satuan/round at best;
+100% all-C++ not near, link step not done.
