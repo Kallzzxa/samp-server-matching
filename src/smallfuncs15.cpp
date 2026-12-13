@@ -1253,8 +1253,8 @@ int Func004715D0(void *amx, int *volatile params)
        volatile int homes must materialise the dword
        stores and reloads exactly as z's did, without
        fld/fstp.  Same bit values/order. */
-    volatile int x;
-    volatile int y;
+    float x; /* B20R59: plain float coord homes (see call site) */
+    float y;
     /* B20R48: z plain int, x/y stay volatile homes (R47 direct-int
        slot return inert, obj 116 vs orig 121). Orig coord traffic
        is asymmetric: x mov eax,[edx+8]/mov [esp+4],eax and y mov
@@ -1267,7 +1267,7 @@ int Func004715D0(void *amx, int *volatile params)
        register push+spill sequence; plain z should materialise
        mov eax,edx/push/spill (+~5 bytes) while volatile x/y keep
        their store/reload homes. Same values/order. */
-    volatile int z; /* B20R51: volatile z restored (R49 register z regressed 116->104 like plain; volatile was 116 vs orig 121). Orig z mov edx,[edx+0x10]/mov eax,edx/push eax/mov [esp+0x14],edx spill; volatile home materialises store/reload bytes plain/register fold. Same values/order. */
+    float z; /* B20R59: plain float z home, address taken at call (orig dead spill mov [esp+0x14],edx) */
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /
@@ -1309,10 +1309,39 @@ int Func004715D0(void *amx, int *volatile params)
                locals should restore the missing
                ~16 bytes of stores/reload pushes and
                the fstp/reload tail.  Same values. */
-            fDistance = obj->Wrap(Ctof004715D0(p[2]),
-                                  Ctof004715D0(p[3]),
-                                  Ctof004715D0(p[4]));
-            return Ftoc004715D0(fDistance);
+            /* B20R59: restore coord homes (R58 direct
+               Ctof(p[..]) args collapsed obj 116->88,
+               x/y/z volatile decls left unused) as plain
+               float locals passed BY REFERENCE through a
+               forceinline local helper.  Orig evidence:
+               x mov eax,[edx+8]/mov [esp+4],eax home,
+               y load interleaved with z load (mov eax,
+               [edx+0xc]/mov edx,[edx+0x10]/mov [esp],eax
+               -- non-volatile scheduling), z kept in edx,
+               redundant mov eax,edx/push eax, then DEAD
+               spill mov [esp+0x14],edx to the params slot
+               before the call, x/y reload pushes.  A dead
+               home store before a call is the address-
+               taken/reference shape: homes must be current
+               because the callee may alias them, z's home
+               reusing the dead params slot.  Plain float
+               by-value homes (R35, 115) fold to direct
+               pushes; volatile int homes (R39-R57, 116)
+               cannot interleave y/z loads.  Reference
+               passing is the untried axis.  Same values. */
+            struct WrapRef004715D0 {
+                static __forceinline float Call(
+                    CPool004715D0::CObj004715D0 *o,
+                    float &rx, float &ry, float &rz)
+                {
+                    return o->Wrap(rx, ry, rz);
+                }
+            };
+            x = Ctof004715D0(p[2]);
+            y = Ctof004715D0(p[3]);
+            z = Ctof004715D0(p[4]);
+            return Ftoc004715D0(
+                WrapRef004715D0::Call(obj, x, y, z));
             /* B20R54: success result in its own temp r with an
                early return (R53 explicit e inert, obj116 vs
                orig121). Orig has TWO tails and two homes: fail

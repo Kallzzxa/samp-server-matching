@@ -302,10 +302,10 @@ int Func0047A230(void *amx, int *params)
     // after return 1; R9 nested guard je short + body inline).
     if (!pool41->Entry25A41((unsigned short)par[1])) // B20R10F: pool41 guard // B20R4: plain early return (obj +17, goto tail duplicated dtor; orig inline dtor return-0, body fallthrough)
         return 0;
-    register int yv41 = par[3];
-    fr41.x = *(volatile float *)&par[2];
-    register int zv41 = par[4];
-    register int wv41 = par[5];
+    register int yv41 = *(volatile int *)&par[3]; /* B20R59: volatile-source arg loads in orig order y,x,z,w (asm 47a2b3 mov eax,[esi+0xc] y first, 47a2b6 fld dword [esi+8] x, 47a2b9 mov ecx,[esi+0x10] z, 47a2bc fstp [esp+4] x slot, 47a2c0 mov edx,[esi+0x14] w; CI obj mov ecx,[esi+8] int-copy of x first then [esi+0xc] -- plain yv read reorders after the volatile x copy and volatile-to-volatile float assignment folds to int copy. Volatile int reads pin y before x before z before w, and plain float destination cast makes the volatile float x read materialise as fld/fstp) */
+    *(float *)&fr41.x = *(volatile float *)&par[2]; // B20R59: fld/fstp x slot
+    register int zv41 = *(volatile int *)&par[4]; // B20R59: ecx=z after fld
+    register int wv41 = *(volatile int *)&par[5]; // B20R59: edx=w after fstp
     *(volatile int *)&fr41.y = yv41;
     *(volatile int *)&fr41.z = zv41;
     *(volatile int *)&fr41.w = wv41;
@@ -545,10 +545,10 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
        tying the par load to the Helper00403100 pushes
        as in orig. Same values/order. */
     int len;
-    int cell; /* B20R57: explicit cell local, plain str below (asm 47b82e edx=[ebp+8] amx, push ebx, 47b832 ebx=[ebp+0xc] params, 47b835 ecx=[ebx+4], lea eax,[ebp+0xc] cell coalesced into dead params home slot, 47b845 ecx=[ebp+0xc] cell reload, 47b872 edx=[ebp+0xc] cell at Helper00403350, frame sub 0x11c; obj frame 0x120 and mov ecx,[ebp+0xc] first: address-taken &params prevents ebx enregister of params, and register str gets an EH home slot. Explicit cell frees params to ebx and coalesces its slot, plain str enregisters esi with no home slot as twin 0x47b970 R37) */
-    volatile int time; /* B20R24: volatile plain time only (frame imm obj 0x18 vs orig 0x1c at +0x1a: plain time coalesced/overlapped a dead slot; a volatile slot cannot coalesce, frame grows 4, and the later params=(int*)time read becomes orig's reload edx,[ebp-0x10]. Prior: struct-member time, plain time R17 -- never volatile plain time in this shrunk layout) */
-    Helper00403100(amx, params[1], &cell); /* B20R57: &cell lea ebp+0xc */
-    Helper004031D0(cell, &len); /* B20R57: ecx=cell reload */
+    volatile int time; /* B20R59: plain par copy + params home slot as cell, explicit cell dropped (asm 47b82e mov edx,[ebp+8] amx, push ebx, 47b832 mov ebx,[ebp+0xc] params, 47b835 mov ecx,[ebx+4], lea eax,[ebp+0xc] cell in params home slot, 47b845 mov ecx,[ebp+0xc] cell reload, 47b872 mov edx,[ebp+0xc] cell at Helper00403350, len [ebp-0x14], time [ebp-0x10], frame sub 0x11c; CI R57 explicit cell took its own slot [ebp-0x14] pushing len to -0x18/bs to -0x12c, frame 0x120 -- explicit cell did NOT coalesce. Plain par copy live across the Helper calls enregisters ebx like plain str/style, freeing the params home slot to be the cell via &params exactly as addressed in orig, no cell slot; plain str from R57 kept) */
+    int *par = params; // B20R59: par ebx claimant across extraction
+    Helper00403100(amx, par[1], (int *)&params); // B20R59: lea eax,[ebp+0xc] cell
+    Helper004031D0((int)params, &len); // B20R59: ecx=cell reload [ebp+0xc]
     char *str; /* B20R57: plain str, esi claimant no home slot */
     /* B20R45: len1 local eliminated, ++len in the alloca
        (asm frame sub 0x11c, len slot [ebp-0x14], time
@@ -561,12 +561,12 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
        in matched sibling 0x47b370 ++len1 copy form) */
     /* B20R48: len+1 expression, no ++len (asm 47b852 eax=[ebp-0x14] len, 47b85c lea edi,[eax+1], alloca rounding from edi, 47b875 push edi at Helper00403350, len slot never stored after Helper004031D0; ++len R45/R46 obj 341 vs orig 340 risks a dead len-slot store. R47 dose dropped untested with the file's compile-failing dose, so this axis never reached CI. Plain len+1 in both spots CSEs into edi=len+1 with no slot store, as orig) */
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, cell, 0, len + 1); /* B20R57: edx=cell reload */ // B20R48: push edi len+1
+        Helper00403350(str, (int)params, 0, len + 1); /* B20R59: edx=cell reload [ebp+0xc] */ // B20R48: push edi len+1
     } else {
         str = 0;
     }
-    time = params[2]; // B20R44: params direct /* B20R42: style as register claimant, no style slot (asm 47b888 eax=[ebx+8] time, 47b88b ebx=[ebx+0xc] style overwriting params, 47b88e mov [ebp-0x10],eax time slot only, len -0x14; style Write temp coalesces params slot [ebp+0xc] with late mov [ebp+0xc],ebx at 47b8d4. Volatile style slot R26 + R30 twin Writes obj 345 vs orig 340: extra slot store/reload. Register style was only tried pre-R30 in the old frame layout) */
-    int style = params[3]; // B20R44: style overwrites ebx params // B20R42: ebx style claimant
+    time = par[2]; // B20R59: eax=[ebx+8] time via par /* B20R42: style as register claimant, no style slot (asm 47b888 eax=[ebx+8] time, 47b88b ebx=[ebx+0xc] style overwriting params, 47b88e mov [ebp-0x10],eax time slot only, len -0x14) */
+    int style = par[3]; // B20R59: ebx=[ebx+0xc] style overwrites par
     str = str ? str : g_004FC400_A41; // B18R14: ternary fallback (orig test/jnz skip)
     unsigned int slen = strlen(str); // B18R13: unsigned slen
     if (!slen) // B20R10: flat early return (orig jnz body on strlen flags, xor eax/jmp epilogue; R5 nested guard obj +1)

@@ -499,10 +499,32 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                ebx=ca. b=t declared before the peel mirrors
                ecx set before the peel call. Semantics
                identical incl. empty sub. */
+            /* B20R59: volatile peel RHS read of *sub
+               (obj 141 vs orig 152 after R58 goto-ret0
+               merged the entry epilogue, overshooting
+               by 11). Orig peel re-calls helper(*sub)
+               at 468cc9: xor eax/mov al,[ebp]/push eax/
+               call = exactly 11 bytes, cmp dl,al with
+               dl=peel LHS result -- the scan's hoisted
+               helper(*sub) in DL (468c92-468ca0) is NOT
+               reused for the peel compare. Current
+               unnamed scan invariant + peel RHS
+               helper(*b) with b=sub lets VC7.1 CSE the
+               peel call against the scan DL value
+               (helper body visible, edx preserved
+               across the peel LHS call), deleting that
+               11-byte chunk. A volatile read of *sub
+               (ebp, orig load [ebp] not [ecx]) forces
+               the fresh zero-extended load + re-call
+               with identical bytes; volatile was only
+               tried pre-twin on subc/inner-LHS (158),
+               never on the peel RHS of this base.
+               Semantics identical. */
             if ((char)Helper00468C60_19(
                     (unsigned char)*s) ==
                 (char)Helper00468C60_19(
-                    (unsigned char)*b)) {
+                    (unsigned char)*
+                        (volatile const char *)sub)) {
                 for (;;) {
                     if (!*++b)
                         return (char *)s;

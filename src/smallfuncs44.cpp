@@ -527,10 +527,11 @@ void Func00497EF0(CRpc44A *arg)
     // Batch 17 R2: pool is a slot local in the original
     // (stored beside bsOut, reloaded into edi for the reject
     // chain); a plain local stayed in a register/low slot.
+    struct CPoolLocal00497EF0 : CPlayerPool44A {}; /* B20R59: pool through a local derived-class clone type inside pw (obj 1095 vs orig 1089, +6, seh-tail relocation crosses; R57 serial bare-plain, R53 version bare-plain, R52 max enum, R51 length enum, R50 sender clone, R49/R48 bs clones all inert, pool was always plain CPlayerPool44A* in pw). Orig pool slot stored [esp+0x40] beside bsOut, reloaded mov edi,[esp+0x3c] for 65FE0 and edi kept as ecx for 65DE0/661C0 across the reject chain -- the edi claimant seated ahead of max/id; a distinct derived type class for that claimant reseats frame/allocator ordering differently from cloning sender/bs, which may let reject Write suffixes cross-jump as orig and remove the +6. Layout/members inherited, semantics identical. */
     struct {
-        CPlayerPool44A *pool;
+        CPoolLocal00497EF0 *pool;
     } pw;
-    pw.pool = g_004FC43844A->m_8;
+    pw.pool = (CPoolLocal00497EF0 *)g_004FC43844A->m_8;
     struct {
         int m_0;
         CId44A m_4;
@@ -4172,9 +4173,9 @@ void *Func004A103544C(void *p, unsigned int size)
             if (!g_0051C39C44C) {
                 return 0;
             }
-            if (!Helper004A535644C(size)) {
-                return 0;
-            }
+            if (Helper004A535644C(size)) /* B20R59: callnewh polarity flipped to orig test/jnz loop-head in both tails (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56 = region after that jz 2 bytes shorter in obj; R53 head-guard restore moved 430->429). Orig crtheap tail test eax,eax/jnz 0x4a1078 loop head, jmp xor-eax return; else tail test/jnz 0x4a11a6, fallthrough xor eax. Source if(!callnewh) return 0 inverts both to jz-return/jmp-loop, 1 byte shorter each; if(callnewh) continue; return 0 mirrors orig branch tree. Semantics identical. */
+                continue;
+            return 0;
         }
     } else {
         // Batch 17 R3: orig else loop keeps result in eax
@@ -4195,9 +4196,9 @@ void *Func004A103544C(void *p, unsigned int size)
             if (!g_0051C39C44C) {
                 return 0;
             }
-            if (!Helper004A535644C(size)) {
-                return 0;
-            }
+            if (Helper004A535644C(size)) /* B20R59: callnewh polarity flipped to orig test/jnz loop-head in both tails (obj 429 vs orig 412, prefix exact to +0x14e jz disp orig 0x58 obj 0x56 = region after that jz 2 bytes shorter in obj; R53 head-guard restore moved 430->429). Orig crtheap tail test eax,eax/jnz 0x4a1078 loop head, jmp xor-eax return; else tail test/jnz 0x4a11a6, fallthrough xor eax. Source if(!callnewh) return 0 inverts both to jz-return/jmp-loop, 1 byte shorter each; if(callnewh) continue; return 0 mirrors orig branch tree. Semantics identical. */
+                continue;
+            return 0;
         }
     }
 }
@@ -4547,7 +4548,7 @@ int Func004AFD1644D(int sig)
     // slot/handler, jmp global=1 tail at 0x4afda3,
     // handler slot store after the merge). Expected
     // back to <=377, frame 0x20.
-    enum { zero = 0 };
+    register int zero = 0; /* B20R59: zero as a register variable used only in the parent body, finally below switched to literal 0 (obj 377 vs orig 356, prefix +0xc orig 0x33 xor ecx,ecx obj 0x83 and [global],0; enum zero B20R11F folds to literals, plain zero claimant B19R12 used in finally too and grew frame 0x20->0x24/377->385 because the funclet captured it into a home slot). Orig xor ecx,ecx/mov [ebp-0x1c],ecx, ecx zero kept for cmp edi,ecx, cmp [global],ecx, push ecx lock, mov [ebx+0x58],ecx, mov [esi],ecx, re-xored after calls; a register zero referenced only outside __finally needs no home slot, so it may materialise as that ecx zero without frame growth. Semantics identical. */
     int global;
     global = zero;
     // Batch 17 R4: orig keeps a zero register in ecx from the
@@ -4648,8 +4649,8 @@ handlerTest:
             *slot = (CSigHandler44D)zero; // B20R11F: orig mov [esi],ecx
         }
     } __finally {
-        if (global != zero)
-            Helper004A39BA44D(zero); // B20R13: zero claimant into finally body
+        if (global != 0) /* B20R59: literal in finally so zero is not funclet-captured, see decl */
+            Helper004A39BA44D(0);
     }
     if (sig == 8)
         ((CSigHandler2_44D)handler)(8, pv.ptd->m_5c);

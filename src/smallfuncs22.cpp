@@ -4017,7 +4017,7 @@ struct CUnk00487E90 {
         char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h, const unsigned short &id); /* B20R52: id by const ref, see def */
+        unsigned char h, unsigned short id); /* B20R59: id by value, see def */
 };
 #pragma pack(pop)
 
@@ -4062,7 +4062,7 @@ CUnk00487E90::AddAt00487E90(
     register char *s, /* B20R58: register s in helper def */
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
-    const unsigned short &id) /* B20R52: id by const ref (orig ebp/edi pushed only after scan, movzx ebp,si after calloc; obj 211 vs 208 ebp at +0x1, goto B20R51 grew 209->211 and every by-value id/register/idx claimant inert -- a reference id claimant is born inside the post-scan helper body, deferring idx=ebp/buf=edi past the -1 return) */
+    unsigned short id) /* B20R59: id by value (orig push ebx/esi only, ebp/edi pushed after scan, movzx ebp,si after calloc, push esi/mov ax,si keep id register-resident; obj 211 vs 208 ebp at +0x1, const-ref B20R52 inert/grew -- by-value id removes the addressable-reference claimant so idx=ebp/buf=edi should shrink-wrap past the -1 return) */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -4432,11 +4432,12 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        Nested helper call was the 209 shape; combined
        with const-ref id above it should shrink-wrap
        ebp/edi past the -1 return. */
-    if (id != 1024) {
-        AddAt00487E90(s, a, b, c, d, e, f, g, h, id);
-        return id;
+    /* B20R59: early-return guard restored on the by-value-id base (orig cmp si,0x400/jne body with fallthrough pop esi/or ax,0xffff/pop ebx/ret, ebp/edi pushed only at body entry; nested-positive B20R52-B20R58 inert at 211 vs 208, ebp at +0x1 -- the guard is the source shape VC7.1 rotates to jne-body and was the 209 shape before the goto/const-ref growth, now combined with plain idx/flag-via-idx/plain id/register s). */
+    if (id == 1024) {
+        return 0xffff;
     }
-    return 0xffff;
+    AddAt00487E90(s, a, b, c, d, e, f, g, h, id);
+    return id;
 }
 
 // 0x00488f20 (add gangzone-like slot)

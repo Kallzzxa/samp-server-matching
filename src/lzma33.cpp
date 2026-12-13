@@ -1010,10 +1010,10 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
     // Loop-scoped avail should let its slot coalesce
     // with the dead pRef slot as orig, -1; availSlot
     // stays outside, helper reads it as pre-R10).
-    unsigned int availSlot; /* B20R58: plain availSlot */
+    volatile int availSlot; /* B20R59: volatile signed availSlot (obj 210 vs orig 213; plain availSlot R58 moved 212->210 away, const data R56/signed crc R55/plain p R57 inert at 212). Asm eax=m_10, cmp eax,4, mov [esp+0x14],eax into reused pRef slot, jnc, avail reloaded from slot for helper push, edi=hash2 copy, edx=hash3 copy, long and edi,0x3ff/and edx,0xffff. Volatile restores the slot store/reload plain dropped (-2); signed claimant (unsigned cast keeps cmp/jnc polarity, helper arg already cast) cannot coalesce with unsigned byte2/pos/oldPos chain rotating one copy into eax short and-form, +1. */
     do {
-        availSlot = p->m_10;
-        if (availSlot < 4) {
+        availSlot = (int)p->m_10;
+        if ((unsigned int)availSlot < 4) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
             // B18R2: hash2/hash3 as unmasked copies,
@@ -1454,7 +1454,7 @@ struct CUnk0048B930 {
 // volatile count R4 load/dec/store tail, +6).
 __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
 {
-    register CUnk0048B930 *p = &pRef;
+    CUnk0048B930 *p = &pRef; /* B20R59: plain p, register hint dropped (obj 165 vs orig 171, -6 copies coalesced; const data R57/signed crc R56/signed mask R55/plain hv R54 inert, p register since B18 never de-claimed here, only register claimant left). Asm esi=p held across loop and B160/AD70 calls, edi=crc->hash2 copy, ebp=mask->oldPos, ebx=pos, edx=byte2->hash3 copy, eax=hv->hash base, long and edx,0xffff/and edi,0x3ff, head jmp rel32. Register p outranks hash chain in allocator priority seating hash2/hash3 born in edi/edx with no copies; plain p seats esi by liveness across calls, hv in eax must copy to edi/edx with long and-forms and jmp expands, +6. */
     // B18R13: volatile avail local outside the loop
     // (orig cmp [esi+0x10],4 direct; direct field
     // test B18R2-R12 obj 164 vs orig 171, volatile

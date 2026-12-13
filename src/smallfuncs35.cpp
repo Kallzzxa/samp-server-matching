@@ -2104,7 +2104,17 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
     done49b4c0:;
     }
-    unsigned int *q49 = &m_0[i]; // B20R57: walking quot ptr, see below
+    /* B20R59: asm evidence: orig loop entry mov edi,edx(this)/
+       lea eax,[esp+0x10](&tmp)/sub edi,eax byte-diff in edi,
+       per iter tmp load [esp+esi*4+0x14], lea edx,[edi+esi*4],
+       lea eax,[esp+edx+0x14] quot anchored at tmp base; obj
+       235 vs orig 243 = folded 8-byte diff. Walking quot ptr
+       (R57) and plain &m_0[i] with dead q49 (R58) both folded.
+       Walking SRC pointer tp=&tmp.m_0[i] decremented per iter
+       gives IV optimization an explicit tmp-anchored IV;
+       quot &m_0[i] against *tp forms the invariant this-tmp
+       difference hoisted into edi at loop entry. */
+    unsigned int *tp49 = &tmp.m_0[i]; // B20R59
     for (; i >= 0; i--) {
         /* B20R40: asm evidence: orig loop entry
            mov edi,edx (this)/lea eax,[esp+0x10]
@@ -2202,9 +2212,9 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                decremented per iter against indexed tmp
                load gives IV optimization the invariant
                q-tmp difference to hoist into edi. */
-            Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &m_0[i], &carry); // B20R58
-            q49--;
+            Helper0049B1E0(carry, *tp49, divisor,
+                           &m_0[i], &carry); // B20R59: *tp49 load, see decl
+            tp49--;
         }
     }
     if (rem) {
@@ -2459,20 +2469,25 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         // +0 vs orig sub esp,0x194); volatile pval+q and
         // the if/else pos below still block the p==q
         // proof, keeping both _Myptr() evals eax/ecx.
-        char *pval = str->data(); // B20R58: plain locals
+        /* B20R59: asm evidence: orig two _Myptr() evals after ch
+           (eax=data() cap cmp 0x10/mov eax,[edi] or edi, then
+           ecx=data() cap CSE'd in ecx/_Ptr reloaded), test eax,
+           eax/jz/sub eax,ecx pos; obj 188 vs orig 202 = evals
+           folded, pos proven 0. Plain pval/q locals (R58),
+           volatile scalar/iterator forms all folded. First
+           eval materialized into the existing it slot (orig
+           it/rem share [esp+0xc] below tmp, dead after erase)
+           whose address was taken for erase out-param: store
+           through a stack slot blocks the pval==q proof and
+           keeps both evals, no new frame slot. */
+        it = str->data(); // B20R59
         char *q = str->dataFrom(bufp); // B20R58
-        // B20R5: pos via if/else assignment instead of
-        // the ternary (B20R4 volatile q inert, obj -14,
-        // pos folded to 0). Orig test eax,eax / jz skip
-        // / sub eax,ecx is a branch shape; the ternary
-        // select let VC prove p==q and fold, an explicit
-        // branch assignment may keep both _Myptr() evals.
         unsigned int pos;
-        if (pval) {
-            pos = (unsigned int)(pval - q);
+        if (it) {
+            pos = (unsigned int)(it - q);
         } else {
-            pos = (unsigned int)pval;
-        } // B20R11F: scalar pval, see above
+            pos = (unsigned int)it;
+        }
         // R9: ch passed without the char cast (orig push
         // edx straight from the lea ch computation).
         str->Method0049AEC0(pos, 1, ch);
@@ -2681,7 +2696,17 @@ struct CUnk0049B860 {
     // R8: throw() removed again (R7 throw() collapsed the
     // EH frame 148->104 and likely cost credited
     // funclets); back to the R6 declaration.
-    void Method0049B5C0(CStr0049B860 *out, int radix) throw();
+    /* B20R59: asm evidence: orig EH state slot set 0
+       (mov [esp+0x38],ebx) BEFORE the 49b5c0 fill call,
+       after push ebx/xor ebx,ebx/push esi and s cap/size/
+       buf stores from ebx; state stays 0 through Assign
+       and inline ~s, no reset. Obj 144 vs orig 140, mov
+       at +0x18 vs orig push ebx. Zero-register/re-init
+       axes (R54/R56/R57) inert. State armed before fill
+       means fill can throw in orig (s tracked across
+       it); throw() on this decl lets VC schedule state/
+       zero differently. Drop throw() here only. */
+    void Method0049B5C0(CStr0049B860 *out, int radix);
     CStr0049B860 Method0049B860(int radix);
 };
 

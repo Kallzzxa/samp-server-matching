@@ -3283,12 +3283,10 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R55: register temps declared/loaded vx,vy,vz (mirror of observed swap). Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y before push edi; obj 325 vs 324 vy load second at +0xc (orig 56 vs obj 4e) despite vx,vz,vy volatile temp order R54 -- scheduler swaps 2nd/3rd volatile temp inits, so source x,y,z should issue x,z,y. Stores m_0/m_8/m_4 unchanged. */
     /* B20R56: vz loaded via byte-offset cast ((char *)s+0x10), vx/vy via vec members, temp order vx/vz/vy restored. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y; obj 325 vs 324 vy second at +0xc (orig 56 vs obj 4e) in both temp orders R54 x,z,y and R55 x,y,z -- scheduler seats the vec.m_4 load second regardless. A distinct addressing node for the +0x10 load changes its DAG priority so vz issues second into EDX; encoding stays mov edx,[esi+0x10]. */
     /* B20R57: vy loaded via byte-offset cast ((char *)s+0xc), vz restored to vec member. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y then push edi; obj 325 vs 324 vy second at +0xc (orig 56 vs obj 4e), byte-offset vz R56 inert -- hastening vz did nothing, so delay vy instead: distinct addressing node for the +0xc load lowers its DAG priority so vz issues second into EDX; encoding stays mov ecx,[esi+0xc]. */
-    register int vx40c = *(volatile int *)&s->vec.m_0;
-    register int vz40c = *(volatile int *)&s->vec.m_8;
-    register int vy40c = *(volatile int *)((char *)s + 0xc);
-    *(int *)&vec.m_0 = vx40c;
-    *(int *)&vec.m_8 = vz40c;
-    *(int *)&vec.m_4 = vy40c;
+    /* B20R59: vec copy via CCopy40c const-ref helper, register temps dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y all before push edi, stores interleaved with pushes; obj 325 vs 324 vy load second at +0xc (orig 56 vs obj 4e), byte-offset vy R57 inert like vz R56. Ref-param helper last tried B20R21 pre-body-helper/volatile-s; inside the inline instance x/z/y derefs sequence against dst stores in orig axis order. */
+    CCopy40c::Go(&vec, *(const int *)&s->vec.m_0,
+                 *(const int *)&s->vec.m_8,
+                 *(const int *)((char *)s + 0xc));
     /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
     /* B20R43: register int id in body-helper+standalone-struct-copy shape. Asm: orig vec loads eax/edx/ecx then push edi at +0x11, edi=eax full; obj 326 vs 324 push edi at +0x8 (R42 plain outer s inert, R39/R40 plain ushort/int id). Register id last tried R27 pre-helper; pinning EDI result may sink its save below vec loads. */
     register int id =
@@ -3660,15 +3658,16 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        vy then vx, match orig load/store order. */
     /* B20R39: m_1c load sequenced before vec stores via comma in m_1c slot; timeout slot keeps only vx/vy loads. Asm: orig push timeout / mov eax,[esi+0x1c] / store vec.m_4 / global / store vec.m_0 / ecx=[esi+0x10] store vec.m_8; obj stored vec.m_4 at +0x2c before m_1c load. */
     /* B20R48: plain vx/m1c/vy temps (register m14/m18 restored below). Asm: orig sub esp,0xc/push ebx/push esi, no ebp frame, vx=ECX/vy=EDX/m1c=EAX transient loads; obj 397 vs 396 push ebp at +0x4 (R47 plain m14 inert, R45 register m14/m18 overshot with all other register temps kept). Dropping three transient register hints frees allocation pressure for the m14/m18 load-then-push temps, removing ebp frame -1. */
-    int vx40c;
-    int m1c40c;
-    int vy40c;
     /* B20R46: plain m18 temp, register m14 kept. Asm: orig sub esp,0xc/push ebx/push esi (no ebp frame), edx=[esi+0x18]/push edx and eax=[esi+0x14]/push eax; obj 397 vs 396, +0x4 orig 56 vs obj 55 push ebp (R45 both register temps overshot +2 from 395). Dropping one register hint keeps assignment-forced load-then-push while removing ebp-frame pressure, -1. */
     /* B20R47: plain m14 temp too, register m4 kept. Asm: orig sub esp,0xc/push ebx/push esi no ebp frame, eax=[esi+0x14]/push eax; obj 397 vs 396 push ebp at +0x4 (R46 plain m18 moved 398->397, direction works). Dropping second register hint removes ebp-frame pressure -1. */
     /* B20R48: register m14/m18 temps restored (see plain vx/m1c/vy note). Asm: orig edx=[esi+0x18]/push edx, eax=[esi+0x14]/push eax load-then-push; plain temps R46/R47 left obj 397 push ebp. With transient hints dropped, register arg temps should keep load-then-push without ebp-frame pressure. */
     register int m14_40d;
     register int m18_40d;
     /* B20R44: register m_4 temp (see call below). */ register int m4_40d;
+    /* B20R59: vx/vy/m1c transients reuse m14/m18/m4 arg temps, three plain locals dropped. Asm: orig sub esp,0xc/push ebx/push esi no ebp frame, vx=ECX/vy=EDX/m1c=EAX transient loads, vec stores interleaved, m_18/m_14/m_4 load-then-push after; obj 397 vs 396 push ebp at +0x4 (orig 56 vs obj 55), id born-init R57 and body helper R56 inert. RTL arg evaluation assigns vx/vy in timeout slot, stores them in m1c slot, only then assigns m18/m14/m4 temps, so reuse is dead-range-safe and removes three local homes forcing ebp. */
+    int &vx40c = m14_40d;
+    int &vy40c = m18_40d;
+    int &m1c40c = m4_40d;
     /* B20R41: volatile m_14 arg load. Asm: orig mov eax,[esi+0x14]/push eax load-then-push after edx=m_18 push; obj 395 vs 396 one short (R40 plain m_18 inert/coalesced). Volatile m_14 (m_1c/m_18 volatile tried, m_14 never) cannot coalesce into memory push, forcing +1. */
     /* B20R42: volatile m_4 arg load. Asm: orig mov eax,[esi+4]/push eax load-then-push as last arg load before call; obj 395 vs 396 one short (R41 volatile m_14 inert). m_4 is the only plain arg load left (m_14/m_1c volatile, m_18 plain R40); volatile cannot coalesce into shorter memory push, forcing +1. */
     /* B20R44: m_4 via register temp assignment in its arg slot. Asm: orig mov eax,[esi+4]/lea edx,vec/push edx/push eax load-then-push last; obj 395 vs 396, all-volatile arg loads R41-R43 inert because push dword [esi+disp] is itself a legal volatile read and coalesces. Assignment to a named register temp in the leftmost (last-evaluated) slot forces the separate mov+push pair (+1). */
@@ -4586,7 +4585,8 @@ int Func004747D0_40d(void *amx, int *params)
                 /* B20R48: str reference-aliased onto dest frame slot, no separate local. Asm: orig frame sub 0x430 = 12 frame slots + big[0x100], str=ESI (mov esi,esp alloca, push esi, str[0] via esi), dest slot [ebp-0x24] used only in 'a' branch; obj 828 vs 827 frame 0x434 (R47 formatLen alias inert, R46 count alias shrank frame). dest dead in 's' branch, aliasing removes str spill home toward 0x430. */
                 /* B20R51: register str, dest-slot reference alias dropped. Asm: orig str=ESI (mov esi,esp alloca, push esi, str[0] via esi), frame sub 0x430=12 slots+big[0x100]; obj 844 vs 827 frame 0x434, R48 alias regressed from 828. Register str was only tried R43 before count (R46) and formatLen (R47) slot aliases removed the other spills; in current shape it may seat ESI and drop last spill home to 0x430. */
                 /* B20R57: str born-initialized at declaration, separate str=0 dropped. Asm: orig frame sub esp,0x430 = 12 frame slots + big[0x100], str=ESI (mov esi,esp after alloca, xor esi,esi on null/len<=0 paths, no str home slot); obj 828 vs 827 frame 0x434, plain amx R56 inert. Separate decl/assign str kept through register/alias doses R43-R51 can reserve the extra spill home; init-at-decl starts live range at the zeroing point. */
-                register char *str = 0;
+                /* B20R59: plain str, register hint dropped, born-init kept. Asm: orig frame sub esp,0x430 = 12 frame slots + big[0x100], str=ESI (mov esi,esp after alloca, xor esi,esi on fail paths, no str home); obj 828 vs 827 frame 0x434, born-init register str R57 and plain amx/params R55/R56 inert. Register hint on a call-live alloca pointer can reserve the extra spill home; plain str lets allocator seat ESI home-free as orig (plain str untried since R43 pre-alias shape). */
+                char *str = 0;
                 Helper40d_00403100(amx, *params, &cell3);
                 Helper40d_004031D0(cell3, &len3);
                 if (len3 > 0) {

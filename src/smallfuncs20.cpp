@@ -2097,7 +2097,28 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     register CUnk004056E0 *bOld; /* B20R53: register hint on bOld beside born-in-argument assignment + volatile amxArg (R52) + init-at-declaration result (obj 145 vs orig 143, prefix +0x5 obj 4d vs orig 55: amx loads into ecx, bOld detours via eax/esi). Orig push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]: bOld is a callee-saved claimant seating edi directly; hinting it beside register result should seat esi=result/edi=bOld and free edx for amx, shedding +2. */ /* B20R48: bOld declared unborn, assigned inside the Helper00403100 m_8 argument below (B20R47 result init-at-declaration inert: obj 145 vs orig 143, prefix +0x5 obj 45 mov eax,[ebp+0xc] b-load first vs orig 55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig edi load sits immediately before ecx=[edi+8], after the amx edx load: bOld is born during argument evaluation, not in a prior statement, so result (zeroed at declaration) is the first callee-saved claimant seating esi and bOld second seating edi, amx load leading. Born-in-argument untried (decl order, class swaps, hints, born placement between statements, pair struct, int-cast copy all closed). Mangling unchanged. */
     bOld = bParam; /* B20R54: m_8 value as named temp born after volatile amxArg, before the call (R52 volatile amxArg + R53 register bOld inert: obj 145 vs orig 143, prefix +0x5 obj 4d lea ecx,[ebp+0xc] &bParam first vs orig 55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig evaluates amx, then bOld/m_8 into ecx, and only then lea eax,&bParam: right-to-left arg evaluation seats the &bParam lea first in obj. A named m8 temp forces the bOld edi load + ecx=[edi+8] as a prior statement, leaving the lea for last into eax and shedding the bOld eax/esi detour (+2). Mangling unchanged. */ /* B20R55: m8/bOld born BEFORE volatile amxArg (R54 m8-after-amxArg inert obj145/143 prefix+0x5 obj4d mov ecx,[ebp+8] vs orig55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]). Orig ecx holds m_8 live while amx loads edx and lea takes eax; born-first m8 occupies ecx/bOld edi so volatile amx load cannot take ecx, seats edx, shedding detour +2. */
     void *amxArg = *(void *volatile *)&amxOld; /* B20R52: volatile amx slot load for amxArg (B20R51 plain amxArg inert: obj 145 vs orig 143, prefix +0x5 obj 45 b-load first vs orig 55 mov edx,[ebp+8] amx first/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig amx edx load leads all callee-saved seating; a volatile read cannot be deferred behind the bOld load by the scheduler, pinning amx first into edx and leaving result=esi/bOld=edi, shedding the mov eax/mov esi bOld detour (+2). */ /* B20R51: amx taken into named temp born before the call, beside born-in-argument bOld + init-at-declaration result (B20R48 born-in-arg inert: obj 145 vs orig 143, prefix +0x5 obj 45 b-load first vs orig 55 mov edx,[ebp+8] amx first/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig amx value is born first into caller-saved edx ahead of esi/edi seating; a named amxArg temp (dropped at B20R42 pre-born-in-arg) forces that first load, leaving result=esi/bOld=edi. */
-    Helper00403100(amxArg, bOld->m_8, (int *)&bParam);
+    /* B20R59: first call through a local __forceinline
+       wrapper taking (amx, bOld, &bParam) in orig order
+       (R52-R57 volatile amxArg/register hints/m8 temps/
+       CFG all inert at prefix +0x5 obj 45 0c 8b 4d =
+       mov eax,[ebp+0xc]/mov ecx,[ebp+?] b-load first vs
+       orig 55 08 56 57 = mov edx,[ebp+8]/push esi/push
+       edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea
+       eax,[ebp+0xc]). Orig evaluates amx into edx first,
+       then bOld->edi and m_8->ecx, lea eax last: exactly
+       left-to-right parameter binding of an inlined
+       helper whose body reads b->m_8, whereas the direct
+       cdecl call's right-to-left arg setup hoists the
+       bParam load ahead of the volatile amxArg read.
+       Wrapper is local to this function; semantics and
+       mangling unchanged. */
+    struct CCall004056E0 {
+        static __forceinline void Go(void *a, CUnk004056E0 *b, int *out)
+        {
+            Helper00403100(a, b->m_8, out);
+        }
+    };
+    CCall004056E0::Go(amxArg, bOld, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     if (len.m_0) { /* B20R56: nested if(len) CFG, early return dropped (R55 m8-before-amxArg inert obj145/143 prefix+0x5 obj45 mov eax,[ebp+0xc] vs orig55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]). Orig xor esi,esi before first call + len==0 xor eax,eax early epilogue + final mov eax,esi: result zeroed once and returned at single tail, len==0 folded to xor eax -- nested-if shape, not early-return-result; CFG change reseats result=esi/bOld=edi claimants. */
     /* B20R43: cell pointer as a named temp born after

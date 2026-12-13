@@ -53,7 +53,33 @@ struct CPlayerPoolW51 {
     // layout unchanged; matched siblings in this file
     // do not call it).  register entry temp for orig
     // edi player-slot load/test in PutPlayerInVehicle.
-    __forceinline int GetSlotState(unsigned short id)
+    /* B20R59: GetSlotState returns the slot pointer
+       itself (void*) instead of int 1/0 (R57 nested
+       if-condition pool decls inert, same 4 regalloc
+       bytes obj playerPool=edx/vehiclePool=eax vs orig
+       ecx/edx; register/const/reference hints, decl
+       order, pool-first, direct net access, fastcall
+       helper, positive/sequential/merged guards all
+       inert too -- the helper's return type was never
+       varied, always int). Asm: mov ax,[esi+4] /
+       cmp ax,1000 / jae slot-fail / movzx eax,ax /
+       mov edi,[ecx+eax*4+0x24de4] / test edi,edi /
+       je slot-fail -- the slot pointer in edi is tested
+       directly, no int result is materialised, and
+       playerPool is the ecx base of that load while
+       vehiclePool already sits in edx as the later
+       [edx+ecx*4+0x2014] base. An int-returning helper
+       gives VC an int result to home across the bound
+       branch, competing in the same coloring pass that
+       seats playerPool in edx and coalesces vehiclePool
+       into the dying eax net; a pointer-typed result is
+       a transient test-only value in edi, leaving the
+       first pool load to claim ecx and the second edx
+       as orig. Sole caller is Func0047B180 in this
+       file (matched siblings do not call it); the
+       caller's !GetSlotState test is unchanged in
+       meaning. */
+    __forceinline void *GetSlotState(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -62,7 +88,7 @@ struct CPlayerPoolW51 {
         if (!e) {
             return 0;
         }
-        return 1;
+        return e;
     }
 };
 

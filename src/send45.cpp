@@ -943,7 +943,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                replaced j < count with the plain test,
                R46/R53 varied the priority guard only).
                Same branch target and semantics. */
-            if (plugins->m_4 > 0) {
+            if (plugins->m_4) { /* B20R59: plain count guard restored -- B20R57 >0 spelling shrank obj 1593->1591 vs orig 1595 (orig 0x45e7c4 mov eax,[ebx+4]/xor edi,edi/test eax,eax/jbe is the plain unsigned truthiness test; >0 changed scheduling -2), revert to the 1593 form */
                 /* B20R34: signed __int64 -- orig call
                    0x4a0d10 is __alldiv, not __aulldiv
                    (0x4a5380); R28's unsigned cast
@@ -1099,7 +1099,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
        (obj 1588 vs orig 1595). i still zeroed in
        ACK arms, no for-init. */
     for (; i < 4; i++) {
-        while (m_68[i].Size() != 0) {
+        while (m_68[i].Size()) { /* B20R59: plain truthiness priority Size test (orig 0x45e986 test eax,eax/jz exit -- plain exit-on-zero test, no compare; !=0 spelling never varied in current allocation, and plain-vs->0 at resend guard was +2) */
             packet = m_68[i].Pop();
             /* B20R30: split size -- plain priority-loop
                local, volatile size kept for resend loop

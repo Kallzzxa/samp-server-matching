@@ -469,6 +469,28 @@ double GetElapsedTime()
         {
             return t;
         }
+        /* B20R59: conversion + assignment operators instead of
+           named Get/Set call nodes (R57 ctor-static prescaled
+           cur and R58 getter/setter both obj 264 vs orig 272,
+           -8 merged init/steady x87 tails). Orig fallback:
+           mov cl,[guard] before fmul 0.001, guard test bit1,
+           init tail fld st0/fld st1/fsubrp/fxch/fstp prev_time
+           and steady fld prev_time/fld st1/fsubrp/fxch/fstp
+           prev_time duplicated in full, cur kept under result.
+           Operator call nodes for the prev read (cur - prev)
+           and prev store (prev = cur) sequence the tail as
+           distinct inlined calls across the static-init guard,
+           which named getter/setter nodes did not prevent
+           merging; plain fld/fstp prev_time accesses unchanged. */
+        __forceinline operator double() const
+        {
+            return t;
+        }
+        __forceinline SPrevTime& operator=(double v)
+        {
+            t = v;
+            return *this;
+        }
         /* R33: whole tail as one forceinline member
            call (obj 264 vs orig 272, -8 = merged
            init/steady x87 tails; getter/setter as
@@ -901,9 +923,11 @@ double GetElapsedTime()
        kept live for the volatile store forces the fld st1
        duplication and fsubrp form on both tails (+2).
        Same values/order; perf branch untouched. */
-    double result = cur_sec - prev_time.Get();
-    /* B20R51: volatile prev_time store as its own statement after result (comma form merged/coalesced at 264; separate store only tried in ctor-static form R10). Orig fxch/fstp prev_time under live result on both tails. */
-    prev_time.Set(cur_sec); /* B20R58: setter node */
+    /* B20R59: prev read/store via conversion/assignment
+       operators (see SPrevTime above); R58 Get/Set nodes
+       inert at obj 264 vs orig 272, merged x87 tails. */
+    double result = cur_sec - prev_time;
+    prev_time = cur_sec;
     return result;
     }
 #if 0

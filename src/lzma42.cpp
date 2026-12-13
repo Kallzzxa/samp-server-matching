@@ -1161,10 +1161,23 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
        reload-first/push-last order). */
     unsigned int lenLimitReg =
         *(volatile unsigned int *)&lenLimit;
+    /* B20R59: field-arg copies in orig load order
+       (obj387 vs orig396; asm 0x48b33e-0x48b35e every
+       field arg is mov reg,[esi+X] then push reg --
+       m_30/m_18/m_14/m_28/m_0/m_4 -- never push
+       [esi+X] direct; passing p-> fields direct lets
+       VC emit 3-byte push-mem, -2 per arg. Copies
+       born in load order force mov+push / slot-push
+       traffic; cur/matchPos/lenLimitReg forms kept). */
+    unsigned int aCut = p->m_30;
+    unsigned int aCycSize = p->m_18;
+    unsigned int aCyc = p->m_14;
+    unsigned int *aSon = p->m_28;
+    unsigned int aPos = p->m_4;
     register unsigned int *result = Func0048AEB0(
-        lenLimitReg, matchPos, p->m_4,
-                                        cur, p->m_28, p->m_14,
-                                        p->m_18, p->m_30,
+        lenLimitReg, matchPos, aPos,
+                                        cur, aSon, aCyc,
+                                        aCycSize, aCut,
                                         dist + count, len);
     // B20R3: second advance in upstream MovePos
     // field-increment form, first exit keeps the
@@ -1489,9 +1502,23 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
                dose at the second call only should
                land 446 with prefix through this call
                unchanged from the 444 shape). */
-            Func0048B030(lenLimitReg, matchPos,
-                         p->m_4, p->m_0, p->m_28,
-                         p->m_14, p->m_18, p->m_30);
+            /* B20R59: field-arg copies in orig load
+               order (obj428 vs orig446; asm 0x48b4ce-
+               0x48b4e8 m_30/m_18/m_14/m_28/m_0/m_4 all
+               mov reg,[esi+X]/push reg, never push
+               [esi+X]; direct field args compress to
+               push-mem -2 each across both calls). */
+            {
+                unsigned int aCut = p->m_30;
+                unsigned int aCycSize = p->m_18;
+                unsigned int aCyc = p->m_14;
+                unsigned int *aSon = p->m_28;
+                unsigned char *aCur = p->m_0;
+                unsigned int aPos = p->m_4;
+                Func0048B030(lenLimitReg, matchPos,
+                             aPos, aCur, aSon,
+                             aCyc, aCycSize, aCut);
+            }
             goto advance;
         }
     }
@@ -1505,11 +1532,25 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            slot reload + push edx at 0x48b51b/20,
            same -1 direct-slot-push gap as first
            call; obj444 vs orig446). */
-        result = Func0048AEB0(
-            lenLimitReg, *(volatile unsigned int *)&matchPos,
-            p->m_4, p->m_0, p->m_28,
-            p->m_14, p->m_18, p->m_30,
-            dist + count, len);
+        /* B20R59: field-arg copies, twin of first
+           call above (asm 0x48b4ff-0x48b51f m_30/
+           m_18/m_14/m_28/m_0/m_4 mov+push pairs,
+           matchPos slot reload push last-but-one;
+           direct fields push-mem compress). */
+        {
+            unsigned int aCut = p->m_30;
+            unsigned int aCycSize = p->m_18;
+            unsigned int aCyc = p->m_14;
+            unsigned int *aSon = p->m_28;
+            unsigned char *aCur = p->m_0;
+            unsigned int aPos = p->m_4;
+            result = Func0048AEB0(
+                lenLimitReg,
+                *(volatile unsigned int *)&matchPos,
+                aPos, aCur, aSon,
+                aCyc, aCycSize, aCut,
+                dist + count, len);
+        }
         count = (unsigned int)(result - dist);
     }
 advance:
@@ -1683,6 +1724,16 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         count += 2;
         delta2 = delta3;
     }
+    /* B20R59: lenLimitReg volatile slot reload
+       (obj401 vs orig425; asm mov edx,[esp+0x14]
+       lenLimit reload at 0x48b660 inside count!=0
+       and 0x48b69d on count==0 path, edx kept for
+       lea end/cmp eax,edx/push edx last at adc0
+       call -- plain lenLimit stays register-resident
+       from entry, reload traffic missing; twin
+       b3a0 R57 form, untried here). */
+    unsigned int lenLimitReg =
+        *(volatile unsigned int *)&lenLimit;
     if (count != 0) {
         unsigned char *pp;
         /* B20R35: volatile negDelta, twin 0x48b3a0
@@ -1714,13 +1765,13 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
            cur+lenLimit condition form homes both,
            the fifth frame slot behind the +1). */
         {
-            unsigned char *end = cur + lenLimit;
+            unsigned char *end = cur + lenLimitReg; /* B20R59: lea ecx,[ebx+edx] */
             while (pp != end && pp[negDelta] == *pp)
                 ++pp;
         }
         len = (unsigned int)(pp - cur);
         dist[count - 2] = len;
-        if (len == lenLimit) {
+        if (len == lenLimitReg) { /* B20R59: cmp eax,edx */
             p->m_28[p->m_14] = matchPos;
             goto advance;
         }

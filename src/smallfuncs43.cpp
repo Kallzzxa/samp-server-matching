@@ -4323,7 +4323,7 @@ NET43D(CUnk00495140)
 };
 #pragma pack(pop)
 
-void CUnk00495140::Wrap(CPacket43d *packet)
+void CUnk00495140::Wrap(register CPacket43d *packet) /* B20R59: register packet (asm push ebx/esi/edi prolog, mov edi,[esp+0x14c] packet=edi kept across bs/script/kick calls, this=esi, player=ebx, gm=ebp pushed in block; obj 309 vs orig 317, pid43 R28 inert). Prior axes: a/player/gm claimants, state placement, branch shapes, m_8 reload, dead pid43 -- packet was always a plain stack-arg reload with no edi claimant. Explicit register packet mirrors orig edi seat and may restore push/mov/pop bytes. Not mangled, semantics identical. */
 {
     // B19R9: natural source order (see 0x494dc0;
     // orig veh word cmp ffff/7d0 ja kick, kick
@@ -4704,8 +4704,17 @@ void CUnk004956D0::Wrap(register CPacket43d *packet) /* B20R57: register packet 
         // claimant may seat esi/ebx as orig; int
         // script dummy params above are the other
         // half of this round's dose)
-        CPlayer43d *player = m_8->Get(packet->m_0); /* B20R31: plain player (asm this=ebx, player=esi+home slot; register player obj seats player=ebx, this homed) */
-        CPlayer43d *volatile playerHome = player; /* B20R30: volatile playerHome copy (obj 392 vs orig 400, -8; sync-ref R29 inert). Prior axes: register/volatile player itself (volatile player overshot +8 old context), decl order, gm field form -- playerHome was always a plain dead copy merged away. Orig homes player in a slot in both Get branches and reloads it after memcpy; a volatile copy forces that homed store and a slot claimant live across memcpy/script calls, restoring ~8 bytes without volatile-player excess. Same pointer. */
+        /* B20R59: manual Get inline with home store in both arms (asm mov ecx,[ebx+8] pool before push ebp, mov ax,[ebp]/cmp ax,0x3e8/jc load-arm, xor esi,esi/mov [esp+0x10],esi home in null arm, movzx eax,ax/mov ecx,[ecx+eax*4+0x25d84]/mov [esp+0x10],ecx/mov esi,ecx in load arm, home reloaded mov ecx,[esp+0x10] after memcpy; obj 392 vs orig 400, register packet R57 inert). Volatile playerHome copy R30 collapsed to a single post-Get store; assigning the volatile home inside each arm mirrors orig both-branch stores and may restore the missing ~8 bytes. Same pool/index/null semantics. */
+        CPlayerPool43d *pool59 = m_8;
+        CPlayer43d *player;
+        CPlayer43d *volatile playerHome;
+        if (packet->m_0 < 1000) {
+            player = pool59->m_25d84[packet->m_0];
+            playerHome = player;
+        } else {
+            player = 0;
+            playerHome = player;
+        }
         CBit43d bs(packet->m_10, packet->m_8, 0);
         if (player) {
             a = 0;

@@ -1106,6 +1106,21 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
         stk -= sizeof(cell);
         amx->paramcount = 0;
         *(cell *)(data + stk) = 0;
+        /* B20R59: reload pri from its home slot after the
+           paramcount block (obj 5188 vs orig 5176 after R57
+           cascade; revert above restores 5172, need +4; PUSH_R/
+           CMPS data reads and FILL pri re-read inert/cascaded,
+           this entry site never dosed). Orig reuses EBX for the
+           reset_stk sum (0x401dd6 mov ebx,[esp+0x1c] / add ebx,eax
+           / store) then restores pri from its slot, 0x401dfa
+           mov ebx,[esp+0x10], before storing stk. Source never
+           mentions pri in this block, so obj can keep pri seated
+           in its register with no slot reload -- one 4-byte mov
+           short. A volatile self-reload mirrors orig's load.
+           Semantics identical: pri unwritten since entry/CONT
+           restore. Risk: obj already reloads pri here (inert,
+           5172) or the mention re-seats pri (cascade). */
+        pri = *(volatile cell *)&pri;
     }
     CHKSTACK();
 
@@ -1372,7 +1387,12 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                the -4 is pure entry regalloc coin-flip and this
                function should be skipped) or the volatile param
                mention re-seats amx/data (cascade, revert). */
-            amx = *(AMX *volatile *)&amx;
+            /* B20R59: R57 amx param-slot self-reload reverted (sole
+               change moved obj 5172->5188 vs orig 5176, +16 cascade,
+               not the priced +4; R58 left file untouched and CI
+               still reports 5188). Plain break restores the 5172
+               baseline; the missing +4 is dosed at the entry pri
+               reload site below instead. */
             break;
         }
         case OP_PUSH:

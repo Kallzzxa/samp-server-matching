@@ -275,7 +275,28 @@ int Func00479F10(void *amx, int *params)
             int i;
         };
         DestModelW49 dest;
-        Helper00403100(amx, params[2], &dest.p);
+        /* B20R59: asm evidence: orig GetAddr loads
+           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+           push eax/ecx/edx; obj rotated edx/eax/ecx
+           through locals/hints/volatile/comma/dest
+           type/array/type-swap/cdecl-wrapper/struct/
+           union (R50-R58 inert). Orig addr/amx seats
+           are exactly the __fastcall ecx/edx parameter
+           seats: route through a forceinline __fastcall
+           wrapper (addr, amx, out) so the inlined
+           parameter claimants keep ecx/edx preference
+           and &dest lea takes eax. Semantics same. */
+        struct GetAddrModelW49 {
+            static __forceinline void __fastcall Call(
+                int addr, void *a, int **out)
+            {
+                extern int Helper00403100(void *amx,
+                                          int addr,
+                                          int **out);
+                Helper00403100(a, addr, out);
+            }
+        };
+        GetAddrModelW49::Call(params[2], amx, &dest.p);
         Helper00403250(dest.p, elem->m_d, 0, 0, params[3]);
         return 1;
     }
@@ -445,7 +466,26 @@ int Func00479F70(void *amx, int *params)
             int i;
         };
         DestTexW49 dest;
-        Helper00403100(amx, params[2], &dest.p);
+        /* B20R59: exact twin of Func00479F10: orig
+           GetAddr loads ecx=[edi+8] addr, edx=amx,
+           lea eax=&dest, push eax/ecx/edx, name add
+           esi,0x112 at push; obj rotated edx/eax/ecx
+           (R50-R58 inert). Orig addr/amx seats are
+           the __fastcall ecx/edx parameter seats:
+           forceinline __fastcall wrapper (addr, amx,
+           out) so inlined parameters keep ecx/edx
+           preference, &dest lea eax. Semantics same. */
+        struct GetAddrTexW49 {
+            static __forceinline void __fastcall Call(
+                int addr, void *a, int **out)
+            {
+                extern int Helper00403100(void *amx,
+                                          int addr,
+                                          int **out);
+                Helper00403100(a, addr, out);
+            }
+        };
+        GetAddrTexW49::Call(params[2], amx, &dest.p);
         Helper00403250(dest.p, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -579,8 +619,27 @@ int Func0047A120(void *amx, int *params)
            this seats ecx and the value parameter
            claimant seats eax as orig. Semantics
            identical. */
-        bs.Method0044DF40<unsigned short>(
-            (unsigned short)pv->id);
+        /* B20R59: asm evidence: orig xor eax,eax /
+           mov ax,[esi+4] Write value in eax, push
+           1/16, lea ecx temp, push ecx, lea ecx bs,
+           dword store mov [temp],eax; obj value edx /
+           lea eax temp through cast/overload/int-vid/
+           direct-&w/pv-view/explicit-template/member
+           wrapper/comma (R48-R58 inert). Explicit
+           union temp declared after bs (slot below bs
+           as orig temp): i=0 + u=pv->id forces the
+           zero-extended dword temp store orig carries,
+           while &w is an explicit local-address
+           claimant reseeding temp lea to ecx and the
+           value load to eax. Semantics identical. */
+        union WriteIdTempW49 {
+            unsigned short u;
+            int i;
+        };
+        WriteIdTempW49 w;
+        w.i = 0;
+        w.u = pv->id;
+        bs.Method0044DF40((char *)&w, 16, 1);
         bs.Method0044DF40<unsigned char>(
             (unsigned char)pv->interior),
         g_004FC438->Send00493B20(g_sz004BE880, &bs,

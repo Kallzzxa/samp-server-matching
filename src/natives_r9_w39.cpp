@@ -184,33 +184,25 @@ int Func00476E90(void *amx, int *params)
 // 0x00476f10 (PAWN native: PlayerTextDrawSetPreviewRot)
 int Func00476F10(void *amx, int *params)
 {
-    /* B20R57: float a-d INITIALIZED at function top,
-       before the g guard (obj 157 vs orig 176; R52
-       volatile aggregate, R53 volatile int scalars,
-       R54 float bit-cast inside guards, R55 const-ref
-       forwarder and R56 volatile source loads all
-       inert -- assignments inside the nested guards
-       sink into the call branch and push params[3..6]
-       directly). Orig 0x476f5b-7b stores params[3..6]
-       int-wise to descending frame slots
-       [esp+0x10..0x4] with the sub-null je delayed to
-       0x476f7f past all stores, reload-pushes d,c,b,a
-       at 0x476f95-a8: the copies are unconditional
-       relative to the sub/td checks. The matched twin
-       TextDrawSetPreviewRot (w35 R25) materialises
-       exactly this frame from float locals initialized
-       unconditionally at the top, before its pool
-       check, with stores scheduled after the pool
-       load/test; here float locals were only ever
-       declared/assigned inside the guards (R37/R48/
-       R54) or volatile-declared at top but assigned
-       after sub (R10). Top initialization + existing
-       const-ref forwarder (address-taken) is the twin
-       shape. Same values/order at call, bit-exact. */
-    float a = *(float *)&params[3];
-    float b = *(float *)&params[4];
-    float c = *(float *)&params[5];
-    float d = *(float *)&params[6];
+    /* B20R59: top a-d initializers REMOVED (obj 177
+       vs orig 176, +0x1 orig 0d mov ecx,[g] vs obj
+       15 mov edx,[g]; R58 inner float a-d + multi-
+       load params[1]/params[2] inert while top
+       copies remained). Orig 0x476f10 loads ecx=g
+       first, sub esp,0x10, test ecx, push esi, je
+       null, and only then 0x476f22 mov edx,params:
+       params is not dereferenced before the g test.
+       R57 top a-d deref params[3..6] before the g
+       guard, seating params in ecx ahead of the
+       g/pool/player/sub chain. R58 restored inner
+       float a-d after GetPlayer (orig stores at
+       0x476f5b-7b, after player/sub load, je delayed
+       to 0x476f7f) plus multi-load id/td, but left
+       the shadowing top copies in place, so the
+       params-first pressure never lifted. Inner
+       a-d + const-ref forwarder now anchor the
+       frame; first statement is the g guard as in
+       matched E90/Show twins. Same values/order. */
     /* B20R26: net declared FIRST in the function,
        above the volatile a-d frame locals (obj 177
        vs orig 176, +0x1 orig 0d mov ecx,[g] vs obj

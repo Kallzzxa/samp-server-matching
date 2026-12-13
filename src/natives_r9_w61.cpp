@@ -307,6 +307,21 @@ int Func00480D70(void *amx, int *par) /* B20R56: plain parameter, register hint 
        je (pool-fail to no-pop epilogue). Empty
        else-if(par) makes par claimant dominate pool
        branch without emitting a use. */
+    /* B20R59: register sendId declared (uninitialized)
+       BEFORE the g/pool guard, assigned only at the
+       Send point below (asm: pool test / push esi /
+       je pop-esi tail / mov esi,par after je
+       0x480d9b-a4, send id reload xor eax/mov
+       ax,[esi+4] 0x480e7e-84; plain-param ternary
+       R54-R58 sank push esi below je, sole diff
+       +0x2d..0x30, split-decl par R49 also sank).
+       A distinct claimant whose region starts before
+       the pool branch but whose value is born at the
+       send -- after par's last use, so it can take
+       esi -- should hoist the esi save between pool
+       test and je while the par load stays dominated
+       by the je. Guard/body otherwise unchanged. */
+    register unsigned short sendId;
     if (!g_004FC438) {
         return 0;
     }
@@ -389,8 +404,9 @@ int Func00480D70(void *amx, int *par) /* B20R56: plain parameter, register hint 
                    byte and realigning the SEH dtor tail.
                    Same target function, semantics
                    identical. */
+                sendId = (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
-                                          (unsigned short)par[1], 2);
+                                          sendId, 2);
     } else if (par) {
         /* B20R53: empty; par live on guard-fail path
            (pop-esi tail 0x480eb1) */
@@ -600,10 +616,23 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            the slot pattern and the missing push/pop
            pair (+2). Declared z,y,x so slot order is
            x lowest as in orig. */
-        int z = par[4];
-        int y = par[3];
-        int x = par[2];
-        actor->Method0048F280(x, y, z);
+        /* B20R59: int vec[3] array initializer, not
+           separate locals/struct copy (asm: x=[ebx+8]
+           stored [esp+0xc], y=[ebx+0xc] stored
+           [esp+0x10], z=[ebx+0x10] in eax pushed from
+           register copy and stored late to contiguous
+           slot [esp+0x14] 0x48105a-73, x/y reloaded
+           for Method pushes z/y/x, WriteT reloads the
+           three slots; separate int locals R57 moved
+           AWAY 484->480 vs orig 486, struct copy/
+           field-stores/ctor/union all 484/480). Array
+           initializer is the untried layout axis: one
+           contiguous 12-byte claimant with element
+           stores in x/y/z order, materialising the
+           slot store/reload pattern and push/pop
+           pairs orig keeps. */
+        int vec[3] = {par[2], par[3], par[4]};
+        actor->Method0048F280(vec[0], vec[1], vec[2]);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,
            edi=playerPool; obj swaps them, size
@@ -701,9 +730,9 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
         register CPlayerPoolW61 *pp;
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
-        bs.WriteT(*(float *)&x); /* B20R57: separate locals */
-        bs.WriteT(*(float *)&y);
-        bs.WriteT(*(float *)&z);
+        bs.WriteT(*(float *)&vec[0]); /* B20R59: array vec */
+        bs.WriteT(*(float *)&vec[1]);
+        bs.WriteT(*(float *)&vec[2]);
         /* B20R32: plain pp, register hint dropped
            (asm: ebx=params from 0x481032 push ebx /
            mov ebx,params, edi=playerPool; obj swaps

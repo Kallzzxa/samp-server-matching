@@ -442,23 +442,19 @@ struct CBit0045BE90 {
        obj 279 vs orig 288. U16_0045BE90 helper above is
        the batch17 xor+mov16 widening shape, unused) */
     /* B20R53: ushort writes take const ref (asm evidence: orig xor ECX/mov CX,[ESI] , xor EAX/mov AX,[ESI+0x12], xor EDX/mov DX,[ESI+0x14], xor EDX/mov DX,[ESI+0x30] direct member widening 6B each, copy dword to reused param slot; value param + U16 helper R37 still movzx from copy slot, obj 271 vs 288. Ref param lets inliner load member directly) */
-    void WriteVal(const unsigned short &v)
+    /* B20R59: ushort writes are param-address template shape, no x local (asm evidence: orig xor ECX/mov CX,[ESI], xor EAX/mov AX,[ESI+0x12], xor EDX/mov DX,[ESI+0x14], xor EDX/mov DX,[ESI+0x30], copy dword stored to reused param slot, no frame push EBX first; R53 const-ref+x local obj 301 vs 288 prefix push ECX, value+x/U16 obj 271 movzx from copy slot. Address-of value param makes the param slot itself the copy, caller widening xor+mov16 direct from member) */
+    void WriteVal(unsigned short v)
     {
-        int x = 0;
-        *(unsigned short *)&x = v;
-        Write((char *)&x, 16, 1);
+        Write((char *)&v, 16, 1);
     }
     void WriteCompressedVal(int v)
     {
         WriteCompressed((char *)&v, 32, 1);
     }
-    void WriteCompressedVal(const unsigned short &v)
+    void WriteCompressedVal(unsigned short v)
     {
-        int x = 0;
-        *(unsigned short *)&x = v;
-        WriteCompressed((char *)&x, 16, 1);
+        WriteCompressed((char *)&v, 16, 1);
     }
-};
 
 struct CUnk0045BE90 {
     char _pad[0x420];
@@ -558,7 +554,7 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, const CPacket0045BE90 *packet)
     } else {
         bs->Write0();
     }
-    bs->WriteCompressedVal(*(const unsigned short *)&packet->m_30); /* B20R53: low-word ref, orig xor EDX/mov DX,[ESI+0x30] */
+    bs->WriteCompressedVal((unsigned short)packet->m_30); /* B20R59: low-word value copy, orig xor EDX/mov DX,[ESI+0x30] */
     bs->WriteAligned(packet->m_34, (packet->m_30 + 7) >> 3);
     return bs->m_0 - start;
 }
@@ -2154,7 +2150,7 @@ void CUnk0045DD40::Wrap()
         // t438 split/bw temp obj +11).
         __int64 t438 = /* B20R50: plain t438, register hint dropped (asm evidence: orig no frame, push EBX first, t438 in EAX:EDX call result, low reloaded mov EDI,[ESI+0x438], high EDX into adc; obj 410 vs 405 with push EBP frame at +0x1 from register t438+hist split R49. Dropping hint lets allocator keep halves in regs without spill frame) */ /* B20R35: register t438 (orig no frame/slot: result EAX:EDX, low stored m_438, low reloaded mov EDI,[ESI+0x438] 6B for histogram add EAX,EDI/adc ECX,EDX; plain t438 local slot reload is 3B, obj -3) */ Helper0044E970_0045DD40(); // B20R10F: t438 local, halves via int* casts around FP trio (orig fld g58 before m_438 low store, high store delayed; whole assign B20R10 stored low before fld at +0xac)
         m_470 = g_004BB058_0045DD40;
-        *(int *)&m_438 = (int)t438; /* B20R57: low half only here, high half stored after hist calc below (asm evidence: orig fld g58/mov [ESI+0x438],EAX/fstp m_470 then mov EAX,[ESI+0x2d8] at +0xbe, high EDX held through add/adc and stored mov [ESI+0x43c],EDX only after hist+=500000; obj 89 store at +0xbe = whole-assign high store emitted early. Split low now + high at orig point, distinct from R54 late-store split) */ /* B20R55: whole assign restored, R54 split reverted (asm evidence: orig no frame, push EBX/xor EAX at +0/+1, high EDX consumed by adc ECX,EDX then stored mov [ESI+0x43c],EDX; R54 split with (t438>>32) extraction at the late store point regressed obj 406->409 and added push EBP frame at +0x1, t438 spilled. Whole assign was 406 with prefix matching to +0xbe) */
+        m_438 = t438; /* B20R59: whole assign restored, R57 split reverted (asm evidence: orig no frame push EBX/xor EAX at +0/+1, high EDX through adc then mov [ESI+0x43c],EDX; R57 low/high split obj 409 vs 405 prefix push EBP frame, t438 spilled for late (t438>>32) extraction. Whole assign R55 was 406 prefix matching to +0xbe) */
         /* B20R53: pingProd claimant removed, product inlined into hist below (asm evidence: orig no frame push EBX/xor EAX, ping product lives only in EAX imul EAX,EAX,0x7d0 then add EAX,EDI/adc ECX,EDX; obj 410 vs 405 push EBP frame at +0x1 through R52 histEnd removal. Named pingProd is an extra allocator claimant beside zero/this/t438/hist) */
         /* B20R15: volatile double source for m_460 only
            (orig mov EAX,[ESI+0x2d8] at +0xbe before fld
@@ -2210,8 +2206,7 @@ void CUnk0045DD40::Wrap()
         __int64 hist = /* B20R53: ping product inline, see above */ (__int64)(*(volatile unsigned int *)&m_2d8 * 2000) +
                        (unsigned int)*(int *)&m_438 +
                        (t438 >> 32 << 32);
-        hist += 500000;
-        *((int *)&m_438 + 1) = (int)(t438 >> 32); /* B20R57: high half at orig store point, EDX still live from timer call through adc ECX,EDX */
+        hist += 500000; /* B20R59: late high-half store removed with whole assign above; orig high EDX stored mov [ESI+0x43c],EDX after adc, whole assign lets scheduler place it */
         m_448 = hist;
         /* B20R55: m_440 assigned immediately after m_448, before m_28 copy and zero stores (asm evidence: orig mov [ESI+0x448],EAX/mov [ESI+0x44c],ECX/mov EAX,ECX/mov ECX,[ESI+0x400]/add EDX,0x3d090/adc EAX,EBX/mov [ESI+0x28],ECX -- histEnd computed in EDX:EAX right after hist stores, its stores delayed past zero stores by scheduler; computing hist+250000 only at the late store point after zero stores keeps hist live across them and costs the extra byte at obj 406. Direct assign here, no named histEnd claimant as in R33/R52) */
         m_440 = hist + 250000;
@@ -2222,9 +2217,11 @@ void CUnk0045DD40::Wrap()
     m_bc = zero;
     /* B20R55: m_440 already assigned above right after m_448, orig compute point */
     }
-    m_458 = zero;
+    *(int *)&m_458 = zero; /* B20R59: zero stores in orig dword order m_458/m_45c, m_480 byte, m_450/m_454 (asm evidence: orig mov [ESI+0x458],EBX/mov [ESI+0x45c],EBX/mov byte [ESI+0x480],BL/mov [ESI+0x450],EBX/mov [ESI+0x454],EBX; whole __int64 assigns in source let scheduler regroup halves around m_480) */
+    *((int *)&m_458 + 1) = zero;
     m_480 = (bool)zero;
-    m_450 = zero;
+    *(int *)&m_450 = zero;
+    *((int *)&m_450 + 1) = zero;
     m_2c = zero;
     m_434 = (unsigned short)zero;
     m_436 = true;
@@ -3469,8 +3466,14 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     // R11 separate returns duplicated the dtor, +44;
     // R10 combined + idx-after obj +5).
     /* B20R32: separate early returns in current decl context (asm evidence: orig cmp CX,0x3e8 / jnc short to one shared duplicated bs-dtor block at +0x50, movzx ESI,CX, mov EAX,m_fa0[ESI] / test / jnz body over that block, block ends jmp epilogue, second dtor copy at tail; combined && + explicit return obj +3 with seh-tail reloc mismatch, separate returns were last tried without idx/pre-declared e). */
-    if (id >= 1000 || !m_fa0[idx = id])
-        return;
+    /* B20R59: positive check + goto body, fallthrough return between checks and body (asm evidence: orig cmp CX,0x3e8/jnc short +0x50 to one shared bs-dtor block, movzx ESI,CX, mov EAX,m_fa0[ESI]/test/jnz short over that block into body, dtor block ends jmp epilogue, tail dtor copy at end; combined || return obj 314 vs 311 jumps long to tail cleanup. Goto-body places the return cleanup block physically between checks and body like orig) */
+    if (id < 1000) {
+        idx = id;
+        if (m_fa0[idx])
+            goto body004646A0;
+    }
+    return;
+body004646A0:
     {
     // B18R12: body unblocked, e function-scope (orig
     // one duplicated dtor block shared by both checks,

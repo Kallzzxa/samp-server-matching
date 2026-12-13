@@ -493,11 +493,10 @@ struct CBit0047B650 {
        address-taken at each write without emitting code
        (esc unused), so the temp cannot share y's slot and
        seats bs-4; wv claimant dropped below, frame 0x11c. */
-    __forceinline void Write16(unsigned short v, void *esc)
+    /* B20R59: Write<T> parameter home, see body. */
+    __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
-        Write0047B650_0044DF40((char *)&w, 16, 1);
-        (void)esc;
+        Write0047B650_0044DF40((char *)&v, 16, 1);
     }
     /* B20R32: Write8 twin of the const-ref Write16 above
        (orig byte temp at bs-8, ushort temp at bs-4: two
@@ -506,23 +505,9 @@ struct CBit0047B650 {
        yr or inflated the frame +4). Const-ref byte temp
        should load cl,[esi+c] before the pushes and store
        to its own slot below the ushort temp. */
-    __forceinline void Write8(const unsigned char &v)
+    __forceinline void Write8(unsigned char v)
     {
-        // R33: 4-byte struct temp (plain uchar w packed at
-        // slot+3, lea/mov disp 0x0f vs orig 0x0c at +0x79/
-        // +0x7d, only diff). Struct puts byte at slot base
-        // as orig lea edx,[esp+c] / mov [esp+c],cl.
-        /* R34: 8-byte struct temp (R33: frame 0x118 vs orig
-           0x11c, bs/temp/params disp all -4 -- Write8 temp
-           stack-packed into the Write16 temp slot at bs-4,
-           orig byte slot is bs-8). An 8-byte temp cannot
-           share the 4-byte ushort slot; it should span
-           bs-8..bs-1 with the byte at bs-8, frame +4 to
-           orig, no added instructions (only m_0 stored). */
-        struct W0047B650 { unsigned char m_0; char _pad[7]; };
-        W0047B650 w;
-        w.m_0 = v;
-        Write0047B650_0044DF40((char *)&w, 8, 1);
+        Write0047B650_0044DF40((char *)&v, 8, 1);
     }
 };
 struct CByte0047B650 {
@@ -690,7 +675,6 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        bs-8 per R40, temp barred from y by the &y escape
        seats bs-4, frame bs+8 = 0x11c as orig). */
     CBit0047B650 bs;
-    volatile CByte0047B650 y;
     // B18R13: direct params-> field access, par ref
     // dropped, mixed free/member writes kept (par ref
     // + mixed R12 same size, diff; par ref R11, net
@@ -1085,11 +1069,10 @@ struct CBit0047B730 {
        address-taken at each write without emitting code
        (esc unused), so the temp cannot share y's slot and
        seats bs-4; wv claimant dropped below, frame 0x11c. */
-    __forceinline void Write16(unsigned short v, void *esc)
+    /* B20R59: Write<T> parameter home, see body. */
+    __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
-        Write0047B730_0044DF40((char *)&w, 16, 1);
-        (void)esc;
+        Write0047B730_0044DF40((char *)&v, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
     // (named id before Send R10 obj 211 vs orig
@@ -1106,19 +1089,9 @@ struct CBit0047B730 {
        dead-claimant+volatile-yr form packs ushort temp
        into yr, disp -4). Two inlined Write<T> temps
        should seat ushort at bs-4, byte at bs-8 as orig. */
-    __forceinline void Write8(const unsigned char &v)
+    __forceinline void Write8(unsigned char v)
     {
-        // R33: 4-byte struct temp, twin of 47b650 (plain
-        // uchar w at slot+3, disp 0x0f vs orig 0x0c at
-        // +0x79/+0x7d, only diff; byte at slot base).
-        /* R34: 8-byte struct temp, twin of 47b650 R34
-           (frame 0x118 vs orig 0x11c, all disp -4: byte
-           temp packed into ushort slot bs-4, orig bs-8;
-           8-byte temp spans bs-8..bs-1, frame +4). */
-        struct W0047B730 { unsigned char m_0; char _pad[7]; };
-        W0047B730 w;
-        w.m_0 = v;
-        Write0047B730_0044DF40((char *)&w, 8, 1);
+        Write0047B730_0044DF40((char *)&v, 8, 1);
     }
 };
 struct CByte0047B730 {
@@ -1267,7 +1240,6 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        bs-8 per R40, temp barred from y by the &y escape
        seats bs-4, frame bs+8 = 0x11c as orig). */
     CBit0047B730 bs;
-    volatile CByte0047B730 y;
     // B19R2: frame struct twin of 47b650 (CByte y
     // slot-reused w temp there; distinct y/x slots).
     // B19R4: standalone ushort w + CByte y, twin of
@@ -1980,13 +1952,14 @@ int Func0047D7A0(void *amx,
         if (p->m_4 < 1000 && pool->m_24de4[p->m_4]) {
             bs.Write16(p->m_4);
             if (flag || pool->m_2de6c[p->m_4]) {
+                /* B20R59: no cast, xor/mov cx id load. */
                 g_p0047D7A0_004FC438->SendC00493A40(
                     g_sz0047D7A0_004BE944, &bs,
-                    (unsigned short)p->m_4, 2);
+                    p->m_4, 2);
             }
             g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)p->m_4, 2);
+                p->m_4, 2);
         }
     }
     return 1;

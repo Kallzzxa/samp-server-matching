@@ -281,7 +281,14 @@ int Func0047EDF0(void *amx, register int *params)
        net->m_8->m_24de4 chain and no pool claimant;
        named pool (eax) + direct slot is untried combo. */
     register CPlayerPoolW59 *pool = net->m_8;
-    unsigned short playerid = (unsigned short)params[1];
+    /* B20R59: register playerid (esi claimant). Asm:
+       mov si,[edx+4]/cmp si,0x3e8/movzx edi,si slot
+       index, re-cmp si,0x3e8, Send push esi. Obj +1
+       (293 vs 292) through R57; register hints tried
+       on params/net/pool, never on playerid/objectid
+       (esi/edi) themselves. Same value/checks. */
+    register unsigned short playerid =
+        (unsigned short)params[1];
     /* B20R41: direct slot test instead of GetSlotState.
        Asm: eax=[ecx+8] pool, si=params[1] cmp 0x3e8 jae,
        movzx edi,si, eax=[eax+edi*4+0x24de4], test eax --
@@ -319,7 +326,12 @@ int Func0047EDF0(void *amx, register int *params)
            Uint load movzx edi,word same length, index
            mov edx,edi 1B shorter; getter/helper ushort
            params truncate for cmp/store. Obj +1. */
-        unsigned int objectid = (unsigned short)params[2];
+        /* B20R59: register objectid (edi claimant, see
+           playerid note above): mov di,[edx+8]/cmp
+           di,0x7d0/movzx edx,di index/Write16 mov
+           [temp],edi. */
+        register unsigned int objectid =
+            (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
            against GetSlotState via named playerid;
@@ -961,9 +973,24 @@ int Func0047F9D0(void *amx, register int *params)
        (eax) heads claim order as orig, freeing al/ecx
        for the member Write8 temp below. Same checks. */
     CPlayerPoolW59 *pool = g_004FC438->m_8;
-    CPlayerW59 *player = pool->GetPlayer(params[1]);
-    if (player) {
-        player->m_301f = (unsigned char)params[2];
+    /* B20R59: player local eliminated, direct array
+       index for test and store. Asm: ecx=[eax+8] pool,
+       ax=params[1] cmp 0x3e8 jae, movzx edx,ax,
+       eax=[ecx+edx*4+0x25d84] player transient, test
+       eax je fail, cl=byte[esi+8], mov [eax+0x301f],cl;
+       Write8 mov al,[esi+8]/lea ecx,temp/push ecx/lea
+       ecx,bs/mov [temp],al. Obj seats dl/eax (CI +0x5e
+       46/56, +0x65 4c/44, +0x68 51/50, +0x79 44/54)
+       through R57 register level; every prior form kept
+       a named player claimant (plain/condition/register
+       R51/R52/R56) ahead of the Write8 temp/value.
+       Direct m_25d84 index (CSE'd test+store, no call
+       between) makes player the transient eax of orig,
+       freeing al/ecx seating. Same checks/store/order. */
+    if ((unsigned short)params[1] < 1000 &&
+        pool->m_25d84[(unsigned short)params[1]]) {
+        pool->m_25d84[(unsigned short)params[1]]->m_301f =
+            (unsigned char)params[2];
         /* B20R36: byte temp v declared BEFORE bs (assigned
            after ctor below).  Asm: bs lea ecx,[esp+8], temp
            at esp+4 (lea ecx,[esp+0xc] after two pushes),
@@ -1168,7 +1195,15 @@ int Func0047FAC0(void *amx, register int *params)
        No-pool form (R34) reloads net->m_8 at every use
        (obj 350 vs orig 333); pool local + fresh net->m_8
        only for the player load mirrors orig exactly. */
-    CPlayerPoolW59 *pool = net->m_8;
+    /* B20R59: register pool (eax claimant). Asm:
+       edx=[g] net, eax=[edx+8] pool retained through
+       bl/di loads and six cmp bl,je style tests to
+       mov ebp,[eax+ecx*4+0x24de4] slot, then ONE reload
+       eax=[edx+8] before player load. Obj +2 (335 vs
+       333); register hints tried on params (R44), net
+       (R49), style/playerid (R56), never on pool, the
+       retained eax claimant. Same value/checks. */
+    register CPlayerPoolW59 *pool = net->m_8;
     /* B20R36: style/playerid loaded before any check and
        one shared fail block via goto valid (see below).
        Asm: edx=[g] net, eax=[edx+8] pool, test eax, bl=

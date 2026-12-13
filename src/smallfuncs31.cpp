@@ -1359,8 +1359,23 @@ void CUnk0045D840::Wrap()
                Reload now also runs when count+1<=0, where
                q.m_c/q.m_4 still equal cap/head (no pushes),
                so semantics identical. */
+            /* B20R59: register pp walk restored in the
+               register-head context (obj 245 vs orig 251;
+               pp removed R54 / pointer-arith R55 / plain
+               for R56 all predate register head R57).
+               Orig inner: lea ebx,[esi+0xd0] / push ebx /
+               call Push / inc edi / add ebx,4 / cmp edi,
+               [esi+4]+1 / jl -- pp succeeds head in ebx
+               while i stays edi. Indexing e->m_d0+i lets
+               the allocator fold pp into the i register
+               rotation (ebx=i per R57 CI note); a named
+               register pp born inside the !m_0 arm is the
+               distinct ebx claimant orig shows.
+               Semantics identical. */
+            register void **pp = e->m_d0;
             for (i = 0; i < e->m_4 + 1; i++) {
-                q.Method0044E2A0(e->m_d0 + i);
+                q.Method0044E2A0(pp);
+                pp++;
             }
             cap = q.m_c;
             head = q.m_4;

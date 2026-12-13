@@ -1660,7 +1660,18 @@ static void *Func004A974D(
     CExcept36 *pExcept,
     void *pCatch, int a, void *b, void *c, int d)
 {
-    (void)dummyEdx;
+    /* B20R59: drop the (void)dummyEdx; statement. It was
+       the first statement in the body, ahead of the
+       result=est initializer; orig prolog (asm
+       func_004a974d.s) claims ebx first (mov ebx,ecx /
+       mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov
+       [ebp-0x20],ebx / and dword [ebp-0x48],0) with no
+       edx reference at all -- dummyEdx exists only to
+       occupy the edx param slot for mangling/stack
+       layout. Removing the dead reference is an axis
+       never varied through R54-R58 (register hints,
+       volatile tryMap, guard form); unused-param
+       warning only, mangling/EH/slots unchanged. */
     // B20 dose (see CFrameInfo974D note above): scalar
     // locals in authentic CRT declaration/slot order --
     // result [ebp-0x20], savedCatch -0x38, frameInfo
@@ -1728,7 +1739,16 @@ static void *Func004A974D(
        obj 455 vs orig 452, +3 merge reload of state).
        Assignments/loop unchanged. */
     int state;
-    CTryEntry974D *volatile tryMap;
+    /* B20R59: plain tryMap restored, reverting the R58
+       volatile tryMap dose. R58 regressed obj 452 ->
+       460 (CI 49161043804, seh-tail reloc at +0x132);
+       orig handler loads the tryMap slot once (mov
+       ebx,[ebp-0x2c] at 0x4a984f, lea esi,[ebx+esi*4])
+       and reuses esi for both m_4/m_8 checks, while a
+       volatile tryMap forces a slot reload on each
+       tryMap[idx] access. Plain form was exact-size
+       452 through R56. */
+    CTryEntry974D *tryMap;
     CUnwindEntry36 *unwind;
     unsigned int idx;
     void *savedCatch;
@@ -1940,8 +1960,18 @@ static void *Func004A974D(
                    match block is top-level fallthrough
                    keeping ebx=m_4 live for the +1. No new
                    locals/slots; same values/EH shape. */
-                if (state <= tryMap[idx].m_4 ||
-                    state > tryMap[idx].m_8)
+                /* B20R59: split continue guards restored,
+                   reverting the R58 || form (part of the
+                   452 -> 460 regression, CI 49161043804).
+                   Orig 0x4a9855: mov ebx,[esi+4] / cmp
+                   eax,ebx / jle inc (0x4a9899) / cmp
+                   eax,[esi+8] / jg inc -- two separate
+                   direct jumps to the out-of-line inc,
+                   ebx=m_4 kept live for lea eax,[ebx+1]
+                   on the match fallthrough. */
+                if (state <= tryMap[idx].m_4)
+                    continue;
+                if (state > tryMap[idx].m_8)
                     continue;
                 /* B20R45: two-step state assignment restored
                    (R44: plain flag + volatile savedCatch deref

@@ -347,7 +347,24 @@ int Func004732A0(void *amx, int *params)
        tail orig shows. Semantics identical: same
        bound first, same slot load, same null test,
        same return values. */
-    veh = id < 2000 ? pool->m_3f54[id] : (CVehicleW20 *)0;
+    /* B20R59: explicit separate early-return guards,
+       ternary dropped (obj 233 vs orig 237, -4: the
+       R57 ternary overshot from 241). Orig has TWO
+       distinct fail branches to the shared tail at
+       0x473386: cmp ax,2000 / push esi / jae fail,
+       then movzx eax,ax / mov esi,[ecx+eax*4+0x3f54]
+       / test esi,esi / je fail. The ternary
+       veh = id<2000 ? slot : 0 lets VC7.1 merge the
+       bound test into the veh null test (one branch
+       saved, -8 from 241, now 4 under). Separate
+       if (id>=2000) return 0; veh = slot; if (!veh)
+       return 0; mirrors both orig branches and the
+       slot load born in ESI between them. Semantics
+       identical. */
+    if (id >= 2000) {
+        return 0;
+    }
+    veh = pool->m_3f54[id];
     if (!veh) {
         return 0;
     }

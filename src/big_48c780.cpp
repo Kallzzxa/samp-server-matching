@@ -1974,7 +1974,20 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                 unsigned int price2 =
                     price +
                     EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
-                    GetDistPriceSlot(p, len, dist, slot);
+                    /* B20R59: single volatile read of slot at its sole
+                       read site (obj 4545 vs orig 4548, -3; R57 dist
+                       read inert, R52-R56 other locals). Asm: slot is
+                       loop-invariant in the main-match len loop yet
+                       orig stores it to [esp+0x24] at 0x48d60f and
+                       reloads mov esi,[esp+0x24] at 0x48d675 on the
+                       dist>=0x80 path every iteration, never holding
+                       it in a callee-saved register across the loop.
+                       slot was never dosed. One volatile read here
+                       forces the slot home + per-iteration reload,
+                       expected +3..+5 bracketing 4548. Semantics
+                       identical; assignment stays plain. */
+                    GetDistPriceSlot(p, len, dist,
+                                     *(volatile unsigned int *)&slot);
                 if (price2 < p->optimum[cur + len].Price) {
                     p->optimum[cur + len].Price = price2;
                     p->optimum[cur + len].PosPrev = cur;

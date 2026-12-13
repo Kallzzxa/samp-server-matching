@@ -1785,7 +1785,7 @@ int Func00470990(void *amx, register int *params) /* B20R54: register claimant s
            LEA/PUSH and the amx load, i.e. during arg
            setup; comma sequencing should reproduce
            that schedule and drop the extra entry MOV. */
-        int *cell; /* R58: separate cell local */
+        int *&cell = params; /* B20R59: cell as reference alias of params slot (separate cell R58 moved 266->262 vs orig 264, overshoot -2; direct (int*)&params slot form was 266). Orig LEA ECX,[EBP+0xc] cell addr = params arg slot, MOV EDX,[EBP+0xc] cell readback, params ptr preserved in EDI for tail [EDI+4] reloads. Named reference restores orig slot home with a distinct cell live range, intermediate between slot-direct and separate local, +2. */
         Helper00403100(amx, params[2],
                        (*(CInAddr32 *)&ip =
                             *(CInAddr32 *)&pid.pid.m_0,
@@ -2568,7 +2568,7 @@ int Func00473C80(void *amx, register int *params) /* B20R56: params-only registe
     // B18R2: cell in params arg slot via (int *)&params
     // (orig LEA EAX,[EBP+0xc], params live in EDI for
     // the tail fields; R1 int cell local missed).
-    int *cell; /* R58: separate cell local */
+    int cell; /* B20R59: cell plain int, not int* (separate int* cell R58 moved 196->193 vs orig 195, overshoot -2; slot form was 196). Orig cell is a dword value: MOV ECX,[EBP+0xc]/PUSH ECX to GetLen, MOV EDX,[EBP+0xc]/PUSH EDX to GetString -- never dereferenced as pointer. Int-typed home changes alias/addressing shape vs pointer-typed local, +2 toward orig. Casts at uses remain valid. */
     Helper00403100(amx, params[1], (int *)&cell);
     /* B20R16: cell read back through the params slot
        deref *(int *)&params instead of the (int)params
@@ -2913,9 +2913,8 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     /* B20R37: nested positive guard, goto main over adjacent cold return; orig CMP AX,1000/PUSH EDI/short JNC cold, pool EDI, slot EDX test/short JNZ main, cold XOR EAX epilogue between guard and main -- two early returns invert first test to JC over inline cold (+7, prefix +0x10) */
     unsigned short id = (unsigned short)params[1]; /* B20R55: plain ushort id local decl-init before pool, used in guard/slot/create (direct params[1] casts since R47, register pool R54 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long cold sank). Orig MOV AX,[ESI+4] once at entry, CMP AX,1000/PUSH EDI/short JNC cold, MOVZX EDX,AX slot index, and PUSH EAX at create after vec stores -- AX=id live across guard+stores, never reloaded; direct casts reload/movzx at slot and create. Id local in current positive-&&/register-pool/register-pid shape should keep AX live, drop reloads, keep cold adjacent short jumps, -7. */
     CPlayerPool32 *pool; /* B20R56: plain pool in current id-local form (register pool R54/R55 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank; plain pool only tried pre-id-local). Orig SUB ESP,0x18/PUSH ESI/MOV ESI,params/MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC adjacent cold, EDI=pool loaded only after id test (0x4756c9) then disjointly reused as oid; register pool is a surplus entry claimant hoisting PUSH EDI ahead of CMP and sinking cold block. Plain pool live only across slot test should claim EDI after CMP, keeping cold adjacent short JNC/JNZ, -7. */
-    if (id < 1000 &&
-        (pool = g_004FC438->m_8)->m_24de4[id]) {
-    } else {
+    if (id >= 1000 ||
+        !(pool = g_004FC438->m_8)->m_24de4[id]) { /* B20R59: inverted || early-return guard in current id-local/plain-pool form (positive &&/else-return inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig CMP AX,1000/PUSH EDI/short JNC cold, slot EDX/short JNZ main, cold XOR EAX epilogue adjacent between guard and main -- branch-to-cold polarity on id>=1000, branch-to-main on slot nonzero. || early return mirrors that polarity, keeping cold adjacent with short jumps, -7. */
         return 0;
     }
     {

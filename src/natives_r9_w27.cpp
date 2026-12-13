@@ -146,46 +146,66 @@ int Func00474B40(void *amx, int *params)
        reload and loop unchanged. Semantics
        identical. */
     CObjPoolW27 *pool = g_004FC438->m_14;
-    if (!pool) {
-        return 0;
-    }
-    union {
-        struct {
-            int dist;
-            int rot[3];
-            int pos[3];
-        } L;
-        int id;
-    };
-    register int highest;
-    CObjW27 *obj;
-    CPlayerPoolW27 *ppool;
-    L.pos[0] = params[2];
-    L.pos[1] = params[3];
-    L.pos[2] = params[4];
-    L.rot[0] = params[5];
-    L.rot[1] = params[6];
-    L.rot[2] = params[7];
-    L.dist = params[8];
-    id = pool->Method00465380(params[1], (void *)L.pos,
-                              (void *)L.rot, L.dist);
-    if ((unsigned short)id != 0xffff) {
-        CNetW27 *net = g_004FC438;
-        if ((unsigned short)id < 2000) {
-            obj = net->m_14->m_f46280[(unsigned short)id];
-        } else {
-            obj = 0;
-        }
-        ppool = net->m_8;
-        if (!obj || !ppool) {
-            return 0;
-        }
-        highest = ppool->m_30d50;
-        for (int i = 0; i <= highest; i++) {
-            if (ppool->GetSlotState((unsigned short)i)) {
-                obj->Method0049DFC0(i);
+    /* B20R59: whole body in if(pool) arm with the
+       R58 body shape -- no model claimant, no obj/i
+       zeroing, net local, register highest (obj 218
+       vs orig 221). The persistent -3 is the cold
+       add esp,0x1c: every early-return form (R55
+       model, R57 no-model, R58 net/register) lets VC
+       shrink-wrap the frame past the null test, so
+       the cold return is bare xor eax/ret; orig has
+       sub esp,0x1c BEFORE test ecx and jne short
+       over inline xor eax/add esp,0x1c/ret -- VC's
+       inversion of if(pool){...return id;} return 0;
+       with the frame live on both paths. R54/R56
+       if-arm pinned the frame but overshot to 224
+       (near je to cold block at end); both kept the
+       model claimant and obj/i zeroing claimants
+       orig lacks (model loaded last mov eax,[eax+4],
+       obj=ebp slot load / xor ebp only on the
+       id>=2000 path, i=esi xor after push ebx).
+       If-arm around the claimant-free R58 body is
+       the untried combination. Semantics identical. */
+    if (pool) {
+        union {
+            struct {
+                int dist;
+                int rot[3];
+                int pos[3];
+            } L;
+            int id;
+        };
+        register int highest;
+        CObjW27 *obj;
+        CPlayerPoolW27 *ppool;
+        L.pos[0] = params[2];
+        L.pos[1] = params[3];
+        L.pos[2] = params[4];
+        L.rot[0] = params[5];
+        L.rot[1] = params[6];
+        L.rot[2] = params[7];
+        L.dist = params[8];
+        id = pool->Method00465380(params[1], (void *)L.pos,
+                                  (void *)L.rot, L.dist);
+        if ((unsigned short)id != 0xffff) {
+            CNetW27 *net = g_004FC438;
+            if ((unsigned short)id < 2000) {
+                obj = net->m_14->m_f46280[(unsigned short)id];
+            } else {
+                obj = 0;
+            }
+            ppool = net->m_8;
+            if (!obj || !ppool) {
+                return 0;
+            }
+            highest = ppool->m_30d50;
+            for (int i = 0; i <= highest; i++) {
+                if (ppool->GetSlotState((unsigned short)i)) {
+                    obj->Method0049DFC0(i);
+                }
             }
         }
+        return (unsigned short)id;
     }
-    return (unsigned short)id;
+    return 0;
 }

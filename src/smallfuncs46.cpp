@@ -1029,7 +1029,25 @@ void Func0049CEA0(CPacket46 *packet)
            B20R16 forces an imm32 zero store and slot
            traffic orig lacks.  Version stays volatile
            for orig cmp dword [esp+0x38],0xfde. */
-        int challenge;
+        /* B20R59: volatile challenge member again
+           (obj 1637 vs orig 1646, -9; volatile gpciLen
+           B20R56 and unknown struct-copy B20R57 both
+           inert).  Orig keeps challenge in its dword
+           slot esp+0x34 across the whole read sequence:
+           zero store before the name memset
+           (0x49cf2b), ReadBits lea [esp+0x3c] under two
+           pushes (0x49d005), and a slot reload for the
+           xor compare (mov ecx,[esp+0x34] / xor ecx,
+           0xfde / cmp eax,ecx, 0x49d1cf).  Plain member
+           lets VC cache/fold that slot traffic across
+           the ReadBits/ReadCompressed calls.  Volatile
+           challenge was dropped B20R34 on a +7
+           overshoot base; the base is now -9 after the
+           volatile nameLen/authLen doses (+4 each,
+           B20R52/R54), so re-dosing the one remaining
+           plain int member is sized to the gap.
+           Layout unchanged; ReadBits cast strips it. */
+        volatile int challenge;
         volatile int version;
         /* B20R29: explicit inline destructor for
            small (obj 1620 vs orig 1646, -26; frame

@@ -1996,14 +1996,13 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             if (!m_c28)
                 return 0;
             f.usePlugin = 1;
-            /* B20R53: indices[0]=idx in plugin arm too
-               (orig plugin arm mov byte [ebp+0x37],1 then
-               jmp 45524b shared tail mov [edi],eax /
-               mov [ebp+0x30],1 -- eax still holds idx on
-               every plugin path, so orig stores indices[0]
-               even when usePlugin; source omitted that
-               store, obj 698 vs orig 731) */
-            f.indices[0] = idx;
+            /* B20R59: indices[0]=(int)m_c28 in plugin arm
+               (orig 455314 mov eax,[esi+0xc28]/test eax/
+               jz return/mov byte [ebp+0x37],1/jmp 45524b
+               mov [edi],eax -- eax was overwritten by the
+               m_c28 load, so the shared tail stores the
+               plugin pointer, not idx; R53 stored idx) */
+            f.indices[0] = (int)m_c28;
             // B20R10F: count=1 in the plugin arm too
             // (obj -2; orig plugin arm jmps to the
             // shared count=1 store -- missing it left
@@ -2049,7 +2048,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
        [ebp+0x54],0 while edi keeps the original --
        direct param uses let VC reload/update bits
        per iteration, register copy B19R12 spilled) */
-    int bitsCopy = bits;
+    register unsigned int bitsCopy = (unsigned int)bits; /* B20R59: register unsigned (orig mov edi,[bits] once, test edi/edi jbe unsigned, push edi for Write, mov [broadcast],edi; plain int copy R57 obj 705 vs 731 may reload/re-test signed) */
     for (f.i = 0; f.i < f.count; f.i++) {
         bs.Reset();
         /* B20R30: flag param re-read through a volatile
@@ -2072,7 +2071,7 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         bs.Write2(data, 1);
         *(int *)&broadcast = bitsCopy; /* B20R57: edi cache, see above */
         bs.WriteC((char *)&broadcast, 32, 1);
-        if ((unsigned int)bitsCopy > 0) {
+        if (bitsCopy > 0) { /* B20R59: unsigned test, see bitsCopy */
             bs.Write(data2, bitsCopy, 0);
         } else {
             bits = 0;
@@ -2665,7 +2664,17 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                orig else-arm loads id dword/word straight
                from its param slot [esp+0x134]/[esp+0x13c]
                into the V12 copy). */
-            V12(&bs, 0, 8, 0, id, 0);
+            /* B20R59: volatile broadcast byte as flag
+               (value 0 in this arm; orig duplicates the
+               whole V12 call per eq arm -- 456323 eq arm
+               push 1/sub esp,8/id copy/call [eax+0x30]
+               jmp dtor, 456353 else arm push 0/.../call
+               [edx+0x30] fallthrough; plain 0/1 arms let
+               VC merge into one V12(...,eq) call, obj
+               323 vs orig 367 -44 = one V12 sequence;
+               volatile load breaks suffix identity) */
+            V12(&bs, 0, 8, 0, id,
+                *(volatile unsigned char *)&broadcast);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
             // duplicates the whole V12 call per arm,
@@ -3158,7 +3167,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // -1 -> -51, unroll lost; top declaration is the
     // fresh axis for the lea esp pad byte).
     register unsigned int j = 0; /* B20R15: j initialized at declaration, for-init dropped below (obj -1, lea-esp pad short; register/signedness/bound/operand/indexing and random-placement doses inert -- an early xor eax,eax claimant for j at entry is untried and may shift frame/regalloc to restore the pad byte) */
-    CKeyObj53 keyObj; /* B20R53: clone type, see above */
+    CSub4522A0 keyObj; /* B20R59: shared type restored (orig sub esp,0x1e8 at +0x15, epilogue restores fs:[0] with no dtor call/state store; R53 clone nontrivial dtor inflated frame to 0x1f8, prefix +0x17 f8 vs orig e8, obj 1132 vs 1024 -- empty inline dtor shape was 1022-1023) */
     /* B20R18: res/in declaration order swapped (obj 1023
        vs orig 1024, lea-esp pad short; placement of j,
        random, buf and id and all j bound/operand/register
@@ -3203,8 +3212,11 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     if (remote->m_cb0 != 4)
         return;
     /* B20R23: in copy via memcpy instead of struct assignment (obj 1020 vs orig 1024, -4; guard layouts/declaration placement/j-loop and res-copy B20R22 doses recorded, the in copy shape was never reshaped -- memcpy intrinsic expansion for the 32-byte packet copy may schedule differently from struct assignment and restore the missing bytes; same 32 bytes copied) */
-    memcpy(&in, packet + 0x19, sizeof(in));
+    /* B20R59: id loaded/stored before in copy (orig
+       4584ce mov ecx,[ebx+0x15]/mov [esp+0x14],ecx then
+       lea esi,[ebx+0x19]/rep movsd into in) */
     id = *(int *)(packet + 0x15);
+    memcpy(&in, packet + 0x19, sizeof(in));
     // B20R6: nested m_d95 guard (obj hoisted the m_d95/
     // m_d94 tests ahead of the in copy, orig copies in
     // and loads id first, obj -1; nesting should keep
@@ -3265,7 +3277,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
                  (CBig8 *)((char *)&keyObj + 0x40));
     Func00453EF0((CBig8 *)((char *)&keyObj + 0x20),
                  (CBig8 *)((char *)&keyObj + 0x60));
-    ((CSub4522A0 *)&keyObj)->Method00457F90((CBig8 *)&r, (CBig8 *)&res); /* B20R53: cast for clone */
+    keyObj.Method00457F90((CBig8 *)&r, (CBig8 *)&res); /* B20R59: direct, shared type restored */
     // B19R8: upstream plain byte XOR loop (manual 4-wide
     // unroll stuck at -1; compiler's own unroll of the
     // j<16 form may differ by the missing byte).

@@ -3017,8 +3017,20 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        edx,[m_b7] ecx stores; R44 manual dword zeros used
        ebx for all, -6 to 463 vs orig 465 -- memset intrinsic
        materializes distinct eax/edx/ecx zero regs) */
+    /* B20R59: m_58 zeroed by manual dword stores through
+       register z58 declared before the m_4c memset (orig
+       xor edx,edx BEFORE xor eax,eax at +0xac, lea ecx,[m_4c]
+       eax stores, xor ecx,ecx, lea eax,[m_58] edx stores,
+       lea edx,[m_b7] ecx stores; obj 469 vs orig 465, xor
+       eax first -- memset-order swap R43 and manual-both
+       R44 inert/overshot; a named register zero for m_58
+       alone materializes edx-first while m_4c/m_b7 memsets
+       keep eax/ecx zero claimants) */
+    register int z58 = 0;
     memset(&m_4c, 0, 12);
-    memset(&m_58, 0, 12);
+    *(int *)&m_58.x = z58;
+    *(int *)&m_58.y = z58;
+    *(int *)&m_58.z = z58;
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3351,8 +3363,18 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.x = *(int *)&m_86.x;
     *(int *)&m_0.z = *(int *)&m_86.z;
     m_a6 = 1000.0f;
-    m_aa = 0; /* B20R31: literal zero stores (orig mov [m_aa],edi / mov [m_ae],edi after m_a6 imm). */
-    m_ae = 0;
+    /* B20R59: aa/ae zero through a short-lived scoped
+       zero local, dead before the tick calls, tail
+       compares stay literal (orig or ebx,-1; xor edi,edi;
+       mov [m_aa],edi; mov [m_ae],edi; imm0 byte zeros;
+       ef stores from bl; cmp ecx,edi; obj 378 vs orig 381
+       -3 neg/zero flipped ebx=zero/edi=neg, mov al,0xff,
+       register-negb/explicit-uchar-conversion B20R53/54
+       inert -- literal zero live to aa/ae+tail cmp claims
+       ebx/bl; scoping zero to aa/ae only leaves negb the
+       sole callee-saved byte claimant across the calls,
+       seating ebx/bl and restoring 3 bytes) */
+    { int zeroaa = 0; m_aa = zeroaa; m_ae = zeroaa; }
     // Batch 18 R4: byte zeros and pool compares through
     // the register zero (orig xor edi,edi with imm0 byte
     // stores -- no dil -- and cmp ecx,edi at both pool
@@ -3790,9 +3812,18 @@ bool CUnk00489FC0::Wrap(int to, int model)
        never touched the range check form -- two sequential
        cmp/branch pairs instead of one || test is worth the
        missing byte, same semantics). */
-    if ((unsigned short)model < 1000)
+    /* B20R59: register copy of model at entry (orig mov
+       edx,[esp+8] before SEH push, cmp dx,0x3e8 / cmp
+       dx,0x4a9, mov bl,dl, movzx ebp,dx at callbacks --
+       model kept in edx from entry through want check to
+       callback block; obj 615 vs orig 618 -3, tail m_64
+       re-read B20R53 moved 609->615 continuing re-read/
+       live-range direction; parameter-slot reloads for
+       range/bl/modelv are the remaining -3) */
+    register int modelr = model;
+    if ((unsigned short)modelr < 1000)
         return 0;
-    if ((unsigned short)model > 1193)
+    if ((unsigned short)modelr > 1193)
         return 0;
     // Batch 17 R5: want local declared before bl (orig
     // mov al,[m_82] before push ebx / bl computation, add
@@ -3827,7 +3858,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
     // add bl,0x18; table load through bl, inc bl at
     // the m_b7 store; plain bl spilled/reloaded
     // around the callback block, +6 bytes).
-    register unsigned char bl = (unsigned char)model;
+    register unsigned char bl = (unsigned char)modelr; /* B20R59: bl from edx modelr (orig mov bl,dl) */
     bl += 0x18;
     register unsigned char cl; // B20R11F: register cl reused as idx (orig cl=tab[bl], cmp cl,0xff/cl,al, tail al=tab2[bl] cmp al,8 movzx eax,al, frame sub 0x230; struct cl slot reloads, obj +5)
     cl = g423_tab004BF068[bl];
@@ -3879,7 +3910,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
         // B19R10: register modelv (orig ebp=movzx
         // dx pushed at both callbacks; plain
         // modelv rematerialized the movzx, +6).
-        register int modelv = (unsigned short)model;
+        register int modelv = (unsigned short)modelr; /* B20R59: modelv from edx modelr (orig movzx ebp,dx) */
         // B19R7: callbacks take the early modelv
         // local (orig ebp=movzx model in the block,
         // pushed from ebp; per-call (ushort)model
