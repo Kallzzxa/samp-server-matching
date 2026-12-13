@@ -2034,3 +2034,22 @@ unchanged). Gain: native HideMenuForPlayer 0x475d30
 **3955/5243 (75.43%, bytes 64.61%)**. Remaining: 224.
 Yield satuan/round; plateau otherwise unchanged;
 100% all-C++ not near.
+
+## Batch 20 round 34 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the closest samp-server mismatches
+(sqlite3.c excluded). CI 49124806168 success first try
+(no host-compile drops): **+5 [MATCH] lines, zero
+losses** (3778 -> 3783 unique addr+symbol; announce 47 /
+samp-npc 392 unchanged). Gains: natives GetPlayerVersion
+0x4713c0 (75B), GetPlayerCameraMode 0x4724a0 (70B),
+GetPlayerCameraAspectRatio 0x4724f0 (100B),
+GetPlayerCameraZoom 0x472560 (111B), plus
+CUnk004061F0::Push 0x4061f0 (130B, address already in
+matched.txt via another unit). matched.txt union:
+samp-server **3520/3740 (94.12%, bytes
+527038/652768 = 80.74%)**, total **3959/5243 (75.51%,
+bytes 64.66%)**. Remaining: 220. Best round since the
+asm-guided switch; plateau otherwise unchanged; 100%
+all-C++ not near.
