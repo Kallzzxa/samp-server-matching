@@ -1325,10 +1325,9 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // lenLimit in the condition at obj 448;
         // named end should drop the recompute
         // pair, -2 toward 446.
-        unsigned char *end = cur + lenLimit;
-        unsigned char *pp = cur + len;
+        unsigned char *pp = cur + len; /* B20R4 negDelta twin; B20R11 end-local ICE C1001 reverted */
         int negDelta = -(int)delta2;
-        while (pp != end && pp[negDelta] == *pp)
+        while (pp != cur + lenLimit && pp[negDelta] == *pp)
             pp++;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
