@@ -253,16 +253,10 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // B19R6: host compared against zero reg (orig cmp EBX,EDI
         // keeps zero=EDI live to the thread pushes; plain truthiness
         // re-xored EDI at +0x1e4, shifting return block +2).
-        /* B20R26: host resolution extracted into a __forceinline helper taking (host, buf, zero) with zero LAST (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Prior doses dropped/split/aliased every claimant local (hostCopy/host2/a3Copy/off/i/pi/flags/self) and varied zero type/decl/init order, but the host test + inet_addr call always stayed in the plain body, where the buf/host address claimants live across the calls and can take EDI and evict zero. Inside the inlined helper, parameters are defined right-to-left, so zero (last) is the first claimant and should seat EDI, with buf/host taking the remaining registers; the selected-pointer single call keeps the same test order and value. */
-        struct Resolve00459B40 {
-            static __forceinline int Run(const char *host, char *buf,
-                                         char *zero)
-            {
-                return Import00459B40_004B2278(
-                    host != (const char *)zero && *host ? host : buf);
-            }
-        };
-        m_234 = Resolve00459B40::Run(host2, buf, zero);
+        if (host2 != (const char *)zero && *host2) // B20R10F: void* zero cmp // B19R14: zero reg cmp
+            m_234 = Import00459B40_004B2278(host2);
+        else
+            m_234 = Import00459B40_004B2278(buf);
         // B19R4: zero in the m_5 test extends zero=EDI
         // live range (orig push EDI args, no re-xor;
         // !m_5 rematerialized xor EDI in the pushes, +2).
@@ -1558,16 +1552,13 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        between the two stores. Same values/order. */
     /* B20R24: m_28 zero as direct assignment-expression RHS (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior doses kept the zero in a named local (incl. R17 assignment-expression derivation into that local), a comma sequence (R18), volatile stores (R20/R22/R23) or a forceinline store helper (R21-R23) -- in every form the xor was a free node the scheduler floated above the independent m_30 store. Here the m_28 store value (packet->m_30 = bits) - bits data-depends on the m_30 store itself, so its xor eax,eax cannot schedule above mov [packet+0x30],esi; no zero local/helper/volatile remains. Same values/order; m_1c literal 0 reuses EAX. */
     /* B20R25: m_28 zero store inside a __forceinline helper whose dummy argument is the m_30 store itself (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above the m_30 store). Prior forceinline helpers (R21-R23) took packet/bits and did the stores in the body, and R24 used an assignment-expression RHS; in both shapes the xor remained a free node in one statement list. Here argument evaluation (packet->m_30 = bits) must complete before the inlined helper body materialises its zero, giving the scheduler an inline-boundary sequence point between mov [packet+0x30],esi and xor eax,eax. Same values/order; m_1c literal 0 reuses EAX. */
-    /* B20R26: both stores inside a TEMPLATE __forceinline helper (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above the m_30 store). Prior doses used named zero locals (plain/comma/volatile/register), volatile stores, an assignment-expression RHS, a plain forceinline helper doing both stores (R21-R23) and a plain helper with the m_30 store as dummy argument (R25) -- in every shape the xor stayed a free node floated above mov [packet+0x30],esi. A template instantiation is a different inline/scheduling shape (the template-shaped lever that flipped the target natives): the instantiated body sequences m_30=bits then m_28=0 as one unit, so xor eax,eax should materialise after the m_30 store. Same values/order; m_1c literal 0 reuses EAX. */
     struct Store0045D290 {
-        template <class T>
-        static __forceinline void Run(T *p, int bits)
+        static __forceinline void Run(CPacket0045D290 *p, int dummy)
         {
-            p->m_30 = bits;
-            p->m_28 = 0;
+            p->m_28 = dummy - dummy;
         }
     };
-    Store0045D290::Run(packet, bits);
+    Store0045D290::Run(packet, packet->m_30 = bits);
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
@@ -3253,19 +3244,19 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        copy self=EBP (push EBX/push EBP/mov EBP,ecx/
        xor EBX, movzx EAX,BX, cmp [EBP+EAX*4]). Loop
        form/type/casts unchanged. */
-    /* B20R26: scan as a member function of a local struct DERIVED from CUnk00463E20, implicit this, i the sole parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots/self=EBX, i=EBP; orig i=EBX, self=EBP). Every prior helper dose passed the pool base as an explicit named parameter (self class* R20-R22, slots int* R23-R25, both register orders and hint drops), and that named parameter always won EBX ahead of i. With implicit this there is no named pool-base claimant at all: i is the only parameter claimant and should take EBX (xor ebx, movzx eax,bx), leaving the implicit this copy for EBP (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/order unchanged; m_0 is at offset 0 so the derived cast is address-identical. */
-    struct Scan00463E20 : CUnk00463E20 {
-        __forceinline int Run(register unsigned short i)
+    struct Scan00463E20 {
+        static __forceinline int Run(int *slots, register unsigned short i) /* B20R25: drop the register hint on the slots parameter only, keeping register i (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Every helper dose (R20-R24) register-hinted both parameters (or self), so slots kept claimant priority and won EBX despite parameter-order swaps. Demoting slots while i stays register-hinted should hand EBX to i (xor ebx, movzx eax,bx) and EBP to slots (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/order unchanged. */ /* B20R21: i as FIRST register parameter, self second (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats self=EBX/i=EBP, orig i=EBX/self=EBP). R20 helper had self as sole parameter and i as its local, so self remained first claimant and still took EBX; decl/init-order swaps in the plain body (R16/R17) were likewise inert. Making i a parameter defined before self at the call Run(0,this) reverses claimant order inside the inlined helper, so i should take EBX (xor ebx, movzx eax,bx) and self EBP (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/casts unchanged. */
         {
             do {
-                if (!m_0[i])
+                if (!slots[i])
                     break;
                 i++;
             } while (i < 1024);
             return i;
         }
     };
-    register int i = ((Scan00463E20 *)this)->Run(0);
+    /* B20R22: ushort scan index as the helper parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self=EBX/i=EBP, orig i=EBX/self=EBP). Ushort i was only tried as a plain-body local (B19R3, spilled); every helper dose kept int i with ushort casts at index/bound. A ushort parameter matches orig inc/cmp BX + movzx index shape natively (template-shaped pool slot type) and changes i claimant class inside the inlined helper, so i should seat EBX and self EBP. Casts dropped, loop form/order unchanged; i max 1024 fits ushort. */
+    register int i = Scan00463E20::Run(m_0, 0) /* B20R24: Scan parameter order swapped -- slots first, i LAST (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self/slots=EBX, i=EBP; orig i=EBX, self=EBP). R21 put i first/self second and self still took EBX, consistent with VC7.1 defining parameters right-to-left in the inlined helper, so the last parameter is the first claimant. Every helper dose (R20-R23) had i first or as a local with self/slots last; putting i last should make i the first defined claimant for EBX (xor ebx/movzx eax,bx) and slots second for EBP (mov ebp,ecx/cmp [ebp+eax*4]). Loop form/type/casts unchanged. */ /* B20R23: slots int* parameter instead of self class* parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj self=EBX/i=EBP, orig i=EBX/self=EBP). Every helper dose passed this as a CUnk* second parameter; a slots pointer was only tried as a plain-body local in the dead R18 block, never as the helper parameter. m_0 decays to the this value, so addressing stays cmp [EBP+EAX*4], but the int* claimant class/order inside the inlined helper differs and should seat i=EBX, slots=EBP. Loop form/type unchanged. */;
     if (0) {
     /* B20R18: self block-scoped to the scan loop only
        (self was function-scope in every prior dose;
@@ -4231,15 +4222,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // movzx ESI,AX, zero=EBX, frame 0x120; separate
     // returns inlined the first return block,
     // zero=EBP, frame 0x11c, obj +11).
-    /* B20R26: entry pool check via a TEMPLATE __forceinline Is() helper with ushort idx parameter (obj 477 vs orig 478, -1). Prior axes varied idx type/hint (unsigned int, register, ushort R22, plain ushort R25), zero/r/idCopy/rVal coloring, volatile slots, WriteVal shapes, decrement encoding and loop form, but the m_24de4/m_25d84 entry check always stayed as plain inline indexing in the body. Template-shaped pool access (Is()/At() inline helpers, ushort id local) is the lever that flipped GetPlayerTargetPlayer/Actor; here the instantiated Is(this, idx=id) should restore the one folded byte in the entry push/copy grouping. Short-circuit order identical: idx=id is evaluated only when id<1000, then m_24de4 before m_25d84. */
-    struct Pool00466550 {
-        template <class T>
-        static __forceinline bool Is(T *self, unsigned short idx)
-        {
-            return self->m_24de4[idx] && self->m_25d84[idx];
-        }
-    };
-    if (id >= 1000 || !Pool00466550::Is(this, idx = id))
+    if (id >= 1000 || !m_24de4[idx = id] || !m_25d84[idx])
         return 0;
     // Batch 17 r3: x/b before r, pool/i declared here (orig
     // zero=EBX, r=EBP, frame 0x120; r2 r-first swapped the

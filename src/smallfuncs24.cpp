@@ -1807,8 +1807,7 @@ int Func004708E0(void *amx, int *params)
        with push edi at the virtual call and
        the jmp over the lea restored.
        Semantics identical. Predict 162 -> 166. */
-    /* B20R26: volatile name (register hint B20R25 inert at obj 162 vs orig 166, -4 = orig xor edi,edi + jmp over lea folded into a select; volatile was tried on the element load/pid2 re-read, never on name itself). A volatile local cannot be select-folded: the pre-check name=0, the lea arm and the else name=0 arm are real volatile stores, so the cmp/jc lea / xor / jmp branch layout must materialise instead of a cmov-style select, targeting exactly the missing +4. Semantics identical (same values stored/read; only the local's accesses are volatile). */
-    volatile char *name = 0;
+    register char *name = 0;
     /* B20R12: two-arg __fastcall element dummy
        (single-ptr PlayerSet24 B20R6 inert: the
        element load itself stayed in the caller
