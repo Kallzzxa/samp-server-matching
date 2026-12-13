@@ -482,10 +482,22 @@ struct CBit0047B650 {
        claimant present (temp packed into yr at bs-8), never
        with the R34 8-byte Write8 temp and no yr, so w
        should seat bs-4 and the byte temp span bs-8..bs-1. */
-    __forceinline void Write16(unsigned short v)
+    /* B20R57: dummy escape arg (R56 member Write16 + volatile
+       wv/y claimants inert: temp still packs into y at bs-8,
+       disp -4 at +0x39/+0x4d/+0x60/+0x69, wv slot bs-4 a hole
+       -- volatile home never reused by packing, and packing
+       takes the lowest dead slot). Orig temp bs-4 / byte bs-8
+       distinct despite disjoint lifetimes, so the byte home
+       was live/address-taken across both writes in genuine
+       code. Passing &y into the inlined Write16 marks y
+       address-taken at each write without emitting code
+       (esc unused), so the temp cannot share y's slot and
+       seats bs-4; wv claimant dropped below, frame 0x11c. */
+    __forceinline void Write16(unsigned short v, void *esc)
     {
         unsigned short w = v;
         Write0047B650_0044DF40((char *)&w, 16, 1);
+        (void)esc;
     }
     /* B20R32: Write8 twin of the const-ref Write16 above
        (orig byte temp at bs-8, ushort temp at bs-4: two
@@ -673,17 +685,12 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        as orig), while the plain ushort alias lvalue should
        restore xor/mov ax/dword store as standalone w did. */
     /* B20R48: w home is volatile INT, not volatile ushort (R46 volatile ushort home via alias inert: w packed into y at bs-8, disp -4; R47 y8 frame +4). Orig w slot is a full dword object: xor eax/mov ax,[esi+4] then dword mov [bs-4],eax, second write dword mov [bs-4],edx -- the home the compiler allocated was dword-width. A volatile int home is a distinct dword object that stack packing should not merge into y's 4-byte home; ushort alias keeps xor/mov-ax + dword store scheduling. Volatile-int home untried (only volatile ushort/struct homes). */
-    volatile int wv;
-    unsigned short &w = (unsigned short &)wv;
-    CBit0047B650 bs;
-    /* B20R44: volatile y home (R43 assign-before: byte load
-       mov al,[esi+c] hoisted to +0x2c ahead of orig xor eax/
-       mov ax,[esi+4]; orig byte load only after 2nd write,
-       y bs-8 / w bs-4 distinct). A volatile home is never
-       reused by stack packing, so w cannot pack into y at
-       bs-8 and seats bs-4; assignment restored after the
-       Write16s via non-volatile alias below. */
+    /* B20R57: volatile y declared BEFORE bs, wv/w claimant
+       dropped (see Write16 above; y-before-bs seats y at
+       bs-8 per R40, temp barred from y by the &y escape
+       seats bs-4, frame bs+8 = 0x11c as orig). */
     volatile CByte0047B650 y;
+    CBit0047B650 bs;
     // B18R13: direct params-> field access, par ref
     // dropped, mixed free/member writes kept (par ref
     // + mixed R12 same size, diff; par ref R11, net
@@ -968,8 +975,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        after bs at bs-8): the dead wv home now claims the orig
        w slot, so the inlined temp should pack into wv at bs-4
        with y distinct at bs-8, frame 0x11c unchanged. */
-    bs.Write16(params->m_4);
-    bs.Write16(params->m_8);
+    bs.Write16(params->m_4, (void *)&y);  /* B20R57: &y escape, see Write16 */
+    bs.Write16(params->m_8, (void *)&y);
     /* B20R29: yr widened to a local 8-byte struct and the dead
        claimant dropped (layout axis: temp packs into 4-byte yr
        at bs-8, orig w slot bs-4 stays a hole, disp -4 at
@@ -1067,10 +1074,22 @@ struct CBit0047B730 {
        Plain member Write16 matches D7A0's Write sequence;
        last tried here with yr claimant present, never with
        R34 8-byte Write8 temp and no yr. */
-    __forceinline void Write16(unsigned short v)
+    /* B20R57: dummy escape arg (R56 member Write16 + volatile
+       wv/y claimants inert: temp still packs into y at bs-8,
+       disp -4 at +0x39/+0x4d/+0x60/+0x69, wv slot bs-4 a hole
+       -- volatile home never reused by packing, and packing
+       takes the lowest dead slot). Orig temp bs-4 / byte bs-8
+       distinct despite disjoint lifetimes, so the byte home
+       was live/address-taken across both writes in genuine
+       code. Passing &y into the inlined Write16 marks y
+       address-taken at each write without emitting code
+       (esc unused), so the temp cannot share y's slot and
+       seats bs-4; wv claimant dropped below, frame 0x11c. */
+    __forceinline void Write16(unsigned short v, void *esc)
     {
         unsigned short w = v;
         Write0047B730_0044DF40((char *)&w, 16, 1);
+        (void)esc;
     }
     // B18R11: member Write8 by-value byte helper
     // (named id before Send R10 obj 211 vs orig
@@ -1243,15 +1262,12 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        as orig), while the plain ushort alias lvalue should
        restore xor/mov ax/dword store as standalone w did. */
     /* B20R48: w home is volatile INT, not volatile ushort (R46 volatile ushort home via alias inert: w packed into y at bs-8, disp -4; R47 y8 frame +4). Orig w slot is a full dword object: xor eax/mov ax,[esi+4] then dword mov [bs-4],eax, second write dword mov [bs-4],edx -- the home the compiler allocated was dword-width. A volatile int home is a distinct dword object that stack packing should not merge into y's 4-byte home; ushort alias keeps xor/mov-ax + dword store scheduling. Volatile-int home untried (only volatile ushort/struct homes). */
-    volatile int wv;
-    unsigned short &w = (unsigned short &)wv;
-    CBit0047B730 bs;
-    /* B20R44: volatile y home, twin of 47b650 (R43 assign-
-       before hoisted mov al,[esi+0x10] to +0x2c ahead of orig
-       xor eax/mov ax,[esi+8]; orig byte load after 2nd write,
-       y bs-8 / w bs-4). Volatile home not reused by packing,
-       w seats bs-4; assignment after Write16s via alias. */
+    /* B20R57: volatile y declared BEFORE bs, wv/w claimant
+       dropped (see Write16 above; y-before-bs seats y at
+       bs-8 per R40, temp barred from y by the &y escape
+       seats bs-4, frame bs+8 = 0x11c as orig). */
     volatile CByte0047B730 y;
+    CBit0047B730 bs;
     // B19R2: frame struct twin of 47b650 (CByte y
     // slot-reused w temp there; distinct y/x slots).
     // B19R4: standalone ushort w + CByte y, twin of
@@ -1463,8 +1479,8 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        at bs-8) claimed both slots. Temp should pack into dead
        wv at bs-4, y distinct at bs-8, frame 0x11c unchanged;
        Send id xor eax/mov ax,[esi+4] untouched. */
-    bs.Write16(params->m_8);
-    bs.Write16(params->m_c);
+    bs.Write16(params->m_8, (void *)&y);  /* B20R57: &y escape, see Write16 */
+    bs.Write16(params->m_c, (void *)&y);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1949,10 +1965,21 @@ int Func0047D7A0(void *amx,
     register CPool0047D7A0 *pool;
     pool = g_p0047D7A0_004FC438->m_8;
     if (pool) {
-        if (pool->Is(p->m_4)) {
+        /* B20R57: direct pool subscript + explicit bounds test,
+           Is()/At() helpers dropped (R56 register-const p before
+           bs inert: push esi shrink-wrapped past lea ecx,bs at
+           +0x1c..1f, orig push ebx/push esi/lea ecx,[esp+0xc],
+           mov esi,[esp+0x134] only after pool je). Orig mov ax,
+           [esi+4]/cmp ax,0x3e8/jnc/movzx ecx,ax/mov edx,[ebx+
+           ecx*4+0x24de4]/test edx is a direct array access in
+           the guard, not an inlined Is() call context; removing
+           the helper layer changes the esi claimant context so
+           its save may claim the prologue while the load still
+           sinks past the pool test. Semantics identical. */
+        if (p->m_4 < 1000 && pool->m_24de4[p->m_4]) {
             register int flag = p->m_8;
             bs.Write16(p->m_4);
-            if (flag || pool->At(p->m_4)) {
+            if (flag || pool->m_2de6c[p->m_4]) {
                 g_p0047D7A0_004FC438->SendC00493A40(
                     g_sz0047D7A0_004BE944, &bs,
                     (unsigned short)p->m_4, 2);

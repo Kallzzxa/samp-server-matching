@@ -259,17 +259,24 @@ int Func00479F10(void *amx, int *params)
            (addr, amx, out), so the inlined parameter
            claimants seat ecx/edx/eax as orig; dest
            back to plain int* with &dest out. */
-        int *dest;
-        struct GetAddrModelW49 {
-            static __forceinline void Call(int addr,
-                                           void *amx,
-                                           int **out)
-            {
-                Helper00403100(amx, addr, out);
-            }
+        /* B20R57: asm evidence: orig GetAddr loads
+           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+           push eax/ecx/edx, dest reload mov ecx,
+           [slot]; obj rotated edx/eax/ecx through
+           locals/hints/volatile/comma/dest-type/
+           array/type-swap/forceinline-wrapper
+           (R50-R56 inert, same 4 bytes). Untried
+           axis: dest as a struct member -- &dest.p
+           is a member-address claimant and dest.p
+           the reload claimant, reseeding allocator
+           order; lea/reload bytes unchanged, direct
+           Helper call restored. Semantics identical. */
+        struct DestModelW49 {
+            int *p;
         };
-        GetAddrModelW49::Call(p[2], amx, &dest);
-        Helper00403250(dest, elem->m_d, 0, 0, p[3]);
+        DestModelW49 dest;
+        Helper00403100(amx, p[2], &dest.p);
+        Helper00403250(dest.p, elem->m_d, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -426,17 +433,20 @@ int Func00479F70(void *amx, int *params)
            (addr, amx, out), so the inlined parameter
            claimants seat ecx/edx/eax as orig; dest
            back to plain int* with &dest out. */
-        int *dest;
-        struct GetAddrTexW49 {
-            static __forceinline void Call(int addr,
-                                           void *amx,
-                                           int **out)
-            {
-                Helper00403100(amx, addr, out);
-            }
+        /* B20R57: exact twin of Func00479F10: orig
+           GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest,
+           push eax/ecx/edx, name add esi,0x112 at
+           push; obj rotated edx/eax/ecx (R50-R56
+           inert). Same untried axis: dest as struct
+           member, &dest.p member-address claimant,
+           dest.p reload claimant, direct Helper
+           call. Semantics identical. */
+        struct DestTexW49 {
+            int *p;
         };
-        GetAddrTexW49::Call(p[2], amx, &dest);
-        Helper00403250(dest, elem->m_112, 0, 0, p[3]);
+        DestTexW49 dest;
+        Helper00403100(amx, p[2], &dest.p);
+        Helper00403250(dest.p, elem->m_112, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -556,14 +566,27 @@ int Func0047A120(void *amx, int *params)
            orig materialisation order, so the value
            parameter claimant seats eax and bs/temp
            lea ecx as orig. */
+        /* B20R57: asm evidence: orig xor eax,eax /
+           mov ax,[esi+4] Write value in eax, push
+           1/16, lea ecx temp, push ecx, lea ecx bs,
+           dword temp store; obj value edx / lea eax
+           temp through cast/overload/int-vid/direct
+           &w/pv-view/explicit-template/forceinline
+           (value,bs) wrapper (R54-R56 inert, same
+           4 bytes). Untried axis: bs as the this
+           claimant of a forceinline member wrapper
+           (orig lea ecx,bs is the Method this), so
+           this seats ecx and the value parameter
+           claimant seats eax as orig. Semantics
+           identical. */
         struct WriteIdW49 {
-            static __forceinline void Call(
-                unsigned short v, CBitW49 *bs)
+            __forceinline void Call(unsigned short v)
             {
-                bs->Method0044DF40((char *)&v, 16, 1);
+                ((CBitW49 *)this)->Method0044DF40(
+                    (char *)&v, 16, 1);
             }
         };
-        WriteIdW49::Call(pv->id, &bs);
+        ((WriteIdW49 *)&bs)->Call(pv->id);
         bs.Method0044DF40<unsigned char>(
             (unsigned char)pv->interior);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,

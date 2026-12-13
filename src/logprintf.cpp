@@ -638,9 +638,25 @@ double GetElapsedTime()
        from R53's 264); volatile prev read/store and
        cur_copy kept. Same values/order. */
     /* B20R56: aggregate-struct static prev_time, cur scaled in one expression before it (R55 alias scale-before-static regressed 270->264, scalar init identity merged tails; R53 plain scale-before put fmul at orig +0xcb before mov eax,2/test al,cl but also merged). Orig: mov cl,[guard], fmul 0.001, guard test bit1, duplicated init fld st0/fld st1/fsubrp/fxch/fstp prev_time and steady fld prev_time/fld st1/fsubrp/fxch/fstp prev_time. A struct aggregate static init is a distinct initialization sequence VC does not tail-merge across (ctor-static forms duplicated tails), while the pre-static fmul keeps orig order; plain member read/store below let the init store coalesce into the fxch/fstp under result. */
-    struct SPrevAgg { double t; };
+    /* B20R57: ctor-initialised static prev_time (SPrevTime
+       above, volatile ctor store, const double& arg) with
+       cur scaled in one expression before it, plain member
+       read/store below. R56 aggregate static regressed
+       270->264: aggregate init is a free store VC sinks into
+       the shared tail, merging init/steady. Orig: mov
+       cl,[guard] before fmul 0.001, guard test bit1, then
+       duplicated init fld st0/fld st1/fsubrp/fxch/fstp
+       prev_time and steady fld prev_time/fld st1/fsubrp/
+       fxch/fstp prev_time. A ctor call node sequenced at
+       the declaration (duplicated tails in pre-else-block
+       ctor forms B19R12) cannot tail-merge across the
+       guard, restoring both tails (+8 to 272); ctor+else
+       block+pre-scaled cur+plain .t access (no getter/
+       setter, plain t) was never combined -- ctor forms
+       that overshot 273/274 carried volatile t and/or
+       reference getter/setter. Same values/order. */
     double cur_sec = cur_raw * 0.001;
-    static SPrevAgg prev_time = { cur_sec };
+    static SPrevTime prev_time(cur_sec);
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec

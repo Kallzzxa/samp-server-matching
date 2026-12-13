@@ -678,7 +678,10 @@ void Func00497EF0(CRpc44A *arg)
         // like version (orig serial byte esp+0x10 jmps
         // to the version lea ecx tail at 0x4981f2; R8
         // plain own temp duplicated the push tail).
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(3); // B19R12: restore R6 member shape, see max site
+        { /* B20R57: serial reject as bare unsigned char temp + plain Write, same shape as early/max/version/name sites (obj 1095 vs orig 1089, +6, seh-tail relocation crosses; R53 version bare-plain inert, serial was the last remaining forceinline WriteByte site). Orig serial mov byte [esp+0x10],3/jmp 0x4981f2 lea ecx,[esp+0x10] into the shared push 1/8/push ecx/lea ecx,bsOut/call Write tail -- identical suffix to version (mov byte [esp+0x10],1/lea ecx/jmp tail). With all five reject sites bare-plain the identical suffixes may cross-jump as orig, removing the +6. Semantics unchanged. */
+            unsigned char reason = 3;
+            bsOut.Write((char *)&reason, 8, 1);
+        }
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
         // Batch 18 R6: name branch plain Write own temp
@@ -3294,7 +3297,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                m_c1 through this may materialise in eax for
                cmp eax,edi (+2 = whole delta). */
             enum ECnt0049DFC0 { ECnt0049DFC0_ }; /* B20R39: count member enum type, see mp44 */
-            __forceinline void Run(long i, CBit44C *bs) /* B20R51: Run bs parameter by pointer instead of reference (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R50 cnt44 reference alias inert, Run params tried self/i/bs orders, i by-ref/by-value/long, bs always by reference). Orig lea ecx,[esp+0x10]/push ecx for Wrap0049DD70: a pointer inlined-param materialises that address as a value claimant distinct from the reference alias, which may force the guard count load into eax for cmp eax,edi. Loop order/semantics unchanged. */ /* B20R37: Run i parameter as long (obj 728 vs orig 730, guard cmp-mem/member-pointer vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom inc edi/cmp edi,eax/jne; Run i was int by-ref/by-value, never long). A long inlined-param live range is a distinct claimant/type class from the int count member, so the guard comparison may materialise m_c1 in eax for cmp eax,edi (+2 = whole delta) instead of folding to cmp-mem; i converts back at Wrap0049DD70's int param, semantics unchanged. */
+            __forceinline void Run(CBit44C *bs, long i) /* B20R57: Run parameter order swapped to (bs, i) (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R54 long-vs-long wrapper guard, R53 long conversion, R52 wrapper alias, R51 bs-pointer all inert, member Run params always (i, bs) since R35 this-clone). Orig loop body lea ecx,[esp+0x10]/push ecx (bs) then push edi (i) for Wrap0049DD70: bs address materialises before i in orig order; declaring the inlined params in that birth order reseats claimant ordering ahead of the guard, which may force m_c1 into eax for cmp eax,edi. Loop order/semantics unchanged. */ /* B20R51: Run bs parameter by pointer instead of reference (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R50 cnt44 reference alias inert, Run params tried self/i/bs orders, i by-ref/by-value/long, bs always by reference). Orig lea ecx,[esp+0x10]/push ecx for Wrap0049DD70: a pointer inlined-param materialises that address as a value claimant distinct from the reference alias, which may force the guard count load into eax for cmp eax,edi. Loop order/semantics unchanged. */ /* B20R37: Run i parameter as long (obj 728 vs orig 730, guard cmp-mem/member-pointer vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom inc edi/cmp edi,eax/jne; Run i was int by-ref/by-value, never long). A long inlined-param live range is a distinct claimant/type class from the int count member, so the guard comparison may materialise m_c1 in eax for cmp eax,edi (+2 = whole delta) instead of folding to cmp-mem; i converts back at Wrap0049DD70's int param, semantics unchanged. */
             {
                 /* B20R16: register count born from a
                    volatile source read inside the R15
@@ -3390,7 +3393,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
             char _pad0049DFC0[0xc1]; /* B20R35: layout clone, m_c1 at +0xc1 */
             ECnt0049DFC0 m_c1; /* B20R39: enum count member at +0xc1, see mp44 */
         };
-        ((CLoop44C *)this)->Run(i, &bs); /* B20R51: bs pointer param, see Run decl */ // B20R35: member Run, this=esi
+        ((CLoop44C *)this)->Run(&bs, i); /* B20R57: call site for swapped Run(bs, i) params, see decl */ /* B20R51: bs pointer param, see Run decl */ // B20R35: member Run, this=esi
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }
@@ -6180,10 +6183,10 @@ finish:
         unsigned int r0 = *(unsigned int *)&ld; /* B20R55: r0 via dword view of ld (obj 1029 vs orig 1028, +1; R54 field-copy decl order inert at 1029, R53 per-field stores moved 1039->1029). Orig tail loads full dwords edx=[ld]/ebx=[ld+2]/esi=[ld+6]/eax=[ld+0xa] then word-stores dx to [out]; ushort r0 forces movzx edx,word[ld] one byte longer than orig mov edx,[ld] -- exactly the +1. Only low word stored below via cast, semantics identical. */
         unsigned int r2 = ld.m_2;
         unsigned int r6 = ld.m_6;
-        unsigned int ra = *(unsigned int *)((char *)&ld + 0xa) | sign; /* B20R56: ra via dword view at ld+0xa (obj 1029 vs orig 1028, +1; R55 dword-view r0 inert at 1029, R53 per-field stores moved 1039->1029). Orig tail loads full dword eax,[ebp-0xa] then or eax,[sign] and word-stores ax to [out+0xa]; ushort ld.m_a forces movzx eax,word[ld+0xa] one byte longer than orig mov eax,[ld+0xa] -- exactly the +1. Only low word stored below via cast, semantics identical. */
+        unsigned int ra = *(unsigned int *)((char *)&ld + 0xa); /* B20R57: sign OR moved from ra load to the m_a store below (obj 1029 vs orig 1028, +1, seh-tail relocation crosses; R56 dword-view ra and R55 dword-view r0 inert at 1029, R53 per-field stores moved 1039->1029). Orig tail order: field regs edx/ebx/esi/eax loaded, mov ecx,[out], THEN or eax,[sign] at 0x4adf0a, pop edi, stores m_6/m_2/word m_a -- the OR happens at store time after the out load, not at load time. Splitting load and OR mirrors that scheduling and may drop the extra byte of addressing. Semantics identical. */
         out->m_6 = r6;
         out->m_2 = r2;
-        out->m_a = (unsigned short)ra;
+        out->m_a = (unsigned short)(ra | sign); /* B20R57: sign OR at store time, see ra decl */
         out->m_0 = r0;
     }
     return retval;

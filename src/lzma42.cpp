@@ -642,10 +642,23 @@ __declspec(noinline) void Func0048B030(
        lea+slot store at assignment, before matchPos). */
     unsigned int * volatile ptr1;
     /* B20R50: register len0 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm xor esi,esi len0 / xor ebx,ebx len1 pair, len0 slot store [esp+0x14], reload mov esi,[esp+0x14] in decide -- len1 register R48/R49 inert, len0 itself never hinted; seating esi home may reorder push/lea scheduling). */
-    volatile unsigned int len0; /* B20R54: volatile len0/len1, register hints dropped (obj309 vs orig301, prefix+0xb push ebx vs lea; asm len0/len1 are frame slots [esp+0x14]/[esp+0x18] with slot stores at zeroing and reloads mov esi,[esp+0x14] 0x48b0f0 / mov ebx,[esp+0x18] 0x48b11c in decide branches -- register hints R48-R53 inert at 309 and fight slot homes; volatile forces exact slot store/reload traffic) */ /* B20R53: register len0+len1 with late zeroing kept (obj309 vs orig301, prefix+0xb orig53 push ebx obj8d lea; asm push ebx before lea ptr0, xor esi,esi/xor ebx,ebx after ptr leas, slot stores [esp+0x14]/[esp+0x18] -- register hints R48-R50 were paired with declaration zeroing and inert, plain+late-zero R51/R52 back to 309; hint+late-birth combo untried, seating ebx/esi homes before ptr0 lea) */
+    /* B20R57: plain len0/len1, volatile spill
+       stores only at decide assignments below
+       (obj309 vs orig301; asm len0=esi/len1=ebx
+       register pair at loop head cmp esi,ebx /
+       mov eax,esi-or-ebx min with NO slot reloads,
+       slot stores [esp+0x14]/[esp+0x18] at zeroing
+       and decide, reloads only mov esi,[esp+0x14]
+       0x48b0f0 after pp loop clobbers esi and mov
+       ebx,[esp+0x18] 0x48b11c in else branch --
+       full volatile R54 inert at 309 forces slot
+       reads at every min, plain R51/R52 lacked
+       forced slot homes; address-taken spill-store
+       form mirrors orig register+slot traffic). */
+    unsigned int len0;
     /* B20R48: register len1 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea ptr0, xor ebx,ebx len1 zero, len1 slot store -- len1 is first callee-saved home seated, plain len1 lets lea emit before push ebx). */
     /* B20R49: len1 zeroed inside the ptr block below, before the ptr0 lea (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea eax ptr0 -- len1 is ebx's value, zeroing it at declaration sinks xor/push behind the lea; birth before ptr0tmp seats ebx first). */
-    volatile unsigned int len1; /* B20R53: register len1, born with len0 below */
+    unsigned int len1; /* B20R57: plain len1, spill store at decide */
     /* R34: matchPos copied to a register local and
        ptr0 aliased onto the dead matchPos parameter
        slot (obj 304 vs orig 301, frame sub 0x10 vs
@@ -806,7 +819,7 @@ __declspec(noinline) void Func0048B030(
             *ptr0 = matchPosReg;
             ptr0 = pair + 1;
             matchPosReg = pair[1];
-            len1 = len;
+            *(volatile unsigned int *)&len1 = len; /* B20R57: mov [esp+0x18],ebx slot store, ebx=len kept */
         } else {
             *ptr1 = matchPosReg;
             ptr1 = pair;
@@ -1042,7 +1055,18 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                 *(volatile int *)&hashValue;
             negDelta = -(int)delta2;
             unsigned char *pp = cur + 2;
-            unsigned char *end = cur + lenLimit;
+            /* B20R57: end born via volatile lenLimit
+               slot reload (obj392 vs orig396; asm mov
+               ecx,[esp+0x1c] lenLimit reload at
+               0x48b2ae, lea ebp,[eax+ecx] end -- plain
+               lenLimit register-resident emits lea
+               from register, missing the 4-byte slot
+               reload; volatile reads at compare R54
+               and call arg R55 overshot, end-pointer
+               birth is the remaining asm reload point,
+               value consumed immediately by the lea). */
+            unsigned char *end = cur +
+                *(volatile unsigned int *)&lenLimit;
             while (pp != end && pp[negDelta] == *pp)
                 pp++;
             len = (unsigned int)(pp - cur);
@@ -1417,7 +1441,16 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         delta2 = delta3;
     }
     /* B20R41: lenLimitReg copy loaded before the count test (obj 444 vs orig 446; asm test edi,edi / mov ecx,[esp+0x14] lenLimit / jz -- lenLimit loaded into ecx before the branch, kept in ecx through the pp loop for lea edx,[ebx+ecx] end, cmp eax,ecx, and push ecx as last arg of both calls; plain lenLimit sinks into the block). */
-    unsigned int lenLimitReg = lenLimit;
+    /* B20R57: lenLimitReg born via volatile slot
+       reload (obj444 vs orig446; asm mov ecx,
+       [esp+0x14] lenLimit slot reload at 0x48b498
+       before test edi/jz, ecx kept through pp loop
+       and pushed as last call arg -- plain copy
+       R41 inert folds to register move/no reload,
+       -2; volatile read forces the 4-byte slot
+       reload at exactly that point). */
+    unsigned int lenLimitReg =
+        *(volatile unsigned int *)&lenLimit;
     if (count != 0) {
         unsigned char *pp;
         /* R34: volatile negDelta (obj 441 vs orig

@@ -213,14 +213,16 @@ struct CPlayerPoolW8 {
        pool=eax, params=edx, id=ecx live. Only
        0x4714c0/0x471550 use these getters. */
     /* B20R56: plain inline getters, slot value returned as (int) directly -- exact current twin 0x004715d0 helper shape (forceinline + helper-local register e + 0/1 return R47/R51 inert, obj 138/116 vs orig 144/121). Orig tests the slot dword itself: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, never materialising a 1; the (int) return makes that dying value the caller register-e claimant (see callers), and plain inline matches twin GetObject. Only 0x4714c0/0x471550 use these. */
-    int GetSlotState(unsigned short id)
+    /* B20R57: __forceinline pair + helper-local register e returning (int)e, exact twin 0x004715d0 R56 helper shape (R56 here went plain-inline + caller register e, inert obj 138/116 vs orig 144/121; R51 forceinline returned 1, never (int)e). Orig push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi/je with pool=eax/params=edx/id=ecx live: dying slot temp is helper-local register claimant, caller tests result directly. Only 0x4714c0/0x471550 use these. */
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= (unsigned short)1000) {
             return 0;
         }
-        return (int)m_24de4[id];
+        register void *e = m_24de4[id];
+        return (int)e;
     }
-    CPlayerW8 *GetPlayerW8(unsigned short id)
+    __forceinline CPlayerW8 *GetPlayerW8(unsigned short id)
     {
         if (id >= (unsigned short)1000) {
             return 0;
@@ -342,8 +344,7 @@ int Func004714C0(void *amx, int *params)
            register e moved inside GetSlotState (see
            helper note; caller e B20R46 inert). */
         /* B20R56: plain pool/p/id/player + dead register range/x/y/z locals dropped (R55 direct cell args left them unused) + explicit caller register e, mirroring twin 0x004715d0 R53-R55 allocator shape; this fn still had 8 register claimants saturating priority ahead of e. Orig pool=eax/params=edx/id=ecx live at slot test so dying slot value needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi (obj 138 vs orig 144, deficit 6); e sole register claimant claims esi, coords single-copy fld [edx+8..0x14] kept. Same values/order. */
-        register int e = pool->GetSlotState(id);
-        if (e) {
+        if (pool->GetSlotState(id)) { /* B20R57: direct test, helper-local e (see helper) */
         /* B20R52: register player (forceinline helper R51 inert, obj 138 vs orig 144). Orig player load mov eax,[eax+ecx*4+0x25d84] / test eax,eax, then eax stays live as member base across fld range/x/y/z [edx+8..0x14] and fld [eax+0x2d05]/fsubr [eax+0x2d01]/fld [eax+0x2cfd], while pool dies and params=edx. Player is the only plain live claimant (pool/id/range/x/y/z all register); register player claims that eax seat so the slot temp (pool eax/params edx/id ecx live at its test) needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi. Same value/checks. */
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
@@ -655,8 +656,7 @@ int Func00471550(void *amx, int *params)
            register e moved inside GetSlotState (see
            helper note; caller e B20R46 inert). */
         /* B20R56: explicit caller register e + register player + plain z=p[4], exact current twin 0x004715d0 caller shape (demotions R53/R54 + branch-local r R55 inert, obj 116 vs orig 121). Orig pool=eax/params=edx/id=ecx live at slot test, dying slot value in push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi, player ecx this across coord loads, z mov edx,[edx+0x10]/mov eax,edx/push eax/mov [esp+0x14],edx spill never reloaded; twin keeps register e/obj with plain z assignment into volatile home. Same values/order. */
-        register int e = pool->GetSlotState(id);
-        if (e) {
+        if (pool->GetSlotState(id)) { /* B20R57: direct test, helper-local e (see helper) */
         /* B20R49: register player (untried; register pool/p/id R42-R44 inert obj 116 vs orig 121). Orig player is ecx chain: mov ecx,[eax+ecx*4+0x25d84] reusing id's ecx, test ecx,ecx, ecx stays this for call 0x4840f0 while p=edx coord loads x->[esp+4]/y->[esp]/z edx push+spill [esp+0x14]. Plain player is weak claimant letting coords fold to direct pushes; register player claims ecx/this priority forcing orig coord homes+reload pushes. Same values/order. */
         register CPlayerW8 *player = pool->GetPlayerW8(id); /* B20R56: register player, twin register obj */
         if (player) {

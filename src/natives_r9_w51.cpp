@@ -384,7 +384,6 @@ int Func0047B180(void *amx, int *params)
        live in eax past the m_c load and vehiclePool
        cannot take eax; the first pool load claims ecx.
        Same pointer value, load/test order unchanged. */
-    CPlayerPoolW51 *&playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /
@@ -491,7 +490,6 @@ int Func0047B180(void *amx, int *params)
        m_c only after the playerPool test passes, same
        load/test order, values and shared pool-fail
        epilogue. */
-    CVehiclePoolW51 *&vehiclePool = net->m_c;
     /* B20R55: pool guard as a positive block wrapping
        the slot guards and bs body, trailing return 0
        (R54 reference vehiclePool inert, same 4 regalloc
@@ -513,7 +511,25 @@ int Func0047B180(void *amx, int *params)
        of dying at a negative guard where vehiclePool
        coalesces into the eax net. Load/test order,
        values and bs scope unchanged. */
-    if (playerPool && vehiclePool) {
+    /* B20R57: pools declared in nested if-conditions
+       (R55 positive merged guard inert, same 4 regalloc
+       bytes obj playerPool=edx/vehiclePool=eax vs orig
+       ecx/edx; every prior dose declared both pools as
+       locals/references before a merged or sequential
+       guard). Asm: mov ecx,[eax+8] / test ecx,ecx /
+       je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /
+       je 0x47b34f -- each pool load+test is its own
+       condition, both je to the same no-pops epilogue,
+       net still in eax as base of both loads, playerPool
+       claimed ecx first and vehiclePool edx second, then
+       ecx/edx are the slot bases. Declaring each pool in
+       its own nested condition makes the load/test/claim
+       one unit in orig order instead of pre-declared
+       locals whose vehiclePool coalesces into the dying
+       eax net and pushes playerPool to edx. Same loads,
+       tests, order, values, epilogues and bs scope. */
+    if (CPlayerPoolW51 *playerPool = net->m_8)
+    if (CVehiclePoolW51 *vehiclePool = net->m_c) {
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
     // reload) after the net-local dose.  The direct
     // guard casts each id twice (bound cmp + slot

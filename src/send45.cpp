@@ -925,7 +925,25 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                division reloc 5+ bytes late). Spelling
                if (plugins->m_4) matches the test/jbe
                shape; j still zeroed for the loop. */
-            if (plugins->m_4) {
+            /* B20R57: resend plugin guard spelled
+               count > 0 (obj 1593 vs orig 1595; R56
+               entry isBuffered/maxBits order inert,
+               prior axes i/j zero provenance, volatile/
+               register locals, Size/Pop form, reliable
+               form, priority guard form). Orig resend
+               guard 0x45e7c4-0x45e7cb: mov eax,[ebx+4]
+               count / xor edi,edi / test eax,eax /
+               jbe skip -- jbe after test is VC7.1's
+               unsigned <= 0 exit, i.e. proceed iff
+               count > 0, exactly as the entry
+               m_1c.Size() > 0 test/jbe at 0x45e66e.
+               Plain if (plugins->m_4) (R41 form)
+               emits test/je instead; the > 0 spelling
+               was never tried at this site (R41 only
+               replaced j < count with the plain test,
+               R46/R53 varied the priority guard only).
+               Same branch target and semantics. */
+            if (plugins->m_4 > 0) {
                 /* B20R34: signed __int64 -- orig call
                    0x4a0d10 is __alldiv, not __aulldiv
                    (0x4a5380); R28's unsigned cast

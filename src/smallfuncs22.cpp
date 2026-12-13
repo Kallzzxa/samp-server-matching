@@ -4017,7 +4017,7 @@ struct CUnk00487E90 {
         char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h, const unsigned short &id); /* B20R52: id by const ref, see def */
+        unsigned char h, int id); /* B20R57: int id helper param, see def */
 };
 #pragma pack(pop)
 
@@ -4062,7 +4062,7 @@ CUnk00487E90::AddAt00487E90(
     char *s,
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
-    const unsigned short &id) /* B20R52: id by const ref (orig ebp/edi pushed only after scan, movzx ebp,si after calloc; obj 211 vs 208 ebp at +0x1, goto B20R51 grew 209->211 and every by-value id/register/idx claimant inert -- a reference id claimant is born inside the post-scan helper body, deferring idx=ebp/buf=edi past the -1 return) */
+    int id) /* B20R57: int id param, widening binds at branch call site (orig ebp/edi only after scan, one movzx ebp,si shared elem/flag; obj 211 vs 208 ebp at +0x1, B20R52-B20R56 inert, B20R55 dropped pre-CI uncompilable) */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -4120,7 +4120,7 @@ CUnk00487E90::AddAt00487E90(
        result after the early return. */
     char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     /* B20R53: plain idx declared at its assignment after the calloc, predeclared register idx dropped (orig push ebx/esi only, ebp/edi pushed after scan/early-return, movzx ebp,si only after calloc; obj 211 vs 208 pushes ebp at +0x1, const-ref id B20R52 inert). The register claimant declared at helper entry is born before the scan in the inlined body and pulls push ebp into the prologue; a plain local born at the movzx point should shrink-wrap ebp/edi past the -1 return. */
-    int idx = id;
+    /* B20R57: no named idx; int id param is the single widened ebp claimant for elem offset and flag store below */
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for

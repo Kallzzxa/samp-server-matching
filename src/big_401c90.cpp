@@ -1352,6 +1352,27 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                data unwritten. Risk: load lands in scratch + move (+8)
                or obj already reloads post-loop (inert, 5172). */
             data = *(unsigned char *volatile *)&data;
+            /* B20R57: reload amx from its param slot after PUSH_R
+               loop (obj 5172 vs orig 5176, -4; R56 data self-reload
+               above inert, R53/R54 hoisted data reads inert, R55
+               FILL pri re-read cascaded -16 and reverted). Orig
+               reloads BOTH callee-saved claimants after the loop
+               although it clobbers neither: 0x4022d1 mov
+               edi,[esp+0x44] amx param slot / 0x4022d5 mov
+               esi,[esp+0x30] data home slot, then stores stk.
+               R56 mirrored only the data half and size did not
+               move, so obj already emits that load (or absorbs
+               it); the amx half was never dosed at any site --
+               amx is register-hinted and obj keeps it in its
+               callee-saved seat across the loop with no param-slot
+               reload, exactly one 4-byte mov short. A volatile
+               self-reload of amx mirrors orig's param-slot load.
+               Semantics identical: amx unwritten. Risk: obj
+               already reloads amx here too (inert, 5172 -- then
+               the -4 is pure entry regalloc coin-flip and this
+               function should be skipped) or the volatile param
+               mention re-seats amx/data (cascade, revert). */
+            amx = *(AMX *volatile *)&amx;
             break;
         }
         case OP_PUSH:

@@ -584,11 +584,26 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            region ahead of the call so its save lands
            at 0x48106b while the load stays after. */
         register CPlayerPoolW61 *playerPool;
-        struct CVecIntW61 { int m_0; int m_4; int m_8; };
-        CVecIntW61 vec = *(CVecIntW61 *)&par[2];
-        /* B20R40: int fields passed direct, matching
-           orig dword push order z/y/x 0x48106e-7c */
-        actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
+        /* B20R57: three separate int locals x/y/z, not a
+           struct copy (asm: x=[ebx+8] stored [esp+0xc]
+           0x48105a-60, y=[ebx+0xc] stored [esp+0x10]
+           0x48105d-67, z=[ebx+0x10] in eax pushed from
+           register copy and stored late to its slot
+           0x481064-73, x/y reloaded for Method pushes
+           z/y/x 0x48106e-7c, WriteT reloads the three
+           slots in x/y/z order; no fld/fstp anywhere.
+           Struct copy/field-stores/ctor/union vec
+           R23-R56 all obj 484 vs orig 486, register
+           claimants inert. Separate int locals are
+           three distinct stack claimants whose stores
+           cannot coalesce into one copy, materialising
+           the slot pattern and the missing push/pop
+           pair (+2). Declared z,y,x so slot order is
+           x lowest as in orig. */
+        int z = par[4];
+        int y = par[3];
+        int x = par[2];
+        actor->Method0048F280(x, y, z);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,
            edi=playerPool; obj swaps them, size
@@ -686,9 +701,9 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
         register CPlayerPoolW61 *pp;
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
-        bs.WriteT(*(float *)&vec.m_0);
-        bs.WriteT(*(float *)&vec.m_4);
-        bs.WriteT(*(float *)&vec.m_8);
+        bs.WriteT(*(float *)&x); /* B20R57: separate locals */
+        bs.WriteT(*(float *)&y);
+        bs.WriteT(*(float *)&z);
         /* B20R32: plain pp, register hint dropped
            (asm: ebx=params from 0x481032 push ebx /
            mov ebx,params, edi=playerPool; obj swaps

@@ -360,10 +360,22 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        load can stay delayed past the jz as orig)
        should seat ebx=ca, ebp=t, esi=p, edi=a-b.
        Semantics identical. */
+    /* B20R57: mutate params directly, drop t/p copies
+       (obj 155 vs orig 152, push esi vs orig ebx).
+       Orig loads esi straight from the s parameter
+       slot [esp+0x10] and ebp from the sub slot
+       [esp+0x18] only after the entry *s test, and
+       advances/returns esi itself -- there are no
+       p=s / t=sub local copies in orig. Every dose
+       on the current explicit-peel/index base kept
+       those copies (R55 t-copy inert), so p/t locals
+       outrank ca in claimant order and esi pushes
+       first. With ca the sole top local and s/sub
+       mutated as parameters, ca should claim ebx
+       first (orig push ebx,ebp,esi, edi delayed past
+       the entry test). Semantics identical. */
     char ca;
-    const char *t = sub;
-    const char *p = s;
-    if (!*p)
+    if (!*s)
         return 0;
     /* B20R43: do-while outer + && scan (see below). */
     do {
@@ -428,10 +440,10 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
            ca assignment kept in the condition for the
            ebx/bl claimant (push ebx first). Semantics
            identical incl. empty sub. */
-        while (*p && (char)Helper00468C60_19(*p) !=
-                   (char)Helper00468C60_19((unsigned char)*t))
-            p++;
-        if (!*p)
+        while (*s && (char)Helper00468C60_19(*s) !=
+                   (char)Helper00468C60_19((unsigned char)*sub))
+            s++;
+        if (!*s)
             return 0;
         {
             /* B20R50: inner ca as in-loop initializer +
@@ -469,7 +481,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                esi=p, edi=a-b. Peel copy still lands in
                DL, rotated copy in BL (dl=q[1] preload).
                Semantics identical incl. empty sub. */
-            const char *b = t;
+            const char *b = sub;
             /* B20R56: index inner, no a pointer (obj 154
                vs orig 152, push esi vs orig ebx; R55 t
                copy inert). Orig inner has ONE advancing
@@ -488,21 +500,21 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                ecx set before the peel call. Semantics
                identical incl. empty sub. */
             if ((char)Helper00468C60_19(
-                    (unsigned char)*p) ==
+                    (unsigned char)*s) ==
                 (char)Helper00468C60_19(
                     (unsigned char)*b)) {
                 for (;;) {
                     if (!*++b)
-                        return (char *)p;
+                        return (char *)s;
                     ca = (char)Helper00468C60_19(
-                        (unsigned char)p[b - t]);
+                        (unsigned char)s[b - sub]);
                     if (ca !=
                         (char)Helper00468C60_19(*b))
                         break;
                 }
             }
         }
-    } while (*++p);
+    } while (*++s);
     return 0;
 }
 

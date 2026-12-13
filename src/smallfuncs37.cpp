@@ -986,7 +986,7 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length) /* B20R54
                     int v = *src;
                     cell++;
                     src++;
-                    cell[-1] = keep | ((v >> shift) & offset);
+                    cell[-1] = keep | ((v >> shift) & (int)dst); /* B20R57: loop masks with dst, completing R56 mask-in-dst (orig and ebp,edi mask at 00406032; R56 stored ~nmask in dst but loop still ANDed offset, so mask was dead, offset stayed live, semantics broken and obj grew to 424) */
                     keep = (v << shift2) & nmask;
                 } while (--rem); // B18R9: orig dec slot/jnz
             }

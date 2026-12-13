@@ -1282,7 +1282,22 @@ void Func0049CEA0(CPacket46 *packet)
         small.gpciLen = 0;
     }
     if (small.gpciLen == 0) {
-        memcpy(gpci, "unknown", 8);
+        /* B20R57: two-dword struct assignment for the
+           "unknown" fill (obj 1637 vs orig 1646, -9;
+           volatile gpciLen B20R56 inert).  Orig
+           0x49d0d8 loads the literal as two dwords
+           (mov ecx,[0x4c02f4] / mov edx,[0x4c02f8]) and
+           stores both to gpci/gpci+4 (mov [esp+0x3b0],
+           ecx / mov [esp+0x3b4],edx) -- an 8-byte
+           struct copy, not a memcpy expansion.  The
+           memcpy(gpci,"unknown",8) form was never
+           changed in any prior dose and can inline
+           shorter (rep movsd / single-register pair);
+           the explicit struct assignment forces the
+           orig two-load/two-store shape. */
+        struct CUnknown46 { int a; int b; };
+        *(CUnknown46 *)gpci =
+            *(const CUnknown46 *)"unknown";
     } else {
         bsIn.ReadCompressed46(gpci, small.gpciLen);
         gpci[small.gpciLen] = 0;

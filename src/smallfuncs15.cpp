@@ -1121,6 +1121,7 @@ int Func004715D0(void *amx, int *volatile params)
        needs push esi / mov esi,[eax+ecx*4+0x2014] / test /
        pop esi and coords take the [esp+4]/[esp] homes +
        z spill to the params slot as orig.  Same values. */
+    CPool004715D0::CObj004715D0 *obj; /* B20R57: obj declared at function top, before pool (R52-R56 nested/caller-e/r/demote/helper-e inert obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx, ecx retained as Wrap this across coord loads/pushes, while slot temp dies in push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi with pool=eax/params=edx/id=ecx live. Obj born inside the slot branch (register R51, plain R55) lets the slot value die in a caller-saved seat; an early-born obj claimant (matched SetSpawnInfo shape: player declared at top, assigned in branch) reserves the ecx chain from entry so the dying slot temp needs esi. Same value/checks/order. */
     CPool004715D0 *pool = g_004FC438->m_c; /* B20R55: register hints demoted pool/p/id/obj, e sole register claimant for orig push esi slot temp (see p/id/obj) */
     /* B33: register copy of params born between pool
        and id (obj 122 vs orig 121, params=ecx vs orig
@@ -1290,8 +1291,7 @@ int Func004715D0(void *amx, int *volatile params)
        exactly as orig.  Same checks/order/values. */
     if (pool) { /* B20R52: nested pool/slot checks instead of && (R51 register obj+volatile z inert obj116 vs orig121). Orig pool test jz fail is separate early branch (test eax,eax/mov edx,params/mov cx,[edx+4]/mov [esp],0/jz) before cmp cx,2000 and slot load push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz, with pool=eax/params=edx/id=ecx live forcing dying slot temp into esi; && lets compiler merge checks and die slot in caller-saved seat folding push/pop+spill bytes. Nesting spells separate orig branches. */
       if (pool->GetSlotState(id)) { /* B20R56: slot temp now helper-local register e (see GetSlotState); caller e R53 inert */
-        register CPool004715D0::CObj004715D0 *obj = /* B20R51: register obj (volatile-z shape obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx then ecx retained as Wrap this across coord loads x/y/z and pushes; register obj is untried claimant for that ecx seat, forcing slot temp (pool eax/params edx/id ecx live) into push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi. Same value/checks. */
-            pool->GetObject(id);
+        obj = pool->GetObject(id); /* B20R57: assignment to top-declared obj, see decl */
         if (obj) {
             /* B20R28: float coord locals x/y/z born
                INSIDE the obj branch (B20R27 int x/y

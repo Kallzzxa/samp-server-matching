@@ -1820,8 +1820,9 @@ int Func00470990(void *amx, register int *params) /* B20R54: register claimant s
     // reads R10/R11 formed the &p[1] register; orig
     // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
     /* B20R43: manual GetName tail, inline helper dropped (inline GetName in every prior dose, no-id R42 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig MOV AX,[EDI+4]/CMP AX,1000/JC lea-name, fallthrough XOR EBX, MOV EDX,g/MOVZX ECX,AX/MOV EAX,[EDX+8]/IMUL ECX,25/LEA EBX,[ECX+EAX+0x26d24] -- name=EBX born in this explicit branch, reusing sz register. Spelling the branch/index directly changes name live-range shape for allocator, grouping PUSH EBX/ESI/EDI, -2. Same value: m_26d24[id] or 0. */
-    name = (unsigned short)params[1] >= 1000 ? 0 : /* B20R55: inverted ternary name (manual if/else tail since R43 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig MOV AX,[EDI+4]/CMP AX,1000/JC lea-name, fallthrough XOR EBX, JMP merge, LEA EBX,[ECX+EAX+0x26d24] -- false-branch-to-LEA polarity of >=1000 ? 0 : m_26d24[id], name=EBX born in ternary merge reusing len+1 register; if/else live-range shape rotates entry seats. Ternary should group PUSH EBX/ESI/EDI, -2. */
-        g_004FC438->m_8->m_26d24[(unsigned short)params[1]];
+    /* B20R57: positive ternary name in current plain-name/register-params form (inverted ternary R55 + plain name R56 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig MOV AX,[EDI+4]/CMP AX,1000/JC 0x470a3d lea-name, fallthrough XOR EBX -- branch-to-name polarity is <1000 ? m_26d24[id] : 0, name=EBX born in merge reusing len+1 register; positive polarity in this claimant set should group PUSH EBX/ESI/EDI, -2. */
+    name = (unsigned short)params[1] < 1000 ?
+        g_004FC438->m_8->m_26d24[(unsigned short)params[1]] : 0;
     /* B20R23: inet_ntoa result in a named register temp
        (inline Import call as Method arg in every prior dose;
        register name/sz/str/params, name-first, zero-init
@@ -3006,9 +3007,11 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
         // the JAE; orig CMP DI,2000/MOV SI,[ESI+4]/JAE/
         // CMP SI,1000).  A load sequenced between the
         // tests should schedule into the CMP/JAE gap.
-        if ((unsigned short)oid != 0xffff) {
-            register unsigned short pid = (unsigned short)params[1]; /* B20R53: register pid tail claimant (positive-&& guard R49 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig MOV SI,[ESI+4] reuses params ESI for pid after oid CMPs, CMP SI,1000/MOVZX EAX,SI/PUSH ESI pid -- pid is a callee-saved claimant born in tail disjoint from params; register pid should seat ESI there and reseat entry pool/oid, keeping cold adjacent short jumps, -7. */
-            if ((unsigned short)oid < 2000 && pid < 1000) {
+        if ((unsigned short)oid != 0xffff &&
+            (unsigned short)oid < 2000) {
+            /* B20R57: pid born after both oid tests in current id-local/plain-pool form (pid-before-oid<2000 in R53-R56 shape inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig CMP DI,0xffff/JZ end/CMP DI,2000/MOV SI,[ESI+4]/JNC end/CMP SI,1000 -- pid load sequenced after CMP DI,2000, reusing params ESI disjointly; moving pid decl-init inside the oid<2000 arm mirrors that birth order and should reseat entry pool/oid keeping cold adjacent short jumps, -7. */
+            register unsigned short pid = (unsigned short)params[1];
+            if (pid < 1000) {
                 CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14
                     ->m_pp[(pid + 1001) * 2000 + (unsigned short)oid];
                 if (obj) {

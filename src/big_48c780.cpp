@@ -2030,7 +2030,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                                        ((position + len) &
                                                         EU(p, 0x58))) *
                                                           2)) +
-                            *(volatile unsigned int *)&price2;
+                            price2; /* B20R57: R56 volatile price2 read reverted -- it shrank obj 4545 -> 4534 vs orig 4548 (-11, freed-register tightening like R55 len); plain price2 restores the 4545 base for the dist dose below */
                         stateNext = g_004BF13C[stateNext];
                         {
                             unsigned int posStateNext =
@@ -2058,7 +2058,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                 opt->BackPrev = 0;
                                 opt->Prev1IsChar = 1;
                                 opt->Prev2 = 1;
-                                opt->BackPrev2 = dist + 4;
+                                /* B20R57: single volatile read of dist at the BackPrev2 store (on restored 4545 base, -3 vs orig 4548). Asm: dist is slot-resident at [esp+0x30] -- stored 0x48d600 (loop head) and 0x48d8c1 (tail reload from pair array), reloaded 0x48d87d mov eax,[esp+0x30] / add eax,4 / mov [ecx+0x14],eax for BackPrev2, not carried in a register across the GetMatchedLiteralPrice/GetRepLenPrice calls. dist was never dosed (R52 curByte, R53 matchPrice, R54 backPrev +16, R55 len -54, R56 price2 -11 all other locals). One volatile read here forces slot home + reload, expected +3..+5 bracketing 4548; other dist mentions plain. Semantics identical. */
+                                opt->BackPrev2 =
+                                    *(volatile unsigned int *)&dist + 4;
                             }
                         }
                     }

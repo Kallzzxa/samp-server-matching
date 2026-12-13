@@ -576,8 +576,10 @@ static void Func0048C020(unsigned int *prices)
            still emitting bit calc before prob load as orig,
            expected push edi+align, prices unsaved edx, 64.
            Same math/order of values. */
-        register int prob = pr[symbol >> 8];
+        /* B20R57: split prob declaration, bit computed first (orig loop head mov ebx,ecx/shr ebx,7/and ebx,1 THEN mov edi,ecx/shr edi,8/movzx edi,word[esi+edi*2], neg ebx after prob load; obj 63 vs orig 64, prob-first decl+init B20R56 moved 65->63 but prob load statement still precedes bit calc, opposite orig computation order). Declaring prob first keeps the B20R56 seating order while bit-first assignment mirrors orig ebx-before-edi computation, expected push edi+lea align to 64, prices unsaved edx. Same math/order of values. */
+        register int prob;
         register int bit = (symbol >> 7) & 1;
+        prob = pr[symbol >> 8];
         bit = (-bit >> 4) & 0x7f;
         prob = (prob >> 4) ^ bit;
         bit = (int)prices[prob];
@@ -1275,12 +1277,14 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
             oldNext = next;
             COptTail34 *tail = /* B20R52: plain tail, register hint dropped (orig tail base in caller-saved eax: lea eax,[edx+edx*2]/shl 4, edx=[eax+ecx+0x54c], ebp=[eax+ecx+0x550], stores via eax+ecx, push ebx,ebp,esi first; obj 210 vs orig 209 opening lea vs push ebx, plain opt B20R51 inert, tail struct view B20R50 overshot 208->210). Register tail claim materialises the base early in a callee-saved home; plain tail mirrors orig transient eax base (as plain opt now does for entry), expected push-first prologue and -1 to 209. Same loads/stores/order. */
                 (COptTail34 *)EP(e, oldNext * 0x30);
-            nn = tail->m_54c;
-            nnBack = tail->m_550;
-            tail->m_54c = index;
-            tail->m_550 = nextBack;
-            next = nn;
-            nextBack = nnBack;
+            /* B20R57: tail loads direct into next/nextBack with savedBack temp, nn/nnBack claimants dropped (orig tail mov edx,[eax+ecx+0x54c] nn straight into next=edx, mov ebx,ebp saving old nextBack, mov ebp,[eax+ecx+0x550] nnBack straight into nextBack=ebp, stores index then ebx; obj 210 vs orig 209 opening lea vs push ebx, opt-drop B20R56/plain cur/nxt/tail B20R52-B20R54 inert). Register nn/nnBack (B20R46) are extra claimants orig never has, materialising the entry lea before pushes; direct assignment plus the ebx savedBack temp mirrors orig tail exactly, expected push-first prologue -1 to 209. Same loads/stores/order. */
+            next = tail->m_54c;
+            {
+                unsigned int savedBack = nextBack;
+                nextBack = tail->m_550;
+                tail->m_54c = index;
+                tail->m_550 = savedBack;
+            }
             index = oldNext;
         }
     } while (index != 0);
@@ -2722,8 +2726,8 @@ void CUnk0048F600::Method()
                 }
                 /* B20R38: plain flag, register hint dropped in the struct-view form (orig mov dl,byte [ecx+eax+0x28dd]/test dl,dl, flag in caller-saved dl only, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118; obj 273 vs orig 268, dtor reloc late). Register flag arrived with the separate-guard form B20R31 and was never dropped with the CPlayer34 m_flag[id] access; the claim competes with count=ebx/id claimants behind the +5, dl needs no claim. EH scope unchanged. */
                 /* B20R53: flag read directly through the typed player, second CPlayer34 cast dropped (orig mov eax,[edi+eax*4+0x25d84] player in eax, test eax, movzx ecx,cx id, mov dl,[ecx+eax+0x28dd] single SIB, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118, dtor 0x44d9b0 after rep stosd/stosw; obj 271 vs orig 268, typed player B20R52/signed x B20R51 inert after dword x gained). Player became CPlayer34b with m_flag at 0x28dd in B20R52 but the flag still re-casts through the duplicate CPlayer34 view, a second claimant on the eax player live range competing with count=ebx; reading player->m_flag[id] mirrors orig single-base SIB, expected -3 toward 268. Local types only, EH scope unchanged. */
-                unsigned char flag = player->m_flag[id];
-                if (!flag) {
+                /* B20R57: flag inlined into its separate guard, named flag local dropped (orig mov dl,byte[ecx+eax+0x28dd]/test dl,dl/jz inc: flag is a caller-saved dl transient with no claimant home, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118; obj 271 vs orig 268 dtor reloc late, register i B20R54/flag-through-player B20R53/typed player B20R52 inert). Flag was a named local in every separate-guard form (only inlined in flat && B20R24); dropping the claimant frees allocator seating behind +3, cmp byte ptr form is also 1 byte shorter. Same load/test/order, EH scope unchanged. */
+                if (!player->m_flag[id]) {
                     continue;
                 }
                 g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);

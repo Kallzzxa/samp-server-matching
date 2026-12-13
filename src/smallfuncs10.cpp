@@ -939,8 +939,22 @@ void CUnk00465EA0::Wrap(int id)
                deleting mov ecx,eax (-2).  Self-skip stays
                first, each test branches to the tail. */
             if (i != (unsigned short)pid) {
-                CElem00465EA0 *e2 =
-                    (CElem00465EA0 *)m_pp[i];
+                /* B20R57: e2 held as void* (obj 95 vs
+                   orig 93, excess mov ecx,eax, e2=EAX;
+                   orig ecx=m_pp[i] test, ecx=m_pp2[i]
+                   test overwriting same ECX, cmp
+                   si,0x3e8, movzx eax,si, dl=[eax+ecx+
+                   0x155], push esi, call, no mov).
+                   Typed e2 was every prior dose here;
+                   in mirror 0x00463f80 void* e seats
+                   ECX as flag base + this (B20R54 obj)
+                   -- exactly this function's orig
+                   seat.  Casts only at flag/call break
+                   e2's typed load-home identity so it
+                   overwrites the dead ECX m_pp test
+                   register, idx takes EAX movzx home,
+                   deleting mov ecx,eax (-2). */
+                void *e2 = m_pp[i];
                 if (e2) {
                     e2 = m_pp2[i];
                     if (e2) {
@@ -1002,8 +1016,8 @@ void CUnk00465EA0::Wrap(int id)
                                Normal subscript under this
                                exact pid/uint-idx combo was
                                never tried. */
-                            if (e2->m_flag[idx]) {
-                                e2->Helper(pid);
+                            if (((CElem00465EA0 *)e2)->m_flag[idx]) {
+                                ((CElem00465EA0 *)e2)->Helper(pid);
                             }
                         }
                     }
@@ -1817,7 +1831,25 @@ void __stdcall Func00463F80(int id)
                        unchanged. */
                     /* B20R56: register fidx (obj 95 vs orig 97, e=ECX no mov; orig eax=m_pp2[i] overwriting dead i-index, cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). R53 uint fidx and R54 void* e and R55 for-rotation all inert; register hint was only tried on ushort idx (R36, took EDX) and typed e (R7), never on the full-width flag index. Orig movzx destination is ECX: register raises fidx allocation priority over e's thiscall claim so fidx takes ECX, e keeps EAX load home, materialising mov ecx,eax (+2). */
                     register unsigned int fidx = (unsigned short)pid;
-                    if (((CElem00463F80 *)e)->m_flag[fidx]) {
+                    /* B20R57: reversed flag subscript
+                       fidx[e->m_flag] under void* e +
+                       register fidx + pid + for shape
+                       (obj 95 vs orig 97, e=ECX, fidx=EDX,
+                       al flag, no mov; orig eax=m_pp2[i]
+                       overwriting dead i-index, cmp
+                       bx,0x400, movzx ecx,bx, dl=[ecx+eax+
+                       0x14dd] index-first encoding, push
+                       ebx, mov ecx,eax, call).  Reversed
+                       subscript was only tried under the
+                       Get shape (B20R32); in mirror
+                       0x00465ea0 it rotated e into EAX and
+                       idx into ECX (B20R51/R54 analysis)
+                       -- exactly this function's orig
+                       seats.  Index-as-base claims ECX for
+                       movzx ecx,bx, e keeps EAX load home,
+                       flag DL, e2 thiscall materialises
+                       mov ecx,eax (+2). */
+                    if (fidx[((CElem00463F80 *)e)->m_flag]) {
                         CElem00463F80 *e2 = (CElem00463F80 *)e;
                         e2->Helper(pid);
                     }

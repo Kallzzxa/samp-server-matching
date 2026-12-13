@@ -123,66 +123,69 @@ int Func00474B30(void *amx, int *params)
 // 0x00474b40 (PAWN native: CreateObject)
 int Func00474B40(void *amx, int *params)
 {
-    /* B20R56: whole body inside if(pool) arm, return
-       id inside arm, return 0 fallthrough (obj 218
-       vs orig 221). Orig layout: mov ecx,[eax+0x14]
-       / sub esp,0x1c / test ecx / jne +6 over xor
-       eax/add esp,0x1c/ret, body after -- VC's
-       inversion of if(pool){...return id;} return 0;
-       with the frame allocated in the prologue.
-       R54's if(pool) arm pinned the frame but kept
-       union/obj/i/ppool declarations and the return
-       id OUTSIDE the arm, so VC placed the return-0
-       cold block at the end behind a near je (224).
-       R55's twin-order early return shrink-wrapped
-       again (218, cold add esp dropped). Moving
-       every declaration and the id return inside
-       the arm is the untried combination: frame
-       live on both paths, cold return inline under
-       short jne. Model/union/obj/i zeroing/ternary
-       reload/loop unchanged. Semantics identical. */
+    /* B20R57: early-return guard, union declared
+       after the guard, NO model claimant (obj 224
+       vs orig 221, prefix +0xd orig 75 obj 0f: the
+       R54/R56 if(pool) arm pins sub esp,0x1c but VC
+       lays the return-0 cold block at the end behind
+       a near je, +3 over orig jne short over inline
+       xor eax/add esp,0x1c/ret). Orig prologue is
+       the early-return layout of matched twin
+       0x474c20 (mov ecx,[eax+0x14] / sub esp / test
+       ecx / jne +6 / cold return / body), and orig
+       loads model LAST -- mov eax,[eax+4] / push eax
+       after the dist load, params base held in eax
+       across every pos/rot copy -- so no model local
+       is live across the copies. R55's twin-order
+       early return kept the R50 model claimant and
+       shrink-wrapped to 218; dropping it (params[1]
+       inline at the call, exactly the orig late
+       load) with union/obj/i/ppool declared after
+       the guard is the untried combination. Union
+       id/dist overlay, obj/i zeroing, ternary pool2
+       reload and loop unchanged. Semantics
+       identical. */
     CObjPoolW27 *pool = g_004FC438->m_14;
-    if (pool) {
-        int model = params[1];
-        union {
-            struct {
-                int dist;
-                int rot[3];
-                int pos[3];
-            } L;
-            int id;
-        };
-        CObjW27 *obj;
-        int i;
-        CPlayerPoolW27 *ppool;
-        obj = 0;
-        i = 0;
-        L.pos[0] = params[2];
-        L.pos[1] = params[3];
-        L.pos[2] = params[4];
-        L.rot[0] = params[5];
-        L.rot[1] = params[6];
-        L.rot[2] = params[7];
-        L.dist = params[8];
-        id = pool->Method00465380(model, (void *)L.pos,
-                                  (void *)L.rot, L.dist);
-        if ((unsigned short)id != 0xffff) {
-            int highest;
-            obj = (unsigned short)id < 2000
-                      ? g_004FC438->m_14->m_f46280[(unsigned short)id]
-                      : 0;
-            ppool = g_004FC438->m_8;
-            if (!obj || !ppool) {
-                return 0;
-            }
-            highest = ppool->m_30d50;
-            for (; i <= highest; i++) {
-                if (ppool->GetSlotState((unsigned short)i)) {
-                    obj->Method0049DFC0(i);
-                }
+    if (!pool) {
+        return 0;
+    }
+    union {
+        struct {
+            int dist;
+            int rot[3];
+            int pos[3];
+        } L;
+        int id;
+    };
+    CObjW27 *obj;
+    int i;
+    CPlayerPoolW27 *ppool;
+    obj = 0;
+    i = 0;
+    L.pos[0] = params[2];
+    L.pos[1] = params[3];
+    L.pos[2] = params[4];
+    L.rot[0] = params[5];
+    L.rot[1] = params[6];
+    L.rot[2] = params[7];
+    L.dist = params[8];
+    id = pool->Method00465380(params[1], (void *)L.pos,
+                              (void *)L.rot, L.dist);
+    if ((unsigned short)id != 0xffff) {
+        int highest;
+        obj = (unsigned short)id < 2000
+                  ? g_004FC438->m_14->m_f46280[(unsigned short)id]
+                  : 0;
+        ppool = g_004FC438->m_8;
+        if (!obj || !ppool) {
+            return 0;
+        }
+        highest = ppool->m_30d50;
+        for (; i <= highest; i++) {
+            if (ppool->GetSlotState((unsigned short)i)) {
+                obj->Method0049DFC0(i);
             }
         }
-        return (unsigned short)id;
     }
-    return 0;
+    return (unsigned short)id;
 }

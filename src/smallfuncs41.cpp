@@ -545,10 +545,11 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
        tying the par load to the Helper00403100 pushes
        as in orig. Same values/order. */
     int len;
+    int cell; /* B20R57: explicit cell local, plain str below (asm 47b82e edx=[ebp+8] amx, push ebx, 47b832 ebx=[ebp+0xc] params, 47b835 ecx=[ebx+4], lea eax,[ebp+0xc] cell coalesced into dead params home slot, 47b845 ecx=[ebp+0xc] cell reload, 47b872 edx=[ebp+0xc] cell at Helper00403350, frame sub 0x11c; obj frame 0x120 and mov ecx,[ebp+0xc] first: address-taken &params prevents ebx enregister of params, and register str gets an EH home slot. Explicit cell frees params to ebx and coalesces its slot, plain str enregisters esi with no home slot as twin 0x47b970 R37) */
     volatile int time; /* B20R24: volatile plain time only (frame imm obj 0x18 vs orig 0x1c at +0x1a: plain time coalesced/overlapped a dead slot; a volatile slot cannot coalesce, frame grows 4, and the later params=(int*)time read becomes orig's reload edx,[ebp-0x10]. Prior: struct-member time, plain time R17 -- never volatile plain time in this shrunk layout) */
-    Helper00403100(amx, params[1], (int *)&params); /* B20R44: direct amx/params, cell in params slot */
-    Helper004031D0((int)params, &len);
-    register char *str;
+    Helper00403100(amx, params[1], &cell); /* B20R57: &cell lea ebp+0xc */
+    Helper004031D0(cell, &len); /* B20R57: ecx=cell reload */
+    char *str; /* B20R57: plain str, esi claimant no home slot */
     /* B20R45: len1 local eliminated, ++len in the alloca
        (asm frame sub 0x11c, len slot [ebp-0x14], time
        [ebp-0x10], edi=len+1 lea/push edi, no len1 slot or
@@ -560,7 +561,7 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
        in matched sibling 0x47b370 ++len1 copy form) */
     /* B20R48: len+1 expression, no ++len (asm 47b852 eax=[ebp-0x14] len, 47b85c lea edi,[eax+1], alloca rounding from edi, 47b875 push edi at Helper00403350, len slot never stored after Helper004031D0; ++len R45/R46 obj 341 vs orig 340 risks a dead len-slot store. R47 dose dropped untested with the file's compile-failing dose, so this axis never reached CI. Plain len+1 in both spots CSEs into edi=len+1 with no slot store, as orig) */
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len + 1); // B20R48: push edi len+1
+        Helper00403350(str, cell, 0, len + 1); /* B20R57: edx=cell reload */ // B20R48: push edi len+1
     } else {
         str = 0;
     }
@@ -1373,8 +1374,7 @@ int Func004802D5(void *amx, int *params)
     bs.Write((char *)(int *)&v1, 32, 1); // B19R11: direct volatile v1 slot +0x5c
     v2 = v2; // B20R10: volatile v2 reload/restore
     bs.Write((char *)(int *)&v2, 32, 1); // B19R11: direct volatile v2 slot +0x58
-    v3 = v3; // B20R10: volatile v3 reload/restore
-    bs.Write((char *)(int *)&v3, 32, 1); // B20R5: direct volatile v3 slot +0x50 reload+restore
+    Write32B41(&bs, v3); /* B20R57: by-value v3 Write, v1/v2 stay direct volatile (asm 480436 ecx=[ebp+0x50] v3, push 1/0x20, lea edx,[ebp+0x50], 480440 mov [ebp+0x50],ecx restore BEFORE push edx, lea ecx,bs, call -- by-value temp coalescing into v3 slot with late store, unlike v1/v2 at 480404/48041d where restore store lands after lea ecx,bs. Direct volatile self-assign for all three R5/R10 obj 502 vs orig 506) */
     // Round 11 (b18): c byte store at its Write (orig
     // mov byte [ebp+0x60],bl interleaved with the pushes).
     c = (unsigned char)slen; // R34: volatile c store at Write (orig lea eax,[ebp+0x60]/push/lea ecx,bs/mov byte[ebp+0x60],bl)
@@ -2035,11 +2035,11 @@ body41e:;
            IntA41 parameter binding must materialise eax for
            the cmp, load schedulable before inc/add) */
         p = arr;
-        register int cntL41; /* B20R48: count load sequenced in loop body before increments, declared outside do-block so the while condition can see it (asm 481ee4 mov eax,[ebp-8] count, 481ee7 inc edi, 481ee8 add edx,4, 481eeb cmp edi,eax, 481eed jl; cntL41/IntA41 in condition R42-R46 inert obj 330 vs orig 331, coalescing into cmp edi,[ebp-8]. R47 body-declared cntL41 was out of scope in the while condition and broke the file compile, dropping all four doses untested. Named register load before i++/p++ materialises eax + reg/reg cmp in orig order) */
+        int cntL41; /* B20R57: plain cntL41, IntA41 identity binding in body below (asm 481ee4 mov eax,[ebp-8] count, 481ee7 inc edi, 481ee8 add edx,4, 481eeb cmp edi,eax reg/reg, jl; register cntL41 plain assignment R48 inert obj 330 vs orig 331, identity copy coalesces into count slot giving cmp edi,[ebp-8]. IntA41 parameter binding materialises the volatile count read in eax before the increments, plain local cannot coalesce through the call boundary) */ /* B20R48: count load sequenced in loop body before increments, declared outside do-block so the while condition can see it (asm 481ee4 mov eax,[ebp-8] count, 481ee7 inc edi, 481ee8 add edx,4, 481eeb cmp edi,eax, 481eed jl; cntL41/IntA41 in condition R42-R46 inert obj 330 vs orig 331, coalescing into cmp edi,[ebp-8]. R47 body-declared cntL41 was out of scope in the while condition and broke the file compile, dropping all four doses untested. Named register load before i++/p++ materialises eax + reg/reg cmp in orig order) */
         do { // B20R42: unconditional first strcmp (orig jmp 481eb3)
             if (!strcmp((char *)str, *p)) // B20R37: volatile str read per iteration (orig mov ebx,[ebp-4] back-edge reload)
                 goto found41;
-            cntL41 = count; // B20R48: eax count load before inc/add
+            cntL41 = IntA41(count); /* B20R57: eax=count materialised before inc/add */
             i++;
             p++;
         } while (i < cntL41); // B20R48: cmp edi,eax

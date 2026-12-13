@@ -662,7 +662,26 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                    exactly once; semantics identical. */
                 m_b8 = m_40.IsEmpty() ? 0 : time;
             }
-            if ((unsigned int)(timeMs - m_410) > 1000) {
+            /* B20R57: explicit ack-window elapsed temp
+               (baseline obj 2614 vs orig 2613, +1; R52
+               load-order inside this block inert, R55
+               messages-window temp inert at the later
+               site). Orig 0x45fab7-0x45facb: mov
+               eax,[esp+0x34] (timeMs) / mov ebp,
+               [esi+0x410] / mov ecx,eax / sub ecx,ebp /
+               cmp ecx,0x3e8 / jbe -- the difference is
+               materialised in ecx while eax keeps
+               timeMs for the m_410 store at 0x45fad3.
+               The inline cast expression lets VC compute
+               the diff in eax and reload timeMs for the
+               store, reshuffling this tail pad. A named
+               unsigned temp mirrors the orig ecx-home
+               diff + eax-preserved timeMs. Same values,
+               same unsigned compare; semantics identical,
+               slots/EH untouched. */
+            unsigned int ackElapsed =
+                (unsigned int)(timeMs - m_410);
+            if (ackElapsed > 1000) {
                 /* B20R52: ack-window load order (obj 2614
                    vs orig 2613, +1; R51 half-revert restored
                    2598 -> 2614, R44-R50 axes inert/restored,
@@ -756,11 +775,20 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
            the packet slot is dead (acksLimit alias
            already dead), so semantics identical;
            EH scopes untouched. */
+        /* B20R57: revert R56 packet-slot-store-after-
+           test (obj 2614 -> 2630 vs orig 2613, +16:
+           that dose moved AWAY, cleanup call shifted
+           to +0x338 vs orig +0x346). Restoring the
+           R54 form (slot store before the null test,
+           orig 0x45fb1d mov ebp,eax / test ebp,ebp /
+           mov [esp+0x14],ebp / jnz) returns to the
+           known 2614 baseline; paired with the fresh
+           ack-window temp below. Semantics identical. */
         CPacket0045F7F0 *firstPacket =
             DeserializePacket(&bs, time);
+        packet = firstPacket;
         if (!firstPacket)
             return hasAcks;
-        packet = firstPacket;
     }
 
     // B19R7: upstream loop shape verbatim

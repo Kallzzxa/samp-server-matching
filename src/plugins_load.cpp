@@ -178,15 +178,26 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                before read), unlike plain R52 body
                assignments through this and unlike the
                memset intrinsic expansion. */
-            volatile DWORD *pdwZero = (volatile DWORD *)this;
-            pdwZero[0] = 0;
-            pdwZero[1] = 0;
-            pdwZero[2] = 0;
-            pdwZero[3] = 0;
-            pdwZero[4] = 0;
-            pdwZero[5] = 0;
-            pdwZero[6] = 0;
-            pdwZero[7] = 0;
+            /* B20R57: (void)memset ctor body. R55 plain
+               memset(this,0,sizeof(*this)) moved obj
+               346 -> 361 vs orig 360 (logprintf reloc
+               +1 at +0xba: one extra byte before the
+               version log); R56 volatile pointer-copy
+               stores fell back to 346, so the memset
+               expansion is the right shape and only
+               its return-value handling is surplus.
+               Orig ctor 0x46a5e3-0x46a600: xor ecx,ecx /
+               mov edx,eax / eight mov [edx+off],ecx
+               stores / mov esi,eax -- eax (this) is
+               preserved across the stores and consumed
+               directly as pPluginData, no memset
+               result is ever materialized or moved.
+               Casting the memset result to void tells
+               VC the return value is dead, dropping
+               the extra byte the R55 expansion spent
+               on it while keeping the edx-base/ecx-zero
+               eight-store block. */
+            (void)memset(this, 0, sizeof(*this));
         }
     };
     /* B20R47: volatile pointee (obj 341 vs orig 360,

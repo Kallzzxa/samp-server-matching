@@ -327,9 +327,34 @@ int Func004732A0(void *amx, int *params)
        the nested if (veh) emitting test esi,esi /
        je fail as orig. Semantics identical: same
        bound first, same slot, same null test. */
-    if (id < 2000) {
-        veh = pool->m_3f54[id];
-        if (veh) {
+    /* B20R57: inverted early-return guards, nested-
+       positive ifs dropped (obj 241 vs orig 237, jae
+       disp be vs c2: guard byte-exact, +4 excess in
+       body; R56 plain angle inert like R55 twin angle,
+       R53 separate veh assign and every id/pool/arg/
+       angle form since the nested-positive layout of
+       R9 fix2). Orig branches both guards straight to
+       ONE shared fail tail at 0x473386: cmp ax,2000 /
+       push esi / jae fail, movzx eax,ax / mov esi,
+       [ecx+eax*4+0x3f54] / test esi,esi / je fail,
+       xor eax,eax / pop esi / add esp,8 / ret -- with
+       both success arms returning 1 inline and no
+       fallthrough return-0 block after the body. The
+       nested if (id<2000) { if (veh) { ... } } return
+       0 shape keeps that extra fallthrough tail in
+       the body. Early returns let VC7.1 merge the two
+       return-0 epilogues into the single shared fail
+       tail orig shows. Semantics identical: same
+       bound first, same slot load, same null test,
+       same return values. */
+    if (id >= 2000) {
+        return 0;
+    }
+    veh = pool->m_3f54[id];
+    if (!veh) {
+        return 0;
+    }
+    {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on
@@ -882,9 +907,7 @@ int Func004732A0(void *amx, int *params)
         }
         *cell = *(int *)&angle;
         return 1;
-        }
     }
-    return 0;
 }
 
 // 0x00473390 (PAWN native: GetVehicleRotationQuat)

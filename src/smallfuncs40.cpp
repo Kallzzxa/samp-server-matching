@@ -3282,9 +3282,10 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R54: register int temps vx/vz/vy init-at-decl from volatile loads, stores m_0/m_8/m_4, struct copy dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] all loads before push edi and any vec store, stores interleaved with pushes; obj 326 vs 324 push edi at +0x8 (R49 struct copy regressed 325->326, R48 volatile pairs store early). Born-initialized register temps in load order in helper+volatile-s+register-id shape untried; live ranges seat eax/edx/ecx before EDI save. */
     /* B20R55: register temps declared/loaded vx,vy,vz (mirror of observed swap). Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y before push edi; obj 325 vs 324 vy load second at +0xc (orig 56 vs obj 4e) despite vx,vz,vy volatile temp order R54 -- scheduler swaps 2nd/3rd volatile temp inits, so source x,y,z should issue x,z,y. Stores m_0/m_8/m_4 unchanged. */
     /* B20R56: vz loaded via byte-offset cast ((char *)s+0x10), vx/vy via vec members, temp order vx/vz/vy restored. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y; obj 325 vs 324 vy second at +0xc (orig 56 vs obj 4e) in both temp orders R54 x,z,y and R55 x,y,z -- scheduler seats the vec.m_4 load second regardless. A distinct addressing node for the +0x10 load changes its DAG priority so vz issues second into EDX; encoding stays mov edx,[esi+0x10]. */
+    /* B20R57: vy loaded via byte-offset cast ((char *)s+0xc), vz restored to vec member. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y then push edi; obj 325 vs 324 vy second at +0xc (orig 56 vs obj 4e), byte-offset vz R56 inert -- hastening vz did nothing, so delay vy instead: distinct addressing node for the +0xc load lowers its DAG priority so vz issues second into EDX; encoding stays mov ecx,[esi+0xc]. */
     register int vx40c = *(volatile int *)&s->vec.m_0;
-    register int vz40c = *(volatile int *)((char *)s + 0x10);
-    register int vy40c = *(volatile int *)&s->vec.m_4;
+    register int vz40c = *(volatile int *)&s->vec.m_8;
+    register int vy40c = *(volatile int *)((char *)s + 0xc);
     *(int *)&vec.m_0 = vx40c;
     *(int *)&vec.m_8 = vz40c;
     *(int *)&vec.m_4 = vy40c;
@@ -3348,8 +3349,7 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        result from declaration raises its
        callee-saved priority in the arg-load
        scheduling pool so m_1c seats first. */
-    /* B20R55: plain int id, register hint dropped. Asm: orig sub esp,0xc/push ebx/push esi, no ebp frame, id=EDI via mov edi,eax after create call; obj 397 vs 396 push ebp at +0x4 (orig 56 vs obj 55) despite size/timeout init-at-decl R54. Register id kept since R37 through all ebp-frame doses; dropping it may remove the home forcing ebp while plain id still seats EDI from the call result. */
-    int id;
+    /* B20R57: id declaration moved to call site (born-initialized, see below). Asm: orig sub esp,0xc/push ebx/push esi, no ebp frame, id=EDI only via mov edi,eax after create call; obj 397 vs 396 push ebp at +0x4, body helper R56 inert. Plain separate id decl kept since R55 (register separate decl R37-R54) reserves a home/live range across size/timeout/vec arg setup that can force ebp; born-initialized id at the call has no pre-call home. */
     // B19R6: timeout declared before size, assignments
     // in orig load order (orig push esi after the
     // ecx=m_8/edx=m_c vec loads at +0x26/+0x29 swapped
@@ -3672,7 +3672,7 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     /* B20R41: volatile m_14 arg load. Asm: orig mov eax,[esi+0x14]/push eax load-then-push after edx=m_18 push; obj 395 vs 396 one short (R40 plain m_18 inert/coalesced). Volatile m_14 (m_1c/m_18 volatile tried, m_14 never) cannot coalesce into memory push, forcing +1. */
     /* B20R42: volatile m_4 arg load. Asm: orig mov eax,[esi+4]/push eax load-then-push as last arg load before call; obj 395 vs 396 one short (R41 volatile m_14 inert). m_4 is the only plain arg load left (m_14/m_1c volatile, m_18 plain R40); volatile cannot coalesce into shorter memory push, forcing +1. */
     /* B20R44: m_4 via register temp assignment in its arg slot. Asm: orig mov eax,[esi+4]/lea edx,vec/push edx/push eax load-then-push last; obj 395 vs 396, all-volatile arg loads R41-R43 inert because push dword [esi+disp] is itself a legal volatile read and coalesces. Assignment to a named register temp in the leftmost (last-evaluated) slot forces the separate mov+push pair (+1). */
-    id = g_004FC438_40c->m_c->Method00467530(
+    register int id = g_004FC438_40c->m_c->Method00467530(
         (m4_40d = s->m_4, m4_40d), (int)&vec, (m14_40d = s->m_14, m14_40d),
         /* B20R38: m_18 arg load volatile too (orig
            mov eax,[esi+0x1c] first after push
@@ -4585,8 +4585,8 @@ int Func004747D0_40d(void *amx, int *params)
                 /* B20R43: register str. Asm: orig str=ESI (mov esi,esp after alloca, push esi args, str[0] via esi), frame sub 0x430 = 12 slots+big[0x100]; obj 838 vs 827 frame 0x438 (+8 spill). Plain str local spills a slot; register hint seats it in ESI as orig, shrinking frame. */
                 /* B20R48: str reference-aliased onto dest frame slot, no separate local. Asm: orig frame sub 0x430 = 12 frame slots + big[0x100], str=ESI (mov esi,esp alloca, push esi, str[0] via esi), dest slot [ebp-0x24] used only in 'a' branch; obj 828 vs 827 frame 0x434 (R47 formatLen alias inert, R46 count alias shrank frame). dest dead in 's' branch, aliasing removes str spill home toward 0x430. */
                 /* B20R51: register str, dest-slot reference alias dropped. Asm: orig str=ESI (mov esi,esp alloca, push esi, str[0] via esi), frame sub 0x430=12 slots+big[0x100]; obj 844 vs 827 frame 0x434, R48 alias regressed from 828. Register str was only tried R43 before count (R46) and formatLen (R47) slot aliases removed the other spills; in current shape it may seat ESI and drop last spill home to 0x430. */
-                register char *str;
-                str = 0;
+                /* B20R57: str born-initialized at declaration, separate str=0 dropped. Asm: orig frame sub esp,0x430 = 12 frame slots + big[0x100], str=ESI (mov esi,esp after alloca, xor esi,esi on null/len<=0 paths, no str home slot); obj 828 vs 827 frame 0x434, plain amx R56 inert. Separate decl/assign str kept through register/alias doses R43-R51 can reserve the extra spill home; init-at-decl starts live range at the zeroing point. */
+                register char *str = 0;
                 Helper40d_00403100(amx, *params, &cell3);
                 Helper40d_004031D0(cell3, &len3);
                 if (len3 > 0) {

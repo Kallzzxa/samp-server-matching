@@ -1777,7 +1777,12 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
        the param slot after bytes -- an early named
        byte copy restores orig load order/scheduling) */
     unsigned char bc = broadcast;
-    unsigned int bytes = (bits + 7) >> 3;
+    /* B20R57: bytes is signed int (orig mov ebx,[bits]/
+       add ebx,7/sar ebx,3 signed shift, then unsigned
+       test ebx,jbe / cmp eax,ebx,jc huffman bound and
+       push ebx for bs ctor/Encode int args; unsigned
+       bytes in every prior dose) */
+    int bytes = (bits + 7) >> 3;
     f.flag = false;
     f.count = 0;
     if (!bc) {
@@ -1873,23 +1878,20 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                in bl, condition never re-evaluated; inline
                negated condition + re-test B20R51/B52 obj -1,
                named byte with the uchar clone is untried) */
-            unsigned char useData =
-                ((unsigned char)a && !f.flag &&
-                 i + 1 == f.count);
-            /* B20R56: named useData kept for the flag
-               store, negated condition inline for the
-               Send arg (orig mov bl,1/xor bl,bl, test
-               bl,bl/setz cl/push ecx no movzx, test
-               bl,bl again after Send; named byte arg
-               B20R55 obj +3 = movzx ecx,cl, inline-only
-               B20R51/B52 obj -1 = bl materialization
-               lost -- both ranges together may emit
-               bl materialization plus setz cl) */
+            /* B20R57: inline negated condition only, flag
+               store re-tests it (orig one mov bl,1/xor bl,bl
+               materialization, test bl,bl/setz cl/push ecx,
+               test bl,bl after Send; named+inline R56
+               duplicated the a/flag/count tests, obj
+               783 vs orig 772, while inline-only R51/R52
+               was obj -1 -- restore that and take the
+               signed-bytes axis above for the last byte) */
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
                 !((unsigned char)a && !f.flag &&
                   i + 1 == f.count), m_c0c, time);
-            if (useData)
+            if ((unsigned char)a && !f.flag &&
+                i + 1 == f.count)
                 f.flag = true;
         }
         if (rel == 8 || rel == 9 || rel == 10) {
@@ -2039,6 +2041,15 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     // (orig byte at ebp+0x6f, int at ebp+0x6c = broadcast;
     // local struct forms were -22 vs orig).
     CBit38 bs;
+    /* B20R57: plain bits copy cached across the loop
+       (orig mov edi,[bits] once at main-loop entry
+       after the count test, scratch store mov
+       [broadcast],edi, test edi,jbe, Write push edi;
+       else arm zeroes only the bits param slot mov
+       [ebp+0x54],0 while edi keeps the original --
+       direct param uses let VC reload/update bits
+       per iteration, register copy B19R12 spilled) */
+    int bitsCopy = bits;
     for (f.i = 0; f.i < f.count; f.i++) {
         bs.Reset();
         /* B20R30: flag param re-read through a volatile
@@ -2059,10 +2070,10 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         *(unsigned char *)((char *)&broadcast + 3) = 0x14;
         bs.Write((char *)&broadcast + 3, 8, 1);
         bs.Write2(data, 1);
-        *(int *)&broadcast = bits;
+        *(int *)&broadcast = bitsCopy; /* B20R57: edi cache, see above */
         bs.WriteC((char *)&broadcast, 32, 1);
-        if ((unsigned int)bits > 0) {
-            bs.Write(data2, bits, 0);
+        if ((unsigned int)bitsCopy > 0) {
+            bs.Write(data2, bitsCopy, 0);
         } else {
             bits = 0;
             bs.WriteC((char *)&bits, 32, 1);
@@ -2989,14 +3000,21 @@ drain:
        likewise -- block-local node range born at the
        drain point is a different rotation context) */
     {
-        void *drainNode = list->Head();
-        if (drainNode) {
-            do {
-                p = *(void **)drainNode;
-                list->Next();
-                drainNode = list->Head();
-                queue->Push((void **)&p);
-            } while (drainNode);
+        /* B20R57: drain node is void** in a plain while
+           (orig initial Head/mov edi,eax/test edi,jz skip,
+           body p=*node store [esp+0x10], Next, second
+           Head before lea/push &p, mov edi,eax, Push,
+           test edi,jnz body -- VC rotation of while(node)
+           with re-Head before Push, same shape as the
+           matched Shutdown drain void** packet/while;
+           void* node do-while/while/goto shapes
+           B20R39-B56 all merged to one Head site obj -12) */
+        void **drainNode = (void **)list->Head();
+        while (drainNode) {
+            p = *drainNode;
+            list->Next();
+            drainNode = (void **)list->Head();
+            queue->Push((void **)&p);
         }
     }
     /* B20R33: named size local (obj -2; orig Size()

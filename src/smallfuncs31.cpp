@@ -1146,7 +1146,24 @@ void CUnk0045D840::Wrap()
        plain locals in the current fused body let
        the allocator form the orig head->pp ebx
        succession itself. Semantics identical. */
-    unsigned int head;
+    /* B20R57: register head only, other locals plain
+       (obj 245 vs orig 251). CI obj rotation is
+       ebx=zero/i, edi=head/pp, ebp=cap, esi=e:
+       xor ebx,ebx before the root push (EH state
+       store via ebx), head==0 as cmp edi,ebx,
+       inner i in ebx / pp lea edi,[esi+0xd0], final
+       xor ebx,ebx / mov [esi],ebx, size cap arm
+       reassociated sub eax,edi / add eax,ebp.
+       Orig ebx=head then pp, edi=i, EH state and
+       final zero as immediates, size mov eax,ebp /
+       sub eax,ebx / add eax,ecx. A register hint on
+       head alone (plain cap/e/i/self, current fused
+       body; register head was only tried inside
+       Size()/Pop() R44 and amid six hints R30)
+       should seat head in ebx, pushing i to edi
+       and the zero stores back to immediates.
+       Semantics identical. */
+    register unsigned int head;
     /* B20R54: pp local removed (see inner for) */
     unsigned int cap;
     CElem0045D840 *e;
@@ -2125,15 +2142,25 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    if (!src) {
-        goto fail;
-    }
-    if (len < 8) {
-        goto fail;
-    }
-    if (len % 8 != 0) {
-        goto fail;
-    }
+    /* B20R57: guards as one nested success-if, fail
+       fallthrough at end (obj 246-248 vs orig 254;
+       volatile hdr R56 kept, it produced orig
+       mov [esp+0x20],al / cmp cl,[esp+0x20]).
+       CI obj hoists the fail block right after the
+       h-check (je/jl/jnz short 2-byte jumps to it,
+       success arms after), rotates src=ebp hoisted
+       between push ebp/esi, len=esi, i=edi, and
+       pads the loop with lea esp,[esp]. Orig:
+       push ebx/ebp/esi/edi first, mov edi,src /
+       xor esi,esi / cmp edi,esi / mov ebx,ecx,
+       near jz/jl/jnz (6-byte) to the fail block at
+       the very end, ebp=len loaded after src jz,
+       esi=i then pad, no align pad. A single
+       src && len>=8 && len%8==0 success block with
+       return 0 after it mirrors orig block layout
+       and short-circuit load order. Semantics
+       identical. */
+    if (src && len >= 8 && len % 8 == 0) {
     if (len > i) {
         do {
             Method004639C0(src + i, src + i + 4);
@@ -2174,7 +2201,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         unsigned char h = (unsigned char)ctx.m_8;
         unsigned char shifted = (unsigned char)(h << 4);
         if ((unsigned char)(shifted ^ h) != hdr) {
-            goto fail;
+            return 0;
         }
     }
     if (src == dst) {
@@ -2183,7 +2210,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     }
     memcpy(dst, src + pad + 2, *out);
     return 1;
-fail:
+    }
     return 0;
 }
 // ---- 0x004645d0 (pool slot allocation) ----

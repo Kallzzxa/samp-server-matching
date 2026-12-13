@@ -1777,7 +1777,7 @@ void CUnk00465320::Wrap()
            zero, which then falls to ebx, with
            push/pop ebp net +1 after pad shrink = 92.
            Same values, same loop. */
-        register CUnk00465320 *self = this;
+        /* B20R57: no Wrap-level self local -- orig has ONE this value (mov eax,ecx, dead after lea esi,[eax+0xf46280]); R53 removed dead Wrap i/zero/j but kept self, so this had two homes (Wrap local + ClearAll param) and the call evaluated it twice. Passing this directly leaves the single ClearAll self home that derives b, aiming to reseat i on ebp (push/pop ebp net +1 after pad shrink = 92). Same object/stores/counts. */
         /* B20R24: Wrap local birth order -- cursor b
            declared before counter i (obj 91 vs orig
            92).  Declaration order proved to be the
@@ -1854,7 +1854,7 @@ void CUnk00465320::Wrap()
            same cursor values, same stores. */
         /* B20R34: outer loop via ClearAll00465320
            forceinline member (see its definition). */
-        self->ClearAll00465320(self); /* B20R50: i/zero born inside ClearAll in orig order */
+        ClearAll00465320(this); /* B20R57: single this home (see above) */
     }
 }
 

@@ -1265,7 +1265,7 @@ bool CRakPeer::RunUpdateCycle()
                residence for the fills while keeping
                the volatile dose at the other sites,
                targeting roughly -26. */
-            volatile int bitSize = bits; /* B20R56: plain bitSizePlain snapshot serving the 0x29 and user-packet fills (obj 4782 vs orig 4780, +2; R55 plain isState5 keeping volatile allow moved 4786->4782, continue shedding). Orig fills mov [eax+0xc],esi with bits register-resident and no slot reload at any fill; volatile bitSize (R46) currently reloads at all three fills. One plain snapshot read at loop head plus plain fills at two sites nets one fewer volatile reload (~-2..-3) while the 0x1e fill keeps the volatile read; bitSize unmodified in loop, semantics identical. */ int bitSizePlain = bitSize; /* B20R46: volatile bitSize snapshot (obj 4754 vs orig 4780, -26; R45 plain 0x1e fill overshot down from 4790, R44 volatile else-calc +36, R43 volatile origBytes +16). Volatile was tried on bits/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on the bitSize snapshot itself. Orig keeps bits slot-resident (mov [esp+0x4c],esi at both Receive sites 0x458e88/0x4590d0, reload mov esi,[esp+0x4c] at Huffman exit 0x458fd5) with fills mov [eax+0xc],esi; a volatile snapshot must claim a frame slot, store once at loop head and reload at each of the three packet->m_c fills instead of riding a register copy, adding a few bytes per fill toward +26 without moving any declaration seat or EH scope. bitSize==bits, unmodified in loop; semantics identical. */
+            volatile int bitSize = bits; /* B20R56: plain bitSizePlain snapshot serving the 0x29 and user-packet fills (obj 4782 vs orig 4780, +2; R55 plain isState5 keeping volatile allow moved 4786->4782, continue shedding). Orig fills mov [eax+0xc],esi with bits register-resident and no slot reload at any fill; volatile bitSize (R46) currently reloads at all three fills. One plain snapshot read at loop head plus plain fills at two sites nets one fewer volatile reload (~-2..-3) while the 0x1e fill keeps the volatile read; bitSize unmodified in loop, semantics identical. */ /* B20R57: revert R56 plain snapshot (obj 4782->4805, +23 overshoot); orig fills mov [eax+0xc],esi at 0x4591f4/0x45953b with bits esi-resident, and the extra plain local only added register pressure. Restore volatile bitSize fills at all three sites, back toward 4782. */ /* B20R46: volatile bitSize snapshot (obj 4754 vs orig 4780, -26; R45 plain 0x1e fill overshot down from 4790, R44 volatile else-calc +36, R43 volatile origBytes +16). Volatile was tried on bits/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on the bitSize snapshot itself. Orig keeps bits slot-resident (mov [esp+0x4c],esi at both Receive sites 0x458e88/0x4590d0, reload mov esi,[esp+0x4c] at Huffman exit 0x458fd5) with fills mov [eax+0xc],esi; a volatile snapshot must claim a frame slot, store once at loop head and reload at each of the three packet->m_c fills instead of riding a register copy, adding a few bytes per fill toward +26 without moving any declaration seat or EH scope. bitSize==bits, unmodified in loop; semantics identical. */
             if (m_7dc) {
                 // Huffman decompression.
                 CBitStream bs(1492);
@@ -1557,7 +1557,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_784.Reset();
                 remote->m_784.Write2(data + 1, bytes - 1);
                 packet = Alloc0044FD70(bytes, (int)data);
-                packet->m_c = bitSizePlain; /* B20R56: plain snapshot fill, see loop head */
+                packet->m_c = bitSize; /* B20R57: volatile fill restored, see loop head */
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
@@ -1663,7 +1663,7 @@ bool CRakPeer::RunUpdateCycle()
             // User packet: queue for Receive().
             {
             packet = Alloc0044FD70(bytes, (int)data);
-            packet->m_c = bitSizePlain; /* B20R56: plain snapshot fill, see loop head */
+            packet->m_c = bitSize; /* B20R57: volatile fill restored, see loop head */
             packet->m_2 = id.m_0;
             packet->m_6 = id.m_4;
             packet->m_0 = (unsigned short)i;

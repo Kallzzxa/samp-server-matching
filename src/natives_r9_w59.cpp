@@ -325,7 +325,20 @@ int Func0047EDF0(void *amx, register int *params)
            against GetSlotState via named playerid;
            w14 pattern: fresh cast re-check not CSE'd,
            orig re-cmp si before index). */
-        CObjW59 *obj = net->m_14->GetPlayer(
+        /* B20R57: late objPool local split from getter
+           chain, declared at orig load point. Asm: di=
+           params[2] cmp di,0x7d0, mov eax,[ecx+0x14]
+           objPool, jae fail, re-cmp si,0x3e8, index
+           (si+1001)*2000+di, ecx=object. Obj +1 (293 vs
+           292) under R54 uint objectid, R55 uint Write16
+           helper and R56 direct m_96 byte (inert); eager
+           objPool (R24, declared upfront) sank the g load,
+           but a named objPool claimant (eax) declared
+           here, after objectid and before the getter,
+           mirrors orig eax load/check interleave. Same
+           pool/checks/index. */
+        CObjPoolW59 *objPool = net->m_14;
+        CObjW59 *obj = objPool->GetPlayer(
             (unsigned short)params[1], objectid);
         if (obj) {
             /* B20R44: bitfield clone + member Write16.
@@ -1079,7 +1092,20 @@ int Func0047F9D0(void *amx, register int *params)
            push ecx/lea ecx,bs/mov [temp],al is the
            member WORD/BYTE template shape; R49 member
            form was inert only with plain claimants. */
-        bs.Method0044DF40((unsigned char)params[2]);
+        /* B20R57: register level local declared after bs,
+           loaded at orig al-load point. Asm: bs ctor call,
+           then mov al,[esi+8] FIRST claimant, push 1/push 8/
+           lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al.
+           Obj seats dl/eax (CI +0x5e 46/56, +0x65 4c/44,
+           +0x68 51/50, +0x79 44/54) under member/helper/
+           wrapper/dst-helper forms and R56 register pool/
+           player (inert); a register hint on the byte
+           value itself, declared between bs and the write
+           so its load follows the ctor as in orig, was
+           never tried. Same byte/order. */
+        register unsigned char level =
+            (unsigned char)params[2];
+        bs.Method0044DF40(level);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -1315,9 +1341,20 @@ valid:
            (66 89..) is +1 vs dword edi store.
            uint t=v in local helper forces dword
            store, lea eax temp; same bits/order. */
+        /* B20R57: Write16 helper param widened to
+           unsigned int. Asm: push 1/push 0x10/lea eax,
+           temp/push eax/lea ecx,bs/mov [temp],edi FULL
+           dword store of the di/edi playerid local. Obj
+           +1 (334 vs 333) under R53 ushort-param dword-
+           temp helper, R54 uint playerid and R56 register
+           style/playerid (inert): passing uint playerid
+           to a ushort param truncates, keeping a word
+           home/store encoding (+1). Uint param makes
+           t=v a dword copy stored mov [temp],edi exactly
+           as orig (EDF0 R55 shape). Same 16 bits/order. */
         struct W16D53 {
             static __forceinline void
-            Write(CBitW59 &b, unsigned short v)
+            Write(CBitW59 &b, unsigned int v)
             {
                 unsigned int t = v;
                 b.Method0044DF40((char *)&t, 16, 1);

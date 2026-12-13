@@ -2118,13 +2118,15 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf) {
             result = Helper0049FC99(buf, bOld->m_4);
+            return result; /* B20R57: literal three-exit CFG (R56 nested-if single tail: obj 139 vs orig 143, -4). Orig has three separate epilogues: len==0 xor eax,eax/lea esp,[ebp-0xc]/pop edi/pop esi/mov esp,ebp/pop ebp/ret; alloca arm mov esi,eax then its own identical epilogue (no jmp to tail, no mov eax,esi); else/buf-null tail mov eax,esi + epilogue. Single return result lets VC7.1 share/fold exits (-4); explicit return in the alloca arm, return result at the end of the nested len block, and return 0 outside it mirror the three orig exits exactly. Mangling unchanged. */
         }
     } else {
         result = (char *)bOld->m_4;
         result = Helper00405120(cell, (int *)result, 1); /* B20R43: eax=cell held from cmp, see above. */
     }
+    return result; /* B20R57: nested-block tail, mov eax,esi epilogue. */
     }
-    return result;
+    return 0; /* B20R57: len==0 xor eax,eax early epilogue. */
 }
 
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)

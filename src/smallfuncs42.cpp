@@ -872,14 +872,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // R11 fr.w union member gave mov dx/word store
     // -- alias may restore standalone materialization
     // while fr keeps v below w below bs).
-    w = m_2d53; /* B20R25: plain ushort assignment for the first
-       write, mirroring the B20R21 plain second write (obj 283
-       vs orig 282, +1; orig xor eax/mov ax,[m_2d53] dword slot
-       store as in matched 0x486010 -- the first write alone
-       still goes through *(short *)&w, whose word-typed store
-       is the one asymmetric form left after every bb/aa/id/
-       p0/frame dose; plain w = m_2d53 should materialize the
-       xor/mov-ax dword store and drop the extra byte). */
+    *(int *)&w = m_2d53; /* B20R57: first write through int view of w (orig xor eax,eax; mov ax,word [esi+0x2d53]; mov dword [w slot],eax -- a zero-extended dword store to the slot, exactly like the second write's *(int *)&w dword store; obj 283 vs orig 282 +1, plain ushort w=m_2d53 B20R25 and fr.c/plain-id/direct-id2 B20R54-56 inert -- the word-typed plain assignment is the remaining asymmetric store form, int-view store forces xor/mov-ax/dword-store materialization dropping the extra byte; same 16 bits written, upper slot bytes zeroed as orig). */
     bs.Write((char *)&w, 16, 1);
     *(int *)&w = *(int *)&a; /* B20R46: second write reloads the parameter slot as a dword (orig mov edx,dword ptr [a slot]; mov [w slot],edx after the first Write -- ebp aa is only the callback home, never the write source; obj 276 vs orig 282 on the volatile-ushort-read aa frame, and the pre-B20R20 reload form sat +7 over the w=aa form, so restoring the orig dword reload on this frame should close most of the -6; same 16 bits written). */
     bs.Write((char *)&w, 16, 1);
@@ -2187,11 +2180,7 @@ struct CUnk00487A50 {
 void CUnk00487A50::Wrap422(volatile float a)
 {
     m_30a8 += a;
-    // B19R5: non-volatile reference alias for the
-    // call arg (orig mov eax,[a slot]; push eax bit
-    // copy; volatile a direct emitted fld/fstp,
-    // +3 bytes of the +5).
-    float &ar = (float &)a;
+    /* B20R57: dead ar reference removed (orig mov ecx,[esi+0x30cf]; xor ebx,ebx; cmp ecx,ebx; fstp [m_30a8]; jz; mov eax,dword [a slot]; push eax; call 0x4884a0 -- a reloaded as bare dword, no reference/address claimant anywhere; obj 372 vs orig 370 +2, direct *(float*)&a arg B20R56 inert because the now-unused ar declaration still claims the parameter address, the extra push/pop candidate; same bits passed). */
     // Batch 18 R4: register zero local for every zero
     // test/store (orig xor ebx,ebx; cmp ecx,ebx; cmp
     // al,bl; cmp/mov [m_2d55],ebx; cmp [m_30a7],bl and
@@ -3777,8 +3766,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        was 384 -- direct g access keeps g claimant across
        calls costing extra push/pop; register p0 seats ebx
        saved inside branch, p4 caller-saved ecx load first) */
-    register union { int i; unsigned short s; } tov; /* B20R54: register union tov (orig push ebp FIRST before push esi, mov ebp,[to] after writes, cmp bp,0xffff, movzx edi,bp, push ebp at send, ebx/edi shrink-wrapped inside branch; obj 384 vs orig 382 +2 extra push/pop, g/p4/p0 decl-init B20R52 inert -- plain union tov B20R47 never had register hint; register seats tov ebp as first callee-saved claimant, letting p0/edi shrink-wrap and dropping the extra pair; same value). */ /* B20R47: union tov, ushort view live (orig mov ebp,[to] after writes, cmp bp,0xffff, movzx edi,bp at both callbacks, push ebp at send; obj 384 vs orig 382 +2, register-p0 B20R46 inert -- plain int tov with casts at compare/calls was every prior frame; live .s view makes tov the 16-bit ebp claimant as idv in 0x48a4c0, dropping the extra claimant pair; full-width .i for send). */
-    tov.i = to;
+    register union { int i; unsigned short s; } tov = { to }; /* B20R57: register union tov aggregate-initialized at declaration (orig push ebp first, mov ebp,dword [to] once after the five writes, cmp bp,0xffff, movzx edi,bp at both callbacks, push ebp at send, ebx/edi shrink-wrapped in branch; obj 384 vs orig 382 +2 extra push/pop, register-union separate assignment B20R54, register tov16 B20R55 and direct tov.s B20R56 inert -- decl-init of plain tov predates the union/register frame, aggregate init makes tov a single ebp claimant born at its one load with no separate assignment claimant, dropping the extra pair; same full-width value, .s compare/calls, .i send). */
     if (tov.s != 0xffff) {
         CNet423 *g = g423_004FC438; /* B20R52: g declared first, p4/p0 declaration-initialized in orig load order (orig mov eax,[g]; mov ecx,[eax+4] p4 first, push ebx inside branch, mov ebx,[eax] p0 second, test ebx, test ecx, push edi/movzx edi,bp after tests; obj 384 vs orig 382 +2 extra push/pop pair, p4-before-p0 declaration with separate assignments B20R51 inert -- decl-init makes p4 a caller-saved ecx claimant born at its load and p0 the shrink-wrapped ebx claimant, dropping the extra pair; same pointers/tests/calls). */
         CSubB423 *p4 = g->m_4;

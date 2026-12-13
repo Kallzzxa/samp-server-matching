@@ -1144,22 +1144,21 @@ void Func00497890(CArg00497890 *arg)
        char* cursor advanced +8 (materializes add
        eax,8, short-lived in eax), pool assigned after
        bs ctor, pid rebuilt from lo/hi for the copies. */
-    unsigned short hi;
-    CPlayerPool35 *pool;
-    unsigned int lo;
-    {
-        char *p = (char *)arg;
-        p += 8;
-        lo = *(unsigned int *)p;
-        hi = *(unsigned short *)(p + 4);
-    }
+    /* B20R57: asm evidence: orig mov eax,arg/add eax,8/
+       push edi/mov edi,[eax] lo/mov bx,[eax+4] hi before
+       bs ctor, esi=pool after ctor, pair reused V57/V32.
+       Scalar cursor form (R56) still obj 270 vs orig 273
+       (add folded); src-pointer struct copy (R46) gave
+       lo=esi with plain pool, pool reference (R37) gave
+       lo=edi/hi=bx/pool=esi but folded +8. Combine
+       src-pointer struct copy (materializes add eax,8)
+       with pool reference bound after bs ctor. */
+    CId35 *src = &arg->m_8;
+    CId35 pid = *src;
     CBit35 bs;
-    pool = g_004FC438_35->m_8;
-    CId35 pid;
-    pid.m_0 = lo;
-    pid.m_4 = hi;
+    CPlayerPool35 &pool = *g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
-    if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
+    if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
                            pid, 0, 0);
@@ -2103,6 +2102,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
     done49b4c0:;
     }
+    unsigned int *q49 = &m_0[i]; // B20R57: walking quot ptr, see below
     for (; i >= 0; i--) {
         /* B20R40: asm evidence: orig loop entry
            mov edi,edx (this)/lea eax,[esp+0x10]
@@ -2189,9 +2189,20 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                iter with quot p+(m_0-tmp.m_0): p is the tmp-
                anchored base orig lea anchors at, LICM hoists
                the invariant limb diff (scaled) to edi. */
-            unsigned int *p49 = &tmp.m_0[i];
-            Helper0049B1E0(carry, *p49, divisor,
-                           p49 + (m_0 - tmp.m_0), &carry);
+            /* B20R57: asm evidence: orig loop entry mov
+               edi,edx(this)/lea eax,[esp+0x10](&tmp)/sub
+               edi,eax byte-diff, per iter tmp load
+               [esp+esi*4+0x14], lea edx,[edi+esi*4], lea
+               eax,[esp+edx+0x14] quot anchored at tmp base;
+               obj 235 vs orig 243 = folded 8-byte diff.
+               Per-iter p=&tmp.m_0[i] + limb diff (R53)
+               folded. Walking quot pointer q=&m_0[i]
+               decremented per iter against indexed tmp
+               load gives IV optimization the invariant
+               q-tmp difference to hoist into edi. */
+            Helper0049B1E0(carry, tmp.m_0[i], divisor,
+                           q49, &carry);
+            q49--;
         }
     }
     if (rem) {
@@ -2732,8 +2743,17 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        z defined before s, used for s size/buf stores
        and as assign-ctor pos, so zero is live across
        the fill call and claims ebx. */
+    /* B20R57: asm evidence: orig push ebx/xor ebx,ebx/
+       push esi, ebx stored to EH state, s cap=15/size=0/
+       buf=0 in that order, push ebx as Assign pos after
+       fill call, ebx to return-slot size/buf. Register z
+       with size/buf re-stores only (R56) still obj 144 vs
+       orig 140, mov at +0x18 vs push ebx. Full member
+       re-init cap/size/buf in orig store order makes z
+       the single zero for s init and pos across fill. */
     register unsigned int z = 0;
     CStr0049B860 s; // B20R10
+    s.m_cap = 15;
     s.m_size = z;
     s.m_buf[0] = (char)z;
     // B19R11: &s passed directly, no sp local (orig lea

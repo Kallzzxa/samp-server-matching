@@ -4536,12 +4536,13 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
            while keeping the esi live range; may trim the
            +5 toward orig. Semantics identical. */
         CVehiclePool43d *vehPool; /* B20R54: vehPool local loaded in vehw comma test, used for m_2014 + Method00467470 (asm mov edx,[buf]/cmp dx,0x7d0/mov ecx,[edi+0xc]/jnc/movzx eax,dx/mov esi,[ecx+eax*4+0x2014], push edx/call 0x467470 ecx still vehPool no reload; obj 572 vs orig 566, plain vehw/fs/gm R52 stuck). Field form m_c-> at both uses reloads ecx from this; named vehPool born before bound branch mirrors single ecx load kept across array load/test into call. Method004676E0 keeps m_c field form (orig reloads ecx,[edi+0xc] there). Same values. (R53 dose dropped untested as collateral of compile-failing file.) */
+        CVehicle43d *vehicle; /* B20R57: flat vehicle check chain (asm test ebx/jz, cmp dx,0x7d0/mov ecx,[edi+0xc]/jnc, mov esi,[ecx+eax*4+0x2014]/test esi/jz, cmp byte [eax+ebx+0x53d],0/jz -- one flat jz-to-dtor chain, no nested block; obj 572 vs orig 566, b2-arm R56 inert). Nested player/vehw if + vehicle/m_53d if was always the shape; assigning vehicle inside a single && chain mirrors orig flat branch layout and may trim the +6 scheduling/jump excess. Bare block below keeps brace balance. Same checks/order/values. */
         if (player &&
             (vehw = *(unsigned int *)buf, vehPool = m_c,
-             (unsigned short)vehw < 2000)) {
-            CVehicle43d *vehicle = /* B20R50: register vehicle at use + nested fs/gm ifs reverted to && below (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi, mov esi,eax from Method00467470 kept across dest stores/script calls, fs ecx=[edi+4]/test/mov edi,[edi] gm/jz/test edi/jz single chain; obj 572 vs orig 566, nested-if R49 regressed 571->572). Plain vehicle at use R39 predates fs/gm locals R46; register claimant at first load mirrors esi live range with no home slot, may trim excess. Same values. */ /* B20R51: plain vehicle restored (R50 register vehicle regressed obj 571->572 vs orig 566; asm vehicle=esi from [ecx+eax*4+0x2014] then mov esi,eax from Method00467470). Revert known +1 regression, paired with register fs/gm below. */
-                vehPool->m_2014[(unsigned short)vehw];
-            if (vehicle && player->m_53d[(unsigned short)vehw]) {
+             (unsigned short)vehw < 2000) &&
+            (vehicle = vehPool->m_2014[(unsigned short)vehw]) &&
+            player->m_53d[(unsigned short)vehw]) {
+            {
             // Batch 18 R13: register vehicle (orig
             // vehicle=esi kept across dest stores
             // and script calls; plain vehicle,
@@ -4677,7 +4678,7 @@ NET43D(CUnk004956D0)
 };
 #pragma pack(pop)
 
-void CUnk004956D0::Wrap(CPacket43d *packet)
+void CUnk004956D0::Wrap(register CPacket43d *packet) /* B20R57: register packet (asm push ebp/mov ebp,[esp+0x15c] packet=ebp kept across bs/memcpy/script calls, this=ebx, player=esi+home slot, element/memcpy=edi; obj 392 vs orig 400, fs/gm locals R56 moved 390->392). Packet was always a plain stack-arg reload here; an explicit ebp claimant mirrors orig seat and may restore the missing save/restore+arg-mov bytes. Not mangled, semantics identical. */
 {
     // B19R9: natural source order (orig state
     // cmp first, player=m_8->Get homed esi,
@@ -5371,7 +5372,7 @@ void CUnk00496CE0::Wrap(int id)
                bounds cmp+jb, restoring the orig
                two-cmp structure (+2).  Semantics
                identical (Get returns 0 out of bounds). */
-            elem = i < (unsigned int)count ? m_105[i] : 0; /* B20R50: bounds ternary on register count, see head */ /* B20R21: inline Get(i) restored in the
+            elem = i < (unsigned int)m_109 ? m_105[i] : 0; /* B20R57: bounds ternary on m_109, count head-only (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je, push ebp/mov ebp,id/push esi, cmp edi,eax/jc load/xor esi else, tail mov eax,[ebx+0x109]/inc edi/cmp edi,eax/jnz back to bounds cmp reusing eax; obj 515 vs orig 505, register count feeding head+bounds R50 overshot the 503 base). Count used in the in-loop ternary lives across all Write/Send calls forcing a callee-save claimant orig does not have (this=ebx/i=edi/pid=ebp/elem=esi only); bounds on m_109 lets head eax CSE into first bounds cmp and tail reload carry into later bounds cmps, count dies at head. Same values. */ /* B20R21: inline Get(i) restored in the
                count-head-swap context (obj 503 vs orig 505, one
                merged cmp; orig head cmp eax,edi/je plus Get bounds
                cmp edi,eax/jb with xor esi else arm). The explicit
