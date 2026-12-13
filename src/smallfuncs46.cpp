@@ -961,7 +961,19 @@ void Func0049CEA0(CPacket46 *packet)
            its volatile slot reload is the cheap part
            of R18 to keep.  Layout unchanged (pads
            fix offsets). */
-        unsigned char gpciLen;
+        /* B20R56: volatile gpciLen member too (obj 1637
+           vs orig 1646, -9; volatile nameLen B20R52
+           +4 and volatile authLen B20R54 +4, same
+           direction).  Orig reloads gpciLen from its
+           byte slot [esp+0x1d]: mov al,[esp+0x1d] /
+           cmp al,0x18 (0x49d0be), imm8 zero store
+           0x49d0cd, and movzx edx,[esp+0x1d] for the
+           NUL store (0x49d109) after ReadCompressed.
+           Plain member lets VC cache it across the
+           ReadBits/ReadCompressed calls and fold the
+           reloads.  Pads fix layout; ReadBits cast
+           strips volatile. */
+        volatile unsigned char gpciLen;
         /* B20R52: volatile nameLen member only (obj 1633
            vs orig 1646, -13).  Orig reloads nameLen from
            its byte slot at every use: movzx ecx,[esp+0x1e]
@@ -2084,7 +2096,25 @@ int Func0049E480(unsigned int ip,
        with ip/players/name, each dead where pool
        lives.  A plain pool owns a frame slot in
        every case; the hint claims the esi home. */
-    register CPool46b *pool;
+    /* B20R56: pool as reference alias onto the dead len
+       parameter slot (obj frame 0x28, only ebx saved, vs
+       orig sub esp,0x24 / push ebx,ebp,esi,edi; hostLen
+       alias B20R52 and password alias B20R54 each removed
+       one extra slot, 0x2c -> 0x28).  Orig pool owns no
+       frame slot: in 'c'/'d' it is stored to the len slot
+       (mov [esp+0x44],ecx at 0x49e787/0x49e89e) and
+       reloaded from there inside the loops (mov
+       ecx,[esp+0x44] before Score at 0x49e842/0x49e967,
+       mov esi,[esp+0x44] at 0x49e84e/0x49e9a7); in 'i' it
+       rides esi.  Register pool (B20R37) never claimed esi
+       (only ebx saved), so it spills to the remaining
+       extra frame slot.  The alias removes that slot
+       toward 0x24 and forces the len-slot reloads orig
+       has in the loops.  len is dead where pool lives
+       (last len reads are pre-switch and 'p'/'x', which
+       never assign pool; password's byte write to the
+       same slot in 'i' comes after pool's last use). */
+    CPool46b *&pool = *(CPool46b **)&len;
     // Round 7: 'i'-case locals at function scope.  Obj
     // frame is 0x18 vs orig 0x24 and data/len home in
     // EDI/EBX swapped vs orig EBX=data / EDI=len; the

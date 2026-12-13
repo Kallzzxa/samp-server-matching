@@ -858,9 +858,8 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        declaration forces the load/test pair in ecx and
        should drop the extra byte; same null check/call). */
     if (CSub421A *p0 = g421_004FC438->m_0) {
-        register int id2; /* B20R47: register int id2, struct id kept (orig second callback movzx edx,[m_2d53] reload beside eax=[g]/ecx=[eax] test, no id slot traffic; obj 283 vs orig 282 +1 on volatile-aa+dword-reload frame -- struct id2 B20R24 predated that frame and its slot claimant is the extra byte candidate, register id2 seats the reload in edx). */
-        id2 = m_2d53;
-        p0->Method0046E120(id2, aa, bb);
+        /* B20R56: m_2d53 passed directly to second callback, no id2 local (orig mov eax,[g]; mov ecx,[eax]; test ecx; jz; movzx edx,word [esi+0x2d53]; push edi/ebp/edx; call -- the id reload is a bare movzx into caller-saved edx with no named claimant; obj 283 vs orig 282 +1, plain id B20R55 and fr.c B20R54 inert, register id2 predates plain-id frame and is the remaining extra claimant candidate; same value/order). */
+        p0->Method0046E120(m_2d53, aa, bb);
     }
     }
     // Batch 17 R5: standalone ushort write slot assigned
@@ -2210,7 +2209,7 @@ void CUnk00487A50::Wrap422(volatile float a)
     int zero = 0;
     CSub422 *sub = m_30cf;
     if (sub != (CSub422 *)zero)
-        sub->Method422_004884A0(ar);
+        sub->Method422_004884A0(*(float *)&a); /* B20R56: bit-copy arg straight from parameter slot, ar alias dead (orig mov ecx,[esi+0x30cf]; xor ebx,ebx; cmp ecx,ebx; fstp [m_30a8]; jz; mov eax,dword [a slot]; push eax; call 0x4884a0 -- a is reloaded as a dword into caller-saved eax, no reference claimant; obj 372 vs orig 370 +2, f95 local B20R55 and unsigned bits B20R54 inert, ar reference predates both and its address claimant is the extra-pair candidate; same bits passed). */
     unsigned char f95 = m_2f95; /* B20R55: byte local loaded once (orig mov al,[esi+0x2f95]; cmp al,bl; je exit; cmp al,9; je exit -- one byte load feeding both compares, while m_30a7 below is a direct cmp byte [esi+0x30a7],bl memory compare; obj 372 vs orig 370 +2, unsigned bits B20R54 inert and every bits/t/store dose kept the double member access m_2f95!=0 && m_2f95!=9, whose second access is the extra claimant/load candidate; same checks/order). */
     if (f95 != (unsigned char)zero && f95 != 9) {
         if (m_2d55 != zero) {
@@ -3785,9 +3784,9 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         CSubB423 *p4 = g->m_4;
         CSubA423 *p0 = g->m_0;
         if (p0 && p4) {
-            register int tov16 = tov.s; /* B20R55: register tov16 (orig test ebx/test ecx, movzx edx,[m_64], push edi inside branch, movzx edi,bp, push edi at both callbacks, pop edi inside branch; obj 384 vs orig 382 +2 extra push/pop pair, register union tov B20R54 inert -- plain tov16 B20R49 predated register-tov frame and is a slot claimant born at declaration; register hint seats tov16 in shrink-wrapped edi born after both tests, dropping the extra pair; same ushort value). */ /* B20R49: explicit widened tov16 born inside branch (orig test ebx/test ecx, movzx edx,[m_64], push edi inside branch, movzx edi,bp, push edi at both callbacks; obj 384 vs orig 382 +2 = extra push/pop pair, plain p0/p4 B20R48 and union tov B20R47 inert -- passing tov.s twice lets widening claimant be born at entry; a named int local initialized after both tests mirrors edi born after tests, shrink-wrapping push/pop edi inside branch; same ushort value). */
-            p4->Method423_0046C640(m_64, tov16);
-            p0->Method423_0046F150(m_64, tov16);
+            /* B20R56: tov.s passed directly to both callbacks, no tov16 local (orig test ebx; test ecx; movzx edx,[m_64]; push edi; movzx edi,bp; push edi/edx; call p4; movzx eax,[m_64]; push edi/eax; mov ecx,ebx; call p0; pop edi -- edi widening born after both tests with no named claimant; obj 384 vs orig 382 +2 extra push/pop, register tov16 B20R55 and register union tov B20R54 inert, direct tov.s predates register-tov/g-decl-init frame and tov16 is the remaining extra claimant candidate; same ushort value both calls). */
+            p4->Method423_0046C640(m_64, tov.s);
+            p0->Method423_0046F150(m_64, tov.s);
         }
     }
     ((CNet423u *)g423_004FC438)

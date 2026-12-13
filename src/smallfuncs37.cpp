@@ -940,7 +940,7 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length) /* B20R54
             return 0;
         }
         { // B20R10F: branch-scoped cell/mask/nmask/keep
-            dst += offset >> 2; /* B20R29: cell as a reference alias
+            /* B20R56: dst not mutated here; cell derived in one lea-form expression below (orig shr edx,2/lea edx,[edi+edx*4] 00405fd8, edi then reused for mask) */ /* B20R29: cell as a reference alias
                of the dst param instead of a separate pointer local
                (obj 403 vs orig 401, prefix +0x3 push ebx vs orig
                push ebp: one extra callee-saved push/pop pair).
@@ -951,26 +951,20 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length) /* B20R54
                storage removes that claimant, so length seats ebp
                at entry and ebx is claimed only by nmask late in
                the branch as orig. Semantics identical. */
-            int *cell = dst; /* B20R46: plain cell pointer, reference alias dropped (obj prefix mov eax,[esp+0xc] all-stack vs orig sub esp,0xc/push ebp with eax=src/ecx=dst/edx=offset). Orig cell is caller-saved edx (lea edx,[edi+edx*4] 00405fdb, add edx,4 loop, store [edx-4]), dst edi dead after that lea; a reference alias makes dst param addressable, forcing a stack home and killing the static register-arg convention. Plain cell born from mutated dst in current pad/dst-mutate shape untried (pre-R29 plain cell predates it). Semantics identical: dst unread after cell birth, both exits return. */ /* B20R39: plain cell reference alias (obj 403 vs orig 401, prefix +0x3 obj 53 push ebx vs orig 55 push ebp/mov ebp,length). Orig cell is edx, a caller-saved register (lea edx,[edi+edx*4] at 00405fdb, add edx,4 in loop, store [edx-4]); ebx=~nmask is pushed late at 00405fec inside the packed-unaligned branch, ebp=length/esi=src/edi=dst at entry. The register hint on the cell alias (introduced with the alias in B20R29, never plain) claims ebx pushed at entry; dropping it should seat cell in edx, length in ebp, and defer the ebx push to nmask, shedding the extra push/pop pair. Semantics identical. */
+            int *cell = dst + (offset >> 2); /* B20R56: single-expression lea form, see above */ /* B20R46: plain cell pointer, reference alias dropped (obj prefix mov eax,[esp+0xc] all-stack vs orig sub esp,0xc/push ebp with eax=src/ecx=dst/edx=offset). Orig cell is caller-saved edx (lea edx,[edi+edx*4] 00405fdb, add edx,4 loop, store [edx-4]), dst edi dead after that lea; a reference alias makes dst param addressable, forcing a stack home and killing the static register-arg convention. Plain cell born from mutated dst in current pad/dst-mutate shape untried (pre-R29 plain cell predates it). Semantics identical: dst unread after cell birth, both exits return. */ /* B20R39: plain cell reference alias (obj 403 vs orig 401, prefix +0x3 obj 53 push ebx vs orig 55 push ebp/mov ebp,length). Orig cell is edx, a caller-saved register (lea edx,[edi+edx*4] at 00405fdb, add edx,4 in loop, store [edx-4]); ebx=~nmask is pushed late at 00405fec inside the packed-unaligned branch, ebp=length/esi=src/edi=dst at entry. The register hint on the cell alias (introduced with the alias in B20R29, never plain) claims ebx pushed at entry; dropping it should seat cell in edx, length in ebp, and defer the ebx push to nmask, shedding the extra push/pop pair. Semantics identical. */
             shift = rem * 8;
-            /* B20R55: orig statement order in packed-unaligned
-               head (obj 402 vs orig 401, prefix +0x0 mov vs orig
-               sub esp,0xc; R54 plain length / R53 copy / R52
-               register length all inert-or-worse at entry).
-               Orig: lea ecx,[rem*8] shift / mov eax,[edx] *cell
-               load FIRST (00405fe5) / or edi,-1, shr edi,cl mask
-               in edi / push ebx / mov shift slot / mov ebx,edi,
-               not ebx nmask / and eax,ebx keep. Source birthed
-               nmask first (B20R28, pre-reorder shape), keep from
-               *cell & nmask, offset=~nmask last -- mask derived
-               by inverting nmask. Mirror orig: keep=*cell load,
-               offset=mask, nmask=~offset, keep&=nmask. Same
-               values; allocator birth order now matches orig
-               eax=keep/edi=mask/ebx=nmask claim order. */
-            int keep = *cell;
-            offset = (int)(0xffffffffu >> shift);
-            int nmask = ~offset;
-            keep &= nmask;
+            /* B20R56: R55 statement-order dose reverted (obj
+               402->424, prefix push ebx vs orig push ebp) back to
+               nmask-first/keep-initialised form; new axis: mask
+               stored in dst (edi) instead of offset param. Orig
+               mask lives in edi, dst's register, after lea
+               edx,[edi+edx*4] frees it (or edi,-1/shr edi,cl
+               00405fe7, and ebp,edi in loop); offset param (edx)
+               is cell in orig, never mask. Seating mask in dst
+               mirrors edi reuse and frees offset/edx for cell. */
+            int nmask = ~(int)(0xffffffffu >> shift);
+            int keep = *cell & nmask;
+            dst = (int *)(~nmask);
             if (length > 0) {
                 shift2 = (4 - rem) * 8; /* B20R50: shift2 computed inside length>0 guard as (4-rem)*8 (obj 390 vs orig 401, -11; R49 d-copy restored convention but undershot). Orig only computes shift2 after test ebp,ebp/jle: reloads rem slot (mov ebp,[esp+0x10] 00405ffb), ecx=4-rem, shl ecx,3, stores shift2 slot [esp+0x18], then rem=count form; 32-shift before the guard is CSE-folded with shift and emitted unconditionally, shrinking. Orig form/placement restores rem reload + sub/shl/store sequence. Semantics identical: rem=offset&3 here, (4-rem)*8==32-shift. */
                 /* B20R17: packed v born inside the length>0

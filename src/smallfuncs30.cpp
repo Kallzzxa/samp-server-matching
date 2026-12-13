@@ -3263,7 +3263,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* B20R47: plain t8 instead of t4 (t3/t4/t5 plain/register overshot 172->176 push ebp vs orig push esi; t12 inert, t1 175; tail-arg temp never tried). Orig pushes a8 via edi shuttle as last tail push before in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. t8 live across a12..a9 pushes but dies at a8 slot before id build -- shorter than t3/t4/t5 which span id build -- aiming claim missing callee-saved seat (+2) without ebp displacement. */
         /* B20R48: plain t10 instead of t8 (t8 R47 obj 172->175 vs orig 174, prefix +0x7 push ebp vs orig push esi; t12 inert at 172, t3/t4/t5 176). Orig pushes a12..a8 via edi shuttle, ebx=a6/bx word, esi=vtable, edi=shuttle: exactly three callee-saved seats. t8 live across a12..a9 pushes claimed a seat but displaced shuttle to ebp (+3); t10 dies at its slot after only a12/a11 pushes, shorter live range aiming claim the missing seat (+2 -> 174) without ebp displacement. */
         /* B20R51: plain t11 instead of t10 (t10 R48-R50 obj 175 vs orig 174, push ebp vs orig push esi; t12 inert 172, t8 175, t3/t4/t5 176 -- t11 untried, dies after only a12 push, shortest live range that can claim missing seat) */
-        int t11 = *(volatile int *)&a11;
+        /* B20R56: t11 uninitialised here, assigned at its argument slot below (plain if-idw R55, plain arg R54, plain else-self R53, late idw R52 all inert at obj 175 vs orig 174, +0x7 push ebp vs orig push esi; t11 preloaded since R51 is the dose that overshot 172->175 and was never shortened). Orig loads a11 only at its push point (mov edi,[esp+0x3c] / push edi, second tail push) with exactly ebx=a6/bx word, esi=vtable, edi=shuttle -- no long-lived a11 claimant. Assigning t11 in the RTL sequence removes that excess claimant forcing ebp while keeping the volatile mov+push at the slot. */ int t11;
         return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
@@ -3276,7 +3276,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,
-                   t11, /* B20R51: t11 at its own slot */
+                   t11 = *(volatile int *)&a11, /* B20R56: t11 assigned at its own slot */
                    *(volatile int *)&a12);
     } else {
         // B18R7: mapping re-derived counting pushes: id=

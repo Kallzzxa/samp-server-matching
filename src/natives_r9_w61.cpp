@@ -130,7 +130,7 @@ extern char g_sz004BE9A8[];
 extern char g_sz004BEAFC[];
 
 // 0x00480d70 (PAWN native: RemoveBuildingForPlayer)
-int Func00480D70(void *amx, register int *par) /* B20R51: register on parameter itself (asm: pool test / push esi / je pop-esi tail / mov esi,params after je 0x480d9b-a4; goto R50 and split decl/assign R49 sank push esi below je, par alias born before guard R46 hoisted mov esi above je). Parameter claimant region starts at entry so the esi save can hoist between pool test and je, while par[1] is first read in the third flat-&& operand after the je, keeping the load dominated. Same axis as FF0 R45. */
+int Func00480D70(void *amx, int *par) /* B20R56: plain parameter, register hint dropped, ternary+else-if(par) guard kept (asm: pool test/push esi/je pop-esi tail/mov esi,par after je 0x480d9b-a4; register-par R51 kept through ternary R54 still sank push esi below je, sole diff +0x2d..0x30, while matched EditAttachedObject with plain params hoists push esi/push edi between test and je 0x480ef3-f7). Plain-param + ternary/else-if combination untried; register hint may pin claimant allocation late enough to sink its save. */ /* B20R51: register on parameter itself (asm: pool test / push esi / je pop-esi tail / mov esi,params after je 0x480d9b-a4; goto R50 and split decl/assign R49 sank push esi below je, par alias born before guard R46 hoisted mov esi above je). Parameter claimant region starts at entry so the esi save can hoist between pool test and je, while par[1] is first read in the third flat-&& operand after the je, keeping the load dominated. Same axis as FF0 R45. */
 {
     // B20R10F: guard via __forceinline GetSlotState
     // (proven axis).  Flat inline-cast guard (fix3)
@@ -491,7 +491,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        claimants explicitly register together, with
        playerPool plain for edi, is untried and
        mirrors the four-save allocation). */
-    register int i = 0;
+    int i = 0; /* B20R56: plain i, register hint dropped (asm: push esi/xor esi,esi/cmp ecx,esi 0x481013-16, four callee-saved saves esi/ebx/edi/ebp; obj 484 vs orig 486 = one missing push/pop pair. Register i alone R25 shrank the size-exact matched-twin shape by exactly 2, and re-adding it in the R48 combination stayed inert at 484 through getter R54; plain i as in matched SetActorFacingAngle, combined with current getter/split-decl shape, is untried). */
     CActorPoolW61 *pool = g_004FC438->m_28;
     if (!pool) {
         return 0;

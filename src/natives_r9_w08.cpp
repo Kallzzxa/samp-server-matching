@@ -212,18 +212,15 @@ struct CPlayerPoolW8 {
        helper-local temp in callee-saved esi while
        pool=eax, params=edx, id=ecx live. Only
        0x4714c0/0x471550 use these getters. */
-    __forceinline int GetSlotState(unsigned short id)
+    /* B20R56: plain inline getters, slot value returned as (int) directly -- exact current twin 0x004715d0 helper shape (forceinline + helper-local register e + 0/1 return R47/R51 inert, obj 138/116 vs orig 144/121). Orig tests the slot dword itself: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, never materialising a 1; the (int) return makes that dying value the caller register-e claimant (see callers), and plain inline matches twin GetObject. Only 0x4714c0/0x471550 use these. */
+    int GetSlotState(unsigned short id)
     {
         if (id >= (unsigned short)1000) {
             return 0;
         }
-        register void *e = m_24de4[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        return (int)m_24de4[id];
     }
-    __forceinline CPlayerW8 *GetPlayerW8(unsigned short id)
+    CPlayerW8 *GetPlayerW8(unsigned short id)
     {
         if (id >= (unsigned short)1000) {
             return 0;
@@ -333,24 +330,22 @@ int Func004714C0(void *amx, int *params)
        Same values/order. */
     /* B20R50: range/x/y/z declarations moved below pool/id (see note there); birth order per orig asm. */
     /* B20R49: register pool+id (plain here; register trio only tried in 0x471550, inert there but this fn has register range/x/y/z float claimants instead). Orig seats pool=eax live through slot [eax+ecx*4+0x24de4] and player [eax+ecx*4+0x25d84] loads, params=edx, id cx->ecx movzx chain, so dying slot value needs push esi/mov esi/test/pop esi (obj 138 vs orig 144). Plain pool/id are weak claimants letting slot die caller-saved; register pool/id claim eax/ecx priority as orig. Same values/order. */
-    register CPlayerPoolW8 *pool = g_004FC438->m_8;
+    CPlayerPoolW8 *pool = g_004FC438->m_8;
     /* B20R53: register params copy p between pool and id (register player R52 inert, obj 138 vs orig 144). Orig params pointer lives in edx across the whole guard: mov edx,[esp+8] / mov cx,[edx+4] id / cmp cx,1000 / push esi slot temp (pool eax + id ecx + params edx live, slot needs esi) / player eax / fld range/x/y/z [edx+8..0x14]. This fn alone of the trio reads params directly with no p identity, so compiler can reload params from its arg slot after the player test, freeing edx at the slot test and folding push/pop esi. Register p (twin 0x471550 shape) claims edx live id-through-coords. Same values/order. */
     /* B20R54: register p fed by a volatile read of params itself (plain register p R53 inert, obj 138 vs orig 144). Orig mov edx,[esp+8] once at entry, edx live through mov cx,[edx+4] id, cmp cx,1000, push esi slot temp (pool eax + id ecx + params edx live, slot needs esi), player eax, then fld range/x/y/z [edx+8..0x14]. Plain p=params is substitutable, so compiler can reload params from its arg slot after the player test, freeing edx at the slot test and folding push/pop esi; a volatile read gives p the fresh non-substitutable identity twin 0x471550's volatile-fed p has, claiming edx id-through-coords. Same values/order. */
-    register int *p = *(int *volatile *)&params;
-    register unsigned short id = (unsigned short)p[1];
+    int *p = *(int *volatile *)&params;
+    unsigned short id = (unsigned short)p[1];
     /* B20R50: register range/x/y/z born after pool/id, mirroring orig fld range/x/y/z last after pool/id/slot/player tests; same values/order. */
-    register float range;
-    register float x;
-    register float y;
-    register float z;
     /* B20R46: explicit register slot-state temp e in nested ifs (obj 138 vs orig 144). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load. The && inline test lets it die in a caller-saved seat folding those bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
     if (pool) {
         /* B20R47: test helper int result directly;
            register e moved inside GetSlotState (see
            helper note; caller e B20R46 inert). */
-        if (pool->GetSlotState(id)) {
+        /* B20R56: plain pool/p/id/player + dead register range/x/y/z locals dropped (R55 direct cell args left them unused) + explicit caller register e, mirroring twin 0x004715d0 R53-R55 allocator shape; this fn still had 8 register claimants saturating priority ahead of e. Orig pool=eax/params=edx/id=ecx live at slot test so dying slot value needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi (obj 138 vs orig 144, deficit 6); e sole register claimant claims esi, coords single-copy fld [edx+8..0x14] kept. Same values/order. */
+        register int e = pool->GetSlotState(id);
+        if (e) {
         /* B20R52: register player (forceinline helper R51 inert, obj 138 vs orig 144). Orig player load mov eax,[eax+ecx*4+0x25d84] / test eax,eax, then eax stays live as member base across fld range/x/y/z [edx+8..0x14] and fld [eax+0x2d05]/fsubr [eax+0x2d01]/fld [eax+0x2cfd], while pool dies and params=edx. Player is the only plain live claimant (pool/id/range/x/y/z all register); register player claims that eax seat so the slot temp (pool eax/params edx/id ecx live at its test) needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi. Same value/checks. */
-        register CPlayerW8 *player = pool->GetPlayerW8(id);
+        CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
             /* B20R14: volatile float reads as the four
                arguments instead of CtofW8 ref calls.
@@ -659,14 +654,16 @@ int Func00471550(void *amx, int *params)
         /* B20R47: test helper int result directly;
            register e moved inside GetSlotState (see
            helper note; caller e B20R46 inert). */
-        if (pool->GetSlotState(id)) {
+        /* B20R56: explicit caller register e + register player + plain z=p[4], exact current twin 0x004715d0 caller shape (demotions R53/R54 + branch-local r R55 inert, obj 116 vs orig 121). Orig pool=eax/params=edx/id=ecx live at slot test, dying slot value in push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi, player ecx this across coord loads, z mov edx,[edx+0x10]/mov eax,edx/push eax/mov [esp+0x14],edx spill never reloaded; twin keeps register e/obj with plain z assignment into volatile home. Same values/order. */
+        register int e = pool->GetSlotState(id);
+        if (e) {
         /* B20R49: register player (untried; register pool/p/id R42-R44 inert obj 116 vs orig 121). Orig player is ecx chain: mov ecx,[eax+ecx*4+0x25d84] reusing id's ecx, test ecx,ecx, ecx stays this for call 0x4840f0 while p=edx coord loads x->[esp+4]/y->[esp]/z edx push+spill [esp+0x14]. Plain player is weak claimant letting coords fold to direct pushes; register player claims ecx/this priority forcing orig coord homes+reload pushes. Same values/order. */
-        CPlayerW8 *player = pool->GetPlayerW8(id); /* B20R53: plain player, see register-demotion note at pool */
+        register CPlayerW8 *player = pool->GetPlayerW8(id); /* B20R56: register player, twin register obj */
         if (player) {
             x = p[2];
             y = p[3];
             /* B20R45: z fed by a volatile cell read (obj 116 vs orig 121 after register pool R44 inert at 116). Orig z sequence is mov edx,[edx+0x10] / push edx / mov [esp+0x14],edx spill to dead params slot / y/x reload pushes -- 5 bytes over a folded push dword [edx+0x10], exactly the deficit. Plain z=p[4] substitutes through the *(float*)&z cast (volatile lost in cast) into that direct push; a volatile read makes z's value non-substitutable so it materialises in edx, stores to its params-slot home and reloads/pushes as orig. x/y plain (their volatile homes already store/reload). Same value/order. */
-            z = *(volatile int *)&p[4];
+            z = p[4]; /* B20R56: plain z read, twin shape */
             /* B20R55: success result in branch-local r with early return (plain id demotion R54 inert, obj 116 vs orig 121). Orig has TWO tails/homes: success fstp [esp+0x10] dead params slot / mov eax,[esp+0x10] / add esp,8 / ret, fail mov eax,[esp] fDistance zero home / add esp,8 / ret. Assigning into fDistance with one merged return lets compiler coalesce tails/homes (~5 short: push/pop esi + z spill mov [esp+0x14],edx); branch-local r address-taken by bit-cast spells separate fstp home + duplicate tail, fDistance fail-only zero. Same value. */
             float r = player->Method004840F0(
                     *(float *)(int *)&x,

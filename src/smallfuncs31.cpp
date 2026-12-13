@@ -1327,46 +1327,26 @@ void CUnk0045D840::Wrap()
             }
         }
         if (!e->m_0) {
-            i = 0;
-            /* B20R54: indexed for loop, pp walk dropped
-               (obj 245 vs orig 251; plain claimants R52
-               and arm layout R51 inert). Orig guard is
-               the for rotation pre-test: mov edx,[esi+4]
-               / xor edi,edi / inc edx / test edx,edx /
-               jle skip, then lea ebx,[esi+0xd0] walk /
-               push ebx / call / mov eax,[esi+4] / inc
-               edi / add ebx,4 / inc eax / cmp edi,eax /
-               jl -- ebx walk is compiler strength
-               reduction of &e->m_d0[i], not a source pp
-               local, and i++/count-reload order is the
-               for increment+condition. The explicit
-               pp do-while keeps pp as a fifth claimant
-               merging head out of ebx. Guard retained so
-               cap/head reload only on the entered path
-               as orig mov ebp,[q.m_c]/mov ebx,[q.m_4]
-               after the loop. Semantics identical. */
-            if (e->m_4 + 1 > 0) {
-                for (; i < e->m_4 + 1; i++) {
-                    /* B20R55: pointer-arithmetic form
-                       e->m_d0 + i (obj 245 vs orig 251;
-                       indexed &e->m_d0[i] R54 and explicit
-                       pp walk forms inert/merged head out
-                       of ebx). Orig inner loop is a pure
-                       pointer walk: lea ebx,[esi+0xd0]
-                       before the loop, push ebx / call,
-                       add ebx,4 with inc edi at the
-                       bottom -- ebx succeeding head while
-                       head/cap reload after the loop.
-                       m_d0 + i is the strength-reduction
-                       source shape for that walk, unlike
-                       address-of-index which recomputes
-                       the slot address. Semantics
-                       identical. */
-                    q.Method0044E2A0(e->m_d0 + i);
-                }
-                cap = q.m_c;
-                head = q.m_4;
+            /* B20R56: plain for rotation, explicit guard
+               dropped (obj 245 vs orig 251; R54 guard+for
+               and R55 pointer-arith inert). Orig inner is
+               one rotated for: mov edx,[esi+4] / xor edi,edi
+               (i=0 in for-init) / inc edx / test edx,edx /
+               jle release, body lea ebx,[esi+0xd0] walk /
+               push ebx / call, bottom mov eax,[esi+4] /
+               inc edi / add ebx,4 / inc eax / cmp edi,eax /
+               jl, then mov ebp,[q.m_c] / mov ebx,[q.m_4]
+               reload. The separate if-guard with i pre-zeroed
+               keeps i born before the count test as an extra
+               claimant; for-init i mirrors orig birth order.
+               Reload now also runs when count+1<=0, where
+               q.m_c/q.m_4 still equal cap/head (no pushes),
+               so semantics identical. */
+            for (i = 0; i < e->m_4 + 1; i++) {
+                q.Method0044E2A0(e->m_d0 + i);
             }
+            cap = q.m_c;
+            head = q.m_4;
         }
         self->Method0045C910(e);
         *(int *)e = 0;
@@ -2130,7 +2110,17 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        identical. */
     CLocal00463B50 ctx;
     int i = 0;
-    unsigned char hdr;
+    /* B20R56: volatile hdr, memory-homed (obj 248 vs
+       orig 254). Orig hdr lives in the reused src param
+       slot across the ctx call: mov al,[ebx+1]... hdr
+       store mov [esp+0x20],al, later cmp cl,byte ptr
+       [esp+0x20] -- all four callee-saved regs are taken
+       (ebx=dst, ebp=out, esi=pad, edi=src), so hdr must
+       spill. Plain hdr lets VC7.1 keep it in a register
+       (2-byte moves vs orig 4-byte store/cmp). Volatile
+       forces the orig store+memory-compare shape.
+       Semantics identical. */
+    volatile unsigned char hdr;
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
@@ -2164,7 +2154,16 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        distinct byte pad local mirrors the succession
        and the byte-width and/movzx shape. Semantics
        identical. */
-    unsigned char pad = (unsigned char)(dst[1] & 0xf);
+    /* B20R56: int pad, separate claimant kept (R55
+       unsigned char pad regressed 250 -> 248 vs orig
+       254). Orig pad is a full int in esi succeeding i:
+       mov al,[ebx+1] / and al,0xf / movzx esi,al /
+       sub ebp,esi, lea ecx,[eax+esi+1], lea [esi+edi+2]
+       in the tail -- no byte-width pad residence.
+       Int width + separate local is the untried cell
+       between R54 i-reuse (250) and R55 byte pad (248).
+       Semantics identical. */
+    int pad = dst[1] & 0xf;
     len -= pad;
     {
         int outLen = len - 2;

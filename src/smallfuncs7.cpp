@@ -3285,7 +3285,7 @@ struct CNode0040C470 {
 
 struct CArg0040C470 {
     /* B20R44: volatile arg member. Orig push esi/mov esi,[esp+8]=arg.m_0/test esi/guard, ebx/ebp/edi pushes sunk behind guards, tails reload arg.m_0 from [esp+0x14]; obj 110 vs 109, prefix 8b (arg loaded caller-saved before any push) vs orig 56 push esi, through R43 plain-self. A volatile member makes every arg.m_0 read (prologue + both tail reloads, exactly as orig) a pinned load at its written point, seating node in ESI first and shrink-wrapping remaining pushes behind guard. Distinct from R16 volatile-cast init read (regressed in old claim set, tails plain). */
-    CNode0040C470 *volatile m_0;
+    CNode0040C470 *m_0; /* B20R56: plain arg member, volatile dropped in current claim set (register node R55, register key R54, plain pp R53, separate guards R48). Orig 56 push esi then mov esi,[esp+8]=arg.m_0/test/guards, ebx/ebp/edi pushes sunk behind guards; obj 110 vs 109 prefix 8b = arg loaded caller-saved before any push, unchanged since volatile member added R44. A volatile read must be emitted at its written point as the very first action, ahead of the shrink-wrapped prologue, forcing a caller-saved load + move; a plain read can be scheduled after push esi directly into ESI, trimming the extra byte. Tail reloads still occur: node is dead/clobbered by pp cursor in search loop and insert tail reads arg.m_0 directly, matching orig [esp+0x14] reloads. */
     // B19R10: user copy ctor on the by-value arg (orig
     // ecx=this kept throughout, node arg in the first
     // stack slot, plain ret caller cleanup, tails

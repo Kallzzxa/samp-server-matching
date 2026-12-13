@@ -2007,32 +2007,30 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                             (unsigned int *)EP(p, 0x30d34));
                         unsigned int stateNext = g_004BF16C[state];
                         price3 +=
-                            /* B20R55: single volatile read of len
-                               at its first post-call mention (base
-                               4545 after R54 revert, -3 vs orig
-                               4548; R52 curByte/R53 matchPrice reads
-                               inert, R54 backPrev read +16
-                               overshoot). Asm: len stored to slot
-                               [esp+0x44] every main-match iteration
-                               (0x48d652 mov [esp+0x44],edi) and
-                               reloaded from that slot right after
-                               the GetMatchedLiteralPrice call
-                               (0x48d789 mov edi,[esp+0x44], feeding
-                               add eax,edi at 0x48d7b5): slot-resident
-                               across the call, not carried in a
-                               callee-saved register. len was never
-                               dosed (only lenMain/newLen). One
-                               volatile read here forces the slot
-                               home + reload, expected +3..+5
-                               bracketing 4548; other len mentions
-                               plain. Semantics identical. */
+                            /* B20R56: R55 volatile len read
+                               reverted (obj 4491 vs orig 4548;
+                               it shrank the 4545 base by 54).
+                               Its asm citation misread the slot:
+                               with the GetMatchedLiteralPrice
+                               arg push pending, 0x48d789 mov
+                               edi,[esp+0x44] reloads slot 0x40,
+                               which is price2 (stored there
+                               0x48d69a), feeding add eax,edi at
+                               0x48d7b5 -- not len, whose slot
+                               0x44 reloads as [esp+0x48] at
+                               0x48d7ee for the EXTEND index.
+                               So price2 is the slot-resident
+                               local across the call, never
+                               dosed; one volatile read of
+                               price2 here, len plain again,
+                               expected +3..+5 over the restored
+                               4545 base bracketing 4548. */
                             GetPrice(p, EW(p, 0x32408 +
                                                       ((stateNext << 4) +
-                                                       ((position +
-                                                         *(volatile unsigned int *)&len) &
+                                                       ((position + len) &
                                                         EU(p, 0x58))) *
                                                           2)) +
-                            price2;
+                            *(volatile unsigned int *)&price2;
                         stateNext = g_004BF13C[stateNext];
                         {
                             unsigned int posStateNext =

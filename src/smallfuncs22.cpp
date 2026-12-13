@@ -4357,7 +4357,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        member-helper base (orig id=esi from xor esi
        scan, ebp/edi past scan; register id B20R38
        on fastcall base stayed 211, ebp at +0x1). */
-    register unsigned short id; /* B20R48: register id on member-helper/no-idx base (orig push ebx/esi only, id=esi scan, ebp/edi shrink-wrapped past early return, movzx ebp,si after calloc; obj 209 vs 208 pushes ebp at +0x1; no-idx elem B20R47 inert, register id was only tried on fastcall/single-body bases B20R38/B20R30, never with void member helper + id-last ushort param). A register claimant for id should seat id=esi in prologue and sink ebp/edi past the -1 return. */
+    unsigned short id; /* B20R56: plain id, register hint dropped on the const-ref-helper base (orig push ebx/esi only, id=esi from xor esi,esi scan, ebp/edi pushed only after the id!=1024 branch, movzx ebp,si after calloc; obj 211 vs 208, ebp at +0x1, and const-ref id B20R52/plain idx B20R53/flag-via-idx B20R54 all inert at 211). Register id B20R48 predates the const-ref helper param: now id has two claimants (register hint in Wrap + reference in the inlined helper) plus idx, pulling ebp into the prologue; plain id was only tried with by-value helper B20R39, never with const-ref. Dropping the hint leaves the scan's natural esi allocation and should shrink-wrap ebp/edi past the -1 return. */
     // B20R14: flat && scan condition (orig push
     // ebx/esi only, id=ESI, ebp/edi pushed after
     // the scan; while+break scan on register s/id/

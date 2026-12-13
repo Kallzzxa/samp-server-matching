@@ -160,7 +160,33 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            before any read, matching orig exactly. */
         __forceinline PluginDataLocal0046A5D0()
         {
-            memset(this, 0, sizeof(*this));
+            /* B20R56: volatile DWORD stores through a
+               pointer copy, replacing R55 memset (obj
+               346 -> 361 vs orig 360, logprintf reloc
+               shifted +1 at +0xba, so the memset
+               expansion carries one extra byte before
+               the version log). Orig ctor 0x46a5e3-
+               0x46a600 is exactly xor ecx,ecx / mov
+               edx,eax / eight mov [edx+off],ecx stores
+               in offset order / mov esi,eax -- store
+               base is a edx copy of the object pointer,
+               zero dies in ecx, no extra byte. Explicit
+               volatile stores through a local pointer
+               copy mirror that edx-base/ecx-zero shape
+               and cannot be dead-store-eliminated
+               (hModule/Load/Unload/Supports overwritten
+               before read), unlike plain R52 body
+               assignments through this and unlike the
+               memset intrinsic expansion. */
+            volatile DWORD *pdwZero = (volatile DWORD *)this;
+            pdwZero[0] = 0;
+            pdwZero[1] = 0;
+            pdwZero[2] = 0;
+            pdwZero[3] = 0;
+            pdwZero[4] = 0;
+            pdwZero[5] = 0;
+            pdwZero[6] = 0;
+            pdwZero[7] = 0;
         }
     };
     /* B20R47: volatile pointee (obj 341 vs orig 360,

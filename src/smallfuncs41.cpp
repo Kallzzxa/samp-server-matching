@@ -548,7 +548,7 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
     volatile int time; /* B20R24: volatile plain time only (frame imm obj 0x18 vs orig 0x1c at +0x1a: plain time coalesced/overlapped a dead slot; a volatile slot cannot coalesce, frame grows 4, and the later params=(int*)time read becomes orig's reload edx,[ebp-0x10]. Prior: struct-member time, plain time R17 -- never volatile plain time in this shrunk layout) */
     Helper00403100(amx, params[1], (int *)&params); /* B20R44: direct amx/params, cell in params slot */
     Helper004031D0((int)params, &len);
-    register char *str;
+    char *str; /* B20R56: plain str, register dropped (asm frame sub 0x11c, esi=str, no str slot, 47b82e edx=[ebp+8]/push ebx/ebx=[ebp+0xc]/ecx=[ebx+4]; CI frame 0x120 vs orig 0x11c + ecx-first params load -- register str/slen home slots in EH frame; plain str enregisters esi. Axis dropped pre-CI in R54/R55, never tested) */
     /* B20R45: len1 local eliminated, ++len in the alloca
        (asm frame sub 0x11c, len slot [ebp-0x14], time
        [ebp-0x10], edi=len+1 lea/push edi, no len1 slot or
@@ -567,15 +567,14 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
     time = params[2]; // B20R44: params direct /* B20R42: style as register claimant, no style slot (asm 47b888 eax=[ebx+8] time, 47b88b ebx=[ebx+0xc] style overwriting params, 47b88e mov [ebp-0x10],eax time slot only, len -0x14; style Write temp coalesces params slot [ebp+0xc] with late mov [ebp+0xc],ebx at 47b8d4. Volatile style slot R26 + R30 twin Writes obj 345 vs orig 340: extra slot store/reload. Register style was only tried pre-R30 in the old frame layout) */
     register int style = params[3]; // B20R44: style overwrites ebx params // B20R42: ebx style claimant
     str = str ? str : g_004FC400_A41; // B18R14: ternary fallback (orig test/jnz skip)
-    register unsigned int slen = strlen(str); // B18R13: unsigned slen
-    if (!slen) // B20R10: flat early return (orig jnz body on strlen flags, xor eax/jmp epilogue; R5 nested guard obj +1)
+    if ((len = strlen(str)) == 0) /* B20R56: strlen reuses dead len slot, slen local dropped (asm 47b8a7 sub eax,edx/47b8a9 mov edi,eax/47b8ab jnz body on sub flags, edi=strlen pushed at Write2 47b90b, no strlen-local slot; register slen claimant is extra frame word) */ // B20R10: flat early return
         return 0;
     {
     CBitA41 bs;
     /* B20R30: GameTextForPlayer twin Write shape (obj +5: three explicit params-slot stores + lea params each; by-value Write32 temps store late into dead slot as in 0x47b970, slen via dead time slot like twin time=slen) */
     Write32A41(&bs, style);
     Write32A41(&bs, time);
-    Write32A41(&bs, (int)slen); /* B20R46: by-value slen temp (asm 47b8f5 push1/0x20, lea ecx,[ebp+0xc] dead params slot, push ecx, lea ecx,bs, mov [ebp+0xc],edi late store, call -- slen temp coalesces params slot, NOT time slot [ebp-0x10] as twin 0x47b970; R30 time=slen+direct Write gave lea ebp-0x10 and volatile store pinned before pushes, obj +1 through R45 ++len. By-value temp as style/time Writes above) */
+    Write32A41(&bs, len); /* B20R56: by-value len temp (asm 47b8f5 push1/0x20, lea ecx,[ebp+0xc] dead params slot, push ecx, lea ecx,bs, 47b903 mov [ebp+0xc],edi late store, call) */ /* B20R46: by-value slen temp (asm 47b8f5 push1/0x20, lea ecx,[ebp+0xc] dead params slot, push ecx, lea ecx,bs, mov [ebp+0xc],edi late store, call -- slen temp coalesces params slot, NOT time slot [ebp-0x10] as twin 0x47b970; R30 time=slen+direct Write gave lea ebp-0x10 and volatile store pinned before pushes, obj +1 through R45 ++len. By-value temp as style/time Writes above) */
     bs.Write2(str, slen);
     ((CNetA41u *)g_004FC438_A41)
         ->SendAll00493960(g_sz004BE8E8_A41, &bs, 0xffff, 3);
@@ -1359,9 +1358,12 @@ int Func004802D5(void *amx, int *params)
     } else {
         str = g_004FC400_B41;
     }
-    v3 = par[5];
-    v2 = par[4];
-    v1 = par[3];
+    int t5_41 = *(volatile int *)&par[5]; /* B20R56: v loads all before stores in orig register order (asm 4803ab eax=[esi+0x14] par5, 4803ae edx=[esi+0x10] par4, 4803b1 ecx=[esi+0xc] par3, then 4803b4/4803b9/4803bc stores v3/v2/v1 slots +0x50/+0x58/+0x5c with mov eax,edi strlen setup between; sequential volatile-member assignments interleave load/store pairs, obj 502 vs orig 506. R54/R55 axis dropped pre-CI, untested) */
+    int t4_41 = *(volatile int *)&par[4]; // B20R56: edx par4
+    int t3_41 = *(volatile int *)&par[3]; // B20R56: ecx par3
+    v3 = t5_41; // B20R56: v3 store first
+    v2 = t4_41; // B20R56: v2 store
+    v1 = t3_41; // B20R56: v1 store
     // Round 6 (b18): int slen (orig ebx, cmp bl,0x90).
     register int slen = strlen(str); // B19R5: volatile c+len -12->-1; register slen (orig ebx) final steer
     if ((unsigned char)slen <= 0x90) { /* R33: nested-positive slen guard (asm: cmp bl,0x90 ja far to shared xor tail, bs body fallthrough, return-1 jmp over xor tail; flat early return R30 + lenr R32 left obj 503 vs orig 506, missing ja-far/jmp/xor-tail bytes) */
@@ -1992,8 +1994,8 @@ log41e:
         Helper00491FA0(g_sz004BEC68_C41, id41);
     return 0;
 body41e:;
-    Helper00403100(amx, params[2], (int *)&params);
-    Helper004031D0((int)params, &len);
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&params[2], (int *)&params); /* B20R56: volatile-source arg loads (asm 481e3f ecx=[edx+8] params[2] first, 481e42 edx=[ebp+8] amx, 481e45 lea eax,[ebp+0xc], push eax/ecx/edx -- register loads, not push dword memory forms; obj 330 vs orig 331, push-mem saves 1B. R54/R55 axis dropped pre-CI, untested) */
+    Helper004031D0(*(volatile int *)&params, &len); /* B20R56: volatile cell reload (asm 481e50 ecx=[ebp+0xc], lea eax,[ebp-0x10], push eax/ecx) */
     register char *strr; // B19R10: strr ebx claimant (orig mov ebx,esp test ebx, str slot -4)
     register int len1; /* B20R32: len1=len+1 register claimant in && (asm 481e67 lea esi,[eax+1], alloca rounding from esi, 481e83 push esi at Helper; obj -2 recomputing len+1 at alloca+Helper sites merges/shortens, cf. str1 fix R30 in 0x47d495; prior axes here were register cnt/value/er claimants R27-R29, never extraction len1) */
     /* B20R35: volatile str stores on both extraction paths
@@ -2005,7 +2007,7 @@ body41e:;
        stores force both, strcmp reload mov ebx,[ebp-4] at
        loop head unchanged.) */
     if (len > 0 && (*(char *volatile *)&str = strr = (char *)_alloca(len1 = len + 1)) != 0) { // B20R35: volatile str store
-        Helper00403350(strr, (int)params, 0, len1); // B20R32: push esi len1
+        Helper00403350(strr, *(volatile int *)&params, 0, len1); /* B20R56: volatile cell reload (asm 481e80 edx=[ebp+0xc], push esi/0/edx/ebx) */ // B20R32: push esi len1
     } else {
         *(char *volatile *)&str = strr = 0; // B20R35: volatile str store
     }

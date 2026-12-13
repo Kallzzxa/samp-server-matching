@@ -335,18 +335,17 @@ int Func0047EDF0(void *amx, register int *params)
                byte of register uint mf (+1 of the +2);
                Write16 is lea eax,temp / mov [temp],edi
                (member WORD template, dword store). */
-            struct CObjBF44 {
-                char _pad[0x96];
-                unsigned char m_moving : 1;
-            };
-            /* B20R52: bf local eliminated, direct cast.
-               Asm: ecx=obj from slot load retained for
-               mov al,[ecx+0x96]/test/and/mov [ecx+0x96]
-               -- no second claimant/copy. Obj +1 under
-               static Write16 helper (R51 inert); named
-               bf is an extra claimant ahead of bs/temp. */
-            if (((CObjBF44 *)obj)->m_moving) {
-                ((CObjBF44 *)obj)->m_moving = 0;
+            /* B20R56: direct byte test/clear, bitfield
+               clone dropped. Asm: mov al,[ecx+0x96] /
+               test al,1 / je fail / and al,0xfe / mov
+               [ecx+0x96],al -- plain byte ops on m_96,
+               no movzx eax,byte. Obj +1 (293 vs 292)
+               through R55 write-temp forms; bitfield
+               read (R44) can encode movzx eax (+1 vs
+               mov al). obj->m_96 & 1 / &= 0xfe mirrors
+               al test/and/store exactly. Same flag. */
+            if (obj->m_96 & 1) {
+                obj->m_96 &= 0xfe;
                 CBitW59 bs;
                 /* B20R46: int-wrapper temp declared after
                    bs (matched w50 int x shape). Asm:
@@ -938,8 +937,19 @@ int Func0047F9D0(void *amx, register int *params)
        matched FC10 pool=g->m_8 shape gives a1+ecx.
        Obj +1 with pool transient (R51 inert): fresh
        g chain seats ecx=[g] 8b0d (6B). */
-    CPlayerPoolW59 *pool = g_004FC438->m_8;
-    if (CPlayerW59 *player = pool->GetPlayer(params[1])) {
+    /* B20R56: register pool/player claimants. Asm:
+       eax=[g], ecx=[eax+8] pool, esi=params, ax=params[1]
+       cmp 0x3e8, eax=[ecx+edx*4+0x25d84] player; Write8
+       mov al,[esi+8]/lea ecx,temp/mov [temp],al. Obj
+       seats dl/eax (CI +0x5e/+0x65/+0x68/+0x79) under
+       member/helper/direct/wrapper/dst-helper forms
+       R33-R55 with pool/player as plain/condition
+       claimants; explicit register pool (ecx) + player
+       (eax) heads claim order as orig, freeing al/ecx
+       for the member Write8 temp below. Same checks. */
+    register CPlayerPoolW59 *pool = g_004FC438->m_8;
+    register CPlayerW59 *player = pool->GetPlayer(params[1]);
+    if (player) {
         player->m_301f = (unsigned char)params[2];
         /* B20R36: byte temp v declared BEFORE bs (assigned
            after ctor below).  Asm: bs lea ecx,[esp+8], temp
@@ -956,7 +966,6 @@ int Func0047F9D0(void *amx, register int *params)
            claimant seats dl/eax in obj (CI +0x5e). */
         /* B20R54: explicit dword wt slot before bs (see
            Write8 below); temp esp+4 below bs esp+8. */
-        unsigned int wt54;
         CBitW59 bs;
         /* R33: member Write8 by-value (R32 direct &level
            still seated dl/eax, lea temp+3; orig al/ecx
@@ -1064,18 +1073,13 @@ int Func0047F9D0(void *amx, register int *params)
            +0x79 44/54 inert). Dst-first puts value as
            rightmost arg, evaluated first into al, dst
            lea ecx second, mirroring orig claim order. */
-        struct W8D55 {
-            static __forceinline char *
-            Write(char *dst, unsigned char v)
-            {
-                *(unsigned char *)dst = v;
-                return dst;
-            }
-        };
-        bs.Method0044DF40(
-            W8D55::Write((char *)&wt54,
-                         (unsigned char)params[2]),
-            8, 1);
+        /* B20R56: member uchar Write8 with register
+           pool/player above (see decl). Asm mov
+           al,[esi+8] first, push 1/push 8/lea ecx,temp/
+           push ecx/lea ecx,bs/mov [temp],al is the
+           member WORD/BYTE template shape; R49 member
+           form was inert only with plain claimants. */
+        bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -1150,7 +1154,14 @@ int Func0047FAC0(void *amx, register int *params)
        style/playerid loads sit after the pool check.
        Loading bl/di first and jumping over a single
        return-0 block mirrors orig layout exactly. */
-    unsigned char style = (unsigned char)params[2];
+    /* B20R56: register style (bl) claimant, loaded
+       first. Asm: bl=byte[esi+8] BEFORE di=word[esi+4],
+       six cmp bl,je valid, store mov [eax+0x3020],bl,
+       Write8 mov [temp],bl. Obj +1 (334 vs 333) under
+       R54 uint playerid + dword-temp Write16; register
+       hints tried on params (R44)/net (R49), never on
+       style/playerid, the bl/di claimants. */
+    register unsigned char style = (unsigned char)params[2];
     /* B20R37: playerid widened to unsigned int (value
        still truncated via the ushort cast).  Asm: mov
        di,[esi+4], cmp di,0x3e8, movzx ecx,di for the
@@ -1192,7 +1203,11 @@ int Func0047FAC0(void *amx, register int *params)
        movzx edi,word same length, index mov ecx,edi
        1B shorter; GetSlotState/helper ushort params
        truncate. Obj +1 (334 vs 333). */
-    unsigned int playerid = (unsigned short)params[1];
+    /* B20R56: register playerid (di) claimant, loaded
+       second after style. Asm: di=word[esi+4], cmp
+       di,0x3e8, movzx ecx,di index retained for slot
+       and player loads, Write16 mov [temp],edi. */
+    register unsigned int playerid = (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
                  style == 16)) {

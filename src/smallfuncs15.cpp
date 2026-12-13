@@ -124,7 +124,8 @@ struct CPool004715D0 {
        helper-local register temp dying while pool=eax/params=
        edx/id=ecx stay live; returning the pointer itself lets
        it die in a caller-saved seat and fold push/pop. */
-    int GetSlotState(unsigned short id)
+    /* B20R56: __forceinline + register temp inside helper (matched-sibling GetSlotState shape; R52-R55 nested/caller-e/r/demote inert obj116 vs orig121). Orig push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz with pool=eax/params=edx/id=ecx live: dying slot temp is helper-local register claimant, not caller e. Same checks/values. */
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= (unsigned short)2000) { // B20R10F
             return 0;
@@ -140,9 +141,10 @@ struct CPool004715D0 {
            dying value the helper result claimant needing
            esi, instead of a 0/1 select the compiler folds
            into a caller-saved seat. */
-        return (int)m_2014[id];
+        register void *e = m_2014[id]; /* B20R56: helper-local register slot temp, orig esi seat */
+        return (int)e;
     }
-    CObj004715D0 *GetObject(unsigned short id)
+    __forceinline CObj004715D0 *GetObject(unsigned short id) /* B20R56: forceinline pair, orig obj load mov ecx,[eax+ecx*4+0x3f54] inline after slot test */
     {
         if (id >= (unsigned short)2000) { // B20R10F
             return 0;
@@ -1287,8 +1289,7 @@ int Func004715D0(void *amx, int *volatile params)
        e spelled as its own statement should claim esi
        exactly as orig.  Same checks/order/values. */
     if (pool) { /* B20R52: nested pool/slot checks instead of && (R51 register obj+volatile z inert obj116 vs orig121). Orig pool test jz fail is separate early branch (test eax,eax/mov edx,params/mov cx,[edx+4]/mov [esp],0/jz) before cmp cx,2000 and slot load push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz, with pool=eax/params=edx/id=ecx live forcing dying slot temp into esi; && lets compiler merge checks and die slot in caller-saved seat folding push/pop+spill bytes. Nesting spells separate orig branches. */
-      register int e = pool->GetSlotState(id); /* B20R53: explicit dying slot temp e (R52 nested checks inert obj116 vs orig121; caller e R45 was pre-helper-int-return/nested/volatile-z shape). Orig push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz: slot value is a named temp dying in callee-saved esi while pool=eax/params=edx/id=ecx live; inline if-test lets it die caller-saved and folds push/pop+spill bytes. Same checks/order. */
-      if (e) {
+      if (pool->GetSlotState(id)) { /* B20R56: slot temp now helper-local register e (see GetSlotState); caller e R53 inert */
         register CPool004715D0::CObj004715D0 *obj = /* B20R51: register obj (volatile-z shape obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx then ecx retained as Wrap this across coord loads x/y/z and pushes; register obj is untried claimant for that ecx seat, forcing slot temp (pool eax/params edx/id ecx live) into push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi. Same value/checks. */
             pool->GetObject(id);
         if (obj) {

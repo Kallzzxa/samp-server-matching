@@ -469,40 +469,33 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                esi=p, edi=a-b. Peel copy still lands in
                DL, rotated copy in BL (dl=q[1] preload).
                Semantics identical incl. empty sub. */
-            const char *a = p;
             const char *b = t;
-            /* B20R54: explicit peel + advance-first inner
-               (obj 154 vs orig 152, push esi vs orig ebx;
-               R53 top-declared ca inert). Orig inner is
-               advance-first: peel helper(*p) in DL vs
-               re-called helper(*sub) at 468cbf-468cd9
-               (both zero-extended, xor eax/mov al), edi=
-               p-sub only after it passes, loop head
-               dl=q[1]/inc ecx/test dl/je found at 468ce0,
-               then bl=helper([edi+ecx]) vs push edx
-               helper(*q), cmp bl,al/je loop head,
-               fallthrough to outer advance. Current
-               compare-then-advance a/b loop forces the
-               compiler to synthesize that peel by
-               rotation, seating esi=p first. Writing the
-               peel + advance-first shape literally on
-               the a/b base (explicit peel was only tried
-               pre-a/b, B20R38-R40 index form) mirrors
-               orig block order; peel LHS keeps the
-               (unsigned char) cast (orig zero-extended
-               reload) unlike the scan's plain *p cache
-               push, so it is not textually the scan-exit
-               equality. Semantics identical. */
+            /* B20R56: index inner, no a pointer (obj 154
+               vs orig 152, push esi vs orig ebx; R55 t
+               copy inert). Orig inner has ONE advancing
+               pointer: ecx=q (set from ebp between peel
+               push/call, 468cc0), edi=p-sub computed once
+               after the peel passes (468cdb), load
+               [edi+ecx] (468cea) -- no second pointer is
+               ever incremented. Current a/b form (R51+)
+               keeps ++a as an extra claimant/instruction
+               orig lacks. Writing p[b-t] literally on the
+               current explicit-peel advance-first base
+               (index form was only tried pre-peel/
+               pre-t-copy, B20R38) lets SR seat edi=p-t,
+               ecx=b, and drops the a claimant ahead of
+               ebx=ca. b=t declared before the peel mirrors
+               ecx set before the peel call. Semantics
+               identical incl. empty sub. */
             if ((char)Helper00468C60_19(
-                    (unsigned char)*a) ==
+                    (unsigned char)*p) ==
                 (char)Helper00468C60_19(
                     (unsigned char)*b)) {
                 for (;;) {
                     if (!*++b)
                         return (char *)p;
-                    ++a;
                     ca = (char)Helper00468C60_19(
-                        (unsigned char)*a);
+                        (unsigned char)p[b - t]);
                     if (ca !=
                         (char)Helper00468C60_19(*b))
                         break;

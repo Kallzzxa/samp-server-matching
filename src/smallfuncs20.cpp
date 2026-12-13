@@ -1370,7 +1370,8 @@ void Func00408010(void *a)
        +1 over the folded push dword ptr [esp+...].
        Mangling unchanged. */
     // B20R38: aArg declared above, before Helper00407E90.
-    ((CId00408010 *)a)->go(fn, saved, lo2, hi); /* B20R47: split lo2/hi, see above. */
+    register void *aArg = a; /* B20R56: register aArg copy born after Helper00407E90, passed as go this (R55 int g530 inert obj94/95; register copy was B19R14 direct-fn-arg pre-go, aArg-before-call R38). Orig mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi: a materialised in ecx first; copy born here seats ecx=aArg then push ecx (+1) vs folded push dword ptr [esp+..]. */
+    ((CId00408010 *)aArg)->go(fn, saved, lo2, hi);
     Helper00407E50(*(void *volatile *)&g_004ED530); /* B20R53: volatile reload of g_004ED530 for Helper00407E50 (obj 94 vs orig 95 after R51 cast-in-go; R52 comma-a stacked). Orig mov edx,[0x004ed530]/push edx/call Helper00407E50: second global load materialises in edx then pushes (7B) vs folded push dword ptr [g] (6B); volatile read cannot fold into push-mem, exactly +1. First load orig mov eax,[g]/push eax likewise materialised. */
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = (int (__cdecl *)(void *, int, int, void *))fn; // B20R43: cast back to global type
@@ -2098,8 +2099,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     void *amxArg = *(void *volatile *)&amxOld; /* B20R52: volatile amx slot load for amxArg (B20R51 plain amxArg inert: obj 145 vs orig 143, prefix +0x5 obj 45 b-load first vs orig 55 mov edx,[ebp+8] amx first/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig amx edx load leads all callee-saved seating; a volatile read cannot be deferred behind the bOld load by the scheduler, pinning amx first into edx and leaving result=esi/bOld=edi, shedding the mov eax/mov esi bOld detour (+2). */ /* B20R51: amx taken into named temp born before the call, beside born-in-argument bOld + init-at-declaration result (B20R48 born-in-arg inert: obj 145 vs orig 143, prefix +0x5 obj 45 b-load first vs orig 55 mov edx,[ebp+8] amx first/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig amx value is born first into caller-saved edx ahead of esi/edi seating; a named amxArg temp (dropped at B20R42 pre-born-in-arg) forces that first load, leaving result=esi/bOld=edi. */
     Helper00403100(amxArg, m8, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
-    if (!len.m_0)
-        return result;
+    if (len.m_0) { /* B20R56: nested if(len) CFG, early return dropped (R55 m8-before-amxArg inert obj145/143 prefix+0x5 obj45 mov eax,[ebp+0xc] vs orig55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]). Orig xor esi,esi before first call + len==0 xor eax,eax early epilogue + final mov eax,esi: result zeroed once and returned at single tail, len==0 folded to xor eax -- nested-if shape, not early-return-result; CFG change reseats result=esi/bOld=edi claimants. */
     /* B20R43: cell pointer as a named temp born after
        the len test (B20R42 alias-read at call site: obj
        145 vs orig 143, prefix +0x5 obj 45 mov eax,[ebp+8]
@@ -2122,6 +2122,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     } else {
         result = (char *)bOld->m_4;
         result = Helper00405120(cell, (int *)result, 1); /* B20R43: eax=cell held from cmp, see above. */
+    }
     }
     return result;
 }

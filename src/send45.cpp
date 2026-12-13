@@ -613,8 +613,24 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
         maxBits -= 8;
-    maxBits <<= 3;
+    /* B20R56: *isBuffered = 0 BEFORE maxBits <<= 3
+       (obj 1593 vs orig 1595; R55 literal i = 0 before
+       Serialize inert, and every prior axis was i/j
+       zero provenance, volatile/register locals, Size/
+       Pop form or plugin guard/addr -- entry statement
+       order was never varied). Orig entry 0x45e63c-
+       0x45e64f: eax = isBuffered, ebp = currentTime
+       hi, mov byte [eax],0, eax = m_28 hi, shl edi,3
+       (maxBits in EDI), cmp ebp,eax, mov [maxBits
+       slot],edi -- the isBuffered store precedes the
+       shift and the maxBits slot store, interleaved
+       with the currentTime/m_28 hi loads for the
+       entry compare. Source shifted and stored
+       maxBits before the isBuffered store, reversing
+       that order. Independent locations, same values
+       at the compare below. */
     *isBuffered = 0;
+    maxBits <<= 3;
 
     if (currentTime > m_28) {
         if (m_1c.Size() > 0) {

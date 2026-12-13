@@ -955,16 +955,21 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        int home wv is the plain dword store; no v home, no
        truncation conversion. Return-ushort untried (R8 U16
        returned int = movzx; R49/R53/R54 by-value/ref dst=v). */
-    struct SetW0047B650 {
-        static __forceinline unsigned short Do(unsigned short v)
-        {
-            return v;
-        }
-    };
-    wv = SetW0047B650::Do(params->m_4);
-    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
-    wv = SetW0047B650::Do(params->m_8);
-    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
+    /* B20R56: member Write16 restored, volatile wv/y homes kept
+       as slot claimants (R55 return-ushort SetW inert, obj 207
+       vs orig 211: wv=Do() is movzx eax,word [esi+4] per write,
+       -2/write vs orig xor eax/mov ax,[esi+4] then dword mov
+       [bs-4],eax, xor edx/mov dx,[esi+8] second write). Member
+       Write16 by-value ushort temp is the form that emitted
+       xor/mov ax + dword store at exact size in early rounds;
+       its only fault was the temp stack-packing into the byte
+       slot at bs-8. That was before the R42/R44/R48 claimant
+       layout (volatile int wv before bs at bs-4, volatile y
+       after bs at bs-8): the dead wv home now claims the orig
+       w slot, so the inlined temp should pack into wv at bs-4
+       with y distinct at bs-8, frame 0x11c unchanged. */
+    bs.Write16(params->m_4);
+    bs.Write16(params->m_8);
     /* B20R29: yr widened to a local 8-byte struct and the dead
        claimant dropped (layout axis: temp packs into 4-byte yr
        at bs-8, orig w slot bs-4 stays a hole, disp -4 at
@@ -1446,16 +1451,20 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        write). Ushort return materialises xor/mov ax in eax,
        volatile-int wv assignment is the dword store, +2/write
        back to orig 213. */
-    struct SetW0047B730 {
-        static __forceinline unsigned short Do(unsigned short v)
-        {
-            return v;
-        }
-    };
-    wv = SetW0047B730::Do(params->m_8);
-    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
-    wv = SetW0047B730::Do(params->m_c);
-    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
+    /* B20R56: member Write16 restored, volatile wv/y homes kept
+       as slot claimants, twin of 47b650 (R55 return-ushort SetW
+       inert, obj 209 vs orig 213: movzx per write, -2/write vs
+       orig xor eax/mov ax,[esi+8] then dword mov [bs-4],eax,
+       xor edx/mov dx,[esi+c] second write). Member Write16
+       by-value ushort temp emitted xor/mov ax + dword store at
+       exact size in early rounds; only fault was temp packing
+       into byte slot bs-8, before the R42/R44/R48 layout
+       (volatile int wv before bs at bs-4, volatile y after bs
+       at bs-8) claimed both slots. Temp should pack into dead
+       wv at bs-4, y distinct at bs-8, frame 0x11c unchanged;
+       Send id xor eax/mov ax,[esi+4] untouched. */
+    bs.Write16(params->m_8);
+    bs.Write16(params->m_c);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1925,21 +1934,32 @@ int Func0047D7A0(void *amx,
        untried in this ushort-m_4/void*-Is/member-Write16
        shape -- direct params was only tried pre-claimant
        (B19R11 plain / B19R8 volatile). Semantics same. */
+    /* B20R56: register const p claimant born BEFORE bs, all
+       uses via p (R52 register flag inert: push esi still
+       shrink-wrapped past lea ecx,bs at +0x1c, orig push ebx/
+       push esi/lea ecx,[esp+0xc]/call ctor, mov esi,[esp+134]
+       only after pool je). Plain p copy before bs (R40) was
+       copy-propagated away and p reference (R41) inert; a
+       register const-pointee p formalises the esi claimant as
+       live across the bs ctor, which should claim the esi save
+       in the prologue while the params load still sinks past
+       the pool test as orig. Pool claimant stays after bs. */
+    register const CParams0047D7A0 *p = params;
     CBit0047D7A0 bs;
     register CPool0047D7A0 *pool;
     pool = g_p0047D7A0_004FC438->m_8;
     if (pool) {
-        if (pool->Is(params->m_4)) {
-            register int flag = params->m_8;  /* B20R52: register flag (R50 direct params/nested guards inert: push esi shrink-wrapped past lea ecx,bs at +0x1c, orig push ebx/push esi/lea ecx,[esp+0xc], mov esi,[esp+0x134] after pool je, push edi/mov edi,[esi+8] inside branch). Register on the edi claimant flag itself untried in plain body; formalising all three callee-saved claimants pool=ebx/params=esi/flag=edi may claim esi save in prologue while load sinks. Mangling unchanged. */
-            bs.Write16(params->m_4);
-            if (flag || pool->At(params->m_4)) {
+        if (pool->Is(p->m_4)) {
+            register int flag = p->m_8;
+            bs.Write16(p->m_4);
+            if (flag || pool->At(p->m_4)) {
                 g_p0047D7A0_004FC438->SendC00493A40(
                     g_sz0047D7A0_004BE944, &bs,
-                    (unsigned short)params->m_4, 2);
+                    (unsigned short)p->m_4, 2);
             }
             g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)params->m_4, 2);
+                (unsigned short)p->m_4, 2);
         }
     }
     return 1;

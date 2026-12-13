@@ -3281,9 +3281,10 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R49: struct copy vec from s->vec, volatile load/store pairs dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] all three loads before push edi and any vec store, stores interleaved with pushes; obj 325 vs 324 store (89) at +0xb right after first load (R48 volatile pairs sequence each store against its load). 12-byte struct-copy expansion loads x/z/y first then stores interleaved; standalone struct copy last tried R38 pre-volatile-s/register-id combination. */
     /* B20R54: register int temps vx/vz/vy init-at-decl from volatile loads, stores m_0/m_8/m_4, struct copy dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] all loads before push edi and any vec store, stores interleaved with pushes; obj 326 vs 324 push edi at +0x8 (R49 struct copy regressed 325->326, R48 volatile pairs store early). Born-initialized register temps in load order in helper+volatile-s+register-id shape untried; live ranges seat eax/edx/ecx before EDI save. */
     /* B20R55: register temps declared/loaded vx,vy,vz (mirror of observed swap). Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y before push edi; obj 325 vs 324 vy load second at +0xc (orig 56 vs obj 4e) despite vx,vz,vy volatile temp order R54 -- scheduler swaps 2nd/3rd volatile temp inits, so source x,y,z should issue x,z,y. Stores m_0/m_8/m_4 unchanged. */
+    /* B20R56: vz loaded via byte-offset cast ((char *)s+0x10), vx/vy via vec members, temp order vx/vz/vy restored. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y; obj 325 vs 324 vy second at +0xc (orig 56 vs obj 4e) in both temp orders R54 x,z,y and R55 x,y,z -- scheduler seats the vec.m_4 load second regardless. A distinct addressing node for the +0x10 load changes its DAG priority so vz issues second into EDX; encoding stays mov edx,[esi+0x10]. */
     register int vx40c = *(volatile int *)&s->vec.m_0;
+    register int vz40c = *(volatile int *)((char *)s + 0x10);
     register int vy40c = *(volatile int *)&s->vec.m_4;
-    register int vz40c = *(volatile int *)&s->vec.m_8;
     *(int *)&vec.m_0 = vx40c;
     *(int *)&vec.m_8 = vz40c;
     *(int *)&vec.m_4 = vy40c;
@@ -3323,8 +3324,13 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
 // stack slot [esp+0x1c] after sub 0xc/push ebx/push esi).
 // Coordinator: mangling ?Func004701C0@@YAGPAXPAUCObjArg40c@@@Z.
 /* B20R27: register s parameter (orig dec esi at +0x26 then push esi at +0x29, vec store disps esp+0x1c/+0x18; obj swaps dec/push, disps -4, same size). Copy shape/placement/temps/helper axes B20R2-B20R26 and dead-temp removal all left s a plain parameter; the twin 0x470070 got register s at B20R24, never here. Pinning s from entry raises its callee-saved (ESI) priority so the dec/push pair and vec stores seat as orig. */
-unsigned short Func004701C0(void *amx, register CObjArg40c *s)
+unsigned short Func004701C0(void *amx, CObjArg40c *s)
 {
+    /* B20R56: whole body in local-class forceinline helper (twin 0x470070 R33 axis, never here). Asm: orig sub esp,0xc/push ebx/push esi, no ebp frame, s=ESI, size=EBX, id=EDI; obj 397 vs 396 push ebp at +0x4 (orig 56 vs obj 55), plain id R55 inert. Separate inline instance sequences callee-saved/frame allocation inside it, may drop ebp frame -1. */
+    struct Body40d {
+        static __forceinline unsigned short Go(
+            void *amx, register CObjArg40c *s)
+        {
     // B18R2: id/vec declared before size/timeout (orig
     // vec at esp+0x10..0x18, size/timeout in regs).
     // B18R12: vec declared before id/size/timeout
@@ -3733,6 +3739,9 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
                                             s->m_1c, -1);
     }
     return (unsigned short)id;
+        }
+    };
+    return Body40d::Go(amx, s);
 }
 
 // ---- 0x00470570 (set object text from script string) ----
@@ -4280,7 +4289,8 @@ extern CConsole40d *g_004FC43C_40d;
 // Coordinator: mangling ?Func004747D0_40d@@YAHPAXPAH@Z.
 /* B20R44: register amx and register params parameters. Asm: orig params=ESI at head (mov esi,[ebp+0xc], cmp [esi],8/0x408), amx=EBX (mov ebx,[ebp+8] before first helper, push ebx thereafter), frame sub 0x430; obj 838 vs 827 frame 0x438 (+8 spill, R43 register str inert). Neither parameter ever carried a hint here; pinning both to their orig callee-saved seats may remove the two spill slots. */
 /* B20R55: plain params parameter, register amx kept. Asm: orig params home is its stack slot (mov [ebp+0xc],edi after sub edi,4 in loop, reload mov edi,[ebp+0xc] at branch tails), frame sub 0x430; obj 828 vs 827 frame 0x434 (+0x5 orig 30 vs obj 34), register char c R54 inert. Register params (added R44, inert pre-alias) can reserve the extra spill home; plain params uses the param slot as orig. */
-int Func004747D0_40d(register void *amx, int *params)
+/* B20R56: plain amx parameter, register hint dropped (params already plain R55). Asm: orig frame sub esp,0x430, amx=EBX (mov ebx,[ebp+8] before first helper, push ebx thereafter), params home is param slot; obj 828 vs 827 frame 0x434 at +0x5 (orig 30 vs obj 34), plain params R55 inert. Register amx kept since R44 through all spill-alias doses; dropping it may remove last spill home while plain amx still seats EBX. */
+int Func004747D0_40d(void *amx, int *params)
 {
     // R5: declaration in reverse orig slot order (name
     // ebp-4, cell -8, len -0xc, format -0x10, cell2 -0x14,

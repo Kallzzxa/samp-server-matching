@@ -248,28 +248,28 @@ int Func00479F10(void *amx, int *params)
            instead of &local, a different claimant
            shape never tried; addr/amx direct again.
            Semantics identical. */
-        /* B20R55: asm evidence: orig GetAddr loads
+        /* B20R56: asm evidence: orig GetAddr loads
            ecx=[edi+8] addr, edx=amx, lea eax=&dest,
            push eax/ecx/edx; obj rotated edx/eax/ecx
-           through dest-first/inside, register hints,
-           volatile/comma sequencing, int/int* dest
-           and array dest (R54 inert, same 4 bytes).
-           Untried claimant axis: swap the type
-           categories of the first two args -- amx
-           passed as a plain int value and addr as a
-           pointer value via a local overload -- so
-           the int claimant (amx) and pointer
-           claimant (addr) reseat edx/ecx as orig,
-           &dest lea last in eax. Same pushes/bytes
-           shape, semantics identical. */
-        int *dest[1];
-        {
-            extern int Helper00403100(int amxAsInt,
-                                      void *addrAsPtr,
-                                      int **out);
-            Helper00403100((int)amx, (void *)p[2], dest);
-        }
-        Helper00403250(dest[0], elem->m_d, 0, 0, p[3]);
+           through in-body locals, hints, volatile/
+           comma sequencing, dest type/array and the
+           R55 arg type-category swap (inert, same 4
+           bytes). Untried axis: a forceinline wrapper
+           whose parameter order is orig load order
+           (addr, amx, out), so the inlined parameter
+           claimants seat ecx/edx/eax as orig; dest
+           back to plain int* with &dest out. */
+        int *dest;
+        struct GetAddrModelW49 {
+            static __forceinline void Call(int addr,
+                                           void *amx,
+                                           int **out)
+            {
+                Helper00403100(amx, addr, out);
+            }
+        };
+        GetAddrModelW49::Call(p[2], amx, &dest);
+        Helper00403250(dest, elem->m_d, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -415,23 +415,28 @@ int Func00479F70(void *amx, int *params)
            and R52 comma inert). Dest as 1-element
            array, arg3 = array decay lea (same bytes,
            new claimant), addr/amx direct. */
-        /* B20R55: exact twin of Func00479F10: orig
-           GetAddr ecx=[edi+8] addr, edx=amx, lea
-           eax=&dest, push eax/ecx/edx, name add
-           esi,0x112 at push; obj rotated edx/eax/
-           ecx (R54 array dest inert). Same untried
-           type-category swap: amx as plain int,
-           addr as pointer via local overload,
-           reseating int claimant edx / pointer
-           claimant ecx / &dest lea eax as orig. */
-        int *dest[1];
-        {
-            extern int Helper00403100(int amxAsInt,
-                                      void *addrAsPtr,
-                                      int **out);
-            Helper00403100((int)amx, (void *)p[2], dest);
-        }
-        Helper00403250(dest[0], elem->m_112, 0, 0, p[3]);
+        /* B20R56: asm evidence: orig GetAddr loads
+           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+           push eax/ecx/edx; obj rotated edx/eax/ecx
+           through in-body locals, hints, volatile/
+           comma sequencing, dest type/array and the
+           R55 arg type-category swap (inert, same 4
+           bytes). Untried axis: a forceinline wrapper
+           whose parameter order is orig load order
+           (addr, amx, out), so the inlined parameter
+           claimants seat ecx/edx/eax as orig; dest
+           back to plain int* with &dest out. */
+        int *dest;
+        struct GetAddrTexW49 {
+            static __forceinline void Call(int addr,
+                                           void *amx,
+                                           int **out)
+            {
+                Helper00403100(amx, addr, out);
+            }
+        };
+        GetAddrTexW49::Call(p[2], amx, &dest);
+        Helper00403250(dest, elem->m_112, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -540,19 +545,25 @@ int Func0047A120(void *amx, int *params)
         (veh = pool->m_3f54[pv->id])) {
         veh->m_a2 = pv->interior;
         CBitW49 bs;
-        /* B20R55: asm evidence: orig xor eax,eax /
-           mov ax,[esi+4] Write value in eax, lea
-           ecx temp, push ecx; obj value edx / lea
-           eax through cast, overload, int vid,
-           direct &w and pv struct-view (R54)
-           claimants, all inert same 4 bytes.
-           Untried claimant: explicit template
-           arguments on both Writes, so the ushort
-           value is an explicit-instantiation
-           claimant (temp copy restored, value
-           seated eax, temp lea ecx as orig).
-           Semantics identical. */
-        bs.Method0044DF40<unsigned short>(pv->id);
+        /* B20R56: asm evidence: orig xor eax,eax /
+           mov ax,[esi+4] Write value in eax, push
+           1/16, lea ecx temp, push ecx, lea ecx bs,
+           dword temp store; obj value edx / lea eax
+           through cast, overload, int vid, direct &w,
+           pv view and R55 explicit template args
+           (inert, same 4 bytes). Untried axis:
+           forceinline wrapper taking (value, bs) in
+           orig materialisation order, so the value
+           parameter claimant seats eax and bs/temp
+           lea ecx as orig. */
+        struct WriteIdW49 {
+            static __forceinline void Call(
+                unsigned short v, CBitW49 *bs)
+            {
+                bs->Method0044DF40((char *)&v, 16, 1);
+            }
+        };
+        WriteIdW49::Call(pv->id, &bs);
         bs.Method0044DF40<unsigned char>(
             (unsigned char)pv->interior);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,

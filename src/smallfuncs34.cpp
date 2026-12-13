@@ -563,8 +563,21 @@ static void Func0048C020(unsigned int *prices)
            lifetimes, expected edi for prob/idx (+1
            push edi to 64), prices unsaved edx,
            symbol ecx. Same math/order/values. */
-        register int bit = (symbol >> 7) & 1; /* B20R52: register bit/prob in-loop (orig ebx=bit->neg/sar/and term->addend, edi=idx/prob->shr/xor index, push ebx+edi, lea ebx,[ebx] align, esi=probs/ecx=symbol/edx=prices; obj 63 vs orig 64 only push ebx, register price B20R51 inert). In-loop decls arrived B20R48 plain; claiming both orig callee-saved homes at their per-iteration declaration points mirrors ebx/edi claimants, expected +1 push edi/align to 64, prices unsaved edx. Same math/order. */
-        unsigned short prob /* B20R55: plain ushort prob, register hint dropped (orig push ebx/xor eax/or ecx,0x100/push edi/lea align, edi=idx/prob movzx word, ebx=bit-term, esi=probs/ecx=symbol/edx=prices; obj 65 vs orig 64, prefix xor eax vs push ebx, register ushort prob B20R54 overshot 63->65). Width change moved seating but register claim overshoots by 1 and reorders prologue; plain ushort keeps 16-bit movzx claimant width without claim, expected push-first prologue and -1 to 64. Same value/order. */ = pr[symbol >> 8]; /* B20R54: register ushort prob in-loop (orig mov edi,ecx/shr edi,8/movzx edi,word ptr [esi+edi*2]/shr edi,4/xor edi,ebx, edi=idx-prob push edi, ebx=bit-term, esi=probs/ecx=symbol/edx=prices; obj 63 vs orig 64 only push ebx, plain probs param B20R53/register bit-prob int B20R52 inert). Prob was ushort only as plain function-scope local B20R39, never register ushort in the in-loop decl layout; the 16-bit movzx live range mirrors orig edi claimant width, expected +1 push edi/align lea to 64, prices unsaved edx. Same value (prob>>4 ^ term < 128, no truncation). */
+        /* B20R56: prob declared before bit, int prob restored
+           (orig push ebx/xor eax/or ecx,0x100/push edi/lea align,
+           ebx=bit-term, edi=idx/prob movzx word, esi=probs/
+           ecx=symbol/edx=prices; obj 65 vs orig 64 prefix xor
+           eax, plain ushort prob B20R55/register ushort B20R54
+           overshot 63->65 with ushort truncation claimant).
+           Bit-first declaration in every in-loop form seats
+           bit=ecx/prob=ebx/prices=edi; declaring the edi
+           claimant prob first (int, no truncation) then bit
+           mirrors orig prob=edi/bit=ebx seating order, scheduler
+           still emitting bit calc before prob load as orig,
+           expected push edi+align, prices unsaved edx, 64.
+           Same math/order of values. */
+        register int prob = pr[symbol >> 8];
+        register int bit = (symbol >> 7) & 1;
         bit = (-bit >> 4) & 0x7f;
         prob = (prob >> 4) ^ bit;
         bit = (int)prices[prob];
@@ -1135,15 +1148,20 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
        +1 to 209). Loop body unchanged. */
     /* B20R38: register opt element pointer (orig lea eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx materialising the element base in eax even though the loop recomputes edi, push edi, mov [ecx+0x18],esi, nop align; obj 208 vs orig 209). Plain opt B20R37 lets VC7.1 drop/merge the dead add eax,ecx base materialisation; a register claim on opt forces the base into a register as orig, expected +1 to 209. Same loads/order. */
     /* B20R40: opt as big-struct view at enc+index*0x30 with fields at 0x54c/0x550 (orig lea eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx materialising enc+index*0x30, push edi, mov [ecx+0x18],esi, nop; obj 208 vs orig 209, register opt at +0x53c B20R38 and register next B20R39 inert). Small COpt34 at +0x53c lets VC7.1 fold the base into indexed loads and drop add eax,ecx; a cloned big struct whose m_54c/m_550 sit at the orig displacements forces eax=index*0x30 indexed loads then add eax,ecx base materialisation (+2, nop align may drop -1, net +1 to 209). Same loads/order. */
-    struct COptBig34 {
-        char _pad[0x54c];
-        unsigned int m_54c;
-        unsigned int m_550;
-    };
-    /* B20R51: plain opt, register hint dropped in cur/nxt/tail struct-view+noinline layout (orig push ebx,ebp,esi first, mov esi,eax, lea eax,[esi+esi*2]/shl 4, edx=[eax+ecx+0x54c], ebp=[eax+ecx+0x550], add eax,ecx, push edi, mov [ecx+0x18],esi, nop align; obj 210 vs orig 209 opening lea at +0x0 vs orig push ebx, tail struct view B20R50 overshot 208->210). Register opt claim materialises entry base before pushes; plain opt (only tried pre-struct-views at 208) should restore push-first prologue and drop 1 byte to 209. Same loads/order. */ COptBig34 *opt =
-        (COptBig34 *)EP(e, index * 0x30);
-    unsigned int next /* B20R55: plain next, register hint dropped (orig push ebx,ebp,esi first, mov esi,eax, edx=next caller-saved/[eax+ecx+0x54c], ebp=nextBack, edi=cur, nop align; obj 210 vs orig 209 opening lea vs push ebx, plain cur B20R54/nxt B20R53/tail B20R52/opt B20R51 inert). Next is orig edx unsaved yet register-claimed since early forms, pulling opt base lea before pushes; plain next mirrors edx home, expected push-first prologue and -1 to 209. nextBack register (ebp) retained. Same loads/order. */ = opt->m_54c;
-    register unsigned int nextBack = opt->m_550;
+    /* B20R56: opt struct-view local dropped, initial loads
+       as indexed EU accesses (orig push ebx,ebp,esi first,
+       mov esi,eax, lea eax,[esi+esi*2]/shl 4, edx=[eax+ecx+
+       0x54c] next, ebp=[eax+ecx+0x550] nextBack, add eax,ecx,
+       push edi, mov [ecx+0x18],esi, nop align; obj 210 vs
+       orig 209 opening lea at +0x0 vs push ebx, plain
+       opt/tail/nxt/cur/next B20R51-B20R55 all inert).
+       The named opt base is the entry lea materialised
+       before the pushes; indexed loads form the lea/shl
+       transiently in eax at the load points as orig, with
+       cur/nxt/tail struct views retained, expected
+       push-first prologue and -1 to 209. Same loads/order. */
+    unsigned int next = EU(e, index * 0x30 + 0x54c);
+    register unsigned int nextBack = EU(e, index * 0x30 + 0x550);
     EI(e, 0x18) = (int)index;
     /* B20R41: do-while(index) loop form (orig nop
        align at loop head 0x48c6c0, tail mov edi,edx
@@ -2055,7 +2073,7 @@ void Func0048F000(float w, float x, float y, float z,
        used for s12) is one expression tree whose dup/fadd/
        fadd-doubling sequence should stay contiguous with
        paired loads late. Same value/order. */
-    register float s21 = (float)((double)wx + (double)yz); /* B20R52: double-cast s21 sum (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj hoists mov eax,[esp+0x30] into +0xb2 fld slot, register s21 B20R51 inert). Double casts fixed the square shape B19R7 (operand already x87 temp, dup emitted) but were never applied to the s21 sum; the double-typed tree should keep dup/fadd contiguous with paired loads late, same size/value. */ /* B20R51: register s21 in split sum/doubling layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj hoists mov eax,[esp+0x30] into +0xb2 fld slot, split sum/doubling B20R50 inert). Register s21 was only tried in the one-expression *2.0f form; claiming the x87 sum temp across the p21/p12 declarations in the split layout should keep dup/fadd contiguous and paired loads late, same size/value. */ /* B20R50: sum/doubling split, doubling deferred to the store below (orig fld st0 wx dup/fadd st2 yz = sum at +0xb2, fadd st0,st0 doubling, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld slot, plain p21/p12 B20R49 and plain yz/wx B20R48 inert). Every prior form computed the doubled s21 as one expression before the p21/p12 declarations, leaving the fld-dup slot free for the independent m21 load; splitting sum (here) from doubling (at the store, after both pointer declarations) mirrors the orig sum/double/load/store sequence as separate source steps, expected paired loads late at +0xb8, same size/value/order. */ /* B20R46: left-constant doubling (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj hoists mov ecx,[esp+0x30] into +0xb2 fld slot, plain s21 B20R45/register p21/p12 B20R44/(wx+yz)*2.0f B20R43 inert). Right-constant form was the only *2.0f tree tried for s21; constant-first tree evaluates sum as the doubled operand itself, expected dup/fadd/fadd contiguous with paired loads late, same size/value. */ /* B20R45: plain s21, register hint dropped in the *2.0f layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, register p21/p12 B20R44 and *2.0f B20R43 inert). Register s21 has been present since B20R10 through every tail shape; its x87 live-range claim is what leaves the fld-dup slot schedulable for the independent m21 load. A plain s21 lets VC7.1 keep the dup/fadd/fadd sequence contiguous as one expression tree, expected paired loads late at +0xb8, same size. Same value/order. */
+    float s21 = wx + yz; /* B20R56: plain s21, register+double-cast dropped (orig fstp st0 at +0xa0, fld y/fmul z, fld w/fmul x, fld st0 wx dup/fadd st2 yz/fadd st0,st0, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8; obj 207 vs orig 205 hoisted mov eax,[esp+0x30] at +0xa0, plain s12 B20R55/s12 self-add B20R54/plain yz-wx B20R53 inert). Register s21 B20R51+double-cast B20R52 are the remaining non-orig claimants on the sum temp, leaving the fstp/dup slot schedulable for the m21 hoist and +2 bytes; plain float sum in the split sum/store layout (plain yz/wx+s12 self-add now present) mirrors orig transient x87 temp, expected -2 to 205 paired loads late. Same value/order. */
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to

@@ -1134,13 +1134,32 @@ void Func00497890(CArg00497890 *arg)
        the base adjustment add eax,8 while pid copy
        keeps R35/R37 claimant order lo=edi/hi=bx with
        pool reference bound after bs taking esi. */
-    struct CPad00497890 { int m_0; int m_4; };
-    struct CArgClone00497890 : CPad00497890, CId35 { };
-    CId35 pid = *(CArgClone00497890 *)arg;
+    /* B20R56: asm evidence: orig mov eax,arg/add
+       eax,8/push edi/mov edi,[eax] lo/mov bx,[eax+4]
+       hi before bs ctor, esi=pool after ctor, pair
+       reused for V57/V32 by-value copies. Slicing
+       copy (R55) obj 277 vs orig 273. Scalars declared
+       in orig register order hi(bx)/pool(esi)/lo(edi),
+       assigned in orig load order lo/hi through a
+       char* cursor advanced +8 (materializes add
+       eax,8, short-lived in eax), pool assigned after
+       bs ctor, pid rebuilt from lo/hi for the copies. */
+    unsigned short hi;
+    CPlayerPool35 *pool;
+    unsigned int lo;
+    {
+        char *p = (char *)arg;
+        p += 8;
+        lo = *(unsigned int *)p;
+        hi = *(unsigned short *)(p + 4);
+    }
     CBit35 bs;
-    CPlayerPool35 &pool = *g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
+    CId35 pid;
+    pid.m_0 = lo;
+    pid.m_4 = hi;
     unsigned short id = g_0051C18C_35->V57(pid);
-    if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
+    if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
                            pid, 0, 0);
@@ -2555,9 +2574,14 @@ struct CStr0049B860 {
     __forceinline CStr0049B860(const CStr0049B860 &other,
                                unsigned int pos,
                                unsigned int count) throw() {
+        /* B20R56: asm evidence: orig xor ebx,ebx once,
+           ebx stored to return-slot size/buf; literal
+           stores here paired with register z in Method
+           below (copy-ctor z temp alone R54 inert). */
+        unsigned int z = 0;
         m_cap = 15;
-        m_size = 0;
-        m_buf[0] = 0;
+        m_size = z;
+        m_buf[0] = (char)z;
         Assign(other, pos, count);
     }
     // R13: pointer-arg assign ctor (orig push -1 /
@@ -2698,7 +2722,20 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
     // drops, which were only tried in the manual shape).
     // Orig EH state 0 stored once, return slot Assign
     // from s, s freed inline.
+    /* B20R56: asm evidence: orig sub esp,0x20/push
+       ebx/xor ebx,ebx/push esi, ebx stored to EH
+       state, s size/buf, push ebx as Assign pos 0,
+       return-slot size/buf. Obj 144 vs orig 140, mov
+       at +0x18 instead of push ebx: zero not kept in
+       callee-saved reg across fill call (copy-ctor z
+       temp R54 inert, defined after fill). Register
+       z defined before s, used for s size/buf stores
+       and as assign-ctor pos, so zero is live across
+       the fill call and claims ebx. */
+    register unsigned int z = 0;
     CStr0049B860 s; // B20R10
+    s.m_size = z;
+    s.m_buf[0] = (char)z;
     // B19R11: &s passed directly, no sp local (orig lea
     // edx,[esp+0x10] &s for the b5c0 call, lea eax,&s
     // pushed for Assign, EH state stored once); the sp
@@ -2747,7 +2784,7 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
        automatic s/direct &s/current throw() settings
        (copy ctor throw(), dtor/pointer ctor no throw,
        Assign throw()) untried. */
-    return CStr0049B860(s); // B20R53
+    return CStr0049B860(s, z, (unsigned int)-1); // B20R56
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -3062,18 +3099,26 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            claimant (al), cc second (dl), ce ecx,
            with stores in orig order cd/cc/d6/ce/d2
            via the ebp element base. */
-        struct CTail0049DBB0 : CElem0049D770 {
-            void Set(unsigned char cd, unsigned char cc,
-                     int ce, unsigned char d6, int d2)
-            {
-                m_cd = cd;
-                m_cc = cc;
-                m_d6 = d6;
-                m_ce = ce;
-                m_d2 = d2;
-            }
-        };
-        ((CTail0049DBB0 *)&m_c5[idx])->Set(a6, a5, a7, a9, a8);
+        /* B20R56: asm evidence: orig push ebx/push esi
+           prologue, tail loads al=a6/dl=a5/ecx=a7, store
+           m_cd, al=a9, store m_cc, edx=a8, stores
+           m_d6/m_ce/m_d2. Inline member setter (R55)
+           spilled this (obj push ecx at +0, 258 vs 257).
+           Volatile parameter reads pin load order
+           a6/a5/a7/a9/a8 (plain temps R50-R54 and
+           register temps were reordered by scheduler);
+           plain member stores in orig order, no extra
+           this claimant. */
+        unsigned char t6 = *(volatile unsigned char *)&a6;
+        unsigned char t5 = *(volatile unsigned char *)&a5;
+        int t7 = *(volatile int *)&a7;
+        m_c5[idx].m_cd = t6;
+        unsigned char t9 = *(volatile unsigned char *)&a9;
+        m_c5[idx].m_cc = t5;
+        int t8 = *(volatile int *)&a8;
+        m_c5[idx].m_d6 = t9;
+        m_c5[idx].m_ce = t7;
+        m_c5[idx].m_d2 = t8;
     }
     m_c1++;
 }

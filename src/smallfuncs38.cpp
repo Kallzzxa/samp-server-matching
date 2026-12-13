@@ -1876,9 +1876,19 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             unsigned char useData =
                 ((unsigned char)a && !f.flag &&
                  i + 1 == f.count);
+            /* B20R56: named useData kept for the flag
+               store, negated condition inline for the
+               Send arg (orig mov bl,1/xor bl,bl, test
+               bl,bl/setz cl/push ecx no movzx, test
+               bl,bl again after Send; named byte arg
+               B20R55 obj +3 = movzx ecx,cl, inline-only
+               B20R51/B52 obj -1 = bl materialization
+               lost -- both ranges together may emit
+               bl materialization plus setz cl) */
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
-                !useData, m_c0c, time);
+                !((unsigned char)a && !f.flag &&
+                  i + 1 == f.count), m_c0c, time);
             if (useData)
                 f.flag = true;
         }
@@ -2214,17 +2224,18 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        increment stay inc al before bl caching). */
     unsigned char len =
         (unsigned char)strlen(f.name);
+    /* B20R56: len += 1 before the 0xc Write (orig
+       strlen loop sub eax,ecx / inc al / push 1 /
+       mov bl,al, len byte-width in bl across both
+       Writes, movzx edx,bl for Write2; ++len after
+       the Write B20R55 inert obj -1, register/signed/
+       cast increment forms B20R46-R52 inert -- plain
+       uchar compound += before the Write is untried
+       and may keep the increment byte-width inc al) */
+    len += 1;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
-    /* B20R55: ++len after the 0xc Write (orig strlen
-       loop sub eax,ecx / inc al / push 1 / mov bl,al,
-       len byte-width in bl across both Writes, movzx
-       edx,bl for Write2; incrementing before the Write
-       in every prior dose B20R46-R54 lets VC inc eax
-       while len is still the strlen result in eax,
-       obj -1 -- after the Write len must be cached in
-       callee-saved bl, so ++len is byte-width inc bl) */
-    f.c = ++len;
+    f.c = len;
     bs2.Write((char *)&f.c, 8, 1);
     bs2.Write2(f.name, len); /* B20R50: movzx edx,bl promotion */
     /* B20R34: bsbits claimed before bsdata restored
@@ -2968,7 +2979,26 @@ drain:
        shape B20R39-B54 merged to one Head site obj -12
        or overshot -- a separate inlined helper body is
        a different inlining/rotation context) */
-    DrainList38(list, queue, (void **)&p);
+    /* B20R56: drain inlined at the call site with a
+       block-local node and direct &p (orig initial
+       Head/test edi,jz skip, body p=*node store
+       [esp+0x10], Next, second Head before lea/push
+       &p, mov edi,eax, Push, test edi,jnz body;
+       helper-body drain B20R55 inert obj -12 merged
+       Head site, top-declared node shapes B20R39-B54
+       likewise -- block-local node range born at the
+       drain point is a different rotation context) */
+    {
+        void *drainNode = list->Head();
+        if (drainNode) {
+            do {
+                p = *(void **)drainNode;
+                list->Next();
+                drainNode = list->Head();
+                queue->Push((void **)&p);
+            } while (drainNode);
+        }
+    }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the
        wrap arm, then test eax,eax -- while the direct

@@ -1636,10 +1636,29 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    ahead of the edi/esi homing loads. Mangling
    unchanged (register not mangled, RAX kept);
    EH/slots/values unchanged. */
+/* B20R56: register hint on est only; drop the R54
+   register hints on pExcept/pCatch. R54 (hints on
+   pExcept/pCatch) and R55 (all three hints) were both
+   inert at the same +0xd rotation: obj mov
+   edi,[ebp+0xc] / mov esi,[ebp+8] ahead of orig mov
+   ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov
+   [ebp-0x20],ebx / and dword [ebp-0x48],0 (asm
+   func_004a974d.s, 452B). Orig claims ebx=result(est)
+   first, then edi=pCatch, esi=pExcept. Hinting the
+   two stack params boosts exactly the edi/esi homing
+   loads that hoist above the ebx claim; est-only
+   hint was last compiled in B19R10 under volatile-
+   flag + barrier layers, never with initializer
+   locals, plain flag + flag dependency on result
+   (R43/R52), noinline-drop (R51) and y-on (R53).
+   Keeping the est boost while deprioritising the
+   pExcept/pCatch homes should schedule mov ebx,ecx
+   first. Mangling unchanged (register not mangled,
+   RAX kept); EH/slots/values unchanged. */
 static void *Func004A974D(
     register void *volatile est, void *dummyEdx,
-    register CExcept36 *pExcept,
-    register void *pCatch, int a, void *b, void *c, int d)
+    CExcept36 *pExcept,
+    void *pCatch, int a, void *b, void *c, int d)
 {
     (void)dummyEdx;
     // B20 dose (see CFrameInfo974D note above): scalar

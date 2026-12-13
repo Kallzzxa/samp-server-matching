@@ -697,9 +697,18 @@ __declspec(noinline) void Func0048B030(
        spelled ptr1 = ptr0tmp + 1 after matchPosReg,
        so the lea sinks behind push ebp). */
     {
-        unsigned int *ptr0tmp =
-            &((Pair424 *)son)[cyclicBufferPos].a;
-        ptr1 = ptr0tmp + 1; /* B20R47: volatile store first */
+        /* B20R56: ptr0/ptr1 leas fused in one expression
+           (obj309 vs orig301, prefix+0xf orig8d lea
+           edx,[eax+4] ptr1 obj55 push ebp; asm lea
+           eax,[eax+ecx*8] ptr0 immediately followed by
+           lea edx,[eax+4] ptr1, only then push ebp/mov
+           ebp,matchPos -- separate ptr0tmp/ptr1
+           statements let the scheduler insert push ebp
+           between the leas; chained assignment keeps
+           both leas in one evaluation). */
+        unsigned int *ptr0tmp;
+        ptr1 = (ptr0tmp =
+            &((Pair424 *)son)[cyclicBufferPos].a) + 1;
         /* B20R55: matchPosReg read + ptr0 alias store
            delayed past the len0/len1 zeroing below
            (obj309 vs orig301, prefix+0xf orig8d lea
@@ -1117,15 +1126,20 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // a live pointer result differentiates the
     // suffix so both tails emit, +20).
     /* B20R53: cur local at second call, p->m_0 reload kept only at first (R52 both reloads overshot obj390->398 vs orig396; asm mov edx,[esi] at both 0x48b2f4 and 0x48b352, but +8 for two 2-byte reloads means cur home/scheduling also shifted -- half dose: first reload retained, second via cur local which compiler already reloads from its home). */
-    /* B20R55: volatile lenLimit read at second call
-       only (asm mov ecx,[esp+0x1c] lenLimit slot
-       reload at 0x48b33a before the push sequence,
-       push ecx last at 0x48b35f -- plain lenLimit
-       stays register-resident and the 4-byte reload
-       is missing, obj392 after R54 revert vs
-       orig396). */
+    /* B20R56: lenLimit slot reload hoisted into a
+       copy before the call (R55 volatile arg read
+       overshot obj392->400 vs orig396; asm mov
+       ecx,[esp+0x1c] lenLimit reload at 0x48b33a
+       BEFORE the whole push sequence, ecx held
+       across all pushes and pushed last at
+       0x48b35f -- volatile first-argument read
+       evaluates at its push point, forcing an
+       extra copy; explicit pre-call copy mirrors
+       reload-first/push-last order). */
+    unsigned int lenLimitReg =
+        *(volatile unsigned int *)&lenLimit;
     register unsigned int *result = Func0048AEB0(
-        *(volatile unsigned int *)&lenLimit, matchPos, p->m_4,
+        lenLimitReg, matchPos, p->m_4,
                                         cur, p->m_28, p->m_14,
                                         p->m_18, p->m_30,
                                         dist + count, len);
@@ -1433,13 +1447,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         dist[count - 2] = len;
         if (len == lenLimitReg) {
             /* B20R52: cur arg reloaded from p->m_0 (obj444 vs orig446; asm mov edx,[esi] m_0 reload at 0x48b4dd before push edx for the 0x48b030 call -- cur local stays register-resident, missing the 2-byte field reload; mask local R51 moved 448->444, continue closing -2). */
-            /* B20R55: volatile matchPos read at call
-               (obj444 vs orig446; asm mov edx,[esp+0x2c]
-               matchPos slot reload + push edx at
-               0x48b4e4/e9 -- plain matchPos pushes the
-               slot direct, -1 per call site). */
-            Func0048B030(lenLimitReg,
-                         *(volatile unsigned int *)&matchPos,
+            /* B20R56: plain matchPos at first call,
+               volatile kept at second (R55 volatile
+               at both calls overshot obj444->448 vs
+               orig446; asm mov edx,[esp+0x2c] matchPos
+               reload+push edx at 0x48b4e4/e9 here and
+               mov edx,[esp+0x34]/push edx at second
+               call -- double volatile adds +4, half
+               dose at the second call only should
+               land 446 with prefix through this call
+               unchanged from the 444 shape). */
+            Func0048B030(lenLimitReg, matchPos,
                          p->m_4, p->m_0, p->m_28,
                          p->m_14, p->m_18, p->m_30);
             goto advance;

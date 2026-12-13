@@ -1081,7 +1081,7 @@ struct CUnk00465320 {
     static void Clear00465320(CUnk00465320 *self, int *b, /* B20R48: orig birth order self/b/i/zero/j */
                              int i, int zero, int j);
     static void Inner00465320(int zero, int zero2, int *p,
-                              int *q, int j); /* B20R33: zero2 (see body) */
+                              int j); /* B20R56: only p crosses inner boundary (orig one cursor edx, second store is [edx+0x7a3140] displacement); q born inside Inner */
     /* B20R37: ClearAll static like Clear/Inner R30
        (obj 91 vs orig 92, ebp never claimed). Orig has
        exactly one this value: mov eax,ecx then lea
@@ -1334,8 +1334,7 @@ struct CUnk00465320 {
 __forceinline void CUnk00465320::Inner00465320(register int zero,
                                                 register int zero2,
                                                 register int *p,
-                                                register int *q,
-                                                register int j) /* B20R33: zero2 */
+                                                register int j) /* B20R56: q local, see decl */
 {
     /* B20R15: inner stores through volatile int casts
        (obj 69 vs orig 92; nested forceinline Inner call
@@ -1417,6 +1416,7 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
        while zero/b keep ebx/esi. Same stores/counts:
        q==p+2002000 at call, j always 1000. */
     j = 1000;
+    register int *q = p + 2002000; /* B20R56: q born after j=1000, orig mov edi,0x3e8 at inner head with second store as displacement */
     do {
         *(volatile int *)p = zero;
         *(volatile int *)q = zero2;

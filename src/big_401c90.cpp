@@ -1339,6 +1339,19 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                 stk -= sizeof(cell);
                 *(cell *)(d + stk) = pri;
             }
+            /* B20R56: reload data from its home slot after PUSH_R loop
+               (obj 5156 vs orig 5176; R55 revert above restores 5172,
+               need +4; R53 hoisted pre-loop read inert). Orig reloads
+               both callee-saved claimants after the loop although it
+               clobbers neither: 0x4022d1 mov edi,[esp+0x44] amx param
+               slot / 0x4022d5 mov esi,[esp+0x30] data home slot, then
+               stores stk. Source data is unclobbered across the loop
+               (d feeds the store), so obj emits no post-loop reload --
+               one 4-byte mov short. A volatile self-reload of data
+               mirrors orig's home-slot load. Semantics identical:
+               data unwritten. Risk: load lands in scratch + move (+8)
+               or obj already reloads post-loop (inert, 5172). */
+            data = *(unsigned char *volatile *)&data;
             break;
         }
         case OP_PUSH:
@@ -1819,8 +1832,14 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
                    Risk: obj already reloads here (inert, 5172 -- then
                    PUSH_R loop is the missing reload) or load lands in
                    a scratch reg with extra move (+8). */
+                /* B20R56: FILL volatile pri re-read reverted (R55 sole
+                   change moved obj 5172->5156 vs orig 5176, -16 cascade,
+                   not the priced +4; plain pri restored, expect +16 back
+                   to 5172). Orig FILL reload 0x402a82 mov ebx,[esp+0x10]
+                   is already emitted by obj's alias analysis apparently,
+                   and forcing it re-seated pri. */
                 while (operand-- != 0)
-                    *p++ = *(volatile cell *)&pri;
+                    *p++ = pri;
             }
             break;
         case OP_BOUNDS:

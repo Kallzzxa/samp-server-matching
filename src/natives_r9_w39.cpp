@@ -396,12 +396,42 @@ int Func00476F10(void *amx, int *params)
                    Single-load id/td (6 params uses, orig
                    load count) is kept so g/pool/sub chain
                    can seat ecx. Same order/semantics. */
+                /* B20R56: volatile SOURCE loads for a-d
+                   (obj 157 vs orig 176; R52 volatile
+                   aggregate fields, R53 volatile int
+                   scalars, R54 plain float bit-cast and
+                   R55 const-ref forwarder all inert --
+                   VC7.1 sinks the plain copies into the
+                   call branch and pushes params[3..6]
+                   directly, and volatile locals whose
+                   address never escapes do not
+                   materialise). Orig 0x476f5b-7b loads
+                   params[3] into eax BEFORE the sub load
+                   at 0x476f5e, stores it to [esp+0x10]
+                   after test ecx, then params[4..6] to
+                   descending [esp+0xc..0x4], with the
+                   sub-null je delayed to 0x476f7f past
+                   all four stores; reload-pushes d,c,b,a
+                   at 0x476f95-a8. The four loads are
+                   therefore unconditional observable
+                   reads in orig, not branch-sunk copies:
+                   casting each params slot to volatile
+                   float* makes the load itself volatile,
+                   so it cannot be sunk past the je or
+                   re-done at the push site, forcing the
+                   values to materialise in the frame
+                   slots between load and call. Volatile
+                   was only ever put on the destination
+                   locals (R9-R53), never on the source
+                   loads. a-before-sub-load interleave
+                   and R51 single-load id/td kept. Same
+                   values/order/semantics, bit-exact. */
                 float a, b, c, d;
-                a = *(float *)&params[3];
+                a = *(volatile float *)&params[3];
                 CSubW39 *sub = player->m_2d4b;
-                b = *(float *)&params[4];
-                c = *(float *)&params[5];
-                d = *(float *)&params[6];
+                b = *(volatile float *)&params[4];
+                c = *(volatile float *)&params[5];
+                d = *(volatile float *)&params[6];
                 if (sub) {
                     /* B20R49: slot guard via __forceinline
                        thiscall on a cloned sub struct (obj

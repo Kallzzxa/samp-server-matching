@@ -962,7 +962,8 @@ void CUnk00465EA0::Wrap(int id)
                                leaving e2 in ECX as flag base
                                + Helper this and deleting mov
                                ecx,eax (-2). */
-                            unsigned int idx =
+                            /* B20R56: register idx (obj 95 vs orig 93, excess mov ecx,eax, e2=EAX; orig ecx=m_pp[i] test, ecx=m_pp2[i] test overwriting same ECX, cmp si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push esi, call, no mov). R53 uint idx/R54 normal subscript/R55 for-rotation all inert; register hint never tried on this function's index claimant. Orig movzx destination is EAX: register raises idx allocation priority so idx takes EAX, e2 overwrites dead ECX m_pp test register as flag base + Helper this, deleting mov ecx,eax (-2). */
+                            register unsigned int idx =
                                 (unsigned short)pid;
                             /* B20R51: reversed flag subscript
                                idx[e2->m_flag] under R50 single-
@@ -1814,7 +1815,8 @@ void __stdcall Func00463F80(int id)
                        load home and materialising mov
                        ecx,eax (+2).  Pool idx/head cmp si
                        unchanged. */
-                    unsigned int fidx = (unsigned short)pid;
+                    /* B20R56: register fidx (obj 95 vs orig 97, e=ECX no mov; orig eax=m_pp2[i] overwriting dead i-index, cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax, call). R53 uint fidx and R54 void* e and R55 for-rotation all inert; register hint was only tried on ushort idx (R36, took EDX) and typed e (R7), never on the full-width flag index. Orig movzx destination is ECX: register raises fidx allocation priority over e's thiscall claim so fidx takes ECX, e keeps EAX load home, materialising mov ecx,eax (+2). */
+                    register unsigned int fidx = (unsigned short)pid;
                     if (((CElem00463F80 *)e)->m_flag[fidx]) {
                         CElem00463F80 *e2 = (CElem00463F80 *)e;
                         e2->Helper(pid);

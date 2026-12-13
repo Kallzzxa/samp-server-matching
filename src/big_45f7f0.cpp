@@ -732,11 +732,35 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        return; semantics identical, EH scopes
        untouched. */
     {
+        /* B20R56: packet slot store after the null
+           test (obj 2614 vs orig 2613, +1; R53
+           assign-in-condition, R54 first-packet temp
+           and R55 messages-window temp all inert, CI
+           reloc shift at +0x33e in this cleanup).
+           Orig 0x45fb1d-0x45fb36: mov ebp,eax / test
+           ebp,ebp / mov [esp+0x14],ebp / jnz loop /
+           lea ecx,[esp+0x20] / mov byte
+           [esp+0x16c],AL / call ~CRangeList -- the
+           EH state byte reuses AL, known 0 from the
+           null result in eax (7-byte encoding vs
+           8-byte imm-0 at the other cleanups
+           0x45fb58/0x460158). R53/R54 kept the
+           packet-slot store between the call and
+           the test, letting VC kill eax and emit
+           imm-0. Moving the slot store to the
+           non-null fallthrough leaves eax as the
+           tested zero flowing straight into the
+           return cleanup, inviting the AL reuse;
+           VC may still sink the store ahead of the
+           branch as orig does. On the null return
+           the packet slot is dead (acksLimit alias
+           already dead), so semantics identical;
+           EH scopes untouched. */
         CPacket0045F7F0 *firstPacket =
             DeserializePacket(&bs, time);
-        packet = firstPacket;
         if (!firstPacket)
             return hasAcks;
+        packet = firstPacket;
     }
 
     // B19R7: upstream loop shape verbatim

@@ -2229,7 +2229,6 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
     char *pCur = (char *)Helper0049F654_43b(
         (unsigned int)(unsigned short)wRuleCount * 0x3e + 13);
     memcpy(pCur, data, 11);
-    pPacket = pCur;
     pCur += 11;
     *(unsigned short *)pCur = (unsigned short)wRuleCount;
     pCur += 2;
@@ -2246,6 +2245,7 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
     // upstream plain-source mirror may drop
     // callee-save pressure toward orig).
     CNode43b *node = m_4->m_0; // B20R11F: head reloaded via m_4 in loop2, head local dies after loop1 (orig eax=[edi+4]/ebx=[eax] entry, cmp ebx,[edi+4] tail, esi reused pPacket/name; cached head stays live across loop2 forcing extra home/reload, obj +10, combo with B20R11 bLen truncation untried)
+    pPacket = pCur - 13; /* B20R56: pPacket bound after node load (asm esi=malloc kept, ebp=malloc+11 word count +2, eax=[edi+4]/ebx=[eax] node, cmp ebx,eax, only then mov [esp+0x10],esi pPacket home store before jz; obj 524 vs orig 518, register pkt/len R55 inert). Binding pPacket right after memcpy births the home store/claimant before the count store and node load; deferring the bind to orig's store point (pCur-13 == malloc base) may drop the early spill/reload excess. Same pointer. */
     while (node != m_4) {
         if ((unsigned char)node->m_28->m_4 & 4) {
             // Batch 19 R1: var loaded before name
@@ -4609,22 +4609,21 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
                A single goto to just past the script block
                mirrors orig shared jump-to-dtor target and may
                trim duplicated cleanup scheduling. Same paths. */
-            if (b2 != 0) {
-                if (vehicle->Method004896D0()) {
-                    goto done495490;
-                }
-                flag = 1;
-            } else {
+            /* B20R56: b2==0 arm first (asm mov al,[esp+0x1e]/test al amid dest stores, jnz 0x4955fd to flag=1 arm after stores, flag=0 arm fallthrough: call 0x489660, call 0x4676e0 cmp ax,id, mov byte [esp+0x18],0, jmp join; obj 572 vs orig 566, vehPool R54 inert). Source had flag=1 arm first with != test, inverting orig branch polarity/layout; restoring ==0 fallthrough mirrors orig jnz layout and may trim jump/scheduling excess. Same checks/values. */
+            if (b2 == 0) {
                 if (vehicle->Method00489660()) {
                     goto done495490;
                 }
                 if (m_c->Method004676E0(*(int *)buf) !=
-                    idu.w) { /* R34: word id compare restored
-                    (asm cmp ax,word id slot; R33 int compare
-                    regressed obj 565 to 563) */
+                    idu.w) {
                     goto done495490;
                 }
                 flag = 0;
+            } else {
+                if (vehicle->Method004896D0()) {
+                    goto done495490;
+                }
+                flag = 1;
             }
             // Batch 17 R6: fs/gm field form, no locals (orig
             // this=edi, packet=ebp, player=ebx, id slot
@@ -4756,11 +4755,13 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
             // this=ebx gm=ebx at calls, player=esi homed --
             // cached fs/gm may seat ebx and add homed reloads)
             // B20R10F: gm field form too, no gm local (gm cached obj +1; orig this=ebx gm loaded from [ebx], dropping gm seat may trim the byte)
-            if (m_4->Method0046CDD0(
+            CScript43d *fs = m_4; /* B20R56: fs/gm locals loaded before script arg pushes (asm after memcpy movzx eax,word buf+1, mov ecx,[ebx+0x4] fs, mov ebx,[ebx] gm overwriting this, then lea/push buf+0x1b and byte/word args, pop edi after first call, ecx=ebx gm for second; obj 390 vs orig 400). Field form reloads this for each call and births no fs/gm claimants; named locals in orig load order (fs then gm, no null test as orig has none) may restore the missing claimant/homing bytes in current sync/playerHome context. Same pointers/order. */
+            CScript43d *gm = m_0;
+            if (fs->Method0046CDD0(
                     packet->m_0, sync.m_27, sync.m_0,
                     sync.m_1.w,
                     (char *)buf + 0x1b) &&
-                m_0->Method0046F640(
+                gm->Method0046F640(
                     packet->m_0, sync.m_27, sync.m_0,
                     sync.m_1.w,
                     (char *)buf + 0x1b)) {

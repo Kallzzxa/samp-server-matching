@@ -434,12 +434,30 @@ int Func004732A0(void *amx, int *params)
                x87 stack between the assign and the adjust,
                dropping the extra 4-byte stack juggling the
                non-volatile slot needs. Semantics identical. */
-            volatile float angle;
+            /* B20R56: angle slot back to plain float
+               (obj 241 vs orig 237, jae disp be vs c2:
+               guard byte-exact, +4 in body). Orig angle
+               block: fpatan/fmul/fst [esp+4] (no pop)/
+               fcomp 0/fld [esp+4] reload/fnstsw, fadd
+               mem on reload jmp shared fstp, fcomp 360
+               consuming reload, fld/fsub/shared fstp --
+               the matched twin 0x467860 non-volatile
+               member shape. R55 assembled that twin
+               form (separate assign, plain compare,
+               compound adjust) but the slot stayed
+               volatile from R51, which was inert in the
+               old fused/non-compound context; volatile
+               forces fstp + fld reload to materialise
+               the compare operand, one extra 4-byte
+               fld. Plain float lets the product stay
+               stacked through fst/fcomp as orig.
+               Semantics identical. */
+            float angle;
             int *cell;
         };
 #pragma pack(pop)
         Frame004732A0 frame;
-        volatile float &angle = frame.angle;
+        float &angle = frame.angle; /* B20R56: see above */
         int *&cell = frame.cell;
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp

@@ -771,7 +771,7 @@ kickTail:
 }
 
 // ---- 0x00498340 (RPC: chat text) ----
-void Func00498340(CRpc44A *arg)
+void Func00498340(register CRpc44A *arg) /* B20R56: register hint on the arg parameter itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax; length hint R55 inert, hints/clones/wrappers tried on every local claimant player/pool/filter/sender/bs/pid/id/length, the parameter was never hinted). Orig arg is the head eax claimant (mov eax,[ebp+8]/mov ecx,[eax]/mov edx,[eax+4]) born ahead of sender=esi/pool=edi picks; hinting that head parameter reseats allocator priority, may leave pool dead edi for game/filter and sender dead esi for pid. Semantics unchanged. */
 {
     // B20R5: player predeclared at function entry (orig
     // player=ebx third pick, game=edi/pid=esi; declaring
@@ -1521,7 +1521,7 @@ static __forceinline void Write16U00499090(CBit44A *bs,
     bs->Write((char *)&w, 16, 1);
 }
 
-void Func00499090(CRpc44A *arg)
+void Func00499090(register CRpc44A *arg) /* B20R56: register hint on the arg parameter itself (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax; highest wrapper hint R55 and i hint-drop R54 inert, hints/clones/wrappers tried on sender/bs/pool/id/tick/highest/i, the parameter was never hinted). Orig arg is the head eax claimant (mov eax,[esp+0x13c]/add eax,8/mov edi,[eax]/mov bx,[eax+4]) born ahead of sender=edi/bx and pool=esi picks; hinting that head parameter reseats allocator priority, may leave sender dead ebx for id and ebp for tick/i. Semantics unchanged. */
 {
     // Round 2: keep round 1's wins (id declared first steers
     // pool->esi / id->edi; struct v puts x esp+0x10, highest
@@ -6180,7 +6180,7 @@ finish:
         unsigned int r0 = *(unsigned int *)&ld; /* B20R55: r0 via dword view of ld (obj 1029 vs orig 1028, +1; R54 field-copy decl order inert at 1029, R53 per-field stores moved 1039->1029). Orig tail loads full dwords edx=[ld]/ebx=[ld+2]/esi=[ld+6]/eax=[ld+0xa] then word-stores dx to [out]; ushort r0 forces movzx edx,word[ld] one byte longer than orig mov edx,[ld] -- exactly the +1. Only low word stored below via cast, semantics identical. */
         unsigned int r2 = ld.m_2;
         unsigned int r6 = ld.m_6;
-        unsigned int ra = ld.m_a | sign;
+        unsigned int ra = *(unsigned int *)((char *)&ld + 0xa) | sign; /* B20R56: ra via dword view at ld+0xa (obj 1029 vs orig 1028, +1; R55 dword-view r0 inert at 1029, R53 per-field stores moved 1039->1029). Orig tail loads full dword eax,[ebp-0xa] then or eax,[sign] and word-stores ax to [out+0xa]; ushort ld.m_a forces movzx eax,word[ld+0xa] one byte longer than orig mov eax,[ld+0xa] -- exactly the +1. Only low word stored below via cast, semantics identical. */
         out->m_6 = r6;
         out->m_2 = r2;
         out->m_a = (unsigned short)ra;

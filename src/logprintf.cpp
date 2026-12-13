@@ -637,9 +637,10 @@ double GetElapsedTime()
        not visible and both tails should duplicate (+8
        from R53's 264); volatile prev read/store and
        cur_copy kept. Same values/order. */
-    double &cur_sec = cur_raw;
-    cur_sec *= 0.001;
-    static double prev_time = cur_sec;
+    /* B20R56: aggregate-struct static prev_time, cur scaled in one expression before it (R55 alias scale-before-static regressed 270->264, scalar init identity merged tails; R53 plain scale-before put fmul at orig +0xcb before mov eax,2/test al,cl but also merged). Orig: mov cl,[guard], fmul 0.001, guard test bit1, duplicated init fld st0/fld st1/fsubrp/fxch/fstp prev_time and steady fld prev_time/fld st1/fsubrp/fxch/fstp prev_time. A struct aggregate static init is a distinct initialization sequence VC does not tail-merge across (ctor-static forms duplicated tails), while the pre-static fmul keeps orig order; plain member read/store below let the init store coalesce into the fxch/fstp under result. */
+    struct SPrevAgg { double t; };
+    double cur_sec = cur_raw * 0.001;
+    static SPrevAgg prev_time = { cur_sec };
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec
@@ -868,7 +869,7 @@ double GetElapsedTime()
        no ctor/setter call node (those overshot
        273/274). Same values/order. */
     /* B20R54: volatile prev read (store already volatile R46/R51; read cast untried in scalar split form) so init-path prev==cur identity is not visible and fxch/fstp prev under result emits on both tails (+2 from 270). */
-    double prev = *(volatile double *)&prev_time;
+    double prev = prev_time.t; /* B20R56: plain member read; orig steady fld prev_time, init fld st0 dup of cur */
     /* B20R49: explicit cur copy as the subtraction operand
        (R48 delta-copy and R47 perf-init goto inert, obj 270
        vs orig 272; prev copy alone R44/R46 also 270). Orig
@@ -887,7 +888,7 @@ double GetElapsedTime()
     double cur_copy = cur_sec;
     double result = cur_copy - prev;
     /* B20R51: volatile prev_time store as its own statement after result (comma form merged/coalesced at 264; separate store only tried in ctor-static form R10). Orig fxch/fstp prev_time under live result on both tails. */
-    *(volatile double *)&prev_time = cur_sec;
+    prev_time.t = cur_sec; /* B20R56: plain member store; orig one fxch/fstp prev_time per tail, init store is the aggregate init coalesced under result */
     return result;
     }
 #if 0
