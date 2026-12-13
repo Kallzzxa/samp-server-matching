@@ -220,7 +220,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // B18R12: a3 copy loaded before memset (orig
         // EDX=a3 ahead of rep stosd, m_c14 store after
         // the byte stores; param-direct sank the load).
-        register unsigned char *zero; /* B20R30: unsigned char* zero (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Prior zero types were int/void*/char* (char* B20R11 onward, through claimant/helper extractions R25-R28); an unsigned char* claimant is a different allocator class while every use (void* arg, (int)/(unsigned)/(const char*) casts, pointer cmp/store) is unchanged, so zero should seat EDI and stay live through the thread pushes instead of re-xoring. */ /* B20R21: split zero declaration from its init -- declare zero BEFORE a3Copy/memset, assign 0 after memset at the orig xor point (CI +0x1e4 orig 57 push edi, obj 33 re-xor, early jumps +2). Prior doses changed zero type, dropped register claimants (hostCopy/off/i/pi/flags/self) and split i/pi ranges, but zero was always declared+initialized after memset, i.e. after a3Copy which is live across memset to the m_c14 store and can claim EDI ahead of zero in allocator order. Declaring zero first makes it the earlier claimant for EDI while the xor edi,edi still materialises after memset exactly where orig has it. */
+        register char *zero; /* B20R21: split zero declaration from its init -- declare zero BEFORE a3Copy/memset, assign 0 after memset at the orig xor point (CI +0x1e4 orig 57 push edi, obj 33 re-xor, early jumps +2). Prior doses changed zero type, dropped register claimants (hostCopy/off/i/pi/flags/self) and split i/pi ranges, but zero was always declared+initialized after memset, i.e. after a3Copy which is live across memset to the m_c14 store and can claim EDI ahead of zero in allocator order. Declaring zero first makes it the earlier claimant for EDI while the xor edi,edi still materialises after memset exactly where orig has it. */
         int &a3Copy = a3; /* B20R22: a3Copy as reference alias of the a3 param slot, not a copy local (CI +0x1e4 orig 57 push edi, obj 33 re-xor, early jumps +2). Prior claimant doses dropped/split hostCopy/off/i/pi/flags/self and split zero decl/init, but a3Copy was always a real int local defined before zero=0 and live across memset to the m_c14 store -- the first defined claimant in the m_4 block, ahead of zero. A reference alias has no value of its own to color, so zero becomes the first defined claimant in the block and should take EDI; the m_c14 load still comes from the a3 slot and can hoist ahead of the memset intrinsic as in orig. */
         memset(m_3dc, 0, 0x400);
         // B18R10: zero declared after memset (orig xor
@@ -1567,19 +1567,15 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        between the two stores. Same values/order. */
     /* B20R24: m_28 zero as direct assignment-expression RHS (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior doses kept the zero in a named local (incl. R17 assignment-expression derivation into that local), a comma sequence (R18), volatile stores (R20/R22/R23) or a forceinline store helper (R21-R23) -- in every form the xor was a free node the scheduler floated above the independent m_30 store. Here the m_28 store value (packet->m_30 = bits) - bits data-depends on the m_30 store itself, so its xor eax,eax cannot schedule above mov [packet+0x30],esi; no zero local/helper/volatile remains. Same values/order; m_1c literal 0 reuses EAX. */
     /* B20R25: m_28 zero store inside a __forceinline helper whose dummy argument is the m_30 store itself (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above the m_30 store). Prior forceinline helpers (R21-R23) took packet/bits and did the stores in the body, and R24 used an assignment-expression RHS; in both shapes the xor remained a free node in one statement list. Here argument evaluation (packet->m_30 = bits) must complete before the inlined helper body materialises its zero, giving the scheduler an inline-boundary sequence point between mov [packet+0x30],esi and xor eax,eax. Same values/order; m_1c literal 0 reuses EAX. */
-    /* B20R30: m_0 store comma-sequenced inside the m_28
-       assignment, zero literal last (CI +0xba orig 89 75 30
-       33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above
-       m_30 store). Prior doses sequenced only m_30 before the
-       zero (comma R18, assignment-expression R24, helper
-       dummy/return R25/R28) and the xor still floated. Adding
-       the m_b4 load + m_0 store as a second sequenced node
-       between m_30 store and zero materialisation gives the
-       scheduler a dependent load/store chain it cannot cross,
-       pinning xor after mov [m_30],esi; m_0 store moves ahead
-       of m_28 exactly as orig store order allows (m_30,m_28,
-       m_2c,m_0 interleaving unchanged in values). */
-    packet->m_28 = (packet->m_30 = bits, packet->m_0 = m_b4, 0);
+    struct Store0045D290 {
+        /* B20R28: helper returns the zero instead of storing it (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Every prior helper (R21-R23,R25,R27) was void and stored m_28 inside the body, leaving xor a free node in the inlined statement list. A returned value must materialise in EAX as the call result sequenced after argument evaluation (packet->m_30 = bits) and before the caller m_28 store, pinning xor eax,eax between the two stores. Same values/order; m_1c literal 0 reuses EAX. */
+        static __forceinline int Run(int dummy)
+        {
+            return dummy - dummy;
+        }
+    };
+    packet->m_28 = Store0045D290::Run(packet->m_30 = bits);
+    packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
     packet->m_1c = 0;
@@ -2302,18 +2298,9 @@ void CUnk0045DD40::Wrap()
            were t438 split halves, pingProd and
            volatile FP/ping reads, never a named
            histogram result temp). */
-        /* B20R30: direct m_448/m_440 stores, hist temp
-           dropped (obj 402 vs orig 405, -3). The named hist
-           temp (B20R16) was added to stop a mov eax,ecx
-           recolor (+2) when obj was oversize in that context;
-           now obj is 3 short, so the direct form -- m_448
-           computed from m_438, m_440 reloaded from m_448 --
-           should restore the reload/recolor bytes orig has
-           (high half stored straight from ECX at +0x103 in
-           orig, reload chain in obj) and close the -3 gap.
-           Same values/order. */
-        m_448 = m_438 + 500000 + pingProd;
-        m_440 = m_448 + 250000;
+        __int64 hist = m_438 + 500000 + pingProd;
+        m_448 = hist;
+        m_440 = hist + 250000;
     }
     m_28 = m_2e8.m_118;
     m_2d5 = (bool)zero;
@@ -3276,23 +3263,13 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
     struct Scan00463E20 {
         /* B20R27: signed short scan index (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Every prior dose used int i with ushort casts or unsigned short i; orig tail is cmp bx,0x400/jl (signed, 7c) with inc ebx full and movzx eax,bx index -- exactly a signed short i indexed through an unsigned short cast, never tried. The signed-short claimant class should also seat i=EBX and slots=EBP (mov ebp,ecx/cmp [ebp+eax*4]). i range 0..1024 fits short; loop form/order unchanged. */
         /* B20R28: slots parameter as void* (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Prior helper doses passed self class* (R20-R22) or int* slots (R23-R27); a void* parameter is a different claimant class in the inlined helper and the int* cast at the index keeps cmp [EBP+EAX*4] addressing, so i should seat EBX and slots EBP. Signed-short i (R27) and loop form unchanged; m_0 converts implicitly. */
-        /* B20R30: unsigned int scan index parameter (prefix
-           +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa
-           7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/
-           slots=EBP). Helper i types tried: int local, ushort
-           parameter (R22), signed short parameter (R27);
-           unsigned int parameter never tried. Orig inc ebx
-           full / cmp bx,0x400 / movzx eax,bx is exactly an
-           unsigned int i indexed and bounded through ushort
-           casts, and the unsigned claimant class should seat
-           i=EBX, slots=EBP. Loop form/order unchanged. */
-        static __forceinline int Run(void *slots, register unsigned int i)
+        static __forceinline int Run(void *slots, register short i)
         {
             do {
                 if (!((int *)slots)[(unsigned short)i])
                     break;
                 i++;
-            } while ((unsigned short)i < 1024);
+            } while (i < 1024);
             return i;
         }
     };
@@ -3884,7 +3861,7 @@ void CUnk00465560::Wrap(float dt)
         register int n = 2000; // B20R10: register countdown n (orig n=EBX mov/dec EBX, flag=ESI/j=EDI; plain n obj -1 pad)
         int j = 0; // B20R10F: signed j
         do {
-            if (!flag[-2002000]) if (flag[0]) { /* B20R30: nested split of second-loop &&, transplanting the first loop's proven B20R11F nested form (obj 339 vs orig 341, -2). The inner loop && was split nested in R11F because orig emits separate cmp/jz tests; the second loop kept combined && in every dose. Splitting it should restore the separate test grouping and the two folded bytes. Same short-circuit semantics. */
+            if (!flag[-2002000] && flag[0]) {
                 if (((CObj00465560 *)flag[2000])->Method0049DCC0(dt) & 1) {
                     g_net00465560->m_4->Method0046B930(j);
                     if (g_net00465560->m_0) {
@@ -4257,7 +4234,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // cmp AX,0x3e8/jae, movzx ESI,AX, zero=EBX, frame
     // 0x120; idx-init-first movzx before jae, zero
     // =EBP, frame 0x11c, -17).
-    short idx; /* B20R30: signed short idx (obj 477 vs orig 478, -1). Prior idx types: unsigned int plain/register (R17), unsigned short plain/register (R22/R25); signed short never tried. Template pool natives flipped on signed-short slot locals; here movsx vs movzx conversions at index/notify/log uses and the entry push/copy grouping should restore the one folded byte. Values identical (0<=idx<1000). */ /* B20R25: plain ushort idx -- drop the register hint, keep the R22 ushort pool-slot type (obj 477 vs orig 478, -1). Register idx was added when idx was unsigned int (R17) and carried over unchanged when R22 changed the type to ushort; the plain-ushort combination was never tried. Without the hint the allocator seats idx=ESI on live-range merit (movzx held across every call) and the entry push/copy grouping should restore the one folded byte. Values identical (idx<1000). */ /* B20R17: register idx (obj 477 vs orig 478, -1). Prior axes moved zero/r/idCopy/rVal coloring and idx assignment point, but idx itself was always plain; orig idx=ESI movzx held across every call. A register claimant declared first should seat idx in ESI ahead of zero=EBX, restoring the one folded byte in the entry push/copy grouping without touching the proven r/idCopy combo. */ /* B20R22: ushort pool slot idx (obj 477 vs orig 478, -1). Prior axes varied decrement/loop form, zero/r/idCopy/rVal coloring, volatile slots and WriteVal shapes, but idx was always unsigned int (plain, then register R17). Template-shaped pool access with a ushort id local flipped the target natives; here a ushort idx matches the ushort id param and orig movzx ESI,AX held index, and the int conversions at notify/log/index uses should restore the one folded byte. Values identical (idx<1000). */
+    unsigned short idx; /* B20R25: plain ushort idx -- drop the register hint, keep the R22 ushort pool-slot type (obj 477 vs orig 478, -1). Register idx was added when idx was unsigned int (R17) and carried over unchanged when R22 changed the type to ushort; the plain-ushort combination was never tried. Without the hint the allocator seats idx=ESI on live-range merit (movzx held across every call) and the entry push/copy grouping should restore the one folded byte. Values identical (idx<1000). */ /* B20R17: register idx (obj 477 vs orig 478, -1). Prior axes moved zero/r/idCopy/rVal coloring and idx assignment point, but idx itself was always plain; orig idx=ESI movzx held across every call. A register claimant declared first should seat idx in ESI ahead of zero=EBX, restoring the one folded byte in the entry push/copy grouping without touching the proven r/idCopy combo. */ /* B20R22: ushort pool slot idx (obj 477 vs orig 478, -1). Prior axes varied decrement/loop form, zero/r/idCopy/rVal coloring, volatile slots and WriteVal shapes, but idx was always unsigned int (plain, then register R17). Template-shaped pool access with a ushort id local flipped the target natives; here a ushort idx matches the ushort id param and orig movzx ESI,AX held index, and the int conversions at notify/log/index uses should restore the one folded byte. Values identical (idx<1000). */
     // B19R9: combined check, idx assigned inside
     // (orig cmp AX/jae long to return-0 tail,
     // movzx ESI,AX, zero=EBX, frame 0x120; separate
