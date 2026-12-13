@@ -1715,16 +1715,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         char c;
         __forceinline void PutM(int off, char ch)
         { off[(char *)this] = ch; }
-        /* B20R27: Put params by reference (static helper B20R20,
-           off[base] body B20R22, __fastcall helper B20R23 and member
-           PutM B20R26 all inert at 93, SIB [esi+eax]/[ecx+eax] vs
-           orig [eax+esi]/[eax+ecx]; every direct addressing node
-           also inert). Reference parameters are the untried helper
-           shape: base/off reach the store as reference-deref nodes
-           at inline expansion, aiming to seat base=j=eax as SIB
-           base with off=d=esi/ecx as index as orig, same size and
-           homes. Call sites unchanged (temp binds const ref). */
-        static __forceinline void __fastcall Put(const char *&base, int &off, char c)
+        static __forceinline void __fastcall Put(char *base, int off, char c)
         { ((CStore00496C30 *)base)->PutM(off, c); }
     };
     /* B20R16: register hint on j (every addressing-node
@@ -2197,18 +2188,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        that should claim the callee esi home orig seats ia in
        (xor esi,esi / cmp [ebp+esi*4],0 / inc esi), restoring
        the missing push/pop and freeing edx for nc. */
-    /* B20R27: ia is a 4-byte struct-wrapper counter, ushort
-       reverted (B20R26 ushort regressed obj 115 -> 123 vs orig
-       119, prefix diff at +0x8: movzx traffic for the narrow
-       counter). A wrapper counter (operator=/++/unsigned-int
-       conversion, all inline, v scalarised) is a fresh allocator
-       input never tried on either twin: like the CJ wrapper that
-       keeps j in eax at 0x00496c30, ia's wrapped live range across
-       both trims and the ic scan should claim the callee esi home
-       orig seats it in (xor esi,esi / cmp [ebp+esi*4],0 / inc esi),
-       restoring the missing push/pop toward 119 and freeing edx
-       for nc, with no movzx. Uses unchanged via conversions. */
-    struct CIa0049B8F0 { unsigned int v; CIa0049B8F0 &operator=(unsigned int x) { v = x; return *this; } CIa0049B8F0 &operator++(int) { v++; return *this; } operator unsigned int() const { return v; } } ia;
+    register unsigned short ia; // B20R26: ushort ia, see above
     // B19R12: named ic/o restored (R7 arg-expression
     // ic/out dropped ebp push/pop, obj 117 vs orig 119
     // through R11; R11 full register-hint set inert at
@@ -2567,19 +2547,7 @@ struct CUnk0049B970 {
        nc is a volatile-home counter and should follow n into edx,
        freeing ia for esi, ecx untouched as orig. Static drops the
        dead this claimant; p coalesces with aa/bb (ebp/ebx). */
-    /* B20R27: Trim as a member template (decl order, register
-       hints, signed nc/ia, bb timing, o type/comma birth,
-       helper-born counters, member Trim and static __fastcall
-       Trim B20R14 all inert/regressed: obj 115 vs orig 119, ia/nc
-       in volatile homes vs orig ia=esi/nc=edx). Template-shaped
-       helper access is the proven lever in natives_tmpl.cpp and
-       was never tried here: the instantiated Trim<unsigned int*>
-       inlines through a distinct instantiation node, aiming to
-       seat na/nc and ia in the callee homes orig uses (aa=ebp/
-       bb=ebx/na=edi/ia=esi, nc=edx), restoring the missing
-       push/pop pairs toward 119. Call sites unchanged (T deduced). */
-    template <class T>
-    static __forceinline unsigned int __fastcall Trim(T p,
+    static __forceinline unsigned int __fastcall Trim(unsigned int *p,
                                     unsigned int n)
     {
         while (n > 0 && p[n - 1] == 0)
