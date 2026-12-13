@@ -1533,7 +1533,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // from its slot load and free edi for index, letting
     // cnt claim ebp; vfound initialized from the zeroed
     // index register below kills the immediate store).
-    int index;
+    register int index; // B20R5: register index (pointer foundp R4; index claimant untried, orig edi=index with found slot-only/ebx cache)
     // B19R10: branch-local found -- volatile in the out
     // branch, plain in the else branch -- plus walking
     // *out store (R9 register cnt inert, obj 227 vs orig
@@ -2404,10 +2404,10 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // f3 inline volatile field gives orig
         // mov eax,[eax+0xc] / push eax, and the
         // ebp seat drops (-2 -> 174).
-        register int f0; // B20R4: register single f0 (plain single R3, two plain/register seated ebp shuttle 176/174; one hinted claimant claims edx=[a2], drops ebp -2)
+        register int f3; // B20R5: single claimant on m_c field instead (register f0 R4; f3 claimant claims eax=[a2+0xc] live across id build, m_0 inline volatile gives edx=[a2], no ebp shuttle)
         return V21(*(volatile int *)&a1,
-                   ((CArg00451910 *)a2)->m_c,
-                   (f0 = ((CArg00451910 *)a2)->m_0),
+                   (f3 = ((CArg00451910 *)a2)->m_c),
+                   ((CArg00451910 *)a2)->m_0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(a6, *(volatile unsigned short *)&a7),

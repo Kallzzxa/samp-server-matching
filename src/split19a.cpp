@@ -184,7 +184,7 @@ char *Func00468C80(const char *s, const char *sub)
         }
         if (!*p)
             return 0;
-        const char *q = sub;
+        register const char *q = sub; // B20R5: register q (register subc R4, obj 153/152; q claimant should seat ecx inner walk, drop excess byte)
         while ((char)Helper00468C60_19(p[q - sub]) ==
                (char)Helper00468C60_19(*q)) {
             q++;
@@ -715,8 +715,10 @@ struct CUnk0049B060 : CUnk0049B000 {
     __declspec(noinline) CUnk0049B060(int a, int b)
         : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
     {
-        *(volatile int *)&m_28.m_4 = b; // B20R4: volatile stores (POD body R3; sequenced stores may stop vptr interleave, orig m_2c/m_28/vptr last)
-        *(volatile int *)&m_28.m_0 = a; // B20R4
+        CPair0049B060 t; // B20R5: local pair + struct assignment (volatile stores R4; pair built in orig m_4/m_0 order then one assignment, loads both args before m_2c/m_28 stores, vptr last)
+        t.m_4 = b; // B20R5
+        t.m_0 = a; // B20R5
+        m_28 = t; // B20R5
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

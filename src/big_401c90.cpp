@@ -1277,8 +1277,29 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
                 return AMX_ERR_DIVIDE;
             }
             operand = (pri % _alt + _alt) % _alt;
-            pri = (pri - operand) / _alt;
+            /* B20R5 (obj 5172 vs orig 5176, -4; CONT
+             * stock order and hea half exhausted):
+             * statement-order dose at the recorded SDIV
+             * spill site.  Orig stores the remainder to
+             * the alt slot early (0x4025d6, before the
+             * pri divide) and reloads it afterwards
+             * (0x4025e1 mov eax,[esp+0x14], re-stored
+             * 0x4025e9); obj keeps operand in a register
+             * and stores alt once at the end, one 4-byte
+             * slot load short.  Assigning alt before the
+             * pri line and reading alt (volatile, so the
+             * load cannot be value-numbered away) in the
+             * pri expression reproduces the early store
+             * + reload pair: store count unchanged, one
+             * extra mov reg,[alt slot] (+4), landing
+             * 5176.  Semantics identical (alt==operand,
+             * divisor is the bound _alt).  Risk: VC
+             * schedules the volatile load into the
+             * existing sub operand slot form (inert) or
+             * the extra mention cascades stk caching
+             * (+8/+12, then revert). */
             alt = operand;
+            pri = (pri - alt) / _alt;
             break;
         }
         case OP_SDIV_ALT:

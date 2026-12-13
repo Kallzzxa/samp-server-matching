@@ -1241,9 +1241,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // Round 4: aa/bb/cc locals loaded before the stores
     // (orig eax=a, ecx=b, edx=c all loaded after the
     // strncpy call, m_10f=edx delayed past add esp cleanup).
-    int aa = a;
-    int bb = b;
-    int cc = c;
+    // B20R5: register aa/bb/cc (orig eax=a/ecx=b/edx=c
+    // loaded together after strcpy, stores interleaved;
+    // plain locals may spill/reload around the stores).
+    register int aa = a;
+    register int bb = b;
+    register int cc = c;
     node->m_107 = bb;
     node->m_ff = aa;
     node->m_103 = aa;
@@ -1824,11 +1827,15 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
         // inverted vs orig. Null-first if/else should
         // restore cmp/jc layout and the 3 bytes).
         // Mangling unchanged.
-        if (p->m_b4 >= 0x80) {
+        // B20R5: named b4 local (orig mov cl,[esi+4]/cmp
+        // cl,0x80, then movzx ecx,cl on the low path; two
+        // member reads may reload instead of reusing cl).
+        register unsigned char b4 = p->m_b4;
+        if (b4 >= 0x80) {
             ((CObj00475D30 *)0)->Helper(w);
             return 1;
         }
-        g_p00475D30->m_18->m_pp[p->m_b4]->Helper(w);
+        g_p00475D30->m_18->m_pp[b4]->Helper(w); /* B20R5 */
         return 1;
     }
     return 0;
@@ -2066,7 +2073,9 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // took AX, cmp ax,0xffff 3-byte form = the missing
     // byte, obj 102 vs 103 through R3-R8 decl doses --
     // register hint should seat w in DX).
-    for (; i < 5; i++, item++) { /* B19R10: w declared above */
+    // B20R5: item++ before i++ (orig inc edi=i/add ecx,8
+    // item at loop tail; i-first may schedule add first).
+    for (; i < 5; item++, i++) {
         // B18R13: w declared inside the loop with volatile
         // a/b and no aa (orig dx=item->m_w0, cmp dx,0xffff,
         // movzx edx,dx, cmp edx,esi behind the 7-byte pad;
@@ -3156,7 +3165,11 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                 pp++;
             } while (pos < self->m_0); // B20R2
         }
-        self->m_pp[self->m_0] = arg.m_0;
+        // B20R5: append stores node local (orig append path
+        // stores esi=node kept/reloaded once, insert path
+        // reloads arg from [esp+0x14]; arg.m_0 here forced
+        // the insert-style reload on both paths).
+        self->m_pp[self->m_0] = node;
         self->m_0++;
         return;
     insert:

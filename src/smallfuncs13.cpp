@@ -1813,7 +1813,17 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // and d=esi/ecx as index, as orig, at
                 // identical size. Terminator store below
                 // gets the same form.
-                *(char __based(j) *)(int)d = c; // B20R4
+                *(char *)((int)j + (int)d) = c; // B20R5: int+int
+                // store, j first (__based B20R4 inert per
+                // coordinator, same 93, SIB [esi+eax]/
+                // [ecx+eax] vs orig [eax+esi]/[eax+ecx];
+                // every pointer/subscript/struct/based
+                // form canonicalised dst as base. Two
+                // plain int operands, j first, is the
+                // one form never written: no pointer
+                // operand for the canonicaliser to seat
+                // as base, so j=eax should stay SIB base
+                // with d=esi/ecx index, as orig)
                 j++;
             }
             if (++i != len) {
@@ -1822,7 +1832,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = (CCell00496C30 *)dst; // B20R3: empty arm load
         }
-        *(char __based(j) *)(int)d = 0; // B20R4: see above
+        *(char *)((int)j + (int)d) = 0; // B20R5: int+int, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -1844,6 +1854,14 @@ __forceinline unsigned int Scan0049B8F0(unsigned int *p, unsigned int n)
     while (i < n && p[i] == 0)
         i++;
     return i;
+}
+
+// B20R5: trim helper for 0x0049b8f0's na (see call site).
+__forceinline unsigned int Trim0049B8F0(unsigned int *p, unsigned int n)
+{
+    while (n > 0 && p[n - 1] == 0)
+        n--;
+    return n;
 }
 
 struct CUnk0049B8F0 {
@@ -2060,9 +2078,15 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // na--; writes the decrement as a body
     // statement instead of a for-update, which
     // reschedules the lea/cmp/dec/test rotation.
-    na = 4;
-    while (na > 0 && aa[na - 1] == 0)
-        na--;
+    // B20R5: na born as a Trim-helper return (B20R4
+    // scan-helper ia still nc=ecx/ia xor edx class diff
+    // vs orig nc=edx/ia=esi; ia/ic are helper-born but
+    // na was the one counter still inline-trimmed, and
+    // a trim helper was only tried for twin B's nc).
+    // With na/ia/ic all helper returns, nc is the sole
+    // inline counter and should take the volatile edx
+    // home orig seats it in, ia the callee esi.
+    na = Trim0049B8F0(aa, 4);
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
     // (direct volatile out pass in R8 was obj 117
@@ -2506,9 +2530,14 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // edx directly and leave esi for ia (+2 push/
     // pop). Twin A gets a scan-helper ia instead.
     nc = Trim(bb, 3);
-    ia = 0;
-    for (; ia < na && aa[ia] == 0; ia++)
-        ;
+    // B20R5: ia via the member Scan helper (B20R4
+    // trim-helper nc still nc=ecx/ia xor edx class diff
+    // vs orig nc=edx/ia=esi; member helpers were used
+    // for nc/ic here and free scan-helper ia only on
+    // twin A). ia live across the ic scan as a helper
+    // return should claim the callee esi home, freeing
+    // edx for nc, ecx untouched as orig.
+    ia = Scan(aa, na);
     // B20R3: ic via the member Scan helper (B20R2 nc-before-ia
     // decl order inert, same 119, nc=ecx vs orig nc=edx, ia
     // xor edx vs orig ia=esi). The member helper's implicit

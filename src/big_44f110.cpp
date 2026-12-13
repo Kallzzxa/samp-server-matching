@@ -734,8 +734,34 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * forest, closest to orig's +0x380 placement
          * amid staging stores.  Expected size 2341;
          * risk load still sinks (permuter wall). */
-        unsigned int messagesInQueue =
-            s->messagesInInternalOutputQueue;
+        /* B20R5: statement split at this same
+         * after-both-kbits position (B20R4 kept
+         * exact size 2341, sole cluster +0x380,
+         * load still sinking to its push).  Every
+         * prior form of this local was an
+         * initializer declaration -- const/plain/
+         * volatile at branch-head, pre-kbits,
+         * between-kbits and after-kbits positions
+         * (volatile and branch-head materialised
+         * a slot, +8; the rest sank).  An
+         * uninitialised declaration plus a
+         * separate assignment statement is the
+         * one IL shape not tried: the load becomes
+         * an assignment-statement tree rather than
+         * an initializer tree, a different
+         * scheduler priority/tie-break input at
+         * the +0x380 slot (orig mov edi,[esi+0x108]
+         * amid the staging stores before the
+         * [esp+0x78] store / received-kbits fmul,
+         * obj fmul/staging first, load at push).
+         * Same instruction multiset, no new live
+         * range, so size should stay 2341; risk
+         * c2 canonicalises assignment and
+         * initializer identically (inert, wall) --
+         * then a volatile pin on a neighbouring
+         * staging read is the remaining lever. */
+        unsigned int messagesInQueue;
+        messagesInQueue = s->messagesInInternalOutputQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

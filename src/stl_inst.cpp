@@ -132,3 +132,63 @@ void StlInstCallAnchors(CMapStrStl &m, CMapUintStl &u,
     u.insert(w);
     u.erase(u.begin());
 }
+
+// B20R5: the call-anchors above emitted erase/_Lbound (both
+// defined out-of-line in xtree) but NOT insert: _Tree::insert
+// is defined in-class in xtree (implicitly inline), so /Ob2
+// inlined it into StlInstCallAnchors and no ?insert COMDAT
+// was emitted at all.  Orig 0x491870 (369B) / 0x482a60
+// (185B) are that insert wrapper standalone (lower_bound loop
+// inlined inside it, _Insert called: 0x4913e0 / 0x4828b0),
+// while _Insert itself is 429B for the uint map, so the unit
+// symbol must be ?insert@?$_Tree@..., not ?_Insert@... and
+// not ?insert@?$map@... (map inherits insert from _Tree).
+// Lever: call insert from inside #pragma inline_depth(0) so
+// it cannot inline into the anchor and cl must emit/call the
+// COMDAT body; inlining INSIDE insert (the _Lbound loop) is
+// governed by the header definition point, before this
+// pragma, so the emitted body should keep the orig shape.
+// Result is sunk into a volatile + return value so the call
+// cannot be optimized away.  Existing anchors above are
+// untouched (erase/lower_bound/_Insert_n/string::insert
+// already match through them).
+volatile int StlInsertSink; // B20R5
+
+// B20R5: _Buynode is protected in _Tree; expose it through a
+// derived class so it can be odr-used by a plain call (orig
+// 0x4910c0 is the standalone 114B body: operator new 0x30 +
+// call to the _Node ctor; our obj body is 136B).  Null
+// node pointers avoid spelling the _Tree_nod types.
+// Defined inside the inline_depth(0) region below so the
+// _Buynode call in CallBuynode is not inlined either.
+// Guarded: modern-MSVC host compile check has no _Buynode
+// in its xtree; only VC7.1 (1310) sees the exposer.
+#if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R5
+#pragma inline_depth(0) // B20R5
+struct StlBuynodeExpose : CMapStrStl // B20R5
+{
+    void *CallBuynode(const value_type &v) // B20R5
+    {
+        return (void *)_Buynode(0, 0, 0, v, 0); // B20R5
+    }
+};
+#endif // B20R5
+
+#pragma inline_depth(0) // B20R5
+int StlInsertCallAnchors(CMapStrStl &m, CMapUintStl &u, // B20R5
+                         const CMapStrStl::value_type &v,
+                         const CMapUintStl::value_type &w,
+                         void *expose)
+{
+    std::pair<CMapStrStl::iterator, bool> r1 = m.insert(v); // B20R5
+    std::pair<CMapUintStl::iterator, bool> r2 = u.insert(w); // B20R5
+    void *node = 0; // B20R5
+#if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R5
+    node = ((StlBuynodeExpose *)expose)->CallBuynode(v); // B20R5
+#endif // B20R5
+    StlInsertSink = (int)r1.second + (int)r2.second + // B20R5
+                    (node != 0) + (r1.first == m.end()) +
+                    (r2.first == u.end());
+    return StlInsertSink; // B20R5
+}
+#pragma inline_depth() // B20R5

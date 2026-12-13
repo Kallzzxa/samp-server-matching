@@ -298,7 +298,19 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // mov byte [esp+0x13],0/1, reload cl, test cl,
     // like needWrite0b's slot).  Volatile forces
     // the orig slot form at all three test sites.
-    volatile bool reliable;
+    // B20R5: volatile unsigned char reliable
+    // (baseline 1586 vs orig 1595, need +9;
+    // needWrite0b unsigned char B20R4 kept).
+    // Orig reliable traffic is pure byte slot
+    // (mov byte [slot],0/1, reload cl, test cl);
+    // volatile bool can still carry bool
+    // normalisation (setne/test al,al) at the
+    // three test sites where a plain byte local
+    // reloads and tests directly.  Assignments
+    // below stay true/false (convert to 1/0).
+    // Bounded: 2 assigns, 2 tests, no slot-order
+    // or declaration-order change.
+    volatile unsigned char reliable;
     // B20R2: volatile needWrite0b (i = ackBits
     // B19R14 overshot hard 1586 -> 1648 vs orig
     // 1595, reverted below; back at the 1586

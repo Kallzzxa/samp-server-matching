@@ -1014,7 +1014,7 @@ void CUnk0045D840::Wrap()
     // unchanged (q only; claimants are POD, declared
     // before q but constructed after it in codegen
     // terms -- no ctor/dtor scope change).
-    register unsigned int head;
+    unsigned int head; // B20R5: plain head (plain pp R4, base 249/251 no ebx; dropping head hint in plain-pp context may seat head/pp succession in ebx +2)
     void **pp; // B20R4: plain pp (register pp longstanding through register-self R3, base 249/251 no ebx; dropping pp hint may seat head/pp succession in ebx +2)
     register unsigned int cap;
     register CElem0045D840 *e;
@@ -1901,7 +1901,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // the +1 back to 254.  Volatile src kept (inert
     // R9, unmangled); types/order unchanged.
     CLocal00463B50 ctx;
-    unsigned char hdr;
+    volatile unsigned char hdr; // B20R5: volatile hdr (register o R4, 253/254; orig hdr homed [esp+0x20] and cmp cl,[esp+0x20], forced store/reload targets +1)
     unsigned char *s = src;
     // B19R12: half dose -- register hint on i only
     // (R11 all-plain overshot down 255 -> 253 vs orig

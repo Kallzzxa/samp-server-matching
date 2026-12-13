@@ -1345,12 +1345,20 @@ struct CUnk00487730 {
                                     register int y,
                                     register int x)
     {
+        // B20R5: x/y stores source-grouped (x pair,
+        // then y pair) instead of dest-grouped
+        // (orig loads z=ECX/x=EDX/y=EAX, z pair,
+        // push 0/mov ecx,esi, then 84/88/2cfd/2d01;
+        // z/y/x register params B20R4 still rotated
+        // colors -- first-use order x-then-y should
+        // seat x=edx/y=eax while the scheduler
+        // reorders the independent stores to orig).
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
         Method00484290(0);
         m_84.m_0 = x;
-        m_84.m_4 = y;
         m_2cfd.m_0 = x;
+        m_84.m_4 = y;
         m_2cfd.m_4 = y;
     }
     void Wrap();
@@ -1678,7 +1686,14 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // Batch 18 R10: int uid (orig movzx edi,bx once, edi
     // used for the byte index, both notify pushes and
     // the inc; unsigned short uid in R9 was 225 vs 224).
-    int uid = (unsigned short)id;
+    // B20R5: register uid (orig movzx edi,bx once,
+    // edi for byte index/inc/notify pushes, site 1
+    // xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push
+    // ebx; volatile pid ref B20R4 still diffed at
+    // +0x8b..+0x94 -- pinning uid=edi as a claimant
+    // should seat the pid load in ecx and its push
+    // ahead of mov ecx,pool).
+    register int uid = (unsigned short)id;
     if (m_53d[uid]) {
         return;
     }
@@ -2695,7 +2710,16 @@ struct CMap00483490 {
                 // register was only on the volatile
                 // load in B19R14).
                 register CNode00482A60 *right;
-                right = node->m_right;
+                // B20R5: volatile right load on the
+                // register+split shape (orig mov
+                // edx,[edi+8]/push edx; register split
+                // plain load B20R4 still colored EAX,
+                // register+volatile-init B19R14 also
+                // diffed -- split+volatile-load is the
+                // untried combination, should color
+                // edx, the free volatile reg).
+                right = *(CNode00482A60 *volatile *)
+                    &node->m_right;
                 Method00482730(right); // B20R3: above
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
@@ -2735,7 +2759,10 @@ struct CMap00483490 {
         // register pointer was untried, register
         // reference in B19R14 colored EAX).
         register CNode00482A60 *head;
-        head = m_head;
+        // B20R5: volatile head load, same lever as
+        // right above (orig mov ebp,[ecx+4]; register
+        // split plain load B20R4 still colored EAX).
+        head = *(CNode00482A60 *volatile *)&m_head;
         EraseInline(head->m_parent); // B20R3: above
         CNode00482A60 *h;
         h = *(CNode00482A60 *volatile *)&m_head;
@@ -3264,7 +3291,13 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // idx predeclared before the loop pushed ebp at
     // +0x1, obj 209 vs orig 208 -- late declaration
     // should shrink-wrap ebp and drop the byte).
-    register unsigned short id = 0; // B19R10: see above
+    // B20R5: plain id, register dropped (orig push
+    // ebx/esi only, ebp pushed after the scan for
+    // the widened id; no-str + register id B20R4
+    // still pushed ebp at +0x1, 209 vs 208 -- plain
+    // id on the no-str/late-idx shape is untried,
+    // removing the claimant should sink ebp).
+    unsigned short id = 0;
     while (id < 1024) {
         if (!self.m_8400[id]) { // B19R12: self above
             break;
@@ -3643,7 +3676,14 @@ __declspec(noinline) void CUnk00492E90::Method00492DA0()
 // its slot at the str local, claiming edi there;
 // volatile s was only tried with dest locals).
 // Top-level volatile unmangled, no row change.
-CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
+// B20R5: plain s again on the split register-str
+// shape (orig push edi/mov edi,s at +0x34 after the
+// clear loop, no ebp; volatile s + split str B20R4
+// still pushed ebp there, 199 vs 197 -- plain s was
+// only tried with decl-init str B19R9, split+plain
+// should claim edi at the assignment, no ebp).
+// Top-level volatile was unmangled, no row change.
+CUnk00492E90::CUnk00492E90(char *s, int a, int c,
                            unsigned char d,
                            int e, int f)
 {

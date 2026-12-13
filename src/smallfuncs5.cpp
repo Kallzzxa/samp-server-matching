@@ -486,7 +486,21 @@ struct CNode0040FDA0 {
     // with child live in eax as the return value:
     // orig mov eax,[esi+8] / or byte ptr [esi+2],1 /
     // push edi / push eax / mov [esi+20],di / call.
-    __forceinline CNode0040FDA0 *Touch0040FDA0()
+    // B20R5: Touch takes value and stores m_w20
+    // inside, between the flag or and the child
+    // return (or-before-load anti-order B20R4
+    // inert, obj 47 same size, or still ahead of
+    // mov eax,[esi+8]). Orig order is mov
+    // eax,[esi+8] / or byte ptr [esi+2],1 / push
+    // edi / push eax / mov [esi+20],di / call --
+    // the w20 store sinks after both pushes. As
+    // a second call argument (assignment expr) it
+    // is sequenced with the arg evaluation; inside
+    // Touch it is an independent store the
+    // scheduler can sink past the pushes while
+    // the child load rises ahead of the or.
+    __forceinline CNode0040FDA0 *Touch0040FDA0(
+        unsigned short value) // B20R5
     {
         unsigned char &flag = m_b2;
         // B20R4: or BEFORE child load in source,
@@ -498,6 +512,7 @@ struct CNode0040FDA0 {
         // anti-order -- orig mov eax,[esi+8] /
         // or byte ptr [esi+2],1 at same 47B.
         flag |= 1;
+        m_w20 = value; // B20R5: store inside Touch
         return m_8;
     }
     char _pad3[0x20 - 0x10];
@@ -831,8 +846,8 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
         // eax=[esi+8] should emit before or byte
         // [esi+2],1, then push edi/push eax/w20 store
         // as orig. Same size expected.
-        Walk0040FDA0(node->Touch0040FDA0(), // B20R2
-                     node->m_w20 = value);
+        Walk0040FDA0(node->Touch0040FDA0(value), // B20R5
+                     value);
         node = node->m_c;
     } while (node);
 }

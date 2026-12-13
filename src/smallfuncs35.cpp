@@ -304,7 +304,14 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     // first may pin its slot at entry allocation before the
     // register claimants aa/idd take ebp/ebx, instead of i
     // competing for ebp as the last claimant.
-    union { unsigned short i16; int i32; } iu; // B20R3: first
+    // B20R5: iu as a volatile union (B20R4 idd-before-aa
+    // inert, obj -29, i claiming ebp; volatile ushort i
+    // B19R10 was +18 in the pre-union shape). Volatile
+    // pins the dword slot orig homes at esp+0x10 (push
+    // dword [i] to the distance call, bottom mov/inc/
+    // movzx/cmp/store) while i16 keeps the word compares,
+    // freeing ebp/ebx for aa/idd.
+    volatile union { unsigned short i16; int i32; } iu; // B20R5
     // B20R4: idd declared before aa (aa-first claim order
     // in every round left i claiming ebp, obj -29; first
     // claimant may take ebx=idd, leaving ebp to aa and
@@ -758,7 +765,14 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // independent of the reads before its use, so the
     // scheduler can still sink mov ebp,[esi] to orig's
     // post-call position.
-    register CGameMode35 *gm = m_0; // B20R3: live from entry
+    // B20R5: gm declared register but unassigned here,
+    // bound after the player call below (B20R4 ternary +
+    // gm-live-from-entry inert same-size player=ebp/gm=
+    // ebx; orig player=ebx pushed in prolog, ebp pushed
+    // at block entry, mov ebp,[esi] after the call).
+    // Declaring without a live range may leave ebx to
+    // player and ebp as the late claimant for gm.
+    register CGameMode35 *gm; // B20R5: bound late, see below
     // B19R12: player as a register pointer (ternary Get
     // inline) with plain-int gm declared before it
     // (orig player=ebx pushed in prolog, gm=ebp pushed
@@ -837,7 +851,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             // reversed the two loads, same-size.
             {
                 CFilterScripts35 *fs = m_4;
-                // B20R3: gm bound at declaration, see above
+                gm = m_0; // B20R5: late bind, orig mov ebp,[esi]
+                // speculative between fs test and its jz
                 if (fs) {
                 if (gm) {
                     // R13: explicit goto mirroring orig
@@ -1112,8 +1127,16 @@ void Func00497890(CArg00497890 *arg)
     // B20R3 inert, obj -3, add eax,8 folded); &a2->m_8 off
     // a register-held base is not a param-slot address VC
     // can fold into [eax+8]/[eax+0xc] loads.
+    // B20R5: a2 mutated by +8 before the pid loads
+    // (B20R4 register alias + &a2->m_8 inert, obj -3,
+    // add eax,8 folded into [eax+8]/[eax+0xc]). A
+    // read-modify-write of the register base itself
+    // cannot fold into field displacements, so orig
+    // add eax,8 / mov edi,[eax] / mov bx,[eax+4]
+    // should materialise (+3).
     register CArg00497890 *a2 = arg;
-    register CId35 *pidp = &a2->m_8;
+    a2 = (CArg00497890 *)((char *)a2 + 8); // B20R5
+    register CId35 *pidp = (CId35 *)a2; // B20R5
     register unsigned int pidLo = pidp->m_0;
     register unsigned short pidHi = pidp->m_4;
     CBit35 bs;
@@ -2216,8 +2239,15 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
             // B20R3 inert, obj -8, lea pair folded); a
             // volatile quot must be stored/reloaded for
             // the call, blocking the quot==&this[i] proof.
+            // B20R5: quot routed through &fr.carry
+            // (B20R4 volatile quot inert, obj -8, lea
+            // edx,[edi+esi*4] / lea eax,[esp+edx+0x14]
+            // folded). Basing quot on the carry slot
+            // instead of fr.tmp breaks the quot==&this[i]
+            // proof the tmp-based form allowed.
             unsigned int *volatile quot =
-                (unsigned int *)((int)fr.tmp + diff + i * 4);
+                (unsigned int *)((int)&fr.carry + 4 + diff +
+                                 i * 4); // B20R5
             Helper0049B1E0(fr.carry,
                            ((unsigned int *)fr.tmp)[i], divisor,
                            quot, &fr.carry);
@@ -2440,9 +2470,18 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         // inert, obj -14, pos folded to 0); both evals
         // volatile-pinned blocks the p==q proof outright.
         char *volatile q = str->dataFrom(bufp);
-        unsigned int pos =
-            it49.p ? (unsigned int)(it49.p - q)
-                   : (unsigned int)it49.p;
+        // B20R5: pos via if/else assignment instead of
+        // the ternary (B20R4 volatile q inert, obj -14,
+        // pos folded to 0). Orig test eax,eax / jz skip
+        // / sub eax,ecx is a branch shape; the ternary
+        // select let VC prove p==q and fold, an explicit
+        // branch assignment may keep both _Myptr() evals.
+        unsigned int pos;
+        if (it49.p) {
+            pos = (unsigned int)(it49.p - q);
+        } else {
+            pos = (unsigned int)it49.p;
+        } // B20R5
         // R9: ch passed without the char cast (orig push
         // edx straight from the lea ch computation).
         str->Method0049AEC0(pos, 1, ch);
@@ -2573,9 +2612,14 @@ struct CStr0049B860 {
     // call, return-slot stores before push eax/mov
     // ecx,esi); either throw() alone (R8/R9) kept
     // the +8 state-reset store. Both-off untried.
+    // B20R5: throw() dropped from the pointer ctor in
+    // the manual-s + Assign-no-throw shape (B20R4 still
+    // +16, two EH state resets; orig state 0 stored
+    // once). Pointer-ctor throw() pairings were tried
+    // only with automatic s / Assign throw() present.
     __forceinline CStr0049B860(const CStr0049B860 *other,
                                unsigned int pos,
-                               unsigned int count) throw() { // B20R2: nothrow return ctor, see default ctor
+                               unsigned int count) { // B20R5
         unsigned int z = 0; // B19R3: see default ctor
         m_cap = 15;
         m_size = z;
@@ -2940,6 +2984,15 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // self->m_e35[idx], then inline strcpy eax<-edi, no reload).
     self->m_e35[idx] = 0; // B19R14
     memset(&e->m_0, 0, 0xd7); // B20R2: pointer e
+    // B20R5: name cached in a register local after the
+    // memset (B20R4 e-after-idx inert same-size rotated
+    // this=ebx/idx=ebp/e=esi; orig idx=ebx/this=esi/
+    // e=ebp, edi=name loaded from its slot after the
+    // memset). A fourth claimant born at orig's edi
+    // point may rotate idx/self/e back; plain nm local
+    // (B19R6) was consumed by the inline strcpy, the
+    // register form is untried.
+    register const char *nm = name; // B20R5
     // R3: cache the calloc result and strcpy into it
     // directly (orig stores eax to self->m_e35[idx] then runs
     // the inline strcpy with eax as dest, no reload of
@@ -2960,8 +3013,8 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // strcpy src copied to ecx, edi preserved); the
     // nm local let the inline strcpy consume edi.
     strcpy((char *)(self->m_e35[idx] =
-                        Helper004A1F7C(1, strlen(name) + 1)),
-           name); // B19R14: plain self
+                        Helper004A1F7C(1, strlen(nm) + 1)),
+           nm); // B20R5: register nm, see above
     // R8: tail field stores in orig load/store order
     // a6/a5/a9/a7/a8 (orig mov al,a6 / mov dl,a5 / mov
     // ecx,a7 / mov m_cd,al / mov al,a9 / mov m_cc,dl /

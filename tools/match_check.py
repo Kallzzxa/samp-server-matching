@@ -1965,6 +1965,7 @@ def main():
                     similar = [k for k in coff_funcs
                                if "_Insert" in k or "_Lbound" in k
                                or k.startswith(("?insert@?$map",
+                                                "?insert@?$_Tree",
                                                 "?_Buynode@?$_Tree"))][:40]
                 print(f"  [MISSING SYM] 0x{addr:08x} {sym} (similar: {similar[:8]})"
                       + (f"; {diag}" if diag else ""))

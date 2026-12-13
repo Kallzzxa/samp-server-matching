@@ -478,9 +478,13 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
     // Expected: loop rotation to the orig do-while
     // shape without the increment-clause duplication,
     // 66 -> 64.
-    register unsigned short *pr = probs; /* B20R3 */
     price = 0; /* B19R10: do-while, see above */
     symbol |= 0x100;
+    // B20R5: alias pr declared after price=0/symbol|=0x100
+    // (obj 63 vs orig 64; orig push ebx/xor eax/or ecx,0x100/
+    // push edi/lea ebx,[ebx] align). Delaying the probs copy
+    // past the or may restore prologue order + align pad.
+    register unsigned short *pr = probs;
     do {
         // B18R6: symbol shifted before the price add
         // (orig ebx=prices[idx] / shl ecx,1 / add
@@ -796,7 +800,10 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // eax=result / edx=a reload / eax+=edx; loop2
     // eax+=ebp, loop3 eax+=[b]).  B18R5 struct/union
     // bases shrank obj to 257 vs orig 261.
-    unsigned int b;
+    // B20R5: volatile b (orig b stored [esp+0x14], reloaded
+    // add eax,[esp+0x14] in loop 3; a already volatile for
+    // its stack slot, b plain may be cached in a register).
+    volatile unsigned int b;
     // B19R8: volatile a (t-drop B19R7 hurt 262 ->
     // 263 vs orig 261, named t restored below; obj
     // prologue pushes ebx,ebp,esi first, probs
@@ -1324,9 +1331,12 @@ static void Func0048C6A0(register unsigned int index,
             unsigned int nnBack = EU(e, oldNext * 0x30 + 0x550);
             EU(e, oldNext * 0x30 + 0x54c) = index;
             EU(e, oldNext * 0x30 + 0x550) = nextBack;
-            index = oldNext;
+            // B20R5: next/nextBack assigned before index
+            // (orig edi=oldNext held, esi=edi last before
+            // jnz; index-first may free oldNext early).
             next = nn;
             nextBack = nnBack;
+            index = oldNext;
             if (oldNext == 0) {
                 break;
             }
@@ -2002,6 +2012,11 @@ void Func0048F000(float w, float x, float y, float z,
     // before the pointer declarations should keep
     // the loads after the s21 computation as orig.
     // Same size expected, signature unchanged.
+    // B20R5: r21/r12 reference locals bound before s21 is
+    // computed (orig m21/m12 ptr loads paired late at
+    // +0xb8; binding between sums B20R4 still hoisted m21).
+    float &r21 = *m21;
+    float &r12 = *m12;
     float s21 = (wx + yz) + (wx + yz);
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
@@ -2070,9 +2085,7 @@ void Func0048F000(float w, float x, float y, float z,
     // both references and storing s21 before s12
     // is computed sequences the volatile slot
     // loads between the sums as orig.
-    float &r21 = *m21;
-    float &r12 = *m12;
-    r21 = s21;
+    r21 = s21; /* B20R5: refs bound above */
     float s12 = (yz - wx) + (yz - wx);
     r12 = s12;
 }
@@ -2364,9 +2377,11 @@ void CUnk0048F600::Method()
                 // to 273 with count spill; inline was
                 // the 267 form, x/flag dose above and
                 // below supplies the last byte).
-                void **slot = (void **)EP(
-                    pool, 0x24de4 + (unsigned short)i * 4);
-                if (!*slot) {
+                // B20R5: player1 by direct indexed load, slot
+                // pointer dropped (orig mov ecx,[edi+eax*4+
+                // 0x24de4]/test, eax=idx feeding both loads;
+                // slot lea was the remaining claimant).
+                if (!((void **)EP(pool, 0x24de4))[(unsigned short)i]) {
                     continue;
                 }
                 // B18R10: register player (orig eax=

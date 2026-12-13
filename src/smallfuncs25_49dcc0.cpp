@@ -339,14 +339,21 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // 2/3 edx). Sole register claimant tmp3
             // should reserve eax for third load /
             // mov eax,1, colouring plain tmp edx.
-            register int tmp = *(int *)&self->m_86; // B20R4
-            *(int *)&self->m_3a = tmp;
+            // B20R5: pointer-typed tmp (register
+            // int tmp B20R4, copy1 still eax vs
+            // orig edx, same size). A void* claimant
+            // is a different allocator class; dl
+            // just freed by flag store, tmp should
+            // colour edx for all copies.
+            register void *tmp = *(void **)&self->m_86;
+            *(int *)&self->m_3a = (int)tmp;
             _ReadWriteBarrier();
-            tmp = *(int *)&self->m_8a;
-            *(int *)&self->m_3e = tmp;
+            tmp = *(void **)&self->m_8a;
+            *(int *)&self->m_3e = (int)tmp;
             _ReadWriteBarrier();
             tmp3 = *(int *)&self->m_8e; // B20R2
             retval = 1; // B19R14: split into third copy
+            *(int *)&self->m_42 = tmp3; // B20R2
             // B19R7: literal early return 1 (orig mov
             // eax,1 between the third copy load and
             // store, pop esi / ret 4; retval esi stays
@@ -357,7 +364,6 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // epilogue as orig mov eax,1 between the
             // third copy load and store + pop esi.
             // B19R12: retval=1 moved before copy 1 (above).
-            *(int *)&self->m_42 = tmp3; // B20R2
         } else {
             // B18R11: explicit retval=0 in the else arm
             // with the R10 retval=1 single-return form

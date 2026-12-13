@@ -701,9 +701,16 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // [slot],cl / push edx).  Volatile fr keeps its
     // home distinct from w; yp restores the sinkable
     // store and the lea-edx slot materialisation.
-    CByte0047B650 *yp = (CByte0047B650 *)&fr.y;
-    yp->m_0 = params->m_c;
-    bs.Write0047B650_0044DF40((char *)yp, 8, 1);
+    // B20R5: byte through a reference alias instead
+    // of the B20R4 pointer alias (orig mov cl,[esi+c]
+    // / push 1/8 / lea edx,slot / mov [slot],cl /
+    // push edx / lea ecx,bs; a named pointer local
+    // is an extra claimant/slot candidate, a
+    // reference binds fr.y directly so the lea
+    // should materialise in edx with no home).
+    CByte0047B650 &yr = *(CByte0047B650 *)&fr.y;
+    yr.m_0 = params->m_c;
+    bs.Write0047B650_0044DF40((char *)&yr, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -913,9 +920,12 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // size; volatile byte store cannot sink past the
     // arg pushes as orig).  yp restores the sinkable
     // store while volatile fr keeps w's slot distinct.
-    CByte0047B730 *yp = (CByte0047B730 *)&fr.y;
-    yp->m_0 = params->m_10;
-    bs.Write0047B730_0044DF40((char *)yp, 8, 1);
+    // B20R5: byte through a reference alias, twin
+    // of 47b650 B20R5 (B20R4 pointer alias claimant;
+    // orig lea edx,slot / mov [slot],cl / push edx).
+    CByte0047B730 &yr = *(CByte0047B730 *)&fr.y;
+    yr.m_0 = params->m_10;
+    bs.Write0047B730_0044DF40((char *)&yr, 8, 1);
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -1297,6 +1307,16 @@ int Func0047D7A0(void *amx,
     // the Write pushes, test edi / pop edi right
     // after: register may shrink-wrap edi there.
     if (pool) {
+        // B20R5: flag split-declared before id,
+        // assigned inside Check below (orig push
+        // ebx/push esi prologue, esi=params only
+        // after the pool test, push edi/edi=[esi+8]
+        // inside Check; register params + no par
+        // B20R4 still diffed at the params load --
+        // claimant order flag/id/pool should claim
+        // edi/esi/ebx in the prologue while the
+        // params load sinks to first use here).
+        int flag;
         unsigned short id = (unsigned short)params->m_4;  // B19R9
         if (pool->Check(id)) {
         // B18R6: plain int flag, no register keyword
@@ -1316,7 +1336,7 @@ int Func0047D7A0(void *amx,
         // right after the write: a plain local may
         // shrink-wrap edi to that region instead of
         // the register keyword pinning its allocation.
-        int flag = params->m_8;  // B19R9
+        flag = params->m_8;  // B20R5: split, above
         Write16U0047D7A0(id, &bs);
         // B19R1: both Send id dummies int (ushort id
         // dummies obj 245 vs orig 250). Orig xor ecx /
@@ -1721,9 +1741,15 @@ void CUnk00485DB0::Wrap(char *p)
         };
         volatile CFrame00485DB0 fr;
         unsigned short w;
-        CByte00485DB0 *yp = (CByte00485DB0 *)&fr.y;
-        yp->m_0 = 0xce;
-        bs.Write((char *)yp, 8, 1);
+        // B20R5: byte through a reference alias,
+        // twin of 47b650 B20R5 (B20R4 pointer alias;
+        // orig lea ecx,slot / push ecx / lea ecx,bs
+        // / mov byte [slot],0xce, value xor edx/mov
+        // dx at the 16-bit write -- dropping the
+        // pointer claimant should free ecx/edx).
+        CByte00485DB0 &yr = *(CByte00485DB0 *)&fr.y;
+        yr.m_0 = 0xce;
+        bs.Write((char *)&yr, 8, 1);
         // B19R9: fr.w assignment moved into the
         // slot-store helper call below.
         // B18R14: named ushort id for the Write16
@@ -2617,8 +2643,14 @@ void CUnk0048A230::Wrap(int a1, int model)
         // in the 260-byte era B18, before the off
         // local B19R14 and named a landed).  Orig lea
         // esi,[ecx+edi+b7] with ecx=off, edi=this.
-        register unsigned char *slot =
-            (unsigned char *)this + off + 0xb7;
+        // B20R5: register slot via the m_b7 member
+        // array (register cast-this arithmetic B20R4
+        // same size, this=esi/slot=edi vs orig
+        // this=edi/slot=esi; member-array pointer
+        // B20R2 was plain, reference B20R3 -- the
+        // register+member combination is untried and
+        // should claim esi for slot, edi for this).
+        register unsigned char *slot = &m_b7[off];
         int idx = (unsigned char)(model + 0x18);  // B19R12: plain
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs

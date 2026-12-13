@@ -923,8 +923,27 @@ void __stdcall ProcessNetworkPacket(
                 packet = Alloc0044FD50(1);
                 packet->m_10[0] = 0x26;
                 packet->m_c = 8;
-                packet->m_2.m_0 = systemAddress.m_0;
-                packet->m_2.m_4 = systemAddress.m_4;
+                /* B20R5: third struct-copy site,
+                 * escalating B20R3 (found packet) +
+                 * B20R4 (cookie 0x18 packet) on the
+                 * 2986 vs orig 2989 (-3) base.  This
+                 * 0x26 fill is the third Alloc(1)
+                 * small-packet site, same shape as
+                 * the first two; upstream assigns
+                 * packet->playerId = playerId whole
+                 * here too.  The raw 0x27/0x37 fills
+                 * stay fieldwise: orig duplicates
+                 * those blocks symmetrically, so
+                 * touching one risks unmerging the
+                 * shared QueuePacket tail for more
+                 * than the ~+3 wanted.  Risk: R3/R4
+                 * already landed exact size and this
+                 * overshoots -- then drop this site
+                 * only; or all three copies are inert
+                 * (identical codegen) and the -3 is
+                 * padding elsewhere.  EH scopes
+                 * untouched, funclets stay. */
+                packet->m_2 = systemAddress;
                 packet->m_0 = (unsigned short)
                     rakPeer->Method004538A0(systemAddress, 1);
                 rakPeer->QueuePacket(packet);

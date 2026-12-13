@@ -61577,10 +61577,10 @@ case OP_OpenWrite: {
       goto abort_due_to_error;
     }
   }
-  if( pOp->p4type==P4_KEYINFO ){ /* B20R4 stmt-order fork: enc store first (p->db load early), discarded dose removed */
-    pOp->p4.pKeyInfo->enc = ENC(p->db);
-    u.aw.pKeyInfo = pOp->p4.pKeyInfo;
-    u.aw.nField = u.aw.pKeyInfo->nField+1;
+  if( pOp->p4type==P4_KEYINFO ){ /* B20R5 fork: nested assignment, nField load precedes ENC(p->db) */
+    u.aw.nField =
+        (u.aw.pKeyInfo = pOp->p4.pKeyInfo)->nField+1;
+    u.aw.pKeyInfo->enc = ENC(p->db);
   }else if( pOp->p4type==P4_INT32 ){
     u.aw.nField = pOp->p4.i;
   }
@@ -64778,7 +64778,7 @@ SQLITE_API int sqlite3_blob_open(
       zErr = sqlite3MPrintf(db, sqlite3_errmsg(db));
       v = 0;
     }
-  } while( rc==SQLITE_SCHEMA && nAttempt<5 ); /* B20R4 stmt-order fork: && operands swapped, discarded dose removed */
+  } while( rc==SQLITE_SCHEMA ? nAttempt<5 : 0 ); /* B20R5 fork: ternary condition form */
 
   if( rc==SQLITE_ROW ){
     /* The row-record has been opened successfully. Check that the
@@ -71432,8 +71432,8 @@ static void openStatTable(
       sqlite3NestedParse(pParse,
           "CREATE TABLE %Q.%s(%s)", pDb->zName, zTab, aTable[i].zCols
       );
-      aCreateTbl[i] = 1; /* B20R4 stmt-order fork: aCreateTbl store before aRoot, discarded dose removed */
       aRoot[i] = pParse->regRoot;
+      aCreateTbl[i] = 1;
     }else{
       /* The table already exists. If zWhere is not NULL, delete all entries 
       ** associated with the table zWhere. If zWhere is NULL, delete the
@@ -71453,9 +71453,9 @@ static void openStatTable(
 
   /* Open the sqlite_stat[12] tables for writing. */
   for(i=0; i<ArraySize(aTable); i++){
-    sqlite3VdbeAddOp3(v, OP_OpenWrite, iStatCur+i, aRoot[i], iDb);
-    sqlite3VdbeChangeP4(v, -1, (char *)3, P4_INT32);
-    sqlite3VdbeChangeP5(v, aCreateTbl[i]);
+    sqlite3VdbeAddOp3(v, OP_OpenWrite, iStatCur+i, aRoot[i], iDb), /* B20R5 fork: comma-merged calls */
+      sqlite3VdbeChangeP4(v, -1, (char *)3, P4_INT32),
+      sqlite3VdbeChangeP5(v, aCreateTbl[i]);
   }
 }
 
@@ -91587,10 +91587,10 @@ SQLITE_PRIVATE void sqlite3Update(
     aRegIdx = sqlite3DbMallocRaw(db, sizeof(Index*) * nIdx );
     if( aRegIdx==0 ) goto update_cleanup;
   }
-  for(pIdx=pTab->pIndex, j=0; pIdx; pIdx=pIdx->pNext, j++){ /* B20R4 stmt-order fork: pIdx init before j=0, discarded dose removed */
+  for(j=0, pIdx=pTab->pIndex; pIdx; pIdx=pIdx->pNext, j++){
     int reg;
     if( chngRowid ){
-      reg = ++pParse->nMem;
+      reg = pParse->nMem+1; pParse->nMem = reg; /* B20R5 fork: nMem update via reg temp */
     }else{
       reg = 0;
       for(i=0; i<pIdx->nColumn; i++){

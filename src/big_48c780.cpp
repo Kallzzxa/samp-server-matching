@@ -1021,7 +1021,26 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         /* B19R8: litPrice declared at function
          * scope (see there); no in-loop decl. */
         unsigned int numFastBytes; /* B20R4 upstream loop scope */
-        unsigned int posState110;
+        /* B20R5: posState110 local removed, upstream
+         * 2D-index form restored (obj 4545 vs orig
+         * 4548, -3, frame sub 0x64 vs orig 0x6c;
+         * litPrice/newLen/numFastBytes hoists inert,
+         * read-half volatile doses +16 overshoot).
+         * Upstream writes repLenPrices[posState][len]
+         * at each site; orig's slot [esp+0x4c] holding
+         * posState*0x110 (computed 0x48d2b0 after
+         * GetRepPrice, reused rep+lit 0x48d3f9, imul
+         * recomputed main match 0x48d617) is VC's CSE
+         * of that expression, not a named local.  The
+         * named local can stay register-resident
+         * across the rep len loop, one of the two
+         * missing frame slots; expression form at
+         * both rep sites (as main match already
+         * writes it) lets VC CSE it into its own
+         * slot with store/reload traffic, expected
+         * +2..+6 bracketing 4548.  Risk inert if VC
+         * already CSEs the local identically -- then
+         * -3 is scheduling/pad only. */
         /* B19R9: isMatchProb is now a volatile
          * pointer, and the litPrice volatile read
          * below is reverted to plain (R8 hoisting
@@ -1144,7 +1163,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         curByte = data[0];
         matchByte = data[-1 - (int)reps[0]];
         posState = position & EU(p, 0x58);
-        // posState110 is NOT computed here: orig computes
+        // posState*0x110 is NOT computed here: orig computes
         // posState * 0x110 inside the rep loop after the
         // GetRepPrice call (0x48d2b0, slot [ESP+0x4c]), reuses
         // it in rep+lit (0x48d3f9), and recomputes the imul
@@ -1276,11 +1295,10 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                 repLen++;
             EXTEND_OPTIMUM(cur + repLen);
             priceRep = repMatchPrice + GetRepPrice(i, p, state, posState);
-            posState110 = posState * 0x110;
             for (len = repLen; len >= 2; len--) {
                 unsigned int price2 =
                     priceRep +
-                    EU(p, 0x376b4 + (posState110 + len) * 4);
+                    EU(p, 0x376b4 + (posState * 0x110 + len) * 4); /* B20R5 */
                 if (price2 < p->optimum[cur + len].Price) {
                     p->optimum[cur + len].Price = price2;
                     p->optimum[cur + len].PosPrev = cur;
@@ -1330,7 +1348,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                                    ((position + repLen) &
                                                     EU(p, 0x58))) *
                                                       2)) +
-                        EU(p, 0x376b4 + (posState110 + repLen) * 4) +
+                        EU(p, 0x376b4 + (posState * 0x110 + repLen) * 4) + /* B20R5 */
                         priceRep;
                     stateNext = g_004BF13C[stateNext];
                     {

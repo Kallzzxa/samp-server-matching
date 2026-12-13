@@ -269,8 +269,19 @@ int Func00471C40(void *amx, int *params)
     SLen00471C40 len;
     char *str;
     void *a = amx;
-    register int *p = params;
-    int addr = p[2];
+    // B20R5: direct params, register p copy dropped
+    // (amx?str:str ternary B20R4 inert, obj 127 vs
+    // orig 130; len shares dead amx slot [ebp+8],
+    // dropping orig push ecx len slot + mov ebp,esp
+    // epilogue). Direct params was only tried with
+    // &params as the GetAddr out-pointer (B18, slot
+    // overwritten); with the cptr local the params
+    // slot is never written, so the allocator can
+    // home params in ebx itself (orig mov ebx,params
+    // / ecx=[ebx+8] / tail eax=[ebx+4]) and the
+    // register-copy claimant that may be forcing
+    // len into the amx slot is gone. Twin untouched.
+    int addr = params[2]; // B20R5
     int *cptr;
     // B19R5: cptr local dropped, &params direct
     // (R4 named temps + cptr overshot 132 -> 127
@@ -303,7 +314,7 @@ int Func00471C40(void *amx, int *params)
     // live past len's range, forcing len's own
     // [ebp-4] slot: push ecx, frame -0x10, +3.
     // Twin 0x004774c0 untouched.
-    Helper00495CC0(g_pNetGame, p[1], amx ? str : str);
+    Helper00495CC0(g_pNetGame, params[1], amx ? str : str); // B20R5
     return 1;
 }
 

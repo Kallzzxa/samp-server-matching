@@ -753,7 +753,16 @@ void CUnk00465EA0::Wrap(int id)
                 CElem00465EA0 *e = m_pp2[i];
                 if (e && (unsigned short)id < 1000 &&
                     *(unsigned char *)((unsigned short)id +
-                                       (char *)e + 0x155)) { // B20R4: id-first raw flag in nested form (subscript nested R3 95/93; raw was in guard/chain forms, EAX=movzx index, ECX=e base+this)
+                                       (int)e + 0x155)) { // B20R5:
+                    // int-arithmetic flag, id first (B20R4
+                    // id-first pointer form still obj 95 vs
+                    // orig 93, mov ecx,eax excess; pointer
+                    // arithmetic canonicalises e as base
+                    // and seats it in EAX. Two int operands
+                    // with id first should seat movzx
+                    // eax,si as SIB base, e=ecx index+this,
+                    // deleting the mov, as orig
+                    // dl=[eax+ecx+0x155])
                     e->Helper(id);
                 }
             }
@@ -1314,7 +1323,17 @@ void __stdcall Func00463F80(int id)
             if ((unsigned short)id >= 1024) {
                 continue;
             }
-            if (!*(unsigned char *)(e + (unsigned short)id + 0x14dd)) {
+            if (!*(unsigned char *)((unsigned short)id + e + 0x14dd)) {
+                // B20R5: flag operands swapped, id first
+                // (B20R4 int e guard form, e-first flag
+                // still obj 96/97 class: orig eax=m_pp2[i]
+                // / cmp bx,0x400 / movzx ecx,bx /
+                // dl=[ecx+eax+0x14dd] / push ebx /
+                // mov ecx,eax -- id is the SIB base in
+                // ecx, e the index in eax. Writing id
+                // first in int arithmetic should seat
+                // movzx ecx,bx + e=eax and materialise
+                // mov ecx,eax for the thiscall)
                 continue;
             }
             ((CElem00463F80 *)e)->Helper(id);

@@ -1483,7 +1483,14 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // copy loop the join is a loop preheader, which
     // should block duplication and seat offset
     // ebp/esi through the walk.  Predict -5 to 228.
-    char *dest2 = dest; // B19R8: see dest note above
+    // B20R5: volatile dest2 LOCAL (volatile dest
+    // param forced RMW pair, plain dest2 obj 224
+    // vs orig 228). Orig dest homed/updated in
+    // [esp+0x1c], reloaded edi at loop head,
+    // stored after rep movs; a volatile local
+    // homes/reloads exactly so, freeing edi for
+    // remaining and node->ebx, +4 homing bytes.
+    char *volatile dest2 = dest;
     // B19R12: rem modulo hoisted back above the node
     // selection (R11 join modulo tail-duplicated the
     // __allrem call into both selection branches again,

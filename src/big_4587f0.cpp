@@ -1032,8 +1032,23 @@ bool CRakPeer::RunUpdateCycle()
                 else
                     packet->m_10[0] = 0x20;
                 packet->m_c = 8;
-                packet->m_2 = id.m_0;
-                packet->m_6 = id.m_4;
+                /* B20R5: whole-struct playerId copy
+                 * extended to this failure-packet fill
+                 * only (obj 4783 vs orig 4780, +3,
+                 * frame 0x91c vs 0x914), continuing the
+                 * B20R3 id = remote->m_1 / B20R4 req-
+                 * fill dose one site at a time.  This
+                 * is the first remaining fieldwise
+                 * fill; upstream assigns
+                 * packet->playerId as one packed
+                 * 6-byte struct, so the single copy
+                 * tree may drop a slot claim / reload
+                 * the split dword+word trees force.
+                 * Other five fills stay fieldwise as
+                 * control.  Risk inert (identical
+                 * dword+word codegen) or copy temp
+                 * grows frame; EH scopes unchanged. */
+                *(CId *)&packet->m_2 = id;
                 packet->m_0 = (unsigned short)i;
                 CPacketQueue *queue = &m_dd0;
                 *queue->AllocNode() = packet;

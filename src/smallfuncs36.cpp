@@ -1390,7 +1390,13 @@ struct CFrame974D {
     // form in ctor node untried). Sequenced in
     // the ctor, orig 83 65 b8 00 AND should emit
     // at prolog position, -2 to 452.
-    CFrame974D(void *est) { result = est; flag &= 0; }
+    // B20R5: result via initializer list, flag
+    // &= 0 in body (body-assignment form B20R3/
+    // B20R4 obj 454 vs orig 452). Member-init
+    // sequencing may drop the +2 prolog traffic
+    // while keeping orig result store then
+    // and flag,0 order.
+    CFrame974D(void *est) : result(est) { flag &= 0; }
 };
 
 // Batch 18 R3: volatile-est form judged same-size,

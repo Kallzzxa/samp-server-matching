@@ -224,8 +224,11 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // pre-switch, obj +19 then; in the current shape the
     // byte accesses should trim the excess).
     char ch;
-    char sign;
-    char fill;
+    char fill; // B20R5: fill/sign decl swapped (orig slots
+    char sign; // sign below fill, count below state; current
+    // sign-before-fill + count-before-state decl pairs seat
+    // the byte/dword slots in reverse orig order, obj +26
+    // class excess. Pair swaps only, assignments unchanged)
     // B19R8: count/state struct slot pair (orig count slot
     // reload/store at printvalue + max check, state slot imm
     // zero store; plain pair held registers, obj +16)
@@ -245,8 +248,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // return. Plain pair was +16 pre-switch/pre-upstream-
     // param-order; in the current shape a register count
     // should seat edi and trim the slot traffic).
+    int state; // B20R5: state/count decl swapped, see above
     register int count;
-    int state;
     count = 0;
     state = 0;
     // B19R3: p/i scoped to no-params branch (orig esi=cells
@@ -752,7 +755,13 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // ---- 0x00405f60 (401 bytes): pack length chars from src cells
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
-static int Func00405F6037B(int *dst, int *src, register int length,
+static int Func00405F6037B(register int *dst, register int *src,
+                           register int length, // B20R5: register
+    // dst/src params (orig edi=dst/esi=src/ebp=length, ebx
+    // =~mask late; register length + hoisted register nmask
+    // B20R4 still push ebx vs push ebp prefix, len in ebx.
+    // Hinting dst/src should claim edi/esi at entry and
+    // free ebp for length. Mangling unchanged)
                            int offset) // B20R3: register length param
     // B19R12: upstream amx_StrPack param order (dest,source,
     // len,offs) -- the order the orig compiler saw. R8-R11
@@ -1028,8 +1037,13 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         // same-size esi/edi swap only, done reused dead
         // params esi). Zeroing while params live should seat
         // done in edi and the packedptr temp in esi.
-        int done = 0;
-        int start = params->m_c;
+        int start; // B20R5: start declared before done,
+        int done = 0; // assigned after (orig ebx=start
+        start = params->m_c; // pushed late, edi=done zeroed
+        // after start load; done-before-start decl B19R9
+        // through B20R4 temps still same-size call-setup
+        // diff +0x137. Decl order only; zeroing/load order
+        // in statements unchanged)
         for (; start & 3;) { // B18R13: single test loop form (shrink +1)
             if (count <= 1)
                 break;
@@ -2878,7 +2892,13 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
       // vs orig mov edi,0x4baa98/mov esi,ebx/mov ecx,10/xor
       // eax/repe cmpsb; register hint should claim edi for
       // the exempt pointer ahead of the ecx=10 setup)
-      if (!memcmp(name, exempt, sizeof(g_sz004BAA98)))
+      if (!memcmp(exempt, name, sizeof(g_sz004BAA98))) // B20R5:
+        // operands swapped (every prior form memcmp(name,
+        // global): obj 390 vs orig 386, prefix mov ecx,10
+        // vs orig mov edi,0x4baa98/mov esi,ebx/mov ecx,10/
+        // xor eax/repe cmpsb -- edi is memcmp's first
+        // operand, so exempt first seats edi=global and
+        // esi=name exactly as orig)
         return; }
     if (!name || !*name)
         return;

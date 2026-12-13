@@ -547,7 +547,7 @@ void Func0046D2A0(register char **out, int *rem,
     // caller-saved claimant should take edx and
     // leave ecx for p.
     register int pr = prec;
-    char *p = *out;
+    char *p; // B20R5: p assigned after scan below (register width R4, p=edx/prec=ecx swap persists; p only used post-scan, late birth lets prec claimant take edx first, p ecx; load may still hoist)
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -628,6 +628,7 @@ void Func0046D2A0(register char **out, int *rem,
         n--;
     }
     // B19R5: twin tail verbatim (see header).
+    p = *out; // B20R5: late p birth, see above
     register int *r = rem;
     if (n > *r) {
         n = *r;
@@ -924,7 +925,7 @@ int Func004715D0(void *amx, int *volatile params)
     // pop esi / jz with eax=pool/ecx=id/edx=params
     // live at the m_2014 load.
     struct {
-        void *p;
+        void *volatile p; // B20R5: volatile et member (plain obj R4; forced et.p reload at test creates dying temp while pool/id/p live, targeting esi push/pop)
     } et;
     // B18R6: register params alias kept live across
     // the pool checks (orig eax=pool / ecx=id / edx=

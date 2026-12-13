@@ -1726,7 +1726,15 @@ int Func004708E0(void *amx, int *params)
     // fail tail). Orig push edi only at the
     // call; declaring name after it should seat
     // edi late and drop the fail-tail pop, -1.
-    char *name;
+    // B20R5: register name declared after the
+    // virtual call (plain name after call B20R4
+    // inert, obj 167 vs orig 166, push edi at
+    // entry + pop edi fail tail; register name
+    // was only tried declared before the call).
+    // Born after the call, the hint should claim
+    // edi late (orig push edi at the call) and
+    // drop the fail-tail pop, -1.
+    register char *name;
     // R7: name computed manually in the caller (orig
     // mov ax,[esi+4] / cmp ax,0x3e8 / jc, xor edi,edi
     // on the bound fail, ecx=g / edx=[ecx+8] / movzx

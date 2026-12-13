@@ -614,11 +614,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // argument only forces that reload without
         // volatile-store traffic.  Predict +2 toward
         // 2613 if obj hoists it, inert if it reloads.
-        int pluginTime = (int)(time / 1000); // B20R3: in-loop restored
-        for (i = 0; i < messageHandlerList.Size(); i++) {
-            messageHandlerList.m_0[i]->OnReceive(
-                packet, m_6fc, systemAddress,
-                *(volatile int *)&pluginTime, 0);
+        // B20R5: pluginTime scoped to its own nested
+        // block (obj 2610 vs orig 2613, frame 0x15c vs
+        // orig 0x154; top decl B20R2 cascaded -24, full
+        // volatile overshot +16, half-dose volatile
+        // read kept).  Orig shares pluginTime/extracted
+        // at [esp+0x30]; extracted is scoped inside the
+        // ordering-heap loop, but pluginTime declared
+        // in the for(;;) body scope stays slot-live for
+        // the whole iteration, blocking reuse (VC7.1
+        // reuses slots only across disjoint scopes).
+        // Ending pluginTime's scope right after the
+        // plugin loop makes the two ranges disjoint-
+        // scoped, targeting frame 0x15c -> 0x154 and
+        // the orig slot map / loop-pad reshuffle (+3).
+        {
+            int pluginTime = (int)(time / 1000);
+            for (i = 0; i < messageHandlerList.Size(); i++) {
+                messageHandlerList.m_0[i]->OnReceive(
+                    packet, m_6fc, systemAddress,
+                    *(volatile int *)&pluginTime, 0);
+            }
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||

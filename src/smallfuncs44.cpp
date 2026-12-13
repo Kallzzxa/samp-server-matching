@@ -650,9 +650,14 @@ void Func00497EF0(CRpc44A *arg)
         // into push tail, +4; CByte temp B20R3 shared
         // the version/serial slot -- int-view union
         // forces a dword home slot of its own).
-        union { int i; unsigned char b; } reason;
+        // B20R5: padded-struct name reason, byte at +0x10
+        // inside its own home (orig mov byte [esp+0x20],2 /
+        // lea ecx,[esp+0x20] distinct from version/serial
+        // esp+0x10; union-int B20R4 still shared/merged).
+        // Pad overlaps dead slots, lea disp8 unchanged.
+        struct { char pad[16]; unsigned char b; } reason;
         reason.b = 2;
-        bsOut.Write((char *)&reason, 8, 1);
+        bsOut.Write((char *)&reason.b, 8, 1);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -682,6 +687,13 @@ kickTail:
 // ---- 0x00498340 (RPC: chat text) ----
 void Func00498340(CRpc44A *arg)
 {
+    // B20R5: player predeclared at function entry (orig
+    // player=ebx third pick, game=edi/pid=esi; declaring
+    // player at the 63D80 site rotated game/pid, all
+    // decl/hint/identity/volatile doses inert). Early
+    // declaration may seat ebx first, freeing edi/esi
+    // order for game/pid. Assignment below unchanged.
+    CPlayer44A *player;
     // Batch 17 R4: orig loads arg->m_4 into edx before the
     // m_0 test completes (named length local, as in 0x498ea0).
     // Batch 18 R14: data stored to the union slot before
@@ -861,7 +873,7 @@ void Func00498340(CRpc44A *arg)
     id = (int)sender.m_0;
     id = g_0051C18C44A->V57(sender);
     pool = (CPlayerPool44A *)*(CNet44A *volatile *)&g_004FC43844A;
-    CPlayer44A *player =
+    player = // B20R5: predeclared at entry, see above
         ((CNet44A *)pool)->m_8->Method00463D80((unsigned short)id);
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
@@ -1366,7 +1378,13 @@ void Func00499090(CRpc44A *arg)
     // tick-in-highest (untested combo): frame should
     // shrink to 0x12c and id may take sender's dead
     // ebx with tick/i in ebp as orig.
-    int id = g_0051C18C44A->V57(sender);
+    // B20R5: id claimant born from sender.m_4 (orig
+    // sender hi in bx, id reuses ebx, tick/i ebp; obj
+    // id=ebp/tick=ebx through decl/hint/identity/split
+    // doses). Dead claimant overwritten by V57 below;
+    // coalescing may seat id in ebx. No size change.
+    int id = sender.m_4;
+    id = g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
         return;
     }
@@ -2655,8 +2673,12 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // eax,[esi+0xc1]/cmp eax,edi/jle, +2; reference
         // alias B20R3 and identity/flip/volatile all
         // folded to cmp-mem -- *pc>i cannot fold).
-        int *pc = &m_c1;
-        if (*pc > i) {
+        // B20R5: guard via byte-offset deref of this
+        // (orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2;
+        // pointer-deref B20R4/flip/identity/volatile all
+        // folded to cmp-mem -- offset arithmetic cannot
+        // fold into the cmp operand the same way).
+        if (*(int *)((char *)this + 0xc1) > i) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -4613,7 +4635,12 @@ manual:
         // *fv.format per compare (volatile slot deref
         // traffic), switch keeps cached first char
         // (orig movsx ecx,cl). Expected +~4 to 1139.
-        register signed char first = (signed char)*fv.format; // B20R4: register signed first (orig cl cache + movsx ecx,cl; plain char B20R3 -4)
+        // B20R5: int first (orig cl cache for scan cmp,
+        // movsx ecx,cl for switch; register signed char
+        // B20R4 still off -- int load sign-extends once
+        // at birth, scan compares low byte, switch uses
+        // full ecx without a second movsx).
+        int first = (signed char)*fv.format;
         do {
             nv.next++;
             run++;
@@ -4889,7 +4916,15 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // char/ushort/struct-element buffers all inert
     // -- wchar_t is the remaining VC7.1 /GS buffer
     // type class, strict_gs_check already on).
+    // B20R5: two pad words before digits inside the
+    // struct (orig frame 0x5c/digits ebp-0x30/cookie
+    // ebp-4; obj frame 0x54/digits ebp-0x20, every
+    // buffer-type GS dose inert). Pad grows frame to
+    // orig depth and drops digits to orig slot even
+    // if the cookie still does not emit; disp8 sizes
+    // unchanged, expected slot-exact prefix.
     struct {
+        int pad[2];
         wchar_t m[13];
     } digitsS;
     // B19R14: no digits pointer local (orig lea

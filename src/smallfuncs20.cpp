@@ -1076,7 +1076,7 @@ void Func00408010(void *a)
     // saved seats fn in edi; plain saved should let
     // register fn take esi (push/test first in orig)
     // and saved edi. Mangling unchanged.
-    void *saved;
+    register void *saved; // B20R5: register saved (frame-struct at R4, 94/95; hint untried beside lo2/hi+at, saved claimant should seat edi and materialise a reload +1)
     // B18R13: saved declared between fn and v, assigned
     // after the call as before (B18R12 lo conversion
     // inert: same size, bytes differ). Orig seats
@@ -1637,7 +1637,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // load first and esi=result.  Mangling
     // unchanged (local types only).
     register int result;
-    register CUnk004056E0 *bOld; // B19R10: after result
+    CUnk004056E0 *bOld; // B20R5: plain bOld (volatile amxArg R4; result-only hint predates pointer-bOld+volatile-copy context, plain bOld should seat edi after esi=result)
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge

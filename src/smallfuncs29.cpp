@@ -336,7 +336,14 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // combined, stp temp is the pointer base
         // (eax) with hdr=esi as index.
         char *stp = ((CHdrPtr00401320 *)hdr)->stp;
-        *(int *)&stp[(int)hdr - 4] = 0;
+        // B20R5: volatile sentinel store (named
+        // temp + subscript B20R4 inert, SIB obj 06
+        // [esi+eax-4] vs orig 30 [eax+esi-4]). A
+        // volatile access is sequenced as written
+        // and may bypass the address canonicali-
+        // sation that always takes hdr=esi as base,
+        // flipping base/index at identical size.
+        *(volatile int *)&stp[(int)hdr - 4] = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;

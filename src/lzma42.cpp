@@ -270,9 +270,15 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         EU424(p, 0x50) = dictSize;
         EU424(p, 0x58) = hashSizeSum;
         EU424(p, 0x18) = historySize;
+        // B20R5: upstream newSize local (orig ecx=
+        // historySize copy, lea ecx,[ebx+ebx] when the
+        // flag byte set, lea edi,[ecx+eax] newSize;
+        // historySize mutated in place + total=
+        // hashSizeSum+historySize folded the copy).
+        unsigned int total = historySize;
         if (EB424(p, 0x1d))
-            historySize += historySize;
-        unsigned int total = hashSizeSum + historySize;
+            total += historySize;
+        total += hashSizeSum;
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
             Helper0048AA70_424(alloc, p);
@@ -523,9 +529,14 @@ __declspec(noinline) unsigned int *Func0048AEB0(
             while (++len != lenLimit && cur[len] == pb[len])
                 ;
             if (matchMinLen < len) {
-                distances[0] = len;
-                distances[1] = delta - 1;
-                distances += 2;
+                // B20R5: upstream *distances++ writes
+                // (orig edi=[distances slot], [edi]=len,
+                // add edi,4, dec delta, [edi]=delta,
+                // add edi,4, store slot back; indexed
+                // [0]/[1] + distances += 2 on the B20R3
+                // skeleton was the emulation form).
+                *distances++ = len;
+                *distances++ = delta - 1;
                 if (len == lenLimit) {
                     *ptr0 = pair[0];
                     *ptr1 = pair[1];
@@ -724,10 +735,14 @@ __declspec(noinline) void Func0048B030(
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
-            // Batch 17 R3: pb[len] index form (orig unrolls two
-            // iterations, then pointer loop with neg-delta).
-            while (++len != lenLimit && cur[len] == pb[len])
-                ;
+            // B20R5: upstream SkipMatchesSpec len loop
+            // break form (orig unrolls one iteration,
+            // then pointer loop, exit cmp len,lenLimit
+            // rechecked after the loop; the && form
+            // was the emulation on the B20R3 skeleton).
+            while (++len != lenLimit)
+                if (cur[len] != pb[len])
+                    break;
             if (len == lenLimit) {
                 *ptr0 = pair[0];
                 *ptr1 = pair[1];
@@ -758,8 +773,12 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // stored once to its slot, reloaded once for the
     // hash store; volatile hashValue reloaded on
     // every use).
-    unsigned int hashValue;
+    // B20R5: upstream Bt2 declaration order
+    // hash2Value before hashValue (orig edi=hash2
+    // masked copy, ebp=hashValue spilled, edx=delta2;
+    // hashValue-first declaration rotated the pair).
     unsigned int hash2Value;
+    unsigned int hashValue;
     // Batch 17 R9: matchPos volatile (orig hashValue
     // spilled to its slot, matchPos in ebp then stored
     // to its slot and reloaded for both calls, neg-delta
@@ -1034,8 +1053,15 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // hash2 through the ebp slot, hash3 in ebx, delta2
     // in edx; R7 pos before the hash scheduled the
     // whole hash ahead of the pushes with cur in edx).
+    // B20R5: upstream HASH4_CALC unmasked chain,
+    // hash2/hash3 copies masked after hashValue
+    // below (orig eax=hash2 unmasked, ebp=eax copy
+    // and ebp,0x3ff, eax=hash3 unmasked, ebx=eax
+    // copy and ebx,0xffff after delta2; masked-at-
+    // calc hash2/hash3 was the emulation form).
+    // Twin 48b560 gets decl-order dose instead.
     hashValue = p->m_60[cur[0]] ^ cur[1];
-    hash2Value = hashValue & 0x3ff;
+    hash2Value = hashValue;
     // B19R8: hash2Value spill early, before pos
     // (orig ebp=hash2 spilled to its slot, ebx=
     // hash3, edi=pos mid-hash, edx=delta2; no
@@ -1043,7 +1069,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // spill was +16 in R6).
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
-    hash3Value = hashValue & 0xffff;
+    hash3Value = hashValue;
     // Batch 18 R6: delta3 spill only, hash2Value
     // plain (both spills overshot +20 vs orig, was
     // +7 with neither; orig delta3 slot reloaded for
@@ -1059,6 +1085,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // the matchPos spill overshot the slot traffic).
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
+    hash2Value &= 0x3ff; /* B20R5 mask copies late */
+    hash3Value &= 0xffff;
     // B19R9: hashValue spill after the mask, as in
     // twin 0x48b560 (orig prefix byte-identical to
     // b560: ebp=hash2 slot, ebx=hash3, edi=pos,
@@ -1224,9 +1252,14 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     // claim p slot for cur, lenLimit frame slot).
     unsigned char *cur;
     unsigned int lenLimit = p->m_10;
-    unsigned int hashValue;
+    // B20R5: upstream Bt4 declaration order
+    // hash2/hash3/hashValue (orig ebp=hash2 slot,
+    // ebx=hash3, ecx=hashValue; hashValue-first
+    // declaration rotated the trio.  Twin 48b3a0
+    // gets the unmasked-chain dose instead).
     unsigned int hash2Value;
     unsigned int hash3Value;
+    unsigned int hashValue;
     // Batch 18: volatile matchPos (orig matchPos
     // through its slot, reloaded for the call; plain
     // kept it in a register, -6 bytes).

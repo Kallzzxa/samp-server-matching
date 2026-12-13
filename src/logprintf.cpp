@@ -271,9 +271,20 @@ double GetElapsedTime()
     // shared locals, low risk.
     struct SPrevTime {
         double t;
-        SPrevTime(double v) : t(v) {}
+        // B20R5: multiply inside the ctor (comma
+        // store B20R4 inert, obj 274 vs orig 272;
+        // orig mov cl,[guard] BEFORE fmul -- the
+        // guard check is scheduled between fild and
+        // fmul). Passing cur_raw and multiplying in
+        // the ctor body sequences the fmul after
+        // the guard load on the init path, matching
+        // orig order; the cur_sec multiply below is
+        // then the steady-path fmul the scheduler
+        // can hoist to the same point. Perf branch
+        // / TU mates untouched.
+        SPrevTime(double v) : t(v * 0.001) {} // B20R5
     };
-    static SPrevTime prev_time(cur_raw * 0.001);
+    static SPrevTime prev_time(cur_raw); // B20R5
     const double cur_sec = cur_raw * 0.001; // B20R2
     // B19R14: prev copy dropped, result born directly
     // from prev_time.t (R12 ctor static overshot

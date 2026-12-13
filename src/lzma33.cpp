@@ -443,15 +443,20 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     // len2 / add edi,4 / dec ecx / [edi]=
                     // ecx / add edi,4 / mov [slot],edi).
                     {
-                        distances[0] = len2;
+                        // B20R5: upstream *distances++
+                        // writes (orig edi=[distances
+                        // slot], [edi]=len2, add edi,4,
+                        // dec delta, [edi]=delta, add
+                        // edi,4, store slot back; indexed
+                        // [0]/[1] + += 2 was emulation).
+                        *distances++ = len2;
                     // B18R14: delta pre-decremented in
                     // the write (orig add edi,4 / dec
                     // ecx / [edi]=ecx / add edi,4, delta
                     // recomputed at the tail; delta - 1
                     // expression B18R5-R13 obj 221 vs
                     // orig 227).
-                        distances[1] = delta - 1; /* B20R4 upstream */
-                        distances += 2;
+                        *distances++ = delta - 1; /* B20R5 */
                     }
                     len = len2;
                     if (len2 == lenLimit) {
@@ -741,7 +746,13 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             oldPos = hash[hashValue + 0x400];
             register unsigned int pos = p->m_4;
             hash[hashValue + 0x400] = pos;
-            hash[hash2Value & 0x3ff] = pos;
+            // B20R5: hash2 mask statement at its orig
+            // point between the stores (orig and
+            // eax,0x3ff after the main store, before
+            // the hash2 store; mask in the index
+            // expression was the emulation form).
+            hash2Value &= 0x3ff;
+            hash[hash2Value] = pos;
                 Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
@@ -1039,10 +1050,16 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // ebx=pos held across the three hash stores
             // and pushed to the helper, ebp=oldPos;
             // plain pos B18R5-R9 obj 203 vs orig 213).
-            hash2Value &= 0x3ff; /* B20R4 masked locals live to stores */
-            hash3Value &= 0xffff;
+            // B20R5: mask statements interleaved
+            // between the stores at their orig points
+            // (orig main store, and edx,0xffff, hash3
+            // store, and edi,0x3ff, hash2 store; both
+            // masks before the stores B20R4 was the
+            // emulation grouping).
             p->m_24[hashValue + 0x10400] = p->m_4;
+            hash3Value &= 0xffff;
             p->m_24[hash3Value + 0x400] = p->m_4;
+            hash2Value &= 0x3ff;
             p->m_24[hash2Value] = p->m_4;
             // B18R11: helper pos argument reloaded from
             // the field (orig ebx=pos for the hash
@@ -1173,7 +1190,12 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // oldPos; R6 mask-before-pos obj 161 vs
             // orig 171 with crc=ebp, mask=edi).
             register unsigned int pos;
-            register unsigned int mask;
+            // B20R5: no mask local, hashMask field
+            // operand below (upstream HASH4_CALC &
+            // mf->hashMask; orig ebp=mask freed for
+            // oldPos, ebx=pos, edi=hash2 copy, edx=
+            // hash3 copy.  Register mask local was
+            // the emulation seat).
             // B18R2: hash2/hash3 as unmasked copies,
             // masked at the stores (orig and edx,0xffff
             // / and edi,0x3ff after the main store).
@@ -1236,8 +1258,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // chain claims ebx first, crc/hash2 edi,
             // short-lived mask ebp freed for oldPos;
             // scheduler may still emit crc load first).
-            mask = p->m_2c;
-            pos = p->m_4;
+            pos = p->m_4; /* B20R5 no mask local */
             // B19R14: upstream HASH2/3/4_CALC masked
             // forms, copy locals dropped (twin of
             // 48b850; orig edi=hash2 copy / edx=hash3
@@ -1331,7 +1352,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // copies are live, forcing hash2Copy=edi and
             // hash3Copy=edx; in-place &= gives the long
             // and-forms, +5).
-            hashValue &= mask;
+            hashValue &= p->m_2c; /* B20R5 field mask */
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
             // hash stores into son[cyc], ebx=pos;
