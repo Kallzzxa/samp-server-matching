@@ -1023,8 +1023,7 @@ void Func0049CEA0(CPacket46 *packet)
            lacks (seh-tail reloc crossing). */
     };
     CSmall46 small;
-    /* B20R50: zero the alive-flag slot (_pad4, frame+0x30), not pool: orig xor esi / mov [esp+0x2c],esi with two pushes pending = frame+0x30 (the s1/s2 alive-flag slot later stored 1/3 and reloaded into ebx at 0x49d2bf-0x49d2f3), while pool at frame+0x2c is only stored after the bs ctors (0x49cf25) and never pre-zeroed. Retargeting the existing zero store gives orig's disp and drops the extra pool store orig lacks. */
-    *(int *)small._pad4 = 0;
+    small.pool = 0;
     small.addr = packet->m_8;
     // B18R11: volatile reason (tune on top of R10
     // volatile packet, obj 1573 -> 1578 vs orig 1646,
@@ -2134,7 +2133,7 @@ int Func0049E480(unsigned int ip,
         // orig instead of reserving a struct slot.
     };
 #pragma pack(pop)
-    /* B20R50: frame declared in case 'i' below (see there) */
+    CFrame46 frame;
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2151,7 +2150,7 @@ int Func0049E480(unsigned int ip,
     // ebp,eax / cmp ebp,0x1e / mov ebp,0x1e -- while
     // hostLen/langLen own frame slots; a plain int
     // competes for a slot like its neighbours).
-    /* B20R50: playersI in case 'i' */
+    int playersI;
     // B18R13: register maxPlayers (size already =
     // orig; R12 register ptr inert).  Orig homes
     // maxPlayers in edi in the 'i' case (mov
@@ -2177,7 +2176,7 @@ int Func0049E480(unsigned int ip,
     // fourth callee-saved claimant: it should
     // restore push edi in the prolog and may rotate
     // lenCopy into the shared edi home.
-    /* B20R50: maxPlayers in case 'i' */
+    register int maxPlayers; // B20R11F
     // Batch 18 R2: bool password (orig byte store/test
     // in the 'i' case; unsigned char rounds left obj
     // frame 0x18-0x20 vs orig 0x24, data/len homes
