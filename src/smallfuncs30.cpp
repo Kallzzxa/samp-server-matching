@@ -1638,11 +1638,27 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         *cnt = (unsigned short)cached;
         return 0;
     } else {
-        register int found;
-        for (found = 0, index = 0; index < m_8; ++index) {
-            if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
+        // B20R10F: else branch as countdown + walking
+        // entry pointer (guard+do-while R10 obj 212 vs
+        // orig 213; every prior dose touched the out
+        // branch only, else kept the indexed for form).
+        // Orig else: movzx ecx,m_8 / xor ebx / test ecx /
+        // jle shared epilogue / mov edx,8, then walks
+        // eax=m_33c (carried from the entry guard load)
+        // by 0xcb8 with dec ecx / jnz, edi pushed but
+        // unused here.  Declaring i, then found, then
+        // the entry walk mirrors that seating (ecx
+        // countdown, ebx found, eax entry, edx free for
+        // the hoisted 8) and drops the index claimant
+        // from this branch, targeting the missing byte.
+        register int i = m_8;
+        register int found = 0;
+        CEntry0044FF40 *entry = m_33c;
+        for (; i > 0; --i) {
+            if (entry->m_0 && entry->m_cb0 == 8) {
                 ++found;
             }
+            ++entry;
         }
         *cnt = (unsigned short)found;
         return 0;
@@ -2256,7 +2272,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
     // test / push ebx/esi/edi / jz else, no id work before
     // the branch, sub esp,8 id build duplicated per
     // branch with ebx/esi=a6 early, bx/si word late).
-    if (a2) {
+    // B20R10F: typed arg local copy of a2, tested and
+    // dereferenced below (explicit register shuttle R10
+    // obj 185 vs orig 174, prefix +0x1 obj 54 vs orig
+    // 44: a2 loaded into edx, not eax, and the routed
+    // pushes exploded).  Orig entry is mov eax,a2 /
+    // test eax / push ebx/esi/edi / jz else, with eax
+    // staying the a2 base until edx=[eax] / eax=[eax+0xc]
+    // interleaved with the edi tail pushes.  A named
+    // arg copy declared before the branch should seat
+    // eax=a2 at entry and keep it as the field base,
+    // freeing edi as shuttle, ebx for the register idd
+    // below and esi for the vtable, with plain f0/f3
+    // claiming edx/eax -- no ebp seat.  Shuttle routing
+    // removed; else branch unchanged.
+    CArg00451910 *arg = (CArg00451910 *)a2;
+    if (arg) {
         // B19R4: id as inline CId30 ctor temporary in the
         // call below, volatile ctor-arg reads retained
         // (R3 per-branch named id same size 174, first diff
@@ -2460,23 +2491,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // ebx for idd and esi for the vtable, dropping
         // the ebp push/pop (-2 -> 174).  Else branch
         // keeps the plain form (orig eax shuttle there).
-        register int sh;
         int f0;
         int f3;
         register unsigned int idd;
         return V21(*(volatile int *)&a1,
-                   (f3 = ((CArg00451910 *)a2)->m_c),
-                   (f0 = ((CArg00451910 *)a2)->m_0),
-                   (sh = *(volatile int *)&a3),
-                   (sh = *(volatile int *)&a4),
-                   (sh = *(volatile int *)&a5),
+                   (f3 = arg->m_c),
+                   (f0 = arg->m_0),
+                   *(volatile int *)&a3,
+                   *(volatile int *)&a4,
+                   *(volatile int *)&a5,
                    CId30((idd = a6),
                          *(volatile unsigned short *)&a7),
-                   (sh = *(volatile int *)&a8),
-                   (sh = *(volatile int *)&a9),
-                   (sh = *(volatile int *)&a10),
-                   (sh = *(volatile int *)&a11),
-                   (sh = *(volatile int *)&a12));
+                   *(volatile int *)&a8,
+                   *(volatile int *)&a9,
+                   *(volatile int *)&a10,
+                   *(volatile int *)&a11,
+                   *(volatile int *)&a12);
     }
     {
         // B18R7: mapping re-derived counting pushes: id=

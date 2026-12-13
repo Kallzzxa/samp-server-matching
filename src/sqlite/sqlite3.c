@@ -61545,8 +61545,7 @@ case OP_OpenWrite: {
     break;
   }
 
-  u.aw.pKeyInfo = /* B20R10 chained zero-store: zero in EDX not EDI */
-      (KeyInfo*)(u.aw.nField = 0);
+  u.aw.nField = 0; u.aw.pKeyInfo = 0; /* B20R10F revert chained zero-store overshoot (EDI vs orig EDX) */
   u.aw.p2 = pOp->p2;
   u.aw.iDb = pOp->p3;
   assert( u.aw.iDb>=0 && u.aw.iDb<db->nDb );
@@ -61577,13 +61576,14 @@ case OP_OpenWrite: {
       goto abort_due_to_error;
     }
   }
+  { int nf = u.aw.nField; /* B20R10F nf temp: nField load (EDX) before pOp reload */
   if( pOp->p4type==P4_KEYINFO ){ /* dose: local copy of pKeyInfo */
     { KeyInfo *pKI = pOp->p4.pKeyInfo; u.aw.pKeyInfo = pKI;
-    u.aw.nField = pKI->nField+1; }
+    nf = pKI->nField+1; }
     u.aw.pKeyInfo->enc = ENC(p->db);
   }else if( pOp->p4type==P4_INT32 ){
-    u.aw.nField = pOp->p4.i;
-  }
+    nf = pOp->p4.i;
+  } u.aw.nField = nf; }
   assert( pOp->p1>=0 );
   u.aw.pCur = allocateCursor(p, pOp->p1, u.aw.nField, u.aw.iDb, 1);
   if( u.aw.pCur==0 ) goto no_mem;
@@ -64636,7 +64636,7 @@ SQLITE_API int sqlite3_blob_open(
     goto blob_open_out;
   }
   for(;;){ /* dose: for+break restructure, nAttempt test first */
-    memset(pParse, 0, sizeof(Parse));
+    blob_open_retry: memset(pParse, 0, sizeof(Parse)); /* B20R10F goto back-edge: reload pParse before db */
     pParse->db = db;
 
     sqlite3BtreeEnterAll(db);
@@ -64778,7 +64778,7 @@ SQLITE_API int sqlite3_blob_open(
       zErr = sqlite3MPrintf(db, sqlite3_errmsg(db));
       v = 0;
     }
-    if( nAttempt>=5 || rc!=SQLITE_SCHEMA ) break; else continue; } /* B20R10 explicit continue: reload pParse before db */
+    if( nAttempt>=5 || rc!=SQLITE_SCHEMA ) break; else goto blob_open_retry; } /* B20R10F goto back-edge replaces explicit continue */
 
   if( rc==SQLITE_ROW ){
     /* The row-record has been opened successfully. Check that the
@@ -71452,8 +71452,8 @@ static void openStatTable(
   }
 
   /* Open the sqlite_stat[12] tables for writing. */
-  for(i=0; i<ArraySize(aTable); i++){
-    sqlite3VdbeAddOp3(v, OP_OpenWrite, iStatCur+i, *(aRoot+i), iDb), /* dose: pointer-deref form */
+  for(i=0; i<ArraySize(aTable); i++){ Vdbe *vv = v; /* B20R10F vv alias: v first-use before iStatCur reload */
+    sqlite3VdbeAddOp3(vv, OP_OpenWrite, iStatCur+i, *(aRoot+i), iDb), /* dose: pointer-deref form */
       sqlite3VdbeChangeP4(v, -1, (char *)3, P4_INT32),
       sqlite3VdbeChangeP5(v, *(aCreateTbl+i));
   }
@@ -91590,7 +91590,7 @@ SQLITE_PRIVATE void sqlite3Update(
   for(j=0, pIdx=pTab->pIndex; pIdx; pIdx=pIdx->pNext, j++){
     int reg; Parse *pp = pParse; /* dose: local copy of pParse */
     if( chngRowid ){
-      reg = pp->nMem+1; pp->nMem = reg; /* B20R10 pp alias in both branches: reload pParse before aXRef */
+      reg = ++pp->nMem; /* B20R10F preinc form unified with else branch: reg in EAX both branches */
     }else{
       reg = 0;
       for(i=0; i<pIdx->nColumn; i++){

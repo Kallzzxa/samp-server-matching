@@ -499,26 +499,19 @@ struct CNode0040FDA0 {
     // Touch it is an independent store the
     // scheduler can sink past the pushes while
     // the child load rises ahead of the or.
-    __forceinline CNode0040FDA0 *Touch0040FDA0() // B20R10
+    // B20R10F: inline-setter placement -- child is
+    // passed INTO Touch as its argument (B20R10
+    // named-child local inside Touch split the RMW
+    // again, obj 52 vs orig 47).  The argument load
+    // eax=[esi+8] materialises before the inlined
+    // reference-flag or and the parameter stays live
+    // in eax across it as the return value, with no
+    // named local for the scheduler to interleave
+    // the RMW around: orig mov eax,[esi+8] / or byte
+    // ptr [esi+2],1 / push edi / push eax / mov
+    // [esi+0x20],di / call.  Predict 52 -> 47.
+    __forceinline CNode0040FDA0 *Touch0040FDA0(CNode0040FDA0 *child) // B20R10F
     {
-        // B20R10: w20 store moved back out of Touch to
-        // the caller's second argument (below), where
-        // B18R12/B19R14 proved it sinks after both
-        // pushes; inside Touch it floated ahead of the
-        // or and the child load in both source orders
-        // (B20R5 flag-then-w20 and R6 w20-then-flag
-        // both emitted mov [esi+0x20],di / or byte ptr
-        // [esi+2],1 / mov eax,[esi+8]).  Touch now only
-        // loads the child into a named local FIRST,
-        // then binds the flag reference and ors: named
-        // child split the RMW in-body and in the free
-        // helper, but never inside this member Touch
-        // whose reference flag is the 47B memory-or
-        // form.  Live child in eax across the or plus
-        // w20-as-argument should give orig mov
-        // eax,[esi+8] / or byte ptr [esi+2],1 / push
-        // edi / push eax / mov [esi+0x20],di / call.
-        CNode0040FDA0 *child = m_8; // B20R10
         unsigned char &flag = m_b2;
         flag |= 1;
         return child;
@@ -854,7 +847,7 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
         // eax=[esi+8] should emit before or byte
         // [esi+2],1, then push edi/push eax/w20 store
         // as orig. Same size expected.
-        Walk0040FDA0(node->Touch0040FDA0(), // B20R10
+        Walk0040FDA0(node->Touch0040FDA0(node->m_8), // B20R10F
                      node->m_w20 = value);
         node = node->m_c;
     } while (node);

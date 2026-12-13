@@ -148,13 +148,16 @@ int Func004723E0(void *amx, int *params)
 // 0x004724a0 (PAWN native: GetPlayerCameraMode)
 int Func004724A0(void *amx, int *params)
 {
-    // B20R10: net local, pool unnamed CSE temp in ECX
-    // dying at the player load so player reuses ECX
-    // (named pool local seated player in EAX, R2/R4);
-    // a1 g-load kept via the net local.
+    // B20R10F: pool local for the guard (params temp
+    // seats EDX as in R2/R4; B20R10 net-only form put
+    // params in EAX, 2 bytes off) but player fetched
+    // via net->m_8 so net stays live in EAX across the
+    // params load and the CSE'd pool in ECX dies at
+    // the player load (player reuses ECX, orig).
     CNetW14 *net = g_004FC438;
-    if (net->m_8 &&
-        net->m_8->GetSlotState((unsigned short)params[1])) {
+    CPlayerPoolW14 *pool = net->m_8;
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
             net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {
@@ -168,9 +171,11 @@ int Func004724A0(void *amx, int *params)
 int Func004724F0(void *amx, int *params)
 {
     float f = 0.0f;
-    CNetW14 *net = g_004FC438; // B20R10: see 0x4724a0
-    if (net->m_8 &&
-        net->m_8->GetSlotState((unsigned short)params[1])) {
+    // B20R10F: see 0x4724a0 (pool guard, net fetch).
+    CNetW14 *net = g_004FC438;
+    CPlayerPoolW14 *pool = net->m_8;
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
             net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {
@@ -184,9 +189,11 @@ int Func004724F0(void *amx, int *params)
 int Func00472560(void *amx, int *params)
 {
     float f = 0.0f;
-    CNetW14 *net = g_004FC438; // B20R10: see 0x4724a0
-    if (net->m_8 &&
-        net->m_8->GetSlotState((unsigned short)params[1])) {
+    // B20R10F: see 0x4724a0 (pool guard, net fetch).
+    CNetW14 *net = g_004FC438;
+    CPlayerPoolW14 *pool = net->m_8;
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW14 *player =
             net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {

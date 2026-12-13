@@ -288,9 +288,19 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
         }
     } else if (*cells) {
         int r; // B20R10: plain r (see count note above)
+        int chInt; // B20R10F: int ch temp born first (obj 345
+        // vs orig 333, printvalue reloc +0xf0 vs orig +0xea;
+        // orig movsx eax,byte[ebp] / push eax / mov [ch],al
+        // -- one sign-extended eax feeds both the formatstate
+        // stack arg and the ch byte slot. Ours loads/stores
+        // the char slot then re-extends it for the call arg,
+        // excess in the formatstate setup. Named int temp
+        // should seat eax as orig; ch slot kept for the
+        // case -1/1 reloads)
         do { // B19R2: cells param walk (orig ebp), no p copy
-            ch = (char)*cells;
-            r = Helper00403D30_37A(ch, &state, &sign, &fill,
+            chInt = (signed char)*cells; // B20R10F
+            ch = (char)chInt;
+            r = Helper00403D30_37A(chInt, &state, &sign, &fill,
                                    &prec, &width); // B20R4 seat order
             // B19R10: switch(r) form (orig cmp -1 je putchar
             // block at end, test je max-check, cmp 1 jne end,
@@ -819,11 +829,15 @@ static int Func00405F6037B(int *dst, int *src,
 #define rem slots37B[0]
 #define shift slots37B[1]
 #define shift2 slots37B[2]
-    int *cell;
-    int mask;
-    int keep;
-    int v;
-    int nmask; // B20R10: plain (see signature note)
+    int v; // B20R10F: cell/mask/keep/nmask scoped into the
+    // packed-unaligned block below (obj 403 vs orig 401,
+    // prefix +0x3 push ebx vs orig push ebp/mov ebp,length;
+    // B20R10 plain length+nmask still seats a hoisted
+    // branch local in ebx pushed at entry. Orig ebp=length
+    // / esi=src / edi=dst at entry, ebx=~mask pushed late
+    // inside the unaligned branch -- declaring those four
+    // only where used should defer the ebx claim there
+    // and free ebp for length)
     // B20R4: hoisted register nmask (orig
     // ebx=~mask pushed late in packed branch, ebp=length at
     // entry; scoped plain nmask + register length param
@@ -856,11 +870,12 @@ static int Func00405F6037B(int *dst, int *src,
                 memset((char *)dst + offset + floor4, 0, pad);
             return 0;
         }
-        {
-            cell = dst + (offset >> 2); // B18R10: orig cell walk, dst base kept
+        { // B20R10F: branch-scoped cell/mask/nmask/keep
+            int *cell = dst + (offset >> 2); // B18R10: orig cell walk
             shift = rem * 8;
-            mask = (int)(0xffffffffu >> shift);
-            { nmask = ~mask; // B20R4 hoisted (B18R8 ebx=~mask)
+            int mask = (int)(0xffffffffu >> shift);
+            int keep;
+            { int nmask = ~mask; // B20R10F (orig ebx=~mask late)
             keep = *cell & nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
@@ -1031,16 +1046,24 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     Helper0040310037B(amx, params->m_8, (int **)&src); // B20R6 volatile src
     Helper0040310037B(amx, params->m_4, (int **)&dst); // B20R2 volatile dst
     Helper004031D037B(src, &len);
+    // B20R10F: len register temp for the clamps (obj 394 vs
+    // orig 386, pack reloc +0x149 vs orig +0x145; orig loads
+    // edx=len slot once after StrLen and cmp/store edx at
+    // both clamps, ours reloads the union len slot per
+    // clamp. Named temp should seat edx as orig; &len slot
+    // kept for StrLen/count overlay)
+    { int lenReg = len;
     if (params->m_c < 0)
         params->m_c = 0;
-    else if (params->m_c > len)
-        params->m_c = len;
+    else if (params->m_c > lenReg)
+        params->m_c = lenReg;
     if (params->m_10 < params->m_c)
         params->m_10 = params->m_c;
-    else if (params->m_10 > len)
-        params->m_10 = len;
+    else if (params->m_10 > lenReg)
+        params->m_10 = lenReg;
     else if (params->m_c > params->m_10)
         params->m_c = params->m_10;
+    }
     count = params->m_10 - params->m_c;
     if ((unsigned int)*src > 0xffffff) {
         // B19R8: upstream n_strmid clamp expression repeated
@@ -2847,7 +2870,15 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // B19R3: name register alias (orig ebx=name, arg-slot reload
     // after strcmp loop; param-direct form was +4, prefix
     // mov ecx,10 where orig has mov edi,global/mov esi,ebx)
-    char *name; // B20R2: assigned after tick below
+    register char *name; // B20R10F: register name (obj 390
+    // vs orig 386, prefix +0x1a mov ecx,10 vs orig mov
+    // edi,0x4baa98/mov esi,ebx/mov ecx,10/xor eax/repe
+    // cmpsb; B20R10 unknown-size decl + literal 10 still
+    // schedules ecx first. Orig ebx=name loaded after the
+    // tick call and esi=ebx in the memcmp setup -- a
+    // register hint at name's birth should claim ebx and
+    // seat edi=global ahead of the ecx=10 setup. Assigned
+    // after tick below, B20R2)
     // B19R7: decl order cur/vec/i/count + plain mutex (orig
     // ebp=mutex add ebp,394 + slot [esp+14], edi=i, ebp=cur
     // in loop; R2 mutex struct slot seated esi=mutex,

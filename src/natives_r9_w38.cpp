@@ -68,6 +68,51 @@ struct CSubW38W {
     }
 };
 
+// B20R10F: Proportional-only writer on a pack(1)
+// element copy.  The B20R10 GetSlotState dose flipped
+// Outline/Font and w37 UseBox (bool bitfield, bit 0)
+// but Proportional collapsed 138 -> 122: CTdW38 is
+// the only unpacked bitfield element among the
+// matched siblings (w35 CElemW35 bit-4 and w37
+// CTdW37 both pack(1) and both keep the orig
+// SETNE/SHL/XOR/AND/XOR bitfield insert tail instead
+// of collapsing it).  Duplicated here so the
+// matched Outline/Font keep CSubW38W/CTdW38 untouched;
+// guard/setter text identical, only element packing
+// differs.  Scope-checked: SetProportional's only
+// caller is Func00476D80 below.
+#pragma pack(push, 1)
+struct CTdW38P {
+    unsigned char _f0 : 4;
+    unsigned char m_prop : 1;   // byte 0, bit 4
+    unsigned char _f1 : 3;
+    char _pad[0x19];
+    unsigned char m_1a;         // outline
+    char _pad2[4];
+    unsigned char m_1f;         // font
+};
+#pragma pack(pop)
+
+struct CSubW38P {
+    void *m_pp[256];
+    CTdW38P *m_400[256];
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 256) {
+            return 0;
+        }
+        register void *e = m_pp[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    void SetProportional(unsigned short id, bool v)
+    {
+        m_400[id]->m_prop = v;
+    }
+};
+
 #pragma pack(push, 1)
 struct CPlayerW38 {
     char _pad[0x2d4b];
@@ -162,7 +207,8 @@ int Func00476D80(void *amx, int *params)
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
-            CSubW38W *sub = (CSubW38W *)player->m_2d4b;
+            // B20R10F: pack(1)-element writer (above).
+            CSubW38P *sub = (CSubW38P *)player->m_2d4b;
             if (sub &&
                 sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetProportional(

@@ -323,7 +323,13 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     // use). The aggregate alone cannot register-allocate,
     // so the dword slot stays homed at esp+0x10 while VC
     // may still carry i in edx/edi between syncs as orig.
-    union { unsigned short i16; int i32; } iu[1]; // B20R10
+    // B20R10F: only i32 volatile (non-volatile array B20R10
+    // obj 233 vs orig 262 i claiming ebp; full volatile
+    // array overshot 277). Volatile dword view pins the
+    // orig slot traffic (zero store, push dword [i] to
+    // distance call, bottom reload/inc/store) while i16
+    // word compares/indexing stay register-carried.
+    union { unsigned short i16; volatile int i32; } iu[1]; // B20R10F
     // B20R4: idd declared before aa (aa-first claim order
     // in every round left i claiming ebp, obj -29; first
     // claimant may take ebx=idd, leaving ebp to aa and
@@ -817,7 +823,13 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // its if>=1000-return-0 inline shape is orig's cmp
     // ax,1000/jc load vs xor ebx,ebx/jmp, and the changed
     // claimant mix may rotate player/gm back.
-    CPlayer35 *player = pool->Get(packet->m_0); // B20R10
+    // B20R10F: player as register unsigned int (pointer
+    // player + reference gm B20R10 same-size player=ebp/
+    // gm=ebx vs orig player=ebx/gm=ebp). Unsigned-int
+    // claimant class untried with Get()+reference gm;
+    // casts at the two deref sites below.
+    register unsigned int player =
+        (unsigned int)pool->Get(packet->m_0); // B20R10F
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -847,7 +859,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             // (orig push ebp before the buf arg lea, ebp
             // loaded later from [esi]); declaring gm after
             // the call was same-size, bytes off.
-            player->Method004876A0(buf); // B19R12: pointer player
+            ((CPlayer35 *)player)->Method004876A0(buf); // B20R10F
             // R4: m_4/m_0 tested directly (orig mov ecx,[esi+4]
             // / test / mov ebp,[esi] speculative / test ebp)
             // and pid passed as a plain unsigned-short cast
@@ -890,7 +902,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                         }
                     }
                     if (m_8->Method00463DA0(packet->m_0)) {
-                        player->m_2d55 = 0; // B19R12: pointer player
+                        ((CPlayer35 *)player)->m_2d55 = 0; // B20R10F
                     }
                 done495280:;
                 }
@@ -1173,8 +1185,17 @@ void Func00497890(CArg00497890 *arg)
     // applies to the base register, so orig add eax,8 /
     // mov edi,[eax] / mov bx,[eax+4] should materialise
     // (+3) instead of folding into field displacements.
-    CId35 CArg00497890::*pm = &CArg00497890::m_8; // B20R10
-    register CId35 *pidp = &(arg->*pm); // B20R10
+    // B20R10F: arg mutated through a union alias
+    // (pointer-to-member B20R10 inert obj 270 vs orig
+    // 273, add eax,8 folded). Writing the char* view
+    // of the union is a store VC cannot fold into
+    // [eax+8]/[eax+0xc] field displacements, so orig
+    // add eax,8 / mov edi,[eax] / mov bx,[eax+4]
+    // should materialise (+3).
+    union { CArg00497890 *a; char *c; } u; // B20R10F
+    u.a = arg; // B20R10F
+    u.c += 8; // B20R10F
+    register CId35 *pidp = (CId35 *)u.c; // B20R10F
     pidLo = pidp->m_0; // B21: declared above
     pidHi = pidp->m_4; // B21
     CBit35 bs;
@@ -2095,31 +2116,28 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // carry (R10) was -8, member addressing may restore
     // the lea/diff arithmetic orig emits.
 #pragma pack(push, 1)
+    // B20R10F: frame split into carry + two separate
+    // 200-byte locals tmpA/tmpB (single 404-byte fr with
+    // scalar members B20R10 still emitted push ebp align
+    // frame vs orig sub esp,0x194; every single-aggregate
+    // form carried the alignment demand). No local over
+    // 200 bytes; decl order carry/tmpA/tmpB keeps orig
+    // contiguous carry|tmp layout, accesses via &tmpA.
+    struct { unsigned int carry; } fr; // B20R10F
     struct {
-        unsigned int carry;
-        // B21: tmp split into 100 4-byte aggregates (pack(1)
-        // char tmp[400] B19R10-B20R5 still emitted ebp/and
-        // esp,-8 align frame, obj same-size vs orig sub
-        // esp,0x194). A single 400-byte aggregate may carry
-        // the stack-alignment demand; 4-byte pieces may not.
-        // B20R10: tmp as 100 scalar members, no array
-        // local at all (split aggregates B21 still emitted
-        // push ebp/and esp,-8 align frame vs orig sub
-        // esp,0x194, obj same-size). Every array form
-        // (uint/char/packed/split) carried the alignment
-        // demand; a plain member struct may not.
-        struct {
-            unsigned int m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12,
-                         m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23,
-                         m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34,
-                         m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45,
-                         m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56,
-                         m57, m58, m59, m60, m61, m62, m63, m64, m65, m66, m67,
-                         m68, m69, m70, m71, m72, m73, m74, m75, m76, m77, m78,
-                         m79, m80, m81, m82, m83, m84, m85, m86, m87, m88, m89,
-                         m90, m91, m92, m93, m94, m95, m96, m97, m98, m99;
-        } tmp; // B20R10
-    } fr;
+        unsigned int m0, m1, m2, m3, m4, m5, m6, m7, m8, m9,
+                     m10, m11, m12, m13, m14, m15, m16, m17, m18, m19,
+                     m20, m21, m22, m23, m24, m25, m26, m27, m28, m29,
+                     m30, m31, m32, m33, m34, m35, m36, m37, m38, m39,
+                     m40, m41, m42, m43, m44, m45, m46, m47, m48, m49;
+    } tmpA; // B20R10F
+    struct {
+        unsigned int m50, m51, m52, m53, m54, m55, m56, m57, m58, m59,
+                     m60, m61, m62, m63, m64, m65, m66, m67, m68, m69,
+                     m70, m71, m72, m73, m74, m75, m76, m77, m78, m79,
+                     m80, m81, m82, m83, m84, m85, m86, m87, m88, m89,
+                     m90, m91, m92, m93, m94, m95, m96, m97, m98, m99;
+    } tmpB; // B20R10F
 #pragma pack(pop)
     // B19R4: i/sp/diff declared at function top,
     // assigned later (orig sub esp,0x194 frame at
@@ -2151,12 +2169,13 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // below tmp: [esp+0xc] vs tmp at [esp+0x10]) and the
     // top-limb scan as a condition loop (orig unrolls it
     // by 3: tmp[i]/tmp[i-1]/tmp[i-2] per iteration).
-    memcpy(&fr.tmp, this, sizeof(fr.tmp)); // B20R10: member tmp
+    memcpy(&tmpA, this,
+           (char *)&tmpB - (char *)&tmpA + sizeof(tmpB)); // B20R10F
     // B19R9: carry zeroed after the memset (orig xor
     // eax,eax ahead of the rep stosd, mov [carry],eax
     // after it); carry=0 before (R9) scheduled as an
     // imm32 store after the memset, +4.
-    memset(m_0, 0, sizeof(fr.tmp)); // B19R11: frame struct
+    memset(m_0, 0, 400); // B20R10F
     fr.carry = 0;
     // R4: indexed top-limb scan with signed i (orig esi=99,
     // lea eax,[esp+0x194]=&tmp[97], tests [eax+8]/[eax+4]/
@@ -2225,7 +2244,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         // [eax+8]/[eax+4]/[eax], sub esi,3/sub eax,0xc);
         // sp=tmp+97 (R8) shifted the base to &tmp[98]
         // with [eax+4]/[eax]/[eax-4] tests.
-        unsigned int *sp = (unsigned int *)&fr.tmp + 96; // B20R10
+        unsigned int *sp = (unsigned int *)&tmpB + 46; // B20R10F: tmpB ref
         i = 99;
     scan49b4c0:
         if (sp[3] != 0) {
@@ -2308,7 +2327,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                 (unsigned int *)((int)&fr.carry + 4 + diff +
                                  i * 4); // B20R5
             Helper0049B1E0(fr.carry,
-                           ((unsigned int *)&fr.tmp)[i], divisor, // B20R10
+                           ((unsigned int *)&tmpA)[i], divisor, // B20R10F
                            quot, &fr.carry);
         }
     }
@@ -2396,30 +2415,30 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // (R9) still emitted the alignment frame, cf.
     // 49b4c0 packed-tmp hypothesis this round.
 #pragma pack(push, 1)
-    // B21: tmpM split into 100 4-byte aggregates (pack(1)
-    // char m[400] still emitted ebp/and esp,-8 align
-    // frame 0x1a4 vs orig sub esp,0x194, obj +34); cf.
-    // 49b4c0 same dose. Single large aggregate may carry
-    // the alignment demand, 4-byte pieces may not.
-    // B20R10: tmpM as 100 scalar members, no array local
-    // (split aggregates still emitted push ebp align
-    // frame, obj 236 vs orig 202 sub esp,0x194); cf.
-    // 49b4c0 same dose. Array forms all carried the
-    // alignment demand, a member struct may not.
+    // B20R10F: tmp split into two separate 200-byte
+    // locals tmpA/tmpB (single 400-byte scalar-member
+    // tmpM B20R10 obj 236 vs orig 202, push ebp align
+    // frame vs orig sub esp,0x194; cf. 49b4c0 same dose).
+    // No local over 200 bytes; decl order after it/rem
+    // keeps orig slot|tmp layout, accesses via &tmpA.
     struct {
-        unsigned int m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12,
-                     m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23,
-                     m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34,
-                     m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45,
-                     m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56,
-                     m57, m58, m59, m60, m61, m62, m63, m64, m65, m66, m67,
-                     m68, m69, m70, m71, m72, m73, m74, m75, m76, m77, m78,
-                     m79, m80, m81, m82, m83, m84, m85, m86, m87, m88, m89,
+        unsigned int m0, m1, m2, m3, m4, m5, m6, m7, m8, m9,
+                     m10, m11, m12, m13, m14, m15, m16, m17, m18, m19,
+                     m20, m21, m22, m23, m24, m25, m26, m27, m28, m29,
+                     m30, m31, m32, m33, m34, m35, m36, m37, m38, m39,
+                     m40, m41, m42, m43, m44, m45, m46, m47, m48, m49;
+    } tmpA; // B20R10F
+    struct {
+        unsigned int m50, m51, m52, m53, m54, m55, m56, m57, m58, m59,
+                     m60, m61, m62, m63, m64, m65, m66, m67, m68, m69,
+                     m70, m71, m72, m73, m74, m75, m76, m77, m78, m79,
+                     m80, m81, m82, m83, m84, m85, m86, m87, m88, m89,
                      m90, m91, m92, m93, m94, m95, m96, m97, m98, m99;
-    } tmpM; // B20R10
+    } tmpB; // B20R10F
 #pragma pack(pop)
-    memcpy(&tmpM, this, sizeof(tmpM)); // B20R10
-    CBig0049B5C0 *tmp = (CBig0049B5C0 *)&tmpM; // B20R10
+    memcpy(&tmpA, this,
+           (char *)&tmpB - (char *)&tmpA + sizeof(tmpB)); // B20R10F
+    CBig0049B5C0 *tmp = (CBig0049B5C0 *)&tmpA; // B20R10F
     char *bufp = (char *)&str->m_bx; // orig keeps &buf in edi
     // R9: erase first/last via bufp ternaries (orig edi
     // =&buf for both _Myptr() evals, last in edx first,
@@ -2828,7 +2847,14 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
     // its own EH state traffic). Top-level named result
     // is the NRVO shape VC7.1 can elide into the return
     // slot (orig Assign into esi slot, then s freed).
-    return CStr0049B860(&s, 0, (unsigned int)-1); // B20R10
+    // B20R10F: return via reference assign-ctor (throw())
+    // paired with automatic s + direct &s (pointer ctor
+    // B20R10 obj 156 vs orig 140; reference ctor was last
+    // tried with the sp pointer local, +8). Throw()
+    // ctor should drop the EH state store/reset pair
+    // around the inline Assign, leaving orig's single
+    // state-0 store for s.
+    return CStr0049B860(s, 0, (unsigned int)-1); // B20R10F
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -3021,7 +3047,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // claimant taking ebx; (char*)this+0xc1 keeps this
     // an integer expression so idx may claim ebx first
     // and this seat in esi at its later member uses.
-    register int idx = *(int *)((char *)this + 0xc1); // B20R10
+    // B20R10F: idx as register unsigned int (integer-route
+    // signed idx B20R10 inert same-size this=ebx/idx=ebp/
+    // e=esi vs orig idx=ebx/this=esi/e=ebp). Unsigned
+    // claimant class untried; bound test casts back to
+    // int for orig signed jge.
+    register unsigned int idx =
+        *(unsigned int *)((char *)this + 0xc1); // B20R10F
     // B20R4: e declared after idx (pointer e first
     // B20R2/B20R3 inert same-size rotated this=ebx/idx=
     // ebp/e=esi; idx first claimant may take ebx as
@@ -3048,7 +3080,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // test below (orig idx=ebx/this=esi/e=ebp pushed
     // at the imul after the free, name=edi); e-before-
     // free (B19R4/R5) rotated self=ebx/idx=ebp/e=esi.
-    if (idx >= 0x10) {
+    if ((int)idx >= 0x10) { // B20R10F
         return;
     }
     // B19R4: e computed before the free test (orig

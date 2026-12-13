@@ -1645,10 +1645,23 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
             cip += 2;
             break;
         case OP_SWITCH: {
+            // B20R10F: tbl advance split into +1/+2 steps
+            // (reorder axis; obj 5172 vs orig 5176, -4,
+            // B20R10 volatile stk read inert).  Orig
+            // loads tbl[1]/tbl[2] then emits two adds
+            // (0x402c2e add eax,4 / 0x402c31 add eax,8),
+            // the tbl++-style form; the single tbl += 3
+            // here folds to one add eax,0xc.  Stepping
+            // tbl before the loads reproduces the split
+            // advance (+2..+3 code, pad absorbs to +4
+            // total).  Risk: obj already splits the add
+            // (inert, 5172) or scheduler keeps loads at
+            // [eax]/[eax+4] for only +2 (5174).
             cell *tbl = (cell *)(ucell)*cip;
-            operand = tbl[1];
-            cip = (cell *)(ucell)tbl[2];
-            tbl += 3;
+            tbl += 1;
+            operand = tbl[0];
+            cip = (cell *)(ucell)tbl[1];
+            tbl += 2;
             while (operand > 0 && pri != *tbl) {
                 tbl += 2;
                 operand--;

@@ -1493,7 +1493,12 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // B20R2/B20R3 inert same-size, +0x24 push order off;
     // orig PUSH ESI/PUSH EDI grouped, edi=data loaded
     // before esi=this -- dataR first may seat edi first).
-    register char *dataR = data;
+    // B20R10F: plain data param throughout, dataR
+    // alias dropped (register onStack B20R10 inert
+    // same-size, obj data=ebx vs orig edi=data loaded
+    // from its slot after grouped push esi/edi; the
+    // alias copy may seat data in ebx -- plain param
+    // with register self/onStack is untried).
     register CRak38 *self = this;
     // B20R6: register idx declared at entry (same-size
     // regalloc-only diff: obj data=ebx vs orig edi=data,
@@ -1529,7 +1534,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     rpc.m_e = self;
     rpc.m_8 = id;
     bs.IgnoreBits(8);
-    if (dataR[0] == '(') // B20R3: dataR, above
+    if (data[0] == '(') // B20R10F: plain data, above
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     // B19R4: idx local restored with the byte store into
@@ -1709,6 +1714,13 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     unsigned int idx;
     unsigned int count;
     unsigned int i;
+    // B20R10F: plain indices local, broadcast-slot
+    // punn dropped (idx2 arm B20R10 inert +33; orig
+    // indices ptr stored once in the dead broadcast
+    // slot and loaded per use -- the punn may force
+    // reload/CSE traffic a plain local homes in that
+    // slot without).
+    unsigned int *indices;
     bool flag;
     // B20R2: plain bytes, register i kept (R14 register
     // i inert +33, 805 vs orig 772; register bytes may
@@ -1718,7 +1730,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     flag = false;
     count = 0;
     if (broadcast == false) {
-        *(unsigned int **)&broadcast = (unsigned int *)_alloca(4);
+        indices = (unsigned int *)_alloca(4);
         // B20R5: separate idx local in the non-broadcast
         // arm (orig eax result tested/used directly, no
         // idx slot store -- ebp-0x18 is only the broadcast
@@ -1733,16 +1745,16 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         if (idx2 != (unsigned int)-1 &&
             m_33c[idx2].m_cb0 != 1 && m_33c[idx2].m_cb0 != 2 &&
             m_33c[idx2].m_cb0 != 3) {
-            (*(unsigned int **)&broadcast)[0] = idx2;
+            (indices)[0] = idx2;
             count = 1;
         }
     } else {
-        *(unsigned int **)&broadcast =
+        indices =
             (unsigned int *)_alloca(m_8 * 4);
         for (idx = 0; idx < m_8; idx++) {
             if (m_33c[idx].m_0 && m_33c[idx].m_1.NotEqual(&id) &&
                 m_33c[idx].m_1.NotEqual(&g_004CAC3C)) {
-                (*(unsigned int **)&broadcast)[count++] = idx;
+                (indices)[count++] = idx;
             }
         }
     }
@@ -1763,19 +1775,19 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             CBit38 bs(bytes);
             ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
             m_3c4.m_428 += (bs.m_0 + 7) >> 3;
-            m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(bs.m_c, bs.m_0, prio, rel,
+            m_33c[(indices)[i]].m_10.Send(bs.m_c, bs.m_0, prio, rel,
                               *(int *)&channel, 1, m_c0c, time);
         } else {
             bool useData =
                 (unsigned char)a && flag == false && i + 1 == count;
-            m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(data, bits, prio, rel,
+            m_33c[(indices)[i]].m_10.Send(data, bits, prio, rel,
                               *(int *)&channel, useData == false,
                               m_c0c, time);
             if (useData)
                 flag = true;
         }
         if (rel == 8 || rel == 9 || rel == 10) {
-            m_33c[(*(unsigned int **)&broadcast)[i]].m_780 =
+            m_33c[(indices)[i]].m_780 =
                 Helper004A0D10((int)time, (int)(time >> 32), 1000, 0);
         }
     }
@@ -1873,6 +1885,11 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             if (!m_c28)
                 return 0;
             f.usePlugin = 1;
+            // B20R10F: count=1 in the plugin arm too
+            // (obj -2; orig plugin arm jmps to the
+            // shared count=1 store -- missing it left
+            // count 0 and merged the arm tail).
+            f.count = 1;
         }
     } else {
         f.indices = (int *)_alloca(m_8 * 4);
@@ -1986,11 +2003,14 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // B19R8: named ushort port temp (upstream templated
     // Write<unsigned short> by-value copy shape; R7 union
     // ushort member only gained +3 of the needed +11).
-    // B20R10: int port (obj -8; orig xor eax/mov ax,
-    // [edi+5]/dword store -- zero-extended int temp,
-    // ushort port B19R8 may store word-only).
-    int port = id->m_4;
-    bs.Write((char *)&port, 16, 1);
+    // B20R10F: union scratch zeroed then ushort store
+    // (int port B20R10 regressed -8 -> -10; orig xor
+    // eax/mov ax,[edi+5]/dword store into the scratch
+    // slot -- explicit zero + word store into u.x
+    // should restore that sequence in the same slot).
+    u.x = 0;
+    *(unsigned short *)&u.x = id->m_4;
+    bs.Write((char *)&u.x, 16, 1);
     u.x = self->Method004538A0(*id, 1); // B20R5: via id, above
     bs.Write((char *)&u.x, 16, 1);
     u.x = g_004FC470;
@@ -2313,15 +2333,20 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // into one call with broadcast=eq, obj -30;
         // orig duplicates GetTime per arm into a shared
         // arg tail -- no eq local should unmerge it).
+        // B20R10F: asymmetric immediate arms, named
+        // bs fields only in the eq arm, direct fields
+        // in the else arm (direct Equal B20R10
+        // regressed -30 -> -35, arms merged into one
+        // call; orig duplicates GetTime per arm into
+        // a shared arg tail -- asymmetry should break
+        // the suffix identity).
         if (id.Equal(&g_004CAC3C)) {
             int bsbits = bs.m_0;
             char *bsdata = bs.m_c;
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
-            int bsbits = bs.m_0;
-            char *bsdata = bs.m_c;
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
+            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
         }
     } else {
@@ -2333,8 +2358,12 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // Volatile copy traffic should break the suffix
         // identity and restore the duplicated call.
         if (id.Equal(&g_004CAC3C)) {
-            volatile CId38 idCopy = id;
-            V12(&bs, 0, 8, 0, *(CId38 *)&idCopy, 1);
+            // B20R10F: plain id in the eq V12 arm,
+            // volatile copy only in the else arm
+            // (symmetric volatile copies merged both
+            // V12 calls; orig duplicates the whole
+            // call per arm loading id from its slot).
+            V12(&bs, 0, 8, 0, id, 1);
             return;
         } else {
             // B20R4: volatile id copy in the else arm too,
@@ -2553,20 +2582,22 @@ void *CRak38::Method00457CA0()
 drain:
     {
         CList38 *list = &self->m_dd0;
-        // B20R6: drain as while(true) with head-test
-        // break (obj -10, register doses all inert;
-        // orig Head/test/jz entry re-tests at the loop
-        // bottom -- explicit break form is untried).
-        while (1) {
-            node = list->Head();
-            if (!node)
-                break;
+        // B20R10F: Head before the loop, re-Head at
+        // the bottom before Push, while(node) test
+        // (while(true)+break B20R6 and plain
+        // pluginResult B20R10 left obj -11; orig Head/
+        // test/jz entry, bottom Head held in edi
+        // across Push, test/jnz back -- this shape
+        // should restore that traffic).
+        node = list->Head();
+        while (node) {
             // B19R9: separate queue-push temp so packet is
             // never address-taken (orig packet=edi after
             // Pop; &packet forced a stack home with reloads
             // at every use, -6).
             void *p = *(void **)node;
             list->Next();
+            node = list->Head();
             queue->Push(&p);
         }
     }
@@ -2662,6 +2693,11 @@ inline CSub4522A0::~CSub4522A0() {}
 
 void CRak38::Method004583F0(CRemote38 *remote, char *packet)
 {
+    // B20R10F: register j declared at the top, bound
+    // back to j < 16 below (j != 16 B20R10 regressed
+    // -1 -> -51, unroll lost; top declaration is the
+    // fresh axis for the lea esp pad byte).
+    register int j;
     CSub4522A0 keyObj;
     char buf[0x48];
     CBig8E in;
@@ -2744,7 +2780,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // B20R10: j != 16 bound (obj -1; operand/register
     // doses B20R3-R5 inert -- bound test form is the
     // untried axis for the lea esp pad byte).
-    for (register int j = 0; j != 16; j++)
+    for (j = 0; j < 16; j++) // B20R10F: j<16, decl at top
         remote->m_89c[j] = ((char *)random)[j] ^ packet[j + 1];
     remote->m_8ac = 1;
     packet++;

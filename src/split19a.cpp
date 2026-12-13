@@ -162,7 +162,16 @@ char *Func00468C80(const char *s, const char *sub)
     // (do-while/goto shapes B18R9-R13 were on the
     // pre-twin bases, 172).  Expected je32 -> je8
     // (-4) and 156 -> ~152.  No EH in this function.
-    const char *p = s;
+    // B20R10F: register p (B20R10 uchar casts inert,
+    // obj 153 vs orig 152, entry je disp +1). Register
+    // hints on subc (R4), q (R5) and d (R6) were each
+    // inert, but p -- the main scan pointer, orig
+    // esi=p with cl=*p cached and the c=p[1] advance
+    // -- was never hinted; as the first-declared
+    // claimant it should seat esi ahead of ebp=sub /
+    // ecx=q / bl=d / dl=subc and drop the excess
+    // byte. Casts from R10 kept (not an overshoot).
+    register const char *p = s; // B20R10F
     for (; *p; p++) {
         // B20R2: scan operands swapped (obj 153 vs
         // orig 152, je disp +1; orig helper(*sub)
@@ -771,9 +780,22 @@ struct CUnk0049B060 : CUnk0049B000 {
         // m_28=t copy keeps orig store order.
         // Expected size unchanged, +0x68.. loads
         // to orig eax/edx/ecx.
+        // B20R10F: R10 assignment order reverted to
+        // the R5 form (t.m_4=b then t.m_0=a; R10 gave
+        // b->ecx / a->eax, +0x69.. loads wrong, while
+        // R5 had stores m_2c/m_28/vptr in orig order
+        // with only edx=b / eax=a swapped) plus a
+        // register rb claimant for b. Orig loads
+        // b->eax, a->edx, EH->[esp+0x20] into ecx,
+        // then stores; the register hint on the
+        // first-stored value should claim eax for b,
+        // leaving edx for a and ecx free for the EH
+        // reload ahead of the stores. Size unchanged
+        // expected. EH risk: none, body-only locals.
+        register int rb = b; // B20R10F
         CPair0049B060 t;
+        t.m_4 = rb;
         t.m_0 = a;
-        t.m_4 = b;
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

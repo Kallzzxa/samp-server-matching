@@ -223,7 +223,11 @@ int Func0047DE70(void *amx, int *params)
         result = obj->Method0049D910(p2, p3, p4, p5, p6, p7,
                                      p8); // B20R10: float args
     }
-    return (int)(result * g_004BE954); // B20R10
+    // B20R10F: operand reorder -- obj fld ds:g_004BE954
+    // / fmul [result slot], orig fld [result slot] /
+    // fmul ds:g_004BE954 at +0x2a1; swapping the
+    // source operands should flip the x87 load order.
+    return (int)(g_004BE954 * result); // B20R10F
 }
 
 // 0x0047e140 (StopObject): only a moving object (flag bit 0)

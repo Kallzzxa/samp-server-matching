@@ -49,12 +49,41 @@ struct CPlayerPoolW51 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW51 *Method00463D80(unsigned short id);
+    // B20R10F: added decl only (non-virtual inline,
+    // layout unchanged; matched siblings in this file
+    // do not call it).  register entry temp for orig
+    // edi player-slot load/test in PutPlayerInVehicle.
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CVehiclePoolW51 {
     char _pad[0x2014];
     void *m_2014[2000];
     CVehicleW51 *Method00467470(unsigned short id);
+    // B20R10F: added decl only, as above; plain entry
+    // temp (orig vehicle-slot load/test is eax, not a
+    // callee-saved register).
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        void *e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CNetW51 {
@@ -150,10 +179,17 @@ int Func0047B180(void *amx, int *params)
     if (!playerPool || !vehiclePool) {
         return 0;
     }
-    if ((unsigned short)params[1] < 1000 &&
-        playerPool->m_24de4[(unsigned short)params[1]] &&
-        (unsigned short)params[2] < 2000 &&
-        vehiclePool->m_2014[(unsigned short)params[2]]) {
+    // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
+    // reload) after the net-local dose.  The direct
+    // guard casts each id twice (bound cmp + slot
+    // index); orig loads ax once per id (cmp ax,1000 /
+    // movzx eax,ax / mov edi,slot; cmp ax,2000 /
+    // movzx ecx,ax / mov eax,slot).  GetSlotState takes
+    // the id once, so the cmp/index share the single
+    // ax load, with the player entry homed in edi via
+    // the register temp and the vehicle entry in eax.
+    if (playerPool->GetSlotState((unsigned short)params[1]) &&
+        vehiclePool->GetSlotState((unsigned short)params[2])) {
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);
         bs.Method0044DF40((unsigned char)params[3]);

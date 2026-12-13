@@ -137,21 +137,26 @@ int Func004795E0(void *amx, int *params)
 int Func004796C0(void *amx, int *params)
 {
     CVecW46 pos;
-    // B20R10: orig mov ecx,[params+8] (x) / mov edx,
-    // [params+0xc] (y) / store y [esp+4] / mov edx,[g] /
-    // store x [esp] / z via ecx / pool ecx / angle edx /
-    // model eax.  Named x/y preload locals (either decl
-    // order) + net local gave 61 flipped: x took edx and
-    // stored first, y ecx.  Drop all named temps: plain
-    // in-order field stores with g dereferenced only in
-    // the return call, so the scheduler itself must
-    // interleave the g load (edx reuse after the y store)
-    // between the y and x stores, x in ecx / y in edx.
+    // B20R10F: plain field stores gave obj 60 vs orig
+    // 61 -- one byte short is a push-from-memory arg
+    // (push [eax+4] = 3) where orig materializes both
+    // scalar args in registers: angle edx / model eax
+    // (mov eax,[eax+4] is the last params use), then
+    // push edx / lea edx,pos / push edx / push eax.
+    // Named angle/model locals declared after the pos
+    // stores (angle first, mirroring orig load order)
+    // force those register loads without touching the
+    // x=ecx / y=edx store scheduling (named x/y preload
+    // locals flipped x/y; these live only past the
+    // stores).  g still dereferenced only in the call,
+    // so its edx load interleaves between y/x stores.
     pos.m_0 = params[2];
     pos.m_4 = params[3];
     pos.m_8 = params[4];
-    return g_004FC438->m_28->Method004645D0(params[1], &pos,
-                                            params[5]);
+    int angle = params[5];
+    int model = params[1];
+    return g_004FC438->m_28->Method004645D0(model, &pos,
+                                            angle);
 }
 
 // 0x00479700 DestroyActor(actorid)

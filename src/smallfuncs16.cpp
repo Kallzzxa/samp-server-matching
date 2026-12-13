@@ -1541,8 +1541,23 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // extra frame slots + duplicated walk joins).
     // Back to R8 whole-__int64 selection (obj 224);
     // register remaining above is the one new lever.
+    // B20R10F: block layout -- selection wrapped in
+    // a for(;;) break block (B20R10 plain remaining
+    // in the join-rem form obj 246 vs orig 228:
+    // the __allrem join block tail-duplicated into
+    // both selection branches, +18; orig cached
+    // branch jmps to ONE __allrem at the join
+    // 0x40e1ed, walk falls through).  Plain if/else
+    // and goto joins both duplicated in every
+    // combo; making the join a loop-exit block is
+    // the untried layout -- break jumps to the
+    // exit should not tail-duplicate, walk break
+    // optimises to fallthrough.  Predict -18 to
+    // orig 228.
+    for (;;) {
     if (p->m_18 == offset && offset) {
         node = p->m_20;
+        break;
     } else {
         // Batch 18 round 9: register __int64 pos (orig pos
         // lives only in eax/ecx through the walk -- add
@@ -1559,6 +1574,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
             }
             node = node->m_0;
         }
+    }
+    break;
     }
     // B20R6: rem modulo at the JOIN, orig order
     // (selection/walk first with ebp/esi=offset,

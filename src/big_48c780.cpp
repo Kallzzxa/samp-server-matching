@@ -769,11 +769,30 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * CSE-ing it into ECX (overshoot), or the bind
      * was already free and this is inert like R6 --
      * then the -3 is pure head scheduling. */
+    /* B20R10F (obj 4561 vs orig 4548, +13: the B20R10
+     * full field-mention form overshot +16 from the
+     * 4545 cur-bind form -- VC reloads EU(p,0x1c) at
+     * the repeated mentions instead of CSE-ing it
+     * into ECX as orig does).  Block-layout dose:
+     * keep the field-mention compare (orig loads
+     * optimumCurrentIndex once into ECX at 0x48c788
+     * and cmps [EBP+0x18] against it) but bind cur
+     * inside the branch only, so the index/sub
+     * mentions reuse that one load while cur's live
+     * range never touches the main path -- unlike
+     * the pre-R10 bind before the branch (4545, -3),
+     * whose unconditional assignment seats the head
+     * allocation.  Expected -10..-16 from 4561,
+     * bracketing 4548.  Risk: VC treats the in-branch
+     * bind exactly as the pre-branch bind (back to
+     * 4545 inert) or reloads EU(p,0x1c) for the bind
+     * itself (stays ~4561) -- then the -3/+13 gap is
+     * not bind placement. */
     if (EU(p, 0x18) != EU(p, 0x1c)) {
-        unsigned int len =
-            p->optimum[EU(p, 0x1c)].PosPrev - EU(p, 0x1c);
-        *backRes = p->optimum[EU(p, 0x1c)].BackPrev;
-        EU(p, 0x1c) = p->optimum[EU(p, 0x1c)].PosPrev;
+        cur = EU(p, 0x1c);
+        unsigned int len = p->optimum[cur].PosPrev - cur;
+        *backRes = p->optimum[cur].BackPrev;
+        EU(p, 0x1c) = p->optimum[cur].PosPrev;
         return len;
     }
     EU(p, 0x18) = EU(p, 0x1c) = 0;

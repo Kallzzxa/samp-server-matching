@@ -151,22 +151,21 @@ int Func0047BDE0(void *amx, int *params)
 // 0x0047bf20 (PAWN native: AttachCameraToObject)
 int Func0047BF20(void *amx, int *params)
 {
-    // B20R10: pool local + inline g->m_14 (was net
-    // local).  Orig mov edx,ds:g (8b 15) at +6 before
-    // the SEH pushes, ecx=[edx+8] after the fs store,
-    // edx retained for ecx=[edx+0x14] in the object
-    // check; the net local compiled to a1 g-load +
-    // mov edx,eax, exactly the obj 245 vs orig 244.
-    // Pool local forces the init into the prologue
-    // (matched siblings above) while g stays an
-    // unnamed CSE temp retained for the second check,
-    // so it should load straight into edx.
+    // B20R10F: named register object-pool local
+    // between the checks.  R10's inline g->m_14 sank
+    // the m_14 load below the oid bound jae (obj
+    // 73 11 8b 52 14 at +0x4c); orig materializes it
+    // before the jae, seated in ecx because edx takes
+    // the movzx index (8b 4a 14 73 0e).  A named
+    // local defined before the guard should force
+    // the load into the pre-branch block, with the
+    // allocator picking ecx as in orig.
     CPlayerPoolW52 *pool = g_004FC438->m_8;
     if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    if (!g_004FC438->m_14->GetSlotState(
-            (unsigned short)params[2])) {
+    register CObjPoolW52 *opool = g_004FC438->m_14;
+    if (!opool->GetSlotState((unsigned short)params[2])) {
         return 0;
     }
     CBitW52 bs;
@@ -179,23 +178,23 @@ int Func0047BF20(void *amx, int *params)
 // 0x0047c020 (PAWN native: AttachCameraToPlayerObject)
 int Func0047C020(void *amx, int *params)
 {
-    // B20R10: pool local + inline g->m_14 (was net
-    // local, which seated g in ecx -- obj 8b 0d at +6
-    // and sub esp,0x118 at +0x1b).  Orig mov edx,ds:g
-    // at +6, ecx=[edx+8] before sub esp, edx retained
-    // for edx=[edx+0x14] interleaved in the getter
-    // checks.  Pool local forces ecx=[edx+8] into the
-    // prologue while g stays an unnamed CSE temp in
-    // edx for the inline getter.  Identical inline
-    // cast kept: ax stays live from the slot check
-    // (push/pop edi index) for the getter's id
-    // re-check (cmp ax,1000 in orig).
+    // B20R10F: named register object-pool local
+    // between the checks.  R10's inline g->m_14 sank
+    // the m_14 load below the oid bound jae (obj
+    // 73 22 66 3d at +0x4f); orig materializes it
+    // before the jae, seated in edx over the dead
+    // net pointer (8b 52 14 73 1f), then re-checks
+    // ax<1000.  A named local defined before the
+    // getter guard should force the load into the
+    // pre-branch block; ax stays live from the slot
+    // check for the getter's id re-check.
     CPlayerPoolW52 *pool = g_004FC438->m_8;
     if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    if (!g_004FC438->m_14->Get((unsigned short)params[1],
-                               (unsigned short)params[2])) {
+    register CObjPoolW52 *opool = g_004FC438->m_14;
+    if (!opool->Get((unsigned short)params[1],
+                    (unsigned short)params[2])) {
         return 0;
     }
     CBitW52 bs;

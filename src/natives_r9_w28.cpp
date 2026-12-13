@@ -59,18 +59,20 @@ struct CPlayerPoolW28 {
     void *m_24de4[1000];
     char _pad2[0x30d50 - (0x24de4 + 1000 * 4)];
     int m_30d50;
-    // Fix4: GetSlotState shape with register temp.
-    // The `id < 1000 && m_24de4[id]` return folded the
-    // slot load+test into CMP dword [edi+edx*4+disp],0
+    // B20R10F: plain inline (no __forceinline) +
+    // register int temp, exact matched w09
+    // GetSlotStateW9 shape (SetVehiclePos broadcast
+    // loop). Fix4 __forceinline/register-void* form
+    // and B20R10 direct inline slot test both folded
+    // the load+test into CMP dword [edi+edx*4+disp],0
     // (8B); orig MOV EAX,[edi+edx*4+0x24de4] / TEST
-    // EAX,EAX (9B) -- the shared -1 in both broadcast
-    // loops (cf. matched w29 inline slot test).
-    __forceinline int IsConnected(unsigned short id)
+    // EAX,EAX (9B) is the shared -1 in both loops.
+    int IsConnected(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
         }
-        register void *e = m_24de4[id];
+        register int e = (int)m_24de4[id];
         if (!e) {
             return 0;
         }
@@ -130,16 +132,12 @@ int Func00474C20(void *amx, int *params)
         }
         int highest = playerPool->m_30d50;
         for (int i = 0; i <= highest; i++) {
-            // B20R10: direct inline slot test, exact
-            // matched w29 SetObjectNoCameraCol shape.
-            // Fix4 register-e inside IsConnected was
-            // size-neutral (205/216): the accessor
-            // return-1/0 form still folds the slot
-            // load+test into CMP dword [edi+edx*4+disp],0
-            // (8B); orig MOV EAX,[edi+edx*4+0x24de4] /
-            // TEST EAX,EAX (9B) is the shared -1.
-            if ((unsigned short)i < 1000 &&
-                playerPool->m_24de4[(unsigned short)i]) {
+            // B20R10F: slot test via plain-inline
+            // IsConnected (register int temp, w09
+            // GetSlotStateW9 shape); direct inline
+            // test (B20R10) still folded to CMP mem,0.
+            if (playerPool->IsConnected(
+                    (unsigned short)i)) {
                 obj->Method0049DFC0(i);
             }
         }
@@ -229,16 +227,12 @@ int Func00474DA0(void *amx, int *params)
         }
         int highest = playerPool->m_30d50;
         for (int i = 0; i <= highest; i++) {
-            // B20R10: direct inline slot test, exact
-            // matched w29 SetObjectNoCameraCol shape.
-            // Fix4 register-e inside IsConnected was
-            // size-neutral (205/216): the accessor
-            // return-1/0 form still folds the slot
-            // load+test into CMP dword [edi+edx*4+disp],0
-            // (8B); orig MOV EAX,[edi+edx*4+0x24de4] /
-            // TEST EAX,EAX (9B) is the shared -1.
-            if ((unsigned short)i < 1000 &&
-                playerPool->m_24de4[(unsigned short)i]) {
+            // B20R10F: slot test via plain-inline
+            // IsConnected (register int temp, w09
+            // GetSlotStateW9 shape); direct inline
+            // test (B20R10) still folded to CMP mem,0.
+            if (playerPool->IsConnected(
+                    (unsigned short)i)) {
                 obj->Method0049DFC0(i);
             }
         }

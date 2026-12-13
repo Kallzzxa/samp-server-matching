@@ -35,9 +35,10 @@ struct CPlayerPoolW40 {
     // push edi / mov edi,m_24de4[id] / test edi,edi /
     // pop edi, index in esi), and GetPlayer's bound
     // re-check is not CSE'd against it.
-    // B20R10: plain inline (w14 matched template);
-    // __forceinline was fix3's 108 shape.
-    int GetSlotState(unsigned short id)
+    // B20R10F: __forceinline (sole user Func00477130,
+    // scope-checked; fix3's 108 paired it with a pool
+    // local, never with the g-null-first form below).
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -104,6 +105,15 @@ extern CNetW40 *g_004FC438;
 // to GetPlayer so ax survives for its re-check
 // (cmp ax,1000 / jb / xor ecx,ecx / movzx eax,ax).
 // fix2 chained the sub deref in the condition.
+// B20R10F: plain-inline dose still obj 109 vs 112
+// (CI 49085288425) -- slot test still folds -3.
+// Fresh axis: __forceinline GetSlotState (proven
+// w04/w07/w34 register-temp seating) keeping the
+// g-null-first / no-pool-local / separate-locals
+// form; fix3's forceinline 108 had the pool local
+// (a1 g-load -1, slot fold -3), so forceinline
+// without pool local is untried.  Predicted +3
+// (push edi / mov edi,slot / test / pop edi).
 int Func00477130(void *amx, int *params)
 {
     if (g_004FC438 &&

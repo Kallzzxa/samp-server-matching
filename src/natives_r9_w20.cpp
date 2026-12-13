@@ -119,9 +119,18 @@ int Func004732A0(void *amx, int *params)
             // block (fnstsw scheduled before the reload,
             // as direct-field access did in smallfuncs40).
             float &angle = frame.angle;
-            angle = (float)atan2(-veh->m_1c, veh->m_20) *
-                    g_004BB33C;
-            if (angle < g_004B2700)
+            // B20R10F: assignment fused into the first
+            // compare (reorder; B20R10 frame struct still
+            // obj 241 vs orig 237, jae disp +4).  Separate
+            // assign-then-compare pops the angle and
+            // reloads it (+4 fld/fstp in the adjust);
+            // assignment-in-compare keeps it on the x87
+            // stack for fst angle / fcomp 0 / fld reload
+            // before fnstsw, fadd on the stacked value,
+            // fcomp 360 consuming the reload (smallfuncs42
+            // member-angle shape).  No decl changes.
+            if ((angle = (float)atan2(-veh->m_1c, veh->m_20) *
+                         g_004BB33C) < g_004B2700)
                 angle += g_004BB338;
             else if (angle >= g_004BB338)
                 angle -= g_004BB338;

@@ -6,6 +6,21 @@
 // Placeholder names encode addresses.  Never run
 // the original binary; static only.
 //
+// B20R10F (CI 49085288425: E90 -4, Rot +1 g in edx,
+// FC0 -13 setter collapse, Show/Hide -3): E90/FC0
+// td guard via sub __forceinline GetSlotState
+// register-temp + inline setter (w37/w38 proven
+// round10 flip: td stays cx, index movzx esi,cx,
+// setter re-movzx-es ecx,cx, edi occupancy back);
+// FC0 setter body via slot pointer so orig lea
+// m_400 slot + double elem load returns.  Rot:
+// flat direct pool guard (register-e nested was
+// fix4/R10 +1 shape; flat+volatile-top untried),
+// g back to ecx / params edx expected.  Show/Hide:
+// nested if (sub) { if (td...) } block layout
+// (w36 matched) + ushort method id, raw params[2]
+// arg (orig xor eax/mov ax/push eax); guard forms
+// kept distinct (register e / forceinline pool).
 // B20R10 (CI 49082603437: E90 -4, Rot +1 g in edx,
 // FC0 rotation params edx/index esi, Show/Hide -3):
 // E90/FC0 tail via inline sub setters (w38 Outline
@@ -71,6 +86,17 @@ struct CSubW39 {
     CElemW39 *m_400[256];
     void Method0046FD60(unsigned short id, int a, int b,
                         int c, int d);
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 256) {
+            return 0;
+        }
+        register void *e = m_pp[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     void SetPreviewModel(unsigned short id,
                          unsigned short v)
     {
@@ -80,11 +106,12 @@ struct CSubW39 {
                           unsigned short c1,
                           unsigned short c2)
     {
-        m_400[id]->m_3b = c1;
-        m_400[id]->m_3d = c2;
+        CElemW39 **slot = &m_400[id];
+        (*slot)->m_3b = c1;
+        (*slot)->m_3d = c2;
     }
-    void Method00488A20(int id);
-    void Method00488B40(int id);
+    void Method00488A20(unsigned short id);
+    void Method00488B40(unsigned short id);
 };
 
 #pragma pack(push, 1)
@@ -134,8 +161,8 @@ int Func00476E90(void *amx, int *params)
             CPlayerW39 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW39 *sub = player->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
+            if (sub &&
+                sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetPreviewModel(
                     (unsigned short)params[2],
                     (unsigned short)params[3]);
@@ -155,9 +182,8 @@ int Func00476F10(void *amx, int *params)
     volatile int d;
     if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
-        if (id < 1000) {
-            register void *e = g_004FC438->m_8->m_24de4[id];
-            if (e) {
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            {
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
@@ -185,8 +211,8 @@ int Func00476FC0(void *amx, int *params)
             CPlayerW39 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW39 *sub = player->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
+            if (sub &&
+                sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetPreviewVehCol(
                     (unsigned short)params[2],
                     (unsigned short)params[3],
@@ -209,10 +235,12 @@ int Func00477050(void *amx, int *params)
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
-                unsigned short td = (unsigned short)params[2];
-                if (sub && td < 256 && sub->m_pp[td]) {
-                    sub->Method00488A20(td);
-                    return 1;
+                if (sub) {
+                    if ((unsigned short)params[2] < 256 &&
+                        sub->m_pp[(unsigned short)params[2]]) {
+                        sub->Method00488A20(params[2]);
+                        return 1;
+                    }
                 }
             }
         }
@@ -229,10 +257,12 @@ int Func004770C0(void *amx, int *params)
             CPlayerW39 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW39 *sub = player->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
-                sub->Method00488B40((unsigned short)params[2]);
-                return 1;
+            if (sub) {
+                if ((unsigned short)params[2] < 256 &&
+                    sub->m_pp[(unsigned short)params[2]]) {
+                    sub->Method00488B40(params[2]);
+                    return 1;
+                }
             }
         }
     }

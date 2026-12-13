@@ -64,14 +64,15 @@ int Func004819E0(void *amx, int *params)
 }
 
 // 0x00481a20 (db_field_name)
-// B20R10 dose: goto-encoded CFG matching orig layout
-// exactly -- !verbose je jumps forward to the final
-// epilogue shared with bad-idx fallthrough, while the
-// log branch falls through to its own duplicated
-// xor/pop/ret. All if/else-if return shapes (fix1-4)
-// cross-jumped the log epilogue into a 2B jmp (obj -2);
-// an explicit label target may keep the two epilogues
-// distinct in block layout.
+// B20R10F dose: goto CFG kept (R10, still obj -2:
+// log epilogue cross-jumped into a 2B jmp to the
+// final epilogue; orig duplicates xor/pop/ret).
+// Fresh axis = return-value provenance: log branch
+// returns id & 0, a tail depending on id in IR but
+// folding to the same xor eax,eax, so the two
+// return-0 tails are no longer identical for the
+// tail merger. All plain return-0 shapes (fix1-4,
+// goto) merged.
 int Func00481A20(void *amx, int *params)
 {
     int id = params[1];
@@ -94,15 +95,18 @@ int Func00481A20(void *amx, int *params)
             goto done;
         }
         Helper00491FA0(g_sz004BEB90, id);
-        return 0;
+        return id & 0;   // B20R10F
     }
 done:
     return 0;
 }
 
 // 0x00481ac0 (db_get_field)
-// B20R10 dose: same goto-encoded CFG as db_field_name
-// above (obj -2, duplicated log epilogue in orig).
+// B20R10F dose: same as db_field_name above -- goto
+// CFG kept, log branch returns id & 0 so its tail
+// is IR-distinct from the final return 0 and cannot
+// cross-jump into it (obj -2, orig duplicates the
+// xor/pop/ret epilogue).
 int Func00481AC0(void *amx, int *params)
 {
     int id = params[1];
@@ -125,7 +129,7 @@ int Func00481AC0(void *amx, int *params)
             goto done;
         }
         Helper00491FA0(g_sz004BEBC4, id);
-        return 0;
+        return id & 0;   // B20R10F
     }
 done:
     return 0;

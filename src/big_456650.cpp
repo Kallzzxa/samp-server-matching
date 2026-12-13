@@ -530,7 +530,8 @@ void __stdcall ProcessNetworkPacket(
     // Top-level volatile unsigned int not mangled.
     // B19R10: binaryAddress const now (see signature
     // note); ba alias kept as the register claimant.
-    register unsigned int ba = binaryAddress;
+    // B20R10F: ba alias decl moved below the top
+    // locals (see there).
     // B19R5: volatile port + register alias (R4
     // volatile ba moved 2997 -> 2995 vs orig 2989;
     // volatile data R3 hurt +1, register data/ba
@@ -579,6 +580,23 @@ void __stdcall ProcessNetworkPacket(
     CIdB5 systemAddress;
     unsigned int i;
     CRemoteB5 *remote;
+    // B20R10F: fresh-axis dose, register placement.
+    // R10 flag else-if hurt (obj 2986 -> 3003 vs orig
+    // 2989, V25 tail unmerged), reverted below to the
+    // sequential flag test. On the restored 2986 base
+    // (-3), the ba register alias is now declared
+    // AFTER the upstream top locals (packet/
+    // systemAddress/i/remote) instead of before them:
+    // decl order of the register claimant vs the
+    // uninitialized top locals is untried (register
+    // data/ba hints and volatile ba were tried with ba
+    // first), and should reshuffle slot/pad allocation
+    // ~+3 toward orig without touching EH scopes
+    // (funclets 4b0ea6/4b18db/4b1d10 stay credited).
+    // Scope check: ba is function-scope, first use is
+    // the systemAddress.m_0 store right below; the
+    // top locals have no initializers to cross.
+    register unsigned int ba = binaryAddress;
     systemAddress.m_0 = ba;
     systemAddress.m_4 = port;
     // Round 4: buffer+flag as one struct local. Orig packs
@@ -932,23 +950,13 @@ void __stdcall ProcessNetworkPacket(
                     rakPeer->Method004538A0(systemAddress, 1);
                 rakPeer->QueuePacket(packet);
             }
-        } else if (flag) // B20R10: flag-ban as Handle else-if
-            // (obj 2986 vs orig 2989). Orig reaches the
-            // flag test 0x456ead ONLY from Handle==true
-            // (jnz at 0x456afe); every Handle==false exit
-            // bypasses it -- unhandled-id checks jump
-            // straight to the epilogue 0x4571e2 and the
-            // 0x26 packet tail-merges into the shared
-            // QueuePacket at 0x4571db (push esi / jmp).
-            // The sequential if(flag) after the false
-            // block forces a flag test on the false path
-            // too (compiler cannot prove Handle left it
-            // clear) and blocks that QueuePacket tail
-            // merge. Else-if is the orig block layout;
-            // predicted pad/layout reshuffle ~+3 toward
-            // orig, risk inert if VC already cross-jumped
-            // the checks to the return. EH scopes
-            // untouched, funclets stay credited.
+        }
+        // B20R10F: R10 flag else-if reverted (obj
+        // 2986 -> 3003 vs orig 2989; the else-if
+        // unmerged the flag-ban V25 tail). Sequential
+        // flag test restored; fresh dose is the ba
+        // register-placement move at the top locals.
+        if (flag)
             rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
         return;
     }

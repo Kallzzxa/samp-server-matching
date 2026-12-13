@@ -43,16 +43,51 @@ struct CPlayerPoolW8 {
     void *m_24de4[1000];
     CPlayerW8 *m_25d84[1000];
     CPlayerW8 *Method00463D80(unsigned short id);
+    // B20R10F: upstream inline getters (slot-state +
+    // object); bounds re-check in the second getter
+    // eliminates against the first.  Only the
+    // B20R10F functions below use them; matched
+    // 0x00471650 keeps its direct array accesses.
+    void *GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_24de4[id];
+    }
+    CPlayerW8 *GetPlayerW8(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_25d84[id];
+    }
 };
 
 struct CVehiclePoolW8 {
     char _pad[0x2014];
     void *m_2014[2000];
+    // B20R10F: see CPlayerPoolW8 getters above.
+    void *GetSlotState(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        return m_2014[id];
+    }
 };
 
 struct CActorPoolW8 {
     char _pad[0xfa0];
     void *m_fa0[1000];
+    // B20R10F: see CPlayerPoolW8 getters above.
+    void *GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_fa0[id];
+    }
 };
 
 struct CNetW8 {
@@ -65,9 +100,18 @@ struct CNetW8 {
 
 extern CNetW8 *g_004FC438;
 
-// R9 fix4: amx_ctof-shaped inline (cell by value,
-// float by value through x87) for 0x4714c0.
-static inline float CtofW8(int c)
+// B20R10F: amx_ctof-shaped inline taking the cell
+// by reference (was by value: R9 fix4 locals and
+// B20R10 direct by-value calls both collapsed to
+// obj 92 vs orig 144, compiler substituting through
+// to the params cells and folding the test to fsub
+// memory operands).  A reference parameter's float
+// return has no substitutable memory home, so the
+// four arguments should materialise left-to-right
+// as fld [edx+8..0x14] and stay x87-resident as the
+// inlined method's parameter temps, dz first
+// spilled to the dead params slot, as in orig.
+static __forceinline float CtofW8(int &c)
 {
     return *(float *)&c;
 }
@@ -85,15 +129,9 @@ static inline float CtofW8(int c)
 // range*range).
 int Func004714C0(void *amx, int *params)
 {
-    // B20R10: CtofW8 calls passed directly as the
-    // inline method's arguments, no float locals
-    // (R9 fix4 named locals still collapsed to obj
-    // 92 vs orig 144 -- locals substituted back to
-    // the params cells, test folded to fsub memory
-    // operands).  By-value inline returns have no
-    // memory home, so range/x/y/z should stay
-    // x87-resident in fld order, dz first spilled
-    // to the dead params slot, as in orig.
+    // B20R10F: reference-cell CtofW8 arguments (see
+    // its definition); guard and call shape unchanged
+    // from B20R10, which stayed obj 92 vs orig 144.
     unsigned short id = (unsigned short)params[1];
     if (g_004FC438->m_8 && id < 1000 &&
         g_004FC438->m_8->m_24de4[id]) {
@@ -112,51 +150,39 @@ int Func004714C0(void *amx, int *params)
 
 // 0x00471550 GetPlayerDistanceFromPoint(playerid,
 // Float:x, Float:y, Float:z) -- float bits returned.
-// Same shape as the object sibling 0x004715d0 in
-// smallfuncs15.cpp (still 116 vs orig 121 there):
-// two-slot frame, zero cell at [esp] overwritten by
-// y, x at [esp+4], z in edx pushed and stored to
-// the dead params slot, result fstp over that slot,
-// separate fail tail loading [esp].  Steering copied
-// from that sibling (volatile frame-struct cells,
-// register pool/p/id claimants, volatile iz, int res
-// seeded with iz and passed as arg 3), adapted to
-// the player pool (m_24de4/m_25d84, id < 1000) and
-// Method004840F0; plain params signature kept.
+// Byte-identical shape to the object sibling
+// 0x004715d0 in smallfuncs15.cpp (121 bytes): pool
+// in eax tested, edx=params, cx=id, [esp]=0 zero
+// result, cmp cx,1000, dying slot temp in esi
+// push/pop, player in ecx, x->[esp+4], y->[esp]
+// over the zero, z in edx pushed and stored to the
+// dead params slot, y/x reload pushes, call,
+// fstp result to the params slot; fail tail loads
+// [esp].
 int Func00471550(void *amx, int *params)
 {
-    // B20R10: guard restyled on 0x4714c0's orig
-    // entry (ushort id local + inline g_004FC438->m_8
-    // derefs, flat &&, nested player test; volatile
-    // pool/p/id locals + split guards stayed obj 123
-    // vs orig 121 with push esi hoisted into the
-    // prefix where orig has mov edx,params).  Inline
-    // derefs should give a1 net / eax=pool / test /
-    // edx=params / cx=id / mov [esp],0 / je, dying
-    // m_24de4 temp in esi push/pop, player straight
-    // into ecx.  C-frame call tail kept.
+    // B20R10F: upstream shape copied from the
+    // sibling's B20R10 dose (plain pool/id/fDistance/
+    // coords + two inline getters, getter re-check
+    // elimination), replacing the volatile
+    // frame-struct scaffolding and B20R10 flat-&&
+    // guard restyle, both stuck at obj 123 vs orig
+    // 121 with push esi hoisted to +0x1d where orig
+    // has push esp in the call tail.  Plain params
+    // kept (this row mangles PAH, sibling RAH).
+    CPlayerPoolW8 *pool = g_004FC438->m_8;
     unsigned short id = (unsigned short)params[1];
-    struct {
-        volatile int iy;
-        volatile int ix;
-    } c;
-    c.iy = 0;
-    if (g_004FC438->m_8 && id < 1000 &&
-        g_004FC438->m_8->m_24de4[id]) {
-        CPlayerW8 *player =
-            g_004FC438->m_8->m_25d84[id];
+    float fDistance = 0.0f;
+    if (pool && pool->GetSlotState(id)) {
+        CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            c.ix = params[2];
-            c.iy = params[3];
-            volatile int iz = params[4];
-            int res = iz;
-            *(float *)&res = player->Method004840F0(
-                *(float *)&c.ix, *(float *)&c.iy,
-                *(float *)&res);
-            return res;
+            float x = *(float *)&params[2];
+            float y = *(float *)&params[3];
+            float z = *(float *)&params[4];
+            fDistance = player->Method004840F0(x, y, z);
         }
     }
-    return c.iy;
+    return *(int *)&fDistance;
 }
 
 // 0x00471650 IsPlayerStreamedIn(playerid, forplayerid)
@@ -191,28 +217,30 @@ int Func00471650(void *amx, int *params)
 // Method00465B90(vehicleid) on the player.
 int Func004716C0(void *amx, int *params)
 {
-    // B20R10: vpool assigned in the second &&
-    // operand (R9 fix4 named vpool born before the
-    // condition loaded it first, net flipped to ecx
-    // -- 8b 0d / 8b 51 0c vs orig 8b 15 / 8b 4a 08 /
-    // 85 c9 / 8b 52 0c; fix2 all-inline kept that
-    // entry but scheduled the vpool load after push
-    // esi/id loads).  Assignment sequenced after the
-    // ppool test should speculate mov edx,[edx+0xc]
-    // into its orig slot before push esi, net in
-    // edx and ppool in ecx.
+    // B20R10F: upstream nested shape -- both pools
+    // tested in the outer if, slot-state getters
+    // (bounds inside) in the inner if.  Flat-&&
+    // variants all mis-scheduled the entry: fix2
+    // all-inline and B20R10 vpool-assignment-in-&&
+    // both put push esi at +0xf where orig has
+    // mov edx,[edx+0xc] (vpool load after push
+    // esi/id loads); named pool locals flipped net
+    // into eax/ecx.  The nested outer test should
+    // speculate the vpool load into edx right after
+    // the ppool test in ecx, before push esi and
+    // the si/ax id loads, je delayed past push edi
+    // as in orig.
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    CVehiclePoolW8 *vpool;
-    if (g_004FC438->m_8 && (vpool = g_004FC438->m_c) &&
-        vehicleid < 2000 &&
-        vpool->m_2014[vehicleid] &&
-        playerid < 1000 &&
-        g_004FC438->m_8->m_24de4[playerid]) {
-        CPlayerW8 *player =
-            g_004FC438->m_8->Method00463D80(playerid);
-        if (player && player->Method00465B90(vehicleid)) {
-            return 1;
+    if (g_004FC438->m_8 && g_004FC438->m_c) {
+        if (g_004FC438->m_c->GetSlotState(vehicleid) &&
+            g_004FC438->m_8->GetSlotState(playerid)) {
+            CPlayerW8 *player =
+                g_004FC438->m_8->Method00463D80(playerid);
+            if (player &&
+                player->Method00465B90(vehicleid)) {
+                return 1;
+            }
         }
     }
     return 0;
@@ -224,23 +252,22 @@ int Func004716C0(void *amx, int *params)
 // < 1000, and Method00465BD0(actorid).
 int Func00471730(void *amx, int *params)
 {
-    // B20R10: same dose as 0x004716c0 (apool
-    // assigned in the second && operand; named apool
-    // born before the condition loaded it first with
-    // net in ecx -- 8b 51 28 vs orig 8b 4a 08 / 85 c9
-    // / 8b 52 28).
+    // B20R10F: same nested upstream dose as
+    // 0x004716c0 (outer both-pools test, inner
+    // slot-state getters; flat-&& assignment dose
+    // put push esi at +0xf where orig has
+    // mov edx,[edx+0x28]).
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    CActorPoolW8 *apool;
-    if (g_004FC438->m_8 && (apool = g_004FC438->m_28) &&
-        actorid < 1000 &&
-        apool->m_fa0[actorid] &&
-        playerid < 1000 &&
-        g_004FC438->m_8->m_24de4[playerid]) {
-        CPlayerW8 *player =
-            g_004FC438->m_8->Method00463D80(playerid);
-        if (player && player->Method00465BD0(actorid)) {
-            return 1;
+    if (g_004FC438->m_8 && g_004FC438->m_28) {
+        if (g_004FC438->m_28->GetSlotState(actorid) &&
+            g_004FC438->m_8->GetSlotState(playerid)) {
+            CPlayerW8 *player =
+                g_004FC438->m_8->Method00463D80(playerid);
+            if (player &&
+                player->Method00465BD0(actorid)) {
+                return 1;
+            }
         }
     }
     return 0;

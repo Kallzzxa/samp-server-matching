@@ -564,7 +564,22 @@ bool CRakPeer::RunUpdateCycle()
     CRemote *remote;
     unsigned int i;
     CPacket *packet;
-    unsigned int ping, lastPing;
+    // B20R10F: ping/lastPing scoped into the pong
+    // handler below (obj 4785 vs orig 4780, frame
+    // 0x91c vs orig 0x914 = one extra slot; B20R10
+    // dispatch-loop shape inert on size).  Orig
+    // homes both register-only in pong (ping eax,
+    // lastPing movzx esi,word at 0x4592d0, test
+    // esi/jbe, lea esi,[esi+esi*2] for ping*3) with
+    // no frame slot for either, while the B19R6
+    // upstream top-block declaration lets VC7.1
+    // claim top-frame homes for two locals used at
+    // exactly one site.  Declaring them at the pong
+    // assignment makes their ranges disjoint from
+    // every other top local, targeting frame
+    // 0x91c -> 0x914 and the -5 pad/slot reshuffle.
+    // Plain ints, no EH scope change; risk inert if
+    // both were already register-only in obj.
     unsigned int numberOfBitsUsed;
     int bits, bytes;
     char *data;
@@ -1251,9 +1266,11 @@ bool CRakPeer::RunUpdateCycle()
                 currentTimeMS = (unsigned int)(time / 1000);
                 // B19R6: upstream ping/lastPing locals
                 // and lastPing<=0 test form.
-                ping = currentTimeMS > sendTime
+                // B20R10F: declared here, see top block.
+                unsigned int ping = // B20R10F
+                    currentTimeMS > sendTime
                     ? currentTimeMS - sendTime : 0;
-                lastPing =
+                unsigned int lastPing = // B20R10F
                     remote->m_74c[remote->m_774].m_0;
                 if (lastPing <= 0 ||
                     ((ping < lastPing * 3) &&

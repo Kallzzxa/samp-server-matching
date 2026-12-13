@@ -453,6 +453,14 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // +0x10, the +0x1c prefix diff).  Expected prefix
     // fix; combined with the negated guard below for
     // the +13 cold-block placement.
+    // B20R10F: register oid decl-initialized first,
+    // guard indexes id directly (B20R10 oid assigned
+    // in the guard regressed 235->246, cold sank;
+    // orig PUSH EBX first yet MOVZX EBX,AX after the
+    // JNC -- an oid claimed first but first used in
+    // the loop should group PUSH EBX/EBP/ESI while
+    // the guard keeps AX=id and cold stays adjacent).
+    register int oid = id;
     struct { int best; int count; } L;
     // B19R2: register oid claimed before pool (frame
     // struct dose 239->235 toward orig; remaining +2,
@@ -509,13 +517,6 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // claim EBX early and sink the cold block; no-oid
     // was only tried in pre-&& shapes, Batch 18).
     register CPlayerPool32 *pool = g_004FC438->m_8;
-    // B20R10: register oid assigned inside the guard's
-    // second operand (obj 235 vs orig 233, prefix +8
-    // orig PUSH EBX vs obj PUSH EBP -- EBX=id must be
-    // claimed first, but MOVZX EBX,AX sits after the
-    // JNC in orig; assignment-in-condition sequences
-    // the claim there while register hints push order).
-    register int oid;
     // B18R10: best decl-initialized (orig best=0xffff
     // store before the JNC) combined with the R9
     // return-inside/literal-after shape, count/bestdist
@@ -634,7 +635,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // -- && was only tried in pre-frame-struct
     // shapes B18R3/R7, the single-test chain should
     // place cold adjacent with short jumps).
-    if ((unsigned short)id < 2000 && m_2014[oid = id] && pool) {
+    if ((unsigned short)id < 2000 && m_2014[id] && pool) { // B20R10F: oid above
         // B19R10: count through a temp so the stores
         // order bestdist-imm then count (orig MOV EAX,
         // [ESI+0x30d50]/PUSH EDI/XOR EDI,EDI/TEST EAX/
@@ -1452,9 +1453,15 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // plain ret store, restoring orig lea/push idx,
     // push name, push this, ret=1, e1, e2, call with
     // f0/f1/f2 back in EDI/EBX/EBP, -8.
+    // B20R10F: store order rotated e2/ret/e1 (obj
+    // same size, diff +0x40 orig ret store vs obj
+    // e1 store -- scheduler emitted e1/e2/ret, a
+    // rotation of source ret/e1/e2, as with the
+    // f/et decl rotations; rotating source by one
+    // should land orig ret/e1/e2 after the pushes).
+    E2_46F1C0 = et2;
     L.ret = 1;
-    E1_46F1C0 = et1; // B19R14: cast macro, above
-    E2_46F1C0 = et2; // B19R14: cast macro, above
+    E1_46F1C0 = et1;
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
     // local, e0 middle, ret lowest, e1/e2 in dead e/f
     // arg slots), stores e0/e1/e2 then ret=1 last so
@@ -1644,12 +1651,13 @@ int Func00470990(void *amx, register int *params)
     // the grouped PUSH EBX/ESI/EDI; plain name was
     // only tried before register params).
     char *name;
-    // B20R10: one full frame struct {pid,ip,len} (obj
-    // 266 vs orig 264, prefix +5 SUB 0xc vs orig 0x10
-    // -- scalar pid/ip/len overlap into 0xc; partial
-    // joint structs overshot pre-register-params, the
-    // full non-packed struct forces pid [ebp-0x10]/ip
-    // [ebp-8]/len [ebp-4] with no volatile reloads).
+    // B20R10F: frame struct reverted (B20R10 full
+    // struct regressed 266->270), pid pad widened
+    // to int below instead (scalar form frame 0xc
+    // vs orig 0x10, pid [ebp-0x10]/ip [ebp-8]/len
+    // [ebp-4]; a 12-byte pid wrapper should force
+    // the 0x10 frame with ip/len in its tail slots).
+    int len;
     // B19R3: pid in an 8-byte wrapper (orig SUB ESP,
     // 0x10 frame, pid [ebp-0x10], ip [ebp-8], len
     // [ebp-4]; the 6-byte pack(1) CId32 let the
@@ -1669,8 +1677,8 @@ int Func00470990(void *amx, register int *params)
     // overshot +2 -> +6); back to the separate 8-byte
     // pid wrapper + scalar ip (R3/R6 form, +2) with
     // the decl-order steering above as the new lever.
-    struct { struct { CId32 pid; short _pad; } pid;
-             unsigned int ip; int len; } L;
+    struct { CId32 pid; int _pad; } pid; // B20R10F: pad above
+    unsigned int ip;
     // B18R6: no id local -- guard reads params[1] as
     // WORD directly (orig MOV AX,[EDI+4]/CMP AX,1000/
     // MOVZX ECX,AX for the slot index, params=EDI);
@@ -1704,7 +1712,7 @@ int Func00470990(void *amx, register int *params)
     // sinks to the end (+8 jumps, -2 seating = +6).
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-    g_004FC438->m_40->GetId(&L.pid.pid, params[1]);
+    g_004FC438->m_40->GetId(&pid.pid, params[1]);
     {
         // B18R12: ip store moved adjacent to the
         // StrParam call (orig MOV [ebp-8],EAX sunk
@@ -1717,7 +1725,7 @@ int Func00470990(void *amx, register int *params)
         // orig 264; orig pid [ebp-0x10], ip [ebp-8]
         // store, len [ebp-4] -- a struct copy should
         // force ip's own home slot and the 0x10 frame).
-        *(CInAddr32 *)&L.ip = *(CInAddr32 *)&L.pid.pid.m_0;
+        *(CInAddr32 *)&ip = *(CInAddr32 *)&pid.pid.m_0;
         // B18R2: cell in the params arg slot itself via
         // (int *)&params (matched StrParam shape, orig
         // LEA ECX,[EBP+0xc], params ptr live in EDI for
@@ -1725,12 +1733,12 @@ int Func00470990(void *amx, register int *params)
         // took a frame slot).  Combined len/alloca test
         // as in matched 0x00473d50.
         Helper00403100(amx, params[2], (int *)&params);
-        Helper004031D0((int)params, &L.len);
+        Helper004031D0((int)params, &len);
         // B19R6: sz holds len+1 across alloca/StrParam
         // (orig LEA EBX,[EAX+1] pushed at the call, EBX
         // claimed at entry; plain len+1 expressions
         // claimed EBX only at the alloca, +6).
-        if (L.len > 0 && (str = (char *)_alloca(sz = L.len + 1)) != 0) {
+        if (len > 0 && (str = (char *)_alloca(sz = len + 1)) != 0) {
             Helper00403350(str, (int)params, 0, sz);
         } else {
             str = 0;
@@ -1740,7 +1748,7 @@ int Func00470990(void *amx, register int *params)
     // reads R10/R11 formed the &p[1] register; orig
     // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
     name = g_004FC438->m_8->GetName((unsigned short)params[1]);
-    g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&L.ip), str);
+    g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip), str);
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
@@ -1868,14 +1876,16 @@ int Func004717E0(CDef004717E0 *s)
     // model should claim EBX while the respawn-first
     // assignment seats EBP, orig PUSH EBX/EBP/ESI,
     // EBP=[ESI+0x20] multiply before EBX=[ESI+4].
-    // B20R10: model/respawn decl-initialized in claim
-    // order (obj 193 vs orig 195 = missing PUSH/POP
-    // EBP; decl-then-assign in every order left
-    // respawn transient -- decl-init live ranges
-    // should seat model=EBX, respawn=EBP, +2).
-    register int model = s->m_4;
-    register int respawn = s->m_20;
+    // B20R10F: decl-init reverted (B20R10 regressed
+    // 193->192); back to decl-then-assign respawn
+    // first/model second below, plus register obj
+    // temp at the getter tail (orig MOV ECX,EAX
+    // before Method00489A60; a named register temp
+    // should restore that copy, +2 toward 195).
+    register int model;
+    register int respawn;
     register int n;
+    register CObj32 *obj;
     // B19R7: separate register id for the Create result
     // combined with the R6 goto-epilogue tail (separate
     // id alone was 194/195 in R8, same-local model=id
@@ -1905,9 +1915,11 @@ int Func004717E0(CDef004717E0 *s)
     // in B20R3 still 193 vs orig 195 -- compound
     // respawn*=1000 on the register local is untried
     // and should keep respawn homed in EBP, +2).
+    respawn = s->m_20; // B20R10F: assign order, above
     if (respawn != -1) {
         respawn *= 1000;
     }
+    model = s->m_4;
     if (model == 0x21a || model == 0x219) {
         Helper00491FA0(g_sz004BE4F8);
         return 0;
@@ -2023,8 +2035,9 @@ int Func004717E0(CDef004717E0 *s)
     if (!s->m_24) {
         goto done4717e0;
     }
-    ((CPool004717E0 *)g_004FC438->m_c)->Get00467470(model)
-        ->Method00489A60();
+    obj = ((CPool004717E0 *)g_004FC438->m_c)
+              ->Get00467470(model); // B20R10F: temp, above
+    obj->Method00489A60();
 done4717e0:
     return (unsigned short)model;
 }
@@ -2284,6 +2297,13 @@ int Func00473C80(void *amx, register int *params)
     // register str was only tried before register
     // params, the pair should seat ESI+EDI at entry).
     char *str; // B21: plain, see sz note above
+    // B20R10F: register count temp n (register sz
+    // alone in B20R10 inert 196 vs orig 195, prefix
+    // +4 orig PUSH EBX vs obj MOV; orig MOV EAX,
+    // [EDI] once for both compares/log pushes -- a
+    // named n should drop the params[0] reload and
+    // sequence the EBX claim into the entry pushes).
+    register int n = params[0];
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
     // amx claimed EBX, sz fell to EDI, final call
@@ -2348,12 +2368,12 @@ int Func00473C80(void *amx, register int *params)
     // early-return form in R8-R13 inverted both jumps
     // and was +1).
     // B18R15: goto guards 196->200/195, early returns restored.
-    if ((unsigned int)params[0] < 16) { // B19R12: no-n guard, see sz note
-        Helper00491FA0(g_sz004BE5C8, params[0]);
+    if ((unsigned int)n < 16) { // B20R10F: n above
+        Helper00491FA0(g_sz004BE5C8, n);
         return 0;
     }
-    if ((unsigned int)params[0] > 0x410) {
-        Helper00491FA0(g_sz004BE59C, params[0]);
+    if ((unsigned int)n > 0x410) {
+        Helper00491FA0(g_sz004BE59C, n);
         return 0;
     }
     // B18R2: cell in params arg slot via (int *)&params
@@ -2539,7 +2559,13 @@ int Func004756B0(void *amx, register int *params)
     // ahead of the id test; declaring pool first
     // should sequence the EDI claim after CMP AX,1000).
     CPlayerPool32 *pool;
-    int oid;
+    // B20R10F: oid declared inside the guard block
+    // below (&& guard in B20R10 inert 207 vs orig
+    // 200, prefix +0x11 orig short JNC vs obj long,
+    // cold sank; a pre-guard oid claim may hoist
+    // PUSH EDI and sink cold -- oid is only used
+    // inside main, return included, so its claim
+    // should sink past CMP AX,1000 as orig).
     // B19R4: pool assigned in the second guard operand
     // (orig MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/JAE,
     // EDI=pool loaded only after the id test; the
@@ -2610,7 +2636,7 @@ int Func004756B0(void *amx, register int *params)
     // placed cold adjacent at 4676e0 and comma-assign
     // keeps PUSH EDI/pool load after CMP AX,1000).
     if (id < 1000 && (pool = g_004FC438->m_8,
-                      pool->m_24de4[id])) {
+                      pool->m_24de4[id])) { // B20R10F: oid inside
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec
@@ -2655,7 +2681,7 @@ int Func004756B0(void *amx, register int *params)
     // before the push and reloaded, +8).  Volatile
     // assignment as the call argument should emit
     // load/push/store in orig order, +4.
-    oid = g_004FC438->m_14->Method00465460(
+    int oid = g_004FC438->m_14->Method00465460(
             id, params[2], L.v1, L.v2,
             (int)(*(volatile void **)&amx = (void *)params[9]));
     // Round 7: pid local loaded after the oid tests
@@ -2991,7 +3017,14 @@ int Func00475830(void *amx, register int *params)
         // ESI, obj 196 vs orig 197; orig params=EBX,
         // pool=ESI, amx=EDI loaded late -- plain amx2
         // should seat that order).
-        void *amx2 = amx;
+        // B20R10F: register amx2 with register vec
+        // (register vec alone in B20R10 inert 196 vs
+        // orig 197; orig PUSH EDI before the vec
+        // call, MOV ESI,EAX vec, MOV EDI,[amx slot]
+        // after -- the pair of register claims should
+        // restore the missing copy/push, +1; register
+        // amx2 was only tried with plain vec).
+        register void *amx2 = amx;
         Helper00403100(amx2, params[3], (int *)&amx);
         *(int *)amx = vec[0];
         Helper00403100(amx2, params[4], (int *)&amx);

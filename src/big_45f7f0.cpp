@@ -872,12 +872,39 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 if (heap) {
                     // B19R9: scoped heap-loop locals
                     // (see top-of-function note).
-                    bool indexFound;
-                    int count;
-                    int size;
+                    // B20R10F: indexFound/count/size
+                    // scoped one level tighter, inside
+                    // the while body (obj 2610 vs orig
+                    // 2613, frame 0x15c vs orig 0x154;
+                    // B20R10 expected-pointer inert on
+                    // size).  Orig homes none of the
+                    // three in a dedicated slot:
+                    // indexFound is bl (xor bl,bl at
+                    // 0x45ffcc, test bl at 0x46001c),
+                    // size is eax (test eax/jle at
+                    // 0x45ffce), count reuses the
+                    // packet slot (dec dword
+                    // [esp+0x14] at 0x460016).  Declared
+                    // in the if(heap) scope they stay
+                    // slot-live across the whole drain
+                    // and can claim the two extra frame
+                    // dwords (the B21 note's named
+                    // count/size suspect); declared in
+                    // the while body their ranges are
+                    // disjoint from packet/pluginTime,
+                    // targeting frame 0x15c -> 0x154
+                    // and the orig slot map / +3 pad.
+                    // All three uses (inner while,
+                    // indexFound break test) stay in
+                    // this scope; EH scopes untouched.
+                    // Risk inert if already register/
+                    // packet-slot homed in obj.
                     while (heap->m_0 > 0) {
                         if (heap->m_4)
                             heap->m_8 = heap->m_4;
+                        bool indexFound; // B20R10F
+                        int count;       // B20R10F
+                        int size;        // B20R10F
                         indexFound = false;
                         size = heap->m_0;
                         count = 0;

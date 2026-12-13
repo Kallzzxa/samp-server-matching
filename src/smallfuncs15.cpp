@@ -108,16 +108,24 @@ struct CPool004715D0 {
     // then the m_3f54 load/test.  Replaces the single
     // Get + manual-expansion/volatile scaffolding that
     // overshot obj 131 vs orig 121 (B20R6 frame struct).
+    // B20R10F: bound cast to unsigned short in both
+    // getters (B20R10 obj 122 vs orig 121, params=ecx
+    // vs orig edx at +0xe: the plain int bound let the
+    // compiler movzx id into ecx and cmp ecx,2000 --
+    // +1 byte -- seating params in ecx at entry; orig
+    // cmp cx,2000 / jnc / movzx ecx,cx keeps id in cx
+    // through the test, leaving edx for params.  A
+    // 16-bit bound spells the orig comparison width).
     void *GetSlotState(unsigned short id)
     {
-        if (id >= 2000) {
+        if (id >= (unsigned short)2000) { // B20R10F
             return 0;
         }
         return m_2014[id];
     }
     CObj004715D0 *GetObject(unsigned short id)
     {
-        if (id >= 2000) {
+        if (id >= (unsigned short)2000) { // B20R10F
             return 0;
         }
         return m_3f54[id];
@@ -453,11 +461,27 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // prec as the helper's FIRST parameter should claim
 // the first caller-saved seat edx for prec (pad
 // coalescing there), leaving ecx for p.
+// B20R10F: helper body as entry-test + do-while
+// (B20R10 arg swap inert: exact size 126, diffs only
+// +0x6 p=edx, +0x13/+0x17/+0x1c prec=ecx vs orig
+// p=ecx / prec=edx).  The while-&& body spells prec
+// once in the helper, so p (two loops) outranks it
+// for edx; the do-while form spells prec twice --
+// entry n<prec (orig test edx,edx / jle) and loop
+// n<prec (orig cmp eax,edx / jl, body cmp [esi+eax*4]
+// / je / inc verbatim) -- raising prec's allocator
+// weight above p without new instructions, so prec
+// should claim edx and p fall to ecx.
 static __inline int Scan0046D2A0(int prec, const int *s)
 {
     int n = 0;
-    while (n < prec && s[n])
-        n++;
+    if (n < prec) { // B20R10F: entry test, see above
+        do {
+            if (!s[n])
+                break;
+            n++;
+        } while (n < prec);
+    }
     return n;
 }
 

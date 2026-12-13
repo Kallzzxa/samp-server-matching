@@ -16,6 +16,12 @@ struct CPlayerW6 {
     unsigned short m_3022;
     char _pad4[0x307f - 0x3024];
     char m_307f[0x28];
+    // B20R10F: shot-vector accessor; sole caller is
+    // Func004710A0 below (see there).
+    char *GetShotW6()
+    {
+        return m_307f;
+    }
 };
 #pragma pack(pop)
 
@@ -70,8 +76,17 @@ int Func004710A0(void *amx, int *params)
     // lea esi,[ecx+0x307f]).  The named player local kept
     // the GetPlayer return value pinned in eax; inlining
     // the deref into shot's initializer alone did not
-    // move it (B20R10: named p inside GetPlayer instead).
-    char *shot = g_004FC438->m_8->GetPlayer(params[1])->m_307f;
+    // move it (B20R10: named p inside GetPlayer instead;
+    // still eax at +0x3e/+0x45/+0x4c).  B20R10F: chain
+    // through a CPlayerW6 method -- orig xor ecx /
+    // mov ecx,[ecx+eax*4+0x25d84] / lea esi,[ecx+0x307f]
+    // is the this=ecx preference chain: GetPlayer's
+    // result feeds GetShotW6's this, so the player temp
+    // coalesces with ecx (pool/this) instead of taking
+    // the return-register eax preference a plain member
+    // access gave it.
+    char *shot =
+        g_004FC438->m_8->GetPlayer(params[1])->GetShotW6();
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
@@ -158,13 +173,24 @@ int Func00471330(void *amx, int *params)
 // load temp is forced to esi, but as a short-lived temp
 // its push/pop should shrink-wrap around load+test past
 // the jae (single pop, je to fail) instead of hoisting.
+// B20R10F: that still hoisted push esi above the jae
+// (obj 76, +0xc 56 vs orig 73 jae).  Pool local declared
+// inside the bound block instead of inline g->m_8 twice:
+// the named pool live range starts after the jae (pool
+// load mov ecx,g / mov ecx,[ecx+8] stays behind it, pool
+// pinned ecx for slot load + name lea), anchoring the
+// esi slot temp's save/restore inside the bound-pass
+// block (push esi / mov esi,[ecx+eax*4+0x24de4] / test /
+// pop esi / je fail) rather than hoisting it over the
+// bound branch with a duplicated pop.
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     if (id < 1000) {
-        if (g_004FC438->m_8->m_24de4[id]) {
+        CPlayerPoolW6 *pool = g_004FC438->m_8;
+        if (pool->m_24de4[id]) {
             return Helper0046FCB0(amx, params[2],
-                                  g_004FC438->m_8->m_26d24[id],
+                                  pool->m_26d24[id],
                                   params[3]);
         }
     }

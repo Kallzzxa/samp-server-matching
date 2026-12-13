@@ -52,8 +52,13 @@ struct CObjW58 {
     unsigned char m_96;
     unsigned char m_97;
     void Method0049D8A0(CVecW58 *rot);
-    float Method0049D910(int a, int b, int c, int d, int e, int f,
-                         int g);
+    // B20R10F: true float signature (matched 0x0049d910
+    // is float(float x7)); only 0x0047eab0 calls it, so
+    // matched 0x0047e860 is unaffected.  Int bit-cast
+    // args let VC7 push dword [slot] directly where
+    // orig does mov reg,[slot] / push reg per arg.
+    float Method0049D910(float a, float b, float c, float d,
+                         float e, float f, float g);
 };
 #pragma pack(pop)
 
@@ -151,15 +156,20 @@ extern CNetW58 *g_004FC438;
 // 0x0046fe30 (no null check on the second fetch).
 int Func0047E4D0(void *amx, int *params)
 {
-    // B20R10: obj 438 vs 439. Pool+opool locals seat
-    // g as dying eax temp (a1, ax=id overwrites it,
-    // push eax getter arg), pools in edx/ecx, so the
-    // slot index needs transient edi and slot ebx
-    // (orig push ebx/edi, movzx edi,ax, pop edi/test
-    // ebx/pop ebx); unnamed CSE freed eax for the
-    // index and folded 1B short.
-    CPlayerPoolW58 *pool = g_004FC438->m_8;
-    CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
+    // B20R10F: still 438 vs 439 with pool+opool locals
+    // straight from g.  Orig loads g via a1 into eax
+    // (not 8b15 edx as in 0x0047e690), edx=[eax+8],
+    // ecx=[eax+0x14], then ax=id overwrites eax low
+    // and push eax is the getter id arg, so the slot
+    // index needs transient edi and slot ebx (push
+    // ebx/edi, movzx edi,ax, pop edi/test ebx/pop
+    // ebx).  A named net local first seats g in eax
+    // (a1) with pool/opool derived from it in edx/ecx;
+    // unnamed CSE freed eax for the index, folding
+    // 1B short.
+    CNetW58 *net = g_004FC438;
+    CPlayerPoolW58 *pool = net->m_8;
+    CPerPlayerObjPoolW58 *opool = net->m_14;
     if (!pool || !opool) {
         return 0;
     }
@@ -221,16 +231,21 @@ int Func0047E690(void *amx, int *params)
         WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004B6C84, &bs,
                                  (unsigned short)params[1], 2);
-        // B20R10: size-exact, only +0x149 scheduling:
-        // obj hoisted mov si,[esi+4] above mov edx,g /
+        // B20R10F: size-exact, only +0x149 scheduling:
+        // obj hoists mov si,[esi+4] above mov edx,g /
         // mov ecx,[edx+0x14]; orig loads oid ax, cmp,
-        // then this via edx/ecx, then si. Flat obj
-        // assignment (vs condition-init) re-seats the
-        // getter evaluation order.
-        CObjW58 *obj =
-            ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
-                ->Method0046FE30((unsigned short)params[1],
-                                 (unsigned short)params[2]);
+        // then this via edx/ecx, then si.  Flat obj
+        // assignment (B20R10) did not flip it.  Named
+        // opool local as its own statement after the
+        // Send seats edx=g / ecx=[edx+0x14] before the
+        // getter's id load (pool CSE / register
+        // placement), leaving ax/cmp to interleave
+        // above it as in orig.
+        CPerPlayerObjPoolW58Inline *opool =
+            (CPerPlayerObjPoolW58Inline *)g_004FC438->m_14;
+        CObjW58 *obj = opool->Method0046FE30(
+            (unsigned short)params[1],
+            (unsigned short)params[2]);
         if (obj) {
             obj->Method0049D8A0(&vec);
         }
@@ -267,14 +282,18 @@ int Func0047E860(void *amx, int *params)
 // return value.
 int Func0047E980(void *amx, int *params)
 {
-    // B20R10: size-exact, prologue wrong (obj push -1
-    // at +6; orig mov edx,g before SEH pushes,
-    // ecx=[edx+8] tested, edx retained for [edx+0x14]
-    // getter pool). Pool local alone did not hoist
-    // the g load; named net local live until the
-    // m_14 getter load seats/retains edx=g.
+    // B20R10F: size-exact, prologue wrong (obj push
+    // -1 at +6; orig mov edx,g 8b15 before SEH
+    // pushes, ecx=[edx+8] tested, edx retained for
+    // [edx+0x14] getter pool).  Pool local alone and
+    // net-first (B20R10) both left the g load sunk
+    // below the SEH pushes.  Reorder: pool local
+    // first (the 0x0047e690 shape that does hoist
+    // mov edx,g into the prologue), net local second
+    // so it CSEs onto the retained edx=g for the
+    // m_14 getter loads instead of seating a1 eax.
+    CPlayerPoolW58 *pool = g_004FC438->m_8;
     CNetW58 *net = g_004FC438;
-    CPlayerPoolW58 *pool = net->m_8;
     if (pool &&
         pool->GetSlotState(
             (unsigned short)params[1])) {
@@ -348,11 +367,18 @@ int Func0047EAB0(void *amx, int *params)
         // slot, value kept on the x87 stack across the
         // p7/p8 fcomp checks; loading it last forced a
         // reload fld before the p9 compare, obj +4).
+        // B20R10F: obj 808 vs 823 with the GetSlotPtr
+        // guard (B20R10, same size as GetSlotState), so
+        // the shortfall is in the body: p3-p6 as float
+        // locals + float Write/Method args (width axis)
+        // instead of int bit-casts, matching orig's
+        // mov reg,[p slot] temp copies and mov/push
+        // arg setup for 0x0049d910.
         float p9 = *(float *)&params[9];
-        int p3 = params[3];
-        int p4 = params[4];
-        int p5 = params[5];
-        int p6 = params[6];
+        float p3 = *(float *)&params[3];
+        float p4 = *(float *)&params[4];
+        float p5 = *(float *)&params[5];
+        float p6 = *(float *)&params[6];
         float p7 = *(float *)&params[7];
         float p8 = *(float *)&params[8];
         if (p7 < g_004BE968) {
@@ -368,16 +394,15 @@ int Func0047EAB0(void *amx, int *params)
         WriteW58(&bs, obj->m_3a);
         WriteW58(&bs, obj->m_3e);
         WriteW58(&bs, obj->m_42);
-        WriteW58(&bs, *(float *)&p3);
-        WriteW58(&bs, *(float *)&p4);
-        WriteW58(&bs, *(float *)&p5);
-        WriteW58(&bs, *(float *)&p6);
+        WriteW58(&bs, p3);
+        WriteW58(&bs, p4);
+        WriteW58(&bs, p5);
+        WriteW58(&bs, p6);
         WriteW58(&bs, p7);
         WriteW58(&bs, p8);
         WriteW58(&bs, p9);
         g_004FC438->Send00493C10(g_sz004BE958, &bs, id, 2);
-        result = obj->Method0049D910(p3, p4, p5, p6, *(int *)&p7,
-                                     *(int *)&p8, *(int *)&p9);
+        result = obj->Method0049D910(p3, p4, p5, p6, p7, p8, p9);
     }
     return (int)(result * g_004BE954);
 }

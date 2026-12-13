@@ -1491,11 +1491,30 @@ extern "C" void _ReadWriteBarrier(void);
 // above mov ebx,ecx / mov [ebp-0x20],ebx / and dword
 // [ebp-0x48],0 (orig order).  Mangling/EH unchanged;
 // risk __forceinline outlined (then a real call, revert).
+// B20R10F: R10 helper covered only result/flag, so the
+// edi/esi param loads for the statements after the call
+// still hoisted above mov ebx,ecx (+0xd obj mov
+// edi,[ebp+0xc] / mov esi,[ebp+8] / mov ebx,ecx).
+// Extend the forceinline boundary over the whole prolog
+// through frameInfo, i.e. over the first edi (pCatch)
+// and esi (pExcept) uses: inside one inline instance
+// the ebx claim (result = est) is sequenced with those
+// loads as in orig mov ebx,ecx / mov edi,[ebp+0xc] /
+// mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword
+// [ebp-0x48],0 / mov eax,[edi-4].  Mangling/EH/slots
+// unchanged (refs bind the same locals).
 static __forceinline void Init974D(void *est, void *&result,
-                                   int &flag) // B20R10
+                                   int &flag, void *pCatch,
+                                   void *&savedCatch,
+                                   CExcept36 *pExcept,
+                                   void *&frameInfo,
+                                   CFrameInfo974D &frameBuf) // B20R10F
 {
     result = est;
     flag = 0;
+    savedCatch = *(void **)((char *)pCatch - 4);
+    frameInfo =
+        Helper004A165A((void *)&frameBuf, pExcept->m_18);
 }
 
 __declspec(noinline) static void *Func004A974D(
@@ -1530,10 +1549,8 @@ __declspec(noinline) static void *Func004A974D(
     int saved80;
     int flag;
     CFrameInfo974D frameBuf;
-    Init974D(est, result, flag); // B20R10
-    savedCatch = *(void **)((char *)pCatch - 4);
-    frameInfo =
-        Helper004A165A((void *)&frameBuf, pExcept->m_18);
+    Init974D(est, result, flag, pCatch, savedCatch, pExcept,
+             frameInfo, frameBuf); // B20R10F
     saved7c = Helper004A577D()->m_7c;
     saved80 = (int)Helper004A577D()->m_80;
     Helper004A577D()->m_7c = pExcept;

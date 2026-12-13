@@ -1503,8 +1503,27 @@ void CUnk00487730::Wrap()
         // z=ecx, and the mid-sequence call should seat
         // its arg setup between the pairs; named
         // locals/struct copy/frame temp all rotated).
-        Copy00487730(m_2ff3.m_4, m_2ff3.m_0,
-                     m_2ff3.m_8); // B20R6: y/x/z, above
+        // B20R10F: helper dropped at the call site,
+        // register z/x/y locals in Wrap with dest-grouped
+        // x/y stores (orig loads z/x/y into ECX/EDX/EAX,
+        // z pair, push 0/mov ecx,esi, then 84/88/2cfd/
+        // 2d01; plain y/x/z helper params B20R10 still
+        // colored z=EAX/y=EDI with push 0 ahead of the
+        // z pair, exact size, as did every helper param
+        // permutation/register dose -- register locals
+        // declared z/x/y in the caller, first-use z,
+        // should seat the three volatile regs in load
+        // order with no helper this/param claimants).
+        register int z = m_2ff3.m_8;
+        register int x = m_2ff3.m_0;
+        register int y = m_2ff3.m_4;
+        m_84.m_8 = z;
+        m_2cfd.m_8 = z;
+        Method00484290(0);
+        m_84.m_0 = x;
+        m_84.m_4 = y;
+        m_2cfd.m_0 = x;
+        m_2cfd.m_4 = y;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
         // for Method00484290 hoists between the z pair and
@@ -1679,6 +1698,19 @@ struct CUnk00483AA0 {
     unsigned short m_2d53;
     char _pad5[0x30b5 - 0x2d55];
     unsigned char m_30b5;
+    // B20R10F: forceinline pid getter, used at notify
+    // sites 1/2 below (orig push pid / mov ecx,this /
+    // push id at both; decl-init pid local + field
+    // reload B20R10 still pushed id ahead of mov ecx
+    // at +0x94/+0xd1, exact size, as did volatile/
+    // register/reference pid forms -- a getter call
+    // sequence for the pid argument should seat its
+    // load+push ahead of the this setup; sole caller
+    // Wrap below, the subB site keeps the field form).
+    __forceinline unsigned short Pid00483AA0()
+    {
+        return m_2d53;
+    }
     void Wrap(int id, unsigned char flag);
 };
 #pragma pack(pop)
@@ -1824,7 +1856,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // short-lived decl-init pid on the register-uid
     // shape should drop the slot and seat its push
     // ahead of mov ecx,pool).
-    unsigned short pid = m_2d53;
+    unsigned short pid = Pid00483AA0(); // B20R10F: above
     pool.Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
@@ -1896,7 +1928,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // seat mov ecx,ebx between the pushes).
         (*(CSub00483AA0A *)subA)
             .Method0046ECA0U((unsigned short)uid,
-                             m_2d53); // B20R10: field, above
+                             Pid00483AA0()); // B20R10F: above
     }
 }
 
@@ -2657,6 +2689,25 @@ struct CIterRet00483490 {
 // state 0 during the body, -1 right before the member dtor's
 // erase(begin,end) call; the body ends with an inlined clear()
 // (erase root + head reset) before the member dtor runs.
+// B20R10F: head-parent getter wrapper (orig mov ecx,
+// [esi+4] head / mov ebp,[ecx+4] root, right load mov
+// edx,[edi+8]/push edx; head-as-parameter + volatile
+// load B20R10 still colored head=EAX and right=EAX at
+// +0x68/+0x75, exact size, as did reference/register/
+// split head and every right-local form -- a getter
+// whose this is the head should seat head in ecx, and
+// the map-side RightOf getter below, this=esi already
+// in ecx, should leave edx for the right load).
+// Sole caller: EraseInline below.
+struct CNodeHead00483490 {
+    char _pad[4];
+    CNode00482A60 *m_parent;
+    __forceinline CNode00482A60 *Parent()
+    {
+        return m_parent;
+    }
+};
+
 struct CMap00483490 {
     char _pad[4];
     // Batch 18 R9: plain head again, volatile-cast loads
@@ -2693,9 +2744,16 @@ struct CMap00483490 {
     // for head should seat it in ecx, and the added
     // live range may shift right off eax to edx).
     // Sole caller: ClearInline below.
+    // B20R10F: right-child getter, see CNodeHead above.
+    // Sole caller: EraseInline below.
+    __forceinline CNode00482A60 *RightOf(CNode00482A60 *node)
+    {
+        return node->m_right;
+    }
     __forceinline void EraseInline(CNode00482A60 *head)
     {
-        CNode00482A60 *root = head->m_parent;
+        CNode00482A60 *root =
+            ((CNodeHead00483490 *)head)->Parent(); // B20R10F
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -2769,8 +2827,7 @@ struct CMap00483490 {
                 // diffed -- split+volatile-load is the
                 // untried combination, should color
                 // edx, the free volatile reg).
-                right = *(CNode00482A60 *volatile *)
-                    &node->m_right;
+                right = RightOf(node); // B20R10F: above
                 Method00482730(right); // B20R3: above
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
@@ -3351,7 +3408,16 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // still pushed ebp at +0x1, 209 vs 208 -- plain
     // id on the no-str/late-idx shape is untried,
     // removing the claimant should sink ebp).
-    unsigned short id = 0;
+    // B20R10F: register id on top of the B20R10 late
+    // register idx (orig push ebx/esi only, id=ESI,
+    // ebp/edi pushed after the scan, movzx ebp,si;
+    // plain id + late register idx B20R10 still pushed
+    // ebp at +0x1, 209 vs 208 -- register id was only
+    // tried without a late idx claimant or with str/
+    // self claimants; claimant order id-then-idx
+    // should seat id=esi in the prologue and shrink-
+    // wrap idx=ebp past the early return).
+    register unsigned short id = 0;
     while (id < 1024) {
         if (!m_8400[id]) { // B20R6: member form, above
             break;
@@ -3746,7 +3812,16 @@ __declspec(noinline) void CUnk00492E90::Method00492DA0()
 // only tried with decl-init str B19R9, split+plain
 // should claim edi at the assignment, no ebp).
 // Top-level volatile was unmangled, no row change.
-CUnk00492E90::CUnk00492E90(char *s, int a, int c,
+// B20R10F: volatile s restored on the plain split-str
+// shape below (orig push edi/mov edi,s at +0x34 after
+// the clear loop, no ebp; plain s + plain split str
+// B20R10 still 199 vs 197 with the edi push displaced
+// -- volatile s was only tried with decl-init/register/
+// direct str, where the register claimant seated ebp;
+// with a plain split str the forced slot reload at the
+// assignment should claim edi there and drop the extra
+// push/pop pair).  Top-level volatile unmangled.
+CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
                            unsigned char d,
                            int e, int f)
 {

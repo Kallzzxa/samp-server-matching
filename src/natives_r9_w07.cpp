@@ -27,6 +27,29 @@ struct CPlayerPoolW7 {
         }
         return 1;
     }
+    // B20R10F: sole caller is Func00471410 below.
+    // Forceinline string getter (register slot temp,
+    // bound re-check eliminated by the caller's
+    // identical id<1000 guard): the slot test and the
+    // imul/lea both live inside the getter, so the
+    // esi temp's live range is the getter body only
+    // and its push/pop can shrink-wrap around the
+    // load+test past the caller's jae, with the
+    // getter's null return threading the je straight
+    // to the merged fail (orig).  Direct slot test
+    // in the caller (B20R10) hoisted push esi above
+    // the jae and duplicated the pop (obj 76).
+    __forceinline char *GetGpciW7(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return m_5214[id];
+    }
 };
 
 struct CVehiclePoolW7 {
@@ -70,42 +93,55 @@ extern CNetW7 *g_004FC438;
 // merged return-0, local id in ax/eax is reused for the
 // tail imul (no params reload), inline g->m_8 twice CSEs
 // pool into ecx across slot test and lea.  Predicted 75.
-// B20R10: flat && + accessor register e still hoisted
-// push esi between cmp and jae (obj 76, +0xc 56 vs orig
-// 73, duplicated pop in fail path); nested-positive +
-// register e did the same on twin GetPlayerName
-// 0x471370.  Dose: drop named/register e, test the slot
-// load directly in the inner condition -- eax=id (imul),
-// ecx=pool (lea), edx=params force the load temp to esi,
-// but as a short-lived temp its push/pop should
-// shrink-wrap around load+test past the jae (single pop,
-// je to merged fail).  Inline g->m_8 twice CSEs pool.
+// B20R10F: B20R10 direct slot test in nested-positive
+// form still hoisted push esi between cmp and jae
+// (obj 76, +0xc 56 vs orig 73, duplicated pop).
+// Fresh axis: block layout -- negated guards with an
+// explicit goto to the single merged fail block at
+// the end.  The label pins both exits as forward
+// jae/je to the trailing xor eax/ret (orig layout,
+// no fallthrough fail for VC to duplicate the pop
+// into), so the esi slot temp (eax=id for the imul,
+// ecx=pool for the lea, edx=params) only needs its
+// push/pop shrink-wrapped around load+test after
+// the jae.  Inline g->m_8 twice CSEs pool into ecx
+// across slot test and lea.
 // 0x004713c0 (PAWN native: GetPlayerVersion)
 int Func004713C0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000) {
-        if (g_004FC438->m_8->m_24de4[id]) {
-            return Helper0046FCB0(amx, params[2],
-                                  g_004FC438->m_8->m_1dc9c[id],
-                                  params[3]);
-        }
+    if (id >= 1000) {
+        goto fail;
     }
+    if (!g_004FC438->m_8->m_24de4[id]) {
+        goto fail;
+    }
+    return Helper0046FCB0(amx, params[2],
+                          g_004FC438->m_8->m_1dc9c[id],
+                          params[3]);
+fail:
     return 0;
 }
 
-// B20R10: same direct-slot-test dose as 0x4713c0, plus
-// pool local declared inside the bound block (pool load
-// stays after jae, pool pinned ecx for slot load + lea).
+// B20R10F: B20R10 direct slot test + pool local inside
+// the bound block still hoisted push esi above the
+// jae (obj 76, +0xc 56 vs orig 73).  Fresh axis:
+// forceinline string getter on the pool (see
+// GetGpciW7) -- explicit id<1000 guard first (pool
+// load stays after the jae, getter bound re-check
+// eliminated), slot test + imul/lea inside the
+// getter, named s local tested in the caller so
+// the getter null path threads je to the merged
+// fail and esi push/pop shrink-wraps inside the
+// getter body past the jae (orig single pop).
 // 0x00471410 (PAWN native: gpci)
 int Func00471410(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     if (id < 1000) {
-        CPlayerPoolW7 *pool = g_004FC438->m_8;
-        if (pool->m_24de4[id]) {
-            return Helper0046FCB0(amx, params[2],
-                                  pool->m_5214[id],
+        char *s = g_004FC438->m_8->GetGpciW7(id);
+        if (s) {
+            return Helper0046FCB0(amx, params[2], s,
                                   params[3]);
         }
     }

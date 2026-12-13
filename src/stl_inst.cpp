@@ -149,11 +149,48 @@ typedef std::vector<int> CVecIntStl;
 // axis is checker seh-tail anchoring via the EH
 // funcinfo rather than code relocs.
 #pragma inline_depth(0) // B20R10
+// B20R10F dose: B20R10 inline_depth(0) around the
+// early call anchor still left 136 vs 114 (CI
+// 49085288425), catch in-symbol at +0x72.  A call
+// anchor can still inline _Buynode into the anchor
+// (in-class xtree definition; the depth pragma may
+// not govern the template instantiation point), in
+// which case no early COMDAT exists and the explicit
+// instantiation below emits the 136B body under
+// default flags, exactly as observed.  Fresh axis:
+// address-of odr-use.  Taking &_Buynode cannot be
+// inlined away, so cl must emit the implicit
+// _Buynode COMDAT at this point, under optimize-s
+// + inline_depth(0), before the explicit
+// instantiation lines; if that early emission is
+// what outlines the catch (orig 114B + separate
+// Catch funclet), this flips it.  The address is
+// taken inside the derived exposer (protected
+// member, nameable via the derived class there)
+// and sunk through the anchor return so it cannot
+// be optimized out.  Scoped to this guarded early
+// region only: helper/exposer/anchor are not units
+// and pragmas restore before the explicit
+// instantiations, so the 7 matched COMDATs in
+// this TU stay under proven default flags.  If
+// VC7.1 keeps the catch in-section for every
+// _Buynode COMDAT, this is inert, zero regression.
+template <class T> // B20R10F
+void *StlAddrOfEarly(T p) // B20R10F
+{
+    return *reinterpret_cast<void **>(&p); // B20R10F
+}
+
 struct StlBuynodeExpose : CMapStrStl // B20R6
 {
     void *CallBuynode(const value_type &v) // B20R6
     {
         return (void *)_Buynode(0, 0, 0, v, 0); // B20R6
+    }
+    void *BuynodeAddr() // B20R10F
+    {
+        return StlAddrOfEarly( // B20R10F
+            &StlBuynodeExpose::_Buynode);
     }
 };
 
@@ -162,7 +199,11 @@ struct StlBuynodeExpose : CMapStrStl // B20R6
 void *StlBuynodeEarlyAnchor(void *expose, // B20R6
                             const CMapStrStl::value_type &v)
 {
-    return ((StlBuynodeExpose *)expose)->CallBuynode(v); // B20R6
+    void *addr = // B20R10F
+        ((StlBuynodeExpose *)expose)->BuynodeAddr();
+    void *node = // B20R10F
+        ((StlBuynodeExpose *)expose)->CallBuynode(v);
+    return node ? node : addr; // B20R10F
 }
 #pragma inline_depth() // B20R10: restore natural depth
 #pragma optimize("", on) // B20R8: restore proven /O2 defaults

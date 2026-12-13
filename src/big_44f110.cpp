@@ -796,7 +796,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * wall; a sign-extension instruction would
          * show as size growth (none expected, the
          * value is only moved/pushed). */
-        int messagesInQueue;
+        /* B20R10F: register placement.  B20R10
+         * signedness was inert (CI 49085288425, sole
+         * cluster still +0x380: orig mov
+         * edi,[esi+0x108] before mov [esp+0x78],ecx,
+         * obj staging store first, queue load sunk to
+         * its push).  The signed local is kept and
+         * now declared register -- never tried for
+         * this local (const/volatile qualifiers,
+         * hoist positions, comma/helper sequencing
+         * and signedness all were).  Its address is
+         * never taken and orig holds the value in
+         * edi across the received-kbits fmul, so a
+         * register-resident local is the semantic
+         * match; the storage-class flag is a fresh
+         * scheduler/register-allocation tie-break
+         * input at that slot.  Same instruction
+         * multiset expected, size 2341; risk c2
+         * ignores the hint (cluster unchanged) or
+         * the early live range materialises a home
+         * slot (+8, volatile precedent). */
+        register int messagesInQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

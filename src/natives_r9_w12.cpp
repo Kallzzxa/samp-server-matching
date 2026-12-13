@@ -58,19 +58,19 @@ struct CPlayerPoolW12 {
         }
         return 0;
     }
-    // B20R10: slot-state accessor (w5 GetSlotState
-    // template): bound check not CSE'd vs getter's, so
-    // re-check survives; register temp seats in EDX.
+    // B20R10F: slot-state accessor returns the slot
+    // directly (w5 GetVehicleVirtualWorld twin): the
+    // B20R10 register temp claimed callee-saved ESI
+    // (push/pop esi, obj 79 vs orig 77, jae disp +2);
+    // direct return seats load/test in free EDX as
+    // orig.  Bound check not CSE'd vs getter's, so
+    // the getter re-check survives.
     int GetSlotStateW12(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
         }
-        register int e = (int)m_24de4[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        return (int)m_24de4[id];
     }
 };
 
@@ -125,11 +125,13 @@ int Func00472010(void *amx, int *params)
 // pointer temp; slot then dies in edx as in orig.
 int Func00472040(void *amx, int *params)
 {
-    // B20R10: flat && repeated getter not CSE'd (obj 106,
-    // push esi). Accessor guard + identical cast for
-    // getter: cast CSE'd in AX, params dies (no esi),
-    // accessor bound not CSE'd so getter re-check stays,
-    // single player local in EAX, slot temp in EDX.
+    // B20R10F: accessor guard + identical cast for
+    // getter (cast CSE'd in AX, params dies, accessor
+    // bound not CSE'd so getter re-check stays, single
+    // player local in EAX); B20R10 register-temp
+    // accessor gave push/pop esi (obj 79, jae disp
+    // 0x3e vs orig 0x3c) -- accessor now returns the
+    // slot directly for orig EDX scratch (w5 twin).
     if (g_004FC438->m_8->GetSlotStateW12(
             (unsigned short)params[1])) {
         CPlayerW12 *player = g_004FC438->m_8->GetPlayer(
@@ -162,10 +164,17 @@ int Func00472090(void *amx, int *params)
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
         vec.x = *(int *)&player->m_d.x;
-        register int **paddr = &addr; // B20R10: register claimant pins lea ecx between vec.x/vec.y stores (plain paddr lea sank after vec.y)
-        vec.y = *(int *)&player->m_d.y;
-        vec.z = *(int *)&player->m_d.z;
-        Helper00403100(amx, params[2], (int *)paddr);
+        // B20R10F: vec.y/vec.z stores in comma arg2 --
+        // right-to-left arg evaluation materializes
+        // lea ecx,&addr (arg3) before the vec.y store
+        // (orig lea between vec.x/vec.y stores; plain
+        // and register paddr both sank lea after
+        // vec.y).  vec.z store still sinks past pushes.
+        Helper00403100(amx,
+                       (vec.y = *(int *)&player->m_d.y,
+                        vec.z = *(int *)&player->m_d.z,
+                        params[2]),
+                       (int *)&addr);
         *addr = *(int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = *(int *)&vec.y;
@@ -191,10 +200,17 @@ int Func00472160(void *amx, int *params)
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
         vec.x = *(int *)&player->m_1.x;
-        register int **paddr = &addr; // B20R10: register claimant pins lea ecx between vec.x/vec.y stores (plain paddr lea sank after vec.y)
-        vec.y = *(int *)&player->m_1.y;
-        vec.z = *(int *)&player->m_1.z;
-        Helper00403100(amx, params[2], (int *)paddr);
+        // B20R10F: vec.y/vec.z stores in comma arg2 --
+        // right-to-left arg evaluation materializes
+        // lea ecx,&addr (arg3) before the vec.y store
+        // (orig lea between vec.x/vec.y stores; plain
+        // and register paddr both sank lea after
+        // vec.y).  vec.z store still sinks past pushes.
+        Helper00403100(amx,
+                       (vec.y = *(int *)&player->m_1.y,
+                        vec.z = *(int *)&player->m_1.z,
+                        params[2]),
+                       (int *)&addr);
         *addr = *(int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = *(int *)&vec.y;

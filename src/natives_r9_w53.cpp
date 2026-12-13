@@ -80,7 +80,10 @@ struct CPlayerPoolW53 {
 struct CVehiclePoolW53 {
     char _p1[0x2014];
     void *m_2014[2000];              // occupied slots
-    int GetSlotState(unsigned short id)
+    // B20R10F: forceinline (vehicle pool only, sole
+    // user is 0x0047c5d0) so the m_c this-load is
+    // scheduled into the cmp ax,7d0 / jae gap.
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= 2000) {
             return 0;
@@ -233,23 +236,22 @@ int Func0047C4D0(void *amx, int *params)
 // first, then vehicle (params[1] < 2000, vehicle pool
 // m_c slot array at +0x2014); writes vehicleid ushort,
 // objective byte, doorslocked byte, sends to playerid.
-// B20R10: size/prologue now right (310); sole diff
-// at +0x54 is scheduling -- orig speculates
+// B20R10F: size/prologue right (310); sole diff at
+// +0x54 is scheduling -- orig speculates
 // mov ecx,[edx+0xc] into the cmp ax,7d0 / jae gap,
-// obj sinks the m_c this-load below the jae.  Flat
-// vehicle check (getter re-check elim.): the m_c
-// load feeds the slot address computation directly
-// instead of an accessor this-pointer behind its
-// own return-1/0 blocks, which should let the
-// scheduler hoist it into the cmp/jae gap.  Player
-// accessor and pool local untouched (matched
-// prologue); net local stays a recorded negative.
+// obj sinks the m_c load below the jae (flat check
+// dose did not flip it).  Fresh axis: vehicle
+// check back through the accessor, now
+// __forceinline, so the this-load enters the
+// expression tree at front-end inline time and
+// can be hoisted into the cmp/jae gap.  Player
+// accessor and pool local untouched.
 int Func0047C5D0(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
     if (pool->GetSlotState((unsigned short)params[2]) &&
-        (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
+        g_004FC438->m_c->GetSlotState(
+            (unsigned short)params[1])) { // B20R10F
         CBitW53 bs;
         bs.WriteW53((unsigned short)params[1]);
         bs.WriteW53((unsigned char)params[3]);

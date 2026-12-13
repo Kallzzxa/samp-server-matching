@@ -316,12 +316,25 @@ int Func00471C40(void *amx, int *params)
     // (see header comment); fallback arms cross-jump.
     Helper00403100(amx, addr, (int *)&cptr); // B20R10
     Helper004031D0((int)cptr, &len.v); // B20R2
-    int n = len.v; // B20R2
-    if (n > 0) {
-        ++n; // lea edi,[eax+1] shape
-        str = (char *)_alloca(n);
+    // B20R10F: n temp dropped, len.v + 1 written at
+    // both uses (B20R10 direct amx inert, obj 127 vs
+    // orig 130; len shares dead amx slot [ebp+8],
+    // dropping orig push ecx len slot + mov ebp,esp
+    // epilogue). Matched 0x00473d50 has no n temp:
+    // len + 1 at alloca and GetString CSEs into edi
+    // (orig lea edi,[eax+1] retained for push edi)
+    // and its len keeps its own [ebp-4] slot despite
+    // amx being dead after GetAddr, because len
+    // itself stays live across the alloca call.
+    // Here the n copy kills len.v right after
+    // StrLen, freeing the amx slot for reuse; the
+    // CSE form should claim [ebp-4]: push ecx, lea
+    // eax,[ebp-4], frame -0x10, +3 to 130. Twin
+    // 0x004774c0 untouched.
+    if (len.v > 0) { // B20R10F
+        str = (char *)_alloca(len.v + 1); // B20R10F
         if (str) {
-            Helper00403350(str, (int)cptr, 0, n);
+            Helper00403350(str, (int)cptr, 0, len.v + 1); // B20R10F
         } else {
             str = g_buf00471C40;
         }

@@ -537,7 +537,19 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // expected to seat bit=ebx, prices unsaved
         // edx, symbol ecx and add push edi, +1 to 64.
         register unsigned int idx = prob >> 4;
-        idx ^= (unsigned int)((-bit >> 4) & 0x7f);
+        // B20R10F: named register term local for the
+        // bit term (register prices B20R10 inert, obj
+        // 63 vs orig 64, symbol=edx/prices=edi/bit=ecx/
+        // prob-idx=ebx, only push ebx; orig symbol=ecx/
+        // prices=edx unsaved/bit-term=ebx/prob-idx=edi,
+        // push ebx+edi).  A separate term live range
+        // mirroring orig neg/sar/and ebx sequence
+        // should claim ebx for the term and edi for
+        // idx, seating prices unsaved in edx and
+        // symbol in ecx, +1 push edi to 64.
+        register unsigned int term =
+            (unsigned int)((-bit >> 4) & 0x7f);
+        idx ^= term;
         symbol <<= 1;
         // B19R9: bit reused for the price load (register
         // prob B19R8 inert, obj same size 64 opening or
@@ -837,7 +849,18 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // B20R5: volatile b (orig b stored [esp+0x14], reloaded
     // add eax,[esp+0x14] in loop 3; a already volatile for
     // its stack slot, b plain may be cached in a register).
-    volatile unsigned int b;
+    // B20R10F: b plain again, computed below as
+    // bpart + t in one assignment (register probs
+    // restore B20R10 inert, obj 277 vs orig 261 with
+    // first call reloc at +0x7d vs orig +0x6c, so the
+    // +16 sits in the prologue; volatile b forces a
+    // store/reload/store for b += t where orig keeps
+    // b in ecx and stores once to [esp+0x14]).
+    // Plain b via a named bpart local mirrors orig
+    // ecx=b-part / eax=t / ecx+=eax / store b once,
+    // expected to drop the volatile mem ops toward
+    // 261.  b declared here, used in loop 3 below.
+    unsigned int b;
     // B19R8: volatile a (t-drop B19R7 hurt 262 ->
     // 263 vs orig 261, named t restored below; obj
     // prologue pushes ebx,ebp,esi first, probs
@@ -918,9 +941,9 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // FillDistancesPrices order a/b/t/c is untried
     // and should hoist the probs load ahead of
     // the pushes as orig).
-    b = prices[(p1 ^ 0x7f0) >> 4];
+    unsigned int bpart = prices[(p1 ^ 0x7f0) >> 4]; /* B20R10F */
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
-    b += t;
+    b = bpart + t; /* B20R10F */
     register unsigned int c = prices[p1c >> 4] + t;
     register unsigned int i;
     for (i = 0; i < 8; i++) {
@@ -1381,7 +1404,18 @@ static void Func0048C6A0(unsigned int index,
             // 209.  Signature/mangling unchanged.
             register unsigned int oldNext = next;
             unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
-            unsigned int nnBack = EU(e, oldNext * 0x30 + 0x550);
+            // B20R10F: register nnBack (register curOpt
+            // B20R10 inert, obj 208 vs orig 209; orig
+            // edi=oldNext / edx=nn load / ebx=nextBack
+            // copy / ebp=nnBack load held as nextBack
+            // across the loop).  Claiming ebp for
+            // nnBack at its load point should seat the
+            // tail loads as orig and restore the
+            // missing byte (push/nop placement), +1
+            // toward 209.  nnBack scope is this tail
+            // block only.
+            register unsigned int nnBack =
+                EU(e, oldNext * 0x30 + 0x550);
             EU(e, oldNext * 0x30 + 0x54c) = index;
             EU(e, oldNext * 0x30 + 0x550) = nextBack;
             // B20R5: next/nextBack assigned before index
@@ -2042,7 +2076,17 @@ void Func0048F000(float w, float x, float y, float z,
     // 203 vs orig 205, inline was only tried with
     // predeclared cross locals B18R7-R8).
     *p10 = (wz + xy) + (wz + xy);
-    float *p02 = m02;
+    // B20R10F: register p02 (register s21 B20R10
+    // inert, same size 205, obj mov ecx,[m21]
+    // hoisted to +0x80 into orig fstp st0 slot;
+    // orig paired mov ecx,m21 / mov edx,m12 at
+    // +0xb8 after the s21 doubling).  p02 is live
+    // across the +0x80 region until its store
+    // after xz/wy; claiming a register for it
+    // through that region removes the free-ecx
+    // hoist slot, so the m21 load should stay
+    // late and pair with m12 as orig, same size.
+    register float *p02 = m02;
     *p01 = (xy - wz) + (xy - wz);
     float xz = x * z;
     float wy = w * y;
@@ -2232,7 +2276,15 @@ void CUnk0048F600::Method()
         // expected to drop the spill slot/frame
         // byte and seat count=ebx, -5 toward 268.
         // EH scope (CBit34 bs) unchanged.
-        register int count;
+        // B20R10F: split count declaration reverted,
+        // count declared at its load point below
+        // (slot restore B20R10 with split count
+        // still obj 274 vs orig 268; the exact-size
+        // 268 B20R3 slot form declared count at the
+        // load point).  Combined with register slot
+        // below as the new axis.  Count scope is
+        // the inner block below, where all its uses
+        // (guard/do-while) already sit.
         CBit34 bs;
         // R7: Write16U ushort local (orig xor ecx,ecx /
         // mov cx,[ebp+0xd5] / mov [x],ecx; R6 zero-int /
@@ -2342,7 +2394,8 @@ void CUnk0048F600::Method()
             // after the Write16 call; count predeclared
             // before the pool test B18R1-R10 obj 271
             // vs orig 268).
-            count = EI(*(void **)EP(g_004FC438, 8), 0x30d50); /* B21R1 */
+            register int count =
+                EI(*(void **)EP(g_004FC438, 8), 0x30d50); /* B20R10F */
             // B18R6: guard + do-while loop shape (orig
             // test ebx,ebx / jl exit with i=0 known,
             // body, inc esi / cmp esi,ebx / jle; the
@@ -2476,7 +2529,18 @@ void CUnk0048F600::Method()
                 // count declaration with the slot form
                 // is the untried combination, expected
                 // back toward 268/frame 0x118.
-                void **slot =
+                // B20R10F: register slot (new axis with
+                // the count-decl revert above; orig
+                // movzx eax,si after the jae feeding
+                // both SIB loads, ecx=player1,
+                // eax=player2).  Claiming a register
+                // for the slot address computed only
+                // on the guard fall-through should
+                // keep the movzx after the jae and
+                // seat count=ebx/frame 0x118, back
+                // toward 268.  Slot scope is this
+                // loop body only.
+                register void **slot =
                     &((void **)EP(pool, 0x24de4))[(unsigned short)i];
                 if (!*slot) {
                     continue;

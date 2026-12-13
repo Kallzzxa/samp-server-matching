@@ -183,22 +183,37 @@ int Func004763F0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    if (!pool->GetSlotState((unsigned short)params[1])) {
-        return 0;
+    // B20R10F: positive-if layout (w34 proven); obj was
+    // same size but fail block sat mid-function (je/jae
+    // to +0x25, jne over xor/ret), orig je/jae to fail
+    // at end after success fallthrough.
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        pool->SetPreviewModel((unsigned short)params[1],
+                              (unsigned short)params[2]);
+        return 1;
     }
-    pool->SetPreviewModel((unsigned short)params[1],
-                          (unsigned short)params[2]);
-    return 1;
+    return 0;
 }
 
 // 0x00476430 TextDrawSetPreviewRot
 int Func00476430(void *amx, int *params)
 {
-    volatile int x = params[2];
-    volatile int y = params[3];
-    volatile int z = params[4];
-    volatile int zoom = params[5];
+    // B20R10F: volatile locals declared at top but
+    // assigned after the pool load (w39 Rot placement);
+    // initialized-before-pool scheduled the frame copies
+    // ahead of the a1 g load (+0x3 8b vs a1, obj +13).
+    // Orig: sub 0xc, a1, pool->ecx, test ecx, copies
+    // x/y/z/zoom to frame (x reusing params arg slot),
+    // then je to fail at end.
+    volatile int x;
+    volatile int y;
+    volatile int z;
+    volatile int zoom;
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
+    x = params[2];
+    y = params[3];
+    z = params[4];
+    zoom = params[5];
     if (!pool) {
         return 0;
     }
@@ -215,14 +230,16 @@ int Func004764B0(void *amx, int *params)
 {
     register int *p = params;
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    if (!pool) {
-        return 0;
+    // B20R10F: nested positive-if layout; obj +3 with
+    // jne at +0xa where orig has push esi then je to
+    // fail at end (fail block sat mid-function).
+    if (pool) {
+        if (pool->GetSlotState((unsigned short)p[1])) {
+            pool->SetPreviewVehCol((unsigned short)p[1],
+                                   (unsigned short)p[2],
+                                   (unsigned short)p[3]);
+            return 1;
+        }
     }
-    if (!pool->GetSlotState((unsigned short)p[1])) {
-        return 0;
-    }
-    pool->SetPreviewVehCol((unsigned short)p[1],
-                           (unsigned short)p[2],
-                           (unsigned short)p[3]);
-    return 1;
+    return 0;
 }

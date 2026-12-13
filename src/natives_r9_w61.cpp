@@ -43,6 +43,19 @@ struct CPlayerPoolW61 {
         }
         return m_25d84[id];
     }
+    // B20R10F: slot-state getter for Func00480D70
+    // only; matched siblings keep direct accesses
+    // and never call it, so their codegen is
+    // untouched.  Plain temp (no register): orig
+    // seats the slot in scratch edx, not a
+    // callee-saved register.
+    __forceinline void *GetSlotStateW61(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_24de4[id];
+    }
 };
 
 struct CActorW61 {
@@ -78,15 +91,21 @@ extern char g_sz004BEAFC[];
 // 0x00480d70 (PAWN native: RemoveBuildingForPlayer)
 int Func00480D70(void *amx, int *params)
 {
-    // B20R10: flat inline-cast guard restored (the
-    // R9 fix4 nested local-id guard bloated obj to
-    // 366 vs orig 345).  Send id below is loaded as
-    // a ushort lvalue instead of a cast, so it is
-    // not CSEd with the guard value: orig reloads
-    // xor eax,eax / mov ax,[esi+4] for the send.
+    // B20R10F: guard via __forceinline GetSlotState
+    // (proven axis).  Flat inline-cast guard (fix3)
+    // and flat guard + ushort-lvalue send id
+    // (B20R10) both left obj 343 vs orig 345: the
+    // inline <1000 proof let VC7.1 emit a
+    // 2-byte-shorter movzx for the send id instead
+    // of orig xor eax,eax / mov ax,[esi+4].  The
+    // getter hides that proof (w14/w50 shape) while
+    // its inlined body keeps orig guard selection
+    // (mov cx / cmp cx,1000 / jae / movzx ecx,cx /
+    // mov edx,slot / test edx / je); send id back
+    // to the plain cast form.
     if (g_004FC438 && g_004FC438->m_8 &&
-        (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        g_004FC438->m_8->GetSlotStateW61(
+            (unsigned short)params[1])) {
         CBitW61 bs;
         // R9 fix3: register model (orig push edi / mov
         // edi,params[2] / pop edi; was folded into the
@@ -102,7 +121,7 @@ int Func00480D70(void *amx, int *params)
         bs.WriteT(z);
         bs.WriteT(radius);
         g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
-                                  *(unsigned short *)&params[1], 2);
+                                  (unsigned short)params[1], 2);
     }
     return 0;
 }
@@ -136,10 +155,9 @@ int Func00480ED0(void *amx, int *params)
 }
 
 // 0x00480ff0 (PAWN native: SetActorPos)
-// R9 fix4: size exact, only params/playerPool regs
-// swapped (obj edi/ebx, orig ebx/edi).  register on
-// playerPool to flip allocation order (register
-// params flipped the pair the other way in fix3).
+// Size exact, only params/playerPool regs swapped
+// (obj edi/ebx, orig ebx/edi, as in the matched
+// SetActorFacingAngle twin).
 int Func00480FF0(void *amx, int *params)
 {
     int i = 0;
@@ -147,13 +165,21 @@ int Func00480FF0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    // B20R10: local alias for params, declared at
-    // the point orig loads it (push ebx / mov
-    // ebx,[esp+0x140]); plain and register
-    // playerPool both left params in edi and
-    // playerPool in ebx (orig ebx/edi, as in the
-    // matched SetActorFacingAngle twin).
-    int *par = params;
+    // B20R10F: register placement on the local
+    // params alias (fresh axis: register params
+    // parameter in fix2, register playerPool in
+    // fix4, and the plain alias in B20R10 all left
+    // params in edi / playerPool in ebx).  A
+    // register local is the shape that seated the
+    // model in edi in Func00480D70 and the slot
+    // temp in the GetSlotState natives; boosting
+    // par's allocation priority should seat it in
+    // ebx ahead of playerPool (edi), i staying in
+    // esi.  par is declared at the point orig
+    // loads params (push ebx / mov
+    // ebx,[esp+0x140]) and its scope covers the
+    // broadcast loop below.
+    register int *par = params;
     CActorW61 *actor;
     if ((unsigned short)par[1] < 1000 &&
         (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {

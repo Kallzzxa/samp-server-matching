@@ -1060,8 +1060,8 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
-    int Clear00465320(int zero, int i, int *b, int j,
-                      int *a, int *c); // B20R10: q dropped
+    int Clear00465320(int zero, int i, int *b,
+                      int j); // B20R10F: a/c dropped
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1250,13 +1250,32 @@ struct CUnk00465320 {
 // folds a/c into a constant base again (inert
 // 91); single-cursor displacement alone flattened
 // at B19R3, but never with a/c threaded.
+// B20R10F: drop the threaded a/c cursors too,
+// m_a/m_c stores via b displacements (obj 90 vs
+// orig 92; B20R10 q drop shrank 91 -> 90 without
+// flipping or collapsing, so the zero/i/b/j
+// threading alone now holds the two-level loop).
+// Orig has no a/c cursors: outer stores are
+// [esi-0x1f40]=m_a, [esi]=m_b, [esi-0x7a5080]=m_c
+// off the single esi cursor, one add esi,4 at the
+// bottom, zero=ebx, i=ebp, j=edi, edx derived
+// from esi.  a/c are the last non-orig live values
+// stealing callee-saved seats; removing them
+// should seat zero/i/b/j on ebx/ebp/esi/edi with
+// p on edx, disp stores (+8) and push/pop ebp
+// (+2) against removed a/c init/inc bytes netting
+// 92.  Risk: pressure drops and coloring collapses
+// toward the flat 73-byte walk (single-cursor
+// displacement flattened at B18R6/B19R3, but never
+// with zero/i/j threaded through a forceinline
+// helper).  Clear00465320 sole caller is Wrap
+// below, grep-verified.
 __forceinline int CUnk00465320::Clear00465320(int zero, int i,
-                                              int *b, int j,
-                                              int *a, int *c)
+                                              int *b, int j)
 {
-    a[0] = zero; /* B19R12: was b[-2000] */
+    b[-2000] = zero; // B20R10F: was a[0]
     b[0] = zero;
-    c[0] = zero; /* B19R12: was b[-2004000] (B19R10 disp) */
+    b[-2004000] = zero; // B20R10F: was c[0]
     int *p = b - 4004000; /* B21: was threaded w */
     do {
         p[0] = zero;
@@ -1432,22 +1451,13 @@ void CUnk00465320::Wrap()
         // B20R10: q cursor dropped, m_v store via
         // p[2002000] in the helper (register q
         // B20R3 inert at obj 91 vs orig 92).
-        // B20R4: register hint on a (register q
-        // B20R3, obj 91 vs orig 92, need +1 pad/
-        // push byte). a is next plain cursor
-        // claimant for the last callee-saved seat.
-        register int *a = m_a;
-        // B20R5: register hint on c, last plain
-        // cursor (register a B20R4, obj 91 vs orig
-        // 92, need +1 pad/push byte). c is the
-        // final claimant for the last callee-saved
-        // seat / aligned-pad byte.
-        register int *c = m_c;
+        // B20R10F: a/c cursors dropped, m_a/m_c
+        // stores via b displacements in the helper
+        // (register a/c hints B20R4/B20R5 inert in
+        // the q form; see Clear00465320 above).
         do {
-            i = Clear00465320(zero, i, b, 1000, a, c);
+            i = Clear00465320(zero, i, b, 1000);
             b++;
-            a++;
-            c++;
         } while (i);
     }
 }

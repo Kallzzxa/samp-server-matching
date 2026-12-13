@@ -67,6 +67,21 @@ struct CPlayerPoolW4 {
         }
         return 1;
     }
+    // B20R10F: plain twin of GetSlotState, no register
+    // keyword (see Func00470E50).  Added decl only;
+    // non-virtual inline, layout unchanged, matched
+    // GetSlotState callers untouched.
+    __forceinline int GetSlotStatePlain(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CNetW4 {
@@ -171,8 +186,23 @@ int Func00470E50(void *amx, int *params)
     // xor ecx/movzx tail, -14). Helper-form guard
     // (as matched IsPlayerAdmin) keeps ax live and
     // GetPlayer's own bound re-check in orig form.
+    // B20R10F (obj 76 vs orig 74, +2; prefix identical
+    // to jae at +0x14, displacement 0x32 vs orig 0x30):
+    // the +2 is push/pop esi around the slot load --
+    // GetSlotState's register void *e homes the slot
+    // in callee-saved esi, as orig IsPlayerAdmin does,
+    // but orig here keeps it in edx (movzx edx,ax /
+    // mov edx,[ecx+edx*4+0x24de4] / test edx,edx) with
+    // no push.  Register-placement dose: guard via
+    // the plain twin helper (same forceinline shape,
+    // no register keyword), so the slot temp takes a
+    // caller-saved register while the helper form
+    // still preserves GetPlayer's bound re-check.
+    // Expected -2 to 74 exact.  Risk: allocator still
+    // picks esi for the plain temp (inert 76) -- then
+    // the push is allocation-driven, not keyword.
     CPlayerPoolW4 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
+    if (pool->GetSlotStatePlain((unsigned short)params[1])) {
         return pool->GetPlayer((unsigned short)params[1])->m_2fe9;
     }
     return -1;

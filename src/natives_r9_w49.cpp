@@ -49,14 +49,19 @@ extern CCustomW49 *g_004FC444;
 struct CPlayerPoolW49 {
     char _p1[0x24de4];
     void *m_24de4[1000];
-    // B20R10: outer slot check as inline getter so the
-    // bound is not propagated into GetPlayer's re-cmp.
-    void *GetSlotW49(unsigned short id)
+    // B20R10F: __forceinline + register slot temp +
+    // guard polarity (id>=1000) -- plain getter deferred
+    // the edx=g load past the SEH pushes (obj 6a ff 68..
+    // vs orig 8b 15..); forceinline accessor evaluates
+    // this=g->m_8 first, restoring early edx=g, while
+    // bound still not propagated into GetPlayer re-cmp.
+    __forceinline void *GetSlotW49(unsigned short id)
     {
-        if (id < 1000) {
-            return m_24de4[id];
+        if (id >= 1000) {
+            return 0;
         }
-        return 0;
+        register void *e = m_24de4[id];
+        return e;
     }
     CPlayerW49 *m_25d84[1000];
     CPlayerW49 *GetPlayer(unsigned short id)
@@ -106,12 +111,15 @@ extern char g_sz004BE888[];
 // shared fail epilogue at end (orig block layout).
 int Func00479F10(void *amx, int *params)
 {
-    int *cell;
     if (!g_004FC444) {
         return 0;
     }
     CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
     if (elem) {
+        // B20R10F: cell declared in elem scope (was at
+        // function top) -- allocation order rotated the
+        // Helper temps edx/eax/ecx vs orig ecx/edx/eax.
+        int *cell;
         Helper00403100(amx, params[2], (int *)&cell);
         Helper00403250(cell, elem->m_d, 0, 0, params[3]);
         return 1;
@@ -126,12 +134,13 @@ int Func00479F10(void *amx, int *params)
 // early-g / nested-positive-elem layout as above.
 int Func00479F70(void *amx, int *params)
 {
-    int *cell;
     if (!g_004FC444) {
         return 0;
     }
     CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
     if (elem) {
+        // B20R10F: cell in elem scope, twin of 0x479f10.
+        int *cell;
         Helper00403100(amx, params[2], (int *)&cell);
         Helper00403250(cell, elem->m_112, 0, 0, params[3]);
         return 1;
@@ -157,10 +166,19 @@ int Func0047A0C0(void *amx, int *params)
 // changing liveness so value reload lands in eax.
 int Func0047A120(void *amx, int *params)
 {
-    CVehiclePoolW49 *pool = g_004FC438->m_c;
-    CVehicleW49 *veh = pool->GetVehicleW49(params[1]);
-    if (veh) {
+    // B20R10F: veh/pool scoped to inner block ending
+    // before CBit -- veh (eax) liveness across bs kept
+    // first Write value in edx (lea eax) vs orig eax
+    // (lea ecx); scope end frees eax for the Write temp.
+    {
+        CVehicleW49 *veh =
+            g_004FC438->m_c->GetVehicleW49(params[1]);
+        if (!veh) {
+            return 0;
+        }
         veh->m_a2 = params[2];
+    }
+    {
         CBitW49 bs;
         bs.Method0044DF40((unsigned short)params[1]);
         bs.Method0044DF40((unsigned char)params[2]);

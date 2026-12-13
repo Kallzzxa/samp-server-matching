@@ -1233,8 +1233,17 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // alias makes the counter a named lvalue whose
     // load/inc/store should claim ESI, node's home,
     // with the push interleaving before the store).
-    CByte00482F40 *volatile &cnt = self->m_c; /* B20R10 */
-    ++cnt;
+    // B20R10F: direct ++self->m_c, cnt reference alias
+    // dropped (orig mov esi,[edi+0xc]/inc esi/push 0x11b/
+    // mov [edi+0xc],esi, esi then node; B20R10 pointer
+    // m_c through the R4 reference alias still took EAX
+    // and stored before the push, diffs +0x8..+0xc at
+    // exact size -- the reference lvalue is the remaining
+    // claim forcing the EAX temp; a direct member
+    // increment on the pointer-typed m_c is untried and
+    // should coalesce into node's ESI home with the
+    // push interleaving before the store).
+    ++self->m_c; /* B20R10F */
     register CNode00482F40 *node =
         (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
@@ -1825,6 +1834,18 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // entry to both tails should claim DX and rotate
     // global/pool/sub/b to ECX/EDI/EAX/CL).
     register unsigned short w = p->m_w8;
+    // B20R10F: register g assigned after an explicit
+    // w>=1000 guard, all global access via g (orig mov
+    // dx,[esi+8]/cmp dx,1000/jnc fail/ecx=global/push
+    // edi/edi=pool/movzx eax,dx/player/pop edi/eax=m_18/
+    // cl=m_b4/push edx at both tails; B20R10 early-return
+    // shape obj 90 vs 98, w off DX, no edi pool/movzx,
+    // tails merged -- a register g claim should seat
+    // global in ECX, rotating w/pool/sub/b to DX/EDI/
+    // EAX/CL and unmerging the tails; the explicit guard
+    // keeps the global load behind cmp/jnc as orig and
+    // GetPlayer's own >=1000 re-check should eliminate).
+    register CGlobal00475D30 *g; /* B20R10F: assigned below */
     // Dose: named player temp for the GetPlayer result
     // (obj 90 vs 98, ax=w, edx=global, ecx=pool/player/
     // sub, dl=m_b4, push eax hoisted over merged tails;
@@ -1842,10 +1863,14 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // -- merged return-0s should sit in the middle with
     // the m_18 jne over them, unmerging the tails and
     // rotating w/global/pool/sub/b to DX/ECX/EDI/EAX/CL).
-    if (!g_p00475D30->GetPlayer(w)) {
+    if (w >= 1000) { /* B20R10F: see g above */
         return 0;
     }
-    if (g_p00475D30->m_18) {
+    g = g_p00475D30; /* B20R10F */
+    if (!g->GetPlayer(w)) {
+        return 0;
+    }
+    if (g->m_18) {
         // B19R14: sign test on m_b4 (R12 duplicated tails
         // overshot obj 92 -> 99 vs orig 98, +1; cmp cl,0x80
         // is 3 bytes where orig's cl sign test is test
@@ -1867,7 +1892,7 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
             ((CObj00475D30 *)0)->Helper(w);
             return 1;
         }
-        g_p00475D30->m_18->m_pp[b4]->Helper(w); /* B20R5 */
+        g->m_18->m_pp[b4]->Helper(w); /* B20R5, B20R10F: via g */
         return 1;
     }
     return 0;
@@ -1887,7 +1912,21 @@ struct CId00453A50 {
     // loop head behind 7-byte pad; body-assign ctor +
     // volatile params + w-in-loop + break obj 102 vs
     // 103 -- init-list in this combination is untried).
-    CId00453A50(int a, unsigned short b) : m_0(a), m_w4(b) {}
+    // B20R10F: body-assign ctor, m_0 then m_w4 (orig
+    // mov edx,[esp+4]=a/push ebx/esi/edi/push 1/1/sub
+    // esp,8/mov eax,esp temp/mov [eax],edx/mov dx,b
+    // reloaded/mov [eax+4],dx; B20R10 i-before-best +
+    // ushort best reached exact size but obj mov
+    // eax,[esp+4], dx=b loaded ahead of the pushes,
+    // diffs +0x1/+0x4..+0x6 -- init-list construction
+    // preloads both args; written-order body assigns
+    // should delay the a load to the temp store, seating
+    // a in EDX with EAX=esp temp and DX=b reloaded).
+    CId00453A50(int a, unsigned short b)
+    {
+        m_0 = a; /* B20R10F */
+        m_w4 = b;
+    }
     // Round 6: no user dtor on the id temp (orig sub esp,8 /
     // eax=esp temp stores / call with no EH or cleanup;
     // the empty dtor kept obj 1 short of the align pad).
@@ -3173,7 +3212,16 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // esi=pp cursor, 6-byte align pad at shift head;
         // register base+pp obj 108 vs 109 inert -- register
         // pos is the third steering dose for the pad).
-        register int pos = 0;
+        // B20R10F: plain pos, register hint dropped
+        // (orig xor edx=pos/edi=base/esi=pp/ebp=cur/
+        // ebx=key/eax=m_0 behind the 6-byte shift-head
+        // align pad; B20R10 single plain i + base-in-
+        // guard obj 108 vs 109, pad 1 short -- pos is
+        // the only register-hinted local whose orig
+        // home is caller-saved EDX, and dropping the
+        // hint in this shape should complete the claim
+        // set and restore the full pad).
+        int pos = 0; /* B20R10F */
         // Round 6: guarded do-while search with the insert
         // block written after the append tail via goto (orig
         // eax=n/test/jle append, edx=pos/esi=pp cursor,

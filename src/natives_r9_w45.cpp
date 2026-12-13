@@ -44,17 +44,19 @@ struct CPlayerW45 {
     // ternary -- ternary compiled branchless-ish (obj 86
     // vs orig 88: cmp byte [ecx+0x2f95],1 / je success /
     // mov eax,-1 / ret / movzx eax,[ecx+0x1d] / shr 6).
-    // B20R10: positive if/else also obj 86 -- the trailing
-    // return -1 shrinks to or eax,-1 (3 bytes).  Negated
-    // early return puts the -1 block between the cmp and
-    // the success tail (je +6 over it), the position where
-    // orig spends the full mov eax,-1 (5 bytes).
+    // B20R10F: result local initialised to -1 and only
+    // overwritten on the state==1 arm, returned once at
+    // the end -- the -1 materialises as the full
+    // mov eax,-1 (5 bytes, orig) on the cmp fallthrough
+    // with je +6 over it to the movzx/shr tail, instead
+    // of the 3-byte or eax,-1 a return-arm constant gets.
     int GetWeaponStateW45()
     {
-        if (m_2f95 != 1) {
-            return -1;
+        int state = -1;
+        if (m_2f95 == 1) {
+            state = m_1d >> 6;
         }
-        return m_1d >> 6;
+        return state;
     }
     void Method00486130(int idx, CAttachW45 *src);
     void Method00486270(int idx);

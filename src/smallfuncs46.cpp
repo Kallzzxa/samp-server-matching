@@ -1164,8 +1164,21 @@ void Func0049CEA0(CPacket46 *packet)
         Helper00468EE0_46(name) != 0 ||
         small.nameLen < 3 || small.nameLen > 0x14 ||
         pool->FindByName46(name) != 0) { // B20R5
-        small.reason = 2;
-        goto reject;
+        // B20R10F: duplicated reject WriteBits tail for
+        // the name arm only (obj 1626 vs orig 1646).
+        // Orig 0x49d422: push 1 / push 8 / lea eax,
+        // [esp+0x18] / mov byte [esp+0x18],2 / push eax
+        // / jmp shared SendRPC tail -- this arm writes
+        // its reason byte to a separate slot and emits
+        // its own WriteBits argument setup, while the
+        // 4/1/3 arms store small.reason and share the
+        // reject: WriteBits.  A block-local reason byte
+        // + inline WriteBits + goto past the shared
+        // WriteBits is that block layout; the single
+        // shared tail merges ~16 bytes orig keeps.
+        unsigned char reason2 = 2; // B20R10F
+        bsOut.WriteBits46((char *)&reason2, 8, 1); // B20R10F
+        goto rejectSend; // B20R10F
     }
 
         {
@@ -1264,6 +1277,7 @@ void Func0049CEA0(CPacket46 *packet)
 
 reject:
         bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile
+    rejectSend: // B20R10F: name arm joins here (above)
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
                                  (CBit46 *)&bsOut, 1, 6, 0,
                                  small.addr, 0, 0, g_004EBDDC_46,
@@ -1850,6 +1864,23 @@ int Func0049E480(unsigned int ip,
     // home it at first use (after htons, as
     // orig) while register lenCopy/dataCopy
     // claim edi/ebx at entry.
+    // B20R10F: register ipCopy declared FIRST of the
+    // copies but assigned only after the htons call
+    // below, all later ip uses through it (same size,
+    // first diff +0x6: obj push ebx,ebp,esi / mov
+    // esi,len vs orig push ebx,ebp,esi,edi / mov
+    // edi,len, data=ebx, ptr=ebp, ip=esi loaded after
+    // htons).  Every ipCopy dose so far initialised
+    // at declaration, forcing an entry ip load that
+    // competed with lenCopy at the prolog; orig loads
+    // ip into esi only after htons and every ip use
+    // (sockaddr store, log, throttles) is after that
+    // point, so a deferred assignment reproduces the
+    // orig live range exactly.  Declared ahead of
+    // lenCopy/dataCopy, ipCopy is the esi claimant
+    // and lenCopy the fourth callee-saved claimant
+    // for edi.  Mangling unchanged.
+    register unsigned int ipCopy; // B20R10F: assigned after htons
     register int lenCopy = len;
     register char *dataCopy = data; // B20R4: register dataCopy last (plain ipCopy R3 inert, len=esi/edi unclaimed; data=ebx claimant declared last should rotate lenCopy to edi, ip esi)
     // B19R14: register ipCopy declared AFTER lenCopy,
@@ -1889,14 +1920,15 @@ int Func0049E480(unsigned int ip,
 
     g_0051C190_46.m_0 = 2;
     g_0051C190_46.m_2 = Helper004B225C_46(port);
-    g_0051C190_46.m_4 = ip;
+    ipCopy = ip; // B20R10F: orig esi load point (above)
+    g_0051C190_46.m_4 = ipCopy; // B20R10F
     if (g_004FC458_46)
         Helper00491FA0_46("[query:%c] from %s", dataCopy[10],
-                          Helper004B2258_46(ip));
+                          Helper004B2258_46(ipCopy));
 
     switch (dataCopy[10]) {
     case 'p':
-        if (Helper0049E2A0_46(ip))
+        if (Helper0049E2A0_46(ipCopy))
             return 1;
         if (lenCopy != 15)
             return 1;
@@ -1906,7 +1938,7 @@ int Func0049E480(unsigned int ip,
     case 'i': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E2E0_46(ip))
+        if (Helper0049E2E0_46(ipCopy))
             return 1;
         // B18R7: clamps inline at the assignment sites.
         // Orig stores each strlen result to its length
@@ -1965,7 +1997,7 @@ int Func0049E480(unsigned int ip,
     case 'c': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         pool = g_004FC438_46c->m_8;
         if (!pool)
@@ -2018,7 +2050,7 @@ int Func0049E480(unsigned int ip,
     case 'd': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         pool = g_004FC438_46c->m_8;
         if (!pool)
@@ -2076,7 +2108,7 @@ int Func0049E480(unsigned int ip,
     case 'r':
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E320_46(ip))
+        if (Helper0049E320_46(ipCopy))
             return 1;
         g_004FC43C_46->Method00490770(sock, dataCopy, &g_0051C190_46,
                                       16);
@@ -2087,7 +2119,7 @@ int Func0049E480(unsigned int ip,
             return 1;
         if (!g_004FC43C_46->GetBool46("rcon"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         // Orig walks a data pointer: p = data, p += 11,
         // passLen = *(ushort *)p, p += 2, memcpy from p,
@@ -2143,7 +2175,7 @@ int Func0049E480(unsigned int ip,
                     }
                 } else {
                     Helper00491FA0_46("BAD RCON ATTEMPT BY: %s",
-                                      Helper004B2258_46(ip));
+                                      Helper004B2258_46(ipCopy));
                     g_0051C1A0_46 = 1;
                     Helper0049E3A0_46("Invalid RCON password.");
                     g_0051C1A0_46 = 0;

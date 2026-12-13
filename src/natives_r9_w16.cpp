@@ -47,7 +47,10 @@ struct CPlayerPoolW16 {
     // score speculated into edx between cmp and jae.
     // The guard+store form kept params live for the
     // store index, seating it in eax and costing +5.
-    int SetScore(unsigned short id, int score)
+    // B20R10F: __forceinline (proven inline-setter axis);
+    // sole caller is Func00472AD0 below, no matched shape
+    // uses this decl.
+    __forceinline int SetScore(unsigned short id, int score)
     {
         if (id >= 1000) {
             return 0;
@@ -140,17 +143,26 @@ int Func00472A00(void *amx, int *params)
 // above the jae with a duplicated pop).  Inline
 // g_004FC438->m_8 twice CSEs pool in ecx for the
 // store.  Predicted orig 58 bytes exactly.
+// B20R10F: nested-positive direct slot test did not
+// flip (CI 49085288425: +0x1 obj 54 vs orig 4c params
+// still edx, +0xc obj 73 jae vs orig 8b -- no score
+// speculation between cmp and jae).  Fresh axis:
+// __forceinline setter (proven forceinline
+// GetSlotState + inline setter axis) -- restore the
+// SetScore call with the decl now __forceinline, so
+// argument materialisation consumes params[1]/[2]
+// first (params ecx, id ax, cmp ax,1000, score edx
+// speculated between cmp and jae) and this=pool
+// overwrites ecx only after the jae; register e in
+// the setter seats the slot temp in esi with push/pop
+// shrink-wrapped around load+test, store via
+// ecx+eax*4+0x1394, merged xor-eax fail at end.
+// Predicted orig 58 bytes exactly.
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000) {
-        if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-            g_004FC438->m_8->m_1394[(unsigned short)params[1]] =
-                params[2];
-            return 1;
-        }
-    }
-    return 0;
+    return g_004FC438->m_8->SetScore((unsigned short)params[1],
+                                     params[2]);
 }
 
 // 0x00472b10 (PAWN native: GetPlayerScore)

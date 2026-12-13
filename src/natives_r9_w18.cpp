@@ -136,12 +136,20 @@ int Func00472F70(void *amx, int *params)
     }
     CPlayerW18 *player =
         g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
-    if (!player) {
-        return 0;
+    // B20R10F: positive second guard (guard polarity /
+    // block layout; B20R10 negative guard still flipped
+    // to jb +3 over an early xor eax/ret at +0xc).
+    // Success as the then-branch with the shared
+    // return 0 fallthrough should lay the fail block
+    // inline after the slot test (jae +0x17, jne +3
+    // over xor eax/ret) instead of hoisting it above
+    // the pool load.  No decl changes.
+    if (player) {
+        player->Method00485C20((unsigned char)params[2],
+                               (unsigned char)params[3]);
+        return 1;
     }
-    player->Method00485C20((unsigned char)params[2],
-                           (unsigned char)params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00473050 (PAWN native: TogglePlayerClock)

@@ -292,6 +292,14 @@ double GetElapsedTime()
         // after the guard load while dropping the call
         // and spill; perf branch / TU mates untouched.
         __forceinline SPrevTime(double v) : t(v * 0.001) {}
+        // B20R10F: inline setter for the prev_time store
+        // (separate store statement B20R10 obj 270 vs
+        // orig 272, -2 = one fxch pair on a tail; orig
+        // both tails fxch/fstp prev_time under result).
+        // A forceinline setter call node sequences the
+        // store after result with cur_sec live under it
+        // on the x87 stack, restoring the fxch form.
+        __forceinline void Set(double v) { t = v; }
     };
     static SPrevTime prev_time(cur_raw); // B20R5
     const double cur_sec = cur_raw * 0.001; // B20R2
@@ -322,7 +330,7 @@ double GetElapsedTime()
     // then return, with the ctor static keeping the
     // duplicated init/steady tails, should restore
     // orig fxch/fstp prev_time under result.
-    prev_time.t = cur_sec;
+    prev_time.Set(cur_sec); // B20R10F
     return result;
 }
 

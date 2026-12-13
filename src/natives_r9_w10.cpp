@@ -112,17 +112,28 @@ int Func00471DD0(void *amx, int *params)
 // and the success return the out-of-line je target
 // (smallfuncs13 B18R6 layout), merging with the outer
 // -1 that the bound/player jae/je already target.
+// B20R10F: else arm did not flip (CI 49085288425, same
+// 4 diff bytes: jae/je disps + state-3 jne vs orig je).
+// Fresh axis: guard polarity -- invert the state check
+// to !=2 && !=3 with an early return -1 inside the
+// player block, seat load as the following statement.
+// Short-circuit && makes each equality a je over the
+// fail block to the seat load, and the merged -1 (inner
+// + outer, also the bound/player jae/je target) is the
+// natural fallthrough after the cmps -- exactly orig
+// cmp cl,2 / je +9 / cmp cl,3 / je +4 / or eax,-1 /
+// ret / movzx seat / ret.  Outer nested-positive bound
+// + player guards unchanged (prefix already matched).
 int Func00471E30(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     if (id < 1000) {
         CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
         if (player) {
-            if (player->m_2f95 == 2 || player->m_2f95 == 3) {
-                return player->m_3021;
-            } else {
+            if (player->m_2f95 != 2 && player->m_2f95 != 3) {
                 return -1;
             }
+            return player->m_3021;
         }
     }
     return -1;

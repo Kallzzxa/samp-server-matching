@@ -145,7 +145,15 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // mov eax,1 still split into copy3.  (B18R1
     // flag/copy union had volatile copies, which
     // confounded it; no volatile here.)
-    union { unsigned char flag; int tmp; } u;
+    // B20R10F: register on the flag/tmp union
+    // itself (union alone left copy 1 through eax,
+    // +0x3e/+0x44, copies 2/3 edx).  A register
+    // claimant for the union home should seat it in
+    // edx outright -- flag in dl at entry, tmp in
+    // edx for copy 1 right after the dl flag store,
+    // as orig -- instead of colouring copy 1's tmp
+    // into the then-free eax.
+    register union { unsigned char flag; int tmp; } u; // B20R10F
     u.flag = m_96;
     // B19R9: register self alias + int-tmp copies
     // below (R8 flag-first + struct copy obj 170

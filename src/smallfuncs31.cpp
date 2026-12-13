@@ -1019,6 +1019,23 @@ void CUnk0045D840::Wrap()
     register unsigned int cap;
     register CElem0045D840 *e;
     register int i;
+    // B20R10F: plain tail hoisted into the claimant
+    // block before q (B20R10 register self after q
+    // inert, obj 249 vs orig 251, no ebx; plain tail
+    // born inside the loop since B20R3, register tail
+    // inside the loop overshot 262 in B20R2 -- hoisted
+    // plain tail is untried).  Orig loop top loads
+    // tail into ecx (mov ecx,[esp+0x1c] / cmp ebx,ecx)
+    // with ebx=head then pp, ebp=cap, esi=e, edi=i.
+    // A loop-carried tail claimant known at entry in
+    // claimant order adds the fourth callee-saved
+    // pressure at the loop top without a register
+    // hint, seating head/pp succession in ebx
+    // (push/pop ebx +2 -> 251) while tail itself
+    // stays the ecx load.  Scope: tail assigned and
+    // read only inside the loop each iteration;
+    // EH scope unchanged (q only; tail is POD).
+    unsigned int tail;
     // B19R12: explicit plain self alias, used for both
     // the root push and the Release call (R11 claimant
     // declaration order inert, obj 249 vs orig 251, no
@@ -1079,7 +1096,7 @@ void CUnk0045D840::Wrap()
     cap = q.m_c;
     head = q.m_4;
     for (;;) {
-        unsigned int tail = q.m_8; // B20R3: plain, see self
+        tail = q.m_8; // B20R10F: hoisted plain tail, see decl
         // B20R6: size as <=-first ternary initialiser
         // (obj 249 vs orig 251, no ebx: edi=head/pp,
         // ebp=cap then i, size arms inverted -- cmp
@@ -1938,7 +1955,21 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // edi=src / esi=i then pad / ebp=len then out
     // seat as orig (+3 back to 254).
     unsigned char pad;
-    int i;
+    // B20R10F: register i in the twin-mirror form
+    // (B20R10 twin-mirror direct parameters inert,
+    // obj 253 vs orig 254; register i was inert only
+    // in the old s/l/d alias form B19R12, never with
+    // parameters direct and no aliases).  Orig homes
+    // esi=i then pad (xor esi,esi after the four
+    // pushes, movzx esi,al for pad after the decrypt
+    // loop), edi=src, ebp=len then out, ebx=this
+    // then dst.  The single register claimant seats
+    // esi=i from entry so pad succeeds into esi as
+    // orig and the entry pushes seat before the src
+    // load, materialising the missing byte -> 254.
+    // Scope: i read for ctx.m_8 seed and the decrypt
+    // loop only; mangling unchanged (local hint).
+    register int i;
     i = 0;
     // B19R12: half dose -- register hint on i only
     // (R11 all-plain overshot down 255 -> 253 vs orig

@@ -1733,7 +1733,22 @@ int Func004708E0(void *amx, int *params)
     // (Default-init was only tried after the
     // call, B19R3, where name did not overlap
     // the element test.)
-    register char *name = 0;
+    // B20R10F: plain name, register hint dropped
+    // (B20R10 register name=0 before the check
+    // still obj 167 vs orig 166, push edi at
+    // +0xc before the bound cmp + pop edi fail
+    // tail).  Plain name was only tried declared
+    // after the check (B19R7, element claimed
+    // edi); plain + default-init before the
+    // check is untried.  The name=0 lifetime
+    // overlapping the element test still bars
+    // the element from sharing edi (orig element
+    // in ecx), while without the register hint
+    // the allocator may shrink-wrap push edi to
+    // the virtual call and sink xor edi,edi to
+    // the bound-fail arm as in orig, dropping
+    // the fail-tail pop.  Predict 167 -> 166.
+    char *name = 0;
     if (pid >= 1000 ||
         !PlayerSet24(g_004FC438->m_8->m_24de4[pid])) {
         goto fail;

@@ -363,7 +363,17 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // *dist++ writes is the emulation, upstream
     // skeleton untried as a package; diff/pc inner
     // loop kept, it is the orig-shaped part).
-    son[cyclicBufferPos] = matchPos;
+    // B20R10F: matchPos copied to a plain local first,
+    // store through the copy (R10 diff-before-len2 inert,
+    // obj exact size, prefix mov edx,[esp+0x14] = son
+    // loaded first, no entry push ecx; orig push ecx
+    // diff slot / edx=matchPos / ecx=son / push ebx /
+    // ebx=len.  The volatile matchPos read as its own
+    // statement with mp live across the son/cyclicPos
+    // loads should seat mp=edx first and son=ecx, and
+    // restore the entry diff-slot push, same size).
+    unsigned int mp = matchPos;
+    son[cyclicBufferPos] = mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -606,7 +616,17 @@ struct CUnk0048B7A0 {
     // source point, struct-local, mangling AAU same).
     unsigned int *volatile m_24;
     unsigned int *m_28;
-    unsigned int m_2c;
+    // B20R10F: volatile hashMask member (R10 plain data
+    // inert, obj 165 vs orig 163, +2 = mov ecx,edx
+    // hashValue copy with mask hoisted to ebx, hash=edi,
+    // pos=edx; orig ecx=hash base, edi=crc->mask->pos,
+    // edx=hashValue, ebx=oldPos, no copy.  Pinning the
+    // mask load at the &= point, where edi is free after
+    // xor eax,edi, should seat mask=edi short-lived and
+    // pos=edi after it, hash=ecx, dropping the copy, -2.
+    // Struct-local, m_2c read only at the &=, mangling
+    // AAU unchanged).
+    volatile unsigned int m_2c;
     unsigned int m_30;
     char _pad3[0x60 - 0x34];
     unsigned int m_60[256];
@@ -879,18 +899,21 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
     // mask/oldPos/pos/hash2/data now outrank plain
     // avail for callee-saved seats, so it should
     // spill to the reused parameter slot as orig).
-    // B20R10: single volatile avail, availSlot copy
-    // dropped (obj 214 vs orig 213, +1 before the
-    // AD70 tail; orig one avail slot -- the reused
-    // p parameter slot -- stored at the head and
-    // reloaded for the helper push.  Two locals
-    // force a separate frame slot; one volatile
-    // local should reuse the p slot as orig, -1.
-    // Volatile avail alone was exact size in the
-    // pre-hash-local context, store-before-cmp).
-    volatile unsigned int avail;
+    // B20R10F: REVERT B20R10 single volatile avail
+    // (214 -> 216 vs orig 213, overshot) back to plain
+    // avail + volatile availSlot copy, with avail now
+    // declared inside the loop body (declaration-scope
+    // axis: pre-R10 obj 214, +1 = separate frame slot
+    // for the two outside-loop locals; orig avail in
+    // the reused p parameter slot [esp+0x14], stored
+    // at the head, reloaded for the helper push.
+    // Loop-scoped avail should let its slot coalesce
+    // with the dead pRef slot as orig, -1; availSlot
+    // stays outside, helper reads it as pre-R10).
+    volatile unsigned int availSlot;
     do {
-        avail = p->m_10;
+        unsigned int avail = p->m_10;
+        availSlot = avail;
         if (avail < 4) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
@@ -1090,7 +1113,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // stores, then ecx=m_4 reloaded and pushed;
             // pos local passed B18R5-R10 obj 208 vs
             // orig 213).
-            Helper0048B850_0048B030(avail, oldPos, p->m_4, p->m_0,
+            Helper0048B850_0048B030((unsigned int)availSlot, oldPos, p->m_4, p->m_0,
                                     p->m_28, p->m_14, p->m_18, p->m_30);
             {
                 // B18R2: all four loads first, incs, cmp,
@@ -1311,7 +1334,22 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // hash2/hash3 unmasked through the xor
             // chain.  Mask/pos register locals kept,
             // orig ebp=mask->oldPos, ebx=pos).
-            hash2Value = p->m_60[data[0]] ^ data[1];
+            // B20R10F: hash2 split byte1-first, then
+            // ^= crc (R10 interleaved masks inert, obj
+            // 163 vs orig 171, -8 = hash2/hash3 copy
+            // movs coalesced + short and-form + head
+            // jmp rel8; orig eax=data[1] / xor eax,edi
+            // crc / mov edi,eax hash2 copy / xor eax,edx
+            // hash3 / mov edx,eax hash3 copy / eax=hash
+            // base.  Fused crc^byte1 lets hash2 be born
+            // in edi and hash3 in edx with no copies;
+            // byte1-first split births hash2 in eax, so
+            // hash3's claim on eax forces mov edi,eax,
+            // and hash3 in eax then forces mov edx,eax
+            // at the hash-base load, long and-forms,
+            // body crosses 127, head jmp rel32, +8).
+            hash2Value = data[1];
+            hash2Value ^= p->m_60[data[0]];
             // B19R8: hash base loaded between hash2 and
             // hash3, as 48b850 (orig mov edi,eax hash2
             // copy, mov edx,eax hash3 copy, eax=hash

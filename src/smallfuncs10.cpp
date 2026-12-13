@@ -638,6 +638,14 @@ struct CUnk00465EA0 {
     CElem00465EA0 *m_pp2[1000];
     char _pad3[0x30d50 - 0x25d84 - 4000];
     int m_highest;
+    // B20R10F: inline pool getter (see Wrap).
+    CElem00465EA0 *Get(unsigned short i)
+    {
+        if (m_pp[i]) {
+            return m_pp2[i];
+        }
+        return 0;
+    }
     void Wrap(int id);
 };
 
@@ -776,13 +784,25 @@ void CUnk00465EA0::Wrap(int id)
             // should claim ECX for e, freeing EAX (the
             // dead i index) for movzx eax,si and
             // deleting mov ecx,eax.  Expect 95 -> 93.
+            // B20R10F: e via the inline pool Get(i)
+            // getter above (B20R10 guards + GetFlag
+            // still obj 95 vs orig 93, e=EAX + mov
+            // ecx,eax; orig ecx=m_pp[i] test, ecx=
+            // m_pp2[i] overwriting it, cmp si,0x3e8,
+            // movzx eax,si, dl=[eax+ecx+0x155], push
+            // esi, call, no mov).  The getter axis was
+            // never tried here (dummies/reuse/guards/
+            // nested/GetFlag only): inside Get the
+            // m_pp test value is dead at the m_pp2
+            // load, so both loads should share ECX
+            // and e arrive already seated as flag
+            // base + Helper this, deleting mov
+            // ecx,eax.  Self-skip, GetFlag guard and
+            // Helper call unchanged.  Expect 95 -> 93.
             if (i == (unsigned short)id) {
                 continue;
             }
-            if (!m_pp[i]) {
-                continue;
-            }
-            CElem00465EA0 *e = m_pp2[i];
+            CElem00465EA0 *e = Get(i);
             if (!e) {
                 continue;
             }
@@ -1341,16 +1361,32 @@ void __stdcall Func00463F80(int id)
             // tried here (guards/&& chains only), with
             // the i bound folded into the outer test.
             // Expect 95 -> 97.
+            // B20R10F: register-temp flag byte (B20R10
+            // nested-reuse still obj 95 vs orig 97, e=ECX,
+            // movzx edx,bx, al flag, no mov; orig ecx=
+            // m_pp[i], eax=m_pp2[i], cmp bx,0x400, movzx
+            // ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov
+            // ecx,eax, call).  Naming the flag byte in a
+            // temp born before the call -- the proven
+            // register-temp lever -- gives the byte its
+            // own DL home distinct from the index, which
+            // should claim ECX for movzx ecx,bx and leave
+            // e in EAX, materialising mov ecx,eax (+2).
+            // Shape otherwise unchanged from B20R10.
+            // Expect 95 -> 97.
             CElem00463F80 *e;
             if ((unsigned short)i < 1000 &&
                 (e = (CElem00463F80 *)
                          pool->m_pp[(unsigned short)i])) {
                 e = (CElem00463F80 *)
                         pool->m_pp2[(unsigned short)i];
-                if (e && (unsigned short)id < 1024 &&
-                    *(unsigned char *)((unsigned short)id +
-                                       (int)e + 0x14dd)) {
-                    e->Helper(id);
+                if (e && (unsigned short)id < 1024) {
+                    unsigned char flag =
+                        *(unsigned char *)((unsigned short)id +
+                                           (int)e + 0x14dd);
+                    if (flag) {
+                        e->Helper(id);
+                    }
                 }
             }
         } while (++i != 1000);

@@ -75,6 +75,13 @@ struct CPlayerPoolW59 {
         }
         return m_25d84[id];
     }
+    // B20R10F: inline setter for FAC0 (see call site);
+    // additive only, no other user in this TU.
+    __forceinline void SetStyleW59(unsigned short id,
+                                   unsigned char style)
+    {
+        m_25d84[id]->m_3020 = style;
+    }
 };
 
 struct CObjPoolW59 {
@@ -124,13 +131,15 @@ int Func0047EDF0(void *amx, int *params)
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
-    // B20R10: GetSlotState guard (obj -10: inline bound
-    // check let VC7 CSE GetPlayer's si<1000 re-check
-    // away; accessor boundary should restore cmp+jae).
-    if (pool->GetSlotState(playerid) &&
+    // B20R10F: inline casts at both accessors (B20R10
+    // GetSlotState(playerid) still obj -12: local id let
+    // VC7 CSE GetPlayer's si<1000 re-check away; FC10's
+    // matched cast/cast form re-checks, playerid local
+    // retained only for the Send push esi).
+    if (pool->GetSlotState((unsigned short)params[1]) &&
         (objectid = (unsigned short)params[2],
-         obj = net->m_14->GetPlayer(playerid,
-                                    objectid)) &&
+         obj = net->m_14->GetPlayer(
+                   (unsigned short)params[1], objectid)) &&
         (obj->m_96 & 1)) {
         obj->m_96 = obj->m_96 & 0xfe;
         CBitW59 bs;
@@ -166,21 +175,23 @@ int Func0047F7E0(void *amx, int *params)
         // fstp straight into the Write temp, while
         // params[4..8] are hoisted into locals first;
         // an f3 local adds a dword copy (+2 total).
-        // B20R10: int locals + Write32 (obj +2: orig
-        // hoists params[4..8] with dword movs, only
-        // params[3] goes through fld/fstp; float locals
-        // may add an x87 copy).
-        int f4 = params[4];
-        int f5 = params[5];
-        int f6 = params[6];
-        int f7 = params[7];
-        int f8 = params[8];
+        // B20R10F: revert int locals (B20R10 overshot
+        // +2 -> obj -18: Write32 lea'd the locals
+        // directly, dropping orig's temp copies) back to
+        // float locals, declared in reverse order so the
+        // hoist scheduling/slot layout shifts (orig loads
+        // params[4], [6], [5], [7], [8] interleaved).
+        float f8 = *(float *)&params[8];
+        float f7 = *(float *)&params[7];
+        float f6 = *(float *)&params[6];
+        float f5 = *(float *)&params[5];
+        float f4 = *(float *)&params[4];
         WriteFloatW59(&bs, *(float *)&params[3]);
-        Write32W59(&bs, f4);
-        Write32W59(&bs, f5);
-        Write32W59(&bs, f6);
-        Write32W59(&bs, f7);
-        Write32W59(&bs, f8);
+        WriteFloatW59(&bs, f4);
+        WriteFloatW59(&bs, f5);
+        WriteFloatW59(&bs, f6);
+        WriteFloatW59(&bs, f7);
+        WriteFloatW59(&bs, f8);
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
                                  (unsigned short)params[2], 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
@@ -201,14 +212,13 @@ int Func0047F9D0(void *amx, int *params)
     CPlayerW59 *player = pool->GetPlayer(params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
-        CBitW59 bs;
-        // Fix4: named level local for the write (orig
-        // reloads al + lea ecx temp; inline cast gave
-        // dl + lea eax, same size, 4 byte diffs).
+        // B20R10F: level declared before bs (B20R10
+        // &level after bs still dl/lea-eax,[esp+0xf];
+        // orig temp slot sits below bs at esp+4 with
+        // al reload + lea ecx -- pre-bs declaration
+        // should seat level in that slot).
         unsigned char level = (unsigned char)params[2];
-        // B20R10: direct &level member write (size-exact,
-        // dl/lea-eax vs orig al/lea-ecx; address-of local
-        // should seat temp lea in ecx, value in al).
+        CBitW59 bs;
         bs.Method0044DF40((char *)&level, 8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1], 2);
@@ -237,9 +247,11 @@ int Func0047FAC0(void *amx, int *params)
     CPlayerPoolW59 *pool = net->m_8;
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
-    // B20R10: goto layout (obj -6: early returns let
-    // VC7 merge epilogues/CSE ebp+pool reload; orig
-    // fail block inline after chain, valid after it).
+    // B20R10F: goto layout kept (B20R10 still obj -6:
+    // push/pop ebp slot temp + [edx+8] pool reload for
+    // the store CSE'd away); dose is the inline setter
+    // at the store below, whose accessor boundary
+    // should restore both.
     if (!pool) {
         goto fail;
     }
@@ -256,7 +268,8 @@ valid:
         // pool via [edx+8] for the store; the inline
         // slot test CSE'd both away (obj -6).
         if (pool->GetSlotState(playerid)) {
-            net->m_8->m_25d84[playerid]->m_3020 = style;
+            // B20R10F: inline setter via net->m_8.
+            net->m_8->SetStyleW59(playerid, style);
             CBitW59 bs;
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);

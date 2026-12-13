@@ -1772,9 +1772,13 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // local's deref is a based node, not a cast:
         // address = j + bp must encode j=eax as SIB
         // base, bp=esi/ecx as index, as orig.
-        char __based(j) *bp;
+        // B20R10F: bp __based dose inert (same 93, SIB
+        // [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx])
+        // -- reverted to a plain char *d assigned in both
+        // arms, new axis is the reversed subscript below.
+        char *d;
         if (i != len) {
-            bp = (char __based(j) *)(int)dst; // B20R10
+            d = dst; // B20R10F: plain d, see above
             char c;
         loop00496C30:
             c = s[i];
@@ -1820,7 +1824,16 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // and d=esi/ecx as index, as orig, at
                 // identical size. Terminator store below
                 // gets the same form.
-                *bp = c; // B20R10: based store, see above
+                // B20R10F: reversed subscript, j as the
+                // array operand and d as the subscript
+                // (d[j], j[d].c, d[(int)j].c, int+int both
+                // orders and __based all inert, SIB
+                // [esi+eax] vs orig [eax+esi]). The array
+                // operand is the addressing base in the
+                // subscript node, so ((int)j)[d] should
+                // seat j=eax as SIB base with d=esi as
+                // index, as orig, at identical size.
+                ((int)j)[d] = c; // B20R10F: reversed subscript
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1838,9 +1851,9 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 goto loop00496C30;
             }
         } else {
-            bp = (char __based(j) *)(int)dst; // B20R10
+            d = dst; // B20R10F: empty-arm d load
         }
-        *bp = 0; // B20R10: based terminator, see above
+        ((int)j)[d] = 0; // B20R10F: reversed subscript, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2060,6 +2073,16 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // as Scan return) still taking eax, o after it.
     unsigned int nc; // B20R3: plain nc, hint on ic
     register unsigned int ic; // B20R3: see above
+    // B20R10F: o restored (B20R10 dropping it overshot
+    // 119 -> 117, esi push/pop lost) with a register
+    // hint on o itself, the one claimant never hinted:
+    // plain o claimed esi, pushing ia=edx/nc=ecx vs
+    // orig ia=esi/nc=edx. A register o born at the
+    // arg-assign below should take the volatile eax
+    // freed by the ic push (orig mov eax,[esp+0x24] /
+    // push eax), freeing esi for ia and edx for nc
+    // at the restored 119.
+    register unsigned int *o; // B20R10F: see above
     // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
@@ -2254,7 +2277,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // no longer needs o for the ebp push; removing
     // its esi home should seat ia=esi, nc=edx, the
     // volatile read still mov eax,[esp+0x24]/push.
-    Helper0049B720(aa, bb, out, ia, na, ic, nc);
+    Helper0049B720(aa, bb, o = out, ia, na, ic, nc); // B20R10F
 }
 
 struct CUnk0049B970 {
@@ -2469,6 +2492,16 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     unsigned int nc;
     register unsigned int ia;
     unsigned int ic;
+    // B20R10F: o restored (B20R10 dropping it overshot
+    // 119 -> 117, esi push/pop lost) but int-typed,
+    // twin A/B vs 0x0049b8f0's register o: plain
+    // pointer o claimed esi, pushing ia=edx/nc=ecx vs
+    // orig ia=esi/nc=edx. An integer o is a plain
+    // scalar claimant like ic, so its arg-assign birth
+    // should take the volatile eax freed by the ic
+    // push (orig mov eax,[esp+0x24] / push eax),
+    // freeing esi for ia and edx for nc at 119.
+    unsigned int o; // B20R10F: int-typed o, see above
     na = 3;
     // B19R9: bb and nc declared up front, assigned
     // after the a-trim below (R8 register ia/na
@@ -2632,8 +2665,9 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // (o claims esi, ia=edx/nc=ecx vs orig ia=esi/
     // nc=edx; helper-born counters keep the ebp
     // push without o as a claimant).
-    return Helper0049B7C0(aa, bb, out, ia, na,
-                          ic, nc);
+    return Helper0049B7C0(aa, bb,
+                          (unsigned int *)(o = (unsigned int)out),
+                          ia, na, ic, nc); // B20R10F
     }
 }
 

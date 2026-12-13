@@ -25,7 +25,10 @@ struct CPlayerPoolW17 {
     // / test edx,edx, pool=this in ecx loaded between
     // cmp ax,1000 and jae); a plain named entry local
     // still folded to cmp dword ptr [mem],0 (1B short).
-    int GetSlotState(unsigned short id)
+    // B20R10F: __forceinline (proven GetSlotState
+    // register-temp axis); only used by Func00472D30
+    // in this file, so no matched shape is touched.
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -35,6 +38,14 @@ struct CPlayerPoolW17 {
             return 0;
         }
         return 1;
+    }
+    // B20R10F: forceinline getter; its return temp
+    // seats EAX for the player load (orig 8b 84 81 /
+    // movzx eax,[eax+0x3076]), where a named local
+    // and a direct return temp both took EDX.
+    __forceinline CPlayerW17 *GetPlayer(unsigned short id)
+    {
+        return m_25d84[id];
     }
 };
 
@@ -66,11 +77,12 @@ int Func00472CB0(void *amx, int *params)
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            // B20R10: named player local seats EAX
-            // (w14 evidence); direct return temp
-            // took EDX (obj 94/82 vs orig 84/80).
-            CPlayerW17 *player = pool->m_25d84[id];
-            return player->m_3076;
+            // B20R10F: B20R10 named player local did
+            // not flip (still obj 94/82 vs orig
+            // 84/80, player in EDX).  Reverted; new
+            // axis = forceinline getter return temp,
+            // which seats the player load in EAX.
+            return pool->GetPlayer(id)->m_3076;
         }
     }
     return 0xffff;
@@ -87,11 +99,11 @@ int Func00472CF0(void *amx, int *params)
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            // B20R10: named player local seats EAX
-            // (w14 evidence); direct return temp
-            // took EDX (obj 94/82 vs orig 84/80).
-            CPlayerW17 *player = pool->m_25d84[id];
-            return player->m_3078;
+            // B20R10F: same as GetPlayerTargetPlayer
+            // above (named local stayed EDX 94/82 vs
+            // orig EAX 84/80); forceinline getter
+            // return temp seats EAX.
+            return pool->GetPlayer(id)->m_3078;
         }
     }
     return 0xffff;
@@ -114,14 +126,20 @@ int Func00472D30(void *amx, int *params)
     unsigned char slot = (unsigned char)params[2];
     if (slot < 13) {
         CPlayerPoolW17 *pool = g_004FC438->m_8;
-        // B20R10: obj 145 vs orig 146 = cmp-mem fold
-        // of entry test (register hint ignored under
-        // call pressure).  Assignment in flat &&
-        // condition forces mov edx,[..]/test edx,edx
-        // (+1B); accessor dose recorded obj 149.
-        void *e;
+        // B20R10F: B20R10 assignment-in-condition did
+        // not flip (still obj 145 vs orig 146, entry
+        // test folded to cmp-mem).  Reverted; new
+        // axis = forceinline GetSlotState register
+        // temp (proven materialises mov edx,[..] /
+        // test edx,edx, +1B) placed AFTER the
+        // explicit bound check so the proven prefix
+        // (slot stack spill, pool in ecx between cmp
+        // ax,1000 and jae) is preserved and the
+        // getter's bound re-check is eliminated;
+        // the recorded obj-149 accessor dose had no
+        // explicit pre-check (slot seated in esi).
         if ((unsigned short)params[1] < 1000 &&
-            (e = pool->m_24de4[(unsigned short)params[1]])) {
+            pool->GetSlotState((unsigned short)params[1])) {
             CPlayerW17 *player =
                 pool->m_25d84[(unsigned short)params[1]];
             int *cell;

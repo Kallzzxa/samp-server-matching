@@ -1075,13 +1075,29 @@ void Func00408010(void *a)
     // struct-by-value argument copy should materialise
     // that mov/push pair (+1). Mangling unchanged
     // (local fn type only).
+    // B20R10F: struct-by-value fn argument reverted
+    // (B20R10: obj 94 vs orig 95, still folds to the
+    // 4-byte push dword ptr [esp+...]); fn last
+    // argument plain void* again and a reaches the
+    // call through the forceinline setter +
+    // register-temp getter on at below. The inline
+    // getter's named register temp should materialise
+    // orig mov ecx,[esp+0x18] / push ecx reload (+1)
+    // instead of the folded memory push. Mangling
+    // unchanged (local types only).
     struct CArg00408010 {
         void *p;
-    };
-    register int (__cdecl *fn)(void *, int, int, CArg00408010) =
-        (int (__cdecl *)(void *, int, int, CArg00408010)) *
-        (volatile int (__cdecl **)(void *, int, int, CArg00408010)) &
-        g_004ED540; // B20R10
+        __forceinline void set(void *v) { p = v; }
+        __forceinline void *get()
+        {
+            register void *t = p;
+            return t;
+        }
+    }; // B20R10F
+    register int (__cdecl *fn)(void *, int, int, void *) =
+        (int (__cdecl *)(void *, int, int, void *)) *
+        (volatile int (__cdecl **)(void *, int, int, void *)) &
+        g_004ED540; // B20R10F
     // B19R12: register hint dropped from saved (R11 real
     // types + volatile saved read: obj 93 vs orig 95,
     // fn=edi/saved=esi swapped, ebp hi half lost -- cdq
@@ -1167,12 +1183,12 @@ void Func00408010(void *a)
     // local copy must home in a slot and
     // reload mov ecx,[esp+0x18] / push ecx
     // as orig (+1).  Mangling unchanged.
-    CArg00408010 at; // B20R10: struct-by-value arg, see above
-    at.p = a;
-    fn(saved, lo2, hi, at); // B20R10
+    CArg00408010 at; // B20R10F: inline setter/getter, see above
+    at.set(a); // B20R10F
+    fn(saved, lo2, hi, at.get()); // B20R10F
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
-    g_004ED540 = (int (__cdecl *)(void *, int, int, void *))fn; // B20R10
+    g_004ED540 = fn; // B20R10F
 }
 
 // 0x00404a00 (ecx=out, amx + object on stack, plain ret: static
@@ -1649,7 +1665,21 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // should seat edi=bOld with the amx edx
     // load first and esi=result.  Mangling
     // unchanged (local types only).
-    register int result;
+    // B20R10F: result retyped char* again, casts at
+    // the tail dropped (B20R10 both-volatile loads:
+    // obj 141 vs orig 143, -2 = orig mov esi,eax
+    // after the alloca copy elided -- the int result
+    // with (char*)(result=(int)...) lets the compiler
+    // return eax directly and drop the assignment
+    // copy). A char* result assigned the Helper0049FC99
+    // return in the direct-return arm should
+    // materialise that mov esi,eax (+2); char* result
+    // with pointer bOld was only tried pre-alias-read /
+    // pre-volatile-ordering (B19R5 seat swap), and the
+    // register hint + volatile load order now seat
+    // esi=result / edi=bOld. Mangling unchanged
+    // (local type only).
+    register char *result; // B20R10F
     CUnk004056E0 *bOld; // B20R5: plain bOld (volatile amxArg R4; result-only hint predates pointer-bOld+volatile-copy context, plain bOld should seat edi after esi=result)
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
@@ -1747,13 +1777,13 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf)
-            return (char *)(result = (int)Helper0049FC99(
-                buf, bOld->m_4)); // B20R3
+            return result = Helper0049FC99(
+                buf, bOld->m_4); // B20R10F: char* result, see above
     } else {
-        result = (int)Helper00405120(
-            bParam, (int *)bOld->m_4, 1); // B20R3
+        result = Helper00405120(
+            bParam, (int *)bOld->m_4, 1); // B20R10F
     }
-    return (char *)result; // B20R3
+    return result; // B20R10F
 }
 
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)

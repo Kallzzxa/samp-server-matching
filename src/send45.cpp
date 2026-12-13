@@ -291,7 +291,26 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // the priority loop becomes orig's count-up
     // form instead of the countdown.  Expect
     // 1586 -> ~1595.
-    unsigned int i = 0, j;
+    unsigned int i = 0;
+    // B20R10F: register j (B20R10 i-as-resend-zero
+    // inert, obj 1586 vs orig 1595, need +9; obj adc
+    // edx,0 in the Serialize arm, no xor ebx,ebx at
+    // the needWrite0/resend-backedge entry).  Orig
+    // seats j in EDI in both plugin loops and
+    // materialises its zero as mov edi,0 inside the
+    // m_318 adc (0x45ea84, adc ecx,edi) in the
+    // priority loop and xor edi,edi before the
+    // resend plugin loop -- a register-resident zero
+    // sunk into the 64-bit add, the same shape as
+    // the missing EBX zero (mov ebx,0/adc edx,ebx).
+    // Register hints on i, mtuSize and packet are
+    // recorded inert here; j was never hinted.
+    // Hinting j speaks to that EDI seating and the
+    // sunk zero materialisation, and the reshuffle
+    // may free EBX for the hoisted zero.  Decl order
+    // unchanged (i then j, both function scope; j
+    // consumed by both plugin for-loops below).
+    register unsigned int j;
     // B19R10: volatile reliable (R9 plain bool
     // seated in BL with a slot store, cmp chain
     // xor bl,bl/mov bl,1; orig byte-slot traffic

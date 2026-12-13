@@ -641,7 +641,15 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // stack-packed into fr.y's slot -- a volatile fr
     // needs its own home and cannot share with w, so
     // w should seat one slot above fr.y as in orig).
+    // B20R10F: pad-first frame {int pad; CByte y}
+    // (yr bound before w writes B20R10 inert: w
+    // still packed into fr.y's slot, lea/store disp
+    // 4 below orig at +0x39/+0x4d/+0x60/+0x69).
+    // An 8-byte fr below w seats fr.y one slot
+    // above the pad hole and w one slot above y
+    // (orig y/w/bs), total frame size unchanged.
     struct CFrame0047B650 {
+        int pad;
         CByte0047B650 y;
     };
     // B21: w declared before volatile fr (volatile fr
@@ -893,7 +901,13 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // in B20R2 inert, w still stack-packed into
     // fr.y's slot -- volatile fr cannot share its
     // home with w, seating w one slot above fr.y).
+    // B20R10F: pad-first frame, twin of 47b650
+    // B20R10F (yr bound before w writes B20R10
+    // inert: w packed into fr.y, disp 4 below
+    // orig at +0x39/+0x4d/+0x60/+0x69). 8-byte fr
+    // below w seats y above pad hole, w above y.
     struct CFrame0047B730 {
+        int pad;
         CByte0047B730 y;
     };
     // B21: w declared before volatile fr (volatile fr
@@ -1255,7 +1269,16 @@ int Func0047D7A0(void *amx,
     // Claimant order pool/flag ahead of bs may claim
     // ebx/esi/edi in prologue order while params
     // load sinks to first use after pool test.
-    register int flag;
+    // B20R10F: plain flag, register dropped
+    // (register pool/flag/id before bs B20R10:
+    // same size, push esi shrink-wrapped past
+    // lea ecx,bs at +0x1c vs orig push ebx /
+    // push esi / lea ecx,[esp+c]). Register flag
+    // claims edi prologue priority and defers
+    // params' esi save into the branch; plain
+    // flag shrink-wraps edi inside Check as
+    // orig, freeing prologue for ebx/esi.
+    int flag;
     // B20R10: register id split-declared before bs,
     // assigned inside if(pool) (register pool/flag +
     // register params B21: same size, push esi
@@ -1784,7 +1807,15 @@ void CUnk00485DB0::Wrap(char *p)
         // yp keeps the 0xce store sinkable past the
         // arg pushes as orig mov byte [slot],0xce
         // after lea ecx,slot / push ecx / lea ecx,bs.
+        // B20R10F: pad-first frame {int pad;
+        // CByte y} (pp/prev dropped B20R10: same
+        // size, y/w slots swapped vs orig -- y
+        // disp 4 above at +0x63/+0x77, w disp 4
+        // below at +0x8e/+0x97). 8-byte fr below w
+        // seats fr.y above the pad hole and w
+        // above y (orig y/w/bs), frame size same.
         struct CFrame00485DB0 {
+            int pad;
             CByte00485DB0 y;
         };
         // B21: w declared before volatile fr (volatile fr
@@ -2474,10 +2505,24 @@ int __fastcall Func0048966F(CUnk0048966F *self,
                 // block; explicit goto may lay out the
                 // exits that way and shift the loop
                 // head onto the 2-byte pad (+1 -> 96).
-                if (e->m_3022 == self->m_64 &&
-                    (e->m_2f95 == 2 || e->m_2f95 == 3)) {
-                    goto found;
+                // B20R10F: split guard polarity
+                // (goto-found + &&/|| chain B20R10
+                // obj 95 vs orig 96, only delta
+                // loop-head pad; every loop/register/
+                // switch/guard form 95). Orig cmp bx,
+                // [ecx+64] / jnz inc, cmp al,2 / je
+                // found, cmp al,3 / je found: id as
+                // a continue guard plus state as a
+                // continue guard may encode the
+                // second state test jne-to-inc with
+                // a separate jmp found (+1 -> 96).
+                if (e->m_3022 != self->m_64) {
+                    continue;
                 }
+                if (e->m_2f95 != 2 && e->m_2f95 != 3) {
+                    continue;
+                }
+                goto found;
             }
     }
     return 0;
@@ -2731,8 +2776,18 @@ void CUnk0048A230::Wrap(int a1, int model)
         // inert). A const pointer is a fresh qualifier
         // axis: it may raise slot's allocation
         // priority to esi, seating this in edi.
+        // B20R10F: self reference alias bound
+        // before slot, used for slot/m_64 sites
+        // (const slot pointer B20R10 inert: this=
+        // esi/slot=edi vs orig this=edi/slot=esi
+        // at +0x28/+0x2a/+0x4a/+0x4c; pointer self
+        // aliases plain/register/late all inert).
+        // A reference binding is a fresh claimant
+        // form: it may claim edi at the push-edi
+        // point and leave esi for slot.
+        CUnk0048A230 &self = *this;
         register unsigned char * const slot =
-            &m_b7[g_table0048A230[(unsigned char)(model + 0x18)]];
+            &self.m_b7[g_table0048A230[(unsigned char)(model + 0x18)]];
         int idx = (unsigned char)(model + 0x18);  // B19R12: plain
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
@@ -2782,7 +2837,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // address-taken gives xor/mov ax/dword
             // store; pun keeps the same slot for the
             // full-ebx model store.
-            unsigned short w = (unsigned short)m_64;  // B19R12: this direct
+            unsigned short w = (unsigned short)self.m_64;  // B20R10F
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
@@ -2794,7 +2849,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // a1 ahead of the id load and arg pushes.
             int a = a1;
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, (unsigned short)m_64, a, 2);  // B19R12
+                g_sz0048A230, &bs, (unsigned short)self.m_64, a, 2);  // B20R10F
             *slot = 0; // B20R4: slot ptr above
         }
     }
