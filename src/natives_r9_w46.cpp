@@ -180,7 +180,18 @@ int Func004796C0(void *amx, int *params)
        into edx ahead of the x store.  net stays a plain
        register local for the pool deref at the call. */
     CNetW46 *net;
-    pos.m_4 = params[3];
+    /* B20R16: single register y-temp axis (prior: direct
+       y/x/z stores, paired x/y preload locals which flipped
+       x/y seats, angle/model locals, net/pool locals, comma
+       sequencing, volatile x, single angle local -- CI +0x8
+       obj 50 vs orig 48 and +0xb obj 48 vs orig 50, i.e. the
+       first two load modrms are seat-swapped edx/ecx).  A
+       lone register y temp (no x preload) is the half dose:
+       y claims ecx for its load/store while params stays in
+       eax, leaving the following net/x loads to take edx as
+       orig, instead of the direct store seating y in edx. */
+    register int y = params[3];
+    pos.m_4 = y;
     net = g_004FC438;
     pos.m_0 = ((volatile int *)params)[2];
     pos.m_8 = params[4];

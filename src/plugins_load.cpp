@@ -232,15 +232,28 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 pData->AmxLoad = (AmxLoad_t)GetProcAddress(pData->hModule, "AmxLoad");
                 pData->AmxUnload = (AmxUnload_t)GetProcAddress(pData->hModule, "AmxUnload");
             } else {
-                pData->AmxLoad = NULL; // B20R10F: plain store
-                pData->AmxUnload = NULL; // B20R10F: plain store
+                /* B20R16: NULL stores through a void*
+                   alias (obj 345 vs orig 360; plain
+                   stores B20R10F and volatile stores
+                   B19R9 both kept ebx xor-zero register
+                   with mov [esi+0x18],ebx, orig imm
+                   mov [esi+0x18],0, no ebx; register
+                   claimants ppData/pData B20R11F/R15
+                   inert).  Storing through *(void**)
+                   breaks the typed function-pointer
+                   store pattern VC uses to justify the
+                   zero register, so each store should
+                   go imm (+4 each) and ebx push/pop/xor
+                   die.  Same addresses/values, exact. */
+                *(void **)&pData->AmxLoad = NULL;
+                *(void **)&pData->AmxUnload = NULL;
             }
 
             if (pData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
                 pData->ProcessTick = (ProcessTick_t)GetProcAddress(pData->hModule, "ProcessTick");
             } else {
-                pData->ProcessTick = NULL; // B20R10F: plain store
+                *(void **)&pData->ProcessTick = NULL;
             }
 
             // B19R11: duplicated Load-fail cleanup tail

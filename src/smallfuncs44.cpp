@@ -934,7 +934,19 @@ void Func00498340(CRpc44A *arg)
         CPlayerPool44A *pp;
         CNet44A *net;
     } u;
-    register int pid = g_0051C18C44A->V57(sender);
+    /* B20R16: plain pid, register hint dropped (exact
+       size, only game/pid regs swapped: obj game=esi/
+       pid=edi, orig game=edi/pid=esi).  B20R15's union
+       claimant was combined with a register-hinted pid;
+       the hint may claim the first callee-saved seat
+       (pool's dead edi) for pid ahead of u.net.  A plain
+       pid born in eax should take sender's dead esi as
+       second pick, freeing edi for u.net (orig mov
+       edi,[g] / mov ecx,[edi+8] / mov esi,eax).  Prior
+       hint doses were on game/pid locals without the
+       union claimant; decl/identity/volatile/split/
+       pool-reuse/parking axes differ. */
+    int pid = g_0051C18C44A->V57(sender);
     u.net = (CNet44A *)g_004FC43844A;
     player = // B20R5: predeclared at entry, see above
         u.net->m_8->Method00463D80((unsigned short)pid);
@@ -1522,14 +1534,21 @@ void Func00499090(CRpc44A *arg)
                    !pool->Method00466120(id);
         }
     };
+    /* B20R16: guard and tick-test early returns merged
+       into one || condition (obj id=ebp/tick-i=ebx vs orig
+       id=ebx/tick-i=ebp at exact size, diffs only reg bytes
+       +0x77/+0x85/+0x89/+0x92; decl/hint/identity/ushort/
+       split/claimant/comma/guard-helper-by-value B20R12 and
+       by-reference B20R15 all inert with the two returns
+       separate). One condition extends id/highest co-liveness
+       across the 66120 call and the m_4274 tick test in a
+       single branch tree, which may reseat id in sender's
+       dead ebx and tick/i in ebp; short-circuit order tick
+       call, guard, then tick test unchanged, and m_4274 is
+       still read only when the guard passes. */
     if ((highest = g_004FC43844A->Method004933A0(),
-         CIdGuard44A::Bad(pool, id))) {
-        return;
-    }
-    // Batch 18 R6: last inlined into the tick test (orig
-    // m_4274 load to eax, tick-last in ecx; named last
-    // competed for a callee-saved reg at exact size).
-    if (highest - pool->m_4274[(unsigned short)id] < 2000) { // B19R14: tick in highest
+         CIdGuard44A::Bad(pool, id)) ||
+        highest - pool->m_4274[(unsigned short)id] < 2000) {
         return;
     }
     pool->m_4274[(unsigned short)id] = highest; // B19R14: tick in highest
@@ -2833,7 +2852,27 @@ void CUnk0049DFC044C::Wrap(int playerid)
             static __forceinline void Run(CUnk0049DFC044C *self,
                                           int &i, CBit44C &bs)
             {
-                if (i < self->m_c1) {
+                /* B20R16: register count born from a
+                   volatile source read inside the R15
+                   helper (obj 728 vs orig 730, guard
+                   cmp-mem vs orig mov eax,[esi+0xc1]/
+                   cmp eax,edi/jle). Prior guard axes all
+                   folded: flip/volatile-member/identity/
+                   getter/bitfield/comparator/subtraction/
+                   assignment-expr/volatile-offset, plain
+                   count local, volatile count local (dest
+                   volatile, top level), and the R15 helper
+                   extraction alone. A register claimant
+                   whose initializer is a volatile read
+                   cannot rematerialise as the cmp memory
+                   operand: the volatile load must land in
+                   eax and the register hint keeps count
+                   there for cmp eax,edi (+2 = whole
+                   delta); count dead after the guard, so
+                   no slot store. Bottom test unchanged. */
+                register int count =
+                    *(volatile int *)&self->m_c1;
+                if (i < count) {
                     do {
                         self->Wrap0049DD70(i, &bs);
                         i++;
@@ -5477,6 +5516,17 @@ finish:
                 ndigits--;
                 exp10++;
             }
+            digits44d[ndigits] = 0; /* B20R16: variable-index
+               terminator store (prior: every digits buffer
+               type/shape for /GS -- char/ushort/wchar/struct/
+               pad/head -- all inert, obj 1021 vs orig 1028,
+               GS cookie [ebp-4] missing). The ndigits<25
+               bound may let VC7.1 prove digits safe and skip
+               the cookie; an indexed store at ndigits (<=24
+               here, byte past the significant digits, never
+               read by the helper) defeats that proof and may
+               emit cookie load/store + tail check (~7), or
+               at least the indexed store itself. */
             Helper004AF97C44D(digits44d, ndigits, &ld); // B19R14: no digits local
             {
                 // Batch 18 R8: exp born as expVal, negated

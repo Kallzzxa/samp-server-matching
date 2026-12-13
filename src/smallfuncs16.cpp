@@ -1518,7 +1518,17 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // homes/reloads exactly so, freeing edi for
     // remaining and node->ebx, +4 homing bytes.
     char *volatile dest2 = dest;
-    int rem = (int)(offset % 0x3fc); // B20R11: hoisted above node selection in plain-remaining/volatile-dest2/register-node combo; join form tail-duplicates __allrem (obj246, reloc +0x42 vs orig +0x5d)
+    /* B20R16: volatile rem in the current flattened-
+       selection/do-while combo (obj 223 vs orig 228,
+       need +5; plain rem homes in esi through the walk
+       and copy loop, dropping orig rem slot traffic and
+       lea ecx pad). Volatile rem was only tried pre-
+       flatten (B19R5, +7 in that combo) and volatile
+       remaining/dest2 since; here its home slot plus
+       reloads at avail/memcpy-src and the rem=0 store
+       should restore ~+5 toward 228 without touching
+       node/remaining seats. */
+    volatile int rem = (int)(offset % 0x3fc);
     // B19R12: rem modulo hoisted back above the node
     // selection (R11 join modulo tail-duplicated the
     // __allrem call into both selection branches again,

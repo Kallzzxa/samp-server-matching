@@ -1645,12 +1645,25 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
             do {
                 CEntry0044FF40 *entry =
                     (CEntry0044FF40 *)((char *)m_33c + off);
-                if (entry->m_0 && entry->m_cb0 == 8) {
-                    if (found < *cnt) {
-                        *out = entry->m_id;
+                /* B20R16: nested-positive entry tests
+                   in the out branch (obj 212 vs orig
+                   213; R15 nested only the else branch,
+                   out kept the flat && since R10).  Orig
+                   tests m_0 then m_cb0==8 as separate
+                   conditional jumps in both branches;
+                   the flat && here lets VC7.1 fold the
+                   pair one byte shorter.  Nesting only
+                   this test leaves cnt/out/index/cached
+                   seating and the else branch untouched,
+                   targeting the missing byte. */
+                if (entry->m_0) {
+                    if (entry->m_cb0 == 8) {
+                        if (found < *cnt) {
+                            *out = entry->m_id;
+                        }
+                        cached = ++found;
+                        ++out;
                     }
-                    cached = ++found;
-                    ++out;
                 }
                 off += 0xcb8;
             } while (++index < m_8);
@@ -2565,11 +2578,19 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // exactly as orig, but no named local competes
         // for a callee-saved seat, dropping push/pop ebp
         // (-2 -> 174).  Else branch unchanged.
-        int f0;
+        /* B20R16: f0 claimant dropped, f3 kept (obj 176
+           vs orig 174, prefix +0x7 orig 56 push esi vs
+           obj 55 push ebp; B20R15 plain a6/a7 inert).
+           B20R3 kept f0 and inlined f3, still 176; the
+           symmetric form is untried -- f3 alone claims
+           eax=[arg+0xc] live across the id build as orig,
+           f0 reads inline at its arg slot, and one fewer
+           named claimant should drop the ebp shuttle seat
+           (-2) restoring push esi. */
         int f3;
         return V21(*(volatile int *)&a1,
                    (f3 = arg->m_c),
-                   (f0 = arg->m_0),
+                   arg->m_0,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,

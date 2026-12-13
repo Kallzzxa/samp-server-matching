@@ -192,10 +192,20 @@ int Func00476F10(void *amx, int *params)
            parameter still truncates, semantics same.
            Flat guard / volatile-top already tried. */
         int id = params[1];
-        if (g_004FC438->m_8->GetSlotState(id)) {
+        /* B20R16: named pool local claimed once --
+           prior axes were flat guard, volatile a-d
+           placement, int id and the sub accessor, all
+           leaving g in edx (obj +2).  Reloading
+           g_004FC438->m_8 for both GetSlotState and
+           GetPlayer keeps g live across the guard;
+           a single pool claimant lets g die after
+           mov ecx,[g]/mov ecx,[ecx+8], freeing the
+           ecx-first colouring orig shows. */
+        CPlayerPoolW39 *pool = g_004FC438->m_8;
+        if (pool->GetSlotState(id)) {
             {
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
+                    pool->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
                 a = params[3];
                 b = params[4];

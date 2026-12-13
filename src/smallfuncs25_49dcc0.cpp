@@ -421,14 +421,29 @@ int CUnk0049DCC0::Wrap(volatile float t)
                giving copy 1 the same shape with the
                tmp3 claimant should colour it edx too,
                same size, barriers/retval split kept. */
+            /* B20R16: retval=1 hoisted before copy 1
+               with the inter-copy barriers removed --
+               B19R12 hoisted retval=1 but kept the
+               barriers, so mov eax,1 stayed pinned
+               early; split-retval forms (incl. register
+               tmp3 B20R15) leave EAX free during copy 1
+               and it colours EAX (obj 81/41 vs orig
+               91/51), copies 2/3 EDX once EAX is
+               reserved for the 1.  Hoisting without
+               barriers reserves EAX across all three
+               copies (tmp to EDX for copy 1 too) while
+               letting the scheduler sink mov eax,1 to
+               orig's slot between the third load and
+               store; the barrier after the flag store
+               above still pins that store first, and
+               int-store/float-load aliasing keeps the
+               copy order.  Same size expected. */
+            retval = 1;
             *(int *)&self->m_3a =
                 (tmp3 = *(int *)&self->m_86);
-            _ReadWriteBarrier();
             *(int *)&self->m_3e =
                 (u.tmp = *(int *)&self->m_8a);
-            _ReadWriteBarrier();
             tmp3 = *(int *)&self->m_8e; // B20R2
-            retval = 1; // B19R14: split into third copy
             *(int *)&self->m_42 = tmp3; // B20R2
             // B19R7: literal early return 1 (orig mov
             // eax,1 between the third copy load and

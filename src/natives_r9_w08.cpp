@@ -44,7 +44,10 @@ struct CPlayerW8 {
         volatile float dz = m_2d05 - z;
         float dy = m_2d01 - y;
         float dx = m_2cfd - x;
-        float distSq = dx * dx + dy * dy + dz * dz;
+        float dxSq = dx * dx; /* B20R16: named per-axis square temps as separate statements (R15 named only distSq/rangeSq, squares still folded into one expression tree with fsub/fmul memory operands, obj 102 vs orig 144; separate dxSq/dySq/dzSq identities force each square to materialise as its own x87 value/temp before summation, mirroring orig resident squares summed dx+dy+dz then fcompp, instead of the folded tree) */
+        float dySq = dy * dy;
+        float dzSq = dz * dz;
+        float distSq = dxSq + dySq + dzSq;
         float rangeSq = range * range;
         return distSq <= rangeSq;
     }
@@ -237,10 +240,28 @@ int Func00471550(void *amx, int *params)
                     return *(float *)&c;
                 }
             };
-            fDistance = player->Method004840F0(
-                CtofW8Local::Convert(params[2]),
-                CtofW8Local::Convert(params[3]),
-                CtofW8Local::Convert(params[4]));
+            /* B20R16: volatile float x/y/z locals born in
+               x,y,z order inside the player guard, call
+               takes the volatile locals. Prior axes:
+               volatile argument reads (99), plain xyz
+               locals (115), by-value ctof helpers (88,
+               current) -- all let the compiler push the
+               params cells as bit copies. Volatile locals
+               (never tried; volatile was only on reads/
+               frame) have real homes: each init must
+               fld/fstp its slot (orig x->[esp+4],
+               y->[esp] over the zero, z temp) and each
+               by-value argument must fld/fstp reload
+               (orig y/x reload pushes), growing obj 88
+               toward orig 121. Same values, one read of
+               each cell. */
+            volatile float x =
+                CtofW8Local::Convert(params[2]);
+            volatile float y =
+                CtofW8Local::Convert(params[3]);
+            volatile float z =
+                CtofW8Local::Convert(params[4]);
+            fDistance = player->Method004840F0(x, y, z);
         }
     }
     struct FtocW8Local {
@@ -306,10 +327,16 @@ int Func004716C0(void *amx, int *params)
             (unsigned short)params[1];
         unsigned short playerid =
             (unsigned short)params[2];
-        if (vehicleid < 2000 &&
-            net->m_c->m_2014[vehicleid] &&
-            playerid < 1000 &&
-            net->m_8->m_24de4[playerid]) {
+        /* B20R16: slot tests via inline GetSlotState
+           getters (obj 111 vs orig 112; nested-guard/
+           pool-local/flat-chain axes recorded, getter
+           shape only used by the B20R10F functions
+           above -- bounds test plus null return inside
+           the getter may restore the missing xor/test
+           byte while keeping vehicle-then-player slot
+           order and the Method00463D80 GetPlayer call) */
+        if (net->m_c->GetSlotState(vehicleid) &&
+            net->m_8->GetSlotState(playerid)) {
             CPlayerW8 *player =
                 net->m_8->Method00463D80(playerid);
             if (player &&
@@ -350,15 +377,27 @@ int Func00471730(void *amx, int *params)
             (unsigned short)params[1];
         unsigned short playerid =
             (unsigned short)params[2];
-        CPlayerW8 *player;
+        /* B20R16: player test split out of the flat
+           chain into its own nested if, exactly the
+           IsVehicleStreamedIn twin shape above (obj
+           111 vs orig 112; B20R15 nested pool guard
+           kept the player assignment inside the inner
+           condition, unlike the twin).  The separate
+           player local birth + test should restore
+           the missing byte (test eax,eax / je shape
+           after the GetPlayer call) instead of the
+           folded assignment-in-condition branch.
+           Same short-circuit order and semantics. */
         if (actorid < 1000 &&
             net->m_28->m_fa0[actorid] &&
             playerid < 1000 &&
-            net->m_8->m_24de4[playerid] &&
-            (player =
-                 net->m_8->Method00463D80(playerid)) &&
-            player->Method00465BD0(actorid)) {
-            return 1;
+            net->m_8->m_24de4[playerid]) {
+            CPlayerW8 *player =
+                net->m_8->Method00463D80(playerid);
+            if (player &&
+                player->Method00465BD0(actorid)) {
+                return 1;
+            }
         }
     }
     return 0;

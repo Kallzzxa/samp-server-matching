@@ -238,8 +238,21 @@ int Func0047A6B0(void *amx, int *params)
            spectate siblings' fresh-g getters in this
            file), worth ~+7 with the re-check kept
            by the volatile read. */
+        /* B20R16: volatile read of the g_004FC438
+           global itself for GetPlayer (obj 488 vs
+           orig 495, need +7).  Prior axes: volatile
+           params[1] (B20R14, restored re-check) and
+           plain fresh-g reload (B20R15, +3) -- but a
+           plain g load is still CSE-able against the
+           guard pool and the later Send g loads, so
+           VC folds part of orig mov ecx,ds:g /
+           mov ecx,[ecx+8].  A volatile global read is
+           a distinct observable access that cannot
+           CSE with either neighbour, forcing the
+           full reload pair to materialise while the
+           volatile params read keeps the re-check. */
         register CPlayerW50 *player =
-            g_004FC438->m_8->GetPlayer(*(int volatile *)&params[1]);
+            (*(CNetW50 *volatile *)&g_004FC438)->m_8->GetPlayer(*(int volatile *)&params[1]);
         // B20R10F: register skin scoped to the custom
         // block, loaded after GetPlayer (orig mov
         // ecx,ds:custom / test / push ebx / mov
@@ -318,7 +331,18 @@ int Func0047A8A0(void *amx, int *params)
            exactly those 3 bytes while keeping the
            unprovable value that preserves the getter
            re-check and the SEH-tail alignment. */
-        CPlayerW50 *player =
+        /* B20R16: register player (obj 263 vs orig 260;
+           prior axes net/pool locals, idx comma guard,
+           volatile params[1] int then ushort -- R15
+           narrowing inert at 263).  A register hint on
+           the getter result (cf. SetPlayerSkin sibling
+           above) should seat player in the callee-saved
+           register orig already pushes for idx, letting
+           VC drop the extra mov/reload pair (+3) around
+           the m_30ad/m_30ac stores and bs construction
+           instead of homing player through a caller-saved
+           copy.  Semantics unchanged. */
+        register CPlayerW50 *player =
             net->m_8->GetPlayer(
                 *(unsigned short volatile *)&params[1]);
         idx = -1;
@@ -349,7 +373,16 @@ int Func0047A9B0(void *amx, int *params)
     // via inline g->m_8 for orig edx=[edx+8] reload,
     // volatile vehicle getter + unscoped bs for the
     // fresh ds:g reloads at Get/Send (+5 vs 409).
-    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    /* B20R16: volatile read of g itself for the pool
+       init (orig mov edx,ds:g at +0x6 before the SEH
+       pushes; obj sinks push -1 there, plain pool local
+       B20R11F / inline e guard B20R14 / register mode
+       B20R15 never made the g load observable).  A
+       volatile load cannot sink past the SEH setup, so
+       it should seat in edx ahead of the pushes while
+       replacing the existing load byte-for-byte. */
+    CPlayerPoolW50 *pool =
+        (*(CNetW50 *volatile *)&g_004FC438)->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
         CVehiclePoolW50 *vpool = g_004FC438->m_c;
         /* B20R14: inline vehicle slot guard with a single
@@ -518,8 +551,16 @@ int Func0047AD00(void *amx, int *params)
        forcing the movzx reload from params memory plus
        id's callee-saved seating (+4) without touching
        guard shape or the getter re-check. */
-    register unsigned short id =
-        *(unsigned short volatile *)&params[1];
+    /* B20R16: widen id to register unsigned int
+       (plain ushort R14 obj 285, volatile ushort R15
+       overshot to 297 vs orig 289).  A 32-bit zero-
+       extended id cannot fold into guard's surviving
+       ax the way plain ushort did, forcing orig movzx
+       reload from params plus callee-saved seating
+       (+4), but without volatile load's extra frame/
+       reload cost (+12).  GetPlayer truncates to
+       ushort as before; guard shape untouched. */
+    register unsigned int id = (unsigned short)params[1];
     CPlayerW50 *player = pool->GetPlayer(id);
     player->m_2fe9 = (unsigned char)params[2];
     CBitW50 bs;

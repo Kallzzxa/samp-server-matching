@@ -332,7 +332,17 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         register unsigned int cyclic = historySize;
         if (EB424(p, 0x1d))
             cyclic += historySize;
-        unsigned int total = cyclic + hashSizeSum;
+        /* B20R16: register total (obj 372 vs orig 374;
+           register pool/cyclic/hashBytes/historySize,
+           size-init and dict/a4 permutations all inert
+           or -2, but total itself was never hinted --
+           it stayed plain since B20R5 newSize split).
+           Orig lea edi,[ecx+eax] materialises total in
+           edi for m_460 compare/store; hinting total
+           raises its allocator priority at that lea,
+           toward edi seat and the missing 2 bytes,
+           without touching dict/a4 seating upstream. */
+        register unsigned int total = cyclic + hashSizeSum;
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
             Helper0048AA70_424(alloc, p);
@@ -760,7 +770,17 @@ __declspec(noinline) void Func0048B030(
     unsigned int *ptr1;
     unsigned int len0 = 0;
     unsigned int len1 = 0;
-    unsigned int *ptr0 = son + (cyclicBufferPos << 1);
+    /* B20R16: register ptr0 (obj 304 vs orig 301,
+       frame sub 0x10 vs orig 0xc at +0x2: orig frame
+       holds only ptr1/len0/len1 and ptr0 reuses the
+       matchPos parameter slot, while obj gives ptr0
+       a fourth frame slot.  Register delta B20R12
+       and register pair/pb/len B20R14/B20R15 are
+       already present; ptr0 is the remaining plain
+       loop-carried local never hinted -- a register
+       hint raises its enregistration priority so it
+       need not claim the extra slot). */
+    register unsigned int *ptr0 = son + (cyclicBufferPos << 1);
     ptr1 = ptr0 + 1;
     // B20R3: upstream SkipMatchesSpec skeleton below --
     // register delta inside for(;;), combined
@@ -1434,8 +1454,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // lenLimit in the condition at obj 448;
         // named end should drop the recompute
         // pair, -2 toward 446.
-        unsigned char *pp = cur + len; /* B20R4 negDelta twin; B20R11 end-local ICE C1001 reverted */
+        /* B20R16: pp declared uninitialized, seeded
+           after negDelta -- prior axes were loop
+           form (pointer/index/named-end), spills and
+           result-pointer shape, never splitting pp's
+           declaration from its seed.  Obj -1: the
+           split reorders the cur+len lea after the
+           negDelta materialisation, a one-byte-class
+           scheduling change in the loop head. */
+        unsigned char *pp;
         int negDelta = -(int)delta2;
+        pp = cur + len;
         while (pp != cur + lenLimit && pp[negDelta] == *pp)
             pp++;
         len = (unsigned int)(pp - cur);
@@ -1522,7 +1551,21 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        declaration claims a frame slot in decl
        order, letting cur reuse the p slot as orig
        mov [esp+0x24],ecx does). */
-    unsigned int lenLimit;
+    /* B20R16: lenLimit as a reference into a
+       single-field struct local (obj 434 vs orig 425,
+       prefix +0x11 lenLimit in p slot [esp+0x18] vs
+       orig frame slot [esp+0x8], cur in a frame slot
+       vs orig p slot).  Every prior axis permuted
+       declaration order / initializer / assignment
+       point of a plain scalar lenLimit (B19R12-
+       B20R15) and it always copy-propagated into the
+       dead p slot.  An aggregate local cannot home
+       in a parameter slot: the box claims a frame
+       slot, the reference keeps every use spelled
+       lenLimit, and cur is freed to reuse the p slot
+       as orig mov [esp+0x24],ecx does. */
+    struct { unsigned int v; } lenLimitBox;
+    unsigned int &lenLimit = lenLimitBox.v;
     unsigned int hash2Value;
     // B20R11F: cur declared after lenLimit (B20R11
     // hash2-first inert: obj 434 vs orig 425, prefix

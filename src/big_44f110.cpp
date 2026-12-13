@@ -843,8 +843,20 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            edi, as in orig, with a short live range
            so no home slot is expected.  Same value
            and instruction multiset, size 2341. */
-        register const int messagesInQueue =
-            *(volatile int *)&s->messagesInInternalOutputQueue;
+        /* B20R16: union-alias read of the queue count
+           (volatile read B20R15 at this pre-call position
+           regressed 2341 -> 2349, +8 home slot, prefix
+           diff +0x5d slot shift; plain/register/const/
+           signed/pointer-index/comma/helper forms all let
+           the load sink to its push, sole cluster +0x380).
+           Reading through a union member is a distinct IL
+           node never tried for this local: plain load (no
+           volatile slot, size back to 2341) whose member-
+           access tree may schedule amid the staging stores
+           with the value held in edi, as orig. */
+        union { unsigned int u; int i; } queueAlias;
+        queueAlias.u = s->messagesInInternalOutputQueue;
+        register const int messagesInQueue = queueAlias.i;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

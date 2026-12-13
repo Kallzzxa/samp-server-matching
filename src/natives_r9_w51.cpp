@@ -226,13 +226,21 @@ int Func0047B180(void *amx, int *params)
        scoped below so no dtor runs on guard
        failure, lets VC emit the duplicated
        xor/pop/pop/ret epilogues orig shows. */
-    if ((unsigned short)params[1] >= 1000) {
-        return 0;
-    }
+    /* B20R16: merged bound-or-slot return per pool, player
+       side (prior: helper, sequential split, direct guard,
+       volatile reloads, four separate return-0 epilogues --
+       last dose overshot 472 to obj 496 vs orig 486, +10,
+       i.e. roughly two duplicated pop/pop/ret epilogues).
+       Folding bound and slot tests into one || early return
+       per pool (entry bound in the test, volatile reload and
+       register edi entry kept) halves the duplicated fail
+       epilogues toward orig while keeping direct cmp/test
+       branches; vehicle side folded the same way below. */
     {
-        register void *entry = playerPool->m_24de4[
-            (unsigned short)*(volatile int *)&params[1]];
-        if (!entry) {
+        register void *entry;
+        if ((unsigned short)params[1] >= 1000 ||
+            !(entry = playerPool->m_24de4[
+                  (unsigned short)*(volatile int *)&params[1]])) {
             return 0;
         }
     }

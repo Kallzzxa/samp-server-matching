@@ -1303,10 +1303,27 @@ __forceinline void CUnk00465320::Inner00465320(int zero,
        call in Clear -- aiming to restore ebp/edi dec/jnz
        counters, ebx zero, esi cursor and aligned pads.
        Same addresses/values stored. */
+    /* B20R16: actually walk the q cursor in Inner
+       (obj 69 vs orig 92; B20R12 routed p/q/j/zero
+       through Inner but the body stored via the
+       p+2002000 displacement, leaving q dead so the
+       parameter and its live range vanished and IV
+       flattened both loops; volatile inner stores
+       B20R15 shrank further to 69).  Storing through
+       q and advancing it beside p restores the second
+       inner stride walk (B19R11 q was single-boundary
+       plain stores, never nested+volatile) as a live
+       claimant across the inner loop alongside
+       a/c/zero/i/b in Clear, aiming to claim the
+       callee-saved ebx/ebp/esi/edi set, dec/jnz
+       counters and aligned pads of orig.  q starts
+       at p+2002000 and strides identically, so the
+       same addresses/values are stored. */
     do {
         *(volatile int *)p = zero;
-        *(volatile int *)(p + 2002000) = zero;
+        *(volatile int *)q = zero;
         p += 2000;
+        q += 2000;
     } while (--j);
 }
 

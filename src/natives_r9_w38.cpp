@@ -143,9 +143,20 @@ struct CSubW38P {
        orig generic SETNE/SHL/XOR/AND/XOR insert
        starts from, and restores nonzero semantics
        (any nonzero params[3] byte sets the bit). */
+    /* B20R16: write the generic bitfield insert as an
+       explicit xor/and/xor byte expression (prior axes:
+       bool param, int param + manual and/or RMW, plain
+       truncation, (bool)v cast -- all let VC collapse the
+       insert to and1/shl/and-or, obj 116 vs orig 138).
+       old ^ ((old ^ ((v!=0)<<4)) & 0x10) is exactly the
+       SETNE/SHL/XOR/AND/XOR sequence orig emits; spelling
+       it out denies the and/or simplification while the
+       repeated *byte reads CSE to the single orig load.
+       Nonzero semantics preserved via (v != 0). */
     void SetProportional(unsigned short id, int v)
     {
-        m_400[id]->m_prop = (bool)v;
+        unsigned char *byte = (unsigned char *)m_400[id];
+        *byte = *byte ^ ((*byte ^ ((v != 0) << 4)) & 0x10);
     }
 };
 

@@ -154,14 +154,23 @@ int Func004713C0(void *amx, int *params)
        g->m_8 twice CSEs pool into ecx; id in ax/eax is
        reused for the tail imul.  Body always returns,
        so no back-edge is emitted. */
-    while (id < 1000) {
-        return g_004FC438->m_8->m_24de4[id]
-            ? Helper0046FCB0(amx, params[2],
-                             g_004FC438->m_8->m_1dc9c[id],
-                             params[3])
-            : 0;
-    }
-    return 0;
+    /* B20R16: nested inverted ternaries, direct slot
+       test (while-loop R15 obj 79, +0xd prefix flip;
+       flat &&, De Morgan, nested-positive, goto-merged,
+       getter, register/block e and split early-return
+       all missed on this function).  Twin gpci R15
+       shape: outer ternary false arm is the merged 0
+       so bound emits jae straight to it; inner inverted
+       slot ternary (==0 ? 0 : Helper) makes slot
+       load/test a je to same merged 0, esi temp live
+       only between branches, shrink-wrapping push/pop
+       past jae (orig single pop, 75).  Inline g->m_8
+       twice CSEs pool into ecx; id ax/eax reused imul. */
+    return id >= 1000 ? 0
+        : g_004FC438->m_8->m_24de4[id] == 0 ? 0
+        : Helper0046FCB0(amx, params[2],
+                         g_004FC438->m_8->m_1dc9c[id],
+                         params[3]);
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside
@@ -220,11 +229,30 @@ int Func00471410(void *amx, int *params)
        single pop).  Inline g->m_8 twice CSEs pool into
        ecx across slot test and lea; id in ax/eax reused
        for the tail imul. */
-    return id >= 1000 ? 0
-        : g_004FC438->m_8->m_24de4[id] == 0 ? 0
-        : Helper0046FCB0(amx, params[2],
-                         g_004FC438->m_8->m_5214[id],
-                         params[3]);
+    /* B20R16: do-while(0) break form (flat &&, nested
+       ternaries B20R15 obj 79 vs orig 75 with jb at
+       +0xc, getter/accessor/while/goto forms all hoisted
+       push esi above the jae).  Two breaks to the single
+       trailing return 0 give forward jae/je exits like
+       orig (73 at +0xc) with the slot temp born strictly
+       between them, so push/pop esi can shrink-wrap
+       around the slot load+test past the jae instead of
+       duplicating the pop; the loop-exit CFG node differs
+       from the goto/while forms already tried.  Inline
+       g_004FC438->m_8 twice CSEs pool into ecx; id in
+       ax/eax reused for the tail imul. */
+    do {
+        if (id >= 1000) {
+            break;
+        }
+        if (g_004FC438->m_8->m_24de4[id] == 0) {
+            break;
+        }
+        return Helper0046FCB0(amx, params[2],
+                              g_004FC438->m_8->m_5214[id],
+                              params[3]);
+    } while (0);
+    return 0;
 }
 
 // 0x00471460 (PAWN native: GetPlayerPoolSize)

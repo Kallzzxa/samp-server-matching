@@ -3099,12 +3099,28 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        identical mov encodings, which should also
        restore the orig store/push interleave that
        the swapped order disturbed). */
-    vx40c = ((volatile int *)&s->vec)[0];
-    vz40c = ((volatile int *)&s->vec)[2];
-    vy40c = ((volatile int *)&s->vec)[1];
-    ((int *)&vec)[0] = vx40c;
-    ((int *)&vec)[2] = vz40c;
-    ((int *)&vec)[1] = vy40c;
+    /* B20R16: init-at-declaration inner temps
+       vx/vz/vy in orig load order, plain loads
+       (orig eax=[esi+8]/edx=[esi+0x10]/ecx=
+       [esi+0xc] at +0xa/+0xd/+0x10, push after
+       loads, vec stores interleaved with pushes;
+       separate decl/assign temps in every decl/
+       register/plain/subscript/volatile/&0-chain
+       permutation B20R10-B20R15 scheduled vy
+       second, mov ecx at +0xc, obj +1 -- temps
+       initialized at their declaration start
+       their live ranges in load order at the
+       declaration point, untried in this frame,
+       which should seat vz in EDX second and
+       vy in ECX third; outer temps go unused). */
+    {
+        register int vx40d = ((int *)&s->vec)[0];
+        register int vz40d = ((int *)&s->vec)[2];
+        int vy40d = ((int *)&s->vec)[1];
+        ((int *)&vec)[0] = vx40d;
+        ((int *)&vec)[2] = vz40d;
+        ((int *)&vec)[1] = vy40d;
+    }
     // B18R13: int id (orig edi=eax full, movzx eax,di
     // only at return; ushort id forced a movzx on
     // assignment). R12 switch reverted below (325 ->
@@ -4798,7 +4814,15 @@ int Func00478240_40d(void *amx, int *params)
 // across both cmp ax,1000, player ebp-8; volatile
 // params R7 reloaded params per use, player slot
 // ebp-0xc, obj +9).
-int Func004784B0_40d(void *amx, int *params)
+/* B20R16: register amx parameter (orig obj one
+   byte larger, 303 vs 302, amx=EDI held across
+   both helper pairs; register id40d/str1/str2
+   and volatile params axes all stayed -1, the
+   amx parameter itself never carried a hint --
+   pinning amx raises its allocation priority
+   for the EDI seat from function entry, adding
+   the missing push/word byte at the head). */
+int Func004784B0_40d(register void *amx, int *params)
 {
     // B19R7: volatile params param, plain pool
     // (orig pool=ECX, params=EDX for the head tests,
@@ -5141,7 +5165,7 @@ int Func004793F0_40d(void *amx, int *params)
     // B20R10 hoisted push ebx, obj +2; volatile
     // guard was only tried with register str2/
     // str3 before the guard B20R3/B20R4).
-    if (!*(CNet40d *volatile *)&g_004FC438_40d) goto ret040d; { // B20R11F: inverted volatile guard to shared tail (orig test eax,eax +0xb before push ebx/esi/edi, jz far to return-0 tail; positive nesting hoisted push ebx, obj +1)
+    if (g_004FC438_40d) { /* B20R16: positive plain guard nesting the body, frame struct still declared after the guard and register str2/str3 still at their fetch points (obj 385 vs orig 383, push ebx at +0xb vs orig test eax,eax before push ebx/esi/edi, jz to return-0 tail). Positive nesting was only tried with the frame struct ahead of the guard (B19R9 plain / B20R3 volatile, both hoisted push ebx, +1) and inverted volatile goto only with frame-after (B20R11F/B20R14, +2); positive+frame-after+fetch-point register pair is the untried combination. The fallthrough body block should let the scheduler interleave the guard load/test into the prologue before the callee-saved pushes as orig, instead of hoisting push ebx ahead of the inverted volatile test; ret040d label below stays as the shared return-0 tail. */
     struct Frame40d {
         int p1;
         int p2;

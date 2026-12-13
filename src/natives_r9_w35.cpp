@@ -221,14 +221,24 @@ int Func00476430(void *amx, int *params)
     // same encoding); copies stay unconditional as orig.
     CPoolW35W *pool =
         (CPoolW35W *)(*(CNetW35 * volatile *)&g_004FC438)->m_1c;
-    int *p = params;
-    x = p[2];
-    y = p[3];
-    z = p[4];
-    zoom = p[5];
+    /* B20R16: drop the p=params alias, read params
+       directly (obj 134 vs orig 125, prefix +0x3 8b vs
+       orig a1; prior axes volatile locals placement,
+       comma condition, volatile g read -- all kept the
+       p alias).  The alias forces params into a register
+       before the pool load (8b form, copies addressed
+       through it, x cannot reuse the params arg slot);
+       direct params reads keep params in its arg slot,
+       freeing eax for the a1 g load and letting the
+       frame copies encode as orig [esp+..] stores,
+       targeting the +9.  Semantics unchanged. */
+    x = params[2];
+    y = params[3];
+    z = params[4];
+    zoom = params[5];
     if (pool) {
-        if (pool->GetSlotState((unsigned short)p[1])) {
-            pool->SetPreviewRot((unsigned short)p[1], x,
+        if (pool->GetSlotState((unsigned short)params[1])) {
+            pool->SetPreviewRot((unsigned short)params[1], x,
                                 y, z, zoom);
             return 1;
         }
@@ -270,9 +280,19 @@ int Func004764B0(void *amx, int *params)
          * free for the colour words -- plain id was
          * only ever paired with explicit casts, never
          * with implicit conversion. */
-        unsigned short id = (unsigned short)p[1];
-        if (id < 0x800 && pool->m_pp[id]) {
-            pool->SetPreviewVehCol(id, p[2], p[3]);
+        /* B20R16: int-width id with signed range guard
+         * (plain/register ushort id + explicit/implicit
+         * setter conversion all obj +2, je disp at +0xc
+         * 0x3e vs orig 0x3c). A ushort id materialises
+         * movzx eax,word[p+4] then needs movzx edx,ax to
+         * index m_pp/m_2000; an int id loads mov eax,[p+4]
+         * and indexes eax directly, deleting the second
+         * movzx (-2 net after the wider cmp), while the
+         * signed >=0 half keeps semantics identical and
+         * dx/si stay free for the colour words. */
+        int id = p[1];
+        if (id >= 0 && id < 0x800 && pool->m_pp[id]) {
+            pool->SetPreviewVehCol((unsigned short)id, p[2], p[3]);
             return 1;
         }
     }

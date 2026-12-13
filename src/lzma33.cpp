@@ -328,7 +328,14 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        is the untried lever: mp first in allocator order should
        claim edx live across the son store, freeing eax for len;
        diff/len2 decls and all statements otherwise unchanged). */
-    register unsigned int mp = matchPos;
+    unsigned int mp = matchPos; /* B20R16: plain mp declared first
+       (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44 first
+       load edx vs eax; plain mp B20R10F was declared after
+       diff/len2, register mp B20R14/B20R15 still seated eax
+       rotating len off eax->ebx for +5).  Plain-plus-first is
+       the untried combo: allocator order claims edx for mp
+       live across the son store without a register hint
+       forcing the eax convention seat, freeing eax for len. */
     volatile int diff;
     register unsigned int len2;
     // B19R11: volatile cur parameter + register alias
@@ -783,7 +790,17 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // and rotates crc/mask/hash; plain short-
             // lived data should take ecx and free it
             // for hash, dropping the copy, -2).
-            unsigned char *data = p->m_0;
+            /* B20R16: volatile data pointee (plain data in
+               every prior dose; register/decl-at-use/byte1-
+               first/register-oldPos axes left crc=ebx and
+               the volatile m_24 hash load emitted at +0x26
+               ahead of orig xor edx,edx/dh=data[2], +0x1f
+               ModRM 5c vs orig 7c).  Volatile byte loads
+               cannot sink below the volatile hash-base
+               load, pinning crc/byte1/dh in orig order so
+               crc takes edi, hash the freed ecx, hashValue
+               stays edx; same size, scheduling only. */
+            volatile unsigned char *data = p->m_0;
             // B20R2: hash base loaded BEFORE the hash2
             // calc and hash2 unmasked again (masked
             // calc B19R14 inert at obj 165 vs orig
@@ -1074,7 +1091,25 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // hash3 themselves stay live to the stores
             // so the compiler must seat the edi/edx
             // copies.  Mask local + availSlot kept).
-            hash2Value = p->m_60[data[0]] ^ data[1];
+            /* B20R16: byte1-first split hash2 with named
+               register crc (obj 210 vs orig 213, -3 =
+               mov edx,eax hash3 copy + long and
+               edx,0xffff; fused crc^byte1 births hash2
+               in crc's edi seat, so hash3=edi^edx is
+               born in edx and the copy coalesces
+               despite register hash3/shiftedByte2/
+               crc-first hashValue B20R12-R15). Byte1
+               first births hash2 in eax (orig eax=
+               data[1] / xor eax,edi crc / mov edi,eax
+               hash2 copy / xor eax,edx hash3), so
+               hash3 stays in eax through xor ecx,eax
+               and the hash-base load forces mov
+               edx,eax + long and-form, +3. Split
+               crc/byte1 was only tried pre-shiftedByte2
+               in the plain-trio context. */
+            register unsigned int crcValue = p->m_60[data[0]];
+            hash2Value = data[1];
+            hash2Value ^= crcValue;
             // B19R8: hash base loaded between hash2 and
             // hash3 (orig mov edi,eax hash2 copy, mov
             // edx,eax hash3 copy, eax=hash base, and
@@ -1453,8 +1488,25 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // in the current plain-data context should
             // restore mov edi,eax / mov edx,eax and
             // the masked-store operands, +3..+5).
-            hash3Value =
-                hash2Value ^ ((unsigned int)data[2] << 8);
+            /* B20R16: named register shifted-byte2 temp
+               (obj 163 vs orig 171, -8 = hash2/hash3 copy
+               movs coalesced + short and-form + head jmp
+               rel8; prior axes: masked/unmasked calcs,
+               plain/register copies, byte1-first split,
+               explicit crc local, shifted-crc temp for
+               hashValue B20R14, register hash base
+               B20R15, interleaved masks).  Orig holds
+               data[2] in dh and xors eax,edx for hash3;
+               a separate byte2 live range claiming edx
+               at hash3's birth keeps hash2 out of eax
+               (mov edi,eax copy) and leaves edx as
+               hash3's copy seat at the crc3/hashValue
+               xor, restoring both copies + long ands,
+               body crosses 127 so head jmp expands
+               rel32, +8. */
+            register unsigned int byte2Value =
+                (unsigned int)data[2] << 8;
+            hash3Value = hash2Value ^ byte2Value;
             /* B20R14: named shifted-crc temp for hashValue
                (obj 163 vs orig 171, -8 = hash2/hash3 copy movs
                coalesced + short and + head jmp rel8; fused

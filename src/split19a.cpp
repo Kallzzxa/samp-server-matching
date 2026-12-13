@@ -241,8 +241,20 @@ char *Func00468C80(const char *s, const char *sub)
            free (visible body returns 0) and the
            post-loop return-0 check is unchanged, so
            semantics are identical. */
-        while ((char)Helper00468C60_19(*p) != subc && *p)
-            p++;
+        /* B20R16: scan as a for loop with p++ in the
+           increment slot, keeping the B20R15 helper-first
+           operand order (while+body-increment scan in
+           every twin-base dose; prior axes operand swap,
+           named/register subc, uchar casts, register
+           p/q/d, nc preload, flat && condition).  Obj 153
+           vs orig 152, entry je disp +1 at +0xd.  The
+           for-head makes test/advance one loop-back edge
+           as orig (test cl, helper cmp al,dl, mov cl,[esi+1]
+           /inc esi back to the same head), dropping the
+           excess byte the separate body increment costs. */
+        for (; (char)Helper00468C60_19(*p) != subc && *p;
+             p++)
+            ;
         if (!*p)
             return 0;
         register const char *q = sub; // B20R5: register q (register subc R4, obj 153/152; q claimant should seat ecx inner walk, drop excess byte)
@@ -892,16 +904,35 @@ struct CUnk0049B060 : CUnk0049B000 {
            eax, a (second store) edx, leaving ecx for
            the EH reload ahead of m_2c/m_28/vptr
            stores. Size and semantics unchanged. */
-        struct CPairFill0049B060 {
-            static __forceinline void Fill(
-                CPair0049B060 &t, int y, int x)
+        /* B20R16: member Fill on a derived local pair
+           instead of the B20R14/B20R15 static Fill
+           (exact size 144; obj mov ecx,[esp+0x30]=a /
+           mov eax,[esp+0x34]=b at +0x68.., orig mov
+           eax,[esp+0x34]=b / mov edx,[esp+0x30]=a,
+           then EH reload into ecx and stores m_2c/
+           m_28/vptr).  Local assignment order,
+           aggregate init, register claimants, volatile
+           stores and both static-Fill parameter orders
+           all seated a in ecx, because nothing else
+           claimed ecx during the arg loads.  A member
+           Fill makes &t the implicit this argument
+           with the this=ecx preference inside the
+           inlined body, occupying ecx while a/b load,
+           so b (first store m_4) should take eax and
+           a (second store m_0) edx, leaving ecx to be
+           reused by the EH reload ahead of the stores
+           as in orig.  Derived local pair slices into
+           m_28 = t exactly as before; size/semantics
+           unchanged. */
+        struct CLocalPair0049B060 : CPair0049B060 {
+            __forceinline void Fill(int y, int x)
             {
-                t.m_4 = x;
-                t.m_0 = y;
+                m_4 = x;
+                m_0 = y;
             }
         };
-        CPair0049B060 t;
-        CPairFill0049B060::Fill(t, a, b);
+        CLocalPair0049B060 t;
+        t.Fill(a, b);
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

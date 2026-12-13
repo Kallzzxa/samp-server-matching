@@ -1671,7 +1671,18 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // j++ is still inc eax and (int)j the return);
     // d stays the plain int index in esi/ecx.
     struct CCell00496C30 { char c; };
-    CCell00496C30 *j;
+    /* B20R16: register hint on j (every addressing-node
+       form inert at same size 93: subscript both orders,
+       struct/array element, int+int both orders, __based
+       cast+var, reversed subscript, address-of-member,
+       volatile lvalue, pointer-to-member B20R15; SIB
+       stays [esi+eax]/[ecx+eax] vs orig [eax+esi]/
+       [eax+ecx]). Register hint was only ever put on s
+       (B19R8), never on j: raising j's allocation
+       priority is the untried input to base/index
+       selection, aiming to seat j=eax as SIB base with
+       d=esi/ecx as index as orig, same size/homes. */
+    register CCell00496C30 *j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -2186,6 +2197,17 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        With na/nc/ic all helper returns, ia is the sole inline
        counter and should claim the callee esi home, freeing
        edx for the helper-born nc, ecx untouched as orig. */
+    /* B20R16: ia pre-zeroed before the nc trim and the
+       ia scan written inline on that pre-zeroed counter
+       (decl order, register hints, helper-born na/nc/ia,
+       __fastcall Trim and o comma-birth all inert: same
+       119, nc=ecx/ia=edx vs orig nc=edx/ia=esi). ia's
+       zero lives across the whole nc trim loop, so ia
+       cannot home in a volatile register the trim
+       clobbers -- it must claim callee esi (xor esi,esi
+       sinks past the trim, which never touches esi),
+       freeing edx for nc, ecx untouched as orig. */
+    ia = 0;
     nc = Trim0049B8F0(bb, 4);
     // B20R4: ia born as a Scan-helper return, like ic
     // below (B20R3 register ic inert/regressed: obj
@@ -2198,7 +2220,8 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // the remaining callee home esi (restoring the
     // push/pop, +2), freeing edx for nc. Twin B gets
     // a trim-helper nc instead, so levers separable.
-    ia = Scan0049B8F0(aa, na);
+    while (ia < na && aa[ia] == 0)
+        ia++; // B20R16: inline scan on pre-zeroed ia, see above
     // B19R2: R1 register-hint dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax; hints dropped). ic born
@@ -2751,8 +2774,22 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        should seat it in the eax freed by the ic push (orig mov
        eax,[esp+0x24] held across na/ia pushes) for its single
        push, freeing esi for ia and edx for nc. */
+    /* B20R16: named this-alias claimant. Every prior axis
+       (decl order, register hints, signed counters, bb
+       timing, o type/comma birth, helper-born counters,
+       __fastcall Trim, member-helper implicit this) left
+       nc=ecx/ia=edx/o=esi vs orig nc=edx/ia=esi/o=eax,
+       ecx untouched. Materialising self=this just before
+       the call forces the allocator to preserve the entry
+       ecx value across the whole body as a real claimant
+       (not the dead implicit this of R3-R5 helpers), so
+       ecx is blocked for nc, which must take edx, ia the
+       callee esi, and o the eax freed by the ic push.
+       self dies in the ia comma, after o is born. */
+    register CUnk0049B970 *self = this;
     return Helper0049B7C0(aa, bb, (unsigned int *)o,
-                          (o = (unsigned int)out, ia), na, ic, nc); // B20R15
+                          (o = (unsigned int)out, (void)self, ia),
+                          na, ic, nc); // B20R16
     }
 }
 

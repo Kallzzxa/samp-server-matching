@@ -474,13 +474,26 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // should claim edx and p fall to ecx.
 static __inline int Scan0046D2A0(register int prec, const int *s)
 {
+    /* B20R16: helper-local register lim copy of prec,
+       used for both scan tests (fresh axis: pr/pad copies
+       were caller-side B19R10/R12/B20R3/B20R6, volatile
+       prec reads B20R12/R14/R15, arg-order swap B20R10 and
+       do-while B20R10F all inert -- exact size, p=edx /
+       prec=ecx swapped vs orig p=ecx / prec=edx).  The
+       prec value chain gains a second named claimant born
+       inside the inline helper whose two loop mentions
+       add to prec's allocator weight above p (two loops),
+       so the coalesced prec/lim value should claim edx
+       (pad coalescing there) and p fall to ecx.  Copy
+       coalesces, no new instruction expected. */
+    register int lim = prec;
     int n = 0;
-    if (n < prec) { // B20R10F: entry test, see above
+    if (n < lim) {
         do {
             if (!s[n])
                 break;
             n++;
-        } while (n < prec);
+        } while (n < lim);
     }
     return n;
 }
@@ -970,50 +983,26 @@ int Func00470B30(void *amx, int *params)
 // id>=2000 folds into GetSlotState's.
 int Func004715D0(void *amx, int *volatile params)
 {
+    /* B20R16: register e declared FIRST, uninitialized,
+       assigned inside the test (obj 115 vs orig 121).
+       Prior axes: p-alias (B20R11F), ushort id local
+       (B20R12), named e initialized inside the pool
+       block (B20R14), register hint on that in-block
+       e (B20R15) -- VC still tested e in eax and
+       discarded it.  An uninitialized register e
+       declared ahead of pool/p/id/fDistance is the
+       first claimant with the longest nominal live
+       range, and assignment-in-condition births the
+       value at the test; together they should claim
+       esi and restore orig push esi / mov esi,e /
+       test esi,esi / pop esi / jz (+6). */
+    register void *e;
     CPool004715D0 *pool = g_004FC438->m_c;
-    // B20R11F: plain p alias of volatile params (R11
-    // inline params[1] twice reloads the volatile
-    // pointer, so GetObject bound re-check cannot
-    // eliminate, obj 143 vs orig 121, sub esp,0xc vs
-    // 8; orig mov edx,params once, cx=id, single
-    // cmp cx,2000, coords via edx).  One volatile
-    // read into p lets p[1] CSE and the re-check
-    // fold, seating p in edx.
     int *p = params;
-    /* B20R12: named unsigned-short id local read once
-       before the pool test (obj 125 vs orig 121; the
-       two inline (unsigned short)p[1] casts reload and
-       re-truncate id for GetObject).  Orig loads cx=id
-       once before the pool jz and reuses it for the
-       single cmp cx,2000 and both getter expansions;
-       a named 16-bit local gives CSE that one value
-       instead of two cast expressions, unlike the
-       B20R11F p-alias dose which only CSE'd params. */
     unsigned short id = (unsigned short)p[1];
     volatile float fDistance = 0.0f;
-    /* B20R14: slot-state result as a named local e
-       with nested-positive tests (obj 115 vs orig
-       121, 6 short).  Prior axes were bound-cast,
-       p-alias and id-local; the flat && test lets
-       the dying slot-state value be tested in eax
-       and discarded.  Orig keeps it in esi across
-       the test (push esi / mov esi,e / test esi,esi
-       / pop esi / jz) because pool/id/params are
-       all live; a named e local gives the allocator
-       that same claimant and the push/pop pair,
-       and nesting spells orig pool-jz then e-jz. */
     if (pool) {
-        /* B20R15: register slot-state local e (obj -6).
-           B20R14 named plain e + nesting still let VC test
-           e in eax and discard it; orig push esi / mov
-           esi,e / test esi,esi / pop esi / jz keeps the
-           dying value in a callee-saved seat because
-           pool/id/params stay live.  A register hint on e
-           alone (prior register doses were on params/id/
-           frame scaffolding, never on e itself) should
-           claim esi and restore the push/pop pair. */
-        register void *e = pool->GetSlotState(id);
-        if (e) {
+        if ((e = pool->GetSlotState(id)) != 0) {
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {

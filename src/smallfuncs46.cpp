@@ -892,8 +892,20 @@ void Func0049CEA0(CPacket46 *packet)
             unsigned int out; // B19R12: orig slot overlap
         };
         char _pad4[4];
-        int challenge;
-        int version;
+        /* B20R16: volatile challenge/version members (obj
+           1630 vs orig 1646, -16).  Volatile was tried on
+           reason (kept, +5) and the length/mod bytes
+           (near-inert, reverted for slot packing), never on
+           these two int fields: plain ints let VC cache
+           version/challenge in registers across the
+           ReadBits/ReadCompressed calls and fold the reject
+           compares; volatile members force slot reloads at
+           the version/challenge test (mov eax,[slot] /
+           cmp / xor / cmp against g_004FC470), restoring
+           orig slot traffic without changing layout (ints
+           already dword slots; ReadBits casts strip it). */
+        volatile int challenge;
+        volatile int version;
     };
     CSmall46 small;
     small.pool = 0;
@@ -1927,7 +1939,27 @@ int Func0049E480(unsigned int ip,
        declaration order (ptr=ebp, ipCopy=esi,
        dataCopy=ebx already seated), so it should take
        edi and restore push ebx,ebp,esi,edi. */
-    register int lenCopy;
+    /* B20R16: initialized declaration -- the
+       volatile len read moves into the declaration
+       initializer (was R14: uninitialized register
+       decl, then a separate volatile assignment
+       after all copy declarations; inert, lenCopy
+       still shared esi with ipCopy, edi unclaimed,
+       first diff +0x6 orig push edi / mov edi,len
+       vs obj mov esi,len).  An initializer starts
+       lenCopy's live range at its declaration point
+       in allocator declaration order, before the
+       dataCopy assignment below, instead of at a
+       later statement the scheduler can sink past
+       the ipCopy esi claim; combined with the
+       non-rematerialisable volatile read it is the
+       fourth callee-saved claimant for edi (orig
+       push ebx,ebp,esi,edi / mov edi,len).  Prior
+       axes were declaration order of uninitialized
+       copies and the separate volatile assignment,
+       never an initialized register copy here.
+       Semantics identical; mangling unchanged. */
+    register int lenCopy = *(volatile int *)&len;
     /* B20R14: volatile read of the len parameter.
        Every declaration-order/register-copy dose
        (B19R7/R11/R12/R14, B20R2-R5/R10F/R11F/R12)
@@ -1945,8 +1977,7 @@ int Func0049E480(unsigned int ip,
        already seated, the remaining home is edi
        (orig push ebx,ebp,esi,edi / mov edi,len).
        Semantics identical; mangling unchanged. */
-    lenCopy = *(volatile int *)&len;
-    dataCopy = data;
+    dataCopy = data; /* B20R16: lenCopy init above */
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig

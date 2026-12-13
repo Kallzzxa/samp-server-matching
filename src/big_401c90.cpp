@@ -724,56 +724,28 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
     // 5168 if VC reschedules freely, then code-only
     // reload on this order is the next dose.  LCTRL
     // volatile reloads kept (inert, orig-shaped).
-    codesize = (cell)(ucell)(hdr->dat - hdr->cod);
-    /* B19R11: upstream order (R10) was size-inert
-     * (obj still 5168 vs orig 5176, -8), so escalate
-     * with the R10-named next dose on this order:
-     * the code= volatile hdr reload, proven +4 alone
-     * on the old order (R6: 5168->5172), plus a
-     * second +4 reload far from the entry cascade
-     * zone -- the publics-branch hdr reload below
-     * (orig 0x401d91 mov eax,[esp+0x38] before
-     * add ebp,[eax+0x20]; obj caches hdr in eax
-     * through the natives/publics/defsize derefs).
-     * A second ENTRY reload cascaded +12 (R7/R8),
-     * but the publics branch is a separate cold
-     * block after the index dispatch, so its reload
-     * should price as a plain +4 mov, landing
-     * 5168+4+4=5176.  Risk: publics reload inert
-     * (obj already reloads there, like LCTRL) ->
-     * 5172, then the remaining +4 is a MAIN-branch
-     * hdr->cip reload; or the pair cascades like
-     * the entry pair -> 5184, then drop the
-     * publics half.  LCTRL reloads kept. */
-    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
-    /* B19R7: dose from R6 CI size -- code=-only reload
-     * cost +4 (5168->5172, orig 5176, delta 4 left).
-     * Add ONE more entry reload of the same shape at
-     * the codesize dat deref (the R6 comment's named
-     * next dose): a single mov eax,[esp+slot] reload
-     * is +4, landing 5176.  data= stays plain (adding
-     * it was the R4 pair, +16 total from baseline --
-     * overshoot risk), LCTRL reloads kept (inert). */
-    /* B19R8: R7 pair overshot +12 over code-only
-     * (5172->5184, orig 5176): a second entry reload
-     * cascades (+12, same as code+data pair +16 over
-     * the 5168 plain baseline), it is not +4/site.
-     * Swap which single site carries the dose instead
-     * of adding: code= plain again above, codesize
-     * dat-deref reload kept as the ONLY entry dose
-     * (untested alone; data-only was inert, code-only
-     * +4).  The codesize expression derefs hdr twice
-     * (dat, then cod), so its reload should force
-     * both the hdr slot store and a slot reload
-     * (+4+4=+8 over plain -> 5176) where code-only
-     * forced only the store.  Upstream src/amx order
-     * is codesize before code; statement order kept
-     * here to isolate the dose swap.  LCTRL reloads
-     * kept (inert). */
-    /* B19R10: codesize moved above code (upstream
-     * order, see note); data ternary upstream form. */
+    /* B20R16: named register cod/dat temps (fresh axis:
+       register index/cip, volatile stk/hea/paramcount
+       reads, CONT re-stores, hdr reloads, publics nested
+       form all inert at obj 5172 vs orig 5176; cod/dat
+       were always anonymous expression temps, and obj
+       seats cod in EBP pushing it first while orig has
+       cod in ECX dying at the code store, dat in ESI
+       coalescing into data, codesize in EDX).  Naming
+       dat/cod as short-lived register locals feeding
+       codesize, code and the data ternary mirrors orig's
+       three claimants: dat should coalesce with register
+       data in ESI, cod take caller-saved ECX and die at
+       code=, freeing EBP for index/cip as in orig and
+       cascading the entry schedule +4.  The proven +4
+       volatile hdr reload (B19R6) is kept, moved onto
+       cod's initialiser. */
+    register cell dat = hdr->dat;
+    register cell cod = (*(AMX_HEADER *volatile *)&hdr)->cod;
+    codesize = (cell)(ucell)(dat - cod);
+    code = amx->base + cod;
     data = (amx->data != 0) ? amx->data
-                            : amx->base + hdr->dat;
+                            : amx->base + dat;
     hea = *(volatile cell *)&amx->hea; /* B20R12: single-site volatile field read for hea (obj 5172 vs orig 5176, -4; register index/cip, volatile stk-local read, CONT re-stores and hdr reloads all inert/exhausted, volatile hea LOCAL is long-standing but the amx->hea field read itself was never made volatile -- orig loads hea into EDX at entry and reuses it for reset_hea, obj likewise caches it; a volatile field read should break that caching/value-numbering and force one extra 4-byte slot reload at reset_hea=hea, landing 5176; risk inert if VC still reuses EDX) */
     stk = amx->stk;
     /* B20R10 (obj 5172 vs orig 5176, -4; register

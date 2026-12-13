@@ -149,12 +149,28 @@ int Func004710A0(void *amx, int *params)
        temp to colour eax.  Branch sense kept pid>=1000
        first so layout stays jb-load/xor-fallthrough
        equivalent after block placement. */
+    /* B20R16: register claimant player local instead
+       of the B20R15 union member (named p / ternary
+       inside GetPlayer, GetShotW6 this-chain, named
+       pool, B20R12 manual-inline named player,
+       ternary-into-pool, B20R14 if/else-into-pool
+       and the union alias all left the player temp
+       in eax at +0x3e/+0x45/+0x4c vs orig ecx; none
+       used the register keyword on the player value
+       itself).  A register local is coloured ahead
+       of the anonymous index/base temps, so player
+       should take the dead pool=ecx home (xor ecx /
+       mov ecx,[ecx+eax*4+0x25d84] / lea esi,[ecx+
+       0x307f]) instead of reusing the dead index
+       eax.  Branch sense, arm order and shot init
+       unchanged, so layout/size stay exact. */
+    register CPlayerW6 *player;
     if (pid >= 1000) {
-        u.player = 0;
+        player = 0;
     } else {
-        u.player = u.pool->m_25d84[pid];
+        player = u.pool->m_25d84[pid];
     }
-    char *shot = u.player->GetShotW6();
+    char *shot = player->GetShotW6();
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
@@ -290,24 +306,19 @@ int Func00471370(void *amx, int *params)
        Combining both: register hint confined to block
        entered after jae should shrink-wrap push/pop esi
        between jae and je, single pop, obj 76->75. */
-    register void *slot;
-    /* B20R12: named register slot temp in the goto-
-       fail form (fresh axis over B20R10 dropped e,
-       B20R10F pool local inside bound block, B20R11
-       sequential returns, B20R11F goto-fail with the
-       slot load tested inline -- push esi still
-       hoisted above the jae at +0xc, obj 76 vs orig
-       75).  An explicit register slot local declared
-       beside pool but assigned only after the jae
-       gives the esi temp a named live range confined
-       between jae and je, so its save/restore should
-       shrink-wrap there (push esi / mov esi,[ecx+
-       eax*4+0x24de4] / test / pop esi / je fail) with
-       a single pop, as orig, instead of the prologue
-       push + duplicated pop.  Register e was only
-       tried with early-return/nested forms, never
-       with the merged goto-fail tail. */
-    slot = pool->m_24de4[id];
+    /* B20R16: register slot INITIALISED at declaration
+       inside the post-jae block (fresh axis: B20R12/B20R15
+       register slot was declared uninitialised and assigned
+       in a separate statement, B20R14 block scope likewise;
+       every form hoisted push esi to +0xc, obj 76 vs orig
+       75, duplicated pop).  An uninitialised named local
+       gets a frame home/live range spanning the whole
+       block, which the shrink-wrapper treats as live at
+       block entry; birth-by-initialiser confines the esi
+       live range to load+test between jae and je, so
+       push/pop esi should shrink-wrap there with a single
+       pop as in orig. */
+    register void *slot = pool->m_24de4[id];
     if (!slot) {
         goto fail;
     }

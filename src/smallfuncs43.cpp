@@ -161,7 +161,7 @@ void Func0048E760(register CEnc43a *enc)
     // zero=ebx, i=ebp, lea hoisted above the 0x44
     // store, same size -- first-declared claimant
     // may take ebx and leave ebp for the zero)
-    register unsigned int i = 12; /* B20R14: register hint moved
+    register unsigned int i; /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
        from zero to i, zero plain (orig xor ebp,ebp at +0x3 then
        mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj
        xor ebx,ebx + push edi/lea hoisted -- B20R12 register zero
@@ -175,6 +175,7 @@ void Func0048E760(register CEnc43a *enc)
     EU43a(enc, 0x38) = zero;
     EU43a(enc, 0x3c) = zero;
     EU43a(enc, 0x40) = zero;
+    i = 12;
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     unsigned short *probs;
     unsigned short *spec;
@@ -1330,9 +1331,19 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
     // (register id inert obj -2, volatile id
     // overshot to +8; orig movzx esi,dx index,
     // named uid may add the movzx pair, +2).
-    if (pool && (unsigned short)id < 1000 && // B20R10F: inline id casts, no uid local (Send uid inert obj -2; orig edx=id cmp dx/movzx esi,dx index/push edx, inline cast may emit that pair +2)
-        pool->m_25d84[(unsigned short)id]) {
-        g_p004FC43843a->Send(g_sz004BF20C43a, &bs, id, 2);
+    /* B20R16: nested pool-if axis (prior: flat && with pool
+       local, named uid, inline id casts, volatile/register
+       id -- obj 470 vs orig 472, need +2).  Splitting the
+       pool test into an outer if with the id/slot && nested
+       inside stops VC7.1 merging all three tests into one
+       fail jump chain; the extra test/je pair is the missing
+       2 bytes, and orig tests pool (mov eax,[ecx+8]/test)
+       before the id cmp dx / movzx esi,dx slot index. */
+    if (pool) {
+        if ((unsigned short)id < 1000 &&
+            pool->m_25d84[(unsigned short)id]) {
+            g_p004FC43843a->Send(g_sz004BF20C43a, &bs, id, 2);
+        }
     }
 }
 
@@ -3763,6 +3774,16 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     // fs/gm/pool field form, packet->m_0 per
     // call; bs-first + pid/fs/gm locals same
     // size, push -1 prolog, ebp player).
+    int state; /* B20R16: state split decl/assign, declared
+       first but still loaded after player=pool->Get and
+       before bs (prior: state after bs, then B20R15 state
+       declared+loaded before bs -- CI regressed to +0x0
+       push -1 vs orig mov eax,fs:[0], i.e. prologue SEH
+       scheduling flipped). Split placement keeps the
+       B20R15 load timing/live-range but makes state the
+       first slot claimant ahead of a/buf/pool, which may
+       restore the fs:[0] load hoisted before push -1 and
+       the player=ebx/gm=ebp seats. */
     unsigned char a; // B20R11F: exact matched-twin 0x4953a0 decl shape on top of register gm (obj push ebp at +0x1b vs orig push ebx, jc at +0x2e vs orig mov ecx,[esi+8] before jc; a-first packs a below buf at esp+0xf, pool local forces ecx=[esi+8] load before Get cmp/jc, plain player leaves ebx to player and ebp to register gm pushed at block entry)
     register CPlayer43c *player; /* B20R14: player declared
        uninitialized before buf/pool, assigned below (CI +0x1b
@@ -3777,7 +3798,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
     player = pool->Get(packet->m_0);
-    int state = m_5e; /* B20R15: state declared+loaded before bs ctor (this function always had state after bs; sibling 0x494fd0 B20R11 state-before-bs axis untried here -- CI +0x1b push ebp vs orig push ebx, +0x34 xor ebp vs orig xor ebx, +0x65 jne vs orig lea ecx,&bs: state live across the bs ctor adds a claimant/live-range that may reseat player=ebx/gm=ebp and materialise &bs right after the ctor, before cmp/jne, sharing the dtor lea) */
+    state = m_5e; /* B20R15: state declared+loaded before bs ctor (this function always had state after bs; sibling 0x494fd0 B20R11 state-before-bs axis untried here -- CI +0x1b push ebp vs orig push ebx, +0x34 xor ebp vs orig xor ebx, +0x65 jne vs orig lea ecx,&bs: state live across the bs ctor adds a claimant/live-range that may reseat player=ebx/gm=ebp and materialise &bs right after the ctor, before cmp/jne, sharing the dtor lea) */
     CBit43c bs(packet->m_10, packet->m_8, 0);
     // B19R11: pbs pointer bound before the state
     // test (orig lea ecx,&bs before jne, ecx kept
@@ -5033,12 +5054,20 @@ void CUnk00496CE0::Wrap(int id)
     // eax,edi/je head, bounds cmp edi,eax/jc,
     // tail inc edi/cmp edi,[ebx+0x109]/jnz to
     // bounds; for-form + separate b/x obj -2).
-    i = 0;
     // B19R12: if-do head test restored (early-return
     // form duplicated the bs dtor, obj -2 to +21;
     // orig cmp eax,edi/je + bounds cmp edi,eax/jb
     // -- if-do was the -2 form, b-first decls kept)
-    if (i != m_109) do { // B19R14: head guard operand flip (orig cmp eax,edi/je head bounds cmp edi,eax/jb, obj +2; cmp direction may drop the extra byte pair)
+    /* B20R16: i zeroed inside the head test as an
+       assignment expression (prior axes: loop rotation
+       forms, signed/unsigned/register i, volatile x/pid,
+       positive-return Get B20R15, ++i in tail B20R11;
+       obj -2 = one merged cmp). Separate i=0 lets VC
+       fold the zeroing into the head cmp flags; the
+       assignment-expression form forces xor edi,edi
+       materialised before cmp eax,edi/je, restoring
+       the orig head cmp pair (+2). */
+    if ((i = 0) != m_109) do {
     {
             // B19R5: Get bounds expanded as ternary
             // (orig bounds cmp edi,eax/jc with xor

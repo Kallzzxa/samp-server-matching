@@ -1803,10 +1803,24 @@ int Func004708E0(void *amx, int *params)
        name is born at its lea after the virtual
        call, dropping entry push edi + fail pop. */
     CPool004708E0 *pool = g_004FC438->m_8;
+    /* B20R16: volatile element load in the combined
+       check, fastcall dummy dropped (obj 167 vs orig
+       166, push edi at entry +0x10 + pop edi fail
+       tail: element colours edi in every dummy/plain
+       form B19R9-B20R15, name/id/pool moves inert).
+       A volatile load result is single-use and cannot
+       be seated in callee-saved edi ahead of the
+       branch; it should load/test in ecx/eax at the
+       check point as orig movzx ecx,ax / ecx=[edx+
+       ecx*4+0x24de4] / test ecx, leaving name the
+       sole edi claimant born at its lea after the
+       virtual call, dropping entry push + fail pop.
+       Volatile element was only tried pre-pool-local
+       where it broke the g CSE; pool is already a
+       named local now. Predict 167 -> 166. */
     if (*(unsigned short *)&params[1] >= 1000 ||
-        !PlayerAt24F::Test(
-            *(unsigned short *)&params[1],
-            pool)) {
+        !*(void *volatile *)&pool->m_24de4[
+            *(unsigned short *)&params[1]]) {
         goto fail;
     }
     {

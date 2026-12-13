@@ -96,49 +96,36 @@ int Func00477C10(void *amx, int *params)
        register temp costs push/pop edi on both exits
        plus mov+test reg where orig plausibly cmp-mem
        tests m_8400[labelId], accounting for the 4. */
+    /* B20R16: flat early-return guard chain (nested-
+       positive pool/slot/player nesting in every prior
+       dose; prior axes were pool local, GetSlotState
+       shape, GetPlayer cast, dropping the register label
+       temp B20R12, born-initialized player/labelId
+       B20R14, inline label casts B20R15 -- all inert at
+       obj 115 vs orig 111, first je disp 0x62 vs orig
+       0x5e).  The matched Attach twins below use flat
+       early returns; sinking the cold return-0 exits
+       inline after each test instead of one shared tail
+       reached over the whole body should shorten the
+       first je span by the excess 4 bytes.  Short-
+       circuit order and calls are unchanged. */
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     CSubW43 *sub;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
-        /* B20R14: declaration placement / initialized
-           locals -- player and labelId are born
-           initialized at point of use instead of
-           declared uninitialized up front and assigned
-           later (prior axes: pool local, GetSlotState
-           shape, GetPlayer cast, dropping the register
-           label temp B20R12; declaration placement of
-           player/labelId untried). Obj is +4 vs orig
-           with the first je displacement 0x62 vs orig
-           0x5e; upfront uninitialized locals can force
-           a separate movzx/mov pair homing labelId
-           across the player test, while born-
-           initialized locals let VC7.1 keep labelId
-           zero-extended in its index register from
-           birth, plausibly dropping those 4 bytes. */
-        CPlayerW43 *player =
-            pool->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            /* B20R15: inline (unsigned short)params[2]
-               casts, no labelId local at all (obj 115
-               vs orig 111, first je disp 0x62 vs 0x5e).
-               Prior axes dropped the register label
-               temp (B20R12) and moved labelId to a
-               born-initialized local (B20R14), but both
-               kept a named labelId homed across the
-               bound/slot tests.  The matched twin
-               Delete3DTextLabel above uses bare inline
-               casts for bound, index and call; doing
-               the same here lets VC reload the word
-               per use instead of homing labelId,
-               plausibly dropping the extra 4 bytes. */
-            if ((unsigned short)params[2] < 0x400 &&
-                (sub = player->m_2d4f)->m_8400[
-                    (unsigned short)params[2]]) {
-                sub->Method00487F60(
-                    (unsigned short)params[2]);
-                return 1;
-            }
-        }
+    if (!pool ||
+        !pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
+    }
+    CPlayerW43 *player =
+        pool->GetPlayer((unsigned short)params[1]);
+    if (!player) {
+        return 0;
+    }
+    if ((unsigned short)params[2] < 0x400 &&
+        (sub = player->m_2d4f)->m_8400[
+            (unsigned short)params[2]]) {
+        sub->Method00487F60(
+            (unsigned short)params[2]);
+        return 1;
     }
     return 0;
 }

@@ -883,7 +883,19 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         // state/push 8/lea+push &a, then mov byte
         // [a],0); a=0 before the call was same-size,
         // bytes off.
-        bs.ReadBits((a = 0, (char *)&a), 8, state);
+        /* B20R16: ReadBits third arg as literal 1 instead
+           of state (state placement was the B20R15 axis:
+           loaded before the bs construction, which left
+           state live across the bs ctor call and obj 282
+           vs orig 274, dtor reloc shifted at +0xfb; prior
+           axes only moved bs/gm/player/pool claimants).
+           Inside this branch state==1 by construction, so
+           the literal is identical, and state now dies at
+           the cmp instead of needing a callee-saved home /
+           frame spill across the ctor -- plausibly the
+           excess 8 bytes.  Matched 495860 passes literal 1
+           to ReadBits the same way. */
+        bs.ReadBits((a = 0, (char *)&a), 8, 1);
         bs.Read(buf, 0x12);
         if (&player) { // B20R11F
             // B19R7: gm plain pointer, declared
@@ -1276,7 +1288,18 @@ void Func00497890(CArg00497890 *arg)
        global deref is independent of the pid loads and bs
        default ctor, so the scheduler can still sink the
        actual load to orig's post-ctor position. */
-    pool = g_004FC438_35->m_8;
+    /* B20R16: pool loaded through a volatile read
+       (obj 272 vs orig 273, +0x27 pidLo=esi/pool=ebx/
+       pidHi=di vs orig edi/bx/esi).  Every prior axis
+       varied declaration/register claimant order or
+       pool assignment point (B20R15 pool-before-pid),
+       but the plain global deref still sinks below
+       the pid loads in scheduling, so pool claims a
+       register last.  A volatile read cannot sink:
+       pool is born first and should claim esi,
+       leaving edi/bx to pidLo/pidHi.  Same single
+       read of the same field, semantics identical. */
+    pool = *(CPlayerPool35 *volatile *)&g_004FC438_35->m_8;
     pidc = arg->m_8; // B20R11
     pidLo = pidc.m_0; // B20R11
     pidHi = pidc.m_4; // B20R11
@@ -2391,6 +2414,16 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         // &this[i] and fold both leas (-8).
         diff = (int)this; // B20R3: two-step diff, see above
         diff -= (int)&fr.carry + 4; // B20R3
+        /* B20R16: rem copied into a register local before
+           the divide loop and read after it (obj 241 vs
+           orig 243 = one missing push/pop pair; prior
+           register hints covered i/diff/div but never rem,
+           the other value live across every Helper call).
+           A register remp should claim the third callee-
+           saved register orig pushes (ebx beside esi/edi),
+           +2; div/i/diff allocation and loop body are
+           unchanged. */
+        register unsigned int *remp = rem;
         for (; i >= 0; i--) {
             // R12: quot materialized in its own local
             // (orig lea edx,[edi+esi*4] / lea eax,
@@ -2438,9 +2471,9 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                            ((unsigned int *)&tmpA)[i], div,
                            quot, &fr.carry);
         }
-    }
-    if (rem) {
-        *rem = fr.carry;
+        if (remp) {
+            *remp = fr.carry;
+        }
     }
     return 0;
 }
@@ -3202,8 +3235,19 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        post-memset point; the later nm = name self-assign
        is eliminated. */
     register const char *nm = name; // B20R15: see above
+    /* B20R16: volatile count load. Every prior axis was
+       claimant declaration/register/type/order (self/e/nm
+       permutations, int/pointer/reference, signed/unsigned,
+       integer-route load) and all rotated this=ebx/idx=ebp/
+       e=esi vs orig idx=ebx/this=esi/e=ebp (mov ebx,ecx at
+       +0x1). A volatile load of m_c1 cannot be sunk or
+       CSE'd with later member access, pinning the idx load
+       at entry as orig's mov ebx,[esi+0xc1] right after
+       mov esi,ecx, so this materializes as the load base
+       (esi) while idx is the first callee-saved result
+       claimant (ebx). Single load, semantics identical. */
     register unsigned int idx =
-        *(unsigned int *)((char *)this + 0xc1); // B20R10F
+        *(volatile unsigned int *)((char *)this + 0xc1);
     // B20R4: e declared after idx (pointer e first
     // B20R2/B20R3 inert same-size rotated this=ebx/idx=
     // ebp/e=esi; idx first claimant may take ebx as

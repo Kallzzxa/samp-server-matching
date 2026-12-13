@@ -171,9 +171,21 @@ int Func00474C20(void *amx, int *params)
              * in a register and be tested there, +1B.
              * Bounds check kept explicit, identical to
              * IsConnected's, so nothing else changes. */
+            /* B20R16: slot indexed by (unsigned short)i,
+               not plain i (obj 199 vs orig 206; prior axes
+               here were register id locals B20R15, plain
+               objectid B20R14 and volatile slot B20R12,
+               which left the index sign-extended from the
+               int counter -- the twin AttachObjectToObject
+               B20R15 ushort-index dose is untried in this
+               function).  The 16-bit index forces a movzx
+               of i into the index register each iteration
+               (orig movzx + MOV EAX,[edi+edx*4+disp]
+               shape) and reseats i, adding missing bytes
+               without touching bounds test or call arg. */
             if ((unsigned short)i < 1000 &&
                 *(void * volatile *)
-                     &playerPool->m_24de4[i]) {
+                     &playerPool->m_24de4[(unsigned short)i]) {
                 obj->Method0049DFC0(i);
             }
         }
@@ -238,8 +250,19 @@ int Func00474DA0(void *amx, int *params)
      * callee-saved register + push/pop interleaved
      * with the stores, matching the orig push
      * ebx/esi placement; obj is -9. */
-    unsigned short objectid = (unsigned short)params[1];
-    unsigned short attachid = (unsigned short)params[2];
+    /* B20R16: register id locals (obj 221 vs orig 218, +3,
+       prefix +0x5 orig 8b mov vs obj 83 sub esp).  Plain
+       ushort ids (B20R14) plus ushort slot index (B20R15)
+       overshot: VC opens with the frame sub and reloads/
+       re-derives the ids around the stores.  Register
+       hints -- only tried on twin 0x474c20 (B20R15 there),
+       never here -- should seat both ids callee-saved with
+       push ebx/esi interleaved amid the rot stores and the
+       params mov first, as orig, deleting the extra
+       reload traffic (-3).  Prior axes here were plain id
+       extraction, volatile flag/slot and slot index type. */
+    register unsigned short objectid = (unsigned short)params[1];
+    register unsigned short attachid = (unsigned short)params[2];
     struct {
         unsigned char flag;
         int rot[3];

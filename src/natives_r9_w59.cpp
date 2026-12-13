@@ -161,7 +161,14 @@ int Func0047EDF0(void *amx, int *params)
            and al,0xfe / mov [obj+0x96],al remain:
            exactly +1 over the AND-mem form, with no
            volatile reload disturbing the SEH tail. */
-        unsigned char mf = obj->m_96;
+        /* B20R16: register hint on the byte temp (plain
+           named temp B20R15 still folded to AND-mem, obj
+           291 vs orig 292; volatile overshot 301). A
+           register-resident mf cannot fold into the
+           memory AND: guard load stays in al, then
+           and al,0xfe / mov [obj+0x96],al = exactly +1
+           over AND-mem, no reload, SEH tail untouched. */
+        register unsigned char mf = obj->m_96;
         obj->m_96 = (unsigned char)(mf & 0xfe);
         CBitW59 bs;
         Write16UW59(&bs, objectid);
@@ -212,9 +219,23 @@ int Func0047F7E0(void *amx, int *params)
        CObjectPool/CPlayerPool accessors would) let the
        bound cmp and slot index share one truncated
        register, dropping the extra reload encodings. */
-    if (GetObjectW59(net->m_14,
-                     (unsigned short)params[1]) &&
-        net->m_8->GetPlayer((unsigned short)params[2])) {
+    /* B20R16: early-return guard layout (prior axes:
+       float-slot decl order, int bit-cast hoists and
+       placement, named id locals, getter restoration
+       B20R15; obj still +1 with SEH-tail reloc shifted
+       by that byte).  The nested-positive form jumps
+       rel32 over the whole ~450-byte body to the shared
+       return 0; negating to an early return lets VC7.1
+       place a short jump to a duplicated xor/ret fail
+       block beside the guard (or invert one test),
+       dropping the extra byte before the SEH tail.
+       Getter order/semantics unchanged. */
+    if (!GetObjectW59(net->m_14,
+                      (unsigned short)params[1]) ||
+        !net->m_8->GetPlayer((unsigned short)params[2])) {
+        return 0;
+    }
+    {
         // B20R11: f4/f5 declared before bs (orig slots
         // esp+0x18/0x1c just below bs at esp+0x20, while
         // f6/f7/f8 sit at esp+8/0xc/0x10); assignments
@@ -263,7 +284,19 @@ int Func0047F9D0(void *amx, int *params)
     // ecx=pool); inline g->m_8->GetPlayer seats g in
     // ecx (8b0d, +1, w14 pattern).
     CPlayerPoolW59 *pool = g_004FC438->m_8;
-    CPlayerW59 *player =
+    /* B20R16: register hint on the player pointer
+       (prior axes: pool local, Write8-side level
+       forms, B20R15 single level load; the player
+       claimant itself never hinted).  CI +0x24:
+       orig 8b b4 24 30 (mov esi,[esp+0x30]) where
+       obj has 57 8b bc 24 (push edi / mov edi,...)
+       -- obj seats player in edi and schedules its
+       push late, orig already holds the value in
+       esi.  A register claimant at player's birth
+       should claim esi ahead of the bs frame setup
+       and seat the pushes in orig order.  Mangling
+       unchanged, semantics identical. */
+    register CPlayerW59 *player =
         pool->GetPlayer((unsigned short)params[1]);
     if (player) {
         /* B20R15: construct bs first, then ONE level load
@@ -324,10 +357,20 @@ int Func0047FAC0(void *amx, int *params)
     if (!pool) {
         goto fail;
     }
-    if (style == 4 || style == 5 || style == 6 ||
-        style == 7 || style == 15 || style == 16) {
-        goto valid;
-    }
+    /* B20R16: sequential goto-valid style tests,
+       replacing the flat OR chain (prior axes: goto
+       layout of fail/valid blocks, inline setter,
+       GetSlotState guard, bs-before-guards, playerid
+       local at Sends; obj -19). The OR chain lets VC7.1
+       merge 4..7 / 15..16 into range tests; six
+       separate cmp/je tests as in orig restore the
+       missing bytes, fallthrough to fail unchanged. */
+    if (style == 4) goto valid;
+    if (style == 5) goto valid;
+    if (style == 6) goto valid;
+    if (style == 7) goto valid;
+    if (style == 15) goto valid;
+    if (style == 16) goto valid;
 fail:
     return 0;
 valid:

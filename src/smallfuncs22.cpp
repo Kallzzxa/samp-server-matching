@@ -1978,7 +1978,18 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
             return sub->Method0046ECA0U(id, pid);
         }
     };
-    Notify1_00483AA0::Call(pid, &pool, id);
+    /* B20R16: assignment expressions for the stack args
+       at both notify sites (orig push pid/mov ecx,this/
+       push id at +0x94 and +0xd1; fastcall helpers
+       B20R15, comma this-ref B20R14, register pid B20R13,
+       direct calls and param swaps all pushed id/uid
+       ahead of mov ecx, exact size). An assignment node
+       for the stack argument is sequenced after the
+       fastcall register args are claimed, so its push
+       should schedule after mov ecx,pool/subA instead
+       of before it; id=id / uid=uid emit no code and
+       keep ebx/edi as the pushed registers. */
+    Notify1_00483AA0::Call(pid, &pool, id = id);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2048,7 +2059,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
         Notify2_00483AA0::Call(subA, Pid00483AA0(),
-                               (unsigned short)uid);
+                               (unsigned short)(uid = uid));
     }
 }
 
@@ -2917,7 +2928,21 @@ struct CMap00483490 {
            exact size -- ((node**)base)[n] index-load
            shape is untried and should seat the
            transient bases in ecx/edx). */
-        CNode00482A60 *root = ((CNode00482A60 **)head)[1];
+        /* B20R16: root split declaration/assignment
+           (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
+           mov edx,[edi+8]/push edx; obj colors head
+           and right both EAX at +0x68/+0x75, exact
+           size).  Split decl/assign was tried for the
+           head local (B20R3/B20R4) and the right local
+           (B20R3/B20R4) but never for root, the EBP
+           claimant whose birth immediately follows the
+           head load; separating its declaration from
+           the parent load changes claimant ordering
+           at that birth and should cascade the two
+           short-lived transient loads off EAX to
+           ECX/EDX.  Same load, same semantics. */
+        CNode00482A60 *root;
+        root = ((CNode00482A60 **)head)[1];
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -3665,7 +3690,7 @@ unsigned short CUnk00487E90::Wrap(register char *s, int a, int b,
     // the early claimant pulled the push up; a late
     // declaration claimant should seat idx=ebp there
     // and shrink-wrap its push past the early return).
-    register unsigned int idx = (unsigned int)id;
+    unsigned int idx = (unsigned int)id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
     CElem00487E90 &elem = *(CElem00487E90 *)(
         (char *)this + idx * 0x21); // B20R6: above
     // Batch 18 R4: strcpy through the buf local (orig
@@ -4138,8 +4163,19 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // order dest-then-str should seat dest=esi and
     // str=edi and drop the extra push/pop pair;
     // split dest was only tried with register str).
-    char *const str = s;
+    /* B20R16: split register dest declared BEFORE the
+       const str (obj 199 vs orig 197, +0x34 orig push
+       edi/mov edi,s vs obj 8b; current code declares
+       str first, so dest claims edi and str is pushed
+       to ebp with an extra push/pop pair).  Claimant
+       order dest-then-str should seat dest=esi for the
+       lea esi,[edx+1] walk and str=edi at +0x34,
+       dropping the pair (-2); prior dest-first forms
+       paired with register/reference/array str, never
+       split-register dest ahead of const-pointer str
+       in the actual declaration order. */
     register char *dest;
+    char *const str = s;
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;

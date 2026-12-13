@@ -303,8 +303,8 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     // xor EDI before test EAX; i inside the if obj same).
     // B19R7: upstream plugin for-loop reusing top i
     // (orig test/jbe skip, inc/cmp/jc tail, i=EDI).
-    for (i = 0; i < (unsigned int)m_3bc; i++)
-        m_3b8[i]->V02(this);
+    for (unsigned int pi = 0; pi < (unsigned int)m_3bc; pi++) /* B20R16: separate plugin-loop counter pi instead of reusing top i (orig zero=EDI push edi at +0x1e4, obj re-xors edi 33 vs 57 and all early jump displacements +2; i is EBX in the new[] loop but EDI in this plugin loop, so one i variable colored EDI function-wide evicts zero from EDI in the m_4 block -- every prior dose changed zero's type/uses/claimants, never split i's live range; pi's range starts after zero dies so it can take EDI then, leaving zero=EDI through the thread pushes) */
+        m_3b8[pi]->V02(this);
     return true;
 }
 
@@ -1522,14 +1522,20 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     // before xor EAX, m_8 store before m_c/push/mov ecx;
     // separate m_28/m_2c zero stores swapped both).
     int prio = priority;
-    struct ZeroStore0045D290 {
-        static __forceinline int Make(CPacket0045D290 *p, int b)
-        {
-            p->m_30 = b;
-            return 0;
-        }
-    }; /* B20R15: forceinline helper shape - store-then-return-0 inside inlined callee anchors xor EAX,EAX after mov [packet+0x30],ESI at +0xba (orig 89 75 30 33; comma-sequence B20R14, subtraction-derived, volatile store and named zero all let scheduler hoist independent xor ahead of store, helper return-value dependency untried) */
-    int zero = ZeroStore0045D290::Make(packet, bits);
+    packet->m_30 = bits;
+    /* B20R16: register zero materialized after
+       the m_30 store (orig mov [ebp+0x30],esi
+       then xor eax,eax at +0xba, m_28/m_2c/m_1c
+       zero stores from EAX; plain named zero,
+       comma-sequence, subtraction-derived,
+       volatile store and the B20R15 forceinline
+       helper all let the scheduler hoist the
+       independent xor ahead of the store --
+       a register-hinted zero is untried here and
+       its declaration-point materialization in
+       EAX after the store should anchor the xor
+       behind mov [packet+0x30],esi). */
+    register int zero = 0;
     packet->m_28 = zero;
     // B18R11: chained zero stores (orig xor EAX, both
     // stores from EAX interleaved with m_0/m_8 loads;
@@ -2248,8 +2254,21 @@ void CUnk0045DD40::Wrap()
         // EDI reload low + EDX high adc chain, high
         // store at +0xf5 after m_448; split stores
         // together R4 stored high before fld m_460).
-        m_448 = m_438 + 500000 + pingProd; // B20R11F: histogram consumes pingProd
-        m_440 = m_448 + 250000;
+        /* B20R16: named __int64 hist temp feeding both
+           stores (orig at +0x103: 89 8e 4c 04 = mov
+           [esi+0x44c],ecx, high half stored straight
+           from ECX; obj inserts 8b c1 mov eax,ecx
+           first because m_440=m_448+250000 reloads/
+           recolors the high half into EAX.  A named
+           hist temp keeps one live __int64 value for
+           both m_448 and m_440, so the high half can
+           stay in ECX and store directly; prior axes
+           were t438 split halves, pingProd and
+           volatile FP/ping reads, never a named
+           histogram result temp). */
+        __int64 hist = m_438 + 500000 + pingProd;
+        m_448 = hist;
+        m_440 = hist + 250000;
     }
     m_28 = m_2e8.m_118;
     m_2d5 = (bool)zero;
@@ -3174,8 +3193,20 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
     // (orig push EBX/push EBP/mov EBP,this/xor EBX;
     // R11 register i alone spilled i to a push-ECX
     // frame, obj +19, prefix push ECX at +0x0).
-    register CUnk00463E20 *self = this; // B21: register self + register int i in do-while form (orig push EBX/push EBP/mov EBP,this/xor EBX; self doses before were with ushort i or for+break and spilled, int-i do-while combo untried)
+    /* B20R16: register i declared BEFORE register
+       self, statement order unchanged (CI prefix
+       +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5,
+       +0xa 7c/3c: obj seats self=EBX, i=EBP, orig
+       i=EBX, self=EBP -- push EBX/push EBP/mov
+       EBP,ecx/xor EBX, movzx EAX,BX, cmp [EBP+EAX*4]).
+       Every prior register-self dose declared self
+       first, so the allocator handed EBX to self and
+       EBP to i. Declaring i first should hand EBX to
+       i and EBP to self, matching orig prefix and
+       the m_0 index base; loop form/type/init axes
+       (while/for/ushort/int) all kept self-first. */
     register int i;
+    register CUnk00463E20 *self = this;
     i = 0;
     do {
         if (!self->m_0[(unsigned short)i])

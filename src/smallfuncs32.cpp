@@ -1748,7 +1748,19 @@ int Func00470990(void *amx, register int *params)
         // (orig LEA EBX,[EAX+1] pushed at the call, EBX
         // claimed at entry; plain len+1 expressions
         // claimed EBX only at the alloca, +6).
-        if (len > 0 && (str = (char *)_alloca(sz = len + 1)) != 0) {
+        /* B20R16: sz=len+1 split out and hoisted above the
+           len/alloca test (sz was only ever assigned inside
+           the _alloca argument in every prior dose; register
+           sz/str/name/params, frame, ip-comma and cast axes
+           inert at 266 vs orig 264, prefix +6 orig PUSH EBX
+           vs obj MOV).  Born before the branch, sz is a
+           claimant at block entry like orig lea ebx,[len+1]
+           feeding the alloca push, so EBX should group with
+           the entry PUSH ESI/EDI instead of being claimed
+           late inside the condition, dropping the extra MOV.
+           Semantics identical: len+1 has no side effect. */
+        sz = len + 1;
+        if (len > 0 && (str = (char *)_alloca(sz)) != 0) {
             Helper00403350(str, (int)params, 0, sz);
         } else {
             str = 0;
@@ -2071,7 +2083,18 @@ int Func004717E0(CDef004717E0 *s)
            copy should emit MOV BX,AX, word tests, a
            zero-extended getter push and MOVZX return,
            +6, with no model=gid.i copy-back. */
-        register unsigned short gid = (unsigned short)model;
+        /* B20R16: plain (non-register) unsigned short gid
+           (obj 198 vs orig 195, prefix +0x4 orig 55 push ebp
+           vs obj 56 push esi; plain obj in B20R15 was inert,
+           so the surviving extra callee-saved claimant is
+           the register gid itself, rotating push order).
+           Prior gid forms were register int (193, copy
+           folded), union (189) and register ushort; a plain
+           ushort should alias model's BX low word for the
+           TEST/CMP BX, PUSH EBX and MOVZX return with no
+           separate seat, dropping push/pop and restoring
+           ebp second. */
+        unsigned short gid = (unsigned short)model;
         if (gid == 0) {
             goto done4717e0;
         }
@@ -2438,7 +2461,18 @@ int Func00473C80(void *amx, int *params)
     // (orig LEA EAX,[EBP+0xc], params live in EDI for
     // the tail fields; R1 int cell local missed).
     Helper00403100(amx, params[1], (int *)&params);
-    Helper004031D0((int)params, &len);
+    /* B20R16: cell read back through the params slot
+       deref *(int *)&params instead of the (int)params
+       value cast (cast form in every prior dose;
+       register/decl-order/n/combined-&&/receiver-temp
+       axes inert at 196 vs orig 195, prefix +4 PUSH EBX
+       vs MOV).  The cast ties the cell value to the
+       params register live range, forcing an extra
+       entry MOV to preserve EDI=params across the slot
+       overwrite; an explicit slot load decouples cell
+       from EDI so sz/str/params seat EBX/ESI/EDI with
+       grouped entry pushes, -1. */
+    Helper004031D0(*(int *)&params, &len);
     /* B20R14: combined len/alloca && condition, the
        amx_StrParam macro shape used in Func00470990
        (nested if(len>0)/if(str) here in every prior
@@ -3077,7 +3111,14 @@ int Func00475830(void *amx, register int *params)
     // jump gains, net still toward orig 197).
     if (oid < 2000 && ((volatile unsigned short *)params)[2] < 1000) {
     int idx = id + 1001;
-    idx = idx * 2000 + oid; /* B20R12: named index temp split from subscript (obj 196 vs orig 197, -1; inline index algebra in every prior form folded one lea/mov -- a named idx live across the m_14 load should restore the missing byte without touching guard/register claims) */
+    idx *= 2000; /* B20R16: compound split of the idx algebra
+       (obj 196 vs orig 197; named idx B20R12 as one fused
+       idx=idx*2000+oid statement, register obj/vec/amx2,
+       slot local and volatile loads all inert).  Two
+       compound statements keep idx live across the multiply
+       and the oid add separately, restoring the folded
+       lea/mov byte without touching guard/register claims. */
+    idx += oid;
     obj = (CObj00475830 *)g_004FC438->m_14->m_pp[idx];
     if (obj) {
         // B20R10: register vec (obj 196 vs orig 197;

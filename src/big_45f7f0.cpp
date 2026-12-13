@@ -744,8 +744,17 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_40c = m_408;
             m_408 = 0;
         }
-        if ((unsigned int)m_40c >
-            *(volatile unsigned int *)&messagesLimit) { /* B20R11F: orig slot reload mov eax,[esp+0x38] before cmp/ja, obj -3 */
+        /* B20R16: plain messagesLimit read, completing
+           the single-volatile isolation (obj 2630 vs
+           orig 2613; baseline 2610, R11 volatile pair
+           +17 to 2627, R12 countdown +3 to 2630, R15
+           channel-volatile revert inert at 2630 -- so
+           this messagesLimit volatile reload carries
+           the +17).  Reverting only it, keeping the
+           R12 countdown and plain channel, predicts
+           2610+3=2613 exactly; this combination was
+           never tried.  Semantics unchanged. */
+        if ((unsigned int)m_40c > messagesLimit) {
             Func00491FA0(
                 "[warning] client exceeded "
                 "'messageslimit' %s (%d) Limit: %d/sec",

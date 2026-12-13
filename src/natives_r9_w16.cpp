@@ -217,9 +217,23 @@ int Func00472AD0(void *amx, int *params)
        and the score load speculating into edx
        (orig 8b 51 08) before the jae, pool then
        overwriting ecx. Guard/store unchanged. */
-    register int score = params[2];
+    /* B20R16: comma assignment as guard's first operand
+       (R14/R15 score locals, either order, kept params
+       live across the jae in edx, +0x1 obj 54 vs orig 4c,
+       jae right after cmp +0xc obj 73 vs orig 8b: VC
+       rematerialised params[2] after the branch instead
+       of speculating it).  Making the score load part of
+       the condition expression itself, sequenced before
+       the id<1000 test, forces params dead after the
+       load so it seats ecx (mov ecx,[esp+8] /
+       mov ax,[ecx+4]) and lets the independent cmp
+       ax,1000 schedule between the ax load and the score
+       load speculating into edx (orig 8b 51 08 at +0xc)
+       before the jae; pool then overwrites ecx, slot
+       temp forced to esi, merged xor-eax fail. */
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+    int score;
+    if ((score = params[2], id < 1000) && g_004FC438->m_8->m_24de4[id]) {
         g_004FC438->m_8->m_1394[id] = score;
         return 1;
     }

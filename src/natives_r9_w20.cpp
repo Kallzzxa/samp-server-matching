@@ -79,8 +79,22 @@ int Func004732A0(void *amx, int *params)
     if (!g_004FC438->m_c) {
         return 0;
     }
-    if ((unsigned short)params[1] < 2000 &&
-        (veh = g_004FC438->m_c->m_3f54[(unsigned short)params[1]])) {
+    /* B20R16: named unsigned short id local declared
+       after the pool guard (obj 247 vs orig 237, prefix
+       diff at +0x24 in the guard area; every prior dose
+       worked on the angle/frame/alias in the else arm
+       while params[1] was cast and loaded twice, for
+       the bound cmp and again for the slot index).
+       One id load seats ax for cmp ax,2000/jae as orig
+       and movzx eax,ax reuses it for the m_3f54 slot
+       scaling, dropping the duplicate params load/cast
+       and freeing a register in the guard so veh takes
+       esi across the amx_GetAddr call.  Declared after
+       the pool null check so params is still untouched
+       before it, as orig. */
+    unsigned short id = (unsigned short)params[1];
+    if (id < 2000 &&
+        (veh = g_004FC438->m_c->m_3f54[id])) {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

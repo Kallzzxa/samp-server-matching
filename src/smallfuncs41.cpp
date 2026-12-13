@@ -498,36 +498,35 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
 // ---- 0x0047b810 (PAWN native: GameTextForAll) ----
 int Func0047B810(void *amx, int *params)
 {
-    // Round 7: plain cell local + Write temps in params slot
-    // (ebp+0xc), time/len decl order (slots -0x10/-0x14).
-    // B20R12: initialized decls in amx-then-params order, str
-    // declared after extraction like the matched twins (comma
-    // sequencing in R11 was inert: obj still loads params to
-    // eax and derefs it before amx; orig mov edx,[ebp+8] /
-    // push ebx / mov ebx,params). Separate initialized
-    // register decls tie the ebx push to the par initializer
-    // after the amx load into edx.
-    register void *amxr; /* B20R15: uninitialized register decls, assignments split below (initialized decls R12/R14 hoisted callee-saved pushes: obj mov eax,[ebp+..]/push esi/push edi at +0x1f vs orig mov edx,[ebp+8]/push ebx/mov ebx,[ebp+0xc] at +0x1e; a separate assignment statement ties the ebx save to the par store, after the amx load, instead of the declaration) */
-    register int *par;
+    /* B20R16: explicit cell local + amx used directly, only
+       par is a register claimant. Prior axes kept both amxr
+       and par as register locals (initialized R12/R14,
+       uninitialized split volatile assignments R15) and
+       reused &params as the cell slot; CI still hoists
+       push esi/push edi at +0x1f ahead of orig mov
+       edx,[ebp+8]/push ebx/mov ebx,[ebp+0xc]. With no amxr
+       claimant the amx load is a plain edx scratch load at
+       the call, the single par initializer ties push ebx to
+       mov ebx,[ebp+0xc], and the explicit cell (dead after
+       Helper004031D0) should coalesce into the dead params
+       home slot ebp+0xc as in orig. Same values/order. */
     struct Frame41c {
         int len;
         int time;
     } fr41;
-    amxr = *(void * volatile *)&amx; // B20R15: amx volatile read as its own statement first (orig mov edx,[ebp+8])
-    par = *(int * volatile *)&params; // B20R15: par assignment second (orig push ebx / mov ebx,[ebp+0xc])
-    Helper00403100(amxr, par[1], (int *)&params);
-    Helper004031D0((int)params, &fr41.len);
+    int cell;
+    register int *par = params;
+    Helper00403100(amx, par[1], &cell);
+    Helper004031D0(cell, &fr41.len);
     register char *str;
-    // Round 5: && extraction; str test before time/style loads
-    // (orig test esi, loads in the shadow, jnz skip).
-    register int len1; // B19R8: len reload+inc edx at Helper; register len1 assigned in the && (orig lea edi,[eax+1] pushed), edi claimant frees ebx for par
+    register int len1;
     if (fr41.len > 0 && (str = (char *)_alloca(len1 = fr41.len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len1);
+        Helper00403350(str, cell, 0, len1);
     } else {
         str = 0;
     }
-    register int style; // B19R8: style decl, assigned after time
-    register int timev = par[2]; // B19R10: timev eax claimant (orig eax=[ebx+8] time, ebx=[ebx+0xc] style, store eax to time slot; R9 ecx time load+store)
+    register int style;
+    register int timev = par[2];
     style = par[3];
     fr41.time = timev; // B19R10: store timev after style load
     str = str ? str : g_004FC400_A41; // B18R14: ternary fallback (orig test/jnz skip)
@@ -574,7 +573,7 @@ int Func0047B970(void *amx, int *params)
     int time;
     int style;
     struct Frame41b {
-        volatile int gap; /* B20R15: pad as first frame-struct member below len (standalone volatile gap41 R14 was dead-code eliminated: obj frame still 0x120 vs orig 0x124 at +0x1a, esp lea ec vs orig e8 at +0x5c/+0x67; a struct member is allocated with fr41 whose cell/len addresses are taken, growing the frame by 4 and shifting esp-relative lea -4 without moving len-0x1c/cell-0x18/style-0x14/time-0x10 ebp slots and without any extra store instruction) */
+        volatile int gap[2]; /* B20R16: two-word pad below len (R15 one-word gap was absorbed by frame/bs alignment: CI still esp lea ec/e8 vs orig e8/e4 at +0x5c/+0x67/+0x6a/+0x74, exactly +4; a second word grows fr41 downward another 4, preserving len-0x1c/cell-0x18/style-0x14/time-0x10 ebp slots while shifting every esp-relative lea -4 onto orig, no extra instruction) */ /* B20R15: pad as first frame-struct member below len (standalone volatile gap41 R14 was dead-code eliminated: obj frame still 0x120 vs orig 0x124 at +0x1a, esp lea ec vs orig e8 at +0x5c/+0x67; a struct member is allocated with fr41 whose cell/len addresses are taken, growing the frame by 4 and shifting esp-relative lea -4 without moving len-0x1c/cell-0x18/style-0x14/time-0x10 ebp slots and without any extra store instruction) */
         int len;
         volatile int cell;
     } fr41;
@@ -1337,9 +1336,9 @@ int Func004807F5(void *amx, int *params)
     {
         // Round 6 (b18): v/b assignments after strlen (orig
         // loads interleaved between strlen and first Write).
+        volatile int *parv = par; /* B20R16: parv declared before strlen so the v3 load below can precede it */
+        *(volatile int *)&v3 = parv[5]; /* B20R16: v3 load moved BEFORE strlen (prior B20R14 ordered the loads only among themselves after strlen, B20R15 changed the Write helper -- both inert at +0xd7: orig mov ecx,[esi+0x14] interleaved into the inline-strlen tail before sub eax,edx, obj sub first then mov edx,[esi+..]).  A load defined before the strlen expansion is independent of it, so the scheduler can sink it into the tail gap where ECX (the repne counter) is dead, seating mov ecx,par[5] exactly before the subtraction; v1/v2/addr/b/c stay after strlen as before. */
         register int slen = strlen(str); // B19R6: volatile slen took slot +0x44, c byte at +0x5f vs orig bl/+0x58; register slen in ebx
-        volatile int *parv = par; /* B20R14: volatile params view -- volatile loads stay in source order par[5]/par[3]/par[4]; volatile stores (R11F) still let the scheduler sort the loads par[4]/par[5]/par[3] */
-        *(volatile int *)&v3 = parv[5]; /* B20R14: v3 load first via volatile read */
         *(volatile int *)&v1 = parv[3]; /* B20R14: v1 load second */
         *(volatile int *)&v2 = parv[4]; /* B20R14: v2 load third */
         addr = parv[6]; /* B20R14: addr via volatile view */
@@ -1912,8 +1911,9 @@ int Func00482190(void *amx, int *params)
     void *db; // B20R4: plain db, zero store moved to call site below (same-size +0xc; orig mov [db],0 interleaved in arg pushes before call)
     int len; // B19R6: volatile len reloads, str in esi vs orig edi; plain len + register len1 (esi) below
     char buf[260]; // B20R3: str claimant decl delayed below (same-size +0xc orig mov edx,[ecx+4]/push ebx vs obj push ebx/esi/edi first)
+    int p1 = params[1]; /* B20R16: plain named p1 temp initialized as its own statement before db=0/call (orig mov ecx,params/mov edx,[ecx+4] at +0xc BEFORE push ebx/esi/edi; inline params[1] B20R11F lets scheduler sink the load below the shrink-wrapped pushes, register arg41 claimant took eax; a standalone plain load statement gives the scheduler a hoistable edx load with no callee-saved claimant) */
     db = 0; // B20R10F: db zero stmt before call, store interleaved in pushes
-    Helper00403100(amx, params[1], (int *)&params); // B20R11F: inline params[1] like matched twins 0x477550/0x473090 (orig mov ecx,params/mov edx,[ecx+4] before push ebx/esi/edi; register arg41 claimant took eax/amx edx, byte +0xa)
+    Helper00403100(amx, p1, (int *)&params); // B20R16: p1 temp arg
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

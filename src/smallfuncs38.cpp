@@ -1552,7 +1552,18 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        two stores among themselves) */
     rpc.m_e = self;
     rpc.m_8 = id;
-    CBit38 bs(data, len, 0);
+    /* B20R16: idx (initialized 0 at entry) passed as the
+       bs ctor copy argument instead of literal 0.  Every
+       prior register-claimant dose (self/idx/onStack/buf/fn
+       aliases, B20R2-R15) was inert same-size with obj
+       data=ebx vs orig edi=data/bl=idx: idx=0 is a DEAD
+       init (overwritten by Method00460AC0 before any read),
+       so its live range never overlaps data and ebx stays
+       free for data.  Reading idx here makes the xor ebx,ebx
+       live from entry overlapping data, claiming bl first
+       and seating data in edi behind the grouped
+       push esi/push edi; semantics identical (copy=0). */
+    CBit38 bs(data, len, idx);
     bs.IgnoreBits(8);
     if (data[0] == '(') // B20R10F: plain data, above
         bs.IgnoreBits(0x28);
@@ -2076,8 +2087,18 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     bs.Write((char *)&u.x, 16, 1);
     u.x = g_004FC470;
     bs.Write((char *)&u.x, 32, 1);
-    int idx = Helper004A1E09() % 256;
-    remoteR->m_cb4 = (unsigned char)idx;
+    /* B20R16: idx as unsigned char local (obj 566
+       vs orig 570; register-pair/id-placement/
+       union-zero/sysIdx-temp/len-split/name-punn
+       doses recorded -- int idx lets the %256
+       result stay a full eax value with casts at
+       both uses, while a byte local mirrors the
+       upstream random-byte shape and may restore
+       the movzx/byte-home traffic behind the -4;
+       value is already mod 256, semantics hold) */
+    unsigned char idx =
+        (unsigned char)(Helper004A1E09() % 256);
+    remoteR->m_cb4 = idx;
     // B19R7: bs2 constructed after the rand/index store,
     // before name/len (orig ctor at +0x104, EH state 1
     // after it; bs2-at-top was -11).
@@ -2428,12 +2449,23 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
            across GetTime per arm -- explicit register
            claimants for the pair are untried and may
            restore the push/load traffic) */
-        register int bsbits = bs.m_0;
-        register char *bsdata = bs.m_c;
+        /* B20R16: bsbits/bsdata claimed per arm --
+           prior axes were eq type, shared register
+           claimants before the test, volatile reload
+           and arm asymmetry, all -9 with the field
+           loads hoisted once ahead of the branch.
+           Orig loads ebx=bs.m_0/edi=bs.m_c inside
+           each arm across its GetTime call; symmetric
+           per-arm claimants duplicate that load pair,
+           restoring the missing ~9 bytes. */
         if (eq) {
+            register int bsbits = bs.m_0;
+            register char *bsdata = bs.m_c;
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
+            register int bsbits = bs.m_0;
+            register char *bsdata = bs.m_c;
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
         }
@@ -2788,13 +2820,21 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // fresh axis for the lea esp pad byte).
     register unsigned int j = 0; /* B20R15: j initialized at declaration, for-init dropped below (obj -1, lea-esp pad short; register/signedness/bound/operand/indexing and random-placement doses inert -- an early xor eax,eax claimant for j at entry is untried and may shift frame/regalloc to restore the pad byte) */
     CSub4522A0 keyObj;
-    char buf[0x48];
     CBig8E in;
     CBig8E res;
     // B19R4: r declared and zeroed at the top (orig zero
     // stores interleave with the keyObj ctor zeroing;
     // zeroing r at its later use was inert at -33).
     CBig8E r;
+    /* B20R16: buf declaration moved below in/res/r (obj -1,
+       lea-esp pad short; j/random declaration placement,
+       j register/signedness/bound/operand/indexing and
+       dtor-shape doses all inert -- buf is the one large
+       local whose slot placement is untried; moving its
+       0x48-byte slot after the CBig8E locals shifts every
+       frame displacement and may restore the missing pad
+       byte in the frame setup) */
+    char buf[0x48];
     /* B20R14: random declared with the top locals
        (obj -1, lea-esp pad short; j register/signedness/
        bound/operand/indexing and dtor-shape doses all

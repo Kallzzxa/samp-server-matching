@@ -1586,8 +1586,27 @@ __declspec(noinline) static void *Func004A974D(
     volatile int flag; // B20R11: volatile flag store sequences
     // the edi/esi param loads after mov ebx,ecx (orig +0xd)
     CFrameInfo974D frameBuf;
-    Init974D(est, result, (int &)flag, pCatch, savedCatch, pExcept,
-             frameInfo, frameBuf); // B20R10F
+    /* B20R16: helper boundary removed -- prolog
+       statements inlined by hand at the call site.
+       Every Init974D variant (by-value R10/R10F/
+       R11F, volatile refs, reference params R15)
+       stayed inert at +0xd: obj mov edi,[ebp+0xc]
+       / mov esi,[ebp+8] ahead of mov ebx,ecx, as
+       if the edi/esi loads are call-argument
+       evaluation for the inline instance.  Plain
+       statements combining the post-helper levers
+       (volatile result store, volatile flag store,
+       volatile savedCatch deref R12) without any
+       helper boundary were never compiled; the
+       volatile stores sequence before the edi/esi
+       param loads, giving orig mov ebx,ecx first.
+       Same values/order, mangling/EH/slots same;
+       Init974D left defined but unreferenced. */
+    *(void *volatile *)&result = est;
+    flag = 0;
+    savedCatch = *(void *volatile *)((char *)pCatch - 4);
+    frameInfo =
+        Helper004A165A((void *)&frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;
     saved80 = (int)Helper004A577D()->m_80;
     Helper004A577D()->m_7c = pExcept;

@@ -137,8 +137,18 @@ int Func00479F10(void *amx, int *params)
     if (CElemW49 *elem = custom->Method00496EE0(params[1])) {
         int *cell[1];
         register int addr = params[2];
+        /* B20R16: named register len taken before the
+         * GetAddr call (register amx/custom/addr axes
+         * R11-R15 leave obj 91 vs orig 95; params[3] was
+         * always reloaded as push dword[edi+0xc] after
+         * both calls). A register len live across
+         * Helper00403100 needs a callee-saved seat or a
+         * home+reload, restoring the missing ~4 bytes
+         * (push/pop + mov) without touching the guard
+         * layout or GetAddr temp colouring. */
+        register int len = params[3];
         Helper00403100(a, addr, (int *)cell);
-        Helper00403250(cell[0], elem->m_d, 0, 0, params[3]);
+        Helper00403250(cell[0], elem->m_d, 0, 0, len);
         return 1;
     }
     return 0;
@@ -167,8 +177,16 @@ int Func00479F70(void *amx, int *params)
     CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
     if (elem) {
         register int addr = params[2];
-        int cell;
-        Helper00403100(a, addr, &cell);
+        /* B20R16: volatile cell slot -- prior axes
+           were guard layout, register amx/addr and
+           (twin) volatile params[2] read, never the
+           GetAddr out-cell itself.  Obj is -4: plain
+           cell lets VC keep the written pointer in a
+           register across both calls; a volatile
+           cell forces the store/reload through its
+           frame slot orig implies, +4 class. */
+        volatile int cell;
+        Helper00403100(a, addr, (int *)&cell);
         Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -183,6 +201,19 @@ int Func0047A0C0(void *amx, int *params)
         return g_004FC438->m_8->m_25d84[(unsigned short)params[1]]->m_2fee;
     }
     return 0;
+}
+
+/* B20R16: forceinline helper-return vid -- prior axes
+   (register vid, assignment-expression, int-width,
+   volatile reload, zero-init split) all materialised
+   the Write value in edx (lea eax temp) vs orig eax
+   (lea ecx) at +0x5e..+0x6b. A helper return value is
+   conventionally seated in eax, so routing the ushort
+   through VidOfW49 makes the inlined result the Write
+   var source in eax and frees ecx for the temp lea. */
+static __forceinline unsigned short VidOfW49(int *params)
+{
+    return (unsigned short)params[1];
 }
 
 // 0x0047a120 LinkVehicleToInterior
@@ -232,9 +263,7 @@ int Func0047A120(void *amx, int *params)
            zeroing in the return register (xor eax,eax)
            before the split reload mov ax,[esi+4], aiming
            to keep the value in eax and free lea ecx. */
-        unsigned short vid = 0;
-        vid = (unsigned short)params[1];
-        bs.Method0044DF40(vid);
+        bs.Method0044DF40(VidOfW49(params));
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1], 0xffff, 2);
@@ -263,6 +292,15 @@ int Func0047A380(void *amx, int *params)
     // pushes, ecx=[edx+8] twice as orig) but drop
     // the register hint so GetPlayer's cmp ax,0x3e8
     // re-check and edi index save survive.
+    /* B20R16: idx claimant declared before net (prior:
+       register/plain net, comma idx, volatile reload, idx
+       int-width -- obj 257 vs orig 258, one byte short).
+       Declaration order is the untried axis: idx becomes
+       the first register claimant ahead of the net load,
+       which may reseat the index/net pair and change the
+       guard/index encoding by the missing byte; load and
+       guard order in code are unchanged. */
+    register int idx;
     CNetW49 *net = g_004FC438;
     /* B20R15: idx width axis (prior: register/plain net,
        comma idx, volatile params[1] reload -- obj 257 vs
@@ -272,7 +310,6 @@ int Func0047A380(void *amx, int *params)
        (movzx edi,ax vs mov di,ax) for the m_24de4 index,
        adding the missing byte without touching the guard
        cast or GetPlayer re-check. */
-    register int idx;
     if ((unsigned short)params[1] < 1000 &&
         (idx = (unsigned short)params[1],
          net->m_8->m_24de4[idx])) {

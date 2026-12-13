@@ -119,6 +119,22 @@ int Func00480D70(void *amx, int *params)
         // the model load past the ctor and reshuffle
         // the EH-state/temp-slot scheduling (-4).
         register int model = params[2];
+        /* B20R16: union send id declared+zeroed BEFORE
+           bs, outside its EH scope -- R14/R15 declared
+           it at the send point inside the bs scope and
+           overshot obj 360 vs orig 345 with the SEH-tail
+           dtor reloc broken (+0x14b), i.e. the aggregate
+           init there added EH-state/temp materialisation.
+           Declaring and zeroing it with the other locals
+           ahead of the bs ctor seats the zeroing in the
+           prologue local setup; the low-word store at
+           the send point still blocks the movzx fold and
+           forces orig xor eax,eax / mov ax,[esi+4] (+2
+           over the plain cast form, which was -2). */
+        union {
+            int i;
+            unsigned short s;
+        } sendId = {0};
         CBitW61 bs;
         float radius = *(float *)&params[6];
         float x = *(float *)&params[3];
@@ -161,10 +177,6 @@ int Func00480D70(void *amx, int *params)
            the low-word store still blocks the movzx
            fold and forces orig xor eax,eax /
            mov ax,[esi+4]. Semantics identical. */
-        union {
-            int i;
-            unsigned short s;
-        } sendId = {0};
         sendId.s = (unsigned short)params[1];
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
                                  sendId.i, 2);
@@ -208,26 +220,23 @@ int Func00480ED0(void *amx, int *params)
 // SetActorFacingAngle twin).
 int Func00480FF0(void *amx, int *params)
 {
+    /* B20R16: register par declared FIRST, before i
+       and the pool load/test (obj 484 vs orig 486).
+       Prior axes: register par after the pool test
+       (B20R10F), flat/split guard forms, struct-copy
+       vec, playerPool loop tests -- par's declaration
+       point itself never moved.  Declaring par ahead
+       of i/pool makes it the first allocation
+       claimant and live across the pool test, which
+       should reseat params/playerPool toward the
+       matched twin's ebx/edi and restore the 2-byte
+       reload orig keeps.  Semantics identical. */
+    register int *par = params;
     int i = 0;
     CActorPoolW61 *pool = g_004FC438->m_28;
     if (!pool) {
         return 0;
     }
-    // B20R10F: register placement on the local
-    // params alias (fresh axis: register params
-    // parameter in fix2, register playerPool in
-    // fix4, and the plain alias in B20R10 all left
-    // params in edi / playerPool in ebx).  A
-    // register local is the shape that seated the
-    // model in edi in Func00480D70 and the slot
-    // temp in the GetSlotState natives; boosting
-    // par's allocation priority should seat it in
-    // ebx ahead of playerPool (edi), i staying in
-    // esi.  par is declared at the point orig
-    // loads params (push ebx / mov
-    // ebx,[esp+0x140]) and its scope covers the
-    // broadcast loop below.
-    register int *par = params;
     CActorW61 *actor;
     /* B20R14: split early-return actor guard
        (fresh axis; register par alias, volatile

@@ -122,16 +122,24 @@ int Func00478390(void *amx, int *params)
        between the player test and the else body, i.e. pool
        je +0x1c / id jae +0xe land on the inline xor/ret and
        the player test inverts to jne +3 over it, as orig. */
-    if (!pool) {
-        return 0;
-    } else if (!(player = pool->GetPlayer(
+    /* B20R16: flat positive && guard axis (prior: sequential
+       early returns, nested-positive, negated compound guard,
+       goto labels, B20R15 else-if chain -- CI now jne +3 at
+       +0xa over an inline xor/ret right after the POOL test,
+       orig je +0x1c there).  One && condition makes pool and
+       the inlined GetPlayer id test jump FORWARD to the single
+       shared return-0 block after all guard tests, while the
+       final player test inverts to jne +3 over that inline
+       xor/ret into the body -- the orig layout.  Distinct
+       from nested-positive (separate inner if) and from the
+       else-if chain (fail arm bound to the pool test). */
+    if (pool && (player = pool->GetPlayer(
                      (unsigned short)params[1]))) {
-        return 0;
-    } else {
         player->Method00486010(params[2],
                                (unsigned short)params[3]);
         return 1;
     }
+    return 0;
 }
 
 // 0x00478aa0 (GetPVarNameAtIndex): guard on m_24de4, then the

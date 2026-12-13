@@ -140,12 +140,29 @@ int Func00471E30(void *amx, int *params)
        jae fail / test player,je fail / cmp cl,2,
        je seat / cmp cl,3,je seat / or eax,-1 / ret
        / movzx seat / ret, orig block order. */
+    /* B20R16: sequential state-equality returns inside
+       nested-positive bound/player guards. Prior axes used
+       a combined state test (|| / !=2 && !=3, else arm,
+       switch, goto, ternary, flat negated guard), which VC
+       lays out seat-first with state-3 jne and the merged
+       -1 last (jae/je disps +8, state je 0x05 vs orig
+       0x09). Two separate ifs returning the same seat
+       expression tail-merge into one out-of-line seat
+       block: cmp cl,2 / je seat (+9 over cmp+je+or+ret) /
+       cmp cl,3 / je seat (+4) / or eax,-1 / ret / movzx
+       seat / ret, with bound jae and player je targeting
+       that fallthrough -1 -- orig block order. */
     unsigned short id = (unsigned short)params[1];
-    CPlayerW10 *player;
-    if (id >= 1000 ||
-        !(player = g_004FC438->m_8->m_25d84[id]) ||
-        (player->m_2f95 != 2 && player->m_2f95 != 3)) {
-        return -1;
+    if (id < 1000) {
+        CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            if (player->m_2f95 == 2) {
+                return player->m_3021;
+            }
+            if (player->m_2f95 == 3) {
+                return player->m_3021;
+            }
+        }
     }
-    return player->m_3021;
+    return -1;
 }

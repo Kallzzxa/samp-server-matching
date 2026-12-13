@@ -171,7 +171,7 @@ int Func00472040(void *amx, int *params)
 // x store) and be pushed for the first Helper call.
 int Func00472090(void *amx, int *params)
 {
-    CVectorW12 vec;
+    CVectorVolW12 vec;
     int *addr;
     if (!g_004FC438->m_8) {
         return 0;
@@ -200,15 +200,26 @@ int Func00472090(void *amx, int *params)
            from player+0xd/+0x11/+0x15 keep disp8 loads,
            volatile reads still force frame copy, and
            lea &addr can float between x/y stores. */
+        /* B20R16: vec is the volatile-int struct type and
+           the post-call reads are direct volatile field
+           reads, exactly the twin 0x00472160 shape; the
+           stores stay plain cast-stripped int stores.
+           R11/R12 volatile type came with volatile stores
+           (lea sunk), R14/R15 plain float vec + cast reads
+           left frame displacements swapped (+0x7e/+0x82
+           0x14/0x18, +0x97 0x20 vs 0x28): the plain-float
+           local gets different frame slots than orig.
+           Volatile-int vec with non-volatile stores is the
+           untested combination and matches the twin. */
         *(int *)&vec.x = *(int *)&player->m_d.x;
         *(int *)&vec.y = *(int *)&player->m_d.y;
         *(int *)&vec.z = *(int *)&player->m_d.z;
         Helper00403100(amx, params[2], (int *)&addr);
-        *addr = *(volatile int *)&vec.x;
+        *addr = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
-        *addr = *(volatile int *)&vec.y;
+        *addr = vec.y;
         Helper00403100(amx, params[4], (int *)&addr);
-        *addr = *(volatile int *)&vec.z;
+        *addr = vec.z;
         return 1;
     }
     return 0;
@@ -217,7 +228,16 @@ int Func00472090(void *amx, int *params)
 // 0x00472160 (PAWN native: GetPlayerCameraFrontVector)
 int Func00472160(void *amx, int *params)
 {
-    CVectorVolW12 vec;
+    /* B20R16: plain CVectorW12 vec + volatile-cast reads,
+       exactly mirroring the camera-pos twin above. Prior
+       axes (R11/R12 volatile-field stores, R14 plain stores
+       via temps, R15 direct plain stores) all kept the
+       CVectorVolW12 local type and volatile-field reads;
+       that type identity plausibly drives the swapped
+       frame displacements (+0x7e/+0x82 0x14/0x18, +0x97
+       0x20 vs 0x28). Plain float vec with *(volatile int*)
+       reads still forces frame materialization/reloads. */
+    CVectorW12 vec;
     int *addr;
     if (!g_004FC438->m_8) {
         return 0;
@@ -254,11 +274,11 @@ int Func00472160(void *amx, int *params)
         *(int *)&vec.y = *(int *)&player->m_1.y;
         *(int *)&vec.z = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&addr);
-        *addr = vec.x;
+        *addr = *(volatile int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
-        *addr = vec.y;
+        *addr = *(volatile int *)&vec.y;
         Helper00403100(amx, params[4], (int *)&addr);
-        *addr = vec.z;
+        *addr = *(volatile int *)&vec.z;
         return 1;
     }
     return 0;

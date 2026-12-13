@@ -173,13 +173,25 @@ int Func004724A0(void *amx, int *params)
        fail epilogues cross-jumped; that different
        block/liveness shape may color the player
        into pool's ECX seat instead. */
+    /* B20R16: named unsigned short id local -- every
+       prior form cast params[1] inline at each use
+       (named/register/const/condition player temps,
+       thiscall/fastcall extractors, union alias and
+       the R15 early-return inversion all seated the
+       player in EAX, obj 84/c0/00 vs orig 8c/c9/01).
+       A named id is a distinct live claimant spanning
+       the slot test, the bound re-check (orig re-cmp
+       ax,0x3e8) and the player load's index (orig
+       [ecx+eax*4+disp]); with EAX claimed by id, the
+       player load should colour into the dying pool's
+       ECX seat instead of coalescing with the index
+       temp.  Guard shape and semantics unchanged. */
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (!pool ||
-        !pool->GetSlotState((unsigned short)params[1])) {
+    unsigned short id = (unsigned short)params[1];
+    if (!pool || !pool->GetSlotState(id)) {
         return -1;
     }
-    CPlayerW14 *player =
-        pool->GetPlayer((unsigned short)params[1]);
+    CPlayerW14 *player = pool->GetPlayer(id);
     if (!player) {
         return -1;
     }
@@ -205,20 +217,57 @@ GetAspectFastW14(CPlayerW14 *player)
 
 int Func004724F0(void *amx, int *params)
 {
-    float f = 0.0f;
+    /* B20R16: early-return guard inversion -- every
+       prior aspect axis kept the nested-positive
+       shape with f pre-zeroed and a merged return
+       (condition-declared player, thiscall accessor,
+       register+const player, R15 fastcall extractor;
+       all obj 84/c0/48 vs orig 8c/c9/49, player
+       coalescing with the dying EAX index temp).
+       Flat early returns (fail = 0 bits, as f=0.0f
+       gave) put the GetPlayer load in the
+       fall-through block with pool dead and the
+       fail epilogues cross-jumped; that different
+       block/liveness shape may color the player
+       into pool's ECX seat.  The R15 fastcall
+       extractor is kept so only the guard shape
+       changes; early-return was tried on the mode
+       twin, never on this float-return function. */
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
-        CPlayerW14 *player =
-            pool->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            f = GetAspectFastW14(player);
-        }
+    if (!pool ||
+        !pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
+    CPlayerW14 *player =
+        pool->GetPlayer((unsigned short)params[1]);
+    if (!player) {
+        return 0;
+    }
+    float f = GetAspectFastW14(player);
     return *(int *)&f;
 }
 
 // 0x00472560 (PAWN native: GetPlayerCameraZoom)
+/* B20R16: __fastcall forceinline extractor --
+   player is the first fastcall argument, whose
+   home is ECX, so the GetPlayer load should land
+   in ECX (orig 8c/c9/49) instead of coalescing
+   with the EAX index temp (obj 84/c0/48).  Prior
+   zoom axes were declaration order (R12), flat
+   && assignment temp (R13), pool-variable reuse
+   (R14) and null-initialized player local (R15),
+   all inert; a fastcall arg seat was never tried
+   on zoom (only the thiscall GetZoomW14 accessor,
+   whose seat inlining erases).  Body replicates
+   GetZoomW14 exactly (split product, *=, +). */
+static __forceinline float __fastcall
+GetZoomFastW14(CPlayerW14 *player)
+{
+    float t = (float)(player->m_1d & 0x3f) * g_004BE490;
+    t *= g_004BE48C;
+    return t + g_004BE48C;
+}
+
 int Func00472560(void *amx, int *params)
 {
     // B20R12: declaration-order lever -- player is
@@ -252,7 +301,7 @@ int Func00472560(void *amx, int *params)
         pool->GetSlotState((unsigned short)params[1])) {
         player = pool->GetPlayer((unsigned short)params[1]);
         if (player) {
-            f = player->GetZoomW14();
+            f = GetZoomFastW14(player);
         }
     }
     return *(int *)&f;

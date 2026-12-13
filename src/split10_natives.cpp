@@ -313,7 +313,19 @@ int Func00471C40(void *amx, int *params)
     } else {
         str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, p[1], str);
+    /* B20R16: comma use of the a copy in the tail str
+       argument, return ternary dropped (obj 129 vs orig
+       130; SLen aggregate B20R12, decl placement B20R15
+       and return amx?1:1 B20R14 all inert -- len still
+       shares dead amx slot [ebp+8], dropping orig push
+       ecx len slot). Comma amx in the tail argument was
+       the one lever that seated len at [ebp-4] (B20R5,
+       overshoot solely the v(0) store, since removed);
+       here applied to the a temp under the current
+       temps+SLen shape, keeping a live across every
+       call so len cannot reuse [ebp+8]: push ecx, lea
+       eax,[ebp-4], exactly +1, no emitted code. */
+    Helper00495CC0(g_pNetGame, p[1], (a, str));
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx
@@ -331,7 +343,7 @@ int Func00471C40(void *amx, int *params)
        argument scheduling (ecx=g_pNetGame, eax=p[1],
        esi=str) that the str-argument placement touched.
        Same-arm ternary emitted no test in B20R5. */
-    return amx ? 1 : 1;
+    return 1;
 }
 
 // 0x004774c0

@@ -2900,8 +2900,19 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // B20R4: zero locals declared in reverse memset
     // order (orig xor reg per memset head; forward
     // declaration B20R3 inert).
+    /* B20R16: z4c register as well as z58 (orig
+       xor edx,edx before xor eax,eax at +0xac,
+       m_4c stores from eax, m_58 stores from edx;
+       obj xors eax first, +4 bytes).  Prior axes
+       varied declaration order, standalone vs
+       in-argument zeroing, and own-zero-per-memset,
+       but z4c stayed a plain local while only z58
+       was register; a register claimant for the
+       m_4c zero should seat it in eax beside
+       z58 in edx and drop the rematerialized
+       zero behind the +4.  Same values/order. */
     register int z58;
-    int z4c;
+    register int z4c;
     int zb7;
     z58 = 0; // B20R11F: z58 zeroed standalone first, z4c/zb7 zeroed inside their memset args (orig xor edx,edx before xor eax,eax at +0xac, xor ecx,ecx only at m_b7 head, ecx reused for m_ce; three upfront assignments zeroed eax first and rematerialized a zero, +4)
     memset(&m_4c, z4c = 0, 12);
@@ -3221,7 +3232,7 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.y = vy;
     *(int *)&m_0.z = vz;
     m_a6 = 1000.0f;
-    struct { int i; } zero = { 0 }; /* B20R15: aggregate-initialized zero at its late declaration point, not a separate zero.i=0 assignment (prior axes: every declaration/register/assignment order, frame-struct and pointer zero, struct neg, late zero declaration B20R11F -- all flipped to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, -3). An initialized struct local is materialized in declaration order after neg already holds its callee-saved claim, so neg should keep ebx/bl for the ef stores and zero take edi (xor edi,edi, imm0 byte zeros, cmp ecx,edi). Same value/semantics. */
+    union { int i; unsigned char c; } zero = { 0 }; /* B20R16: union-typed zero at the same late aggregate-init point (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct zero B20R15 and every decl/register/assignment/frame-struct/pointer-zero permutation flipped to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, obj 378 vs 381 -- union type is the untried allocator lever: a union local only ever read through .i is deprioritized for the byte-addressable callee-saved seat, so neg should keep ebx/bl for the ef stores and zero take edi). */
     m_aa = zero.i;
     m_ae = zero.i;
     // Batch 18 R4: byte zeros and pool compares through
@@ -3497,8 +3508,17 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        a struct member home for w, which forces its own
        slot materialization before the fr.i store, is the
        untried frame class for restoring the 2 bytes). */
-    register struct { unsigned short s; } w;
-    w.s = m_64;
+    /* B20R16: w aggregate-initialized at declaration
+       (obj 380 vs orig 382; prior axes standalone/
+       register/alias/union w, R15 struct-wrapped w
+       declared uninitialized with a separate w.s=m_64
+       assignment, inert at 380).  An initialized struct
+       local is materialized in declaration order at its
+       slot, forcing the orig xor ecx/mov cx,[m_64]
+       widening plus dword slot store sequence (+2)
+       that the separate assignment let VC fold into a
+       word load/store.  Same value/semantics. */
+    register struct { unsigned short s; } w = { m_64 };
     fr.i = w.s;
     bs.Write423((char *)&fr.i, 16, 1);
     fr.i = m_ae;
@@ -3795,8 +3815,16 @@ bool CUnk00489FC0::Wrap(int to, int model)
     bs.Write423((char *)&fr.x, 32, 1);
     fr.z = 0;
     bs.Write423((char *)&fr.z, 32, 1);
+    /* B20R16: tail Send takes the live id local instead
+       of re-reading m_64 (field re-read in every prior
+       dose; want/bl/cl/fr-shape axes left obj 623 vs
+       orig 618, +5 = a movzx reload of m_64 plus push
+       where orig pushes the ebx id register).  id already
+       holds the zero-extended m_64 from after the ctor
+       and nothing writes m_64 in between, so reusing it
+       drops the reload, -5. */
     ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BEF6C, &bs, m_64, tov, 2);
+        ->SendB423_00493B20(g423_sz004BEF6C, &bs, id, tov, 2);
     return 1;
     }
 }

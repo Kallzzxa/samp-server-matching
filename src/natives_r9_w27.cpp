@@ -205,10 +205,24 @@ int Func00474B40(void *amx, int *params)
            materialise ahead of the indexed load. */
         register CNetW27 *net = g_004FC438;
         CObjPoolW27 *pool2 = net->m_14;
+        /* B20R16: player-pool load hoisted above the
+           obj ternary (obj 218 vs orig 221, need +3 =
+           folded mov esi,[eax+0x14]).  Prior axes
+           seated net (B20R14), obj (B20R15), or pool2
+           (register/volatile in-arm, unconditional
+           plain) but always loaded net->m_8 after
+           obj, so pool2 had no live neighbour and
+           folded into the indexed disp.  Loading
+           pool first makes it live across the ternary
+           (orig mov edi,[eax+8] value held while
+           esi=pool2 feeds mov ebp,[esi+edx*4+...]),
+           claiming edi early and forcing pool2 to
+           materialise in esi ahead of the load.
+           Loads are side-effect free, order exact. */
+        CPlayerPoolW27 *pool = net->m_8;
         register CObjW27 *obj = (unsigned short)id >= 2000
                            ? 0
                            : pool2->m_f46280[(unsigned short)id];
-        CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {
             int highest = pool->m_30d50;
             for (int i = 0; i <= highest; i++) {

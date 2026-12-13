@@ -858,7 +858,17 @@ void CUnk00465EA0::Wrap(int id)
              * claimant for EAX, so e keeps ECX as flag
              * base + Helper this and mov ecx,eax is
              * deleted (-2).  Self-skip/Helper keep id. */
-            unsigned short uid = (unsigned short)id;
+            /* B20R16: register uid (obj 95 vs orig 93, +2,
+               prefix +0x10 orig 46 inc esi vs obj 48 dec eax;
+               excess mov ecx,eax with e=EAX).  B20R15 named
+               plain uid shared by bound/flag did not claim
+               EAX; the register hint is the stronger claimant
+               for the movzx eax,si index seat, so e should
+               keep ECX as flag base + Helper this and mov
+               ecx,eax is deleted (-2).  Register was tried on
+               e (B20R14), never on the uid temp; all other
+               axes were dummy/getter/guard/nested/reuse forms. */
+            register unsigned short uid = (unsigned short)id;
             if (uid >= 1000) {
                 continue;
             }
@@ -1264,7 +1274,7 @@ void __stdcall Func00463F80(int id)
      * movzx ecx,bx and materialising mov ecx,eax
      * (+2).  Semantics identical: i counts 0..999
      * and ++i != 1000 terminates the same. */
-    unsigned short i = 0;
+    int i = 0; /* B20R16: int i restored (ushort i B20R15 shrank obj 95->94 vs orig 97; lever below needs int-i baseline) */
     // R7: nested-&& shape of matched neighbor Func00463FF0
     // with (unsigned short)i indexing (orig movzx eax,si
     // index, e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;

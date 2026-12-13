@@ -803,7 +803,21 @@ void __stdcall ProcessNetworkPacket(
              * control.  Risk inert (identical codegen)
              * or copy via extra temp overshoots;
              * EH scopes untouched, funclets stay. */
-            packet->m_2 = systemAddress;
+            /* B20R16: found-site packet id back to
+             * fieldwise stores (obj 3003 vs orig 2989,
+             * +14 allocation flip).  The B20R3 whole-struct
+             * copy was designed as a +3 dose on the old
+             * 2986 base; every later ba decl/statement axis
+             * (B20R10F/R12/R14/R15) kept this copy tree in
+             * place while sitting flipped at 3003, and the
+             * dose-reduction note already flagged that the
+             * found copy alone may flip allocation (frame
+             * growth, ba home slot, unmerged tails).
+             * Removing the copy tree on the current base
+             * is untried and should unflip toward orig;
+             * the other packet sites are already fieldwise. */
+            packet->m_2.m_0 = systemAddress.m_0;
+            packet->m_2.m_4 = systemAddress.m_4;
             packet->m_0 = 0xffff;
             CPacketListB5 *queue = &rakPeer->m_dd0;
             queue->InsertNode()->m_0 = packet;

@@ -582,8 +582,9 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
            arithmetic-shift sequence in one ebx live
            range, freeing edi for idx (+1 push edi
            to 64) and ecx/edx for symbol/prices. */
-        register int term = (-bit >> 4) & 0x7f;
-        idx ^= term;
+        /* B20R16: bit reused for its own term, separate register term claimant dropped (obj 63 vs orig 64, only push ebx; orig ebx=bit then neg/sar/and ebx in one live range, edi=prob/idx, push ebx+edi, prices unsaved edx, symbol ecx). Term was a separate named local since B20R10F (unsigned-cast, then signed B20R14, both inert -1) competing with bit/idx for ebx/edi; overwriting bit mirrors orig's single ebx sequence exactly and should free edi for idx (+1 push edi to 64), seating prices in edx and symbol in ecx. Bit reuse was only tried for the price load (B19R9), never for the term. */
+        bit = (-bit >> 4) & 0x7f;
+        idx ^= bit;
         symbol <<= 1;
         // B19R9: bit reused for the price load (register
         // prob B19R8 inert, obj same size 64 opening or
@@ -902,7 +903,15 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        statement sequences the volatile probs read
        before any save grouping, forcing mov edx,
        [probs] first as orig. */
-    register unsigned int p0;
+    unsigned int p0; /* B20R16: plain p0, register hint dropped
+       (obj pushes ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc]
+       probs load before the pushes; register p0 present through
+       volatile-p0-read B20R12/B20R14 and plain-prices B20R15,
+       hints shuffled only on probs/prices/p1).  Orig p0 is
+       transient eax/ecx; a register claimant live into the
+       b/t adds lets the scheduler group callee-save pushes
+       ahead of the probs load, plain p0 should stay transient
+       so the volatile read materialises edx=probs first. */
     p0 = *(volatile unsigned short *)probs;
     unsigned short *&pr = probs; /* B21: reference alias, no pr copy claimant */
     /* B20R15: plain prices alias, register hint
@@ -1449,7 +1458,23 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
             // [esi+esi*2+0x54] / shl ebx,4 / cmp
             // [ebx+ecx],0; indexed cur*0x30+0x540 form
             // B18R6 was 208 vs orig 209).
-            if (EU(e, (index * 3 + 0x54) << 4) != 0) {
+            /* B20R16: named register m4 temp for the
+               m_4 test (obj 207 vs orig 209; register
+               claims shuffled on index/next/nextBack/
+               curOpt/nnBack/tail and nextOpt base
+               B20R15 all inert or shrinking, the m_4
+               load itself always inline in the cmp).
+               A named register load live across the
+               test into the inner stores claims the
+               ebx seat orig uses for the shifted
+               (cur*3+0x54)<<4 offset (lea ebx /
+               shl ebx,4 / cmp [ebx+ecx],0), restoring
+               the missing push/pop pair (+2 to 209)
+               and loop-head alignment.  Same value
+               tested, semantics identical. */
+            register unsigned int m4 =
+                EU(e, (index * 3 + 0x54) << 4);
+            if (m4 != 0) {
                 *(unsigned int *)(nextOpt + 0x50c) = 0;
                 *(unsigned int *)(nextOpt + 0x51c) =
                     *(unsigned int *)(curOpt + 0x544);
@@ -2755,7 +2780,17 @@ void CUnk0048F600::Method()
                 // 0x28dd] / test dl,dl; the register
                 // claim should materialize dl and test
                 // it as orig, +1 toward 268).
-                register unsigned char flag =
+                /* B20R16: plain flag, register hint
+                   dropped (obj 274 vs orig 268; orig
+                   flag is caller-saved dl, mov dl,[ecx+
+                   eax+0x28dd]/test dl,dl, while count=
+                   ebx -- a register byte local claims
+                   bl, colliding with count's ebx seat
+                   and spilling it, +6/frame growth;
+                   plain flag was only tried pre-slot-
+                   form B19R8, register flag B19R9 onward
+                   in every later shape). */
+                unsigned char flag =
                     EB((char *)player + id, 0x28dd);
                 if (!flag) {
                     continue;

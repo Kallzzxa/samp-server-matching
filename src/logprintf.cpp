@@ -311,7 +311,18 @@ double GetElapsedTime()
         __forceinline double Get() { return t; }
     };
     static SPrevTime prev_time(cur_raw); // B20R5
-    const double cur_sec = cur_raw * 0.001; // B20R2
+    /* B20R16: non-const cur_sec -- const dates from the
+       scalar-static form (B19R6/B20R2) and was never
+       dropped in the ctor-static + forceinline
+       getter/setter form; obj 270 vs orig 272, -2 =
+       one fxch pair missing on a duplicated tail.
+       A mutable cur_sec gets its own frame home and
+       stays a distinct live x87 value under result
+       through the subtraction and Set(cur_sec) store
+       instead of coalescing with result, restoring
+       orig fxch/fstp prev_time on both tails (+2).
+       Perf branch / TU mates untouched. */
+    double cur_sec = cur_raw * 0.001;
     // B19R14: prev copy dropped, result born directly
     // from prev_time.t (R12 ctor static overshot
     // 264 -> 274 vs orig 272: tail duplication landed

@@ -1266,8 +1266,19 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        the argument evaluation should coalesce the
        increment temp into node's ESI home and let
        push 0x11b interleave before the m_c store). */
+    /* B20R16: compound-assignment increment in the
+       comma (orig mov esi,[edi+0xc]/inc esi/push
+       0x11b/mov [edi+0xc],esi, esi then node; every
+       ++ form -- bare, nid local, node-reuse,
+       comma-folded -- took EAX and stored before the
+       push, diffs +0x8/+0xa/+0x11/+0x19 at exact
+       size.  += 1 on the volatile pointer member is
+       a distinct load/add/store lvalue form never
+       tried; it may coalesce the temp into node's
+       ESI home and let push 0x11b interleave before
+       the m_c store) */
     node = (CNode00482F40 *)operator new(
-        (node = (CNode00482F40 *)(++self->m_c), 0x11b));
+        (self->m_c += 1, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1863,7 +1874,19 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
        is 6 bytes, exactly the missing byte, while
        GetPlayer/Helper still truncate w to ushort and
        push edx at both tails as orig). */
-    register int w = p->m_w8;
+    /* B20R16: register unsigned short w, declared then
+       assigned (B20R15 register int w regressed 97->105
+       vs orig 98, prefix +0x5 orig 66 mov dx vs obj 0f
+       movzx edx -- int w cannot match the 66 8b dx load
+       or 66 81 fa cmp). Restoring ushort returns to the
+       97-byte shape; decl-then-assign (vs every prior
+       decl-init ushort w) is the fresh +1 lever: the
+       uninitialised claimant is seated before the load,
+       which should keep w in DX from entry through
+       GetPlayer and both Helper push edx tails instead
+       of a late copy. */
+    register unsigned short w;
+    w = p->m_w8;
     // B20R10F: register g assigned after an explicit
     // w>=1000 guard, all global access via g (orig mov
     // dx,[esi+8]/cmp dx,1000/jnc fail/ecx=global/push
@@ -2170,8 +2193,10 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        (movzx/cmp dx forms) should add back the
        missing bytes while item-first keeps
        esi=best/edi=i. */
-    register unsigned short best = 0xffff;
-    register int i = 0;
+    register unsigned short best; /* B20R16: uninitialized best/i decls, assignments split below in orig xor ebx/mov esi,0xffff/xor edi order (prior axes moved declaration order/register hints/best type, always with initialized decls that let the scheduler fold the inits into the item/result claim sequence, obj 100 vs orig 103; split assignments tie best=0xffff and i=0 to their own statements after result, restoring the separate init sequence and loop-head pad) */
+    register int i;
+    best = 0xffff;
+    i = 0;
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
     // movzx edx,dx, cmp edx,esi; R8 direct field reads and
@@ -3237,7 +3262,25 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        node should restore push esi/esi=node, drop
        the arg-slot reloads on the append path, and
        trim the 7 excess bytes). */
-    register CNode0040C470 *node = arg.m_0;
+    /* B20R16: node initialised through a volatile
+       read of the arg slot (obj 110 vs orig 109,
+       +0x4 arg offset 0x10 vs orig 0x8: obj pushes
+       ebx/ebp/edi/esi before loading arg.m_0, orig
+       pushes only esi, loads [esp+8], tests, and
+       pushes the rest after the guards).  Prior
+       doses steered register hints, loop forms,
+       cur/lim declaration points and shift addressing,
+       never a scheduling barrier on the arg load
+       itself.  A volatile read must be emitted at
+       this first statement, pinning the load right
+       after push esi and letting the remaining
+       callee-saved pushes sink behind the early
+       returns as orig; the load instruction and the
+       arg-slot reloads at both tails are unchanged,
+       and the restored prologue layout should trim
+       the extra align-pad byte. */
+    register CNode0040C470 *node =
+        *(CNode0040C470 *volatile *)&arg.m_0;
     if (!node) return;
     if (!node->m_b9) return;
     {

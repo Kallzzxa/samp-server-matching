@@ -343,9 +343,18 @@ int StlInsertCallAnchors(CMapStrStl &m, CMapUintStl &u, // B20R5
     std::pair<CMapStrStl::iterator, bool> r1 = m.insert(v); // B20R5
     std::pair<CMapUintStl::iterator, bool> r2 = u.insert(w); // B20R5
     void *node = 0; // B20R5
-#if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R5
-    node = ((StlBuynodeExpose *)expose)->CallBuynode(v); // B20R5
-#endif // B20R5
+    /* B20R16: late CallBuynode anchor removed (obj 136
+       vs orig 114, catch in-body at +0x72).  Early
+       anchor neutralised R13 and definition-point
+       pragmas removed R15, but this late inline_depth(0)
+       direct call remained a _Buynode odr-use in every
+       round since R5 -- a context orig console TU never
+       had.  Sole remaining route is insert/_Insert chain
+       exactly as orig; _Insert (matched, emitted via
+       insert anchors) calls _Buynode so COMDAT must
+       still emit, now from implicit chain context that
+       outlines catch as Catch@00491132 funclet. */
+    (void)expose; // B20R16: no direct _Buynode odr-use
     StlInsertSink = (int)r1.second + (int)r2.second + // B20R5
                     (node != 0) + (r1.first == m.end()) +
                     (r2.first == u.end());

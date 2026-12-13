@@ -1215,7 +1215,22 @@ void CUnk0045D840::Wrap()
              * is still only the initial entry test. */
             int cnt = *(volatile int *)&e->m_4 + 1;
             if (cnt > 0) {
-                register void **pp2 = e->m_d0;
+                /* B20R16: plain pp2, register hint
+                   dropped (obj 249 vs orig 251, need
+                   push/pop ebx +2).  Every claimant
+                   axis R2-R15 varied head/pp/cap/e/i/
+                   tail/self/cnt seating, but the inner
+                   walk pointer always carried a
+                   register hint (pp walk B19R10, pp2
+                   since the cnt-guarded for), letting
+                   VC merge head/pp succession into
+                   edi/ebp.  A plain pp2 born on the
+                   entered path is a fresh claimant
+                   shape: orig lea ebx,[esi+0xd0] with
+                   ebx succeeding head, so pp2 should
+                   seat ebx without the hint forcing
+                   the merged allocation. */
+                void **pp2 = e->m_d0;
                 for (; i < e->m_4 + 1; i++) {
                     q.Method0044E2A0(pp2);
                     pp2++;
@@ -2250,11 +2265,24 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     if (h != hdr) {
         return 0;
     }
-    if (src == dst) {
-        Helper004A0850(dst, src + pad + 2, *out); /* B20R10 */
+    /* B20R16: copy arms go through the register d
+       alias instead of the dst parameter (prior axes
+       were claimant order/hints, pad/hdr types,
+       volatile hdr, comma *out store, register o;
+       d's lifetime was never extended past hdr).
+       Obj is 251 vs orig 254: d currently dies at
+       hdr=d[0], so VC7.1 reloads dst from its slot
+       in the tail and drops the ebx=dst home orig
+       keeps through both copy arms.  Using d in the
+       compare and both arms keeps d live across the
+       ctx call, forcing the callee-saved home and
+       its materialisation (+3 -> 254).  d==dst, so
+       semantics identical. */
+    if (src == d) {
+        Helper004A0850(d, src + pad + 2, *out); /* B20R10 */
         return (unsigned char)1;
     }
-    memcpy(dst, src + pad + 2, *out);
+    memcpy(d, src + pad + 2, *out);
     return (unsigned char)1;
 }
 

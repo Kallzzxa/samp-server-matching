@@ -103,8 +103,21 @@ int Func00481A20(void *amx, int *params)
     }
     {
         int idx = params[2];
+        /* B20R16: preload dst/len into named locals before
+         * the bounds branch and pass them to both Helper
+         * calls (obj 147 vs orig 149; prior axes were CFG
+         * flatten B20R14, statement coalesce B20R12 and
+         * log-return provenance, never argument
+         * provenance here -- the sibling db_get_field
+         * B20R14 dose is untried in this function).
+         * Locals live across the branch can seat
+         * callee-saved, restoring the push/pop pair orig
+         * has and obj lacks (-2), instead of params[3]/[4]
+         * reloads folded into each push sequence. */
+        int dst = params[3];
+        int len = params[4];
         if (idx < 0 || idx >= e->m_4) {
-            Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+            Helper0046FCB0(amx, dst, g_sz004B6404, len);
             return 0;
         }
         {
@@ -120,7 +133,7 @@ int Func00481A20(void *amx, int *params)
              * +2-byte shape than the ternary folded
              * into the push sequence. */
             name = name ? name : g_sz004B6404;
-            Helper0046FCB0(amx, params[3], name, params[4]);
+            Helper0046FCB0(amx, dst, name, len);
             return 1;
         }
     }
@@ -155,42 +168,29 @@ int Func00481AC0(void *amx, int *params)
         return 0;
     }
     int idx = params[2];
-    /* B20R14: preload dst/len into named locals
-     * before the bounds branch and pass those to
-     * both Helper calls, instead of reloading
-     * params[3]/params[4] inline in each call's
-     * push sequence. Prior axes (r^r provenance,
-     * negative bounds, register row) never touched
-     * argument provenance; locals live across the
-     * branch can seat in a callee-saved register,
-     * restoring the push/pop pair orig has and
-     * obj lacks (-2). */
-    int dst = params[3];
-    int len = params[4];
-    /* B20R12: negative-bounds early form, mirroring
-     * matched twin Func00481B70 in this file
-     * (idx < 0 || idx >= e->m_4), instead of the
-     * positive && nest with fallthrough empty-call
-     * (obj -2; prior axes only changed log-branch
-     * return provenance). The inverted test swaps
-     * which Helper call is branch-target vs
-     * fallthrough, changing jump layout by the
-     * missing ~2 bytes. */
+    /* B20R16: dst/len preload (B20R14) reverted --
+       it regressed obj -2 -> -5 (157 vs orig 162),
+       params[3]/params[4] reloads in each call push
+       sequence are orig bytes -- and the fresh axis
+       is statement-form null coalesce for v, as
+       dosed on sibling db_field_name B20R12 but
+       never here: v = v ? v : empty materialises
+       the coalesced pointer in a register before
+       the call setup instead of folding the ternary
+       into the push sequence. Prior axes here were
+       log return provenance, negative bounds and
+       register row; argument coalesce form was
+       untouched. */
     if (idx < 0 || idx >= e->m_4) {
-        Helper0046FCB0(amx, dst, g_sz004B6404, len);
+        Helper0046FCB0(amx, params[3], g_sz004B6404,
+                       params[4]);
         return 0;
     }
     {
-        // B20R13: named register row local; orig
-        // seats m_10+1 in edi (push edi / mov
-        // edi,[eax+0x10] / inc edi / imul edi,edx /
-        // pop edi), the inline expression lets VC7.1
-        // compute it in scratch regs and drop the
-        // push/pop pair (-2).
         register int row = e->m_10 + 1;
         char *v = e->m_8[row * e->m_4 + idx];
-        Helper0046FCB0(amx, dst,
-                       v ? v : g_sz004B6404, len);
+        v = v ? v : g_sz004B6404;
+        Helper0046FCB0(amx, params[3], v, params[4]);
         return 1;
     }
 }

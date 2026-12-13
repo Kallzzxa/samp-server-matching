@@ -206,10 +206,21 @@ int Func0047E4D0(void *amx, int *params)
        are reloaded for the accessor/getter this-args,
        restoring the ~24B the plain form folded away.
        Fresh axis: volatile, never tried on this guard. */
-    if (*(CPlayerPoolW58 *volatile *)&net->m_8 &&
-        *(CPerPlayerObjPoolW58 *volatile *)&net->m_14 &&
-        net->m_8->GetSlotState((unsigned short)params[1]) &&
-        net->m_14->Method0046FE70(
+    /* B20R16: named pool/opool locals derived from the
+       net local, guard through them (obj 422 vs orig
+       439; prior axes: pool+opool straight from g
+       B20R10F at 438, net alone, split/flat/positive
+       guards, volatile member reads B20R15 which only
+       recovered 415->422).  Two named claimants off net
+       should seat g in eax (a1) with pools in edx/ecx
+       and restore the slot-index/slot dying-temp
+       push/pop reloads the volatile-member form still
+       folds, without the g-derived CSE of B20R10F. */
+    CPlayerPoolW58 *pool = net->m_8;
+    CPerPlayerObjPoolW58 *opool = net->m_14;
+    if (pool && opool &&
+        pool->GetSlotState((unsigned short)params[1]) &&
+        opool->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
         CVecW58 vec;
@@ -431,7 +442,17 @@ int Func0047EAB0(void *amx, int *params)
         // were guard/getter-id (B20R10/B20R11) and float
         // locals (B20R10F), never the flag temp.
         if (obj->m_96 & 1) {
-            obj->m_96 = obj->m_96 & 0xfe;
+            /* B20R16: compound &= clear (obj 830 vs orig 823,
+               +7 after B20R15 reversed comparisons).  B20R12
+               direct member test/store still spells the clear
+               as load/and/store through al; the compound form
+               lets VC fold it to AND byte [obj+0x96],0xfe,
+               deleting the al load/store pair (~-5..-7) while
+               keeping the direct test.  Prior axes were guard/
+               getter-id, result placement, flag temp vs direct
+               member, float locals and comparison order --
+               compound-assignment form never tried. */
+            obj->m_96 &= 0xfe;
             CBitW58 bs2;
             WriteW58(&bs2, oid);
             g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);

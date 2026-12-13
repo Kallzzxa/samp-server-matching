@@ -286,7 +286,18 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             }
         }
     } else if (*cells) {
-        int chInt; // B20R10F: int ch temp born first (obj 345
+        /* B20R16: chInt declared inside the loop below
+           (obj 343 vs orig 333, printvalue reloc +0xed
+           vs orig +0xea; B20R14 pre-increment inert).
+           Prior axes were decl order of slots, count/
+           state homes, switch shape and loop-tail form;
+           chInt has always been hoisted before the do
+           loop, giving it a loop-carried claimant seat
+           across the formatstate/printvalue calls.
+           A per-iteration chInt born from the movsx
+           load and dead after the switch should stay
+           in eax as orig, shedding the seat/reload
+           bytes before the printvalue call. */
         // vs orig 333, printvalue reloc +0xf0 vs orig +0xea;
         // orig movsx eax,byte[ebp] / push eax / mov [ch],al
         // -- one sign-extended eax feeds both the formatstate
@@ -296,7 +307,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
         // should seat eax as orig; ch slot kept for the
         // case -1/1 reloads)
         do { // B19R2: cells param walk (orig ebp), no p copy
-            chInt = (signed char)*cells; // B20R10F
+            int chInt = (signed char)*cells; /* B20R16 */
             ch = (char)chInt;
             switch (Helper00403D30_37A(chInt, &state, &sign, &fill,
                                    &prec, &width)) { // B20R11F: switch on eax directly, r temp eliminated (orig cmp eax,-1/test eax/cmp eax,1, no r slot; obj +10, printvalue reloc +3)
@@ -825,7 +836,18 @@ static int Func00405F6037B(int *dst, int *src,
 #define rem slots37B[0]
 #define shift slots37B[1]
 #define shift2 slots37B[2]
-    int v; // B20R10F: cell/mask/keep/nmask scoped into the
+    /* B20R16: dead function-scope v declaration removed
+     * (obj 403 vs orig 401, prefix +0x3 push ebx vs orig
+     * push ebp/mov ebp,length).  Both branches now declare
+     * their own v (packed B20R11F shadow, unpacked B20R11
+     * v=0), so this hoisted v is unused yet still a
+     * function-scope allocator claimant born before the
+     * branch split -- prior axes added register hints
+     * (length B20R14, nmask B20R12) and scoped the other
+     * locals (B20R10F) but never deleted this claimant.
+     * Removing it should drop the extra ebx push/pop
+     * (+2) and let length seat ebp at entry. */
+    // B20R10F: cell/mask/keep/nmask scoped into the
     // packed-unaligned block below (obj 403 vs orig 401,
     // prefix +0x3 push ebx vs orig push ebp/mov ebp,length;
     // B20R10 plain length+nmask still seats a hoisted
@@ -1017,8 +1039,8 @@ struct CUnk004066C0 {
     int m_14;
 };
 
-int Func004066C037B(register void *amx, /* B20R14: register amx param (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp; orig ebp=amx loaded at entry, ebx=start pushed late in packed branch. Volatile amx B19R5 overshot +5 via slot reloads and plain amx lets an early local claim ebx pushed at entry; a register hint on the amx param itself is untried and should claim ebp as the first callee-saved home, deferring the ebx push to the packed branch. Mangling unchanged) */
-                    CUnk004066C0 *params)
+int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params (R14 register amx claimed ebx, first callee-saved home, pushed at entry +0x3 obj 53 vs orig 55 push ebp, obj 387 vs orig 386; volatile amx B19R5 overshot, plain amx let an early local claim ebx).  Orig amx=ebp means amx was allocated after params=esi/start=ebx/done=edi, so hinting params instead seats params first and leaves plain amx to be allocated last into ebp, deferring the ebx push to the packed-branch start and shedding the extra byte.  Mangling unchanged) */
+                    register CUnk004066C0 *params)
     // B19R6: plain amx (orig ebp=amx arg-slot load at entry;
     // R5 volatile amx preload edx + push ebx, +1 -> +5).
     // Row reported to coordinator.
@@ -2884,8 +2906,18 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     CMutex37E *mutex; // B19R10: mutex decl before vec
     CElem37E **vec;   // (orig vec slot [esp+10] below
     unsigned int count; // mutex [esp+14]; obj swapped)
-    volatile int tick; // B18R6: orig tick slot loads
+    /* B20R16: slot declared before tick (prior decl
+       -order axes permuted i/cur/mutex/vec/count and
+       B20R14 made timeout volatile; tick-vs-slot
+       order never swapped).  CI +0xc orig 1c vs obj
+       18 and +0x19 orig 18 vs obj 1c: the self-slot
+       store and the tick store sit in swapped frame
+       slots.  Declaring slot first should swap their
+       slot assignment to orig (self above tick)
+       without touching types, the volatile tick
+       loads, or the self reloads. */
     struct { CUnk004519C0 *self; } slot; // B18R11: orig this slot reloads
+    volatile int tick; // B18R6: orig tick slot loads
     slot.self = this;
 #define self slot.self
     tick = Helper0044E910_37E();

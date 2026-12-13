@@ -664,23 +664,21 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // assign in B19R8 was mov ax + word store,
     // -1/write) since &w escapes to Write and the
     // full dword home is aliased by x.
+    /* B20R16: frame holds only y; dead union w/x slot
+       and unused w reference dropped (member Write16
+       B20R15: frame/bs disp +4 at +0x17/+0x1f/+0x28,
+       Write16 temp lea -4 at +0x39 -- the unused
+       4-byte union member inflates the frame and
+       pushes bs up while the member temp packs below
+       fr). With fr={y} only, frame shrinks 4 to orig
+       and the Write16 temp should take the orig w
+       slot directly above y/below bs; prior fr{y}-only
+       form (B19R14) used standalone w + direct writes,
+       never member Write16. */
     struct CFrame0047B650 {
         CByte0047B650 y;
-        union {
-            unsigned short w;
-            int x;
-        };
     };
     CFrame0047B650 fr;
-    // B20R11F: w bound through the int union member
-    // (frame-union form obj 209 vs orig 211: direct
-    // fr.w member assign is mov ax + word store,
-    // -1 per write vs orig xor eax / mov ax,[esi+4]
-    // / dword store; aliasing w via &fr.x should
-    // materialise the standalone-w xor/mov-ax/dword
-    // store of matched 486270, +2, frame layout
-    // y/w/bs and direct Write scheduling unchanged)
-    unsigned short &w = *(unsigned short *)&fr.x;
     CByte0047B650 &yr = fr.y;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
@@ -969,7 +967,19 @@ int Func0047B730(void *amx, CParams0047B730 *params)
         };
     };
     CFrame0047B730 fr;
-    unsigned short &w = fr.w;
+    /* B20R16: drop the now-unused w reference (member
+       Write16 B20R15: frame 0x120 vs orig 0x11c at +0x17,
+       bs disp +4 at +0x1f/+0x28, helper w-temp lea disp
+       -4 at +0x39 -- one extra slot above fr and the temp
+       seated below fr instead of in fr.w at bs-4). Prior
+       axes changed frame shape/decl order/write form but
+       always kept the w/yr reference pair bound after fr;
+       since B20R15 nothing reads w, yet a reference local
+       can still claim a home slot in VC7.1. Removing it
+       should shrink the frame by 4, seat bs 4 lower, and
+       let the Write16 temp stack-pack into the dead fr.w
+       slot at orig disp; yr/fr.y and both writes are
+       unchanged. */
     CByte0047B730 &yr = fr.y;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write, twin of 47b650
@@ -1945,7 +1955,20 @@ void CUnk00485DB0::Wrap(char *p)
         CFrame00485DB0 fr;
         unsigned short &w = fr.w;
         CByte00485DB0 &yr = fr.y;
-        bs.Write8(0xce);
+        /* B20R16: byte written directly through the
+         * frame yr reference (member Write8 helper temp
+         * in the B20R11F frame shape leaves obj 241 vs
+         * orig 242; helper-temp/volatile-y/wp/frame
+         * variants all tried in older shapes, direct
+         * fr.y write in this exact 8-byte frame was
+         * not). Storing 0xce into yr.m_0 and writing
+         * &yr makes the byte home the frame slot itself
+         * (orig lea ecx,[esp+0x10]/push ecx/lea ecx,bs/
+         * mov byte [slot],0xce) instead of a helper
+         * by-value temp the allocator can pack a byte
+         * shorter, aiming +1 -> 242. */
+        yr.m_0 = 0xce;
+        bs.Write((char *)&yr, 8, 1);
         // B19R9: fr.w assignment moved into the
         // slot-store helper call below.
         // B18R14: named ushort id for the Write16
@@ -2937,10 +2960,21 @@ void CUnk0048A230::Wrap(int a1, int model)
            self/slot allocation window and may recolor
            this=edi / slot=esi as in orig; low byte is
            identical, same size expected. */
-        int idx = (unsigned char)(m + 0x18);
+        /* B20R16: named base pointer bound before idx
+           and slot (every self/slot register, reference,
+           const and decl-order dose inert: this=esi/
+           slot=edi vs orig this=edi/slot=esi at
+           +0x28/+0x2a/+0x4a/+0x4c; off local B19R14 was
+           the table byte, not the array base). Binding
+           base=&m_b7 first is a new early claimant
+           that should take esi and coalesce into slot
+           (lea esi,[ecx+edi+b7] folds the base), seating
+           this in edi as in orig. Same size expected. */
         CUnk0048A230 &self = *this;
+        unsigned char *base = self.m_b7;
+        int idx = (unsigned char)(m + 0x18);
         register unsigned char * const slot =
-            &self.m_b7[g_table0048A230[idx]];
+            base + g_table0048A230[idx];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov
