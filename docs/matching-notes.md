@@ -1499,3 +1499,27 @@ mismatch units 250 = 65 chunk natives + 185 pre-existing.
 Yield still positive on natives (+9 -> +10); chaining one
 more fix round. Honest ceiling unchanged: bytes 79.18%,
 100% all-C++ is NOT near.
+
+### Batch 20 round 10 fix round (chained, 2026-12-13)
+
+64 workers over the remaining 250-unit pool (65 chunk
+natives + 185 pre-existing), feedback CI 49085288425.
+First CI 49086710097 failed VC7.1 compile of stl_inst
+(_Buynode address-of overload ambiguous, C2914/C2784);
+explicit member-pointer cast fix, CI 49086921160 success:
+**+8 matched, zero losses** ([MATCH] lines 3745 -> 3753,
+announce 47 / samp-npc 392 unchanged, funclets 175/183).
+Gains: 7 chunk natives (TextDrawSetPreviewModel,
+PlayerTextDrawSetPreviewModel/Show/Hide,
+AttachCameraToObject/PlayerObject via named register
+object-pool local, SetPlayerObjectRot) plus the first
+pre-existing flip in two rounds: **sqlite3Update
+0x4494f0, 3172 bytes** (reg = ++pp->nMem expression
+unification with the else branch). matched.txt union:
+samp-server **3491/3740 (93.34%, bytes 521440/652768 =
+79.88%)**, total **3930/5243 (74.96%, bytes 64.00%)**.
+Remaining pool: 249 by progress; CI mismatch units 242
+= 58 chunk natives + 184 pre-existing. Native yield
+still positive (+10 -> +7 natives); sqlite trio now
+VdbeExec + blob_open + openStatTable. Honest ceiling:
+bytes 79.88%, 100% all-C++ still NOT near.
