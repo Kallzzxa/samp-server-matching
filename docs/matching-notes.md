@@ -1740,3 +1740,18 @@ repo/CI). LTCG /GL hypothesis already tested negative earlier
 (tools/ltcg_probe.py in CI: register-arg = static free /O2, /GL
 not needed) — not re-run as new evidence. Honest ceiling
 unchanged: plateau, gains satuan/round, 100% all-C++ not near.
+
+## Batch 20 round 18 (2026-12-13)
+
+48 workers over the 143 closest samp-server mismatches
+(65 Pawn natives first, max 4 per file; sqlite3.c excluded;
+already-matched excluded), feedback CI 49103310799 (adoption
+run); 144 dose patches proposed, 142 applied (2 duplicate
+addresses). CI 49104219481 success first try: **+1 matched,
+zero losses** ([MATCH] 3767 -> 3768, announce 47 / samp-npc
+392 unchanged). Gain: 0x472d30 GetPlayerWeaponData (146B).
+matched.txt union: samp-server **3506/3740 (93.74%, bytes
+525439/652768 = 80.49%)**, total **3945/5243 (75.24%, bytes
+64.46%)**. Remaining: 234. Yield stays satuan/round
+(+3 -> +2 -> +1 -> +0 -> +1 -> +0 -> +2 adoption -> +1);
+honest ceiling unchanged: plateau, 100% all-C++ not near.
