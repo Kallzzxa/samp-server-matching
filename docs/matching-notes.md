@@ -1752,6 +1752,6 @@ zero losses** ([MATCH] 3767 -> 3768, announce 47 / samp-npc
 392 unchanged). Gain: 0x472d30 GetPlayerWeaponData (146B).
 matched.txt union: samp-server **3506/3740 (93.74%, bytes
 525439/652768 = 80.49%)**, total **3945/5243 (75.24%, bytes
-64.46%)**. Remaining: 234. Yield stays satuan/round
+64.47%)**. Remaining: 234. Yield stays satuan/round
 (+3 -> +2 -> +1 -> +0 -> +1 -> +0 -> +2 adoption -> +1);
 honest ceiling unchanged: plateau, 100% all-C++ not near.
