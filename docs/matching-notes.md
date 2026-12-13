@@ -2553,3 +2553,29 @@ bytes 65.30%)**. Remaining: 195. Unblock needs the user:
 check GitHub billing/Actions minutes for Kallzzxa, or
 approve a cheaper CI shape. Plateau, satuan/round at best;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 63 (2026-12-14)
+
+CI retest only: rerun of run 49164580112 (attempt 2, HEAD
+c68b59b incl. round 59 doses bdd0dfc) failed identically —
+completed in ~2s, no runner assigned, zero steps. The
+check-run annotation now states the cause explicitly:
+"The job was not started because recent account payments
+have failed or your spending limit needs to be increased."
+So this is GitHub account billing, not code, workflow, or
+Actions settings; a cheaper runner shape will not help
+until billing/spending limit is fixed by the user (repo
+must stay private, so public-repo free minutes are not an
+option). No new doses stacked. Local sanity check of the
+36 round-59 files (g++ -fsyntax-only, error counts vs
+pre-dose versions): every new error is an MSVC-ism
+(__forceinline/__fastcall/__stdcall) or a 64-bit pointer
+cast — no obvious real syntax breakage, but that is not a
+substitute for VC7.1. Round 59 doses remain UNVERIFIED.
+Numbers remain last CI-verified: samp-server **3545/3740
+(94.79%, bytes 532512/652768 = 81.58%)**, total
+**3984/5243 (75.99%, bytes 65.30%)**. Remaining: 195.
+First CI run that starts must verify round 59 for
+gains/losses/compile failures before any number changes.
+Plateau, satuan/round at best; 100% all-C++ not near,
+link step not done.
