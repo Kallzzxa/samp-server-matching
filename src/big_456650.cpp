@@ -460,9 +460,13 @@ extern CSocketB5 g_004F6331;
 // seat data in ebx across Handle/the id checks
 // without the per-access reload volatile alone
 // causes.  Mangling PBD -> RBD, row in report.
+// B19R6: volatile port reverted (R5 hurt 2995 ->
+// 2999 vs orig 2989; volatile ba R4 was the gain,
+// plain port + register portAlias was the 2995
+// base). Fresh lever below: upstream decl order.
 void __stdcall ProcessNetworkPacket(
                                     volatile unsigned int binaryAddress,
-                                    volatile unsigned short port,
+                                    unsigned short port,
                                     const char *data,
                                     int length, CRakB5 *rakPeer)
 {
@@ -492,7 +496,20 @@ void __stdcall ProcessNetworkPacket(
     // short is not mangled; no units.csv change.
     register unsigned short portAlias = port;
     register const char *dataPtr = data;
+    // B19R6: upstream RakPeer.cpp decl order mirrored
+    // (Packet *packet; PlayerID playerId; unsigned i;
+    // RemoteSystemStruct *remoteSystem; at function
+    // top; volatile port R5 hurt +4, reverted above
+    // to the 2995 base, orig 2989). Inner i/packet/
+    // remote redeclarations below become assignments
+    // to these top locals, steering slot/register
+    // allocation the upstream way. EH scopes (bs in
+    // 0x19/ping blocks) untouched, so funclets
+    // 4b0ea6/4b18db/4b1d10 should stay credited.
+    CPacketB5 *packet;
     CIdB5 systemAddress;
+    unsigned int i;
+    CRemoteB5 *remote;
     systemAddress.m_0 = ba;
     systemAddress.m_4 = portAlias;
     // Round 4: buffer+flag as one struct local. Orig packs
@@ -525,7 +542,6 @@ void __stdcall ProcessNetworkPacket(
     /* B18R15: socket local +29, reverted to member loads */
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
-        unsigned int i;
         // Round 6: R5 guard-sunk lengthBits REVERTED
         // (obj 3117 vs orig 2989, +121 over R4 2996):
         // unconditional lengthBits locals restored in
@@ -544,7 +560,6 @@ void __stdcall ProcessNetworkPacket(
     }
 
     if (dataPtr[0] == 0x19 && (unsigned int)length <= 2) {
-        unsigned int i;
         int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V08(dataPtr, lengthBits,
@@ -554,7 +569,7 @@ void __stdcall ProcessNetworkPacket(
         CNodeB5 *node = first;
         while (node) {
             if (node->m_0.Equal(&systemAddress)) {
-                CRemoteB5 *remote =
+                remote =
                     rakPeer->Method00453950(systemAddress, 1, 1);
                 if (!remote)
                     remote =
@@ -621,7 +636,7 @@ void __stdcall ProcessNetworkPacket(
         if (first)
             pending->SetHead(first);
         if (found) {
-            CPacketB5 *packet = Alloc0044FD50(1);
+            packet = Alloc0044FD50(1);
             packet->m_10[0] = dataPtr[0];
             packet->m_c = 8;
             packet->m_2.m_0 = systemAddress.m_0;
@@ -695,7 +710,7 @@ void __stdcall ProcessNetworkPacket(
         }
         g_004ED718 = 0;
         g_004ED71C = now;
-        CRemoteB5 *remote =
+        remote =
             rakPeer->Method00453950(systemAddress, 1, 1);
         if (remote && remote->m_748 != 1) {
             int mode = remote->m_cb0;
@@ -730,7 +745,7 @@ void __stdcall ProcessNetworkPacket(
                 if (rakPeer->Method00455C60(systemAddress, 6)) {
                     g_004ED724 = ba;
                     g_004ED720 = Func0044E910();
-                    CPacketB5 *packet = Alloc0044FD50(1);
+                    packet = Alloc0044FD50(1);
                     packet->m_10[0] = 0x18;
                     packet->m_c = 8;
                     packet->m_2.m_0 = systemAddress.m_0;
@@ -752,7 +767,7 @@ void __stdcall ProcessNetworkPacket(
         }
     }
 
-    CRemoteB5 *remote =
+    remote =
         rakPeer->Method00453950(systemAddress, 1, 1);
     if (remote) {
         if (remote->m_cb0 == 7 && length >= 8 &&
@@ -773,7 +788,7 @@ void __stdcall ProcessNetworkPacket(
                    (unsigned int)length >= 5) {
         } else if (dataPtr[0] == 0x37 && length < 0x190) {
         } else {
-            CPacketB5 *packet = Alloc0044FD50(1);
+            packet = Alloc0044FD50(1);
             packet->m_10[0] = 0x26;
             packet->m_c = 8;
             packet->m_2.m_0 = systemAddress.m_0;
@@ -785,7 +800,6 @@ void __stdcall ProcessNetworkPacket(
         return;
     }
 
-    unsigned int i;
     int lengthBits = length * 8;
     for (i = 0; i < rakPeer->m_3b8.m_4; i++)
         rakPeer->m_3b8.m_0[i]->V08(dataPtr, lengthBits, systemAddress);
@@ -834,7 +848,6 @@ void __stdcall ProcessNetworkPacket(
     // the orig shared queue+return tail. Predicted
     // 2996 -> ~2989 if VC was not already merging the
     // queue tail across the differing packet regs.
-    CPacketB5 *packet;
     if (dataPtr[0] == 0x27 && (unsigned int)length >= 5 &&
         (unsigned int)length < 0x195) {
         packet = Alloc0044FD50(length);

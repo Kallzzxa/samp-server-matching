@@ -191,7 +191,20 @@ static int Func00411CD0(const char *zMod,
     // deviation from upstream left in this function;
     // restoring z may flip arm layout/epilogue sharing
     // and pull the default block 27 bytes earlier.
-    char *z;
+    // B19R6: register z (R5 function-scope plain z:
+    // same size 1757, default block +0x1b late, ja
+    // disp at +0x4b; obj stores z to its slot
+    // mov [esp+0x40],edi twice in the numeric arm
+    // and lea esi,[esp+0x40] where orig keeps z in
+    // edi, mov esi,edi, with no z slot traffic).
+    // Pre-R5 the numeric arm had its own register
+    // z local; the function-scope z that replaced
+    // it lost the register home.  Register hint on
+    // the function-scope z should restore edi=z
+    // across the switch arms, kill the slot stores,
+    // and pull the case arms/default block toward
+    // orig layout.
+    register char *z;
     // Batch 18 R2: zBuf declared before z, z copy-init at
     // declaration (upstream date.c order: char zBuf[30];
     // char *z = zBuf;).  The combined declaration +
@@ -1186,16 +1199,26 @@ static __declspec(noinline) int Helper0040EC00_45(CParse45 *p)
 static __declspec(noinline) void Helper0040EC90_45(CParse45 *p,
                                                    int reg, int n)
 {
-    int x = p->m_50 + reg;
-    Helper004078C0_45((CDate45 *)&x);
-    g_Sink45 = x + n;
+    // B19R6: R5 early-consume/sink dose halved.
+    // R4 AddOp dummy doses moved obj 1652 -> 1648
+    // vs orig 1636; the R5 temp-reg family dose
+    // regressed it back to 1652.  The two void
+    // sink dummies (this and Helper0040EC20_45)
+    // revert to the pre-R5 opaque form (p live
+    // across the call, store through p after);
+    // the int-returning EC60/EC00 early-consume
+    // forms stay.  Expected back toward 1648 or
+    // below if the void pair caused the regress.
+    int x = reg + n;
+    Helper004078C0_45((CDate45 *)p);
+    p->m_50 = x;
 }
 static __declspec(noinline) void Helper0040EC20_45(CParse45 *p,
                                                    int reg)
 {
-    int x = p->m_50;
-    Helper004078C0_45((CDate45 *)&x);
-    g_Sink45 = x + reg;
+    // B19R6: opaque form restored (see EC90 above).
+    Helper004078C0_45((CDate45 *)p);
+    p->m_50 = reg;
 }
 static __declspec(noinline) void Helper0040EB30_45(CParse45 *p,
                                                    int reg, int n)

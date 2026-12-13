@@ -209,18 +209,17 @@ struct CArg004061F0 {
 // Orig pushes &local first, then p: the callee takes (p, &local).
 extern void Helper004031D0(CArg004061F0 *p, int *out);
 
-// B19R5: shaped dummy body for the member callee (orig
-// ecx=p first, edx=p->m_4, lea/push &p, eax=a reloaded,
-// local=0 after the pushes; declaration-only Helper +
-// register m4 put p in EAX first, obj 62 vs 61, first
-// diff +0x2 -- a defined dummy whose body consumes
-// this->m_4 should seat this=p in ECX at the call site,
-// per the R4 dummy-side steering lever).
-__declspec(noinline) int CArg004061F0::Helper(int a, int b,
-                                              CArg004061F0 **pp)
-{
-    return a + b + m_4 + (pp != 0);
-}
+// B19R6: dummy Helper body removed (R5 dose hurt:
+// obj 69 vs 61, push esi prologue) and callee 0x403100
+// reinterpreted from its matched body: it is a free
+// cdecl (ptr, int, int *out) -- ecx=[esp+4]=arg1,
+// edx=[ecx+4], out=[esp+0xc] -- so Wrap's first param
+// is the pointer arg1 and p->m_4/&p are arg2/arg3,
+// not a member call on p.  Expected: ecx=p, edx=p->m_4,
+// lea/push &p, eax=a, push edx/eax, local=0 after the
+// pushes, no callee-saved save.  Mangling becomes
+// ?Wrap004061F0@@YAHPAXRAUCArg004061F0@@@Z (coordinator).
+extern int Helper00403100(void *a, int b, int *out);
 
 struct CUnk004061F0 {
     // B18R12: p plain, a still volatile, first callee still
@@ -266,7 +265,9 @@ struct CUnk004061F0 {
 // lea; plain a loaded first into EAX, obj 62 vs 61,
 // first diff +0x2 -- volatile scalar param is not
 // mangled, no units.csv change).
-int Wrap004061F0(volatile int a, CArg004061F0 *volatile p)
+// B19R6: a is void * (free-callee arg1 pointer, see
+// above); volatile p kept for the &p out-slot reload.
+int Wrap004061F0(void *a, CArg004061F0 *volatile p)
 {
     // Round 9: R8 thiscall was wrong -- orig ends in plain ret
     // and reads p from the second stack slot ([esp+0xc] after
@@ -320,14 +321,12 @@ int Wrap004061F0(volatile int a, CArg004061F0 *volatile p)
     // edx=m_4/lea &p/pushes/local=0 after pushes, same
     // size; plain local in free+member-callee form was
     // overwritten by the volatile pin before testing).
-    int local;
-    // B19R5: register m4 dropped, m_4 read inline in the
-    // call again now that the dummy Helper body above
-    // steers this=p into ECX (register m4 put p in EAX,
-    // obj 62 vs 61, first diff +0x2; inline read alone
-    // let lea &p come first at the same size).
-    local = 0;
-    if (!p->Helper(a, p->m_4, (CArg004061F0 **)&p)) {
+    // B19R6: local init-declared, free callee call (orig
+    // local=0 stored after the three pushes, before the
+    // call; the separate local=0 assignment + member
+    // dummy body obj 69 vs 61).
+    int local = 0;
+    if (!Helper00403100(a, p->m_4, (int *)&p)) {
         Helper004031D0(p, (int *)&local);
     }
     return local;
@@ -1102,7 +1101,14 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // Round 6: node declared before m_c++ (orig esi=m_c/inc/store
     // then esi=node; bare m_c++ used ECX as the temp).
     CNode00482F40 *node;
-    m_c++;
+    // B19R6: register nid for the id increment (orig
+    // mov esi,[edi+0xc]/inc esi/push 0x11b/mov [edi+0xc],
+    // esi, then esi=node after operator new; bare m_c++
+    // used EAX, same size, diffs +0x8/+0xa/+0xb/+0xc --
+    // a register local dead after the store should claim
+    // ESI, the first callee-saved home node later takes).
+    register int nid = m_c + 1;
+    m_c = nid;
     node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1461,8 +1467,23 @@ struct CPool00475D30 {
 };
 
 struct CObj00475D30 {
+    unsigned char m_0;
     void Helper(unsigned short id);
 };
+
+// B19R6: shaped dummy body for Helper (real callee
+// 0x493270: cmp di,1000, esi=this, al=[esi] -- id and
+// this both consumed; declaration-only Helper obj 100
+// vs 98, first diff +0x7 -- dummy-side steering per
+// the R4 lever should seat ecx=obj/edx=w at both
+// success-tail calls and trim the extra 2 bytes).
+// CObj00475D30 is used only by Wrap00475D30 below.
+__declspec(noinline) void CObj00475D30::Helper(unsigned short id)
+{
+    if (id < 1000 && this) {
+        m_0 = (unsigned char)id;
+    }
+}
 
 struct CSub00475D30 {
     CObj00475D30 *m_pp[1];
@@ -1710,14 +1731,21 @@ void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
     // a 7-byte lea esp,[esp] align pad before the dx load;
     // separate i + for and do-while forms both came up
     // 1 byte short without the pad).
-    void *result = 0;
-    int best = 0xffff;
+    // B19R6: register result/best/i (orig xor ebx=result,
+    // mov esi,0xffff=best, xor edi=i, lea ecx=items, then
+    // 7-byte align pad at loop head; plain locals in every
+    // decl order obj 102 vs 103, pad 1 short -- register
+    // hints on all three callee-saved homes change the
+    // claim set and should restore the pad; only item
+    // was register before).
+    register void *result = 0;
+    register int best = 0xffff;
     // B19R4: i declared/initialised before item (orig
     // xor ebx/mov esi,0xffff/xor edi/lea ecx,items then
     // 7-byte align pad at loop head; item-before-i obj
     // 102 vs 103, pad 1 short -- decl order mirroring
     // orig xor edi ahead of lea ecx is untried).
-    int i = 0;
+    register int i = 0; /* B19R6: register i, see above */
     item = obj->m_items; /* B19R5: assigned here, declared above */
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
@@ -2095,14 +2123,22 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
             // sret/pop edi/mov [eax],edx on both paths;
             // direct memcpy obj 101 vs 103 -- register
             // src should materialise the lea &local).
-            register const volatile void *src = &it;
-            memcpy((void *)&result[0], (const void *)src, sizeof(result[0]));
+            // B19R6: struct assignment through pointer
+            // casts instead of memcpy (orig lea eax,&it/
+            // mov edx,[eax]/mov eax,sret/pop edi/mov
+            // [eax],edx on both paths; memcpy + register
+            // src + volatile result obj 101 vs 103, lea
+            // folded to a direct slot load -- the copy-
+            // assignment operator through cast pointers
+            // should materialise lea &local).
+            *(CIter004909D0 *)&result[0] = *(CIter004909D0 *)&it;
             return result[0];
         }
     }
     volatile CIter004909D0 e(m_4);
-    register const volatile void *src2 = &e;
-    memcpy((void *)&result[0], (const void *)src2, sizeof(result[0]));
+    // B19R6: same pointer-cast assignment on the end
+    // path (see above).
+    *(CIter004909D0 *)&result[0] = *(CIter004909D0 *)&e;
     return result[0];
 }
 
@@ -2632,7 +2668,12 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop
         // bottom and both tails; the n local added a copy
         // and kept the count in a second register, obj +7).
-        unsigned int key = arg.m_0->m_4;
+        // B19R6: register key (orig ebx=key kept across
+        // the search/shift loops; plain key obj 108 vs
+        // 109 in the guarded-do-while shift form --
+        // register base/pp/pos/i doses were inert, key
+        // is the remaining unhinted callee-saved home).
+        register unsigned int key = arg.m_0->m_4;
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
         // pp obj 108 vs 109).
@@ -2697,18 +2738,17 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
         // align pad; plain i obj 108 vs 109, register
         // base/pp/pos doses all inert at 108).
         register int i = m_0;
-        // B19R5: shift as a plain while loop (orig cmp
-        // eax,edx/jle skip, 6-byte align pad, body, dec
-        // eax/cmp eax,edx/jg; guarded do-while and for
-        // shift forms obj 108 vs 109 in every register
-        // dose -- the while spelling rotates to the same
-        // guarded shape but schedules the pad/test
-        // differently, untried here).
-        while (i > pos) {
-            // B18R14: revert R13 base[i-1] load (obj 110);
-            // m_pp[i-1] load restored (was 108 vs 109).
-            base[i] = m_pp[i - 1];
-            --i;
+        // B19R6: revert R5 while shift (obj 114 vs 109,
+        // prologue rotated) to the guarded do-while
+        // (obj 108) and combine with register key above
+        // for the missing align-pad byte (orig cmp
+        // eax,edx/jle skip, 6-byte lea ebx,[ebx] pad,
+        // body, dec eax/cmp eax,edx/jg).
+        if (i > pos) {
+            do {
+                base[i] = m_pp[i - 1];
+                --i;
+            } while (i > pos);
         }
         m_pp[pos] = arg.m_0;
         m_0++;
@@ -2722,120 +2762,43 @@ int Anchor7C470(CArg0040C470 arg, CUnk0040C470 *self)
 }
 
 // 0x0044eaf0
+// B19R6: upstream RakNet DataStructures::Queue shape
+// (src/raknet/Include/raknet/DS_Queue.h): array/head/
+// tail/allocation_size members with inline Size()/Pop()
+// mirrored verbatim and Clear as while (Size()) delete
+// Pop().  Hand-expanded count/next/cap/elem forms were
+// same-size with elem in ECX tail 1 and base in EDX
+// tail 2 (diffs +0x35/+0x38/+0x48/+0x4b; orig eax=base,
+// eax=[eax+ecx*4-4], push eax in tails 1-2, ecx=base in
+// tail 3) -- the upstream inline shapes should seat
+// base/elem as orig.  CUnk0044EAF0 is used only here.
 struct CUnk0044EAF0 {
-    void **m_0;
-    unsigned int m_4;
-    unsigned int m_8;
-    unsigned int m_c;
+    void **array;
+    unsigned int head;
+    unsigned int tail;
+    unsigned int allocation_size;
+    unsigned int Size() const
+    {
+        if (head <= tail)
+            return tail - head;
+        else
+            return allocation_size - head + tail;
+    }
+    void *Pop()
+    {
+        if (++head == allocation_size)
+            head = 0;
+        if (head == 0)
+            return array[allocation_size - 1];
+        return array[head - 1];
+    }
     void Clear();
 };
 
 void CUnk0044EAF0::Clear()
 {
-    for (;;) {
-        // Round 4: count as a ternary on m_4>m_8 (orig
-        // edx=m_4, ecx=m_8, cmp edx,ecx/ja to the wrap arm,
-        // ecx-=edx/eax=ecx fallthrough; if/else form flipped
-        // the compare and arm order).
-        // Round 10: named head local (orig edx=m_4 kept
-        // across the count calc into lea eax,[edx+1] for
-        // next, ecx=m_c/cmp eax,ecx; field-form m_4 reads
-        // rotated next/cap/base at the same size).
-        unsigned int head = m_4;
-        // B19: negated ternary, normal arm first (orig
-        // cmp edx,ecx/ja wrap arm, sub ecx,edx/mov eax,ecx
-        // fallthrough; head>m_8 ternary flipped the arms,
-        // same size rotated).
-        unsigned int count =
-            head <= m_8 ? m_8 - head : m_c - head + m_8;
-        if (!count) {
-            break;
-        }
-        // Batch 18 R2: per-branch base local written before
-        // the m_4=0 store (orig eax=base ahead of m_4=0 in
-        // branch 1, eax=base in 2, ecx=base in 3, elem in
-        // EAX/push eax every time; PopElem helper and direct
-        // field forms rotated base/elem registers).
-        // Batch 18 R3: named cap local (orig ecx=m_c loaded
-        // before lea next, cmp eax,ecx ahead of the m_4 store,
-        // ecx kept as the index in branches 1-2; field-form
-        // m_c reloaded it per branch).
-        // Round 8: next declared before cap (orig ecx=m_c,
-        // lea eax,[edx+1] from the count's edx=m_4, cmp
-        // eax,ecx, m_4 store; cap-first rotated the
-        // base/elem registers in the delete tails).
-        // Round 9: signed next/cap (orig ecx=m_c, lea
-        // eax,[edx+1], cmp eax,ecx, m_4 store, base/elem in
-        // eax/ecx per tail; unsigned pair rotated them at
-        // the same size).
-        int next = (int)head + 1;
-        int cap = (int)m_c;
-        m_4 = next;
-        // Round 5: single delete of (m_4 ? m_4 : cap) - 1
-        // after the wrap store (orig three duplicated
-        // delete tails: next==cap and next==0 both delete
-        // base[cap-1], else base[next-1], elem in EAX;
-        // explicit per-branch base locals rotated them).
-        // Round 6: three explicit delete tails in orig order
-        // (orig next==cap: eax=base/m_4=0/elem=[eax+cap*4-4],
-        // next==0: eax=base/elem=[eax+cap*4-4], else ecx=
-        // base/elem=[ecx+next*4-4], each push/call/jmp head;
-        // the single merged delete was obj 77 vs 107).
-        // B18R11: named elem local in every delete tail
-        // (orig eax=base, eax=[eax+ecx*4-4], push eax in
-        // tails 1-2 and ecx=base/eax=elem in tail 3;
-        // direct delete(base[...]) rotated base/elem at
-        // the same size).
-        // B18R12: one elem local hoisted above the branch
-        // chain, assigned in every tail (orig eax=base,
-        // eax=[eax+ecx*4-4], push eax in tails 1-2 and
-        // ecx=base/eax=elem in tail 3; per-tail elem
-        // locals rotated base/elem at the same size).
-        // B18R14: revert R13 base hoist (obj 103; per-branch
-        // base was same-size rotated) + register elem (orig
-        // eax=base/eax=[eax+ecx*4-4] push eax in tails 1-2,
-        // ecx=base/eax=[ecx+eax*4-4] in tail 3; plain elem
-        // rotated base/elem at the same size).
-        // B19R2: direct delete(base[cap-1]) in tails 1-2,
-        // named elem only in tail 3 (orig eax=base/elem
-        // in EAX push eax tails 1-2, ecx=base/eax=elem
-        // tail 3; hoisted register elem put elem in ECX
-        // tails 1-2 and base in EDX tail 2, same size --
-        // mixed direct/named form untried).
-        // B19R3: field-form m_0[...] delete in tails 1-2,
-        // no base local (orig eax=base/eax=[eax+ecx*4-4]/
-        // push eax in both tails; direct delete(base[...])
-        // put elem in ECX tail 1 and base in EDX tail 2,
-        // same size -- field form lets elem overwrite the
-        // base register EAX as orig; tail 3 unchanged).
-        // B19R4: per-tail register elem (orig eax=base,
-        // eax=[eax+ecx*4-4], push eax in both tails;
-        // field-form delete put elem in ECX tail 1 and
-        // base in EDX tail 2, same size -- plain per-tail
-        // elem and hoisted register elem both rotated,
-        // per-tail register elem is untried).
-        // B19R5: plain elem via pointer arithmetic in
-        // tails 1-2 (orig eax=base/eax=[eax+ecx*4-4]/
-        // push eax in both; per-tail register elem put
-        // elem in ECX tail 1 and base in EDX tail 2,
-        // same size, diffs +0x35/+0x38/+0x48/+0x4b --
-        // *(m_0 + cap - 1) spelling with a plain elem
-        // should let elem overwrite the base register
-        // EAX as orig; tail 3 subscript form already
-        // matches and is unchanged).
-        if (next == cap) {
-            m_4 = 0;
-            void *elem1 = *(m_0 + cap - 1);
-            operator delete(elem1);
-            continue;
-        }
-        if (next == 0) {
-            void *elem2 = *(m_0 + cap - 1);
-            operator delete(elem2);
-            continue;
-        }
-        void *elem = m_0[next - 1];
-        operator delete(elem);
+    while (Size()) {
+        operator delete(Pop());
     }
 }
 
@@ -3487,6 +3450,16 @@ static __declspec(noinline) int Func00416450(register void *pName,
     // register params obj 36 vs 38 inert, all-register
     // locals predate register params -- single register
     // i in this combination should claim EDI).
+    // B19R6: register i declared FIRST (upstream
+    // sqlite3FindDb body order: int i; char *zName;),
+    // combined with the R5 volatile db param whose dose
+    // was never measured (MISSING SYM in ci_r5b, row
+    // since fixed to RAX).  Orig push ebx/esi/edi,
+    // ebx=db, esi=zName, edi=i across DbFree; i-first
+    // alone and volatile-db alone both obj 36 vs 38 /
+    // unmeasured -- the combination should claim EDI
+    // for i while db2 stays live in EBX.
+    register int i;
     void *db2 = db;
     void *zName = Helper00416430(pName, 0, db2);
     // Round 7: FindDbName dummy returns void * so i needs
@@ -3500,7 +3473,7 @@ static __declspec(noinline) int Func00416450(register void *pName,
     // register i declared first obj 36 vs 38 inert --
     // third-declared register local should claim EDI
     // as the third callee-saved home).
-    register int i = Helper0040EF20(db2, (char *)zName);
+    i = Helper0040EF20(db2, (char *)zName); /* B19R6: i declared first above */
     Helper00408130_7b(db2, zName);
     // Round 9: __assume keeps db2/zName live across DbFree
     // (orig push ebx/esi/edi, ebx=db, esi=zName, edi=i,
@@ -3817,11 +3790,15 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     // diffs +0xe/+0x1c -- switch case block placement
     // should keep the case -1 return inline and let
     // the stores tail cross-jump back to it).
-    switch (result) {
-    case -1:
-        Helper004A5FAD(Import004A6AFC());
-        return -1;
-    default:
+    // B19R6: positive if/else with ONE shared trailing
+    // return -1 (orig cmp eax,-1/jnz test block, branch 1
+    // falls through dosmaperr into or eax,-1/ret inline,
+    // stores jmp back to it, xor return-0 last; switch
+    // inverted to je + test-first, same size, diffs
+    // +0xd/+0xe/+0xf -- the else arm written second but
+    // reached by fallthrough should keep dosmaperr inline
+    // ahead of the shared or eax,-1).
+    if (result != -1) {
     // Batch 18 R2: unsigned-char casts (orig test al,1 and
     // test byte ptr [esp+8],2; int tests emitted dword
     // forms under optimize("s")).
@@ -3842,7 +3819,10 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     // return-0, test byte [esp+8],2/jz xor, stores,
     // jmp back to the middle or eax,-1; two guard ifs
     // rotated the block merge at the same size).
-    if (((unsigned char)result & 1) && (b & 2)) {
+    if (!(((unsigned char)result & 1) && (b & 2))) {
+        return 0;
+    }
+    {
     // Round 10: direct deref stores under optimize("s")
     // with volatile a (orig call/mov [eax],13, call/mov
     // [eax],5, jmp back to the middle or eax,-1; the reused
@@ -3861,10 +3841,11 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     *p = 13;
     p = Helper004A5FA4();
     *p = 5;
+    }
+    } else {
+        Helper004A5FAD(Import004A6AFC());
+    }
     return -1;
-    }
-    return 0;
-    }
 }
 
 #pragma optimize("t", on)

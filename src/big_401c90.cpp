@@ -646,18 +646,22 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         return AMX_ERR_INIT;
 
     hdr = (AMX_HEADER *)amx->base;
-    /* B19R5: halve the R4 entry dose (two volatile
-     * entry reloads cost +16, 5168->5184 vs orig
-     * 5176, ~+8/site not the predicted +4).  Revert
-     * the code= reload to plain (hdr cached in eax
-     * across code=/codesize) and keep only the
-     * data= volatile reload below, after the
-     * codesize subtraction clobbers eax; LCTRL
-     * sites kept (inert).  Predict 5184-8=5176. */
-    code = amx->base + hdr->cod;
+    /* B19R6: swap which entry site carries the
+     * volatile hdr reload.  Dose response: code=+data=
+     * together cost +16 (5168->5184, orig 5176), but
+     * R5 data=-only was fully inert (CI obj still
+     * 5168) -- the pair was synergistic, not +8/site.
+     * The code= reload is the first deref after
+     * hdr=amx->base, so it alone may force hdr's slot
+     * home + reload traffic (~+8) while data= plain
+     * reuses the cached eax; if code=-only is also
+     * inert, the +16 needs both sites and the next
+     * dose is a codesize-site reload instead.
+     * LCTRL sites kept (inert). */
+    code = amx->base +
+        (*(AMX_HEADER *volatile *)&hdr)->cod; /* B19R6 */
     codesize = hdr->dat - hdr->cod;
-    data = (unsigned char *)(ucell)
-        (*(AMX_HEADER *volatile *)&hdr)->dat; /* B19R4 */
+    data = (unsigned char *)(ucell)hdr->dat;
     if (amx->data != 0)
         data = amx->data;
     else

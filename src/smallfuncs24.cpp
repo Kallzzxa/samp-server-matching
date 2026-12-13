@@ -1637,10 +1637,23 @@ int Func004708E0(void *amx, int *params)
     // failures jump to one shared xor eax,eax tail, push
     // edi only at the virtual call; combined || was
     // obj 167 vs orig 166, separate returns 170).
-    if (*(unsigned short *)&params[1] >= 1000) {
-        goto fail;
-    }
-    if (!g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
+    // B19R6: combined || goto-fail condition (R5
+    // NameAt24 dummy inert, obj 163 vs orig 166;
+    // obj pushes edi at entry, short jae to an
+    // inline fail block after the first check,
+    // second check jne over it; orig near jae and
+    // short je both to one shared fail tail at
+    // the end, push edi only at the virtual
+    // call).  The two separate if-goto statements
+    // let the compiler place the fail block
+    // inline; a single short-circuit condition
+    // with one goto may restore the shared-tail
+    // layout and late edi push.  Predict +3.
+    // (B18 combined early-return form was 167,
+    // but that predates the goto tail, register
+    // name and NameAt24 arm.)
+    if (*(unsigned short *)&params[1] >= 1000 ||
+        !g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
         goto fail;
     }
     {

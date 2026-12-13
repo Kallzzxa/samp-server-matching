@@ -162,6 +162,17 @@ __declspec(noinline) static void writeMultiCharCB(int *pnumwritten,
     }
 }
 
+// B19R6: writeStringCB body in the real CRT if/else
+// shape (no early return).  Dummy-side steering: the
+// early-return form makes pnumwritten's += len arm a
+// separate exit, which steers the helper's register-
+// arg convention (orig s=ECX, stream=EDI,
+// pnumwritten=EAX, len stack) and hence every
+// __output call site; the if/else form keeps both
+// arms live to one exit like the upstream helper.
+// writeStringCB is used only by __output in this TU.
+// Expected __output code back to 2010 (width revert
+// above), call sites byte-closer.
 __declspec(noinline) static void writeStringCB(const char *s,
                                                CFileCB *f,
                                                int *pnumwritten,
@@ -169,12 +180,12 @@ __declspec(noinline) static void writeStringCB(const char *s,
 {
     if ((f->m_c & 0x40) && f->m_8 == 0) {
         *pnumwritten += len;
-        return;
-    }
-    while (len-- > 0) {
-        writeCharCB(f, *s++, pnumwritten);
-        if (*pnumwritten == -1)
-            break;
+    } else {
+        while (len-- > 0) {
+            writeCharCB(f, *s++, pnumwritten);
+            if (*pnumwritten == -1)
+                break;
+        }
     }
 }
 
@@ -453,22 +464,24 @@ extern "C" int __crtCompareStringA(volatile int locale,
             return 3;
         }
         if (len2 > 0) {
-            // B19R5: plain scoped alias for the duplicated
-            // LeadByte src2[0] reads (dose halving: B19R3
-            // volatile src2 +7 to 902 vs orig 900, B19R4
-            // alloc2 revert inert at 902).  Volatile src2
-            // reloads its home slot for both range compares;
-            // one alias load before the walk lets both
-            // compares dereference a register, shaving ~2
-            // while src2 stays volatile at the strncnt /
-            // convertcp / CompareStringA / MBWC sites.
-            const char *src2r = src2;
+            // B19R6: src2r alias moved INSIDE the walk
+            // (B19R5 alias before the walk overshot down:
+            // obj 902 -> 895 vs orig 900, -7, exactly
+            // cancelling the volatile-src2 dose; the
+            // pre-walk alias let the compiler keep src2
+            // in a register for the whole arm).  A
+            // per-iteration alias reloads the volatile
+            // src2 home slot once per pair (cannot hoist
+            // a volatile load) but both range compares
+            // dereference the register copy: expected
+            // shave ~2 from the 902 no-alias form, not 7.
             if (info.m_0 < two)
                 return 1;
             p = info.m_6;
             if (*p == 0)
                 return 1;
             do {
+                const char *src2r = src2;
                 if (p[1] == 0)
                     return 1;
                 if ((unsigned char)src2r[0] >= p[0] &&
@@ -604,16 +617,14 @@ extern "C" int _output(CFileCB *stream,
     // Replacement dose: volatile width below, the
     // next slot local in the series.
     int prefixlen;
-    // B19R5: volatile width.  Orig keeps width in
-    // its frame slot (-0x58: zero store in
-    // ST_PERCENT, slot update in ST_WIDTH for both
-    // the '*' arg and digit accumulation, reload
-    // for the padding subtraction at common); a
-    // plain int can cache in a register across the
-    // state switch and drop that slot shape.
-    // Bounded: ST_PERCENT/ST_WIDTH/common sites.
-    // Expected code back to ~2010, byte-closer.
-    volatile int width;
+    // B19R6: volatile width REVERTED (B19R5 dose
+    // overshot code 2010 -> 2011 vs orig code 2010,
+    // judged 2042 with the 32 B jump table; prefixlen
+    // B19R4 was +2, width +1 -- the slot-local series
+    // is exhausted at exact size).  Plain width
+    // restores code 2010; this round's byte dose is
+    // the writeStringCB dummy-body shape below.
+    int width;
     // B19R2: volatile wideflag (on the stream
     // revert above, code size back to orig 2010).
     // Orig keeps wideflag in its frame slot
@@ -1180,12 +1191,15 @@ extern "C" int _input(CFileCB *stream,
     // through that do-while and drop the slot
     // dec/test shape.  Bounded: two sites.
     int range_count; /* B18R15: volatile +54, reverted */
-    // B19R3: volatile format_saved REVERTED (B19R2
-    // dose moved obj 3450 -> 3447 vs orig 3452, -3,
-    // wrong direction; plain format_saved restores
-    // the 3450 base).  Replacement bounded dose:
-    // volatile longlong below, +2 target.
-    const char *format_saved;
+    // B19R6: volatile format_saved restored as a
+    // dose COMBINATION (B19R2 alone moved obj
+    // 3450 -> 3447 vs orig 3452, -3, wrong direction
+    // then; B19R5 single volatile comchr read moved
+    // 3451 -> 3455, +4, overshoot +3).  The two doses
+    // touch disjoint sites (rangeset format save/
+    // restore vs dispatch comchr reload), so they
+    // should add: 3451 - 3 + 4 = 3452 = orig.
+    const char *volatile format_saved;
     unsigned short widebuf;
     // B19R3: volatile longlong.  Orig keeps it in
     // its frame slot (-0x1c8: zero store at the

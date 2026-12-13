@@ -467,11 +467,23 @@ struct CNode0040FDA0 {
     // the call: the volatile child load is the new
     // lever to rise ahead of the reference-flag
     // memory-or, as orig mov eax,[esi+8] does.
-    CNode0040FDA0 *volatile m_8;
+    // B19R6: volatile REVERTED to plain (R5 inert,
+    // same-size, or still ahead of the child load
+    // at +0x10; a volatile member would also force
+    // the second load in the B19R6 comma form at
+    // the call below, +3).  Barrier declaration
+    // for that form follows the struct.
+    CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
     char _pad3[0x20 - 0x10];
     unsigned short m_w20;
 };
+
+// B19R6: _ReadWriteBarrier declaration for
+// Walk0040FDA0 below (declaration only, no
+// TU-mate codegen).
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
 
 // B19R3: register params on the R8/R12 reference-flag
 // form below (comma-member flag B19R2 obj 52 vs orig 47,
@@ -646,7 +658,6 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // [esi+20],di / call.  Predict 47 kept,
         // +0x10 order flips; worst case inert R3.
         unsigned char &flag = node->m_b2;
-        flag |= 1;
         // B18R12: w20 store as the second call
         // argument, reference flag kept (same-size
         // diff; orig mov eax,[esi+8] / or byte ptr
@@ -657,7 +668,23 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // with the reference flag the memory-or
         // holds and the argument-side store sinks
         // after both pushes as in orig).
-        Walk0040FDA0(node->m_8, node->m_w20 = value);
+        // B19R6: flag or moved into the first call
+        // argument as a comma after a barrier-
+        // separated child load (R5 same-size 47:
+        // or byte [esi+2],1 ahead of mov eax,
+        // [esi+8] at +0x10; named child in every
+        // placement split the RMW to 52, volatile
+        // m_8 inert).  The discarded first load
+        // cannot sink below the barrier, the or is
+        // sequenced after it, and the second load
+        // CSEs to the eax already held across the
+        // known-offset or -- orig order mov eax,
+        // [esi+8] / or byte ptr [esi+2],1 / push
+        // edi / push eax / mov [esi+20],di / call,
+        // no extra bytes (barrier emits no code).
+        Walk0040FDA0((node->m_8, _ReadWriteBarrier(),
+                      flag |= 1, node->m_8),
+                     node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -2305,13 +2332,33 @@ void Free00410150(register int *p)
         // [edi+esi*4].  i=1 form was only tried with
         // explicit base locals pre-register-p.
         // Predict 67-1=66.
-        int count = p[-1];
-        for (int i = 1; i < count; i++) {
-            if (p[i - 1]) {
-                Helper004080D0((void *)p[i - 1]);
+        // B19R6: explicit base = p-1 local with
+        // count = base[0] and body base[i] (R5 i=1
+        // p[i-1] form reached 66 but the loop was
+        // strength-reduced to a pointer cursor +
+        // count-down dec, prologue push esi first;
+        // orig push edi / mov edi,[esp+8] / test
+        // edi / push ebx / mov ebx,[edi-4] / sub
+        // edi,4 / push esi / mov esi,1 / cmp ebx,
+        // esi / jle, loop mov eax,[edi+esi*4] /
+        // inc esi / cmp esi,ebx / jl, push edi
+        // tail).  Naming base/count/i as register
+        // locals in push order edi/ebx/esi makes
+        // base inherit p's edi home (sub edi,4 in
+        // place) and keeps the indexed [edi+esi*4]
+        // loop instead of the cursor transform;
+        // explicit base was only tried as base=p /
+        // base-- pre-register-p.  Expected 66,
+        // orig register homes.
+        register int *base = p - 1;
+        register int count = base[0];
+        register int i;
+        for (i = 1; i < count; i++) {
+            if (base[i]) {
+                Helper004080D0((void *)base[i]);
             }
         }
-        Helper004080D0((void *)(p - 1));
+        Helper004080D0((void *)base);
     }
 }
 

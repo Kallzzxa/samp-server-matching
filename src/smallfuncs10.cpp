@@ -621,35 +621,40 @@ struct CUnk00465EA0 {
 
 void CUnk00465EA0::Wrap(int id)
 {
+    // B19R6: orig-order nested-&& shape, not the R5
+    // continue-guard sibling copy (R5 dropped the
+    // highest>=0 guard and shrank to obj 87 vs orig
+    // 93; orig DOES have test ebp,ebp / jl exit, push
+    // esi inside the guard, this=EDI, id=ESI, i=EBX,
+    // highest=EBP, loop head cmp bx,si with NO jmp/pad,
+    // ecx=m_pp[i] test, ecx=m_pp2[i] test, cmp si,0x3e8,
+    // eax=movzx si, dl=[eax+ecx+0x155], push esi, call
+    // with no mov).  Three orig-evidenced changes at
+    // once: (1) pid alias born first, before highest,
+    // so the id copy claims ESI and this falls to EDI
+    // (sibling order seats this=ESI/id=EDI); (2) guard
+    // restored + e tested before the bound, in nested
+    // && form like matched 0x00463ff0, which also drops
+    // the sibling's loop-head jmp+pad; (3) flag byte
+    // id-first raw addressing ((ushort)pid + (char*)e)
+    // so EAX is the movzx index and ECX stays e as
+    // base+this, deleting mov ecx,eax.  Expect 87 ->
+    // ~93 with orig seats.
+    int pid = id;
     int highest = m_highest;
-    // B19R5: exact matched-sibling (0x00465f00, 94 B)
-    // do-while + continue-guard shape adapted: i-skip
-    // first (orig cmp bx,si at loop top), then m_pp
-    // test, bound, e load, flag subscript, Helper --
-    // but WITHOUT the sibling's highest>=0 guard
-    // (orig is 93 B, one less than the sibling despite
-    // the extra i-skip cmp/jz, so the guard test/jump
-    // is the missing bytes; R4 for-loop + nested p/e
-    // guards obj 95 vs orig 93, e in EAX + mov ecx,eax.
-    // Sibling shape seats e in ECX as flag base + this
-    // with eax=movzx id, deleting the mov).
     unsigned short i = 0;
-    do {
-        if (i == (unsigned short)id) {
-            continue;
-        }
-        if (!m_pp[i]) {
-            continue;
-        }
-        if ((unsigned short)id >= 1000) {
-            continue;
-        }
-        CElem00465EA0 *e = m_pp2[i];
-        if (!e->m_flag[(unsigned short)id]) {
-            continue;
-        }
-        e->Helper(id);
-    } while (++i <= highest);
+    if (highest >= 0) {
+        do {
+            if (i != (unsigned short)pid && m_pp[i]) {
+                CElem00465EA0 *e = m_pp2[i];
+                if (e && (unsigned short)pid < 1000 &&
+                    *(unsigned char *)((unsigned short)pid +
+                                       (char *)e + 0x155)) {
+                    e->Helper(pid);
+                }
+            }
+        } while (++i <= highest);
+    }
 }
 
 // 0x0049cd20
@@ -961,18 +966,22 @@ static __forceinline bool Flag00463F80(
                               id + 0x14dd);
 }
 
-// B19R5: identity dummy for the e2 copy (R4 plain
-// e2=e self copy coalesced, obj 95 vs orig 97, e in
-// ECX; orig e in EAX, movzx ecx,bx, dl=[ecx+eax+
-// 0x14dd], push ebx, mov ecx,eax).  A static
-// register-arg identity return is a distinct SSA
-// value from e, so e can stay EAX as flag base while
-// e2 takes ECX for the thiscall, materialising the
-// mov ecx,eax (+2) a plain copy never emits.
-static __forceinline CElem00463F80 *Id00463F80(
-    CElem00463F80 *e)
+// B19R6: shaped call dummy instead of the R5 identity
+// dummy (R5 identity e2 + volatile flag dummy inert,
+// obj 95 vs orig 97, e in ECX, no mov; orig e in EAX,
+// movzx ecx,bx, dl=[ecx+eax+0x14dd], push ebx, mov
+// ecx,eax, call).  Wrapping the thiscall itself in a
+// static register-arg dummy seats arg1=e in EAX across
+// the flag test (member subscript, as in matched
+// siblings 0x00465e40/0x00465f00 where e=EAX and
+// ecx=movzx id), and the dummy body materialises
+// push ebx / mov ecx,eax (+2) for the call.  Flag and
+// identity dummies dropped: dummy-side steering on
+// the call, not the test, is the untried route.
+static __forceinline void Call00463F80(CElem00463F80 *e,
+                                       int id)
 {
-    return e;
+    e->Helper(id);
 }
 
 void __stdcall Func00463F80(int id)
@@ -1060,28 +1069,14 @@ void __stdcall Func00463F80(int id)
                     (CElem00463F80 *)pool->m_pp2[
                         (unsigned short)i];
                 if (e) {
-                    // B19R5: e2 via identity dummy,
-                    // see Id00463F80 above.
-                    CElem00463F80 *e2 = Id00463F80(e);
-                    // B19R4: flag test through the
-                    // volatile-param static dummy,
-                    // keeping the R3 e2 self copy for
-                    // the call (R3 self copy + inline
-                    // flag inert, obj 95 vs orig 97, e
-                    // in ECX; B19 volatile dummy with
-                    // e as direct receiver also 95;
-                    // variadic dummy + self copy was
-                    // 96 with a push-0 tail).  The
-                    // static register-arg dummy seats
-                    // arg1=e in EAX and arg2=id in
-                    // ECX (movzx ecx,bx, dl=[ecx+eax+
-                    // 0x14dd]) while e2, born before
-                    // the test, materialises the
-                    // mov ecx,eax (+2) for the call.
+                    // B19R6: member-subscript flag +
+                    // shaped call dummy, see
+                    // Call00463F80 above (orig e=EAX,
+                    // movzx ecx,bx, dl=[ecx+eax+
+                    // 0x14dd], push ebx, mov ecx,eax).
                     if ((unsigned short)id < 1024 &&
-                        Flag00463F80(
-                            e, (unsigned short)id)) {
-                        e2->Helper(id);
+                        e->m_flag[(unsigned short)id]) {
+                        Call00463F80(e, id);
                     }
                 }
             }
@@ -1676,10 +1671,24 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // the pre-sibling adornments (obj 136).
         *(unsigned short *)((char *)this +
                             (a1 + 0x7d) * 0x21) = a2;
-        CElem004640F0 *e =
-            (CElem004640F0 *)((char *)this + a1 * 0x21);
-        // B19R5: int stores via SetInts, see above.
-        e->SetInts(a3, a4, a5);
+        // B19R6: int stores through a raw int* cursor
+        // at +0x1008, not e->field / SetInts member
+        // stores (R5 SetInts same size, first diff
+        // +0x51: obj loads a4 [esp+0x18] and mov
+        // ecx,[esp+..] where orig loads a3 [esp+0x14],
+        // add eax,ecx, mov [eax+0x1008],edx, then a4/a5
+        // serially through EDX with push esi before the
+        // last store; the member this-claim on ECX is
+        // what reschedules the loads).  A plain int*
+        // base in EAX has no thiscall claim, so ECX
+        // stays this for add eax,ecx and the three
+        // stores should serialise through EDX in
+        // a3/a4/a5 order like matched sibling
+        // 0x00464180.  Expect same size, +0x51 diff gone.
+        int *p = (int *)((char *)this + a1 * 0x21);
+        p[0x402] = a3;
+        p[0x403] = a4;
+        p[0x404] = a5;
         Helper00463FF0(a1);
         return 1;
         }

@@ -91,8 +91,8 @@ extern void Helper0040DDD0(void *p, int a, int b);
 static int Helper00410230(void *a, int val); // eax=a, val stack
 extern void Helper0044AA60(int a, void *list, int b, int c, int d, int e);
 extern void Helper00407E50(void *p);
-static int Helper0040EF20(void *db, char *volatile s); // FindDbName: EBX=db (B19R3: register dropped, see dummy)
-static int Helper004251B0(register void *db, volatile int v); // Checkpoint: EBX=db
+static int Helper0040EF20(void *db, char *volatile s); // FindDbName: EBX=db (B19R6: plain db + n claimant, see dummy)
+static int Helper004251B0(void *db, volatile int v); // Checkpoint: EBX=db (B19R6: plain db, see dummy)
 static int Helper004340C0(void *db, int rc); // ApiExit: ESI=db, ECX=rc
 static int Helper00411540(int v);
 static void Helper0040D360(void *mem, int a, int b); // SetInt64: ESI=mem
@@ -1499,13 +1499,25 @@ static __declspec(noinline) void Helper0041DB50(register void *pz,
     // mirror: rc cannot be edi (pz overwrites it),
     // so rc=esi and db=edi, overwritten by pz after
     // mov eax,edi, exactly orig.  Only caller 432960.
+    // B19R6: z claimant eliminated (R5 caller dose
+    // inert, exact size 41, db/rc seats still swapped
+    // esi/edi and pz loaded into esi; orig edi=db /
+    // esi=rc, mov edi,[esp+14] pz).  The named z live
+    // across the DbFree call is a callee-saved
+    // claimant in this dummy and takes edi ahead of
+    // pz, seating pz in esi and forcing the caller
+    // mirror swap.  Storing the VMPrintf result
+    // directly through pz after the free leaves pz
+    // the only callee-saved claimant, so pz should
+    // seat edi (orig sqlite3SetString edi=pz) and
+    // the caller rotates to edi=db / esi=rc with pz
+    // overwriting edi.  Only caller is 432960.
     void *volatile db2 = db;
     va_list ap;
     va_start(ap, fmt);
     Helper00408130((void *)fmt, (void *)ap);
-    void *z = (void *)Helper0042FC30(db2);
     Helper00408130(db2, *(void **)pz);
-    *(void **)pz = z;
+    *(void **)pz = (void *)Helper0042FC30(db2);
     va_end(ap);
 }
 static __declspec(noinline) int Helper00418B70(void *obj)
@@ -2003,7 +2015,7 @@ static __declspec(noinline) void Helper0040AC90(void *p0)
     p[0x1a] = 1;
 }
 
-static __declspec(noinline) int Helper0040EF20(register void *db,
+static __declspec(noinline) int Helper0040EF20(void *db,
                                                char *volatile s)
 {
     // sqlite3FindDbName upstream. Orig: ebx=db, zName on the
@@ -2057,17 +2069,31 @@ static __declspec(noinline) int Helper0040EF20(register void *db,
     // caller (orig push ebx / mov ebx,[esp+8],
     // push edi / call EF20, ebx=db throughout).
     // Only caller is 4374a0.
+    // B19R6: plain db + cached nDb claimant (R5
+    // register db copy at caller: obj 120 vs orig
+    // 116, rotation db=esi/iDb=edi/str=ebx with
+    // mov ecx,esi before this call and mov edi,esi
+    // before Checkpoint; orig ebx=db throughout,
+    // esi=iDb/rc, edi=str, no copies).  This dummy
+    // currently takes db in ecx and Checkpoint in
+    // edi, driving the caller rotation.  Claimants
+    // i/pDb/n live across strcmp outrank a plain db
+    // parameter, seating db in ebx as in orig
+    // sqlite3FindDbName; dropping the two caller
+    // copy movs is the -4 to 116.  Only caller is
+    // 4374a0.  Declaration at line 94 updated too.
     int i;
     char *pDb;
+    int n = ((int *)db)[1];
     for (i = 0, pDb = *(char **)((char *)db + 8);
-         i < ((int *)db)[1]; i++, pDb += 16) {
+         i < n; i++, pDb += 16) {
         if (*(char **)pDb && !strcmp(*(char **)pDb, s))
             return i;
     }
     return -1;
 }
 
-static __declspec(noinline) int Helper004251B0(register void *db,
+static __declspec(noinline) int Helper004251B0(void *db,
                                                volatile int idx)
 {
     // sqlite3Checkpoint upstream: rc = OK; for (i = 0; i < db->nDb
@@ -2078,9 +2104,17 @@ static __declspec(noinline) int Helper004251B0(register void *db,
     // B18R1: register db + volatile idx param (homed
     // stack, orig iDb on the stack) so db seats ebx at
     // the 4374a0 call site. Only caller is 4374a0.
+    // B19R6: plain db + cached nDb claimant, same
+    // dose as Helper0040EF20 above (this dummy took
+    // db in edi, forcing mov edi,esi at the 4374a0
+    // checkpoint arm; orig ebx=db, push esi iDb /
+    // call).  rc/i/n claimants live across the
+    // enter/checkpoint calls should seat a plain
+    // db parameter in ebx.  Only caller is 4374a0.
     int rc = 0;
     int i;
-    for (i = 0; i < ((int *)db)[1] && rc == 0; i++) {
+    int n = ((int *)db)[1];
+    for (i = 0; i < n && rc == 0; i++) {
         if (i == idx || idx == 10) {
             void *pBt = *(void **)(*(char **)((char *)db + 8) +
                                    i * 16 + 4);

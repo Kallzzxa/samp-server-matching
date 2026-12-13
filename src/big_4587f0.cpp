@@ -161,7 +161,7 @@
 // path stores (bits+7)>>3 in a slot reused for the growth compare
 // (orig [esp+0x34] at 0x58edb/0x58f87) and re-evaluates
 // (bs.m_0+7)>>3 for the memcpy count (orig reload at 0x58f11)
-// instead of caching compressedBytes; compressedBits and pong
+// instead of caching compressedBytes; numberOfBitsUsed and pong
 // slot tests are unsigned (orig test/jbe at 0x58f05/0x592e1).
 // Round-5 (obj 4757 vs orig 4780, frame 0x91c vs 0x914):
 // orig-proven shapes restored: requested-connection next-time
@@ -547,10 +547,35 @@ struct CRakPeer : CRakPeerBase {
 // ---- 0x004587f0 RakPeer::RunUpdateCycle ----
 bool CRakPeer::RunUpdateCycle()
 {
-    __int64 time;
-    int i;
-    unsigned int currentTimeMS;
+    // B19R6: upstream RakPeer::RunUpdateCycle
+    // declaration block mirrored in order (remoteSystem,
+    // remoteSystemIndex, packet, ping/lastPing,
+    // numberOfBitsUsed, bitSize/byteSize, data,
+    // errorCode, gotData, timeNS, timeMS, playerId, bcs,
+    // callerDataAllocationUsed, rnss) with every local
+    // actually used below: packet/data/bits/bytes/id/
+    // buffered/stats hoisted from their scattered
+    // declarations, i unsigned, pong elapsed/pingTime
+    // become ping/lastPing, huffman numberOfBitsUsed
+    // becomes numberOfBitsUsed.  Slot-claim order is
+    // the lever (obj 4789 vs orig 4780; decl reorder
+    // alone was inert R9, full upstream block untried).
+    // EH scopes unchanged (no EH object hoisted).
+    CRemote *remote;
+    unsigned int i;
+    CPacket *packet;
+    unsigned int ping, lastPing;
+    unsigned int numberOfBitsUsed;
+    int bits, bytes;
+    char *data;
+    int error;
     int result;
+    __int64 time;
+    unsigned int currentTimeMS;
+    CId id;
+    CBufferedPacket *buffered;
+    bool callerDataAllocationUsed;
+    CStats *stats;
     // B19R1 (one hypothesis; B18R15 socket-local
     // revert above kept, expected back to ~4789 vs
     // orig 4780, +9): data/bits hoisted to the top
@@ -621,10 +646,12 @@ bool CRakPeer::RunUpdateCycle()
     // across the drain loop. Requested/rel sites
     // stay member loads. EH funclet scope
     // unchanged (no new EH object).
-    volatile int socket = m_c18;
+    // B19R6: volatile socket local dropped (R5 dose
+    // inert, obj back to 4789; orig disp32 member load
+    // at the recv head) -- upstream block above is
+    // this round's lever, on the member-load base.
     do {
-        int error;
-        result = g_004F6331.Recv((int)socket, this, &error);
+        result = g_004F6331.Recv(m_c18, this, &error);
         if (result == -1) {
             if (error == 10054)                // WSAECONNRESET
                 result = 0;
@@ -659,7 +686,7 @@ bool CRakPeer::RunUpdateCycle()
     // Predicted -4..-12 (queue lea->mov at up to two
     // sites, resend inc shape); risk inert if VC7.1
     // ignores the hint at /O2, as with packetId.
-    register CBufferedPacket *buffered = m_7f4.First();
+    buffered = m_7f4.First(); // B19R6: upstream bcs local
     while (buffered) {
         // Round 7 fresh lever (R6 register packetId inert,
         // obj 4789 vs orig 4780): buffered-id local pointer.
@@ -672,10 +699,15 @@ bool CRakPeer::RunUpdateCycle()
         if (!buffered->m_28) {
             if (time == 0)
                 time = Helper0044E970();
-            if (!Method00453AC0(buffered->m_24, buffered->m_0,
-                                buffered->m_4, buffered->m_8,
-                                buffered->m_c, *bufferedId,
-                                buffered->m_13, 1, time))
+            // B19R6: upstream callerDataAllocationUsed
+            // assignment + ==false test (orig test al /
+            // jnz past the free).
+            callerDataAllocationUsed =
+                Method00453AC0(buffered->m_24, buffered->m_0,
+                               buffered->m_4, buffered->m_8,
+                               buffered->m_c, *bufferedId,
+                               buffered->m_13, 1, time);
+            if (callerDataAllocationUsed == false)
                 Helper004A1368(buffered->m_24);
             if (buffered->m_14 &&
                 bufferedId->NotEqual(&g_004CAC3C)) {
@@ -715,7 +747,7 @@ bool CRakPeer::RunUpdateCycle()
                     req->m_10 = 0;
                 }
                 if (lastRequest && !unassigned && req->m_118 == 1) {
-                    CPacket *packet = Alloc0044FD50(1);
+                    packet = Alloc0044FD50(1);
                     packet->m_10[0] = 0x1d;
                     packet->m_c = 8;
                     packet->m_2 = req->m_0.m_0;
@@ -784,12 +816,11 @@ bool CRakPeer::RunUpdateCycle()
     // Walk the remote system list.
     time = 0;
     currentTimeMS = 0;
-    for (i = 0; (unsigned int)i < m_8; i++) {
-        register CRemote *remote = &m_33c[i];
+    for (i = 0; i < m_8; i++) {
+        remote = &m_33c[i]; // B19R6: upstream remoteSystem local
         if (remote->m_0 == 0)
             continue;
-        CId id;
-        id.m_0 = remote->m_1.m_0;
+        id.m_0 = remote->m_1.m_0; // B19R6: upstream playerId local
         id.m_4 = remote->m_1.m_4;
         if (time == 0) {
             time = Helper0044E970();
@@ -840,7 +871,7 @@ bool CRakPeer::RunUpdateCycle()
         if (currentTimeMS > (unsigned int)remote->m_780 &&
             currentTimeMS - remote->m_780 > 5000 &&
             remote->m_cb0 == 8) {
-            CStats *stats = rel->Method0045DF80(0);
+            stats = rel->Method0045DF80(0); // B19R6: upstream rnss local
             if (!stats->m_a0) {
                 char c = 0x17;
                 Method00453AC0(&c, 8, 3, 8, 0, id, 0, 0, time);
@@ -864,7 +895,7 @@ bool CRakPeer::RunUpdateCycle()
             state = remote->m_cb0;
             if (state == 8 || state == 4 || state == 1 ||
                 state == 3) {
-                CPacket *packet = Alloc0044FD50(1);
+                packet = Alloc0044FD50(1);
                 state = remote->m_cb0;
                 if (state == 4)
                     packet->m_10[0] = 0x1d;
@@ -885,7 +916,7 @@ bool CRakPeer::RunUpdateCycle()
         }
 
         if (rel->Method0045B270()) {
-            CPacket *packet = Alloc0044FD50(1);
+            packet = Alloc0044FD50(1);
             packet->m_c = 8;
             packet->m_10[0] = 0x26;
             packet->m_2 = id.m_0;
@@ -926,24 +957,23 @@ bool CRakPeer::RunUpdateCycle()
         }
 
         // Dispatch every packet the reliability layer has ready.
-        char *data;
-        int bits;
+        // B19R6: upstream bitSize/byteSize/data locals
+        // (declared in the top block).
         while ((bits = rel->Method0045BE10(&data)) > 0) {
-            int bytes;
             if (m_7dc) {
                 // Huffman decompression.
                 CBitStream bs(1492);
                 bs.Reset();
                 int origBytes = (bits + 7) >> 3;
                 bs.Method0044E070(data, origBytes);
-                int compressedBits = bs.m_0;
-                m_7e8 += (compressedBits + 7) >> 3;
-                if ((unsigned int)compressedBits > 0) {
+                numberOfBitsUsed = bs.m_0; // B19R6: upstream local
+                m_7e8 += (numberOfBitsUsed + 7) >> 3;
+                if ((unsigned int)numberOfBitsUsed > 0) {
                     char *buf = (char *)Helper004A12F1(
-                        (compressedBits + 7) >> 3);
+                        (numberOfBitsUsed + 7) >> 3);
                     memcpy(buf, bs.m_c, (bs.m_0 + 7) >> 3);
                     bs.Reset();
-                    m_7dc->Decode(buf, compressedBits, &bs);
+                    m_7dc->Decode(buf, numberOfBitsUsed, &bs);
                     m_7f0 += (bs.m_0 + 7) >> 3;
                     Helper004A1368(buf);
                     bytes = (bs.m_0 + 7) >> 3;
@@ -1009,7 +1039,7 @@ bool CRakPeer::RunUpdateCycle()
                 bs.Read((unsigned char *)&port, 16, 1);
                 remote->m_7.m_0 = ip;
                 remote->m_7.m_4 = port;
-                CPacket *packet = Alloc0044FD70(7, (int)data);
+                packet = Alloc0044FD70(7, (int)data);
                 packet->m_c = bits;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
@@ -1028,22 +1058,24 @@ bool CRakPeer::RunUpdateCycle()
                 bs.Read((unsigned char *)&recvTime, 32, 1);
                 time = Helper0044E970();
                 currentTimeMS = (unsigned int)(time / 1000);
-                int elapsed = currentTimeMS > sendTime
+                // B19R6: upstream ping/lastPing locals
+                // and lastPing<=0 test form.
+                ping = currentTimeMS > sendTime
                     ? currentTimeMS - sendTime : 0;
-                unsigned int pingTime =
+                lastPing =
                     remote->m_74c[remote->m_774].m_0;
-                if (!(pingTime > 0) ||
-                    ((unsigned int)elapsed < pingTime * 3 &&
-                     (unsigned int)elapsed < 1200)) {
+                if (lastPing <= 0 ||
+                    ((ping < lastPing * 3) &&
+                     ping < 1200)) {
                     remote->m_74c[remote->m_774].m_0 =
-                        (unsigned short)elapsed;
+                        (unsigned short)ping;
                     remote->m_74c[remote->m_774].m_4 =
                         recvTime - ((sendTime + currentTimeMS) >> 1);
                     if (remote->m_778 == 0xffff ||
-                        remote->m_778 > elapsed)
-                        remote->m_778 = (unsigned short)elapsed;
+                        remote->m_778 > (int)ping)
+                        remote->m_778 = (unsigned short)ping;
                     rel->Method0045C520(
-                        (unsigned short)elapsed);
+                        (unsigned short)ping);
                     remote->m_774++;
                     if (remote->m_774 == 5)
                         remote->m_774 = 0;
@@ -1100,7 +1132,7 @@ bool CRakPeer::RunUpdateCycle()
             if (packetId == 0x29) {
                 remote->m_784.Reset();
                 remote->m_784.Write2(data + 1, bytes - 1);
-                CPacket *packet = Alloc0044FD70(bytes, (int)data);
+                packet = Alloc0044FD70(bytes, (int)data);
                 packet->m_c = bits;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
@@ -1174,7 +1206,7 @@ bool CRakPeer::RunUpdateCycle()
                 if (!isState5)
                     rel->Method0045B030(
                         remote->m_8ac ? remote->m_89c : 0);
-                CPacket *packet = Alloc0044FD70(13, (int)data);
+                packet = Alloc0044FD70(13, (int)data);
                 packet->m_c = 0x68;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
@@ -1206,7 +1238,7 @@ bool CRakPeer::RunUpdateCycle()
 
             // User packet: queue for Receive().
             {
-            CPacket *packet = Alloc0044FD70(bytes, (int)data);
+            packet = Alloc0044FD70(bytes, (int)data);
             packet->m_c = bits;
             packet->m_2 = id.m_0;
             packet->m_6 = id.m_4;

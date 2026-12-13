@@ -940,9 +940,17 @@ struct CUnk0049AE60 {
     // not a branchless ternary select (-6).
     CIter0049AE60 begin()
     {
-        if (m_18 < 16)
-            return CIter0049AE60((char *)&m_4);
-        return CIter0049AE60(m_4);
+        // B19R6: upstream _Myptr ternary direction
+        // (16 <= _Myres ? _Bx._Ptr : _Bx._Buf; R5 named
+        // result arms inert, obj 89 vs orig 95 -- first
+        // begin loads eax=m_18/cmp eax,10 with buf
+        // preloaded, tails cross-jumped with hidden ptr
+        // hoisted. Orig cmp [edi+0x18],0x10 / lea ebx,
+        // [edi+4] / jb buf-arm / mov eax,[ebx] / jmp /
+        // mov eax,ebx: memory cmp, ptr fallthrough,
+        // buf branch target -- the <= ternary layout).
+        return CIter0049AE60(16 <= m_18 ? m_4
+                                        : (char *)&m_4);
     }
     void Method00469A00(int off, int count);
     CIter0049AE60 Wrap(CIter0049AE60 first, CIter0049AE60 last);
@@ -969,14 +977,17 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // return object per arm, so each arm should
     // carry its own hidden-ptr load/store/ret
     // sequence.  Predict 89 -> 95.
-    if (m_18 < 16) {
-        CIter0049AE60 result((char *)&m_4 + off);
-        return result;
-    }
-    {
-        CIter0049AE60 result(m_4 + off);
-        return result;
-    }
+    // B19R6: upstream erase tail `return begin() +
+    // _Off` spelled via a second begin() temporary
+    // (R5 per-arm named results still cross-jumped:
+    // hidden ptr hoisted above the branch, lea fused
+    // [esi+edi+4], obj 89 vs orig 95. A fresh begin()
+    // materialises eax=m_4-or-&m_4 per arm after the
+    // call, so each arm should carry its own lea
+    // ecx,[eax+esi] / hidden-ptr load / store / ret
+    // tail as orig, +6).
+    CIter0049AE60 b2 = begin();
+    return CIter0049AE60(b2.m_0 + off);
 }
 
 // 0x00482ec0 (remove list entries by id)

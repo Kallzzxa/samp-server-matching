@@ -820,11 +820,20 @@ void *Func0040AE90(void *p_)
     while (*pp) {
         CNode0040AE30 *cur = *pp;
         CNode0040AE30 *next = cur->m_8;
-        register CNode0040AE30 *prev = p;
-        CNode0040AE30 *&nextp = cur->m_8;
+        // B19R6: direct cur->m_c = p with nextp declared
+        // after the p=cur / *pp=next stores (exact size
+        // 96, diff +0x33: orig mov edx,[eax+8] / mov
+        // ecx,esi / lea edi,[eax+8] / mov esi,eax; obj
+        // lea edi hoisted ahead of the prev copy in both
+        // pointer R3/R4 and reference R5 nextp forms).
+        // No named prev: the m_c store itself forces
+        // the ecx=esi copy before p is overwritten, and
+        // the late nextp declaration anchors the lea
+        // after that copy instead of hoisting over it.
+        cur->m_c = p;
         p = cur;
         *pp = next;
-        cur->m_c = prev;
+        CNode0040AE30 *&nextp = cur->m_8;
         nextp = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)pp, i);
         i++;

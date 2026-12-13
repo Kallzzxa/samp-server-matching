@@ -1505,8 +1505,20 @@ __declspec(noinline) static void *Func004A974D(
     void *saved7c;
     void *frameInfo;
     void *savedCatch;
-    int excFlag;
-    CExcept36 *excTmp;
+    // B19R6: result declared before the filter temps
+    // excFlag/excTmp (orig mov ebx,ecx / mov edi,
+    // [ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx;
+    // R5 plain /Os exact size 452 with edi/esi param
+    // loads scheduled ahead of mov ebx,ecx -- every
+    // in-body layer tried: barrier, volatile params/
+    // result, register param hints, slot-order decls,
+    // comma chain, optimize a/w-off, /Ot.  Result was
+    // the last local declared, after the two filter
+    // temps; declaring it before them raises its
+    // allocator priority so the ebx claim sequences
+    // before the edi/esi loads.  Slot-order decls for
+    // the frame locals above are unchanged; EH shape
+    // and mangling unchanged).
     // B18R8: initializer on the result declaration in
     // the R7 slot-order declarations (R7 assignment form
     // same-size, edi/esi loads still ahead of mov
@@ -1525,6 +1537,8 @@ __declspec(noinline) static void *Func004A974D(
     // edi,[ebp+0xc] / mov esi,[ebp+8]. EH shape
     // unchanged; mangling unchanged.
     register void *result = est;
+    int excFlag;
+    CExcept36 *excTmp;
     flag = 0;
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);

@@ -1012,7 +1012,16 @@ void CUnk0045D840::Wrap()
     CQueue0045D840 q;
     q.Method0044E2A0(m_10);
     unsigned int cap = q.m_c;
-    unsigned int head = q.m_4;
+    // B19R6: register head claimant (R5 named cnt
+    // inert, obj 249 vs orig 251 -- no ebx at all:
+    // head took edi, i reused ebp in the inner loop,
+    // pop arms merged and the q.m_4=0 wrap store
+    // folded away. Orig push ebx/ebp/esi/edi, ebx=
+    // head then pp, ebp=cap, esi=e, edi=i. Register
+    // head beside register e/i should claim the
+    // remaining callee-saved ebx, restoring push/pop
+    // ebx (+2) and the three duplicated pop arms).
+    register unsigned int head = q.m_4;
     for (;;) {
         unsigned int tail = q.m_8;
         unsigned int size =
@@ -1798,8 +1807,19 @@ struct CUnk00463C60 {
 // callee-saved homes known up front, so the pushes
 // should seat before any parameter load (-1 hoist).
 // Mangling unchanged.
-unsigned char CUnk00463C60::Wrap(register unsigned char *src,
-                                 register int len,
+// B19R6: register aliases declared in orig claimant
+// order l,i,s with plain params (R5 register src+len
+// params rotated ebp=src/esi=len/edi=i, obj 255 vs
+// orig 254, src load hoisted between pushes; claimant
+// order src,len,i maps to ebp,esi,edi. Orig ebp=len/
+// esi=i/edi=src, so declare l first, then i, then s;
+// l is assigned inside the guard condition so its
+// load stays after the src null je as orig mov ebp,
+// [esp+0x24] at +0x30, and s=src before ctx init
+// seats mov edi,src / xor esi,esi / cmp edi,esi).
+// Mangling unchanged (register does not mangle).
+unsigned char CUnk00463C60::Wrap(unsigned char *src,
+                                 int len,
                                  unsigned char *dst, int *out)
 {
     // R9: register src alias + register i, pad back to
@@ -1830,7 +1850,9 @@ unsigned char CUnk00463C60::Wrap(register unsigned char *src,
     // entry, so all four pushes should seat before
     // the edi load: sub esp,0xc / push ebx/ebp/esi/
     // edi / mov edi,[esp+0x20] / xor esi,esi).
+    register int l;
     register int i = 0;
+    register unsigned char *s = src;
     // B18R5: i plain, only s register (orig edi=src /
     // esi=i-then-pad / ebp=len / ebx=this-then-dst;
     // B18R4 register i + early returns was 255 vs orig
@@ -1859,7 +1881,7 @@ unsigned char CUnk00463C60::Wrap(register unsigned char *src,
     // B18R13: REVERT B18R12 split null check (255 ->
     // 266 vs orig 254, regression): combined condition
     // restored, B18R11 form.
-    if (!src || len < 8 || len % 8 != 0) {
+    if (!s || (l = len) < 8 || l % 8 != 0) {
         // B19R1: explicit unsigned char return casts
         // (obj 255 vs orig 254, entry mov scheduled
         // before push esi; orig mov al,1 in both copy
@@ -1868,8 +1890,8 @@ unsigned char CUnk00463C60::Wrap(register unsigned char *src,
         // materialise xor/inc eax, +1 in one tail).
         return (unsigned char)0;
     }
-    for (; i < len; i += 8) {
-        Method004639C0(&src[i], &src[i + 4]);
+    for (; i < l; i += 8) {
+        Method004639C0(&s[i], &s[i + 4]);
     }
     // B18R11: named dst alias taken after the decrypt
     // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]
@@ -1902,10 +1924,10 @@ unsigned char CUnk00463C60::Wrap(register unsigned char *src,
         // the length is built from the outLen value in
         // eax, not recomputed from len; B18R6 len-1+i
         // direct was 257 vs orig 254).
-        len -= i;
-        int outLen = len - 2;
+        l -= i;
+        int outLen = l - 2;
         *out = outLen;
-        ctx.Method0044E170(src + 1, outLen + i + 1);
+        ctx.Method0044E170(s + 1, outLen + i + 1);
     }
     // B18R10: no h local, header check inline (orig
     // mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor
@@ -1916,11 +1938,11 @@ unsigned char CUnk00463C60::Wrap(register unsigned char *src,
                          (unsigned char)ctx.m_8) != hdr) {
         return 0;
     }
-    if (src == d) {
-        Helper004A0850(d, src + i + 2, *out);
+    if (s == d) {
+        Helper004A0850(d, s + i + 2, *out);
         return (unsigned char)1;
     }
-    memcpy(d, src + i + 2, *out);
+    memcpy(d, s + i + 2, *out);
     return (unsigned char)1;
 }
 

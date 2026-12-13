@@ -145,7 +145,25 @@ int CUnk0049DCC0::Wrap(volatile float t)
     if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();
-        if (t >= d) {
+        // B19R6: retval assigned the comparison
+        // result and returned directly from the
+        // copy arm (R5 decl-order inert, obj 163
+        // vs orig 166 = push esi / xor esi,esi /
+        // pop esi missing, copies through eax with
+        // the flag store interleaved; every form
+        // where retval only ever holds known 0/1
+        // constants rematerialises it).  A retval
+        // born from the t>=d materialisation is a
+        // genuinely unknown value at the merge, so
+        // it needs the callee-saved home orig has
+        // (push esi / xor esi,esi at entry, mov
+        // eax,1 in the copy arm where retval is
+        // known 1, mov eax,esi / pop esi tail);
+        // with eax reserved for that 1 the copies
+        // go through edx after the flag store.
+        // Volatile t kept.  Expected 163 -> 166.
+        retval = t >= d ? 1 : 0;
+        if (retval) {
             flag &= ~1;
             m_96 = flag;
             // B18R4: single 12-byte memcpy for the vec copy
@@ -172,7 +190,7 @@ int CUnk0049DCC0::Wrap(volatile float t)
             *(int *)&m_3a = *(int *)&m_86;
             *(int *)&m_3e = *(int *)&m_8a;
             *(int *)&m_42 = *(int *)&m_8e;
-            retval = 1;
+            return retval;
         } else {
             // B18R11: explicit retval=0 in the else arm
             // with the R10 retval=1 single-return form
@@ -184,7 +202,6 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // eax,1 between the third copy load/store,
             // mov eax,esi tail) instead of rematerial-
             // izing the known zero.
-            retval = 0;
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
             m_3e = (m_8a - m_3e) * r + m_3e;

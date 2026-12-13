@@ -92,8 +92,8 @@ static int Helper00410990_37C(const char *z, int len)
 // copy, never in this split TU. COORDINATOR units.csv:
 // ?Func00410A30_37C@@YAHPBDPAH@Z ->
 // ?Func00410A30_37C@@YAHQBDPAH@Z
-static int Func00410A30_37C(const char *volatile z,
-                            int *token)
+static int Func00410A30_37C(
+    const unsigned char *volatile z, int *token)
 {
     // B19R4: body restored to upstream sqlite3GetToken
     // shape (src/sqlite/sqlite3.c, whose keywordCode
@@ -101,7 +101,7 @@ static int Func00410A30_37C(const char *volatile z,
     // 1726 vs orig 1710). The decompiled rewrite had
     // restructured '!', '|', quote/delim, '[', '?',
     // '#', variable, blob and default arms and the
-    // switch head (c = zz[0] first; orig movzx
+    // switch head (c = z[0] first; orig movzx
     // esi,[ebx] / lea eax,[esi-9] switch on *z, mov
     // cl,4 hoisted). Upstream for-loop/if-else shapes
     // verbatim below, zz/CT37C/token names kept,
@@ -112,16 +112,28 @@ static int Func00410A30_37C(const char *volatile z,
     // token=ebp/c=esi with reloads). Halving the
     // seating dose (volatile z kept) should worsen
     // zz/i/c allocation back toward orig, +bytes.
-    const char *zz = z;
+    // B19R6: true upstream signature/body types
+    // (R5 plain zz inert obj 1694 vs orig 1710;
+    // R4 "upstream" body kept a const char* zz
+    // alias + (unsigned char) casts everywhere).
+    // Upstream sqlite3GetToken takes
+    // const unsigned char *z, declares only
+    // int i, c, switches on *z and reads c = z[i]
+    // with no casts and no alias: the unsigned
+    // pointee type changes every movzx/load
+    // seating toward orig (z=ebx, c=esi, token
+    // stack-seated, reloads +16). Volatile z kept.
+    // COORDINATOR units.csv:
+    // samp-server,0x00410a30,?Func00410A30_37C@@YAHRBEPAH@Z,src/sqlite410a30.cpp,/Ob1
     int i, c;
-    switch ((unsigned char)zz[0]) {
+    switch (*z) {
     case ' ': case '\t': case '\n': case '\f': case '\r':
-        for (i = 1; CT37C(zz[i]) & 1; i++) {}
+        for (i = 1; CT37C(z[i]) & 1; i++) {}
         *token = 0x95;
         return i;
     case '-':
-        if (zz[1] == '-') {
-            for (i = 2; (c = (unsigned char)zz[i]) != 0 &&
+        if (z[1] == '-') {
+            for (i = 2; (c = z[i]) != 0 &&
                         c != '\n'; i++) {}
             *token = 0x95;
             return i;
@@ -144,13 +156,13 @@ static int Func00410A30_37C(const char *volatile z,
         *token = 0x58;
         return 1;
     case '/':
-        if (zz[1] != '*' || zz[2] == 0) {
+        if (z[1] != '*' || z[2] == 0) {
             *token = 0x59;
             return 1;
         }
-        for (i = 3, c = (unsigned char)zz[2];
-             (c != '*' || zz[i] != '/') &&
-             (c = (unsigned char)zz[i]) != 0; i++) {}
+        for (i = 3, c = z[2];
+             (c != '*' || z[i] != '/') &&
+             (c = z[i]) != 0; i++) {}
         if (c)
             i++;
         *token = 0x95;
@@ -160,9 +172,9 @@ static int Func00410A30_37C(const char *volatile z,
         return 1;
     case '=':
         *token = 0x4c;
-        return 1 + (zz[1] == '=');
+        return 1 + (z[1] == '=');
     case '<':
-        if ((c = (unsigned char)zz[1]) == '=') {
+        if ((c = z[1]) == '=') {
             *token = 0x4e;
             return 2;
         } else if (c == '>') {
@@ -176,7 +188,7 @@ static int Func00410A30_37C(const char *volatile z,
             return 1;
         }
     case '>':
-        if ((c = (unsigned char)zz[1]) == '=') {
+        if ((c = z[1]) == '=') {
             *token = 0x50;
             return 2;
         } else if (c == '>') {
@@ -187,7 +199,7 @@ static int Func00410A30_37C(const char *volatile z,
             return 1;
         }
     case '!':
-        if (zz[1] != '=') {
+        if (z[1] != '=') {
             *token = 0x94;
             return 2;
         } else {
@@ -195,7 +207,7 @@ static int Func00410A30_37C(const char *volatile z,
             return 2;
         }
     case '|':
-        if (zz[1] != '|') {
+        if (z[1] != '|') {
             *token = 0x53;
             return 1;
         } else {
@@ -214,10 +226,10 @@ static int Func00410A30_37C(const char *volatile z,
     case '`':
     case '\'':
     case '"': {
-        int delim = (unsigned char)zz[0];
-        for (i = 1; (c = (unsigned char)zz[i]) != 0; i++) {
+        int delim = z[0];
+        for (i = 1; (c = z[i]) != 0; i++) {
             if (c == delim) {
-                if ((unsigned char)zz[i + 1] == delim) {
+                if (z[i + 1] == delim) {
                     i++;
                 } else {
                     break;
@@ -236,7 +248,7 @@ static int Func00410A30_37C(const char *volatile z,
         }
     }
     case '.':
-        if (!(CT37C(zz[1]) & 4)) {
+        if (!(CT37C(z[1]) & 4)) {
             *token = 0x76;
             return 1;
         }
@@ -245,37 +257,37 @@ static int Func00410A30_37C(const char *volatile z,
     case '5': case '6': case '7': case '8': case '9':
     number37C:
         *token = 0x81;
-        for (i = 0; CT37C(zz[i]) & 4; i++) {}
-        if (zz[i] == '.') {
+        for (i = 0; CT37C(z[i]) & 4; i++) {}
+        if (z[i] == '.') {
             i++;
-            while (CT37C(zz[i]) & 4) { i++; }
+            while (CT37C(z[i]) & 4) { i++; }
             *token = 0x82;
         }
-        if ((zz[i] == 'e' || zz[i] == 'E') &&
-            ((CT37C(zz[i + 1]) & 4) ||
-             ((zz[i + 1] == '+' || zz[i + 1] == '-') &&
-              (CT37C(zz[i + 2]) & 4)))) {
+        if ((z[i] == 'e' || z[i] == 'E') &&
+            ((CT37C(z[i + 1]) & 4) ||
+             ((z[i + 1] == '+' || z[i + 1] == '-') &&
+              (CT37C(z[i + 2]) & 4)))) {
             i += 2;
-            while (CT37C(zz[i]) & 4) { i++; }
+            while (CT37C(z[i]) & 4) { i++; }
             *token = 0x82;
         }
-        while (CT37C(zz[i]) & 0x46) {
+        while (CT37C(z[i]) & 0x46) {
             *token = 0x94;
             i++;
         }
         return i;
     case '[':
-        for (i = 1, c = (unsigned char)zz[0];
-             c != ']' && (c = (unsigned char)zz[i]) != 0;
+        for (i = 1, c = z[0];
+             c != ']' && (c = z[i]) != 0;
              i++) {}
         *token = c == ']' ? 0x1a : 0x94;
         return i;
     case '?':
         *token = 0x85;
-        for (i = 1; CT37C(zz[i]) & 4; i++) {}
+        for (i = 1; CT37C(z[i]) & 4; i++) {}
         return i;
     case '#':
-        for (i = 1; CT37C(zz[i]) & 4; i++) {}
+        for (i = 1; CT37C(z[i]) & 4; i++) {}
         if (i > 1) {
             *token = 0x84;
             return i;
@@ -287,13 +299,13 @@ static int Func00410A30_37C(const char *volatile z,
     variable37C:;
         int n = 0;
         *token = 0x85;
-        for (i = 1; (c = (unsigned char)zz[i]) != 0; i++) {
+        for (i = 1; (c = z[i]) != 0; i++) {
             if (CT37C(c) & 0x46) {
                 n++;
             } else if (c == '(' && n > 0) {
                 do {
                     i++;
-                } while ((c = (unsigned char)zz[i]) != 0 &&
+                } while ((c = z[i]) != 0 &&
                          !(CT37C(c) & 1) && c != ')');
                 if (c == ')') {
                     i++;
@@ -301,7 +313,7 @@ static int Func00410A30_37C(const char *volatile z,
                     *token = 0x94;
                 }
                 break;
-            } else if (c == ':' && zz[i + 1] == ':') {
+            } else if (c == ':' && z[i + 1] == ':') {
                 i++;
             } else {
                 break;
@@ -312,9 +324,9 @@ static int Func00410A30_37C(const char *volatile z,
         return i;
     }
     case 'x': case 'X':
-        if (zz[1] == '\'') {
+        if (z[1] == '\'') {
             *token = 0x83;
-            for (i = 2; (c = (unsigned char)zz[i]) != 0 &&
+            for (i = 2; (c = z[i]) != 0 &&
                         c != '\''; i++) {
                 if (!(CT37C(c) & 8))
                     *token = 0x94;
@@ -328,11 +340,11 @@ static int Func00410A30_37C(const char *volatile z,
         goto identifier37C;
     default:
     identifier37C:
-        if (!(CT37C(zz[0]) & 0x46)) {
+        if (!(CT37C(z[0]) & 0x46)) {
             break;
         }
-        for (i = 1; CT37C(zz[i]) & 0x46; i++) {}
-        *token = Helper00410990_37C(zz, i);
+        for (i = 1; CT37C(z[i]) & 0x46; i++) {}
+        *token = Helper00410990_37C((const char *)z, i);
         return i;
     }
     *token = 0x94;
@@ -371,7 +383,8 @@ int Anchor37C10A30(const char *z, int seed)
     // Mangling unchanged.
     int total = 0;
     while (*z) {
-        int r = Func00410A30_37C(z, &tokenType);
+        int r = Func00410A30_37C(
+            (const unsigned char *)z, &tokenType);
         if (r <= 0)
             break;
         total += r;

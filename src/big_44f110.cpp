@@ -563,6 +563,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // Extending the qualifier lever to the kbits
         // trees themselves is the single-variable
         // follow-up; size should stay 2341).
+        // B19R6: upstream RakNetStatistics.cpp is NOT
+        // in src/raknet/Source/ (only the header, whose
+        // RakNetStatisticsStruct layout -- unsigned
+        // bit arrays, open.mp tail fields -- does not
+        // match this binary's u64 layout), so no
+        // upstream body to mirror; full TU adoption
+        // would be wrong.  Remaining diff is one swap
+        // at +0x386: orig mov [esp+0x78],ecx (queue
+        // staging store, ecx=[esi+0x108]) BEFORE fmul
+        // 0.001 (received kbits), obj fmul first.
+        // Hoist that one int argument into a const
+        // local declared between instKbits and the
+        // kbits locals: its load/store tree enters
+        // the forest ahead of the received-kbits
+        // fmul tree, so the staging store should
+        // schedule first as in orig.  Int local used
+        // once should sink to the argument slot
+        // (unlike the u64 bytesSent hoist, +26), size
+        // staying 2341.
+        const unsigned int messagesInQueue =
+            s->messagesInInternalOutputQueue;
         const double kbitsPerSecondReceived =
             receivedBits * inverseElapsedTime * 0.001;
         const double kbitsPerSecondSent =
@@ -662,7 +683,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->orderedMessagesOutOfOrder,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,
-            s->messagesInInternalOutputQueue,
+            messagesInQueue, // B19R6: hoisted local above
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent,

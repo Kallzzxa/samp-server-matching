@@ -143,12 +143,25 @@ static void *Dummy00404530(void **volatile headp,
 
 // Shaped dummy for 0x00404BE0 (esi = buf, port/host/size on
 // stack in orig; variadic tail forces them to the stack).
-static int Dummy00404BE0(void *volatile buf0, ...)
+// B19R6: shaped dummy mirrors the real 0x00404BE0
+// signature/body use (buf=ESI, port/host/size on the
+// stack, all consumed in that order; the old
+// variadic dummy ignored port/host/size entirely,
+// so the caller's arg setup/custom convention for
+// this static callee never matched orig, obj 210
+// vs orig 216). Dummy-side steering: explicit
+// named params + variadic tail keep them stack-
+// passed while the body uses force orig arg
+// materialisation/scheduling at the tail call.
+static int Dummy00404BE0(void *volatile buf0, int port,
+                         void *host, int size, ...)
 {
     register void *buf = buf0;
-    if (buf && ((char *)buf)[0])
+    if (!buf || !((char *)buf)[0])
+        return -1;
+    if (port && host && size)
         return Helper0049F334(buf);
-    return -1;
+    return Helper0049F334(host);
 }
 
 // B19R2: forceinline tail for 0x00404150 (see below).
@@ -215,7 +228,18 @@ static __forceinline int Tail00404150(int *col, int delta)
 // force standalone codegen with each call cleaned
 // at its site (+1 per case, +3 total). Mangling
 // unchanged (YAHHAAH).
-static __declspec(noinline) int Func00404150(int ch, int &col)
+// B19R6: extern linkage, static dropped (anchor
+// 4-site R5, noinline/reference/forceinline-tail/
+// comma/volatile/named-temp R1-R4 all inert obj 90
+// vs orig 93, cleanups batched add ESP,8 per case;
+// orig add ESP,4 after putchar, col load/inc, push
+// stream, store, fflush, pop ECX). A static body
+// with all call sites visible lets VC7.1 clone/
+// specialise and defer both cleanups into one add
+// ESP,8; extern linkage forces the standalone
+// orig codegen with each call cleaned at its site
+// (+1 per case, +3 total). Mangling unchanged.
+__declspec(noinline) int Func00404150(int ch, int &col)
 {
     // B18R4: putchar/fflush declared variadic (obj 90
     // vs orig 93; orig add esp,4 after putchar, col
@@ -409,8 +433,19 @@ int Func00404910(void *volatile amx, void *nodep)
     // declaration R1 overshot to 234 with the store
     // hoisted ahead of push ECX; the volatile
     // statement form is the untried scheduling.)
-    *(volatile int *)&len = 0;
-    Helper00403100((void *)amx, node->m_8, (int **)&cell);
+    // B19R6: volatile len = 0 store moved into the
+    // first call's last argument comma (volatile
+    // statement R5 overshot 221 -> 232 vs orig 231
+    // with prefix sub ESP vs orig push ECX; plain
+    // comma R3 inert 221, store eliminated). The
+    // volatile comma cannot be eliminated and is
+    // evaluated inside the call setup after the arg
+    // pushes, exactly orig push ECX / lea+push
+    // &cell / push ECX / push EDX / mov [ESP+0x1c],0
+    // / call; expected frame back to push-ECX len
+    // slot and -1 toward orig 231.
+    Helper00403100((void *)amx, node->m_8,
+                   (*(volatile int *)&len = 0, (int **)&cell));
     name = Dummy004047D0((int)cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (!found) {
@@ -525,7 +560,16 @@ int Func00404DF0(void *amx, void *nodep)
     // on the current register node/amxr base should
     // reproduce the shared xor tail and the separate
     // getstring/strchr cleanups, +4 toward orig.
-    register char *buf = 0;
+    // B19R6: buf seeded from amxr + goto nobuf
+    // restored (buf = 0 sunk form R5 hurt 212 ->
+    // 210 vs orig 216; seeded/goto was the 212
+    // base). Orig buf=ESI (amx register reused),
+    // len<=0 and alloca-null both jump to the
+    // shared xor ESI,ESI nobuf tail, then jmp back
+    // to the BE0 setup. Combined with the shaped
+    // Dummy00404BE0 above, expected +2 revert plus
+    // dummy-steering gain toward orig 216.
+    register char *buf = (char *)amxr;
     Helper00403100(amxr, node->m_4, (int **)&cell);
     Helper00403100(amxr, node->m_c, (int **)&cell2);
     Helper004031D0((int)cell2, (int *)&len);
@@ -558,13 +602,17 @@ int Func00404DF0(void *amx, void *nodep)
         // tail, test ESI,ESI / jz to the same xor, then
         // jmp back to the BE0 call setup; buf=0-upfront
         // if form obj 210 vs orig 216).
-        if (len > 0) {
+        if (len <= 0)
+            goto nobuf29b;
+        {
             // B18R13: register size (orig size=EDI lea
             // [EAX+1] live across alloca/getstring, pushed
             // to getstring; plain size obj 212 vs orig 216).
             register int size = len + 1;
             buf = (char *)_alloca(size);
-            if (buf) {
+            if (!buf)
+                goto nobuf29b;
+            {
             // Round 10: register colon/rest (orig colon=EDI
             // from strchr, rest=EBX lea [EDI+1] live across
             // isdigit into atoi; plain locals obj 212 vs 216).
@@ -604,6 +652,10 @@ int Func00404DF0(void *amx, void *nodep)
     // Round 12: explicit ternary return (orig xor ECX,
     // ECX / test EAX,EAX / setg CL / mov EAX,ECX after
     // the BE0 call; plain > 0 bool obj 212 vs orig 216).
+    goto tail29b;
+nobuf29b:
+    buf = 0;
+tail29b:
     return Dummy00404BE0(buf, port, cell,
                          ((CParams29 *)nodep)->m_8 << 2) > 0
                ? 1 : 0;

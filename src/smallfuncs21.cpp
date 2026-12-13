@@ -323,120 +323,51 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
     // shrinking the pad toward orig.  Scan keeps
     // its own -1, the outer return is the shared
     // fail tail.
-    if (!id.Equal(&g_id004CAC3C)) {
-    if (flag) {
-        // B18R9: reference alias for the sub-object
-        // (obj 165 vs orig 161; orig add esi,0x340
-        // once, mov ecx,esi for both the Wrap and Get
-        // calls.  Naming m_340 at each call site
-        // recomputes lea ecx,[esi+0x340] for Get, +4
-        // over mov ecx,esi; a reference bound once
-        // makes esi itself the sub-object address for
-        // both calls, as in orig).
-        // B18R10: pointer sub-object local instead of
-        // the reference (obj 165 vs orig 161; orig add
-        // esi,0x340 once, mov ecx,esi for both Wrap and
-        // Get.  The reference R9 still recomputed the
-        // address for Get; a named pointer local is a
-        // value the allocator can keep as esi itself
-        // across both calls).
-        // B18R11: register hint on the sub-object
-        // pointer (obj 165 vs orig 161; orig add esi,
-        // 0x340 once, mov ecx,esi for both Wrap and
-        // Get.  The plain pointer local R10 still
-        // recomputed lea ecx,[esi+0x340] for Get;
-        // boosting sub's priority should seat it in
-        // esi itself across both calls).
-        // B18R14: mutated self pointer (obj 165 vs
-        // orig 161; orig add esi,0x340 once, mov
-        // ecx,esi for both calls.  Base/member/ref/
-        // pointer forms R9-R13 recomputed lea ecx,
-        // [esi+0x340] for Get; a self local advanced
-        // in place is one value live across both
-        // calls, seating esi itself as in orig).
-        // B19R1: reference alias to this itself, mutated
-        // in place (obj 165 vs orig 161; orig add esi,
-        // 0x340 once, mov ecx,esi for both calls.  Every
-        // separate self/sub local R9-R14 kept esi as the
-        // unadjusted this and recomputed lea ecx,[esi+
-        // 0x340] for Get, +4; aliasing this makes esi
-        // itself the sub-object for both calls.  Scan
-        // path is reached before the mutation).
-        /* B19R1 compile fix: reference-to-this is
-         * C2102 in VC7.1 (CI 49040694626); plain sub
-         * local restored (known 165 vs orig 161). */
-        // B19R2: flag branch as forceinline member of
-        // the sub-object class itself (obj 165 vs orig
-        // 161; orig add esi,0x340 once, mov ecx,esi for
-        // both Wrap and Get.  Every local form R9-R14
-        // kept esi as unadjusted this and recomputed
-        // lea ecx,[esi+0x340] for Get, +4.  Inside an
-        // inlined member the adjusted pointer IS this,
-        // one value the allocator seats in esi across
-        // both calls; scan path branches before it).
-        // B19R3: Wrap2 forceinline member REVERTED
-        // (obj 195 vs orig 161, +30 over the 165 plain
-        // form).  Direct cast expression at BOTH call
-        // sites instead: orig add esi,0x340 once, mov
-        // ecx,esi for Wrap and Get.  Member/ref/pointer/
-        // base forms kept esi as unadjusted this and
-        // recomputed lea ecx,[esi+0x340] for Get (+4);
-        // the identical cast expression is a CSE value
-        // live across the Wrap call, so the allocator
-        // must seat it in a callee-saved register,
-        // destroying this (dead on this branch, scan
-        // branches before it) exactly as orig.
-        // B19R4: cast form kept (still 165 vs orig
-        // 161); shaped dummy Get body added above
-        // Wrap -- see comment there.
+    // B19R6: goto shared-fail restored (R5 if/else
+    // regressed 165 -> 167: duplicated 7-byte -1 tail;
+    // cast form already gives add esi,0x340 once /
+    // mov ecx,esi for both calls in CI hex) PLUS new
+    // scan shape below.  Orig scan entry: push ebx /
+    // xor ebx / cmp word [esi+8],bx / ja enter /
+    // push edi / xor edi / mov edi,edi pad, base in
+    // EDX with lea eax,[edx+edi]; obj for-form pushed
+    // edi up front, cmp/jbe exit, lea ecx pad, base
+    // EAX with add eax,edi.  A pre-test do-while with
+    // offset declared inside the test and a named
+    // base local reloaded per iteration is the untried
+    // shape for that entry/base allocation; expected
+    // -4..-6 from the 165 goto baseline toward 161.
+    if (id.Equal(&g_id004CAC3C))
+        goto fail;
+    if (!flag)
+        goto scan;
+    {
         int idx = ((CUnk00452300 *)((char *)this + 0x340))
             ->Wrap(&id, (bool *)&flag);
         if (!flag)
-            return -1;
+            goto fail;
         return ((CUnk00452300 *)((char *)this + 0x340))
             ->Get(idx)->m_8;
-    } else {
-    // Batch 17 r9: scan block after the shared return -1
-    // via goto, base local inside the loop (orig push
-    // ebx/edi only in the scan block, cmp word [esi+8],bx /
-    // jbe pre-test, xor edi,edi, loop head reloads base
-    // into EDX, mov cl,[edx+edi], lea eax,[edx+edi], second
-    // -1 tail after the loop; r8 inline else pushed
-    // ebx/esi/edi up front and used add eax,edi, 160 vs 161).
-    // Batch 18 r1: do-while scan, signed i/offset in
-    // registers (orig cmp word [esi+8],bx / jbe entry,
-    // movzx+cmp+jc bottom, push ebx/edi only here;
-    // r9 for-loop obj 167 vs orig 161).
-    // Batch 18 r2: unsigned index + array subscript
-    // (orig cmp word [esi+8],bx/jbe entry, movzx+cmp+jc
-    // bottom, offset=EDI, base reloaded EDX each iter,
-    // lea eax,[edx+edi]; r1 signed do-while over an
-    // explicit offset local still mismatched).
+    }
+fail:
+    return -1;
+scan:
     {
-    // B18R7: for loop, i/offset both in the increment
-    // (obj 165 vs orig 161; orig push ebx / xor ebx /
-    // cmp word [esi+8],bx / push edi / jbe done /
-    // xor edi, aligned head reloading base into EDX,
-    // bottom movzx edx,[esi+8] / inc ebx / add edi,
-    // 0xcb8 / cmp ebx,edx / jc.  Entry test is the
-    // i=0-known form of i<m_8 and the offset xor is
-    // sunk past the branch -- the for-init/for-test/
-    // for-increment split the goto form (R6) lacked;
-    // earlier for forms used a base local or array
-    // subscript instead of the char-cast offset).
-    for (unsigned int i = 0, offset = 0;
-         i < (unsigned int)m_8;
-         i++, offset += 0xcb8) {
-        CElem004538A0 *e =
-            (CElem004538A0 *)((char *)m_33c + offset);
-        if (e->m_0 && e->m_1.Equal(&id))
-            return i;
+    unsigned int i = 0;
+    if (i < (unsigned int)m_8) {
+        unsigned int offset = 0;
+        do {
+            CBig004538A0 *base = m_33c;
+            CElem004538A0 *e =
+                (CElem004538A0 *)((char *)base + offset);
+            if (e->m_0 && e->m_1.Equal(&id))
+                return i;
+            i++;
+            offset += 0xcb8;
+        } while (i < (unsigned int)m_8);
     }
     return -1;
     }
-    }
-    }
-    return -1;
 }
 
 // 0x00455190 (is byte at +4 zero)
@@ -611,8 +542,21 @@ static __forceinline char (*Scale0045C3D0(int n))[8]
     return (char (*)[8])&((__int64 *)0)[n];
 }
 
+// B19R6: register size parameter (obj 149 vs orig
+// 153; R5 volatile read shrank further -- obj loads
+// size straight into ecx + shl ecx,3 and zero into
+// edx, orig reloads mov esi,[esp+0x1c] after the
+// rep movs clobbered esi, lea ecx,[esi*8+0], zero
+// in eax, v in edx.  A register parameter's home
+// is its param slot and it stays live across the
+// memcpy, so the allocator seats it in esi, the
+// rep movs source clobber forces the slot reload,
+// and the __int64-element address through the
+// helper becomes the scaled lea; expected +4 to
+// 153 and v/zero recolor to edx/eax.  Mangling
+// unchanged: register is not mangled.)
 CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
-                                  int size, volatile int v,
+                                  register int size, volatile int v,
                                   volatile int unused)
 {
     CElem0045C3D0 *o = m_728.Method0045BD60();
@@ -725,7 +669,7 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // esi,[esp+0x1c] reloads size after the memcpy
     // clobbered esi, obj mov esi,eax reuses a copy.
     // A volatile read forces the slot reload, +2).
-    o->m_30 = Scale0045C3D0(*(volatile int *)&size);
+    o->m_30 = Scale0045C3D0(size); // B19R6: see register size above
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -1179,7 +1123,7 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
-    void Clear00465320(int i, int j);
+    void Clear00465320(int *b);
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1217,22 +1161,37 @@ struct CUnk00465320 {
 // Boosting i/j/zero priority should claim the
 // callee-saved set (ebx/ebp/esi/edi) and the
 // pads that come with that block layout.
-__forceinline void CUnk00465320::Clear00465320(register int i,
-                                               register int j)
+// B19R6: per-column forceinline helper taking the
+// m_b cursor pointer (obj 73 vs orig 92; R5 register
+// hints on i/j/zero inert -- obj seats zero=esi,
+// outer=edi, cursor=ecx (this mutated), inner=edx,
+// pushes esi/edi only; orig zero=ebx, outer=ebp,
+// cursor=esi, inner=edi, this copied to eax, pushes
+// ebx/ebp/esi/edi, jmp over 12-byte pad = the +19).
+// Splitting the column body across an inline
+// boundary with the cursor as a parameter raises
+// register pressure: cursor has a parameter home
+// live across the inner loop, outer counter live
+// across the inlined call, inner counter and zero
+// inside -- the combination that should claim the
+// callee-saved set ebx/ebp/esi/edi and the aligned
+// pads, instead of flattening to caller-saved
+// ecx/eax/edx.  Stores use the orig displacements
+// from the m_b cursor (m_a -2000, m_c -2002000,
+// m_w base -0xf46280/4 ints, m_v +2002000).
+__forceinline void CUnk00465320::Clear00465320(int *b)
 {
     register int zero = 0;
-    for (; i < 2000; i++) {
-        m_a[i] = zero;
-        m_b[i] = zero;
-        m_c[i] = zero;
-        int *p = &m_w[0][i];
-        do {
-            p[0] = zero;
-            p[2002000] = zero;
-            p += 2000;
-        } while (--j);
-        j = 1000;
-    }
+    b[-2000] = zero;
+    b[0] = zero;
+    b[-2002000] = zero;
+    int *p = b - 0x3d1890;
+    register int j = 1000;
+    do {
+        p[0] = zero;
+        p[2002000] = zero;
+        p += 2000;
+    } while (--j);
 }
 
 void CUnk00465320::Wrap()
@@ -1386,7 +1345,16 @@ void CUnk00465320::Wrap()
     // end-pointer compare, and p's stride walk cannot
     // interchange into the contiguous form).
     // B19R4: see Clear00465320 above.
-    Clear00465320(0, 1000);
+    // B19R6: outer countdown over the m_b cursor,
+    // column body in the forceinline helper above.
+    {
+        int *b = m_b;
+        register int i = 2000;
+        do {
+            Clear00465320(b);
+            b++;
+        } while (--i);
+    }
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

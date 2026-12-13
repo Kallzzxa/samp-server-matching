@@ -387,6 +387,16 @@ void Func00497CC0(CRak44A *rak)
     g_0051C18C44A = 0;
 }
 
+// B19R5: identity helper -- a volatile deref compared
+// directly still emits cmp-mem (the cmp IS the volatile
+// access); passing it through an inlined identity forces
+// the load into eax for cmp eax,imm / cmp eax,reg.
+// B19R6: moved above 0x497ef0 so 0x498340 can use it as
+// a register claimant on the V57 result (see there);
+// forceinline + unused in matched TU-mates, no codegen
+// effect on them.
+static __forceinline int IdInt44A(int v) { return v; }
+
 // ---- 0x00497ef0 (RPC: client join / login validation) ----
 // Batch 18 R1: orig reject reasons are short-lived byte
 // temps in dead slots (0x10 max/version/serial, 0x20 name)
@@ -428,9 +438,16 @@ struct CBit44AWriteByte {
     // helper temp. Take it by reference so the caller's
     // branch local gets its own slot + lea ecx into the
     // shared push tail (expected -5).
-    void WriteByteName(unsigned char &v)
+    // B19R6: R5 reference form REGRESSED 1094->1106
+    // (+17): name Write got its own call (no cross-jump
+    // into the push tail) and the V32 tail duplicated.
+    // Revert to the R4 value-param bare-uchar helper
+    // (1094) and instead steer the temp slot from the
+    // caller side below (dead-slot claimant local).
+    void WriteByteName(unsigned char v)
     {
-        ((CBit44A *)this)->Write((char *)&v, 8, 1);
+        unsigned char b = v;
+        ((CBit44A *)this)->Write((char *)&b, 8, 1);
     }
 };
 
@@ -556,8 +573,20 @@ void Func00497EF0(CRpc44A *arg)
         // like version/serial R11 (orig mov byte
         // [esp+0x20],2 / lea ecx / jmp push tail; the
         // plain Write duplicates the push tail, +17).
-        unsigned char reason = 2;
-        ((CBit44AWriteByte *)&bsOut)->WriteByteName(reason);
+        // B19R6: dead-slot claimant -- a 16-byte branch
+        // local declared before the WriteByteName call
+        // should occupy the version/serial slot area
+        // (esp+0x10) in this branch's frame layout,
+        // pushing the helper's reason byte to orig's
+        // esp+0x20 with lea ecx into the shared push
+        // tail. Written once so it is not elided; dead
+        // after, so no frame growth expected (orig
+        // frame already spans both slots).
+        struct {
+            char pad[16];
+        } claim;
+        claim.pad[0] = 0;
+        ((CBit44AWriteByte *)&bsOut)->WriteByteName(2);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -701,8 +730,15 @@ void Func00498340(CRpc44A *arg)
     // V57 (orig mov edi,[g] / mov ecx,[edi+8] / mov
     // esi,eax); hints may seat game in pool's dead edi
     // and pid in sender's dead esi. No size change.
+    // B19R6: R5 hints inert (same 4 diff bytes, obj
+    // game=esi/pid=edi vs orig game=edi/pid=esi).
+    // Identity-helper claimant on the V57 result: the
+    // inlined identity temp is a separate live range
+    // born in eax, which may reseat pid into sender's
+    // dead esi and free pool's edi for game. No size
+    // change expected (identity folds to mov esi,eax).
     register CNet44A *game;
-    register int pid = g_0051C18C44A->V57(sender);
+    register int pid = IdInt44A(g_0051C18C44A->V57(sender));
     game = g_004FC43844A;
     CPlayer44A *player = game->m_8->Method00463D80(pid);
     // Batch 18 R5: gamemode slot store after the player
@@ -857,12 +893,6 @@ writeOk:
     }
 }
 
-// B19R5: identity helper -- a volatile deref compared
-// directly still emits cmp-mem (the cmp IS the volatile
-// access); passing it through an inlined identity forces
-// the load into eax for cmp eax,imm / cmp eax,reg.
-static __forceinline int IdInt44A(int v) { return v; }
-
 // ---- 0x00498ea0 (RPC: set player name) ----
 // Round 2: round 1 proved declaration order does NOT move buf/bs
 // (bs low at esp+0x18, buf high at esp+0x130 in both orders; the
@@ -1001,10 +1031,18 @@ void Func00498EA0(CRpc44A *arg)
     if (!pool->m_24de4[id16]) {
         return;
     }
+    // B19R6: only diff left is scheduling -- orig
+    // hoists lea ecx,[esp+0x118] (bs this) above the
+    // 66120 je, obj emits je first and lea after the
+    // pushes. A named bs pointer born before the test
+    // and used for this ReadBits should materialize
+    // the lea before the branch. Later frame.bs uses
+    // stay direct (pointer dead after this call).
+    CBit44A *bsPtr = &frame.bs;
     if (!pool->Method00466120(id)) {
         return;
     }
-    frame.bs.ReadBits((char *)&len, 32, 1);
+    bsPtr->ReadBits((char *)&len, 32, 1);
     if (len < 2 || len > 0xff) {
         return;
     }
@@ -1152,7 +1190,13 @@ void Func00499090(CRpc44A *arg)
     // first (orig mov ebx,eax after the g test, tick
     // mov ebp,eax), i declared after id so the second
     // callee-saved pick (ebp) goes to tick/i.
-    register int id = g_0051C18C44A->V57(sw.sender);
+    // B19R6: R5 order swap inert (same 4 diff bytes,
+    // obj id=ebp/tick=ebx vs orig id=ebx/tick=ebp).
+    // Identity-helper claimant on the V57 result (cf.
+    // 0x498340): the identity temp live range may
+    // reseat id into sender's dead ebx, leaving ebp
+    // for tick/i. No size change expected.
+    register int id = IdInt44A(g_0051C18C44A->V57(sw.sender));
     register int i;
     if (!g_004FC43844A) {
         return;
@@ -2231,7 +2275,19 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // -2). First write via the Write16U44C ushort-param
     // helper instead of the block local (orig xor eax/
     // mov ax,[esi]/dword store at x).
-    Write16U44C(&bs, m_0);
+    // B19R6: obj frame is +4 (sub 0x120 vs orig 0x11c)
+    // because the address-taken ushort w locals get a
+    // home slot below x/b/bs, shifting all three +4.
+    // Orig widening stores into x itself. New shape:
+    // ushort w NOT address-taken, assigned into x, x
+    // written -- w should live in eax (xor eax/mov ax/
+    // dword store at x, as orig) with no home slot,
+    // shrinking the frame to orig. Same at a4/a6.
+    {
+        unsigned short w = m_0;
+        x = w;
+        bs.Write44C((char *)&x, 16, 1);
+    }
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
     // declare i at its zero point (orig xor edi,edi after
@@ -2260,13 +2316,18 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // like the first write (orig xor reg/mov reg16/
     // dword store at x x3; one helper-param site still
     // widened movzx, -2).
+    // B19R6: a4/a6 same w-into-x shape as m_0 above
+    // (orig xor edx/mov dx/dword store at x; address-
+    // taken w held the extra frame word).
     {
         unsigned short w = m_a4;
-        bs.Write44C((char *)&w, 16, 1);
+        x = w;
+        bs.Write44C((char *)&x, 16, 1);
     }
     {
         unsigned short w = m_a6;
-        bs.Write44C((char *)&w, 16, 1);
+        x = w;
+        bs.Write44C((char *)&x, 16, 1);
     }
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
@@ -2329,7 +2390,14 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // cmp is a valid volatile access, cf. 0x498ea0).
     // Identity-helper pass forces mov eax,[esi+0xc1] /
     // cmp eax,edi / jle (+2 = the whole delta).
-    if (IdInt44A(*(volatile int *)&m_c1) > i) {
+    // B19R6: R5 identity alone inert (obj cmp dword
+    // [esi+0xc1],edi mem form, -2). Combine with the
+    // R3 flip (i as left operand): i < identity(m_c1)
+    // cannot fold to cmp-mem,orig (it would need
+    // cmp edi,[mem] with the volatile load as the
+    // identity argument), so the load should land in
+    // eax for cmp eax,edi / jle (+2).
+    if (i < IdInt44A(*(volatile int *)&m_c1)) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -4143,8 +4211,15 @@ manual:
     // manual loop (orig edi=count / esi=out cached
     // across iterations, tm reloaded ebx at the loop
     // bottom; stack params reloaded per use, -29).
-    unsigned int *count = countParam;
-    char **out = outParam;
+    // B19R6: ex-MISSING retry (mangling now recorded,
+    // R5 volatile type/out/count dose unmeasured).
+    // Escalate the proven volatile-param route to the
+    // shadow locals themselves: orig reloads count/out
+    // homes per COPYCHAR site while keeping edi/esi
+    // caches; volatile shadows should add that reload
+    // traffic toward orig (was -17 before R5 dose).
+    unsigned int *volatile count = countParam;
+    char **volatile out = outParam;
     while (*fv.format) {
         if (!*count)
             return 1;
@@ -4344,7 +4419,13 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // zero stores (orig edi=nptr / esi=lea digits /
     // savedPd store, then sign=0...; scalar-first
     // scheduling rotated the init sequence, -7).
-    p = nptr;
+    // B19R6: R5 chained valid=fracFlag inert (1021,
+    // -7); obj regs are p=esi/pd=edi, orig p=edi/
+    // pd=esi, and ebx is pushed late in obj vs up
+    // front in orig. Birth-order swap: pd born (below,
+    // after fr) BEFORE p is assigned, so pd takes the
+    // first callee-saved pick esi and p falls to edi,
+    // matching orig homes; scalar inits unchanged.
     sign = 0;
     expSign = 1;
     ndigits = 0;
@@ -4404,6 +4485,9 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     } sp;
     char *&savedPd = sp.savedPd;
     savedPd = pd;
+    // B19R6: p born after pd (see head note) -- orig
+    // p=edi / pd=esi homes.
+    p = nptr;
     // Batch 18 R11: whitespace scan direct on *p
     // (orig mov cl,[edi]/cmp cl,0x20/9/0xa/0xd/inc
     // edi, c=bl only born at the switch load; R4
@@ -4506,7 +4590,13 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
             // eax shared-1 form; separate =1 stores emit
             // immediate stores). R4 register-state inert
             // at 1021 (-7); this reshapes the case-4 head.
-            valid = fracFlag = 1;
+            // B19R6: R5 chain inert size but kept edx=1
+            // live from the head (obj xor edx/inc edx +
+            // mov [expSign],edx vs orig immediate store
+            // mov [ebp-0x4c],1). Revert to separate
+            // stores so no 1-claimant register is kept.
+            valid = 1;
+            fracFlag = 1;
             if (ndigits == 0) {
                 while (c == '0') {
                     exp10--;

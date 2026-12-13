@@ -91,148 +91,52 @@ __declspec(noinline) char Helper00468C60_19(char c)
 // plain params + do-while inner is untried).
 char *Func00468C80(const char *s, const char *sub)
 {
-    // B18R1: orig block shape exactly -- first computed
-    // once per outer iteration into DL and preserved
-    // across the scan calls (c in CL), found recheck
-    // re-calls both, inner walks p/q in lockstep (orig
-    // q in ECX preserved across calls, edi = s - sub
-    // addressing [edi+ecx]; d in DL, result in BL).
-    // R9 recomputed helper(*sub) in the scan condition
-    // and q[s-sub] in the inner loop: obj=189 vs orig
-    // 152. Named first + p/q should let the visible
-    // helper body preserve CL/DL/ECX as in 468d50.
-    // B18R2: hybrid never tried -- named first (R1 scan)
-    // + q[s - sub] inner (R9/R7 form). Lockstep p/q did
-    // not flip: p is an extra pointer claimant and
-    // addressing is [p], but orig is exactly edi=s-sub
-    // hoisted once (mov edi,esi / sub edi,ebp / nop)
-    // with [edi+ecx], q=ecx preserved across calls.
-    // q[s-sub] after q++ is the orig expression.
-    // B18R5: plain signed char locals, (unsigned char)
-    // cast only on direct deref arguments -- the exact
-    // matched 0x00468d50 idiom (orig c in CL pushed as
-    // whole ECX, first/d in DL, xor eax / mov al,[ptr]
-    // zero-extended args for *sub/*s/q[s-sub], cmp
-    // al,dl / cmp bl,al byte compares, ECX/EDX preserved
-    // across the visible helper calls; B18R4 unsigned
-    // char locals/casts everywhere was 189 vs orig 152,
-    // movzx extension at every load/compare).
-    // B18R6: explicit goto block shape mirroring orig
-    // control flow, q=sub assigned BEFORE the found
-    // recheck calls, register byte locals (orig c in
-    // CL preserved across the first call, first in DL
-    // across the scan, ecx=sub loaded before the
-    // recheck pair and preserved as q, edi=s-sub,
-    // d in DL / result in BL, scan-match and
-    // scan-exhausted merging at the *s test, advance
-    // tail jumping back to the first computation;
-    // B18R5 structured loops were 189 vs orig 152 --
-    // c/first/d homed and ecx/edx not preserved).
-    // B18R7: plain byte locals, no register hints, and
-    // no named r below (orig c in CL / first+d in DL /
-    // result in BL preserved across the visible helper
-    // calls by the allocator itself; B18R6 register
-    // byte locals in the goto shape was 172 vs orig
-    // 152 -- the hints forced homing/extension).
-    // B19R5: named c local dropped (const params
-    // B19R4 inert, 172 vs orig 152, first diff push
-    // ecx vs orig push ebx -- a homed local). Every
-    // goto form since B18R6 kept a named c; orig
-    // keeps *s itself in CL across the visible
-    // helper calls. Reading *s directly at the scan
-    // test and advancing s in the test removes the
-    // homed byte claimant, which should seat
-    // ebx=bl result / esi=s / ebp=sub / edi=s-sub /
-    // ecx=q with no frame slot. Merged d + const
-    // params kept.
-    // B19R2: first merged into d (TU-split inert,
-    // 172 vs orig 152).  Orig uses DL for both:
-    // first in DL across the scan, recheck result
-    // in DL, inner d in DL -- one byte local with
-    // disjoint live ranges.  Separate first/d
-    // locals are two allocator claimants the
-    // goto shape may home separately, collapsing
-    // ecx/edx preservation across the visible
-    // helper calls; a single d should coalesce
-    // into DL as in orig.
-    char d;
-    // B18R14: register q alone (orig ecx=q loaded
-    // before the recheck pair and preserved across
-    // the visible helper calls, [edi+ecx] inner
-    // addressing, cl=c / dl=first+d / bl=result;
-    // B18R13 plain params + plain q in the do-while
-    // shape was 172 vs orig 152 -- register params
-    // and register byte locals were tried, register
-    // q seating ecx was not).
-    // B19R3: plain q, register hint dropped (obj 172
-    // vs orig 152, first diff +0: orig push ebx, obj
-    // push ecx -- a homed local frame slot). Register
-    // q (B18R14, added in do-while shape) has been kept
-    // through every form since; combined with the
-    // B19R2 merged d it may be the claimant forcing
-    // the homed slot / collapsing ecx preservation
-    // across the visible helper calls. Plain q lets
-    // the allocator seat ecx=q at the recheck as orig.
-    const char *q;
-    if (!*s)
+    // B19R6: named c + structured loops, decoded from
+    // orig bytes (dropping c B19R5 overshot downward
+    // 172 -> 132 vs orig 152: compiler reloaded *s and
+    // homed d). Orig: c=*s in CL preserved across the
+    // visible helper calls (push ecx), first=helper
+    // (*sub) in DL, scan while helper(c)!=first with
+    // c=*++s, then if (!*s) return, q=sub in ECX loaded
+    // before the recheck pair, recheck helper(*s) vs
+    // helper(*sub) as one expression (deferred cleanup
+    // add esp,8), inner do-while d=q[1]/q++ with
+    // edi=s-sub addressing [edi+ecx], d in DL, result
+    // in BL, advance c=*++s. Separate first/d locals
+    // (both DL in orig, disjoint ranges); const params
+    // kept. Structured form + const params + named c
+    // is untried (goto+const+named c was 172, structured
+    // pre-const was 189 with lockstep p/q).
+    char c = *s;
+    if (!c)
         return 0;
-outer00468C80:
-    d = (char)Helper00468C60_19((unsigned char)*sub);
-scan00468C80:
-    if ((char)Helper00468C60_19((unsigned char)*s) == d)
-        goto check00468C80;
-    if (*++s)
-        goto scan00468C80;
-check00468C80:
-    if (!*s)
-        return 0;
-    q = sub;
-    // B18R9: found recheck as ONE comparison
-    // expression (orig push eax / call / mov dl,al /
-    // push eax / call / add esp,8 / cmp dl,al -- the
-    // first result lives in DL and caller cleanup is
-    // deferred across both calls; B18R8 named d
-    // assignment + separate compare was 181 vs orig
-    // 152, d homed and each call cleaned up alone).
-    if ((char)Helper00468C60_19((unsigned char)*s) !=
-        (char)Helper00468C60_19((unsigned char)*sub))
-        goto advance00468C80;
-    // B18R8: named off hoisted before the inner
-    // loop, in the goto shape (orig mov edi,esi /
-    // sub edi,ebp / nop, then [edi+ecx] with q in
-    // ecx preserved across calls, d in dl, result
-    // in bl; B18R7 plain locals + q[s-sub]
-    // recomputed was 172 vs orig 152 -- the
-    // subtraction/addressing rebuilt per iteration
-    // and ecx/edx preservation collapsed).
-    // B18R9: inner access q[s-sub] recomputed, no
-    // named off (orig mov edi,esi / sub edi,ebp / nop
-    // hoisted by the compiler itself, [edi+ecx] with
-    // q in ecx preserved, d in dl, result in bl;
-    // B18R8 named off local was 181 vs orig 152 --
-    // the named local homed and ecx/edx preservation
-    // collapsed; the recomputed form lets LICM hoist
-    // s-sub into edi).
-    // B18R12: inner loop as do-while, outer goto
-    // shape kept (orig dl=q[1] / inc ecx / test dl /
-    // jz return / helper(q[s-sub]) result bl / push
-    // edx / helper(d) / cmp bl,al / jz head -- a
-    // do-while condition, q in ecx and d in dl
-    // preserved across the visible helper calls;
-    // B18R11 goto inner + register params was 172
-    // vs orig 152).
-    do {
-        d = q[1];
-        q++;
-        if (!d)
-            return (char *)s;
-    } while ((char)Helper00468C60_19(
-                 (unsigned char)q[s - sub]) ==
-             (char)Helper00468C60_19(d));
-advance00468C80:
-    if (*++s)
-        goto outer00468C80;
-    return 0;
+    for (;;) {
+        char first =
+            (char)Helper00468C60_19((unsigned char)*sub);
+        while ((char)Helper00468C60_19(c) != first) {
+            c = *++s;
+            if (!c)
+                break;
+        }
+        if (!*s)
+            return 0;
+        const char *q = sub;
+        if ((char)Helper00468C60_19((unsigned char)*s) ==
+            (char)Helper00468C60_19((unsigned char)*sub)) {
+            char d;
+            do {
+                d = q[1];
+                q++;
+                if (!d)
+                    return (char *)s;
+            } while ((char)Helper00468C60_19(
+                         (unsigned char)q[s - sub]) ==
+                     (char)Helper00468C60_19(d));
+        }
+        c = *++s;
+        if (!c)
+            return 0;
+    }
 }
 
 // 0x004910c0 (factory: new object with 5 args; map _Buynode)
@@ -288,6 +192,12 @@ struct CAlloc004910C0 {
         return (CObj004910C0 *)operator new(
             (unsigned int)n * sizeof(CObj004910C0));
     }
+    // B19R6: shaped construct member (see Wrap below).
+    __forceinline void construct(CObj004910C0 *p, int a,
+                                 int b, int c, int d, int e)
+    {
+        new (p) CObj004910C0(a, b, c, d, e);
+    }
     __forceinline void deallocate(CObj004910C0 *p, int)
     {
         operator delete(p);
@@ -328,11 +238,26 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // for the ebx/edi saves while trimming the
     // overshoot toward 114. EH funclet shape
     // (delete + rethrow) unchanged.
+    // B19R6: full Dinkumware _Buynode shape --
+    // allocate / try construct / catch deallocate +
+    // rethrow (direct placement in try B19R4/R5 main
+    // body 107 vs orig 114: missing second p temp
+    // store [ebp-0x18],esi and EH state byte 0->1
+    // before the ctor call, frame 0x8 vs orig 0xc;
+    // ebx/esi/edi saves already match). Orig state
+    // sequence (state 0, temp2=p, test p, state 1,
+    // ctor) is a nested EH scope: outer try state
+    // plus construct's own placement-construction
+    // state, with construct's p parameter copy as
+    // the second temp. Routing through shaped
+    // construct/deallocate members is the untried
+    // upstream form; expected main 107 -> 114,
+    // funclet delete+rethrow unchanged.
     CObj004910C0 *p = m_alloc.allocate(1);
     try {
-        new (p) CObj004910C0(a, b, c, d, e);
+        m_alloc.construct(p, a, b, c, d, e);
     } catch (...) {
-        operator delete(p);
+        m_alloc.deallocate(p, 1);
         throw;
     }
     return p;
@@ -375,14 +300,20 @@ struct CStrExc19 {
         m_buf[0] = 0;
         AssignStr(s, len);
     }
-    // B19R4: nothrow temp-string dtor (see pair ctor
-    // below; outlined derived ctor + throw() pair
-    // B19R3 record form still 153 vs orig 144, EH
-    // state -1 store survives). Orig omits the reset
-    // after the temp free: every post-base op is
-    // provably nothrow. Declaring the temp dtor
-    // throw() completes that proof.
-    ~CStrExc19() throw()
+    // B19R6: plain temp-string dtor again (nothrow
+    // dtor B19R4/R5 moved the EH state -1 reset to
+    // BEFORE the temp free -- obj exactly orig+8,
+    // c7442428ffffffff right after the base call --
+    // because a throw() dtor ends the EH scope before
+    // it runs; orig frees the temp with state 0 armed
+    // and never resets). Plain dtor keeps state 0
+    // through the free; combined with the forceinline
+    // throw() pair mem-init below (B19R4 form, only
+    // ever paired with the nothrow dtor), the reset
+    // after the free should be dead: pair stores and
+    // vptr store cannot throw. EH risk: funclet
+    // 0x4b1ca0 is this temp cleanup, shape unchanged.
+    ~CStrExc19()
     {
         if (m_18 >= 16) {
             Helper004A1368(*(void **)m_buf);
@@ -484,6 +415,19 @@ struct CUnk0049B060 : CUnk0049B000 {
         // Store order m_4 (m_2c) then m_0 (m_28) as
         // orig. EH risk: credited funclet 0x4b1ca0
         // is the temp-string cleanup, untouched.
+        // B19R6: forceinline throw() pair ctor restored
+        // (B19R4 form) but now with the PLAIN temp dtor
+        // above -- the one untried combination. Member
+        // init runs after the temp free; a nothrow
+        // forceinline pair construction needs no EH
+        // state transition, so no reset should be
+        // emitted between free and stores. Body stores
+        // m_4 then m_0 as orig.
+        __forceinline CPair0049B060(int a, int b) throw()
+        {
+            m_4 = b;
+            m_0 = a;
+        }
     } m_28;
     // B19R3: ctor defined inline in the class
     // (noinline outlined definition + throw() pair
@@ -519,8 +463,7 @@ __declspec(noinline) CUnk0049B060::~CUnk0049B060()
 // emitted by VC7.1 (MISSING SYM in CI 49044350291,
 // no use in TU); back to outlined definition.
 __declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a, b)
 {
-    m_28.m_4 = b;
-    m_28.m_0 = a;
+    // B19R6: empty body, pair mem-init above.
 }

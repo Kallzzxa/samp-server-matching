@@ -325,6 +325,20 @@ static void Func0048C020(unsigned int *prices)
 // first should seat symbol in the remaining ecx
 // and restore the orig prologue order.  Mangling
 // unchanged, anchor call unchanged.
+// B19R6: sole caller moved out of the combined
+// anchor34 sum into its own straight-through
+// anchor34c (probs/symbol/prices parameters passed
+// on unchanged; register hints B19R4-R5 inert, obj
+// still opens or edx,0x100 vs orig push ebx / xor
+// eax,eax / or ecx,0x100, symbol seated in edx
+// instead of ecx).  The anchor34 call site sourced
+// symbol from a byte load EB(enc,0) between two
+// reference arguments, skewing the static
+// convention inference to swap symbol/prices; a
+// straight-through caller (48c4f0 anchor34b
+// precedent) should seat arg2 symbol in ecx and
+// arg3 prices in edx as orig.  Body unchanged,
+// mangling unchanged.
 static unsigned int Func0048C070(register unsigned short &probsRef,
                                  unsigned int symbol,
                                  register unsigned int &pricesRef)
@@ -583,7 +597,17 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // edi=p1 copy / ecx=p1^0x7f0 / edi>>=4 / ebp=c;
     // dropped in B18R9, SIB loop1 B18R11 still
     // mismatched at the same size).
-    unsigned int p1c = p1;
+    // B19R6: register p1c (volatile out B19R5 inert,
+    // obj 262 vs orig 261, obj pushes ebx first at
+    // +0x3 vs orig sub esp,8 / mov edx,[probs] /
+    // push ebx,ebp,esi / mov esi,eax, push edi only
+    // after the p1 load).  Claiming edi for p1c at
+    // its copy point should move the push edi to
+    // that point as orig and drop the upfront
+    // callee-save grouping behind the +1.  Mangling
+    // unchanged, matched caller Func0048C430
+    // untouched.
+    register unsigned int p1c = p1;
     b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
     register unsigned int c = prices[p1c >> 4];
@@ -821,6 +845,19 @@ struct COpt34 {
 // the entry move as orig, expected to drop
 // push/pop ecx and the copy, -3 toward 209.
 // Mangling unchanged, anchor call unchanged.
+// B19R6: register alias e dropped, enc parameter
+// used directly throughout (index mutation B19R5
+// inert, obj 212 vs orig 209 still push ecx first
+// vs orig push ebx,ebp,esi / mov esi,eax with
+// enc=ECX unsaved).  No-alias was only tried under
+// the reference parameter + cur copy (B19R1); with
+// a plain pointer parameter and mutated index, the
+// alias copy is the remaining extra live range
+// forcing the ecx spill.  Direct enc use should
+// keep it in caller-saved ecx unsaved (no calls in
+// the loop), dropping push/pop ecx and the copy,
+// -3 toward 209.  Mangling unchanged, anchor call
+// unchanged.
 static void Func0048C6A0(register unsigned int index,
                          CEnc34 *enc,
                          unsigned int *out)
@@ -853,14 +890,13 @@ static void Func0048C6A0(register unsigned int index,
     // drop push/pop ecx and the parameter-home
     // move, -3 toward 209.  Mangling unchanged,
     // anchor call unchanged.
-    register CEnc34 *e = enc;
     // B18R11: initial next/nextBack through a base
     // pointer local (orig lea eax,[esi+esi*2] / shl
     // eax,4 / edx=[eax+ecx+0x54c] / ebp=[eax+ecx+
     // 0x550] / add eax,ecx; indexed EU form B18R6-R10
     // obj 208-212 vs orig 209, R10 oldNext overshot
     // and is reverted below).
-    char *opt0 = (char *)e + index * 0x30;
+    char *opt0 = (char *)enc + index * 0x30;
     // B18R14: register next (orig edx=next held across
     // the loop, esi=cur / ebp=nextBack / ecx=enc;
     // plain next B18R6-R13 obj 208-212 vs orig 209).
@@ -868,7 +904,7 @@ static void Func0048C6A0(register unsigned int index,
         *(unsigned int *)(opt0 + 0x54c);
     register unsigned int nextBack =
         *(unsigned int *)(opt0 + 0x550);
-    EI(e, 0x18) = (int)index;
+    EI(enc, 0x18) = (int)index;
     // B18R13: loop condition on oldNext (orig edi=
     // next / test edi,edi before the tail loads,
     // jnz at the end; break-if at the tail
@@ -883,21 +919,21 @@ static void Func0048C6A0(register unsigned int index,
         // base; reference enc B18R8 inert, obj 208 vs
         // orig 209.  Partial form only -- all-opt
         // array form B18R5 shrank to 176).
-        char *curOpt = (char *)e + index * 0x30;
+        char *curOpt = (char *)enc + index * 0x30;
         if (*(unsigned int *)(curOpt + 0x53c) != 0) {
-            EU(e, next * 0x30 + 0x54c) = next - 1;
-            EU(e, next * 0x30 + 0x550) = 0xffffffff;
-            EU(e, next * 0x30 + 0x53c) = 0;
+            EU(enc, next * 0x30 + 0x54c) = next - 1;
+            EU(enc, next * 0x30 + 0x550) = 0xffffffff;
+            EU(enc, next * 0x30 + 0x53c) = 0;
             // B18R7: m_4 test through the shifted
             // (cur*3+0x54)<<4 offset (orig lea ebx,
             // [esi+esi*2+0x54] / shl ebx,4 / cmp
             // [ebx+ecx],0; indexed cur*0x30+0x540 form
             // B18R6 was 208 vs orig 209).
-            if (EU(e, (index * 3 + 0x54) << 4) != 0) {
-                EU(e, next * 0x30 + 0x50c) = 0;
-                EU(e, next * 0x30 + 0x51c) =
+            if (EU(enc, (index * 3 + 0x54) << 4) != 0) {
+                EU(enc, next * 0x30 + 0x50c) = 0;
+                EU(enc, next * 0x30 + 0x51c) =
                     *(unsigned int *)(curOpt + 0x544);
-                EU(e, next * 0x30 + 0x520) =
+                EU(enc, next * 0x30 + 0x520) =
                     *(unsigned int *)(curOpt + 0x548);
             }
         }
@@ -909,10 +945,10 @@ static void Func0048C6A0(register unsigned int index,
             // base B18R11 obj 208 vs orig 209, oldNext
             // alone B18R10 overshot pre-opt0).
             register unsigned int oldNext = next;
-            unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
-            unsigned int nnBack = EU(e, oldNext * 0x30 + 0x550);
-            EU(e, oldNext * 0x30 + 0x54c) = index;
-            EU(e, oldNext * 0x30 + 0x550) = nextBack;
+            unsigned int nn = EU(enc, oldNext * 0x30 + 0x54c);
+            unsigned int nnBack = EU(enc, oldNext * 0x30 + 0x550);
+            EU(enc, oldNext * 0x30 + 0x54c) = index;
+            EU(enc, oldNext * 0x30 + 0x550) = nextBack;
             index = oldNext;
             next = nn;
             nextBack = nnBack;
@@ -921,8 +957,8 @@ static void Func0048C6A0(register unsigned int index,
             }
         }
     }
-    *out = EU(e, 0x550);
-    EI(e, 0x1c) = (int)EU(e, 0x54c);
+    *out = EU(enc, 0x550);
+    EI(enc, 0x1c) = (int)EU(enc, 0x54c);
 }
 
 // 0x0048dc50 (write end marker)
@@ -1029,10 +1065,20 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
         // before ebx.  Named locals kept (no
         // literal call args, protecting matched
         // callee Func0048BED0's convention).
-        register unsigned int value;
+        // B19R6: mixed form -- register count named
+        // local, value as a literal call argument
+        // (split declaration/init B19R5 inert, obj
+        // still mov ebx,0x3ffffff first at +0x82 vs
+        // orig mov eax,0x1a / mov ebx,0x3ffffff;
+        // both-literal and both-named forms in every
+        // declaration order all emitted the ebx load
+        // first).  Count materializes in eax at its
+        // declaration, before call-argument setup
+        // loads the value literal into ebx, restoring
+        // the orig load order.  Same size expected;
+        // callee Func0048BED0 untouched.
         register unsigned int count = 0x1a;
-        value = 0x3ffffff;
-        Func0048BED0(count, value, rc);
+        Func0048BED0(count, 0x3ffffff, rc);
     }
     // B18R6: enc parameter mutated to the probs base
     // for the last call (orig add ebp,0x32a4c / push
@@ -1413,13 +1459,30 @@ void Func0048F000(float w, float x, float y, float z,
     // Named ww/xx/yy/zz locals in w,x,y,z order
     // should restore the orig square order and
     // stack residency for the three diagonals.
+    // B19R6: squares from register float copies of
+    // the parameters (w-first named locals B19R5
+    // same size but obj fld w / mov eax,m00 / fmul
+    // dword [esp+4] at +0x8 vs orig fld w / mov
+    // eax,m00 / fld st0 / mov ecx,m11 / fmulp;
+    // plain w*w, helper squares and register float
+    // parameters all folded the second operand into
+    // fmul [mem]).  A register copy's value is the
+    // x87 temp itself, so tw*tw should duplicate it
+    // with fld st0 / fmulp per square as orig, the
+    // pointer locals keeping the orig load
+    // interleave.  Cross terms below still read the
+    // parameters.  Same size expected.
+    register float tw = w;
     float *p00 = m00;
-    float ww = w * w;
+    float ww = tw * tw;
     float *p11 = m11;
     float *p22 = m22;
-    float xx = x * x;
-    float yy = y * y;
-    float zz = z * z;
+    register float tx = x;
+    float xx = tx * tx;
+    register float ty = y;
+    float yy = ty * ty;
+    register float tz = z;
+    float zz = tz * tz;
     // B18R13: squares through the const-reference
     // helper (orig fld w / fld st(0) / fmulp per
     // square; plain w*w B18R5-R12 obj 203 vs orig
@@ -1619,10 +1682,17 @@ void CUnk0048F600::Method()
                 // hoisted/CSE'd with the guard).
                 // Expected +1 toward 268 with the
                 // orig cmp/movzx order.
+                // B19R6: idx back before the guard
+                // (idx-after-guard B19R5 overshot
+                // 267 -> 273 vs orig 268, dose
+                // reverted; (short)i guard and int
+                // flag from B19R4 kept, that form was
+                // 267).  Named register player1 below
+                // is the new +1 lever instead.
+                unsigned int idx = (unsigned short)i;
                 if ((short)i >= 1000) {
                     continue;
                 }
-                unsigned int idx = (unsigned short)i;
                 // B18R3: one idx local (orig movzx eax,si
                 // once, eax*4 reused for both player
                 // loads; obj 271 vs orig 268 = the extra
@@ -1636,7 +1706,19 @@ void CUnk0048F600::Method()
                 // esi=i / ebx=count / ebp=this;
                 // register pool B18R8 inert, obj 271
                 // vs orig 268).
-                if (!*(void **)EP(pool, 0x24de4 + idx * 4)) {
+                // B19R6: named register player1 local
+                // (inline test in every form since
+                // B18R9; orig ecx=player1 load/test/
+                // discard, eax=player2).  Claiming a
+                // register for the discarded load
+                // should seat it in ecx as orig and
+                // add the missing byte toward 268
+                // from the 267 B19R4 form restored
+                // above.  EH scope (CBit34 bs) and
+                // loop shape unchanged.
+                register void *player1 =
+                    *(void **)EP(pool, 0x24de4 + idx * 4);
+                if (!player1) {
                     continue;
                 }
                 // B18R10: register player (orig eax=
@@ -1729,9 +1811,6 @@ extern "C" int anchor34(void *p)
            (int)Func0048C0B0(EB(enc, 0x13), EB(enc, 0x80),
                              (unsigned short *)EP(enc, 0x60),
                              (unsigned int *)EP(enc, 0x30d34)) +
-           (int)Func0048C070(*(unsigned short *)EP(enc, 0x60),
-                             EB(enc, 0),
-                             *(unsigned int *)EP(enc, 0x30d34)) +
            (Func0048DD50(enc, EB(enc, 0x58)), 0) +
            (Func0048C4D0((CCountAlloc34 *)p, 0), 0) +
            (int)Func0048C570(0, enc, 0) +
@@ -1753,4 +1832,14 @@ extern "C" int anchor34b(void *p)
         return (int)(len + u);
     }
     return (int)EU(enc, 0x44);
+}
+
+// B19R6: separate straight-through anchor for
+// 0x48c070 (see its note above); kept out of
+// anchor34 so the combined-sum call shape cannot
+// skew its static convention seating.
+extern "C" int anchor34c(unsigned short *probs, unsigned int symbol,
+                         unsigned int *prices)
+{
+    return (int)Func0048C070(*probs, symbol, *prices);
 }

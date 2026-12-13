@@ -358,7 +358,18 @@ struct CArg004845A0 {
 
 struct CUnk004845A0 {
     void Wrap2(char *data, int bits, int a);
-    void Wrap(volatile float f);
+    void Wrap(float f);
+    // B19R6: upstream RakNet BitStream::Write<T>
+    // inline shape (src/raknet/Include/raknet/
+    // BitStream.h:725): by-value var, &var forwarded
+    // with sizeof(var)*8 bits and true. This
+    // function is WriteCompressed<float> (BitStream.h
+    // :906) outlined; its Write((unsigned short)...)
+    // call inlines to exactly this helper.
+    __forceinline void WriteUShort(unsigned short var)
+    {
+        Wrap2((char *)&var, sizeof(var) * 8, true);
+    }
 };
 
 // B19R5: this function alone under optimize("s")
@@ -373,8 +384,7 @@ struct CUnk004845A0 {
 // this definition only, "t" restored immediately
 // after so TU-mates (incl. matched twins below)
 // keep /O2 codegen.
-#pragma optimize("s", on)
-void CUnk004845A0::Wrap(volatile float f)
+void CUnk004845A0::Wrap(float f)
 {
     // B18R2: clamp f itself (its address is never taken,
     // so it stays in st0 through fadd/fmul/ftol) and put
@@ -560,17 +570,28 @@ void CUnk004845A0::Wrap(volatile float f)
     // while c carries the clamp in st0 untouched by
     // volatile stores. Top-level volatile float is
     // not mangled (row stays QAEXM).
-    float c = f;
-    if (c < g_004BEF1C) {
-        c = g_004BEF1C;
-    } else if (c > g_004BE484) {
-        c = g_004BE484;
-    }
-    Wrap2((char *)&(*(int *)&f =
-                     (int)((c + g_004BE484) * g_004BEF18)),
-          16, 1);
+    // B19R6: upstream WriteCompressed<float> shape
+    // verbatim (R5 optimize("s") inert obj 96 vs
+    // orig 92, pragma dropped; every else-if /
+    // ternary / copy-c / union / volatile form
+    // homed the scaled int to a frame slot, +4).
+    // Upstream clamps var itself with two SEPARATE
+    // ifs (not else-if) and forwards
+    // (unsigned short)((var+1.0f)*32767.5f) by value
+    // into inlined Write<T>: the ushort temp is an
+    // expression temp whose slot coalesces with
+    // f's dead param slot (orig mov [esp+0x10],eax
+    // / lea that slot, no frame), and the two-if
+    // clamp keeps f a pure st0 value. Plain f
+    // restored (volatile was R4 dose; mangling
+    // QAEXM unchanged).
+    if (f < g_004BEF1C)
+        f = g_004BEF1C;
+    if (f > g_004BE484)
+        f = g_004BE484;
+    WriteUShort((unsigned short)((f + g_004BE484) *
+                                  g_004BEF18));
 }
-#pragma optimize("t", on)
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
 extern float g_004B2700;
@@ -1596,9 +1617,19 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // mov edx,0 + mov eax,edx pair (+3) instead of
     // xor + re-test.
     char *s = src;
-    int len = strlen(s);
-    int i;
-    int j;
+    // B19R6: unsigned len/i/j (R5 for-loop rotation
+    // REGRESSED obj 90 -> 77 vs orig 93, reverted to
+    // the R4 goto-loop shape below). strlen returns
+    // size_t; orig mov edx,0 (flags-preserving) /
+    // mov edi,eax / mov eax,edx / je on the strlen
+    // sub flags and bottom inc edx / cmp edx,edi /
+    // jne are an unsigned counter pair: signed i/j
+    // let the compiler xor edx,edx and re-test len
+    // (-3 in every signed form). Unsigned j also
+    // keeps the return value in eax on both exits.
+    unsigned int len = strlen(s);
+    unsigned int i;
+    unsigned int j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1626,12 +1657,24 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // mov form and j = i the copy (+3), and the
     // rotation tail-duplicates dst[j] = 0 / return
     // j as the empty epilogue before esi is pushed.
-    for (i = 0, j = i; i != len; i++) {
-        char c = s[i];
+    j = i = 0;
+    if (!len) {
+        goto empty00496C30;
+    }
+    {
+        char c;
+    loop00496C30:
+        c = s[i];
         if (c >= '-' && c <= 'z') {
             dst[j++] = c;
         }
+        if (++i != len) {
+            goto loop00496C30;
+        }
+        dst[j] = 0;
+        return j;
     }
+empty00496C30:
     dst[j] = 0;
     return j;
 }
@@ -1658,6 +1701,21 @@ __forceinline unsigned int Scan0049B8F0(unsigned int *p, unsigned int n)
 struct CUnk0049B8F0 {
     void Wrap(unsigned int *a, unsigned int *b,
               unsigned int *volatile out);
+    // B19R6: core is a MEMBER function (R5 counter
+    // declaration order inert: nc ecx vs orig edx,
+    // ic edx vs orig eax, diff identical; member
+    // Wrap alone R4 also inert because this was
+    // unused/dead). Orig ecx is never touched yet
+    // never allocated: this sits in ecx from entry
+    // to the core call, forwarded implicitly with
+    // no mov. A member core call keeps this live
+    // in ecx across the trims, so nc seats in edx
+    // (mov edx,4 / dec edx / test edx,edx) and ic
+    // in eax, exactly orig. Twin 0x0049b970 same.
+    void Core(unsigned int *a, unsigned int *b,
+              unsigned int *out, unsigned int ia,
+              unsigned int na, unsigned int ic,
+              unsigned int nc);
 };
 
 void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
@@ -1899,12 +1957,22 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // instead of a split assignment it can hoist
     // above the pushes.
     unsigned int *o = out;
-    Helper0049B720(aa, bb, o, ia, na, ic, nc);
+    Core(aa, bb, o, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
     int Wrap(unsigned int *a, unsigned int *b,
              unsigned int *volatile out);
+    // B19R6: member core, same hypothesis as twin
+    // 0x0049b8f0 above (R5 member scan helper
+    // inert: nc ecx vs orig edx, ic edx vs orig
+    // eax). this live in ecx to the core call
+    // reserves ecx without touching it, seating
+    // nc=edx / ic=eax as orig.
+    int Core(unsigned int *a, unsigned int *b,
+             unsigned int *out, unsigned int ia,
+             unsigned int na, unsigned int ic,
+             unsigned int nc);
     // B19R5: ic scan as a member __forceinline
     // helper (R4 member-this inert: nc ecx vs
     // orig edx, ic edx vs orig eax; free scan
@@ -2130,7 +2198,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // propagated back to a push of out's slot.
     unsigned int *o;
     o = out;
-    return Helper0049B7C0(aa, bb, o, ia, na, ic, nc);
+    return Core(aa, bb, o, ia, na, ic, nc);
     }
 }
 

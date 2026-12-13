@@ -204,6 +204,10 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 #pragma optimize("y", on)
 
 // 0x004a73d8 (__ms_p5_test_fdiv)
+// B19R6: _ReadWriteBarrier declaration for the fdiv
+// body below (declaration only, no TU-mate codegen).
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
 #pragma optimize("y", off)
 extern "C" int _ms_p5_test_fdiv(void)
 {
@@ -402,6 +406,22 @@ extern "C" int _ms_p5_test_fdiv(void)
     // the quotient the primary st0 term the
     // scheduler builds fdiv/fmul/fsubr around.
     // Expected back to ~64, memory-operand forms.
+    // B19R6: compiler barrier between the constant
+    // stores and the quotient expression (R5 obj
+    // same-size 64: fst [ebp-0x10] keeps x in st0,
+    // fld y / fdivr st1 / fmul y / fsubr st1 /
+    // fstp z / fstp st0; orig fstp [ebp-0x10] /
+    // fld [ebp-0x10] / fdiv [ebp-8] / fmul [ebp-8]
+    // / fsubr [ebp-0x10] / fstp [ebp-0x18]).
+    // Every volatile-read dose either split the
+    // fsubr memory op (fld+fsubp, 65-69) or was
+    // inert; a barrier emits no code but forbids
+    // holding x in st0 across it, forcing the
+    // fstp store + fld reload, after which the
+    // plain-cast LHS read can still take the
+    // fsubr memory operand.  Expected 64 kept,
+    // +0x16..+0x1c flip to orig forms.
+    _ReadWriteBarrier();
     s.z = *(double *)&s.x - (*(double *)&s.x / s.y) * s.y;
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
@@ -960,12 +980,28 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
         // idiom recognition materialises edi=&m[i]
         // and ecx=3-i as separate values, +2 over
         // the folded 112 form.
+        // B19R6: pointer-cursor tail REVERTED (R5
+        // obj 122 vs orig 114: explicit cursor loop
+        // not idiom-recognised, carry init sank to a
+        // late mov [ebp-4],0 and edi became m);
+        // back to the R1/R2 guarded do-while index
+        // form (112, rep stosd recognised) but the
+        // stores go through a fixed-size array view
+        // unsigned int (*)[3].  The index form folds
+        // the literal 3 into cmp/sub immediates
+        // (112 = orig minus push 3 / pop ecx plus
+        // one); a type-level bound of 3 is the
+        // untried shape that can materialise ecx=3
+        // for both the guard cmp and the rep count
+        // subtraction (orig push 3 / pop ecx / inc
+        // ebx / cmp ebx,ecx / jge / lea edi,
+        // [eax+ebx*4] / sub ecx,ebx / xor eax /
+        // rep stosd).  Expected 112 -> ~114.
         if (++i < 3) {
-            unsigned int *p = m + i;
-            unsigned int *end = m + 3;
+            unsigned int (*a)[3] = (unsigned int (*)[3])m;
             do {
-                *p++ = 0;
-            } while (p < end);
+                (*a)[i] = 0;
+            } while (++i < 3);
         }
     }
     return carry;

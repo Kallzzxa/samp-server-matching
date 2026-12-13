@@ -112,7 +112,19 @@ double GetElapsedTime()
     // guard test eax,2 / or ecx,eax and duplicated
     // fld/fsubrp/fxch/fstp prev_time tails on init
     // and steady paths should emit in full).
-    double cur_sec = (double)timeGetTime() * 0.001;
+    // B19R6: const cur_sec (R5 comma-sequenced
+    // store inert obj 264 vs orig 272, plain tail
+    // restored below; volatile prev_time, result
+    // -=, helper forms all merged the x87 tails).
+    // Orig keeps cur on the x87 stack across the
+    // static-init guard (init tail fld st0/fld
+    // st1/fsubrp/fxch/fstp prev_time duplicated
+    // against steady fld prev_time tail): a const
+    // local cannot be homed/spilled to a frame
+    // slot, so cur stays in st0 through the guard
+    // and the init-value propagation duplicates
+    // the tail in full (+8). Perf branch untouched.
+    const double cur_sec = (double)timeGetTime() * 0.001;
     // B19R3: volatile prev_time (obj 264 vs orig 272;
     // orig guard bit1 shared with prev_counter, init
     // tail fld st0/fld st1/fsubrp/fxch/fstp prev_time
@@ -150,7 +162,8 @@ double GetElapsedTime()
     // sink into one shared tail. No units.csv
     // change; perf branch untouched.
     double result = cur_sec - prev_time;
-    return prev_time = cur_sec, result;
+    prev_time = cur_sec;
+    return result;
 }
 
 // 0x00492380

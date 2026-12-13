@@ -342,14 +342,25 @@ void *Func00409340(unsigned short *volatile s)
     // len's use count, not declaration order, is the
     // untried seat-priority lever; size coalesces
     // into len, same ops/size).
+    // B19R6: upstream type shape instead (R5 size
+    // temp inert, obj push ebx / mov ebx,[esp+8],
+    // str still EBX, same size).  This converter's
+    // natural source types are size_t len (malloc
+    // argument, no *=2 rescale as in twin 92d0 where
+    // int len/void* buf seat buf=EBX/len=EDI) and
+    // char* buf (returned narrow string).  The
+    // unsigned len + char* buf type pair is the
+    // untried allocator-priority lever: expect len
+    // to claim EBX at mov ebx,eax, str to fall to
+    // EBP prolog load, cp=ESI, buf=EDI, same size.
+    // Mangling unchanged (RAG); 92d0 untouched.
     register unsigned short *str = s;
-    void *buf;
+    char *buf;
     int cp;
-    int len;
+    unsigned int len;
     cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
-    unsigned int size = (unsigned int)len;
-    buf = Helper0049F654(size);
+    buf = (char *)Helper0049F654(len);
     if (!buf) {
         return 0;
     }

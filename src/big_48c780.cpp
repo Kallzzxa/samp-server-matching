@@ -888,7 +888,26 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * inert (already slotted) or freed register
          * tightens elsewhere. No cast needed: both
          * mentions are plain arithmetic. */
-        volatile unsigned int litPrice;
+        /* B19R6: half-dose the R5 volatile litPrice
+         * (obj 4539 -> 4555 vs orig 4548, overshoot
+         * +7; prefix frame sub 0x64 vs orig 0x6c).
+         * litPrice is plain again; only the store
+         * below is volatile.  The volatile store
+         * still materializes the orig slot-resident
+         * saved literal price at the literal site,
+         * but the single read in the literal+short-
+         * rep path is plain, so it can fold into a
+         * memory-operand add (orig GetPrice1 +
+         * GetPrice1 + litPrice form) instead of the
+         * forced volatile reload mov + add, and the
+         * allocator may CSE it against price2 where
+         * register pressure allows.  Expected -4..-10
+         * from 4555, bracketing 4548; risk undershoot
+         * ~4543 if the plain read CSEs fully against
+         * price2 in a callee-saved register (then
+         * volatile-read-only is the remaining half),
+         * or inert 4555 if the read already folded. */
+        unsigned int litPrice;
         unsigned int posState110;
         unsigned short *isMatchProb;
 
@@ -1015,7 +1034,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                            (unsigned int *)EP(p, 0x30d34))
                      : GetLiteralPrice(curByte, litProbs,
                                        (unsigned int *)EP(p, 0x30d34)));
-            litPrice = price2; // saved for the rep+char path below
+            // B19R6: volatile store only (see decl);
+            // the read below stays plain.
+            *(volatile unsigned int *)&litPrice = price2;
             if (price2 < p->optimum[cur + 1].Price) {
                 p->optimum[cur + 1].Price = price2;
                 p->optimum[cur + 1].PosPrev = cur;

@@ -64,8 +64,19 @@ extern void *Helper0049F654(unsigned int size);
 // 0x00401a00
 int Func00401A00(void *amx, int v, char *out)
 {
-    int count;
-    Helper00401920(amx, &count);
+    // B19R6: count in a frame struct declared AFTER the
+    // register lo/hi/mid claimants below (plain count
+    // first + register lo,hi,mid R5 obj 120 vs orig 121,
+    // xor edi,edi hoisted ahead of dec ebx + test ebx;
+    // frame-struct count born last may reseat the
+    // claimants so lo=0 materializes as mov edi,0 in
+    // the dec->js gap, +1).
+    struct CFrame00401A00 { int count; };
+    register int lo;
+    register int hi;
+    register int mid;
+    CFrame00401A00 fr;
+    Helper00401920(amx, &fr.count);
     // B18: decl-initializers hi then lo (orig dec ebx / mov
     // edi,0 / js: lo=0 materialized while dec flags live;
     // separate assignments let scheduler hoist xor edi,edi
@@ -120,10 +131,7 @@ int Func00401A00(void *amx, int v, char *out)
     // 121, xor edi hoisted; mid claimant born at top and
     // lo assignment sequenced after the hi decrement may
     // materialize mov edi,0 in the dec->js gap, +3).
-    register int lo;
-    register int hi;
-    register int mid;
-    hi = count - 1;
+    hi = fr.count - 1;
     lo = 0;
     // B18R11: split decrement statement + explicit hi>=0
     // guard, lo=0 sequenced between them in program order
@@ -157,10 +165,10 @@ int Func00401A00(void *amx, int v, char *out)
     // the lo materialization a block-boundary value).
     while (lo <= hi) {
         mid = (hi + lo) / 2;
-        Helper00401970(amx, mid, out, &count);
-        if (count > v)
+        Helper00401970(amx, mid, out, &fr.count);
+        if (fr.count > v)
             hi = mid - 1;
-        else if (count >= v)
+        else if (fr.count >= v)
             return 0;
         else
             lo = mid + 1;
@@ -218,7 +226,14 @@ int Func00403550(register int *cells, register int *len)
     // +0x38; volatile buf may seat its lea in ECX as
     // the second lea and free EAX for &end, orig lea
     // eax,&end / push eax / lea ecx,buf / push ecx).
-    char volatile buf[12];
+    // B19R6: plain buf again + named d temp in the loop
+    // below (volatile buf R4 and e/b temps R5 both inert,
+    // obj lea ecx,&end / lea edx,buf vs orig lea eax,&end
+    // / lea ecx,buf at +0x38; a register d=end-buf
+    // claimant for the orig mov edx,[end] / lea eax,buf /
+    // sub edx,eax tail may pre-claim EDX/EAX there and
+    // seat the arg leas eax/ecx in orig order).
+    char buf[12];
     int err;
     char *end;
     // B18R7: err assignment inside the condition (orig
@@ -267,10 +282,9 @@ int Func00403550(register int *cells, register int *len)
             // orig lea eax,&end / lea ecx,buf at +0x38; e/b
             // claimants born in-loop in arg-reverse order may
             // seat &end=EAX and buf=ECX for the pushes).
-            register char **e = &end;
-            register char *b = (char *)buf;
-            Helper00403420(b, e, 10, *cells);
-            total += end - (char *)buf;
+            Helper00403420(buf, &end, 10, *cells);
+            register int d = end - buf;
+            total += d;
             cells++;
             i--;
         }
@@ -638,9 +652,17 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // EDX/push ebp at +0x5; removing the inner claimant
     // and register-hinting mutex may seat the chain
     // a=EAX, inner=ECX, mutex=EDX as orig).
-    register void *mutex = a->m_0->m_44;
-    register CUnk0040E030 *pp = p;
+    // B19R6: i and pp claimants declared (uninitialized)
+    // BEFORE mutex, pp assigned after the mutex chain
+    // (register mutex-first R5 inert, obj mutex=EAX /
+    // pp=EDI / i=EBP vs orig mutex=EDX / pp=EBP / i=EDI
+    // at +0x7; claimant birth order i,pp,mutex may swap
+    // the pp/i callee-saved homes and leave EDX for the
+    // mutex arg push).
     register int i;
+    register CUnk0040E030 *pp;
+    register void *mutex = a->m_0->m_44;
+    pp = p;
     Helper00407E50(mutex);
     // B18R6: bound > i comparison form (orig entry cmp
     // word [ebp+0x3a],di / jle with bound as cmp left
@@ -732,7 +754,14 @@ int Func0040E530(CUnk0040E530 *p, register int v)
     // eax,eax / test esi / jz; guard return r may
     // materialize xor ahead of the test, matching orig
     // jz-to-epilogue control flow).
-    register int r = 0;
+    // B19R6: r uninitialized + literal return 0 in the
+    // guard below (r=0 decl-init + guard return r R3/R5
+    // inert, obj test esi,esi / jnz body / xor eax,eax
+    // sunk to the null arm vs orig xor eax,eax / test
+    // esi,esi / jz epilogue at +0x5; literal-0 arm was
+    // only tried with the if(p) body in R1 -- the guard
+    // + literal combo may hoist xor ahead of the test).
+    register int r;
     // B19R2: if(p) body, null arm falls through to
     // return r (r-uninit/literal-0 R1 inert, obj test
     // esi / jnz with xor sunk to exit at +0x5 vs orig
@@ -740,7 +769,7 @@ int Func0040E530(CUnk0040E530 *p, register int v)
     // test for the fallthrough return may materialize
     // xor ahead of it, body arms keep separate returns).
     if (!p)
-        return r;
+        return 0;
     {
         // B19R4: register alias pp after the guard so the
         // body keeps orig ESI seating without volatile
@@ -2072,16 +2101,18 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // R9-R13 scheduled the lea differently, same
         // size).
         void **pp = &p;
-        // B19R3: 0x40 block copy as struct assignment with
-        // the plain-q/src/pp combo (memcpy R2 inert, obj
-        // mov [flag slot],eax before mov edi,eax at +0x52
-        // vs orig mov edi,eax / mov [flag slot],eax;
-        // struct assignment was only tried with register
-        // q (R11) / without pp (R12) -- it may seat edi
-        // as copy dst before the p-slot store).
+        // B19R6: copy dst bound by reference BEFORE p = q
+        // (register q + late p=q R5 inert, obj mov ecx,0x10
+        // ahead of mov edi,eax / mov [flag slot],eax at
+        // +0x54 vs orig mov edi,eax / mov [flag slot],eax /
+        // mov ecx,0x10 / lea eax,[flag slot]; a dst
+        // reference claimant born before the p store may
+        // seat EDI as copy dst first and sink the ecx
+        // count materialization behind the slot store).
         struct CBlock0045C490 { char _pad[0x40]; };
-        *(CBlock0045C490 *)q = *(CBlock0045C490 *)src;
+        CBlock0045C490 &dst = *(CBlock0045C490 *)q;
         p = q;
+        dst = *(CBlock0045C490 *)src;
         m_58.Method0044E2A0(pp);
     } else {
         m_58.Method0044E2A0(&data);

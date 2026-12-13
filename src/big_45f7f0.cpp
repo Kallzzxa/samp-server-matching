@@ -269,7 +269,14 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (!data)
         return true;
 
-    bool hasAcks = false;
+    // B19R6: hasAcks declared after packet below
+    // (upstream ReliabilityLayer decl order: limits,
+    // time, indexFound, count, size, holeCount, i,
+    // ackedHistogramCounter, hasAcks last; orig
+    // hasAcks byte [esp+0x13] sits below the
+    // packet/acksLimit/count slot [esp+0x14], obj
+    // had them swapped [0x17]/[0x10] with frame
+    // 0x158 vs orig 0x154).
     // B18R3: nested-scope slot sharing.  Orig shares
     // acksLimit/packet [esp+0x14] and pluginTime/extracted
     // [esp+0x30], frame 0x154; obj 2611/2613 frame 0x15c.
@@ -321,6 +328,20 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // orig; risk register-allocation cascade.
     CPacket0045F7F0 *packet;
     int &acksLimit = *(int *)&packet;
+    // B19R6: upstream top locals, used in place of
+    // the scoped found/count/i/ping below. Orig
+    // count countdown is dec dword [esp+0x14] (the
+    // packet slot) and extracted shares the
+    // pluginTime slot -- slot reuse across disjoint
+    // ranges that scoped locals did not get (obj
+    // frame 0x158 vs orig 0x154, obj 2615 vs 2613;
+    // R5 count alias onto packet hurt 2611->2615).
+    bool indexFound;
+    int count;
+    int size;
+    unsigned int i;
+    unsigned int ackedHistogramCounter;
+    bool hasAcks = false;
     messageHoleLimit = Func00491DE0();
     messagesLimit = Func00491DF0();
     acksLimit = Func00491E00();
@@ -353,7 +374,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (hasAcks) {
         if (!ackRanges.Deserialize(&bs))
             return false;
-        for (unsigned int i = 0; i < ackRanges.Size(); i++) {
+        for (i = 0; i < ackRanges.Size(); i++) { // B19R6: upstream i
             if (ackRanges.At(i)->m_0 > ackRanges.At(i)->m_2)
                 return false;
             m_3d8 += ackRanges.At(i)->m_2 - ackRanges.At(i)->m_0;
@@ -374,9 +395,11 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                  seq++) {
                 hasAcks = true;
                 m_414++;
-                int ping = RemoveFromResendList(seq, time);
-                if (time >= m_448 && ping != -1 &&
-                    ping == m_450)
+                ackedHistogramCounter =
+                    RemoveFromResendList(seq, time);
+                if (time >= m_448 &&
+                    ackedHistogramCounter != (unsigned int)-1 &&
+                    (int)ackedHistogramCounter == m_450)
                     m_45c++;
                 if (m_40.IsEmpty())
                     m_b8 = 0;
@@ -462,8 +485,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // volatile-store traffic.  Predict +2 toward
         // 2613 if obj hoists it, inert if it reloads.
         int pluginTime = (int)(time / 1000);
-        for (unsigned int i = 0;
-             i < messageHandlerList.Size(); i++) {
+        for (i = 0; i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
                 packet, m_6fc, systemAddress,
                 *(volatile int *)&pluginTime, 0);
@@ -630,81 +652,48 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_254[channel]++;
             {
                 CHeap0045F7F0 *heap = GetOrderingHeap(channel);
-                // Round 6 (obj 2611 vs orig 2613, -2):
-                // orig tests heap size with cmp dword
-                // [edi],0 / jbe (0x45ffb5), i.e. unsigned
-                // <= 0, not == 0 (test/jz, shorter).
-                // Fresh lever: <= form on the unsigned
-                // m_0, predicted +1..+2 toward orig.
-                if (!heap || heap->m_0 <= 0)
-                    goto nextPacket;
-                for (;;) {
-                    if (heap->m_4)
-                        heap->m_8 = heap->m_4;
-                    // Round 14 (B18R14): R13 countPtr
-                    // inert (obj 2611 vs orig 2613),
-                    // reverted to plain count (volatile
-                    // count 2639, int channel -24,
-                    // volatile pluginTime overshoot all
-                    // stay reverted). Fresh +2 lever:
-                    // while (count-- > 0) instead of
-                    // while (count-- != 0). Orig tail
-                    // is dec dword ptr [esp+0x14] / jnz
-                    // at 0x460016 with the signed jle
-                    // entry guard at 0x45ffd0; the > 0
-                    // form cannot fold the tail test
-                    // into dec/jnz as freely and targets
-                    // an explicit cmp/jg or head test,
-                    // +2 toward orig. Semantics equal
-                    // under the count <= 0 guard above
-                    // the loop. Risk inert if VC
-                    // strength-reduces back to dec/jnz.
-                    // No EH-scope change.
-                    // B19R5: count aliased onto the
-                    // packet slot (obj 2611 vs orig
-                    // 2613, frame 0x15c vs orig 0x154;
-                    // R4 volatile pluginTime read
-                    // inert, kept).  Orig countdown is
-                    // dec dword ptr [esp+0x14] -- the
-                    // acksLimit/packet slot, packet
-                    // dead in the heap loop and
-                    // reassigned at nextPacket.  A
-                    // reference alias forces that
-                    // sharing (as B19R1 did for
-                    // acksLimit/packet), dropping a
-                    // frame slot toward 0x154 and
-                    // reshuffling pads toward orig.
-                    int &count = *(int *)&packet;
-                    count = heap->m_0;
-                    bool found = false;
-                    if (count <= 0)
-                        goto nextPacket;
-                    while (count-- > 0) {
-                        CPacket0045F7F0 *queued = heap->m_8->m_0;
-                        if (queued->m_12 == m_254[channel]) {
-                            CPacket0045F7F0 *extracted =
-                                (CPacket0045F7F0 *)
-                                heap->Extract();
-                            m_c.Push(&extracted);
-                            m_254[channel]++;
-                            found = true;
-                        } else {
-                            heap->Advance(0);
+                // B19R6: upstream ordering-list loop shape
+                // verbatim (src/raknet ReliabilityLayer.cpp):
+                // while (size > 0) { Beginning;
+                // indexFound=false; size=Size(); count=0;
+                // while (count++ < size) {...}
+                // if (indexFound==false) break; } with
+                // count/size/indexFound as top locals.
+                // Replaces scoped found + R5 count alias
+                // (hurt 2611 -> 2615, frame 0x158 vs orig
+                // 0x154). Orig entry cmp [edi],0/jbe and
+                // tail test bl,jz + cmp [edi],0/ja match
+                // the while(size>0)+break form; count++<size
+                // with invariant size should strength-reduce
+                // to orig dec dword [esp+0x14]/jnz countdown
+                // in the packet slot via disjoint-range reuse.
+                if (heap) {
+                    while (heap->m_0 > 0) {
+                        if (heap->m_4)
+                            heap->m_8 = heap->m_4;
+                        indexFound = false;
+                        size = heap->m_0;
+                        count = 0;
+                        while (count++ < size) {
+                            CPacket0045F7F0 *queued =
+                                heap->m_8->m_0;
+                            if (queued->m_12 ==
+                                m_254[channel]) {
+                                CPacket0045F7F0 *extracted =
+                                    (CPacket0045F7F0 *)
+                                    heap->Extract();
+                                m_c.Push(&extracted);
+                                m_254[channel]++;
+                                indexFound = true;
+                            } else {
+                                heap->Advance(0);
+                            }
                         }
+                        if (indexFound == false)
+                            break;
                     }
-                    // Round 7 fresh lever (R6 <=0 test inert,
-                    // obj 2611 vs orig 2613): positive heap
-                    // tail. Orig test bl,jz next (0x46001c)
-                    // then cmp dword [edi],0 / ja loop head
-                    // (0x460024), i.e. continue iff found &&
-                    // size > 0 unsigned; the negative
-                    // !found || size == 0 form lets VC fold
-                    // to shorter test/jz shapes. Predicted
-                    // +1..+2 toward orig.
-                    if (found && heap->m_0 > 0)
-                        continue;
-                    goto nextPacket;
                 }
+                goto nextPacket;
             }
         } else {
             m_c.Push(&packet);

@@ -406,8 +406,19 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // as prec here. Mangling RAPADRAHPBHH ->
 // PAPADPAHPBHH; row also /Ob1 like the twin TU
 // (coordinator row).
+// B19R6: FIFTH arg prec restored (slot audit of orig:
+// after push ebx/esi the scan limit loads mov edx,
+// [esp+0x1c] = entry+0x14 = 5th arg, and pad width
+// reloads mov edx,[esp+0x1c] after push edi =
+// entry+0x10 = 4th arg -- exactly the matched narrow
+// twin 0x46d320 signature. Width doubling as prec
+// made width a live-across-scan claimant that took
+// ebx, pushing out to a reload; with prec separate,
+// width is dead until the pad, so out should take
+// ebx at entry and prec/width reload in edx).
+// Mangling PAPADPAHPBHH -> PAPADPAHPBHHH (row).
 void Func0046D2A0(register char **out, int *rem,
-                  register const int *s, int width)
+                  register const int *s, int width, int prec)
 {
     // B18R3: volatile rem param pins rem to its stack
     // slot (B18R2 plain rem, obj 128 vs orig 126). Orig
@@ -472,25 +483,20 @@ void Func0046D2A0(register char **out, int *rem,
     if (!s) {
         return;
     }
-    if (width >= 0) {
-        // B18R4: explicit width>0 guard + do-while count
-        // (orig test edx / jl neg / test edx / jle done /
-        // nop pad / cmp [esi+eax*4],0 / je / inc / cmp
-        // width / jl -- the double test is a nested
-        // guard, not the while-&& rotation; B18R3
-        // while-&& + volatile rem was 128 vs orig 126).
-        if (width > 0) {
-            do {
-                if (!s[n]) {
-                    break;
-                }
-                n++;
-            } while (n < width);
-        }
-    } else {
+    // B19R6: twin scan verbatim with prec (inverted
+    // prec<0 strlen arm first + for-loop scan; orig
+    // test edx,edx / jl strlen / test edx,edx / jle
+    // done / nop / cmp [esi+eax*4],0 / je / inc /
+    // cmp eax,edx / jl, as matched in 0x46d320).
+    if (prec < 0) {
         while (s[n++]) {
         }
         n--;
+    } else {
+        for (; n < prec; n++) {
+            if (!s[n])
+                break;
+        }
     }
     // B19R5: twin tail verbatim (see header).
     register int *r = rem;
@@ -782,7 +788,13 @@ int Func004715D0(void *amx, int *volatile params)
     // B18R5 register e alone was inert, 119 vs orig
     // 121 -- params was freed/reloaded, e took a
     // caller-saved seat and the push/pop pair vanished).
-    register int *p = params;
+    // B19R6: pool declared/initialised BEFORE p (R5
+    // frame-struct et landed push/pop esi, obj 119 vs
+    // orig 121; remaining diffs: entry mov edx,params
+    // hoisted ahead of the g_004FC438 pool load, and
+    // fld/fstp arg materialisation below. Orig mov
+    // eax,[g] / mov eax,[eax+0xc] / test eax / mov
+    // edx,params / mov cx,[edx+4] -- pool born first).
     // B18R7: register pool as second live claimant
     // (orig eax=pool / ecx=id / edx=params all live at
     // the m_2014 load, dying e takes esi: push esi /
@@ -800,6 +812,7 @@ int Func004715D0(void *amx, int *volatile params)
     // live at the m_2014 load and e takes esi).
     register CPool004715D0 *pool =
         *(CPool004715D0 *volatile *)&g_004FC438->m_c;
+    register int *p = params;
     // B18R8: register id as third live claimant
     // (orig eax=pool / ecx=id / edx=params all live
     // at the m_2014 load, dying e takes esi: push
@@ -865,8 +878,17 @@ int Func004715D0(void *amx, int *volatile params)
         // z in edx pushed + stored to the params slot,
         // fstp result->[esp+4] slot; B18R3 plain locals
         // passed in registers, 112 vs orig 121).
-        volatile float x = *(float *)&p[2];
-        volatile float y = *(float *)&p[3];
+        // B19R6: coords as volatile INT cells, bit-cast
+        // only at the call (R5 obj passes x/y via fld/
+        // fstp stack materialisation, +sub esp,8; orig
+        // homes x->[esp+4] / y->[esp], then pushes the
+        // raw dwords mov eax,[esp+8] / mov edx,[esp+4]
+        // after push z -- dword pushes, no x87. Volatile
+        // int locals home + reload as dwords; the
+        // *(float*)& cast at the call should push the
+        // reloaded register, not fld/fstp).
+        volatile int x = p[2];
+        volatile int y = p[3];
         // B18R9: volatile z too (orig x->[esp+4] /
         // y->[esp] / z in edx pushed AND stored to the
         // params slot, fstp result into that slot;
@@ -883,8 +905,14 @@ int Func004715D0(void *amx, int *volatile params)
         // plain drops the homing store. An int local
         // homes to the params slot without the
         // float reload).
-        float z = *(float *)&p[4];
-        rr = obj->Wrap(x, y, z);
+        // B19R6: z plain int cell too (orig mov edx,
+        // [params+0x10] / push edx-copy / store edx to
+        // the params slot; int z alone was 110 in
+        // B18R10 but that sat under volatile-float x/y
+        // -- all-int cells untried).
+        int z = p[4];
+        rr = obj->Wrap(*(float *)&x, *(float *)&y,
+                       *(float *)&z);
         }
     }
     return *(int *)&rr;

@@ -211,9 +211,12 @@ void Func0046D320(register char **out, int *rem,
     // test, n=EAX through scan/clamp/pad-width; plain n
     // scheduled the xor/clamp differently, same size).
     register int n = 0;
-    if (!s) {
-        return;
-    }
+    // B19R6: body wrapped in if (s) with the *out store
+    // at the shared tail (orig je at +0x11 lands on the
+    // mov [ebx],edx store, not on the pops; obj R5
+    // early return jumped straight to the pops). The
+    // upstream %s helper stores *out unconditionally.
+    if (s) {
     // B18R3: scan limit is a FIFTH argument (precision,
     // caller Helper0046D320_40c in smallfuncs40.cpp passes
     // width, prec): orig mov ecx,[esp+0x1c] before the
@@ -233,15 +236,23 @@ void Func0046D320(register char **out, int *rem,
     // ecx,ecx forms should materialise (jl strlen,
     // then jle done) with orig's loop tail cmp byte
     // [eax+edi],0 / jz / inc eax / cmp eax,ecx / jl.
+    // B19R6: scan as while (n < prec && s[n]) n++
+    // (orig has BOTH test ecx,ecx/jl to the strlen arm
+    // placed after the scan loop AND test ecx,ecx/jle
+    // scan-entry guard, loop cmp byte [eax+edi],0/je/
+    // inc/cmp eax,ecx/jl; R5 for+break merged the two
+    // prec tests into one jge, put strlen first with a
+    // 6-byte lea pad, obj 136 vs orig 125). The &&
+    // short-circuit entry test is a distinct branch
+    // from prec<0, so both tests should materialise
+    // with orig's 2/3-byte alignment pads.
     if (prec < 0) {
         while (s[n++]) {
         }
         n--;
     } else {
-        for (; n < prec; n++) {
-            if (!s[n])
-                break;
-        }
+        while (n < prec && s[n])
+            n++;
     }
     // B18R11: rem parameter used directly, no r alias
     // (orig push esi / mov esi,rem only after the scan,
@@ -296,6 +307,7 @@ void Func0046D320(register char **out, int *rem,
             *p++ = ' ';
         } while (pad > 0);
     }
+    } // B19R6: end if (s), shared *out store below
     *out = p;
 }
 

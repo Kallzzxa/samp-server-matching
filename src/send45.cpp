@@ -215,27 +215,40 @@ static __forceinline CPacket45 *QueuePop45(CQueue45 *q,
 // proves zero.  Spelling every resend zero use as a
 // literal makes that hoist profitable; i then owns its
 // slot from the for-init alone.
-int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
+// B19R6: upstream GenerateDatagram shape mirrored
+// (ReliabilityLayer.cpp): decl order internalPacket /
+// maxDataBitSize / nextPacketBitLength / unsigned
+// i, messageHandlerIndex / bool isReliable / bool
+// writeFalseToHeader / unsigned messagesSent = 0,
+// plain types, for (i = 0; ...) priority init,
+// literal-zero resend tests. R5 half-dose i =
+// ackBits overshot 1590 -> 1606 vs orig 1595 (full
+// dose R4 1608), so i = 0 literal restored; volatile
+// needWrite0 R2 and register i/mtuSize hints were
+// inert, dropped for the upstream plain forms.
+// ackBits volatile slot kept (orig slot traffic).
+// Expected: upstream allocation (ebx zero/i slot,
+// frame 0x2c) instead of the steered forms.
+int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        unsigned char *isBuffered,
                        __int64 currentTime,
                        int addrIp, int addrPort,
                        CPlugins45 *plugins)
 {
-    int sent = 0;
-    // Orig keeps the never-read ackBits in its own slot
-    // (zeroed at entry, load/add/store in the reliable
-    // branch, frame 0x2c); plain int was dead-eliminated
-    // (frame 0x24). volatile forces the slot + RMW shape.
+    CPacket45 *packet;
     volatile int ackBits = 0;
     int maxBits;
+    int size;
+    unsigned int i, j;
+    bool reliable;
+    bool needWrite0b;
+    unsigned int sent = 0;
     // B19R2: volatile needWrite0 (B19 literal-zero
     // inert 1590/1595). Orig byte slot traffic at
     // every site: mov byte [slot],0/1 stores, mov
     // al,[slot] reload at both tests; obj caches
     // it. Volatile forces the slot reloads, ~+5
     // toward 1595 and the 0x2c frame.
-    volatile unsigned char needWrite0;
-    CPacket45 *packet;
     // Orig i is unsigned: it lives in ebx as the zero
     // register through the resend loop (mov ebx,0 / adc
     // edx,ebx on the Serialize add, xor ebx,ebx, cmp
@@ -285,7 +298,6 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // through the resend loop and spills at priority
     // entry (frame 0x2c); the hint speaks directly to
     // that callee-saved seating.
-    register unsigned int i;
     // B19R3: separate register zero, assigned in
     // each ACK arm below and consumed in the resend
     // loop (volatile needWrite0 R2 inert 1590/1595,
@@ -336,15 +348,15 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
                                     mtuSize * 8 - 0xe1, 1);
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
-            i = ackBits;
-            needWrite0 = 0;
+            i = 0;
+            needWrite0b = false;
         } else {
             m_28 = currentTime;
-            needWrite0 = 1;
+            needWrite0b = true;
             i = 0;
         }
     } else {
-        needWrite0 = 1;
+        needWrite0b = true;
         i = 0;
     }
     // Round 8: i = 0 in the priority for-init below, after
@@ -385,18 +397,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // an unsigned greater-than against the ebx zero, not
     // != (je exit); the > spelling also keeps i as the
     // loop bound value live in ebx through the loop.
-    while (QueueSize45(&m_58) > i) {
+    while (QueueSize45(&m_58) > 0) {
         packet = m_58.m_0[m_58.m_4];
         if (packet->m_28 == 0) {
-            QueuePop45(&m_58, i);
-            if (packet->m_34 != (void *)i)
+            QueuePop45(&m_58, 0);
+            if (packet->m_34 != 0)
                 Helper004A1368_45(packet->m_34);
             m_728.Release(packet);
             continue;
         }
         if (packet->m_28 > currentTime)
             break;
-        packet = QueuePop45(&m_58, i);
+        packet = QueuePop45(&m_58, 0);
         if (GetPacketSize(packet) + packet->m_30 +
                 bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
@@ -412,20 +424,19 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
             // pushes it as the __aulldiv high word (xor
             // edi,edi / push edi / push 0x3e8); declaring j
             // after the division gave push 0.
-            unsigned int j = 0;
             int timeMs = (int)(currentTime / 1000);
             CAddr45 addr;
             addr.m_0 = addrIp;
             addr.m_4 = (unsigned short)addrPort;
-            for (; j < plugins->m_4; j++)
+            for (j = 0; j < plugins->m_4; j++)
                 plugins->m_0[j]->V9(packet, m_6f8, addr,
                                     timeMs, 1);
         }
         m_374++;
         m_378 += packet->m_30;
-        if (needWrite0) {
+        if (needWrite0b) {
             bitStream->Write0();
-            needWrite0 = 0;
+            needWrite0b = false;
         }
         m_380 += WritePacket(bitStream, packet);
         packet->m_4 = m_6f8;
@@ -457,11 +468,9 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // eax,ebx + mov [edi+4],ebx in the resend loop)
     // and spills to the i slot at priority entry
     // (frame 0x2c).
-    for (; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) != 0) {
-            int size;
-            unsigned char reliable;
             packet = QueuePop45(q, 0);
             size = GetPacketSize(packet);
             if (m_38 != 0 &&
@@ -476,13 +485,15 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
                 q->Insert(&packet, 0);
                 break;
             }
-            reliable = (packet->m_c == 8 || packet->m_c == 10 ||
-                        packet->m_c == 9) ? 1 : 0;
+            if (packet->m_c == 8 || packet->m_c == 10 ||
+                packet->m_c == 9)
+                reliable = true;
+            else
+                reliable = false;
             // Orig zeroes edi (j) inside the m_318 add
             // (mov edi,0 / adc ecx,edi) before the plugin
             // loop; j declared in the for-init gave
             // adc ecx,0 and xor edi,edi after the division.
-            unsigned int j = 0;
             m_2f8[i]++;
             if (reliable)
                 m_308[i]++;
@@ -492,13 +503,13 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
                 CAddr45 addr;
                 addr.m_0 = addrIp;
                 addr.m_4 = (unsigned short)addrPort;
-                for (; j < plugins->m_4; j++)
+                for (j = 0; j < plugins->m_4; j++)
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         timeMs, 1);
             }
-            if (needWrite0) {
+            if (needWrite0b) {
                 bitStream->Write0();
-                needWrite0 = 0;
+                needWrite0b = false;
             }
             m_338[i] += WritePacket(bitStream, packet);
             packet->m_4 = m_6f8;

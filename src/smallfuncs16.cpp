@@ -383,7 +383,16 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // or.  Predict -16 toward orig 143.
     int err;
     CInner00401BA0 *inner = s->m_0;
-    char *p = (char *)inner + inner->m_24;
+    // B19R6: load-order mirror -- m_28 end loaded FIRST,
+    // stride cx second, p formed from m_24 last (obj now
+    // same-size 143, first diff +0xb: obj mov edx,[esi+24]
+    // before mov eax,[esi+28]; orig mov eax,[esi+28] /
+    // mov cx,[esi+a] / push edi / mov edi,[esi+24] /
+    // sub eax,edi).  Source order end/stride/p should
+    // schedule the three loads as orig, CSE keeping
+    // m_24 in edi for both p and the subtraction.
+    // Predict same size, entry bytes flip.
+    int end = inner->m_28;
     // Round 8: stride read from the field at every use, no
     // named copy (orig cx=[esi+0xa] before the idiv, cmp cx,8
     // in the loop, cx reloaded at the loop bottom for
@@ -398,7 +407,8 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // tried pre-dummy, when it had to survive the call).
     // Predict -2 toward orig.
     short stride = inner->m_a;
-    int n = (inner->m_28 - inner->m_24) / stride;
+    char *p = (char *)inner + inner->m_24;
+    int n = (end - inner->m_24) / stride;
     err = 0;
     if (n > 0) {
         // B19R4: count plain again, err-first register
@@ -731,7 +741,6 @@ int Func00401710(void *amx, char *volatile name, int *volatile out)
     // js, mid=edi lea/cdq/sar, name reloaded into esi; plain
     // mid declared before buf seated hi/lo swapped same-size).
     register int hi;
-    register int lo;
     register int mid;
     // Batch 18 round 9: entry guard on count, hi born as
     // count-1 inside the branch (orig dec ebx / mov ebp,0 /
@@ -788,7 +797,15 @@ int Func00401710(void *amx, char *volatile name, int *volatile out)
     // name/out kept.  Predict +9 toward orig 178.
     hi = count;
     hi--;
-    lo = 0;
+    // B19R6: lo BORN here as a declaration-initializer
+    // after hi-- (obj now same-size 178, seats still
+    // swapped: obj mov ebp,[count]/dec ebp/xor ebx,ebx
+    // vs orig mov ebx,[count]/dec ebx/mov ebp,0/js).
+    // Declaring lo only at its birth point, after hi
+    // is already live and decremented, should give hi
+    // first claim on ebx and lo the flag-preserving
+    // mov ebp,0.  Predict same size, seat bytes flip.
+    register int lo = 0;
     if (hi < 0)
         goto fail;
     do {
@@ -937,18 +954,23 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // reload block edi=b/ecx=s/ebx=count/esi=start; a
     // plain count stayed live in a register across the
     // loop and dropped its tail reload, obj 180 vs 187).
-    register char *base = s->m_40;
+    // B19R6: entry load-order mirror of orig (obj now
+    // same-size 187, first diff +0x8: obj movzx edx,
+    // byte[ecx+5] b first, b homed early, base=edi,
+    // ptr=ebp; orig movzx edx,word[ecx+c] off /
+    // mov eax,[ecx+3c]/movzx eax,total / push ebx,
+    // ebx=count / push ebp, ebp=base / push esi /
+    // add edx,ebp / push edi, movzx edi,byte b /
+    // lea esi,[edx+ebx*2] ptr).  Naming off first and
+    // loading total/base before b should schedule
+    // loads and seats (ebp=base, esi=ptr, edi=b) as
+    // orig; b home store sinks past the i test.
+    // Predict same size, entry bytes flip.
+    int off = s->m_c;
     int total = s->m_3c->m_18;
-    // B19R5: b loaded BEFORE ptr is formed (obj entry
-    // add/lea ptr, movzx edx,b, early b home store,
-    // push edi late; orig push esi / movzx edi,b /
-    // lea esi,ptr / lea edx,i / test / push edi /
-    // b+start home stores after the test).  Source
-    // order b-then-ptr should schedule the movzx and
-    // push sequence as orig.  Same size expected,
-    // entry bytes flip.
+    register char *base = s->m_40;
     b = s->m_5;
-    ptr = base + s->m_c + count * 2;
+    ptr = base + off + count * 2;
     int i = count - 1;
     start = total;
     if (i >= 0) {
@@ -1164,7 +1186,19 @@ struct CUnk0040E190 {
     CNode0040E190 *m_20;
 };
 
-int Func0040E190(CUnk0040E190 *p, char *dest, int len,
+// B19R6: dest a top-level volatile pointer param
+// (B19R5 volatile rem regressed 231->238 vs orig 228;
+// orig dest homed/updated in its own arg slot
+// [esp+0x1c], reloaded edi at the loop head, stored
+// after rep movs, remaining=edi homed [esp+0x10],
+// node=ebx, rem=esi after the join modulo).
+// Volatile dest was only tried pre-hoist (join modulo
+// tail-duplicated, obj 245); combined with the
+// hoisted plain rem below it should force the orig
+// dest slot traffic and flip node/remaining seats.
+// Mangling PAD->RAD (coordinator row).  Predict -3
+// from the 231 hoisted form toward orig 228.
+int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
                  __int64 offset)
 {
     // Orig: node in ebx, remaining in edi, offset lo/hi in
@@ -1301,7 +1335,10 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // letting node/remaining take ebx/edi; plain
     // remaining homes/reloads around rep movs as orig.
     // Predict seats flip, pads drop, -3 toward 228.
-    volatile int rem = (int)(offset % 0x3fc);
+    // B19R6: rem plain again (volatile rem B19R5
+    // regressed 231->238; the seat flip is now asked
+    // of the volatile dest param above instead).
+    int rem = (int)(offset % 0x3fc);
     if (p->m_18 == offset && offset) {
         node = p->m_20;
         goto have_node;
@@ -1340,14 +1377,11 @@ loop:
         // vs orig 228 -- register n now claims a
         // callee-saved seat/home the orig never pays).
         // Predict -3 toward orig.
-        // B19R5: volatile rem read once into a plain
-        // cache per iteration (orig rem=esi consumed
-        // for avail and the memcpy source lea; two
-        // volatile reads would add a slot load).
-        int r = rem;
-        register int avail = 0x3fc - r;
+        register int avail = 0x3fc - rem;
         int n = remaining < avail ? remaining : avail;
-        memcpy(dest, (char *)node + 4 + r, n);
+        // B19R6: explicit cast off volatile dest for
+        // the memcpy call (orig mov edi,[esp+0x1c]).
+        memcpy((char *)dest, (char *)node + 4 + rem, n);
         dest += n;
         remaining -= avail;
         rem = 0;
@@ -1693,19 +1727,20 @@ int Func00404C60(void *amx, int *params)
     // orig 386 -- register params2 competes for the
     // esi/edi seats and folds both xor esi,esi blocks).
     // Predict +6 toward orig.
-    int *params2 = params;
-    // Batch 18 round 9: cursor a volatile reference alias of
-    // the params slot (orig cursor homed in [ebp+0xc], reloaded
-    // into edx after the 0x403420 call and again for the
-    // strchr/atoi sequence; the plain reference kept cursor
-    // in a register across those points, obj 380 vs orig 386).
-    // Predict +6 from the two slot reloads.
-    // Round 10: plain cursor reference again, volatile
-    // reads only at the orig reload points (edx after the
-    // 0x403420 call, ecx/eax in the strchr block); the R9
-    // fully-volatile cursor overshot to obj 396 vs orig
-    // 386 (plain was 380).  Predict +6 toward orig.
-    char *&cursor = *(char **)&params;
+    // B19R6: params2 copy + cursor reference-alias both
+    // dropped; params param used directly and cursor a
+    // plain local (obj entry: params2=esi, s2 zero
+    // folded, obj 380 vs orig 386; orig ebx=params
+    // until the params[2] load, esi=s2 xor-zeroed at
+    // entry, edi=buf, cursor homed in the params slot
+    // [ebp+0xc] and reloaded edx/ecx/eax at the orig
+    // points).  With params itself live for params[2]
+    // after cursor is assigned, the allocator must
+    // preserve params in ebx and home cursor in the
+    // dead params slot -- the upstream source shape.
+    // Volatile cursor self-reloads at the orig points
+    // below.  Predict +6 toward orig 386.
+    char *cursor;
     // B19R2: entry/clear s2 zero via volatile cast store
     // (B19R1 lenTemp inert obj 380 vs orig 386; orig xor
     // esi,esi at entry AND clear block + jmp send = 6 --
@@ -1718,7 +1753,7 @@ int Func00404C60(void *amx, int *params)
     // mov edx,[ebp+8] for the second 0x403100; R10 plain
     // first read + volatile second was obj 380 vs orig
     // 386).  Predict +6 toward orig.
-    Helper00403100(*(void *volatile *)&amx, params2[1],
+    Helper00403100(*(void *volatile *)&amx, params[1],
                    (int *)&fr.cells);
     Helper00403550(fr.cells, &fr.len);
     buf = (char *)_alloca(fr.len + 4);
@@ -1773,11 +1808,13 @@ int Func00404C60(void *amx, int *params)
                            (int)s2 - (cursor - buf),
                            *fr.cells);
             fr.cells++;
-            cursor = *(char *volatile *)&params;
+            // B19R6: volatile self-reload of plain cursor
+            // (orig mov edx,[ebp+0xc] after the call).
+            cursor = *(char *volatile *)&cursor;
         }
         *cursor = 0;
     }
-    Helper00403100(*(void *volatile *)&amx, params2[2],
+    Helper00403100(*(void *volatile *)&amx, params[2],
                    (int *)&fr.cells2);
     Helper004031D0((int)fr.cells2, &fr.len2);
     // Round 4: explicit s2=0 clear block shared by the
@@ -1805,8 +1842,11 @@ int Func00404C60(void *amx, int *params)
             cursor = Helper0049F8C0(s2, ':');
             if (cursor) {
                 if (Helper0049F7F5(cursor[1])) {
-                    **(char *volatile *)&params = 0;
-                    cursor = *(char *volatile *)&params + 1;
+                    // B19R6: volatile cursor reloads (orig
+                    // mov ecx,[ebp+0xc] / mov byte[ecx],0 /
+                    // mov eax,[ebp+0xc] / inc eax / store).
+                    **(char *volatile *)&cursor = 0;
+                    cursor = *(char *volatile *)&cursor + 1;
                     fr.code = Helper0049F7F0(cursor);
                 }
             }

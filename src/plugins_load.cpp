@@ -70,43 +70,59 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     pPluginData->Unload = (Unload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
     pPluginData->Supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
 
-    if (pPluginData->Load) {
-        if (pPluginData->Supports) {
-            pPluginData->dwSupportFlags = pPluginData->Supports();
-            if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
-                logprintf("  Unsupported version - This plugin requires version %x.",
-                          *(volatile DWORD *)&pPluginData->dwSupportFlags &
-                              SUPPORTS_VERSION_MASK);
-                FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
-                delete pPluginData;
-                return FALSE;
-            }
-            if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
-                SUPPORTS_AMX_NATIVES) {
-                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxLoad");
-                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxUnload");
-            } else {
-                pPluginData->AmxLoad = NULL;
-                pPluginData->AmxUnload = NULL;
-            }
-
-            if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
-                SUPPORTS_PROCESS_TICK) {
-                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "ProcessTick");
-            } else {
-                pPluginData->ProcessTick = NULL;
-            }
-
-            if (pPluginData->Load(m_pPluginData)) {
-                m_Plugins.push_back(pPluginData);
-                return TRUE;
-            }
-        } else {
-            logprintf("  Plugin does not conform to architecture.");
+    // B19R6: combined Load && Supports guard with a
+    // single conform-log tail and a single cleanup
+    // label reached by goto from the version-fail
+    // and Load-fail paths (R5 nested twin tails obj
+    // 343 vs orig 360, ebx zero register kept: push
+    // ebx / xor ebx / cmp eax,ebx / NULL stores via
+    // ebx.  Orig has no ebx: xor ecx,ecx dies in
+    // the ctor, test eax / mov ecx,[esi+8] / test
+    // ecx / test eax / call eax, imm NULL stores
+    // mov [esi+0x18],0 etc., version-fail jmp
+    // straight to the shared mov ecx,[esi] cleanup,
+    // Load-fail mov edx,[esi] / push / jmp into the
+    // FreeLibrary call, conform log at the tail
+    // falling into cleanup).  The volatile-cast
+    // NULL stores below break the zero-register
+    // profitability that kept ebx alive for the
+    // three else arms; combined guard + one cleanup
+    // label gives the cross-jump a single target
+    // instead of the R5 preload-then-jmp version
+    // tail.  Combined guard predated the volatile
+    // NULL stores and goto cleanup (obj 343, ebx).
+    if (pPluginData->Load && pPluginData->Supports) {
+        pPluginData->dwSupportFlags = pPluginData->Supports();
+        if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
+            logprintf("  Unsupported version - This plugin requires version %x.",
+                      *(volatile DWORD *)&pPluginData->dwSupportFlags &
+                          SUPPORTS_VERSION_MASK);
+            goto cleanup46a5d0;
         }
-    } else {
-        logprintf("  Plugin does not conform to architecture.");
+        if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+            SUPPORTS_AMX_NATIVES) {
+            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxUnload");
+        } else {
+            *(AmxLoad_t volatile *)&pPluginData->AmxLoad = NULL;
+            *(AmxUnload_t volatile *)&pPluginData->AmxUnload = NULL;
+        }
+
+        if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+            SUPPORTS_PROCESS_TICK) {
+            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "ProcessTick");
+        } else {
+            *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL;
+        }
+
+        if (!pPluginData->Load(m_pPluginData)) {
+            goto cleanup46a5d0;
+        }
+        m_Plugins.push_back(pPluginData);
+        return TRUE;
     }
+    logprintf("  Plugin does not conform to architecture.");
+cleanup46a5d0:
     FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
     delete pPluginData;
     return FALSE;

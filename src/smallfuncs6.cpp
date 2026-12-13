@@ -1151,9 +1151,26 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
         // spelling of the same address, under /Ob2.
         // COORDINATOR: remove /Ob1 from this row
         // (exact row in report).
+        // B19R6: named next assigned in the condition,
+        // both tests through *pp (B19R5 pp-via-NextPtr
+        // with field first test inert obj 60 vs orig
+        // 67; pp+next while(*pp) B18R10 also 60, but
+        // never with the assignment-in-condition form).
+        // Orig entry lea eax,[ecx+c] / cmp [eax],0,
+        // body mov eax,[eax] / cmp eax,edx / mov
+        // ecx,eax, bottom mov esi,[ecx+c] prefetch
+        // test / lea eax,[ecx+c] / jnz: the volatile
+        // *pp first test is the bottom esi prefetch,
+        // the second *pp load feeds next in eax for
+        // the cmp and the advance, and pp=&p->m_c
+        // rematerialises as the lea.  Splitting the
+        // advance load into a named next evaluated in
+        // the condition should stop the CSE that
+        // collapsed prior forms to mov ecx,[ecx+c].
         CNode00407D30 *volatile *pp = p->NextPtr();
-        while (p->m_c && *pp != node) {
-            p = *pp;
+        CNode00407D30 *next;
+        while (*pp && (next = *pp) != node) {
+            p = next;
             pp = p->NextPtr();
         }
     }
@@ -1982,18 +1999,18 @@ void CUnk0046A580::PushBack(const int &value)
         *end = value;
         m_8 = end + 1;
     } else {
-        // B19R5: end+v named locals in the slow arm,
-        // end declared first (fast-arm end local R4
-        // reached same size 77/77, first diff +0x3a in
-        // the slow arm: obj loads value into EAX and
-        // end into EDX, orig mov edx,[esp+8] (value) /
-        // mov eax,[ecx+8] (end) / push edx/1/eax).
-        // Materialising end then v in declaration
-        // order should seat end=EAX, v=EDX as in the
-        // fast arm, instead of the right-to-left
-        // argument evaluation loading &value first.
-        int *end = m_8;
+        // B19R6: slow-arm decl order REVERSED, v first
+        // then end (B19R5 end-then-v was byte-inert:
+        // same size 77/77, same diffs +0x3a orig
+        // 8b 54 24 08 mov edx,[esp+8] vs obj 8b 44
+        // mov eax,[esp+8], +0x3e orig mov eax,[ecx+8]
+        // vs obj mov edx,[ecx+8], pushes swapped).
+        // The allocator seats the FIRST-declared local
+        // in EDX here (end got EDX in R5), so declaring
+        // v first should seat v=EDX and end=EAX,
+        // matching orig push edx / push 1 / push eax.
         const int *v = &value;
+        int *end = m_8;
         Helper(end, 1, v);
     }
 }

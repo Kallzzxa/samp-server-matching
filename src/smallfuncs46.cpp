@@ -90,8 +90,16 @@ struct CUnk00460230 {
     __int64 m_438;           // last update time
     __int64 m_440;           // next window adjustment
     __int64 m_448;           // window start
-    int m_450;               // window counter
-    int m_454;               // zero-ratio counter
+    // B19R6: unsigned counters (upstream
+    // histogramReceiveMarker / noPacketlossIncreaseCount
+    // are unsigned; R5 named counter copies were inert,
+    // obj still 1730 vs orig 1746 -- the signed int
+    // member + copy canonicalised to inc/cmp on memory.
+    // Unsigned member + upstream ++ form below is the
+    // shape behind orig mov ecx,[ebx+0x450] / inc ecx /
+    // mov eax,ecx / cmp eax,-1 / mov [ebx+0x450],ecx).
+    unsigned int m_450;      // window counter
+    unsigned int m_454;      // zero-ratio counter
     unsigned int m_458;      // ACKs in window
     unsigned int m_45c;      // packets in window
     double m_460;            // min window
@@ -143,10 +151,21 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // m_470 with no elapsed slot traffic; the named
     // elapsed local (rounds <=9, obj 1730 vs orig 1746)
     // invites an fstp/reload pair the orig does not have.
-    m_478 += (double)(time - m_438) * 0.000001 * m_470;
+    // B19R6: named elapsedTime (upstream
+    // RakNetTimeNS elapsedTime = time - lastUpdateTime;
+    // orig stores the 64-bit diff to [esp+0x18] and
+    // filds it -- a named local owns that slot).
+    __int64 elapsedTime = time - m_438;
+    m_478 += (double)elapsedTime * 0.000001 * m_470;
     if (m_478 > m_470)
         m_478 = m_470;
     m_438 = time;
+    // B19R6: isBuffered declared here (upstream
+    // bool reliableDataSent sits before
+    // UpdateThreadedMemory(), not inside the drain
+    // loop; slot-claim order vs limit/addr changes,
+    // orig lea ecx,[esp+0x27] byte slot).
+    bool isBuffered;
     Method0045B2D0();
 
     if (!m_40.Method0045B3B0()) {
@@ -195,7 +214,6 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         // ReliabilityLayer::Update/Send use bool*).  Orig
         // lea ecx,[esp+0x27] byte slot inside the frame;
         // unsigned char rounds plateaued obj 1730/1746.
-        bool isBuffered;
         m_c0.Reset46();
         {
             CAddr46 addr;
@@ -257,15 +275,21 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     bool was = m_480;
     bool now = m_478 < limit;
     m_480 = now;
-    if (now && !was) {
+    // B19R6: upstream condition form
+    // (continuousSend==true && lastContinuousSend==false;
+    // orig cmp dl,1 / jnz / test cl,cl / jnz).
+    if (now == true && was == false) {
         // Orig stores m_45c/m_458 zero between the m_448
         // and m_440 stores (eax zero register interleaved
         // with the time computation); no t local (orig
         // computes m_448 in ecx/eax and derives m_440 by
         // adding 0x3d090 to the low dword in place).
-        m_448 = time + (unsigned int)(m_2d8 * 2000);
-        m_45c = 0;
+        // B19R6: upstream reset order (ack=0, ploss=0,
+        // start, end, ++marker; orig zero stores
+        // m_45c/m_458 interleaved with the time add).
         m_458 = 0;
+        m_45c = 0;
+        m_448 = time + (unsigned int)(m_2d8 * 2000);
         m_440 = m_448 + 0x3d090;
         // B19R5: named counter copy + writeback (plain
         // ++m_450 obj 1730 vs orig 1746; orig mov
@@ -275,9 +299,9 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         // a named copy compared after writeback is the
         // shape that materialises ecx/eax instead of
         // inc/cmp on the memory operand, ~+5/site x3).
-        int counter = m_450 + 1;
-        m_450 = counter;
-        if (counter == -1)
+        // B19R6: upstream ++marker form on the now
+        // unsigned member (R5 counter copy inert).
+        if (++m_450 == (unsigned int)-1)
             m_450 = 0;
     }
 
@@ -321,7 +345,12 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         // compute-first if/else layout, not zero-first.
         // Plain limit kept: orig fld m_478 / fcomp
         // limit slot compare direction).
+        // B19R6: delta declared with ratio (upstream
+        // float packetloss; double delta; at the top of
+        // the histogram block -- delta slot-claims before
+        // the branches instead of x inside the else arm).
         float ratio;
+        double delta;
         if (m_458 + m_45c != 0)
             ratio = (float)m_458 /
                     ((float)m_458 + (float)m_45c);
@@ -334,14 +363,19 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 // 0.9 arm, fallthrough fmul 0.5 — i.e. the
                 // > 0.2 arm first (NaN also takes 0.9). The
                 // <= form emitted jp to the 0.5 arm.
+                // B19R6: upstream lowBandwidth/=2 and
+                // delta=(high-low)/2; current=delta+low
+                // (orig fsub m_460 / fmul 0.5 / fadd
+                // m_460 is the strength-reduced /2).
                 if (ratio > 0.2)
-                    m_460 *= 0.5;
+                    m_460 /= 2;
                 else
                     m_460 *= 0.9;
                 if (m_460 < 144400.0)
                     m_460 = 144400.0;
                 m_454 = 0;
-                m_470 = m_460 + (m_470 - m_460) * 0.5;
+                delta = (m_470 - m_460) / 2;
+                m_470 = delta + m_460;
             }
         } else {
             if (ratio > 0.02f)
@@ -353,18 +387,18 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 // sites; orig mov ecx,[ebx+0x454] / inc
                 // ecx / mov eax,ecx / cmp eax,10 / mov
                 // [ebx+0x454],ecx).
-                int counter = m_454 + 1;
-                m_454 = counter;
-                if (counter == 10) {
-                    m_468 = 0.0;
+                // B19R6: upstream ++count form, count
+                // reset before high=0 (R5 copy inert).
+                if (++m_454 == 10) {
                     m_454 = 0;
+                    m_468 = 0.0;
                 }
             } else {
                 m_454 = 0;
             }
             if (m_468 != 0.0) {
                 if (ratio > 0.2) {
-                    m_460 *= 0.5;
+                    m_460 /= 2; // B19R6: upstream /=2 form
                     if (m_460 < 144400.0)
                         m_460 = 144400.0;
                 }
@@ -388,8 +422,10 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 // stay x87-resident and drop the
                 // slot store/compare.  Bounded:
                 // two stores, one compare, one read.
-                double x = (m_468 - m_460) * 0.5; /* B18R15: volatile x +48, reverted */
-                if (x < 36100.0) {
+                // B19R6: upstream delta=(high-low)/2
+                // (was named x * 0.5 declared here).
+                delta = (m_468 - m_460) / 2;
+                if (delta < 36100.0) {
                     if (ratio == 0.0f) {
                         m_468 *= 1.5;
                     } else if (ratio < 0.02f) {
@@ -399,23 +435,25 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                         if (m_460 < 144400.0)
                             m_460 = 144400.0;
                     }
-                    x = (m_468 - m_460) * 0.5;
+                    delta = (m_468 - m_460) / 2;
                 }
-                m_470 = x + m_460;
+                m_470 = delta + m_460;
             } else {
                 m_470 = m_470 * 2.0;
             }
         }
 
+        // B19R6: upstream reset order (ploss=0, ack=0,
+        // start, end, ++marker; orig m_458/m_45c zero
+        // stores interleaved after the m_448/m_440
+        // stores and the m_450 load).
+        m_45c = 0;
+        m_458 = 0;
         m_448 = time + (unsigned int)(m_2d8 * 2000) + 0x7a120;
         m_440 = m_448 + 0x3d090;
-        m_458 = 0;
-        m_45c = 0;
         // B19R5: named counter copy + writeback (see
         // first m_450 site).
-        int counter = m_450 + 1;
-        m_450 = counter;
-        if (counter == -1)
+        if (++m_450 == (unsigned int)-1) // B19R6: upstream ++ form
             m_450 = 0;
     }
 
@@ -685,7 +723,27 @@ void Func0049CEA0(CPacket46 *packet)
     // was inert (obj still 1573 vs orig 1646): every
     // by-value site cast addr, stripping
     // the volatile qualifier the lever relied on.
-    CAddr46 addr = packet->m_8;
+    // B19R6: small locals in one frame struct (the
+    // 49e480 R5 lever: struct members cannot slot-share,
+    // so addr/reason/version/challenge/length bytes
+    // reserve the orig small region esp+0x10..0x64 in
+    // declaration order instead of interleaving with
+    // bsIn/bsOut/name; obj 1582 vs orig 1646).
+    struct CSmall46 {
+        volatile unsigned char reason;
+        CAddr46 addr;
+        int version;
+        int challenge;
+        unsigned char nameLen;
+        unsigned char modByte;
+        unsigned char authLen;
+        unsigned char gpciLen;
+    };
+    CSmall46 small;
+    small.addr = packet->m_8;
+    small.challenge = 0;
+    small.authLen = 0;
+    small.gpciLen = 0;
     // B18R11: volatile reason (tune on top of R10
     // volatile packet, obj 1573 -> 1578 vs orig 1646,
     // still -68; packet volatile kept, it moved the
@@ -698,9 +756,6 @@ void Func0049CEA0(CPacket46 *packet)
     // slot store/test shape.  Cast at WriteBits keeps
     // the char* convention; goto-out-of-s1 stays
     // reverted (R10).
-    volatile unsigned char reason;
-    int version;
-    int challenge = 0;
     // B18R14: volatile nameLen (obj 1578 vs orig
     // 1646, -68; R13 reject-test revert restored
     // the base, goto-out-of-s1 stays reverted,
@@ -722,7 +777,6 @@ void Func0049CEA0(CPacket46 *packet)
     // Orig packs the length bytes into the small
     // region (nameLen esp+0x1e, modByte esp+0x2b).
     // Volatile reason stays (R11 moved +5).)
-    unsigned char nameLen;
     // B19R1: volatile modByte/authLen/gpciLen too
     // (obj 1580 vs orig 1646, -66; volatile reason
     // R11 and nameLen R14 each moved toward orig.
@@ -733,7 +787,6 @@ void Func0049CEA0(CPacket46 *packet)
     // between sites and drop that traffic.  Casts
     // at the ReadBits sites strip volatile for the
     // unsigned char* convention).
-    unsigned char modByte, authLen = 0, gpciLen = 0;
     // B19R4: bsIn/bsOut as separate declarations (R3
     // plain packet/dataLen-first/plain length bytes
     // regressed obj 1581 -> 1573 vs orig 1646; obj EH
@@ -774,7 +827,7 @@ void Func0049CEA0(CPacket46 *packet)
     // GetAddress and the slot-taken log.  Ushort id
     // parameters on those four methods keep esi as
     // the pushed register (obj 1576 vs orig 1646).
-    unsigned short playerId = g_0051C18C_46->GetIndex46(addr);
+    unsigned short playerId = g_0051C18C_46->GetIndex46(small.addr);
     // Batch 18: discarded by-value return (orig push
     // playerId / lea eax,[esp+0x24] sret temp / call
     // [edx+0xe8], result never read).  A named addr2
@@ -786,62 +839,62 @@ void Func0049CEA0(CPacket46 *packet)
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
     // before the bs pair in round 9, see above).
-    bsIn.ReadBits46((unsigned char *)&version, 0x20, 1);
+    bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
-    bsIn.ReadBits46((unsigned char *)&modByte, 8, 1);
-    bsIn.ReadBits46((unsigned char *)&nameLen, 8, 1);
-    bsIn.ReadCompressed46(name, nameLen);
-    name[nameLen] = 0;
-    bsIn.ReadBits46((unsigned char *)&challenge, 0x20, 1);
-    bsIn.ReadBits46((unsigned char *)&authLen, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&small.modByte, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
+    bsIn.ReadCompressed46(name, small.nameLen);
+    name[small.nameLen] = 0;
+    bsIn.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
+    bsIn.ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
-    if (!authLen) {
+    if (!small.authLen) {
         Helper00491FA0_46("(0) Invalid client connecting from %s",
-                          Helper004B2258_46(addr.m_0));
-        g_0051C18C_46->CloseConnection46(addr);
+                          Helper004B2258_46(small.addr.m_0));
+        g_0051C18C_46->CloseConnection46(small.addr);
         goto done;
     }
     {
-        char *remote = (char *)g_0051C18C_46->GetRemote46(addr);
+        char *remote = (char *)g_0051C18C_46->GetRemote46(small.addr);
         if (!remote || remote[0xcb5] != 1) {
             Helper00491FA0_46("(1) Invalid client connecting from %s",
-                              Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46(addr);
+                              Helper004B2258_46(small.addr.m_0));
+            g_0051C18C_46->CloseConnection46(small.addr);
             goto done;
         }
     }
-    bsIn.ReadCompressed46(auth, authLen);
-    auth[authLen] = 0;
+    bsIn.ReadCompressed46(auth, small.authLen);
+    auth[small.authLen] = 0;
     if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
-        bsIn.ReadBits46((unsigned char *)&gpciLen, 8, 1);
-        if (gpciLen > 0x18) {
+        bsIn.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
+        if (small.gpciLen > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
-                              Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46(addr);
+                              Helper004B2258_46(small.addr.m_0));
+            g_0051C18C_46->CloseConnection46(small.addr);
             goto done;
         }
     } else {
-        gpciLen = 0;
+        small.gpciLen = 0;
     }
-    if (gpciLen == 0) {
+    if (small.gpciLen == 0) {
         memcpy(gpci, "unknown", 8);
     } else {
-        bsIn.ReadCompressed46(gpci, gpciLen);
-        gpci[gpciLen] = 0;
+        bsIn.ReadCompressed46(gpci, small.gpciLen);
+        gpci[small.gpciLen] = 0;
     }
 
-    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr)) {
+    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&small.addr)) {
         Helper00491FA0_46("Invalid client connecting from %s",
-                          Helper004B2258_46(addr.m_0));
-        g_0051C18C_46->CloseConnection46(addr);
+                          Helper004B2258_46(small.addr.m_0));
+        g_0051C18C_46->CloseConnection46(small.addr);
         goto done;
     }
     if (pool->Get46(playerId)) {
         Helper00491FA0_46("Player slot (%u) is taken. Kicking %s.",
                           playerId,
-                          ((CAddrMethod46 *)&addr)->ToString46(1));
+                          ((CAddrMethod46 *)&small.addr)->ToString46(1));
         g_004FC438_46->KickPlayer46(playerId);
         goto done;
     }
@@ -857,25 +910,25 @@ void Func0049CEA0(CPacket46 *packet)
     // pairs sharing one reason store each, which
     // was the 1578 base.  R11 volatile reason and
     // the R10 goto-out-of-s1 revert stay as-is.
-    if (!g_0051C18C_46->IsConnected46(addr) ||
+    if (!g_0051C18C_46->IsConnected46(small.addr) ||
         playerId > 1000) {
-        reason = 4;
+        small.reason = 4;
         goto reject;
     }
-    if (version != 0xfde ||
-        (challenge ^ 0xfde) != g_004FC470_46) {
-        reason = 1;
+    if (small.version != 0xfde ||
+        (small.challenge ^ 0xfde) != g_004FC470_46) {
+        small.reason = 1;
         goto reject;
     }
-    if (modByte != g_004FC438_46->m_6b) {
-        reason = 3;
+    if (small.modByte != g_004FC438_46->m_6b) {
+        small.reason = 3;
         goto reject;
     }
-    if ((int)strlen(name) != nameLen ||
+    if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
-        nameLen < 3 || nameLen > 0x14 ||
+        small.nameLen < 3 || small.nameLen > 0x14 ||
         pool->FindByName46(name) != 0) {
-        reason = 2;
+        small.reason = 2;
         goto reject;
     }
 
@@ -907,6 +960,10 @@ void Func0049CEA0(CPacket46 *packet)
             // slot tracking s1=1/s2=3 in ebx.  Presetting
             // reason=1 before s1 lets the compiler merge
             // the failing stores into one).
+            // B19R6: reason preset restored (R5
+            // per-arm stores regressed obj 1591 -> 1582
+            // vs orig 1646; preset is the larger base).
+            small.reason = 1;
             if (out == 0) {
                 // B18R10: revert R9 goto out of the s1
                 // scope -- inert (obj still 1573 vs
@@ -917,20 +974,14 @@ void Func0049CEA0(CPacket46 *packet)
                 if (s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
                     if (s2.m_14 > 1)
-                        reason = 0;
-                    else
-                        reason = 1;
-                } else {
-                    reason = 1;
+                        small.reason = 0;
                 }
-            } else {
-                reason = 1;
             }
         }
-        if (reason != 0) {
+        if (small.reason != 0) {
             Helper00491FA0_46("Invalid client connecting from %s",
-                              Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46(addr);
+                              Helper004B2258_46(small.addr.m_0));
+            g_0051C18C_46->CloseConnection46(small.addr);
             goto done;
         }
         {
@@ -946,10 +997,10 @@ void Func0049CEA0(CPacket46 *packet)
                                             authStr, gpci,
                                             0) == 0;
             if (failed) {
-                g_0051C18C_46->CloseConnection46(addr);
+                g_0051C18C_46->CloseConnection46(small.addr);
             } else {
                 char *remote =
-                    (char *)g_0051C18C_46->GetRemote46(addr);
+                    (char *)g_0051C18C_46->GetRemote46(small.addr);
                 if (remote) {
                     remote[0xcb6] = 1;
                     g_004FC438_46->OnPlayerConnect46(playerId);
@@ -959,12 +1010,12 @@ void Func0049CEA0(CPacket46 *packet)
         }
 
 reject:
-        bsOut.WriteBits46((char *)&reason, 8, 1);  // cast strips volatile
+        bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
                                  (CBit46 *)&bsOut, 1, 6, 0,
-                                 addr, 0, 0, g_004EBDDC_46,
+                                 small.addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
-        g_0051C18C_46->CloseConnection46(addr);
+        g_0051C18C_46->CloseConnection46(small.addr);
 
 done:
     ;
@@ -1376,15 +1427,28 @@ int Func0049E480(unsigned int ip,
     // the extra function-scope slots orig has (hostname/
     // gamemode/language pointers and the three lengths
     // all have their own slots in orig).
+    // B19R6: gameLen out of the frame struct as a
+    // register local + register maxPlayers below (R5
+    // frame struct fixed size/frame 0x24, first diff
+    // +0x6: obj push ebx,ebp,esi / mov esi,len vs orig
+    // push ebx,ebp,esi,edi / mov edi,len, data=ebx,
+    // ip=esi, ptr/gameLen=ebp, len/maxPlayers=edi).
+    // Struct-resident gameLen cannot home in ebp and
+    // plain maxPlayers cannot claim edi; the pad
+    // member keeps the struct at six slots so the
+    // frame stays 0x24.  Register doses were inert at
+    // the pre-struct base; this is the first try with
+    // the frame already correct.
     struct CFrame46 {
         char *hostname;
         char *gamemode;
         char *language;
         int hostLen;
-        int gameLen;
         int langLen;
+        int _pad;
     };
     CFrame46 frame;
+    register int gameLen;
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -1410,7 +1474,7 @@ int Func0049E480(unsigned int ip,
     // while playersI owns the esp+0x1c slot; a
     // plain int competes for a slot like its
     // neighbours.
-    int maxPlayers;
+    register int maxPlayers; // B19R6: edi claimant (see gameLen above)
     // Batch 18 R2: bool password (orig byte store/test
     // in the 'i' case; unsigned char rounds left obj
     // frame 0x18-0x20 vs orig 0x24, data/len homes
@@ -1469,9 +1533,9 @@ int Func0049E480(unsigned int ip,
         if ((unsigned int)frame.hostLen > 50)
             frame.hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        frame.gameLen = (int)strlen(frame.gamemode);
-        if ((unsigned int)frame.gameLen > 30)
-            frame.gameLen = 30;
+        gameLen = (int)strlen(frame.gamemode);
+        if ((unsigned int)gameLen > 30)
+            gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");
         frame.langLen = (int)strlen(frame.language);
         if ((unsigned int)frame.langLen > 30)
@@ -1484,7 +1548,7 @@ int Func0049E480(unsigned int ip,
                      pool->NpcCount46();
         password =
             g_004FC43C_46->GetString46("password")[0] != 0;
-        total = frame.hostLen + frame.gameLen + frame.langLen + 0x1c;
+        total = frame.hostLen + gameLen + frame.langLen + 0x1c;
         buf = (char *)Helper0049F654_46(total);
         memcpy(buf, data, 11);
         ptr = buf + 11;
@@ -1497,10 +1561,10 @@ int Func0049E480(unsigned int ip,
         ptr += 4;
         memcpy(ptr, frame.hostname, frame.hostLen);
         ptr += frame.hostLen;
-        *(int *)ptr = frame.gameLen;
+        *(int *)ptr = gameLen;
         ptr += 4;
-        memcpy(ptr, frame.gamemode, frame.gameLen);
-        ptr += frame.gameLen;
+        memcpy(ptr, frame.gamemode, gameLen);
+        ptr += gameLen;
         *(int *)ptr = frame.langLen;
         ptr += 4;
         memcpy(ptr, frame.language, frame.langLen);

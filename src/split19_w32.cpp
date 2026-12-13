@@ -156,7 +156,19 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // at loop 2, so it should seat in caller-saved ecx
     // and v=11-i in shrink-wrapped esi.  Predict -6
     // toward orig 71.
-    int *arr = p->m_c;
+    // B19R6: arr an array REFERENCE, tail through arr
+    // again (B19R5 arr-first + tail-through-field
+    // regressed 77->80 vs orig 71, obj push esi at
+    // entry; orig mov ecx,[edx+c] / [ecx]=1000000 /
+    // mov eax,[edx+4], ecx=arr throughout incl. the
+    // tail store, esi shrink-wrapped in loop 2 only).
+    // A reference-to-array cannot be reseated and its
+    // address is materialised once -- unlike the
+    // int*& field alias (B18R7) or register const arr
+    // (B18R14), both 77 -- so it should seat in
+    // caller-saved ecx with no callee-saved push/pop.
+    // Predict -6..-9 toward orig 71.
+    int (&arr)[1] = *(int (*)[1])p->m_c;
     arr[0] = 1000000;
     i = p->m_4;
     if (i >= 5) {
@@ -185,13 +197,10 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             arr[i] = 11 - i;
         } while (--i >= 1);
     }
-    // B19R5: tail store through the field, not arr
-    // (arr read after loop 2 in every prior form forced
-    // a callee-saved arr seat, obj 77 vs orig 71; orig
-    // tail reuses ecx=arr with no reload -- if arr seats
-    // in ecx the CSE'd m_c load is reused here, and
-    // shortening arr's live range is what frees ecx).
+    // B19R6: tail store through arr again (orig
+    // c7 04 81 .. [ecx+eax*4]=1 reuses ecx=arr, no
+    // reload; the B19R5 field tail regressed to 80).
     if (p->m_b18) {
-        p->m_c[p->m_4] = 1;
+        arr[p->m_4] = 1;
     }
 }

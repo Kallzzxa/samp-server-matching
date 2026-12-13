@@ -161,7 +161,15 @@ int Func00471C40(void *amx, int *params)
     // else was 132, p copy + goto never tried).  The
     // copy is the ebx home orig reads params[2]/[1]
     // from and should fix the entry push scheduling.
-    char *str;
+    // B19R6: register str + goto fail/done shape under
+    // the R5 named temps + &params direct (nested
+    // if/else cross-jump R5 obj 129 vs orig 130; goto
+    // shape was 130 same-size in R14 but with direct
+    // params entry rotation -- temps fix the entry,
+    // explicit fail label + jmp over it is the orig
+    // layout: jle fail / jz fail / GetString / jmp
+    // tail / fail mov esi,buf, and may restore +1).
+    register char *str;
     int len;
     void *a = amx;
     register int *p = params;
@@ -176,17 +184,19 @@ int Func00471C40(void *amx, int *params)
     // missing +3. p copy keeps tail p[1].
     Helper00403100(a, addr, (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
+    if (len <= 0)
+        goto fail;
+    {
         int n = len + 1;
         str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)params, 0, n);
-        } else {
-            str = g_buf00471C40;
-        }
-    } else {
-        str = g_buf00471C40;
+        if (!str)
+            goto fail;
+        Helper00403350(str, (int)params, 0, n);
+        goto done;
     }
+fail:
+    str = g_buf00471C40;
+done:
     Helper00495CC0(g_pNetGame, p[1], str);
     return 1;
 }

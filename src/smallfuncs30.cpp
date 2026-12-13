@@ -329,6 +329,10 @@ static void Helper0040D6B0(int a);
 // (noinline+escape obj 170 vs orig 166, +4 = one extra
 // dword table target; plain+escape was only tried before
 // the remap/return-per-case/positive-if body, obj 150).
+// B19R6: anchor address escape removed (see anchor30);
+// plain static + two callers should restore the orig
+// eax=op/ecx=a/edx=b register-arg prolog instead of
+// the cdecl stack loads obj had at 170 vs orig 166.
 static void Func00414FB0(int op, void *a, void *b)
 {
     // Orig homes a ecx->esi and b edx->edi (push edi after
@@ -525,6 +529,10 @@ struct CNode004177F0 {
 // body (noinline+escape obj 284 vs orig 280, +4 = one
 // extra dword table target; plain+escape predated the
 // return-per-case/no-default/clone-dummy body).
+// B19R6: anchor address escape removed + second
+// anchor call site (see anchor30); plain static
+// should restore orig eax=a/ecx=b/dl=op instead of
+// cdecl stack loads, obj 284 vs orig 280.
 static void Func004177F0(CNode004177F0 *a, CNode004177F0 *b,
                          unsigned char op)
 {
@@ -665,6 +673,10 @@ struct CUnk00420800 {
     void *m_19c;
 };
 
+// B19R6: anchor address escape removed (see anchor30);
+// plain static + two callers (B19R5) should restore
+// orig eax=p delivery (mov ebx,eax / mov ebp,[ebx])
+// instead of mov ebp,[esp+0x18], obj 265 vs orig 268.
 static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
                          int a5, int a6)
 {
@@ -1377,165 +1389,50 @@ struct CUnk0044FF40 {
 unsigned char CUnk0044FF40::Method(CId30 *out,
                                    unsigned short *volatile count)
 {
-    // B18: list local from the guard (orig eax=m_33c live
-    // into the else-branch walk, edx=8 const there) and a
-    // return in each branch (orig duplicated pop/mov
-    // [ebp],bx epilogues; merged form obj 196 vs 213).
-    // B18R10: list local restored (orig eax=m_33c live
-    // into the else-branch walk; R9 no-list form obj 225
-    // vs orig 213, list form was 214).
-    CEntry0044FF40 *list = m_33c;
-    // B19R3: early-return guard (R2 obj 214 vs orig 213,
-    // first diff +0x6 orig test eax,eax obj xor -- the
-    // xor ebx zeroing hoisted above the guard test under
-    // the positive-if nesting; orig mov eax,[ecx+0x33c] /
-    // test eax / jz tail / cmp m_4,1 / jz tail with the
-    // *count=0 tail block last, xor ebx only inside the
-    // branches).
-    if (!list || m_4 == 1) {
+    // B19R6: upstream RakNet 2.52 RakPeer::
+    // GetConnectionList body mirrored exactly
+    // (src/raknet/Source/RakPeer.cpp): int count,
+    // index declared first, count=0 before the
+    // guard (dead there -- both for-inits reset it,
+    // so the xor lands inside the branches as in
+    // orig, not hoisted above the guard test as in
+    // the R2-R4 obj 214 vs orig 213 first diff +0x6),
+    // indexed remoteSystems[count] whole-id store,
+    // ++count outside the store test, single
+    // *count tail + return 0.  The R5 volatile
+    // count param was never measured (MISSING SYM,
+    // row now RAG) and is retained, as is the
+    // volatile m_33c member (orig reloads it per
+    // iteration); list local / found alias / out++
+    // / byte-offset induction dropped for the
+    // upstream index form.
+    int cnt2, index;
+    cnt2 = 0;
+
+    if (m_33c == 0 || m_4 == 1) {
         *count = 0;
         return 0;
     }
-    // B19R5: cnt copy dropped, count param itself
-    // top-level volatile (R4 post-guard cnt copy inert
-    // at 214 vs orig 213, first diff +0x6 orig test
-    // eax,eax obj xor: found/i zeroing still hoisted
-    // above the guard.  Orig mov eax,[ecx+0x33c] / test /
-    // jz tail / cmp m_4,1 / jz tail, then push ebx / push
-    // ebp / mov ebp,count / push esi / mov esi,out; a
-    // volatile count param must be reloaded from its
-    // slot at each use, seating ebp=count after the
-    // guard and blocking the zeroing hoist.  Top-level
-    // volatile pointer param is not mangled per R4
-    // evidence, so no units.csv row change expected).
-#define cnt count
-    {
-        // R5: found aliases the count arg slot (orig
-        // ebp=count, esi=out, edi=i, found zeroed in the
-        // count slot; R4 plain local added push ecx and
-        // shifted every slot, same size but wrong regs).
-        // R7: cnt/o copies declared before the found alias
-        // is zeroed, and o++ unconditional per found entry
-        // (orig ebp=count, esi=out, edi=i, add esi,6 after
-        // the found inc outside the found<*count store;
-        // R6 alias-first left cnt dead in EAX and o++ only
-        // inside the store branch, obj 216 vs orig 213).
-        // R8: cnt copy only, out param used directly,
-        // explicit field stores, else-branch local counter
-        // (orig ebp=count, esi=out, edi=i, found in the
-        // count slot, ebx field copy, else ebx=0 counter;
-        // R7 cnt+o copies added push ecx and homed found
-        // in EBX, obj 227 vs orig 213).
-        // R9: plain found local initialized inside the out
-        // branch (orig ebp=count, esi=out, edi=i, xor ebx
-        // after the out test, found stored to the reused
-        // count slot and inc'd via ebx reload/store; R8
-        // reference alias hoisted xor edx before the guard
-        // and inc'd memory directly, obj 206 vs orig 213).
-        // B18R2: count param used directly (orig ebp=count,
-        // movzx ebx,word [ebp] in loop; cnt copy extra home).
-        // R5: found aliases the count arg slot + current
-        // do-while (orig found at [esp+0x18]=count slot,
-        // ebx reload/inc/store, duplicated epilogues;
-        // plain found + do-while obj 195 vs orig 213).
-        // B18R6: found accessed through the count slot at
-        // every use, no reference alias (orig found at
-        // [esp+0x18]=count slot, ebx reload/inc/store per
-        // entry and movzx ebx,word [ebp] for the limit;
-        // the alias was promoted to a register and the
-        // epilogues merged, obj 185 vs orig 213).
-        if (out) {
-            // B18R7: volatile found local + volatile m_33c
-            // (orig found reload/inc/store in the count
-            // slot, m_33c reloaded per iteration, duplicated
-            // epilogues; count-slot alias form obj 185 vs
-            // orig 213).
-            // B18R8: i/off declared before found (orig xor
-            // ebx/xor edi/cmp m_8,di/store found, edx zeroed
-            // after the precheck; found-first obj 214/213).
-            volatile int found = 0;
-            // Orig increments out only inside the
-            // found<*count store branch (add esi,6 before
-            // the found inc), with ebp=count, esi=out and
-            // found in the count arg slot.  out++ outside
-            // the if kept out/count on the stack.
-            // B18R3: explicit byte-offset induction (orig
-            // edx offset += 0xcb8, e=m_33c reloaded + edx
-            // each iteration, edi=i; &m_33c[i] strength-
-            // reduced to a walking pointer, obj 196 vs
-            // orig 213).
-            // R4: pre-checked do-while both branches (orig
-            // cmp word m_8,di / jbe shared epilogue, loop
-            // tail movzx m_8 / inc edi / add edx,0xcb8 /
-            // cmp edi,eax / jl; else dec ecx / jnz;
-            // for-loop form obj 195 vs orig 213).
-            // B18R11: while loop (orig cmp word m_8,di /
-            // jbe shared epilogue precheck, loop tail
-            // movzx m_8 / inc edi / add edx,0xcb8 / cmp
-            // edi,eax / jl; prechecked do-while obj
-            // 214 vs orig 213).
-            // B18R12: for loop with i/off increments in the
-            // for-tail, in that order (orig precheck cmp
-            // word m_8,di / jbe, tail movzx m_8 / inc edi /
-            // add edx,0xcb8 / cmp edi,eax / jl, lea esp,
-            // [esp] loop alignment; while form obj 214/213,
-            // for form predated volatile found/list local).
-            // B18R13: i/off declared in the for-init (orig
-            // xor ebx/xor edi, cmp word m_8,di, store found
-            // to the count slot, jbe epilogue, xor edx;
-            // i/off declared before found obj 214 vs 213).
-            for (int i = 0, off = 0; i < m_8;
-                 i++, off += (int)sizeof(CEntry0044FF40)) {
-                CEntry0044FF40 *e =
-                    (CEntry0044FF40 *)((char *)m_33c + off);
-                if (e->m_0 && e->m_cb0 == 8) {
-                    if (found < *cnt) {
-                        // B18R14: whole-id assignment (orig
-                        // ebx=[eax+1]/[esi]=ebx, ax=[eax+5]/
-                        // [esi+4]=ax; field stores obj 214
-                        // vs orig 213).
-                        // B19R1: field stores restored
-                        // (whole-id obj 215 vs orig 213;
-                        // field stores were 214) combined
-                        // with the else-branch while form
-                        // below.
-                        out->m_0 = e->m_1;
-                        out->m_4 = e->m_5;
-                    }
-                    found++;
-                    out++;
-                }
-            }
-            *cnt = (unsigned short)found;
-            return 0;
-        } else {
-            CEntry0044FF40 *e = list;
-            int n = 0;
-            int i = m_8;
-            // B19R1: while form (orig movzx ecx,m_8 /
-            // xor ebx / test ecx / jle epilogue, mov
-            // edx,8, loop dec ecx / jnz; if+do-while
-            // form obj 215 vs orig 213).
-            // B19R2: if+do-while restored, field stores
-            // retained (whole-id+do-while was 215,
-            // field+while 214 vs orig 213; field+
-            // do-while combo untested, orig tail is
-            // dec ecx / jnz with jle precheck).
-            if (i > 0) {
-                do {
-                    if (e->m_0 && e->m_cb0 == 8) {
-                        n++;
-                    }
-                    e++;
-                } while (--i);
-            }
-            *cnt = (unsigned short)n;
-            return 0;
-        }
-    }
-}
 
-#undef cnt
+    if (out) {
+        for (cnt2 = 0, index = 0; index < m_8; ++index)
+            if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
+                if (cnt2 < *count)
+                    out[cnt2] =
+                        *(CId30 *)((char *)&m_33c[index] + 1);
+
+                ++cnt2;
+            }
+    } else {
+        for (cnt2 = 0, index = 0; index < m_8; ++index)
+            if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8)
+                ++cnt2;
+    }
+
+    *count = (unsigned short)cnt2;
+
+    return 0;
+}
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
 struct CNew30 {
@@ -2191,12 +2088,21 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // (orig mov edi/eax,[esp+0x3c] / push reg for every
         // stack arg in both branches; plain args pushed
         // straight from memory, obj 166 vs orig 174).
+        // B19R6: id word read as volatile unsigned
+        // short (R5 obj 172 vs orig 174: dword volatile
+        // read of a7 hoisted early into dx/ax; orig
+        // loads the word late, 16-bit, into bx/si at
+        // the in-place id build -- mov bx,[esp+0x44] /
+        // mov [edi+4],bx -- with edi/eax as the push
+        // shuttle and ebx/esi holding the id dword.
+        // A volatile ushort read cannot hoist as a
+        // dword and should seat bx/si + the shuttle).
         return V21(*(volatile int *)&a1, ((CArg00451910 *)a2)->m_c,
                    ((CArg00451910 *)a2)->m_0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(*(volatile unsigned int *)&a6,
-                         (unsigned short)*(volatile int *)&a7),
+                         *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -2228,7 +2134,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(*(volatile unsigned int *)&a6,
-                         (unsigned short)*(volatile int *)&a7),
+                         *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -2437,21 +2343,34 @@ extern "C" int anchor30(void *p)
            Func00415E40((CUnk00415E40 *)p) +
            (Func004177F0((CNode004177F0 *)p,
                          (CNode004177F0 *)((char *)p + 4),
-                         *(unsigned char *)p), 0) +
-           // B18R10: addresses of the two static switch
-           // functions escape through the anchor (orig
-           // push esi/edi resp. ebx/esi with pops/ret
-           // duplicated per case; single-TU callers let
-           // the compiler deliver a/b in the saved regs
-           // and merge epilogues, obj 150/166 and 268/280).
-           (int)(void *)Func00414FB0 +
-           (int)(void *)Func004177F0 +
-           // B19R1: 0x420800 address escapes too (orig
-           // sub esp,0x10 / push ebx / push ebp / mov
-           // ebx,eax / mov ebp,[ebx]; call-only form
-           // same size 268 but push ebp / mov ebp,
-           // [esp+..] prolog, custom convention).
-           (int)(void *)Func00420800 +
+                         *(unsigned char *)p),
+           // B19R6: second call site for 0x4177f0 with
+           // different p-derived args, mirroring the
+           // 0x414fb0 B18R9 pattern (single caller +
+           // escape obj 284 vs orig 280, args loaded
+           // from the stack; two callers change the
+           // custom-convention cost model).
+           Func004177F0((CNode004177F0 *)((char *)p + 16),
+                        (CNode004177F0 *)((char *)p + 20),
+                        *((unsigned char *)p + 1)),
+           0) +
+           // B19R6: address escapes of 0x414fb0 /
+           // 0x4177f0 / 0x420800 REMOVED (B18R10/B19R1
+           // escapes force the standard cdecl
+           // convention: R5 obj loads every arg from
+           // the stack -- 0x414fb0 mov edi,[esp+0xc],
+           // 0x4177f0 movzx ecx,[esp+0xc], 0x420800
+           // mov ebp,[esp+0x18] -- while orig takes
+           // eax/ecx/edx resp. eax/ecx/dl resp. eax
+           // register args.  The escape was added
+           // before the current early-return/goto/
+           // default bodies and before the second
+           // call sites for 0x414fb0 (B18R9) and
+           // 0x420800 (B19R5); plain static + two
+           // callers + current bodies is untested and
+           // should restore the register-arg prologs
+           // push esi/mov esi,ecx, eax=pa/dl=op, and
+           // mov ebx,eax/mov ebp,[ebx]).
            (Func00420800(*(CUnk00420800 **)((char *)p + 8),
                          *(int *)p, ((int *)p)[1],
                          ((int *)p)[2], ((int *)p)[3],
