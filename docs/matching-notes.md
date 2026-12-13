@@ -2002,3 +2002,21 @@ bytes 64.59%)**. Remaining: 226. Asm-guided
 reconstruction broke the zero streak — keep it as the
 default round method. Plateau otherwise unchanged;
 100% all-C++ not near.
+
+## Batch 20 round 32 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method).
+48 workers over the 134 closest samp-server mismatches
+(58 Pawn natives first, max 4 per file, file-exclusive;
+sqlite3.c excluded), feedback CI 49120141559; 203 dose
+patches proposed, 199 applied over 58 files (4 over
+per-addr cap). CI 49121783482 failed host compile
+(natives_r9_w06 only); those doses dropped. CI
+49121993486 success: **+1 matched, zero losses**
+([MATCH] 3748 -> 3749; announce 47 / samp-npc 392
+unchanged). Gain: native DeletePlayer3DTextLabel
+0x477c10 (111B). matched.txt union: samp-server
+**3515/3740 (93.98%, bytes 526584/652768 = 80.67%)**,
+total **3954/5243 (75.41%, bytes 64.60%)**. Remaining:
+225. Yield satuan/round; plateau otherwise unchanged;
+100% all-C++ not near.
