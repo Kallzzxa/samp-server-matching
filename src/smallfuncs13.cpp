@@ -1701,17 +1701,8 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        operand when the store address is formed, aiming to
        seat j=eax as SIB base with d=esi/ecx as index as orig,
        same size/homes. Body and call sites unchanged. */
-    /* B20R24: Put as a function template (plain static helper
-       B20R20, off[base] B20R22 and __fastcall B20R23 all inert at
-       93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
-       Template-shaped access is the newly proven lever elsewhere;
-       instantiating Put<char> at the call sites gives the store a
-       distinct inlining/canonicalisation path where the deduced
-       pointer parameter base=j=eax may seat as SIB base with
-       off=d=esi/ecx as index, as orig, same size/homes. */
     struct CStore00496C30 {
-        template <typename T>
-        static __forceinline void __fastcall Put(T *base, int off, char c)
+        static __forceinline void __fastcall Put(char *base, int off, char c)
         { off[base] = c; }
     };
     /* B20R16: register hint on j (every addressing-node
@@ -2273,16 +2264,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        the fourth callee home (+push/pop) and un-merging the
        zeroing (+2), toward 119 with nc=edx/ia=esi as orig.
        Value identical: ia is 0 here. */
-    /* B20R24: ic born by a volatile read of ia (ic=0 B20R20 and
-       plain copy ic=ia B20R23 both left obj 115 vs orig 119: the
-       zero/copy is rematerialisable/coalescable, so ic never
-       claimed the fourth callee home). A volatile load cannot be
-       rematerialised, sunk past the trims, or coalesced with ia:
-       ic materialises here and lives across both trims and the ia
-       scan, forcing the missing callee push/pop (+2) and load
-       traffic toward 119 with nc=edx/ia=esi as orig. Value
-       identical: ia is 0 here. */
-    ic = *(volatile unsigned int *)&ia;
+    ic = ia;
     na = Trim0049B8F0(aa, 4);
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
@@ -2877,16 +2859,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        esi (+push/pop) and un-merging the zeroing (+2),
        toward 119 with nc=edx/ia=esi/ic=eax as orig. Value
        identical: ic is 0 here. */
-    /* B20R24: ia born by a volatile read of ic (ia=0 B20R18 and
-       plain copy ia=ic B20R23 both left obj 115 vs orig 119: the
-       zero/copy is rematerialisable/coalescable, so ia never
-       claimed callee esi). A volatile load cannot be
-       rematerialised, sunk past the nc trim, or coalesced with
-       ic: ia materialises here and lives across the nc trim and
-       ic scan, forcing the missing callee push/pop (+2) and load
-       traffic toward 119 with nc=edx/ia=esi/ic=eax as orig.
-       Value identical: ic is 0 here. */
-    ia = (int)*(volatile unsigned int *)&ic;
+    ia = ic;
     nc = Trim(bb, 3);
     // B20R5: ia via the member Scan helper (B20R4
     // trim-helper nc still nc=ecx/ia xor edx class diff

@@ -1306,22 +1306,6 @@ void Func0049CEA0(CPacket46 *packet)
                    -16 gap without touching layout, the
                    reason preset/else stores, or the EH
                    scope shape.  Semantics identical. */
-                /* B20R24: explicit volatile else
-                   reason=1 stores on the s1-too-big
-                   and out!=0 arms below (obj 1630 vs
-                   orig 1646, -16).  B20R12 added the
-                   redundant else store only on the
-                   s2-fail arm (+9); the other two
-                   failing arms still rely on the
-                   preset, merging away the reason=1
-                   store orig emits at 0x49d2f7 after
-                   the size compares.  small.reason
-                   is volatile, so these stores cannot
-                   be eliminated; they restore the
-                   missing store/jump traffic toward
-                   the -16 gap without touching the
-                   preset, layout or EH scope shape.
-                   Semantics identical. */
                 if (*(volatile unsigned int *)&s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
                     /* B20R12: explicit else reason=1 store
@@ -2008,23 +1992,7 @@ int Func0049E480(unsigned int ip,
     // lenCopy/dataCopy, ipCopy is the esi claimant
     // and lenCopy the fourth callee-saved claimant
     // for edi.  Mangling unchanged.
-    /* B20R24: ipCopy declaration moved to its birth
-       point below as a const initialized register
-       local (obj same size, first diff +0x6 orig
-       push edi/mov edi,len vs obj mov esi,len, edi
-       never claimed).  Every ipCopy dose B20R10F-
-       B20R23 kept an uninitialized declaration here
-       with a separate later assignment, so ipCopy
-       stayed a rematerialisable plain local sharing
-       esi with lenCopy; const was only tried on
-       lenCopy (B20R20), never on ipCopy, and an
-       initialized declaration was only tried on
-       lenCopy (B20R16).  A const register ipCopy
-       born after lenCopy is a distinct allocator
-       class with no writeback home, claiming esi
-       outright so lenCopy rotates to edi (orig
-       push ebx,ebp,esi,edi / mov edi,len).
-       Semantics/mangling unchanged. */
+    register unsigned int ipCopy; // B20R10F: assigned after htons
     register char *dataCopy;
     /* B20R12: lenCopy declared LAST of the register
        copies (dataCopy/lenCopy declaration swap only;
