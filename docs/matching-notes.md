@@ -954,3 +954,8 @@ __input, __output, __read/__write/__lseek, _fprintf added as lib units; the
 read/write/lseek wrappers were told apart by checking their call targets.
 Pawn 3.2.3664 (isweikton/pawn-android) added no new AMX matches.
 Adopted from user zip4 (final zip); CI verification pending at adoption commit.
+CI verification (run 49053031683, success): all 6 CRT lib functions matched
+(_fprintf, __write, __output, __read, __lseek, __input), plus 4 batch-19
+round-8 gains, zero losses. Recorded samp-server: 3150/3420 (92.11%),
+total 3589/4923 (72.90%). This was the user's final zip; iteration
+continues in-house from here.
