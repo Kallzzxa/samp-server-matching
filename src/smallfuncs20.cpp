@@ -1120,10 +1120,10 @@ void Func00408010(void *a)
        R29/R30 pair was meant to, leaving esi=fn /
        edi=saved, no frame. Mangling unchanged. */
     register int lo2;
-    register int hi;
-    register int (__cdecl *fn)(void *, int, int, void *) =
-        (int (__cdecl *)(void *, int, int, void *)) *
-        (volatile int (__cdecl **)(void *, int, int, void *)) &
+    register __int64 v; /* B20R43: callback middle argument as one __int64 v passed whole (B20R42 __thiscall full-call folded, obj 94 vs orig 95; identity/fastcall/thiscall, casts, comma, volatile, struct-by-value all folded to push dword ptr [esp+..]). Orig mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi: a is materialised into ecx FIRST (right-to-left arg evaluation) and the lo/hi pair pushes as one 8-byte argument hi-then-lo from ebp/ebx, exactly a __int64 argument between saved and a; split int lo/hi lets the a push fold to memory. v=lo2 sign-extends via cdq after the saved load (orig mov edi,[g_004ED544]/cdq/mov ebx,eax/push g_004ED530/mov ebp,edx), pair live across Helper00407E90. Mangling unchanged (local types only). */
+    register int (__cdecl *fn)(void *, __int64, void *) =
+        (int (__cdecl *)(void *, __int64, void *)) *
+        (volatile int (__cdecl **)(void *, __int64, void *)) &
         g_004ED540; // B20R10F
     // B19R12: register hint dropped from saved (R11 real
     // types + volatile saved read: obj 93 vs orig 95,
@@ -1173,7 +1173,7 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    hi = lo2 >> 31;
+    v = lo2; /* B20R43: cdq sign-extension into v, see above. */
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1214,10 +1214,10 @@ void Func00408010(void *a)
            materialising mov ecx,[esp+0x18]/push ecx (+1)
            instead of the folded memory push. */
         __forceinline void go(
-            int (__cdecl *f)(void *, int, int, void *),
-            void *saved, int lo, int hi)
+            int (__cdecl *f)(void *, __int64, void *),
+            void *saved, __int64 v)
         {
-            f(saved, lo, hi, this);
+            f(saved, v, this); /* B20R43: __int64 pair push, see above. */
         }
     };
     Helper00407E90(g_004ED530);
@@ -1369,10 +1369,10 @@ void Func00408010(void *a)
        +1 over the folded push dword ptr [esp+...].
        Mangling unchanged. */
     // B20R38: aArg declared above, before Helper00407E90.
-    ((CId00408010 *)a)->go(fn, saved, lo2, hi); /* B20R42: __thiscall full call, see above. */
+    ((CId00408010 *)a)->go(fn, saved, v); /* B20R42: __thiscall full call, see above. */
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
-    g_004ED540 = fn; // B20R10F
+    g_004ED540 = (int (__cdecl *)(void *, int, int, void *))fn; // B20R43: cast back to global type
 }
 
 // 0x00404a00 (ecx=out, amx + object on stack, plain ret: static
@@ -2097,14 +2097,28 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     Helper004031D0(bParam, &len.m_0);
     if (!len.m_0)
         return result;
-    if (*(unsigned int *)bParam > 0xffffff) {
+    /* B20R43: cell pointer as a named temp born after
+       the len test (B20R42 alias-read at call site: obj
+       145 vs orig 143, prefix +0x5 obj 45 mov eax,[ebp+8]
+       vs orig 55 mov edx,[ebp+8]). Orig mov eax,[ebp+0xc]/
+       cmp dword ptr [eax],0xffffff/jbe else, and in the
+       else arm mov esi,[edi+4]/push 1/call Helper00405120
+       with eax still holding that same cell pointer as
+       its first argument -- one eax value spanning the
+       compare and the else call, never reloaded from
+       [ebp+0xc]. Reading bParam twice (compare deref,
+       then call argument) lets the compiler reload the
+       slot; a named cell temp is that single eax value.
+       Mangling unchanged (local temp only). */
+    int *cell = (int *)bParam;
+    if (*(unsigned int *)cell > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf) {
             result = Helper0049FC99(buf, bOld->m_4);
         }
     } else {
         result = (char *)bOld->m_4;
-        result = Helper00405120(bParam, (int *)result, 1);
+        result = Helper00405120(cell, (int *)result, 1); /* B20R43: eax=cell held from cmp, see above. */
     }
     return result;
 }

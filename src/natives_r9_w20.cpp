@@ -602,8 +602,33 @@ int Func004732A0(void *amx, int *params)
                with one shared fstp, dropping the extra
                4-byte reload the value form needs to
                re-materialise angle. Semantics identical. */
-            if ((angle = atan2(-veh->m_1c, veh->m_20) *
-                         g_004BB33C) < g_004B2700) {
+            /* B20R43: separate assignment with the atan2
+               result cast to float BEFORE the 180/pi
+               multiply, on the plain local angle, compound
+               adjust kept (obj 241 vs orig 237, jae disp
+               +4: guard exact, excess in body; R42 register
+               p inert). Orig: fpatan/fmul g_004BB33C/fst
+               [esp+4]/fcomp 0/fld [esp+4] reload/fnstsw/
+               test ah,5/jp second check, fadd mem on the
+               reload jmping to the single shared fstp,
+               fcomp 360 consuming the reload, fld/fsub
+               mem/shared fstp -- exactly the sequence the
+               matched twin 0x467860 emits for a separate
+               cast-before-multiply assignment. Every plain-
+               local dose here (R39-R42) kept the assignment
+               FUSED into the first compare (cast-before
+               R39, cast-free R40, compound R41, register p
+               R42, all 241); separate assignment was only
+               tried through the reference alias / frame
+               member (B34W41/R35/R15). The fused form makes
+               VC7.1 materialise the compare operand with an
+               extra 4-byte x87 reload; the separate twin
+               expression on the plain local keeps fst/
+               fcomp/single fld reload as orig. Semantics
+               identical. */
+            angle = (float)atan2(-veh->m_1c, veh->m_20) *
+                    g_004BB33C;
+            if (angle < g_004B2700) {
                 angle += g_004BB338;
             } else if (angle >= g_004BB338) {
                 angle -= g_004BB338;

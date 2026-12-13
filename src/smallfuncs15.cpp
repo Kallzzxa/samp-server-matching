@@ -711,14 +711,28 @@ void Func0046D2A0(register char **out, int *rem,
        tried late-born in old pr shapes) should fall
        to ecx, leaving edx for the prec->pad chain.
        Same values/tests. */
+    /* B20R43: s copied to a plain local ss born
+       before p (R42 plain s inert: exact 126, only
+       p=edx/prec=ecx swapped vs orig p=ecx/prec=edx
+       at +0x6/+0x13/+0x17/+0x1c).  Orig seats are
+       out=ebx, p=ecx (mov ecx,[ebx] first load),
+       s=esi (mov esi,[esp+0x14], mutated by copy
+       add esi,4), rem=edi, prec/pad=edx.  Every
+       hint/order/copy dose on p/prec/pad/r/width/
+       s-param was inert; a distinct local claimant
+       for the esi value (twin 0x46d320 ss-copy
+       history) reorders the caller-saved queue so
+       prec/pad claim edx and p falls to ecx.
+       Same values/tests/order. */
+    const int *ss = s;
     char *p = *out;
     register int n = 0;
-    if (!s)
+    if (!ss)
         return;
     if (prec >= 0) {
-        n = Scan0046D2A0(s, prec);
+        n = Scan0046D2A0(ss, prec);
     } else {
-        while (s[n++]) {
+        while (ss[n++]) {
         }
         n--;
     }
@@ -736,7 +750,7 @@ void Func0046D2A0(register char **out, int *rem,
     if (n != 0) {
         register int i = n;
         do
-            *p++ = (char)*s++;
+            *p++ = (char)*ss++;
         while (--i);
     }
     if (pad > 0) {
@@ -1050,7 +1064,21 @@ int Func004715D0(void *amx, int *volatile params)
        eax + id ecx + p edx stay live across the slot
        test and the slot value needs esi exactly as
        orig.  Same values. */
-    int *p = params;
+    /* B20R43: register p, completing the register
+       trio pool/id/p (R42 register pool moved
+       114 -> 116 vs orig 121, continue direction;
+       register p B33 overshot only in the old
+       shape without volatile coord homes and
+       register pool/id).  Orig three live values
+       at the slot test: pool=eax, params=edx
+       (mov edx,[esp+0x10], coord loads), id=cx->
+       ecx; the dying slot value then needs push
+       esi / mov esi,[eax+ecx*4+0x2014] / test /
+       pop esi and z spills mov [esp+0x14],edx.
+       Register p gives the edx claimant equal
+       priority so those orig bytes materialise.
+       Same values/order. */
+    register int *p = params;
     /* B20R41: register id + fDistance back to float
        (obj 114 vs orig 121; int fDistance B20R40
        regressed 116->114, so that axis is reversed

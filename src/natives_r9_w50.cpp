@@ -382,7 +382,7 @@ int Func0047A8A0(void *amx, register int *params) /* B20R41: register params cla
        past sub esp at +0x1b, byte-identical inert.
        Net declared/assigned first claims edx, pool
        is a pure CSE temp in ecx, pid ax after). */
-    register CNetW50 *net = g_004FC438;
+    register CNetW50 *net = *(CNetW50 *volatile *)&g_004FC438; /* B20R43: volatile net load, clean re-apply of dropped-untested R42 axis (asm mov edx,ds:g 8b15 before SEH pushes, pool ecx=[edx+8] pre-frame, getter reload ecx=[edx+8]; R41 register params inert obj -1 = a1 eax net seat, volatile load cannot seat as plain a1 copy) */
     unsigned short pid = (unsigned short)params[1];
     if (net->m_8->GetSlotState(pid)) {
         /* B20R34: volatile m_8 reload for the getter
@@ -498,7 +498,7 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
                movzx / load at 0x47aa22; pid local let VC
                prove the bound and delete it, obj 398 vs
                orig 414). */
-            CPlayerW50 *player =
+            register CPlayerW50 *player = /* B20R43: register player claimant, clean re-apply of dropped-untested R42 axis (asm player edi retained across veh getter/teleports/state/Write/Send, push edi after ax cmp) */
                 ((CPlayerPoolW50Neg *)net->m_8)
                     ->GetPlayer(params[1]);
             /* B20R34: volatile m_30ad reload (orig
@@ -545,7 +545,7 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
                seated eax a1 -1 and loads hoisted before
                cmp. Inline this-expression lets VC load
                g into free edx in the cmp/jb gap). */
-            CVehicleW50 *veh =
+            register CVehicleW50 *veh = /* B20R43: register veh claimant, clean re-apply of dropped-untested R42 axis (asm veh esi, pos [esi+0x3c/40/44] reloaded for both teleports) */
                 ((CVehiclePoolW50Neg *)
                  (*(CNetW50 *volatile *)&g_004FC438)->m_c)
                     ->Get(vid);
@@ -570,7 +570,7 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
 // 0x0047ab50 PlayerSpectatePlayer(playerid, targetid,
 // mode) -- target must be connected (m_24de4); player is
 // teleported to the target pos, state 9.
-int Func0047AB50(void *amx, int *params)
+int Func0047AB50(void *amx, register int *params) /* B20R43: register params claimant, clean re-apply of dropped-untested R42 axis (asm push ebx / mov ebx,params / mov ax,[ebx+4] guard / mov dx,[ebx+8] target guard / reloads [ebx+8],[ebx+0xc],[ebx+4]; siblings got register params in R41, this signature was still plain, obj -1) */
 {
     /* B20R31: orig-asm reconstruction. Orig frame
        sub esp,0x11c = bs+x+b only; pushes ebx/esi/edi.
@@ -779,12 +779,13 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
        stays live for getter net->m_8 expression,
        pool CSE temp ecx retained, forcing clone
        accessor idx/e into ebx/edi). */
-    register CNetW50 *net = g_004FC438;
+    /* B20R43: reference net binding, clean re-apply of R42 axis whose dose duplicated the getter line and failed compile (asm mov edx,ds:g 8b15 before SEH, pool ecx=[edx+8] test, ax guard, dying push ebx/push edi idx/e, pop edi/test ebx/pop ebx, getter via retained ecx; R40/R41 register net+params obj -4 = missing push/pop ebx+edi because net seats eax a1 leaving edx free for guard temps -- reference deref at declaration heads the load chain claiming edx, forcing clone idx/e to ebx/edi) */
+    CNetW50 &net = *g_004FC438;
     unsigned short pid = (unsigned short)params[1];
-    if (net->m_8 &&
-        ((CPlayerPoolW50Team *)net->m_8)->GetSlotState(pid)) {
+    if (net.m_8 &&
+        ((CPlayerPoolW50Team *)net.m_8)->GetSlotState(pid)) {
         CPlayerW50 *player =
-            ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
+            ((CPlayerPoolW50Neg *)net.m_8)->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
         CBitW50 bs;
         int x;

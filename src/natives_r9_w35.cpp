@@ -382,9 +382,10 @@ struct CPoolW35V {
        seats c2 in edx, leaving esi for params and ax for id,
        instead of id-first claiming the widened index in esi. */
     /* B20R40: plain thiscall setter id,c1,c2 as matched w39 twin; right-to-left arg eval loads dx=c2, si=c1, ax=id kept (orig order). Fastcall+reorder R34/R39 inert. */
+    /* B20R43: colour args by const-ref (R42 register c2 inert, diffs identical +0xe/+0x13/+0x1d/+0x20 params edx/index esi; orig esi=params, movzx edx,ax index, dx=word[esi+0xc], si=word[esi+8]). By-value ushort setter args were only ever anonymous/cast/local/fastcall/reordered; const-ref binding (the Rot setter shape in this file) makes params the base for two address bindings evaluated right-to-left, claiming callee-saved esi for params and leaving scratch edx for the guard index. Inlined derefs fold to the same word loads. */
     __forceinline void SetPreviewVehCol(unsigned short id,
-                                        unsigned short c1,
-                                        unsigned short c2)
+                                        const unsigned short &c1,
+                                        const unsigned short &c2)
     {
         m_2000[id]->m_3b = c1;
         m_2000[id]->m_3d = c2;
@@ -641,8 +642,8 @@ int Func004764B0(void *amx, register int *params) /* B20R41: register param isol
                params into esi to share it and the guard
                index into scratch edx. */
             /* B20R42: register c2 local, c1 stays anonymous setter arg (orig dx=word[esi+0xc] c2 loaded FIRST into dx -- the same edx that held movzx edx,ax slot index -- then si=word[esi+8] c1, esi=params throughout; obj exact-size 77, params/index swapped edx/esi at +0xe/+0x13/+0x1d/+0x20 through R41 register-param isolation). Register c1 (si claim, R36/R37), plain c1/c2 (R27), colours-before-guard (R35) and anonymous args (R40/R41) all inert; a register claim on c2/dx -- the contested index register -- was never tried. Materialising c2 first in orig load order claims dx for the colour word while params stays live for the c1 load, forcing params into callee-saved esi and the guard index into scratch edx, mirroring orig register reuse dx=index then c2. */
-            register unsigned short c2 = (unsigned short)params[3];
-            pool->SetPreviewVehCol((unsigned short)params[1], (unsigned short)params[2], c2);
+            /* B20R43: bind colour refs directly to params words, register c2 local dropped (inert R42) */
+            pool->SetPreviewVehCol((unsigned short)params[1], *(unsigned short *)&params[2], *(unsigned short *)&params[3]);
             return 1;
         }
     }

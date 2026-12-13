@@ -928,9 +928,25 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        spells exactly that copy and is
                        not hoisted as an aggregate init
                        is. Same field values. */
-                    CAddr45 addr;
-                    memcpy(&addr, &addrIp, sizeof(addr));
-                    plugins->m_0[j]->V9(packet, m_6f8, addr,
+                    /* B20R43: addr copy inline as the V9
+                       argument, no named local (obj 1610
+                       vs orig 1595, __alldiv reloc +0x1e3
+                       vs orig call +0x1cd; R42 memcpy to
+                       a named local inert, same size and
+                       reloc). Orig has no addr temp slot:
+                       per iteration sub esp,8 arg slot is
+                       filled directly ebx=[esp+0x54] /
+                       bx=word[esp+0x58] from the adjacent
+                       addrIp/addrPort param slots, with
+                       nothing addr-related before the
+                       __alldiv. A named local gives VC a
+                       loop-invariant temp to materialise
+                       ahead of the division; the inline
+                       struct-copy argument can only be
+                       built in the arg slot at the call.
+                       Same 6 field bytes. */
+                    plugins->m_0[j]->V9(packet, m_6f8,
+                                        *(CAddr45 *)&addrIp,
                                         (int)timeMs, 1);
                 }
             }
@@ -1114,11 +1130,17 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                            iteration, nothing addr-related
                            before its __alldiv; aggregate
                            init hoists. Same values. */
-                        CAddr45 addr;
-                        memcpy(&addr, &addrIp,
-                               sizeof(addr));
+                        /* B20R43: addr copy inline as
+                           the V9 argument, as resend
+                           site (R42 named-local memcpy
+                           inert at obj 1610). Orig
+                           priority body likewise fills
+                           the sub esp,8 arg slot
+                           directly from param slots
+                           ebx=[esp+0x54] / bx=word
+                           [esp+0x58], no addr temp. */
                         plugins->m_0[j]->V9(packet, m_6f8,
-                                            addr,
+                                            *(CAddr45 *)&addrIp,
                                             (int)timeMs, 1);
                     }
                 }

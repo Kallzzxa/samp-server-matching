@@ -1934,7 +1934,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                 if (operand != 0) {
                     if (operand == AMX_ERR_SLEEP) {
                         SAVE_SLEEP();
-                        return operand;
+                        /* B20R43: constant sleep return (obj 5172 vs orig 5176, -4; SYSREQ_C/PRI nested+constant R41/R42 inert, but BREAK/HALT sleep returns were never dosed). Orig BREAK 0x402cd8 test eax / store operand / jnz 0x402e54 cmp eax,0xc / jz shared sleep tail 0x402b7f, which returns the constant; HALT below likewise. Returning operand here forces an operand-slot reload after SAVE_SLEEP clobbers eax, where orig needs none. Semantics identical: operand == AMX_ERR_SLEEP in this branch. */
+                        return AMX_ERR_SLEEP;
                     }
                     RETURN_ERROR(operand);
                 }
@@ -1956,7 +1957,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
             if (operand == AMX_ERR_SLEEP) {
                 amx->reset_stk = reset_stk;
                 amx->reset_hea = reset_hea;
-                return operand;
+                /* B20R43: constant sleep return, HALT half (see BREAK). Orig HALT 0x402df1 cmp eax,0xc / jnz error tail, sleep tail 0x402e03 loads reset_stk/reset_hea (clobbering eax) then 0x402e10 mov eax,0xc constant -- no operand slot reload. This tail is unmerged/distinct, unlike the SYSREQ_C shared tail where the same change was inert, so the reload-vs-constant delta can price here. Semantics identical. */
+                return AMX_ERR_SLEEP;
             }
             RETURN_ERROR(operand);
             break;

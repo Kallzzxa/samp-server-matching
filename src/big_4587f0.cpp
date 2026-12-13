@@ -1269,7 +1269,7 @@ bool CRakPeer::RunUpdateCycle()
                 // Huffman decompression.
                 CBitStream bs(1492);
                 bs.Reset();
-                int origBytes = (bitSize + 7) >> 3; /* B20R42: plain snapshot, orig lea eax,[esi+7] no slot reload */
+                int origBytes = (bits + 7) >> 3; /* B20R43: volatile bits read restored at this one site -- R42 plain snapshots at both origBytes and bytes overshot down to obj 4738 vs orig 4780 (-42); orig stores bits to its slot at both Receive sites (mov [esp+0x4c],esi) and reloads it at Huffman exit (mov esi,[esp+0x4c] 0x458fd5), so one volatile slot read here restores part of that dose while the else-branch bytes calc stays plain snapshot. Target roughly +20..30 toward 4780. */
                 bs.Method0044E070(data, origBytes);
                 /* B20R35: plain nbits snapshot, volatile
                    numberOfBitsUsed kept (obj 4792 vs orig

@@ -778,13 +778,22 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        at +0x65 with lea rematerialized. Early-exit
        goto form makes the dtor the direct jnz target
        with &bs live on both edges. */
+    /* B20R43: asm evidence: orig lea ecx,[esp+0x24]
+       (&bs) before jnz state, ecx reused as ReadBits
+       this and dtor this on jne path; named pointer
+       bsp and goto form both rematerialized lea at
+       uses (jnz at +0x65). Reference local bound
+       before the check is a distinct claimant form:
+       &bs materializes once ahead of jnz and serves
+       ReadBits/Read/dtor. */
+    CBit35 &bsr = bs;
     if (state != 1) {
         goto done495280;
     }
     {
         a = 0;
-        bs.ReadBits((char *)&a, 8, state);
-        bs.Read(buf, 0x12);
+        bsr.ReadBits((char *)&a, 8, state);
+        bsr.Read(buf, 0x12);
         if (player) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
@@ -1024,22 +1033,21 @@ void Func00497890(CArg00497890 *arg)
        esi,[eax+8] at +0x24 (lo took esi, add folded
        after). Register lo/hi claim edi/ebx ahead of
        plain pool (esi), load order unchanged. */
-    register unsigned short hi;
-    CPlayerPool35 *pool;
-    register unsigned int lo;
-    /* B20R41: asm evidence: orig mov eax,[esp+0x124] /
-       add eax,8 / mov edi,[eax] / mov bx,[eax+4]; obj
-       270 vs orig 273 = folded add eax,8 via src pointer
-       displacements. Mutating arg by +8 bytes forces
-       the add materialisation before lo/hi loads. */
+    /* B20R43: asm evidence: orig push ebx/esi, add
+       eax,8, push edi, mov edi,[eax] lo, mov bx,
+       [eax+4] hi, esi=pool after bs ctor. Separate
+       register lo/hi (R42) still gave mov esi,[eax+8]
+       hoisted before add. Struct-copy pid shape
+       (R35) gave lo=edi/hi=bx but folded add eax,8
+       and pool took ebx as pointer claimant; combine
+       mutated arg (forces add, R41) with struct copy
+       and plain pool declared after pid/bs, assigned
+       after ctor, so claimant order is pid pair then
+       pool=esi. */
     arg = (CArg00497890 *)((char *)arg + 8);
-    lo = ((CId35 *)arg)->m_0;
-    hi = ((CId35 *)arg)->m_4;
+    CId35 pid = *(CId35 *)arg;
     CBit35 bs;
-    pool = g_004FC438_35->m_8;
-    CId35 pid;
-    pid.m_0 = lo;
-    pid.m_4 = hi;
+    CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -1971,8 +1979,19 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
            blocks pointer-algebra folding so diff is
            computed and held in edi, quot anchored at tmp. */
         do {
+            /* B20R43: asm evidence: orig mov edi,edx
+               (this)/lea eax,[esp+0x10]/sub edi,eax
+               byte-diff in edi, per iter lea edx,
+               [edi+esi*4]/lea eax,[esp+edx+0x14]
+               quot=&tmp[i]+diff; named diff/off
+               locals folded (obj 235 vs 243). Inline
+               byte-diff recomputed in the quot
+               expression lets LICM hoist it to edi
+               at loop entry exactly as orig. */
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &m_0[i], &carry);
+                           (unsigned int *)((char *)&tmp.m_0[i] +
+                               ((char *)this - (char *)&tmp)),
+                           &carry);
             i--;
         } while (i >= 0);
     }
@@ -2722,8 +2741,15 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            do-while with named char temp is not the
            recognised strcpy idiom, so src cursor init
            schedules after the store as orig. */
-        char *d = dst;
-        const char *s = name;
+        /* B20R43: asm evidence: orig add esp,8, store
+           calloc result, mov ecx,edi, mov edi,edi pad,
+           dl copy loop; plain cursors (R42) hoisted
+           mov ecx,edi before add esp,8. Register
+           cursors are distinct claimants whose init
+           schedules with the loop block after the
+           store, matching orig order. */
+        register char *d = dst;
+        register const char *s = name;
         char c;
         do {
             c = *s++;

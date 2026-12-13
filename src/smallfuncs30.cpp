@@ -1681,7 +1681,19 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        strength-reduced form of &m_33c[index], whose
        induction offset is zeroed inside the loop
        entry, not live across the guard. */
-    register unsigned int list = (unsigned int)m_33c;
+    /* B20R43: list copy deleted, guard tests the
+       m_33c member pointer directly below (uint list
+       R40 + register off R41 + indexed entry R42 all
+       inert, still xor edx,edx / cmp eax,edx at +0x6
+       vs orig 85 c0 test eax,eax / je tail; direct
+       member guard was last tried before the plain
+       immediate tail R39 and indexed loop R42).  Orig
+       loads eax=[ecx+0x33c], tests eax in place and
+       carries it into the out==0 walk with no reload,
+       while the out loop reloads the member per
+       iteration: exactly a direct pointer null test
+       whose eax the else entry=m_33c reuses, with no
+       integer copy inviting a shared-zero compare. */
     /* B33W28: goto shared tail (every guard spelling
        R18-R32 -- split early-return, positive combined,
        nested positive, bool-cast, forceinline helper,
@@ -1721,7 +1733,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        zero register live across it, so edx is zeroed
        inside the out branch as orig.  m_4 guard,
        body and tail untouched, size kept. */
-    if (!list) goto tail0044FF40;
+    if (!m_33c) goto tail0044FF40; /* B20R43: direct member test */
     if (m_4 == true) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -1972,7 +1984,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         /* B20R32: else entry from the guard list copy
            (orig else loop walks eax, the guard load,
            by 0xcb8 with no [ecx+0x33c] reload). */
-        CEntry0044FF40 *entry = (CEntry0044FF40 *)list;
+        CEntry0044FF40 *entry = m_33c; /* B20R43: guard eax reused */
         /* B20R14: else guard + do-while countdown (guard+
            do-while was applied only to the out branch in
            R10; else kept the R10F for-countdown, obj 212
@@ -2621,8 +2633,20 @@ struct CUnk00451910 {
    per branch into the id dword store) drops the
    claimant weight that displaced the shuttle before.
    Top-level cv is unmangled. */
+/* B20R43: volatile a6+a7 both in the definition
+   (volatile a7 only R20, volatile a6 only R18, plain
+   both R15 and volatile both B19R11 all in older
+   bodies; idd/idw claimants R39-R42 inert, obj 172
+   vs orig 174 = one missing push/pop seat).  Orig
+   seats ebx=a6/bx=a7-word (if) and esi=a6/si word
+   (else) plus esi=vtable and edi=shuttle: three
+   callee-saved seats.  Both id source params volatile
+   gives the a6 dword and a7 word home-slot claimant
+   weight together in the current idd/idw body,
+   claiming the missing seat (+2).  Top-level cv is
+   unmangled; declaration already spells both. */
 unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
-                                   int a5, unsigned int a6,
+                                   int a5, volatile unsigned int a6,
                                    volatile int a7, int a8, int a9,
                                    int a10, int a11, int a12)
 {

@@ -1507,35 +1507,24 @@ __forceinline void CUnk00465320::Clear00465320(register int zero, /* B20R38: voi
        aiming to restore the two-level dec/jnz layout
        with callee-saved seats and aligned pads. Same
        addresses/values stored. */
-    a[0] = zero;
-    d[-2000] = zero; /* B20R32: m_b store via d claimant */
-    c[0] = zero;
-    /* B20R39: p/q both derived by i-indexing m_w/m_v
-       in the Inner call (obj 91 vs orig 92, ebp never
-       claimed; orig edx=&m_w[0][col] via lea
-       edx,[esi-0xf46280], [edx]/[edx+0x7a3140] stores,
-       ebp=2000 dec/jnz). R36 i-indexed only p, q stayed
-       p+2002000 so i had a single use before Inner and
-       died there; indexing m_v by the same 2000-i gives
-       i a second address use feeding the inner loop,
-       boosting its claimant priority toward ebp while
-       CSE should still fold q to p+2002000 displacement.
-       Same addresses/values stored. */
-    /* B20R42: p/q derived from b, not i-indexed (obj 91
-       vs orig 92, ebp never claimed; R39 i-indexing both
-       m_w/m_v inert). Orig inner cursor is lea edx,
-       [esi-0xf46280] derived from b=esi alone, stores
-       [edx]/[edx+0x7a3140]; i=ebp is a pure dec/jnz
-       counter never used in address arithmetic. Deriving
-       p=b-4004000 (0xf46280/4) and q=b-2002000
-       (0x7a3140/4 below b) removes i's address uses that
-       pull it into a scratch/address register, leaving it
-       a pure counter claimant for ebp (push/pop net +1
-       after pad shrink = 92) seating zero/i/b/j on
-       ebx/ebp/esi/edi. Same addresses/values stored:
-       b=&m_b[col], p=&m_w[0][col], q=&m_v[0][col]. */
-    Inner00465320(zero, zero2, b - 4004000,
-                  b - 2002000, j);
+    /* B20R43: volatile outer stores + restore i-indexed
+       p/q. R42 b-derived p/q collapsed obj 91->74 (IV
+       flattened once p/q became pure b displacements);
+       R39 i-indexed form held 91. Orig outer stores
+       [esi-0x1f40]/[esi]/[esi-0x7a5080] precede inner
+       lea edx,[esi-0xf46280], ebp=2000 dec/jnz. Volatile
+       outer stores (only inner volatile tried atop the
+       nested 91 coloring; volatile-everywhere was a
+       single-boundary flat form) make a/b/c stores
+       observable in orig order, blocking a/c/d folding
+       into b displacements and aiming to claim ebp
+       (push/pop net +1 after pad shrink = 92). Same
+       addresses/values: col=2000-i. */
+    *(volatile int *)a = zero;
+    *(volatile int *)&d[-2000] = zero;
+    *(volatile int *)c = zero;
+    Inner00465320(zero, zero2, &self->m_w[0][2000 - i],
+                  &self->m_v[0][2000 - i], j);
 }
 
 /* B20R34: outer loop in its own forceinline member

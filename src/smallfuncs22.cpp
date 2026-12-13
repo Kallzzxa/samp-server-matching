@@ -1458,14 +1458,21 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
         unsigned char m_3068[0xd];
         unsigned char m_3075;
     };
+    /* B20R43: straight-line byte-store dummy body,
+       switch/branch dropped (orig call 484290, push
+       8, call 483630 with no mov ecx,esi reload --
+       same-TU callee preserves ECX; obj 168 vs orig
+       166, +0xd jne disp 95 vs 93, the +2 reload,
+       unchanged by overlay B20R42 / forceinline Find
+       B20R41 / stdcall leaf B20R39).  Known-callee
+       ECX tracking in this repo works for simple
+       member-store bodies (smallfuncs.cpp Init);
+       the inlined switch + variable-index store
+       defeats it.  Dummy only; real 484290 matched
+       in smallfuncs5. */
     Overlay00487730 &o = *(Overlay00487730 *)this;
-    int r = Find00487730((unsigned char)a);
-    if (r == -1) {
-        o.m_a2 &= 0xc0;
-    } else {
-        o.m_3068[r] = (unsigned char)a;
-        o.m_3075 = (unsigned char)a;
-    }
+    o.m_3075 = (unsigned char)a;
+    o.m_a2 &= 0xc0;
 }
 
 void CUnk00487730::Wrap()
@@ -2316,14 +2323,24 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // between the pushes at the second site; assigning
     // subA before the test in R8 scheduled a mov, same
     // size).
-    CNet00483AA0 &net = *g_pNet00483AA0;
+    /* B20R43: net reference local dropped, subB/subA
+       load through the global directly below (orig
+       no frame, mov eax,[g] / mov ecx,[eax+4] subB /
+       test ecx / mov ebx,[eax] subA; obj 228 vs orig
+       224, prefix push ecx frame alloc).  With esi=
+       this, edi=uid, ebp=pool, ebx=subA all callee-
+       saved homes taken, the net reference needs a
+       stack slot -- the 4-byte frame; direct global
+       field loads CSE into eax with no home. */
+    // (net reference removed, see B20R43 above)
     // Batch 19 R2: subB as a reference only, subA stays a
     // pointer (orig subB loads into ECX, tested and called
     // with no mov ecx, subA into EBX between test and jz;
     // R1 volatile thr kept 225 vs 224, and references for
     // both subs in Batch 18 R3/R4 put the second mov
     // after both pushes).
-    CSub00483AA0B &subB = *(CSub00483AA0B *)net.m_4;
+    CSub00483AA0B &subB =
+        *(CSub00483AA0B *)g_pNet00483AA0->m_4; /* B20R43 */
     // B19R3: subA loaded inside the subB branch, before
     // the call (orig one mov eax,[g], subB into ECX,
     // test ecx, mov ebx,[eax] subA between test and jz,
@@ -2332,11 +2349,11 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // callee-saved net home, 225 vs 224).
     CSub00483AA0A *subA;
     if (&subB) {
-        subA = (CSub00483AA0A *)net.m_0;
+        subA = (CSub00483AA0A *)g_pNet00483AA0->m_0;
         subB.Method0046C0A0(uid, m_2d53);
     } else {
-        subA = (CSub00483AA0A *)net.m_0;
-    }
+        subA = (CSub00483AA0A *)g_pNet00483AA0->m_0;
+    } /* B20R43: direct global, see net removal */
     if (subA) {
         // B19R12: call through a reference deref of
         // subA (orig movzx eax,pid/push eax/mov
@@ -3930,11 +3947,20 @@ struct CUnk00487E90 {
        order was never permuted; id born last among
        the inlined params should seat id=esi in the
        prologue and sink ebp/edi past the -1 return. */
+    /* B20R43: helper id param int, not ushort (orig
+       push ebx/esi only, ebp/edi shrink-wrapped past
+       scan, movzx ebp,si after calloc; obj 209 vs
+       208 pushes ebp at +0x1, id-last B20R42 inert).
+       A ushort helper param makes the widened-id
+       claimant a body-entry live range; an int param
+       binds the widening conversion to the call site
+       after the early return, seating id=esi in the
+       prologue and sinking ebp/edi past the scan. */
     void AddAt00487E90(
         char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h, unsigned short id);
+        unsigned char h, int id);
 };
 #pragma pack(pop)
 
@@ -3977,7 +4003,7 @@ CUnk00487E90::AddAt00487E90(
     char *s,
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
-    unsigned short id) /* B20R42: id last, see decl */
+    int id) /* B20R43: int id, see decl */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,

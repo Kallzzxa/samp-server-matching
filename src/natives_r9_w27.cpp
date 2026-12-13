@@ -188,8 +188,28 @@ int Func00474B40(void *amx, int *params)
        local live only to the call seats in ecx; block
        scope kills it there so the pool2 reload
        mov esi,[eax+0x14] stays materialised. */
+    /* B20R43: pool local un-scoped and reused for the
+       GetAt below (obj 218 vs orig 221, missing 3B
+       mov esi,[eax+0x14]). Orig pool is in ecx as
+       this through the create call, then after
+       cmp cx,2000 / mov eax,g / jb load, the load
+       arm rematerialises mov esi,[eax+0x14] /
+       movzx edx,cx / mov ebp,[esi+edx*4+0xf46280]
+       and eax=g stays live for mov edi,[eax+8].
+       That is one pool local whose live range spans
+       the create call and is rematerialised from
+       g->m_14 at the GetAt use, seating in esi
+       (later loop i). Every dose since R36 scoped
+       pool to guard+create and reloaded a fresh
+       net/pool2 for GetAt, which folds the m_14
+       deref into the ebp load base; R33 pool2=pool
+       copy was stacked with register ppool-before
+       + union/reference (216). Isolated reuse of
+       the same pool local, with R31 int id and the
+       R42 combined guard/decl order, is untried.
+       Semantics identical: same pool pointer. */
+    CObjPoolW27 *pool = g_004FC438->m_14;
     {
-        CObjPoolW27 *pool = g_004FC438->m_14;
         if (!pool) {
             return 0;
         }
@@ -333,11 +353,9 @@ int Func00474B40(void *amx, int *params)
         CObjW27 *obj;
         CPlayerPoolW27 *ppool;
         int highest;
-        CNetW27 *net = g_004FC438;
-        CObjPoolViewW27 *pool2 =
-            (CObjPoolViewW27 *)net->m_14;
-        obj = pool2->GetAt((unsigned short)id);
-        ppool = net->m_8;
+        obj = ((CObjPoolViewW27 *)pool)->GetAt(
+            (unsigned short)id);
+        ppool = g_004FC438->m_8;
         if (!obj || !ppool) {
             return 0;
         }

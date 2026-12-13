@@ -316,6 +316,29 @@ __forceinline int Seat00471E30(PP00471E30 *pp,
    player-member Seat() R37 and direct member reads in
    every goto/nested/else shape laid seat fallthrough
    with merged -1 last). CSE should keep single cl. */
+/* B20R43: actual C++ template instantiation for the
+   state/seat tail. Orig: mov cl,[eax+0x2f95]; cmp cl,2;
+   je seat(+9); cmp cl,3; je seat(+4); or eax,-1; ret;
+   seat: movzx eax,[eax+0x3021]; ret -- fail fallthrough,
+   seat out-of-line. R42 GetState() accessor twice was
+   inert (same 4 diff bytes: jae/je disps +8, cmp cl,3
+   jne, seat fallthrough/merged -1 last), as were all
+   in-body shapes and non-template member/free/forceinline
+   helpers (the prior 'template-shaped' doses were plain
+   structs mimicking that shape, never a real template).
+   A genuine template instantiation changes the inliner
+   tree/block-placement heuristics at the state test while
+   the matched bound/slot/player prefix in the native is
+   untouched. Same checks, same returns. */
+template <typename T>
+__forceinline int SeatT00471E30(T *player)
+{
+    if (player->m_2f95 == 2 || player->m_2f95 == 3) {
+        return player->m_3021;
+    }
+    return -1;
+}
+
 int Func00471E30(void *amx, int *params)
 {
     /* B20R31: orig asm func_00471e30.s: mov eax,[esp+8];
@@ -357,10 +380,8 @@ int Func00471E30(void *amx, int *params)
     if (id >= 1000) goto fail00471E30;
     player = g_004FC438->m_8->m_25d84[id];
     if (!player) goto fail00471E30;
-    if (((P00471E30 *)player)->GetState() == 2) goto seat00471E30;
-    if (((P00471E30 *)player)->GetState() == 3) goto seat00471E30;
+    /* B20R43: state/seat via template helper above. */
+    return SeatT00471E30(player);
 fail00471E30:
     return -1;
-seat00471E30:
-    return ((P00471E30 *)player)->seat;
 }

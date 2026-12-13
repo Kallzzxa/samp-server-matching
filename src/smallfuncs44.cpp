@@ -580,7 +580,10 @@ void Func00497EF0(CRpc44A *arg)
            to plain B20R37; with both distinct sites plain
            and v/s/name WriteByte, suffix merging should
            match orig and remove the +10. Semantics same. */
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(4); /* B20R39: early reject back to forceinline WriteByte (obj 1099 vs orig 1089; R38 plain-CByte early regressed +4 from 1095, orig early push 1/8/lea ecx,[esp+0x18]/push ecx/lea ecx,bsOut/mov byte [esp+0x1c],4/call Write is the same suffix shape as max/version/serial/name). Restoring the inlined shape removes the R38 +4; combined with distinct name helper below. */
+        {
+            unsigned char reason = 4; /* B20R43: early reject as bare unsigned char temp + plain Write, same shape as max site (obj 1095 vs orig 1089, +6; R41 max bare-uchar moved 1099->1095, continuing that direction; early was forceinline WriteByte since R39, plain CByte early R38 regressed on the old max-CByte baseline). Orig early push 1/8, lea ecx,[esp+0x18], push ecx, lea ecx,bsOut, mov byte [esp+0x1c],4, call Write: byte in base+0x10 dead slot, same slot class as max/version/serial bare temps. Bare-uchar early temp may cross-jump its push suffix with max's as orig shares the call tail, removing the +6; semantics unchanged. */
+            bsOut.Write((char *)&reason, 8, 1);
+        } /* B20R39: early reject back to forceinline WriteByte (obj 1099 vs orig 1089; R38 plain-CByte early regressed +4 from 1095, orig early push 1/8/lea ecx,[esp+0x18]/push ecx/lea ecx,bsOut/mov byte [esp+0x1c],4/call Write is the same suffix shape as max/version/serial/name). Restoring the inlined shape removes the R38 +4; combined with distinct name helper below. */
         // Batch 18 R4: distinct sender copy for the early
         // tail -- plain Write (R3) still cross-jumped the
         // identical V32 sequence into the chain tail (-33);
@@ -1116,7 +1119,10 @@ void Func00498340(CRpc44A *arg)
        may seat game/filter in edi and pid in esi; the extra
        copy should fold to the single mov edi,[edi+4]. */
     u.net = (CNet44A *)u.pp[1];
-    filter = (CFilter44A *)u.net;
+    struct CFilterLocal00498340 : CFilter44A {}; /* B20R43: filter born through a local derived-class clone claimant (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si, later mov edi,[edi+4]; clone axes tried on pool here and bs/pool in 0x499090, filter was plain CFilter44A* with/without register hint). Orig game/filter share edi, one live range coalescing into pool's dead edi; a distinct derived type class for the filter birth claimant may seat that range in edi and leave pid in sender's dead esi. Layout/members inherited, semantics identical. */
+    CFilterLocal00498340 *filter44 =
+        (CFilterLocal00498340 *)u.net;
+    filter = filter44;
     /* B20R20: filter assigned BEFORE gamemode (exact
        size, diffs only game/pid reg bytes +0x19a..
        +0x1a4, obj game=esi/pid=edi vs orig game=edi/
@@ -1876,7 +1882,7 @@ void Func00499090(CRpc44A *arg)
        v.x=i within 0..highest, so semantics are unchanged,
        but the range may reseat into ebp leaving sender's
        dead ebx for id. */
-    for (unsigned int i = 0; (unsigned short)i <= highest; i++) { // B19R7: for-init i, see above
+    for (register unsigned int i = 0; (unsigned short)i <= highest; i++) { /* B20R43: register hint on unsigned loop index i (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx, loop xor ebp/cmp bp,1000/inc ebp; unsigned i R25 inert plain, register hint tried only on int i B19R4). Hint+unsigned is a distinct claimant class for the tick/i merged range; it may seat tick/i in ebp leaving sender's dead ebx for id. Semantics unchanged. */ // B19R7: for-init i, see above
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
                 v.x = i;
@@ -3352,7 +3358,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    into eax for cmp eax,edi. Semantics same. */
                 /* B20R36: guard through a member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flip/volatile/identity/getter/bitfield/comparator/subtraction/assignment-expr/union/helper/this-clone axes all folded to cmp-mem). Dereferencing this->*mp cannot fold into a cmp memory operand the way the plain member does: the count should materialise in eax for cmp eax,edi (+2 = whole delta); bottom test unchanged, semantics identical. */
                 ECnt0049DFC0 CLoop44C::*mp44 = &CLoop44C::m_c1; /* B20R39: enum count via member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; m_c1 int through all prior guard axes, never enum). Enum member-pointer deref is a distinct load class that may materialise eax for cmp eax,edi (+2 = delta); offset/semantics unchanged. */
-                if (this->*mp44 > 0) { /* B20R41: guard vs literal 0 wrapped around the do-while, not vs i with early return (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; every prior guard form compared count against i and folded to cmp-mem). Orig edi is i=0 (xor edi,edi at entry, unchanged before the guard), so cmp eax,edi is a count>0 test using the known-zero register and jle skips the whole loop: source shape if (count > 0) do..while(i != count), whose left-operand count should load into eax for cmp eax,edi/jle (+2 = whole delta). Bottom test unchanged, semantics identical for i=0 entry. */
+                ECnt0049DFC0 cnt44 = this->*mp44; /* B20R43: guard count in a named enum local compared against i (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; R41 count>0 wrap inert, plain int count local folded pre-enum/member-pointer, enum member R39 + member-pointer R36 + >0 R41 all folded). A named enum local is a distinct load claimant from the member-pointer deref: its initializer should materialise m_c1 in eax for cmp eax,edi (+2 = whole delta), i=0 entry keeps semantics, bottom reload unchanged. */
+                if (cnt44 > i) { /* B20R41: guard vs literal 0 wrapped around the do-while, not vs i with early return (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; every prior guard form compared count against i and folded to cmp-mem). Orig edi is i=0 (xor edi,edi at entry, unchanged before the guard), so cmp eax,edi is a count>0 test using the known-zero register and jle skips the whole loop: source shape if (count > 0) do..while(i != count), whose left-operand count should load into eax for cmp eax,edi/jle (+2 = whole delta). Bottom test unchanged, semantics identical for i=0 entry. */
                 do {
                     ((CUnk0049DFC044C *)this)->Wrap0049DD70(i, &bs);
                     i++;

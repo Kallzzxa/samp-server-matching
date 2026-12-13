@@ -145,7 +145,16 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
        the upstream forms matching orig store/push order. */
     if (V10())
         return false;
-    unsigned int i;
+    /* B20R43: init-loop i declared inside the m_8 block
+       (asm evidence: orig i=EBX xor EBX,EBX only after the
+       new-array store, host reloaded mov EBX,[EBP+0x14]
+       after the loop, zero=EDI xor after rep stosd live to
+       push EDI flags at +0x1e4; obj xor reg,reg at +0x1e4
+       +2 jump disps with top-declared i + separate
+       pluginIndex R41/R42. A top-declared i claimant spans
+       the whole function in the allocator and rotates the
+       zero claimant off EDI; i born/dying inside the m_8
+       block mirrors orig EBX live range) */
     if (maxConnections <= 0)
         return false;
     if (m_c18 == -1) {
@@ -158,6 +167,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
             port = localPort2;
     }
     if (m_8 == 0) {
+        unsigned int i;
         if (m_a > maxConnections)
             m_a = maxConnections;
         m_8 = maxConnections;
@@ -769,15 +779,17 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        at +0x7, register pkt alone R9 also ESI. Register
        hints on all three make allocation follow decl
        order pkt=EBX/header=ESI/self=EDI) */
+    /* B20R43: header claimant declared before pkt
+       (asm evidence: orig push EBX/mov EBX,packet/push
+       ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX
+       after call, EBX reused for mtu; obj push ESI at
+       +0x7 = first-declared pkt colored ESI, header EBX,
+       in every pkt-first decl order R33-R42. Declaring
+       the header claimant first, pkt second, assignments
+       still in orig order, should color header=ESI and
+       pkt=EBX) */
+    register int header;
     register CPacket0045C120 *pkt;
-    /* B20R40: header declaration moved to its assignment below (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI from call result mov ESI,EAX; obj push ESI at +0x7 = pkt colored ESI/header EBX with header declared between pkt and self R39. Header claimant born only at the call, after pkt/self claimants, is the untried axis) */
-    /* B20R41: self copy removed, this direct (asm evidence:
-       orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,ECX,
-       this spilled [EBP-8] and reloaded there in copy/split/push
-       loops, header=ESI; obj push ESI at +0x7 = pkt ESI/header
-       EBX with register self claimant R38-R40 all inert. This
-       direct lets compiler spill ECX itself without a named
-       claimant rotating pkt/header) */
     pkt = packet;
     /* B20R38: self assigned before the header call and
        pkt used only through dataBytes (asm evidence: orig
@@ -789,7 +801,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        pkt stayed live across the encrypt call competing for
        EBX with maxDataSize) */
     pkt->m_1c = 1;
-    register int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R42: register header, pkt+header register with this direct (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX with register pkt + plain header + this direct R41. All-register R37 included a self claimant rotating allocation; register pkt+header only, in orig push order, this direct is untried) */
+    header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R43: header assigned here, claimant declared before pkt above */ /* B20R42: register header, pkt+header register with this direct (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX with register pkt + plain header + this direct R41. All-register R37 included a self claimant rotating allocation; register pkt+header only, in orig push order, this direct is untried) */
     // B21: locals declared reverse (orig slots array/this/chunk/
     // payload/offset/dataBytes ebp-4..-0x18; upstream order put
     // dataBytes at ebp-0xc and swapped pkt/header coloring).
@@ -2102,7 +2114,7 @@ void CUnk0045DD40::Wrap()
            3B slot reload of spilled t438 low. Volatile
            member read forces the 6B member reload, high
            half stays EDX from t438) */
-        __int64 hist = m_438; /* B20R41: hist from member, not t438 local (orig reload low EDI from [ESI+0x438], add EAX,EDI/adc ECX,EDX) */
+        __int64 hist = t438; /* B20R43: hist from t438 local again, register histEnd born-at-assignment kept (asm evidence: orig hist EAX:ECX add EAX,EDI/adc ECX,EDX/add 500000/adc ECX,EBX, high store mov [ESI+0x43c],EDX delayed past adc, histEnd EDX:EAX; hist-from-member R41/R42 obj 394 vs orig 405, hist-from-t438 context R33 was obj -3. Reverting the member read while keeping R42 register histEnd is the untried combination in the closer direction) */
         /* B20R16: named __int64 hist temp feeding both
            stores (orig at +0x103: 89 8e 4c 04 = mov
            [esi+0x44c],ecx, high half stored straight
@@ -3692,8 +3704,13 @@ void CUnk00465560::Wrap(float dt)
     // n=EBX; index form and flag+index hybrid obj -13).
     {
         register int *flag = self->m_f44340; // B20R10F: register flag + signed j (orig flag=ESI/j=EDI/n=EBX mov EBX,0x7d0; register n alone B20R10 obj -1 pad)
-        register int n = 2000; // B20R10: register countdown n (orig n=EBX mov/dec EBX, flag=ESI/j=EDI; plain n obj -1 pad)
-        int j = 0; // B20R10F: signed j
+        /* B20R43: j declared before n in orig lea/xor/mov
+           order (asm evidence: orig lea ESI,[EBX+0xf44340]
+           flag, xor EDI,EDI j, mov EBX,0x7d0 n; obj -1
+           with flag/n/j decl order through R42. Claimant
+           order flag,j,n mirrors orig birth order) */
+        int j = 0;
+        register int n = 2000;
         do {
             if (!flag[-2002000] && flag[0]) {
                 if (((CObj00465560 *)flag[2000])->Method0049DCC0(dt) & 1) {

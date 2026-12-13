@@ -351,10 +351,16 @@ int Func00479F10(void *amx, int *params)
            order addr/a/pd on the current destTop-first +
            register p/elem skeleton (R32 load-order temps
            predated that skeleton, R40 reverse order inert). */
-        int addr = p[2];
-        void *a = amx;
-        int **pd = &destTop;
-        Helper00403100(a, addr, (int *)pd);
+        /* B20R43: asm evidence: orig mov ecx,[edi+8]
+           addr, mov edx,[esp+0x10] amx, lea eax,&dest,
+           push eax/ecx/edx; obj rotated edx/eax/ecx
+           (R42 plain addr/a/pd temps inert, same 4
+           bytes). Register addr as sole claimant,
+           direct amx/&dest args: register hint on
+           addr alone (never alone on this skeleton)
+           seats addr first in ecx. */
+        register int addr = p[2];
+        Helper00403100(amx, addr, (int *)&destTop);
         Helper00403250(destTop, elem->m_d, 0, 0, p[3]);
         return 1;
     }
@@ -474,14 +480,15 @@ int Func00479F70(void *amx, int *params)
            obj rotated edx/eax/ecx, R40 temps inert.
            Same local forceinline helper, params in
            orig load order (addr, amx, pd). */
-        struct GAW49 {
-            static __forceinline void Call(int addr, void *a,
-                                           int **pd)
-            {
-                Helper00403100(a, addr, (int *)pd);
-            }
-        };
-        GAW49::Call(p[2], amx, &destTop);
+        /* B20R43: asm evidence: orig mov ecx,[edi+8]
+           addr first, mov edx,amx, lea eax,&dest;
+           obj rotated edx/eax/ecx (R41 helper inert).
+           Single volatile addr load sequenced before
+           the call (R34 volatile pair predated this
+           skeleton and had extra a claimant), direct
+           amx/&dest args pin addr load first for ecx. */
+        int addr = *(volatile int *)&p[2];
+        Helper00403100(amx, addr, (int *)&destTop);
         Helper00403250(destTop, elem->m_112, 0, 0, p[3]);
         return 1;
     }
@@ -615,8 +622,17 @@ int Func0047A120(void *amx, int *params)
            passed by address directly: the word load
            is the only value claimant for eax and
            &vid the only lea claimant for ecx. */
-        unsigned short vid = ((PViewW49 *)p)->m_4;
-        bs.Method0044DF40((char *)&vid, 16, 1);
+        /* B20R43: asm evidence: orig xor eax/mov
+           ax,[esi+4] value in eax, lea ecx temp,
+           push ecx, lea ecx bs, mov [temp],eax; obj
+           value edx/lea eax temp (R42 named vid
+           inert). Materialise pv=&vid lea claimant
+           BEFORE the vid word load so lea seats ecx
+           first and the load falls to eax. */
+        unsigned short vid;
+        char *pv = (char *)&vid;
+        vid = ((PViewW49 *)p)->m_4;
+        bs.Method0044DF40(pv, 16, 1);
         bs.Method0044DF40((unsigned char)p[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)p[1],
@@ -716,9 +732,19 @@ int Func0047A380(void *amx, int *params)
        volatile-net skeleton: pool materialises off
        net for the slot check (clobbered) and again
        for GetPlayer, forcing the reload. */
-    if (id < 1000 && net->m_8->m_24de4[id]) {
+    /* B20R43: asm evidence: orig ecx=[edx+8] pool
+       overwritten by slot load, pool reloads mov
+       ecx,[edx+8] (3 bytes = obj 255 vs orig 258)
+       for GetPlayer, edx=net live; plain pool
+       (R40) and no-pool (R42) both CSE-inert.
+       Explicit volatile pool reload reassignment
+       between slot check and GetPlayer forces the
+       [net+8] load orig carries. */
+    CPlayerPoolW49 *pool = net->m_8;
+    if (id < 1000 && pool->m_24de4[id]) {
+        pool = *(CPlayerPoolW49 * volatile *)&net->m_8;
         CPlayerW49 *player =
-            net->m_8->GetPlayer((unsigned short)p[1]);
+            pool->GetPlayer((unsigned short)p[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

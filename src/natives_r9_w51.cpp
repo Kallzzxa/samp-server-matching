@@ -172,6 +172,30 @@ int Func0047B090(void *amx, int *params)
 // slot guards (orig: mov ecx,[eax+8] / mov edx,[eax+0xc],
 // vehicle slot via [edx+ecx*4+0x2014]); they die at the bs
 // ctor, getters/Send reload g fresh (orig ebx=g after writes).
+/* B20R43: pool pair via __fastcall inline helper (R42
+   direct net->m_8/net->m_c inert, same 4 regalloc bytes
+   obj playerPool=edx/vehiclePool=eax vs orig ecx/edx;
+   register hints R35/R37/R40/R41 and decl order R39 all
+   inert too). Asm: mov eax,[g] / mov ecx,[eax+8] /
+   test ecx,ecx / je pool-fail / mov edx,[eax+0xc] /
+   test edx,edx / je pool-fail, then slot bases
+   [ecx+eax*4+0x24de4] and [edx+ecx*4+0x2014] -- ecx/edx
+   are exactly the __fastcall first/second argument
+   registers. Passing (m_8, m_c) as fastcall arguments
+   seats playerPool in ecx and vehiclePool in edx by
+   calling convention instead of allocator preference,
+   and the inlined p && v tests keep orig order/polarity
+   and the shared no-pops pool-fail epilogue. Helper is
+   local to this function; matched siblings untouched. */
+struct CPoolPairW51 {
+    static __forceinline bool __fastcall Both(
+        CPlayerPoolW51 *playerPool,
+        CVehiclePoolW51 *vehiclePool)
+    {
+        return playerPool && vehiclePool;
+    }
+};
+
 int Func0047B180(void *amx, int *params)
 {
     /* B20R20: entry net temp (obj same size, only the
@@ -294,7 +318,7 @@ int Func0047B180(void *amx, int *params)
        0x24de4]), leaving edx for vehiclePool loaded
        from the still-live eax net (orig mov edx,
        [eax+0xc]); vehicle guard stays direct. */
-    if (!net->m_8 || !net->m_c) {
+    if (!CPoolPairW51::Both(net->m_8, net->m_c)) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16

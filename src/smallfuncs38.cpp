@@ -1506,14 +1506,17 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        dword store before the IgnoreBits(8) push,
        m_e and id word stores after the bs lea). */
     struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
-    CRpcFn38 *fn; /* B20R41: fn plain, see p below (R40 dose dropped untested in file revert) */
-    /* B20R42: idx born first, dead-initialized before p
-       (orig push ebx/esi/edi, mov edi,[data], cmp byte
-       [edi],0x28, idx/onStack in bl, fn reusing edi; plain
-       p B20R41 still took ebx at +0x24 -- first-born byte
-       variable should claim bl and push p to edi; the
-       zero init is dead, overwritten by mov bl,al). */
+    /* B20R43: register trio declared in orig push order
+       ebx/esi/edi -- idx (bl, reused as onStack xor bl,bl),
+       buf (esi, coalescing with this which dies before buf
+       is born), fn (edi, coalescing with p/data which dies
+       at the '(' cmp); idx-only register B20R42 still seated
+       p in ebx at +0x24, declaring all three coalescing
+       chains up front should color idx=ebx, buf=esi,
+       fn/p=edi as orig. */
     register unsigned char idx = 0;
+    register char *buf;
+    register CRpcFn38 *fn;
     char *p = data;
     CBit38 bs(p, len, 0);
     rpc.m_8 = id;
@@ -1547,7 +1550,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        with the extra xor/mov/test uses should claim bl
        first and push data to edi, fn reusing edi). */
     idx = 0;
-    char *buf;
+    /* B20R43: buf declared register at the top, see above */
     if (diff < 0x100000) {
         buf = (char *)_alloca(diff);
         idx = 1;
@@ -1674,7 +1677,12 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
        below idx/count/flag reloaded only after the
        else-arm Send clobbers ebx; struct-member f.bytes
        reloads its slot at each use, obj +9). */
-    register unsigned int bytes = (bits + 7) >> 3;
+    /* B20R43: bytes plain local, not register (orig ebx
+       cache WITH home slot: mov [ebp-0x1c],ebx at entry,
+       reload mov ebx,[ebp-0x1c] after else-arm Send where
+       bl clobbered ebx; register bytes B20R37 may emit an
+       extra slot store/reload, obj +3). */
+    unsigned int bytes = (bits + 7) >> 3;
     f.flag = false;
     f.count = 0;
     if (!broadcast) {
@@ -1950,18 +1958,23 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        separate ops; key copied as four dword stores with
        m_cb0=7 stored after the copy. */
     CBit38 bs(0xf);
-    union { int x; unsigned char c; } u;
-    /* B20R39: one shared int scratch x for all int
-       Writes (orig byte scratch slot esp+0x10, int
-       scratch slot esp+0x14 reused for addr/port/
-       sysIdx/global then name/bsdata; separate plain
-       locals B20R36 and separate volatile locals
-       B20R37 both -10 as VC substitutes the source
-       address/value and skips slot stores -- one
-       reused x whose address escapes each Write
-       should keep every load/store pair). */
-    volatile int x; /* B20R42: shared volatile scratch (orig every int Write loads value then stores to the one scratch slot S+0x14 and lea/pushes it: addr mov ecx,[edi+1]/mov [slot],ecx, port xor eax/mov ax,[edi+5]/mov [slot],eax, global mov ecx,[g]/mov [slot],ecx; shared plain x B20R39 let VC substitute source address/value and skip slot stores, obj -11; volatile separate locals B20R37 -10, volatile shared untried) */
-    u.c = 0x22;
+    /* B20R43: frame struct in orig slot order -- byte
+       scratch slot below int scratch slot, name and
+       bsdata reusing the int scratch slot (orig byte
+       writes lea [esp+0x10], int writes lea/store
+       [esp+0x14], name ptr stored [esp+0x14] and
+       reloaded for Write2, bsdata stored [esp+0x14]
+       and reloaded for Send; separate u/x/name/bsdata
+       locals with volatile shared x B20R42 still -11,
+       VC substituting source addresses/values -- one
+       struct whose members' addresses escape should
+       keep every load/store pair). */
+    struct {
+        unsigned char c;
+        char _pad[3];
+        union { int x; char *name; char *bsdata; };
+    } f;
+    f.c = 0x22;
     /* B20R36: int Write args are named int locals, not
        union punn stores (orig addr mov ecx,[edi+1]
        before the Write pushes with the slot store
@@ -1972,7 +1985,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        initialized before each Write schedule the
        load/store pair around the pushes as orig,
        byte writes keep the union scratch slot). */
-    bs.Write((char *)&u.c, 8, 1);
+    bs.Write((char *)&f.c, 8, 1);
     CId38 *id = &remote->m_1;
     /* B20R37: volatile int scratch locals (orig every
        int Write goes through the one scratch slot:
@@ -1982,14 +1995,14 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        [scratch],ecx global, lea scratch pushed each
        time; plain named locals let VC substitute the
        source address/value and skip slot stores, -10). */
-    x = id->m_0;
-    bs.Write((char *)&x, 32, 1);
-    x = id->m_4;
-    bs.Write((char *)&x, 16, 1);
-    x = Method004538A0(*id, 1);
-    bs.Write((char *)&x, 16, 1);
-    x = g_004FC470;
-    bs.Write((char *)&x, 32, 1);
+    f.x = id->m_0;
+    bs.Write((char *)&f.x, 32, 1);
+    f.x = id->m_4;
+    bs.Write((char *)&f.x, 16, 1);
+    f.x = Method004538A0(*id, 1);
+    bs.Write((char *)&f.x, 16, 1);
+    f.x = g_004FC470;
+    bs.Write((char *)&f.x, 32, 1);
     /* B20R35: int idx (obj -10; orig full signed
        mod sequence and ebx,0x800000ff/jns/dec/or/
        inc, then mov [remote+0xcb4],bl and movzx
@@ -2009,14 +2022,14 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     register int idx = Helper004A1E09() % 256;
     remote->m_cb4 = (unsigned char)idx;
     CBit38 bs2;
-    char *name = g_004E4838[idx];
-    unsigned char len = (unsigned char)strlen(name);
+    f.name = g_004E4838[idx];
+    unsigned char len = (unsigned char)strlen(f.name);
     len++;
-    u.c = 0xc;
-    bs2.Write((char *)&u.c, 8, 1);
-    u.c = len;
-    bs2.Write((char *)&u.c, 8, 1);
-    bs2.Write2(name, len);
+    f.c = 0xc;
+    bs2.Write((char *)&f.c, 8, 1);
+    f.c = len;
+    bs2.Write((char *)&f.c, 8, 1);
+    bs2.Write2(f.name, len);
     /* B20R34: bsbits claimed before bsdata restored
        (R33 bsdata-first regressed -3 -> -10; orig
        mov ecx,[bs2.m_c] / mov ebx,[bs2.m_0] /
@@ -2024,8 +2037,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        GetTime, bsdata spilled to the dead name slot
        and reloaded for Send). */
     int bsbits = bs2.m_0;
-    char *bsdata = bs2.m_c;
-    Method00453AC0(bsdata, bsbits, 0, 8, 0, *id, 0, 0,
+    f.bsdata = bs2.m_c;
+    Method00453AC0(f.bsdata, bsbits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
     remote->m_8ac = flag;
     if (flag) {
@@ -2622,8 +2635,14 @@ void *CRak38::Method00457CA0()
        mov ecx,ebp Push, all queue fields [ebp+N];
        member addressing recomputes disp32 [esi+0xde8+N]
        at every access, obj +30). */
-    CQueue38 *queue;
-    CList38 *list;
+    /* B20R43: queue/list register locals (orig lea
+       ebp,[esi+0xde8] queue held across drain/Size/Pop,
+       lea ebx,[esi+0xdd0] list reloaded at every drain
+       entry, mov ecx,ebx Head/Next, mov ecx,ebp Push;
+       plain locals may spill/recompute and let VC merge
+       the two Head sites, obj -12). */
+    register CQueue38 *queue;
+    register CList38 *list;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
     queue = &m_de8;

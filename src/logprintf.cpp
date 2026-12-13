@@ -549,7 +549,21 @@ double GetElapsedTime()
        fxch/fstp prev_time tails. Same value/order;
        perf branch and TU mates untouched. */
     /* B20R37: static declared between fild and fmul; init expr is the multiply itself, cur_sec recomputed from cur_raw after the declaration. */
-    static double prev_time = cur_raw * 0.001;
+    /* B20R43: cur_sec copy declared BEFORE the static,
+       static init multiplies that pre-mutation copy, then
+       cur_sec compound-multiplies after the declaration
+       (R42 comma store inert obj 270 vs orig 272, -2 = one
+       fxch; init was cur_raw * 0.001 with cur_sec born
+       after the static). Orig mov cl,[guard] at +0xc5
+       BEFORE fmul, then both tails fld/fld st1/fsubrp/
+       fxch/fstp prev_time with cur live under result.
+       Init operand is now the mutable cur_sec local whose
+       value changes across the guard, so prev_time ==
+       cur_sec is not a visible identity on the init path
+       and its fxch should emit (+2); fmul still sequenced
+       after the guard load on both paths. Same values. */
+    double cur_sec = cur_raw;
+    static double prev_time = cur_sec * 0.001;
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec
@@ -577,7 +591,6 @@ double GetElapsedTime()
        expression, so equality is not visible and
        both tails should emit fxch (+2); fmul qword
        0.001 unchanged. Perf branch untouched. */
-    double cur_sec = cur_raw;
     cur_sec *= 0.001;
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never

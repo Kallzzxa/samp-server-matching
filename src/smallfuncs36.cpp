@@ -1616,9 +1616,26 @@ __declspec(noinline) static void *Func004A974D(
     void *frameInfo;
     void *saved7c;
     int saved80;
-    volatile int flag = 0;
+    /* B20R43: plain flag + plain savedCatch load
+       (volatile flag R11 / volatile deref R12 layers
+       persisted through R21 initializer locals and
+       R39 top-level handler decls, never removed in
+       that combination; R42 handler axis left first
+       diff at +0xd: obj mov edi,[ebp+0xc] / mov
+       esi,[ebp+8] ahead of orig mov ebx,ecx / mov
+       edi,[ebp+0xc] / mov esi,[ebp+8] / mov
+       [ebp-0x20],ebx / and dword [ebp-0x48],0 / mov
+       eax,[edi-4]). Orig flag zeroing and savedCatch
+       load are plain accesses; the volatile flag
+       store + volatile deref make their address
+       loads (edi=pCatch, esi=pExcept for frameInfo)
+       observable-access prep the scheduler hoists
+       above the ebx claim. Authentic plain forms
+       let result=est claim ebx first. Same slots,
+       values, mangling and EH shape. */
+    int flag = 0;
     CFrameInfo974D frameBuf;
-    savedCatch = *(void *volatile *)((char *)pCatch - 4);
+    savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo =
         Helper004A165A((void *)&frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;

@@ -1074,7 +1074,7 @@ void CUnk0045D840::Wrap()
        walk / push ebx / add ebx,4 -- pp is the ebx
        claimant succeeding head, declared before e/i
        in orig push order. */
-    register void **pp;
+    void **pp; /* B20R43: plain pp walk pointer (lea ebx,[esi+0xd0], live across push call, no param home = natural ebx claimant; register pp+register e/i/self over-claims callee-saved set and head spills, obj 246 vs orig 251) */
     register CElem0045D840 *e;
     register int i;
     // B19R12: explicit plain self alias, used for both
@@ -1157,7 +1157,7 @@ void CUnk0045D840::Wrap()
        succession explicitly, forcing head/pp into
        ebx (push/pop ebx) instead of merging into
        edi/ebp. Semantics identical. */
-    register CUnk0045D840 *self = this;
+    CUnk0045D840 *self = this; /* B20R43: plain self restored, register self R42 inert at 246; orig stack-homes self */
     q.Method0044E2A0(self->m_10);
     /* B20R37: upstream while(q.Size())/e=q.Pop() loop
        in the current claimant context (obj 249 vs
@@ -1833,221 +1833,18 @@ struct CUnk00463B50 {
 void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
                         int *out)
 {
+    /* B20R43: d (this->dst succession) declared FIRST
+       claimant, before ctx/i (obj 250 vs orig 254 =
+       push ebx + pop ebx in three tails missing;
+       register hdr R42 inert, register self/dst/out
+       all inert when born after ctx init). Orig push
+       ebx,ebp,esi,edi with ebx=this from entry (mov
+       ebx,ecx before src-null jz) succeeding to dst
+       after the loop; claimant declaration order is
+       the untried axis -- d born first should take
+       ebx priority over i/src/len. Semantics same. */
+    register unsigned char *d = (unsigned char *)this;
     CLocal00463B50 ctx;
-    unsigned char pad;
-    int i;
-    ctx.m_8 = 0;
-    ctx.m_0 = 0xd971;
-    ctx.m_2 = 0xce6d;
-    ctx.m_4 = 0x58bf;
-    pad = 0;
-    int n = len + 2;
-    if (n & 7) {
-        pad = (unsigned char)(8 - (n & 7));
-    }
-    unsigned int padCount = pad;
-    *out = n + padCount;
-    // R7: direct pad assignment (orig mov dl,pad slot /
-    // shl al,4 / or al,dl / store al, dst[1] via al; R6
-    // temp form swapped to or cl,al with pad in cl, and
-    // the p local hoisted the this reload in the tail
-    // loop ahead of the lea/push pair).
-    // R9: compound-assign pad (orig mov dl,pad / shl
-    // al,4 / or al,dl / mov pad,al, al kept for dst[1]
-    // across the memcpy and reloaded only on the
-    // memmove arm; R8 hi local was inert -- pad still
-    // took cl, or cl,al, reloaded after the memcpy,
-    // same size, 4 byte diffs).  |= keeps the shifted
-    // random byte in al as the accumulator.
-    // B18R2: shifted random byte is the LHS accumulator
-    // and the dst[1] store is merged after both arms via
-    // *(dst+1) (orig shl al,4 / or al,dl / store pad,
-    // al kept across rep-movs memcpy, reloaded only on
-    // the memmove arm, lea edi,[ebp+1] / mov [edi],al;
-    // B18 split store and |= form missed, 4 byte diffs).
-    // B19R1: combined byte in a separate hdr local
-    // (same-size 261, pad accumulator seated in cl:
-    // mov cl,pad / or cl,al / mov pad-slot,cl vs orig
-    // mov dl,pad / shl al,4 / or al,dl / mov pad-slot,al,
-    // al kept across rep-movs, reloaded only on the
-    // memmove arm; direct/compound/hi-local pad forms
-    // all seated cl).  pad is dead after the combine,
-    // so hdr should reuse its slot with al as the
-    // accumulator.
-    unsigned char hdr =
-        (unsigned char)((Helper0045AF90() << 4) | pad);
-    if (src == dst) {
-        Helper004A0850(dst + 2 + padCount, src, len);
-    } else {
-        memcpy(dst + 2 + padCount, src, len);
-    }
-    // B18R3: p1 pointer local reused for the ctx call
-    // (orig lea edi,[ebp+1] after the merge / mov
-    // [edi],al / push edi; B18R2 *(dst+1) store with
-    // dst+1 recomputed for the call, same size).
-    unsigned char *p1 = dst + 1;
-    *p1 = hdr;
-    // B18R11: unsigned pad-loop counter, separate from
-    // the signed final-loop i (orig xor esi,esi / test
-    // ebx,ebx / jbe skip / call / store [esi+ebp+2] /
-    // inc esi / cmp esi,ebx / jc -- unsigned compare
-    // and pre-test; signed i shared with the final
-    // loop was same size 261, byte diffs).
-    for (unsigned int j = 0; j < padCount; j++) {
-        dst[2 + j] = Helper0045AF90();
-    }
-    ctx.Method0044E170(p1, len + padCount + 1);
-    {
-        // B18R5: named header byte local (orig mov
-        // al,[ctx.m_8] / mov dl,al / shl dl,4 / xor
-        // dl,al / mov [ebp],dl -- one byte load copied
-        // to dl, mirroring the 0x00463c60 h shape;
-        // B18R4 direct double-read expression was same
-        // size 261, byte diffs -- the second ctx.m_8
-        // read is the suspect).
-        // B18R6: signed char h (orig mov al,[ctx.m_8] /
-        // mov dl,al / shl dl,4 / xor dl,al / mov [ebp],
-        // dl -- pure byte-register arithmetic; B18R5
-        // unsigned char h was same size 261, byte diffs,
-        // the zero-extension promotion is the suspect).
-        // B18R7: compound-assign h (orig mov al,[ctx.m_8]
-        // / mov dl,al / shl dl,4 / xor dl,al / mov [ebp],
-        // dl -- dl is the accumulator; B18R6 signed char
-        // h with cast expression was same size 261, byte
-        // diffs).
-        // B18R8: separate shifted-byte local (orig
-        // mov al,[ctx.m_8] / mov dl,al / shl dl,4 /
-        // xor dl,al / mov [ebp],dl -- dl is a distinct
-        // accumulator from al; B18R7 compound-assign
-        // h was same size 261, byte diffs).
-        // B18R9: shifted byte declared/computed first,
-        // plain byte second (orig mov al,[ctx.m_8] /
-        // mov dl,al / shl dl,4 / xor dl,al / mov [ebp],
-        // dl -- dl is the shifted accumulator, al the
-        // original; B18R8 h-then-d was same size 261,
-        // byte diffs, the declaration order seated the
-        // shifted value in al).
-        // B18R10: h ^= h<<4 compound (orig mov
-        // al,[ctx.m_8] / mov dl,al / shl dl,4 / xor
-        // dl,al / mov [ebp],dl -- dl accumulates the
-        // shifted copy, al keeps the original; B18R9
-        // d-then-h two locals was same size 261, byte
-        // diffs, the shifted value seated in al).
-        // B18R13: plain assignment h = (h<<4)^h (orig
-        // mov al,[ctx.m_8] / mov dl,al / shl dl,4 /
-        // xor dl,al / mov [ebp],dl -- dl accumulates
-        // the shifted copy, al keeps the original;
-        // B18R10 compound h ^= h<<4 was same size
-        // 261, byte diffs, al/dl roles swapped).
-        unsigned char h = (unsigned char)ctx.m_8;
-        // B18R14: xor operand order swapped, h first
-        // (orig mov al,[ctx.m_8] / mov dl,al / shl
-        // dl,4 / xor dl,al / mov [ebp],dl -- dl holds
-        // the shifted copy; B18R13 (h<<4)^h was same
-        // size 261, byte diffs, al/dl roles swapped.
-        // h^(h<<4) seats h in al as the first operand).
-        h = (unsigned char)(h ^ (h << 4));
-        dst[0] = h;
-    }
-    // B18R12: final loop as while (orig eax=*out /
-    // xor esi,esi / test eax / jle exit / nop align /
-    // body / eax=*out reload / add esi,8 / cmp / jl;
-    // B18R11 for form was same size 261, byte diffs --
-    // the for rotation is the suspect).
-    i = 0;
-    while (i < *out) {
-        Method00463840(dst + i, dst + i + 4);
-        i += 8;
-    }
-}
-
-struct CUnk00463C60 {
-    void Method004639C0(unsigned char *a, unsigned char *b);
-    unsigned char Wrap(unsigned char *src, int len, unsigned char *dst,
-                       int *out);
-};
-
-// B19R4: register src parameter used directly, s
-// alias dropped (R3 register i+s inert, 255 vs
-// orig 254, prefix +0x5 orig push esi obj mov --
-// s load hoists above push esi/edi. Twin lever
-// from 0x46d320 R3: register parameter seated
-// the entry pushes before the load. Mangling
-// unchanged).
-// B19R5: register len parameter as well (R4 register
-// src alone inert, obj 255 vs orig 254, prefix +0x5
-// orig push esi obj mov -- a load still hoists above
-// push esi/edi; orig sub esp,0xc / push ebx/ebp/esi/
-// edi / mov edi,[esp+0x20] / xor esi,esi, ebp=len).
-// len claiming ebp from entry makes all four
-// callee-saved homes known up front, so the pushes
-// should seat before any parameter load (-1 hoist).
-// Mangling unchanged.
-// B19R6: register aliases declared in orig claimant
-// order l,i,s with plain params (R5 register src+len
-// params rotated ebp=src/esi=len/edi=i, obj 255 vs
-// orig 254, src load hoisted between pushes; claimant
-// order src,len,i maps to ebp,esi,edi. Orig ebp=len/
-// esi=i/edi=src, so declare l first, then i, then s;
-// l is assigned inside the guard condition so its
-// load stays after the src null je as orig mov ebp,
-// [esp+0x24] at +0x30, and s=src before ctx init
-// seats mov edi,src / xor esi,esi / cmp edi,esi).
-// Mangling unchanged (register does not mangle).
-// B19R9: top-level volatile src parameter (every
-// claimant permutation R2-R8 inert, obj 255 vs orig
-// 254, prefix +0x5 orig push esi obj mov ebp,src --
-// the src slot load hoists between the entry pushes).
-// A volatile parameter slot read cannot hoist above
-// the pushes, so s=src should seat after push
-// ebx/ebp/esi/edi as orig mov edi,[esp+0x20] / xor
-// esi,esi.  Top-level volatile is unmangled, row
-// unchanged.
-unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
-                                 unsigned char *dst, int *out)
-{
-    /* B20R31: asm-faithful reconstruction, alias/register/
-       volatile scaffolding stripped (obj 251 vs orig 254).
-       Orig evidence: frame sub esp,0xc (ctx only; hdr
-       reuses src param slot mov [esp+0x20],al, pad/i share
-       esi, no d/o slots); xor esi,esi / mov [ctx.m_8],esi /
-       ctx constants stored before src-null je, len loaded
-       only after it; decrypt loop entry cmp ebp,esi / jle
-       then lea ecx,[esi+edi+4] / lea edx,[esi+edi] calls;
-       dst loaded mov ebx,[esp+0x28] only AFTER the loop,
-       hdr=dst[0] slot store, pad mov al,[ebx+1] / and al,0xf
-       / movzx esi,al (int pad in i's esi home); sub ebp,esi
-       / lea eax,[ebp-2] / mov ebp,[esp+0x2c] (out loaded
-       between the leas) / lea ecx,[eax+esi+1] / push
-       src+1 / mov [ebp],eax before ctx call; h check
-       mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor cl,al /
-       cmp cl,hdr-slot / jne fail; src==dst memmove arm and
-       rep-movs memcpy arm each reload *out through [ebp]
-       and return 1 in own tail. Plain locals in orig slot
-       order ctx/hdr/pad/i/outLen, direct params, for loop,
-       separate *out store. Semantics identical. */
-    CLocal00463B50 ctx;
-    /* B20R32: i is the sole entry claimant, born
-       initialised (orig sub esp,0xc / push ebx,ebp,
-       esi,edi / mov edi,src / xor esi,esi / cmp
-       edi,esi / mov ebx,this / mov [ctx.m_8],esi /
-       ctx word stores / jz fail -- one zeroing of
-       esi serves ctx.m_8 and the decrypt-loop
-       counter, whose entry test is cmp ebp,esi /
-       jle with no second xor; hdr/pad/outLen are
-       born only after the loop: hdr reuses the src
-       param slot mov [esp+0x20],al, pad movzx
-       esi,al succeeds i in esi, outLen lea
-       eax,[ebp-2] is eax-only.  Declaring hdr/pad/
-       outLen uninitialised at entry plus the double
-       i=0 (decl block + for-init) made VC7.1 hoist
-       the src load between push ebp and push esi
-       (obj 255 vs orig 254, prefix +0x5 orig 56
-       push esi obj 8b mov).  Register i initialised
-       at declaration, for-test on the already-zero
-       i, and hdr/pad/outLen declared at their orig
-       birth points should seat all four pushes
-       before the src load.  Semantics identical. */
     register int i = 0;
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
@@ -2106,7 +1903,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        variables (self, d) let allocator stack-home/reload
        both; one variable d born as this and reassigned
        dst forces the ebx seat (+push/pop in 3 tails=+4). */
-    register unsigned char *d = (unsigned char *)this;
     /* B20R38: three separate goto guards in orig order,
        now combined with the register self claimant
        (obj 255 vs orig 254, prefix +0x5 orig push esi
@@ -2165,7 +1961,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        the fourth callee-saved claimant (src/i/len-out/
        hdr) and should seat ebx push/pop (+4 -> 254).
        Semantics identical. */
-    register unsigned char hdr = d[0];
+    unsigned char hdr = d[0]; /* B20R43: plain hdr, orig stack-homes it in src param slot; register hdr R42 inert */
     i = (unsigned char)(d[1] & 0xf);
     len -= i;
     int outLen = len - 2;

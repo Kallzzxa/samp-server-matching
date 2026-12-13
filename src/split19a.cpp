@@ -301,14 +301,31 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
     const char *p = s;
     if (!*p)
         return 0;
-    for (;;) {
+    /* B20R43: do-while outer + && scan (see below). */
+    do {
         char first = (char)Helper00468C60_19(
             (unsigned char)*sub);
-        while ((char)Helper00468C60_19(*p) != first) {
+        /* B20R43: scan as while (*p && helper(*p) !=
+           first) p++; -- orig scan bottom 468caf loads
+           cl=p[1], inc esi, test cl, jnz 468ca2 (the
+           push ecx helper call) and falls through to
+           the peel reload/test at 468cb7 on zero: that
+           is the rotated *p loop-top test of an &&
+           condition, both exits converging on the peel.
+           Current while(cond){p++; if(!*p) break;}
+           needs a separate break jump/test shape.
+           Outer likewise: advance 468d02 cl=p[1]/inc
+           esi/test cl/jnz 468c92 outer top, fallthrough
+           to ret0 -- a do{...}while(*++p) bottom test,
+           not for(;;) with p++/if(!*p) return (jz ret0
+           + jmp top polarity). Entry if(!*p) return
+           kept (468c87 cl/test, push edi, jz ret0).
+           B20R42 ca-in-inner + B20R41 char(char) helper
+           kept; obj 156 push esi vs orig 152 push ebx,
+           excess plausibly the two jump polarities.
+           Semantics identical. */
+        while (*p && (char)Helper00468C60_19(*p) != first)
             p++;
-            if (!*p)
-                break;
-        }
         if (!*p)
             return 0;
         {
@@ -338,10 +355,8 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                 }
             }
         }
-        p++;
-        if (!*p)
-            return 0;
-    }
+    } while (*++p);
+    return 0;
 }
 
 // 0x004910c0 (factory: new object with 5 args; map _Buynode)

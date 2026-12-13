@@ -625,10 +625,24 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     ackedHistogramCounter != (unsigned int)-1 &&
                     (int)ackedHistogramCounter == m_450)
                     m_45c++;
-                if (m_40.IsEmpty())
-                    m_b8 = 0;
-                else
-                    m_b8 = time;
+                /* B20R43: single ternary assignment for
+                   lastAckTime (obj 2614 vs orig 2613, +1;
+                   R42 drain inc-then-flag inert, R41
+                   unsigned expiry inert). Orig ack tail
+                   0x45fa7d-0x45faa8: call IsEmpty, test
+                   al,al / jz else; empty path xor eax,eax
+                   + mov [esi+0xbc],eax, else path mov
+                   eax,time.lo + mov [esi+0xbc],ebx
+                   (time.hi), then ONE shared lo store
+                   mov [esi+0xb8],eax at 0x45faa2 sunk
+                   after the push edi / lea ecx,[esp+0x24]
+                   At(i) setup. The if/else two-store form
+                   lets VC emit separate lo stores per
+                   branch (the +1 excess); a ternary value
+                   assignment mirrors the orig single
+                   shared store. IsEmpty still called
+                   exactly once; semantics identical. */
+                m_b8 = m_40.IsEmpty() ? 0 : time;
             }
             if ((unsigned int)(timeMs - m_410) > 1000) {
                 m_410 = timeMs;

@@ -289,7 +289,8 @@ int Func004714C0(void *amx, int *params)
        their assignments/uses should materialise as
        the four preload flds and stay resident.
        Same values/order. */
-    float range;
+    /* B20R43: register range local (obj starts 51 push ecx vs orig a1 global load; register fSum R42 left a 4-byte frame home). Orig has NO frame: fld range FIRST from [edx+8], range stays x87-resident deepest under x/y/z/dz/dy/dx, squared last fld st(4)/fmul st(5), fcompp, leftover fstp pops. A plain range local claims the push ecx home; register range must stay resident as orig, dropping the frame while dz/dy volatile homes reuse dead arg slots. Same value/order. */
+    register float range;
     float x;
     float y;
     float z;
@@ -485,7 +486,8 @@ int Func00471550(void *amx, int *params)
        parameter read gives it, without the repeated
        volatile p reads of the R33 volatile alias
        (obj 130, frame 12).  Same values/order. */
-    int *p = *(int *volatile *)&params;
+    /* B20R43: register p fed by volatile params read (obj 116 vs orig 121; register id R42 inert at 116). Orig params pointer lives in edx throughout: mov edx,[esp+0x10] entry, mov cx,[edx+4] id, coord loads mov eax,[edx+8]/[edx+0xc], mov edx,[edx+0x10] z last destroying edx. Plain p substitutes/folds coord homes into direct pushes losing 5 bytes; register p after pool (register-first R34 was before pool, obj 130) claims edx priority keeping x->[esp+4], y->[esp], z push+spill [esp+0x14], y/x reload pushes. Same values/order. */
+    register int *p = *(int *volatile *)&params;
     /* B20R42: register id, mirroring twin 0x004715d0 R41 (obj 114 vs orig 121; int fDistance R41 regressed 116->114, reversed below). Orig id is ecx-chain: mov cx,[edx+4]/cmp cx,1000/movzx ecx,cx, ecx reused player load/this, edx params for coord loads. Register id gives that chain priority claim. Same value. */
     register unsigned short id = (unsigned short)p[1];
     /* B20R41: fDistance as INT home, mirroring

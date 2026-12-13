@@ -2017,8 +2017,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                *o++ = c; /* B20R41: incremented-pointer store, see o decl */
-                j++;
+                *o++ = c; /* B20R43: sole induction increment (orig single inc eax in loop; *o++ plus j++ in R42 obj 94 vs orig 93, jz offset +1) -- written length derived from o-d at exit below */
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -2034,22 +2033,14 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             if (++i != len) {
                 goto loop00496C30;
             }
+            /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
+            *o = 0;
+            return (int)(o - (char *)d);
         } else {
-            u.cp = dst; d = u.i; /* B20R42: no o in empty arm */
-        }
-        {
-            /* B20R42: terminator via ((char *)d)[j] subscript, o
-               only in loop arm (out-pointer in both arms B20R41
-               regressed obj 93->91 vs orig 93: shared *o terminator
-               merged the duplicated empty epilogue orig keeps --
-               mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0 -- and the
-               7-byte loop pad). Loop store stays *o++ (orig
-               [eax+esi] base=j addressing); subscript terminator
-               at the join should re-duplicate into both arms,
-               restoring 93 while keeping the loop-store form. */
+            u.cp = dst; d = u.i;
             ((char *)d)[j] = 0;
+            return (int)j;
         }
-        return (int)j; // B19R12: written length in eax
     }
 }
 #pragma optimize("t", on)
@@ -2160,7 +2151,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     register unsigned int ia;
     unsigned int nc;
     unsigned int ic;
-    register unsigned int *o;
+    /* B20R43: no o local (orig out has no register home: mov eax,[esp+0x24] mid-push, after push nc/ic; register o live at the call alongside aa/bb/na/ia/nc/ic forced a seventh home -- obj nc=ecx/ia=edx vs orig nc=edx/ia=esi, ecx untouched). Volatile out passed directly below. */
     for (na = 4; na > 0 && aa[na - 1] == 0; na--)
         ;
     bb = b;
@@ -2180,8 +2171,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    o = out;
-    Helper0049B720(aa, bb, o, ia, na, ic, nc);
+    Helper0049B720(aa, bb, out, ia, na, ic, nc); /* B20R43: out direct, no o local, see decl */
 }
 
 struct CUnk0049B970 {
@@ -2294,7 +2284,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     register unsigned int ia;
     unsigned int nc;
     unsigned int ic;
-    register unsigned int *o;
+    /* B20R43: no o local (orig out homeless: mov eax,[esp+0x24] mid-push after push nc/ic, ecx untouched, nc=edx/ia=esi; register o live at call was the extra claimant forcing nc=ecx in the R35 119-byte form). Volatile out passed directly below. */
     for (na = 3; na > 0 && aa[na - 1] == 0; na--)
         ;
     bb = b;
@@ -2303,8 +2293,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    o = out;
-    return Core(aa, bb, o, ia, na, ic, nc);
+    /* B20R43: free Helper core again (member Core R41 and R42 both regressed obj 124, push ecx at +0x0 vs orig push ebx: allocator saves this on stack instead of reserving ecx) plus out direct/no o per decl note, on the R35 decl form that proved ia=esi/size 119. */
+    return Helper0049B7C0(aa, bb, out, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)

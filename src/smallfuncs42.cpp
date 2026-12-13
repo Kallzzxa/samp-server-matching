@@ -2411,16 +2411,20 @@ void CUnk00487A50::Wrap422(volatile float a)
                hoisted into the ftol setup past fld/push-edi,
                with the bit copy in caller-saved ecx forcing it
                ahead of the call) */
-            register int t = (int)m_30a8;
-            /* B20R42: volatile int-view global store after the
-               conversion (orig mov ecx,[m_30a8]; fld m_30a8;
-               push edi; mov [g],ecx; call ftol; obj fld/push/
-               call first at +0xc1 -- R41 plain store after t
-               sank past the ftol call; a volatile store cannot
-               sink past the call and its bit-copy load must
-               issue ahead of fld/push-edi, landing the store
-               between push edi and the call) */
-            *(volatile int *)&g422_004FC414 = *(int *)&m_30a8;
+            /* B20R43: struct-wrapped bits assigned in the
+               comma ahead of the conversion, plain int-view
+               global store after it (orig mov ecx,[m_30a8];
+               fld m_30a8; push edi; mov [g],ecx; call ftol;
+               obj fld first at +0xc1 -- R42 volatile store
+               after t still let fld/push/call issue first;
+               the comma sequence point forces the bits load
+               ahead of the fld, struct home keeps bits a
+               caller-saved ecx claimant whose store must
+               land past push edi, before the ftol call) */
+            struct { int i; } bits;
+            register int t = (bits.i = *(int *)&m_30a8,
+                              (int)m_30a8);
+            *(int *)&g422_004FC414 = bits.i;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -3014,14 +3018,22 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        plain locals dead after m_3c stores leave vz/vx
        in edx/eax, and natural memset order lets edx
        zero hoist ahead of eax as in orig) */
-    int vx = *(int *)&m_86.x;
-    int vy = *(int *)&m_86.y;
-    int vz = *(int *)&m_86.z;
-    *(int *)&m_3c.x = vx;
-    *(int *)&m_3c.y = vy;
-    *(int *)&m_3c.z = vz;
-    memset(&m_4c, 0, 12);
+    /* B20R43: direct member-to-member m_3c stores, no
+       vx/vy/vz locals, memset m_58 written before m_4c
+       (orig eax=[m_86.x]; ecx=[m_86.y]; edx=[m_86.z];
+       m_3c stores; xor edx,edx; xor eax,eax; lea
+       ecx,[m_4c] eax stores; xor ecx,ecx; lea
+       eax,[m_58] edx stores; lea edx,[m_b7] ecx stores;
+       obj 469 vs orig 465, xor eax first at +0xac --
+       R42 plain locals inert; locals are extra claimants
+       costing +4, and writing the m_58 memset first
+       materializes its edx zero ahead of the m_4c eax
+       zero while the scheduler keeps store order) */
+    *(int *)&m_3c.x = *(int *)&m_86.x;
+    *(int *)&m_3c.y = *(int *)&m_86.y;
+    *(int *)&m_3c.z = *(int *)&m_86.z;
     memset(&m_58, 0, 12);
+    memset(&m_4c, 0, 12);
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3316,50 +3328,27 @@ void CUnk00489790::Wrap()
        vy took eax and neg/zero seating cost +2; neg as
        first allocator claimant seats ebx/bl, freeing
        eax/ecx/edx homes for vx/vy/vz in decl order) */
+    /* B20R43: no vx/vy/vz locals, direct member stores
+       written y/x/z after the neg stores (orig mov
+       ecx,[m_86.y]; mov eax,[m_86.x]; mov edx,[m_86.z];
+       or ebx,-1; xor edi,edi; c6/ca from ebx; m_3c/m_0
+       stores x/y/z from eax/ecx/edx; obj 383 vs orig
+       381, eax/[m_86.x] first at +0x47 -- R42 volatile
+       y/x/z loads still reordered x first and locals
+       cost +2; direct stores in y/x/z written order
+       issue loads in that order, hoisted ahead of the
+       neg materialization, with no local claimants) */
     struct { int i; } neg;
-    int vx;
-    int vy;
-    int vz;
-    /* B20R42: all three vec loads volatile, y/x/z order
-       (orig mov ecx,[m_86.y]; mov eax,[m_86.x]; mov
-       edx,[m_86.z]; or ebx,-1; xor edi,edi; obj 383 vs
-       orig 381, eax/[m_86.x] first at +0x47 -- R41 neg-first
-       plus volatile-y only still let plain x load jump
-       ahead; volatile accesses keep order among
-       themselves, pinning y/x/z loads and ecx/eax/edx
-       homes with neg struct first for ebx/bl) */
-    vy = *(volatile int *)&m_86.y;
-    vx = *(volatile int *)&m_86.x;
-    vz = *(volatile int *)&m_86.z;
-    /* B20R32: ef fill value as a byte local live across
-       the two 0x4933a0 calls (orig or ebx,-1; xor edi,edi;
-       c6/ca from ebx, imm0 byte zeros, ef stores from bl,
-       cmp ecx,edi -- literal -1/0 flipped neg/zero to
-       edi/ebx with bl byte zeros and mov al,0xff, -3; a
-       byte-typed ff claimant that must survive calls can
-       only take ebx/bl, pushing zero to edi). */
-    /* R34W13: one register neg claimant for c6/ca and
-       the ef byte stores (orig or ebx,-1; xor edi,edi,
-       imm0 byte zeros, bl ef stores, cmp ecx,edi; obj
-       378 vs 381 -- separate ff byte + literal -1 split
-       the claimant, seating zero in ebx/bl; neg live
-       across both calls as dword+byte must take ebx,
-       pushing the literal zero to edi). */
-    neg.i = -1; /* B20R41: neg declared above vec locals */
+    neg.i = -1;
     m_c6 = neg.i;
-    m_ca = neg.i; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
-    m_ef[2] = (unsigned char)neg.i; /* B20R38: first ef byte store moved up beside c6/ca (orig or ebx,-1; xor edi,edi; c6/ca from ebx, imm0 byte zeros, ef stores from bl after calls, cmp ecx,edi; obj 378 vs orig 381 neg/zero flipped -- neg's first byte use was after both calls, so allocator gave ebx/bl to zero for the byte-zero stores and rematerialized mov al,0xff; a byte use of neg before the zero/byte-zero cluster claims ebx/bl first, scheduler sinks the store into the ef cluster) */
-    // Batch 17 R2: field-wise copy through locals (original
-    // loads eax/ecx/edx once, stores m_3c then m_0; struct
-    // assignment took lea + edi and flipped neg/zero regs).
-    // Batch 17 R3: int locals (orig eax/ecx/edx dword loads,
-    // stores to m_3c then m_0; float locals used fld/fstp).
-    *(int *)&m_3c.x = vx;
-    *(int *)&m_3c.y = vy;
-    *(int *)&m_3c.z = vz;
-    *(int *)&m_0.x = vx;
-    *(int *)&m_0.y = vy;
-    *(int *)&m_0.z = vz;
+    m_ca = neg.i;
+    m_ef[2] = (unsigned char)neg.i;
+    *(int *)&m_3c.y = *(int *)&m_86.y;
+    *(int *)&m_3c.x = *(int *)&m_86.x;
+    *(int *)&m_3c.z = *(int *)&m_86.z;
+    *(int *)&m_0.y = *(int *)&m_86.y;
+    *(int *)&m_0.x = *(int *)&m_86.x;
+    *(int *)&m_0.z = *(int *)&m_86.z;
     m_a6 = 1000.0f;
     m_aa = 0; /* B20R31: literal zero stores (orig mov [m_aa],edi / mov [m_ae],edi after m_a6 imm). */
     m_ae = 0;
@@ -3775,13 +3764,19 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
            callee-saved home, while declaring p0 first
            seats it in ebx and assignment order keeps the
            orig ecx-then-ebx load sequence) */
-        CSubA423 *p0;
-        CSubB423 *p4;
-        p4 = g423_004FC438->m_4;
-        p0 = g423_004FC438->m_0;
-        if (p0 && p4) {
-            p4->Method423_0046C640(m_64, (unsigned short)tov); /* B20R40: plain tov, see above */
-            p0->Method423_0046F150(m_64, (unsigned short)tov);
+        /* B20R43: direct g member access, no p0/p4
+           locals (orig mov eax,[g]; mov ecx,[eax+4];
+           push ebx; mov ebx,[eax]; test ebx,ebx; je;
+           test ecx,ecx; je; movzx edx,[m_64]; push edi;
+           movzx edi,bp; calls via ecx then ebx; obj 384
+           vs orig 382, dtor reloc 2 late -- R42 tov
+           decl-init inert, extra push/pop pair; p0/p4
+           locals are the extra claimants, direct member
+           tests keep m_4 in caller-saved ecx and m_0 in
+           ebx saved inside the branch only) */
+        if (g423_004FC438->m_0 && g423_004FC438->m_4) {
+            g423_004FC438->m_4->Method423_0046C640(m_64, (unsigned short)tov);
+            g423_004FC438->m_0->Method423_0046F150(m_64, (unsigned short)tov);
         }
     }
     ((CNet423u *)g423_004FC438)

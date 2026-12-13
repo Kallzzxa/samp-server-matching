@@ -385,10 +385,32 @@ int Func00476F10(void *amx, int *params)
                 volatile int c = p[5];
                 volatile int d = p[6];
                 if (sub) {
-                    unsigned short td =
-                        (unsigned short)p[2];
-                    if (td < 256 && sub->m_pp[td]) {
-                        sub->Method0046FD60(td, a, b, c, d);
+                    /* B20R43: td local eliminated, inline
+                       (unsigned short)p[2] casts (obj 177
+                       vs orig 176, +0x1 orig 0d mov
+                       ecx,[g] vs obj 15 mov edx,[g]; R42
+                       register player+sub inert, as were
+                       R40/R41 claimant tweaks). Orig
+                       0x476f81: mov dx,[edx+8] overlays
+                       the td word onto the params pointer
+                       register itself, cmp dx,256, movzx
+                       eax,dx, and push edx as the method
+                       arg -- td has no register of its
+                       own, it reuses dead-after-load
+                       params edx. The named td local
+                       (added R32, kept since) is a
+                       separate claimant that can take edx
+                       and evict p to ecx, pushing g to
+                       edx. Inline casts are the matched
+                       Show (0x477050) shape in this file;
+                       VC CSEs the word load into dx over
+                       p, so p seats edx and the g->pool->
+                       player->sub chain seats ecx. Same
+                       loads/order/semantics. */
+                    if ((unsigned short)p[2] < 256 &&
+                        sub->m_pp[(unsigned short)p[2]]) {
+                        sub->Method0046FD60(
+                            (unsigned short)p[2], a, b, c, d);
                         return 1;
                     }
                 }

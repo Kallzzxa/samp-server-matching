@@ -132,8 +132,24 @@ int Func00481A20(void *amx, int *params)
     {
         int idx = p[2];
         if (idx >= 0 && idx < e->m_4) {
+            /* B20R43: dst preloaded into a named local
+               before the name load, valid branch only.
+               R42 CI obj vs orig differ only at the
+               ternary: orig test eax; mov ecx,[edx+10];
+               mov edx,[edx+c]; push ecx; je push-empty;
+               push eax; jmp; push empty (branch-push,
+               +2) while obj test; jne; mov eax,empty;
+               loads; push ecx; push eax (materialized).
+               With dst already a register value before
+               the name test, the len load and dst load
+               schedule between test and je and the
+               ternary stays in push position. R16
+               preloaded dst+len before the bounds check
+               for both calls and regressed; dst-only
+               inside the valid branch is untested. */
+            int dst = p[3];
             char *name = e->m_8[idx];
-            Helper0046FCB0(amx, p[3],
+            Helper0046FCB0(amx, dst,
                            name ? name : g_sz004B6404, p[4]);
             return 1;
         }
@@ -205,8 +221,22 @@ int Func00481AC0(void *amx, int *params)
     {
         int idx = params[2];
         if (idx >= 0 && idx < e->m_4) {
+            /* B20R43: dst preloaded into a named local
+               before the cell load, valid branch only.
+               Orig loads dst into edx at 0x481b16,
+               before add edi,ecx and the cell deref,
+               then test eax; mov ecx,[esi+10]; pop edi;
+               push ecx; je push-empty; push eax; jmp;
+               push empty (branch-push ternary, +2).
+               R42 obj materializes mov eax,empty under
+               jne and loads dst only at the push. A dst
+               local assigned before the cell load seats
+               in edx early exactly as orig and leaves
+               the ternary in push position; len stays
+               inline so it loads after the test. */
+            int dst = params[3];
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
-            Helper0046FCB0(amx, params[3],
+            Helper0046FCB0(amx, dst,
                            v ? v : g_sz004B6404, params[4]);
             return 1;
         }

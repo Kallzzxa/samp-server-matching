@@ -1419,7 +1419,12 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        dest2 store, forcing orig entry order p, m_18,
        dest; cachedLo stays a plain local so the cmp
        ecx,ebp still uses the register, no reload. */
-    int cachedLo = *(volatile int *)&p->m_18;
+    /* B20R43: named pp local born first (see selection
+       note below; orig edx=p for the whole selection,
+       ecx=cachedLo, eax=dest, ebp/esi=offset,
+       edi=remaining homed). */
+    CUnk0040E190 *pp = p;
+    int cachedLo = *(volatile int *)&pp->m_18;
     /* B20R37: plain remaining, register hint dropped.
        Orig prologue: mov ecx,[edx+0x18] cachedLo,
        mov eax,[esp+0xc] dest, push ebx/ebp,
@@ -1738,12 +1743,18 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        m_1c compare as orig. Volatile was tried on
        m_18/dest/dest2/rem/remaining/avail, never
        on the offset param reads. Same compares. */
-    if (cachedLo == *(volatile int *)&offset &&
-        p->m_1c == *(volatile int *)((char *)&offset + 4) && offset) {
-        node = p->m_20;
+    /* B20R43: plain offset casts restored (R42 volatile
+       offset reads regressed obj 228 -> 244: cmp against
+       the offset slot plus edi/esi reloads in both
+       selection branches, __allrem reloc at +0x73 vs
+       orig join call +0x66) and selection loads through
+       pp (orig edx=p, [edx+0x1c]/[edx+0x20]/[edx+0x4]). */
+    if (cachedLo == (int)offset &&
+        pp->m_1c == (int)(offset >> 32) && offset) {
+        node = pp->m_20;
     } else {
     register __int64 pos = 0;
-    node = p->m_4;
+    node = pp->m_4;
     while (node) {
         pos += 0x3fc;
         if (pos > offset) {

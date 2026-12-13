@@ -1234,7 +1234,26 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             (s->messageTotalBitsSent[1] + 7) >> 3,
             (s->messageTotalBitsSent[2] + 7) >> 3,
             (s->messageTotalBitsSent[3] + 7) >> 3,
-            (s->actualBitsReceived + s->badBitsReceived + 7) >> 3,
+            /* B20R43: commuted operands in the bracketing
+               badBits total argument only. Asm evidence: sole
+               cluster +0x380 -- orig mov eax,[esi+0xe8] (badBits
+               low) at +0x37a, mov edi,[esi+0x108] (queue),
+               mov [esp+0x78],ecx (reliableData spill), fmul
+               0.001, mov ecx,[esi+0xec] (badBits high); obj emits
+               spill before queue load. Later orig computes this
+               total as ADD EAX,EDX / ADC ECX,[esi+0xe4] /
+               ADD EAX,7 (+0x5cc..+0x5d5): badBits is the LEFT
+               addend held in eax/ecx, actualBitsReceived the
+               right -- opposite of source order here. Const on
+               badBits field (B20R38), commuted +7 competitor
+               (B20R39) and register FP locals (B20R41/42) were
+               inert; operand order of this bracketing tree,
+               whose two loads straddle the swap, was never
+               dosed. u64 addition commutes bit-exactly, same
+               loads/adds/shift/vararg slot, size should stay
+               2341. Risk: c2 canonicalizes add operand order
+               (cluster unchanged). */
+            (s->badBitsReceived + s->actualBitsReceived + 7) >> 3,
             (s->actualBitsReceived + 7) >> 3,
             (s->badBitsReceived + 7) >> 3,
             s->packetsReceivedGood + s->packetsReceivedBad,

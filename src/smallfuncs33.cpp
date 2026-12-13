@@ -878,6 +878,16 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        bs-1 overlapping only w's dead range. Named-w direct
        writes were only tried with yr/fr byte claimants, never
        with the R34 Write8 temp. */
+    /* B20R43: y assigned BEFORE the Write16s (R42 w-before-bs/
+       y-after-bs inert: w still packs into y at bs-8, disp -4
+       at +0x39/+0x4d/+0x60/+0x69; orig byte slot bs-8 and w
+       slot bs-4 distinct). y live across both writes cannot
+       share its home with w, forcing w to bs-4; assign-before
+       was only tried with member-temp/fr claimants (B19R5/
+       B20R17), never named-w direct writes + y-after-bs. The
+       byte load/store may sink past the Write calls to orig
+       mov cl,[esi+c] after the 2nd write. */
+    y.m_0 = params->m_c;
     w = params->m_4;  /* B20R40: w declared before bs, see above */
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     w = params->m_8;
@@ -928,7 +938,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // is an extra claimant/slot candidate, a
     // reference binds fr.y directly so the lea
     // should materialise in edx with no home).
-    bs.Write0047B650_0044DF40((char *)&(y.m_0 = params->m_c), 8, 1);  /* B20R40: direct write of pre-bs y, 8-byte Write8 temp dropped */
+    bs.Write0047B650_0044DF40((char *)&y.m_0, 8, 1);  /* B20R43: y assigned before Write16s, see above */
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -1292,6 +1302,13 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        xor eax/mov ax,[esi+8] dword-stored bs-4, xor edx/mov
        dx,[esi+c] same slot. Named w claimed before the byte
        temp seats bs-4; never tried with R34 Write8 temp. */
+    /* B20R43: y assigned BEFORE the Write16s, twin of 47b650
+       (R42 w-before-bs/y-after-bs inert: w packs into y bs-8,
+       disp -4 at +0x39/+0x4d/+0x60/+0x69; orig w bs-4, byte
+       bs-8 distinct). y live across both writes forces w to
+       its own bs-4 home; assign-before untried with named-w
+       direct writes + y-after-bs. */
+    y.m_0 = params->m_10;
     w = params->m_8;  /* B20R40: w declared before bs, see above */
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     w = params->m_c;
@@ -1333,7 +1350,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        claimant, so Write16 temp should pack into it at
        orig w disp (bs-4), yr seats below (bs-8). */
     /* B20R32: yr dropped, Write8 temp below. */
-    bs.Write0047B730_0044DF40((char *)&(y.m_0 = params->m_10), 8, 1);  /* B20R40: direct write of pre-bs y, 8-byte Write8 temp dropped */
+    bs.Write0047B730_0044DF40((char *)&y.m_0, 8, 1);  /* B20R43: y assigned before Write16s, see above */
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -1682,7 +1699,16 @@ struct CParams0047D7A0 {
    body (ushort m_4, void* Is pool, member Write16) is the
    untried combination; mangling unchanged. */
 int Func0047D7A0(void *amx,
-                 const CParams0047D7A0 *params)
+                 /* B20R43: register params restored in plain+goto
+                    body (R42 goto + p-reference inert: push esi
+                    shrink-wrapped past lea ecx,bs at +0x1c; orig
+                    push ebx/push esi/lea ecx,[esp+0xc], mov
+                    esi,[esp+0x134] only after pool je). Register
+                    params was dropped R38 before goto existed;
+                    register+goto+p-ref combo untried, hint may
+                    claim esi save in prologue while load sinks.
+                    Mangling unchanged. */
+                 register const CParams0047D7A0 *params)
 {
     /* B20R37: claimant zoo dropped, body in orig shape
        (pool/flag/id/pr/p register claimants + copy-init bs
@@ -3084,7 +3110,14 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            byte [esi],0). Pointer slot was only tried pre-register-
            model (R37/R38); fresh combination may recolor
            this=edi, slot=esi. */
-        unsigned char *slot = &m_b7[g_table0048A230[idx]];
+        /* B20R43: register slot pointer in plain body (R42 nested
+           c tests inert: this=esi/slot=edi swapped +0x28/+0x2a/
+           +0x4a/+0x4c; orig push edi/mov edi,ecx between bx
+           compares, push esi/lea esi,[ecx+edi+0xb7]). Plain
+           register slot untried (register only as volatile ref
+           in claimant-zoo shape); hint may claim esi for slot
+           ahead of this=edi. */
+        register unsigned char *slot = &m_b7[g_table0048A230[idx]];
         unsigned char c = *slot;
         /* B20R42: nested c tests (flat && in plain R37-R41
            body: this=esi/slot=edi swapped +0x28/+0x4a; orig

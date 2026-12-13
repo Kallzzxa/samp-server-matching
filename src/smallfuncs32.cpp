@@ -1804,7 +1804,12 @@ int Func00470990(void *amx, int *params) /* R34: plain params (register params s
     // B19R12: plain p[1] tail reloads (volatile word
     // reads R10/R11 formed the &p[1] register; orig
     // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
-    name = g_004FC438->m_8->GetName((unsigned short)params[1]) /* B20R12: value-cast id arg instead of word-deref alias (deref form kept since B19R12, obj 266 vs orig 264 prefix +6 PUSH EBX vs MOV; inline GetName id>=1000 re-check CSE/scheduling differs by cast form -- value cast may fold the reload/extension, -2, freeing EBX claim to entry) */;
+    /* B20R43: manual GetName tail, inline helper dropped (inline GetName in every prior dose, no-id R42 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig MOV AX,[EDI+4]/CMP AX,1000/JC lea-name, fallthrough XOR EBX, MOV EDX,g/MOVZX ECX,AX/MOV EAX,[EDX+8]/IMUL ECX,25/LEA EBX,[ECX+EAX+0x26d24] -- name=EBX born in this explicit branch, reusing sz register. Spelling the branch/index directly changes name live-range shape for allocator, grouping PUSH EBX/ESI/EDI, -2. Same value: m_26d24[id] or 0. */
+    if ((unsigned short)params[1] < 1000) {
+        name = g_004FC438->m_8->m_26d24[(unsigned short)params[1]];
+    } else {
+        name = 0;
+    }
     /* B20R23: inet_ntoa result in a named register temp
        (inline Import call as Method arg in every prior dose;
        register name/sz/str/params, name-first, zero-init
@@ -1957,7 +1962,7 @@ int Func004717E0(CDef004717E0 *s) /* B20R42: plain s in gid form (register s sin
     // temp at the getter tail (orig MOV ECX,EAX
     // before Method00489A60; a named register temp
     // should restore that copy, +2 toward 195).
-    register int respawn; /* R33: respawn declared before model (model-first decl in current form: obj 196 vs orig 195, prefix +0x4 orig PUSH EBP vs obj PUSH ESI -- s claims ESI second ahead of respawn=EBP). Orig PUSH EBX/EBP/ESI with respawn assigned first below; declaring respawn first should seat EBP second, s=ESI third, model=EBX. */ 
+    register int respawn = s->m_20; /* B20R43: respawn decl-initialized at declaration in gid form (decl-then-assign since R33, plain s R42 inert 198 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig PUSH EBX/EBP/ESI, MOV ESI,s, MOV EBP,[ESI+0x20] first load, CMP EBP,-1/IMUL EBP,1000, then EBX=[ESI+4] -- respawn born at entry as second seat. Decl-init makes respawn first live range before model/obj/vec decls so EBP seats second ahead of s=ESI, trimming overshoot; later respawn=s->m_20 assign folds (no intervening write). */
     register int model;
     /* B20R18: plain (non-register) n. Register n dates
        from B19R2 when the function undershot at 193 and
@@ -2538,13 +2543,13 @@ int Func00473C80(void *amx, int *params)
     // early-return form in R8-R13 inverted both jumps
     // and was +1).
     // B18R15: goto guards 196->200/195, early returns restored.
-    unsigned int n = (unsigned int)params[0]; /* B20R38: count in a plain unsigned local born at the guards (direct params[0] reads since B20R36, obj 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig MOV EDI,params/MOV EAX,[EDI] once, CMP EAX,16/JNC, CMP EAX,0x410/JBE, PUSH EAX at both logs -- one transient count value, not three params[0] reloads; a named n in the current plain-str/str-before-len form should CSE to that single EAX load and let EBX/ESI/EDI pushes group at entry, -1. */
-    if (n < 16) {
-        Helper00491FA0(g_sz004BE5C8, n);
+    /* B20R43: no n local in current register-sz/str + struct-tail form (n local since B20R38, early register sz R42 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped, MOV EDI,params, MOV EAX,[EDI] count transient for CMP 16/JNC, CMP 0x410/JBE, PUSH EAX at both logs -- no named count home; the n decl-init hoists a params load ahead of the grouped pushes (obj MOV at +4). Direct (unsigned)params[0] reads should CSE to the single EAX load after EDI seats, grouping pushes, -1. */
+    if ((unsigned int)params[0] < 16) {
+        Helper00491FA0(g_sz004BE5C8, (unsigned int)params[0]);
         return 0;
     }
-    if (n > 0x410) {
-        Helper00491FA0(g_sz004BE59C, n);
+    if ((unsigned int)params[0] > 0x410) {
+        Helper00491FA0(g_sz004BE59C, (unsigned int)params[0]);
         return 0;
     }
     // B18R2: cell in params arg slot via (int *)&params
@@ -2729,7 +2734,7 @@ int Func00474240(void *amx, int *params)
 // test, only then PUSH EDI -- a register params
 // claimant should seat ESI at entry and sink the EDI
 // claim past the CMP; register is unmangled).
-int Func004756B0(void *amx, int *params) /* R34: plain params (register params since B20R5, predates plain-id/pool-in-guard R33 form; obj 207 vs orig 200, prefix +0x11 orig short JNC vs obj long -- cold sank). Orig PUSH ESI=params, AX=id CMP, PUSH EDI=pool, short JNC/JNZ to adjacent cold; params live whole function should seat ESI naturally without the register-param claim rotating guard layout. Register unmangled, no row change. */
+int Func004756B0(void *amx, register int *params) /* B20R43: register params in current goto-guard/register-pool/register-oid/id-uninit form (plain params since R34, register oid R42 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig SUB ESP,0x18/PUSH ESI/MOV ESI,params/MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC cold, slot EDX/short JNZ main -- params is first entry claimant seating ESI before pool EDI. Register params (unmangled) should restore that seat order and adjacent cold block, -7. */
 {
     // B19R2: id full-width int, low-word guard/index
     // (orig MOV AX,[ESI+4]/CMP AX,1000, PUSH EAX id

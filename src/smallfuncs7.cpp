@@ -1485,10 +1485,11 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // slot, id/node stores, m_c reload; pair array +
     // named value obj 137 vs 140 -- three pair slots
     // vs orig two, named result+value is untried).
-    node->m_10f = cc; /* B20R35: cc loaded with aa/bb above, edx=c as orig */
+    /* B20R43: zero stores written before m_10f. Orig xor eax/add esp,0x10 cleanup BEFORE mov [esi+0x10f],edx, then lea/push &value, zero stores m_113/m_10b/m_117. R42 named value moved diff to +0x4a: obj stores m_10f ahead of add-esp cleanup. Writing zeros first materialises xor eax early and ties cleanup ahead of the m_10f store; plain field stores can still schedule m_10f before zero stores as orig. */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
+    node->m_10f = cc;
     // Round 4: value assigned after the zero stores and
     // passed by reference with &result as the out arg
     // (orig eax=m_c, lea/push &value, value stores right
@@ -2299,9 +2300,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        seating a in EDX with EAX free for the esp temp
        and b reloaded late. Inits sink behind the null
        test as orig; semantics identical. */
-    void *result = 0;
-    unsigned short best = 0xffff;
-    int i = 0;
+    /* B20R43: result/best/i declared after the call (see below). */
     /* B20R37: sequential field assigns into named id.
        Orig mov edx,[esp+4]=a/push ebx,esi,edi/push 1,1/
        sub esp,8/mov eax,esp temp/mov [eax],edx/mov
@@ -2335,6 +2334,10 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     if (!obj) {
         return 0;
     }
+    /* B20R43: inits here mirror orig xor ebx/mov esi,0xffff/xor edi/lea ecx,items. */
+    void *result = 0;
+    unsigned short best = 0xffff;
+    int i = 0;
     /* R33: best as unsigned short (obj 102 vs 103; w
        seats in AX, cmp ax,0xffff 4-byte form vs orig
        mov dx,[ecx]/cmp dx,0xffff 5-byte -- a ushort
@@ -3349,7 +3352,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg);
 // obj delta).  Mangling becomes
 // ?Insert@CUnk0040C470@@QAAXUCArg0040C470@@ZZ (coordinator).
 static __declspec(noinline) void
-Insert0040C470(int dummy, register CUnk0040C470 *self, CArg0040C470 arg) /* B20R39: register self, see below */
+Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain self, register hint dropped in current plain-node/shared-tail set; orig push esi/mov esi,[esp+8] first, ecx=self throughout, ebx/ebp/edi pushes sunk behind guards - register self since R39 through R42 plain node inert (obj 110 vs 109, prefix 8b vs 56), its claim may pull callee-saved pushes ahead of arg load */
 {
     // Batch 18 R2: no node local (orig esi=arg.m_0, eax=m_0
     // loaded before ebx=key, arg reloaded from its stack

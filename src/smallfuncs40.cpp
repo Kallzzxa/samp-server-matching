@@ -3365,8 +3365,8 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        325 vs 324). */
     vec = s->vec;
     /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
-    /* B20R40: plain int id. Asm evidence: orig mov edi,eax full after create call, movzx eax,di only at return, vec loads eax/edx/ecx then push edi at +0x11; obj 326 vs 324 push edi at +0x8 ahead of loads. Ushort id (R29/R39 plain) narrows live range; plain int id untried in body-helper+standalone-struct-copy shape and matches full-EDI orig, may sink EDI save below vec loads. */
-    int id =
+    /* B20R43: register int id in body-helper+standalone-struct-copy shape. Asm: orig vec loads eax/edx/ecx then push edi at +0x11, edi=eax full; obj 326 vs 324 push edi at +0x8 (R42 plain outer s inert, R39/R40 plain ushort/int id). Register id last tried R27 pre-helper; pinning EDI result may sink its save below vec loads. */
+    register int id =
         g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
         s->m_1c, 0x1d4c0);
@@ -3754,8 +3754,8 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
            each other, and RTL arg evaluation reads
            m_1c before m_18, while plain m_14 stays
            free to load between them as orig. */
-        /* B20R40: plain m_18 load again. Asm evidence: orig edx=[esi+0x18]/push edx load-then-push after ecx=pool, obj 395 vs 396 one byte short; volatile m_18 (R38) was added to order it after m_1c, but R39 comma now sequences m_1c/vec stores before arg loads, making volatile redundant and letting m_18 coalesce into a shorter memory push. Plain m_18 in current comma shape untried. */
-        s->m_18,
+        /* B20R43: volatile m_18 completing all-volatile arg loads (m_4/m_14 R41/R42 inert alone, m_18 plain since R40). Asm: orig edx=[esi+0x18]/push edx load-then-push; obj 395 vs 396. With every other arg load volatile, plain m_18 is the one coalescible into a memory push; volatile forces load-then-push +1. */
+        *(volatile int *)&s->m_18,
         /* B20R36: m_1c arg load volatile (orig mov
            eax,[esi+0x1c] first after push timeout,
            then vec.m_4 store, global load, vec.m_0
@@ -4634,7 +4634,8 @@ int Func004747D0_40d(void *amx, int *params)
                 // size slot and jz there, count/addrPtr
                 // advance only on the non-empty path;
                 // flattened str&&strlen test was -21).
-                char *str = 0;
+                /* B20R43: register str. Asm: orig str=ESI (mov esi,esp after alloca, push esi args, str[0] via esi), frame sub 0x430 = 12 slots+big[0x100]; obj 838 vs 827 frame 0x438 (+8 spill). Plain str local spills a slot; register hint seats it in ESI as orig, shrinking frame. */
+                register char *str = 0;
                 Helper40d_00403100(amx, *params, &cell3);
                 Helper40d_004031D0(cell3, &len3);
                 if (len3 > 0) {
@@ -5456,7 +5457,8 @@ int Func00478240_40d(void *amx, int *params)
    for the EDI seat from function entry, adding
    the missing push/word byte at the head). */
 /* B20R40: plain amx parameter, register hint dropped. Asm evidence: orig amx=EDI, head jz disp 0x10a at +0x15, obj 304 vs 303 disp +1; register amx was added when obj was -1 (302) to gain a byte, R39 volatile-id2 second get restored the check and overshot +1, so hint now surplus. Plain amx in current second-get shape untried; amx still callee-saved across helpers. */
-int Func004784B0_40d(void *amx, int *params)
+/* B20R43: register amx restored in nested-str2 shape. Asm: orig amx=EDI callee-saved across helpers, push edi head; obj 302 vs 303 after R42 nested str2 dropped 2. Register amx historically gained the byte at exactly 302 (R16); plain since R40 (inert at 304 pre-R42). */
+int Func004784B0_40d(register void *amx, int *params)
 {
     // B19R7: volatile params param, plain pool
     // (orig pool=ECX, params=EDX for the head tests,

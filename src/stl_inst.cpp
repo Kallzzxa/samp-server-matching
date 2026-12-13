@@ -59,10 +59,28 @@
 #include <vector>
 #include <utility>
 
-// Same declaration shape as src/console.h (global struct,
-// only the pointer is used, so incomplete is fine and the
-// mangling PAUConsoleVariable_s@@ is identical).
-struct ConsoleVariable_s;
+/* B20R43: ConsoleVariable_s defined COMPLETE, exactly as
+   src/console.h (obj _Buynode 136 vs orig 114, catch in-body
+   at +0x72 instead of outlined Catch@00491132; R42 List-shape
+   dose inert, as were R40/R41). Every dose R6-R42 varied the
+   odr-use route/pragmas/caller shape but never this: the orig
+   console TU instantiates map<string,ConsoleVariable_s*> with
+   the mapped type COMPLETE (0x10 struct, console.h), while
+   this TU has always forward-declared it incomplete. Orig
+   func_004910c0.s hot path ends ret 0x14 at +0x72 after the
+   _Node ctor call 0x490a40 copying the pair<const string,
+   ConsoleVariable_s*>; completeness of the mapped type at
+   the instantiation point is the untried context that may
+   outline the catch deallocate+rethrow as the orig funclet.
+   Mangling PAUConsoleVariable_s@@ unchanged (same global
+   struct tag); anchor/matched COMDAT routes untouched, risk
+   bounded to _Buynode staying 136. */
+struct ConsoleVariable_s {
+    int VarType;
+    unsigned long VarFlags;
+    void *VarPtr;
+    void (*VarChangeFunc)();
+};
 
 typedef std::map<std::string, ConsoleVariable_s *> CMapStrStl;
 typedef std::map<unsigned int, void *> CMapUintStl;

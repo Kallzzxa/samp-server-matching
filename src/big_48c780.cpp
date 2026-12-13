@@ -1899,5 +1899,23 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         }
 
     }
-    return Backward(cur, p, backRes);
+    /* B20R43: single volatile read of cur at the
+       Backward tail (obj 4545 vs orig 4548, -3, /Ob1;
+       R42 register data inert, R41 end-temp inert,
+       R40 second newLen read inert). Asm: cur is
+       slot-resident at [esp+0x14] -- stored 1 at
+       entry 0x48ccdf, tail inc reloads/stores the
+       slot 0x48d905-0x48d910, and the shared exit
+       (loop end and lenMain break via 0x48d91c)
+       reloads it once more at 0x48d92d mov
+       eax,[esp+0x14] for Backward, never carried in
+       a callee-saved register across the loop.
+       Full volatile cur was catastrophic (+290,
+       B18R10) and every half-dose since touched
+       other locals; a single volatile read at this
+       one tail site forces cur's slot home + the
+       final reload without touching its ~50 plain
+       mentions, expected +3..+6 bracketing 4548.
+       Semantics identical. */
+    return Backward(*(volatile unsigned int *)&cur, p, backRes);
 }

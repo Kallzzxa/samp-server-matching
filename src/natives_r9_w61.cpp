@@ -232,11 +232,20 @@ int Func00480D70(void *amx, int *params)
                 // bs ctor call; bs-first decl lets VC7.1 sink
                 // the model load past the ctor and reshuffle
                 // the EH-state/temp-slot scheduling (-4).
-                register int model = params[2];
+                /* B20R43: every body read through par, not params
+                   (asm: single esi=params claimant, push esi between
+                   pool test and je 0x480d9b-9e, mov esi,params after
+                   je 0x480da4; R42 alias was used only in the guard
+                   while body params reads birthed a second claimant
+                   inside the body, sinking push esi below the je,
+                   sole diff +0x2d..0x30 unchanged). One claimant
+                   live from before the pool test through the send
+                   forces the esi save to dominate the pool branch. */
+                register int model = par[2];
                 CBitW61 bs;
-                float radius = *(float *)&params[6];
+                float radius = *(float *)&par[6];
                 /* B20R29: xyz as one CVecW61 struct copy
-                   from &params[3] (layout/access-path
+                   from &par[3] (layout/access-path
                    axis, untried here; four separate float
                    locals in every prior dose, obj 343 vs
                    orig 345). A 12-byte struct copy seats
@@ -246,7 +255,7 @@ int Func00480D70(void *amx, int *params)
                    float temps, the +2 orig keeps; radius
                    still declared first, model/bs order
                    and guard/send shapes untouched. */
-                CVecW61 vec = *(CVecW61 *)&params[3];
+                CVecW61 vec = *(CVecW61 *)&par[3];
                 bs.WriteT(model);
                 bs.WriteT(vec.m_0);
                 bs.WriteT(vec.m_4);
@@ -280,7 +289,7 @@ int Func00480D70(void *amx, int *params)
                    Same target function, semantics
                    identical. */
                 unsigned short sendId =
-                    (unsigned short)params[1];
+                    (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
         }
@@ -425,12 +434,16 @@ int Func00480FF0(void *amx, int *par)
            region instead of coalescing copy/field
            stores into temps, targeting +2 over copy.
            Method/WriteT reads unchanged.) */
-        struct CVecIntW61 {
-            int m_0; int m_4; int m_8;
-            CVecIntW61(int x, int y, int z)
-                : m_0(x), m_4(y), m_8(z) {}
-        };
-        CVecIntW61 vec(par[2], par[3], par[4]);
+        /* B20R43: int vec back to plain struct copy (asm: x/y
+           dword stores to contiguous slots 0x481060/64, z in
+           eax pushed from register copy and stored late
+           0x48106c-73, x/y reloaded for Method 0x48106f-7c,
+           WriteT reloads vec slots; ctor construction R42
+           moved AWAY 484->480 vs orig 486, field stores 480,
+           int copy was 484). Copy restores the contiguous
+           slot + late z store scheduling. */
+        struct CVecIntW61 { int m_0; int m_4; int m_8; };
+        CVecIntW61 vec = *(CVecIntW61 *)&par[2];
         /* B20R40: int fields passed direct, matching
            orig dword push order z/y/x 0x48106e-7c */
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
@@ -482,6 +495,16 @@ int Func00480FF0(void *amx, int *par)
            playerPool toward orig ebx/edi, while plain
            highest restores the twin loop shape.
            Semantics identical. */
+        /* B20R43: register highest declared BEFORE bs, assigned
+           after the writes (asm: push ebp 0x4810a8 immediately
+           before bs ctor lea/call 0x4810a9-ad, ebp assigned
+           only at 0x48112b after all WriteT calls, then live
+           across loop/Send cmp esi,ebp 0x481187; highest born
+           after writes in every prior dose, register-highest
+           R26 included). Early claimant region mirrors the
+           ebp save placement and should restore the missing
+           push/pop pair (+2 over the 484 copy shape). */
+        register int highest;
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec.m_0);
@@ -498,7 +521,7 @@ int Func00480FF0(void *amx, int *par)
            priority over params, flipping ebx/edi.
            Vec field stores and player-local loop kept. */
         CPlayerPoolW61 *pp = g_004FC438->m_8;
-        int highest = pp->m_30d50;
+        highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]

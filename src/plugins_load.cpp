@@ -172,82 +172,63 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     Supports_t pfnSupports =
         (Supports_t)GetProcAddress(hSupportsModule, "Supports"); /* B20R41: mov edx,[esi] before push name */
     pPluginData->Supports = pfnSupports;
+    /* B20R43: orig block layout is goto-cleanup shaped,
+       not nested-else (obj 341 vs orig 360, R42 polarity
+       inert). Orig: version log then jmp 0x46a71d shared
+       cleanup entry (mov ecx,[esi]/push ecx/call
+       FreeLibrary), conform log block at 0x46a710 falls
+       through into that same entry, success push_back
+       block out-of-line before conform returning TRUE,
+       Load-fail fallthrough entry duplicated (mov
+       edx,[esi]/push edx/jmp FreeLibrary call). Nested
+       else lets VC reorder/merge the version, conform
+       and cleanup tails; dedented goto mirrors orig
+       jmp/fallthrough entries exactly. All R38/R41/R42
+       segments (pfnSupports in eax, load-first hModule
+       temps, memset imm0 else stores, negative Load
+       guard, duplicated Load-fail cleanup) retained. */
     if (pPluginData->Load && pfnSupports) {
         if ((int)((pPluginData->dwSupportFlags = pfnSupports()) &
                   SUPPORTS_VERSION_MASK) > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
                       *(volatile DWORD *)&pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);
-        } else {
-            if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
-                SUPPORTS_AMX_NATIVES) {
-                /* B20R41: orig mov edx,[esi] before push
-                   "AmxLoad", then mov eax,[esi] before push
-                   "AmxUnload" (load-first arg order). */
-                HMODULE hAmxLoadModule =
-                    *(HMODULE volatile *)&pPluginData->hModule;
-                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxLoadModule, "AmxLoad");
-                HMODULE hAmxUnloadModule =
-                    *(HMODULE volatile *)&pPluginData->hModule;
-                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");
-            } else {
-                /* B20R36: memset-expansion imm0 stores
-                   (orig mov [esi+0x18],0 / mov [esi+0x1c],0
-                   / mov [esi+0x14],0, no ebx). Volatile
-                   NULL stores let VC keep ebx=0 from the
-                   ctor for all three else stores plus
-                   cmp eax,ebx compares (obj 340 vs orig
-                   360); memset imm0 expansion claims no
-                   zero register, so the ctor zero dies in
-                   ecx (orig xor ecx,ecx / mov edx,eax)
-                   and compares become test/test. */
-                memset(&pPluginData->AmxLoad, 0,
-                       sizeof(pPluginData->AmxLoad));
-                memset(&pPluginData->AmxUnload, 0,
-                       sizeof(pPluginData->AmxUnload));
-            }
-            if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
-                SUPPORTS_PROCESS_TICK) {
-                /* B20R41: orig mov ecx,[esi] before push
-                   "ProcessTick"/push ecx/call edi. */
-                HMODULE hTickModule =
-                    *(HMODULE volatile *)&pPluginData->hModule;
-                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(hTickModule, "ProcessTick");
-            } else {
-                memset(&pPluginData->ProcessTick, 0,
-                       sizeof(pPluginData->ProcessTick));
-            }
-            /* B20R42: orig Load test polarity: push ebp /
-               call [esi+8] / test al,al / jnz success(+5),
-               Load-fail entry is the fallthrough (mov
-               edx,[esi] / push edx / jmp shared
-               FreeLibrary), success push_back block
-               out-of-line after it. Positive if laid
-               success fallthrough and merged the cleanup
-               entry (obj 341 vs orig 360). Negative guard
-               mirrors orig jnz-to-success; duplicated
-               cleanup below stays the fallthrough. */
-            if (!pPluginData->Load(m_pPluginData)) {
-                FreeLibrary(pPluginData->hModule);
-                delete pPluginData;
-                return FALSE;
-            }
-            m_Plugins.push_back(pPluginData);
-            return TRUE;
-            /* B20R36: Load-fail has its own cleanup block
-               in orig (test al,al / jnz success /
-               mov edx,[esi] / push edx / jmp shared
-               FreeLibrary call), while version-fail and
-               conform share the mov ecx,[esi] / push ecx
-               cleanup entry. Falling through to the
-               shared cleanup (obj je cleanup) merges the
-               entry and loses 5 bytes; a duplicated
-               cleanup here tail-merges from the
-               FreeLibrary call onward as in orig. */
+            goto cleanup_plugin;
         }
+        if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+            SUPPORTS_AMX_NATIVES) {
+            HMODULE hAmxLoadModule =
+                *(HMODULE volatile *)&pPluginData->hModule;
+            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxLoadModule, "AmxLoad");
+            HMODULE hAmxUnloadModule =
+                *(HMODULE volatile *)&pPluginData->hModule;
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");
+        } else {
+            memset(&pPluginData->AmxLoad, 0,
+                   sizeof(pPluginData->AmxLoad));
+            memset(&pPluginData->AmxUnload, 0,
+                   sizeof(pPluginData->AmxUnload));
+        }
+        if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+            SUPPORTS_PROCESS_TICK) {
+            HMODULE hTickModule =
+                *(HMODULE volatile *)&pPluginData->hModule;
+            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(hTickModule, "ProcessTick");
+        } else {
+            memset(&pPluginData->ProcessTick, 0,
+                   sizeof(pPluginData->ProcessTick));
+        }
+        if (!pPluginData->Load(m_pPluginData)) {
+            FreeLibrary(pPluginData->hModule);
+            delete pPluginData;
+            return FALSE;
+        }
+        m_Plugins.push_back(pPluginData);
+        return TRUE;
     } else {
         logprintf("  Plugin does not conform to architecture.");
     }
+cleanup_plugin:
     FreeLibrary(pPluginData->hModule);
     delete pPluginData;
     return FALSE;

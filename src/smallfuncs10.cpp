@@ -551,10 +551,26 @@ struct CElem00465EA0 {
     // check landed e in EAX + mov ecx,eax, obj 95/93).
     void CallIfFlag(int id)
     {
+        /* B20R43: volatile flag byte load inside
+           CallIfFlag (obj 95 vs orig 93, excess
+           mov ecx,eax, e=EAX; orig ecx=m_pp[i]
+           test, ecx=m_pp2[i] test overwriting
+           same ECX, cmp si,0x3e8, movzx eax,si,
+           dl=[eax+ecx+0x155], push esi, call, no
+           mov).  Plain member subscript lets the
+           allocator rotate e into EAX and idx
+           into ECX; a volatile byte load cannot
+           be rescheduled/coalesced, pinning the
+           base+index evaluation so e stays ECX
+           (this for flag+Helper) and the movzx
+           index takes EAX, deleting mov ecx,eax
+           (-2).  Volatile flag never tried here
+           (volatile e param was). */
         if ((unsigned short)id >= 1000) {
             return;
         }
-        if (!m_flag[(unsigned short)id]) {
+        if (!*(volatile unsigned char *)
+                 (m_flag + (unsigned short)id)) {
             return;
         }
         Helper(id);
@@ -1616,30 +1632,26 @@ void __stdcall Func00463F80(int id)
                    reseating to ECX for the thiscall
                    claim, leaving ECX for movzx ecx,bx
                    and materialising mov ecx,eax (+2). */
-                CElem00463F80 * const e =
-                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
-                /* B20R41: bound split into its own
-                   if, plain unsigned idx born INSIDE
-                   the bound branch (obj 95 vs orig
-                   97, e=ECX, no mov; orig eax=
-                   m_pp2[i] test, cmp bx,0x400, movzx
-                   ecx,bx, dl=[ecx+eax+0x14dd], push
-                   ebx, mov ecx,eax, call).  Idx was
-                   only tried born before the loads
-                   (B20R37, inert) or unifying bound+
-                   flag (B20R26, cmp on idx); orig
-                   cmp is on bx (id) and the movzx
-                   ecx,bx comes after it, i.e. the
-                   index value is born after the
-                   bound test.  A short-lived idx born
-                   there should claim ECX for movzx
-                   ecx,bx, leaving e in its EAX load
-                   home with flag byte DL and
-                   materialising mov ecx,eax (+2). */
-                if (e && (unsigned short)id < 1024) {
+                /* B20R43: e as a reference local (obj 95
+                   vs orig 97, e=ECX, no mov; orig eax=
+                   m_pp2[i] overwriting dead index, cmp
+                   bx,0x400, movzx ecx,bx, dl=[ecx+eax+
+                   0x14dd], push ebx, mov ecx,eax, call).
+                   Pointer/const/int/void*/uchar* e and
+                   every dummy form reseated e to ECX as
+                   Helper this; a reference local's
+                   address is materialised once from the
+                   load (EAX home) and &e is the orig
+                   null test, so the flag base should
+                   stay EAX with idx in ECX and the
+                   thiscall materialise mov ecx,eax
+                   (+2).  Reference e never tried. */
+                CElem00463F80 &e =
+                    *(CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+                if (&e && (unsigned short)id < 1024) {
                     unsigned idx = (unsigned short)id;
-                    if (e->m_flag[idx]) {
-                        e->Helper(id);
+                    if (e.m_flag[idx]) {
+                        e.Helper(id);
                     }
                 }
             }
