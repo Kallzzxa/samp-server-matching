@@ -2497,18 +2497,32 @@ void ReliabilityLayer::InsertPacketIntoResendList( InternalPacket *internalPacke
 		lastAckTime = time; // Start the timer for the ack of this packet if we aren't already waiting for an ack
 	}
 
+	// B19R14: shaped resendQueue access at orig offset
+	// 0x728 (adoption same-size, only 2 bytes off:
+	// +0x45 orig 28 07 vs obj d8 06 = queue member at
+	// 0x6d8 in this header layout; SA-MP layout has
+	// 0x50 more before resendQueue). Local shaped
+	// dummy only -- header untouched so matched TU
+	// mates keep their offsets; both Push sites go
+	// through the shaped queue (merged tail = the
+	// single offset site). Expect the 2 bytes flip.
+	struct CResendQueue728 {
+		char _pad[0x728];
+		DataStructures::Queue<InternalPacket*> resendQueue;
+	};
+	CResendQueue728 *self728 = (CResendQueue728 *)this;
 	if (makeCopyOfInternalPacket)
 	{
 		InternalPacket *pool=internalPacketPool.GetPointer();
 		//printf("Adding %i\n", internalPacket->data);
 		memcpy(pool, internalPacket, sizeof(InternalPacket));
-		resendQueue.Push( pool );
+		self728->resendQueue.Push( pool );
 	}
 	else
 	{
 		RakAssert(internalPacket->nextActionTime!=0);
 
-		resendQueue.Push( internalPacket );
+		self728->resendQueue.Push( internalPacket );
 	}
 
 }

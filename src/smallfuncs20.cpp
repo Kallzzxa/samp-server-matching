@@ -1129,7 +1129,21 @@ void Func00408010(void *a)
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    fn(saved, lo2, hi, a); // B19R12: declared 4-arg type
+    // B19R14: a taken into a short-lived register
+    // copy right before the fn call (R12 named
+    // lo2/hi: obj 94 vs orig 95, exactly one byte
+    // short). Orig reloads a as mov ecx,[esp+0x18] /
+    // push ecx (5 bytes); passing the parameter
+    // directly lets the compiler emit the 4-byte
+    // push dword ptr [esp+...] instead. Volatile a
+    // (B18R5) and reference a (B18R7) changed the
+    // parameter and overshot in old contexts; a
+    // register copy born after the Helper00407E90
+    // call should force the mov/push reload (+1)
+    // without a callee-saved seat. Mangling
+    // unchanged (local copy only).
+    register void *aArg = a;
+    fn(saved, lo2, hi, aArg); // B19R12: declared 4-arg type
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn;
@@ -1547,7 +1561,20 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // esi=result / edi=bOld; the amxArg copy (alias kept
     // to reserve the amx slot, plain copy alone collapsed
     // the frame in R8) should seat the early edx amx load.
-    void *amxArg = amxOld;
+    // B19R14: amxArg via a volatile read of the amx
+    // slot through the alias (R12 class swap: same
+    // size, +0x5 orig 55 08 56 57 = mov edx,[ebp+8] /
+    // push esi / push edi, obj 45 0c 8b 50 = mov
+    // eax,[ebp+0xc] / mov edx,[eax+8] -- the plain
+    // amxArg copy still defers behind the bOld load;
+    // R6 volatile amx read collapsed the frame only
+    // because no alias reserved the slot then). A
+    // volatile slot read cannot be reordered behind
+    // bOld, and the alias keeps struct len in its
+    // push-ecx slot, so the load should seat first
+    // as orig mov edx,[ebp+8] before the pushes.
+    // Mangling unchanged (local read only).
+    void *amxArg = *(volatile void **)&amxOld;
     // B19R3: register hint on result, dropped from
     // bOld below (B19R2 plain b inert: obj 144 vs
     // orig 143, +0x8 obj mov vs orig push edi -- the

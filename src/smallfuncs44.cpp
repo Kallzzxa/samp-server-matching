@@ -585,14 +585,17 @@ void Func00497EF0(CRpc44A *arg)
         // (orig pushes 1/8/lea esp+0x18/mov 4/push then
         // jumps to the Write call only; member form
         // cross-jumped the whole push tail, -24 total).
-        // B19R12: max site via member WriteByte too (new
-        // site; R6 max plain + version/serial/name member
-        // was 1094/+5, R11 all-direct 1112/+23). Orig max
-        // pushes 1/8/lea then jmps to the Write call; the
-        // outlined member call may cross-jump its push
-        // tail with the chain sites. Expected below 1094
-        // toward 1089.
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(4);
+        // B19R14: R12 max-member overshot 1094->1074
+        // (-15; orig max pushes 1/8/lea eax/mov byte 4/
+        // push eax/jmp lea ecx,bsOut+call, sharing only
+        // the call). Restore plain max, and put the name
+        // site on WriteByte (same helper as version/
+        // serial, not WriteByteName): the three outlined
+        // sites then share one lea ecx/call tail, which
+        // the distinct name helper blocked in R6 (1094).
+        // Expected 1094 minus the merged tail, toward 1089.
+        unsigned char reason = 4;
+        bsOut.Write((char *)&reason, 8, 1);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
         // Batch 18 R14: revert R13 plain Write (1085 ->
         // 1106 regression) back to member WriteByte,
@@ -627,7 +630,7 @@ void Func00497EF0(CRpc44A *arg)
         // inert); with WriteByteName forceinlined the
         // reason temp itself should land in orig's
         // esp+0x20 dead slot.
-        ((CBit44AWriteByte *)&bsOut)->WriteByteName(2); // B19R12: restore R6 member shape, see max site
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(2); // B19R14: same helper as version/serial, see max site
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -812,31 +815,30 @@ void Func00498340(CRpc44A *arg)
     // access below: scalar-replacement allocation order
     // may seat game in pool's dead edi and pid in
     // sender's dead esi. No size change expected.
-    // B19R12: R11 frame-struct pair inert (same 4 diff
-    // bytes, obj game=esi/pid=edi vs orig game=edi/
-    // pid=esi; decl order/hints/identity/volatile/split
-    // all inert R1-R11). New route: pid reuses sender's
-    // own storage (sender dead after this V57) so pid
-    // should inherit sender's esi home, freeing pool's
-    // dead edi for the plain game local. No size change
-    // expected.
-    int &pid = *(int *)&sender;
-    pid = g_0051C18C44A->V57(sender);
+    // B19R14: R12 pid-in-sender regressed exact-size
+    // 543->547 (+4, seh-tail dtor diff). Reuse the
+    // existing id local (born at the first V57 above,
+    // dead since the pool checks) for this V57 instead
+    // of a fresh pid: id's established home may be
+    // sender's dead esi, freeing pool's edi for game
+    // (orig game=edi/pid=esi). No size change expected
+    // beyond removing the R12 +4.
+    id = g_0051C18C44A->V57(sender);
     CNet44A *game = *(CNet44A *volatile *)&g_004FC43844A;
     CPlayer44A *player =
-        game->m_8->Method00463D80((unsigned short)pid);
+        game->m_8->Method00463D80((unsigned short)id); // B19R14: id reuse
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
     if (!player) {
         return;
     }
-    f.gamemode = game->m_0; // B19R12: pid-in-sender, see above
+    f.gamemode = game->m_0; // B19R14: id reuse, see above
     // Batch 18 R11: filter born into game's own local
     // (orig mov edi,[edi+4], filter reuses game edi;
     // a separate filter local competed for esi/ebx).
     // B19R5: filter into game's variable (see above).
-    game = (CNet44A *)game->m_4; // B19R12: pid-in-sender, see above
+    game = (CNet44A *)game->m_4; // B19R14: id reuse, see above
     CFilter44A *filter = (CFilter44A *)game;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
@@ -849,7 +851,7 @@ void Func00498340(CRpc44A *arg)
     // R11 filter-into-game reuse (orig movzx esi,si
     // between lea buf and the pushes; the separate
     // ushort pid16 widened into a scratch at push).
-    unsigned short pid16 = (unsigned short)pid; // B19R12: pid-in-sender, see above
+    unsigned short pid16 = (unsigned short)id; // B19R14: id reuse, see above
     if (filter->Method0046B200(pid16, f.buf)) {
         if (f.gamemode) {
             f.gamemode->Method0046DE60(pid16, f.buf);
@@ -1225,9 +1227,8 @@ void Func00499090(CRpc44A *arg)
     // (loop i reuses it). No size change expected.
     struct {
         CId44A sender;
-        int tick;
         int id;
-    } sw;
+    } sw; // B19R14: tick member removed, see tick site
     sw.sender = arg->m_8;
     // Batch 18 R13: direct sw.sender access, no
     // reference alias (orig sender edi/bx + slot
@@ -1329,7 +1330,14 @@ void Func00499090(CRpc44A *arg)
     // live range born in eax may reseat tick into
     // ebp (orig mov ebp,eax, loop i reuses it) and
     // leave sender's dead ebx for id. No size change.
-    sw.tick = g_004FC43844A->Method004933A0(); // B19R11: frame-struct pair, see above
+    // B19R14: R12 merged struct inert (same 4 diff
+    // bytes, obj id=ebp/tick=ebx vs orig id=ebx/tick=
+    // ebp). Tick into the highest local (dead until
+    // pool->m_30d50 below, cached eax in the loop):
+    // merging tick/highest live ranges changes the
+    // allocator weights so id may take sender's dead
+    // ebx and tick/i ebp. No size change expected.
+    highest = g_004FC43844A->Method004933A0();
     unsigned short id16 = (unsigned short)sw.id; // B19R11: frame-struct pair
     if (id16 >= 1000 || !pool->m_24de4[id16]) {
         return;
@@ -1340,10 +1348,10 @@ void Func00499090(CRpc44A *arg)
     // Batch 18 R6: last inlined into the tick test (orig
     // m_4274 load to eax, tick-last in ecx; named last
     // competed for a callee-saved reg at exact size).
-    if (sw.tick - pool->m_4274[id16] < 2000) { // B19R11: frame-struct pair
+    if (highest - pool->m_4274[id16] < 2000) { // B19R14: tick in highest
         return;
     }
-    pool->m_4274[id16] = sw.tick; // B19R11: frame-struct pair
+    pool->m_4274[id16] = highest; // B19R14: tick in highest
     highest = pool->m_30d50;
     // Batch 17 R8: R7 for-init i grew 524->534 and regs
     // rotated (sender esi/pool edi/id ebp/tick ebx vs
@@ -2571,7 +2579,14 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // guard read must load eax,[esi+0xc1] then cmp
     // eax,edi/jle as orig; bottom test stays plain
     // m_c1 reload. Count dead after the guard.
-    if (i < Count0049DFC044C(this)) { // B19R11: shaped dummy, see helper note (volatile count slot removed: frame back to 0x11c)
+    // B19R14: R12 twin helpers inert at 728 (-2, guard
+    // cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/
+    // jle; flip/volatile/identity/shaped-dummy all
+    // folded R3-R11). Subtraction guard m_c1-i>0 cannot
+    // fold to cmp-mem: load eax,[m_c1] / sub eax,edi /
+    // jle is orig size (+2 = the delta), 1 opcode byte
+    // from orig cmp.
+    if (m_c1 - i > 0) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -3274,11 +3289,21 @@ void *Func004A103544C(void *p, unsigned int size)
         for (;;) {
             result = 0;
             if (size <= 0xffffffe0) {
-                Helper004A3A6F44C(4);
-                // Batch 18 R8: revert R7 lock-guard (EH
-                // collapsed 425->367, funclets lost) to
-                // the R6 __try/__finally form exactly.
-                __try {
+                // B19R14: obj 425 vs orig 412 (+13, in-body
+                // __finally funclet; orig or [ebp-4],-1 /
+                // call outlined funclet 0x4a119d). RAII
+                // lock guard: destructor funclets outline
+                // as COMDATs in VC7.1, unlike __finally.
+                // (B18R7 lock-guard collapsed EH to 367 --
+                // that guard had no EH object beside it;
+                // here the guard is scoped exactly over
+                // the old __try body.) Expected toward 412.
+                {
+                struct CLockGuard44C {
+                    CLockGuard44C() { Helper004A3A6F44C(4); }
+                    ~CLockGuard44C() { Helper004A39BA44C(4); }
+                } lockGuard;
+                {
                     block = Helper004A487B44C(p);
                     if (block) {
                         if (size <= g_0051C92044C) {
@@ -3315,9 +3340,8 @@ void *Func004A103544C(void *p, unsigned int size)
                             Helper004A48A644C(block, p);
                         }
                     }
-                } __finally {
-                    Helper004A39BA44C(4);
                 }
+                } // B19R14: lockGuard dtor unlocks here, before if(!block) as orig
                 if (!block) {
                     if (!size) {
                         size = 1;
@@ -3490,7 +3514,7 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     __try {
         pw = (unsigned short *)_alloca(pwBytes);
         memset(pw, 0, pwBytes);
-    } __except (1) { // B19R10: R9 real filter grew obj to 473 (+39) and seh-tail still mismatched; revert to __except(1) dose (smaller in-body funclet, closer to orig 434). Lib-adoption row proposed in report.
+    } __except (_exception_code() == 0xc00000fdUL ? 1 : 0) { // B19R14: obj 457 vs orig 434 (+23 = orig outlined filter/handler gap 0x17 exactly, body exact-size). R9 plain real filter grew to 473 (branch-form filter funclet); explicit ternary may emit setcc-form filter closer to orig 23-byte gap. __except(1) was 457.
         pw = 0;
         Helper004AB99944D();
     }
@@ -3702,8 +3726,14 @@ int Func004AFD1644D(int sig)
     // alone was inert -- declaration only, no uses);
     // global back to plain int. Expected prefix xor
     // ecx + cmp edi,ecx; +21 funclet wall remains.
-    int zero = 0;
-    int global = zero; // B19R10: R9 pointer global still and [global],0 at +0xc (orig xor ecx,ecx/mov [ebp-0x1c],ecx); register home + decl initializer should emit xor ecx zero reg + slot store (EH funclet forces the home slot). Size 377/+21 funclet wall unchanged expected.
+    // B19R14: R12 zero claimant regressed 377->385 and
+    // frame push 0x20->0x24 (prefix diff +0x1f). Drop
+    // the zero local (literal 0 below) and merge the
+    // global cases into one tail as orig (cases set
+    // slot/handler, jmp global=1 tail at 0x4afda3,
+    // handler slot store after the merge). Expected
+    // back to <=377, frame 0x20.
+    int global = 0;
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -3733,18 +3763,15 @@ int Func004AFD1644D(int sig)
     case 22:
         handler = g_0051C6B844D;
         slot = &g_0051C6B844D;
-        global = 1; // B19R12: plain int global
-        break;
+        goto globalTail; // B19R14: merged tail, see above
     case 21:
         handler = g_0051C6B444D;
         slot = &g_0051C6B444D;
-        global = 1; // B19R12: plain int global
-        break;
+        goto globalTail; // B19R14: merged tail, see above
     case 15:
         handler = g_0051C6BC44D;
         slot = &g_0051C6BC44D;
-        global = 1; // B19R12: plain int global
-        break;
+        goto globalTail; // B19R14: merged tail, see above
     case 4:
     case 8:
     case 11:
@@ -3760,21 +3787,24 @@ int Func004AFD1644D(int sig)
     case 2:
         handler = g_0051C6B044D;
         slot = &g_0051C6B044D;
-        global = 1; // B19R12: plain int global
-        break;
+        goto globalTail; // B19R14: merged tail, see above
     default:
         return -1;
     }
+    goto handlerTest; // B19R14: siglookup skips global=1 (orig xor ecx path)
+globalTail:
+    global = 1; // B19R14: orig merged global=1 tail
+handlerTest:
     if (handler == (CSigHandler44D)1)
         return 0;
-    if (handler == (CSigHandler44D)zero) // B19R12: zero claimant
+    if (handler == (CSigHandler44D)0) // B19R14: literal zero
         Helper004A296344D(3);
-    if (global != zero) // B19R12: zero claimant
-        Helper004A3A6F44D(zero);
+    if (global != 0) // B19R14: literal zero
+        Helper004A3A6F44D(0);
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {
             saved58 = pv.ptd->m_58;
-            pv.ptd->m_58 = zero; // B19R12: zero claimant
+            pv.ptd->m_58 = 0; // B19R14: literal zero
             if (sig == 8) {
                 saved5c = pv.ptd->m_5c;
                 pv.ptd->m_5c = 0x8c;
@@ -3794,15 +3824,15 @@ int Func004AFD1644D(int sig)
             for (;;) {
                 if (i >= g_004EC83C44D + g_004EC83844D)
                     break;
-                pv.ptd->m_54[i * 3 + 2] = zero; // B19R12: zero claimant
+                pv.ptd->m_54[i * 3 + 2] = 0; // B19R14: literal zero
                 i++;
             }
         } else {
-            *slot = (CSigHandler44D)zero; // B19R12: zero claimant
+            *slot = (CSigHandler44D)0; // B19R14: literal zero
         }
     } __finally {
         if (global)
-            Helper004A39BA44D(zero); // B19R12: zero claimant
+            Helper004A39BA44D(0); // B19R14: literal zero
     }
     if (sig == 8)
         ((CSigHandler2_44D)handler)(8, pv.ptd->m_5c);
@@ -3931,25 +3961,31 @@ ansiPath:
         // reused after the convert call; a late-born
         // result took a slot in the prefix).
         int result;
-        // Batch 18 R13: locale/cp overwritten in their
-        // param slots (orig ebx=[locale]/edi=[cp] with
-        // cmp/load-default in place, result reuses edi;
-        // localeLocal/cpLocal ternaries kept extra
-        // locals beside the __except(1) funclet, +29).
-        if (!locale)
-            locale = g_0051C64844D;
-        if (!cp)
-            cp = g_0051C65844D;
-        int ansiCp = Helper004AF62A44D(locale);
+        // B19R14: orig ansi block loads locale->ebx /
+        // cp->edi register locals (mov ebx,[locale] /
+        // cmp ebx,esi / mov ebx,default; mov edi,[cp]
+        // likewise, result reuses edi, src param slot
+        // overwritten) -- R13 param-slot overwrites do
+        // not match that shape. Plain register locals
+        // born here (R3/R9 localeLocal regressed under
+        // older funclet shapes; retry under __except(1)
+        // with result declared first). Obj 450 vs 421.
+        int localeLocal = locale;
+        if (!localeLocal)
+            localeLocal = g_0051C64844D;
+        int cpLocal = cp;
+        if (!cpLocal)
+            cpLocal = g_0051C65844D;
+        int ansiCp = Helper004AF62A44D(localeLocal);
         if (ansiCp == -1)
             return 0;
-        if (ansiCp != cp) {
-            converted = Func004AF66D44D(cp, ansiCp, src, &len, 0, 0);
+        if (ansiCp != cpLocal) {
+            converted = Func004AF66D44D(cpLocal, ansiCp, src, &len, 0, 0);
             if (!converted)
                 return 0;
             src = converted;
         }
-        result = Import004B217844D(locale, type, src, len, out);
+        result = Import004B217844D(localeLocal, type, src, len, out);
         if (converted)
             Helper0049F66644D(converted);
         return result;
@@ -4006,16 +4042,22 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // n=-1 sentinel (obj rotated loop, src cached
         // esi, +~9). n declared before p so n takes ecx
         // and p eax scratch as orig.
+        // B19R14: R11 break-on-n==0 misread orig: asm is
+        // dec ecx/cmp [eax],bl/jz done/inc eax/cmp
+        // ecx,ebx/jnz loop/or ecx,-1 (exhausted n=-1),
+        // then or eax,-1/sub eax,ecx/add [srclen],eax.
+        // Do-while with n=-1 sentinel after exhaustion
+        // (R11 form also trims a char orig keeps).
         int n = srclen;
         const char *p = src;
-        for (;;) {
+        do {
             n--;
             if (!*p)
-                break;
+                goto trimDone;
             p++;
-            if (!n)
-                break;
-        }
+        } while (n);
+        n = -1;
+    trimDone:
         srclen += -1 - n;
     }
     // Batch 17 R3: same goto dispatch as 0x4ac853 (R2 switch
@@ -4489,11 +4531,18 @@ manual:
         } nv;
         nv.next = fv.format;
         int run = 0;
+        // B19R14: orig caches cl=*format before the run
+        // scan (inc eax/inc edx/cmp [eax],cl/jz, then
+        // movsx ecx,cl for the switch); obj reloads
+        // volatile fv.format per compare (obj 1141 vs
+        // orig 1139, +2). Cache first char for scan +
+        // switch.
+        char first = *fv.format;
         do {
             nv.next++;
             run++;
-        } while (*nv.next == *fv.format);
-        switch (*fv.format) {
+        } while (*nv.next == first);
+        switch (first) {
         case 'a':
         case 'A': {
             // Batch 18 R9: named fmt local (orig ebx =
@@ -4740,7 +4789,12 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // at 25). Expected cookie load/store + check call
     // and frame toward 0x5c.
     unsigned short digitsW[13];
-    char *digits = (char *)digitsW;
+    // B19R14: no digits pointer local (orig lea
+    // esi,[ebp-0x30] straight into pd/savedPd; the
+    // digits local took a slot/register and compressed
+    // the frame to 0x54 vs orig 0x5c, digits ebp-0x20
+    // vs orig ebp-0x30). Cast at the four use sites.
+#define digits44d ((char *)digitsW)
     struct {
         CLd12_44D ld;
     } fr;
@@ -4748,7 +4802,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // Batch 18 R5: pd born first from digits, savedPd
     // copy (orig pd=esi lea digits, savedPd slot
     // [ebp-0x34]; savedPd-first slotted pd, +11).
-    char *pd = digits;
+    char *pd = digits44d; // B19R14: no digits local
     // Batch 19 R2: R1 p-first inert (1021, -7). Volatile
     // savedPd so its slot store/reload traffic is kept
     // (orig savedPd slot [ebp-0x34] stored at init and
@@ -5020,8 +5074,8 @@ finish:
         ld.m_a = 0;
     } else {
         if (ndigits > 24) {
-            if (digits[23] >= 5)
-                digits[23]++;
+            if (digits44d[23] >= 5) // B19R14: no digits local
+                digits44d[23]++;
             pd--;
             exp10++;
             ndigits = 24;
@@ -5041,7 +5095,7 @@ finish:
                 ndigits--;
                 exp10++;
             }
-            Helper004AF97C44D(digits, ndigits, &ld);
+            Helper004AF97C44D(digits44d, ndigits, &ld); // B19R14: no digits local
             {
                 // Batch 18 R8: exp born as expVal, negated
                 // in place (orig mov eax,[expVal]/cmp
@@ -5084,6 +5138,7 @@ finish:
     *out = ld;
     return retval;
 }
+#undef digits44d // B19R14
 #pragma strict_gs_check(pop) // B19R9: see head note
 #pragma optimize("", on)
 

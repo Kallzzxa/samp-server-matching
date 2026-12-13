@@ -1504,8 +1504,14 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // data slot; no-idx form was inert at +9).
     unsigned char idx = m_80c.Method00460AC0(len);
     *(unsigned char *)&data = idx;
-    // B19R12: direct returns (see last Read test).
-    if (!bs.ReadC(&rpc.m_4, 32, 1) || idx == 0xff)
+    // B19R14: ReadC and idx tests split into separate
+    // early returns, ReadC first (orig BL=idx, cmp
+    // bl,0xff after the Read, obj +9); the combined
+    // || test (R12-R13) kept the extra branch/merge
+    // traffic. Split form is untried here.
+    if (!bs.ReadC(&rpc.m_4, 32, 1))
+        return 0;
+    if (idx == 0xff)
         return 0;
     {
         struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
@@ -1648,7 +1654,13 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     // time pushed from param slots) and register bytes
     // (orig bytes=ebx held across the loop, obj
     // reloaded it from its slot per iteration).
-    unsigned int i;
+    // B19R14: register i paired with the {idx;count}
+    // frame struct + register bytes (orig i=edi held
+    // across the loop, bytes=ebx, time pushed from
+    // param slots, obj +33); plain i (R12-R13) let
+    // edi cache time and spilled i. Register i was
+    // tried only in the {count;idx} frame shape.
+    register unsigned int i;
     struct { unsigned int idx; unsigned int count; } f;
     bool flag;
     register unsigned int bytes = (bits + 7) >> 3;
@@ -1750,9 +1762,14 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     // loaded once at main-loop entry, channel pushed
     // from its param slot, immediate count/usePlugin
     // zero stores before the broadcast jne).
+    // B19R14: volatile indices member (orig indices
+    // slot reloaded per use in both loops, i/count
+    // slot traffic, obj -35); plain indices (R11-R13)
+    // was cached in a register across iterations,
+    // merging the reload traffic orig emits.
     struct {
         unsigned int i;
-        int *indices;
+        int *volatile indices;
         volatile unsigned int count;
         char _pad[3];
         unsigned char usePlugin;
@@ -1840,7 +1857,12 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // pointer below (orig name kept in a stack slot and
     // reloaded; obj cached it in esi, forcing the this
     // spill).
-    CRak38 *self = this;
+    // B19R14: register self alone, remoteR plain
+    // (orig this=ebp, remote=edi, id=esi, no spill,
+    // obj -5); plain pair (R12-R13) and register
+    // pair (R11) both seated this=esi with a spill.
+    // Single register claimant is untried.
+    register CRak38 *self = this;
     CRemote38 *remoteR = remote;
     CBit38 bs(0xf);
     // B19R5: union scratch (R3 separate slots -15, R4
@@ -2191,6 +2213,13 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
             return;
         } else {
             V12(&bs, 0, 8, 0, id, 0);
+            // B19R14: explicit return in the else arm
+            // too, symmetric with the eq arm (orig
+            // duplicates the whole V12 call per arm,
+            // each with its own dtor tail, obj -9);
+            // fallthrough else (R12-R13) let VC share
+            // the dtor/epilogue tail between arms.
+            return;
         }
     }
 }
@@ -2359,8 +2388,13 @@ void *CRak38::Method00457CA0()
     if (!self->V10())
         return 0;
     unsigned int i;
-    void *packet;
-    void *node;
+    // B19R14: register packet/node (orig this=esi,
+    // i/node/packet share edi, obj -10); plain
+    // packet/node (R12-R13) took stack homes with
+    // reloads at every use. Register pair claimant
+    // class is untried in the plain-self shape.
+    register void *packet;
+    register void *node;
     // B19R8: upstream offset/pluginResult locals declared
     // at top (offset=1 before ShiftIncomingTimestamp,
     // plugin result in a named slot; inline forms -6).
@@ -2456,7 +2490,13 @@ __forceinline void CSub4522A0::Clear()
 // obj -1). Dead-store elimination should remove the
 // exit zeroing as in orig while the nontrivial dtor
 // keeps the EH frame + ecx/edx zero pair.
-inline CSub4522A0::~CSub4522A0() { Clear(); }
+// B19R14: dtor body is the single m_80 store (orig
+// EH frame kept, ecx/edx zero pair, no exit zeroing
+// of the limb arrays, obj +29); full Clear() dtor
+// (R12-R13) emitted the zeroing on the early-return
+// path, empty dtor dropped the EH frame (-1).
+// Single-store nontrivial dtor is the middle dose.
+inline CSub4522A0::~CSub4522A0() { m_80 = 0; }
 
 void CRak38::Method004583F0(CRemote38 *remote, char *packet)
 {

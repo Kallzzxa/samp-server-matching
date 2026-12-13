@@ -129,7 +129,13 @@ void CUnk00466880::Wrap(int to)
     // +0x18/highest +0x1c/this +0x20; every alias/
     // declaration dose R1-R11 seated this=EDI/pool=
     // EBX with slots rotated, same size).
-    register int i = 0;
+    // B19R14: plain i, register hint dropped, frame
+    // struct kept (orig push ebx/ebp/esi, mov ebx,ecx,
+    // push edi at +0x1b, i=EBP; register i + frame
+    // struct R12 pushed ebp first and stored ecx to
+    // the self slot, same size; plain i was only
+    // tried before the frame struct).
+    int i = 0;
     struct Frame40a {
         unsigned char b;
         char _pad40a[3];
@@ -558,8 +564,12 @@ void CUnk00467860::Wrap(int id, int to)
     // the same pkt slot; reference alias x40a R9 and
     // pointer alias R7/R8 emitted test eax,eax before
     // the store, same size).
+    // B19R14: pad word dropped, separate tail x40a
+    // kept (orig frame 0x258, x3 esp+0xc, pkt +0x10,
+    // unreferenced slot esp+8; pad + x40a R12 gave
+    // frame 0x25c, every disp +4; x40a may take the
+    // esp+8 slot the pad was faking).
     struct Frame40a {
-        int pad;
         int x3;
         union {
             CPkt00467860_40a pkt;
@@ -1117,7 +1127,15 @@ void CUnk00468540::Process()
                     // direct double index R10 emitted two
                     // strlen loops, obj +18; alias form
                     // R7/R8 was obj +1).
-                    char *last40b = &szTmp[strlen(szTmp) - 1];
+                    // B19R14: register last-char pointer
+                    // formed by pointer arithmetic (orig
+                    // peeled lea edi,szTmp/xor ecx/mov
+                    // eax,edi/mov cl,[eax-1]/dec eax/cmp
+                    // cl,0xd/mov [eax],0, obj +1; plain
+                    // &szTmp[strlen-1] alias R11-R12
+                    // emitted the real strlen loop).
+                    register char *last40b =
+                        szTmp + strlen(szTmp) - 1;
                     if (*last40b == '\r') {
                         *last40b = 0;
                     } else {
@@ -1352,10 +1370,16 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // size; two volatile loads pin load order).
         unsigned int x15 = *(volatile unsigned int *)&w[i - 15];
         unsigned int x2 = *(volatile unsigned int *)&w[i - 2];
-        unsigned int s0 = ROTR40B(x15, 7) ^ ROTR40B(x15, 18) ^
-                          (x15 >> 3);
-        unsigned int s1 = ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^
-                          (x2 >> 10);
+        // B19R14: register s0/s1, volatile loads kept
+        // (orig mov eax,[edx-0x34] w[i-15] then mov
+        // ecx,[edx] w[i-2], s0 into EDI first at
+        // +0xae; plain s0/s1 with both volatile loads
+        // R12 still scheduled w[i-2]/s1 first, same
+        // size).
+        register unsigned int s0 = ROTR40B(x15, 7) ^
+                                   ROTR40B(x15, 18) ^ (x15 >> 3);
+        register unsigned int s1 = ROTR40B(x2, 17) ^
+                                   ROTR40B(x2, 19) ^ (x2 >> 10);
         w[i] = s0 + s1 + w[i - 16] + w[i - 7];
     }
 
@@ -1474,12 +1498,20 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // with merged memset R11 obj -16, verbatim
     // upstream R10 also -16; duplicated-arm form
     // R7-R9 was same-size).
+    // B19R14: memset lengths in named locals per arm
+    // (orig cmp eax,0x38/inc eax/jae, cmp eax,0x38
+    // guard + rep-stos expansion in the low arm,
+    // cmp eax,0x40 guard in the high arm; inline
+    // 0x38-i/0x40-i lengths R12 merged one guard/
+    // expansion away, obj -16).
     if (i < 0x38) {
         c40b.m_0[i++] = 0x80;
-        memset(c40b.m_0 + i, 0, 0x38 - i);
+        unsigned int n40b = 0x38 - i;
+        memset(c40b.m_0 + i, 0, n40b);
     } else {
         c40b.m_0[i++] = 0x80;
-        memset(c40b.m_0 + i, 0, 0x40 - i);
+        unsigned int n40b = 0x40 - i;
+        memset(c40b.m_0 + i, 0, n40b);
         Func00469140(ctx, c40b.m_0);
         memset(c40b.m_0, 0, 0x38);
     }
@@ -1619,6 +1651,14 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count,
     // begin=EDX, capacity=EAX, count=EDI; register
     // hints B19R1 inert, obj +14; capacity reuse as
     // newCapacity regressed B18R15, not repeated).
+    // B19R14: capacity computed before the v copy
+    // (orig push ecx v-slot, eax=val ptr, push esi,
+    // esi=this, edx=begin, ecx=[val] stored to the
+    // v slot, capacity=EAX sar 2, count=EDI; v-first
+    // with register self + posOff R12 obj -5;
+    // capacity-first was only tried before register
+    // self/posOff).
+    unsigned int capacity40b = self40b->Capacity();
     int v = val;
     // B19R4: register begin, signed capacity below
     // (orig push ecx v-slot, eax=val, edx=begin,
@@ -1653,7 +1693,7 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count,
     // faithful no-local shape R9 obj +21, capacity
     // local R8 was obj -2 with plain count; register
     // count above is the new dose on top of R8).
-    unsigned int capacity = self40b->Capacity();
+    unsigned int capacity = capacity40b;
     if (!count) {
         return;
     }
@@ -2068,8 +2108,13 @@ void Func0046D3A0(char *out, int size, double val, int width,
     // B19R1: p assigned after the prec fix (orig prec
     // loaded/tested before p=EDI=out and size=EBX;
     // p-init in declaration was +15).
-    register char *p;
-    int i;
+    // B19R14: register i, plain p (orig sign=EBP,
+    // size=EBX, p=EDI, i=ESI, 10=ECX, frame 0x44;
+    // register p + plain i with digit-to-size R12
+    // obj +26; register i was only tried with
+    // register sign/p/n together R5-R7, +15).
+    char *p;
+    register int i;
     // B19R3: p=out before the prec fix, combined
     // with the digit reference (orig eax=prec before
     // sub esp, edi=out loaded before the prec=6
@@ -2335,7 +2380,12 @@ int Func0046D680(char *out, int size, int *fmt,
             // b,f,s,q,%,c,x,d; uchar spec R7/R10 obj
             // +20/+29, int spec was only tried with
             // '%' folded into default R6, +20).
-            int spec = (char)*fmt;
+            // B19R14: unsigned-char spec with the
+            // frame pad + plain fmt kept (orig cmp
+            // al chain, blocks b,f,s,q,%,c,x,d;
+            // int spec R12 obj +31; uchar spec was
+            // only tried before the frame pad R7).
+            unsigned char spec = (unsigned char)*fmt;
             if (spec == 'b') {
                 if (idx <= frame40c.maxparam) {
                     Helper0046D600_40c(frame40c.buf, 0x40,
@@ -2667,7 +2717,17 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // mov ecx,[ecx+0xc] before each of the seven
     // calls; pool alias R8 cached pool=EDI across
     // calls, obj -36; direct chain R5-R7 was +1).
-    CVec40c vec = s->vec; // B19R12: embedded vec copy (see CObjArg40c note)
+    // B19R14: manual float field stores m_0/m_8/m_4
+    // from the embedded vec (orig eax=[esi+8]/
+    // edx=[esi+0x10]/ecx=[esi+0xc] loads, push edi
+    // after them, vec stores interleaved with
+    // pushes; embedded struct copy R12 pushed edi
+    // at +0x8 before the loads, obj +2; manual
+    // stores were only tried with the int vec).
+    CVec40c vec;
+    vec.m_0 = s->vec.m_0;
+    vec.m_8 = s->vec.m_8;
+    vec.m_4 = s->vec.m_4;
     // B18R13: int id (orig edi=eax full, movzx eax,di
     // only at return; ushort id forced a movzx on
     // assignment). R12 switch reverted below (325 ->
@@ -2775,7 +2835,16 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // global->m_c before each call; pool alias R8
     // cached it across calls, obj -43; direct
     // chain R5-R7 was same-size).
-    vec = s->vec; // B19R12: embedded vec copy (see CObjArg40c note)
+    // B19R14: manual float field stores m_4/m_0/m_8
+    // from the embedded vec (orig ecx=[esi+8]/
+    // edx=[esi+0xc] loads, push timeout, vec+4/
+    // vec+0 stores interleaved, then m_10 to
+    // vec+8; embedded struct copy R12 emitted a
+    // lea at +0x25, obj +2; manual stores were
+    // only tried with the int vec).
+    vec.m_4 = s->vec.m_4;
+    vec.m_0 = s->vec.m_0;
+    vec.m_8 = s->vec.m_8;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
     // B18R14: unsigned-short id tests (orig test
@@ -3037,27 +3106,17 @@ int Func00474420(void *amx, int *volatile params)
         // loop R11 stayed a loop obj -1, indexed
         // explicit/volatile/memset forms merged to
         // a fill obj -11/-81).
-        {
-            int *zp40c = frame40c.big;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            fl = formatlen;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c++ = 0;
-            *zp40c = 0;
-        }
+        // B19R14: counted-loop zeroing through the
+        // len slot, fl loaded first, frame struct
+        // kept (orig xor ecx,ecx, 16 scalar stores,
+        // formatlen test after the third, count
+        // last; pointer-increment stores + frame
+        // struct R12 obj +27; counted loop was the
+        // closest dose at obj -1 before the frame
+        // struct).
+        fl = formatlen;
+        for (len = 0; len < 16; len++)
+            frame40c.big[len] = 0;
         // B19R4: explicit volatile zero stores from a
         // zero register (orig xor ecx,ecx, 16 disp32
         // stores, formatlen load/test after the third
@@ -3472,24 +3531,30 @@ int Func004747D0_40d(void *amx, int *params)
     // the last, count store last, jz; indexed
     // explicit stores R11 merged to a fill obj
     // -21, counted loop stayed a loop obj +11).
-    int *zp40d = frame40d.big;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
-    *zp40d++ = 0;
+    // B19R14: indexed explicit zero stores, frame
+    // struct kept (orig xor ecx,ecx, test edi,edi,
+    // 16 scalar disp32 stores, eax=formatLen
+    // before the last, count last; pointer-
+    // increment stores + frame struct R12 obj +3;
+    // indexed explicit stores merged to a fill
+    // only before the frame struct R11, obj -21).
+    frame40d.big[0] = 0;
+    frame40d.big[1] = 0;
+    frame40d.big[2] = 0;
+    frame40d.big[3] = 0;
+    frame40d.big[4] = 0;
+    frame40d.big[5] = 0;
+    frame40d.big[6] = 0;
+    frame40d.big[7] = 0;
+    frame40d.big[8] = 0;
+    frame40d.big[9] = 0;
+    frame40d.big[10] = 0;
+    frame40d.big[11] = 0;
+    frame40d.big[12] = 0;
+    frame40d.big[13] = 0;
+    frame40d.big[14] = 0;
     int fl40d = formatLen;
-    *zp40d = 0;
+    frame40d.big[15] = 0;
     count40d = 0;
     // R7: addrPtr/p/i setup inside the formatLen test
     // (orig test edi,edi before big zeroing, setup only
@@ -3758,9 +3823,16 @@ int Func00474E80_40d(void *amx, int *params)
     // at obj -2/-10).
     obj->Method0049DB00_40d(
         frame40d.a, frame40d.b, frame40d.str1, str2,
-        ((frame40d.color.i & 0xff) << 16) |
-            frame40d.color.b[2] |
-            (frame40d.color.i & 0xff00ff00));
+        // B19R14: masked color term first in the OR
+        // chain, direct union kept (orig and edi,
+        // 0xff00ff00 formed before movzx edx,byte
+        // [color+2]/eax=color&0xff shl 0x10 merge,
+        // push edx; byte-first direct union R12
+        // obj -2; masked-first was only tried with
+        // the named temp R6).
+        (frame40d.color.i & 0xff00ff00) |
+            ((frame40d.color.i & 0xff) << 16) |
+            frame40d.color.b[2]);
     CPlayerPool40d *playerPool = g_004FC438_40d->m_8;
     if (!playerPool) {
         return 0;
@@ -3912,6 +3984,14 @@ int Func00477ED0_40d(void *amx, int *params)
     // ECX at entry, obj +5; register amx+params
     // was only tried before the frame struct/
     // split guards, +16/+18).
+    // B19R14: register amx alias declared before
+    // the register params alias (orig push ebx/mov
+    // ebx,amx/push esi/edi/mov edi,params at +0x9,
+    // str2=EDI after params dies; params-alias-
+    // first + plain amx R12 loaded amx before the
+    // ebx save, obj +6; register amx+params was
+    // only tried before the split guards).
+    register void *amx40d = amx;
     register int *params40d = params;
     char *str2;
     // B19R9: register amx alias only, params plain
@@ -3920,7 +4000,6 @@ int Func00477ED0_40d(void *amx, int *params)
     // EDI/params=ECX with no ebx save, obj +16;
     // register amx+params aliases R5/R6 loaded
     // params[1] before the ebx save, +16/+18).
-    void *amx40d = amx;
     // B18R10: cell as a reference to the params slot
     // (orig cell in the dead params slot ebp+0xc,
     // params=EDI until str2, strlen results stored
@@ -4170,10 +4249,13 @@ int Func004784B0_40d(void *amx, int *params)
         // indexed by id40d R10 dropped the else store
         // and re-movzx, obj -4; ternary indexed by
         // id2 R9 was obj +1).
-        if (id2_40d < 1000)
-            player = pool.m_25d84[id2_40d];
-        else
-            player = 0;
+        // B19R14: ternary second get indexed by id2,
+        // frame struct + bool return kept (orig cmp
+        // ax,1000/jc movzx load+store ebp-8, else
+        // mov [ebp-8],0; if/else + frame struct R12
+        // obj +1, branch disp +1 at +0x15; ternary
+        // was only tried before the frame struct).
+        player = id2_40d < 1000 ? pool.m_25d84[id2_40d] : 0;
     }
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
@@ -4300,8 +4382,15 @@ int Func004793F0_40d(void *amx, int *params)
     // ebx/esi/edi at +0xb, str2=EBX, str3=ESI, frame
     // 0x18; plain declarations R10 hoisted push ebx
     // ahead of the test, obj +1).
-    char *str2;
-    char *str3;
+    // B19R14: register str2/str3, frame struct kept
+    // (orig mov eax,[g]/test eax,eax before push
+    // ebx/esi/edi at +0xb, str2=EBX, str3=ESI,
+    // frame 0x18; plain str2/str3 + frame struct
+    // R12 hoisted push ebx ahead of the test,
+    // obj +1; register str2/str3 was only tried
+    // before the frame struct R11).
+    register char *str2;
+    register char *str3;
     if (g_004FC438_40d) {
     // B19R2: register amx/params aliases after the
     // guard (orig test eax,eax, push ebx/esi/edi, jz,

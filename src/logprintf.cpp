@@ -264,8 +264,14 @@ double GetElapsedTime()
         SPrevTime(double v) : t(v) {}
     };
     static SPrevTime prev_time(cur_sec);
-    double prev = prev_time.t;
-    double result = cur_sec - prev;
+    // B19R14: prev copy dropped, result born directly
+    // from prev_time.t (R12 ctor static overshot
+    // 264 -> 274 vs orig 272: tail duplication landed
+    // +10, need -2; the named prev copy is the extra
+    // x87 fxch pair on one tail). Direct member read
+    // keeps the duplicated init/steady tails, trims
+    // the copy. Perf branch untouched.
+    double result = cur_sec - prev_time.t;
     prev_time.t = cur_sec;
     return result;
 }

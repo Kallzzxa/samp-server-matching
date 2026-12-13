@@ -735,8 +735,15 @@ void __stdcall ProcessNetworkPacket(
                 buffer[0] = 0x1a;
                 *(unsigned short *)(buffer + 1) =
                     (unsigned short)(ba ^ g_004FC474);
+                // B19R14: second site reads port directly
+                // (R12 single-site banned SendTo inert,
+                // obj 2986 vs orig 2989; CSE absorbed
+                // one site). Two direct sites should
+                // force one disp32 parameter reload
+                // (+3) while remaining sites keep the
+                // alias form.
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
-                                  ba, portAlias);
+                                  ba, port);
                 return;
             }
         }

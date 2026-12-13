@@ -1384,7 +1384,7 @@ struct CFrame974D {
     void *savedCatch;
     char _ehgap[0x14];
     void *result;
-    CFrame974D(void *est) { result = est; flag = 0; }
+    CFrame974D(void *est) { result = est; } // B19R14: flag=0 moved out (below)
 };
 
 // Batch 18 R3: volatile-est form judged same-size,
@@ -1608,6 +1608,14 @@ __declspec(noinline) static void *Func004A974D(
     // adoption row proposed without a verified
     // symbol name.
     CFrame974D frame(est);
+    // B19R14: flag=0 as a plain statement after the
+    // frame declaration (R12 full frame struct
+    // overshot 452 -> 454 vs orig 452; the ctor-body
+    // flag store is the +2 candidate -- orig and
+    // flag,0 sits after the result slot store in
+    // the prolog sequence, not inside a ctor node).
+    // Expect -2 back to 452, prolog rotation kept.
+    frame.flag = 0;
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi
     // param loads ahead of mov ebx,ecx (same size, first

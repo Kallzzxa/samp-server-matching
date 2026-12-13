@@ -299,7 +299,15 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // plain ints: the first addend should take the
         // SIB base (eax=stp) with hdr=esi as index,
         // flipping the one byte at identical size.
-        *(int *)(hdr->stp + (int)hdr - 4) = 0;
+        // B19R14: reference-bound sentinel (R13 integer-add
+        // order inert, SIB still obj 06 vs orig 30; pointer,
+        // struct-member, named-temp, integer-add all
+        // canonicalise hdr=esi base). Binding the address
+        // to a reference first makes stp the address
+        // computation's leading value; expect SIB flip
+        // to [eax+esi-4], size unchanged.
+        int &sentinel = *(int *)(hdr->stp + (int)hdr - 4);
+        sentinel = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;

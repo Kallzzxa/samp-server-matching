@@ -793,8 +793,19 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
         // Touch0040FDA0 was): 47-byte base form,
         // child load should hoist above the or.
         unsigned char &flag = node->m_b2;
-        flag |= 1;
-        Walk0040FDA0(node->m_8, node->m_w20 = value);
+        // B19R14: flag or sequenced inside the second
+        // call argument, before the w20 store (47-byte
+        // reference form, or ahead of mov eax,[esi+8]
+        // at +0x10 in every statement placement; named
+        // child/barrier/helper forms all split to 52).
+        // Right-to-left arg evaluation puts the second
+        // arg's comma sequence after the child load is
+        // materialised for the first arg push, so
+        // eax=[esi+8] should emit before or byte
+        // [esi+2],1, then push edi/push eax/w20 store
+        // as orig. Same size expected.
+        Walk0040FDA0(node->m_8,
+                     (flag |= 1, node->m_w20 = value));
         node = node->m_c;
     } while (node);
 }

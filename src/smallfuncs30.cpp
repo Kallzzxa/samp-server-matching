@@ -1562,17 +1562,32 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // R11 register zero const-propagated into the
         // 8-byte immediate slot store).
         index = 0;
-        volatile int vfound = index;
+        // B19R14: plain found again, volatile dropped
+        // (R12 obj 215 vs orig 213, -14 from R11: cnt/
+        // out/index seating now orig ebp/esi/edi, so
+        // the R10 volatile vfound -- introduced when
+        // cnt was unseated and found homed ebx + slot
+        // copy at obj 227 -- is the remaining excess:
+        // volatile forces a final slot reload before
+        // the *cnt store, orig keeps found cached in
+        // ebx after the slot inc (mov ebx,slot / inc
+        // ebx / mov slot,ebx, final mov [ebp],bx with
+        // no reload) and cmp ebx,slot at the bound
+        // test.  Plain found predated the R12 seating
+        // (R8/R9 obj 227); with cnt seated ebp it
+        // should spill to the dead count slot, cache
+        // in ebx, and drop the reload, -2 -> 213).
+        int found = index;
         for (; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
-                if (vfound < *cnt) {
+                if (found < *cnt) {
                     *out = m_33c[index].m_id;
                 }
                 ++out;
-                ++vfound;
+                ++found;
             }
         }
-        *cnt = (unsigned short)vfound;
+        *cnt = (unsigned short)found;
         return 0;
     } else {
         register int found;
@@ -2336,9 +2351,29 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // should now claim ebx/esi and the a7 volatile
         // ushort read stay late, freeing esi=vtable and
         // dropping the ebp seat, -2 toward orig 174).
+        // B19R14: register f0/f3 locals restored, but
+        // assigned at their argument slots below
+        // instead of before the call (R12 dropping
+        // f0/f3 overshot 176 -> 172 vs orig 174:
+        // inline fields push straight from memory,
+        // push [eax] / push [eax+0xc] = 5 bytes vs
+        // orig mov edx,[eax] / push edx / mov
+        // eax,[eax+0xc] / push eax = 7, the -2).
+        // R11 register f0/f3 assigned before the call
+        // loaded first into edx/eax, rotated the
+        // coloring and seated an ebp shuttle (+2
+        // push/pop, obj 176).  Declaring the register
+        // claimants uninitialised and assigning in
+        // the right-to-left argument sequence keeps
+        // the tail pushes + ebx=a6 seating first,
+        // then f0/f3 claim edx/eax live across the
+        // id build as orig, mov+push for both fields
+        // with edi shuttle retained, +2 -> 174).
+        register int f0;
+        register int f3;
         return V21(*(volatile int *)&a1,
-                   ((CArg00451910 *)a2)->m_c,
-                   ((CArg00451910 *)a2)->m_0,
+                   (f3 = ((CArg00451910 *)a2)->m_c),
+                   (f0 = ((CArg00451910 *)a2)->m_0),
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(a6, *(volatile unsigned short *)&a7),

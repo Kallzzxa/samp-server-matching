@@ -425,6 +425,28 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // (first caller-saved preference) in R7, so register prec
 // should claim edx for prec/pad and leave ecx for p.
 // Mangling unchanged (register does not mangle).
+// B19R14: bounded scan as a __inline helper,
+// transplanting matched narrow twin 0x46d320's
+// B19R12 winning shape (wide R12 pr-alias-first
+// inert: exact size 126, obj p=edx/prec+pad=ecx
+// vs orig p=ecx/prec+pad=edx, prec tests merged
+// into test/jl/jle + lea pad; orig test edx,edx /
+// jl strlen, test edx,edx / jle clamp, nop, cmp
+// [esi+eax*4],0 / je / inc / cmp eax,edx / jl).
+// The twin only matched once the scan moved into
+// its own inlined function whose entry test cannot
+// merge into the caller's prec<0 flags; the helper
+// boundary also reseats prec/pad toward edx and p
+// toward ecx.  pr alias dropped, prec direct as
+// in the twin.  /Ob1 inlines __inline.
+static __inline int Scan0046D2A0(const int *s, int prec)
+{
+    int n = 0;
+    while (n < prec && s[n])
+        n++;
+    return n;
+}
+
 void Func0046D2A0(register char **out, int *rem,
                   register const int *s, int width,
                   int prec)
@@ -511,8 +533,7 @@ void Func0046D2A0(register char **out, int *rem,
     // scheduler may still sink the pr load to its
     // orig slot after the s load/test.  Mangling
     // unchanged.
-    register int pr = prec;
-    register char *p = *out;
+    register char *p = *out; // B19R14: pr dropped
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -585,10 +606,8 @@ void Func0046D2A0(register char **out, int *rem,
     // B19R11: twin R10 scan verbatim (while-&&,
     // n=0 in arms; R10 nested pr tests still
     // merged into one test/jl/jle).
-    if (pr >= 0) {
-        if (pr > 0) // B19R12: explicit second test, twin R11
-            while (n < pr && s[n])
-                n++;
+    if (prec >= 0) {
+        n = Scan0046D2A0(s, prec); // B19R14: see helper
     } else {
         while (s[n++]) {
         }
@@ -1138,7 +1157,20 @@ int Func004715D0(void *amx, int *volatile params)
         // the register copy and home res in the
         // params slot with the separate fail tail
         // mov eax,[esp] restored.  Expected 116->121.
-        float res = *(float *)&iz;
+        // B19R14: res volatile (R12 plain res seeded
+        // with z and passed as arg3 still obj 116 vs
+        // orig 121; orig mov edx,[edx+0x10] z, mov
+        // eax,edx / push eax, x reload, mov [params
+        // slot],edx store interleaved in the push
+        // sequence, y/x pushes, call, fstp result to
+        // that same params slot, mov eax from it,
+        // separate fail tail mov eax,[esp]).  A
+        // volatile res must home in a slot: the seed
+        // store and the fstp/reload pair cannot fold
+        // into a register-only tail, targeting the
+        // params-slot store + fstp + mov eax reload
+        // (+5).  Expect 116 -> 121.
+        volatile float res = *(float *)&iz;
         res = obj->Wrap(*(float *)&ix, *(float *)&iy,
                         res);
         return *(int *)&res;

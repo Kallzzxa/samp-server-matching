@@ -1661,7 +1661,17 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // in type terms, so the encoding should flip to
     // [eax+esi] / [eax+ecx] at identical size; j++ is
     // still inc eax and (int)j the return in eax.
-    char *j;
+    // B19R14: j is a pointer to a 1-byte struct, stores
+    // written j[d].c (R12 char* j + int d inert: same
+    // size 93, SIB still [esi+eax]/[ecx+eax] vs orig
+    // [eax+esi]/[eax+ecx] -- compiler canonicalises the
+    // dst-derived d as base whatever j's pointer type).
+    // A struct-pointer j indexed by d makes j the
+    // scaled base operand in type terms (sizeof 1, so
+    // j++ is still inc eax and (int)j the return);
+    // d stays the plain int index in esi/ecx.
+    struct CCell00496C30 { char c; };
+    CCell00496C30 *j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1690,7 +1700,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // rotation tail-duplicates dst[j] = 0 / return
     // j as the empty epilogue before esi is pushed.
     i = 0;
-    j = (char *)i; // B19R12: j = i copy, see above
+    j = (CCell00496C30 *)i; // B19R14: j = i copy, see above
     // B19R7: empty test as i == len (R6 unsigned
     // counters inert, obj 90 vs orig 93; !len let
     // the compiler xor edx,edx + re-test len, -3
@@ -1772,7 +1782,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // dropping the xor (-1, to 93). Mangling
         // unchanged.
             if (c >= '-' && c <= 'z') {
-                j[d] = c; // B19R12: pointer j indexed by int d
+                j[d].c = c; // B19R14: struct-ptr j indexed by int d
                 j++;
             }
             if (++i != len) {
@@ -1781,7 +1791,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = (int)dst; // B19R11: empty arm's own load, see above
         }
-        j[d] = 0; // B19R12: shared terminator, pointer j base
+        j[d].c = 0; // B19R14: shared terminator, struct-ptr j base
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -1971,9 +1981,16 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // (aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/ic=eax,
     // ecx untouched; obj aa=ebx/na=esi/bb=edi/ia=edx/
     // nc=ecx/ic=eax). Assignments at call site below.
+    // B19R14: nc declared BEFORE ic/o (R12 named ic/o
+    // restored same size 119, only nc home wrong:
+    // mov ecx,4/dec ecx/test ecx vs orig mov edx,4/
+    // dec edx/test edx, ic=eax already). Declaring
+    // nc first among the volatile claimants should
+    // seat it in edx at entry allocation, ic (born
+    // as Scan return) still taking eax, o after it.
+    unsigned int nc;
     unsigned int ic;
     unsigned int *o;
-    unsigned int nc;
     // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
@@ -2305,7 +2322,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // claimants declared first in orig order, nc
     // last for volatile edx; assignments unchanged
     // (na = 3 here, bb = b / nc = 3 after a-trim).
-    unsigned int *bb;
+    register unsigned int *bb; // B19R14: register bb, see below
     // B19R12: counters in a frame struct + named ic/o
     // (twin A/B vs 0x0049b8f0's named ic/o + hint set;
     // R11 bb-at-entry inert obj 117 vs orig 119, R7
@@ -2320,14 +2337,19 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // the pre-R7 same-size claimant count (+2 ebp
     // push/pop) while the struct field order steers
     // na/ia to callee homes and nc/ic to edx/eax.
-    struct {
-        unsigned int na;
-        unsigned int ia;
-        unsigned int ic;
-        unsigned int nc;
-    } cnt;
+    // B19R14: frame struct REVERTED to plain counters
+    // mirroring twin 0x0049b8f0's R12 shape (R12 struct
+    // regressed obj 117 -> 114 vs orig 119; twin's plain
+    // register aa/bb/na/ia + named ic/o is same-size
+    // there, only nc home wrong). Register bb/na/ia in
+    // orig home order, nc/ic/o plain after them;
+    // assignments and for-loops unchanged in shape.
+    register unsigned int na;
+    register unsigned int ia;
+    unsigned int nc;
+    unsigned int ic;
     unsigned int *o;
-    cnt.na = 3;
+    na = 3;
     // B19R9: bb and nc declared up front, assigned
     // after the a-trim below (R8 register ia/na
     // hints inert, obj 117 vs orig 119: aa=ebx/
@@ -2384,7 +2406,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // 0x0049b8f0 instead completes the register-
     // hint set, so the levers are separable.
     bb = b;
-    for (; cnt.na > 0 && aa[cnt.na - 1] == 0; cnt.na--)
+    for (; na > 0 && aa[na - 1] == 0; na--)
         ; // B19R12: frame-struct counters, see decl note
     // B18R8: plain bb alias born after the a-trim
     // (twin A/B vs 0x0049b8f0's direct volatile
@@ -2400,14 +2422,14 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // (B19R11: bb = b moved to entry, before the
     // a-trim; see B19R11 note there.)
     {
-    cnt.nc = 3; // B19R12: frame-struct counters
-    for (; cnt.nc > 0 && bb[cnt.nc - 1] == 0; cnt.nc--)
+    nc = 3; // B19R14: plain counters, see decl note
+    for (; nc > 0 && bb[nc - 1] == 0; nc--)
         ;
-    cnt.ia = 0;
-    for (; cnt.ia < cnt.na && aa[cnt.ia] == 0; cnt.ia++)
+    ia = 0;
+    for (; ia < na && aa[ia] == 0; ia++)
         ;
-    cnt.ic = 0; // B19R12: named ic, inline scan
-    for (; cnt.ic < cnt.nc && bb[cnt.ic] == 0; cnt.ic++)
+    ic = 0; // B19R14: named ic, inline scan
+    for (; ic < nc && bb[ic] == 0; ic++)
         ;
     // B19R2: R1 declaration-order dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
@@ -2455,8 +2477,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // evaluation with ic born in eax as the scan
     // return, leaving edx for nc, ecx untouched.
     o = out; // B19R12: named o, see decl note
-    return Helper0049B7C0(aa, bb, o, cnt.ia, cnt.na,
-                          cnt.ic, cnt.nc);
+    return Helper0049B7C0(aa, bb, o, ia, na,
+                          ic, nc);
     }
 }
 

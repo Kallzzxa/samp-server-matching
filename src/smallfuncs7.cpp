@@ -1189,7 +1189,17 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // claimed ESI; one variable live across both values
     // should coalesce the increment into node's ESI
     // home, with the push interleaving before the store).
-    register CNode00482F40 *node = (CNode00482F40 *)(++m_c);
+    // B19R14: node declared uninitialised, assigned in
+    // a separate statement (R12 init-declared single-
+    // variable reuse same size, nid still in EAX: diffs
+    // +0x8/+0xa/+0x11 mov/inc/store eax vs orig esi,
+    // +0x19 node in ecx vs orig esi). Splitting the
+    // declaration from the ++m_c assignment moves
+    // node's birth to the assignment point, so the
+    // increment should coalesce into node's ESI home
+    // instead of a short-lived EAX value.
+    register CNode00482F40 *node;
+    node = (CNode00482F40 *)(++m_c);
     node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1761,7 +1771,12 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // missing bytes, with int Helper above seating
     // w in DX).
     if (g_p00475D30->GetPlayer(p->m_w8) && g_p00475D30->m_18) {
-        if (p->m_b4 >= 0x80) {
+        // B19R14: sign test on m_b4 (R12 duplicated tails
+        // overshot obj 92 -> 99 vs orig 98, +1; cmp cl,0x80
+        // is 3 bytes where orig's cl sign test is test
+        // cl,cl/js, 2 bytes -- (char)m_b4 < 0 is that test,
+        // tails and int Helper unchanged).
+        if ((char)p->m_b4 < 0) {
             ((CObj00475D30 *)0)->Helper(p->m_w8);
             return 1;
         }
@@ -1930,7 +1945,12 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // claim set and should restore the pad; only item
     // was register before).
     register void *result = 0;
-    register int best = 0xffff;
+    // B19R14: best as unsigned short (R12 w-before-call
+    // inert, obj 102 vs 103, w still in AX: cmp ax,0xffff
+    // 3-byte form vs orig cmp dx,0xffff 4-byte). best is
+    // the other 0xffff claimant; as a ushort it should
+    // take AX, rotating w to DX for the loop compare.
+    register unsigned short best = 0xffff;
     // B19R4: i declared/initialised before item (orig
     // xor ebx/mov esi,0xffff/xor edi/lea ecx,items then
     // 7-byte align pad at loop head; item-before-i obj
@@ -3011,7 +3031,13 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
             // shift head; either register alone obj 108
             // vs 109, both together untried).
             register CNode0040C470 **pp = base;
-            do {
+            // B19R14: while-form search loop (R12 static
+            // form obj 108 vs 109, pad 1 short; guarded
+            // do-while and plain for both tried, while
+            // rotation untried -- its entry test against
+            // self->m_0 should restore the missing align
+            // pad byte at the loop head).
+            while (pos < self->m_0) {
                 // B18R11: named cur node local (orig
                 // ebp=*pp, cmp [ebp+4],ebx, ebp=m_0 reloaded
                 // at the loop bottom; direct (*pp)->m_4
@@ -3027,7 +3053,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                 }
                 pos++;
                 pp++;
-            } while (pos < self->m_0);
+            } // B19R14: while search, see above
         }
         self->m_pp[self->m_0] = arg.m_0;
         self->m_0++;

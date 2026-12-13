@@ -138,16 +138,36 @@ char *Func00468C80(const char *s, const char *sub)
     // ebx/ebp/edi pushes ahead of the entry test
     // (je8 to the shared ret-0 tail). Expected
     // 190 -> ~152. No EH in this function.
+    // B19R14: outer loop as for (; *p; p++) on the
+    // R10 twin form, named c dropped (R12 c-only
+    // regressed/stuck at obj 190 vs orig 152, c homed
+    // to a frame slot + scan duplicated; R10 unnamed
+    // was 156, diffs: initial *p check peeled before
+    // the ebx/ebp pushes with je32, first cached in
+    // BL across scan+peel+inner, scan advance
+    // reloads *p in EAX).  Orig: all pushes before
+    // test cl,cl / je8 to the shared ret-0 tail, c
+    // cached in CL, first in DL recomputed at the
+    // outer top after an inner mismatch, peel
+    // re-calls helper(*p)/helper(*sub), inner result
+    // in BL.  Putting the *p test in the for
+    // condition makes entry and inner-mismatch
+    // advance share one test at the outer top (the
+    // orig back-edge target), so the entry test
+    // cannot peel ahead of the pushes and the tested
+    // byte is the cl cache the scan condition then
+    // consumes; first stays unnamed so it recomputes
+    // in DL per outer iteration.  The for-condition
+    // outer form was never tried on the twin base
+    // (do-while/goto shapes B18R9-R13 were on the
+    // pre-twin bases, 172).  Expected je32 -> je8
+    // (-4) and 156 -> ~152.  No EH in this function.
     const char *p = s;
-    char c = *p;
-    if (!c)
-        return 0;
-    for (;;) {
-        while ((char)Helper00468C60_19(c) !=
+    for (; *p; p++) {
+        while ((char)Helper00468C60_19(*p) !=
                (char)Helper00468C60_19(*sub)) {
-            c = p[1];
             p++;
-            if (!c)
+            if (!*p)
                 break;
         }
         if (!*p)
@@ -159,11 +179,8 @@ char *Func00468C80(const char *s, const char *sub)
             if (!*q)
                 return (char *)p;
         }
-        c = p[1];
-        p++;
-        if (!c)
-            return 0;
     }
+    return 0;
 }
 
 // 0x004910c0 (factory: new object with 5 args; map _Buynode)
@@ -174,45 +191,33 @@ char *Func00468C80(const char *s, const char *sub)
 // the null test, shared tail.
 extern void __cdecl operator delete(void *p);
 
-// B19R12: real _Tree _Node member shape (R11 dtor-decl
-// removal only shaved 149 -> 141 vs orig 114: temp still
-// built at [ebp-0x44], rep movsd 0xc copy into p, frame
-// 0x38 vs orig 0xc, handler in parent). Ctor target
-// 0x490a40 is (int,int,int,const value&,int) with node
-// layout m_0/m_4/m_8 ptrs, m_c pair<string,int> (0x20),
-// m_b2c color, m_b2d isnil (smallfuncs6 mirror) -- the
-// char _pad[0x30] copy is a trivial rep movsd, which
-// VC7 does not elide; a node whose implicit copy ctor
-// must copy a string member is the Dinkumware shape
-// whose temp _Node(args) construction elides into
-// direct construction at p (orig: temp2 [ebp-0x18]=p,
-// state byte 1, null test, ctor call on p, frame 0xc).
-// Wrap params stay int x5 (mangling HHHHH); d is the
-// const value_type& in disguise, cast at the temp.
-// EH risk: if elided, state0/temp2/state1 sequence and
-// delete([ebp-0x14])+rethrow funclet match orig shape;
-// if not, implicit copy ctor call replaces rep movsd.
-struct CStr004910C0 {
-    int m_0;
-    char m_buf[16];
-    int m_14;
-    unsigned int m_18;
-    CStr004910C0(const CStr004910C0 &other);
-    ~CStr004910C0();
-};
-struct CVal004910C0 {
-    CStr004910C0 m_str;
-    int m_1c;
-};
+// B19R14: pad node restored + __forceinline
+// construct below (R12 real _Node member shape
+// regressed obj 141 -> 194 vs orig 114, frame
+// 0x38 vs orig 0xc at +0x1a: the string-member
+// temp was built at [ebp-0x44] and copy-constructed
+// into p, no elision).  Orig frame is 0xc with the
+// 5-arg ctor running directly on p: temp2
+// [ebp-0x18]=p, EH state byte 1 before the null
+// test, shared tail -- the Dinkumware _Buynode
+// temp _Node(args) + placement copy elided into
+// direct construction at p.  __forceinline
+// construct was only tried passing the 5 args
+// through construct (R6/R7, main 107); the temp
+// argument form (R10/R11, obj 149/141, rep movsd
+// copy + frame 0x38) only with plain inline
+// construct, whose separate EH scope materialises
+// the temp before the inlined body runs.
+// Forceinlining construct with the temp argument
+// is the untried combination that can elide the
+// trivial temp copy into construction at p.
+// Expected frame 0x38 -> 0xc, obj 194 -> ~114.
+// EH risk: if elided, state0/temp2/state1/test
+// order matches orig; handler delete+rethrow
+// funclet unchanged in shape.
 struct CObj004910C0 {
-    int m_0;
-    int m_4;
-    int m_8;
-    CVal004910C0 m_c;
-    unsigned char m_b2c;
-    unsigned char m_b2d;
-    CObj004910C0(int a, int b, int c,
-                 const CVal004910C0 &d, int e);
+    char _pad[0x30];
+    CObj004910C0(int a, int b, int c, int d, int e);
 };
 
 // B19R2: member-function (thiscall) form -- the
@@ -269,8 +274,8 @@ struct CAlloc004910C0 {
     // copy-construction (see Wrap below); the temp
     // _Node argument form was never tried -- R6-R8
     // passed the 5 ctor args through construct.
-    inline void construct(CObj004910C0 *p,
-                          const CObj004910C0 &v)
+    __forceinline void construct(CObj004910C0 *p,
+                                 const CObj004910C0 &v) // B19R14: see node above
     {
         new (p) CObj004910C0(v);
     }
@@ -370,11 +375,7 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // not elided a 0x30 memcpy appears instead.
     CObj004910C0 *p = m_alloc.allocate(1);
     try {
-        // B19R12: d cast to const value_type& (see
-        // _Node member shape above).
-        m_alloc.construct(
-            p, CObj004910C0(a, b, c,
-                            *(const CVal004910C0 *)d, e));
+        m_alloc.construct(p, CObj004910C0(a, b, c, d, e));
     } catch (...) {
         m_alloc.deallocate(p, 1);
         throw;
@@ -621,10 +622,29 @@ struct CUnk0049B060 : CUnk0049B000 {
         // orig store order. EH risk: credited
         // funclet 0x4b1ca0 (temp cleanup) state map
         // may gain the pair-construction state.
+        // B19R14: pair ctor as member-initializer
+        // list (R12 helper throw() fixed the size:
+        // byte mismatch only, +0x6b orig 34 obj 30 /
+        // +0x6f orig 30 obj 34 arg-load order swapped,
+        // +0x74 orig 89 46 mov [esi+0x2c],eax vs obj
+        // c7 06 vptr imm store -- obj interleaves the
+        // vptr store between the pair stores, orig
+        // stores m_2c, m_28, vptr last).  Every prior
+        // pair ctor form (plain/throw()/forceinline,
+        // R2-R10) used body assignments m_4=b; m_0=a,
+        // which the scheduler interleaves with the
+        // derived vptr store; a mem-init list makes
+        // the pair part of the derived member-init
+        // sequence, ahead of the vptr store, and is
+        // the untried source form.  Expected orig
+        // m_2c/m_28/vptr-last store order at +0x74,
+        // size unchanged.  EH risk: credited funclet
+        // 0x4b1ca0 (temp cleanup) state map unchanged
+        // in shape; no state -1 store should return
+        // (helper throw() R12 kept).
         __forceinline CPair0049B060(int a, int b)
+            : m_4(b), m_0(a)
         {
-            m_4 = b;
-            m_0 = a;
         }
     } m_28;
     // B19R3: ctor defined inline in the class

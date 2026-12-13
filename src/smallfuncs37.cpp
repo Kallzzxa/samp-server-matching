@@ -202,7 +202,15 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // B19R4: ch/sign/fill packed in one struct slot (orig byte
     // slots inside frame sub 7c; three separate char locals
     // each took a dword slot, obj +19). Expected frame shrink.
-    struct { char ch; char sign; char fill; char pad[5]; } cf;
+    // B19R14: ch/sign/fill as int fields in one struct
+    // (R12 formatstate param order inert, obj +12, frame
+    // sub 78 vs orig 7c; orig ch/sign/fill bytes sit in
+    // separate dword slots). Three int fields restore
+    // the +4 frame and make ch/sign reads full-dword
+    // loads instead of byte movzx in the formatstate /
+    // printvalue setup where the +12 excess sits;
+    // &sign/&fill cast to char* at the call below.
+    struct { int ch; int sign; int fill; } cf;
     // B19R7: cf padded to 8 (orig frame sub 7c, obj 78; orig
     // fill/sign/ch bytes sit in separate dword slots)
 #define ch cf.ch
@@ -252,8 +260,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                               // below buf, reload per compare)
         do { // B19R2: cells param walk (orig ebp), no p copy
             ch = (char)*cells;
-            r = Helper00403D30_37A((int)ch, &state, &sign, &width,
-                                   &prec, &fill); // B19R12 upstream order
+            r = Helper00403D30_37A(ch, &state, (char *)&sign, &width,
+                                   &prec, (char *)&fill); // B19R14 int fields
             // B19R10: switch(r) form (orig cmp -1 je putchar
             // block at end, test je max-check, cmp 1 jne end,
             // printvalue fallthrough; R9 if-chain put putchar
@@ -267,7 +275,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                     Helper004030F0_37A(amx, 10);
                 break;
             case 1:
-                count += Func00403AA0(params[count], ch, sign, amx, width);
+                count += Func00403AA0(params[count], (char)ch, (char)sign, amx, width); // B19R14
                 state = 0;
                 break;
             }
@@ -754,7 +762,12 @@ static int Func00405F6037B(int *dst, int *src, int length,
     // broke 0x4066c0 call setup ecx/edx swap same-size;
     // R8 plain params were obj +2 with orig convention
     // eax=src/ecx=dst/edx=offset). Slots array kept.
-    int len = length; // B19R7: ebp=length entry load
+    // B19R14: register len (R12 upstream param order
+    // left obj +2, prefix push ebx vs orig push ebp at
+    // +0x3; orig ebp=length load at entry, plain len
+    // took ebx). A register hint at len's birth should
+    // claim the ebp callee home orig seats it in.
+    register int len = length;
 #define length len
     // B19R9: rem/shift/shift2 as one 3-slot array (orig
     // frame sub c, three slots rem/shift/shift2 ascending;
@@ -995,8 +1008,16 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
             done++;
             count--;
         }
-        result = Func00405F6037B(dst, src + ((unsigned int)start >> 2),
-                                   count, done); // B19R12 upstream order
+        // B19R14: dst copied to a named local before the
+        // call (same size, diff at +0x137: orig mov
+        // ecx,[esp+0x14] dst-slot load first, obj shr
+        // ebx,2 / push eax src-offset sequence first).
+        // Naming d before the call statement forces the
+        // dst value to materialise (ecx, the dest
+        // register arg) ahead of the start>>2 shr/push.
+        int *d = dst;
+        result = Func00405F6037B(d, src + ((unsigned int)start >> 2),
+                                   count, done);
         // B19R4: twin tail suffixes in both arms (obj +1,
         // prefix push ebx vs orig push ebp; identical return
         // suffixes cross-jump-merge per R4 lever and let
@@ -2781,7 +2802,16 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // (10 incl. NUL) is known from the array decl, with
     // edi=global, esi=name. Never tried: R6-R9 memcmp-global,
     // R10 strncmp-global (call), R11 memcmp-literal.
-    if (!strcmp(name, g_sz004BAA98))
+    // B19R14: plain memcmp(name, global, sizeof global)
+    // (R12 strcmp regressed obj +4 -> +37, frame sub 7c
+    // vs orig 5c: strcmp intrinsic expanded to a long
+    // inline loop). Back to memcmp -- orig xor eax,eax /
+    // mov ecx,10 / repe cmpsb / jz -- but the exact
+    // untried form: no uchar casts (R6), no struct
+    // sizeof (R7/R8), size from the extern array decl
+    // itself, which should keep ecx=10 cmpsb with
+    // edi=global / esi=name.
+    if (!memcmp(name, g_sz004BAA98, sizeof(g_sz004BAA98)))
         return;
     if (!name || !*name)
         return;

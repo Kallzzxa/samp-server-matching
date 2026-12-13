@@ -62,7 +62,7 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
 // permutation inert -- register param hint is
 // untried and may seat dictSize in edi at entry,
 // push edi first; mangling unchanged).
-int Func0048AAD0(CUnk0048AAD0 *p, register unsigned int dictSize,
+int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                  unsigned int a3, unsigned int a4, unsigned int a5,
                  CAlloc424 *alloc)
 {
@@ -138,11 +138,17 @@ int Func0048AAD0(CUnk0048AAD0 *p, register unsigned int dictSize,
     // R1-R8 inert at +7 with dict in ebp and a4
     // reloaded from its slot -- seating p in the
     // allocator order first is the new lever).
-    register CUnk0048AAD0 *pv = p;
-    register unsigned int a4v;
-    register unsigned int dict;
-    a4v = a4;
-    dict = dictSize;
+    // B19R14: upstream LzmaEnc_Alloc parameter-direct
+    // form -- dictSize parameter mutated in place,
+    // afterSize (a4) and p used direct, no pv/a4v/
+    // dict copies, no register hint (orig push edi=
+    // dictSize first, ebp=a4 kept for m_20, esi=p,
+    // ebx=alloc; every copy decl/assign/register
+    // permutation R1-R12 inert at +7 with dict=ebp/
+    // a4=edi swap + a4 slot reload.  Parameter-direct
+    // is the one upstream shape not yet judged:
+    // dictSize first-used at entry should claim edi,
+    // a4 ebp across the helper call).
     // Batch 18 R6: alloc copy used only for the
     // register-arg helper (orig ebx=alloc loaded
     // from its parameter slot for 0x48a7e0, then ebx
@@ -162,7 +168,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, register unsigned int dictSize,
     // Batch 18 R11: register size/numProbs (orig
     // eax=size then eax=numProbs, no frame slots;
     // plain locals spilled, +7 bytes).
-    if (dict > 0xe0000000) {
+    if (dictSize > 0xe0000000) {
         Helper0048AA90_424(p, alloc);
         return 0;
     }
@@ -178,19 +184,19 @@ int Func0048AAD0(CUnk0048AAD0 *p, register unsigned int dictSize,
     // push edi=dictSize first, ebp=a4 shrink-wrapped
     // after the early return; register size took
     // ebp and pushed it ahead of edi, +7 bytes).
-    unsigned int size = dict >> 1;
-    if (dict >= 0xc0000000)
-        size = dict >> 3;
-    else if (dict >= 0x80000000)
-        size = dict >> 2;
-    EU424(pv, 0x40) = dict + a3 + 1;
-    EU424(pv, 0x44) = a5 + a4v;
+    unsigned int size = dictSize >> 1;
+    if (dictSize >= 0xc0000000)
+        size = dictSize >> 3;
+    else if (dictSize >= 0x80000000)
+        size = dictSize >> 2;
+    EU424(p, 0x40) = dictSize + a3 + 1;
+    EU424(p, 0x44) = a5 + a4;
     // Batch 17 R9: m_20 store before the helper call
     // (orig ebp=a4 loaded with the pool sums and kept
     // across the call for the m_20 store after it; a4
     // first used after the call was reloaded from its
     // parameter slot).
-    if (!Helper0048A7E0_424(p, ((a3 + a4v + a5) >> 1) + size + 0x80000,
+    if (!Helper0048A7E0_424(p, ((a3 + a4 + a5) >> 1) + size + 0x80000,
                             alloc))
         goto fail;
     {
@@ -198,17 +204,17 @@ int Func0048AAD0(CUnk0048AAD0 *p, register unsigned int dictSize,
         // orig order numHashBytes/historySize/m_20/m_54
         // (ebp=a4 kept across the call either way; the
         // pre-call store forced an extra reload, +3).
-        register unsigned int numHashBytes = EU424(pv, 0x48);
+        register unsigned int numHashBytes = EU424(p, 0x48);
         // Batch 17 R3: historySize computed early (orig lea
         // ebx,[dictSize+1] before the m_20/m_54 stores).
-        register unsigned int historySize = dict + 1;
-        EU424(pv, 0x20) = a4v;
-        EU424(pv, 0x54) = 0;
+        register unsigned int historySize = dictSize + 1;
+        EU424(p, 0x20) = a4;
+        EU424(p, 0x54) = 0;
         unsigned int numProbs;
         if (numHashBytes == 2) {
             numProbs = 0xffff;
         } else {
-            unsigned int v = dict - 1;
+            unsigned int v = dictSize - 1;
             v |= v >> 1;
             v |= v >> 2;
             v |= v >> 4;
@@ -222,37 +228,37 @@ int Func0048AAD0(CUnk0048AAD0 *p, register unsigned int dictSize,
             }
             numProbs = v;
         }
-        EU424(pv, 0x2c) = numProbs;
+        EU424(p, 0x2c) = numProbs;
         numProbs++;
         // Round 2: sequential independent adds (original
         // add [p+0x54] forms, no folded constants).
         if (numHashBytes > 2)
-            EU424(pv, 0x54) = 0x400; // Batch 17: mov imm, not add
+            EU424(p, 0x54) = 0x400; // Batch 17: mov imm, not add
         if (numHashBytes > 3)
-            EU424(pv, 0x54) += 0x10000;
+            EU424(p, 0x54) += 0x10000;
         if (numHashBytes > 4)
-            EU424(pv, 0x54) += 0x100000;
+            EU424(p, 0x54) += 0x100000;
         // Batch 18 R7: total reuses dict (orig edi=
         // dictSize, then edi=total at the m_460
         // compare/store; a separate total local
         // spilled a frame slot, +7 bytes).
-        EU424(pv, 0x50) = dict;
-        dict = numProbs + EU424(pv, 0x54);
-        EU424(pv, 0x58) = dict;
-        EU424(pv, 0x18) = historySize;
-        if (EB424(pv, 0x1d))
+        EU424(p, 0x50) = dictSize;
+        dictSize = numProbs + EU424(p, 0x54);
+        EU424(p, 0x58) = dictSize;
+        EU424(p, 0x18) = historySize;
+        if (EB424(p, 0x1d))
             historySize += historySize;
-        dict += historySize;
-        if (EU424(pv, 0x24) == 0 || EU424(pv, 0x460) != dict) {
+        dictSize += historySize;
+        if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != dictSize) {
             void *buf;
             Helper0048AA70_424(alloc, p);
-            EU424(pv, 0x460) = dict;
-            buf = Helper0048AAB0_424(alloc, dict, alloc);
-            EU424(pv, 0x24) = (unsigned int)(unsigned long)buf;
+            EU424(p, 0x460) = dictSize;
+            buf = Helper0048AAB0_424(alloc, dictSize, alloc);
+            EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
             if (!buf)
                 goto fail;
         }
-        EU424(pv, 0x28) = EU424(pv, 0x24) + EU424(pv, 0x58) * 4;
+        EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
     }
     return 1;
 fail:
@@ -347,7 +353,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // back at exits, son reloaded for pair lea).
     unsigned int *son, volatile unsigned int cyclicBufferPos,
     volatile unsigned int cyclicBufferSize,
-    volatile unsigned int cutValue,
+    unsigned int cutValue,
     // B19R1: volatile distances pointer with
     // volatile son (orig distances stored back to
     // its slot at the exit paths and reloaded per
@@ -432,13 +438,20 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // test to the shared exit, end test on cutValue;
     // the entry-plus-end-test for-loop rotated, kept
     // cutValue in a register, -33 bytes).
-    if (cutValue != 0) {
-      do {
+    // B19R14: upstream GetMatchesSpec1 loop form --
+    // plain cutValue + while (cutValue-- != 0)
+    // (orig dec cutValue in its slot at loop head,
+    // tail test, no final dec = transform of the
+    // upstream loop over a plain parameter; the
+    // if+do-while emulation over volatile cutValue
+    // obj 368 vs orig 373.  Plain cutValue should
+    // home to its slot under pressure, +5; scalar
+    // volatile removal leaves mangling unchanged).
+    while (cutValue-- != 0) {
         unsigned int cyclicPos;
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
-        cutValue--;
         if (delta >= cyclicBufferSize)
             break;
         // Batch 17 R5: faithful LzFind form -- unsigned
@@ -483,7 +496,6 @@ __declspec(noinline) unsigned int *Func0048AEB0(
             len0 = len;
         }
         delta = pos - matchPos;
-      } while (cutValue != 0);
     }
     *ptr0 = 0;
     *ptr1 = 0;
@@ -553,7 +565,7 @@ __declspec(noinline) void Func0048B030(
     unsigned int pos, const unsigned char *cur,
     unsigned int *son, unsigned int cyclicBufferPos,
     unsigned int cyclicBufferSize,
-    volatile unsigned int cutValue)
+    unsigned int cutValue)
 {
     // Batch 18 R5: ptr1 declared before ptr0 (orig
     // ptr1 in the frame slot below len0/len1, ptr0
@@ -621,13 +633,19 @@ __declspec(noinline) void Func0048B030(
     // reloaded from its parameter slot at the loop
     // head; the volatile alias took a frame slot,
     // sub 0x10, +1 byte).
-    if (cutValue != 0) {
-      do {
+    // B19R14: upstream SkipMatchesSpec loop form --
+    // plain cutValue + while (cutValue-- != 0), twin
+    // of 48aeb0 (orig frame sub 0xc, dec cutValue
+    // slot at loop head, ptr0 over matchPos slot;
+    // if+do-while over volatile cutValue obj 304 vs
+    // orig 301, frame sub 0x10.  Plain cutValue
+    // drops the volatile home keeping ptr0's slot
+    // reuse, -3; mangling unchanged).
+    while (cutValue-- != 0) {
         unsigned int cyclicPos;
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
-        cutValue--;
         if (delta >= cyclicBufferSize)
             break;
         // Batch 17 R5: faithful LzFind form -- unsigned
@@ -667,7 +685,6 @@ __declspec(noinline) void Func0048B030(
             len0 = len;
         }
         delta = pos - matchPos;
-      } while (cutValue != 0);
     }
     *ptr0 = 0;
     *ptr1 = 0;
@@ -824,11 +841,15 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
             // Batch 17 R6: explicit neg-delta local (orig neg
             // ecx; mov [slot],ecx; loop cmp [edi+neg],[edi];
             // pp[-(int)delta2] kept a pp-delta pointer).
-            unsigned char *pp = cur + len;
-            int negDelta = -(int)delta2;
-            while (pp != cur + lenLimit && pp[negDelta] == *pp)
-                pp++;
-            len = (unsigned int)(pp - cur);
+            // B19R14: upstream Bt2 index len loop
+            // (orig neg-delta slot, [edi+neg] vs
+            // [edi] from len=2; walking-pointer pp/
+            // negDelta form obj 392 vs orig 396.
+            // Index form cur[len-delta2] is the
+            // upstream shape, len in edi through
+            // the loop, +4).
+            while (len != lenLimit && cur[len - delta2] == cur[len])
+                len++;
         }
         // Batch 18 R5: literal dist[0]/dist[1] stores,
         // count assigned 2 (orig mov [ebx],edi; mov
@@ -1091,10 +1112,14 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     if (count != 0) {
         // Batch 17 R3: pointer len loop (orig eax=cur+len,
         // edx=cur+lenLimit, neg-delta slot).
-        unsigned char *pp = cur + len;
-        while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
-            pp++;
-        len = (unsigned int)(pp - cur);
+        // B19R14: upstream Bt4 index len loop
+        // (orig eax=cur+len, edx=cur+lenLimit,
+        // neg-delta slot; walking-pointer pp form
+        // obj 448 vs orig 446.  Index form
+        // cur[len-delta2] drops the pp/end pointer
+        // pair for len/lenLimit compares, -2).
+        while (len != lenLimit && cur[len - delta2] == cur[len])
+            len++;
         distances[count - 2] = len;
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
@@ -1305,10 +1330,14 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     if (count != 0) {
         // Batch 17 R3: pointer len loop (orig eax=cur+len,
         // edx=cur+lenLimit, neg-delta slot).
-        unsigned char *pp = cur + len;
-        while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
-            pp++;
-        len = (unsigned int)(pp - cur);
+        // B19R14: upstream Bt4 index len loop,
+        // twin of 48b3a0 (orig eax=cur+len, edx=
+        // cur+lenLimit, neg-delta slot; walking-
+        // pointer pp form obj 423 vs orig 425.
+        // Index form cur[len-delta2] with len
+        // live in eax to distances[count-2], +2).
+        while (len != lenLimit && cur[len - delta2] == cur[len])
+            len++;
         distances[count - 2] = len;
         if (len == lenLimit) {
             p->m_28[p->m_14] = matchPos;

@@ -168,7 +168,15 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // R11 already merged the suffix fully
             // (then the +2 lives elsewhere, e.g. the
             // reload register or a near jump).
-            if (pPluginData->Load(m_pPluginData)) {
+            // B19R14: call through the load local (R12
+            // half-dose cleanup inert, obj 362 vs orig
+            // 360; R11 full dup also 362, R10 shared
+            // 354). The member call reloads [esi+8]
+            // (3 bytes) where the local already rides
+            // a register from the test; expect -2..-3
+            // toward 360. Risk orig reloads the member
+            // (then size matches, bytes differ there).
+            if (load(m_pPluginData)) {
                 m_Plugins.push_back(pPluginData);
                 return TRUE;
             } else {

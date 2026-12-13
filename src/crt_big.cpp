@@ -427,7 +427,14 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // converted2 volatile +21 (R11): expected
     // +3..+9 from 895, bracketing orig 900.
     volatile int result;
-    int alloc1;
+    // B19R14: volatile alloc1 (R12 volatile result
+    // +4: obj 899 vs orig 900, need +1). alloc1 is
+    // the smallest bounded slot local left: zero
+    // store, =1 after malloc fallback, cmp before
+    // free -- 3 sites, orig slot -0x3c. Volatile
+    // should force one slot cmp/store form obj
+    // currently caches, +1..+3 bracketing 900.
+    volatile int alloc1;
     // B19R11: volatile converted2 (obj 895 vs orig
     // 900; R10 register hints on converted1/ansiCp/
     // useCp inert, frame still 0x44 vs orig 0x40,

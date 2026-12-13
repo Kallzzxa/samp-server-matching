@@ -238,7 +238,15 @@ int Func00471C40(void *amx, int *params)
     // dose len[1] array / amx?str:str).  Twin
     // 0x004774c0 below untouched.  No mangling /
     // units.csv change.
-    int len;
+    // B19R14: len as a 1-element array (R12 comma amx
+    // liveness inert, obj 127 vs orig 130; len shares
+    // dead amx slot [ebp+8], dropping orig push ecx
+    // len slot + mov ebp,esp epilogue). An array
+    // local is address-taken aggregate storage that
+    // cannot share a parameter slot, forcing its own
+    // [ebp-4] slot: push ecx, lea eax,[ebp-4], frame
+    // -0x10, +3 to 130. Twin 0x004774c0 untouched.
+    int len[1];
     char *str;
     void *a = amx;
     register int *p = params;
@@ -255,8 +263,8 @@ int Func00471C40(void *amx, int *params)
     // B19R9: cptr + nested if/else, twin 0x004774c0 shape
     // (see header comment); fallback arms cross-jump.
     Helper00403100(a, addr, (int *)&cptr);
-    Helper004031D0((int)cptr, &len); // B19R12: plain len, own slot via amx liveness
-    int n = len;
+    Helper004031D0((int)cptr, len); // B19R14: len array
+    int n = len[0];
     if (n > 0) {
         ++n; // lea edi,[eax+1] shape
         str = (char *)_alloca(n);

@@ -886,8 +886,15 @@ bool CRakPeer::RunUpdateCycle()
         // still target the for loop; EH scopes inside
         // unchanged, funclet risk low.  No units.csv
         // change.
-        if (m_33c[i].m_0) {
-        remote = &m_33c[i]; // B19R6: upstream remoteSystem local
+        // B19R14: half-revert of R12 upstream block
+        // (R12 overshrunk 4783 -> 4767 vs orig 4780):
+        // remote assigned before the test, block shape
+        // kept instead of continue-if-inactive. The
+        // pre-R12 assign+continue was 4783, pure
+        // upstream 4767; assign+block is the untried
+        // intermediate, expect +~8 toward 4780.
+        remote = &m_33c[i];
+        if (remote->m_0) {
         id.m_0 = remote->m_1.m_0; // B19R6: upstream playerId local
         id.m_4 = remote->m_1.m_4;
         if (time == 0) {

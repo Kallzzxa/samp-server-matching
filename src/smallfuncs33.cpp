@@ -622,10 +622,21 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // overwrites pad) while the struct layout forces
     // distinct y(+4)/w(+8)/bs(+0xc) slots as in orig,
     // byte load still after the 2nd write.
+    // B19R14: standalone w declared before fr, fr
+    // holds only y, writes go through &w directly
+    // (R12 dword-copy into fr.w same size 211,
+    // first diff +0x39: obj lea edx,[esp+14] / SEH
+    // store before the pushes vs orig push 16 /
+    // push ecx / lea ecx,bs / SEH=0 / mov slot,eax;
+    // the extra fr.w copy store seats the slot lea
+    // in edx early).  Matched 486270 standalone-w
+    // form seats lea ecx,slot / push ecx / lea
+    // ecx,bs / SEH / mov slot,eax; fr{y} keeps the
+    // byte slot distinct below w.  Expected same
+    // size 211, scheduling to orig.
+    unsigned short w;  // B19R14: decl before fr
     struct CFrame0047B650 {
         CByte0047B650 y;
-        unsigned short w;
-        unsigned short pad;
     } fr;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
@@ -638,11 +649,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // fr keeps y/w/bs slots distinct, w copy keeps
     // xor eax/mov ax + dword store. Expected same
     // size, scheduling to orig.
-    {
-        unsigned short w = params->m_4;  // B19R12
-        *(int *)&fr.w = *(int *)&w;      // B19R12
-        bs.Write0047B650_0044DF40((char *)&fr.w, 16, 1);
-    }
+    w = params->m_4;  // B19R14: direct &w write
+    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
     // diff; both-free and both-member forms diff).
@@ -653,11 +661,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // register choice ecx vs eax as in orig.
     // B19R12: second write direct, twin of first
     // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
-    {
-        unsigned short w = params->m_8;  // B19R12
-        *(int *)&fr.w = *(int *)&w;      // B19R12
-        bs.Write0047B650_0044DF40((char *)&fr.w, 16, 1);
-    }
+    w = params->m_8;  // B19R14: direct &w write
+    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -835,10 +840,18 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // int x fixed slots but movzx -2/write). Ushort
     // fr.w address-taken keeps xor/mov ax/dword
     // store, struct forces y/w/bs distinct slots.
+    // B19R14: standalone w declared before fr, fr
+    // holds only y, writes through &w directly,
+    // twin of 47b650 B19R14 (R12 dword-copy into
+    // fr.w same size 213, first diff +0x39 obj lea
+    // edx,slot / SEH store before the pushes vs
+    // orig push 16 / push ecx / lea ecx,bs / SEH /
+    // mov slot,eax).  Matched 486270 standalone-w
+    // form seats the slot lea/push before this.
+    // Expected same size 213.
+    unsigned short w;  // B19R14: decl before fr
     struct CFrame0047B730 {
         CByte0047B730 y;
-        unsigned short w;
-        unsigned short pad;
     } fr;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write, twin of 47b650
@@ -847,16 +860,10 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // push vs orig lea ecx,slot/push ecx/lea ecx,bs/
     // SEH/mov slot,eax; matched 486270 plain-w form
     // seats slot first). Expected same size.
-    {
-        unsigned short w = params->m_8;  // B19R12
-        *(int *)&fr.w = *(int *)&w;      // B19R12
-        bs.Write0047B730_0044DF40((char *)&fr.w, 16, 1);
-    }
-    {
-        unsigned short w = params->m_c;  // B19R12
-        *(int *)&fr.w = *(int *)&w;      // B19R12
-        bs.Write0047B730_0044DF40((char *)&fr.w, 16, 1);
-    }
+    w = params->m_8;  // B19R14: direct &w write
+    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
+    w = params->m_c;  // B19R14: direct &w write
+    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1141,7 +1148,20 @@ struct CParams0047D7A0 {
 // sinks to first use after the pool test, as in
 // orig. COORDINATOR row:
 // samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXPBUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
-int Func0047D7A0(void *amx, const CParams0047D7A0 *params)  // B19R12
+// B19R14: register hint on the params parameter
+// itself, const pointee kept (R12 const pointee
+// inert, same size 250, only diff +0x1c..1f push
+// esi shrink-wrapped into the branch, lea
+// ecx,[esp+8] vs orig push ebx / push esi / lea
+// ecx,[esp+c]; volatile/alias/register-alias
+// doses R3-R11 all hoisted the esi load or kept
+// the shrink-wrap, register on the parameter
+// itself untried).  The hint claims esi for
+// params in the prologue while the stack-home
+// load still sinks to first use inside if(pool).
+// Mangling unchanged (register not mangled).
+int Func0047D7A0(void *amx,
+                 register const CParams0047D7A0 *params)  // B19R14
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -1620,11 +1640,20 @@ void CUnk00485DB0::Wrap(char *p)
         // slot lea (ecx), twin of 47b650 B19R12
         // direct-w form; assignment stays after the
         // byte write as in orig.
-        unsigned short w;  // B19R12: decl before fr
+        // B19R14: fr holds only y, write through
+        // &w directly (R12 dword-copy into fr.w
+        // same size 242, diffs +0x61 lea eax,y vs
+        // orig lea ecx,y, +0x64 push eax vs push
+        // ecx, +0x7f xor eax/mov ax vs orig xor
+        // edx/mov dx,[esi+2d53]: the fr.w copy
+        // seats both the byte lea and the value
+        // in eax).  Standalone-w direct write
+        // (matched 486270 form, twin of 47b650
+        // B19R14) should free eax, seat y lea in
+        // ecx and the value in edx.  Same size.
+        unsigned short w;  // B19R14: decl before fr
         struct CFrame00485DB0 {
             CByte00485DB0 y;
-            unsigned short w;
-            unsigned short pad;
         } fr;
         fr.y.m_0 = 0xce;
         bs.Write((char *)&fr.y, 8, 1);
@@ -1644,9 +1673,8 @@ void CUnk00485DB0::Wrap(char *p)
         // B19R7: write via &w (see above).
         // B19R12: direct w assign + dword copy into
         // fr.w + direct member Write (see decl note).
-        w = m_2d53;                    // B19R12
-        *(int *)&fr.w = *(int *)&w;    // B19R12
-        bs.Write((char *)&fr.w, 16, 1);  // B19R12
+        w = m_2d53;                 // B19R14
+        bs.Write((char *)&w, 16, 1);  // B19R14: &w direct
         bs.Write2(pp, 0x28);
         g_p00485DB0_004FC438->Send00493D40(
             &bs, m_2d53, 0);  // B19R10: field direct
@@ -2244,9 +2272,21 @@ int __fastcall Func0048966F(CUnk0048966F *self,
                 // plus a jump to the found exit (+1)
                 // and/or shift the loop head onto the
                 // pad, restoring the missing byte.
-                if (e && e->m_3022 == self->m_64 &&
-                    (e->m_2f95 == 2 || e->m_2f95 == 3)) {
-                    return 1;
+                // B19R14: nested if(e) around the
+                // id/state test (twin && chain obj
+                // 95 vs orig 96, only delta the
+                // loop-head pad orig mov edi,edi
+                // head +0x11 vs obj nop +0x10;
+                // every loop/register/ushort-i/
+                // switch/guard form 95).  The extra
+                // branch level may shift the loop
+                // head onto the 2-byte pad (+1)
+                // without changing the test bytes.
+                if (e) {
+                    if (e->m_3022 == self->m_64 &&
+                        (e->m_2f95 == 2 || e->m_2f95 == 3)) {
+                        return 1;
+                    }
                 }
             }
     }
@@ -2450,9 +2490,21 @@ void CUnk0048A230::Wrap(int a1, int model)
         // p + no self seated this=edi/p=esi in the
         // 260-byte era). Natural source shape should
         // seat slot=esi, this=edi. Expected size 261.
-        unsigned char *slot =  // B19R12: plain, before idx
-            &((unsigned char *)this)
-                [0xb7 + g_table0048A230[(unsigned char)(model + 0x18)]];
+        // B19R14: named off local for the table
+        // load, slot computed from it (R12 plain
+        // slot/idx + no self inert: this=esi /
+        // slot=edi vs orig this=edi / slot=esi,
+        // +0x28/+0x2a/+0x4a/+0x4c; every self/slot
+        // register and decl-order dose R5-R12
+        // inert).  Off's live range across the
+        // slot lea (orig movzx ecx,byte [eax+table]
+        // / lea esi,[ecx+edi+b7]) is a new
+        // allocation claimant that may seat slot
+        // in esi and this in edi.  Expected 261.
+        unsigned char off =
+            g_table0048A230[(unsigned char)(model + 0x18)];  // B19R14
+        unsigned char *slot =
+            &((unsigned char *)this)[0xb7 + off];  // B19R14
         int idx = (unsigned char)(model + 0x18);  // B19R12: plain
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs

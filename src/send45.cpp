@@ -404,6 +404,17 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             sent++;
             m_368 += m_1c.Serialize(bitStream,
                                     (mtuSize - 0x1c) * 8 - 1, 1);
+            // B19R14: i = ackBits in the Serialize arm
+            // only (R12 i=0-at-decl inert, obj 1586 vs
+            // orig 1595, still no EBX zero/adc edx,0).
+            // Half-dose volatile-read provenance was
+            // tried pre-member-Size/Pop (B19R5); in the
+            // current allocation the un-foldable zero
+            // should materialise in EBX at orig's mov
+            // ebx,0 site and live through the resend
+            // loop to the i slot spill. ackBits is 0
+            // here, semantics unchanged.
+            i = ackBits;
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
             needWrite0b = false;

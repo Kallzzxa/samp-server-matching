@@ -1032,7 +1032,21 @@ void CUnk0045D840::Wrap()
     // the whole loop should force the stack home +
     // reload and seat ebx=head/pp (push/pop ebx +2 ->
     // 251).  EH scope unchanged (q only; self is POD).
-    CUnk0045D840 *self = this;
+    // B19R14: volatile self alias (R12 plain self
+    // inert, obj 249 vs orig 251, still no ebx: the
+    // allocator kept self in a callee-saved register
+    // and merged head/pp out of ebx).  Orig homes
+    // this on the stack -- mov esi,ecx / mov
+    // [esp+0x10],esi before the q ctor, esi reused
+    // for e, Release ecx reloaded mov ecx,[esp+0x10]
+    // -- with ebx=head then pp, ebp=cap, edi=i.
+    // A volatile self slot cannot stay register-
+    // homed: both uses (root push, Release) reload
+    // from the slot as orig, freeing the register
+    // self was occupying so head/pp seat ebx
+    // (push/pop ebx +2 -> 251).  EH scope unchanged
+    // (q only; self is POD).
+    CUnk0045D840 *volatile self = this;
     CQueue0045D840 q;
     q.Method0044E2A0(self->m_10);
     cap = q.m_c;
@@ -1884,7 +1898,21 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // orig xor esi,esi after the four pushes) without
     // the s/l hints that added the second excess byte.
     register int i = 0;
-    int l;
+    // B19R14: register l as second claimant, s stays
+    // plain (dose arithmetic: R10 register s/i/l
+    // obj 255, R11 all-plain 253, R12 register i
+    // only inert at 253 vs orig 254 -- so the s+l
+    // hints together are worth +2 and one of them
+    // should restore exactly +1).  l over s: orig
+    // ebp=len is the second push claimant and its
+    // load sits inside the guard (mov ebp,[esp+0x24]
+    // after the src je), whereas a register s was
+    // the entry load that hoisted between the
+    // pushes in every 255 form.  Register l + i
+    // with plain s should seat ebp=len / esi=i,
+    // keep edi=src load after the four pushes, and
+    // materialise the one missing byte -> 254).
+    register int l;
     // B18R9: ctx.m_8 seeded from i (orig xor esi,esi /
     // cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi --
     // the i zero register is the store source; B18R8

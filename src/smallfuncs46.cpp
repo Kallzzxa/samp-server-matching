@@ -974,11 +974,29 @@ void Func0049CEA0(CPacket46 *packet)
     // parameters on those four methods keep esi as
     // the pushed register (obj 1576 vs orig 1646).
     unsigned short playerId = g_0051C18C_46->GetIndex46(small.addr);
+    // B19R14: named int copy of playerId (obj 1632 vs
+    // orig 1646 on the R12 CSmall46+separate-bs+union
+    // base, union inert for size).  Orig mov esi,eax /
+    // movzx ebx,si after GetIndex: esi (ushort) is
+    // pushed to Get46/KickPlayer/AddPlayer/
+    // OnPlayerConnect and cmp si,1000, while ebx (the
+    // int copy) is pushed to GetAddress and the
+    // slot-taken log, live across the auth/gpci
+    // memsets and reads in between.  The unnamed
+    // promotions at those two sites let the allocator
+    // rematerialise movzx at each site instead of
+    // homing ebx across the intervening calls; a
+    // named copy is the untried claimant for that
+    // ebx home (ushort playerId B18R7, layout doses
+    // R6-R12 and per-arm reason R5/R9 all left the
+    // promotions unnamed).  Expected movzx ebx,si
+    // once + push ebx at both sites, obj toward 1646.
+    int playerIdInt = playerId;
     // Batch 18: discarded by-value return (orig push
     // playerId / lea eax,[esp+0x24] sret temp / call
     // [edx+0xe8], result never read).  A named addr2
     // local owned a frame slot orig does not have.
-    g_0051C18C_46->GetAddress46(playerId);
+    g_0051C18C_46->GetAddress46(playerIdInt);
     memset(auth, 0, 0x100); // B19R8: see name
     memset(gpci, 0, 0x100); // B19R8: see name
 
@@ -1039,7 +1057,7 @@ void Func0049CEA0(CPacket46 *packet)
     }
     if (small.pool->Get46(playerId)) {
         Helper00491FA0_46("Player slot (%u) is taken. Kicking %s.",
-                          playerId,
+                          playerIdInt,
                           ((CAddrMethod46 *)&small.addr)->ToString46(1));
         g_004FC438_46->KickPlayer46(playerId);
         goto done;
@@ -1706,6 +1724,25 @@ int Func0049E480(unsigned int ip,
     bool password;
     int total;
     register int lenCopy = len; // B19R12: last-declared (above)
+    // B19R14: register ipCopy declared AFTER lenCopy,
+    // all ip uses below through it (R12 last-declared
+    // lenCopy inert: same size, first diff +0x6 orig
+    // 57 push edi / 8b 7c 24 40 mov edi,len vs obj
+    // 8b 74 24 40 mov esi,len -- len shares esi and
+    // edi is never claimed because ip stays
+    // stack-resident, so only three callee-saved
+    // homes are needed).  Orig homes data=ebx /
+    // ptr=ebp / ip=esi (loaded after htons, kept for
+    // the throttle/log sites) / len=edi.  Register
+    // ipCopy was only tried declared FIRST (R9, on
+    // the R6 base, len still esi); declared after
+    // lenCopy it is the fourth callee-saved claimant
+    // in declaration order, and ip's heavier use
+    // weight should seat ipCopy=esi with lenCopy
+    // rotating to edi instead of sharing esi.
+    // Expected push ebx,ebp,esi,edi / mov edi,len at
+    // +0x6, size unchanged.  Mangling unchanged.
+    register unsigned int ipCopy = ip;
     // B19R3: players/i at function scope (obj frame
     // 0x20 vs orig 0x24: one slot short; case-local
     // players/i reuse case slots, function-scope
@@ -1725,14 +1762,14 @@ int Func0049E480(unsigned int ip,
 
     g_0051C190_46.m_0 = 2;
     g_0051C190_46.m_2 = Helper004B225C_46(port);
-    g_0051C190_46.m_4 = ip;
+    g_0051C190_46.m_4 = ipCopy;
     if (g_004FC458_46)
         Helper00491FA0_46("[query:%c] from %s", data[10],
-                          Helper004B2258_46(ip));
+                          Helper004B2258_46(ipCopy));
 
     switch (data[10]) {
     case 'p':
-        if (Helper0049E2A0_46(ip))
+        if (Helper0049E2A0_46(ipCopy))
             return 1;
         if (lenCopy != 15)
             return 1;
@@ -1742,7 +1779,7 @@ int Func0049E480(unsigned int ip,
     case 'i': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E2E0_46(ip))
+        if (Helper0049E2E0_46(ipCopy))
             return 1;
         // B18R7: clamps inline at the assignment sites.
         // Orig stores each strlen result to its length
@@ -1801,7 +1838,7 @@ int Func0049E480(unsigned int ip,
     case 'c': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         pool = g_004FC438_46c->m_8;
         if (!pool)
@@ -1854,7 +1891,7 @@ int Func0049E480(unsigned int ip,
     case 'd': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         pool = g_004FC438_46c->m_8;
         if (!pool)
@@ -1912,7 +1949,7 @@ int Func0049E480(unsigned int ip,
     case 'r':
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E320_46(ip))
+        if (Helper0049E320_46(ipCopy))
             return 1;
         g_004FC43C_46->Method00490770(sock, data, &g_0051C190_46,
                                       16);
@@ -1923,7 +1960,7 @@ int Func0049E480(unsigned int ip,
             return 1;
         if (!g_004FC43C_46->GetBool46("rcon"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         // Orig walks a data pointer: p = data, p += 11,
         // passLen = *(ushort *)p, p += 2, memcpy from p,
@@ -1979,7 +2016,7 @@ int Func0049E480(unsigned int ip,
                     }
                 } else {
                     Helper00491FA0_46("BAD RCON ATTEMPT BY: %s",
-                                      Helper004B2258_46(ip));
+                                      Helper004B2258_46(ipCopy));
                     g_0051C1A0_46 = 1;
                     Helper0049E3A0_46("Invalid RCON password.");
                     g_0051C1A0_46 = 0;

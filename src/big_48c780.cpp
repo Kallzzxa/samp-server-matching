@@ -1369,7 +1369,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * frame-slot/decl-order structural lever
          * for the 0x64-vs-0x6c frame is next) or
          * inert at 4539 (already slotted). */
-        if (lenMain >= *(volatile unsigned int *)&newLen) {
+        if (lenMain >= newLen) { /* B19R14: volatile read trimmed (see below) */
             // R7: plain pairIndex index form, as orig: index
             // in slot [esp+0x80] (0x48d5c6/0x48d8a3), dist in
             // slot [esp+0x30] (0x48d600/0x48d8c1), slot in
@@ -1387,7 +1387,14 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             unsigned int len;
             price = matchPrice + GetPrice(p, EW(p, 0x32588 + state * 2));
             EXTEND_OPTIMUM(cur + lenMain);
-            while (*(volatile unsigned int *)&newLen > /* B19R12 */
+            /* B19R14: newLen volatile reads trimmed to
+             * the len-init read only (R12 three volatile
+             * reads overshot 4539 -> 4561 vs orig 4548,
+             * +22; read-half cascades run +16..+22).
+             * Keeping one volatile read (len init below)
+             * should land ~4539+7..11, bracketing 4548
+             * from below/above with frame reshuffle. */
+            while (newLen >
                    EU(p, 0x30f34 + pairIndex * 4))
                 pairIndex += 2;
             dist = EU(p, 0x30f38 + pairIndex * 4);

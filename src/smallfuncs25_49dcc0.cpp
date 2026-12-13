@@ -305,15 +305,24 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // early (diff moves, size unchanged) --
             // then a register-tmp / decl-order
             // claimant is the remaining lever.
-            retval = 1; // B19R12: reserve eax before copies
+            // B19R14: register tmp + retval=1 back split
+            // into the third copy (R12 retval=1 before
+            // copies: same size, mov eax,1 stayed early
+            // at +0x3d vs orig mov edx,[ecx+0x86] copy 1
+            // -- eax reserved but the 1 did not sink).
+            // R11 split form had only copy 1 through eax;
+            // a register tmp claimant (dl just freed)
+            // should colour edx for copy 1 while eax
+            // stays free for the late mov eax,1.
             _ReadWriteBarrier();
-            int tmp = *(int *)&self->m_86;
+            register int tmp = *(int *)&self->m_86;
             *(int *)&self->m_3a = tmp;
             _ReadWriteBarrier();
             tmp = *(int *)&self->m_8a;
             *(int *)&self->m_3e = tmp;
             _ReadWriteBarrier();
             tmp = *(int *)&self->m_8e;
+            retval = 1; // B19R14: split into third copy
             // B19R7: literal early return 1 (orig mov
             // eax,1 between the third copy load and
             // store, pop esi / ret 4; retval esi stays

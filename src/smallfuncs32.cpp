@@ -596,6 +596,12 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // best=0xffff preset -- same shape as 756b0 oid=0).
     // Expected cold block adjacent, short JAE/JE/JNE,
     // -13; loop-head alignment pad may reappear.
+    // B19R14: return best inside the guard, literal
+    // 0xffff after (R12 single return-best regressed
+    // to 256 vs orig 233, cold epilogue sank with
+    // long jumps as in B18R8; return-inside was the
+    // 235-byte shape, now combined with the R12
+    // index/obj doses inside the loop).
     if ((unsigned short)id < 2000) {
         oid = id;
         if (m_2014[oid] && pool) {
@@ -644,10 +650,11 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                 i++;
             } while ((unsigned short)i <= L.count);
         }
+        return (unsigned short)L.best; // B19R14: inside, above
         }
     }
 #undef BESTDIST32
-    return (unsigned short)L.best; // B19R12: single return, see guard
+    return 0xffff; // B19R14: literal cold return, above
 }
 
 // 0x00467e90 (module name containing an address)
@@ -1267,8 +1274,14 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // B19R12: e1/e2 volatile references (see store
     // note below; R11 all-volatile stores regressed
     // to 223 vs orig 215, f1/f2 homed in frame).
-    volatile int &e1 = *(volatile int *)&e;
-    volatile int &e2 = *(volatile int *)&f;
+    // B19R14: e1/e2 as cast macros, no reference
+    // locals (orig lea ecx,[esp+0x14] idx slot, sub
+    // 0xc; R12 volatile reference locals homed in
+    // the frame, lea [esp+0x30] at +0x32 same total
+    // size -- macros have no frame home, stores and
+    // push reloads stay volatile through the cast).
+#define E1_46F1C0 (*(volatile int *)&e)
+#define E2_46F1C0 (*(volatile int *)&f)
     // B18R11: fv as a struct with field assigns in
     // orig load order (EBX=f[1]/EBP=f[2]/EDI=f[0]);
     // the int[3] array form rotated the L slots at
@@ -1376,8 +1389,8 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // push name, push this, ret=1, e1, e2, call with
     // f0/f1/f2 back in EDI/EBX/EBP, -8.
     L.ret = 1;
-    e1 = et1;
-    e2 = et2;
+    E1_46F1C0 = et1; // B19R14: cast macro, above
+    E2_46F1C0 = et2; // B19R14: cast macro, above
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
     // local, e0 middle, ret lowest, e1/e2 in dead e/f
     // arg slots), stores e0/e1/e2 then ret=1 last so
@@ -1403,14 +1416,16 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
         Helper00401C50(this, f2);
         Helper00401C50(this, f1);
         Helper00401C50(this, f0);
-        Helper00401C50(this, e2);
-        Helper00401C50(this, e1);
+        Helper00401C50(this, E2_46F1C0); // B19R14
+        Helper00401C50(this, E1_46F1C0); // B19R14
         Helper00401C50(this, L.e0);
         Helper00401C50(this, c);
         Helper00401C50(this, b);
         Helper00401C50(this, a);
         Helper00401C90(this, &L.ret, L.idx);
     }
+#undef E1_46F1C0
+#undef E2_46F1C0
     return L.ret;
 }
 
@@ -1537,7 +1552,13 @@ int Func00470990(void *amx, int *params)
     // ip should spill to its frame home.  The cell
     // still overwrites the params arg slot; tail
     // params[1] reads go through p.
-    register int *p = params;
+    // B19R14: plain params alias, register dose
+    // dropped (orig push edi at +0x8, obj 266 vs
+    // 264 mov there; register p since R9 claimed
+    // a callee-saved home late -- params itself
+    // should seat edi naturally, sz/str keep
+    // their register hints).
+    int *p = params; // B19R14: plain, above
     char *name;
     int len;
     // B19R3: pid in an 8-byte wrapper (orig SUB ESP,
@@ -1687,7 +1708,11 @@ struct CDef004717E0 {
 // EBP while model (declared first) keeps EBX, +2.
 static __forceinline int Respawn004717E0(CDef004717E0 *s)
 {
-    int r = s->m_20;
+    // B19R14: volatile m_20 load (obj 193 vs orig
+    // 195; plain load since R12 undershoots by 2 --
+    // the pinned load should block the fold that
+    // shortened the respawn computation).
+    int r = *(volatile int *)&s->m_20; // B19R14
     if (r != -1) {
         r *= 1000;
     }
@@ -2115,7 +2140,13 @@ int Func00473C80(void *amx, int *params)
     // p=EDI should restore all three registers and
     // drop the params reload.  Cell still overwrites
     // the params arg slot.
-    register int *p = params;
+    // B19R14: plain params alias, register dose
+    // dropped (orig push ebx at +0x4, obj 199 vs
+    // 195 mov there; register p since R9 seated
+    // p ahead of sz and ebx was claimed late --
+    // params itself should seat edi, leaving ebx
+    // for register sz at entry).
+    int *p = params; // B19R14: plain, above
     // B19R10: count in a plain temp, sz reserved for
     // len+1 (sz=count in R6-R9 tied EBX claim to the
     // count value; orig count EAX, EBX only len+1).
@@ -2276,7 +2307,14 @@ int Func004756B0(void *amx, int *params)
     // ushort with the callee declaration corrected
     // to ushort (see Method00465460), so guard load,
     // slot index and PUSH EAX all use AX=id as orig.
-    unsigned short id = (unsigned short)params[1];
+    // B19R14: volatile word load for id (orig MOV
+    // AX,[ESI+4]/CMP AX,1000 before PUSH EDI pool,
+    // obj 203 vs 200 pushed edi at +0xc ahead of
+    // the test; plain load since R12 let the pool
+    // claim hoist -- pinned AX load should seat
+    // the test before the edi push).
+    unsigned short id =
+        ((volatile unsigned short *)params)[2]; // B19R14
     // Round 9: positive guard with the main body inside
     // and return 0 after it, dist in a local.  Orig
     // cold return-0 block sits right after the guard
@@ -2678,7 +2716,11 @@ int Func00475830(void *amx, int *params)
     // for CMP AX,1000 and the index, MOVZX ECX,CX;
     // repeated (unsigned short)params[2]/params[1]
     // reloads in the recheck + index were +10).
-    oid = (unsigned short)p[2];
+    // B19R14: volatile oid load (obj 196 vs orig
+    // 197; plain load since R12 let the re-check
+    // CSE into one word load -- pinned load should
+    // restore the separate reload, +1).
+    oid = ((volatile unsigned short *)p)[4]; // B19R14
     // B18R9b: re-check reads params[1] through the
     // volatile pointer (a local-id re-check still
     // CSEs against the guard) and no net local (orig

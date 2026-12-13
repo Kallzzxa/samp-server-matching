@@ -585,8 +585,21 @@ struct CElem00465EA0 {
 // seats arg1=id in EAX (movzx eax,si index) and
 // arg2=e in ECX (flag base + Helper this), deleting
 // mov ecx,eax.  Expect 95 -> 93.
+// B19R14: dummy parameter order swapped back to
+// (e, id), volatile e first (R12 typed-p reuse with
+// the (id, e) dummy still obj 95 vs orig 93: the
+// second pool load seats in EAX, movzx ecx,si,
+// dl=[ecx+eax+0x155], push esi, mov ecx,eax; orig
+// ecx=m_pp[i], ecx=m_pp2[i] overwriting it, cmp
+// si,0x3e8, movzx eax,si, dl=[eax+ecx+0x155], push
+// esi, call, no mov).  The (e, id) order was only
+// tried pre-B18 as a plain dummy without the
+// volatile seat-pin and without typed-p reuse;
+// arg1=e should claim ECX as flag base + Helper
+// this and arg2=id the movzx eax,si index,
+// deleting mov ecx,eax.  Expect 95 -> 93.
 static __forceinline bool Flag00465EA0(
-    int id, volatile CElem00465EA0 *e)
+    volatile CElem00465EA0 *e, int id)
 {
     return (unsigned short)id < 1000 &&
            ((CElem00465EA0 *)e)->m_flag[(unsigned short)id];
@@ -720,7 +733,7 @@ void CUnk00465EA0::Wrap(int id)
             if (i != (unsigned short)id &&
                 (p = (CElem00465EA0 *)m_pp[i]) &&
                 (p = m_pp2[i]) &&
-                Flag00465EA0(id, p)) {
+                Flag00465EA0(p, id)) { // B19R14: (e, id)
                 p->Helper(id);
             }
         } while (++i <= highest);
@@ -1036,11 +1049,25 @@ struct CPool00463F80 {
 // mov ecx,eax -- exactly this function's orig pattern,
 // while this function's R10 (e, id) form seated e=ECX
 // with movzx edx,id / al=flag / no mov (obj 95/97).
-static __forceinline bool Flag00463F80(
+// B19R14: dummy returns the flag byte itself
+// (unsigned char, ternary form) instead of bool
+// (R12 void*-p reuse + bool dummy still obj 95 vs
+// orig 97; orig eax=m_pp2[i], cmp bx,0x400, movzx
+// ecx,bx, dl=[ecx+eax+0x14dd], test dl,dl, push
+// ebx, mov ecx,eax, call).  Uchar return was only
+// tried in B18 under the (e, id) variadic dummy
+// (96/97, the closest dose); under the current
+// (id, volatile e) dummy + void*-p reuse the byte
+// return removes bool normalisation from the test
+// and may seat e in EAX with movzx ecx,bx and
+// materialise mov ecx,eax (+2).  Expect 95 -> 97.
+static __forceinline unsigned char Flag00463F80(
     int id, volatile CElem00463F80 *e)
 {
-    return (unsigned short)id < 1024 &&
-           ((CElem00463F80 *)e)->m_flag[(unsigned short)id];
+    return (unsigned short)id < 1024
+               ? ((CElem00463F80 *)e)
+                     ->m_flag[(unsigned short)id]
+               : 0;
 }
 
 // B19R6: shaped call dummy instead of the R5 identity
