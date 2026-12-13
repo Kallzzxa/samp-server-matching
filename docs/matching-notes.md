@@ -1451,3 +1451,18 @@ count; CI mismatch units 269 = 84 chunk natives + 185
 pre-existing. Yield declining (+48/+40/+22); one more fix round
 over the 84, then report. Honest ceiling unchanged: bytes
 78.72%, 100% all-C++ is NOT near.
+
+Fix round 4 (same round): 38 workers over the 84 remaining chunk
+native mismatches. CI run 49082603437 (commit ad7155c): **+9
+matched (246/321 chunk natives: fgetchar, SetVehiclePos,
+TextDrawUseBox, IsPlayerNPC, GetVehicleDamageStatus,
+SetPlayerSpecialAction, SetPlayerCameraPos, SetPlayerCameraLookAt,
+EditAttachedObject)**, zero regressions (CI [MATCH] lines
+3726 -> 3735, announce 47 / samp-npc unchanged, funclets
+175/183). matched.txt union: samp-server **3473/3740 (92.86%,
+bytes 515623/652768 = 78.99%)**, total **3912/5243 (74.61%,
+bytes 63.32%)**. Remaining samp-server pool: 267 by progress
+count; CI mismatch units 260 = 75 chunk natives + 185
+pre-existing. Yield declining (+48/+40/+22/+9); round 9 reported
+here, further fix rounds are next-round candidates. Honest
+ceiling unchanged: bytes 78.99%, 100% all-C++ is NOT near.
