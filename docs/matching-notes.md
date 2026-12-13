@@ -2480,3 +2480,26 @@ samp-server **3545/3740 (94.79%, bytes 532512/652768 =
 Remaining: 195. Seventh consecutive zero-gain round;
 plateau, satuan/round at best; 100% all-C++ not near,
 link step not done.
+
+## Batch 20 round 59 (2026-12-14)
+
+Orig-asm-guided reconstruction (round 31 method), pool =
+all reachable remaining natives (30) + non-native tier
+rotated past the 50 closest, 36 workers over 68 samp-server
+mismatches (30 Pawn natives; sqlite3.c excluded), feedback
+CI 49161043804; 131 dose patches proposed, 107 applied over
+36 files (24 skipped: cap). Commit bdd0dfc pushed.
+**CI verification BLOCKED by infrastructure**: run
+49163778320 failed in ~2s with no runner assigned and zero
+steps; one API rerun failed identically. The docs-only
+round-58 record commit 7632837 also failed the same way
+(runs 49161349794, 49162550658), so this is not a compile
+failure of the doses — GitHub Actions is not starting jobs
+for this repo (likely private-repo minutes/billing limit).
+matched.txt unchanged (last CI-verified): samp-server
+**3545/3740 (94.79%, bytes 532512/652768 = 81.58%)**, total
+**3984/5243 (75.99%, bytes 65.30%)**. Remaining: 195.
+Round 59 doses are committed but UNVERIFIED — first CI run
+that starts must check for gains, losses, and compile
+failures before any number changes. Plateau, satuan/round
+at best; 100% all-C++ not near, link step not done.
