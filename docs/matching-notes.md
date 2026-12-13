@@ -1046,3 +1046,41 @@ lines in sqlite3.c, annotate on existing lines only. Volatile-row dose on 0x4661
 and lost EH funclet 0x4b1480; reverted. All other doses kept as
 evidence for the next round. Recorded totals unchanged pending
 revert-verification CI: samp-server 3212/3420 (93.92%).
+
+## Batch 20 round 2 (2026-12-13)
+
+21 workers over the whole 196-unit samp-server mismatch pool +
+upstream/research tracks. CI 49064146927 success (after one compile
+fix in smallfuncs32). Result: **+6 credited, zero losses** —
+samp-server 3212 -> **3218/3420 (94.09%, bytes 484989/610891 =
+79.39%)**, total **3657/4923 (74.28%, bytes 62.81%)**; samp-npc
+392/1373 and announce 47/130 unchanged. EH funclets 174 -> 176/183.
+
+New matches, all CI-verified:
+- 0x45c490 InsertPacketIntoResendList: the 2-byte diff was the
+  internalPacketPool member at +0x728 (SA-MP ReliabilityLayer layout
+  is 0x50 larger before the tail pool), NOT resendQueue (+0x58) and
+  NOT InternalPacket layout. Shaped dummy moved to the pool access
+  only; exact 131B match. Corrects the Batch 19 note.
+- CRT lib units: _Xran 0x4b08c3 + _Xlen 0x4b0903 (libcpmt;
+  disambiguated by pushed string literals "invalid string position"
+  / "string too long") and ___crtCompareStringA 0x4b0241
+  (lib:libcmt.lib exact; source row in crt_big.cpp removed, its
+  volatile dose had worsened obj 899 -> 908).
+- Funclets 0x4b1610 + 0x4b1bcb credited via new checker alias
+  ??1BitStream@RakNet@@QAE@XZ -> matched 0x44d9b0 body (real RakNet
+  symbol was the x47 near-miss; CSHA1 alias added too, no credit
+  yet). 7 funclets remain uncredited; 0x4b19d0 must NOT be aliased
+  (STL container dtor, not RakNet List dtor).
+
+Findings: src/amx/ IS the exact Pawn 3.2.3664 tree ($Id max 3664;
+amx.c rev 3662) — no other amx.c to hunt; amx_Exec orig = stock
+3664 + SA-MP patches (SYSREQ_D renumbered 135, macro-instructions
+dropped, CALL_PRI/JUMP_PRI INVINSTR, extra CHKMEM, entry checks
+reversed). Remaining -4 is allocator play. SQLite true mismatches
+are only 4 (trio + openStatTable 0x420800 load-swap); 8 other
+"sqlite wrappers" in earlier lists were cross-target artifacts.
+0x48c070 MISSING SYM fixed (RAG = volatile pointer, not reference;
+now mismatch obj 67 vs orig 64). Remaining pool: 195 mismatches,
+0 missing-sym. Honest ceiling unchanged: 94.09% functions but
+79.39% bytes — 100% all-C++ is NOT near.

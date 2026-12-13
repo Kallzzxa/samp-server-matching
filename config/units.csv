@@ -3647,7 +3647,6 @@ samp-server,0x00460b40,?Transform@CSHA1@RakNet@@AAEXQAIQAE@Z,src/raknet/Source/S
 samp-server,0x0048c780,?GetOptimum@@YAIPAUCLzmaEnc@@IPAI@Z,src/big_48c780.cpp,/Ob1
 samp-server,0x004aa206,__input,lib:libcmt.lib,
 samp-server,0x004a3fce,__output,lib:libcmt.lib,
-samp-server,0x004b0241,___crtCompareStringA,src/crt_big.cpp,/GS
 samp-server,0x0045ae70,?reloadMT@RakNet@@YAIXZ,src/raknet/Source/Rand.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0045cbe0,?InsertIntoNode@?$BPlusTree@GPAUInternalPacket@RakNet@@$0CA@@DataStructures@RakNet@@IAEPAU?$Page@GPAUInternalPacket@RakNet@@$0CA@@23@GABQAUInternalPacket@3@HPAU423@1PAUReturnAction@123@@Z,src/raknet/Source/ReliabilityLayer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0045d940,?InsertBranchDown@?$BPlusTree@GPAUInternalPacket@RakNet@@$0CA@@DataStructures@RakNet@@IAEPAU?$Page@GPAUInternalPacket@RakNet@@$0CA@@23@GABQAUInternalPacket@3@PAU423@PAUReturnAction@123@PA_N@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
