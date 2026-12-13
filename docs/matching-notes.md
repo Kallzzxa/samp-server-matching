@@ -1084,3 +1084,45 @@ are only 4 (trio + openStatTable 0x420800 load-swap); 8 other
 now mismatch obj 67 vs orig 64). Remaining pool: 195 mismatches,
 0 missing-sym. Honest ceiling unchanged: 94.09% functions but
 79.39% bytes — 100% all-C++ is NOT near.
+
+## Batch 20 round 3 (2026-12-13)
+
+19 workers over the whole 194-unit samp-server mismatch pool +
+research tracks. CI 49065477044 success (after restoring an
+`advance:` label in lzma42.cpp removed by mistake). Result:
+**ZERO new unit matches, zero unit losses** — samp-server stays
+**3218/3420 (94.09%, bytes 79.39%)**, total **3657/4923
+(74.28%)**. EH funclets 176 -> 175/183 (0x4b1610 credit lost to an
+EH-shape change somewhere in the round; 8 uncredited now).
+
+Notable movement without a match: StatisticsToString 0x44f110 is
+now exact-size (2341) with a single byte cluster at +0x380 (plain
+messagesInQueue read interleaved between the kbits reads);
+0x48c070 67 -> 63 vs orig 64; 0x4583f0 back to 1023 vs 1024.
+SQLite discarded-expression load-order fork (comma evaluations in
+orig order, same line count 118686) did NOT flip the quartet
+load-swaps — diffs remain at the same sites. amx_Exec CONT
+stock-order dose inert (5172 vs 5176). __store_winword lib:libcmt
+trial MISMATCH — seventh CRT lib negative, row removed; CRT lib
+pool is exhausted (lib_matched.csv fully consumed, _Xran/_Xlen
+were the last libcpmt content).
+
+Funclet research: remaining 8 uncredited are parent-frame walls,
+no checker alias left that is evidence-backed (0x4b19d0 must not
+be aliased). 0x4b1cd6+0x4b1cf8+0x4b1cc0+0x4b1ccb likely share one
+parent frame >=0x730 (2 BitStream + 1 string); reproducing that
+parent could credit 4 at once.
+
+Upstream identification (bulk adoption nearly exhausted):
+next levers in order — (1) RakNetStatistics.cpp is MISSING from
+src/raknet/ (only the header came in the zip); fetch the single
+file from openmultiplayer/RakNet for StatisticsToString 0x44f110
+(2.3 KB, format strings already byte-exact in the mirror);
+(2) LZMA SDK encoder verbatim (18 functions 0x48aad0-0x48e760,
+no src/lzma/ tree yet; pin SDK version 4.65/9.20 era first,
+expect 3-8); (3) real MSVC7.1 STL instantiation (<map>/<vector>/
+<string>) for ~10 _Tree/string mirrors (expect 2-5). zlib/minizip
+and MD5 are NOT in the binary; RakNet leftovers are SA-MP-modified
+(verbatim expectation 0). Honest ceiling unchanged: 94.09%
+functions but 79.39% bytes — 100% all-C++ is NOT near; the pool
+is dose/response + permuter territory outside those three levers.
