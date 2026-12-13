@@ -127,7 +127,7 @@ samp-server,0x00460a40,?Destroy@CUnk00460A40@@QAEXE@Z,src/smallfuncs2.cpp,
 samp-server,0x0048f280,?Set@CUnk0048F280@@QAEXHHH@Z,src/smallfuncs2.cpp,
 samp-server,0x00482160,?Remove@CUnk00482160@@QAEEI@Z,src/smallfuncs2.cpp,
 samp-server,0x00450960,?Find@CUnk00450960@@QAEHH@Z,src/smallfuncs2.cpp,
-samp-server,0x0045c8f0,?Pop@CUnk0045C8F0@@QAEHXZ,src/smallfuncs2.cpp,
+samp-server,0x0045c8f0,?Allocate@?$MemoryPool@U?$Page@GPAUInternalPacket@RakNet@@$0CA@@DataStructures@RakNet@@@DataStructures@RakNet@@QAEPAU?$Page@GPAUInternalPacket@RakNet@@$0CA@@23@XZ,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0046a890,?Checksum0046A890@@YAEPAEI@Z,src/smallfuncs2.cpp,
 samp-server,0x00468f40,?IsHexDigit00468F40@@YAHD@Z,src/smallfuncs2.cpp,
 samp-server,0x0049cc30,?Wrap0049CC30@@YGXHHH@Z,src/smallfuncs2.cpp,
@@ -879,7 +879,7 @@ samp-server,0x00464060,?Wrap@CUnk00464060@@QAEXGHPBD@Z,src/smallfuncs7.cpp,
 samp-server,0x004903a0,?Compare@CUnk004903A0@@QBEHIIPBDI@Z,src/smallfuncs7.cpp,
 samp-server,0x00469a00,?Erase@CUnk00469A00@@QAEPAU1@II@Z,src/smallfuncs7.cpp,
 samp-server,0x00452440,?Insert@CUnk00452440@@QAEXUCItem00452440@@H@Z,src/smallfuncs7.cpp,
-samp-server,0x0044dc30,?Reserve@CUnk0044DC30@@QAEXH@Z,src/smallfuncs7.cpp,
+samp-server,0x0044dc30,?AddBitsAndReallocate@BitStream@RakNet@@QAEXH@Z,src/raknet/Source/BitStream.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0045b310,?Set@CUnk0045B310@@QAEXHHI@Z,src/smallfuncs7.cpp,
 samp-server,0x00468e60,?Wrap00468E60@@YAPADIPADHH@Z,src/smallfuncs7.cpp,
 samp-server,0x00466120,?Wrap@CUnk00466120@@QAEEG@Z,src/smallfuncs7.cpp,
@@ -1541,7 +1541,7 @@ samp-server,0x0044dff0,?Wrap@CUnk0044DFF0@@QAEXPADH@Z,src/smallfuncs14.cpp,
 samp-server,0x0044e570,?Wrap@CUnk0044E570@@QAEXPAEIPAUCUnk0044DFF0@@@Z,src/smallfuncs14.cpp,
 samp-server,0x0044e610,?Wrap@CUnk0044E610@@QAEXRAUCNode0044E610@@PAUCList0044E610@@@Z,src/smallfuncs14.cpp,
 samp-server,0x0044ed70,?Wrap@CUnk0044ED70@@QAEXXZ,src/smallfuncs14.cpp,
-samp-server,0x0044ef80,?Wrap@CUnk0044EF80@@QAEPADD@Z,src/smallfuncs14.cpp,
+samp-server,0x0044ef80,?ToString@PlayerID@RakNet@@QBEPAD_N@Z,src/raknet/Source/NetworkTypes.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00450b20,?Wrap@CUnk00450B20@@QAEXXZ,src/smallfuncs14.cpp,
 samp-server,0x004513e0,?Func004513E0@@YAXPAII@Z,src/smallfuncs14.cpp,
 samp-server,0x00451720,?Func00451720@@YAXPAII@Z,src/smallfuncs14.cpp,
@@ -1560,7 +1560,7 @@ samp-server,0x0045bba0,?Wrap@CUnk0045BBA0@@QAEXPAU1@HPAG@Z,src/smallfuncs14.cpp,
 samp-server,0x0045bc70,?Wrap@CUnk0045BC70@@QAEXPAUCList0045BC70@@@Z,src/smallfuncs14.cpp,
 samp-server,0x0045c490,?Wrap@CUnk0045C490@@QAEXPAXHHHE@Z,src/smallfuncs14.cpp,
 samp-server,0x0045d440,?Wrap@CUnk0045D440@@QAEEXZ,src/smallfuncs14.cpp,
-samp-server,0x0045def0,?Wrap@CUnk0045DEF0@@QAEXRAUCArg0045DEF0@@@Z,src/smallfuncs14.cpp,
+samp-server,0x0045def0,?AddToOrderingList@ReliabilityLayer@RakNet@@AAEXPAUInternalPacket@2@@Z,src/raknet/Source/ReliabilityLayer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00462c60,?Func00462C60@@YGHHPAX0HG@Z,src/smallfuncs15.cpp,
 samp-server,0x00462d10,?Func00462D10@@YGXPAD@Z,src/smallfuncs15.cpp,
 samp-server,0x00465cb0,??0CUnk00465CB0@@QAE@XZ,src/smallfuncs15.cpp,
@@ -1838,7 +1838,7 @@ samp-server,0x004629b0,?Wrap@CUnk004629B0@@QAEXXZ,src/smallfuncs21.cpp,
 samp-server,0x00462ee0,?Wrap@CUnk00462EE0@@QAEPAUCElem00462EE0@@H@Z,src/smallfuncs21.cpp,
 samp-server,0x00462ef0,?Wrap@CUnk00462EF0@@QAEXXZ,src/smallfuncs21.cpp,
 samp-server,0x00463160,?Wrap@CUnk00463160@@QAEXXZ,src/smallfuncs21.cpp,
-samp-server,0x00463450,??0CUnk00463450@@QAE@XZ,src/smallfuncs21.cpp,
+samp-server,0x00463450,??0StringCompressor@RakNet@@AAE@XZ,src/raknet/Source/StringCompressor.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x004636c0,??0CUnk004636C0@@QAE@XZ,src/smallfuncs21.cpp,
 samp-server,0x00463820,?Wrap@CUnk00463820@@QAEXH@Z,src/smallfuncs21.cpp,
 samp-server,0x00463830,?Wrap@CUnk00463830@@QAEXXZ,src/smallfuncs21.cpp,
@@ -1949,10 +1949,10 @@ samp-server,0x004517f0,?Func004517F0@@YAXPAI0@Z,src/smallfuncs24.cpp,
 samp-server,0x00452530,?Func00452530@@YAXPAI00@Z,src/smallfuncs24.cpp,
 samp-server,0x00452a10,?Func00452A10@@YAXPAI0@Z,src/smallfuncs24.cpp,
 samp-server,0x00452aa0,?Func00452AA0@@YAXPAI@Z,src/smallfuncs24.cpp,
-samp-server,0x00452b50,?Func00452B50@@YAXPAI00@Z,src/smallfuncs24.cpp,
+samp-server,0x00452b50,??$umultiply@$$BY0BA@I$$BY0BA@I@big@RakNet@@YAXAAY0BA@I00@Z,src/raknet/Source/RakPeer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00452be0,?Func00452BE0@@YAXPAI00@Z,src/smallfuncs24.cpp,
-samp-server,0x00453390,?Func00453390@@YAXPAI00@Z,src/smallfuncs24.cpp,
-samp-server,0x004544e0,?Func004544E0@@YAXPAI0@Z,src/smallfuncs24.cpp,
+samp-server,0x00453390,??$umultiply@$$BY07I$$BY07I@big@RakNet@@YAXAAY07I00@Z,src/raknet/Source/RakPeer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x004544e0,??$rModn@$$BY03I@big@RakNet@@YAXAAY03I0@Z,src/raknet/Source/RakPeer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x004557f0,?Wrap@CUnk004557F0@@QAECHHPADH@Z,src/smallfuncs24.cpp,
 samp-server,0x00459ee0,??1CUnk00459EE0@@QAE@XZ,src/smallfuncs24.cpp,
 samp-server,0x00459f80,?Wrap@CUnk00459F80@@QAEHXZ,src/smallfuncs24.cpp,
@@ -1960,8 +1960,8 @@ samp-server,0x0045b060,?Get@CUnk0045B060@@QAEHXZ,src/smallfuncs24.cpp,
 samp-server,0x0045b270,?Get@CUnk0045B270@@QAEEXZ,src/smallfuncs24.cpp,
 samp-server,0x0045b280,?Get@CUnk0045B280@@QAEEXZ,src/smallfuncs24.cpp,
 samp-server,0x0045b300,?Get@CUnk0045B300@@QAEHXZ,src/smallfuncs24.cpp,
-samp-server,0x0045b500,?Wrap@CUnk0045B500@@QAEXXZ,src/smallfuncs24.cpp,
-samp-server,0x0045b670,?Wrap@CUnk0045B670@@QAEXAAPAX@Z,src/smallfuncs24.cpp,
+samp-server,0x0045b500,?Compress@?$Queue@_J@DataStructures@RakNet@@QAEXXZ,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x0045b670,?Add@?$CircularLinkedList@PAUHuffmanEncodingTreeNode@DataStructures@RakNet@@@DataStructures@RakNet@@QAEAAPAUHuffmanEncodingTreeNode@23@ABQAU423@@Z,src/raknet/Source/DS_HuffmanEncodingTree.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0045b890,?Get@CUnk0045B890@@QAEHXZ,src/smallfuncs24.cpp,
 samp-server,0x0045c5e0,?Wrap@CUnk0045C5E0@@QAEHXZ,src/smallfuncs24.cpp,
 samp-server,0x0045c710,?Wrap@CUnk0045C710@@QAEHXZ,src/smallfuncs24.cpp,
@@ -3103,7 +3103,7 @@ samp-server,0x0044dd20,?WriteBits@CUnk0044DD20@@QAEXPAU1@H@Z,src/smallfuncs30.cp
 samp-server,0x0044e1d0,?Decode@CUnk0044E1D0@@QAEXPADIPAX@Z,src/smallfuncs30.cpp,
 samp-server,0x0044e2a0,?Push@CUnk0044E2A0@@QAEXPAH@Z,src/smallfuncs30.cpp,
 samp-server,0x0044e360,?Insert@CUnk0044E360@@QAEXPAH@Z,src/smallfuncs30.cpp,
-samp-server,0x0044e970,?Func0044E970@@YA_JXZ,src/smallfuncs30.cpp,
+samp-server,0x0044e970,?GetTimeNS@RakNet@@YA_JXZ,src/raknet/Source/GetTime.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0044ec50,?Method@CUnk0044EC50@@QAEPAXHH@Z,src/smallfuncs30.cpp,
 samp-server,0x0044fe90,?Get@CUnk0044FE90@@QAEGXZ,src/smallfuncs30.cpp,
 samp-server,0x0044ff40,?Method@CUnk0044FF40@@QAEEPAUCId30@@PAG@Z,src/smallfuncs30.cpp,
@@ -3112,12 +3112,12 @@ samp-server,0x00450f10,?Insert@CUnk00450F10@@QAEXPAHI@Z,src/smallfuncs30.cpp,
 samp-server,0x004510c0,?Func004510C0@@YAXPAI0@Z,src/smallfuncs30.cpp,
 samp-server,0x00451120,?Func00451120@@YAXPAI0@Z,src/smallfuncs30.cpp,
 samp-server,0x00451180,?Func00451180@@YAXPAI0@Z,src/smallfuncs30.cpp,
-samp-server,0x004511e0,?Func004511E0@@YAXPAII@Z,src/smallfuncs30.cpp,
+samp-server,0x004511e0,??$shiftLeft@$$BY07I@big@RakNet@@YAXAAY07II@Z,src/raknet/Source/RakPeer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00451340,?Func00451340@@YAXPAI0@Z,src/smallfuncs30.cpp,
 samp-server,0x004514d0,?Func004514d0@@YAXPAI0@Z,src/smallfuncs30.cpp,
 samp-server,0x004516c0,?Func004516c0@@YAXPAI0@Z,src/smallfuncs30.cpp,
 samp-server,0x00451910,?Method@CUnk00451910@@QAEEHPAXHHHIHHHHHH@Z,src/smallfuncs30.cpp,
-samp-server,0x00452e40,?Func00452E40@@YAXPAXH0000H0H0@Z,src/smallfuncs30.cpp,
+samp-server,0x00452e40,??$SubMulMod@$$BY03I@big@RakNet@@YAXAAY03I0000@Z,src/raknet/Source/RakPeer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00453430,?Send@CUnk00453430@@QAEEPBDHHHEUCId31@@E@Z,src/smallfuncs31.cpp,
 samp-server,0x00453540,?Send@CUnk00453540@@QAEEPAUCBit31@@HHEUCId31@@E@Z,src/smallfuncs31.cpp,
 samp-server,0x00453640,?Method@CUnk00453640@@QAEXPBD@Z,src/smallfuncs31.cpp,
@@ -3399,27 +3399,27 @@ samp-server,0x00422ea0,?Func00422EA0_37D@@YAHHZZ,src/smallfuncs37.cpp,
 samp-server,0x00424790,?Func00424790_37D@@YAHPAUCWalker37D@@RAUCExpr37D@@@Z,src/smallfuncs37.cpp,/Ob1
 samp-server,0x00434ef0,?Func00434EF0_37D@@YAXPAUCParse37D@@PAUCExpr37D@@HH@Z,src/smallfuncs37.cpp,/Ob1
 samp-server,0x004351c0,?Func004351C0_37E@@YAXPAUCParse37E@@PAUCExpr37E@@HH@Z,src/smallfuncs37.cpp,
-samp-server,0x0044e430,?Method@CUnk0044E430@@QAEXXZ,src/smallfuncs37.cpp,
-samp-server,0x0044e700,?Method@CUnk0044E700@@QAEXPAI@Z,src/smallfuncs37.cpp,
+samp-server,0x0044e430,?FreeMemory@HuffmanEncodingTree@DataStructures@RakNet@@QAEXXZ,src/raknet/Source/DS_HuffmanEncodingTree.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x0044e700,?GenerateFromFrequencyTable@HuffmanEncodingTree@DataStructures@RakNet@@QAEXQAI@Z,src/raknet/Source/DS_HuffmanEncodingTree.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0044fae0,?Method@CUnk0044FAE0@@QAEXPAU1@@Z,src/smallfuncs37.cpp,
 samp-server,0x004519c0,?Method@CUnk004519C0@@QAEXPADH@Z,src/smallfuncs37.cpp,
 samp-server,0x00451d20,?Method00451D20@CRak38@@QAEXPADH0H@Z,src/smallfuncs38.cpp,
 samp-server,0x00451fd0,?Method00451FD0@CRak38@@QAEEPADHUCId38@@@Z,src/smallfuncs38.cpp,
 samp-server,0x004525f0,?Func004525F0@@YAXPAUCBig16@@000@Z,src/smallfuncs38.cpp,
-samp-server,0x00452770,?Func00452770@@YAXPAUCBig16@@00@Z,src/smallfuncs38.cpp,
-samp-server,0x004528c0,?Func004528C0@@YAXPAUCBig8@@00@Z,src/smallfuncs38.cpp,
-samp-server,0x00452ca0,?Func00452CA0@@YAXPAUCBig4@@RAU1@00@Z,src/smallfuncs38.cpp,
+samp-server,0x00452770,??$umodulo@$$BY0BA@I@big@RakNet@@YAXAAY0BA@I00@Z,src/raknet/Source/RakPeer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x004528c0,??$umodulo@$$BY07I@big@RakNet@@YAXAAY07I00@Z,src/raknet/Source/RakPeer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x00452ca0,??$udivide@$$BY03I@big@RakNet@@YAXAAY03I000@Z,src/raknet/Source/RakPeer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00452f60,?Func00452F60@@YAXPAUCBig8@@000@Z,src/smallfuncs38.cpp,
-samp-server,0x004530f0,?Func004530F0@@YAXPAUCBig4@@00@Z,src/smallfuncs38.cpp,
+samp-server,0x004530f0,??$umodulo@$$BY03I@big@RakNet@@YAXAAY03I00@Z,src/raknet/Source/RakPeer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00453260,?Func00453260@@YAXPAUCBig8@@0000@Z,src/smallfuncs38.cpp,
 samp-server,0x00453750,?Method00453750@CRak38@@QAEEPAD@Z,src/smallfuncs38.cpp,
 samp-server,0x00453ac0,?Method00453AC0@CRak38@@QAEEPADHHHDUCId38@@EH_J@Z,src/smallfuncs38.cpp,
 samp-server,0x00453fc0,?Func00453FC0@@YAXPAUCBig8@@000@Z,src/smallfuncs38.cpp,
 samp-server,0x00454240,?Func00454240@@YAXPAUCBig4@@00@Z,src/smallfuncs38.cpp,
-samp-server,0x00454580,?Func00454580@@YAXPAUCBig8@@PCU1@Z,src/smallfuncs38.cpp,
+samp-server,0x00454580,??$computeRinverse@$$BY07I@big@RakNet@@YAXAAY07I0@Z,src/raknet/Source/RakPeer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00454880,?Func00454880@@YAXPAUCBig4@@000@Z,src/smallfuncs38.cpp,
 samp-server,0x00454a20,?Func00454A20@@YAXPAUCBig8@@00@Z,src/smallfuncs38.cpp,
-samp-server,0x00454cd0,?Func00454CD0@@YAXPAUCBig4@@0@Z,src/smallfuncs38.cpp,
+samp-server,0x00454cd0,??$computeRinverse@$$BY03I@big@RakNet@@YAXAAY03I0@Z,src/raknet/Source/RakPeer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00454fa0,??0CRak38@@QAE@XZ,src/smallfuncs38.cpp,
 samp-server,0x004551a0,?Method004551A0@CRak38@@QAEEPAD0HHHHUCId38@@EEH_J@Z,src/smallfuncs38.cpp,
 samp-server,0x004558c0,?Method004558C0@CRak38@@QAEXPAUCRemote38@@PAUCBig4@@E@Z,src/smallfuncs38.cpp,
@@ -3430,7 +3430,7 @@ samp-server,0x004560f0,?Method004560F0@CRak38@@QAEXUCId38@@@Z,src/smallfuncs38.c
 samp-server,0x00456240,?Method00456240@CRak38@@QAEXUCId38@@E@Z,src/smallfuncs38.cpp,
 samp-server,0x004564d0,?Method004564D0@CRak38@@QAEXUCId38@@EED@Z,src/smallfuncs38.cpp,
 samp-server,0x004572d0,?Func004572D0@@YAXPAUCBig4@@PAUCBig8@@10000000@Z,src/smallfuncs38.cpp,
-samp-server,0x004576d0,?Func004576D0@@YAEPAUCBig4@@H@Z,src/smallfuncs38.cpp,
+samp-server,0x004576d0,??$RabinMillerPrimalityTest@$$BY03I@big@RakNet@@YA_NAAY03II@Z,src/raknet/Source/RakPeer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00457a30,?Method00457A30@CRak38@@QAEXII@Z,src/smallfuncs38.cpp,
 samp-server,0x00457ca0,?Method00457CA0@CRak38@@QAEPAXXZ,src/smallfuncs38.cpp,
 samp-server,0x00458060,?Wrap@CUnk00458060@@QAEXPAUCBig4@@0@Z,src/smallfuncs38.cpp,
@@ -3648,8 +3648,13 @@ samp-server,0x0044f110,?StatisticsToString@RakNetStatistics@@SAXPAU1@PADH@Z,src/
 samp-server,0x00456650,?ProcessNetworkPacket@@YGXIGPBDHPAUCRakB5@@@Z,src/big_456650.cpp,
 samp-server,0x004587f0,?RunUpdateCycle@CRakPeer@@QAE_NXZ,src/big_4587f0.cpp,
 samp-server,0x0045f7f0,?Wrap@CUnk0045F7F0@@QAE_NPBDHUCAddr0045F7F0@@AAUCList0045F7F0@@HPA_N@Z,src/big_45f7f0.cpp,
-samp-server,0x00460b40,?Transform@SHA1@RakNet@@AAEXQAKQBE@Z,src/big_460b40.cpp,
+samp-server,0x00460b40,?Transform@CSHA1@RakNet@@AAEXQAIQAE@Z,src/raknet/Source/SHA1.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0048c780,?GetOptimum@@YAIPAUCLzmaEnc@@IPAI@Z,src/big_48c780.cpp,/Ob1
 samp-server,0x004aa206,__input,src/crt_big.cpp,/GS
 samp-server,0x004a3fce,__output,src/crt_big.cpp,/GS
 samp-server,0x004b0241,___crtCompareStringA,src/crt_big.cpp,/GS
+samp-server,0x0045ae70,?reloadMT@RakNet@@YAIXZ,src/raknet/Source/Rand.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x0045cbe0,?InsertIntoNode@?$BPlusTree@GPAUInternalPacket@RakNet@@$0CA@@DataStructures@RakNet@@IAEPAU?$Page@GPAUInternalPacket@RakNet@@$0CA@@23@GABQAUInternalPacket@3@HPAU423@1PAUReturnAction@123@@Z,src/raknet/Source/ReliabilityLayer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x0045d940,?InsertBranchDown@?$BPlusTree@GPAUInternalPacket@RakNet@@$0CA@@DataStructures@RakNet@@IAEPAU?$Page@GPAUInternalPacket@RakNet@@$0CA@@23@GABQAUInternalPacket@3@PAU423@PAUReturnAction@123@PA_N@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x0045dbc0,?FindDeleteRebalance@?$BPlusTree@GPAUInternalPacket@RakNet@@$0CA@@DataStructures@RakNet@@IAE_NGPAU?$Page@GPAUInternalPacket@RakNet@@$0CA@@23@PA_NGPAUReturnAction@123@AAPAUInternalPacket@3@@Z,src/raknet/Source/ReliabilityLayer.cpp,/w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x0045e0d0,?Insert@?$RangeList@G@DataStructures@RakNet@@QAEXG@Z,src/raknet/Source/ReliabilityLayer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include

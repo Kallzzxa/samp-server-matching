@@ -918,3 +918,10 @@ Proven findings:
   100% is NOT near (84.85% functions, 64.65% bytes) —
   progress needs permuter-style structural search or new
   identification breakthroughs, not more dose rounds alone.
+
+## RakNet 2.52 from openmultiplayer/RakNet (adopted from user zip 2026-12-13)
+
+`src/raknet/` is the open.mp RakNet tree lowered to C++03 for VC7.1, with a
+stub `SAMPRakNet.hpp`; functions that need open.mp server code are emptied.
+28 previously mismatched units now use these bodies (see config/units.csv).
+Adopted from user-supplied zip snapshot; CI verification pending at adoption.
