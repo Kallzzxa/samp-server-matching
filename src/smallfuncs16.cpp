@@ -1351,7 +1351,17 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // ebp/esi=offset; hoisted obj 224 seats node=eax,
     // remaining=ebx, offset ebp/edi).
     register int remaining = len;
-    register CNode0040E190 *node;
+    // B20R2: plain node, register hint dropped
+    // (obj 224 vs orig 228, need +4; seats
+    // node=eax/remaining=ebx/offset ebp+edi, mov
+    // edi,edi pad; orig node=ebx, remaining=edi
+    // homed [esp+0x10], offset ebp/esi, lea ecx
+    // pad). Register node was added pre-hoist
+    // (R10) and kept through every hoisted form;
+    // with register remaining declared first, a
+    // plain node is the untried claimant order
+    // for the ebx/edi seat flip + homing bytes.
+    CNode0040E190 *node;
     // B19R1: remaining plain, register hint dropped
     // (orig edi=remaining homed in the push-ecx slot
     // [esp+0x10], reloaded at the loop bottom around

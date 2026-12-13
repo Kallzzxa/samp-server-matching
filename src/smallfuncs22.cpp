@@ -1329,7 +1329,15 @@ struct CUnk00487730 {
     // R12 z/x/y params still rotated colors at
     // +0x4a/+0x51/+0x56 same size -- claimant order
     // x/y/z should seat z in ecx by elimination).
-    __forceinline void Copy00487730(int x, int y, int z)
+    // B20R2: register z on natural x/y/z order (orig
+    // loads z=ECX/x=EDX/y=EAX up front, z pair, push
+    // 0/mov ecx,esi, x/y stores; x/y/z plain colored
+    // z=EAX/y=EDX/x=EDI and z/x/y order in R12 also
+    // rotated, diff +0x4a/+0x51/+0x56/+0x57 same size
+    // -- register claimant on z alone should seat it
+    // in ecx, x/y falling to edx/eax).
+    __forceinline void Copy00487730(int x, int y,
+                                    register int z)
     {
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
@@ -1468,7 +1476,7 @@ void CUnk00487730::Wrap()
         // its arg setup between the pairs; named
         // locals/struct copy/frame temp all rotated).
         Copy00487730(m_2ff3.m_0, m_2ff3.m_4,
-                     m_2ff3.m_8); // B19R14: x/y/z, above
+                     m_2ff3.m_8); // B20R2: register z
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
         // for Method00484290 hoists between the z pair and
@@ -1746,9 +1754,15 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // ecx at +0x94, and site 2 edi ahead at +0xd1
     // same size -- a named register claimant for
     // pid should pin its push ahead of mov ecx).
-    register unsigned short pid =
+    // B20R2: pid as register int from the volatile
+    // ushort load (orig xor ecx/mov cx,[esi+2d53]/push
+    // ecx/mov ecx,ebp/push ebx; register ushort pid
+    // colored EAX, diff +0x8b/+0x8e/+0x93/+0x94 same
+    // size -- int claimant should color ecx and keep
+    // the xor/mov16 zero-extend).
+    register int pid =
         *(volatile unsigned short *)&m_2d53;
-    pool.Method00467860U(id, pid); // B19R14: pid above
+    pool.Method00467860U(id, pid); // B20R2: pid above
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2241,8 +2255,13 @@ struct CPair00482A60 {
     // diff +0x5f/+0x6b same size -- by-value copy
     // claimant plus direct store is untried in
     // this dummy ctor).
-    __forceinline CPair00482A60(CIter00482A60 f,
-                                unsigned char sec, int)
+    // B20R2: dummy ctor params swapped sec/f (orig mov
+    // edx,[eax]/mov [sret+4],1/mov [sret],edx at first
+    // insert; f/sec order loaded node into ECX, diff
+    // only +0x5f/+0x6b same size -- sec claimant first
+    // should seat node load in edx).
+    __forceinline CPair00482A60(unsigned char sec,
+                                CIter00482A60 f, int)
     {
         // B19R11: register node temp loaded before the
         // second store (orig mov edx,[eax] / mov
@@ -2442,8 +2461,8 @@ CPair00482A60 CUnk00482A60::Wrap(int *volatile key)
             // return; iterator copy predates the
             // explicit-sret dummy).
             return CPair00482A60(
-                *Method004828B0(pp, 1, parent, k),
-                1, 0); // B19R10: see above
+                1, *Method004828B0(pp, 1, parent, k),
+                0); // B20R2: sec/f order, see above
         }
         pp->Method00482670(); // B19R9: this=pp, see above
     }
@@ -2637,9 +2656,13 @@ struct CMap00483490 {
                 // edx,[edi+8]/push edx; R12 volatile
                 // plain right colored EAX at
                 // +0x75/+0x77 same size).
-                register CNode00482A60 *right =
-                    *(CNode00482A60 *volatile *)
-                         &node->m_right; // B19R14: above
+                // B20R2: right as reference to the
+                // member (orig mov edx,[edi+8]/push
+                // edx/mov ecx,esi; register+volatile
+                // right colored EAX, diff +0x75/+0x77
+                // same size -- reference claimant
+                // should seat the load in edx).
+                CNode00482A60 *&right = node->m_right;
                 Method00482730(right); // B19R11: above
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
@@ -2666,9 +2689,14 @@ struct CMap00483490 {
         // B19R14: register head reference (orig mov
         // ecx,[esi+4]/mov ebp,[ecx+4]; R12 plain
         // reference colored EAX at +0x68/+0x6b).
-        register CNode00482A60 &head =
-            **(CNode00482A60 *volatile *)&m_head;
-        EraseInline(head.m_parent); // B19R12: above
+        // B20R2: head as reference to the m_head
+        // member itself (orig mov ecx,[esi+4]/mov
+        // ebp,[ecx+4]; register deref reference
+        // colored EAX, diff +0x68/+0x6b same size --
+        // member-reference claimant should seat
+        // head in ecx; later reloads unchanged).
+        CNode00482A60 *&head = m_head;
+        EraseInline(head->m_parent); // B20R2: above
         CNode00482A60 *h;
         h = *(CNode00482A60 *volatile *)&m_head;
         h->m_parent = h;
@@ -2958,7 +2986,14 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
     // 181 vs 180 -- volatile result was only tried
     // without the register hint; pinning result to its
     // slot should free ebx and seat node in ebp).
-    CNode00490520 *result = m_head; // B19R6: plain, see above
+    // B20R2: volatile result slot, plain count below
+    // (orig 180, result stored to slot on result/left
+    // path, reloaded at epilogue, node=EBP; R12 plain
+    // count shape was 179, R14 volatile count load
+    // overshot 182 with ebx pushed first -- pinning
+    // result to its slot should add the missing byte
+    // without the count claimant).
+    CNode00490520 *volatile result = m_head;
     // Batch 18 R7: result as an iterator object (orig
     // result slot reuses the key param slot, stored on the
     // result/left path and reloaded at the epilogue, node
@@ -3050,8 +3085,7 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
             // old claimant order, plain count since
             // R11 undershoots by 1 -- the reload/
             // clamp should add the missing byte).
-            count = *(volatile unsigned int *)
-                        &node->m_key.m_size; // B19R14
+            count = node->m_key.m_size; // B20R2: plain
             int cmp = node->m_key.CompareCount(
                 count, kptr, ksize); // B19R10: see above
             // Batch 18 R3: branch polarity flipped (orig
@@ -3171,7 +3205,12 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // claimed ebp at entry -- plain reference was
     // untried, id/str keep their register hints).
     CUnk00487E90 &self = *this; // B19R14: plain, above
-    unsigned int idx; // B19R12: plain, see above
+    // B20R2: idx declared at its assignment after the
+    // calloc below (orig push ebx/esi, ebp pushed
+    // only after the scan loop for the widened id;
+    // idx predeclared before the loop pushed ebp at
+    // +0x1, obj 209 vs orig 208 -- late declaration
+    // should shrink-wrap ebp and drop the byte).
     register unsigned short id = 0; // B19R10: see above
     while (id < 1024) {
         if (!self.m_8400[id]) { // B19R12: self above
@@ -3231,7 +3270,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // named live range spanning the copy/stores, ebp's
     // first use is the elem offset after the early
     // return, so its push should sink there).
-    idx = (unsigned int)id; // B19R11: claimant above
+    unsigned int idx = (unsigned int)id; // B20R2: above
     CElem00487E90 &elem = *(CElem00487E90 *)(
         (char *)&self + idx * 0x21); // B19R12: self
     // Batch 18 R4: strcpy through the buf local (orig
@@ -3645,7 +3684,12 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c,
     // vs 197 pushed ebp there; R12 register dest
     // claimed ebp -- plain claimant should leave
     // edi for register str).
-    char (&dest)[32] = m_1; // B19R14: plain, above
+    // B20R2: dest reference dropped, member array
+    // used direct at strcpy below (orig push edi at
+    // +0x34 for s, lea esi,[edx+1] dest walk, no ebp;
+    // plain dest ref + register str pushed ebp there,
+    // obj 199 vs orig 197 -- member-array dest was
+    // only tried in the old loop shape).
     register char *str = s;
     m_1301 = 1;
     m_321 = zero;
@@ -3657,7 +3701,7 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c,
     // esi,[edx+1] / mov eax,edi / sub esi,edi inline
     // copy; R2 named dest local and R1 cast-expression
     // dest were both obj +2).
-    strcpy(dest, str); // B19R11: dest/str above
+    strcpy(m_1, str); // B20R2: member dest, above
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

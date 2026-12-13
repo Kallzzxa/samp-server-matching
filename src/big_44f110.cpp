@@ -424,9 +424,22 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // Risk: load lands too early (before +0x380
         // cluster, diff moves earlier, same size) --
         // then declaration moves later next round.
-        unsigned int messagesInQueue =
-            *(volatile unsigned int *)
-                &s->messagesInInternalOutputQueue;
+        // Batch 20: volatile read at this R11/R12
+        // position regressed 2341 -> 2349 (+8, same
+        // slot materialisation as the R9 branch-head
+        // hoist: the early sequenced load stays live
+        // across every FP tree and gets a home slot).
+        // The volatile declaration moves to between
+        // instKbits and the kbits locals below -- the
+        // one position volatile has not had.  There
+        // its live range is short (no slot expected,
+        // size back to 2341) but the load is still
+        // sequenced ahead of the call's staging
+        // copies, so it should land in/before the
+        // +0x380 cluster (orig mov edi,[esi+0x108]
+        // amid the staging stores) instead of
+        // sinking to its push at +0x3cd as every
+        // plain hoist did.
         // Batch 18 round 3: /G7 verdict + inst-KBits hoist.
         // /G7 (on this row since round 1, confounded with the
         // round-1 base pointers and round-2 packetloss hoist)
@@ -683,6 +696,9 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // Sent kbits keeps the full local product as
         // the control.  Same instruction multiset,
         // size should stay 2341.
+        unsigned int messagesInQueue =
+            *(volatile unsigned int *)
+                &s->messagesInInternalOutputQueue;
         const double kbitsPerSecondReceived =
             receivedBits * inverseElapsedTime;
         const double kbitsPerSecondSent =

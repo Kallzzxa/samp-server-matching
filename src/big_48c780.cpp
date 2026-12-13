@@ -679,6 +679,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * route is closed and 4539 base + a different
      * +9 local is next. */
     unsigned int litPrice;
+    /* B20R2: newLen hoisted to function scope
+     * (B19R14 one volatile read landed 4545 vs
+     * orig 4548, -3; three reads were 4561, so
+     * another read overshoots). Frame is still
+     * sub 0x64 vs orig 0x6c -- two slots short --
+     * and the R12 note named a frame-slot/decl-
+     * order structural lever next. newLen was
+     * declared inside the main loop, letting its
+     * slot alias a loop temp; a function-scope
+     * declaration claims its own frame slot and
+     * reseats the price-family slots, expected
+     * +3 toward 4548 with frame toward 0x6c.
+     * Volatile len-init read kept, stores plain.
+     * Risk inert (litPrice hoist R8 was) -- then
+     * the -3 is pad/scheduling, not slot count. */
+    unsigned int newLen;
     volatile unsigned int optimumEndIndex;
     unsigned int cur;
     unsigned int i;
@@ -889,7 +905,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     // break instead gets loop-rotated by VC7.1, duplicating
     // the cur++/ReadMatchDistances head at the tail (~+50).
     for (cur = 1; cur != optimumEndIndex; cur++) {
-        unsigned int newLen;
+        // B20R2: newLen declared at function scope.
         /* B19R10: numFastBytes is now volatile
          * (R9 volatile isMatchProb was size-inert
          * at 4539 vs orig 4548, -9, reverted below;

@@ -544,7 +544,17 @@ void __stdcall ProcessNetworkPacket(
     // port like ba and drop the disp32 reloads
     // toward -6. Top-level volatile unsigned
     // short is not mangled; no units.csv change.
-    register unsigned short portAlias = port;
+    // Batch 20: portAlias removed entirely (R12/R14
+    // one/two direct-port SendTo sites were both
+    // CSE-absorbed, obj stuck 2986 vs orig 2989).
+    // The alias is a register claimant competing
+    // with ba/data/length; deleting it (port param
+    // used at systemAddress.m_4 and all four SendTo
+    // sites) is the untried combination on the
+    // const-port/volatile-ba base and should force
+    // one disp32 port reload (+3) or reshuffle
+    // padding toward orig.  EH scopes untouched,
+    // funclets 4b0ea6/4b18db/4b1d10 stay credited.
     // B19R8: dataPtr alias dropped, data parameter
     // used directly at every site (upstream RakPeer.cpp
     // form; R7 Handle compound form moved obj 2995 ->
@@ -570,7 +580,7 @@ void __stdcall ProcessNetworkPacket(
     unsigned int i;
     CRemoteB5 *remote;
     systemAddress.m_0 = ba;
-    systemAddress.m_4 = portAlias;
+    systemAddress.m_4 = port;
     // Round 4: buffer+flag as one struct local. Orig packs
     // buffer[esp+0x18..0x1e]+flag[0x1f] in a single 8-byte
     // slot (frame 0x35c); separate locals gave flag 0x1a/
@@ -801,7 +811,7 @@ void __stdcall ProcessNetworkPacket(
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                                  ba, portAlias);
+                                  ba, port);
             }
         } else {
             if (rakPeer->Method004507C0(ba) > 0x1e) {
@@ -845,7 +855,7 @@ void __stdcall ProcessNetworkPacket(
             }
             buffer[1] = 0;
             g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                              ba, portAlias);
+                              ba, port);
             return;
         }
     }

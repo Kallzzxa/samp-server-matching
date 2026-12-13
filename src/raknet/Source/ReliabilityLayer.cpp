@@ -2497,32 +2497,35 @@ void ReliabilityLayer::InsertPacketIntoResendList( InternalPacket *internalPacke
 		lastAckTime = time; // Start the timer for the ack of this packet if we aren't already waiting for an ack
 	}
 
-	// B19R14: shaped resendQueue access at orig offset
-	// 0x728 (adoption same-size, only 2 bytes off:
-	// +0x45 orig 28 07 vs obj d8 06 = queue member at
-	// 0x6d8 in this header layout; SA-MP layout has
-	// 0x50 more before resendQueue). Local shaped
-	// dummy only -- header untouched so matched TU
-	// mates keep their offsets; both Push sites go
-	// through the shaped queue (merged tail = the
-	// single offset site). Expect the 2 bytes flip.
-	struct CResendQueue728 {
-		char _pad[0x728];
-		DataStructures::Queue<InternalPacket*> resendQueue;
-	};
-	CResendQueue728 *self728 = (CResendQueue728 *)this;
+	// B20: the adoption 2-byte diff (+0x45 orig 28 07
+	// vs obj d8 06) is internalPacketPool, NOT
+	// resendQueue: orig +0x43 lea ecx,[ebx+0x728] feeds
+	// GetPointer(), while both Push sites use
+	// lea ecx,[ebx+0x58] (resendQueue, already right).
+	// SA-MP's ReliabilityLayer is 0x50 larger before
+	// the trailing pool member (0x728 vs 0x6d8 here);
+	// early members (resendList +0x40, lastAckTime
+	// +0xb8) already match. B19R14 shaped the queue
+	// instead and grew obj 131->137. Shape only the
+	// pool access, inline cast with no named pointer
+	// so codegen stays a plain member lea; header
+	// untouched so matched TU mates keep offsets.
 	if (makeCopyOfInternalPacket)
 	{
-		InternalPacket *pool=internalPacketPool.GetPointer();
+		struct CPool728 {
+			char _pad[0x728];
+			InternalPacketPool internalPacketPool;
+		};
+		InternalPacket *pool=((CPool728 *)this)->internalPacketPool.GetPointer();
 		//printf("Adding %i\n", internalPacket->data);
 		memcpy(pool, internalPacket, sizeof(InternalPacket));
-		self728->resendQueue.Push( pool );
+		resendQueue.Push( pool );
 	}
 	else
 	{
 		RakAssert(internalPacket->nextActionTime!=0);
 
-		self728->resendQueue.Push( internalPacket );
+		resendQueue.Push( internalPacket );
 	}
 
 }

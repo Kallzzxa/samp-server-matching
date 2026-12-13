@@ -331,14 +331,23 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // alignment that follows from it (orig has a
     // 3-byte lea ebx,[ebx] pad at the heap-loop
     // head).  bs/ackRanges EH scopes untouched.
-    // B19R14: channel as top int (R12 top unsigned
-    // char inert, obj 2610 vs orig 2613, frame 0x15c
-    // vs 0x154; orig channel is a dword slot
-    // [esp+0x3c] with byte store/dword reload -- a
-    // dword top local claims that slot shape where
-    // the byte local packs elsewhere). Scoped int
-    // cascaded -24 in R10; top int is untried.
-    int channel;
+    // B20R2: top int channel REVERTED to unsigned
+    // char (B19R14 cascaded 2610 -> 2586 vs orig
+    // 2613, the same -24 as scoped int R10 -- the
+    // dword channel route is closed). Fresh dose:
+    // pluginTime declared here with the top
+    // scalars, assigned in the packet loop below.
+    // It was an in-loop initialised local; orig
+    // homes it at [esp+0x30] sharing with extracted
+    // and reloads it per plugin iteration, a top-
+    // frame slot claim, while an in-loop declaration
+    // lets VC alias it with a loop temp (frame
+    // 0x15c vs orig 0x154). Volatile-read half-dose
+    // at the OnReceive arg kept. Expected back to
+    // ~2610 plus slot/pad reshuffle toward 2613;
+    // bs/ackRanges EH scopes untouched.
+    unsigned char channel;
+    int pluginTime;
     // B19R1: acksLimit as a reference alias of the
     // packet slot (obj 2611 vs orig 2613, frame 0x15c
     // vs orig 0x154; nested-scope packet R3 did not
@@ -583,7 +592,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // argument only forces that reload without
         // volatile-store traffic.  Predict +2 toward
         // 2613 if obj hoists it, inert if it reloads.
-        int pluginTime = (int)(time / 1000);
+        pluginTime = (int)(time / 1000); // B20R2: top decl
         for (i = 0; i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
                 packet, m_6fc, systemAddress,

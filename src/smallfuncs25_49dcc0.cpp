@@ -314,6 +314,18 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // a register tmp claimant (dl just freed)
             // should colour edx for copy 1 while eax
             // stays free for the late mov eax,1.
+            // B20R2: third-copy tmp3 declared FIRST,
+            // before copy 1's tmp (register tmp
+            // B19R14 inert: same size, copy 1 still
+            // through eax +0x3e/+0x44, copies 2/3
+            // edx). Decl-order is the allocator's
+            // seating order: tmp3 as first claimant
+            // should reserve eax for the third load
+            // (orig mov eax,1 between that load and
+            // its store), colouring tmp to edx for
+            // copy 1 too. Assignment order and
+            // barriers unchanged, size unchanged.
+            register int tmp3;
             _ReadWriteBarrier();
             register int tmp = *(int *)&self->m_86;
             *(int *)&self->m_3a = tmp;
@@ -321,7 +333,7 @@ int CUnk0049DCC0::Wrap(volatile float t)
             tmp = *(int *)&self->m_8a;
             *(int *)&self->m_3e = tmp;
             _ReadWriteBarrier();
-            tmp = *(int *)&self->m_8e;
+            tmp3 = *(int *)&self->m_8e; // B20R2
             retval = 1; // B19R14: split into third copy
             // B19R7: literal early return 1 (orig mov
             // eax,1 between the third copy load and
@@ -333,7 +345,7 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // epilogue as orig mov eax,1 between the
             // third copy load and store + pop esi.
             // B19R12: retval=1 moved before copy 1 (above).
-            *(int *)&self->m_42 = tmp;
+            *(int *)&self->m_42 = tmp3; // B20R2
         } else {
             // B18R11: explicit retval=0 in the else arm
             // with the R10 retval=1 single-return form

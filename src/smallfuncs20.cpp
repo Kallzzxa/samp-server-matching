@@ -1142,8 +1142,13 @@ void Func00408010(void *a)
     // call should force the mov/push reload (+1)
     // without a callee-saved seat. Mangling
     // unchanged (local copy only).
-    register void *aArg = a;
-    fn(saved, lo2, hi, aArg); // B19R12: declared 4-arg type
+    // B20R2: a via volatile deref at the call (R14 register
+    // aArg copy inert: obj 94 vs orig 95, compiler still
+    // emits the 4-byte push dword ptr [esp+...]; a volatile
+    // slot read cannot fold into the push, forcing orig
+    // mov ecx,[esp+0x18] / push ecx reload, +1).
+    // Mangling unchanged.
+    fn(saved, lo2, hi, *(void *volatile *)&a); // B20R2
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn;
@@ -1574,7 +1579,14 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // push-ecx slot, so the load should seat first
     // as orig mov edx,[ebp+8] before the pushes.
     // Mangling unchanged (local read only).
-    void *amxArg = (void *)*(volatile void **)&amxOld; // B20R1 fix C2440
+    // B20R2: amxArg copy dropped, amxOld alias read at the
+    // call site below (B20R1 volatile-read copy: same size,
+    // +0x5 obj mov eax,[ebp+0xc] b-load first vs orig mov
+    // edx,[ebp+8] amx first -- the copy still defers behind
+    // bOld; reading the alias as the first call argument
+    // was R7/R9, before int bOld + born-order result, and
+    // should seat the edx load in arg-setup order).
+    // Mangling unchanged.
     // B19R3: register hint on result, dropped from
     // bOld below (B19R2 plain b inert: obj 144 vs
     // orig 143, +0x8 obj mov vs orig push edi -- the
@@ -1673,7 +1685,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // the extra byte. Mangling unchanged.
     bOld = (int)bParam; // B19R8: late assignment, see above
     result = 0; // B19R11: born after bOld, see above
-    Helper00403100(amxArg, ((CUnk004056E0 *)bOld)->m_8,
+    Helper00403100(amxOld, ((CUnk004056E0 *)bOld)->m_8, // B20R2
                    (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a

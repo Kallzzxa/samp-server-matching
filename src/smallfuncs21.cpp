@@ -1391,7 +1391,15 @@ void CUnk00465320::Wrap()
         register int zero = 0;
         register int i = 2000;
         register int *b = m_b;
-        int *w = &m_w[0][0];
+        // B20R2: register hint on w (obj 91 vs orig
+        // 92, need +1; a/c/q threaded cursors R12
+        // landed the callee-saved coloring, one
+        // pad/push byte short of orig push ebx/ebp/
+        // esi/edi + 11-byte outer pad). w is the
+        // only plain cursor left; boosting it may
+        // claim the last callee-saved seat/pad
+        // byte. zero/i/b register kept.
+        register int *w = &m_w[0][0];
         int *q = &m_v[0][0];
         int *a = m_a;
         int *c = m_c;

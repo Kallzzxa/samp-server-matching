@@ -1046,13 +1046,19 @@ void CUnk0045D840::Wrap()
     // self was occupying so head/pp seat ebx
     // (push/pop ebx +2 -> 251).  EH scope unchanged
     // (q only; self is POD).
-    CUnk0045D840 *volatile self = this;
+    // B20R2: plain self restored + register tail
+    // below (volatile self R14 overshot 249 -> 262
+    // vs orig 251; plain self was 249, no ebx).
+    // Register tail is a fresh claimant at the loop
+    // top where orig seats ebx=head: tail/head/cap
+    // competition should seat push/pop ebx +2.
+    CUnk0045D840 *self = this;
     CQueue0045D840 q;
     q.Method0044E2A0(self->m_10);
     cap = q.m_c;
     head = q.m_4;
     for (;;) {
-        unsigned int tail = q.m_8;
+        register unsigned int tail = q.m_8; // B20R2
         unsigned int size;
         if (head > tail) {
             size = cap - head + tail;
@@ -1948,7 +1954,12 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // copy arms; B18R10 inline h check was 255 vs
     // orig 254 -- dst itself is the unseated claimant
     // reloaded per use).
-    unsigned char *d = dst;
+    // B20R2: register d (obj 253 vs orig 254 with
+    // register i+l; register s was the +2 excess in
+    // R10 255 form, d claimant after the loop is
+    // untried and should materialise the +1 byte,
+    // orig ebx=dst through hdr/pad/copy arms).
+    register unsigned char *d = dst;
     hdr = d[0];
     // B19R9: pad as its own register local, i dead
     // after the decrypt loop (obj xor ecx,ecx / mov

@@ -135,6 +135,14 @@ void CUnk00466880::Wrap(int to)
     // struct R12 pushed ebp first and stored ecx to
     // the self slot, same size; plain i was only
     // tried before the frame struct).
+    // B20R2: frame struct without the self member,
+    // register self declared after bs below (orig
+    // push ebx/ebp/esi, mov ebx,ecx, push edi at
+    // +0x1b, this=EBX/pool=EDI, self spill slot
+    // esp+0x20; frame-with-self R12/R14 spilled this
+    // to its slot and pushed ebx/edi late at the
+    // loop entry, register self after bs R11 was
+    // only tried without the frame struct).
     int i = 0;
     struct Frame40a {
         unsigned char b;
@@ -142,14 +150,11 @@ void CUnk00466880::Wrap(int to)
         int x;
         CPool00466880_40a *pool;
         int highest;
-        CUnk00466880 *self;
     } frame40a;
 #define b40a frame40a.b
 #define x40a frame40a.x
 #define pool40a frame40a.pool
 #define highest40a frame40a.highest
-#define self40a frame40a.self
-    self40a = this;
     // B19R3: register pool (orig this=EBX, pool=EDI;
     // plain pool + register self B19R2 still gave
     // this=EDI/pool=EBX, push edi/mov edi,ecx +0x1e).
@@ -176,6 +181,7 @@ void CUnk00466880::Wrap(int to)
     // every explicit-alias form B19R1-R4 seated
     // this=EDI/pool=EBX).
     CBit40a bs;
+    register CUnk00466880 *self40a = this;
     // B19R11: register self declared after bs, used
     // for every member access (orig mov ebx,ecx/
     // push edi at +0x1e, this=EBX/pool=EDI; self
@@ -244,7 +250,6 @@ void CUnk00466880::Wrap(int to)
 #undef x40a
 #undef pool40a
 #undef highest40a
-#undef self40a
 }
 // ---- 0x00466c00 (global TextDraw create, 2048 slots) ----
 #pragma pack(push, 1)
@@ -685,17 +690,29 @@ void CUnk00467860::Wrap(int id, int to)
     // same size; a plain local may share the dead
     // pkt slot base).
     {
-        int x40a = strlen(elem->m_ce);
-        if (x40a != 0) {
+        // B20R2: plate x as the second word of a
+        // pad struct (orig strlen/id/byte stores and
+        // Write leas at the dead pkt slot esp+0x10,
+        // trailer x3 esp+0xc; plain int x40a R12/R14
+        // shared the x3 slot esp+0xc, every tail
+        // disp -4, union/alias stores into pkt
+        // R7-R11 landed at pkt+4 esp+0x14; the pad
+        // word overlays x3 so x lands on pkt).
+        struct X40a {
+            int _pad40a;
+            int x;
+        } x40aS;
+        x40aS.x = strlen(elem->m_ce);
+        if (x40aS.x != 0) {
         CBit40a bs2;
         // B18R8: int len (orig len=EBX full strlen,
         // byte store bl, movzx eax,bl for Write2;
         // B18R7 unsigned-char local was same-size).
         int len = strlen(elem->m_ce);
-        x40a = id;
-        bs2.Write((char *)&x40a, 16, 1);
-        *(unsigned char *)&x40a = (unsigned char)len;
-        bs2.Write((char *)&x40a, 8, 1);
+        x40aS.x = id;
+        bs2.Write((char *)&x40aS.x, 16, 1);
+        *(unsigned char *)&x40aS.x = (unsigned char)len;
+        bs2.Write((char *)&x40aS.x, 8, 1);
         bs2.Write2(elem->m_ce, (unsigned char)len);
         g_004FC438_40a->Send00493C10(g_sz004BB330_40a, &bs2, to, 2);
         }
@@ -1376,10 +1393,16 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // +0xae; plain s0/s1 with both volatile loads
         // R12 still scheduled w[i-2]/s1 first, same
         // size).
-        register unsigned int s0 = ROTR40B(x15, 7) ^
-                                   ROTR40B(x15, 18) ^ (x15 >> 3);
+        // B20R2: s1 declared before s0, register and
+        // volatile loads kept (orig s0 computed
+        // first into EDI, s1 into EAX, add eax,edi;
+        // s0-first declaration R8-R14 always computed
+        // the later-declared s1 first into EDI, same
+        // size, only diff in the unit).
         register unsigned int s1 = ROTR40B(x2, 17) ^
                                    ROTR40B(x2, 19) ^ (x2 >> 10);
+        register unsigned int s0 = ROTR40B(x15, 7) ^
+                                   ROTR40B(x15, 18) ^ (x15 >> 3);
         w[i] = s0 + s1 + w[i - 16] + w[i - 7];
     }
 
@@ -2724,10 +2747,24 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // pushes; embedded struct copy R12 pushed edi
     // at +0x8 before the loads, obj +2; manual
     // stores were only tried with the int vec).
+    // B20R2: float temps declared vy/vz/vx,
+    // assigned in orig load order vx/vz/vy, stores
+    // m_0/m_8/m_4 (orig eax=m_8/edx=m_10/ecx=m_c,
+    // push edi, stores interleaved with pushes;
+    // direct manual float stores R14 swapped
+    // edx/ecx at +0xb/+0xe and pushed the timeout
+    // before the vec stores, obj +1; float temps
+    // were only tried before the embedded vec).
     CVec40c vec;
-    vec.m_0 = s->vec.m_0;
-    vec.m_8 = s->vec.m_8;
-    vec.m_4 = s->vec.m_4;
+    float vy40c;
+    float vz40c;
+    float vx40c;
+    vx40c = s->vec.m_0;
+    vz40c = s->vec.m_8;
+    vy40c = s->vec.m_4;
+    vec.m_0 = vx40c;
+    vec.m_8 = vz40c;
+    vec.m_4 = vy40c;
     // B18R13: int id (orig edi=eax full, movzx eax,di
     // only at return; ushort id forced a movzx on
     // assignment). R12 switch reverted below (325 ->
@@ -2842,8 +2879,20 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // vec+8; embedded struct copy R12 emitted a
     // lea at +0x25, obj +2; manual stores were
     // only tried with the int vec).
-    vec.m_4 = s->vec.m_4;
-    vec.m_0 = s->vec.m_0;
+    // B20R2: float temps declared vy/vx, assigned
+    // in orig load order vx/vy, stores m_4/m_0/m_8
+    // (orig ecx=m_8/edx=m_c, push timeout, vec+4/
+    // vec+0 stores interleaved with pushes, then
+    // m_10 to vec+8; direct manual float stores
+    // R14 swapped ecx/edx at +0x26/+0x29, same
+    // size; float temps were only tried before
+    // the embedded vec).
+    float vy40c;
+    float vx40c;
+    vx40c = s->vec.m_0;
+    vy40c = s->vec.m_4;
+    vec.m_4 = vy40c;
+    vec.m_0 = vx40c;
     vec.m_8 = s->vec.m_8;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);

@@ -1677,9 +1677,19 @@ int Func004708E0(void *amx, int *params)
     // (B18 combined early-return form was 167,
     // but that predates the goto tail, register
     // name and NameAt24 arm.)
+    // B20R2: element test inlined, PlayerAt24 bool
+    // dummy dropped (plain name lea B19R12 inert,
+    // obj 167 vs orig 166, push edi at entry +
+    // pop edi fail tail). Same logic as R12's
+    // NameAt24 removal: the dummy's bool return
+    // crossing the condition boundary is a caller
+    // claimant that can seat edi at entry; the
+    // direct m_24de4 load/test has no return
+    // value, so name's edi claim should arise at
+    // its lea after the virtual call as in orig.
     if (*(unsigned short *)&params[1] >= 1000 ||
-        !PlayerAt24(g_004FC438->m_8,
-                    *(unsigned short *)&params[1])) { /* B19R11: bool dummy, see above */
+        !g_004FC438->m_8->m_24de4[
+            *(unsigned short *)&params[1]]) {
         goto fail;
     }
     {

@@ -110,8 +110,16 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     if (load && supports) {
         pPluginData->dwSupportFlags = supports();
         if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) { // B19R9: signed, orig jle
+            // B20R2: plain flag read for the version
+            // log arg (load-local call B19R14: 362 ->
+            // 361 vs orig 360, need -1). The volatile
+            // reload is the last bounded trim: the
+            // supports() return is still in eax here,
+            // a plain read may reuse it instead of
+            // mov eax,[esi+4]. Volatile tests for
+            // AmxLoad/ProcessTick below kept.
             logprintf("  Unsupported version - This plugin requires version %x.",
-                      *(volatile DWORD *)&pPluginData->dwSupportFlags &
+                      pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);
         } else {
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &

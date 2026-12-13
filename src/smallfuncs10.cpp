@@ -729,13 +729,35 @@ void CUnk00465EA0::Wrap(int id)
             // (R10) and void*-reuse (R11) were each
             // tried; typed+reuse was not.  Expect
             // 95 -> 93.
-            CElem00465EA0 *p;
-            if (i != (unsigned short)id &&
-                (p = (CElem00465EA0 *)m_pp[i]) &&
-                (p = m_pp2[i]) &&
-                Flag00465EA0(p, id)) { // B19R14: (e, id)
-                p->Helper(id);
+            // B20R2: continue-guard form in exact orig
+            // test order (single && chain + Flag dummy
+            // obj 95 vs orig 93, mov ecx,eax excess;
+            // orig cmp bx,si je / ecx=m_pp[i] test /
+            // ecx=m_pp2[i] test / cmp si,0x3e8 /
+            // eax=movzx si / dl=[eax+ecx+0x155] / push
+            // esi / call, no mov).  Sequential guards
+            // with e named after the m_pp test and the
+            // bound after the e test -- the matched
+            // siblings' guard shape -- should seat
+            // e=ecx as flag base+this and delete the
+            // mov.  Flag dummy no longer used here.
+            if (i == (unsigned short)id) {
+                continue;
             }
+            if (!m_pp[i]) {
+                continue;
+            }
+            CElem00465EA0 *e = m_pp2[i];
+            if (!e) {
+                continue;
+            }
+            if ((unsigned short)id >= 1000) {
+                continue;
+            }
+            if (!e->m_flag[(unsigned short)id]) {
+                continue;
+            }
+            e->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -1259,13 +1281,36 @@ void __stdcall Func00463F80(int id)
             // The cast at the call breaks p's
             // this-identity so EAX stays its home.
             // Expect 95 -> 97.
-            void *p;
-            if ((unsigned short)i < 1000 &&
-                (p = pool->m_pp[(unsigned short)i]) &&
-                (p = pool->m_pp2[(unsigned short)i]) &&
-                Flag00463F80(id, (CElem00463F80 *)p)) {
-                ((CElem00463F80 *)p)->Helper(id);
+            // B20R2: continue-guard form in exact orig
+            // test order (void*-p chain + Flag dummy
+            // obj 96 vs orig 97; orig cmp si,0x3e8 /
+            // eax=movzx si / ecx=m_pp[i] test / eax=
+            // m_pp2[i] test / cmp bx,0x400 / ecx=
+            // movzx bx / dl=[ecx+eax+0x14dd] / push
+            // ebx / mov ecx,eax / call).  Sequential
+            // guards with typed e named after the
+            // m_pp test and bound after e test, plain
+            // member flag -- matched sibling 463ff0
+            // guard shape minus Helper2 -- should
+            // seat e=eax, movzx ecx,bx, mov ecx,eax.
+            if ((unsigned short)i >= 1000) {
+                continue;
             }
+            if (!pool->m_pp[(unsigned short)i]) {
+                continue;
+            }
+            CElem00463F80 *e =
+                (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+            if (!e) {
+                continue;
+            }
+            if ((unsigned short)id >= 1024) {
+                continue;
+            }
+            if (!e->m_flag[(unsigned short)id]) {
+                continue;
+            }
+            e->Helper(id);
         } while (++i != 1000);
     }
 }

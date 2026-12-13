@@ -1577,17 +1577,28 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // (R8/R9 obj 227); with cnt seated ebp it
         // should spill to the dead count slot, cache
         // in ebx, and drop the reload, -2 -> 213).
-        int found = index;
+        // B20R2: found as frame-struct member (plain
+        // found R14 obj 203 vs orig 213, volatile
+        // found 215: orig found slot-only in dead
+        // count slot with ebx cache at bound/inc,
+        // final mov [ebp],bx no reload).  Aggregate
+        // member homes in frame slot like volatile
+        // but accesses may cache in ebx, targeting
+        // the intermediate +10 over plain.
+        struct {
+            int found;
+        } vf;
+        vf.found = index;
         for (; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
-                if (found < *cnt) {
+                if (vf.found < *cnt) {
                     *out = m_33c[index].m_id;
                 }
                 ++out;
-                ++found;
+                ++vf.found;
             }
         }
-        *cnt = (unsigned short)found;
+        *cnt = (unsigned short)vf.found;
         return 0;
     } else {
         register int found;
@@ -2369,8 +2380,15 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // then f0/f3 claim edx/eax live across the
         // id build as orig, mov+push for both fields
         // with edi shuttle retained, +2 -> 174).
-        register int f0;
-        register int f3;
+        // B20R2: plain f0/f3 (register f0/f3 at arg
+        // slots R14 obj 176 vs orig 174, prefix +0x7
+        // obj push ebp vs orig push esi: register
+        // claimants seat an ebp shuttle again).
+        // Plain locals assigned in the arg sequence
+        // should still claim edx/eax for the fields
+        // without the ebp seat, -2 -> 174.
+        int f0;
+        int f3;
         return V21(*(volatile int *)&a1,
                    (f3 = ((CArg00451910 *)a2)->m_c),
                    (f0 = ((CArg00451910 *)a2)->m_0),

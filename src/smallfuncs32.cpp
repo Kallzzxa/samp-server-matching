@@ -489,7 +489,14 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // MOVZX EBX,AX.  Uninitialized oid + plain this
     // should sequence the claims that way; goto layout
     // below places cold between guard and main.
-    register int oid;
+    // B20R2: oid decl-init claimed before pool (R14
+    // return-inside/literal still 246 vs orig 233,
+    // prefix +0x21 orig short JNC vs obj long -- cold
+    // sank again; B19R2 register-oid-before-pool was
+    // 235, +2, closest ever).  Decl-init restores that
+    // claim order with the current index/obj doses;
+    // guard still tests the id low word.
+    register int oid = id;
     register CPlayerPool32 *pool = g_004FC438->m_8;
     // B18R10: best decl-initialized (orig best=0xffff
     // store before the JNC) combined with the R9
@@ -603,7 +610,6 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // 235-byte shape, now combined with the R12
     // index/obj doses inside the loop).
     if ((unsigned short)id < 2000) {
-        oid = id;
         if (m_2014[oid] && pool) {
         // B19R10: count through a temp so the stores
         // order bestdist-imm then count (orig MOV EAX,
@@ -1280,8 +1286,13 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // the frame, lea [esp+0x30] at +0x32 same total
     // size -- macros have no frame home, stores and
     // push reloads stay volatile through the cast).
-#define E1_46F1C0 (*(volatile int *)&e)
-#define E2_46F1C0 (*(volatile int *)&f)
+    // B20R2: plain (non-volatile) cast macros (R14
+    // volatile macros same size, diff still +0x32
+    // lea idx [esp+0x30] vs orig [esp+0x14] -- volatile
+    // stores kept et/L frame homes high; plain macro
+    // stores to the dead arg slots are untried).
+#define E1_46F1C0 (*(int *)&e)
+#define E2_46F1C0 (*(int *)&f)
     // B18R11: fv as a struct with field assigns in
     // orig load order (EBX=f[1]/EBP=f[2]/EDI=f[0]);
     // the int[3] array form rotated the L slots at
@@ -1558,7 +1569,10 @@ int Func00470990(void *amx, int *params)
     // a callee-saved home late -- params itself
     // should seat edi naturally, sz/str keep
     // their register hints).
-    int *p = params; // B19R14: plain, above
+    // B20R2: no params alias at all (R14 plain alias
+    // inert 266 vs orig 264, prefix +0x8 orig PUSH EDI
+    // vs obj MOV -- alias local still claimed late;
+    // params itself should seat EDI at entry).
     char *name;
     int len;
     // B19R3: pid in an 8-byte wrapper (orig SUB ESP,
@@ -1613,9 +1627,9 @@ int Func00470990(void *amx, int *params)
     // (unsigned short)p[1] reads should CSE to AX for
     // guard+index with no &p[1] register, cold block
     // sinks to the end (+8 jumps, -2 seating = +6).
-    if ((unsigned short)p[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)p[1]]) {
-    g_004FC438->m_40->GetId(&pid.pid, p[1]);
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    g_004FC438->m_40->GetId(&pid.pid, params[1]);
     {
         // B18R12: ip store moved adjacent to the
         // StrParam call (orig MOV [ebp-8],EAX sunk
@@ -1644,12 +1658,12 @@ int Func00470990(void *amx, int *params)
     // B19R12: plain p[1] tail reloads (volatile word
     // reads R10/R11 formed the &p[1] register; orig
     // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
-    name = g_004FC438->m_8->GetName((unsigned short)p[1]);
+    name = g_004FC438->m_8->GetName((unsigned short)params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip), str);
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
-    g_004FC438->Method00494040((unsigned short)p[1]);
+    g_004FC438->Method00494040((unsigned short)params[1]);
     return 1;
     }
     return 0; // B19R12: cold epilogue at end, see guard
@@ -1712,11 +1726,15 @@ static __forceinline int Respawn004717E0(CDef004717E0 *s)
     // 195; plain load since R12 undershoots by 2 --
     // the pinned load should block the fold that
     // shortened the respawn computation).
-    int r = *(volatile int *)&s->m_20; // B19R14
-    if (r != -1) {
-        r *= 1000;
+    // B20R2: reload form, volatile dropped (R14
+    // volatile load inert 193 vs orig 195; plain load
+    // undershot -2 as the fold merged test+scale --
+    // separate field reads should restore orig's
+    // extra load/mov, +2).
+    if (s->m_20 != -1) {
+        return s->m_20 * 1000;
     }
-    return r;
+    return -1;
 }
 
 int Func004717E0(CDef004717E0 *s)
@@ -2146,7 +2164,10 @@ int Func00473C80(void *amx, int *params)
     // p ahead of sz and ebx was claimed late --
     // params itself should seat edi, leaving ebx
     // for register sz at entry).
-    int *p = params; // B19R14: plain, above
+    // B20R2: no params alias at all (R14 plain alias
+    // inert 199 vs orig 195, prefix +0x4 orig PUSH EBX
+    // vs obj MOV; params itself should seat EDI,
+    // leaving EBX for register sz at entry).
     // B19R10: count in a plain temp, sz reserved for
     // len+1 (sz=count in R6-R9 tied EBX claim to the
     // count value; orig count EAX, EBX only len+1).
@@ -2191,25 +2212,25 @@ int Func00473C80(void *amx, int *params)
     // early-return form in R8-R13 inverted both jumps
     // and was +1).
     // B18R15: goto guards 196->200/195, early returns restored.
-    if ((unsigned int)p[0] < 16) { // B19R12: no-n guard, see sz note
-        Helper00491FA0(g_sz004BE5C8, p[0]);
+    if ((unsigned int)params[0] < 16) { // B19R12: no-n guard, see sz note
+        Helper00491FA0(g_sz004BE5C8, params[0]);
         return 0;
     }
-    if ((unsigned int)p[0] > 0x410) {
-        Helper00491FA0(g_sz004BE59C, p[0]);
+    if ((unsigned int)params[0] > 0x410) {
+        Helper00491FA0(g_sz004BE59C, params[0]);
         return 0;
     }
     // B18R2: cell in params arg slot via (int *)&params
     // (orig LEA EAX,[EBP+0xc], params live in EDI for
     // the tail fields; R1 int cell local missed).
-    Helper00403100(amx, p[1], (int *)&params);
+    Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(sz = len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, sz);
     } else {
         str = 0;
     }
-    return g_004FC438->m_3c->Method00482FD0(str, p[2], p[3], p, amx);
+    return g_004FC438->m_3c->Method00482FD0(str, params[2], params[3], params, amx);
 }
 
 // 0x00473ff0 (PAWN native: hash two strings, store result)
@@ -2364,6 +2385,12 @@ int Func004756B0(void *amx, int *params)
     // PUSH EDI ahead of the CMP, +4 prefix +0xc orig
     // CMP vs obj PUSH EDI).  Removing the pre-guard
     // oid claim should sink PUSH EDI after the CMP.
+    // B20R2: pool declared before oid (R14 volatile
+    // id load inert 203 vs orig 200, prefix +0xc orig
+    // 66 vs obj PUSH EDI -- oid claim still hoisted
+    // ahead of the id test; declaring pool first
+    // should sequence the EDI claim after CMP AX,1000).
+    CPlayerPool32 *pool;
     int oid;
     // B19R4: pool assigned in the second guard operand
     // (orig MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/JAE,
@@ -2386,7 +2413,6 @@ int Func004756B0(void *amx, int *params)
     // EDX, cold XOR EAX block right after the guard).
     // A net local live to the main call should claim
     // ECX and free the slot test to EDX.
-    CPlayerPool32 *pool;
     // B19R10: net local dropped, explicit goto-cold/
     // goto-main with cold in source between guard and
     // main (R9 net+volatile dist+pid comma regressed
@@ -2676,7 +2702,11 @@ int Func00475830(void *amx, int *params)
     // Positive guard should sink cold to the end
     // (+8 net) and seat AX=id/ECX=slot; volatile
     // re-check below keeps the second CMP AX,1000.
-    unsigned short id = (unsigned short)p[1];
+    // B20R2: volatile word load for id too (R14
+    // volatile oid inert 196 vs orig 197; pinned id
+    // load should block the CSE that merged the
+    // guard/re-check word loads, +1).
+    unsigned short id = ((volatile unsigned short *)p)[2];
     if (id < 1000) {
     // B19R4: pool in an explicit local assigned only
     // after the id test (orig PUSH EBX=params first,

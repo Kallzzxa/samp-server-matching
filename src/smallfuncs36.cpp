@@ -1615,7 +1615,14 @@ __declspec(noinline) static void *Func004A974D(
     // flag,0 sits after the result slot store in
     // the prolog sequence, not inside a ctor node).
     // Expect -2 back to 452, prolog rotation kept.
-    frame.flag = 0;
+    // B20R2: flag &= 0, orig AND form (flag=0 as
+    // plain statement B19R14 inert, obj 454 vs
+    // orig 452; orig prolog and dword [ebp-0x48],0
+    // 83 65 b8 00, not a mov imm32 store). The
+    // read-modify-write spelling should emit the
+    // 4-byte AND instead of the longer store,
+    // -2 to 452, frame struct otherwise kept.
+    frame.flag &= 0;
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi
     // param loads ahead of mov ebx,ecx (same size, first

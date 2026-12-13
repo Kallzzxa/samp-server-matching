@@ -1484,6 +1484,12 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // register alias seated data=ebx vs orig edi, and
     // the volatile dummy was slot-merged, frame -4;
     // rpc pad dword above should restore the frame).
+    // B20R2: register self claimed at entry (R14 split
+    // tests fixed the size, now same-size diff +0x24
+    // orig PUSH ESI/PUSH EDI vs obj MOV -- this claim
+    // seated late; register self should push ESI/EDI
+    // early as orig).
+    register CRak38 *self = this;
     int diff;
     char *buf;
     unsigned char onStack;
@@ -1493,7 +1499,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // success label (R5 id-first + direct returns hurt
     // 413->439; reverting both should restore +9, then
     // !m_4 test form may shave the rest).
-    rpc.m_e = this;
+    rpc.m_e = self;
     rpc.m_8 = id;
     bs.IgnoreBits(8);
     if (data[0] == '(')
@@ -1502,7 +1508,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // B19R4: idx local restored with the byte store into
     // the data slot (orig BL=idx, cmp bl,0xff, push dword
     // data slot; no-idx form was inert at +9).
-    unsigned char idx = m_80c.Method00460AC0(len);
+    unsigned char idx = self->m_80c.Method00460AC0(len);
     *(unsigned char *)&data = idx;
     // B19R14: ReadC and idx tests split into separate
     // early returns, ReadC first (orig BL=idx, cmp
@@ -1516,7 +1522,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     {
         struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
         CRpcFn38 *fn;
-        fn = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data);
+        fn = (CRpcFn38 *)self->m_80c.Method00460AB0(*(int *)&data);
         if (!fn)
             return 0;
         {
@@ -1663,7 +1669,11 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     register unsigned int i;
     struct { unsigned int idx; unsigned int count; } f;
     bool flag;
-    register unsigned int bytes = (bits + 7) >> 3;
+    // B20R2: plain bytes, register i kept (R14 register
+    // i inert +33, 805 vs orig 772; register bytes may
+    // be the claimant spilling i/time -- plain bytes
+    // should free EBX/EDI seating as orig).
+    unsigned int bytes = (bits + 7) >> 3;
     flag = false;
     f.count = 0;
     if (broadcast == false) {
@@ -1767,9 +1777,13 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     // slot traffic, obj -35); plain indices (R11-R13)
     // was cached in a register across iterations,
     // merging the reload traffic orig emits.
+    // B20R2: volatile i member, indices plain again
+    // (R14 volatile indices worsened -35 -> -37, 694
+    // vs orig 731; orig i/count slot traffic is the
+    // missing reload class, indices was cached fine).
     struct {
-        unsigned int i;
-        int *volatile indices;
+        volatile unsigned int i;
+        int *indices;
         volatile unsigned int count;
         char _pad[3];
         unsigned char usePlugin;
@@ -1862,8 +1876,12 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // obj -5); plain pair (R12-R13) and register
     // pair (R11) both seated this=esi with a spill.
     // Single register claimant is untried.
-    register CRak38 *self = this;
-    CRemote38 *remoteR = remote;
+    // B20R2: register remoteR alone, self plain (R14
+    // register self inert 565 vs orig 570, -5; orig
+    // this=EBP/remote=EDI/id=ESI -- swapping the sole
+    // register claimant to remote is untried).
+    CRak38 *self = this;
+    register CRemote38 *remoteR = remote;
     CBit38 bs(0xf);
     // B19R5: union scratch (R3 separate slots -15, R4
     // name-slot dose -11; orig c/x share one slot reused
@@ -2189,7 +2207,11 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
     // arg tail; == true cmp form duplicated the whole
     // second SendImmediate arm, +4).
     if (broadcast) {
-        unsigned char eq = id.Equal(&g_004CAC3C);
+        // B20R2: bool eq (R14 explicit else return inert
+        // 358 vs orig 367, -9; uchar eq may merge the
+        // arm tails -- bool test form is untried in the
+        // current 4-arm shape).
+        bool eq = id.Equal(&g_004CAC3C);
         int bsbits = bs.m_0;
         char *bsdata = bs.m_c;
         if (eq) {
@@ -2387,7 +2409,11 @@ void *CRak38::Method00457CA0()
     CRak38 *self = this;
     if (!self->V10())
         return 0;
-    unsigned int i;
+    // B20R2: register i too (R14 register packet/node
+    // inert 352 vs orig 362, -10; orig i/node/packet
+    // share EDI -- i was the remaining plain claimant
+    // taking a stack home).
+    register unsigned int i;
     // B19R14: register packet/node (orig this=esi,
     // i/node/packet share edi, obj -10); plain
     // packet/node (R12-R13) took stack homes with
@@ -2496,7 +2522,13 @@ __forceinline void CSub4522A0::Clear()
 // (R12-R13) emitted the zeroing on the early-return
 // path, empty dtor dropped the EH frame (-1).
 // Single-store nontrivial dtor is the middle dose.
-inline CSub4522A0::~CSub4522A0() { m_80 = 0; }
+// B20R2: empty dtor restored + XOR bound j <= 15
+// (R14 single-store dtor inert +29, 1053 vs orig
+// 1024, same as full Clear; empty dtor was -1, the
+// closest shape -- EH frame loss is cheaper than
+// funclet zeroing.  j <= 15 is the untried +1 lever
+// for the remaining byte).
+inline CSub4522A0::~CSub4522A0() {}
 
 void CRak38::Method004583F0(CRemote38 *remote, char *packet)
 {
@@ -2560,7 +2592,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // B19R8: upstream plain byte XOR loop (manual 4-wide
     // unroll stuck at -1; compiler's own unroll of the
     // j<16 form may differ by the missing byte).
-    for (int j = 0; j < 16; j++)
+    for (int j = 0; j <= 15; j++)
         remote->m_89c[j] = packet[1 + j] ^ ((char *)random)[j];
     remote->m_8ac = 1;
     packet++;

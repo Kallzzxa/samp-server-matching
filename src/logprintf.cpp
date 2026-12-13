@@ -124,7 +124,17 @@ double GetElapsedTime()
     // slot, so cur stays in st0 through the guard
     // and the init-value propagation duplicates
     // the tail in full (+8). Perf branch untouched.
-    const double cur_sec = (double)timeGetTime() * 0.001;
+    // B20R2: raw seconds split from the multiply
+    // (prev-copy drop B19R14 inert, obj 274 vs orig
+    // 272, first diff +0xc5: obj fmul before the
+    // guard load, orig mov cl,[guard] at +0xc5
+    // BEFORE fmul -- the static-init guard check
+    // is scheduled between fild and fmul in orig).
+    // Declaring prev_time (below) between the raw
+    // conversion and the multiply sequences the
+    // guard load there; init path multiplies for
+    // the ctor arg, steady path multiplies after.
+    double cur_raw = (double)timeGetTime();
     // B19R3: volatile prev_time (obj 264 vs orig 272;
     // orig guard bit1 shared with prev_counter, init
     // tail fld st0/fld st1/fsubrp/fxch/fstp prev_time
@@ -263,7 +273,8 @@ double GetElapsedTime()
         double t;
         SPrevTime(double v) : t(v) {}
     };
-    static SPrevTime prev_time(cur_sec);
+    static SPrevTime prev_time(cur_raw * 0.001);
+    const double cur_sec = cur_raw * 0.001; // B20R2
     // B19R14: prev copy dropped, result born directly
     // from prev_time.t (R12 ctor static overshot
     // 264 -> 274 vs orig 272: tail duplication landed

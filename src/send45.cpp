@@ -299,7 +299,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // like needWrite0b's slot).  Volatile forces
     // the orig slot form at all three test sites.
     volatile bool reliable;
-    bool needWrite0b;
+    // B20R2: volatile needWrite0b (i = ackBits
+    // B19R14 overshot hard 1586 -> 1648 vs orig
+    // 1595, reverted below; back at the 1586
+    // baseline, need +9). Orig needWrite0 is byte
+    // slot traffic at every site (mov byte
+    // [slot],0/1, reload at both loop tests);
+    // volatile needWrite0 was inert at the old
+    // 1590 allocation but untried with member
+    // Size()/Pop()/Peek + register packet +
+    // volatile reliable. Bounded: 3 assigns,
+    // 2 test+assign sites.
+    volatile bool needWrite0b;
     unsigned int sent = 0;
     // B19R2: volatile needWrite0 (B19 literal-zero
     // inert 1590/1595). Orig byte slot traffic at
@@ -414,7 +425,8 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             // ebx,0 site and live through the resend
             // loop to the i slot spill. ackBits is 0
             // here, semantics unchanged.
-            i = ackBits;
+            // B20R2: i = ackBits REVERTED (1648 vs
+            // orig 1595); i stays 0 from declaration.
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
             needWrite0b = false;

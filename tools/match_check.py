@@ -585,6 +585,12 @@ FUNCLET_SYMBOL_ALIASES = [
     # ??1CBit*@@QAE@XZ.
     (re.compile(r"^\?\?1CBit[A-Za-z0-9_]*@@QAE@XZ$"),
      "?Free@CUnk0044D9B0@@QAEXXZ"),
+    # The real RakNet symbol for the same dtor (src/raknet BitStream.cpp
+    # body matches the 0x0044d9b0 layout exactly); RakNet TUs emit
+    # funclets relocating to this name, previously unresolved (x47
+    # near-miss windows, funclets 0x004b1bcb/0x004b1c00 capped).
+    (re.compile(r"^\?\?1BitStream@RakNet@@QAE@XZ$"),
+     "?Free@CUnk0044D9B0@@QAEXXZ"),
     # operator delete: the matched unit ?Func004A1368@@YAXPAX@Z at
     # 0x004a1368 is a 5-byte jmp to _free (0x0049f666), the VC7.1
     # operator-delete body; identical void __cdecl(void*) signature.
@@ -633,6 +639,9 @@ FUNCLET_SYMBOL_ALIASES = [
     (re.compile(r"^\?\?1CStr46@@QAE@XZ$"),
      "?Clear@CUnk00490740@@QAEXXZ"),
     (re.compile(r"^\?\?1CSha1@@UAE@XZ$"),
+     "??1CUnk00462950@@UAE@XZ"),
+    # Real RakNet CSHA1 virtual dtor, same body as CSha1 above.
+    (re.compile(r"^\?\?1CSHA1@RakNet@@UAE@XZ$"),
      "??1CUnk00462950@@UAE@XZ"),
     (re.compile(r"^\?\?1CRangeList0045F7F0@@QAE@XZ$"),
      "??1CUnk0045F310@@QAE@XZ"),

@@ -1198,8 +1198,16 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // node's birth to the assignment point, so the
     // increment should coalesce into node's ESI home
     // instead of a short-lived EAX value.
+    // B20R2: register self alias, all this-access via self
+    // (R14 split node decl/assign inert: same size, +0x8
+    // obj inc edi vs orig mov esi,[edi+0xc], node in ecx
+    // at +0x19 vs orig esi -- this/node seats rotated
+    // through every nid/node dose; a register self copy
+    // claims edi first, leaving esi for the ++m_c/node
+    // value as orig). Mangling unchanged.
+    register CUnk00482F40 *self = this;
     register CNode00482F40 *node;
-    node = (CNode00482F40 *)(++m_c);
+    node = (CNode00482F40 *)(++self->m_c);
     node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1284,7 +1292,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // B19R11: id reloaded from volatile m_c, nid dead
     // after its store above (see m_c decl; R10 id=nid
     // was the EBX claim, obj 141 vs 140).
-    int id = m_c;
+    int id = self->m_c; // B20R2
     // B19R3: named value local passed by value (orig
     // lea/push &value, ecx=this, id/node stores into the
     // value slot right before the call, m_c reload after;
@@ -1295,12 +1303,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // B19R9: by-value temp argument + named result from
     // the by-value return (see Helper decl above; named
     // value + explicit out rotated the lea/store order).
-    CPair00482F40 result = Helper(CPair00482F40(id, node));
+    CPair00482F40 result = self->Helper(CPair00482F40(id, node)); // B20R2
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
     // obj 137 vs 140 = missing 3-byte reload).
-    return *(volatile int *)&m_c;
+    return *(volatile int *)&self->m_c; // B20R2
 }
 
 // 0x00492e40
@@ -1776,11 +1784,17 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
         // is 3 bytes where orig's cl sign test is test
         // cl,cl/js, 2 bytes -- (char)m_b4 < 0 is that test,
         // tails and int Helper unchanged).
-        if ((char)p->m_b4 < 0) {
-            ((CObj00475D30 *)0)->Helper(p->m_w8);
+        // B20R2: unsigned >=0x80 test, pp tail first (R14
+        // sign test: obj 95 vs orig 98; orig is cmp cl,0x80
+        // / jc to the pp tail with the null tail falling
+        // through -- not test cl,cl/js. The >=0x80 form
+        // with pp written first should restore the cmp/jc
+        // shape and tail layout). Mangling unchanged.
+        if (p->m_b4 >= 0x80) {
+            g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
             return 1;
         }
-        g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
+        ((CObj00475D30 *)0)->Helper(p->m_w8);
         return 1;
     }
     return 0;
@@ -1921,8 +1935,15 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // volatile-field doses -- a w live from the b
     // load should coalesce into b's DX home and keep
     // it for the loop, restoring the +1 byte).
-    register unsigned short w = b;
-    CObj00453A50 *obj = Helper(CId00453A50(a, w), 1, 1);
+    // B20R2: w declared after the call again, b passed
+    // direct (R14 best-ushort reached orig size but
+    // +0x1 obj mov eax,[esp+4] vs orig mov edx,[esp+4],
+    // b loaded into dx early -- the R12 w=b preload;
+    // w-after-call was only tried before best went
+    // ushort, now it should restore edx=a / dx=b-reload
+    // prologue at full size). Mangling unchanged.
+    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    register unsigned short w;
     if (!obj) {
         return 0;
     }
@@ -2985,7 +3006,15 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
     // esi=arg.m_0 loaded from its slot, tails reload
     // arg.m_0; register node in variadic/member forms
     // rotated this/node and obj 114 vs 109).
-    if (arg.m_0 && arg.m_0->m_b9) {
+    // B20R2: register node local + guarded do-while search
+    // (R14 while search regressed obj 108 -> 116, prefix
+    // push edi vs orig push esi; orig esi=arg.m_0 loaded
+    // first and tested, tails reload the arg slot. A
+    // register node in the static form with the do-while
+    // search is untried -- node should claim esi, ecx
+    // stays self). Mangling unchanged.
+    register CNode0040C470 *node = arg.m_0;
+    if (node && node->m_b9) {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop
         // bottom and both tails; the n local added a copy
@@ -2995,7 +3024,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // 109 in the guarded-do-while shift form --
         // register base/pp/pos/i doses were inert, key
         // is the remaining unhinted callee-saved home).
-        register unsigned int key = arg.m_0->m_4; /* B19R12: via arg slot */
+        register unsigned int key = node->m_4; // B20R2
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
         // pp obj 108 vs 109).
@@ -3037,7 +3066,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
             // rotation untried -- its entry test against
             // self->m_0 should restore the missing align
             // pad byte at the loop head).
-            while (pos < self->m_0) {
+            do { // B20R2: guarded do-while, see above
                 // B18R11: named cur node local (orig
                 // ebp=*pp, cmp [ebp+4],ebx, ebp=m_0 reloaded
                 // at the loop bottom; direct (*pp)->m_4
@@ -3053,7 +3082,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                 }
                 pos++;
                 pp++;
-            } // B19R14: while search, see above
+            } while (pos < self->m_0); // B20R2
         }
         self->m_pp[self->m_0] = arg.m_0;
         self->m_0++;

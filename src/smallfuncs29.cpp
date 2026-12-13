@@ -306,8 +306,23 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // to a reference first makes stp the address
         // computation's leading value; expect SIB flip
         // to [eax+esi-4], size unchanged.
-        int &sentinel = *(int *)(hdr->stp + (int)hdr - 4);
-        sentinel = 0;
+        // B20R2: stp loaded through a pointer-typed
+        // member view (reference sentinel B19R14
+        // inert, SIB still obj 06 [esi+eax-4] vs
+        // orig 30 [eax+esi-4]). Every prior form
+        // made hdr the pointer-typed operand, so
+        // canonicalisation took esi=hdr as SIB
+        // base. Here stp itself is the char*
+        // operand (eax, freshly loaded [esi+0x18]
+        // as in orig) and hdr enters only as the
+        // integer index: base/index should flip
+        // to [eax+esi-4], size unchanged.
+        struct CHdrPtr00401320 {
+            char _pad[0x18];
+            char *stp;
+        };
+        *(int *)(((CHdrPtr00401320 *)hdr)->stp +
+                 (int)hdr - 4) = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;

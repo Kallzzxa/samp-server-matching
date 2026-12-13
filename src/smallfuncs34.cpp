@@ -409,11 +409,23 @@ static void Func0048C020(unsigned int *prices)
 // untried combination, expected to free edi
 // for prob/idx (+1 to 64).  Mangling unchanged
 // ?Func0048C070@@YAIPAGIPAI@Z, anchor unchanged.
-static unsigned int Func0048C070(unsigned short *probs,
+// B20R2: probs top-level volatile pointer, alias
+// dropped, probs used direct (units.csv row is
+// ?Func0048C070@@YAIRAGIPAI@Z -- RAG is the
+// volatile-pointer mangling, not a reference;
+// plain PAG B19R14 left the symbol MISSING.
+// Volatile probs + register alias B19R11 obj 63
+// vs orig 64, symbol=edx/probs=esi/prices=edi;
+// orig probs=esi unsaved, symbol=ecx, prices=edx,
+// bit=ebx, prob/idx=edi, push ebx+edi.  Direct
+// volatile probs with the orig-shaped anchor34c
+// below (probs lea-computed, symbol byte load,
+// prices lea offset, as orig caller 0x48c780)
+// is the untried combination).
+static unsigned int Func0048C070(unsigned short *volatile probs,
                                  unsigned int symbol,
                                  unsigned int *prices)
 {
-    register unsigned short *pr = probs; /* B19R11 */
     // B18R11: symbol mutated before price is declared
     // (orig push ebx / xor eax,eax / or ecx,0x100 /
     // push edi / lea ebx,[ebx] alignment; price-first
@@ -488,7 +500,7 @@ static unsigned int Func0048C070(unsigned short *probs,
         // for-header + plain prices + anchor34c form
         // at 64 it is the new combination.  Mangling
         // unchanged, anchor call unchanged.
-        register unsigned int prob = pr[symbol >> 8]; /* B19R11 */
+        register unsigned int prob = probs[symbol >> 8]; /* B20R2 direct */
         unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
@@ -817,8 +829,20 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // hurt 262 -> 263; the B19R5 form plain p1c +
     // named t was 262, volatile a above is the new
     // lever for the last byte).
+    // B20R2: b-part load before t, b summed after
+    // (same size 261, obj pushes ebx first at +0x3
+    // vs orig mov edx,[probs] before the pushes,
+    // esi=prices, edi=p1, ebp=c, b slot; orig load
+    // order a / prices[(p1^0x7f0)>>4] ecx /
+    // prices[(p0^0x7f0)>>4] eax=t / prices[p1>>4]
+    // ebp, then ecx+=eax, ebp+=eax.  Statement
+    // order a/t/b/c in every prior form; upstream
+    // FillDistancesPrices order a/b/t/c is untried
+    // and should hoist the probs load ahead of
+    // the pushes as orig).
+    b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
-    b = prices[(p1 ^ 0x7f0) >> 4] + t;
+    b += t;
     register unsigned int c = prices[p1c >> 4] + t;
     register unsigned int i;
     for (i = 0; i < 8; i++) {
@@ -1962,10 +1986,18 @@ void Func0048F000(float w, float x, float y, float z,
     // s21, with s12 evaluated at its store as
     // orig, should keep the paired loads late.
     // Signature/mangling unchanged.
-    float *p21 = m21;  // B19R14: plain local
-    float *p12 = m12;  // B19R14: plain local
+    // B20R2: named s12 computed before the plain
+    // p21/p12 loads (plain locals + inline s12
+    // B19R14 same size 205, obj mov eax,[m21]
+    // hoisted to +0xa0 into orig fstp st0 slot,
+    // orig paired mov ecx,m21 / mov edx,m12 at
+    // +0xb8 after both sums; named s12 was only
+    // judged with register p21/p12 B19R12).
+    float s12 = (yz - wx) + (yz - wx);
+    float *p21 = m21;
+    float *p12 = m12;
     *p21 = s21;
-    *p12 = (yz - wx) + (yz - wx);  // B19R14: inline s12
+    *p12 = s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -2183,7 +2215,15 @@ void CUnk0048F600::Method()
                 // flag from B19R4 kept, that form was
                 // 267).  Named register player1 below
                 // is the new +1 lever instead.
-                unsigned int idx = (unsigned short)i;
+                // B20R2: idx computed after the guard
+                // (same size 268, obj movzx eax,si
+                // hoisted between cmp si,1000 and the
+                // jae at +0x79 vs orig cmp si,1000 /
+                // jae / movzx eax,si; idx-after-guard
+                // B19R5 overshot 267 -> 273, but that
+                // was before the plain-ushort x form
+                // B19R14 brought the function to exact
+                // size -- the combination is untried).
                 // B19R9: unsigned-short guard (signed
                 // (short)i guard B19R4-R8 obj cmp si,
                 // 1000 / movzx eax,si / jge vs orig cmp
@@ -2193,6 +2233,7 @@ void CUnk0048F600::Method()
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }
+                unsigned int idx = (unsigned short)i;
                 // B18R3: one idx local (orig movzx eax,si
                 // once, eax*4 reused for both player
                 // loads; obj 271 vs orig 268 = the extra
@@ -2377,21 +2418,33 @@ extern "C" int anchor34b(void *p)
 // prob/idx (push edi, +1 to 64) and ebx for bit.
 // Anchor is not a matched unit; Func0048C070
 // signature/mangling unchanged.
-extern "C" int __fastcall anchor34c(unsigned int symbol,
-                                    unsigned short *probs,
-                                    unsigned int *prices)
+// B20R2: anchor reshaped to orig caller 0x48c780
+// (probs lea-computed into esi, symbol movzx ecx
+// byte load, prices lea edx enc+0x30d34); fastcall
+// straight-through anchor B19R12 inert at obj 63.
+// Anchor is not a matched unit.
+extern "C" int anchor34c(char *enc, unsigned int idx)
 {
-    return (int)Func0048C070(probs, symbol, prices);
+    return (int)Func0048C070(
+        (unsigned short *)(enc + idx * 0x600),
+        (unsigned char)enc[0x80],
+        (unsigned int *)(enc + 0x30d34));
 }
 
 // B19R8: separate straight-through anchor for
 // 0x48c6a0 (see its note above); kept out of
 // anchor34 so the combined-sum call shape cannot
 // skew its static convention seating.
-extern "C" int __fastcall anchor34d(CEnc34 *enc,
-                                    unsigned int index,
-                                    unsigned int *out)
+// B20R2: anchor reshaped to orig caller 0x48d926
+// (index loaded from a stack slot into eax, enc
+// in ecx, out pushed); fastcall enc-first anchor
+// B19R10 inert at obj 212 vs orig 209.  Plain
+// anchor with index as a field-loaded local and
+// no index parameter is untried; anchor is not
+// a matched unit, signature/mangling unchanged.
+extern "C" int anchor34d(CEnc34 *enc, unsigned int *out)
 {
+    unsigned int index = EU(enc, 0x18);
     // B19R10: anchor34d itself __fastcall with enc
     // first (shaped anchor B19R9 inert, obj 212 vs
     // orig 209 opening push ecx spill slot: index=
@@ -2422,6 +2475,6 @@ extern "C" int __fastcall anchor34d(CEnc34 *enc,
     // and zero register, -3 toward 209.  Signature/
     // mangling of Func0048C6A0 unchanged, anchor not
     // a matched unit.
-    Func0048C6A0(EU(enc, 0x18) + index, enc, out);
+    Func0048C6A0(index, enc, out);
     return (int)EU(enc, 0x18);
 }

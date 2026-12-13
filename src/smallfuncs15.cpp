@@ -533,7 +533,12 @@ void Func0046D2A0(register char **out, int *rem,
     // scheduler may still sink the pr load to its
     // orig slot after the s load/test.  Mangling
     // unchanged.
-    register char *p = *out; // B19R14: pr dropped
+    // B20R2: plain p, register hint dropped (helper
+    // scan R14 same size, p=edx/prec=ecx swapped vs
+    // orig p=ecx/prec=edx at +0x6/+0x13; register p
+    // boosts p into edx, first caller-saved seat.
+    // Plain p was only tried pre-helper, R8).
+    char *p = *out;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -1133,7 +1138,13 @@ int Func004715D0(void *amx, int *volatile params)
         // the rr slot above; iy overwrites its zero).
         ix = p[2];
         iy = p[3];
-        volatile int iz = p[4];
+        // B20R2: plain iz + plain res below (volatile
+        // res R14 overshot 116 -> 131 vs orig 121,
+        // iy slot shifted; plain res was 116 with
+        // volatile iz.  Plain iz is the new lever:
+        // orig z in edx pushed + stored to params
+        // slot, no homing reload for z).
+        int iz = p[4];
         // B19R11: separate res temp seeded with z,
         // assigned the Wrap result (orig z in edx,
         // mov eax,edx / push eax, x reload eax,
@@ -1170,7 +1181,7 @@ int Func004715D0(void *amx, int *volatile params)
         // into a register-only tail, targeting the
         // params-slot store + fstp + mov eax reload
         // (+5).  Expect 116 -> 121.
-        volatile float res = *(float *)&iz;
+        float res = *(float *)&iz; // B20R2: plain
         res = obj->Wrap(*(float *)&ix, *(float *)&iy,
                         res);
         return *(int *)&res;

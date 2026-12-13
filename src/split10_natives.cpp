@@ -246,7 +246,21 @@ int Func00471C40(void *amx, int *params)
     // cannot share a parameter slot, forcing its own
     // [ebp-4] slot: push ecx, lea eax,[ebp-4], frame
     // -0x10, +3 to 130. Twin 0x004774c0 untouched.
-    int len[1];
+    // B20R2: len as ctor-initialized struct temp
+    // (len[1] array B19R14 inert, obj 127 vs orig
+    // 130; len still shares dead amx slot
+    // [ebp+8], dropping orig push ecx len slot +
+    // mov ebp,esp epilogue). An array local could
+    // still slot-share; a ctor call node is
+    // sequenced at the declaration like a real
+    // call, so the aggregate must claim its own
+    // [ebp-4] slot: push ecx, lea eax,[ebp-4],
+    // frame -0x10, +3 to 130. Twin untouched.
+    struct SLen00471C40 {
+        int v;
+        SLen00471C40() {}
+    };
+    SLen00471C40 len;
     char *str;
     void *a = amx;
     register int *p = params;
@@ -263,8 +277,8 @@ int Func00471C40(void *amx, int *params)
     // B19R9: cptr + nested if/else, twin 0x004774c0 shape
     // (see header comment); fallback arms cross-jump.
     Helper00403100(a, addr, (int *)&cptr);
-    Helper004031D0((int)cptr, len); // B19R14: len array
-    int n = len[0];
+    Helper004031D0((int)cptr, &len.v); // B20R2
+    int n = len.v; // B20R2
     if (n > 0) {
         ++n; // lea edi,[eax+1] shape
         str = (char *)_alloca(n);

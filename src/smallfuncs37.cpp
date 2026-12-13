@@ -210,12 +210,16 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // loads instead of byte movzx in the formatstate /
     // printvalue setup where the +12 excess sits;
     // &sign/&fill cast to char* at the call below.
-    struct { int ch; int sign; int fill; } cf;
-    // B19R7: cf padded to 8 (orig frame sub 7c, obj 78; orig
-    // fill/sign/ch bytes sit in separate dword slots)
-#define ch cf.ch
-#define sign cf.sign
-#define fill cf.fill
+    // B20R2: plain char locals (R14 int-field struct: obj
+    // 359 vs orig 333, +26 -- full-dword ch/sign/fill loads
+    // and stores in the formatstate/printvalue setup;
+    // orig ch/sign/fill are byte slots, movsx/mov bl byte
+    // loads. Plain chars were only tried pre-count-slot/
+    // pre-switch, obj +19 then; in the current shape the
+    // byte accesses should trim the excess).
+    char ch;
+    char sign;
+    char fill;
     // B19R8: count/state struct slot pair (orig count slot
     // reload/store at printvalue + max check, state slot imm
     // zero store; plain pair held registers, obj +16)
@@ -260,8 +264,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                               // below buf, reload per compare)
         do { // B19R2: cells param walk (orig ebp), no p copy
             ch = (char)*cells;
-            r = Helper00403D30_37A(ch, &state, (char *)&sign, &width,
-                                   &prec, (char *)&fill); // B19R14 int fields
+            r = Helper00403D30_37A(ch, &state, &sign, &width,
+                                   &prec, &fill); // B20R2 plain chars
             // B19R10: switch(r) form (orig cmp -1 je putchar
             // block at end, test je max-check, cmp 1 jne end,
             // printvalue fallthrough; R9 if-chain put putchar
@@ -275,7 +279,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                     Helper004030F0_37A(amx, 10);
                 break;
             case 1:
-                count += Func00403AA0(params[count], (char)ch, (char)sign, amx, width); // B19R14
+                count += Func00403AA0(params[count], ch, sign, amx, width); // B20R2
                 state = 0;
                 break;
             }
@@ -287,9 +291,6 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
 }
 #undef count
 #undef state
-#undef ch
-#undef sign
-#undef fill
 
 // ---- 0x00404200 (console getvalue: stack amx, params;
 //      params[0] = byte count, params[1] = base, params[2..] =
@@ -767,11 +768,12 @@ static int Func00405F6037B(int *dst, int *src, int length,
     // +0x3; orig ebp=length load at entry, plain len
     // took ebx). A register hint at len's birth should
     // claim the ebp callee home orig seats it in.
-    register int len = length;
-#define length len
-    // B19R9: rem/shift/shift2 as one 3-slot array (orig
-    // frame sub c, three slots rem/shift/shift2 ascending;
-    // R8 separate structs still overlaid to sub 8, obj +2)
+    // B20R2: slots/cell/mask/keep/v declared before len
+    // (R14 register len inert: obj 403 vs orig 401, prefix
+    // +0x3 push ebx vs orig push ebp, len in ebx; orig
+    // ebp=length loaded first, esi=src, edi=dst. Declaring
+    // the other locals ahead changes the allocator claim
+    // order so len should seat ebp). Mangling unchanged.
     int slots37B[3];
 #define rem slots37B[0]
 #define shift slots37B[1]
@@ -780,6 +782,8 @@ static int Func00405F6037B(int *dst, int *src, int length,
     int mask;
     int keep;
     int v;
+    register int len = length;
+#define length len
     if ((unsigned int)*src > 0xffffff) {
         rem = offset & 3;
         if (rem == 0) {
@@ -954,14 +958,20 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
 #define count cnt.count
 #define len cnt.len
     int *src;
-    int *dst;
+    // B20R2: volatile dst (R14 named d copy inert: same
+    // size, +0x137 obj shr ebx,2/push src-offset first vs
+    // orig mov ecx,[esp+0x14] dst-slot load first; a
+    // volatile dst must reload from its slot at the call,
+    // seating that load ahead of the shr). Mangling
+    // unchanged (local only).
+    int *volatile dst;
     // B19R3: start/done scoped to packed branch, shared result
     // (orig ebx=start pushed late in packed branch, edi=done;
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
     int result;
     int endAddr;
     Helper0040310037B(amx, params->m_8, &src);
-    Helper0040310037B(amx, params->m_4, &dst);
+    Helper0040310037B(amx, params->m_4, (int **)&dst); // B20R2 volatile dst
     Helper004031D037B(src, &len);
     if (params->m_c < 0)
         params->m_c = 0;
@@ -1015,8 +1025,7 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         // Naming d before the call statement forces the
         // dst value to materialise (ecx, the dest
         // register arg) ahead of the start>>2 shr/push.
-        int *d = dst;
-        result = Func00405F6037B(d, src + ((unsigned int)start >> 2),
+        result = Func00405F6037B(dst, src + ((unsigned int)start >> 2), // B20R2
                                    count, done);
         // B19R4: twin tail suffixes in both arms (obj +1,
         // prefix push ebx vs orig push ebp; identical return
@@ -2754,7 +2763,7 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // B19R3: name register alias (orig ebx=name, arg-slot reload
     // after strcmp loop; param-direct form was +4, prefix
     // mov ecx,10 where orig has mov edi,global/mov esi,ebx)
-    char *name = nameIn;
+    char *name; // B20R2: assigned after tick below
     // B19R7: decl order cur/vec/i/count + plain mutex (orig
     // ebp=mutex add ebp,394 + slot [esp+14], edi=i, ebp=cur
     // in loop; R2 mutex struct slot seated esi=mutex,
@@ -2771,6 +2780,14 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     slot.self = this;
 #define self slot.self
     tick = Helper0044E910_37E();
+    // B20R2: name loaded after the tick call (R14 plain
+    // memcmp sizeof: obj 390 vs orig 386, prefix +0x1a
+    // mov ecx,10 vs orig mov edi,global; orig ebx=name
+    // loaded from its arg slot AFTER the tick call, then
+    // edi=global/esi=ebx/ecx=10/repe cmpsb -- name=nameIn
+    // before tick seats ebx early and rotates the memcmp
+    // setup). Mangling unchanged.
+    name = nameIn;
     // B19R6: uchar casts force repe cmpsb ecx=10 (orig bf
     // global/8bf3/b90a/f3a6; char* memcmp chose cmpsw ecx=5
     // with 66 prefix, +4) + direct global, no hoisted alias

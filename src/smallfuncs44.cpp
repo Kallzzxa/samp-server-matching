@@ -630,7 +630,16 @@ void Func00497EF0(CRpc44A *arg)
         // inert); with WriteByteName forceinlined the
         // reason temp itself should land in orig's
         // esp+0x20 dead slot.
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(2); // B19R14: same helper as version/serial, see max site
+        // B20R2: R14 same-helper name site undershot
+        // 1085 (-4 = orig lea ecx,[esp+0x20] distinct
+        // name slot, merged away). Volatile branch
+        // reason + plain Write: volatile store must
+        // materialize in its own slot (orig mov byte
+        // [esp+0x20],2 / lea ecx / jmp push tail),
+        // expected +4 to 1089. Version/serial keep
+        // WriteByte, max keeps plain Write.
+        volatile unsigned char reason = 2;
+        bsOut.Write((char *)&reason, 8, 1);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -823,8 +832,17 @@ void Func00498340(CRpc44A *arg)
     // sender's dead esi, freeing pool's edi for game
     // (orig game=edi/pid=esi). No size change expected
     // beyond removing the R12 +4.
+    // B20R2: R14 id-reuse still exact-size game=esi/
+    // pid=edi vs orig game=edi (pool home) / pid=esi
+    // (sender home). Dead-home claimants: id born
+    // from sender.m_0 (esi) and game born from pool
+    // (edi), both overwritten before use -- coalescing
+    // should seat id in esi and game in edi. No size
+    // change expected (dead assigns eliminated).
+    id = (int)sender.m_0;
     id = g_0051C18C44A->V57(sender);
-    CNet44A *game = *(CNet44A *volatile *)&g_004FC43844A;
+    CNet44A *game = (CNet44A *)pool;
+    game = *(CNet44A *volatile *)&g_004FC43844A;
     CPlayer44A *player =
         game->m_8->Method00463D80((unsigned short)id); // B19R14: id reuse
     // Batch 18 R5: gamemode slot store after the player
@@ -1227,8 +1245,7 @@ void Func00499090(CRpc44A *arg)
     // (loop i reuses it). No size change expected.
     struct {
         CId44A sender;
-        int id;
-    } sw; // B19R14: tick member removed, see tick site
+    } sw; // B20R2: id member removed, see id site
     sw.sender = arg->m_8;
     // Batch 18 R13: direct sw.sender access, no
     // reference alias (orig sender edi/bx + slot
@@ -1319,7 +1336,14 @@ void Func00499090(CRpc44A *arg)
     // direct member access below: scalar-replacement
     // order may seat id in sender's dead ebx and tick
     // in ebp (loop i reuses it). No size change expected.
-    sw.id = g_0051C18C44A->V57(sw.sender); // B19R12: merged struct, see sw
+    // B20R2: R12/R14 sw.id member cost frame +4 (obj
+    // sub 0x130 vs orig 0x12c, first diff bytes) --
+    // the struct id slot is the extra word. Plain
+    // register id again, now combined with R14
+    // tick-in-highest (untested combo): frame should
+    // shrink to 0x12c and id may take sender's dead
+    // ebx with tick/i in ebp as orig.
+    int id = g_0051C18C44A->V57(sw.sender);
     if (!g_004FC43844A) {
         return;
     }
@@ -1338,11 +1362,11 @@ void Func00499090(CRpc44A *arg)
     // allocator weights so id may take sender's dead
     // ebx and tick/i ebp. No size change expected.
     highest = g_004FC43844A->Method004933A0();
-    unsigned short id16 = (unsigned short)sw.id; // B19R11: frame-struct pair
+    unsigned short id16 = (unsigned short)id; // B19R11: frame-struct pair
     if (id16 >= 1000 || !pool->m_24de4[id16]) {
         return;
     }
-    if (!pool->Method00466120(sw.id)) { // B19R11: frame-struct pair
+    if (!pool->Method00466120(id)) { // B19R11: frame-struct pair
         return;
     }
     // Batch 18 R6: last inlined into the tick test (orig
@@ -2586,7 +2610,13 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // fold to cmp-mem: load eax,[m_c1] / sub eax,edi /
     // jle is orig size (+2 = the delta), 1 opcode byte
     // from orig cmp.
-    if (m_c1 - i > 0) {
+    // B20R2: R14 subtraction guard folded back to
+    // cmp-mem (728, -2). Retry the R11 shaped-dummy
+    // count getter, now on the R12 twin-helper /
+    // R14 baseline (R11 ran on the old write shapes):
+    // inlined return should load m_c1 into eax for
+    // orig mov eax,[esi+0xc1]/cmp eax,edi/jle (+2).
+    if (i < Count0049DFC044C(this)) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -4542,7 +4572,12 @@ manual:
             nv.next++;
             run++;
         } while (*nv.next == first);
-        switch (first) {
+        // B20R2: R14 first-char cache overshot 1141 ->
+        // 1135 (orig 1139, -4). Halve it: scan keeps
+        // the cached cl compare, switch reloads
+        // *fv.format (orig movsx ecx,cl; reload adds
+        // the format deref, expected +~4 to 1139).
+        switch (*fv.format) {
         case 'a':
         case 'A': {
             // Batch 18 R9: named fmt local (orig ebx =
@@ -4788,13 +4823,22 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // digits as ushort[13] viewed as char* (logic caps
     // at 25). Expected cookie load/store + check call
     // and frame toward 0x5c.
-    unsigned short digitsW[13];
+    // B20R2: plain ushort[13] still no GS cookie
+    // (1021, -7, frame 0x54 vs orig 0x5c). Precedent
+    // smallfuncs27 CLd27: VC7.1 /GS triggers on a
+    // STRUCT wrapping a ushort array, not a plain
+    // array. Wrap digits the same way; expected
+    // cookie load/store [ebp-4] + tail check call
+    // and frame growth toward orig 0x5c/1028.
+    struct {
+        unsigned short m[13];
+    } digitsS;
     // B19R14: no digits pointer local (orig lea
     // esi,[ebp-0x30] straight into pd/savedPd; the
     // digits local took a slot/register and compressed
     // the frame to 0x54 vs orig 0x5c, digits ebp-0x20
     // vs orig ebp-0x30). Cast at the four use sites.
-#define digits44d ((char *)digitsW)
+#define digits44d ((char *)digitsS.m) // B20R2: struct-wrapped, see above
     struct {
         CLd12_44D ld;
     } fr;

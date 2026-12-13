@@ -773,6 +773,28 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         cip = (cell *)(ucell)hdr->cip;
     } else if (index == AMX_EXEC_CONT) {
         frm = amx->frm;
+        /* B20: upstream CONT form restores stk/hea too
+         * (src/amx/amx.c: frm, stk, hea, pri, alt,
+         * reset_stk, reset_hea, cip); this file omitted
+         * both as redundant.  Orig keeps the re-stores:
+         * 0x401d64 mov [esp+0x18],ecx / 0x401d68 mov
+         * [esp+0x28],edx, stk/hea re-stored from the
+         * registers loaded at entry, on top of the
+         * initial stores at 0x401d09/0x401d0d.  Obj is
+         * 5172 vs orig 5176 (-4; the B19R12 MAIN hdr
+         * reload was inert), so restore only the stk
+         * half: stk is plain and ECX-cached in obj, so
+         * VC should emit just the 4-byte slot re-store
+         * (mov [esp+slot],ecx) with no reload, landing
+         * 5176.  The hea half is deliberately not
+         * restored: hea is volatile here, so it would
+         * price as load+store (~+7) and overshoot.
+         * Risk: VC value-numbers stk == amx->stk and
+         * elides the store (inert, 5172 -- then the -4
+         * is not a CONT re-store), or reloads amx->stk
+         * first (+7..+8, 5179-5180 -- then drop this
+         * and the hea half is the dose instead). */
+        stk = amx->stk;
         pri = amx->pri;
         cip = (cell *)(ucell)amx->cip;
         alt = amx->alt;

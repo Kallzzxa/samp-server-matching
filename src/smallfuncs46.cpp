@@ -991,7 +991,12 @@ void Func0049CEA0(CPacket46 *packet)
     // R6-R12 and per-arm reason R5/R9 all left the
     // promotions unnamed).  Expected movzx ebx,si
     // once + push ebx at both sites, obj toward 1646.
-    int playerIdInt = playerId;
+    // B20R2: register playerIdInt (named copy R14
+    // inert, obj 1632 vs orig 1646; orig ebx=int
+    // copy live across memsets/reads, esi=ushort).
+    // Register hint is the claimant for the ebx
+    // home the plain copy did not take.
+    register int playerIdInt = playerId;
     // Batch 18: discarded by-value return (orig push
     // playerId / lea eax,[esp+0x24] sret temp / call
     // [edx+0xe8], result never read).  A named addr2
@@ -1723,7 +1728,16 @@ int Func0049E480(unsigned int ip,
     // swapped -- bool slot allocation differs).
     bool password;
     int total;
-    register int lenCopy = len; // B19R12: last-declared (above)
+    // B20R2: ipCopy declared BEFORE lenCopy, both
+    // last (R14 ipCopy-after-lenCopy inert, same
+    // size, len=esi sharing, edi never claimed;
+    // R9 ipCopy-first was at function top on old
+    // base).  Adjacent last pair in ip-then-len
+    // order: ipCopy claims esi, lenCopy is then
+    // the fourth claimant for edi (orig push
+    // ebx,ebp,esi,edi / mov edi,len / cmp edi,4).
+    register unsigned int ipCopy = ip;
+    register int lenCopy = len;
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig
@@ -1742,7 +1756,6 @@ int Func0049E480(unsigned int ip,
     // rotating to edi instead of sharing esi.
     // Expected push ebx,ebp,esi,edi / mov edi,len at
     // +0x6, size unchanged.  Mangling unchanged.
-    register unsigned int ipCopy = ip;
     // B19R3: players/i at function scope (obj frame
     // 0x20 vs orig 0x24: one slot short; case-local
     // players/i reuse case slots, function-scope

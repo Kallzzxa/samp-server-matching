@@ -164,8 +164,14 @@ char *Func00468C80(const char *s, const char *sub)
     // (-4) and 156 -> ~152.  No EH in this function.
     const char *p = s;
     for (; *p; p++) {
-        while ((char)Helper00468C60_19(*p) !=
-               (char)Helper00468C60_19(*sub)) {
+        // B20R2: scan operands swapped (obj 153 vs
+        // orig 152, je disp +1; orig helper(*sub)
+        // first into DL, then helper(*p) cmp al,dl
+        // in the scan loop).  Left operand first
+        // evaluation should LICM helper(*sub) into
+        // DL once and drop the excess byte.
+        while ((char)Helper00468C60_19(*sub) !=
+               (char)Helper00468C60_19(*p)) {
             p++;
             if (!*p)
                 break;
@@ -373,11 +379,24 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // .text$x delete+rethrow funclet. EH risk: the
     // temp adds a construction state; if copy is
     // not elided a 0x30 memcpy appears instead.
-    CObj004910C0 *p = m_alloc.allocate(1);
+    // B20R2: direct placement construct + allocator
+    // reference local (forceinline construct with
+    // temp R14 obj 141 vs orig 114, frame 0x38 vs
+    // 0xc: temp still materialises, no elision).
+    // Plain _Buynode shape was 110 (missing ebx/edi
+    // push/pop); alloc reference live across the
+    // operator new call and in the handler is a
+    // callee-saved claimant orig's ebx/edi saves
+    // suggest, and direct construction on p keeps
+    // frame 0xc, state0/temp2/state1/null-test.
+    CAlloc004910C0 &alloc = m_alloc;
+    CObj004910C0 *p = alloc.allocate(1);
     try {
-        m_alloc.construct(p, CObj004910C0(a, b, c, d, e));
+        if (p) {
+            new (p) CObj004910C0(a, b, c, d, e);
+        }
     } catch (...) {
-        m_alloc.deallocate(p, 1);
+        alloc.deallocate(p, 1);
         throw;
     }
     return p;
@@ -642,9 +661,19 @@ struct CUnk0049B060 : CUnk0049B000 {
         // 0x4b1ca0 (temp cleanup) state map unchanged
         // in shape; no state -1 store should return
         // (helper throw() R12 kept).
+        // B20R2: pair ctor body assignments m_4 then
+        // m_0 (mem-init list R14 same size, +0x74
+        // obj vptr imm store before pair stores vs
+        // orig m_2c/m_28/vptr last; mem-init runs in
+        // member declaration order m_0,m_4 regardless
+        // of list order).  Body assignments in orig
+        // store order, under current helper-throw()
+        // + inline-derived base, are the untried
+        // combination (body form predates R12 fix).
         __forceinline CPair0049B060(int a, int b)
-            : m_4(b), m_0(a)
         {
+            m_4 = b;
+            m_0 = a;
         }
     } m_28;
     // B19R3: ctor defined inline in the class

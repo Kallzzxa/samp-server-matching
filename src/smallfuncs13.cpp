@@ -1782,7 +1782,17 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // dropping the xor (-1, to 93). Mangling
         // unchanged.
             if (c >= '-' && c <= 'z') {
-                j[d].c = c; // B19R14: struct-ptr j indexed by int d
+                // B20R2: reversed subscript ((char *)d)[(int)j]
+                // (R14 j[d].c inert, same 93, SIB [esi+eax]/
+                // [ecx+eax] vs orig [eax+esi]/[eax+ecx]). VC7.1
+                // puts the subscript value in the SIB base and
+                // the pointer in the index (proven at 0x493d40
+                // B19R7, and the matched load s[i] here is
+                // [edx+ebx] = subscript i base, s index), so
+                // making j the subscript and d the pointer
+                // should flip both stores to orig addressing
+                // at identical size.
+                ((char *)d)[(int)j] = c; // B20R2: reversed subscript
                 j++;
             }
             if (++i != len) {
@@ -1791,7 +1801,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = (int)dst; // B19R11: empty arm's own load, see above
         }
-        j[d].c = 0; // B19R14: shared terminator, struct-ptr j base
+        ((char *)d)[(int)j] = 0; // B20R2: reversed subscript, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -1967,7 +1977,14 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // extension), so the two levers are separable.
     register unsigned int *bb; // B19R11: full callee set, see above
     register unsigned int na;
-    register unsigned int ia;
+    // B20R2: ia plain + register nc below (R14 nc-before-ic/o
+    // inert, same 119, nc=ecx/ia xor edx vs orig nc=edx/
+    // ia=esi). The register hint set aa/bb/na/ia seated ia in
+    // volatile edx and nc in ecx; moving the hint from ia to
+    // nc asks for nc's edx home directly and leaves ia to
+    // take the remaining callee home esi. Twin B gets decl
+    // order instead, so the levers are separable.
+    unsigned int ia;
     // B19R12: named ic/o restored (R7 arg-expression
     // ic/out dropped ebp push/pop, obj 117 vs orig 119
     // through R11; R11 full register-hint set inert at
@@ -1988,7 +2005,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // nc first among the volatile claimants should
     // seat it in edx at entry allocation, ic (born
     // as Scan return) still taking eax, o after it.
-    unsigned int nc;
+    register unsigned int nc; // B20R2: hint moved from ia, see above
     unsigned int ic;
     unsigned int *o;
     // B19R7: no ic local at all (see call site).
@@ -2345,8 +2362,15 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // orig home order, nc/ic/o plain after them;
     // assignments and for-loops unchanged in shape.
     register unsigned int na;
-    register unsigned int ia;
+    // B20R2: nc declared before ia (R14 plain counters
+    // mirroring twin A inert, same 119, nc=ecx vs orig
+    // nc=edx, ia xor edx vs orig ia=esi). Declaration order
+    // na/nc/ia/ic makes nc the second volatile claimant
+    // after na, ahead of ia, so entry allocation should
+    // seat nc=edx and ia in the remaining callee home esi.
+    // Twin A gets the register-hint move instead.
     unsigned int nc;
+    register unsigned int ia;
     unsigned int ic;
     unsigned int *o;
     na = 3;

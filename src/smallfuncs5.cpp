@@ -475,6 +475,22 @@ struct CNode0040FDA0 {
     // for that form follows the struct.
     CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
+    // B20R2: member Touch (free-function Touch forms
+    // R9-R11 all split the RMW to 52; reference+inline
+    // child is 47 with or ahead of mov eax,[esi+8]).
+    // As a method, this is the known-offset base for
+    // both the child load and the reference or inside
+    // one inline instance, sequenced load-then-or
+    // with child live in eax as the return value:
+    // orig mov eax,[esi+8] / or byte ptr [esi+2],1 /
+    // push edi / push eax / mov [esi+20],di / call.
+    __forceinline CNode0040FDA0 *Touch0040FDA0()
+    {
+        unsigned char &flag = m_b2;
+        CNode0040FDA0 *child = m_8;
+        flag |= 1;
+        return child;
+    }
     char _pad3[0x20 - 0x10];
     unsigned short m_w20;
 };
@@ -792,7 +808,9 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
         // restored, __restrict node (see note where
         // Touch0040FDA0 was): 47-byte base form,
         // child load should hoist above the or.
-        unsigned char &flag = node->m_b2;
+        // B20R2: flag reference dropped, see Touch
+        // method in the struct above; call below uses
+        // node->Touch0040FDA0() as first argument.
         // B19R14: flag or sequenced inside the second
         // call argument, before the w20 store (47-byte
         // reference form, or ahead of mov eax,[esi+8]
@@ -804,8 +822,8 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
         // eax=[esi+8] should emit before or byte
         // [esi+2],1, then push edi/push eax/w20 store
         // as orig. Same size expected.
-        Walk0040FDA0(node->m_8,
-                     (flag |= 1, node->m_w20 = value));
+        Walk0040FDA0(node->Touch0040FDA0(), // B20R2
+                     node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }

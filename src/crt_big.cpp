@@ -389,7 +389,15 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // result -0x40, alloc2 -0x44, wlen1 -0x48, wlen2
     // -0x4c, pw2 -0x50; converted1 is edi, no slot).
     unsigned short *pw2;
-    int wlen2;
+    // B20R2: volatile wlen2 (volatile alloc1 B19R14
+    // inert, obj 899 vs orig 900, need +1). wlen2 is
+    // the smallest bounded slot local left untried:
+    // orig slot -0x4c, four wide-arm refs (sizing
+    // store, test, alloca/malloc size, conversion
+    // arg). Volatile forces one slot reload form
+    // obj currently caches in a register, +1..+3
+    // bracketing 900. alloc1/result volatile kept.
+    volatile int wlen2;
     int wlen1;
     // B18R14: volatile alloc2 (smaller dose toward
     // 900: obj 895, R13 volatile flags inert, R12

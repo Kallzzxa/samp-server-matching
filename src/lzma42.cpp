@@ -62,9 +62,18 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
 // permutation inert -- register param hint is
 // untried and may seat dictSize in edi at entry,
 // push edi first; mangling unchanged).
-int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
-                 unsigned int a3, unsigned int a4, unsigned int a5,
-                 CAlloc424 *alloc)
+// B20R2: const dictSize/a4 parameters + separate
+// total local below (parameter-direct B19R14 inert
+// at +7, obj ebp=dict/edi=a4 vs orig edi=dict/
+// ebp=a4; top-level const is unmangled and was
+// never tried on this function -- dictSize is no
+// longer mutated for the total, so the allocator
+// may seat it in edi at entry and a4 in ebp across
+// the helper call as orig, dropping the a4 slot
+// reload behind the +7).
+int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
+                 unsigned int a3, const unsigned int a4,
+                 unsigned int a5, CAlloc424 *alloc)
 {
     // Round 2: dictSize parameter used directly (edi from
     // entry); default shift computed first, then overridden.
@@ -243,17 +252,18 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         // compare/store; a separate total local
         // spilled a frame slot, +7 bytes).
         EU424(p, 0x50) = dictSize;
-        dictSize = numProbs + EU424(p, 0x54);
-        EU424(p, 0x58) = dictSize;
+        // B20R2: total local, dictSize const (see above).
+        unsigned int total = numProbs + EU424(p, 0x54);
+        EU424(p, 0x58) = total;
         EU424(p, 0x18) = historySize;
         if (EB424(p, 0x1d))
             historySize += historySize;
-        dictSize += historySize;
-        if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != dictSize) {
+        total += historySize;
+        if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
             Helper0048AA70_424(alloc, p);
-            EU424(p, 0x460) = dictSize;
-            buf = Helper0048AAB0_424(alloc, dictSize, alloc);
+            EU424(p, 0x460) = total;
+            buf = Helper0048AAB0_424(alloc, total, alloc);
             EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
             if (!buf)
                 goto fail;
@@ -302,14 +312,22 @@ inline void Advance424(CMf424 *p)
     if (p->m_4 == p->m_8)
         Helper0048AD70_424(p);
 }
-// 0x0048adc0 GetMatchesSpec2-like, 9 stack args, cdecl.
-unsigned int *Helper0048ADC0_424(unsigned int lenLimit,
-                                 unsigned int matchPos, unsigned int pos,
-                                 unsigned char *cur, unsigned int *son,
-                                 unsigned int cyclicBufferPos,
-                                 unsigned int cyclicBufferSize,
-                                 unsigned int cutValue,
-                                 unsigned int *distances);
+// 0x0048adc0 GetMatchesSpec2-like: orig caller
+// 0x48b560 passes len clamped >= 3 in EAX, the
+// other nine args on the stack (push edx=lenLimit
+// last).  B20R2: static 10-arg dummy (the old
+// extern 9-arg form pushed lenLimit as a tenth
+// stack arg and never materialized len in eax,
+// part of 48b560 obj 409 vs orig 425; dummy body
+// at end of TU mirrors the adc0 entry son store
+// so the static convention seats len in eax).
+static unsigned int *Helper0048ADC0_424(
+    unsigned int len, unsigned int lenLimit,
+    unsigned int matchPos, unsigned int pos,
+    unsigned char *cur, unsigned int *son,
+    unsigned int cyclicBufferPos,
+    unsigned int cyclicBufferSize,
+    unsigned int cutValue, unsigned int *distances);
 
 // ---- 0x0048aeb0 GetMatchesSpec1-like ----
 // Batch 18: volatile parameters (orig every parameter
@@ -364,7 +382,14 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // volatile overshot +2 inert R4-R6, orig
     // distances stored back once at the exits).
     unsigned int *volatile distances,
-    volatile unsigned int matchMinLen)
+    // B20R2: plain matchMinLen (plain cutValue +
+    // while form B19R14 obj 370 vs orig 373, -3;
+    // orig cmp/store matchMinLen in its parameter
+    // slot under register pressure, volatile
+    // matchMinLen since B18 over-pins the slot
+    // traffic.  Scalar volatile removal leaves
+    // mangling unchanged; distances volatile kept).
+    unsigned int matchMinLen)
 {
     // Batch 17 R7: distances parameter used directly as
     // unsigned int* (recorded mangling ...PAIIII0I, the 0
@@ -565,7 +590,16 @@ __declspec(noinline) void Func0048B030(
     unsigned int pos, const unsigned char *cur,
     unsigned int *son, unsigned int cyclicBufferPos,
     unsigned int cyclicBufferSize,
-    unsigned int cutValue)
+    // B20R2: volatile cutValue on the while form
+    // (plain cutValue + while B19R14 overshot
+    // 304 -> 296 vs orig 301; volatile cutValue
+    // was only judged with the if+do-while
+    // emulation at 304.  Orig dec cutValue in
+    // its parameter slot at the loop head and
+    // reloads it for the tail test -- volatile
+    // on the while form should land between,
+    // +5 toward 301; scalar volatile unmangled).
+    volatile unsigned int cutValue)
 {
     // Batch 18 R5: ptr1 declared before ptr0 (orig
     // ptr1 in the frame slot below len0/len1, ptr0
@@ -841,15 +875,23 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
             // Batch 17 R6: explicit neg-delta local (orig neg
             // ecx; mov [slot],ecx; loop cmp [edi+neg],[edi];
             // pp[-(int)delta2] kept a pp-delta pointer).
-            // B19R14: upstream Bt2 index len loop
-            // (orig neg-delta slot, [edi+neg] vs
-            // [edi] from len=2; walking-pointer pp/
-            // negDelta form obj 392 vs orig 396.
-            // Index form cur[len-delta2] is the
-            // upstream shape, len in edi through
-            // the loop, +4).
-            while (len != lenLimit && cur[len - delta2] == cur[len])
-                len++;
+            // B20R2: walking-pointer len loop restored
+            // (index form B19R14 collapsed 392 -> 371
+            // vs orig 396; orig edi=cur+2 / ebp=cur+
+            // lenLimit / neg-delta slot reloaded per
+            // iteration).  pp seeded from the literal
+            // cur+2 (len is 2 here) with a named end
+            // pointer declared before pp -- the
+            // pre-B19R14 form was pp=cur+len with the
+            // end recomputed in the condition, obj
+            // 392; literal seed + named end is the
+            // untried combination, +4 toward 396.
+            unsigned char *end = cur + lenLimit;
+            unsigned char *pp = cur + 2;
+            int negDelta = -(int)delta2;
+            while (pp != end && pp[negDelta] == *pp)
+                pp++;
+            len = (unsigned int)(pp - cur);
         }
         // Batch 18 R5: literal dist[0]/dist[1] stores,
         // count assigned 2 (orig mov [ebx],edi; mov
@@ -1112,14 +1154,21 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     if (count != 0) {
         // Batch 17 R3: pointer len loop (orig eax=cur+len,
         // edx=cur+lenLimit, neg-delta slot).
-        // B19R14: upstream Bt4 index len loop
-        // (orig eax=cur+len, edx=cur+lenLimit,
-        // neg-delta slot; walking-pointer pp form
-        // obj 448 vs orig 446.  Index form
-        // cur[len-delta2] drops the pp/end pointer
-        // pair for len/lenLimit compares, -2).
-        while (len != lenLimit && cur[len - delta2] == cur[len])
-            len++;
+        // B20R2: walking-pointer len loop restored
+        // (index form B19R14 overshot 448 -> 440
+        // vs orig 446; orig eax=cur+len / edx=cur+
+        // lenLimit / neg-delta slot).  Named end
+        // pointer declared before pp, pp seeded
+        // cur+len, delta applied inline as before
+        // -- pre-B19R14 form recomputed cur+
+        // lenLimit in the condition at obj 448;
+        // named end should drop the recompute
+        // pair, -2 toward 446.
+        unsigned char *end = cur + lenLimit;
+        unsigned char *pp = cur + len;
+        while (pp != end && pp[-(int)delta2] == *pp)
+            pp++;
+        len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
@@ -1330,14 +1379,20 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     if (count != 0) {
         // Batch 17 R3: pointer len loop (orig eax=cur+len,
         // edx=cur+lenLimit, neg-delta slot).
-        // B19R14: upstream Bt4 index len loop,
-        // twin of 48b3a0 (orig eax=cur+len, edx=
-        // cur+lenLimit, neg-delta slot; walking-
-        // pointer pp form obj 423 vs orig 425.
-        // Index form cur[len-delta2] with len
-        // live in eax to distances[count-2], +2).
-        while (len != lenLimit && cur[len - delta2] == cur[len])
-            len++;
+        // B20R2: walking-pointer len loop restored
+        // (index form B19R14 collapsed 423 -> 409
+        // vs orig 425; orig eax=cur+len / edx=cur+
+        // lenLimit / neg-delta slot reloaded per
+        // iteration).  Explicit negDelta local
+        // (48b210 shape) on top of the pre-B19R14
+        // pp form at 423 -- inline pp[-(int)delta2]
+        // kept a pp-delta pointer; the named
+        // neg-delta slot traffic is +2 toward 425.
+        unsigned char *pp = cur + len;
+        int negDelta = -(int)delta2;
+        while (pp != cur + lenLimit && pp[negDelta] == *pp)
+            pp++;
+        len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {
             p->m_28[p->m_14] = matchPos;
@@ -1346,9 +1401,11 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     }
     if (len < 3)
         len = 3;
-    count = (unsigned int)(Helper0048ADC0_424(lenLimit, matchPos, p->m_4,
-                                              cur, p->m_28, p->m_14,
-                                              p->m_18, p->m_30,
+    // B20R2: len first (eax in orig), see dummy note.
+    count = (unsigned int)(Helper0048ADC0_424(len, lenLimit, matchPos,
+                                              p->m_4, cur, p->m_28,
+                                              p->m_14, p->m_18,
+                                              p->m_30,
                                               distances + count) -
                            distances);
 advance:
@@ -1420,4 +1477,24 @@ static __declspec(noinline) int Helper0048A7E0_424(CUnk0048AAD0 *p, unsigned int
             (unsigned int)(unsigned long)alloc->Alloc(alloc, total);
     }
     return EU424(p, 0x34) != 0;
+}
+
+// B20R2: adc0 dummy body (see declaration note);
+// entry son store + delta test mirror the real
+// GetMatchesSpec2 head so len is needed in eax.
+static __declspec(noinline) unsigned int *Helper0048ADC0_424(
+    unsigned int len, unsigned int lenLimit,
+    unsigned int matchPos, unsigned int pos,
+    unsigned char *cur, unsigned int *son,
+    unsigned int cyclicBufferPos,
+    unsigned int cyclicBufferSize,
+    unsigned int cutValue, unsigned int *distances)
+{
+    son[cyclicBufferPos] = matchPos;
+    if (pos - matchPos >= cyclicBufferSize || cutValue == 0 ||
+        cur[len] != cur[0])
+        return distances;
+    if (len < lenLimit)
+        *distances++ = len;
+    return distances;
 }
