@@ -947,3 +947,10 @@ sqlite3_blob_open, 0x4494f0 sqlite3Update) still MISMATCH in CI on
 jump-table bytes only, so they are NOT recorded. Funclet 0x4b0dd0 was
 uncredited this run and dropped from matched.txt. Recorded samp-server:
 3140/3420 (91.81%), total 3579/4923 (72.70%).
+
+## Larger CRT functions (2026-12-13)
+
+__input, __output, __read/__write/__lseek, _fprintf added as lib units; the
+read/write/lseek wrappers were told apart by checking their call targets.
+Pawn 3.2.3664 (isweikton/pawn-android) added no new AMX matches.
+Adopted from user zip4 (final zip); CI verification pending at adoption commit.
