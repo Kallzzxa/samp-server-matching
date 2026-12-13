@@ -1770,10 +1770,25 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            schedule the volatile dest2 RMW after it,
            restoring orig tail scheduling/pad bytes.
            Updates are independent, semantics same. */
+        /* B20R27: dest2 update moved after the
+           remaining<0 break test (obj 229 vs orig
+           228, need -1; B20R25 only swapped the two
+           updates, both still before the test, so
+           the volatile dest2 RMW sits between the
+           sub and its js and forces a separate
+           test).  Orig tail is sub edi,avail with
+           js on the sub flags, dest stored around
+           the rep movs.  Putting the break test
+           immediately after remaining -= avail asks
+           VC to branch on the sub flags and drop
+           the extra test/scheduling byte; dest2 is
+           dead after the loop, so skipping its
+           update on the break path is unobservable.
+           Same values, same exit condition. */
         remaining -= avail;
-        dest2 += n;
         if (remaining < 0)
             break;
+        dest2 += n;
         node = node->m_0;
         /* B20R15: rem zeroed after the node advance
            (obj 226 vs orig 228, need +2). Register/

@@ -169,17 +169,25 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // B19R4: guarded do-while (orig xor EBX i, cmp
         // m_8,BX/jbe skip, then xor EDI off; for-init
         // hoisted xor EDI before the cmp, +2 shift).
-        unsigned int i = 0; /* B20R18: block-scoped i shadowing the top decl (orig zero=EDI push edi at +0x1e4, obj re-xors edi 33 vs 57, early jumps +2). Prior claimant doses dropped flags/self (R15), split plugin counter pi (R16) and dropped off's register hint (R17), but the used i remained the function-scope top declaration (B19R7) whose coloring is decided function-wide and can claim EDI ahead of the later zero despite disjoint ranges. A block-scoped i live only inside the m_8 new[] loop leaves the top i dead and should free EDI for zero through the thread pushes, while i still takes EBX/EDI locally in its loop. Same loop semantics. */
-        if (i < m_8) {
-            unsigned int off = 0; /* B20R17: drop register claimant on off (orig off=EDI in new[] loop, zero=EDI push edi at +0x1e4; obj re-xors edi 33 vs 57, early jump displacements +2). Prior claimant doses dropped flags/self (R15) and split plugin counter pi (R16), but off kept its register hint: a function-scope register claimant colored EDI for the early loop can evict the later zero from EDI in allocator order even though ranges are disjoint. Plain off should still take EDI inside its loop while leaving zero=EDI through the thread pushes. */
-            do {
-                ((char *)m_33c + off)[0] = 0;
-                ((CRemote00459B40 *)((char *)m_33c + off))
-                    ->m_10.Method0045B180(*(double *)m_c30, m_c38, m_c3a);
-                i++;
-                off += 0xcb8;
-            } while (i < m_8);
-        }
+        /* B20R27: new[] init loop extracted into a __forceinline helper taking only self (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Prior doses block-scoped i (R18), dropped off's hint (R17), split pi (R16) and dropped/aliased host/a3 claimants, but i/off always remained claimants in the main allocator pass ahead of zero. Inside the helper i/off are its only locals, so they color locally (i=EBX/off=EDI in the loop) without evicting zero=EDI in the caller through the thread pushes. Loop body/order and m_33c reload per iteration unchanged. */
+        struct Init00459B40 {
+            static __forceinline void Run(CUnk00459B40 *self)
+            {
+                unsigned int i = 0;
+                if (i < self->m_8) {
+                    unsigned int off = 0;
+                    do {
+                        ((char *)self->m_33c + off)[0] = 0;
+                        ((CRemote00459B40 *)((char *)self->m_33c + off))
+                            ->m_10.Method0045B180(*(double *)self->m_c30,
+                                                  self->m_c38, self->m_c3a);
+                        i++;
+                        off += 0xcb8;
+                    } while (i < self->m_8);
+                }
+            }
+        };
+        Init00459B40::Run(this);
         m_340.Method00462EF0();
     }
     if (m_4) {
@@ -1553,12 +1561,13 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     /* B20R24: m_28 zero as direct assignment-expression RHS (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior doses kept the zero in a named local (incl. R17 assignment-expression derivation into that local), a comma sequence (R18), volatile stores (R20/R22/R23) or a forceinline store helper (R21-R23) -- in every form the xor was a free node the scheduler floated above the independent m_30 store. Here the m_28 store value (packet->m_30 = bits) - bits data-depends on the m_30 store itself, so its xor eax,eax cannot schedule above mov [packet+0x30],esi; no zero local/helper/volatile remains. Same values/order; m_1c literal 0 reuses EAX. */
     /* B20R25: m_28 zero store inside a __forceinline helper whose dummy argument is the m_30 store itself (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above the m_30 store). Prior forceinline helpers (R21-R23) took packet/bits and did the stores in the body, and R24 used an assignment-expression RHS; in both shapes the xor remained a free node in one statement list. Here argument evaluation (packet->m_30 = bits) must complete before the inlined helper body materialises its zero, giving the scheduler an inline-boundary sequence point between mov [packet+0x30],esi and xor eax,eax. Same values/order; m_1c literal 0 reuses EAX. */
     struct Store0045D290 {
-        static __forceinline void Run(CPacket0045D290 *p, int dummy)
+        /* B20R27: helper parameter order swapped -- dummy FIRST, packet LAST (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). R25 helper had packet first/dummy last; VC7.1 evaluates/defines inlined parameters right-to-left, so packet (last) is now defined first and the m_30-store dummy argument is evaluated after it, sequencing the argument store immediately before the inlined body materialises xor eax,eax for m_28. Same values/order; m_1c literal 0 reuses EAX. */
+        static __forceinline void Run(int dummy, CPacket0045D290 *p)
         {
             p->m_28 = dummy - dummy;
         }
     };
-    Store0045D290::Run(packet, packet->m_30 = bits);
+    Store0045D290::Run(packet->m_30 = bits, packet);
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
@@ -3245,10 +3254,11 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        xor EBX, movzx EAX,BX, cmp [EBP+EAX*4]). Loop
        form/type/casts unchanged. */
     struct Scan00463E20 {
-        static __forceinline int Run(int *slots, register unsigned short i) /* B20R25: drop the register hint on the slots parameter only, keeping register i (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Every helper dose (R20-R24) register-hinted both parameters (or self), so slots kept claimant priority and won EBX despite parameter-order swaps. Demoting slots while i stays register-hinted should hand EBX to i (xor ebx, movzx eax,bx) and EBP to slots (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/order unchanged. */ /* B20R21: i as FIRST register parameter, self second (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats self=EBX/i=EBP, orig i=EBX/self=EBP). R20 helper had self as sole parameter and i as its local, so self remained first claimant and still took EBX; decl/init-order swaps in the plain body (R16/R17) were likewise inert. Making i a parameter defined before self at the call Run(0,this) reverses claimant order inside the inlined helper, so i should take EBX (xor ebx, movzx eax,bx) and self EBP (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/casts unchanged. */
+        /* B20R27: signed short scan index (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Every prior dose used int i with ushort casts or unsigned short i; orig tail is cmp bx,0x400/jl (signed, 7c) with inc ebx full and movzx eax,bx index -- exactly a signed short i indexed through an unsigned short cast, never tried. The signed-short claimant class should also seat i=EBX and slots=EBP (mov ebp,ecx/cmp [ebp+eax*4]). i range 0..1024 fits short; loop form/order unchanged. */
+        static __forceinline int Run(int *slots, register short i)
         {
             do {
-                if (!slots[i])
+                if (!slots[(unsigned short)i])
                     break;
                 i++;
             } while (i < 1024);
@@ -4222,7 +4232,8 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // movzx ESI,AX, zero=EBX, frame 0x120; separate
     // returns inlined the first return block,
     // zero=EBP, frame 0x11c, obj +11).
-    if (id >= 1000 || !m_24de4[idx = id] || !m_25d84[idx])
+    /* B20R27: entry check as comma-sequenced idx assignment (obj 477 vs orig 478, -1). Prior axes varied idx type/hint, zero/r/idCopy/rVal coloring, volatile slots, WriteVal shapes, decrement encoding and loop form, but idx=id always sat inside the m_24de4 index expression, letting VC7.1 fold the movzx/copy into the entry grouping. Sequencing (idx = id, !m_24de4[idx]) as a comma expression makes the idx definition its own node ahead of the slot test and should restore the one folded byte in the entry push/copy grouping. Short-circuit order identical: idx assigned only when id<1000, m_24de4 tested before m_25d84. */
+    if (id >= 1000 || (idx = id, !m_24de4[idx]) || !m_25d84[idx])
         return 0;
     // Batch 17 r3: x/b before r, pool/i declared here (orig
     // zero=EBX, r=EBP, frame 0x120; r2 r-first swapped the

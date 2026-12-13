@@ -161,8 +161,19 @@ int Func00480D70(void *amx, int *params)
        order kept. Semantics identical. */
     if (g_004FC438) {
         if (g_004FC438->m_8) {
-            if (g_004FC438->m_8->GetSlotStateW61(
-                    (unsigned short)params[1])) {
+            /* B20R27: pass params[1] raw to the ushort
+               getter (implicit truncation, the matched
+               EditAttachedObject shape below) instead of
+               the explicit cast every prior dose kept.
+               Obj 346 vs orig 345: the explicit cast
+               lets VC7.1 materialise the id with the
+               1-byte-longer xor/mov-ax form and ties it
+               to the send-id proof; implicit truncation
+               at the call boundary should select the
+               shorter movzx/mov-cx form while the getter
+               still hides the <1000 proof, shaving the
+               last byte and realigning the SEH dtor tail. */
+            if (g_004FC438->m_8->GetSlotStateW61(params[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -277,13 +288,23 @@ int Func00480FF0(void *amx, int *params)
         if (!playerPool) {
             return 0;
         }
+        /* B20R27: pp/highest declared BEFORE the bs
+           EH scope (placement axis; register i R25 and
+           register highest-after-writes R26 both obj
+           484 vs orig 486). Highest live across the bs
+           ctor and all WriteT calls must take a
+           callee-saved register, adding its push/pop
+           pair (+2, exactly the deficit) and reseating
+           params/playerPool toward orig ebx/edi.
+           Semantics identical: pp/highest values are
+           unchanged by the writes. */
+        CPlayerPoolW61 *pp = g_004FC438->m_8;
+        register int highest = pp->m_30d50;
         CBitW61 bs;
         bs.WriteT((unsigned short)params[1]);
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
-        CPlayerPoolW61 *pp = g_004FC438->m_8;
-        register int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             if ((unsigned short)i < 1000 &&
                 playerPool->m_24de4[(unsigned short)i] &&

@@ -1265,7 +1265,22 @@ void Func00408010(void *a)
        should drop the frame, seat fn=esi first
        (orig push esi) and land at 95. Mangling
        unchanged (local wrapper only). */
-    fn(saved, lo2, hi, a);
+    /* B20R27: fn called through a variadic cast
+       (obj 94 vs orig 95: a folds to the 4-byte
+       push dword ptr [esp+...] instead of orig
+       mov ecx,[esp+0x18]/push ecx; register copy,
+       volatile deref/local/parameter, struct-by-
+       value, getter, self-assignment and wrapper
+       reference forms all folded or overshot, and
+       a volatile-qualified parameter is dropped
+       by type adjustment). A variadic callee type
+       makes the trailing argument go through
+       default-argument handling at the call site,
+       which should materialise a in ecx before
+       the push, exactly +1, with no new local,
+       home or frame. Mangling unchanged (call-
+       site cast only). */
+    ((int (__cdecl *)(void *, int, int, ...))fn)(saved, lo2, hi, a);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1789,10 +1804,24 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        ways, class swaps and hints were closed, but
        reversed pair-field order is untried.
        Mangling unchanged (local types only). */
+    /* B20R27: pair aggregate-initialized {0,0}
+       (R26 reversed pair fields/aliases: +0x5 obj
+       mov eax,[ebp+0xc]/push esi/mov esi,[ebp+0xc]
+       vs orig mov edx,[ebp+8]/push esi/push edi/
+       mov edi,[ebp+0xc] -- bOld still seats esi,
+       result edi, amx load deferred). Field/alias
+       order, class swaps, hints and born placement
+       all closed, but the pair was always left
+       uninitialized: aggregate init births result
+       first and bOld second at declaration, ahead
+       of the amxArg/bOld volatile loads, so result
+       should claim esi and bOld edi, letting the
+       amx edx load lead before push esi/push edi
+       as orig. Mangling unchanged. */
     struct CPair004056E0 {
         char *resultF;
         CUnk004056E0 *bOldF;
-    } pair;
+    } pair = {0, 0};
     char *&result = pair.resultF;
     CUnk004056E0 *&bOld = pair.bOldF;
     // B18R8: len inside a struct local (B18R7 plain

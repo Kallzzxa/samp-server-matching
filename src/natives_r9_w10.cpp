@@ -171,6 +171,26 @@ struct PP00471E30 {
         if (i >= 1000) return 0;
         return pl[i];
     }
+    /* B20R27: template-shaped Is() bool guard plus
+       At() slot load inside it, in the free helper
+       below.  Prior axes used At() alone returning
+       the player pointer (B20R22/B20R24/B20R26) or
+       reshaped control flow/helpers, and VC always
+       laid the seat load fallthrough with merged -1
+       last (jae/je disps +8, state-3 jne vs orig
+       je).  Splitting the guard into an Is() bool
+       test (bound+slot-nonnull, the shape that
+       flipped the target natives) with the slot
+       reloaded via At() inside changes the inliner
+       tree at the guard: Is-false and state-fail
+       merge into the -1 fallthrough after cmp
+       cl,2/je seat(+9)/cmp cl,3/je seat(+4), seat
+       load out-of-line after or eax,-1/ret, orig
+       block order.  Same checks, same returns. */
+    bool Is(unsigned short i)
+    {
+        return i < 1000 && pl[i] != 0;
+    }
     /* B20R24: whole-body member helper Seat() on the
        pool struct.  Prior axes split the work across
        boundaries (B20R21 forceinline state/seat tail
@@ -230,9 +250,11 @@ __forceinline int Seat00471E30(PP00471E30 *pp,
        cmp cl,3/je seat(+4), seat load out-of-line
        after or eax,-1/ret, orig block order.
        Same checks, same returns. */
-    P00471E30 *p = pp->At(id);
-    if (p && (p->state == 2 || p->state == 3)) {
-        return p->seat;
+    if (pp->Is(id)) {
+        P00471E30 *p = pp->At(id);
+        if (p->state == 2 || p->state == 3) {
+            return p->seat;
+        }
     }
     return -1;
 }

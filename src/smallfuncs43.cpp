@@ -208,7 +208,7 @@ void Func0048E760(register CEnc43a *enc)
            vs the signed loop counter i, which may finally
            seat i=ebx first and zero43=ebp, sinking push
            edi below the 0x44 store. Values identical. */
-        unsigned short zero43 = 0; /* B20R26: ushort-width zero43 (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero still wins ebx, i takes ebp). Prior axes: register hints on i/zero/spec in every combo, decl order, signed i, init placement, scoped short-lived zero43, signed int zero43 -- zero43 was always a full-width int/uint claimant competing at i's weight. A ushort zero43 (stores widen the known 0 to the same dword xor/store) is a narrower, lower-priority claimant, which may finally seat signed i=ebx first and zero43=ebp, sinking push edi below the 0x44 store. Value identical. */
+        int zero43 = i - 12; /* B20R27: zero derived from i (i==12 here, value 0; CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi/lea hoisted: zero keeps winning ebx, i takes ebp). Prior axes: register hints i/zero/spec every combo, decl order, signed i, init placement, scoped zero43, signed/ushort zero43 -- zero was always an independent constant claimant. Deriving zero43 from i makes its birth data-dependent on i materialising first (orig xor ebp, mov ebx,12, 0x44 store), so i should claim ebx first and zero43 ebp, sinking push edi below the 0x44 store. */ /* B20R26: ushort-width zero43 (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero still wins ebx, i takes ebp). Prior axes: register hints on i/zero/spec in every combo, decl order, signed i, init placement, scoped short-lived zero43, signed int zero43 -- zero43 was always a full-width int/uint claimant competing at i's weight. A ushort zero43 (stores widen the known 0 to the same dword xor/store) is a narrower, lower-priority claimant, which may finally seat signed i=ebx first and zero43=ebp, sinking push edi below the 0x44 store. Value identical. */
         EI43a(enc, 0x44) = zero43;
         EI43a(enc, 0x34) = zero43;
         EI43a(enc, 0x38) = zero43;
@@ -3907,7 +3907,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
         bs.Read(buf, 0x44);
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
-            CGameMode43c *gm; /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
+            register CGameMode43c *gm; /* B20R27: register gm in the pid43 + 63da0-reload context (obj 319 vs orig 314, +5 after R26 reload overshot the -4). Register gm was only tried pre-pid43 (B20R11, dropped B20R22 when plain player lost ebx to it); now register player + pid43 claimants sit ahead of gm, so a gm claimant should take ebp cleanly (orig gm=ebp pushed inside block) instead of homed slot store/reload traffic, trimming the +5 excess without touching the reload widening. */ /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
             player->Method00487040(buf, 0);
             // B20R6: nested-if/goto script check, fs cached,
             // gm loaded unconditionally (a-separate inert same
@@ -3954,7 +3954,8 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
     unsigned char a; // B20R11F: a-first + plain player, matched-twin 0x4953a0 decl shape, keeping B20R11 state-before-bs (obj -8 vs orig 358; orig a packed below buf at esp+0xf, player=ebx pushed prolog, gm=ebp pushed at block entry, lea ecx,&bs before jne, kick xor eax/mov ax -- buf-first/register player may seat player=ebp and drop the lea hoist/push-pop/widening bytes)
     char buf[0x40];
     CPlayerPool43c *pool = m_8;
-    CPlayer43c *player = pool->Get(packet->m_0);
+    unsigned short pid43 = packet->m_0; /* B20R27: named ushort pid43 local feeding Get and the script checks, 63da0/kick keep packet reloads (obj 350 vs orig 358, -8; veh43 local R26 inert). Prior axes here: a-first/plain player twin decl, state before bs, positive-if, separate a-zero, nested-if/goto, veh43 -- packet->m_0 was always reloaded per call, no ushort claimant competed. Template-shaped ushort id local is the proven lever and changed sibling 0x494dc0 seating; pid43 competing against player/gm may restore lea ecx,&bs hoist, ebx/ebp push-pop pair and kick widening (+8). pid43==packet->m_0, semantics identical. */
+    CPlayer43c *player = pool->Get(pid43);
     int state = m_5e; // B20R11: state declared before bs (register player inert same size, first diff +0x65 lea ecx,&bs vs jne; orig lea ecx,[esp+0x50] before jne serving ReadBits and dtor on jne path -- state live across bs ctor may let &bs materialise right after ctor, before cmp/jne, load sunk to orig post-ctor slot)
     CBit43c bs(packet->m_10, packet->m_8, 0);
     if (state == 1) { // B20R4: positive-if (assign-in-test inert same size lea after jne; orig lea ecx,&bs before jne, positive branch may hoist this-setup above jne)
@@ -3983,8 +3984,8 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
                         gm = m_0;
                         if (fs) {
                             if (gm) {
-                                if (fs->Method0046BF30(packet->m_0)) {
-                                    if (gm->Method0046EB60(packet->m_0))
+                                if (fs->Method0046BF30(pid43)) {
+                                    if (gm->Method0046EB60(pid43))
                                         goto done94fd0;
                                 }
                                 if (m_8->Method00463DA0(packet->m_0))
@@ -4390,7 +4391,7 @@ NET43D(CUnk00495490)
 };
 #pragma pack(pop)
 
-void CUnk00495490::Wrap(CPacket43d *packet)
+void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet param (obj 561 vs orig 566, -5; register vehicle R26 inert). Prior axes: bound/unbound/separate vehicle bind, volatile/plain vehw, pool/id/flag shapes, register vehicle/player in old contexts -- packet was always a plain stack-arg reload. Orig packet=ebp kept across bs/dest/script calls alongside this=edi/player=ebx/vehicle=esi; an explicit packet claimant should force the ebp save/restore + arg mov pair and reseat the other claimants, restoring the missing ~5 bytes. Register param not mangled, semantics identical. */
 {
     int state = m_5e;
     if (state == 1) {

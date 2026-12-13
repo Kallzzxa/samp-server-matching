@@ -455,19 +455,15 @@ struct CBit0047B650 {
     // B18R3: member Write16 (orig lea ecx,bs after the
     // w-address push, ecx reused as this; B18R2 free
     // Write16U(bs,v) same size, scheduling diff).
-    __forceinline void Write16(unsigned short v)
+    /* B20R27: Write16 v by const reference (by-value ushort/int
+       and aggregate temps all tried; R26 int w regressed obj 207
+       vs orig 211, movzx -2/write). Reference binding to params
+       field materialises xor eax/mov ax,[esi+4] directly into the
+       address-taken ushort w dword store (+4 back to 211), and the
+       reference claimant changes temp packing vs yr slot. */
+    __forceinline void Write16(const unsigned short &v)
     {
-        /* B20R26: Write16 temp retyped int (every frame/
-           volatile/dead-claimant/decl-order dose B19R2-B20R25
-           left the ushort temp stack-packed into yr's 4-byte
-           slot, disp -4 at +0x39/+0x4d/+0x60/+0x69, hole at
-           bs-4; the temp's own type/size class was never
-           changed). A 4-byte int temp cannot pack into the
-           smaller-class remainder of yr's slot, so it should
-           claim the orig w slot at bs-4 with yr at bs-8.
-           v arrives zero-extended (xor eax/mov ax,[esi+4]),
-           so int w=v keeps the orig dword store and size. */
-        int w = v;
+        unsigned short w = v;
         Write0047B650_0044DF40((char *)&w, 16, 1);
     }
 };
@@ -890,18 +886,15 @@ struct CBit0047B730 {
     // w-address push: ecx is this, set up last.
     __forceinline void Write16(unsigned short v)
     {
-        /* B20R26: Write16 temp as a 4-byte struct aggregate
-           (twin of 47b650; every frame/volatile/dead-claimant/
-           decl-order dose B19R2-B20R25 left the ushort temp
-           stack-packed into yr's slot, disp -4 at +0x39/
-           +0x4d/+0x60/+0x69; temp type never changed). An
-           aggregate temp gets its own home like yr/bs rather
-           than packing into yr, seating it at orig w disp
-           bs-4 with yr at bs-8; t.x=v with zero-extended v
-           keeps xor eax/mov ax + dword store, size exact. */
-        struct CTemp0047B730 { int x; } t;
-        t.x = v;
-        Write0047B730_0044DF40((char *)&t, 16, 1);
+        /* B20R27: Write16 temp as union {ushort w; int x} aggregate
+           (R26 struct{int} t.x=v regressed obj 209 vs orig 213,
+           movzx -2/write; plain ushort w packed into yr). Union
+           aggregate gets own home at orig w disp bs-4, while ushort
+           member store with int alias + escaped &u.w should keep
+           xor eax/mov ax + dword store, restoring 213. */
+        union CTemp0047B730 { unsigned short w; int x; } u;
+        u.w = v;
+        Write0047B730_0044DF40((char *)&u.w, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
     // (named id before Send R10 obj 211 vs orig
@@ -1754,7 +1747,12 @@ int Func0047D7A0(void *amx,
         // shrink-wrap edi to that region instead of
         // the register keyword pinning its allocation.
         flag = p->m_8;  // B20R5: split, above
-        Write16U0047D7A0(id, &bs);
+        /* B20R27: member Write16 in current flat-guard/template-pool
+           shape (free reversed Write16U in every dose since B18R10;
+           member form only tried B18R8 pre-id-local/pre-flat-guard).
+           this=bs materialised after slot push changes whole-function
+           register pressure, may claim push esi in prologue at +0x1c. */
+        bs.Write16(id);
         // B19R1: both Send id dummies int (ushort id
         // dummies obj 245 vs orig 250). Orig xor ecx /
         // mov cx,[esi+4] and xor eax / mov ax,[esi+4]
@@ -3301,7 +3299,12 @@ void CUnk0048A230::Wrap(int a1, int model)
         // from ecx=this first should claim esi
         // (push esi +0x4a); the later self copy then
         // claims edi (push edi +0x28, mov edi,ecx).
-        register unsigned char c = slot;  // B20R4: slot ptr above
+        /* B20R27: plain c, register dropped (register c in every
+           dose since slot-reference era; nested c test R26 inert,
+           esi/edi swap +0x28/+0x2a/+0x4a/+0x4c). Lowering c claimant
+           priority in current register self/slot-reference shape may
+           recolor this=edi/slot=esi as orig, size exact. */
+        unsigned char c = slot;
         /* B20R26: c test split into nested ifs (flat &&
            in every dose; guard polarity/nested-positive was
            tried on the range test B20R11F/B20R21, never on

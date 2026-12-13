@@ -291,8 +291,21 @@ int Func004724A0(void *amx, int *params)
        may claim the dying pool's ECX seat at zero
        byte cost; &player test and m_0 read keep
        semantics and instruction count. */
-    int id = params[1];
-    if (!pool->Is((unsigned short)id)) {
+    /* B20R27: unsigned short id local -- obj 73 vs
+       orig 70 with the pool je displacement at +0xb
+       also +3 (39 vs 36), i.e. one extra 3-byte insn
+       after the pool test. The int id forces a
+       movzx eax,ax (0f b7 c0, 3B) to truncate id for
+       Is(); a ushort id truncates at the params[1]
+       store instead (the aspect twin's R25 dose
+       removed exactly these 3 bytes there). Ushort
+       id was tried pre-template (R16) and template
+       Is()/At() arrived in R25 keeping the int id,
+       so ushort+template is the fresh combination;
+       split-source At((unsigned short)params[1])
+       keeps the bound re-check unprovable. */
+    unsigned short id = (unsigned short)params[1];
+    if (!pool->Is(id)) {
         return -1;
     }
     CPlayerW14 *player =
@@ -381,10 +394,25 @@ int Func004724F0(void *amx, int *params)
        axis, expected -3 to orig 100. */
     unsigned short id;
     if (pool && (id = (unsigned short)params[1], pool->Is(id))) {
-        CPlayerW14 *player =
+        /* B20R27: pool-variable reuse -- size is
+           exact, only the player seat differs (obj
+           84/c0/48 vs orig 8c/c9/49, player coalescing
+           with the dying EAX index temp). Aspect axes
+           so far: condition-declared player, thiscall
+           accessor, register+const, fastcall extractor,
+           template Is()/At(), ushort id -- pool reuse
+           was only tried on the zoom twin pre-template
+           (R14), never here. Storing the At() result
+           back into the pool variable itself gives the
+           load the pool's own ECX home (the this seat
+           for Is()/At()) to overwrite, exactly orig's
+           mov ecx,[ecx+eax*4+disp] / test ecx shape, at
+           zero byte cost. Split-source id, merged f
+           return and fastcall extractor unchanged. */
+        pool = (CPlayerPoolTmplW14Aspect *)
             pool->At((unsigned short)params[1]);
-        if (player) {
-            f = GetAspectFastW14(player);
+        if (pool) {
+            f = GetAspectFastW14((CPlayerW14 *)pool);
         }
     }
     return *(int *)&f;
@@ -553,13 +581,26 @@ int Func00472560(void *amx, int *params)
            ECX seat at zero byte cost. Template pool,
            split-source id, merged f return and
            fastcall extractor unchanged. */
-        union {
-            CPlayerW14 *p;
-            int i;
-        } player;
-        player.p = pool->At((unsigned short)params[1]);
-        if (player.i) {
-            f = GetZoomFastW14(player.p);
+        /* B20R27: reference-alias player -- size is
+           exact, only the seat differs (obj 84/c0/48
+           vs orig 8c/c9/49). Prior zoom player forms:
+           plain/register-const/null-init pointer,
+           pool reuse, flat && temp, ternary, union
+           alias (R24) -- a reference home was only
+           tried on the mode twin pre-template (R24
+           there). A reference is coloured as an alias
+           of the At() load itself rather than a
+           separate pointer local the load must move
+           into, so it may claim the dying pool's ECX
+           seat at zero byte cost; &player test and
+           extractor call keep semantics and insn
+           count. Template pool, split-source id,
+           merged f return and fastcall extractor
+           unchanged. */
+        CPlayerW14 &player =
+            *pool->At((unsigned short)params[1]);
+        if (&player) {
+            f = GetZoomFastW14(&player);
         }
     }
     return *(int *)&f;

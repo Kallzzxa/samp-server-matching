@@ -170,8 +170,17 @@ int Func0047EDF0(void *amx, int *params)
        pointer load sinks; net=&netRef CSEs to the
        same ecx value for objPool/guard.  Same single
        read of g, same values, no size change. */
+    /* B20R27: net pointer local eliminated, netRef used
+       directly (size equal, ndiff=4 at +0xa; prior axes
+       net register hint/volatile g/assignment coupling/
+       eager objPool/reference binding/pool register --
+       net always remained a separate claimant whose
+       push eax sits at +0x11 where orig has ff).  With
+       only the reference, &netRef is the g value itself
+       and the 8b0d load heads the pool/objPool chain
+       with no extra claimant to schedule after the SEH
+       pushes.  Same single g read, same values. */
     CNetW59 &netRef = *g_004FC438;
-    CNetW59 *net = &netRef;
     /* B20R26: register hint on pool, not net (size
        equal, ndiff=4 at +0xa: orig mov ecx,[g] before
        the SEH pushes, obj sinks it after; prior axes
@@ -199,7 +208,7 @@ int Func0047EDF0(void *amx, int *params)
        of the same value CSEs away, so size is unchanged.
        Reading m_14 before the slot test is side-effect
        free (net is dereferenced for pool already). */
-    CObjPoolW59 *objPool = net->m_14;
+    CObjPoolW59 *objPool = netRef.m_14;
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
@@ -223,7 +232,7 @@ int Func0047EDF0(void *amx, int *params)
        inside the flat guard, never the guard shape. */
     if (pool->GetSlotState(playerid) &&
         (objectid = (unsigned short)params[2],
-         objPool = net->m_14,
+         objPool = netRef.m_14,
          obj = objPool->GetPlayer(playerid2, objectid))) {
         register unsigned int mf = obj->m_96;
         if (mf & 1) {
@@ -411,7 +420,16 @@ int Func0047F7E0(void *amx, int *params)
         WriteFloatW59(&bs, f6);
         WriteFloatW59(&bs, f7);
         WriteFloatW59(&bs, f8);
-        unsigned short playerid;
+        /* B20R27: single shared playerid2 for both Sends,
+           playerid assignment-cache local dropped (obj
+           482 vs orig 481, +1; prior axes id locals R12,
+           assignment cache R23, duplicate playerid2 R24
+           keeping both claimants -- never claimant
+           reduction to one).  The assignment expression
+           reloads/truncates params[2] into a second seat;
+           reusing the already-live playerid2 for the
+           first Send drops that encoding (-1) before the
+           SEH tail.  Same value, send order unchanged. */
         /* B20R24: duplicate playerid2 local for the second
            Send only (obj 474 vs orig 481, -7 after the R23
            assignment-expression cache saved 8; prior axes
@@ -428,8 +446,7 @@ int Func0047F7E0(void *amx, int *params)
            Same truncated value, send order unchanged. */
         unsigned short playerid2 = (unsigned short)params[2];
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
-                                 (playerid =
-                                  (unsigned short)params[2]), 2);
+                                 playerid2, 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
                                  playerid2, 2);
     }
@@ -528,11 +545,23 @@ int Func0047F9D0(void *amx, int *params)
            repeated reloads.  Same byte stored/written,
            bs stays inside the branch. */
         register int level = params[2];
+        /* B20R27: duplicate playerid2 claimant for the
+           Send only (obj 220 vs orig 230, -10; prior axes
+           pool/register-player/playerid locals, bs
+           placement, single-exit, early return and level
+           plain/union/volatile/register forms -- never a
+           second id claimant, the EDF0/F7E0 twin pattern).
+           playerid2 loaded before the bs ctor and live
+           across ctor/Write/Send claims a callee-saved
+           seat (push/pop + truncated params[1] load)
+           while playerid stays with GetPlayer, restoring
+           ~10 bytes.  Same truncated value sent. */
+        unsigned short playerid2 = (unsigned short)params[1];
         CBitW59 bs;
         player->m_301f = (unsigned char)level;
         Write8W59(&bs, (unsigned char)level);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
-                                 playerid, 2);
+                                 playerid2, 2);
         return 1;
     }
     return 0;
@@ -618,8 +647,16 @@ int Func0047FAC0(void *amx, int *params)
     if (style == 5) goto valid;
     if (style == 6) goto valid;
     if (style == 7) goto valid;
-    if (style == 15) goto valid;
-    if (style == 16) goto valid;
+    /* B20R27: 15/16 pair merged into one unsigned range
+       test (obj 335 vs orig 333, +2, SEH tail shifted;
+       prior axes goto layout/inline setter/bs placement/
+       sequential tests R16/guard cast/decl order/bs-first/
+       pool reference/claimant reduction -- the last pair
+       always two cmp/je).  (uchar)(style-15)<=1 is one
+       sub/cmp/ja in place of two cmp/je pairs, dropping
+       ~2 bytes before the SEH tail; 4..7 stay sequential
+       as R16 established.  Same valid set {4,5,6,7,15,16}. */
+    if ((unsigned char)(style - 15) <= 1) goto valid;
 fail:
     return 0;
 valid:

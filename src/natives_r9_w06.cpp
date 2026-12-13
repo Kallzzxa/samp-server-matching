@@ -132,9 +132,23 @@ int Func004710A0(void *amx, int *params)
        m_8 merely re-read into the same local). */
     pool = *(CPlayerPoolW6 *volatile *)&g_004FC438->m_8;
     unsigned short id = (unsigned short)params[1];
-    if (!pool->Is(id)) {
-        return 0;
-    }
+    /* B20R27: nested-positive Is() enclosing the At()/
+       player/shot body (fresh axis over B20R18 template
+       helpers, B20R20 At re-check, B20R21 positive
+       helpers, B20R22 fresh params[1], B20R23 guards,
+       B20R24/25 volatile pool reads and B20R26 guard
+       removal, all keeping the early-return !Is() guard:
+       obj 248 vs orig 257, -9).  The early-return form
+       lets VC7 merge the Is() fail path into the shared
+       xor-eax tail with short branches; enclosing the
+       whole body in if(Is()) -- the shape matched twins
+       in this file use for their bound guard -- forces
+       the positive test's fail branch over the full
+       ~200-byte body and keeps a separate fall-through
+       return-0 tail, restoring the missing bytes without
+       touching the matched prologue pool loads.
+       Semantics identical. */
+    if (pool->Is(id)) {
     CPlayerW6 *player = pool->At(id);
     // B20R20: explicit player null check (orig
     // if(pPlayer)) before deriving shot pointer.
@@ -154,6 +168,7 @@ int Func004710A0(void *amx, int *params)
         Helper00403100(amx, params[7], (int *)&cell);
         *cell = *(int *)(shot + 0x17);
         return 1;
+    }
     }
     }
     return 0;
@@ -276,43 +291,32 @@ int Func00471370(void *amx, int *params)
        inside the bound block; the slot temp stays internal
        to that block so push/pop esi shrink-wraps between
        jae and je.  Semantics identical. */
-    struct PoolViewW6 {
-        static int NameCall(void *amx, int *params,
-                            unsigned short i)
-        {
-            /* B20R26: do-while(0)/break fail form with a
-               plain named slot local (fresh axis over
-               B20R21 nested-positive, B20R11 goto-fail,
-               B20R10 unnamed slot temp and register-e
-               forms, all of which hoisted push esi above
-               the jae: obj 76 vs orig 75, +0xc 56 vs 73).
-               Orig loads the slot into esi, tests it and
-               pops esi before the je -- a named slot
-               whose live range ends at the test -- and
-               both guards branch forward to one shared
-               tail.  break gives that single forward
-               fail target without a goto label or an
-               early-return block for the compiler to
-               invert into jb-over-inline-fail, and the
-               named slot (not register, not unnamed
-               temp) should let push/pop esi shrink-wrap
-               between jae and je, dropping the duplicated
-               pop (+1).  Semantics identical. */
-            do {
-                if (i >= 1000) {
-                    break;
-                }
-                CPlayerPoolW6 *pool = g_004FC438->m_8;
-                void *slot = pool->m_24de4[i];
-                if (!slot) {
-                    break;
-                }
-                return Helper0046FCB0(amx, params[2],
-                                       pool->m_26d24[i],
-                                       params[3]);
-            } while (0);
-            return 0;
+    /* B20R27: do-while(0)/break fail form directly in
+       the native body, helper struct removed (fresh axis
+       over B20R26, which put the same do-while inside the
+       inlined NameCall helper and still hoisted push esi
+       above the jae: obj 76 vs orig 75, +0xc 56 vs 73;
+       direct-body forms tried before were flat &&,
+       early-return, goto-fail and nested-positive, never
+       do-while/break).  The inlined helper frame gives
+       VC7 a reason to save esi in the prologue; with the
+       bound guard, pool load and named slot all in the
+       native's own frame, the slot temp's live range is
+       confined between jae and the slot je, so push/pop
+       esi should shrink-wrap there as in orig and the
+       duplicated pop (+1) drops.  Semantics identical. */
+    do {
+        if (id >= 1000) {
+            break;
         }
-    };
-    return PoolViewW6::NameCall(amx, params, id);
+        CPlayerPoolW6 *pool = g_004FC438->m_8;
+        void *slot = pool->m_24de4[id];
+        if (!slot) {
+            break;
+        }
+        return Helper0046FCB0(amx, params[2],
+                               pool->m_26d24[id],
+                               params[3]);
+    } while (0);
+    return 0;
 }

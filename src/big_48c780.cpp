@@ -801,6 +801,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * take orig's EDI seat.  The later enc
      * declaration is removed; #define p enc below
      * is unchanged. */
+    /* B20R27: back bind declared before enc (obj 4561 vs orig 4548, +13). R20/R24 unified each claimant separately but the declaration order of the two register binds was never varied; orig homes backRes in EDI before the early-exit branch (0x48c78e) with enc in EBP. Declaring back first reseats push order/claimant priority, aiming to drop reload traffic toward the +13. */
+    register unsigned int *back = backRes;
     register CLzmaEnc *enc = p;
     /* B20R24: single register backRes claimant for
        the whole function via macro rename, mirroring
@@ -824,7 +826,6 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        from volatile/hoist/bind-placement axes and
        from R19's early-exit-only second claimant:
        no parameter mention remains after the bind. */
-    register unsigned int *back = backRes;
 #define backRes back
     /* B20R23: back0 copy local removed, early-exit store
        mentions the backRes parameter directly (obj 4561

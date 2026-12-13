@@ -791,8 +791,21 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        Semantics identical: base unwritten since hdr
        assignment.  Risk inert if VC already reloads
        base, or entry allocation cascades past 5176. */
+    /* B20R27: volatile hdr->dat read in the data-
+       ternary else arm, replacing R26's volatile
+       amx->base re-read (obj 5184 vs orig 5176, +8;
+       R26 base dose cascaded +12 over the 5172 R25
+       form, the classic second-entry-reload cascade).
+       hdr->dat was never dosed: codesize above loads
+       dat plain, so obj reuses that register for the
+       else arm and emits no dat load; a volatile dat
+       read forces exactly one field load (~+4 over
+       the R25 form) while base stays value-numbered
+       as cached hdr, avoiding the base-reload
+       cascade that overshot by 8. Semantics
+       identical: dat unwritten since codesize. */
     data = (amx->data != 0) ? *(unsigned char *volatile *)&amx->data
-                            : *(unsigned char *volatile *)&amx->base + hdr->dat;
+                            : amx->base + *(volatile cell *)&hdr->dat;
     hea = *(volatile cell *)&amx->hea; /* B20R12: single-site volatile field read for hea (obj 5172 vs orig 5176, -4; register index/cip, volatile stk-local read, CONT re-stores and hdr reloads all inert/exhausted, volatile hea LOCAL is long-standing but the amx->hea field read itself was never made volatile -- orig loads hea into EDX at entry and reuses it for reset_hea, obj likewise caches it; a volatile field read should break that caching/value-numbering and force one extra 4-byte slot reload at reset_hea=hea, landing 5176; risk inert if VC still reuses EDX) */
     stk = amx->stk;
     /* B20R10 (obj 5172 vs orig 5176, -4; register

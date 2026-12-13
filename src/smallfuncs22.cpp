@@ -2020,12 +2020,22 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        seat between push pid and push id/uid; the
        constant fn local should fold to the direct
        reloc-masked call, keeping exact size. */
+    /* B20R27: id by const reference in both mid
+       helpers (orig push pid/mov ecx,this/push id
+       at +0x94 and +0xd1; obj pushes id/uid ahead
+       of mov ecx, exact size).  By-value id in
+       every helper/direct/fastcall form is pushed
+       first; a reference parameter defers the id
+       load to a deref inside the inlined helper,
+       after pid push and this setup in evaluation
+       order, so push id should seat after mov
+       ecx,this at both sites.  Same callees/args. */
     struct Notify1Mid_00483AA0 {
-        static __forceinline void Call(int id, CPool00483AA0 *pool, unsigned short pid)
+        static __forceinline void Call(const int &id, CPool00483AA0 *pool, unsigned short pid)
         { pool->Method00467860U(id, pid); }
     };
     struct Notify2Mid_00483AA0 {
-        static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, unsigned short pid)
+        static __forceinline int Call(const unsigned short &id, CSub00483AA0A *sub, unsigned short pid)
         { return sub->Method0046ECA0U(id, pid); }
     };
     /* B20R20: const-pointer this local + direct call
@@ -3063,8 +3073,17 @@ struct CMap00483490 {
            byte-offset, fastcall getters colored EAX; an
            int* index load is a new claimant type and
            should seat the transients in ecx/edx. */
-        root = (CNode00482A60 *)((int *)head)[1];
-        node = root;
+        /* B20R27: chained root/node assignment (orig
+           mov ecx,[esi+4]/mov ebp,[ecx+4], right mov
+           edx,[edi+8]/push edx; obj colors both
+           transients EAX, exact size).  Separate root
+           load then node=root statements were kept
+           through every claimant/load-shape dose; a
+           single chained assignment makes node a
+           co-claimant at the parent load's birth,
+           which should cascade head to ecx and the
+           right load to edx.  Same load, same value. */
+        node = root = (CNode00482A60 *)((int *)head)[1];
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -3821,7 +3840,18 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // B20R3 still pushed ebp at +0x1, 209 vs 208 --
     // dropping the named live range on the current
     // self-ref/late-idx shape is untried).
-    char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
+    /* B20R27: buf split declaration/assignment
+       (obj 209 vs orig 208, ebp pushed at +0x1 vs
+       orig push ebx/esi, ebp/edi shrink-wrapped
+       past the scan).  Split decl/assign was tried
+       for idx/str/id but never buf, the edi
+       claimant born at the calloc; separating its
+       declaration from the calloc assignment moves
+       its claimant birth to that point, which
+       should seat id=esi in the prologue and sink
+       ebp/edi past the early return (-1). */
+    char *buf;
+    buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for
@@ -4218,8 +4248,17 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // then mov esi,12 / xor bl,bl, pad, body; R1
     // do-while countdown alone stayed 199 vs 197 with
     // push edi displaced).
-    int *r = m_1305;
+    /* B20R27: q declared before r (obj 199 vs orig
+       197, +0x34 orig push edi/mov edi,s vs obj mov,
+       an ebp push/pop pair seated instead).  r-then-q
+       declaration order was kept through every
+       str/dest claimant dose; swapping the two loop
+       pointer claimants reseats the claimant order
+       ahead of i/zero/str, which should leave edi
+       for str at the loop exit and drop the extra
+       pair (-2).  Same pointers, same loop. */
     unsigned char *q = (unsigned char *)this + 0x41;
+    int *r = m_1305;
     /* B20R17: i decl-initialized before zero (obj 199
        vs orig 197, +0x34 orig push edi/mov edi,s vs obj
        mov).  Split i with i=12 after zero=0 initializes

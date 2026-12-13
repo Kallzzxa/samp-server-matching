@@ -1659,7 +1659,6 @@ __declspec(noinline) static void *Func004A974D(
                [ebp+b] reload bytes toward orig 452.
                Same reads, loop, state update, EH. */
             CFuncInfo974D *fi = (CFuncInfo974D *)b;
-            unwind = fi->m_8;
             state = ((CReg36 *)pCatch)->m_8;
             tryMap = (CTryEntry974D *)fi->m_10;
             /* B20R20: pointer iteration to an end pointer
@@ -1758,8 +1757,24 @@ __declspec(noinline) static void *Func004A974D(
                        folded load without R23's extra
                        state traffic.  Same read, same
                        final state, EH unchanged. */
+                    /* B20R27: fi->m_8 loaded only on
+                       the match path instead of into
+                       the unwind local before the loop
+                       (obj 459 vs orig 452, excess
+                       before the Func004A961B call at
+                       +0x12c; handler axes R14-R26 all
+                       reshaped tryMap/unwind indexing
+                       or extended fi, while unwind's
+                       home stayed live across the whole
+                       loop).  Shortening that live range
+                       frees a callee-saved register
+                       across the loop, dropping the
+                       spill/reload bytes before the
+                       961B call toward 452.  Same read,
+                       loop, state update and EH shape;
+                       unwind decl now unused. */
                     CUnwind974D *uw =
-                        (CUnwind974D *)unwind +
+                        (CUnwind974D *)fi->m_8 +
                         tryMap->m_4 + 1;
                     state = uw->m_0;
                     break;

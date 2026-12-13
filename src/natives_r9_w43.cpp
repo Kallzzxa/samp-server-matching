@@ -125,8 +125,19 @@ int Func00477C10(void *amx, int *params)
        the body and the first je span by the excess
        4.  Guard order, short-circuiting, sub
        assignment point and the call are unchanged. */
+    /* B20R27: plain inline label GetSlotState -- drop
+       __forceinline (obj 112 vs orig 111, je disp
+       0x5f vs orig 0x5e, prefix otherwise matching).
+       Prior axes varied guard shape, ushort id
+       locals, decl order, register sub and labelId
+       placement, never this helper's inline kind.
+       The matched CPlayerPoolW43::GetSlotState twin
+       above is plain inline (its comment: forceinline
+       form was +4, plain inline matched); forceinline
+       here plausibly costs the extra byte in slot-test
+       scheduling/register choice. Same body/semantics. */
     struct CLabelSlotW43 {
-        __forceinline static int GetSlotState(CSubW43 *sub,
+        static int GetSlotState(CSubW43 *sub,
                                               unsigned short id)
         {
             if (id >= 0x400) {

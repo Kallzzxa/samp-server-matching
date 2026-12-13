@@ -291,7 +291,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             do {
                 buf[i] = (char)*p; /* B20R23: store and i increment split into separate statements (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch and loop-tail/test forms and the addr temp; the fused buf[i++] post-increment index form was never split. Fused form forces VC7.1 to keep the pre-increment index live through the store addressing, costing the extra byte; splitting lets the store use i directly and the inc follow as orig's walk does. Semantics identical. */
                 if (++i == 99) { /* B20R25: i increment merged into the flush test as pre-increment (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch/loop-tail forms, addr temp and splitting buf[i++] (B20R23); the separate i++ statement before if(i==99) was never merged. Fusing inc+compare lets VC7.1 emit one inc/cmp sequence instead of inc plus a reload compare, shedding the extra byte. Semantics identical. */
-                    buf[99] = 0;
+                    buf[i] = 0; /* B20R27: flush terminator via buf[i] (i==99 here) instead of buf[99] (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch/loop-tail/test forms, addr temp and the chInt hint; the flush store addressing form was never changed. The immediate-index store pays a disp8 frame offset, while orig's generic buf[i] terminator reuses the live i index register, shedding the extra byte. Semantics identical: i is 99 at this point. */
                     Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
                     i = 0;
                 }
@@ -852,7 +852,7 @@ static int Func00405F6037B(int *dst, int *src,
     // eax=src/ecx=dst/edx=offset, ebx=~mask pushed late,
     // and matched callers 4063a0/406930 use orig order).
     // Plain dst/src + register length only.
-                           int offset) // B20R3: register length param
+                           register int offset) /* B20R27: register hint on offset param (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior hints covered length, nmask, cell, keep and dst/src (which flipped the static convention); offset was never hinted. Orig seats offset in edx as the third register arg with length in ebp; hinting offset at its birth should steer the static convention toward that assignment and stop an early local claiming ebx pushed at entry. Mangling unchanged. */
     // B19R12: upstream amx_StrPack param order (dest,source,
     // len,offs) -- the order the orig compiler saw. R8-R11
     // (src,dst,offset,length) seated offset in eax and src
@@ -1167,14 +1167,14 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // ecx,[esi+14] ahead of the jbe, dec ecx in the unpacked
     // arm; per-arm params->m_14 reads sink the load into
     // each branch)
-    { register int maxlen = params->m_14; /* B20R26: register hint on the named maxlen (obj 391 vs orig 386, +5 after B20R25 materialised maxlen as a plain local). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination, flat-&& align loop, done zeroing order and the plain maxlen local itself; maxlen was never hinted. The plain local took a frame slot, paying a store plus reloads in both clamp arms (+6 over the pre-B20R25 385); orig loads ecx,[esi+14] once ahead of the packed test and keeps maxlength in ecx. A hint at maxlen's birth should seat it in that scratch register, keeping the single early load while dropping the slot traffic. Semantics identical: m_14 is not written between the arms. */ /* B20R25: maxlength materialised in a named local before the packed test (obj 385 vs orig 386, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination, flat-&& align loop and done zeroing order; params->m_14 has always been re-read inline in both clamp arms. Orig loads ecx,[esi+14] once ahead of the packed test; a named maxlen born here restores that single early load and the one missing byte. Semantics identical: m_14 is not written between the arms. */
-    if ((unsigned int)*src > 0xffffff) {
+    if ((unsigned int)*src > 0xffffff) { /* B20R27: maxlen materialised only in the packed arm, unpacked arm re-reads params->m_14 inline (obj 391 vs orig 386, +5; plain/register maxlen across both arms B20R25/R26 both paid slot/register traffic, while full inline re-reads were 385, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination, flat-&& align loop and done zeroing order. Partial materialisation keeps the single early ecx load orig shows for the packed clamp without keeping maxlen live across the unpacked arm, landing between the two known sizes. Semantics identical: m_14 is not written between the arms. */
+        int maxlen = params->m_14;
         if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1))
             count = maxlen * 4 - 1;
     } else {
-        if (count > maxlen - 1)
-            count = maxlen - 1;
-    } }
+        if (count > params->m_14 - 1)
+            count = params->m_14 - 1;
+    }
     /* B20R22: endAddr local eliminated, end address computed
        by ternary at the check call (obj 388 vs orig 386,
        +2). endAddr has always been a named slot local
@@ -3150,7 +3150,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     count = self->m_3ac.m_4;
     // B18R8: orig vec load inside count guard.
     if (count > 0) {
-    for (cur = self->m_3ac.m_0; /* B20R25: vec local eliminated, cur walks m_3ac.m_0 directly and expiry stores go through *cur (same size, frame sub 0x14 vs orig 0x10, slot displacements off: one local too many spills). Prior axes hinted name/i/cur/count, permuted decl order and restructured self/tick slots, but vec -- a pure alias of cur's base, with vec[i] identical to *cur -- was never removed. Dropping its frame slot should restore sub 0x10 and realign mutex/self/tick displacements. Semantics identical. */ i < count; i++, cur++) {
+    for (cur = vec = self->m_3ac.m_0; /* B20R27: vec slot restored via assignment in the for-init (obj 374 vs orig 386, -12 after volatile mutex B20R26; vec elimination B20R25 shrank below orig and left the vec declaration dead). Prior axes were register hints on name/i/cur/count, decl-order permutations, self/tick slot-struct forms, volatile timeout/tick/mutex and vec elimination; the chained vec assignment at the loop birth was never tried. Orig keeps vec in a frame slot ([esp+10]) beside mutex/self/tick, so storing the base there as cur is born restores that slot store and frame layout, growing back toward orig. Semantics identical: vec aliases cur's base. */ /* B20R25: vec local eliminated, cur walks m_3ac.m_0 directly and expiry stores go through *cur (same size, frame sub 0x14 vs orig 0x10, slot displacements off: one local too many spills). Prior axes hinted name/i/cur/count, permuted decl order and restructured self/tick slots, but vec -- a pure alias of cur's base, with vec[i] identical to *cur -- was never removed. Dropping its frame slot should restore sub 0x10 and realign mutex/self/tick displacements. Semantics identical. */ i < count; i++, cur++) {
         if (strcmp(name, (*cur)->m_0) == 0) {
             /* B20R12: ternary expiry, zero arm first (obj 390 vs orig 386, prefix matches through the strcmp/null/empty checks, first diff is the early-return jump distance +4; B18R10 if/else zero-first shape at both expiry sites duplicates test/store/add sequences -- !timeout ternary keeps zero-first ordering while letting VC7.1 merge each site into a single conditional store, ~2 bytes per site) */
             if (!timeout) {

@@ -781,6 +781,25 @@ void Func0046D2A0(register char **out, int *rem,
     // B19R11: twin R10 scan verbatim (while-&&,
     // n=0 in arms; R10 nested pr tests still
     // merged into one test/jl/jle).
+    /* B20R27: r born BEFORE the scan, not after it
+       (exact size 126, only p=edx/prec=ecx swapped
+       vs orig p=ecx/prec=edx).  Every prec-boosting
+       dose (birth order, register hints, pr/pad
+       copies, volatile prec reads, arg order,
+       do-while, lim copy, __forceinline, __fastcall,
+       double-prec by ref, p as first fastcall param)
+       was inert: during the scan only p/prec/s
+       compete and p's two loops win edx.  r live
+       across the scan adds the missing fourth
+       claimant of orig's seat map (ebx=out, ecx=p,
+       esi=s, edi=rem, edx=prec/pad), changing the
+       global coloring order so p falls to ecx and
+       prec/pad take edx; the scheduler can still
+       sink the rem load to the clamp as orig
+       mov edi,[esp+0x14] there.  r-before-scan was
+       only ever avoided pre-helper (B18R7), never
+       tried in the Scan-helper shape. */
+    register int *r = rem;
     if (prec >= 0) {
         n = Scan0046D2A0(prec, s); // B20R10: swapped, see Scan note
     } else {
@@ -789,7 +808,6 @@ void Func0046D2A0(register char **out, int *rem,
         n--;
     }
     // B19R5: twin tail verbatim (see header).
-    register int *r = rem;
     if (n > *r) {
         n = *r;
     }
@@ -1090,12 +1108,29 @@ int Func004715D0(void *amx, int *volatile params)
     unsigned short id = (unsigned short)params[1];
     CPool004715D0 *pool = g_004FC438->m_c;
     float fDistance = 0.0f;
+    /* B20R27: named int coord temps x/y born BEFORE
+       the pool/slot test, z left inline (B20R26
+       template shape shrank obj 98 vs orig 121: the
+       slot value seated in a caller-saved register
+       and the coord dword stack stores/reload pushes
+       vanished).  Orig keeps x->[esp+4], y->[esp]
+       over the fDistance zero with z in edx pushed,
+       and the dying slot value in esi (push/pop)
+       because pool/id/params/coords are all live at
+       the slot test.  Address-taken int x/y force
+       the two stack slots and their reload pushes,
+       and their live ranges across the test should
+       push the slot value into esi, restoring the
+       missing ~23 bytes; scheduler may sink the
+       params loads to orig order.  Same values. */
+    int x = params[2];
+    int y = params[3];
     if (pool && (int)pool->GetSlotState(id)) {
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {
-            fDistance = obj->Wrap(*(float *)&params[2],
-                                  *(float *)&params[3],
+            fDistance = obj->Wrap(*(float *)&x,
+                                  *(float *)&y,
                                   *(float *)&params[4]);
         }
     }

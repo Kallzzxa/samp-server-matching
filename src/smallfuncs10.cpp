@@ -566,8 +566,19 @@ struct CElem00465EA0 {
         // [eax+ecx+0x155], call with no mov; R8 reversed
         // subscript with ushort id was inert, e in EAX
         // with ecx=movzx id + mov ecx,eax, obj 95 vs 93).
-        return (unsigned short)id < 1000 &&
-               m_flag[(unsigned short)id];
+        /* B20R27: bound re-check stripped from GetFlag
+           (obj 103 vs orig 93, prefix +0x10 jump 0x50
+           vs orig 0x46; B20R26 GetFlag(uid) added the
+           member's own (ushort)id<1000 cmp+jae+movzx
+           ~+10 on top of the caller's identical bound
+           guard).  Sole caller Wrap already continued
+           unless (ushort)id<1000 and passes uid==
+           (ushort)id, so the re-check is dead weight
+           orig does not have (single cmp si,0x3e8).
+           Removing it keeps e as this for GetFlag+
+           Helper (the B20R26 seat lever) while deleting
+           the duplicated cmp/jae/movzx, 103 -> ~93. */
+        return m_flag[(unsigned short)id];
     }
     void Helper(int id);
 };
@@ -1727,7 +1738,23 @@ void __stdcall Func00463F80(int id)
                    first and forcing the e load into EAX
                    (index-overwrite home), so the
                    thiscall emits mov ecx,eax (+2). */
-                register int idx =
+                /* B20R27: register UNSIGNED int idx
+                   (obj 96 vs orig 97 after B20R26
+                   unified bound+flag on signed idx,
+                   +1; orig bound is cmp bx,0x400 with
+                   unsigned jae, movzx ecx,bx index, dl
+                   flag, push ebx, mov ecx,eax).  idx
+                   was only ever ushort (B20R12/R14) or
+                   signed int (B20R17/R26); unsigned
+                   int was never tried.  The unsigned
+                   bound cmp idx,1024/jae matches orig's
+                   unsigned form and strengthens idx as
+                   the ECX movzx claimant against e's
+                   ECX this-home, which should seat e
+                   in EAX and materialise mov ecx,eax
+                   (+1 net).  idx==(ushort)id, flag
+                   subscript and bound test identical. */
+                register unsigned int idx =
                     (unsigned short)id;
                 u.e = (int)((CPoolX00463F80 *)pool)->At(
                         (unsigned short)i);

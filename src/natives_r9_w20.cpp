@@ -75,7 +75,20 @@ int Func004732A0(void *amx, int *params)
     // to the shared pop-esi fail at the end. The flat
     // && chain pushed esi before the pool branch
     // (+0xd obj=56 vs orig=75, obj 239 vs 237).
-    CVehicleW20 *veh;
+    /* B20R27: register hint on veh (obj 241 vs orig
+       237, prefix diff +0x24 orig be obj c2 in the
+       guard). Every prior dose worked id load form/
+       width, pool helper boundary, frame/alias/angle
+       shape or zero-arm layout; veh itself was never
+       hinted. Orig homes veh in ESI across the
+       amx_GetAddr call (push esi before the jae,
+       shared pop-esi fail), while the unhinted local
+       lets VC7.1 seat it via an extra guard-area
+       move/reload worth the +4 excess. The hint
+       speaks directly to that callee-saved seating
+       without touching id, pool or angle forms.
+       Semantics identical. */
+    register CVehicleW20 *veh;
     /* B20R17: named pool local (obj 247 vs orig 237,
        prefix diff +0x24 in guard area; prior doses
        worked angle/frame/alias/id while the pool was

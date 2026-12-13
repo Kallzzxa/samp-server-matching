@@ -394,7 +394,6 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        +31 back toward 2613.  Both loops reset i=0 and
        never overlap, so semantics are unchanged;
        bs/ackRanges EH scopes untouched. */
-    unsigned int i;
     /* B20R26: ackedHistogramCounter restored as a top
        scalar after i (obj 2582 vs orig 2613, -31).
        B21 scoped i into for-inits AND ackedHistogram-
@@ -409,7 +408,6 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        It is overwritten before every read in the seq
        loop, so semantics are unchanged; bs/ackRanges
        EH scopes untouched. */
-    unsigned int ackedHistogramCounter;
     // B19R12: channel hoisted to a top local (obj
     // 2610 vs orig 2613, frame 0x15c vs orig 0x154;
     // R11 frame-struct hasAcks/packet packing inert
@@ -501,6 +499,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     CPacket0045F7F0 *&packet = frame.packet;
     bool &hasAcks = frame.hasAcks;
     unsigned int &acksLimit = *(unsigned int *)&frame.packet;
+    /* B20R27: i and ackedHistogramCounter moved
+       to here, after the frame struct/reference
+       aliases (obj 2582 vs orig 2613, -31 basin
+       since the B21 scoping cascade -32; R21
+       channel order, R22 acked per-range hoist,
+       R23/R24 shared top i after channel, R25
+       per-range struct slot and R26 top acked
+       after i were all inert at 2582). The one
+       placement never tried is below the frame
+       struct: pre-B21 these scalars were not
+       interleaved with messages/timeMs/hole/
+       channel, and top-scalar slot order is the
+       lever class that has cascaded +-24..32
+       here. Declaring both after the aliases
+       changes their slot claims relative to
+       packet/hasAcks/acksLimit, targeting the
+       +31 allocation cascade back toward 2613.
+       Both are overwritten before every read;
+       bs/ackRanges EH scopes untouched. */
+    unsigned int i;
+    unsigned int ackedHistogramCounter;
     // B19R6: upstream top locals, used in place of
     // the scoped found/count/i/ping below. Orig
     // count countdown is dec dword [esp+0x14] (the

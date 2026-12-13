@@ -1737,7 +1737,7 @@ int Func00470990(void *amx, register int *params)
        it for sz/name=EBX, grouping PUSH EBX/ESI/EDI at
        entry and dropping the extra entry MOV, -2. */
     register unsigned short id = (unsigned short)params[1];
-    register void *slot;
+    void *slot; /* B20R27: plain (non-register) slot (register slot since B20R21, inert through B20R26 id dose; obj 266 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV). Slot is dead after the guard test, so its register claim is a surplus entry claimant beside name/sz/str/params/id rotating the grouped PUSH EBX/ESI/EDI and forcing the extra entry MOV; a plain slot should stay transient ECX for the orig slot test, dropping 2. Same short-circuit/value. */
     if (id < 1000 &&
         (slot = g_004FC438->m_8->m_24de4[id]) != 0) { /* B20R21: slot pointer in a named local assigned inside the guard (direct m_24de4 test in every prior dose; register name/sz/str/params, frame, ip-comma, sz-hoist and cast axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig tests the slot in ECX; a named slot live range should force load-then-test in ECX instead of a folded memory test, freeing the entry seating so PUSH EBX/ESI/EDI group, -2. Short-circuit order unchanged. */
     g_004FC438->m_40->GetId(&pid.pid, params[1]);
@@ -2073,7 +2073,7 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
        so the allocator should restore orig PUSH EBX/EBP/ESI
        seating and the MOV EBX,EAX copy after Create, +7.
        No calls intervene, so reading m_c here is identical. */
-    register CPool004717E0 *pool =
+    CPool004717E0 *pool = /* B20R27: plain (non-register) pool (register pool since B20R23 when the function undershot at 188; now overshoots 197 vs orig 195, prefix +0x9 orig frame 0x20 vs obj 0x1c). Pool is only read at the Create call with no intervening call, so a plain pool should stay caller-saved instead of claiming a callee-saved seat beside model/respawn/s, restoring orig frame layout and dropping the extra save/copy bytes, -2. Same m_c read point and receiver value. */
         (CPool004717E0 *)g_004FC438->m_c;
     int t = s->m_0;
     // B20R5: plain vc temp (compound respawn*=1000
@@ -2441,7 +2441,7 @@ int Func00473C80(void *amx, int *params)
     // +4 orig PUSH EBX vs obj MOV; register sz+plain
     // str+register params is the untried combination
     // for grouped PUSH ECX/EBX/ESI/EDI, EBX=len+1).
-    register int sz;
+    register int sz = 0; /* B20R27: sz decl-initialized to 0 (uninitialized register sz in current len=0/str=0/unsigned-n form; sz=count and old sz/str=0 forms predate it; obj 197 vs orig 195, prefix +0x4 orig PUSH EBX vs obj MOV). A live-at-entry sz value should claim EBX in the grouped PUSH ECX/EBX/ESI/EDI instead of late at sz=len+1, dropping the extra entry MOV, -2. Init is dead: sz is assigned len+1 before any read. */
     // B20R3: plain str, register sz kept (R2 no-alias
     // inert 199 vs orig 195, +0x4 orig PUSH EBX vs obj
     // MOV; orig PUSH ECX/EBX/ESI/EDI grouped, EDI=params
@@ -3163,7 +3163,7 @@ int Func00475830(void *amx, register int *params)
        in a register (ECX); a named slot live range
        should force the load-then-test form instead of
        a folded cmp against memory, +1. */
-    void *slot = pool->m_24de4[id];
+    register void *slot = pool->m_24de4[id]; /* B20R27: register slot (plain slot since B20R14; register params/pool/obj/oid/id/vec/amx2, volatile loads, idx splits, v2 temp and template Get all inert 196 vs orig 197). Orig tests the slot in ECX before PUSH ESI pool seating completes; a register claimant for the short-lived slot should restore the folded load/test copy byte, +1 exact. Same value/test. */
     if (slot) { // B19R12: positive guard, see id note
     // B18R3: id local passed to Get (orig AX reused for
     // the second CMP AX,1000 after CMP CX,2000; fresh

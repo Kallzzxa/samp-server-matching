@@ -624,6 +624,7 @@ int Func0047B970(void *amx, int *params)
        by-value Write temps as in orig. Same values. */
     volatile int time; /* B20R26: volatile time beside volatile style in shrunk-fr41 layout (frame obj 0x20 vs orig 0x24, cell/len lea obj ec/e8 vs orig e8/e4: fr41 still overlaps dead plain time slot). Volatile time cannot be overlapped, fr41 seats 4 lower, frame 0x24, and Write32 time read gives orig reload/restore of -0x10 like style -0x14. Prior: single-volatile style R24, volatile both only with gap/full fr41 R17 -- both-volatile beside shrunk fr41 never tried) */
     volatile int style; /* B20R24: single volatile style, time stays plain (frame obj 0x20 vs orig 0x24 at +0x1a; cell/len lea obj ec/e8 vs orig e8/e4: fr41 overlaps the dead plain style slot). A volatile style slot cannot be overlapped, so fr41 seats 4 lower (cell e8/len e4) and frame grows to 0x24; plain time still coalesces with its by-value Write temp at f0, volatile style read gives orig reload/restore at its Write. Prior: volatile time+style together R17 with gap/full fr41, plain both R22 -- single-volatile beside shrunk fr41 never tried) */
+    volatile int gap41b; /* B20R27: volatile gap word declared BETWEEN style and shrunk fr41 (both-volatile R26 still frame 0x20, cell/len lea ec/e8 vs orig e8/e4: fr41 overlaps a dead word above it). Prior gap words R15/R16 sat below fr41 and only grew the frame under the overlap; a gap in this declaration slot seats at ec, pushing fr41 cell/len to e8/e4 and frame to 0x24, leaving time/style slots and all code unchanged. Unused volatile word emits no code) */
     struct Frame41b {
         int len;
         volatile int cell;
@@ -1763,8 +1764,8 @@ int Func00481C60(void *amx, int *params)
     // matched sibling 0x482330 shape: plain params, id and
     // idm1 locals, inline bounds on idm1.
     register int id41 = params[1]; /* B20R26: plain params id (sibling shape) + register m_count claimant below; R24 volatile params seated eax and let global m_count load hoist ahead of pushes (obj 8b45/8b48/8b15 vs orig 8b55/8b4a/53/56) */
-    register unsigned int mcnt41 = g_004FC404_C41.m_count; /* B20R26: named register m_count temp claims esi, so push ebx/esi must precede mov esi,[global+4] as orig, freeing edx for params and ecx for id, eax for lea id-1. Prior: volatile params R24, plain/register id, manual bounds without a register m_count claimant -- never tried) */
-    if ((unsigned int)(id41 - 1) < mcnt41)
+    register unsigned int mcnt41; /* B20R27: m_count load sequenced as assignment inside the bounds condition (R26 initialized register temp still hoisted mov edx,[global+4] ahead of params/id load and the ebx/esi pushes, obj +0x7=15/+0xd=8b vs orig 55/56). Assigning in the condition evaluates lea eax,[ecx-1] first with edx=params/ecx=id live, so the m_count load seats after push ebx/esi in esi as orig. Prior: initialized register/plain mcnt, volatile params -- condition-assignment sequencing never tried) */
+    if ((unsigned int)(id41 - 1) < (mcnt41 = g_004FC404_C41.m_count))
         e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1];
     else
         e = 0;
@@ -1888,7 +1889,7 @@ found41:
     // B19R4: sibling shape still -1; separate signed bounds
     // (orig test edi/jl, cmp edi,count/jge to return-0 tail).
     {
-        int cnt41 = count;
+        register int cnt41 = count; /* B20R27: register cnt41 claimant (obj 329 vs orig 331, -2: a missing push/pop pair). Plain cnt41 seats a caller-saved reg for cmp/imul; a register claimant live across the bounds and mul can claim esi, adding push esi/pop esi and matching orig size. Prior: plain cnt41 copy, separate/compound bounds forms -- register cnt41 never tried) */
         if (i < 0) // B20R11F: separate bounds returns (orig test edi/near jl + cmp edi,eax/near jge straight to early xor tail; compound || merged short-jump return block, obj -2)
             return 0;
         if (i >= cnt41)
@@ -2002,8 +2003,8 @@ int Func00482190(void *amx, int *params)
        Same values and side-effect order. */
     int **cellpp41 = &params; /* B20R26: pre-materialized &params pointer temp before p1 load (obj mov eax,[ebp+0xc]/mov eax,[eax+4] at +0xa/+0xd vs orig mov ecx,[ebp+0xc]/mov edx,[ecx+4], push ebx/esi/edi at +0xf/+0x10: eax is free in obj so params/p1 seat eax; orig eax is reserved for lea &params/db-zero xor). Materializing &params first reserves eax for the lea across the p1 load, seating ecx=params/edx=p1 and letting callee-saved pushes shrinkwrap after. Prior: plain/register/inline/struct-shaped p1, db=0 comma, volatile amx -- explicit &params temp never tried) */
     struct Par41d { int m_0; int m_4; }; /* B20R24: struct-shaped params view (template/pool-access shape proven R23) */
-    int p1 = ((Par41d *)params)->m_4; /* B20R24: statement-level struct-shaped p1 load before the call (orig mov ecx,[ebp+0xc]/mov edx,[ecx+4] at +0xa..+0xe before push ebx/esi/edi; obj mov eax,[ebp+0xc] then pushes). Prior: plain/register/inline p1 and R22 volatile par41, which seated eax and let pushes hoist. Materializing the struct pointer seats ecx=params and the member load edx=[ecx+4] at the statement point, ahead of the shrinkwrapped callee-saved pushes; p1 is a plain temp dead at the call. Same values/order) */
-    Helper00403100(amx, (db = 0, p1), (int *)cellpp41); /* B20R24: struct-shaped p1, db=0 comma kept */
+    int p1; /* B20R27: p1 load moved into the call as assignment expression (statement load R24/R26 still seated eax=params/eax=p1 at +0xa/+0xd and preloaded amx into edx before pushes, obj 45/40/8b/55 vs orig 4d/51/53/56). Right-to-left arg evaluation materializes &params in eax first, reserving it across the p1 load so params seats ecx and p1 edx, with push ebx/esi/edi shrinkwrapped after; amx then loads into eax at its push. Prior: statement plain/register/inline/struct p1, &params temp alone -- assignment-expression p1 in the call never tried) */
+    Helper00403100(amx, (db = 0, p1 = ((Par41d *)params)->m_4), (int *)cellpp41); /* B20R27: assignment-expression p1, db=0 comma kept */
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

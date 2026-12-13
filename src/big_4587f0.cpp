@@ -1341,18 +1341,30 @@ bool CRakPeer::RunUpdateCycle()
                    order between those shapes. */
                 lastPing =
                     remote->m_74c[remote->m_774].m_0;
+                /* B20R27: snapshot the volatile ping once
+                   into a plain ushort for the three fills
+                   (obj 4800 vs orig 4780, +20; volatile
+                   ping R26 overshot 4751->4800, +49 over
+                   five reads). Keeping volatile reads in
+                   the comparisons/(int)ping test but
+                   serving the three (unsigned short)ping
+                   fills from one snapshot removes roughly
+                   half the volatile reload dose, targeting
+                   -20 back to 4780. ping is not modified
+                   between snapshot and fills. */
+                unsigned short pingShort =
+                    (unsigned short)ping;
                 if (lastPing <= 0 ||
                     ((ping < lastPing * 3) &&
                      ping < 1200)) {
                     remote->m_74c[remote->m_774].m_0 =
-                        (unsigned short)ping;
+                        pingShort;
                     remote->m_74c[remote->m_774].m_4 =
                         recvTime - ((sendTime + currentTimeMS) >> 1);
                     if (remote->m_778 == 0xffff ||
                         remote->m_778 > (int)ping)
-                        remote->m_778 = (unsigned short)ping;
-                    rel->Method0045C520(
-                        (unsigned short)ping);
+                        remote->m_778 = pingShort;
+                    rel->Method0045C520(pingShort);
                     remote->m_774++;
                     if (remote->m_774 == 5)
                         remote->m_774 = 0;

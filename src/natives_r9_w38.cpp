@@ -356,7 +356,26 @@ int Func00476D80(void *amx, int *params)
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             // B20R10F: pack(1)-element writer (above).
-            CSubW38P *sub = (CSubW38P *)player->m_2d4b;
+            /* B20R27: volatile pointer slot for sub
+               (obj 133 vs orig 138, need +5; prior axes
+               all on the value/insert side: pack(1)
+               element, setter param types, manual RMW,
+               conversions, xor/and/xor expr, widened
+               unit, bool-temp placement, register td
+               130->133, volatile bool prop 133->135,
+               volatile uchar prop back to 133). The
+               sub pointer itself was never given a
+               forced slot: VC keeps it in a register
+               across GetSlotState and the setter, so
+               the tail stays 5 short. A volatile
+               pointer (pointee non-volatile, method
+               calls unchanged) forces a slot store
+               plus reloads at the GetSlotState test
+               and the setter call, the +5-class slot
+               traffic, while td/prop keep their
+               R24/R26 shapes. Semantics identical. */
+            CSubW38P * volatile sub =
+                (CSubW38P *)player->m_2d4b;
             if (sub &&
                 sub->GetSlotState(td)) {
                 sub->SetProportional(

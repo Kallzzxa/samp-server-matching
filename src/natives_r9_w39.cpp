@@ -284,8 +284,23 @@ int Func00476F10(void *amx, int *params)
            net should now claim ecx first and params
            fall to edx as orig, dropping the extra
            reg-move byte. Same loads/semantics. */
-        unsigned short id = (unsigned short)params[1];
-        if (net->m_8->GetSlotState(id)) {
+        /* B20R27: id local eliminated, inline cast in
+           the pool-guard argument (obj 177 vs orig 176,
+           +0x1 orig 0d mov ecx,[g] vs obj 15 mov
+           edx,[g]). Every claimant dose (named net R21,
+           volatile g R22, plain/dropped p R24/R25, net
+           declared first R26) kept the named ushort id
+           local, itself a register claimant whose
+           params[1] load is scheduled ahead of the net
+           test and seats params in ecx. Raw params
+           (R25) plus no id claimant at all was never
+           tried: the params[1] movzx now exists only as
+           the GetSlotState argument inside the net
+           branch, so net claims ecx first and params
+           falls to edx as orig, dropping the extra
+           reg-move byte. Same load, same semantics. */
+        if (net->m_8->GetSlotState(
+                (unsigned short)params[1])) {
             {
                 CPlayerW39 *player =
                     net->m_8->GetPlayer(params[1]);

@@ -3236,7 +3236,8 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        the call argument DAG, where its three
        field loads/stores interleave with the
        pending pushes as orig. */
-    int id = g_004FC438_40c->m_c->Method00467530(
+    /* B20R27: register id (orig vec loads eax/edx/ecx then push edi, obj 326 vs 324 with push edi at +0x8 ahead of loads). Copy shape/placement, register s and dead-temp axes B20R2-B20R26 never hinted id itself, whose EDI save hoists ahead of the loads; pinning id raises its callee-saved priority so push edi seats after the vec loads, dropping +2. */
+    register int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
         (vec = s->vec, 0x1d4c0));
     // B18R13: two-if dispatch restored (orig cmp
@@ -3265,7 +3266,8 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
 // R8: leading amx param (orig loads s from the second
 // stack slot [esp+0x1c] after sub 0xc/push ebx/push esi).
 // Coordinator: mangling ?Func004701C0@@YAGPAXPAUCObjArg40c@@@Z.
-unsigned short Func004701C0(void *amx, CObjArg40c *s)
+/* B20R27: register s parameter (orig dec esi at +0x26 then push esi at +0x29, vec store disps esp+0x1c/+0x18; obj swaps dec/push, disps -4, same size). Copy shape/placement/temps/helper axes B20R2-B20R26 and dead-temp removal all left s a plain parameter; the twin 0x470070 got register s at B20R24, never here. Pinning s from entry raises its callee-saved (ESI) priority so the dec/push pair and vec stores seat as orig. */
+unsigned short Func004701C0(void *amx, register CObjArg40c *s)
 {
     // B18R2: id/vec declared before size/timeout (orig
     // vec at esp+0x10..0x18, size/timeout in regs).
@@ -4952,7 +4954,8 @@ int Func00477ED0_40d(register void *amx, register int *params)
     // block at the end; combined || form R8/R9
     // emitted test eax,eax before each store,
     // obj +16).
-    char *s;
+    /* B20R27: register s local (orig push ebx at +0x9 then mov ebx,amx, params=EDI; obj 584 vs 579 with amx mov at +0x9 ahead of ebx save). Register amx/params params, alias removal and volatile params[1] read B20R23-B20R26 never varied s, a plain late local live across the strcat calls whose callee-saved allocation enters the same priority pool; hinting it may reseat the ebx/esi/edi saves so push ebx seats before mov ebx,amx, dropping +5. */
+    register char *s;
     cell = strlen(frame40d.str1);
     if (!cell)
         goto fail40d;
@@ -5542,7 +5545,8 @@ int Func004793F0_40d(register void *amx, register int *params)
        ebx/esi/edi allocation, which may sink the
        pushes below test eax,eax and drop +2. */
     struct Body40d {
-        static __forceinline int Go(void *amx, int *params)
+        /* B20R27: register amx/params on the inner body helper (orig mov eax,[g]/test eax,eax at +0xb before push ebx/esi/edi, amx=EBX params=ESI; obj 385 vs 383 push ebx at +0xb). Outer params got register hints B20R25/B20R26 and body-helper shape B20R24, but the helper's own parameters stayed plain, so its callee-saved allocation still hoists push ebx ahead of the guard test; pinning them in the inline instance raises both priorities together so pushes sink below test eax,eax, dropping +2. */
+        static __forceinline int Go(register void *amx, register int *params)
         {
         struct Frame40d {
             int p1;

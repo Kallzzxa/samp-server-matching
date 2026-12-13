@@ -362,7 +362,17 @@ int Func00474B40(void *amx, int *params)
         } pool2;
         pool2.p = net->m_14;
         obj = pool2.a->At((unsigned short)id);
-        CPlayerPoolW27 *pool = net->m_8;
+        /* B20R27: register claimant for the PLAYER pool
+           (obj 218 vs orig 221, need +3). Prior register
+           seats were object pool/pool2/net/obj (R11/R14/
+           R15/R17/R25) and union/At forms for pool2
+           (R22/R23/R26); the player-pool local stayed
+           plain, so its load can fold into the highest
+           load displacement off net. Orig materialises
+           mov edi,[eax+8] as its own seat before
+           [edi+0x30d50]; a register hint on this local
+           claims edi and forces that 3-byte load. */
+        register CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {
             int highest = pool->m_30d50;
             for (int i = 0; i <= highest; i++) {

@@ -108,6 +108,20 @@ struct CPlayerW8 {
            temp; forcing its fld materialises the last
            diff sequence orig keeps x87-resident via
            fsubr, aiming +14. Same values/order. */
+        /* B20R27: named rangeSq temp born BEFORE the
+           diffs and used in the comparison (obj 130 vs
+           orig 144). Named squares were only tried as
+           the full five-temp set stacked under volatile
+           args (B20R16/R17/R20, overshoot) or dropped
+           for the merged tree B20R21; a single rangeSq
+           identity with plain args + volatile member
+           reads is untried. Born first it forces range
+           to materialise and spill/reload around the
+           dz/dy/dx sequence (orig flds range first,
+           keeps it x87-resident to the fcompp) instead
+           of anonymous range*range folding into the
+           comparison, aiming +14. Same arithmetic. */
+        float rangeSq = range * range;
         float dz = *(volatile float *)&m_2d05 - z;
         float dy = *(volatile float *)&m_2d01 - y;
         float dx = *(volatile float *)&m_2cfd - x;
@@ -148,7 +162,7 @@ struct CPlayerW8 {
            member reads; merged tree + volatile diffs is
            untried. Same arithmetic/order. */
         return dx * dx + dy * dy + dz * dz <=
-            range * range;
+            rangeSq;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -356,7 +370,20 @@ int Func00471550(void *amx, int *params)
         (fDistance = 0.0f, g_004FC438->m_8);
     register unsigned short id = (unsigned short)params[1];
     if (pool && pool->GetSlotState(id)) {
-        CPlayerW8 *player = pool->GetPlayerW8(id);
+        /* B20R27: register hint on the player local
+           (obj 120 vs orig 121). Volatility axes on
+           x/y/z homes and reads (B20R16-26) and the
+           fDistance declaration/comma axes (B20R20-22)
+           are exhausted at 1 short; the player pointer
+           never got a register identity (only id has
+           one). Orig homes the dying slot temp in esi
+           push/pop and player in ecx for the call; a
+           register claimant at player's birth should
+           claim a callee-saved seat across the xyz
+           materialisation, restoring the missing
+           push/pop byte. Same values/order. */
+        register CPlayerW8 *player =
+            pool->GetPlayerW8(id);
         if (player) {
             /* B20R15: amx_ctof/amx_ftoc-shaped by-value
                conversion helpers (local struct, implicitly
@@ -612,7 +639,20 @@ int Func004716C0(void *amx, int *params)
        ppool (ecx, tested first as in orig), so net
        can die into the edx seat reused by vpool while
        eax stays free for params/ids. Same test order. */
-    CNetW8 *net = *(CNetW8 *volatile *)&g_004FC438;
+    /* B20R27: plain net read again, keeping the
+       vpool-first declaration order (obj 114 vs orig
+       112, entry a1 mov eax,[g] vs orig 8b 15 mov
+       edx,[g]). Volatile net B20R25 was paired with
+       ppool-first and vpool-first B20R26 was stacked
+       on top of the volatile read; plain net +
+       vpool-first is untried and is exactly the actor
+       twin's entry shape, which reports size-only
+       (entry matches). Dropping the volatile cast
+       lets net die into the edx seat reused by vpool
+       while eax stays free for params/ids, and
+       removes the volatile access's extra bytes
+       toward 112. Same values/test order. */
+    CNetW8 *net = g_004FC438;
     register CVehiclePoolW8 *vpool = net->m_c;
     register CPlayerPoolW8 *ppool = net->m_8;
     if (ppool && vpool) {
@@ -808,8 +848,25 @@ int Func00471730(void *amx, int *params)
            test/branch shape (+1) while keeping
            actor-then-player order. Same semantics. */
         if (actorSlot) {
+            /* B20R27: player slot via explicit bounds
+               test + direct array access in a ternary,
+               instead of the inline GetSlotState getter
+               (obj 111 vs orig 112). Getter shape dates
+               from B20R17 and every later dose (named/
+               register temps B20R18-26, pool order,
+               ids-first) kept it, so its bounds re-check
+               keeps eliminating against the actor
+               getter's; the matched IsPlayerStreamedIn
+               twin uses explicit id<1000 && m_24de4[id]
+               direct accesses. Spelling the bounds and
+               array load out for the player slot should
+               restore the missing cmp/test byte while
+               keeping actor-then-player order and the
+               named playerSlot identity. Same semantics
+               (null when out of range). */
             register void *playerSlot =
-                ppool->GetSlotState(playerid);
+                playerid < 1000 ?
+                    ppool->m_24de4[playerid] : 0;
             if (playerSlot) {
             /* B20R22: GetPlayer argument re-read from
                params[2] instead of the playerid local

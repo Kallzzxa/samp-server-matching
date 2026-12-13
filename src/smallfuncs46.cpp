@@ -671,6 +671,23 @@ struct CFrame46s {
         : in(data, bytes, 0), out()
     {
     }
+    /* B20R27: explicit inline destructor (obj 1597 vs
+       orig 1646, -49).  CFrame46s was only ever given
+       the forceinline forwarding ctor (B20R6); with no
+       user destructor VC treats frame as a plain
+       aggregate whose members destruct independently,
+       so the EH state/funclet traffic for the bsIn/
+       bsOut pair collapses.  Orig keeps distinct EH
+       state transitions and funclets around the two
+       BitStream ctors/dtors.  A user-defined inline
+       ~CFrame46s makes frame itself a destructible
+       EH object, restoring that state/funclet shape
+       and growing toward orig without moving any
+       member offset.  Only Func0049CEA0 uses this
+       type, so no matched function is affected. */
+    __forceinline ~CFrame46s()
+    {
+    }
 };
 
 struct CPool46 {
@@ -2128,48 +2145,27 @@ int Func0049E480(unsigned int ip,
        to edi, restoring push ebx,ebp,esi,edi / mov
        edi,len.  Semantics/mangling unchanged. */
     ipCopy = *(volatile unsigned int *)&ip;
-    /* B20R26: volatile clobber of the dead ip
-       parameter slot (first diff +0x2 frame 0x28 vs
-       orig 0x24, +0x6 orig push edi/mov edi,len vs
-       obj mov esi,len, edi unclaimed).  B20R25
-       clobbered the len slot and B20R22 made the ip
-       read volatile, but the ip slot itself stays
-       intact, so ipCopy is still rematerialisable
-       from it in the 'r'/'x' arms and lenCopy can
-       share esi with it, reloading ip where orig
-       keeps ip=esi across the switch (BAD RCON arm
-       uses ip after the len checks).  ip is never
-       read again (every use goes through ipCopy),
-       so overwriting its slot is semantics-identical,
-       cannot be dead-store-eliminated, and destroys
-       the rematerialisation source: ipCopy must take
-       a true callee-saved home (esi) while lenCopy
-       is live across the throttle calls, forcing
-       lenCopy to the remaining home, edi (orig push
-       ebx,ebp,esi,edi / mov edi,len).  Store traffic
-       should be offset by dropped ip reloads. */
-    *(volatile unsigned int *)&ip = (unsigned int)lenCopy;
-    /* B20R25: volatile clobber of the dead len
-       parameter slot (first diff +0x6 orig push edi /
-       mov edi,len vs obj mov esi,len, edi unclaimed).
-       Every prior dose (declaration order, register
-       hints, const, comma binding, volatile reads of
-       len/ip/sock, sockCopy B19R7-B20R23) left lenCopy
-       rematerialisable from the untouched len param
-       slot, so it shares esi with ipCopy and reloads
-       in the 'p'/'x' cases instead of homing in edi.
-       len itself is never read again (all uses go
-       through lenCopy), so a volatile store over its
-       slot is semantics-identical, cannot be
-       dead-store-eliminated, and destroys the
-       rematerialisation source: lenCopy must take a
-       true callee-saved home across the calls, and
-       with dataCopy=ebx / ptr=ebp / ipCopy=esi seated
-       the remaining home is edi (orig push
-       ebx,ebp,esi,edi / mov edi,len).  The store
-       traffic should be offset by the dropped len
-       reloads in 'p'/'x'.  Mangling unchanged. */
-    *(volatile int *)&len = (int)ipCopy;
+    /* B20R27: one volatile __int64 clobber over the
+       adjacent data+len parameter slots replaces the
+       two dword clobbers of the ip/len slots (obj
+       2002 vs orig 1986, +16: B20R25/B20R26 each
+       added a load+store pair).  data and len are
+       adjacent parameter slots and neither is read
+       again (all uses go through dataCopy/lenCopy),
+       so a single qword volatile store destroys both
+       rematerialisation sources at once -- dataCopy
+       must keep its ebx home and lenCopy cannot
+       reload from the len slot, forcing the fourth
+       callee-saved home (edi, orig push ebx,ebp,esi,
+       edi / mov edi,len) -- for roughly half the
+       store traffic of the two separate clobbers.
+       ipCopy's volatile read (B20R22) already makes
+       it non-rematerialisable, so the ip-slot clobber
+       is the redundant one.  Semantics identical;
+       mangling unchanged. */
+    *(volatile __int64 *)&data =
+        ((__int64)(unsigned int)ipCopy << 32) |
+        (unsigned int)lenCopy;
     /* B20R23: register sockCopy, all later sock uses
        through it via the macro below (obj same size,
        first diff +0x6 orig push edi/mov edi,len vs obj

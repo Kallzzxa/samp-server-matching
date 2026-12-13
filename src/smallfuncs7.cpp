@@ -1350,6 +1350,20 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        inc esi and the m_c store. Semantics identical. */
     register CByte00482F40 *cnt = self->m_c;
     ++cnt;
+    /* B20R27: explicit cnt->node copy before the alloc
+       (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj
+       47 mov eax,[edi+0xc], inc/store in EAX before push
+       0x11b; orig inc esi/push 0x11b/mov [edi+0xc],esi,
+       esi then node). Prior reuse forms assigned node
+       the increment expression itself; a separate copy
+       statement from the split cnt load/inc is untried:
+       it adds a coalescing edge cnt->node in the register
+       graph, so cnt should claim node's ESI home and the
+       comma-folded m_c store let push 0x11b interleave
+       between inc esi and the store. The copy is dead
+       (node overwritten by operator new), semantics
+       identical. */
+    node = (CNode00482F40 *)cnt;
     node = (CNode00482F40 *)operator new(
         (self->m_c = cnt, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
@@ -2048,7 +2062,18 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
            movzx eax,dx index), rotating w/global/sub/b4
            to DX/ECX/EAX/CL and unmerging the tails
            for the missing bytes. Semantics identical. */
-        register void *player = pool->m_pp[w];
+        /* B20R27: explicit int index cast on the direct
+           pool slot load (obj 91 vs orig 98; orig push
+           edi/edi=pool/movzx eax,dx/player load/pop edi).
+           An int cast at the index was only tried inside
+           GetPlayer (round 10), never on the direct-pool
+           load in the register w/g/sub + bit-test +
+           duplicated-tail shape: the widened index must
+           materialise as movzx eax,dx, which needs the
+           pool base in a second register (EDI, push/pop)
+           instead of folding into g's register, restoring
+           the missing bytes. Semantics identical. */
+        register void *player = pool->m_pp[(int)w];
         if (!player) {
             return 0;
         }
@@ -2309,7 +2334,17 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        first in the post-call claim set should claim
        ECX early, rotating w to DX and restoring the
        missing cmp byte/pad). */
-    register CItem00453A50 *item = obj->m_items; /* B19R11: declared here */
+    /* B20R27: item initialised as &obj->m_items[0]
+       instead of array decay (obj 100 vs orig 103; orig
+       xor ebx/mov esi,0xffff/xor edi/lea ecx,items then
+       the 7-byte align pad, dx=w/cmp dx,0xffff). Prior
+       axes steered declaration order/register hints/loop
+       form/sentinel/wi, never the item address form: an
+       explicit element-address lea is a distinct ECX
+       claimant born at the lea, which may reseat the
+       loop-head align pad and cmp dx form toward orig
+       (+3). Semantics identical. */
+    register CItem00453A50 *item = &obj->m_items[0];
     register void *result = 0;
     // B19R14: best as unsigned short (R12 w-before-call
     // inert, obj 102 vs 103, w still in AX: cmp ax,0xffff
@@ -3505,7 +3540,19 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        null test pins esi=arg.m_0 as the first action
        after push esi, with ecx=self kept and no
        volatile home; tails still reload arg.m_0. */
-    register CNode0040C470 *node;
+    /* B20R27: plain node, register hint dropped in the
+       current claim set (obj 110 vs orig 109, prefix +0x4
+       arg offset 0x10 vs orig 0x8 -- extra callee-saved
+       pushes before the arg load; orig push esi/esi=
+       [esp+8]/test, rest sunk behind the guards). Plain
+       node was only tried pre-lim/volatile-m_b9/signed-key/
+       split-load (R3); here the register claim itself may
+       be the pressure pulling the extra pushes ahead of
+       the load, while a plain node live across both loops
+       should still home in ESI naturally, letting the
+       remaining pushes shrink-wrap behind the guard and
+       trimming the extra byte. Semantics identical. */
+    CNode0040C470 *node;
     /* B20R18: flat || guard, one shared early return
        (obj 110 vs orig 109, prefix +0x4 arg offset
        0x10 vs orig 0x8 -- obj pushes two extra

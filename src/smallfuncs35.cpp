@@ -945,6 +945,17 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        at exactly the EH boundary without touching the
        player=ebx/gm=ebp reference order or semantics. */
     register CPlayer35 *playerPtr = pool->Get(((CPacket35 *)pkt)->m_0);
+    /* B20R27: state declared (unassigned) BEFORE the bs
+       (EH) construction, loaded after it as now (CI +0x0
+       orig 64 a1 mov eax,fs:[0] vs obj 6a ff push -1:
+       SEH prolog scheduling, same size). Prior state axes
+       moved the load itself across the ctor (before = live
+       across call +8, after = current) or vs the gm bind;
+       split decl/assign puts the state claimant ahead of
+       the EH object in declaration order with no live
+       range across the ctor, changing entry allocation/
+       scheduling pressure at the EH boundary only. */
+    int state;
     CBit35 bs(((CPacket35 *)pkt)->m_10,
               ((CPacket35 *)pkt)->m_8, 0);
     /* B20R20: player reference bound after the bs ctor
@@ -964,7 +975,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        gm=ebp reference order vs player or any semantics
        (bare address bind, state load independent). */
     CGameMode35 &gm = *m_0; // B20R12
-    int state = m_5e;
+    state = m_5e; // B20R27: split decl, see above
     if (state == 1) {
         // B18R14: a zeroed via comma in the first
         // ReadBits argument, evaluated last (orig push
@@ -1454,7 +1465,17 @@ void Func00497890(CArg00497890 *arg)
        the extra callee-saved home, plausibly netting
        +1 over the 272 shape instead of +4. Same global
        pointer value, same V57 receiver. */
-    CRak35 *rak = g_0051C18C_35;
+    /* B20R27: rak as a reference to the global pointer
+       (obj 276 vs orig 273 = +3; no rak local was
+       272, register rak B20R24 and plain rak B20R26
+       both 276 -- the cached load plus its home
+       overshoots by 3). A reference keeps the fourth
+       claimant across the bs ctor that B20R24
+       introduced for allocation pressure but emits
+       no load/home of its own: rak->V57 reloads the
+       global as orig does at its call sites.
+       Predict 276 -> 273. Same receiver value. */
+    CRak35 *&rak = g_0051C18C_35;
     CBit35 bs;
     // R8: id assigned inside the condition (orig cmp
     // ax,0x3e8/jnc straight off the V57 return, movzx
@@ -2483,7 +2504,20 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        Live from entry across memcpy/memset and every
        divide call to the tail store, remp must take a
        callee-saved home beside i=esi/diff=edi: +2. */
-    register unsigned int *remp = rem;
+    /* B20R27: remp born via a volatile read of the rem
+       param slot (obj 241 vs orig 243 = one missing
+       push/pop pair, orig divisor=ebx beside i=esi/
+       diff=edi). Plain/reference remp (B20R17/R21)
+       was rematerialised from the param slot at the
+       tail and never claimed ebx, as were div/self/
+       tmp claimants; a volatile load cannot be
+       repeated to rematerialise remp, so the value
+       live from entry across memcpy/memset and every
+       divide call to the tail store must take the
+       third callee-saved home (+2). Single read,
+       same pointer value, semantics identical. */
+    register unsigned int *remp =
+        *(unsigned int *volatile *)&rem;
     /* B20R20: register self claimant (obj -2 = missing
        push/pop pair; div/remp/i/diff claimants tried).
        self live across memcpy/memset until diff below
@@ -3597,7 +3631,17 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        disp32 reloads at every access. Same pointer
        value, cast back for the free call as before. */
     int old = (int)self->m_e35[idx];
-    if (old) {
+    /* B20R27: free test re-reads the element slot through
+       a volatile read (obj 251 vs orig 257 = -6;
+       plain/register-int old B20R23/R26 test the
+       cached value with disp8 reloads, volatile old
+       local B20R24 overshot +22 forcing slot access
+       everywhere). One volatile re-read at the test
+       cannot CSE with old, restoring orig's long
+       disp32 slot test (~+6) while the free call
+       still takes the cached old. No intervening
+       write, same pointer value, semantics same. */
+    if (*(void *volatile *)&self->m_e35[idx]) {
         Helper0049F666((void *)old);
     }
     // R2: e as an initializer after the free (orig push

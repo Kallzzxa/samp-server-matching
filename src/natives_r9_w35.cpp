@@ -469,11 +469,24 @@ int Func004764B0(void *amx, int *params)
            lea, forcing p (live across both colour loads)
            into esi.  Guard, implicit colour conversion and
            nested pool shape unchanged; semantics identical. */
+        /* B20R27: named ushort colour locals c1/c2 read
+           before the slot lea (obj exact-size 77, params/
+           index still swapped edx/esi at +0xe/+0x13/+0x1d/
+           +0x20; colour words were only ever anonymous
+           setter args or implicit-conversion store RHS
+           values, never named locals).  Materialising c1/c2
+           first claims dx/si for the colour words while p
+           is still live for both loads, forcing p into
+           callee-saved esi; the slot lea then takes the
+           remaining scratch edx, as in orig.  Guard, slot
+           local and nested pool shape unchanged. */
         register int *p;
         if (pool->GetSlotState((unsigned short)(p = params)[1])) {
+            unsigned short c1 = (unsigned short)p[2];
+            unsigned short c2 = (unsigned short)p[3];
             CElemW35 **slot = &pool->m_2000[(unsigned short)p[1]];
-            (*slot)->m_3b = p[2];
-            (*slot)->m_3d = p[3];
+            (*slot)->m_3b = c1;
+            (*slot)->m_3d = c2;
             return 1;
         }
     }

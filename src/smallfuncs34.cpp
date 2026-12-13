@@ -592,7 +592,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            in edi; claiming it should seat symIdx/idx in edi (+1 push
            edi to 64), bit=ebx, prices unsaved edx, symbol ecx.
            Same index value. */
-        register unsigned short symIdx = (unsigned short)(symbol >> 8); /* B20R26: ushort symIdx local (obj 63 vs orig 64, only push ebx; register/type shuffles on idx/bit/term/add/price/pr and named register symIdx B20R22/B20R23 all inert, symIdx itself was always unsigned int). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 with push ebx+edi; a word-typed index local (the proven ushort-id shape) changes symIdx's home/width claim so idx should take edi (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Symbol is a byte |0x100 shifted while <0x10000, so symIdx<=0xff and the cast is lossless. */ /* B20R22: named symIdx live range for the prob subscript (register/type/decl-order/volatile-read shuffles on idx/bit/term/add/price/pr all inert at obj 63 vs orig 64, only push ebx; symbol>>8 was always inline in the subscript). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 -- one edi range from index through prob to idx. Naming that pre-load index gives the allocator the edi claimant orig shows, expected +1 push edi to 64, bit=ebx, prices unsaved edx, symbol ecx. Same index value. */
+        unsigned short symIdx = (unsigned short)(symbol >> 8); /* B20R27: plain ushort symIdx, register hint dropped (register ushort B20R26 hurt 63->66 vs orig 64, prefix xor eax vs orig push ebx; plain/register unsigned-int symIdx B20R22/B20R23 inert at 63, but a plain word local was never tried). The register claim on a word local forces the extra movzx/copy pair and prologue regrouping behind the +3; plain symIdx should fold into the pr subscript addressing, dropping back toward 64 with idx taking edi/push edi as orig. Same index value. */ /* B20R26: ushort symIdx local (obj 63 vs orig 64, only push ebx; register/type shuffles on idx/bit/term/add/price/pr and named register symIdx B20R22/B20R23 all inert, symIdx itself was always unsigned int). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 with push ebx+edi; a word-typed index local (the proven ushort-id shape) changes symIdx's home/width claim so idx should take edi (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Symbol is a byte |0x100 shifted while <0x10000, so symIdx<=0xff and the cast is lossless. */ /* B20R22: named symIdx live range for the prob subscript (register/type/decl-order/volatile-read shuffles on idx/bit/term/add/price/pr all inert at obj 63 vs orig 64, only push ebx; symbol>>8 was always inline in the subscript). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 -- one edi range from index through prob to idx. Naming that pre-load index gives the allocator the edi claimant orig shows, expected +1 push edi to 64, bit=ebx, prices unsaved edx, symbol ecx. Same index value. */
         idx = *(volatile unsigned short *)&pr[symIdx]; /* B20R21: volatile prob read (register/type/decl-order shuffles on idx/bit/term/add/price all inert at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/bit=ecx/prob-idx=ebx; orig movzx edi,word [esi+edi*2] / shr edi,4, push ebx+edi, symbol=ecx/prices=edx unsaved/bit=ebx). A volatile load cannot coalesce into the ebx bit-term sequence, so its result claims the edi prob/idx live range orig shows, seating bit=ebx, prices unsaved in edx and symbol in ecx, +1 push edi to 64. Same prob value, read once. */
         idx >>= 4;
         // B21R1: two-step register idx (obj 63 vs orig
@@ -1093,7 +1093,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // push ebx,ebp,esi).  Expected 263 -> 261.
     // Signature/mangling unchanged, matched caller
     // Func0048C430 untouched.
-    unsigned int p1c = p1;
+    unsigned short p1c = p1; /* B20R27: ushort p1c copy local (obj 263 vs orig 261; p0/p1 got ushort treatment B20R17/B20R25 and plain p1 B20R26 inert, register p1c hurt B19R6, but p1c itself was unsigned int in every form). Orig movzx ecx,[edx+2] / push edi / mov edi,ecx with edi>>=4 for c; a word-typed copy matches the movzx width and changes p1c register pressure in the bpart/t/c adds, expected to drop the extra copy/reload pair behind the +2 toward 261. p1 is a 16-bit prob, p1c>>4 promotion keeps semantics. */
     // B19R8: named t restored (dropping it B19R7
     // hurt 262 -> 263; the B19R5 form plain p1c +
     // named t was 262, volatile a above is the new
@@ -2385,7 +2385,7 @@ void Func0048F000(float w, float x, float y, float z,
     // the volatile m21/m12 loads have no fstp slot
     // to hoist into and should pair late as orig.
     // Signature/mangling unchanged.
-    register float s21 = 2.0f * (wx + yz);
+    register float s21 = (wx + yz) + (wx + yz); /* B20R27: s21 doubled as (t)+(t) like s12 and every cross sum (2.0f*(wx+yz) in every named-s21 form; obj m21 load hoisted to +0xa0 into orig fstp st0, orig paired m21/m12 loads at +0xb8 after the s21 doubling). The self-add form keeps the sum as an x87 temp duplicated via fld st0/fadd st0,st0 through the +0xa0 region, removing the free fstp slot the volatile m21 load hoists into so paired loads stay late as orig, same size. 2*sum and sum+sum are bit-identical for float. */
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -2852,7 +2852,7 @@ void CUnk0048F600::Method()
                    spilling it (+6).  Plain player should
                    stay in eax, seat count in ebx and
                    shrink frame toward 268. */
-                if (!*slot || !player) {
+                if (!(*slot && player)) { /* B20R27: negated-conjunction slot/player guard (obj 270 vs orig 268; separate early-continue tests in every form until merged flat-|| B20R25 inert, id/flag got nested/flat forms B20R23/B20R24 but slot/player never the De Morgan form). One negated && test changes the two conditional jumps to the loop tail into test/je + test/jne fall-through layout, expected -2 toward 268; short-circuit order and Send condition identical, EH scope unchanged. */
                     continue;
                 }
                 // B18R5: unsigned short id local (orig

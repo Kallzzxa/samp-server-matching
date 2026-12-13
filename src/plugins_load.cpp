@@ -285,9 +285,20 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        removes the last zero use, ctor zero dies in
        ecx, NULL stores go imm mov [esi+0x18],0.
        Semantics identical. */
-    Load_t load = pPluginData->Load;
+    /* B20R27: hybrid test shape -- de-localize only
+       Load, keep the Supports local (obj 348 vs orig
+       360, -12 = imm NULL stores with ebx xor-zero
+       gone). Both-local and both-de-localized forms
+       were tried; the hybrid was not. Orig tests Load
+       in place (mov ecx,[esi+8] / test ecx) with
+       Supports retained in eax (test eax / call eax).
+       Removing the load claimant while keeping
+       supports in eax reseats allocation so the ctor
+       zero should die in ecx and the three NULL
+       stores go imm mov [esi+0x18],0 (+4 each).
+       Same reads/values; no intervening side effect. */
     Supports_t supports = pPluginData->Supports;
-    if (load && supports) {
+    if (pPluginData->Load && supports) {
         // B20R3: named flags local for the supports()
         // return (B20R2 plain log-arg read inert, obj
         // 361 vs orig 360, need -1). Holding the return

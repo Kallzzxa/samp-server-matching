@@ -272,6 +272,66 @@ int Func00471C40(void *amx, int *params)
         // 0x004774c0 untouched.
         SLen00471C40() {}
     };
+    /* B20R27: SLenGet struct + lg declared as the
+       FIRST local, before str and the a/p/addr temps
+       (obj 129 vs orig 130, -1 = orig's 1B push ecx
+       len slot at +0x3; the empty-ctor lg B20R26 was
+       declared after GetAddr, when amx/a were already
+       dead, so lg still slot-shared the dead amx slot
+       [ebp+8] -- as did every len home declared after
+       the temps: plain/volatile/array/SLen/functor
+       forms B19R10-B20R25).  A ctor node sequenced at
+       the very first declaration point, before any
+       temp copy kills amx, ties lg to the first frame
+       slot in declaration order: push ecx at entry,
+       lea eax,[ebp-4] for &l, exactly +1 -> 130.
+       Declaration placement of the ctor object at
+       function top was never tried (B20R15 moved only
+       a plain SLen after the temps).  Body, temps,
+       twin statement form and tail unchanged. */
+    struct SLenGet00471C40 {
+        int l;
+        /* B20R26: empty user-defined ctor on the named
+           functor object (obj 129 vs orig 130, -1 =
+           orig's 1B push ecx len slot).  The named lg
+           (B20R25) still slot-shares the dead amx slot
+           [ebp+8] because it is a trivially-constructed
+           aggregate whose first use is after GetAddr.
+           A user ctor node is sequenced at the lg
+           declaration like a real call (the mechanism
+           that seated SLen at [ebp-4] under B20R5,
+           minus its v(0) store), so lg must claim its
+           own frame slot: push ecx at entry, lea
+           eax,[ebp-4] for &l, exactly +1.  Empty body
+           emits no store; prior functor shapes (scalar
+           local, by-value/by-ref temporary, named
+           trivial object) never had a ctor node. */
+        SLenGet00471C40() {}
+        /* B20R24: return-by-reference functor -- the
+           stateful member-storage temp (B20R22) finally
+           homed len in frame storage but overshot obj
+           136 vs orig 130 (+6, prefix +0x3 orig 51 push
+           ecx vs obj 8b), and dropping the amx ternary
+           (B20R23) was inert, so the +6 is the by-value
+           return copy out of the temporary (reload l,
+           store to a second len home, extra entry mov)
+           on top of the member slot claim. Returning
+           int& to the member lets len alias the
+           temporary's own [ebp-4] home directly: same
+           member-storage claim that seats push ecx at
+           +0x3, no second copy. Prior helper shapes were
+           scalar-local functor (B20R18, slot-shared,
+           127) and by-value member functor (B20R22/23,
+           136); reference return was never tried. The
+           temporary lives to the end of the full
+           expression, so the int& read is valid C++03. */
+        __forceinline int &operator()(int phys)
+        {
+            Helper004031D0(phys, &l);
+            return l;
+        }
+    };
+    SLenGet00471C40 lg;
     char *str;
     /* B20R12: actually instantiate the SLen aggregate
        for len under the current a/p/addr temps +
@@ -329,48 +389,6 @@ int Func00471C40(void *amx, int *params)
        value, exactly +1 -> 130.  Member-storage
        temporary never tried; all other shape (temps,
        twin statement form, amx?str:str tail) kept. */
-    struct SLenGet00471C40 {
-        int l;
-        /* B20R26: empty user-defined ctor on the named
-           functor object (obj 129 vs orig 130, -1 =
-           orig's 1B push ecx len slot).  The named lg
-           (B20R25) still slot-shares the dead amx slot
-           [ebp+8] because it is a trivially-constructed
-           aggregate whose first use is after GetAddr.
-           A user ctor node is sequenced at the lg
-           declaration like a real call (the mechanism
-           that seated SLen at [ebp-4] under B20R5,
-           minus its v(0) store), so lg must claim its
-           own frame slot: push ecx at entry, lea
-           eax,[ebp-4] for &l, exactly +1.  Empty body
-           emits no store; prior functor shapes (scalar
-           local, by-value/by-ref temporary, named
-           trivial object) never had a ctor node. */
-        SLenGet00471C40() {}
-        /* B20R24: return-by-reference functor -- the
-           stateful member-storage temp (B20R22) finally
-           homed len in frame storage but overshot obj
-           136 vs orig 130 (+6, prefix +0x3 orig 51 push
-           ecx vs obj 8b), and dropping the amx ternary
-           (B20R23) was inert, so the +6 is the by-value
-           return copy out of the temporary (reload l,
-           store to a second len home, extra entry mov)
-           on top of the member slot claim. Returning
-           int& to the member lets len alias the
-           temporary's own [ebp-4] home directly: same
-           member-storage claim that seats push ecx at
-           +0x3, no second copy. Prior helper shapes were
-           scalar-local functor (B20R18, slot-shared,
-           127) and by-value member functor (B20R22/23,
-           136); reference return was never tried. The
-           temporary lives to the end of the full
-           expression, so the int& read is valid C++03. */
-        __forceinline int &operator()(int phys)
-        {
-            Helper004031D0(phys, &l);
-            return l;
-        }
-    };
     /* B20R21: matched-twin 0x004774c0 statement
        shape under the functor-len form: len named
        separately, n born as len + 1 inside the
@@ -402,7 +420,6 @@ int Func00471C40(void *amx, int *params)
        by-value member temp (136) and by-ref temp
        copied to int (136); named-object + reference
        alias never tried. */
-    SLenGet00471C40 lg;
     int &len = lg((int)params);
     if (len > 0) {
         int n = len + 1;

@@ -279,8 +279,21 @@ char *Func00468C80(register const char *p,
            compares bytes cmp al,dl; a signed char local
            can force a sign-extension of the helper
            result, the long-standing excess byte. */
-        unsigned char subc =
-            (unsigned char)Helper00468C60_19((unsigned char)*sub);
+        /* B20R27: subc split declaration, signed char
+           again (R26 unsigned char subc regressed: CI
+           +0xd je disp 0x2f vs orig 0x7c, +0x20 obj
+           8b d8 0f mov ebx,eax vs orig 8a d0 51 mov
+           dl,al/push ecx -- the unsigned local promoted
+           to a full-int ebx claimant and collapsed the
+           byte compares). Signed char subc restores the
+           cmp al,dl / DL home; the split uninitialized
+           declaration + separate assignment (never tried:
+           subc was always copy-initialised, named/register/
+           plain/unsigned) changes claimant birth order
+           vs p/sub/q/d and may drop the long-standing
+           excess byte. Semantics identical. */
+        char subc;
+        subc = (char)Helper00468C60_19((unsigned char)*sub);
         /* B20R14: flat && scan condition (obj 153 vs
          * orig 152, entry je32 disp +1 at +0xd; prior
          * axes on this twin base were operand swap,
@@ -1156,6 +1169,24 @@ struct CUnk0049B060 : CUnk0049B000 {
                 return t;
             }
         };
+        /* B20R27: volatile read of b before the Make
+           assignment (exact size; obj mov ecx,a / mov
+           eax,b at +0x68, orig mov eax,b / mov edx,a,
+           EH reload ecx, stores m_2c/m_28/vptr). Every
+           load-order lever (assignment/aggregate order,
+           register claimants, volatile stores, static/
+           member/__fastcall Fill, Pass(b), local-pair
+           ctor both orders, sret Make, const-ref second
+           parameter) seated a in ecx because nothing
+           forced b to be read first. A volatile read
+           is a sequenced, non-elidable load of b ahead
+           of the whole assignment: b should birth in
+           eax and be reused as Make's y (first store
+           m_4), a then loads into edx for m_0, leaving
+           ecx to the EH reload as orig. Volatile read
+           (vs volatile stores R-era) never tried;
+           semantics identical, b is a plain parameter. */
+        (void)*(volatile int *)&b;
         m_28 = CLocalPair0049B060::Make(b, a);
     }
     // B18R3: virtual dtor declared (orig vptr store

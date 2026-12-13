@@ -401,7 +401,28 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // cluster as the readout.
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
-        double inverseElapsedTime = 1.0 / elapsedTime;
+        /* B20R27: const on inverseElapsedTime only.
+           Every prior qualifier dose touched the queue
+           local (const/register/volatile/enum/overlay/
+           getter forms), the conversion locals
+           (B18R14 const, moved first diff to +0x386),
+           the kbits/elapsed/inst locals (B19R1/R2
+           const), the received-kbits operand order
+           (B20R25) and register on the received-kbits
+           local (B20R26, inert, sole cluster +0x380
+           orig mov edi,[esi+0x108] vs obj mov
+           [esp+0x78],ecx, queue load sunk to its
+           push).  inverseElapsedTime is the one FP
+           local in the high-branch forest never given
+           any qualifier, yet it feeds both kbits
+           product trees whose fmul/staging compete
+           with the queue load at +0x380; qualifier
+           flags are proven scheduler tie-break input
+           at exactly this slot (B18R14).  Value, uses
+           and instruction multiset unchanged, size
+           should stay 2341; risk flag canonicalizes
+           (cluster unchanged). */
+        const double inverseElapsedTime = 1.0 / elapsedTime;
         // B19R11: messagesInQueue declared here, after
         // the GetTime call but before every FP local
         // (wall, one new idea).  Dose/response: at the

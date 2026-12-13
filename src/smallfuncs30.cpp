@@ -1564,7 +1564,22 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
             return p != 0;
         }
     };
-    if (CGuard0044FF40::Has(m_33c) && m_4 != true) {
+    /* B20R27: nested positive ifs instead of flat &&
+       (split early-return guards R20, positive combined
+       && R21, bool cast R24 and forceinline helper R26
+       all still hoist xor edx,edx / cmp eax,edx at +0x6
+       vs orig 85 c0 0f 84 test eax,eax / je tail then
+       cmp m_4,1 / je tail; the two tests were never
+       spelled as separate nested if statements).  With
+       && VC7.1 materialises one shared zero in edx ahead
+       of the m_33c test for the compare/tail/off reuses;
+       nested ifs give each test its own conditional jump
+       straight to the single zero tail after the body,
+       so no zero is live across the first test and it
+       should emit test eax,eax / je, cmp byte m_4,1 / je
+       as orig, edx zeroed inside the out branch, size
+       kept.  Body, helper and tail untouched. */
+    if (CGuard0044FF40::Has(m_33c)) if (m_4 != true) {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
     // upstream mirror obj 227 vs orig 213: count ptr
@@ -2759,7 +2774,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            should claim that esi seat (+2 push/pop) with
            the vtable loaded straight into esi, while the
            else branch keeps the plain this form. */
-        register CUnk00451910 *self = this;
+        /* B20R27: plain self, register hint dropped
+           (self+t5 claimants obj 176 vs orig 174,
+           prefix +0x7 push ebp vs orig push esi;
+           R26 made t5 plain but kept register self
+           and stayed 176 -- plain-vs-register was
+           tried on t5/idd/f0/f3, never on self).
+           The register hint gives self callee-saved
+           claimant weight on top of plain t5's live
+           range across the tail pushes/id build,
+           seating the extra ebp shuttle; a plain
+           self copy keeps the vtable load shape but
+           yields its seat, so t5/vtable/shuttle take
+           ebx/esi/edi as orig and push/pop ebp drops
+           (-2 -> 174), restoring push esi.  Else
+           branch unchanged. */
+        CUnk00451910 *self = this;
         /* B20R22: register temp for a12 only, if branch
            (obj 172 vs orig 174, -2 = one missing
            push/pop callee-saved seat; self claimant

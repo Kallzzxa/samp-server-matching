@@ -514,8 +514,21 @@ double GetElapsedTime()
        live under result and orig fxch/fstp prev_time emits on
        both tails (+2). Risk inert if the hint is ignored for
        FP locals. Perf branch untouched. */
-    register double result = cur_sec;
-    result -= prev_time.Get();
+    /* B20R27: result born as the subtraction with the
+       reference getter (obj 273 vs orig 272, guard jne
+       at +0xd8 orig 75 displaced by obj dd fld: the
+       compound seed result=cur_sec lets VC hoist an fld
+       cur_sec reload above the static-init guard;
+       born-as-subtraction was only ever tried before
+       the B20R22/R23 reference getter/setter and
+       volatile t, when it merged the x87 tails -8).
+       Seeding from cur_sec - Get() ties the cur_sec
+       load to the post-guard prev load (orig fld
+       prev_time / fld st1 / fsubrp / fxch / fstp
+       prev_time), deleting the pre-guard fld (-1 to
+       272) while volatile t + reference accessors keep
+       both tails duplicated.  Same values/order. */
+    register double result = cur_sec - prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the
     // return (const result B20R3, obj 274 vs orig
     // 272). Sequencing the store with the return

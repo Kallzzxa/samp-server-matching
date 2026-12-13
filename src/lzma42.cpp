@@ -309,7 +309,19 @@ int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
         register unsigned int numHashBytes = EU424(p, 0x48);
         // Batch 17 R3: historySize computed early (orig lea
         // ebx,[dictSize+1] before the m_20/m_54 stores).
-        register unsigned int historySize = dictSize + 1;
+        /* B20R27: plain historySize (obj 376 vs orig 374,
+           +2 extra push/pop, prefix push ebp vs orig push
+           edi=dictSize). Register historySize dates from
+           Batch 17; since then plain pool/hashBytes/cyclic/
+           hashSizeSum drops (B20R21/22/25/26) and register
+           p/a4/alloc changed the callee-saved claims, but
+           historySize's own hint was never dropped. It is
+           born after the helper call and dies at the m_18
+           store/cyclic select with no call between, so
+           dropping its hint lets it take orig's ebx seat
+           naturally instead of claiming the extra seat
+           behind the +2, freeing edi/ebp for dictSize/a4. */
+        unsigned int historySize = dictSize + 1;
         EU424(p, 0x20) = a4;
         EU424(p, 0x54) = 0;
         // B20R6: upstream hashSizeSum branch var
@@ -1082,7 +1094,18 @@ __declspec(noinline) void Func0048B030(
            ptr0 can reuse the matchPos parameter slot as
            orig.  Pair/len keep their hints. */
         const unsigned char *pb = cur - delta;
-        register unsigned int len = len0 < len1 ? len0 : len1;
+        /* B20R27: plain len (obj 304 vs orig 301, frame
+           sub 0x10 vs orig 0xc at +0x2: one local too many
+           claims a fourth frame slot). Plain delta/len1/
+           pb/pair drops B20R23-R26 changed the claims
+           around it; len is the last register-hinted
+           in-loop transient, born from the len0/len1
+           select and dead at the branch stores within
+           one iteration. Dropping only its hint lets it
+           stay caller-saved without competing for a
+           callee-saved seat, freeing the fourth slot so
+           ptr0 reuses the matchPos parameter slot. */
+        unsigned int len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
             // B20R5: upstream SkipMatchesSpec len loop
             // break form (orig unrolls one iteration,
@@ -1447,8 +1470,22 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            orig has; first tail keeps the plain load. */
         unsigned int clim = *(volatile unsigned int *)&p->m_8;
         unsigned int cpos = p->m_4;
-        unsigned char *ccur = p->m_0;
-        unsigned int cbp = p->m_14;
+        /* B20R27: register ccur/cbp in this second tail
+           only (obj 376 vs orig 396, -20 = one advance
+           tail cross-jumped). Decl/store order reversal,
+           volatile clim, fused stores, cmp swap and
+           diff-zero compare B20R20-R25 all differentiated
+           statement shape, yet the scheduler canonicalised
+           the locals' homes identical to tail1 and merged
+           the bodies. Register hints on the tail locals
+           themselves were never tried: orig tail2 homes
+           ebp=m_14/ebx=m_0 vs tail1 ebx=m_14/edi=m_0, so
+           raising ccur/cbp priority here seats this tail's
+           body in different registers than tail1, making
+           the two advance bodies non-identical so both
+           emit, +20 toward 396. First tail stays plain. */
+        register unsigned char *ccur = p->m_0;
+        register unsigned int cbp = p->m_14;
         /* B20R25: fused pre-increment stores in this
            second tail only (obj 376 vs orig 396, -20 =
            one advance tail cross-jumped).  Decl/store
@@ -1540,7 +1577,16 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        left, declaration order untouched). */
     register unsigned char *cur;
     unsigned int lenLimit = p->m_10;
-    unsigned int hashValue;
+    /* B20R27: register hashValue (obj 445 vs orig 446, -1;
+       register cur/hash2/hash3/pos/count/len/pp/negDelta/
+       result and delta2/delta3/matchPos spills are present,
+       hashValue volatile spill was tried/removed, but
+       hashValue itself was never hinted). It is live from
+       the crc xor chain through the mask to the
+       hash[0x10400+hashValue] load/store; raising its
+       priority against hash2/hash3/pos is the one-byte-
+       class scheduling change left, decl order untouched. */
+    register unsigned int hashValue;
     /* B20R25: register hash2Value (obj 445 vs orig 446,
        -1; register hash3/pos/count/len/pp/negDelta/result
        and delta2/delta3/matchPos spills are present, and

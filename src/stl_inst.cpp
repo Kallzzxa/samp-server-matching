@@ -280,6 +280,21 @@ void *StlBuynodeEarlyAnchor(void *expose,
    Anchor is not a unit and later anchors still emit
    the matched insert/erase/_Lbound COMDATs, so risk
    is bounded to _Buynode staying 136. */
+/* B20R27: optimize-s around the first operator[]
+   anchor, combined with the R26 inline_depth(2)
+   (obj 136 vs orig 114, catch in-body at +0x72
+   instead of outlined Catch@00491132).
+   optimize("s") was only tried around the early
+   direct _Buynode anchor (R8) and at the exposer
+   definition point (R12/R15), never around the
+   operator[] first-instantiation chain that is
+   now the sole first route. Size-favouring codegen
+   at this instantiation point may outline the cold
+   catch as orig; anchor is not a unit and the
+   explicit instantiations below restore default
+   optimize state, so matched COMDATs keep proven
+   flags. Bounded risk: _Buynode stays 136. */
+#pragma optimize("s", on)
 #pragma inline_depth(2)
 void StlBuynodeFirstAnchor(CMapStrStl &m,
                            const std::string &k)
@@ -288,6 +303,7 @@ void StlBuynodeFirstAnchor(CMapStrStl &m,
     slot = 0;
 }
 #pragma inline_depth()
+#pragma optimize("", on)
 
 template class std::map<unsigned int, void *>;
 template class std::vector<int>;

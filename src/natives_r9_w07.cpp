@@ -51,7 +51,8 @@ struct CPlayerPoolW7 {
        it lets VC sink the pp load past the jae and
        shrink-wrap push/pop esi around the slot
        load+test as in orig.  Same semantics. */
-    int IsW7(unsigned short id) { if (id >= 0x3e8) return 0; return ((int *)m_24de4)[id]; }
+    /* B20R27: IsW7 returns the slot pointer itself (void*) instead of an int cast load; every prior form returned int/bool through GetSlotState or IsW7 and hoisted push esi above the jae (obj 76 vs orig 75, +0xc 56 vs 73). A pointer-typed result makes the slot value a transient test-only pointer with no int result to materialise across the bound branch, so VC can shrink-wrap push/pop esi around load+test past the jae (orig single pop). Sole caller Func004713C0; semantics identical. */
+    void *IsW7(unsigned short id) { if (id >= 0x3e8) return 0; return m_24de4[id]; }
     // B20R10F: sole caller is Func00471410 below.
     // Forceinline string getter (register slot temp,
     // bound re-check eliminated by the caller's

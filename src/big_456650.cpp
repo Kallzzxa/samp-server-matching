@@ -1070,7 +1070,8 @@ void __stdcall ProcessNetworkPacket(
            mov ecx,esi at Lock/Unlock), removing the
            disp32 re-lea (~-6).  Lock/Unlock order and
            EH scopes unchanged; pingCopy split kept. */
-        CMutexB5 *mutex = &rakPeer->m_34c;
+        /* B20R27: register hint on the mutex pointer seated above the ping Writes (obj 2995 vs orig 2989, +6; R26 placement alone inert, register reference at the Lock site R21 and plain pointer R23 both left Unlock re-lea-ing rakPeer+0x34c disp32). Register pointer + early placement combination untried: hint claims a callee-saved register (orig lea esi once, mov ecx,esi at Lock/Unlock) across both Writes, removing the disp32 re-lea (~-6). EH scopes untouched. */
+        register CMutexB5 *mutex = &rakPeer->m_34c;
         buffer[0] = 0x27;
         out.Write(buffer, 8, 1);
         pingCopy = pingTime;

@@ -375,7 +375,11 @@ int Func0047B180(void *amx, int *params)
            flips the test polarity/layout VC7.1 emits
            for the block, aiming at the single missing
            byte.  Same calls, same order, same values. */
-        if (!vehicle || !player) {
+        /* B20R27: split success guard into two separate early returns (obj 485 vs orig 486, -1). R21 inverted polarity to the flat || form; the split itself was never tried on this block (splits were slot/pool guards only). Two tests let VC branch on each getter result separately toward orig's bs-dtor fail layout, aiming at the single missing byte. Same order/values. */
+        if (!vehicle) {
+            return 0;
+        }
+        if (!player) {
             return 0;
         }
         player->Method00483AA0(

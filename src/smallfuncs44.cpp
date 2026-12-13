@@ -979,8 +979,20 @@ void Func00498340(CRpc44A *arg)
        range weighting may yield pool's dead edi to
        game/filter and take sender's dead esi as orig. */
     unsigned int pid;
-    union {
-        CPlayerPool44A *pp;
+    /* B20R27: game claimant as a single-member struct
+       wrapper instead of the pp/net union (exact size,
+       diffs only game/pid reg bytes +0x19a..+0x1a4, obj
+       game=esi/pid=edi vs orig game=edi/pid=esi; union
+       claimant B20R15, decl/birth order, hints on
+       game/pid/pool/filter/player, identity, volatile,
+       split, pool/id reuse, sender parking and comma
+       axes all inert, and pp was never read). A plain
+       struct member is a distinct scalar-replacement
+       claimant class from a type-pun union alias, so
+       u.net may take pool's dead edi (orig mov edi,[g] /
+       mov ecx,[edi+8]) leaving pid in sender's dead esi
+       (mov esi,eax); semantics unchanged. */
+    struct {
         CNet44A *net;
     } u;
     /* B20R25: pid assignment and game load comma-merged
@@ -1440,7 +1452,18 @@ void Func00499090(CRpc44A *arg)
     // Batch 18 R4: pool born by initializer (orig
     // pool=esi, sender=edi/bx; separate assignment
     // rotated sender/pool at exact size).
-    CPlayerPool44A *pool = g_004FC43844A->m_8;
+    /* B20R27: register hint on pool itself (exact size,
+       diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/
+       +0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=
+       ebp; hints were tried on id/i/tick/highest and
+       decl/identity/ushort/split/claimant/comma/guard-
+       helper/union/type axes all inert, but pool was
+       always a plain local). Orig pool=esi is seated
+       ahead of the id/tick pair; hinting that claimant
+       changes allocator priority at the head of the
+       callee-saved picks, which may leave sender's dead
+       ebx for id and ebp for tick/i; semantics same. */
+    register CPlayerPool44A *pool = g_004FC43844A->m_8;
     // Batch 18 R5: tick/id declared after bs/pool (orig
     // id=ebx tick=ebp born at their calls; top-scope
     // declarations rotated sender/pool at exact size).
@@ -2756,6 +2779,19 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // (+2 x3 = the -6); union-w word store and x=m_0
     // movzx both undershot.
     struct CFrame0049DFC0 {
+        /* B20R27: pad word b[2] declared FIRST in the frame
+           struct, before the x union (exact size, diffs only
+           slot offsets +0x17/+0x3f obj +4 high and +0x124/
+           +0x12d obj -4 low vs orig x esp+8/b esp+0xc/bs
+           esp+0x10; b was removed, restored between x/bs
+           B20R24, moved after bs B20R25 and respelled
+           ushort[2] B20R26, never declared ahead of x).
+           VC7.1 frame ordering by member class/decl order
+           may place the array word at orig's b esp+0xc
+           relative to x/bs and the coalesced helper temps,
+           fixing both offset signs; b never read, frame
+           size and semantics unchanged. */
+        unsigned short b[2];
         // Batch 18 R5: union w over x, ushort member
         // written directly (orig xor reg/mov reg16/dword
         // slot store x3; helper param widened movzx, -6).
@@ -2798,7 +2834,6 @@ void CUnk0049DFC044C::Wrap(int playerid)
            position relative to x/bs and the coalesced
            helper temps, fixing both offset signs; b is
            never read, semantics and frame size unchanged. */
-        unsigned short b[2];
         // Batch 18 R7: member WriteShort (orig xor reg/
         // mov reg16/dword store at x for all three
         // ushort writes; union-w word store was -5).
@@ -5651,7 +5686,20 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                     if (ndigits < 25) {
                         ndigits++;
                         *pd++ = (char)(c - '0');
-                        exp10--;
+                        /* B20R27: compound -= 1 on int exp10
+                           in the case-4 fraction loop (obj
+                           1027 vs orig 1028, -1; compound
+                           += byte/int slots B20R18/B20R21/
+                           B20R26, -= unsigned ndigits
+                           B20R24, prefix ++exp10 B20R22,
+                           load-add-store and ep-temp axes
+                           all inert, but compound -= on
+                           exp10 itself was never respelled).
+                           sub dword [slot],1 encodes one
+                           byte longer than dec dword [slot]
+                           if not normalised here, exactly
+                           the missing byte; semantics same. */
+                        exp10 -= 1;
                     }
                     c = *p++;
                     continue;

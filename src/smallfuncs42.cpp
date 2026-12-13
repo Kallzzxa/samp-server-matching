@@ -303,7 +303,7 @@ void CUnk004851D0::Wrap()
     // eax=g once, edx/ecx/edi/ebp pool loads from eax
     // spilled to slots after the gang store; per-pool
     // global reloads scheduled the spills early, +14).
-    CNet421 *net = g421_004FC438;
+    register CNet421 *net = g421_004FC438; /* B20R27: register net (obj 1184 vs orig 1180, +4, esp+0x30 vs orig esp+0x2c at +0x65; B20R26 removing player alias did not shrink frame, so another materialized slot remains -- plain net, used only for the five pool loads, is a 4-byte slot candidate; register net keeps it in eax across pool loads with no frame slot, dropping frame by 4; register was applied to vehPool/gangI/highest, never net). */
     // B19R6: pools assigned in orig spill order
     // veh/player/pick/obj/gang (orig spills ebp,ecx,
     // edi,edx after the ax compare; obj-first
@@ -824,7 +824,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        homing then movzx ebp,[a] may be scheduled from the
        second-declared bb while aa takes ebp directly, dropping
        the extra homing byte). */
-    register unsigned short aa = a;
+    register int aa = a; /* B20R27: int aa (obj 283 vs orig 282, +1; every prior aa form was ushort -- plain/register/decl-init in both orders -- while callbacks take int and orig movzx ebp,[a] once, as matched twin 0x485eb0 int aa=a; ushort aa may force an extra widening/homing byte at a callback or the w=aa write, int aa drops it). */
     register unsigned char bb = b;
     {
     // B19R8: separate id locals per callback (orig
@@ -2953,16 +2953,9 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        allocator to reseat; zb7 keeps the ecx zero for m_b7/m_ce.
        Same values, same memset order/sizes. */
     register int zb7;
-    vz = 0;
-    vx = 0;
-    /* B20R26: m_58 memset before m_4c (obj 469 vs orig 465,
-       +4, +0xac orig xor edx,edx before xor eax,eax with m_58
-       stores from edx and m_4c from eax; B20R25 zeroed vz/vx
-       in that order but kept m_4c memset first, so scheduler
-       still zeroed eax first -- swapping the disjoint memset
-       order makes the edx zero the first demanded value). */
-    memset(&m_58, vz, 12);
-    memset(&m_4c, vx, 12);
+    /* B20R27: vz/vx zeroed inside memset args, no pre-assignments (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax; B20R25/R26 pre-zeroing vz then vx with m_58 memset first still let scheduler zero eax first -- assignment-in-argument anchors each xor at its memset in m_58-first order, forcing edx zero before eax). */
+    memset(&m_58, vz = 0, 12);
+    memset(&m_4c, vx = 0, 12);
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3281,8 +3274,7 @@ void CUnk00489790::Wrap()
     // assignment (orig or ebx,-1 then xor edi,edi,
     // byte zeros imm0, cmp ecx,edi; plain zero
     // flipped the pair, -3 bytes).
-    m_c6 = neg.i;
-    m_ca = neg.i;
+    m_ca = m_c6 = neg.i; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
     // Batch 17 R2: field-wise copy through locals (original
     // loads eax/ecx/edx once, stores m_3c then m_0; struct
     // assignment took lea + edi and flipped neg/zero regs).

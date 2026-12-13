@@ -1617,7 +1617,18 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     rpc.m_e = self;
     rpc.m_8 = idR;
     bs.IgnoreBits(8);
-    if (first == '(')
+    /* B20R27: '(' test narrowed to a byte compare
+       (obj 406 vs orig 404, +2; the int first cache
+       B20R26 kept the +2 the byte caches B20R24/B20R25
+       added, and every register-claimant axis is
+       recorded -- but the test itself still compares
+       the full dword first, while orig compares the
+       packet byte; casting the test to unsigned char
+       lets VC7.1 emit the 2-byte byte cmp instead of
+       the wider dword cmp, trimming the +2 while the
+       dword first still claims ebx across the ctor;
+       '(' is positive, semantics identical) */
+    if ((unsigned char)first == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     // B19R4: idx local restored with the byte store into
@@ -1846,11 +1857,27 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     } else {
         indices =
             (unsigned int *)_alloca(m_8 * 4);
-        for (idx = 0; idx < m_8; idx++) {
-            if (m_33c[idx].m_0 && m_33c[idx].m_1.NotEqual(&id) &&
-                m_33c[idx].m_1.NotEqual(&g_004CAC3C)) {
-                (indices)[count++] = idx;
-            }
+        /* B20R27: broadcast scan as guarded do-while
+           with split count increment, mirroring the
+           matched SendList twin 0x4551a0 (obj 805 vs
+           orig 772, +33; register/frame-struct/indices-
+           punn/idx2 doses B19R6-B20R11 recorded, but this
+           scan loop itself always stayed a for loop with
+           fused count++ -- the twin's entry guard plus
+           bottom ++idx test and split store/increment
+           give the loop orig's branch layout and may
+           drop the extra loop-head traffic; same
+           iterations, bound re-read each test) */
+        if (m_8) {
+            idx = 0;
+            do {
+                if (m_33c[idx].m_0 &&
+                    m_33c[idx].m_1.NotEqual(&id) &&
+                    m_33c[idx].m_1.NotEqual(&g_004CAC3C)) {
+                    (indices)[count] = idx;
+                    count++;
+                }
+            } while (++idx < m_8);
         }
         if (count == 0)
             return 0;
@@ -2195,8 +2222,19 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // after the call and merges that spill traffic).
     *(char **)&name = bs2.m_c;
     register int bs2bits = bs2.m_0;
+    /* B20R27: send time cached in a named unsigned
+       int local before the call (obj 566 vs orig 570,
+       -4; register/id/sysIdx/idx/len doses and key-copy
+       granularity/memcpy/flag-merge/m_cb0-order/name
+       re-read B20R14-B20R26 oscillate -4/+3, but the
+       GetTime result was always passed inline in the
+       argument list -- a named now local held across
+       the remaining argument evaluation may restore
+       the missing store/reload traffic; same value,
+       same widening to __int64) */
+    unsigned int now = Helper0044E910();
     self->Method00453AC0(*(char **)&name, bs2bits, 0, 8, 0, *id, 0, 0,
-                   (unsigned int)Helper0044E910());
+                   now);
     /* B20R24: flag store merged into the condition
        (obj 573 vs orig 570, +3; key-copy granularity/
        memcpy/dst-temp B20R17-B20R23 oscillate -4/+3 and
@@ -2866,8 +2904,17 @@ drain:
     }
     if (!queue->Size())
         return 0;
-    packet = queue->Pop();
-    CPacket38 *pkt = (CPacket38 *)packet;
+    /* B20R27: packet/pkt merged into one assignment
+       expression (obj 361 vs orig 362, -1; register
+       claimants, queue/list locals, Head shape, nested
+       guard, switch dispatch, both do-while reshapes
+       and named plugin temps B20R2-B20R26 recorded --
+       the Pop result was always stored to packet then
+       separately cast into pkt; merging the two stores
+       into one expression changes the result's live
+       range/scheduling at the drain exit and may
+       restore the missing byte; same pointer) */
+    CPacket38 *pkt = (CPacket38 *)(packet = queue->Pop());
     /* B20R21: nested-positive form of the 0x28 guard
        (obj 350 vs orig 362, -12; register claimants on
        i/packet/node/pluginResult, queue/list pointer

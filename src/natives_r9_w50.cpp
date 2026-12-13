@@ -475,7 +475,18 @@ int Func0047A8A0(void *amx, int *params)
            re-check.  Cf. SetPlayerSkin sibling R17
            volatile-m_8 lever in this file, untried
            here.  Semantics identical. */
-        register CPlayerW50 *player =
+        /* B20R27: plain (non-register) player (obj 261
+           vs orig 260, need -1). Player has carried a
+           register hint since R16 through every guard/
+           idx/net/pool change, yet it is born in the
+           getter and dies at the m_30ad/m_30ac stores
+           with no intervening call, so the hint only
+           forces a callee-saved seat and its extra
+           encoding byte. Plain player can stay in the
+           caller-saved getter result register, shedding
+           that byte; volatile getter re-check, plain
+           net, register idx and pool local untouched. */
+        CPlayerW50 *player =
             (*(CPlayerPoolW50 *volatile *)&net->m_8)->GetPlayer(
                 *(unsigned short volatile *)&params[1]);
         /* B20R23: store literal -1, end idx live range
@@ -658,6 +669,22 @@ int Func0047A9B0(void *amx, int *params)
                remaining dying push/pop pair (+2: obj 412
                vs orig 414); its params[3] load replaces
                the later b.m_0 load one-for-one. */
+            /* B20R27: named register pid temp live
+               across both Writes to the Send (size
+               matches; orig push/inc ebx +0x24/+0x2e
+               and push edi +0x35 vs obj push/inc ebp
+               and a mov -- one callee-saved claimant
+               short, -1 temp seated in ebp). Prior
+               claimants net/pool/vpool/e/player/veh/
+               mode were hinted/plained/reordered, but
+               params[1] was always reloaded raw at the
+               Send. A pid claimant born before the
+               Writes and consumed after them must seat
+               callee-saved (edi push), shifting the -1
+               temp to ebx; its load replaces the Send
+               xor/mov16 reload, net size unchanged. */
+            register unsigned short pid =
+                (unsigned short)params[1];
             register unsigned char mode =
                 (unsigned char)params[3];
             x = (unsigned short)params[2];
@@ -665,7 +692,7 @@ int Func0047A9B0(void *amx, int *params)
             b.m_0 = mode;
             bs.Write((char *)&b, 8, 1);
             g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
-                                     (unsigned short)params[1], 2);
+                                     pid, 2);
             return 1;
         }
     }
@@ -798,7 +825,18 @@ int Func0047AB50(void *amx, int *params)
            sibling (R15) in this file. */
         register unsigned char mode =
             (unsigned char)params[3];
-        x = (unsigned short)params[2];
+        /* B20R27: consume the R26 tid temp at the
+           16-bit Write instead of reloading params[2]
+           (obj 424 vs orig 426, need +2). R26 tid was
+           inert because it died at the m_30ad store
+           before any call, so VC folded it into the
+           guard temp with no seat. Feeding x from tid
+           extends its live range across the three
+           Method calls and bs construction, forcing
+           the callee-saved push/pop pair (+2) orig
+           has; the x store replaces the params reload
+           one-for-one. Semantics identical. */
+        x = tid;
         bs.Write((char *)&x, 16, 1);
         b.m_0 = mode;
         bs.Write((char *)&b, 8, 1);
@@ -911,7 +949,18 @@ int Func0047AD00(void *amx, int *params)
        must materialise the params reload plus its
        callee-saved push/pop seat before the getter
        re-check. Semantics identical. */
-    register unsigned short id =
+    /* B20R27: plain (non-register) union-alias id
+       (obj 291 vs orig 289, need -2; R26 volatile-m_8
+       getter overshot +6 from the 285 baseline). Id
+       has been a register claimant in every form
+       (R14/R16/R24), yet it dies at the GetPlayer
+       call, so its callee-saved push/pop seat is pure
+       overhead now that the volatile-m_8 reload
+       supplies the getter bytes. Plain id keeps the
+       union-alias distinct expression (re-check and
+       params reload preserved) while shedding the
+       seat pair. Semantics identical. */
+    unsigned short id =
         ((unsigned short *)params)[2];
     /* B20R25: register hint on player (obj 285 vs
        orig 289, need +4). Prior axes were all id forms

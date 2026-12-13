@@ -501,7 +501,17 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // orig 227, -9 = missing entry/tail tests and tail
     // delta reloads). Plain cutValue now (volatile form
     // overshot in B19R5 context); body unchanged.
-    register unsigned int delta = pos - matchPos;
+    /* B20R27: signed delta claimant (obj 232 vs orig 227, prefix
+       +0x2 orig 54 obj 44 first load edx vs eax; mp copy/reference/
+       decl-order/signedness/pointer-arithmetic/sonBase/index-temp/
+       helper-order/pool-At axes B20R10F-B20R26 all seat matchPos
+       load in eax). Delta itself was always unsigned: a signed
+       register claimant cannot coalesce with the unsigned
+       pos/matchPos chain, changing allocator order at entry so
+       mp seats edx, son ecx and len eax->ebx as orig, dropping
+       the +5 rotation. Compare below auto-converts to unsigned;
+       same values. */
+    register int delta = (int)(pos - matchPos);
     if (cutValue == 0) {
         return distances;
     }
@@ -1016,15 +1026,35 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                Pointer arithmetic births the address from hashValue
                in edx with hash as base, claiming ecx for hash as
                orig and dropping the copy, -2. Same slot). */
-            register unsigned int oldPos = *(hash + hashValue + 0x400);
-            *(hash + hashValue + 0x400) = pos;
+            /* B20R27: hash stores through pool-shaped At() reference
+               (obj 165 vs orig 163, +2 mov ecx,edx hashValue copy,
+               crc=ebx/hash=edi vs orig crc->mask->pos=edi, hash=ecx,
+               hashValue=edx). Decl/register/volatile/byte1-first/
+               Step/signed-pair/index-form axes all left hash a plain
+               pointer claimant taking edi. At() makes hash the
+               this-claimant (orig ecx=hash base) with slot references
+               live to each store, so hashValue stays edx, crc/mask/
+               pos take edi and the copy drops, -2. Proven pool lever
+               from natives_tmpl, untried for these stores; same slots. */
+            struct CHashPool0048B7A0 {
+                unsigned int slots[1];
+                __forceinline unsigned int &At(unsigned int index)
+                {
+                    return slots[index];
+                }
+            };
+            register CHashPool0048B7A0 *hashPool =
+                (CHashPool0048B7A0 *)hash;
+            register unsigned int oldPos =
+                hashPool->At((unsigned int)hashValue + 0x400);
+            hashPool->At((unsigned int)hashValue + 0x400) = pos;
             // B20R5: hash2 mask statement at its orig
             // point between the stores (orig and
             // eax,0x3ff after the main store, before
             // the hash2 store; mask in the index
             // expression was the emulation form).
             hash2Value &= 0x3ff;
-            hash[hash2Value] = pos;
+            hashPool->At((unsigned int)hash2Value) = pos;
                 Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
@@ -1473,10 +1503,20 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                signed claimant cannot coalesce with the unsigned hash3
                chain in eax, so it materialises in edx with the long
                and-form, +3. Masked value/slot identical. */
-            register int hash3Masked = (int)hash3Copy;
-            hash3Masked &= 0xffff;
+            /* B20R27: union-aliased masked hash3 copy (obj 210 vs
+               orig 213, -3 = mov edx,eax hash3 copy + long and
+               edx,0xffff coalesced into eax). Signed hash3Masked
+               B20R23 and union hash2 copy B20R26 both inert; union
+               alias was never applied to hash3 here. Written
+               unsigned, masked through the signed member and read
+               back unsigned, it cannot coalesce with the xor chain
+               in eax, so the copy materialises in edx with the long
+               and-form, +3. Same masked slot/value. */
+            union { unsigned int u; int s; } hash3MaskedU;
+            hash3MaskedU.u = hash3Copy;
+            hash3MaskedU.s &= 0xffff;
             hash[hashValue + 0x10400] = pos;
-            hash[hash3Masked + 0x400] = pos;
+            hash[hash3MaskedU.u + 0x400] = pos;
             /* B20R22: explicit register hash2Copy born at its store
                (obj 210 vs orig 213, -3). Hash2 copies were only tried
                at the xor chain pre-Step (B19R9/R12, B20R2) and hash2
@@ -1629,8 +1669,20 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // and edi,0x3ff +1, AD70 reference tail +2,
             // and the head jmp rel8->rel32 +3 once the
             // body passes 127 bytes = 171).
-            unsigned int hash2Value;
-            unsigned int hash3Value;
+            /* B20R27: signed hash2/hash3 pair (obj 164 vs orig 171,
+               -7 = hash2/hash3 copy movs coalesced + short and +
+               head jmp rel8). Masked/unmasked calcs, copies,
+               byte1-first, crc/byte2/crc3 temps, Step helper,
+               register hash/hashValue, union copies, son temps,
+               volatile mask/data/pos all inert with the pair
+               unsigned; signedness of hash2/hash3 themselves was
+               never varied here. Signed claimants cannot coalesce
+               with the unsigned crc/mask/hash chain, forcing mov
+               edi,eax / mov edx,eax copies and long and-forms;
+               body crosses 127 so head jmp expands rel32, +7.
+               Step/union conversions keep slots/values identical. */
+            int hash2Value;
+            int hash3Value;
             /* B20R17: register hashValue in the current
                byte2/crc3-temp context (obj 163 vs orig 171,
                -8 = hash2/hash3 copy movs coalesced + short

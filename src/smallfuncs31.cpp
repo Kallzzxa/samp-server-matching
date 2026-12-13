@@ -1145,16 +1145,31 @@ void CUnk0045D840::Wrap()
         if (!size) {
             break;
         }
-        q.m_4 = ++head;
-        if (head == cap) {
-            e = (CElem0045D840 *)q.m_0[cap - 1];
-            q.m_4 = 0;
+        /* B20R27: pop arms restructured to upstream
+           Pop() order (obj 249 vs orig 251, need
+           push/pop ebx +2).  Prior axes varied claimant
+           order/hints, self/tail/cnt/pp forms, size
+           shape and the merged q.m_4 = ++head store
+           (R24), but the pop itself always kept the
+           fused three-arm form with the e load
+           duplicated in the cap and zero arms and the
+           q.m_4 store split across arms; the upstream
+           Size/Pop verbatim dose (B19R9) changed the
+           whole loop structure at once, never just the
+           pop order inside the current fused body.
+           Orig arms are Pop's: ++head==cap wraps head
+           to 0 first, then head==0 selects the last
+           slot.  This order makes head a single
+           loop-carried value stored once, which should
+           seat head (then pp) in ebx as orig.
+           Semantics identical, incl. cap==1. */
+        if (++head == cap)
             head = 0;
-        } else if (head == 0) {
+        q.m_4 = head;
+        if (head == 0)
             e = (CElem0045D840 *)q.m_0[cap - 1];
-        } else {
+        else
             e = (CElem0045D840 *)q.m_0[head - 1];
-        }
         if (!e->m_0) {
             // B20R11F: inner push loop as for over
             // e->m_4+1, cnt guard and volatile cast
@@ -2255,6 +2270,24 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        pre-loop d with a plain parameter read is
        the untried middle strength.  d == dst. */
     register unsigned char *d = dst;
+    /* B20R27: o born here, before the decrypt loop,
+       initialised from out (obj 251 vs orig 254,
+       need +3).  Prior o cells varied hint
+       (register/plain/volatile), scope, lifetime to
+       the arms, volatile pointee reads and R26
+       initialised-at-declaration -- but o was always
+       born after the decrypt loop, so it never
+       crossed the Method004639C0 calls and VC7.1
+       could keep it as a scratch reload of the out
+       slot, dropping orig mov ebp,[esp+0x2c]
+       ebp=len->out succession.  Born alongside d
+       before the loop, o is a sixth value live
+       across those calls (src/len/i/this/d/o),
+       forcing the callee-saved ebp home and its
+       materialisation (+3 -> 254).  The later
+       o = out assignment is kept, a no-op reload.
+       Semantics identical: o == out throughout. */
+    int *o = out;
     for (; i < len; i += 8) {
         this->Method004639C0(&src[i], &src[i + 4]);
     }
@@ -2387,7 +2420,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        o = out assignment is kept and is a no-op
        reload of the same value.  Semantics
        identical: o == out throughout. */
-    int *o = out;
+    /* B20R27: o declared before the decrypt loop */
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /

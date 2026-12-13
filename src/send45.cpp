@@ -342,7 +342,23 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // a real dead accumulator local, not steering.
     volatile int ackBits = 0;
     int maxBits;
-    int size;
+    /* B20R27: volatile size (obj 1572 vs orig 1595,
+       need +23; B20R25 volatile plugin base and
+       B20R26 priority plugin while-form both inert
+       at 1572). Prior volatile axes were ackBits,
+       reliable, needWrite0b, i and plugin base/count;
+       size was only ever varied by statement form
+       (B19R9 local restored, B20R21 split sum in the
+       resend loop). Orig nextPacketBitLength is a
+       real slot local with load/add/store traffic in
+       both loops; plain size lets VC7.1 keep it in a
+       register across GetPacketSize/WritePacket and
+       fold the m_30 adds. Volatile forces the slot
+       reload/store at both size sites and both
+       maxBits compares, adding reload bytes and
+       packet register pressure toward orig EBP/EDI
+       seating. Same values, same compares. */
+    volatile int size;
     // B19R12: i zero-initialized at declaration and
     // the priority for-init dropped (R11 register
     // packet obj 1586 vs orig 1595, frame now 0x2c

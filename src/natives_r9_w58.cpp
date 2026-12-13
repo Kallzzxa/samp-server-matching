@@ -244,6 +244,20 @@ int Func0047E4D0(void *amx, int *params)
        int guard temp -- the guard local's type was
        never varied.  Short-circuit order and
        semantics unchanged. */
+    /* B20R27: vec struct-copy hoisted above the guard
+       (obj 431 vs orig 439, -8).  Prior axes were guard
+       shape/type, pool/opool order, volatile vec/members,
+       struct-copy vs field-wise vec, ushort id/oid locals
+       and opool retention -- vec was always materialized
+       inside if (ok), after both calls, so VC7.1 folds
+       its loads into the Write/store sequence.  Copying
+       vec before the slot test + getter call forces the
+       12B slot to be materialized up front and preserved
+       across the getter call (spill/reload or callee-saved
+       retention), worth the missing ~8B.  params[3..5]
+       read has no side effect; call/write order and
+       values unchanged. */
+    CVecW58 vec = *(CVecW58 *)&params[3];
     bool ok = pool->GetSlotState((unsigned short)params[1]) &&
         opool->Method0046FE70(
             (unsigned short)params[1],
@@ -266,7 +280,6 @@ int Func0047E4D0(void *amx, int *params)
            GetPlayerTargetPlayer/Actor lever.  Same
            value/order; params[2] unchanged. */
         unsigned short oid = (unsigned short)params[2];
-        CVecW58 vec = *(CVecW58 *)&params[3];
         CBitW58 bs;
         WriteW58(&bs, oid);
         WriteW58(&bs, vec.m_0);
@@ -588,7 +601,18 @@ int Func0047EAB0(void *amx, int *params)
             obj->m_96 = (unsigned char)(obj->m_96 & ~1);
             CBitW58 bs2;
             WriteW58(&bs2, oid);
-            net->Send00493C10(g_sz004BE95C, &bs2, id, 2);
+            /* B20R27: stop-RPC Send also takes id2, not id
+               (obj 824 vs orig 823, +1).  R25 varied only
+               the second Send (id2) and was size-inert; id
+               still stayed live from the guard through this
+               first Send, keeping both ushort copies in
+               registers across the getter/flag block.
+               Feeding both Sends from id2 makes id dead
+               right after GetSlotPtr, freeing its register
+               for the getter/body and dropping the extra
+               retention byte.  id2 holds the same
+               (unsigned short)params[1] value. */
+            net->Send00493C10(g_sz004BE95C, &bs2, id2, 2);
         }
         CBitW58 bs;
         // Fix2: p9 loaded first (orig fld params[9]/fst

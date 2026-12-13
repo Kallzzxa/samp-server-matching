@@ -1613,6 +1613,23 @@ void CUnk00465320::Wrap()
         register int *b = self->m_b;
         register int i = 2000;
         register int zero = 0;
+        /* B20R27: named register j = 1000 in Wrap,
+           passed to Clear instead of the literal
+           (obj 91 vs orig 92, ebp never claimed,
+           pushes ebx/esi/edi only; orig zero=ebx,
+           i=ebp, b=esi, j=edi, pushes ebx/ebp/esi/
+           edi).  Every birth/register/order axis
+           R22-R26 rearranged self/b/i/zero and the
+           Clear/Inner claimants, but the inner
+           count has entered as a literal since
+           B19R9 threaded j as a parameter.  A Wrap-
+           level j stays live across the whole outer
+           loop (Clear/Inner decrement only their
+           copies), one more claimant that should
+           claim the fourth callee-saved seat and
+           push i onto ebp, push/pop ebp net +1
+           after pad shrink = 92. Same counts/stores. */
+        register int j = 1000;
         // B21: w cursor dropped, p derived from b
         // in the helper (see Clear00465320 above);
         // B20R2 register w was inert at obj 91.
@@ -1624,7 +1641,7 @@ void CUnk00465320::Wrap()
         // (register a/c hints B20R4/B20R5 inert in
         // the q form; see Clear00465320 above).
         do {
-            i = self->Clear00465320(zero, i, b, 1000);
+            i = self->Clear00465320(zero, i, b, j);
             b++;
         } while (i);
     }

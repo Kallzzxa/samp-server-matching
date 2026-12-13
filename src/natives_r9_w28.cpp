@@ -167,8 +167,22 @@ int Func00474C20(void *amx, int *params)
     L.rot[1] = params[7];
     L.rot[2] = params[8];
     register CObjW28 *obj;
-    if (objectid < 2000 &&
-        (obj = pool->m_f46280[objectid])) {
+    /* B20R27: template-shaped Get() lookup (obj 216 vs
+       orig 206, +10, prefix +0x6 orig 48 vs obj 50).
+       This function still hand-rolls the objectid<2000
+       bound plus direct slot index; prior axes varied
+       id types/placement (R14/R15/R18/R24), loop
+       counter/casts/highest refresh (R16-R26) and the
+       volatile slot (R12), never the lookup shape.
+       Twin DA0 adopted forceinline Get() at R18 and
+       trimmed 5B, and CF0 uses GetPlayer; Get()'s
+       id>=2000 early-out inverts the bound branch and
+       materialises obj as a plain helper result,
+       trimming the explicit cmp/index addressing and
+       reseating the prologue push at +0x6 toward the
+       missing -10. objectid already holds the ushort-
+       truncated value, so semantics identical. */
+    if ((obj = pool->Get(objectid))) {
         obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
                             (CVecW28 *)L.rot);
         // Fix3: revert Fix2 nested-positive (it merged the
@@ -554,7 +568,18 @@ int Func00474DA0(void *amx, int *params)
            claimants, Get() and ushort slot index
            untouched. */
         int highest = playerPool->m_30d50;
-        for (register int i = 0; i <= highest; i++) {
+        /* B20R27: plain int loop counter, register hint
+           dropped (obj 216 vs orig 218, -2). Prior loop
+           axes here were highest cached/re-read/plain
+           (R25/R26), ushort bound+index casts (R15) and
+           the volatile slot (R12); i itself always kept
+           its register hint, seating it callee-saved
+           with shrink-wrapped push/pop. A plain counter
+           lowers its allocation priority (stack slot /
+           loop-head reload traffic) and reseats obj and
+           playerPool claimants, aiming the missing +2
+           without touching bound, casts or slot read. */
+        for (int i = 0; i <= highest; i++) {
             /* B20R12: volatile slot-pointer read (twin
              * of the 0x474c20 dose; the volatile axis
              * here was only tried on the flag dword

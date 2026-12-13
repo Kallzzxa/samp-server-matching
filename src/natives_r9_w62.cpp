@@ -144,7 +144,17 @@ int Func00481A20(void *amx, int *params)
        order R23, volatile count R24, ternary lookup R21,
        idx placement R22) never made the id load itself
        volatile. Same value, semantics identical. */
-    int id = *(volatile int *)&p[1];
+    /* B20R27: register hint on id -- volatile p/cnt/id
+       pinned load order, but CI shows obj mov eax,[esp+8]
+       / mov eax,[eax+4] at +0xa vs orig mov edx,[esp+8]
+       / push esi / mov esi,[edx+4]: id got eax, not the
+       callee-saved esi orig saves before the id load.
+       Prior register hint was on idx (R18), never id;
+       id is live into the logprintf branch, so claiming
+       a register for it should seat it in esi, emit the
+       push after the count load, and free edx for params
+       exactly as orig. Same value, semantics identical. */
+    register int id = *(volatile int *)&p[1];
     CElemW62 *e = LookupW62A(id, cnt);
     /* B20R22: idx declaration placement -- plain int idx
        declared AFTER the !e early-return (matched twin
@@ -251,8 +261,23 @@ int Func00481AC0(void *amx, int *params)
        count or id loads; the helper now takes cnt like
        the sibling db_field_name LookupW62A. Same values,
        no writes between, semantics identical. */
+    /* B20R27: uninitialized id declared before cnt,
+       assigned after the volatile count load -- R26
+       volatile cnt-then-id got obj a1 <count> (count
+       into eax, 5B) then mov edx,[esp+..] vs orig
+       8b 15 <count> 56 8b.. (count into edx, push esi,
+       then params/id load): cnt claimed eax because it
+       was the first declared local. Declaring id first
+       (uninitialized) reserves the first local slot /
+       callee-saved candidate for the log-live id while
+       the volatile accesses still emit count-before-id,
+       so cnt should land in edx and push esi follow it
+       as orig. Prior axes never split id declaration
+       from its assignment or declared it before cnt.
+       Same values, semantics identical. */
+    int id;
     unsigned int cnt = *(volatile unsigned int *)&g_004FC408;
-    int id = *(volatile int *)&params[1];
+    id = *(volatile int *)&params[1];
     CElemW62 *e = LookupW62B(id, cnt);
     /* B20R22: idx declaration placement -- plain int idx
        declared AFTER the !e early-return (matched twin

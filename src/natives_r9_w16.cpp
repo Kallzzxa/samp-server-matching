@@ -313,8 +313,6 @@ int Func00472AD0(void *amx, int *params)
        register-e slot temp of GetSlotState/SetScore.
        Local overlay avoids touching the shared pool
        struct used by matched twins in this file. */
-    unsigned short id = (unsigned short)params[1];
-    int score = params[2];
     struct CPoolIsW16 {
         char _pad[0x24de4];
         int m_used[1000];
@@ -323,6 +321,9 @@ int Func00472AD0(void *amx, int *params)
             return m_used[i];
         }
     };
+    CPoolIsW16 *pool;
+    unsigned short id = (unsigned short)params[1];
+    int score = params[2];
     /* B20R24: bound split out of Is() into a flat &&
        first operand, pool load sequenced in the second
        operand (R23 template Is() fixed the coloring --
@@ -381,11 +382,29 @@ int Func00472AD0(void *amx, int *params)
        axes in this file: none.  Same semantics:
        Is() only reached with id < 1000, same pool
        pointer, same store. */
-    CPoolIsW16 *pool;
+    /* B20R27: pool local declared FIRST, before
+       id/score, plain (non-volatile) assignment
+       inside the nested-positive guard (R23 pool
+       initialized before the guard restored the
+       coloring -- params ecx, id ax, cmp ax,1000,
+       score edx -- but its load speculated above
+       the jae; R26 pool declared after id/score
+       with a volatile g read inside the guard lost
+       the coloring back to params edx / id cx,
+       +0x1 obj 54 vs orig 4c, cmp cx,1000 81 f9 vs
+       orig cmp ax,1000 3d e8).  Declaration order
+       is the allocator seating order, so birthing
+       the pool claimant ahead of id/score should
+       reserve ecx for pool and seat id in ax while
+       the in-guard assignment still cannot emit
+       before the jae; pool then overwrites ecx for
+       Is()/store, merged xor-eax fail at end.
+       Pool-first declaration was never tried; prior
+       pool placements were initialized-before-guard
+       R23, born-inside R18/R22, declared-after-id/
+       score R25/R26. Same semantics. */
     if (id < 1000) {
-        pool = (CPoolIsW16 *)(*(CNetW16 * volatile *)
-                                  &g_004FC438)
-                   ->m_8;
+        pool = (CPoolIsW16 *)g_004FC438->m_8;
         if (pool->Is(id)) {
             ((CPlayerPoolW16 *)pool)->m_1394[id] = score;
             return 1;

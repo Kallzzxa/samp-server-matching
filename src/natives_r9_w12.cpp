@@ -242,9 +242,22 @@ int Func00472090(void *amx, int *params)
        slot gap; struct copy inside the consecutive
        aggregate is the untested combination. Volatile
        cast reads still force frame reloads per call. */
+    /* B20R27: aggregate field order swapped to addr,vec.
+       Current diffs are pure displacements in the copy
+       region: orig x->[esp+0xc], lea &addr=[esp+8],
+       y->[esp+0x10] vs obj x->8, &addr=14, y->0xc --
+       orig seats addr BELOW the vec block, obj seats it
+       above. R21 addr-first was volatile scalar fields
+       at function top with fr.addr[0] form (regressed in
+       the guard region); addr-first plain CVectorW12
+       aggregate declared in-block with R26 scalar stores
+       and *fr.addr reads is untested. Swapping fields
+       moves addr 14->8 and vec +4 (x c, y 10, z 14),
+       exactly the orig displacements, scheduling and
+       instruction selection unchanged. */
     struct FrameW12 {
-        CVectorW12 vec;
         int *addr;
+        CVectorW12 vec;
     };
     if (!g_004FC438->m_8) {
         return 0;
@@ -390,9 +403,22 @@ int Func00472160(void *amx, int *params)
        copy stores x/y/z in field order (orig loads
        y/z straight into edx/eax) and volatile-cast
        reads still force per-call frame reloads. */
+    /* B20R27: aggregate field order swapped to addr,vec,
+       mirroring the camera-pos twin. Current diffs are
+       pure displacements in the copy region: orig
+       x->[esp+0xc], lea &addr=[esp+8], y->[esp+0x10] vs
+       obj x->8, &addr=14, y->0xc -- orig seats addr
+       BELOW the vec block, obj seats it above. R21
+       addr-first was volatile scalar fields at function
+       top with fr.addr[0] form (regressed in the guard
+       region); addr-first plain CVectorW12 aggregate
+       declared in-block with R26 scalar stores and
+       *fr.addr reads is untested. Swapping fields moves
+       addr 14->8 and vec +4 (x c, y 10, z 14), exactly
+       the orig displacements. */
     struct FrameW12 {
-        CVectorW12 vec;
         int *addr;
+        CVectorW12 vec;
     };
     /* B20R18: volatile-int vec type + direct volatile
        field reads, combined with the R17 addr-first

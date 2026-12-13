@@ -2048,8 +2048,21 @@ int Func004708E0(void *amx, int *params)
            167 overshoot base (B20R11F, inert); on the
            current -3 select-folded base it is the
            missing +3. Semantics identical. */
+        /* B20R27: bound-ok arm through Pool24::At()
+           instead of the direct names[pid2] lea (obj
+           162 vs orig 166, -4: orig cmp ax,0x3e8 / jc
+           lea edi / xor edi,edi / jmp over lea, obj
+           folds to a select). At() was only used as
+           the unconditional assignment on the R18/R20
+           base, never inside this conditional arm
+           with the else name=0 (R22-R25). The inline
+           member boundary with its own bound recheck
+           in the taken arm may resist the select fold
+           and materialise xor edi,edi + jmp; the
+           recheck is provably redundant so semantics
+           and the lea are unchanged. Predict +4. */
         if (pid2 < 0x3e8) {
-            name = ((Pool24 *)g_004FC438->m_8)->names[pid2];
+            name = ((Pool24 *)g_004FC438->m_8)->At(pid2);
         } else {
             name = 0;
         }
