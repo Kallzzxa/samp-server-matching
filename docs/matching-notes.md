@@ -2179,3 +2179,21 @@ samp-npc 392 unchanged). Gain: native Ban 0x4708e0
 **3973/5243 (75.78%, bytes 65.07%)**. Remaining: 206.
 Yield satuan/round; plateau otherwise unchanged;
 100% all-C++ not near.
+
+## Batch 20 round 42 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 115 closest samp-server mismatches
+(42 Pawn natives first; sqlite3.c excluded), feedback CI
+49134286779; 158 dose patches proposed, 155 applied over
+50 files (2 over per-addr cap, 1 old_text not found).
+CI 49135281538 failed compile (natives_r9_w50/w59,
+smallfuncs44); those doses dropped. CI 49135426737
+success: **+1 matched, zero losses** ([MATCH] 3797 ->
+3798 unique addr+symbol; announce 47 / samp-npc 392
+unchanged). Gain: native AttachObjectToObject 0x474da0
+(218B). matched.txt union: samp-server **3535/3740
+(94.52%, bytes 530775/652768 = 81.31%)**, total
+**3974/5243 (75.80%, bytes 65.09%)**. Remaining: 205.
+Yield satuan/round; plateau otherwise unchanged; 100%
+all-C++ not near.
