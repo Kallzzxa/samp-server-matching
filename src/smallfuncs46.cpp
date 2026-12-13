@@ -2185,7 +2185,6 @@ int Func0049E480(unsigned int ip,
         char *gamemode;
         char *language;
         /* B20R52: no hostLen member (see alias below) */
-        int gameLen; // B19R11: back in struct (R5 base)
         int langLen;
         int total;   // B20R6: was plain local below
         // B20R10: password back to a plain local
@@ -2203,6 +2202,7 @@ int Func0049E480(unsigned int ip,
     };
 #pragma pack(pop)
     CFrame46 frame;
+    register int gameLen; /* orig ebp, no slot */
     /* B20R52: hostLen aliases the dead ip parameter slot.
        Orig stores hostLen at [esp+0x38] (0x49e5b1, clamp
        imm32 store 0x49e5b7, reloads 0x49e66a/0x49e6c1) =
@@ -2399,9 +2399,9 @@ int Func0049E480(unsigned int ip,
         if ((unsigned int)hostLen > 50)
             hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        frame.gameLen = (int)strlen(frame.gamemode);
-        if ((unsigned int)frame.gameLen > 30)
-            frame.gameLen = 30;
+        gameLen = (int)strlen(frame.gamemode);
+        if ((unsigned int)gameLen > 30)
+            gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");
         frame.langLen = (int)strlen(frame.language);
         if ((unsigned int)frame.langLen > 30)
@@ -2418,7 +2418,7 @@ int Func0049E480(unsigned int ip,
             g_004FC43C_46->GetString46("password")[0] != 0;
         /* B20R31: orig total = langLen+gameLen+hostLen+0x1c
            (add edx,ebp / lea eax,[edx+esi+0x1c], esi=hostLen). */
-        frame.total = frame.langLen + frame.gameLen + hostLen + 0x1c;
+        frame.total = frame.langLen + gameLen + hostLen + 0x1c;
         buf = (char *)Helper0049F654_46(frame.total);
         memcpy(buf, dataCopy, 11);
         ptr = buf + 11;
@@ -2431,10 +2431,10 @@ int Func0049E480(unsigned int ip,
         ptr += 4;
         memcpy(ptr, frame.hostname, hostLen);
         ptr += hostLen;
-        *(int *)ptr = frame.gameLen;
+        *(int *)ptr = gameLen;
         ptr += 4;
-        memcpy(ptr, frame.gamemode, frame.gameLen);
-        ptr += frame.gameLen;
+        memcpy(ptr, frame.gamemode, gameLen);
+        ptr += gameLen;
         *(int *)ptr = frame.langLen;
         ptr += 4;
         memcpy(ptr, frame.language, frame.langLen);

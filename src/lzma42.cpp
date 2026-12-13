@@ -803,10 +803,8 @@ __declspec(noinline) void Func0048B030(
                cmp eax,[lenLimit] -- len and pp advance
                in parallel, no end=cur+lenLimit home and
                no len=pp-cur derivation at the exit). */
-            const unsigned char *pp = cur + len;
             while (++len != lenLimit) {
-                ++pp;
-                if (pp[pb - cur] != *pp)
+                if (pb[len] != cur[len])
                     break;
             }
             if (len == lenLimit) {
@@ -837,7 +835,8 @@ __declspec(noinline) void Func0048B030(
 // ---- 0x0048b210 Bt2_GetMatches-like ----
 unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
 {
-    unsigned int lenLimit = p->m_10;
+    unsigned int &lenLimit = *(unsigned int *)&p;
+    lenLimit = p->m_10;
     unsigned char *cur;
     // Batch 18 R2: plain hashValue, volatile spill
     // store after the mask below (orig ebp=hashValue
@@ -1340,7 +1339,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        displacements 0/0x1000/0x41000, neg-delta slot
        reuses the hash2 slot, clamp is cmp eax,3/jnc
        if-assign.  Decl order kept (ICE-prone head). */
-    unsigned char *cur;
+    unsigned char *&cur = *(unsigned char **)&p;
     unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
     /* B20R40: plain hash2Value again (R39 volatile overshot obj444->448 vs orig446; asm delta2 sub uses ebp=hash2 directly with no slot reload, only the later hash[hash2] store reloads ebp from [esp+0x1c] -- volatile forces reload at every use, +4 not +2. Slot home forced via negDelta alias below instead). */

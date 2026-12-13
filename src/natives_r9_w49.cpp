@@ -208,8 +208,7 @@ int Func00479F10(void *amx, int *params)
        view (R39/R45/R47 inert). Drop both register hints
        and the pv claimant: plain p/elem, direct p[2]/p[3]
        indexed loads as orig [edi+8]/[edi+0xc]. */
-    int *p = params;
-    CElemW49 *elem = g_004FC444->Method00496EE0(p[1]);
+    CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
     if (elem) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
@@ -271,12 +270,13 @@ int Func00479F10(void *amx, int *params)
            the reload claimant, reseeding allocator
            order; lea/reload bytes unchanged, direct
            Helper call restored. Semantics identical. */
-        struct DestModelW49 {
+        union DestModelW49 {
             int *p;
+            int i;
         };
         DestModelW49 dest;
-        Helper00403100(amx, p[2], &dest.p);
-        Helper00403250(dest.p, elem->m_d, 0, 0, p[3]);
+        Helper00403100(amx, params[2], &dest.p);
+        Helper00403250(dest.p, elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -393,8 +393,7 @@ int Func00479F70(void *amx, int *params)
        ecx=[edi+8], edx=amx, lea eax=&dest; register
        hints + pv view inert (edx/eax/ecx rotation).
        Plain p/elem, direct p[2]/p[3]. */
-    int *p = params;
-    CElemW49 *elem = g_004FC444->Method00496F20(p[1]);
+    CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
     if (elem) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
@@ -441,12 +440,13 @@ int Func00479F70(void *amx, int *params)
            member, &dest.p member-address claimant,
            dest.p reload claimant, direct Helper
            call. Semantics identical. */
-        struct DestTexW49 {
+        union DestTexW49 {
             int *p;
+            int i;
         };
         DestTexW49 dest;
-        Helper00403100(amx, p[2], &dest.p);
-        Helper00403250(dest.p, elem->m_112, 0, 0, p[3]);
+        Helper00403100(amx, params[2], &dest.p);
+        Helper00403250(dest.p, elem->m_112, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -579,16 +579,10 @@ int Func0047A120(void *amx, int *params)
            this seats ecx and the value parameter
            claimant seats eax as orig. Semantics
            identical. */
-        struct WriteIdW49 {
-            __forceinline void Call(unsigned short v)
-            {
-                ((CBitW49 *)this)->Method0044DF40(
-                    (char *)&v, 16, 1);
-            }
-        };
-        ((WriteIdW49 *)&bs)->Call(pv->id);
+        bs.Method0044DF40<unsigned short>(
+            (unsigned short)pv->id);
         bs.Method0044DF40<unsigned char>(
-            (unsigned char)pv->interior);
+            (unsigned char)pv->interior),
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  pv->id,
                                  0xffff, 2);

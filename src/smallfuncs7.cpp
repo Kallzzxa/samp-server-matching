@@ -2207,7 +2207,7 @@ CUnk00453A50::Helper(CId00453A50 id, int a, int b)
     return Helper00453A50Sink(this, id.m_0, id.m_w4, a, b);
 }
 
-void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
+void *CUnk00453A50::Wrap(int a, unsigned short b) /* B20R4: see decl */
 {
     // Orig: id temp at esp (mov eax,esp), no EBP frame, loop
     // walks items in ECX with w in DX, best in ESI, result in
@@ -2336,9 +2336,9 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     register CObj00453A50 *obj; /* B20R46: obj declared before aa. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; aa-before-obj R45 inert (obj eax=a, dx=b early, +0x1/+0x4..+0x6). EAX is obj/id-temp home; claiming obj before aa is born reserves EAX first so aa seats in EDX and b reloads late into DX. */
     /* B20R48: result/best/i declared (uninitialised) before the Helper call, assigned after the null test. Orig mov edx,[esp+4]=a, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,b late; obj now matches edx=a (CI first diff +0x4 orig 53 push ebx vs obj 8b mov eax,[esp+8]=b loaded before any push) through R47 volatile-b. The ebx/esi/edi homes (result/best/i) are claimed only after the call, so nothing forces those pushes ahead of the b load; declaring them here claims the callee-saved set before b is evaluated, so push ebx/esi/edi should emit in the prologue and b reload late into DX. Hoist with inits was R34 pre obj/aa/volatile-b; uninitialised decls keep xor ebx/mov esi,0xffff/xor edi after the null test as orig. */
     /* B20R53: no aa local, id.m_0 assigned direct from param a. Orig mov edx,[esp+4]=a first/push ebx,esi,edi/push 1,1/sub esp,8/mov eax,esp/mov [eax],edx/mov dx,b late: a is loaded once straight for the id temp store, EAX reserved for esp temp, ECX for this. The aa local (plain R52 / volatile R50) is a separate live range born before the pushes and seats in EAX with dx=b preloaded (CI +0x1 orig 54 vs obj 44, +0x4 orig 53 vs obj 66); direct param assign in the sequential-id set ties the a load to the [eax] store so it should seat in EDX and b reload late. */
-    void *result;
-    unsigned short best;
-    int i;
+    register void *result;
+    register int best;
+    register int i;
     CId00453A50 id; /* B20R51: named id, sequential field assigns */
     id.m_0 = a;
     id.m_w4 = b; /* B20R54: plain b read in sequential-id/no-aa set. Orig mov edx,[esp+4]=a/push ebx,esi,edi/push 1,1/sub esp,8/mov eax,esp/mov [eax],edx/mov dx,[esp+0x24]=b late/mov [eax+4],dx; CI +0x1 orig 54 vs obj 44 (eax=a), +0x4 orig 53 vs obj 66 (dx=b before pushes) unchanged through R51 named-id/R53 no-aa, both keeping volatile-deref b. The volatile b read is a pinned load the scheduler emits at function entry, seating DX early and forcing a into EAX; a plain param read at the second field assign can sink to the [eax+4] store after the pushes, freeing EDX for a first and EAX for the esp temp. Plain b was only tried in ctor-arg forms, not sequential field assigns. */

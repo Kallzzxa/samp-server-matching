@@ -4140,8 +4140,7 @@ void *Func004A103544C(void *p, unsigned int size)
                                 }
                             }
                         }
-                    }
-                    if (!result) {
+                        if (!result) {
                         if (!size) {
                             size = 1;
                         }
@@ -4153,6 +4152,7 @@ void *Func004A103544C(void *p, unsigned int size)
                                 result, p,
                                 oldSize < size ? oldSize : size);
                             Helper004A48A644C(bv.block, p); // B20R11F: slot-struct block
+                        }
                         }
                     }
                 } __finally {
@@ -4268,9 +4268,11 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // once the funclet shrank).
     int wlen;
     char *result;
-    single = allocFlag = (int)(result = 0); // B20R11: chained zero assignment (orig xor edi,edi + three slot stores result/allocFlag/single; separate =0 stores beside +23 funclet wall)
+    result = 0;
+    allocFlag = 0;
     int srcLen = *len;
     savedLen = srcLen;
+    single = 0;
     // Batch 18 R10: cpSrc param direct (orig eax=
     // [cpSrc] cmp [cpDst], eax pushed to the first
     // GetCPInfo, param slot pushed to MB2WC; the R8
@@ -4305,14 +4307,10 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         // Batch 18 R9: goto form mirroring orig je
         // strlen / mov esi,ebx / jmp wlen store --
         // wlen=srcLen first stored then overwrote.
-        if (srcLen == -1)
-            goto doStrlen;
-        wlen = srcLen;
-        goto haveWlen;
-    doStrlen:
-        wlen = (int)strlen(src) + 1;
-    haveWlen:
-        ;
+        if (srcLen != -1)
+            wlen = srcLen;
+        else
+            wlen = (int)strlen(src) + 1;
     }
     if (!single) {
         wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0);
@@ -4549,7 +4547,7 @@ int Func004AFD1644D(int sig)
     // slot/handler, jmp global=1 tail at 0x4afda3,
     // handler slot store after the merge). Expected
     // back to <=377, frame 0x20.
-    register int zero = 0; // B20R11F: register zero claimant (orig xor ecx,ecx zero reg through handler/global tests, _lock push, m_58/table/*slot stores; obj and [global],0 at +0xc, +21)
+    enum { zero = 0 };
     int global;
     global = zero;
     // Batch 17 R4: orig keeps a zero register in ecx from the
@@ -4601,7 +4599,6 @@ int Func004AFD1644D(int sig)
         slot = (CSigHandler44D *)(
             Helper004AFCE844D(pv.ptd->m_54, sig) + 2);
         handler = *slot;
-        zero = 0; // B20R11F: orig xor ecx,ecx at 0x4afd94 after siglookup
         break;
     case 2:
         slot = &g_0051C6B044D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
@@ -4620,7 +4617,6 @@ handlerTest:
         Helper004A296344D(3);
     if (global != zero) { // B20R11F: orig cmp [global],ecx / push ecx
         Helper004A3A6F44D(zero);
-        zero = 0; // B20R11F: orig xor ecx,ecx at 0x4afdd0 after pop ecx
     }
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {

@@ -376,7 +376,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        the entry test). Semantics identical. */
     char ca;
     if (!*s)
-        return 0;
+        goto ret0;
     /* B20R43: do-while outer + && scan (see below). */
     do {
         /* B20R44: unnamed helper(*sub) in the && scan
@@ -515,6 +515,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
             }
         }
     } while (*++s);
+ret0:
     return 0;
 }
 

@@ -954,10 +954,8 @@ void CUnk00465EA0::Wrap(int id)
                    overwrites the dead ECX m_pp test
                    register, idx takes EAX movzx home,
                    deleting mov ecx,eax (-2). */
-                void *e2 = m_pp[i];
-                if (e2) {
-                    e2 = m_pp2[i];
-                    if (e2) {
+                if (m_pp[i]) {
+                    if (m_pp2[i]) {
                         if ((unsigned short)pid < 1000) {
                             /* B20R53: idx full-width unsigned
                                int (obj 95 vs orig 93, excess
@@ -1016,8 +1014,8 @@ void CUnk00465EA0::Wrap(int id)
                                Normal subscript under this
                                exact pid/uint-idx combo was
                                never tried. */
-                            if (((CElem00465EA0 *)e2)->m_flag[idx]) {
-                                ((CElem00465EA0 *)e2)->Helper(pid);
+                            if (m_pp2[i]->m_flag[idx]) {
+                                m_pp2[i]->Helper(pid);
                             }
                         }
                     }

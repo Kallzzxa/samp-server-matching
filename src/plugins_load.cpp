@@ -295,10 +295,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     /* B20R45: one reused GPA hModule temp (orig reloads
        [esi] into ecx/edx/eax per call, single frame slot;
        five distinct R41 temps dropped obj 345->341). */
-    HMODULE hGpaModule =
-        *(HMODULE volatile *)&pPluginData->hModule;
     pPluginData->Unload =
-        (Unload_t)pfnGetProcAddress(hGpaModule, "Unload");
+        (Unload_t)pfnGetProcAddress(pPluginData->hModule, "Unload");
     /* B20R38: orig never reloads Supports from
        [esi+0x10]: GPA result stays in eax across
        mov ecx,[esi+8] / test ecx / test eax /
@@ -312,10 +310,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        flags assignment in the version condition so
        both values live in eax as in orig instead of
        member re-reads reseating registers. */
-    hGpaModule =
-        *(HMODULE volatile *)&pPluginData->hModule;
     Supports_t pfnSupports =
-        (Supports_t)pfnGetProcAddress(hGpaModule, "Supports"); /* B20R49: call edi, result stays eax */
+        (Supports_t)pfnGetProcAddress(pPluginData->hModule, "Supports");
     pPluginData->Supports = pfnSupports;
     /* B20R43: orig block layout is goto-cleanup shaped,
        not nested-else (obj 341 vs orig 360, R42 polarity
@@ -336,7 +332,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         if ((int)((pPluginData->dwSupportFlags = pfnSupports()) &
                   SUPPORTS_VERSION_MASK) > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
-                      *(volatile DWORD *)&pPluginData->dwSupportFlags &
+                      pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);
             goto cleanup_plugin;
         }
@@ -367,12 +363,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            temp mirrors orig's single-slot reload shape. */
         if (pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
-            hGpaModule =
-                *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(hGpaModule, "AmxLoad"); /* B20R49: call edi */
-            hGpaModule =
-                *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(hGpaModule, "AmxUnload"); /* B20R50: orig call edi here too (0x46a6b3), edi live across flag else-arms */
+            pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
             /* B20R54: volatile else-arm NULL stores. Orig
                0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword
@@ -390,9 +382,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         }
         if (pPluginData->dwSupportFlags &
             SUPPORTS_PROCESS_TICK) {
-            hGpaModule =
-                *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(hGpaModule, "ProcessTick"); /* B20R50: orig call edi (0x46a6d9), last GPA use after both flag tests */
+            pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
             *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */
         }

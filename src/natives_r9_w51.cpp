@@ -621,8 +621,9 @@ int Func0047B180(void *amx, int *params)
        for the vehicle pool temp. Same pointer value
        (playerPool == net->m_8, already null-tested),
        same guard order/values. */
-    if (!playerPool->GetSlotState(
-            (unsigned short)params[1])) {
+    register unsigned short playerid =
+        (unsigned short)params[1];
+    if (!playerPool->GetSlotState(playerid)) {
         return 0;
     }
     /* B20R12: direct sequential vehicle guard instead of
@@ -655,8 +656,9 @@ int Func0047B180(void *amx, int *params)
        in edx. The merged || direct form is that
        shape; regalloc lever is the register net
        local above, not this guard. */
-    if ((unsigned short)params[2] >= 2000 ||
-        !vehiclePool->m_2014[(unsigned short)params[2]]) { /* B20R47 */
+    register unsigned short vehid =
+        (unsigned short)params[2];
+    if (vehid >= 2000 || !vehiclePool->m_2014[vehid]) {
         return 0;
     }
     {

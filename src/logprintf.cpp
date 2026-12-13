@@ -885,7 +885,7 @@ double GetElapsedTime()
        no ctor/setter call node (those overshot
        273/274). Same values/order. */
     /* B20R54: volatile prev read (store already volatile R46/R51; read cast untried in scalar split form) so init-path prev==cur identity is not visible and fxch/fstp prev under result emits on both tails (+2 from 270). */
-    double prev = prev_time.t; /* B20R56: plain member read; orig steady fld prev_time, init fld st0 dup of cur */
+    /* B20R58: prev/cur copies dropped, getter node below */
     /* B20R49: explicit cur copy as the subtraction operand
        (R48 delta-copy and R47 perf-init goto inert, obj 270
        vs orig 272; prev copy alone R44/R46 also 270). Orig
@@ -901,10 +901,9 @@ double GetElapsedTime()
        kept live for the volatile store forces the fld st1
        duplication and fsubrp form on both tails (+2).
        Same values/order; perf branch untouched. */
-    double cur_copy = cur_sec;
-    double result = cur_copy - prev;
+    double result = cur_sec - prev_time.Get();
     /* B20R51: volatile prev_time store as its own statement after result (comma form merged/coalesced at 264; separate store only tried in ctor-static form R10). Orig fxch/fstp prev_time under live result on both tails. */
-    prev_time.t = cur_sec; /* B20R56: plain member store; orig one fxch/fstp prev_time per tail, init store is the aggregate init coalesced under result */
+    prev_time.Set(cur_sec); /* B20R58: setter node */
     return result;
     }
 #if 0

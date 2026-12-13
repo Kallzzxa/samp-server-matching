@@ -362,7 +362,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
        a callee-saved claimant that may push i back to
        its dword slot (edx-carried) freeing ebp/ebx for
        aa/idd, restoring orig slot traffic. Same value. */
-    register int highest;
+    volatile int highest; // B20R58
     // B20R2: i as a union { ushort i16; int i32; } (R14
     // register aa/idd at top inert, obj 233 vs orig 262,
     // i claiming ebp). Orig i is a dword slot (xor edx /
@@ -1983,9 +1983,11 @@ extern void Helper0049B1E0(unsigned int hi, unsigned int lo,
                            unsigned int divisor, unsigned int *quot,
                            unsigned int *rem);
 
+#pragma pack(push, 1)
 struct CBig0049B4C0 {
     unsigned int m_0[100];
 };
+#pragma pack(pop)
 
 struct CUnk0049B4C0 {
     unsigned int m_0[100];
@@ -2201,7 +2203,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                load gives IV optimization the invariant
                q-tmp difference to hoist into edi. */
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           q49, &carry);
+                           &m_0[i], &carry); // B20R58
             q49--;
         }
     }
@@ -2243,8 +2245,10 @@ struct CStr0049B5C0 {
     void Method0049AEC0(unsigned int pos, unsigned int count, char ch);
 };
 
+#pragma pack(push, 1)
 struct CBig0049B5C0 {
     unsigned int m_0[100];
+#pragma pack(pop)
     int Method0049B4C0(unsigned int divisor, unsigned int *rem);
     bool IsZero()
     {
@@ -2455,11 +2459,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         // +0 vs orig sub esp,0x194); volatile pval+q and
         // the if/else pos below still block the p==q
         // proof, keeping both _Myptr() evals eax/ecx.
-        char *volatile pval = str->data(); // B20R11F
-        // B20R4: q volatile too (volatile it49.p B20R3
-        // inert, obj -14, pos folded to 0); both evals
-        // volatile-pinned blocks the p==q proof outright.
-        char *volatile q = str->dataFrom(bufp);
+        char *pval = str->data(); // B20R58: plain locals
+        char *q = str->dataFrom(bufp); // B20R58
         // B20R5: pos via if/else assignment instead of
         // the ternary (B20R4 volatile q inert, obj -14,
         // pos folded to 0). Orig test eax,eax / jz skip

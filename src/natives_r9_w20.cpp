@@ -347,10 +347,7 @@ int Func004732A0(void *amx, int *params)
        tail orig shows. Semantics identical: same
        bound first, same slot load, same null test,
        same return values. */
-    if (id >= 2000) {
-        return 0;
-    }
-    veh = pool->m_3f54[id];
+    veh = id < 2000 ? pool->m_3f54[id] : (CVehicleW20 *)0;
     if (!veh) {
         return 0;
     }
@@ -894,18 +891,19 @@ int Func004732A0(void *amx, int *params)
                separate+compound through the volatile
                pack(1) alias is the twin's exact form,
                untried in this frame context. */
-            angle = (float)atan2(-veh->m_1c, veh->m_20) *
+            float &ang = frame.angle;
+            ang = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
-            if (angle < g_004B2700) {
-                angle += g_004BB338;
-            } else if (angle >= g_004BB338) {
-                angle -= g_004BB338;
+            if (ang < g_004B2700) {
+                ang += g_004BB338;
+            } else if (ang >= g_004BB338) {
+                ang -= g_004BB338;
             }
         } else {
             *cell = *(int *)&veh->m_92;
             return 1;
         }
-        *cell = *(int *)&angle;
+        *cell = *(int *)&frame.angle;
         return 1;
     }
 }

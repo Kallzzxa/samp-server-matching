@@ -1421,7 +1421,7 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
         *(volatile int *)p = zero;
         *(volatile int *)q = zero2;
         p += 2000;
-        q += 2000;
+        q = p + 2002000;
     } while (--j);
 }
 
@@ -1547,7 +1547,7 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        net +1 after pad shrink = 92) seating
        zero/i/b/j on ebx/ebp/esi/edi. Same addresses:
        &m_v[0][i] == &m_w[0][i] + 2002000. */
-    register int *p = &self->m_w[0][i];
+    register int *p = b - 4004000;
     Inner00465320(zero, zero2, p, p + 2002000, j);
 }
 

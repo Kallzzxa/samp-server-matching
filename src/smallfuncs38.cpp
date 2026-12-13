@@ -2634,7 +2634,6 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
            [bs] + call ~CBit38 -- an explicit dtor call
            is not merged into the shared tail and the
            automatic cleanup still follows). */
-        bs.~CBit38();
         return;
     } else {
         // B19R12: volatile id copy in the eq arm (R11
@@ -2644,7 +2643,8 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // rotated registers, eq arm jmp to dtor tail).
         // Volatile copy traffic should break the suffix
         // identity and restore the duplicated call.
-        if (id.Equal(&g_004CAC3C)) {
+        unsigned char eq = id.Equal(&g_004CAC3C);
+        if (eq) {
             // B20R10F: plain id in the eq V12 arm,
             // volatile copy only in the else arm
             // (symmetric volatile copies merged both
@@ -2867,8 +2867,7 @@ void *CRak38::Method00457CA0()
        frame differently and merge epilogues, part
        of obj -16; volatile pins the slot traffic). */
     void *volatile p;
-    void *packet;
-    void *node;
+    register void *packet;
     unsigned int i;
     register CQueue38 *queue;
     register CList38 *list;
@@ -3046,15 +3045,18 @@ drain:
     }
     /* B20R32: second plugin loop also a for loop (orig
        xor ebx / test eax,jbe head, inc ebx/cmp/jc tail). */
-    for (i = 0; i < m_3b8.m_4; i++) {
-        int pluginResult =
-            ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet);
-        if (pluginResult == 0) {
-            V15(packet);
-            goto drain;
-        }
-        if (pluginResult == 2)
-            goto drain;
+    i = 0;
+    if (m_3b8.m_4) {
+        do {
+            int pluginResult =
+                ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet);
+            if (pluginResult == 0) {
+                V15(packet);
+                goto drain;
+            }
+            if (pluginResult == 2)
+                goto drain;
+        } while (++i < m_3b8.m_4);
     }
     return packet;
 }

@@ -444,7 +444,8 @@ struct CBit0045BE90 {
     /* B20R53: ushort writes take const ref (asm evidence: orig xor ECX/mov CX,[ESI] , xor EAX/mov AX,[ESI+0x12], xor EDX/mov DX,[ESI+0x14], xor EDX/mov DX,[ESI+0x30] direct member widening 6B each, copy dword to reused param slot; value param + U16 helper R37 still movzx from copy slot, obj 271 vs 288. Ref param lets inliner load member directly) */
     void WriteVal(const unsigned short &v)
     {
-        int x = U16_0045BE90(v);
+        int x = 0;
+        *(unsigned short *)&x = v;
         Write((char *)&x, 16, 1);
     }
     void WriteCompressedVal(int v)
@@ -453,7 +454,8 @@ struct CBit0045BE90 {
     }
     void WriteCompressedVal(const unsigned short &v)
     {
-        int x = U16_0045BE90(v);
+        int x = 0;
+        *(unsigned short *)&x = v;
         WriteCompressed((char *)&x, 16, 1);
     }
 };
@@ -512,8 +514,8 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, const CPacket0045BE90 *packet)
     // uchar hasSplit optimized to test/jbe, -9).
     // B20R4: hasSplit mid-declared plain bool at assignment below (orig seta AL/test AL, no store; volatile top decl R3 store+reload, plain top bool obj -9) // B20R3: volatile bool hasSplit forces seta store/test reload (orig seta AL/test AL; R2 plain bool optimized away, obj -9) // B20R2: bool in no-self/no-msg shape (orig seta AL/test AL; R14 uchar obj -9, bool+msg R11 also -9)
     // B20R11F: top hasSplit decl removed, decl-init at use site below
-    register int start; // B21: register start (orig packet=ESI/bs=EDI/start=EBP; plain start swapped packet/bs, obj -9)
     unsigned char rel = (unsigned char)packet->m_c;
+    register int start;
     // B19R12: no msg local, m_0 read at the WriteVal
     // (orig xor ECX/mov CX,[ESI] copy setup; R11 msg
     // local + bool hasSplit overshot to obj -9).
@@ -3467,9 +3469,7 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     // R11 separate returns duplicated the dtor, +44;
     // R10 combined + idx-after obj +5).
     /* B20R32: separate early returns in current decl context (asm evidence: orig cmp CX,0x3e8 / jnc short to one shared duplicated bs-dtor block at +0x50, movzx ESI,CX, mov EAX,m_fa0[ESI] / test / jnz body over that block, block ends jmp epilogue, second dtor copy at tail; combined && + explicit return obj +3 with seh-tail reloc mismatch, separate returns were last tried without idx/pre-declared e). */
-    if (id >= 1000)
-        return;
-    if (!m_fa0[idx = id])
+    if (id >= 1000 || !m_fa0[idx = id])
         return;
     {
     // B18R12: body unblocked, e function-scope (orig
@@ -3504,9 +3504,10 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     // B19R5: index reload for second access (orig
     // EDX=m_1f40[id] reload, ECX=EDX, lea EAX,[ECX+0x22];
     // e2 local in combined-check context).
-    CElem004646A0 *e2 = m_1f40[idx]; // B20R11: e2 local single reload in nested context (orig EDX=m_1f40[id] once, AL=[EDX+0x21], ECX=EDX, lea [ECX+0x22]; triple index reload obj +5)
+    CElem004646A0 *e2 = m_1f40[idx];
     if (e2->m_21) {
-        e2->Method0048F420(to, e2->m_22);
+        CElem004646A0 *e3 = e2;
+        e3->Method0048F420(to, e3->m_22);
     }
     } /* B20R32: body block after separate early returns; fallthrough tail dtor (orig tail dtor copy at +0x109, early shared copy at +0x50). */
 }
@@ -3667,8 +3668,8 @@ void CUnk00465560::Wrap(float dt)
     // B19R5: register self copy (orig this=EBX, pool/
     // highest/i in slots; this-direct obj -13).
     register CUnk00465560 *self = this;
-    int highest; /* B20R40: decls in orig slot order highest/pool/i (asm evidence: frame slots countdown esp0+0/i +4/pool +8/highest +12, highest topmost=first declared, pool ECX store [ESP+0xc] after push EBX, highest EDX store, i EAX xor store; obj -1 with i/pool/highest decl order R39 plain. Exact slot-order declaration in plain context untried) */
     CPool00465560 *pool;
+    int highest; /* B20R40: decls in orig slot order highest/pool/i (asm evidence: frame slots countdown esp0+0/i +4/pool +8/highest +12, highest topmost=first declared, pool ECX store [ESP+0xc] after push EBX, highest EDX store, i EAX xor store; obj -1 with i/pool/highest decl order R39 plain. Exact slot-order declaration in plain context untried) */
     int i;
     // B19R9: plain highest/pool, volatile dose
     // dropped now idx/self add register pressure

@@ -1072,7 +1072,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         register const double kbitsPerSecondReceived =
                 receivedBits * inverseElapsedTime,
             kbitsPerSecondSent =
-                sentBits * inverseElapsedTime; /* B20R52: sent *0.001 moves to call arg (see arg) */
+                sentBits * inverseElapsedTime * 0.001; /* B20R58: revert B20R52 sent-scaling-to-arg; scaling back in local */
         /* B20R4: messagesInQueue plain, moved AFTER
          * both kbits locals (last forest position
          * before the call; B20R3 between-kbits kept
@@ -1490,7 +1490,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             (unsigned int)s->messagesInInternalOutputQueue,
             instKbits,
             elapsedSeconds,
-            kbitsPerSecondSent * 0.001, /* B20R52: sent scaling as arg tree, mirroring received */
+            kbitsPerSecondSent, /* B20R58: paired revert, see local */
             // B19R8: * 0.001 in the argument; B20R8:
             // queue load sequenced before it as a
             // helper-call argument (comma form inert).

@@ -1728,7 +1728,7 @@ static void *Func004A974D(
        obj 455 vs orig 452, +3 merge reload of state).
        Assignments/loop unchanged. */
     int state;
-    CTryEntry974D *tryMap;
+    CTryEntry974D *volatile tryMap;
     CUnwindEntry36 *unwind;
     unsigned int idx;
     void *savedCatch;
@@ -1940,9 +1940,8 @@ static void *Func004A974D(
                    match block is top-level fallthrough
                    keeping ebx=m_4 live for the +1. No new
                    locals/slots; same values/EH shape. */
-                if (state <= tryMap[idx].m_4)
-                    continue;
-                if (state > tryMap[idx].m_8)
+                if (state <= tryMap[idx].m_4 ||
+                    state > tryMap[idx].m_8)
                     continue;
                 /* B20R45: two-step state assignment restored
                    (R44: plain flag + volatile savedCatch deref

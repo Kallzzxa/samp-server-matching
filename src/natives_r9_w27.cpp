@@ -157,11 +157,9 @@ int Func00474B40(void *amx, int *params)
         } L;
         int id;
     };
+    register int highest;
     CObjW27 *obj;
-    int i;
     CPlayerPoolW27 *ppool;
-    obj = 0;
-    i = 0;
     L.pos[0] = params[2];
     L.pos[1] = params[3];
     L.pos[2] = params[4];
@@ -172,16 +170,18 @@ int Func00474B40(void *amx, int *params)
     id = pool->Method00465380(params[1], (void *)L.pos,
                               (void *)L.rot, L.dist);
     if ((unsigned short)id != 0xffff) {
-        int highest;
-        obj = (unsigned short)id < 2000
-                  ? g_004FC438->m_14->m_f46280[(unsigned short)id]
-                  : 0;
-        ppool = g_004FC438->m_8;
+        CNetW27 *net = g_004FC438;
+        if ((unsigned short)id < 2000) {
+            obj = net->m_14->m_f46280[(unsigned short)id];
+        } else {
+            obj = 0;
+        }
+        ppool = net->m_8;
         if (!obj || !ppool) {
             return 0;
         }
         highest = ppool->m_30d50;
-        for (; i <= highest; i++) {
+        for (int i = 0; i <= highest; i++) {
             if (ppool->GetSlotState((unsigned short)i)) {
                 obj->Method0049DFC0(i);
             }

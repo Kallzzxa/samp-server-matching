@@ -1646,7 +1646,8 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // asymmetric memset dst arms that now block
     // the guard/expansion merge).
     ctx->m_0[i] = 0x80;
-    if (i++ < 0x38) {
+    if (i < 0x38) {
+        i++;
         if (i < 0x38) {
             // B20R10F: plain length low arm, volatile
             // moved to high arm below (orig one
@@ -1657,6 +1658,7 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
             memset(ctx->m_0 + i, 0, n40b);
         }
     } else {
+        i++;
         if (i <= 0x3f) {
             unsigned int n40b = 0x40 - i;
             memset(&ctx->m_0[i], 0, n40b);
@@ -2379,13 +2381,13 @@ void Func0046D3A0(char *out, int size, double val, register int width,
         } while (i);
     }
     i = 0;
-    while (i < prec) {
+    do {
+        if (i >= prec)
+            break;
         val = (val - digit) * g_d004B2708_40c;
         digit = (int)val;
         buf[i++] = (char)(digit % 10 + '0');
-        if (i > 0x40)
-            break;
-    }
+    } while (i <= 0x40);
     // B18R9: size pre-decremented after the dot, copy
     // loop tests size at the tail (orig dec ebx / jz
     // done, loop cmp eax,esi head, dec ebx / inc eax /
@@ -2393,12 +2395,10 @@ void Func0046D3A0(char *out, int size, double val, register int width,
     // size test).
     if (i > 0 && size) {
         *p++ = '.';
-        if (--size) {
-            for (int j = 0; j < i; j++) {
-                *p++ = buf[j];
-                if (--size == 0)
-                    break;
-            }
+        size--;
+        for (int j = 0; j < i && size; j++) {
+            *p++ = buf[j];
+            size--;
         }
     }
 done40c:
@@ -5438,7 +5438,8 @@ int Func004784B0_40d(register void *amx, register int *params)
        seat / word op, adding the missing byte
        while keeping the word cmp form). */
     /* B20R49: plain id40d, register hint dropped. Asm: orig ax=params[1] word load, cmp ax,1000 twice with AX retained, movzx esi,ax / movzx eax,ax index loads, no callee-saved id seat; obj 302 vs 303 (R48 register params inert, R46/R47 pool/str hints inert). Register id40d kept since B20R14 through second-get/nested-str2 reshapes; plain ushort in current shape untried, may restore missing head byte. */
-    unsigned short id40d = (unsigned short)params[1];
+    int *pp40d = params;
+    unsigned short id40d = (unsigned short)pp40d[1];
     if (id40d >= 1000) {
         return 0;
     }
@@ -5592,11 +5593,11 @@ int Func004784B0_40d(register void *amx, register int *params)
         {
             /* B20R41: ternary second get. Asm: orig cmp ax,1000/jc movzx eax,ax/load m_25d84/store player, else mov player,0, head jz disp 0x10a; obj 304 vs 303 disp +1 (R40 plain amx inert). If/else R39 restored check but overshot +1; ternary same volatile id2 untried in current body, may drop the extra branch byte. */
             unsigned short id2 =
-                *(volatile unsigned short *)&params[1];
+                *(volatile unsigned short *)&pp40d[1];
             player = id2 < 1000 ? pool->m_25d84[id2] : 0;
         }
     }
-    Helper40d_00403100(amx, params[2], &cell);
+    Helper40d_00403100(amx, pp40d[2], &cell);
     Helper40d_004031D0(cell, &len);
     // B18R10: nested str1 fetch (orig len<=0 and
     // alloca-null both jump to the shared return-0

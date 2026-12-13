@@ -4059,7 +4059,7 @@ struct CUnk00487E90 {
 /* B20R50: __forceinline restored (plain __inline B20R49 stopped inlining: obj 98 vs orig 208, Wrap is scan+call only; orig has the whole tail body inline with ebp/edi pushed after the scan). */
 __forceinline void
 CUnk00487E90::AddAt00487E90(
-    char *s,
+    register char *s, /* B20R58: register s in helper def */
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
     const unsigned short &id) /* B20R52: id by const ref (orig ebp/edi pushed only after scan, movzx ebp,si after calloc; obj 211 vs 208 ebp at +0x1, goto B20R51 grew 209->211 and every by-value id/register/idx claimant inert -- a reference id claimant is born inside the post-scan helper body, deferring idx=ebp/buf=edi past the -1 return) */

@@ -1165,9 +1165,9 @@ void CUnk0045D840::Wrap()
        Semantics identical. */
     register unsigned int head;
     /* B20R54: pp local removed (see inner for) */
-    unsigned int cap;
-    CElem0045D840 *e;
-    int i;
+    register unsigned int cap;
+    register CElem0045D840 *e;
+    register int i;
     // B19R12: explicit plain self alias, used for both
     // the root push and the Release call (R11 claimant
     // declaration order inert, obj 249 vs orig 251, no
@@ -1253,7 +1253,7 @@ void CUnk0045D840::Wrap()
        home before q ctor, Release ecx reloaded
        from that slot). */
     CUnk0045D840 *self = this;
-    q.Method0044E2A0(self->m_10);
+    q.Method0044E2A0((char *)self + 0x10);
     /* B20R37: upstream while(q.Size())/e=q.Pop() loop
        in the current claimant context (obj 249 vs
        orig 251, missing push/pop ebx; fused manual
@@ -2125,8 +2125,9 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        jl back exactly. outLen local
        restored per R52 regression. Semantics
        identical. */
+    register CUnk00463C60 *self = this;
     CLocal00463B50 ctx;
-    int i = 0;
+    register int i = 0;
     /* B20R56: volatile hdr, memory-homed (obj 248 vs
        orig 254). Orig hdr lives in the reused src param
        slot across the ctx call: mov al,[ebx+1]... hdr
@@ -2163,7 +2164,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     if (src && len >= 8 && len % 8 == 0) {
     if (len > i) {
         do {
-            Method004639C0(src + i, src + i + 4);
+            self->Method004639C0(src + i, src + i + 4);
             i += 8;
         } while (i < len);
     }

@@ -1785,11 +1785,12 @@ int Func00470990(void *amx, register int *params) /* B20R54: register claimant s
            LEA/PUSH and the amx load, i.e. during arg
            setup; comma sequencing should reproduce
            that schedule and drop the extra entry MOV. */
+        int *cell; /* R58: separate cell local */
         Helper00403100(amx, params[2],
                        (*(CInAddr32 *)&ip =
                             *(CInAddr32 *)&pid.pid.m_0,
-                        (int *)&params));
-        Helper004031D0((int)params, &len);
+                        (int *)&cell));
+        Helper004031D0((int)cell, &len);
         // B19R6: sz holds len+1 across alloca/StrParam
         // (orig LEA EBX,[EAX+1] pushed at the call, EBX
         // claimed at entry; plain len+1 expressions
@@ -1808,7 +1809,7 @@ int Func00470990(void *amx, register int *params) /* B20R54: register claimant s
         if (len > 0) { /* B20R51: nested StrParam macro shape (combined && in every dose here; plain str R50 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig TEST len/JLE XOR ESI, alloca, TEST ESI/JZ same XOR ESI, GetString, JMP over it -- two distinct str=0 paths merging, the nested shape of matched twins; combined && merges tests and rotates entry seats. Nested form should group PUSH EBX/ESI/EDI, -2. */
             str = (char *)_alloca(len + 1);
             if (str) {
-                Helper00403350(str, (int)params, 0, len + 1);
+                Helper00403350(str, (int)cell, 0, len + 1);
             } else {
                 str = 0;
             }
@@ -1976,7 +1977,7 @@ int Func004717E0(CDef004717E0 *s) /* B20R42: plain s in gid form (register s sin
     // before Method00489A60; a named register temp
     // should restore that copy, +2 toward 195).
     register int model; /* B20R48: model assigned immediately after respawn decl-init below, before obj/vec decls (model-before-multiply R47 moved obj 198->197 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI; continuing that direction). Orig PUSH EBX(model)/EBP(respawn)/ESI(s), respawn=[ESI+0x20] first load, model=[ESI+4] second; starting model live range right after respawn init, ahead of obj/vec claimants, should seat EBP second ahead of s=ESI, -2. */ /* B20R45: model declared before respawn in gid form (respawn-first decl-init R43 + duplicate-assign removal R44 inert 198 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig PUSH EBX/EBP/ESI = model/respawn/s seat order, yet respawn=[ESI+0x20] is first load and model=[ESI+4] second; decl order model/respawn mirrors push order while respawn decl-init still loads first, seating EBP second ahead of s=ESI, -3. */
-    register int respawn = s->m_20;
+    register int respawn = Respawn004717E0(s); /* R58: helper */
     model = s->m_4; /* B20R48: see model decl note */
     /* B20R18: plain (non-register) n. Register n dates
        from B19R2 when the function undershot at 193 and
@@ -2048,9 +2049,7 @@ int Func004717E0(CDef004717E0 *s) /* B20R42: plain s in gid form (register s sin
     // and should keep respawn homed in EBP, +2).
     /* B20R44: duplicate respawn=s->m_20 removed; decl-init R43 inert 198 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI. Orig single MOV EBP,[ESI+0x20]/CMP EBP,-1/JZ/IMUL EBP,1000 then EBX=[ESI+4], PUSH EBX/EBP/ESI; second assign is a second live-range start rotating s ahead of respawn, removing it seats EBP second, -3. */
     /* B20R48: model assign moved up after respawn decl-init, see there */
-    if (respawn != -1) {
-        respawn *= 1000;
-    }
+    /* R58: scaling in helper */
     if (model == 0x21a || model == 0x219) { /* B20R49: sequential if-|| model test in current gid/model-first form (model-assign-up R48 inert 197 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig CMP EBX,0x21a/JZ cold-log at end (long), CMP EBX,0x219/JZ same cold (short), main fallthrough, cold epilogue POP ESI/EBP/XOR EAX/POP EBX -- two sequential compares to one sunk cold block, not a switch dispatch; if-|| shape should sink the log/return block to the end and reseat model/respawn/s as PUSH EBX/EBP/ESI, -2. */
         Helper00491FA0(g_sz004BE4F8);
         return 0;
@@ -2569,7 +2568,8 @@ int Func00473C80(void *amx, register int *params) /* B20R56: params-only registe
     // B18R2: cell in params arg slot via (int *)&params
     // (orig LEA EAX,[EBP+0xc], params live in EDI for
     // the tail fields; R1 int cell local missed).
-    Helper00403100(amx, params[1], (int *)&params);
+    int *cell; /* R58: separate cell local */
+    Helper00403100(amx, params[1], (int *)&cell);
     /* B20R16: cell read back through the params slot
        deref *(int *)&params instead of the (int)params
        value cast (cast form in every prior dose;
@@ -2581,7 +2581,7 @@ int Func00473C80(void *amx, register int *params) /* B20R56: params-only registe
        overwrite; an explicit slot load decouples cell
        from EDI so sz/str/params seat EBX/ESI/EDI with
        grouped entry pushes, -1. */
-    Helper004031D0(*(int *)&params, &len);
+    Helper004031D0((int)cell, &len);
     /* B20R14: combined len/alloca && condition, the
        amx_StrParam macro shape used in Func00470990
        (nested if(len>0)/if(str) here in every prior
@@ -2615,7 +2615,7 @@ int Func00473C80(void *amx, register int *params) /* B20R56: params-only registe
     if (len > 0) { /* B20R49: nested StrParam macro shape in current else-if/struct-tail/register-str form (combined && since B20R14, else-if guard R48 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig TEST len/JLE XOR ESI, alloca, TEST ESI/JZ same XOR ESI, GetString, JMP over it -- two distinct str=0 paths merging, the nested if(len>0){str=alloca; if(str) GetString else str=0}else str=0 shape of matched twins; combined && merges tests differently and rotates entry seats. Nested form should group PUSH ECX/EBX/ESI/EDI, -1. */
         str = (char *)_alloca(len + 1);
         if (str) {
-            Helper00403350(str, *(int *)&params, 0, len + 1);
+            Helper00403350(str, (int)cell, 0, len + 1);
         } else {
             str = 0;
         }

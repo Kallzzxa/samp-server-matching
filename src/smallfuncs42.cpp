@@ -857,7 +857,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        two-statement p0 shape from B19R3. Condition-scope
        declaration forces the load/test pair in ecx and
        should drop the extra byte; same null check/call). */
-    if (CSub421A *p0 = g421_004FC438->m_0) {
+    if (CSub421A *p0 = *(CSub421A * volatile *)&g421_004FC438->m_0) {
         /* B20R56: m_2d53 passed directly to second callback, no id2 local (orig mov eax,[g]; mov ecx,[eax]; test ecx; jz; movzx edx,word [esi+0x2d53]; push edi/ebp/edx; call -- the id reload is a bare movzx into caller-saved edx with no named claimant; obj 283 vs orig 282 +1, plain id B20R55 and fr.c B20R54 inert, register id2 predates plain-id frame and is the remaining extra claimant candidate; same value/order). */
         p0->Method0046E120(m_2d53, aa, bb);
     }
@@ -872,7 +872,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // R11 fr.w union member gave mov dx/word store
     // -- alias may restore standalone materialization
     // while fr keeps v below w below bs).
-    *(int *)&w = m_2d53; /* B20R57: first write through int view of w (orig xor eax,eax; mov ax,word [esi+0x2d53]; mov dword [w slot],eax -- a zero-extended dword store to the slot, exactly like the second write's *(int *)&w dword store; obj 283 vs orig 282 +1, plain ushort w=m_2d53 B20R25 and fr.c/plain-id/direct-id2 B20R54-56 inert -- the word-typed plain assignment is the remaining asymmetric store form, int-view store forces xor/mov-ax/dword-store materialization dropping the extra byte; same 16 bits written, upper slot bytes zeroed as orig). */
+    unsigned short wtmp = m_2d53; *(int *)&w = wtmp; /* B20R57: first write through int view of w (orig xor eax,eax; mov ax,word [esi+0x2d53]; mov dword [w slot],eax -- a zero-extended dword store to the slot, exactly like the second write's *(int *)&w dword store; obj 283 vs orig 282 +1, plain ushort w=m_2d53 B20R25 and fr.c/plain-id/direct-id2 B20R54-56 inert -- the word-typed plain assignment is the remaining asymmetric store form, int-view store forces xor/mov-ax/dword-store materialization dropping the extra byte; same 16 bits written, upper slot bytes zeroed as orig). */
     bs.Write((char *)&w, 16, 1);
     *(int *)&w = *(int *)&a; /* B20R46: second write reloads the parameter slot as a dword (orig mov edx,dword ptr [a slot]; mov [w slot],edx after the first Write -- ebp aa is only the callback home, never the write source; obj 276 vs orig 282 on the volatile-ushort-read aa frame, and the pre-B20R20 reload form sat +7 over the w=aa form, so restoring the orig dword reload on this frame should close most of the -6; same 16 bits written). */
     bs.Write((char *)&w, 16, 1);
@@ -3097,18 +3097,7 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        the expansion and rematerialized mov al,0xff -- a
        named zero claimant reuses ecx=0 from m_b7 memset,
        preserving eax=-1 across the stores) */
-    {
-        int zce = 0;
-        *(int *)(m_ce + 0x00) = zce;
-        *(int *)(m_ce + 0x04) = zce;
-        *(int *)(m_ce + 0x08) = zce;
-        *(int *)(m_ce + 0x0c) = zce;
-        *(int *)(m_ce + 0x10) = zce;
-        *(int *)(m_ce + 0x14) = zce;
-        *(int *)(m_ce + 0x18) = zce;
-        *(int *)(m_ce + 0x1c) = zce;
-        m_ce[0x20] = (unsigned char)zce;
-    }
+    { char *pce = m_ce; memset(pce, 0, 0x21); }
     // Batch 17 R9: m_6a assigned right after the m_ce
     // memset (orig ecx=0 reused for the memset stores,
     // lea edx,[m_ce], mov ecx,0xffff, m_7a/m_7e/m_6a
@@ -3221,7 +3210,8 @@ struct CUnk00489790 {
 
 void CUnk00489790::Wrap()
 {
-    register int negb = -1; /* B20R53: register negb initialized at declaration before memsets (orig push ebx FIRST, before xor eax/push esi/push edi, or ebx,-1 after vec loads, xor edi,edi, ef from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, register-uninit B20R52 inert -- negb born before the memset zero claimant seats it ebx/bl as first push, pushing literal zero to edi; plain init-first B20R48 and register-uninit were separate frames, combo untried; same -1). */ /* B20R52: register negb, no zero local (orig push ebx first, vec loads ecx=[m_86.y]/eax=[m_86.x]/edx=[m_86.z], or ebx,-1, xor edi,edi, c6/ca from ebx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, direct y/x/z stores B20R51 overshot 388->378 -- register neg was only tried with a competing zero local; alone as the byte-used claimant it must seat ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1). */ /* B20R49: negb declared uninitialized, assigned below at orig materialization point (see m_c6). */ /* B20R48: int negb=-1 declared first, literal zeros elsewhere (orig push ebx first, or ebx,-1 after vec loads, xor edi,edi, c6/ca dword stores from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, uchar negb B20R46 and sign-extended c6/ca B20R47 both inert -- a byte-only negb claimant plus separate literal -1 lets zero take ebx/bl and neg edi with mov al,0xff; one int negb serving both dword c6/ca and byte ef widths must take ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1/0xff values). */
+    register int negb = -1;
+    register unsigned char ffb = (unsigned char)negb; /* B20R53: register negb initialized at declaration before memsets (orig push ebx FIRST, before xor eax/push esi/push edi, or ebx,-1 after vec loads, xor edi,edi, ef from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, register-uninit B20R52 inert -- negb born before the memset zero claimant seats it ebx/bl as first push, pushing literal zero to edi; plain init-first B20R48 and register-uninit were separate frames, combo untried; same -1). */ /* B20R52: register negb, no zero local (orig push ebx first, vec loads ecx=[m_86.y]/eax=[m_86.x]/edx=[m_86.z], or ebx,-1, xor edi,edi, c6/ca from ebx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, direct y/x/z stores B20R51 overshot 388->378 -- register neg was only tried with a competing zero local; alone as the byte-used claimant it must seat ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1). */ /* B20R49: negb declared uninitialized, assigned below at orig materialization point (see m_c6). */ /* B20R48: int negb=-1 declared first, literal zeros elsewhere (orig push ebx first, or ebx,-1 after vec loads, xor edi,edi, c6/ca dword stores from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, uchar negb B20R46 and sign-extended c6/ca B20R47 both inert -- a byte-only negb claimant plus separate literal -1 lets zero take ebx/bl and neg edi with mov al,0xff; one int negb serving both dword c6/ca and byte ef widths must take ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1/0xff values). */
     memset(m_c, 0, 0x40);
     memset(&m_4c, 0, 12);
     memset(&m_58, 0, 12);
@@ -3401,7 +3391,7 @@ void CUnk00489790::Wrap()
        ebx/bl, pushing zero to edi (imm0 byte zeros,
        cmp ecx,edi), restoring the missing 3 bytes. */
     /* B20R31: literal 0xff ef stores (orig mov [m_ef+n],bl, ebx=-1 materialized at c6/ca). */
-    m_ef[2] = (unsigned char)negb; /* B20R54: ef stores through explicit unsigned char conversion (orig or ebx,-1; xor edi,edi; mov [m_ef+n],bl byte stores, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, register negb decl-init B20R53 inert -- implicit int-to-uchar conversion was every direct-store frame; explicit byte conversion makes negb the live byte-addressable claimant that must seat ebx/bl, pushing literal zero to edi and restoring 3 bytes; same 0xff values). */ /* B20R46: ef stores from negb (orig mov [m_ef+n],bl). B20R44: ef[2] back in orig f1-first sequence */
+    m_ef[2] = ffb; /* B20R54: ef stores through explicit unsigned char conversion (orig or ebx,-1; xor edi,edi; mov [m_ef+n],bl byte stores, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, register negb decl-init B20R53 inert -- implicit int-to-uchar conversion was every direct-store frame; explicit byte conversion makes negb the live byte-addressable claimant that must seat ebx/bl, pushing literal zero to edi and restoring 3 bytes; same 0xff values). */ /* B20R46: ef stores from negb (orig mov [m_ef+n],bl). B20R44: ef[2] back in orig f1-first sequence */
     m_ef[4] = (unsigned char)negb;
     m_ef[5] = (unsigned char)negb;
     m_ef[3] = (unsigned char)negb;
@@ -3713,8 +3703,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        [slot]; push edx; EH state store; mov [slot],ecx -- no
        separate w slot in frame, only byte slot/fr.u.i/bs; the
        standalone ushort w widened in eax at +0x5d). */
-    fr.u.w.z = 0;
-    fr.u.w.s = m_64;
+    unsigned short wtmp = m_64; fr.u.i = wtmp;
     bs.Write423((char *)&fr.u.i, 16, 1);
     fr.u.i = m_ae;
     bs.Write423((char *)&fr.u.i, 32, 1);

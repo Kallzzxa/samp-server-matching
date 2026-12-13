@@ -1079,6 +1079,8 @@ int Func00470B30(void *amx, int *params)
 // checks (coords still to load) is what seats the dying
 // e in esi.  Getter re-check elimination: GetObject's
 // id>=2000 folds into GetSlotState's.
+static __forceinline float Ctof004715D0(int c) { return *(float *)&c; }
+static __forceinline int Ftoc004715D0(float f) { return *(int *)&f; }
 int Func004715D0(void *amx, int *volatile params)
 {
     /* B20R26: template-shaped pool access as in the
@@ -1307,9 +1309,10 @@ int Func004715D0(void *amx, int *volatile params)
                locals should restore the missing
                ~16 bytes of stores/reload pushes and
                the fstp/reload tail.  Same values. */
-            x = p[2];
-            y = p[3];
-            z = p[4];
+            fDistance = obj->Wrap(Ctof004715D0(p[2]),
+                                  Ctof004715D0(p[3]),
+                                  Ctof004715D0(p[4]));
+            return Ftoc004715D0(fDistance);
             /* B20R54: success result in its own temp r with an
                early return (R53 explicit e inert, obj116 vs
                orig121). Orig has TWO tails and two homes: fail
@@ -1323,10 +1326,7 @@ int Func004715D0(void *amx, int *volatile params)
                address is taken by the bit-cast return spells
                the separate fstp home + duplicate tail, while
                fDistance stays the fail-only zero. Same value. */
-            float r = obj->Wrap(*(float *)(int *)&x,
-                                *(float *)(int *)&y,
-                                *(float *)(int *)&z);
-            return *(int *)&r;
+            /* B20R58: r tail removed, see above */
         }
       }
     }

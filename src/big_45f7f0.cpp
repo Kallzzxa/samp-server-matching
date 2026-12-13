@@ -679,9 +679,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                diff + eax-preserved timeMs. Same values,
                same unsigned compare; semantics identical,
                slots/EH untouched. */
-            unsigned int ackElapsed =
-                (unsigned int)(timeMs - m_410);
-            if (ackElapsed > 1000) {
+            if ((unsigned int)(timeMs - m_410) > 1000) {
                 /* B20R52: ack-window load order (obj 2614
                    vs orig 2613, +1; R51 half-revert restored
                    2598 -> 2614, R44-R50 axes inert/restored,
@@ -1335,8 +1333,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                packet->m_10 unwritten between, semantics
                identical. Target +15 back toward 2613. */
             unsigned char channelByte = packet->m_10;
-            channel = channelByte; // B19R12: top local
             m_3bc++;
+            channel = channelByte; // B19R12: top local
             m_c.Push(&packet);
             m_254[channelByte]++;
             // B20R10: explicit expected-index pointer

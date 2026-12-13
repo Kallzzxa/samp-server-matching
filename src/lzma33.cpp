@@ -1010,7 +1010,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
     // Loop-scoped avail should let its slot coalesce
     // with the dead pRef slot as orig, -1; availSlot
     // stays outside, helper reads it as pre-R10).
-    volatile unsigned int availSlot;
+    unsigned int availSlot; /* B20R58: plain availSlot */
     do {
         availSlot = p->m_10;
         if (availSlot < 4) {

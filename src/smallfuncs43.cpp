@@ -1884,8 +1884,8 @@ void Func0048F9E0(register char *data, register int len, CId43b id) // B20R4: re
     // ReadBits arg (orig mov byte [esp+0x1a],0
     // after the pushes; separate b2=0 stored al
     // early, obj -11)
-    b2 = 0; // B20R6: b2 zero separate statement (register vi inert obj -2; orig mov byte [esp+0x1a],0 imm after ReadBits pushes, comma form stored al early at esp+0x12)
     bs.ReadBits((unsigned char *)&b1, 8, 1);
+    b2 = 0;
     bs.ReadBits((unsigned char *)&b2, 8, 1);
     // Batch 18 R11: Read through pVersion (orig lea
     // esi,szVersion at the memcmp/strcmp; array form
@@ -1914,7 +1914,7 @@ void Func0048F9E0(register char *data, register int len, CId43b id) // B20R4: re
     // cmpsb/jne; strncmp literal 4 emitted a call,
     // obj -2 -- memcmp intrinsic compare-to-zero
     // is the repe cmpsb form)
-    if (memcmp(g_sz004BF21C_43b, pVersion, 4) == 0) { // B20R10: memcmp args swapped (b2-separate/register-vi inert obj -2; orig mov edi,lit/lea esi,szVersion/mov ecx,4/repe cmpsb, arg order may seat edi/esi and add the pair)
+    if (!memcmp(g_sz004BF21C_43b, pVersion, 4)) { // B20R10: memcmp args swapped (b2-separate/register-vi inert obj -2; orig mov edi,lit/lea esi,szVersion/mov ecx,4/repe cmpsb, arg order may seat edi/esi and add the pair)
         // B19R8: register iMax (pool field form
         // inert obj -2; orig iMax kept for the
         // Method00465FE0 compare, register hint
@@ -2275,10 +2275,10 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
             // [ebx+0x24],0x10 / jb lea esi,[ebx+0x10]
             // buf, ptr load fallthrough; the >= form
             // may invert the layout and cost the +10)
-            if (node->m_c.m_18 < 0x10)
-                name = node->m_c.m_buf;
-            else
+            if (node->m_c.m_18 >= 0x10)
                 name = node->m_c.m_ptr;
+            else
+                name = node->m_c.m_buf;
             // Batch 18 R11: switch restored with a
             // shared case 1/2 sprintf tail (orig jump
             // table at 0x490978, cases 1/2 jmp the
@@ -2308,14 +2308,14 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
             // B19R4: register bLen (orig strlen eax,
             // mov [pCur],al, movzx eax,al count;
             // plain uint bLen inert at obj +10).
-            unsigned int bLen = (unsigned char)strlen(name); // B20R11: truncation at assignment (orig mov [ebp],al / movzx eax,al count; full-width bLen obj +10)
-            *pCur++ = (char)bLen; // B20R5: no uchar casts on memcpy/advance below (plain node inert obj +10; orig movzx eax,al count once per copy, cast pair may duplicate movzx and cost the +10)
-            memcpy(pCur, name, bLen);
-            pCur += bLen;
-            bLen = (unsigned char)strlen(szVal); // B20R11: truncation at assignment (orig mov [ebp],al / movzx eax,al count)
+            unsigned int bLen = strlen(name);
             *pCur++ = (char)bLen;
-            memcpy(pCur, szVal, bLen);
-            pCur += bLen;
+            memcpy(pCur, name, (unsigned char)bLen);
+            pCur += (unsigned char)bLen;
+            bLen = strlen(szVal);
+            *pCur++ = (char)bLen;
+            memcpy(pCur, szVal, (unsigned char)bLen);
+            pCur += (unsigned char)bLen;
         }
         // Batch 18 R5: ++ through a node reference cast
         // (orig inlined ++ on node=ebx, itor slot holds
@@ -4333,7 +4333,7 @@ void CUnk00495140::Wrap(CPacket43d *packet)
     char buf[24];
     CPlayerPool43d *pool = m_8;
     unsigned short pid43 = packet->m_0; /* B20R28: named ushort pid43 local feeding Get and script checks, 63da0/kick keep packet reloads (obj 309 vs orig 317, -8). Prior axes here: a/player/gm claimants, state placement, positive-if, nested-if/goto, m_8 reload -- packet->m_0 was always reloaded per call, no ushort claimant competed. Template-shaped ushort id local is the proven lever and changed sibling 0x494dc0/0x494fd0 seating in R25/R27; pid43 competing against player/gm may restore lea ecx,&bs hoist and ebx/ebp push-pop pair (+8). pid43==packet->m_0, semantics identical. */
-    CPlayer43d *player = pool->Get(pid43);
+    CPlayer43d *player = pool->Get(packet->m_0);
     int state = m_5e; /* B20R14: state loaded before the bs ctor
        (CI +0x65 orig 8d 4c 24 28 lea ecx,[esp+0x28] vs obj
        0f 85 96 00 jne: orig materialises &bs before the state
@@ -4367,8 +4367,8 @@ void CUnk00495140::Wrap(CPacket43d *packet)
                     gm = m_0;
                     if (fs) {
                         if (gm) {
-                            if (fs->Method0046BF30(pid43)) {
-                                if (gm->Method0046EB60(pid43))
+                            if (fs->Method0046BF30(packet->m_0)) {
+                                if (gm->Method0046EB60(packet->m_0))
                                     goto done95140;
                             }
                             if (m_8->Method00463DA0(packet->m_0)) // B20R12: m_8 field reload as siblings in this file (pool local kept live past Get, obj -5; orig mov ecx,[esi+8] reload for 63da0, dropping pool claimant may restore player=ebx/gm=ebp seats and lea ecx,&bs hoist before jne)

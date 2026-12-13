@@ -1309,7 +1309,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        [esp+0x58]) into the by-value
                        slot each iteration; no addr
                        construction before division. */
-                    for (; j < plugins->m_4; j++) {
+                    do {
                         /* B20R36: volatile addrIp/
                            addrPort reads, as at the
                            resend site: orig priority
@@ -1349,7 +1349,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                         plugins->m_0[j]->V9(packet, m_6f8,
                                             *(CAddr45 *)&addrIp,
                                             (int)timeMs, 1);
-                    }
+                    } while (++j < plugins->m_4);
                 }
             }
             if (needWrite0b) {

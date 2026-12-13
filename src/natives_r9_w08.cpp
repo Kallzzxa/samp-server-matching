@@ -65,8 +65,8 @@ struct CPlayerW8 {
        so the four argument values should preload
        resident in declaration order.  Same values. */
     __forceinline int Method004714C0(float range,
-                       float x, float y,
-                       float z)
+                       register float x, register float y,
+                       register float z)
     {
         /* B20R38: volatile dz local (obj 130 vs
            orig 144). Orig: fld range/x/y/z resident,
@@ -377,7 +377,7 @@ int Func004714C0(void *amx, int *params)
                toward 144. Same values, one read each. */
             /* B20R53: coord cells read via register p (see p note above), orig fld [edx+8]/[edx+0xc]/[edx+0x10]/[edx+0x14] range/x/y/z order. Same values/order. */
             /* B20R55: method args read directly from p cells, caller range/x/y/z locals bypassed (volatile-fed register p R54 inert, obj 138 vs orig 144). Orig has ONE copy of each coord: fld [edx+8]/[edx+0xc]/[edx+0x10]/[edx+0x14] range/x/y/z, range/x/y stay x87-resident under dz/dy/dx, range squared last fld st(4)/fmul st(5), fcompp, four leftover fstp pops. Caller locals assigned then passed by value give compiler a second substitutable identity per coord, letting it fold/reload instead of keeping the single resident copy + pops; direct cell args to the by-value method params are the single-copy shape (untried since register dy/dx/fSum + volatile dz + register pool/p/id/player landed). Same values/order. */
-            if (player->Method004714C0(*(float *)&p[2], *(float *)&p[3], *(float *)&p[4], *(float *)&p[5])) {
+            if (player->Method004714C0(*(float *)&p[2], *(volatile float *)&p[3], *(volatile float *)&p[4], *(volatile float *)&p[5])) {
                 return 1;
             }
         }
@@ -663,13 +663,12 @@ int Func00471550(void *amx, int *params)
             x = p[2];
             y = p[3];
             /* B20R45: z fed by a volatile cell read (obj 116 vs orig 121 after register pool R44 inert at 116). Orig z sequence is mov edx,[edx+0x10] / push edx / mov [esp+0x14],edx spill to dead params slot / y/x reload pushes -- 5 bytes over a folded push dword [edx+0x10], exactly the deficit. Plain z=p[4] substitutes through the *(float*)&z cast (volatile lost in cast) into that direct push; a volatile read makes z's value non-substitutable so it materialises in edx, stores to its params-slot home and reloads/pushes as orig. x/y plain (their volatile homes already store/reload). Same value/order. */
-            z = p[4]; /* B20R56: plain z read, twin shape */
+            int z2 = *(volatile int *)&p[4]; /* B20R58 */
             /* B20R55: success result in branch-local r with early return (plain id demotion R54 inert, obj 116 vs orig 121). Orig has TWO tails/homes: success fstp [esp+0x10] dead params slot / mov eax,[esp+0x10] / add esp,8 / ret, fail mov eax,[esp] fDistance zero home / add esp,8 / ret. Assigning into fDistance with one merged return lets compiler coalesce tails/homes (~5 short: push/pop esi + z spill mov [esp+0x14],edx); branch-local r address-taken by bit-cast spells separate fstp home + duplicate tail, fDistance fail-only zero. Same value. */
-            float r = player->Method004840F0(
+            fDistance = player->Method004840F0(
                     *(float *)(int *)&x,
                     *(float *)(int *)&y,
-                    *(float *)(int *)&z);
-            return *(int *)&r;
+                    *(float *)(int *)&z2);
         }
         }
     }

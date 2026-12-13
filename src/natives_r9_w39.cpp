@@ -352,7 +352,11 @@ int Func00476F10(void *amx, int *params)
                 g_004FC438->m_8->m_24de4[id];
             if (e) {
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(id);
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                float a = *(float *)&params[3];
+                float b = *(float *)&params[4];
+                float c = *(float *)&params[5];
+                float d = *(float *)&params[6];
                 /* B20R50: a-d as ONE aggregate frame local
                    (fields declared d,c,b,a so a sits at the
                    highest slot [esp+0x10], d lowest
@@ -549,11 +553,11 @@ int Func00476F10(void *amx, int *params)
                             s->Method0046FD60(id, a, b, c, d);
                         }
                     };
-                    unsigned short td =
-                        (unsigned short)params[2];
-                    if (td < 256 &&
-                        ((CSubGuardW39 *)sub)->HasSlot(td)) {
-                        CCallRotW39::Call(sub, td,
+                    if ((unsigned short)params[2] < 256 &&
+                        ((CSubGuardW39 *)sub)->HasSlot(
+                            (unsigned short)params[2])) {
+                        CCallRotW39::Call(
+                            sub, (unsigned short)params[2],
                                           *(int *)&a,
                                           *(int *)&b,
                                           *(int *)&c,

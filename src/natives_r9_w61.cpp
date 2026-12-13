@@ -342,6 +342,9 @@ int Func00480D70(void *amx, int *par) /* B20R56: plain parameter, register hint 
                    forces the esi save to dominate the pool branch. */
                 register int model = par[2];
                 CBitW61 bs;
+                float y = *(float *)&par[4];
+                float z = *(float *)&par[5];
+                float x = *(float *)&par[3];
                 float radius = *(float *)&par[6];
                 /* B20R29: xyz as one CVecW61 struct copy
                    from &par[3] (layout/access-path
@@ -354,11 +357,10 @@ int Func00480D70(void *amx, int *par) /* B20R56: plain parameter, register hint 
                    float temps, the +2 orig keeps; radius
                    still declared first, model/bs order
                    and guard/send shapes untouched. */
-                CVecW61 vec = *(CVecW61 *)&par[3];
                 bs.WriteT(model);
-                bs.WriteT(vec.m_0);
-                bs.WriteT(vec.m_4);
-                bs.WriteT(vec.m_8);
+                bs.WriteT(x);
+                bs.WriteT(y);
+                bs.WriteT(z);
                 bs.WriteT(radius);
                 /* B20R26: ushort sendId local with an
                    explicit (int) widening cast at the
@@ -387,10 +389,8 @@ int Func00480D70(void *amx, int *par) /* B20R56: plain parameter, register hint 
                    byte and realigning the SEH dtor tail.
                    Same target function, semantics
                    identical. */
-                unsigned short sendId =
-                    (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
-                                          sendId, 2);
+                                          (unsigned short)par[1], 2);
     } else if (par) {
         /* B20R53: empty; par live on guard-fail path
            (pop-esi tail 0x480eb1) */

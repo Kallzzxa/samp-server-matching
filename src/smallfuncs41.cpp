@@ -302,17 +302,17 @@ int Func0047A230(void *amx, int *params)
     // after return 1; R9 nested guard je short + body inline).
     if (!pool41->Entry25A41((unsigned short)par[1])) // B20R10F: pool41 guard // B20R4: plain early return (obj +17, goto tail duplicated dtor; orig inline dtor return-0, body fallthrough)
         return 0;
-    register float yv41 = *(volatile float *)&par[3]; /* B20R15: float register temp, volatile source (orig fld [esi+0xc] first, then fld [esi+8] for x; int yv41 gave mov eax,[esi+0xc] before the x fld) */
-    fr41.x = *(volatile float *)&par[2]; /* B20R14: volatile-source float read forces fld dword [esi+8]/fstp x slot after eax=par[3] (obj int-copied x via mov ecx,[esi+8] before the par[3] load; prior axes were volatile dest slot + register temps only, never a volatile source read) */
-    register float zv41 = *(volatile float *)&par[4]; // B20R15: float z temp
-    register float wv41 = *(volatile float *)&par[5]; // B20R15: float w temp
-    fr41.y = yv41; // B20R5: slot stores after loads
-    fr41.z = zv41; // B20R5: z store
-    fr41.w = wv41; // B20R5: w store
+    register int yv41 = par[3];
+    fr41.x = *(volatile float *)&par[2];
+    register int zv41 = par[4];
+    register int wv41 = par[5];
+    *(volatile int *)&fr41.y = yv41;
+    *(volatile int *)&fr41.z = zv41;
+    *(volatile int *)&fr41.w = wv41;
     bs.Write((char *)(float *)&fr41.x, 32, 1); // B20R6: direct x slot Write
-    WriteFloatA41(&bs, fr41.y); // B20R15: by-value float y (temp coalesces dead x slot, fld/fstp reload+restore of volatile y slot)
-    WriteFloatA41(&bs, fr41.z); // B20R15: by-value float z
-    WriteFloatA41(&bs, fr41.w); // B20R15: by-value float w
+    Write32A41(&bs, *(volatile int *)&fr41.y);
+    Write32A41(&bs, *(volatile int *)&fr41.z);
+    Write32A41(&bs, *(volatile int *)&fr41.w);
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE884_A41, &bs,
                        (unsigned short)par[1], 2);
@@ -566,9 +566,9 @@ int Func0047B810(void *amx, int *params) /* B20R49: plain params, register keywo
         str = 0;
     }
     time = params[2]; // B20R44: params direct /* B20R42: style as register claimant, no style slot (asm 47b888 eax=[ebx+8] time, 47b88b ebx=[ebx+0xc] style overwriting params, 47b88e mov [ebp-0x10],eax time slot only, len -0x14; style Write temp coalesces params slot [ebp+0xc] with late mov [ebp+0xc],ebx at 47b8d4. Volatile style slot R26 + R30 twin Writes obj 345 vs orig 340: extra slot store/reload. Register style was only tried pre-R30 in the old frame layout) */
-    register int style = params[3]; // B20R44: style overwrites ebx params // B20R42: ebx style claimant
+    int style = params[3]; // B20R44: style overwrites ebx params // B20R42: ebx style claimant
     str = str ? str : g_004FC400_A41; // B18R14: ternary fallback (orig test/jnz skip)
-    register unsigned int slen = strlen(str); // B18R13: unsigned slen
+    unsigned int slen = strlen(str); // B18R13: unsigned slen
     if (!slen) // B20R10: flat early return (orig jnz body on strlen flags, xor eax/jmp epilogue; R5 nested guard obj +1)
         return 0;
     {
@@ -653,11 +653,11 @@ int Func0047B970(void *amx, int *params)
        params stays live in ebx to the send, so temps must
        coalesce into the dead style/time member slots, and
        volatile members give orig reload/restore at Writes. */
-    int tw41[2]; /* B20R44: plain tw41 array, direct element access, no volatile/ref aliases (asm frame sub 0x124, time [ebp-0x10]/style [ebp-0x14]/cell lea ebp-0x18/len ebp-0x1c, Write temps lea ebp-0x14/-0x10 coalesced into style/time slots with late restore stores 47ba64/47ba76; CI frame 0x128 cell/len lea -0x1c/-0x20 = one extra slot. R43 volatile array + volatile ref aliases inert: volatile element cannot coalesce with by-value Write32 temp and refs may take a slot, temp takes extra word above fr41. Plain array elements seat deterministically style-0x14/time-0x10 and plain dead slots coalesce with Write temps as orig; values live across bs ctor so still slot-stored) */
-    struct Frame41b {
-        int len;
-        volatile int cell;
-    } fr41;
+    struct Frame41b { int len; volatile int cell; } fr41;
+    int style41;
+    int time41;
+    int (&tw41)[2] = *(int (*)[2])&style41; /* B20R44: plain tw41 array, direct element access, no volatile/ref aliases (asm frame sub 0x124, time [ebp-0x10]/style [ebp-0x14]/cell lea ebp-0x18/len ebp-0x1c, Write temps lea ebp-0x14/-0x10 coalesced into style/time slots with late restore stores 47ba64/47ba76; CI frame 0x128 cell/len lea -0x1c/-0x20 = one extra slot. R43 volatile array + volatile ref aliases inert: volatile element cannot coalesce with by-value Write32 temp and refs may take a slot, temp takes extra word above fr41. Plain array elements seat deterministically style-0x14/time-0x10 and plain dead slots coalesce with Write temps as orig; values live across bs ctor so still slot-stored) */
+    /* fr41 declared above style41/time41 */
     /* B20R31: no par copy; params used directly so it stays
        live in ebx until the send mov cx,[ebx+4] (orig), and
        its home slot [ebp+0xc] cannot be coalesced by the

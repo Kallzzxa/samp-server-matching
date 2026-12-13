@@ -689,8 +689,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        dropped (see Write16 above; y-before-bs seats y at
        bs-8 per R40, temp barred from y by the &y escape
        seats bs-4, frame bs+8 = 0x11c as orig). */
-    volatile CByte0047B650 y;
     CBit0047B650 bs;
+    volatile CByte0047B650 y;
     // B18R13: direct params-> field access, par ref
     // dropped, mixed free/member writes kept (par ref
     // + mixed R12 same size, diff; par ref R11, net
@@ -1266,8 +1266,8 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        dropped (see Write16 above; y-before-bs seats y at
        bs-8 per R40, temp barred from y by the &y escape
        seats bs-4, frame bs+8 = 0x11c as orig). */
-    volatile CByte0047B730 y;
     CBit0047B730 bs;
+    volatile CByte0047B730 y;
     // B19R2: frame struct twin of 47b650 (CByte y
     // slot-reused w temp there; distinct y/x slots).
     // B19R4: standalone ushort w + CByte y, twin of
@@ -1961,6 +1961,7 @@ int Func0047D7A0(void *amx,
        in the prologue while the params load still sinks past
        the pool test as orig. Pool claimant stays after bs. */
     register const CParams0047D7A0 *p = params;
+    register int flag = p->m_8;
     CBit0047D7A0 bs;
     register CPool0047D7A0 *pool;
     pool = g_p0047D7A0_004FC438->m_8;
@@ -1977,7 +1978,6 @@ int Func0047D7A0(void *amx,
            its save may claim the prologue while the load still
            sinks past the pool test. Semantics identical. */
         if (p->m_4 < 1000 && pool->m_24de4[p->m_4]) {
-            register int flag = p->m_8;
             bs.Write16(p->m_4);
             if (flag || pool->m_2de6c[p->m_4]) {
                 g_p0047D7A0_004FC438->SendC00493A40(

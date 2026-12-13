@@ -272,7 +272,7 @@ int Func0047EDF0(void *amx, register int *params)
        pushes (CI +0xa). Register net alone predates
        register params; both explicit claimants mirror
        orig edx/ecx claim order in prologue gap. */
-    register CNetW59 *net = g_004FC438;
+    CNetW59 *net = g_004FC438;
     /* B20R43: pool local restored alongside R41 direct
        slot test. Asm: ecx=[g] net retained, eax=[ecx+8]
        pool, si=params[1] cmp 0x3e8, movzx edi,si,
@@ -280,7 +280,7 @@ int Func0047EDF0(void *amx, register int *params)
        eax=[ecx+0x14]. Obj +2 (294 vs 292) with direct
        net->m_8->m_24de4 chain and no pool claimant;
        named pool (eax) + direct slot is untried combo. */
-    CPlayerPoolW59 *pool = net->m_8;
+    register CPlayerPoolW59 *pool = net->m_8;
     unsigned short playerid = (unsigned short)params[1];
     /* B20R41: direct slot test instead of GetSlotState.
        Asm: eax=[ecx+8] pool, si=params[1] cmp 0x3e8 jae,
@@ -960,8 +960,8 @@ int Func0047F9D0(void *amx, register int *params)
        claimants; explicit register pool (ecx) + player
        (eax) heads claim order as orig, freeing al/ecx
        for the member Write8 temp below. Same checks. */
-    register CPlayerPoolW59 *pool = g_004FC438->m_8;
-    register CPlayerW59 *player = pool->GetPlayer(params[1]);
+    CPlayerPoolW59 *pool = g_004FC438->m_8;
+    CPlayerW59 *player = pool->GetPlayer(params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
         /* B20R36: byte temp v declared BEFORE bs (assigned
@@ -1106,7 +1106,8 @@ int Func0047F9D0(void *amx, register int *params)
         register unsigned char level =
             (unsigned char)params[2];
         bs.Method0044DF40(level);
-        g_004FC438->Send00493C10(g_sz004BE978, &bs,
+        CNetW59 *net = g_004FC438;
+        net->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
         return 1;
