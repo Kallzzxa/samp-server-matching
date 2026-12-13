@@ -2072,3 +2072,23 @@ ctor 0x492e90 (197B). matched.txt union: samp-server
 **3524/3740 (94.22%, bytes 528084/652768 = 80.90%)**,
 total **3963/5243 (75.59%, bytes 64.78%)**. Remaining:
 216. Plateau otherwise unchanged; 100% all-C++ not near.
+
+## Batch 20 round 36 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 124 closest samp-server mismatches
+(49 Pawn natives first; sqlite3.c excluded), feedback CI
+49126421215; 167 dose patches proposed, 165 applied over
+54 files (2 over per-addr cap). CI 49127898581 failed host
+compile (big_48c780, smallfuncs15/20/22/37); those doses
+dropped. CI 49128042850 failed VC7.1 compile (stl_inst);
+that dose dropped. CI 49128250258 success: **+4 matched,
+zero losses** ([MATCH] 3787 -> 3791 unique addr+symbol;
+announce 47 / samp-npc 392 unchanged). Gains: natives
+GetPlayerLastShotVectors 0x4710a0 (257B), SetPlayerScore
+0x472ad0 (58B), SetPlayerSkin 0x47a6b0 (495B), plus
+CUnk0049B060 ctor 0x49b060 (144B). matched.txt union:
+samp-server **3528/3740 (94.33%, bytes
+529038/652768 = 81.05%)**, total **3967/5243 (75.66%,
+bytes 64.89%)**. Remaining: 212. Plateau otherwise
+unchanged; 100% all-C++ not near.
