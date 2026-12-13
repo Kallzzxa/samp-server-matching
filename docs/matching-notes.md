@@ -932,3 +932,11 @@ Units with source `lib:libcmt.lib` / `lib:libcpmt.lib` are compared directly
 against the VC7.1 static libs (tools/lib_units.py; relocations masked, then
 checked against known symbol addresses when added). No source is compiled for
 them. 173 added; ambiguous and conflicting candidates were left out.
+
+## Flag sweep + Pawn AMX (2026-12-13)
+
+Some units only match with `/Ob0` added. `src/amx/` (from pawn-lang/compiler)
+matches 16 functions with per-unit flags (mostly `/Ob0`, several `/DNDEBUG`);
+it is a newer Pawn than SA-MP used, so the rest differ.
+Note: when recording matched.txt, verify per target: samp-npc reuses addresses.
+Adopted from user zip3; CI verification pending at adoption commit.
