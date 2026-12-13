@@ -1624,7 +1624,7 @@ int Func00470990(void *amx, register int *params)
        EBX disjointly; making name the first claimant
        should seat EBX at entry, str=ESI, params=EDI,
        dropping the extra entry MOV (-2). Same values. */
-    register char *name = 0;
+    register char *name; /* B20R20: no zero-init (name=0 since B20R18 inert 266 vs orig 264, prefix +6 PUSH EBX vs MOV; orig name born at GetName, the dead zero-init forces the extra entry MOV/XOR -- uninitialized register claimant should group PUSH EBX/ESI/EDI and drop 2) */
     register int sz;
     register char *str;
     // B19R9: register params alias p claimed third,
@@ -2118,7 +2118,7 @@ int Func004717E0(CDef004717E0 *s)
            TEST/CMP BX, PUSH EBX and MOVZX return with no
            separate seat, dropping push/pop and restoring
            ebp second. */
-        unsigned short gid = (unsigned short)model;
+        register unsigned short gid = (unsigned short)model; /* B20R20: register gid retry in plain-n/plain-obj form (plain gid + plain n/obj undershoots 189 vs orig 195; register gid was only tried with register n/obj overshooting 198 -- now its callee-saved claim + MOV BX,AX narrowing copy + word tests/PUSH EBX/MOVZX return should restore orig +6) */
         if (gid == 0) {
             goto done4717e0;
         }
@@ -2408,7 +2408,7 @@ int Func00473C80(void *amx, int *params)
     // [EDI] once for both compares/log pushes -- a
     // named n should drop the params[0] reload and
     // sequence the EBX claim into the entry pushes).
-    int n = params[0]; /* B20R12: plain n with register sz/str + plain params (combo untried: plain signed n B18R12 predates register sz/str, register n since B20R10F inert 196 vs orig 195 prefix +4 PUSH EBX vs MOV -- a fourth register claimant may disturb grouped PUSH ECX/EBX/ESI/EDI; plain n should stay transient EAX as orig, sz/str/params seat EBX/ESI/EDI) */
+    unsigned int n = (unsigned int)params[0]; /* B20R20: unsigned n decl (plain signed n + unsigned casts in guards since B20R12 inert 196 vs orig 195, prefix +4 PUSH EBX vs MOV; orig count compares unsigned in EAX -- declaring n unsigned removes cast live-range splitting so sz/str/params seat EBX/ESI/EDI grouped, -1) B20R12: plain n with register sz/str + plain params (combo untried: plain signed n B18R12 predates register sz/str, register n since B20R10F inert 196 vs orig 195 prefix +4 PUSH EBX vs MOV -- a fourth register claimant may disturb grouped PUSH ECX/EBX/ESI/EDI; plain n should stay transient EAX as orig, sz/str/params seat EBX/ESI/EDI) */
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
     // amx claimed EBX, sz fell to EDI, final call
@@ -2473,11 +2473,11 @@ int Func00473C80(void *amx, int *params)
     // early-return form in R8-R13 inverted both jumps
     // and was +1).
     // B18R15: goto guards 196->200/195, early returns restored.
-    if ((unsigned int)n < 16) { // B20R10F: n above
+    if (n < 16) { // B20R20: unsigned n, above
         Helper00491FA0(g_sz004BE5C8, n);
         return 0;
     }
-    if ((unsigned int)n > 0x410) {
+    if (n > 0x410) {
         Helper00491FA0(g_sz004BE59C, n);
         return 0;
     }
@@ -3032,8 +3032,8 @@ int Func00475830(void *amx, register int *params)
     // still mismatched at 196/197 -- swapping the
     // register claim to id should seat AX=id and
     // restore the oid extension).
+    register CObj00475830 *obj; /* B20R15: register obj (plain obj in every prior dose; register params/pool/oid/id/vec/amx2, slot local, idx split all inert at 196 vs orig 197). Orig keeps obj across the vec call with PUSH EDI before it and MOV ESI,EAX after; a register obj claimant should restore the folded copy/push, +1. */ /* B20R20: obj claimant before oid (oid-before-obj in every prior dose inert 196 vs orig 197; orig PUSH EDI for obj across vec call, CX=oid -- swapping claim order should seat obj's callee-saved push and restore folded copy, +1) */
     register unsigned short oid; // B20R11F: register oid + register id combo (obj 196 vs orig 197; orig CX=oid kept across CMP AX,1000 then MOVZX ECX,CX -- register oid was only tried with plain id B20R3, register id only with plain oid B20R4; both register should restore the folded oid extension, +1)
-    register CObj00475830 *obj; /* B20R15: register obj (plain obj in every prior dose; register params/pool/oid/id/vec/amx2, slot local, idx split all inert at 196 vs orig 197). Orig keeps obj across the vec call with PUSH EDI before it and MOV ESI,EAX after; a register obj claimant should restore the folded copy/push, +1. */
     // B19R11: id full-width int, guard/slot/index test
     // the low word, re-check below tests the full
     // unsigned value (R10 volatile id2 re-read still

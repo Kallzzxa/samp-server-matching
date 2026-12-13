@@ -326,8 +326,14 @@ int Func00471C40(void *amx, int *params)
     int n = SLenGet00471C40()((int)params);
     if (n > 0) {
         ++n;
-        str = (char *)_alloca(n);
-        if (str != 0) {
+        /* B20R20: assignment-in-condition for the
+           alloca result (obj 129 vs orig 130, -1;
+           functor-len B20R18 + amx?str:str tail).
+           Fusing the str store into the null test
+           changes str's live-range start/scheduling
+           vs the separate assign-then-test, may
+           restore the missing 1B push/mov. */
+        if ((str = (char *)_alloca(n)) != 0) {
             Helper00403350(str, (int)params, 0, n);
         } else {
             str = g_buf00471C40;

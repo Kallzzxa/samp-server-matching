@@ -1646,26 +1646,31 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                                                (cell *)(data + stk));
             if (amx->error == 0)
                 break;
-            if (amx->error == AMX_ERR_SLEEP) {
+            /* B20R20: move the single-site volatile
+               amx->error re-read from the RETURN_ERROR
+               argument to this SLEEP compare.  R16/R17
+               landed obj 5244 vs orig 5176 (+68 over the
+               5172 baseline); R18 (plain cod/dat temps)
+               and R19 (temps removed entirely) both
+               failed to shed it, leaving the R17 volatile
+               read inside RETURN_ERROR as the remaining
+               suspect -- there it blocks cross-jumping
+               of this tail into the shared RETURN_ERROR
+               suffix and cascades epilogue copies.  At
+               the compare site it should still break the
+               CSE of the three error reads (+3..+4 toward
+               5176 from the 5172 baseline) while the
+               plain RETURN_ERROR(amx->error) tail can
+               merge as before.  Risk: site move inert
+               (5244 stands, culprit elsewhere) or the
+               +68 was the volatile read itself anywhere
+               in this block (then drop it next round). */
+            if (*(volatile int *)&amx->error ==
+                AMX_ERR_SLEEP) {
                 SAVE_SLEEP();
                 return operand;
             }
-            /* B20R17: single-site volatile re-read of
-               amx->error in the SYSREQ_D error tail
-               (obj 5172 vs orig 5176, -4; register
-               index/cip, cod/dat temps, volatile
-               stk/hea/paramcount reads, CONT re-stores,
-               hdr reloads, publics/SWITCH/SDIV shapes
-               all inert/exhausted).  error is read three
-               times here with no intervening store, so
-               obj CSEs one load for both cmps and the
-               return value; a volatile read at the last
-               mention breaks that CSE and forces one
-               extra field load in this cold tail (away
-               from the entry allocator cascade zone),
-               +3 code with the table pad absorbing to
-               +4 as in the B20R10F accounting. */
-            RETURN_ERROR(*(volatile int *)&amx->error);
+            RETURN_ERROR(amx->error);
             break;
         case OP_SYMBOL:
             cip = (cell *)((unsigned char *)cip + *cip +

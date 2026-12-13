@@ -692,7 +692,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        slot above it as orig, while yr cast away from
        volatile keeps the byte load/store sinkable to the
        orig position after the 2nd write. */
-    CByte0047B650 yr;
+    volatile CByte0047B650 yr;  // B20R20: volatile home
     (void)&yr;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
@@ -797,7 +797,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // is an extra claimant/slot candidate, a
     // reference binds fr.y directly so the lea
     // should materialise in edx with no home).
-    bs.Write0047B650_0044DF40((char *)&yr, 8, 1);
+    bs.Write0047B650_0044DF40((char *)(CByte0047B650 *)&yr, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -1060,7 +1060,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        the temp pack between y and bs at orig disp;
        fr is uninitialized until the byte assign
        below, so semantics identical. */
-    CByte0047B730 yr;
+    volatile CByte0047B730 yr;  // B20R20: volatile home
     (void)&yr;
     bs.Write16(params->m_8);
     bs.Write16(params->m_c);
@@ -1093,7 +1093,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // of 47b650 B20R5 (B20R4 pointer alias claimant;
     // orig lea edx,slot / mov [slot],cl / push edx).
     yr.m_0 = params->m_10;  // B20R10: yr bound above
-    bs.Write0047B730_0044DF40((char *)&yr, 8, 1);
+    bs.Write0047B730_0044DF40((char *)(CByte0047B730 *)&yr, 8, 1);
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -1473,6 +1473,7 @@ int Func0047D7A0(void *amx,
        and may claim push ebx/push esi in prologue order while
        the params load still sinks past the pool test). */
     register unsigned short id;
+    register const CParams0047D7A0 *p = params;  // B20R20
     CBit0047D7A0 bs;
     // B18R14: named net local feeding pool and both
     // sends (plain flag R13 same size, diff; id
@@ -1548,7 +1549,7 @@ int Func0047D7A0(void *amx,
         // claimant order flag/id/pool should claim
         // edi/esi/ebx in the prologue while the
         // params load sinks to first use here).
-        id = (unsigned short)params->m_4;  // B20R10: decl above
+        id = (unsigned short)p->m_4;  // B20R10: decl above
         if (pool->Check(id)) {
         // B18R6: plain int flag, no register keyword
         // (par alias + Check + register flag R5 same
@@ -1567,7 +1568,7 @@ int Func0047D7A0(void *amx,
         // right after the write: a plain local may
         // shrink-wrap edi to that region instead of
         // the register keyword pinning its allocation.
-        flag = params->m_8;  // B20R5: split, above
+        flag = p->m_8;  // B20R5: split, above
         Write16U0047D7A0(id, &bs);
         // B19R1: both Send id dummies int (ushort id
         // dummies obj 245 vs orig 250). Orig xor ecx /
@@ -1577,14 +1578,14 @@ int Func0047D7A0(void *amx,
         // for a ushort argument -- +2 per send, 245->249
         // expected, remaining -1 elsewhere.
         if (flag ||
-            pool->m_2de6c[(unsigned short)params->m_4]) {  // B19R9
+            pool->m_2de6c[(unsigned short)p->m_4]) {  // B19R9
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)params->m_4, 2);  // B19R9
+                (unsigned short)p->m_4, 2);  // B19R9
         }
         g_p0047D7A0_004FC438->Send00493C10(
             g_sz0047D7A0_004BE944, &bs,
-            (unsigned short)params->m_4, 2);  // B19R9
+            (unsigned short)p->m_4, 2);  // B19R9
         }
     }
     return 1;
@@ -3041,10 +3042,10 @@ void CUnk0048A230::Wrap(int a1, int model)
            form: one fewer claimant should restore 261
            and the subscript lea may claim esi for slot,
            seating this in edi as in orig. */
-        CUnk0048A230 &self = *this;
+        CUnk0048A230 * const self = this;  // B20R20
         register int idx = (unsigned char)(m + 0x18);
         register unsigned char * const slot =
-            &self.m_b7[g_table0048A230[idx]];
+            &self->m_b7[g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov
@@ -3093,7 +3094,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // address-taken gives xor/mov ax/dword
             // store; pun keeps the same slot for the
             // full-ebx model store.
-            unsigned short w = (unsigned short)self.m_64;  // B20R10F
+            unsigned short w = (unsigned short)self->m_64;  // B20R10F
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
@@ -3105,7 +3106,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // a1 ahead of the id load and arg pushes.
             int a = a1;
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, (unsigned short)self.m_64, a, 2);  // B20R10F
+                g_sz0048A230, &bs, (unsigned short)self->m_64, a, 2);  // B20R10F
             *slot = 0; // B20R4: slot ptr above
         }
     }

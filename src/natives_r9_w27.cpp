@@ -229,12 +229,25 @@ int Func00474B40(void *amx, int *params)
            Both pool loads should materialise (+6). */
         CNetW27 *net = g_004FC438;
         register CObjW27 *obj;
+        /* B20R20: pool2 hoisted out of the arm and
+           assigned inside a comma/sequence expression
+           (obj 218 vs orig 221, need +3 = folded
+           mov esi,[eax+0x14]).  Prior axes: register/
+           volatile/plain pool2 in-arm, register net,
+           register obj, if/else arm with arr pointer
+           (R18) -- all folded +0x14 into the indexed
+           disp.  A pre-declared pool2 whose assignment
+           is sequenced before the indexed load in one
+           expression gives it a live range starting
+           before the load, forcing its seat (esi) to
+           materialise ahead of
+           mov ebp,[esi+edx*4+0xf46280]. */
+        CObjPoolW27 *pool2;
         if ((unsigned short)id >= 2000) {
             obj = 0;
         } else {
-            CObjPoolW27 *pool2 = net->m_14;
-            CObjW27 **arr = &pool2->m_f46280[0];
-            obj = arr[(unsigned short)id];
+            obj = (pool2 = net->m_14,
+                   pool2->m_f46280[(unsigned short)id]);
         }
         CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {

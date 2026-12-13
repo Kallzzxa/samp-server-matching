@@ -186,8 +186,14 @@ int Func004724A0(void *amx, int *params)
        player load should colour into the dying pool's
        ECX seat instead of coalescing with the index
        temp.  Guard shape and semantics unchanged. */
-    CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (!pool) {
+    /* B20R20: no named pool local -- repeated
+       g_004FC438->m_8 derefs (CSE'd pool in ECX).
+       Every prior mode form kept the named pool
+       local and player coalesced with EAX index
+       (84/c0/00 vs orig 8c/c9/01); the w12 twin's
+       no-pool-local form seated its player in ECX.
+       Split-source id and early returns kept. */
+    if (!g_004FC438->m_8) {
         return -1;
     }
     /* B20R18: id extracted after the pool null test.
@@ -203,7 +209,7 @@ int Func004724A0(void *amx, int *params)
        extraction placement relative to the pool test
        was never the lever. */
     unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotState(id)) {
+    if (!g_004FC438->m_8->GetSlotState(id)) {
         return -1;
     }
     /* B20R17: split-source id -- named id feeds only
@@ -217,7 +223,8 @@ int Func004724A0(void *amx, int *params)
        re-check must be emitted again (+~10) while id
        remains a live claimant through the slot test
        for the ECX player seat. */
-    CPlayerW14 *player = pool->GetPlayer((unsigned short)params[1]);
+    CPlayerW14 *player =
+        g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
     if (player) {
         return player->m_0;
     }
@@ -274,7 +281,16 @@ int Func004724F0(void *amx, int *params)
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     unsigned short id;
-    if (pool && (id = (unsigned short)params[1], pool->GetSlotState(id))) {
+    /* B20R20: assignment-in-&& -- player assignment
+       and test folded into the outer && chain (w12
+       twin: this form seated player in ECX, nested
+       decl-init seated EAX). Prior aspect forms all
+       decl-init'd player inside the block (84/c0/48
+       vs orig 8c/c9/49). Split-source id, merged f
+       return and fastcall extractor kept. */
+    CPlayerW14 *player;
+    if (pool && (id = (unsigned short)params[1], pool->GetSlotState(id)) &&
+        (player = pool->GetPlayer((unsigned short)params[1]))) {
         /* B20R18: split-source id -- named id feeds only
            the slot test, GetPlayer re-reads params[1]
            inline (the mode twin's R17 lever, never tried
@@ -287,10 +303,7 @@ int Func004724F0(void *amx, int *params)
            while id stays a live claimant through the slot
            test for the ECX player seat. Nested-positive
            merged f return and fastcall extractor kept. */
-        CPlayerW14 *player = pool->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            f = GetAspectFastW14(player);
-        }
+        f = GetAspectFastW14(player);
     }
     return *(int *)&f;
 }
@@ -375,9 +388,14 @@ int Func00472560(void *amx, int *params)
            twin's R17 lever, never tried on zoom; guard shape,
            null-init player and fastcall extractor unchanged. */
         player = pool->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            f = GetZoomFastW14(player);
-        }
+        /* B20R20: ternary f assignment instead of
+           if(player) -- prior zoom axes (decl order,
+           flat &&, pool reuse, null-init, fastcall,
+           named/split id) all kept the if-form and
+           player coalesced with EAX index (84/c0/48
+           vs orig 8c/c9/49); value-context test may
+           recolor player into dying pool's ECX. */
+        f = player ? GetZoomFastW14(player) : 0.0f;
     }
     return *(int *)&f;
 }

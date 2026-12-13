@@ -69,11 +69,22 @@ struct CPlayerW8 {
            x87 values with leftover pops, mirroring
            orig resident squares + fcompp instead of
            the folded tree. Same arithmetic/order. */
-        volatile float dxSq = dx * dx;
-        volatile float dySq = dy * dy;
-        volatile float dzSq = dz * dz;
-        volatile float distSq = dxSq + dySq + dzSq;
-        volatile float rangeSq = range * range;
+        /* B20R20: squares/sums plain again, volatile
+           only on the dz/dy/dx member reads (obj 214
+           vs orig 144: volatile squares B20R17 plus
+           volatile member reads B20R18 stacked, each
+           volatile square/sum forcing fstp/fld homes
+           orig does not have). Plain named squares
+           were only tried with plain member reads
+           (folded, ~102); volatile diffs materialise
+           the resident inputs while plain squares let
+           fmul/fadd stay x87-resident toward fcompp,
+           shrinking toward 144. Same arithmetic. */
+        float dxSq = dx * dx;
+        float dySq = dy * dy;
+        float dzSq = dz * dz;
+        float distSq = dxSq + dySq + dzSq;
+        float rangeSq = range * range;
         return distSq <= rangeSq;
     }
     unsigned char Method00465BB0(unsigned short id);
@@ -233,9 +244,16 @@ int Func00471550(void *amx, int *params)
        A single id identity should let the second
        getter's bounds re-check eliminate, free edx
        for the coord loads, and drop the frame to 8. */
+    /* B20R20: fDistance declared first, before pool/id
+       (obj 122 vs orig 121, prefix a1 vs orig 83 sub
+       esp). Born last, its zero home is materialised
+       after the global/pool load; born first it should
+       claim [esp] and emit sub esp,8 + [esp]=0 ahead
+       of the pool test as in orig, possibly dropping
+       the extra byte. Declaration order untried here. */
+    float fDistance = 0.0f;
     CPlayerPoolW8 *pool = g_004FC438->m_8;
     register unsigned short id = (unsigned short)params[1];
-    float fDistance = 0.0f;
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
@@ -405,12 +423,21 @@ int Func004716C0(void *amx, int *params)
            claimant at the temp's birth should claim
            that callee-saved seat and restore the
            missing byte, order/semantics unchanged. */
+        /* B20R20: slot/GetPlayer via the ppool/vpool
+           locals instead of repeated net->m_c/m_8
+           derefs (obj 111 vs orig 112). The register
+           pool locals were only tested, then net was
+           re-dereferenced for every use, letting net
+           stay live in a register; consuming the pool
+           locals kills net after the guard and may
+           restore orig's dying-temp push/pop byte.
+           Same order/semantics. */
         register void *vehicleSlot =
-            net->m_c->GetSlotState(vehicleid);
+            vpool->GetSlotState(vehicleid);
         if (vehicleSlot &&
-            net->m_8->GetSlotState(playerid)) {
+            ppool->GetSlotState(playerid)) {
             CPlayerW8 *player =
-                net->m_8->Method00463D80(playerid);
+                ppool->Method00463D80(playerid);
             if (player &&
                 player->Method00465B90(vehicleid)) {
                 return 1;
@@ -489,7 +516,15 @@ int Func00471730(void *amx, int *params)
            that callee-saved temp (+1) while keeping
            getter bounds and actor-then-player order.
            Same semantics. */
-        void *actorSlot =
+        /* B20R20: register hint on the named actor
+           slot temp (obj 111 vs orig 112), mirror of
+           the vehicle twin's B20R18 dose never applied
+           here. Orig homes the dying slot in a
+           callee-saved reg with push/pop across the
+           player slot test; a register claimant at
+           its birth should claim that seat and
+           restore the missing byte. Same semantics. */
+        register void *actorSlot =
             net->m_28->GetSlotState(actorid);
         if (actorSlot &&
             net->m_8->GetSlotState(playerid)) {

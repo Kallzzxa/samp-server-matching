@@ -1303,7 +1303,13 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        source.  No parens: default-initialisation, no
        zeroing; trivial implicit ctor, same operator
        new(0x11b) call and failure behaviour. */
-    self->m_c = self->m_c + 1;
+    /* B20R20: postfix increment (exact size, diffs
+       +0x8..+0xc: obj EAX temp, store before push;
+       prefix/+=/=+1/comma/helper/new-expression all
+       took EAX -- postfix discarded-value form is
+       untried and may coalesce into node's ESI home
+       with push 0x11b interleaving before the store). */
+    self->m_c++;
     node = new CNode00482F40;
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1991,9 +1997,17 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
                (b4 & 0x80) forces the imm8 test, +1,
                b4 stays in CL for movzx ecx,cl at the
                index load and w still pushes from DX). */
-            CObj00475D30 *obj =
-                (b4 & 0x80 ? (CObj00475D30 *)0 : sub->m_pp[b4]);
-            obj->Helper(w);
+            /* B20R20: duplicated Helper tails, ternary obj
+               dropped (obj 96 vs 98; orig has two tails
+               xor eax/mov ecx,eax and load/mov ecx,eax, each
+               push edx/call/mov eax,1 -- explicit if/else
+               receivers in current register w/g/sub shape
+               should unmerge the tails for the missing 2). */
+            if (b4 & 0x80) {
+                ((CObj00475D30 *)0)->Helper(w);
+            } else {
+                sub->m_pp[b4]->Helper(w);
+            }
             return 1;
         }
     }
@@ -2292,7 +2306,12 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // register hint should seat w in DX).
     // B20R5: item++ before i++ (orig inc edi=i/add ecx,8
     // item at loop tail; i-first may schedule add first).
-    for (; i < 5; item++, i++) {
+    /* B20R20: while loop, increments at body end
+       (obj 100 vs 103; for form in current item-first/
+       register w/obj/ctor-a claim set leaves pad/cmp
+       short -- while rotation untried in this set and
+       may restore the 7-byte align pad + cmp dx form). */
+    while (i < 5) {
         // B18R13: w declared inside the loop with volatile
         // a/b and no aa (orig dx=item->m_w0, cmp dx,0xffff,
         // movzx edx,dx, cmp edx,esi behind the 7-byte pad;
@@ -2323,6 +2342,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
             best = w;
             result = item->m_4;
         }
+        item++;
+        i++;
     }
     return result;
 }
@@ -3364,7 +3385,16 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        the remaining pushes should sink behind it as
        orig and drop the extra align byte; semantics
        identical (m_b9 read only when node non-null). */
-    if ((node = arg.m_0) && node->m_b9) {
+    /* B20R20: negated flat guard with early return
+       (obj 110 vs 109, +0x4 arg offset 0x10 vs orig
+       0x8 -- extra pushes before arg load; nested
+       positive and flat-||-positive forms pulled
+       pushes ahead, a single negated exit edge may
+       shrink-wrap them behind the guard as orig). */
+    if (!(node = arg.m_0) || !node->m_b9) {
+        return;
+    }
+    {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop
         // bottom and both tails; the n local added a copy

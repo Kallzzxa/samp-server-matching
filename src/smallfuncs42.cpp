@@ -845,7 +845,11 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // while fr keeps v below w below bs).
     *(short *)&w = (short)m_2d53;
     bs.Write((char *)&w, 16, 1);
-    *(int *)&w = *(int *)&a;
+    *(int *)&w = aa; /* B20R20: second write from the register aa
+       (obj 283 vs orig 282; every prior dose varied bb/aa
+       declaration/register/init form but the write always
+       reloaded *(int *)&a from the parameter slot -- storing
+       the already-widened ebp aa drops that reload byte). */
     bs.Write((char *)&w, 16, 1);
     *(char *)&fr.v = (char)bb; // B19R10: byte via v
     bs.Write((char *)&fr.v, 8, 1);
@@ -2933,10 +2937,18 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        register z58/z4c kept; prior axes varied decl
        order, memset order and in-argument zeroing,
        never standalone-between-memsets. Same fields. */
+    /* B20R20: both zeros standalone first (z58 then z4c),
+       memsets in orig lea order m_4c then m_58 (obj 469 vs
+       orig 465, +0xac orig xor edx,edx / xor eax,eax then
+       lea ecx,[m_4c], lea eax,[m_58]; B20R18 sequenced each
+       zero with its own memset m_58-first, so lea order was
+       flipped -- zeroing both up front in z58/z4c order
+       should emit xor edx before xor eax while the memsets
+       follow orig lea order). */
     z58 = 0;
-    memset(&m_58, z58, 12);
     z4c = 0;
     memset(&m_4c, z4c, 12);
+    memset(&m_58, z58, 12);
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3199,7 +3211,14 @@ void CUnk00489790::Wrap()
     // pair still flipped to ebx=zero/edi=neg with
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
-    union { int i; unsigned char c; } neg; /* B20R17: union-typed neg with byte view (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct-int neg B20R10F + union zero B20R16 still flipped ebx=zero/edi=neg, obj 378 vs 381 -- every decl/register/assignment/pointer/frame permutation inert).  Neg is the value read as a byte for the sixteen ef stores, so a byte-view union type makes neg the byte-addressable claimant that must take ebx/bl, pushing zero (union, .i-only reads) to edi; mirror image of the B20R16 zero dose, applied to neg instead. */
+    union { int i; unsigned char c; } neg;
+    union { int i; unsigned char c; } zero; /* B20R20: zero union
+       declared beside neg, still assigned late below (obj 378
+       vs orig 381, neg/zero flipped ebx=zero/edi=neg; the
+       union forms B20R16/R17 kept zero declared at its late
+       assignment point -- early declaration beside neg is the
+       untried allocator lever on the union frame). */
+    /* B20R17: union-typed neg with byte view (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct-int neg B20R10F + union zero B20R16 still flipped ebx=zero/edi=neg, obj 378 vs 381 -- every decl/register/assignment/pointer/frame permutation inert).  Neg is the value read as a byte for the sixteen ef stores, so a byte-view union type makes neg the byte-addressable claimant that must take ebx/bl, pushing zero (union, .i-only reads) to edi; mirror image of the B20R16 zero dose, applied to neg instead. */
     // B19R10: register neg, literal compares at
     // the tail (orig or ebx,-1; xor edi,edi, imm0
     // byte zeros, bl ef stores, cmp ecx,edi; R9
@@ -3253,7 +3272,7 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.y = vy;
     *(int *)&m_0.z = vz;
     m_a6 = 1000.0f;
-    union { int i; unsigned char c; } zero; zero.i = 0; /* B20R16: union-typed zero at the same late aggregate-init point (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct zero B20R15 and every decl/register/assignment/frame-struct/pointer-zero permutation flipped to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, obj 378 vs 381 -- union type is the untried allocator lever: a union local only ever read through .i is deprioritized for the byte-addressable callee-saved seat, so neg should keep ebx/bl for the ef stores and zero take edi). */
+    zero.i = 0; /* B20R16: union-typed zero at the same late aggregate-init point (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct zero B20R15 and every decl/register/assignment/frame-struct/pointer-zero permutation flipped to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, obj 378 vs 381 -- union type is the untried allocator lever: a union local only ever read through .i is deprioritized for the byte-addressable callee-saved seat, so neg should keep ebx/bl for the ef stores and zero take edi). */
     m_aa = zero.i;
     m_ae = zero.i;
     // Batch 18 R4: byte zeros and pool compares through
@@ -3634,7 +3653,14 @@ struct CUnk00489FC0 {
 
 bool CUnk00489FC0::Wrap(int to, int model)
 {
-    if ((unsigned short)model < 1000 || (unsigned short)model > 1193)
+    /* B20R20: model range as two separate ifs (obj 617 vs
+       orig 618; want/bl/cl/fr/modelv/callback-polarity axes
+       never touched the range check form -- two sequential
+       cmp/branch pairs instead of one || test is worth the
+       missing byte, same semantics). */
+    if ((unsigned short)model < 1000)
+        return 0;
+    if ((unsigned short)model > 1193)
         return 0;
     // Batch 17 R5: want local declared before bl (orig
     // mov al,[m_82] before push ebx / bl computation, add

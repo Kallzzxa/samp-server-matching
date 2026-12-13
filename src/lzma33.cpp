@@ -466,7 +466,13 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             // son / eax=[eax+edi*4] store matchPos slot;
             // pair pointer arithmetic B18R5-R14 obj 221
             // vs orig 227).
-            const unsigned char *pb = cur - delta;
+            /* B20R20: pb via negative index form &cur[-(int)delta]
+               (obj 232 vs orig 227, prefix first load eax vs orig
+               edx; mp copy/reference/decl-order axes all seat mp=eax
+               rotating len. Index-form pb changes delta's live-range
+               shape at the loop head, freeing eax for len->ebx and
+               seating the matchPos load in edx; same address). */
+            const unsigned char *pb = &cur[-(int)delta];
             unsigned int cyclicPos = cyclicBufferPos - delta +
                 (cyclicBufferPos < delta ? cyclicBufferSize : 0);
             matchPos = son[cyclicPos];
@@ -884,8 +890,15 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                into the scaled-index addressing with hash as
                base in the freed ecx and hashValue staying edx,
                dropping the copy. Same slot, semantics equal. */
-            register unsigned int oldPos = hash[0x400 + hashValue];
-            hash[0x400 + hashValue] = pos;
+            /* B20R20: pointer-arithmetic form *(hash + hashValue
+               + 0x400) for load+store (obj 165 vs orig 163, +2 mov
+               ecx,edx copy, hash=edi; constant-first index R18 and
+               decl/register/volatile axes left hash in edi).
+               Pointer arithmetic births the address from hashValue
+               in edx with hash as base, claiming ecx for hash as
+               orig and dropping the copy, -2. Same slot). */
+            register unsigned int oldPos = *(hash + hashValue + 0x400);
+            *(hash + hashValue + 0x400) = pos;
             // B20R5: hash2 mask statement at its orig
             // point between the stores (orig and
             // eax,0x3ff after the main store, before
@@ -1172,7 +1185,23 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                forces mov edx,eax and the long and-form, +3; copy
                locals/masked calcs/register axes differ). */
             unsigned int shiftedByte2 = (unsigned int)data[2] << 8;
-            hash3Value = hash2Value ^ shiftedByte2;
+            /* B20R20: value-returning Step helper for hash3
+               (obj 210 vs orig 213, -3 = mov edx,eax hash3 copy +
+               long and coalesced; byte1-first/register hash3/
+               hash3Copy-born-first R19 still birth hash3 in edx).
+               A return value is born in eax, so hash3 stays eax
+               through hashValue ^= and the hash3Copy/hash-base
+               point forces mov edx,eax + long and-form, +3.
+               Twin of the 48b930 Step dose, untried here). */
+            struct CHashStep0048B850 {
+                static __forceinline unsigned int
+                Step(unsigned int prev, unsigned int x)
+                {
+                    return prev ^ x;
+                }
+            };
+            hash3Value = CHashStep0048B850::Step(
+                hash2Value, shiftedByte2);
             /* B20R14: hashValue born from the shifted crc operand,
                ^= hash3 second (obj 210 vs orig 213, -3 = mov
                edx,eax hash3 copy + long and edx,0xffff; fused
@@ -1706,10 +1735,20 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // body crosses 127 so head jmp expands
             // rel32, +8).
             hash[hashValue + 0x10400] = pos;
-            hash3Value &= 0xffff;
-            hash[hash3Value + 0x400] = pos;
-            hash2Value &= 0x3ff;
-            hash[hash2Value] = pos;
+            /* B20R20: explicit register copies born at the
+               masked stores (obj 163 vs orig 171, -8 = copy movs
+               coalesced + short and + head jmp rel8; Step helper
+               R18 still lets hash2/hash3 be born in edi/edx).
+               Copies born under full pressure at the store block
+               must materialise mov edx,eax / mov edi,eax with
+               long and-forms; body crosses 127, head jmp expands
+               rel32, +8. Copy locals only tried pre-Step). */
+            register unsigned int hash3Copy = hash3Value;
+            hash3Copy &= 0xffff;
+            hash[hash3Copy + 0x400] = pos;
+            register unsigned int hash2Copy = hash2Value;
+            hash2Copy &= 0x3ff;
+            hash[hash2Copy] = pos;
             p->m_28[p->m_14] = oldPos;
             {
                 // B18R2: all four loads first, incs, cmp,

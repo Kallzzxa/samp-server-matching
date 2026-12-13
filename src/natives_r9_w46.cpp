@@ -207,8 +207,20 @@ int Func004796C0(void *amx, int *params)
        as B20R17 did. */
     CNetW46 *net;
     int x = ((volatile int *)params)[2];
-    pos.m_4 = params[3], net = g_004FC438,
-        pos.m_0 = x, pos.m_8 = params[4];
+    /* B20R20: comma expression split into separate
+       statements in orig y/net/x/z order (prior comma
+       form B20R18: CI +0xe obj 0c vs orig 54, +0x10
+       obj 8b 48 10 vs orig 04 8b 15 -- obj stores x
+       (89 0c 24) and loads z where orig stores y
+       (89 54 24 04) then loads g into edx).  Separate
+       statements give VC7.1 distinct sequence points
+       for the y store and the net load instead of
+       one comma chain it can reschedule as a block,
+       targeting y-store / g-load / x-store order. */
+    pos.m_4 = params[3];
+    net = g_004FC438;
+    pos.m_0 = x;
+    pos.m_8 = params[4];
     int angle = params[5];
     /* B20R15: single-local axis (prior: plain stores, angle+
        model locals, net/pool locals, comma sequencing,

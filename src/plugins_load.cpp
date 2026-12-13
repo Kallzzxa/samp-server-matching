@@ -92,6 +92,22 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        szPluginPath parameter was inert in the old TU;
        a named alias spanning the new is untried. */
     register const char *path = szPluginPath;
+    /* B20R20: ppData hoisted to BEFORE the new, live
+       across the ctor zeroing, the GetProcAddress
+       trio and the Supports call, used at the Load
+       call (obj 351 vs orig 360; ppData born inside
+       the else arm B20R11F was inert because the ebx
+       xor-zero seat was already taken by then, while
+       the pEarly/path pre-new claimants R17/R18
+       gained +6).  A second value live across the
+       new itself contests ebx during the phase where
+       the ctor zero is allocated, so the zero should
+       die in ecx as orig and the three NULL stores
+       go imm mov [esi+0x18],0 (+4 each, minus
+       push/pop/xor ebx = net +9, exactly the
+       deficit).  ppData == m_pPluginData decayed,
+       exact; the else-arm declaration is removed. */
+    register void **ppData = m_pPluginData;
     PluginData_s *pPluginData = new PluginData_s();
     pPluginData->hModule = LoadLibraryA(path);
     if (!pPluginData->hModule) {
@@ -237,7 +253,6 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // callee-saved home and the NULL stores go imm
             // (+4 each); push ebx for Load matches push ebp
             // size.  ppData == m_pPluginData decayed, exact.
-            register void **ppData = m_pPluginData;
             /* B20R15: second register claimant in the
              * else arm -- a register alias pData for
              * pPluginData used at every AmxLoad/

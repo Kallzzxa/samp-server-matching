@@ -1673,7 +1673,15 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            restoring orig edx=avail scheduling bytes and
            the lea ecx pad, without touching node/
            remaining/rem seats. */
-        register int avail = 0x3fc - rem;
+        /* B20R20: volatile avail (obj 223 vs orig 228,
+           need +5; register avail B20R18 inert).
+           Volatile was tried on rem/remaining/dest2,
+           never avail: its home slot plus reloads for
+           the n ternary and remaining-=avail across
+           the rep-movs should restore ~+5 of orig
+           slot traffic without touching node/
+           remaining/rem seats. */
+        volatile int avail = 0x3fc - rem;
         int n = remaining < avail ? remaining : avail;
         memcpy(dest2, (char *)node + 4 + rem, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
         dest2 += n;

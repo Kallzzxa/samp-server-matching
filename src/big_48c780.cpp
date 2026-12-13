@@ -788,13 +788,26 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * 4545 inert) or reloads EU(p,0x1c) for the bind
      * itself (stays ~4561) -- then the -3/+13 gap is
      * not bind placement. */
-    register CLzmaEnc *enc0 = p;
-    register unsigned int *back0 = backRes;
-    if (EU(enc0, 0x18) != EU(enc0, 0x1c)) {
-        cur = EU(enc0, 0x1c);
-        unsigned int len = enc0->optimum[cur].PosPrev - cur;
-        *back0 = enc0->optimum[cur].BackPrev;
-        EU(enc0, 0x1c) = enc0->optimum[cur].PosPrev;
+    /* B20R20 (obj 4625 vs orig 4548, +77, /Ob1;
+     * prefix +0x3 push esi vs orig push ebp): the
+     * separate register enc0/back0 early-exit binds
+     * (R19) added a second encoder claimant beside
+     * the later register enc, seating esi in the
+     * prologue and bloating reloads.  One enc bind
+     * for the whole function, born at the early
+     * exit and live across every call, is orig's
+     * single EBP home (mov ebp,[esp+0x74] first);
+     * back0 drops its register hint so backRes can
+     * take orig's EDI seat.  The later enc
+     * declaration is removed; #define p enc below
+     * is unchanged. */
+    register CLzmaEnc *enc = p;
+    unsigned int *back0 = backRes;
+    if (EU(enc, 0x18) != EU(enc, 0x1c)) {
+        cur = EU(enc, 0x1c);
+        unsigned int len = enc->optimum[cur].PosPrev - cur;
+        *back0 = enc->optimum[cur].BackPrev;
+        EU(enc, 0x1c) = enc->optimum[cur].PosPrev;
         return len;
     }
     EU(p, 0x18) = EU(p, 0x1c) = 0;
@@ -823,7 +836,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        orig's EBP home and killing the reloads; the
        curByte dead-arg-slot reference is unchanged.
        GetData argument is the same pointer. */
-    register CLzmaEnc *enc = p;
+    /* B20R20: enc already bound above. */
     unsigned char &curByte = *(unsigned char *)&p; /* B20R11: dead p-arg slot home */
 #define p enc /* B20R11F: main-loop p mentions use enc, not address-taken param */
     data = GetData(p);

@@ -1369,7 +1369,14 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
     b[0] = zero;
     c[0] = zero;
     register int *p = b - 4004000;
-    register int *q = p + 2002000;
+    /* B20R20: derive q from b, not p (obj 91 vs orig
+       92; q=p+2002000 makes q a p-relative IV, orig
+       inner cursor edx derives from the outer esi
+       cursor and m_v store is a displacement off it).
+       q=b-2002000 ties both inner cursors to the
+       outer cursor like orig, aiming at the last
+       seat/pad byte.  Same address stored. */
+    register int *q = b - 2002000;
     Inner00465320(zero, p, q, j);
     return i - 1;
 }

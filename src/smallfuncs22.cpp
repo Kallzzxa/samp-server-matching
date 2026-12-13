@@ -2028,7 +2028,15 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, unsigned short pid)
         { return sub->Method0046ECA0U(id, pid); }
     };
-    Notify1Mid_00483AA0::Call(id, &pool, pid);
+    /* B20R20: const-pointer this local + direct call
+       at both notify sites (orig push pid/mov ecx,this/
+       push id at +0x94/+0xd1; obj pushes ebx/edi ahead
+       of mov ecx, exact size, 4 bytes differ).  Helper/
+       identity/assign/comma/register-pid forms inert;
+       a const this claimant born at the call site is
+       untried and should seat mov ecx between pushes. */
+    CPool00483AA0 *const poolPtr = &pool;
+    poolPtr->Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2097,8 +2105,9 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // -- reference-form this was only tried with
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
-        Notify2Mid_00483AA0::Call((unsigned short)uid, subA,
-                                  Pid00483AA0());
+        CSub00483AA0A *const subPtr = subA; // B20R20: above
+        subPtr->Method0046ECA0U((unsigned short)uid,
+                                Pid00483AA0());
     }
 }
 
@@ -3010,7 +3019,14 @@ struct CMap00483490 {
            Same loads, same semantics. */
         register CNode00482A60 *node;
         register CNode00482A60 *root;
-        root = ((CNode00482A60 **)head)[1];
+        /* B20R20: int-index loads for parent/right
+           (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
+           mov edx,[edi+8]/push edx; obj both EAX, exact
+           size, 4 bytes differ).  Node-ptr index, field,
+           byte-offset, fastcall getters colored EAX; an
+           int* index load is a new claimant type and
+           should seat the transients in ecx/edx. */
+        root = (CNode00482A60 *)((int *)head)[1];
         node = root;
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
@@ -3075,7 +3091,7 @@ struct CMap00483490 {
                 // -- register+split+plain is untried,
                 // register was only on the volatile
                 // load in B19R14).
-                Call00482730(((CNode00482A60 **)node)[2]); // B20R18: inline right arg, above
+                Call00482730((CNode00482A60 *)((int *)node)[2]); // B20R20: int-index, above
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
                 // operator delete at all three 483490 sites
@@ -3675,7 +3691,13 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // self claimants; claimant order id-then-idx
     // should seat id=esi in the prologue and shrink-
     // wrap idx=ebp past the early return).
-    register unsigned short id = 0;
+    /* B20R20: plain id on the B20R18 early-return/
+       flat-&&/const-idx/plain-s base (obj 209 vs orig
+       208, +0x1 orig push esi vs obj push ebp).  Plain
+       id only tried on older shapes (B20R5); dropping
+       the register claimant should seat id=esi and
+       shrink-wrap ebp/edi past the scan (-1). */
+    unsigned short id = 0;
     // B20R14: flat && scan condition (orig push
     // ebx/esi only, id=ESI, ebp/edi pushed after
     // the scan; while+break scan on register s/id/
@@ -4286,13 +4308,21 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        esi,[edx+1] sinking to the strcpy since dest is
        unused until then and edx=this is preserved,
        dropping the extra push/pop pair (-2). */
+    /* B20R20: register str local after the clear loop
+       on the B20R17 i-decl-init base (obj exact size,
+       +0x34 orig push edi/mov edi,s vs obj mov eax,s,
+       4 bytes differ).  Register str was tried on older
+       199-vs-197 bases; on this exact-size base a lone
+       register claimant at loop exit should claim edi
+       and leave esi for the dest walk. */
+    register char *str = s;
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;
-    if (strlen(s) >= 32) {
-        s[31] = zero;
+    if (strlen(str) >= 32) {
+        str[31] = zero;
     }
-    strcpy(m_1, s);
+    strcpy(m_1, str);
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

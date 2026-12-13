@@ -194,9 +194,18 @@ int Func004713C0(void *amx, int *params)
        for both jae and je.  Distinct from R10 guard &&
        accessor (pool load forced after jae, no pp
        local) and R17 direct-slot ternary. */
-    if (g_004FC438->m_8->GetSlotState(id)) {
+    /* B20R20: named pool local pp actually seated
+       (obj 76 vs orig 75, +0xc push esi 56 vs jae 73;
+       R18 note described pp but code still loaded
+       g->m_8 twice inline).  pp claims ecx before the
+       forceinline accessor, so the bound jae is the
+       first branch and the register slot temp's
+       push/pop shrink-wraps past it; pp reused for
+       the m_1dc9c lea, id ax/eax for the imul. */
+    CPlayerPoolW7 *pp = g_004FC438->m_8;
+    if (pp->GetSlotState(id)) {
         return Helper0046FCB0(amx, params[2],
-                              g_004FC438->m_8->m_1dc9c[id], params[3]);
+                              pp->m_1dc9c[id], params[3]);
     }
     return 0;
 }

@@ -268,13 +268,28 @@ void *AddrOf(T p)
 // original bodies correspond to.  Never called.
 void StlInstAnchors(void **out)
 {
-    out[0] = AddrOf(
-        (std::pair<CMapStrStl::iterator, bool> (CMapStrStl::*)(
-            const CMapStrStl::value_type &))&CMapStrStl::insert);
-    out[1] = AddrOf((CMapStrStl::iterator (CMapStrStl::*)(
-        CMapStrStl::iterator))&CMapStrStl::erase);
-    out[2] = AddrOf((CMapStrStl::iterator (CMapStrStl::*)(
-        const CMapStrStl::key_type &))&CMapStrStl::lower_bound);
+    /* B20R20: address-of anchors for the map<string>
+       members removed (obj 136 vs orig 114, catch
+       in-body at +0x72).  Prior doses removed the
+       early anchor (R13), definition-point pragmas
+       (R15), late direct CallBuynode (R16), natural
+       insert call (R17) and the exposer definition
+       (R18), but these address-of odr-uses of
+       insert/erase/lower_bound remained in every
+       round -- a non-template odr-use context the
+       orig console TU never had, from which VC7.1
+       may instantiate the _Tree member chain incl.
+       _Buynode with the catch in-section.  The
+       bodies still emit via the call anchors below
+       (erase/lower_bound natural calls, insert via
+       the inline_depth(0) anchor, proven R5), so
+       _Buynode's sole route becomes the implicit
+       insert/_Insert chain, which may outline the
+       catch as Catch@00491132.  uint-map anchors
+       unchanged. */
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = 0;
     out[3] = AddrOf(
         (std::pair<CMapUintStl::iterator, bool> (CMapUintStl::*)(
             const CMapUintStl::value_type &))&CMapUintStl::insert);

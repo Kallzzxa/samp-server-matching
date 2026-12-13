@@ -1015,7 +1015,16 @@ void CUnk0045D840::Wrap()
     // before q but constructed after it in codegen
     // terms -- no ctor/dtor scope change).
     unsigned int head; // B20R5: plain head (plain pp R4, base 249/251 no ebx; dropping head hint in plain-pp context may seat head/pp succession in ebx +2)
-    void **pp; // B20R4: plain pp (register pp longstanding through register-self R3, base 249/251 no ebx; dropping pp hint may seat head/pp succession in ebx +2)
+    /* B20R20: register pp revived now that pp is
+       live again (obj 249 vs orig 251, need push/pop
+       ebx +2).  Register pp was only tried while pp
+       was dead/block-local pp2 replaced it (R16/R18);
+       since R18 pp is the entry-order claimant
+       assigned lea ebx,[esi+0xd0] on the entered path
+       succeeding head.  A register hint on this live
+       entry claimant should seat head/pp succession
+       in ebx.  Semantics unchanged. */
+    register void **pp;
     register unsigned int cap;
     register CElem0045D840 *e;
     register int i;
@@ -2238,7 +2247,17 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        [ebp] in both arms as orig, +3 -> 254.
        d extension was the analogous lever for
        ebx=dst; o-to-arms was never tried. */
-    int * volatile o;
+    /* B20R20: register o, volatile pointee reads
+       kept (obj 261 vs orig 254; R17 register o +
+       plain *o was 251, R18 volatile pointer +
+       volatile pointee overshot +10 -- the volatile
+       pointer slot reload at every o use is the
+       excess).  Half dose: o register-homes in ebp
+       succeeding len as orig mov ebp,[esp+0x2c],
+       while *(volatile int *)o in both arms still
+       forces the [ebp] length reloads orig has.
+       Semantics unchanged: same pointer, same reads. */
+    register int *o;
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /

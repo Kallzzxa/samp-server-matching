@@ -126,7 +126,12 @@ int Func0047EDF0(void *amx, int *params)
     // Fix3: orig ecx=net retained for the m_14 load,
     // eax=pool; net/pool locals (inline g accesses
     // reload/re-encode g, obj +1).
-    register CNetW59 *net = g_004FC438;
+    /* B20R20: register hint dropped from net (ndiff=4
+       at +0xa: orig interleaves mov ecx,[g] into the
+       SEH setup, obj emits SEH pushes then push eax;
+       prior axes were mf form/guard shape/decl order,
+       never net's register claimant). */
+    CNetW59 *net = g_004FC438;
     // B20R12: declaration-order swap -- objPool claimed
     // before pool (B20R11F added objPool after pool and
     // stayed obj -1, net still seated in eax via a1).
@@ -260,8 +265,12 @@ int Func0047F7E0(void *amx, int *params)
        slot index with no movzx reload (-1).  Prior
        axes: id locals, getter restoration with casts,
        early-return guard, float decl order/hoists. */
-    if (!GetObjectW59(net->m_14, params[1]) ||
-        !net->m_8->GetPlayer(params[2])) {
+    /* B20R20: De Morgan guard form (obj +1; prior axes
+       id locals/getters/early-return/float hoists, never
+       the negated-conjunction shape) -- one inverted
+       test on the second slot may drop a byte. */
+    if (!(GetObjectW59(net->m_14, params[1]) &&
+          net->m_8->GetPlayer(params[2]))) {
         return 0;
     }
     {
@@ -361,11 +370,15 @@ int Func0047F9D0(void *amx, int *params)
        bs-before-guards restored in twin Func0047FAC0
        (B20R14 there); ctor placement relative to the
        GetPlayer call is unchanged. */
+    /* B20R20: bs truly hoisted before the guard (the
+       B20R18 note described this but bs stayed inside
+       the branch; obj -10 = missing dtor cleanup on
+       the fail path, as in twin FAC0). */
+    CBitW59 bs;
     if (!player) {
         return 0;
     }
     {
-        CBitW59 bs;
         /* B20R15: construct bs first, then ONE level load
            feeding both the m_301f store and the Write8
            temp.  Prior axes only varied the Write8 side
@@ -481,10 +494,14 @@ valid:
                memory + push); the already-live ushort
                local pushes/movzxes from its register,
                saving a few bytes across the two Sends. */
+            /* B20R20: Sends take the live playerid local
+               (obj +13; B20R15 note claimed this but the
+               inline casts remained, each reloading and
+               truncating params[1] from memory). */
             g_004FC438->Send00493A40(g_sz004BE97C, &bs,
-                                     (unsigned short)params[1], 2);
+                                     playerid, 2);
             g_004FC438->Send00493C10(g_sz004BE97C, &bs,
-                                     (unsigned short)params[1], 2);
+                                     playerid, 2);
         }
         return 1;
     }

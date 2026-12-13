@@ -91,8 +91,18 @@ struct CTdW38P {
        RMW like orig's generic SETNE/SHL/XOR/AND/XOR tail instead
        of a byte op VC can simplify; m_prop stays bit 4 of byte 0
        and the setter below returns to the plain bitfield store. */
+    /* B20R20: exact matched-sibling element shape.
+       Prior doses left m_prop as a bool bitfield mixed
+       into an unsigned-char allocation unit (obj 116 vs
+       orig 138, insert collapsed); the matched w35
+       TextDrawSetProportional element (CElemW35) is
+       all-unsigned-char bitfields with a bool setter
+       param and plain store, which keeps orig's
+       generic SETNE/SHL/XOR/AND/XOR insert.  Mirror
+       that shape verbatim here (field types + bool
+       param + plain store + (bool) call cast). */
     unsigned char _f0 : 4;
-    bool m_prop : 1;   // byte 0, bit 4
+    unsigned char m_prop : 1;   // byte 0, bit 4
     unsigned char _f1 : 3;
     char _pad[0x19];
     unsigned char m_1a;         // outline
@@ -161,7 +171,7 @@ struct CSubW38P {
        it out denies the and/or simplification while the
        repeated *byte reads CSE to the single orig load.
        Nonzero semantics preserved via (v != 0). */
-    void SetProportional(unsigned short id, int v)
+    void SetProportional(unsigned short id, bool v)
     {
         /* B20R18: plain bitfield store on the B20R17 widened
            unsigned-int allocation unit (that dose widened the
@@ -172,7 +182,7 @@ struct CSubW38P {
            generic dword SETNE/SHL/XOR/AND/XOR insert orig
            emits; prior plain-store collapses were all on the
            unsigned-char unit. Nonzero semantics preserved. */
-        m_400[id]->m_prop = (v != 0);
+        m_400[id]->m_prop = v;
     }
 };
 
@@ -276,7 +286,7 @@ int Func00476D80(void *amx, int *params)
                 sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetProportional(
                     (unsigned short)params[2],
-                    (unsigned char)params[3]);
+                    (bool)(unsigned char)params[3]);
                 return 1;
             }
         }

@@ -1953,8 +1953,17 @@ int Func004708E0(void *amx, int *params)
     // arms as in orig and push edi should shrink-
     // wrap to the virtual call, dropping the
     // fail-tail pop edi. Predict 167 -> 166.
+    /* B20R20: volatile params-slot read for At
+       (template Is/At form obj 162 vs orig 166,
+       -4: the At bound recheck folds away because
+       the compiler proves params[1] unchanged
+       since Is(pid) passed; orig reloads
+       ax,[esi+4] and rechecks cmp ax,0x3e8 / jc
+       lea / xor edi,edi / jmp).  A volatile read
+       cannot reuse the Is proof, so the reload +
+       bound branch should materialise, +4. */
     name = ((Pool24 *)g_004FC438->m_8)->At(
-        *(unsigned short *)&params[1]);
+        *(volatile unsigned short *)&params[1]);
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /
     // push g_sz / push eax / call Import / mov ecx,g /

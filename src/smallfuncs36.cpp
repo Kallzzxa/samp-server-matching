@@ -1642,13 +1642,22 @@ __declspec(noinline) static void *Func004A974D(
                shrinking the handler toward orig.  Loop,
                bounds, state update and EH shape unchanged. */
             CTryEntry974D *tryMap;
+            CTryEntry974D *tryEnd;
             int state;
             unwind = ((CFuncInfo974D *)b)->m_8;
             state = ((CReg36 *)pCatch)->m_8;
             tryMap = (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
-            idx = 0;
-            while ((unsigned int)idx <
-                   (unsigned int)((CFuncInfo974D *)b)->m_c) {
+            /* B20R20: pointer iteration to an end pointer
+               instead of idx indexing (obj 454 vs orig
+               452, excess before Func004A961B call).
+               Index form re-derives idx*20 scaled
+               addressing for m_4/m_8 and the update;
+               advancing tryMap by one 20-byte entry per
+               iteration folds that into a single add and
+               plain [reg+4]/[reg+8] derefs.  Bounds,
+               compares, state update, EH unchanged. */
+            tryEnd = tryMap + ((CFuncInfo974D *)b)->m_c;
+            while (tryMap < tryEnd) {
                 /* B20R17: flat && condition instead of
                    nested ifs (prior handler axis only
                    B20R14 typed tryMap indexing / B21
@@ -1664,8 +1673,8 @@ __declspec(noinline) static void *Func004A974D(
                    the excess before the 961B call.
                    Loop bounds, state update, break and
                    EH shape unchanged. */
-                if (state > tryMap[idx].m_4 &&
-                    state <= tryMap[idx].m_8) {
+                if (state > tryMap->m_4 &&
+                    state <= tryMap->m_8) {
                     /* B20R18: merged state update in one
                        expression (obj 454 vs orig 452,
                        excess before Func004A961B call at
@@ -1681,10 +1690,10 @@ __declspec(noinline) static void *Func004A974D(
                        (~2 bytes) before the 961B call.
                        Same reads, order and result. */
                     state = ((int *)unwind)
-                        [(state = tryMap[idx].m_4 + 1) * 2];
+                        [(state = tryMap->m_4 + 1) * 2];
                     break;
                 }
-                idx++;
+                tryMap++;
             }
             Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
                          state);

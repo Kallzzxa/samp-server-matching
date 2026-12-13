@@ -564,7 +564,7 @@ bool CRakPeer::RunUpdateCycle()
     CRemote *remote;
     unsigned int i;
     CPacket *packet;
-    volatile unsigned int lastPing;
+    unsigned int lastPing; /* B20R20: plain top local, used below */
     /* B20R12: ping hoisted back to the top block,
      * lastPing stays scoped in the pong handler
      * (B20R10F scoping both overshot 4785 -> 4750
@@ -1277,7 +1277,17 @@ bool CRakPeer::RunUpdateCycle()
                 ping = // B20R12: top-block local
                     currentTimeMS > sendTime
                     ? currentTimeMS - sendTime : 0;
-                unsigned int lastPing = // B20R10F
+                /* B20R20: assign the plain top-block
+                   lastPing instead of a scoped shadow
+                   (obj 4750 vs orig 4780, -30).  Split
+                   ping-top/lastPing-scoped (R12) and
+                   ping-at-end (R18) both landed on the
+                   4750 cascade; both-top in upstream
+                   seats was 4785.  Both-top with ping
+                   seated last (R18) and lastPing plain
+                   in its top seat is the untried claim
+                   order between those shapes. */
+                lastPing =
                     remote->m_74c[remote->m_774].m_0;
                 if (lastPing <= 0 ||
                     ((ping < lastPing * 3) &&

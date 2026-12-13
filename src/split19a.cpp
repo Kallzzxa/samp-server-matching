@@ -205,7 +205,19 @@ char *Func00468C80(const char *s, const char *sub)
         // eax-path left args to drop the excess
         // byte, 153 -> 152, scan/inner-right
         // push ecx/edx unchanged.
-        register char subc =
+        /* B20R20: plain (non-register) subc (obj 153
+           vs orig 152, entry je disp 0x7d vs orig
+           0x7c at +0xd -- one excess byte in the
+           jumped-over body). Register subc dates to
+           B20R4, before register p (R10F), register
+           d/q and the d-before-q order (R18) joined
+           it: four register hints now compete for
+           esi/ebp/edi/ecx/dl/bl/cl homes. Dropping
+           only subc's hint (plain subc was last seen
+           pre-register-p) lets the allocator seat
+           subc in DL naturally as orig first, while
+           p/d/q keep their hints. Semantics same. */
+        char subc =
             (char)Helper00468C60_19((unsigned char)*sub);
         /* B20R14: flat && scan condition (obj 153 vs
          * orig 152, entry je32 disp +1 at +0xd; prior
@@ -982,11 +994,23 @@ struct CUnk0049B060 : CUnk0049B000 {
                 return v;
             }
         };
-        register __int64 v =
-            (__int64)(unsigned int)b |
-            ((__int64)(unsigned int)a << 32);
-        m_28.m_4 = (int)v;
-        m_28.m_0 = (int)(v >> 32);
+        /* B20R20: local pair restored, assignments
+           m_0=a first then m_4=Pass(b), m_28=t copy
+           (the __int64 pack form regressed obj
+           144 -> 159 vs orig 144; R18 Pass with
+           m_4 first was exact size, obj ecx=a /
+           eax=b vs orig eax=b / edx=a / EH reload
+           ecx). Reversed assignment order was only
+           tried without Pass (R10: b->ecx/a->eax);
+           with Pass birthing b in eax for the first
+           store, writing a first should seat a in
+           edx (second store) and leave ecx for the
+           EH reload ahead of m_2c/m_28/vptr stores.
+           Size/semantics unchanged expected. */
+        CLocalPair0049B060 t;
+        t.m_0 = a;
+        t.m_4 = CLocalPair0049B060::Pass(b);
+        m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

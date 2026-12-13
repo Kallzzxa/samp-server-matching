@@ -1054,10 +1054,18 @@ void __stdcall ProcessNetworkPacket(
            Unlock (rakPeer already survives Write2),
            netting ~+3 toward orig.  EH scopes
            untouched, funclets stay credited. */
-        rakPeer->m_34c.Lock();
+        /* B20R20: mutex reference alias (obj 2995 vs
+           orig 2989, +6 after R17 member-direct and
+           R18 field-push doses stacked).  A reference
+           (vs the pre-R17 pointer local) seats one
+           lea of rakPeer+0x34c reused at Lock/Unlock
+           instead of two disp32 leas, ~-6 toward
+           orig; EH scopes untouched. */
+        CMutexB5 &mutex = rakPeer->m_34c;
+        mutex.Lock();
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());
-        rakPeer->m_34c.Unlock();
+        mutex.Unlock();
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
                                        out.GetNumberOfBytesUsed(),

@@ -332,8 +332,18 @@ double GetElapsedTime()
        mov eax,2 as orig; volatile t / getter / setter
        / register result axes kept. Same values/order
        of observable stores. */
+    /* B20R20: ctor arg is cur_sec itself, not a
+       recomputed cur_raw * 0.001 (obj 267 vs orig
+       272, -5 after B20R18 hoist). The duplicate
+       multiply expression lets the compiler share/
+       sink the fmul and merge part of the init
+       tail; passing the named cur_sec value ties
+       the ctor store to the live x87 cur_sec under
+       result, restoring orig duplicated
+       fld/fsubrp/fxch/fstp prev_time tail bytes.
+       Perf branch / TU mates untouched. */
     double cur_sec = cur_raw * 0.001;
-    static SPrevTime prev_time(cur_raw * 0.001);
+    static SPrevTime prev_time(cur_sec);
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

@@ -532,7 +532,7 @@ int Func0047B810(void *amx, int *params)
        as in orig. Same values/order. */
     int len;
     int time;
-    register int *par = params;
+    register int * const par = params; /* B20R20: const par pointer (obj eax=params/edx=[eax+4] at +0x1f vs orig edx=amx/push ebx/ebx=params; const claimant must materialize par in ebx, freeing edx for amx load ahead of push) */
     Helper00403100(amx, par[1], (int *)&params); /* B21 cell in params slot */
     Helper004031D0((int)params, &len);
     register char *str;
@@ -600,24 +600,19 @@ int Func0047B970(void *amx, int *params)
        time/style were frame-struct members (B19R8) and
        B20R12 made them plain locals -- plain volatile
        locals outside the struct were never tried. */
-    volatile int time;
-    volatile int style;
-    /* B20R18: one volatile gap word between style and fr41
-       (CI now frame imm 0x20 vs orig 0x24 at +0x1a, cell/len
-       lea disp obj 0xec/0xe8 vs orig 0xe8/0xe4, i.e. every
-       slot 4 too high after B20R17 dropped the gap and made
-       time/style volatile). Gap words B20R15/R16 were tried
-       only with plain time/style, where fr41 overlapped the
-       style slot and the gap just grew the frame below the
-       overlap; with volatile time/style pinning -0x10/-0x14,
-       a volatile gap (cannot be coalesced away) should seat
-       at -0x18 and push cell/len to orig -0x1c/-0x20 with
-       frame 0x124. Unused, semantics unchanged. */
+    /* B20R20: single frame struct, members len/cell/style/time
+       (base ebp-0x1c => len-0x1c/cell-0x18/style-0x14/time-0x10,
+       orig lea disps e4/e8; separate volatile time/style + fr41
+       let fr41 overlap the dead style slot, cell/len lea obj
+       ec/e8, gap word inert). One struct cannot self-overlap. */
     struct Frame41b {
-        volatile int gap; /* B21 gap member */
         int len;
         volatile int cell;
+        volatile int style;
+        volatile int time;
     } fr41;
+    volatile int &time = fr41.time;
+    volatile int &style = fr41.style;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
     register int *par = params; // Round 5: register par (ebx)
     // Round 7 (b18): flat early-return guard, pool first (orig
@@ -1201,7 +1196,7 @@ int Func004802D5(void *amx, int *params)
     struct Frame41v {
         int addr;
         volatile int v3; // B20R5: volatile v3 member (obj -17; orig v3 Write reload ecx,[+0x50]+restore like v1/v2, plain v3 direct lea only)
-        int len;
+        unsigned int len; /* B20R20: unsigned len (signed len!=0 still cmp/jge 7d at +0x34 vs orig test/jne 75; unsigned test emits jne and may reseat ++len inc esi at +0x38) */
         volatile int v2; // B19R11: volatile v2/v1 for direct slot Writes (orig temp = own slot +0x58/+0x5c; R10 by-value temp params slot)
         volatile int v1; // B19R11: volatile v1
         unsigned char c;
@@ -1210,12 +1205,12 @@ int Func004802D5(void *amx, int *params)
     unsigned char &c = fr41.c;
     volatile int &v1 = fr41.v1; // B19R11: volatile ref
     volatile int &v2 = fr41.v2; // B19R11: volatile ref
-    int &len = fr41.len;
+    unsigned int &len = fr41.len; /* B20R20: unsigned len ref */
     volatile int &v3 = fr41.v3; // B20R5: volatile ref
     int &addr = fr41.addr;
     char *str;
     Helper00403100(amx, par[2], &addr);
-    Helper004031D0(addr, &len);
+    Helper004031D0(addr, (int *)&len); /* B20R20: unsigned len slot */
     // Round 5: && ++len extraction, uchar slen (bl cmp 0x90).
     /* B20R18: nonzero len test instead of signed len > 0
        (same size, CI +0x34 orig 75 jne vs obj 7d jge,
@@ -1970,7 +1965,7 @@ int Func00482190(void *amx, int *params)
     void *db; // B20R4: plain db, zero store moved to call site below (same-size +0xc; orig mov [db],0 interleaved in arg pushes before call)
     int len; // B19R6: volatile len reloads, str in esi vs orig edi; plain len + register len1 (esi) below
     char buf[260]; // B20R3: str claimant decl delayed below (same-size +0xc orig mov edx,[ecx+4]/push ebx vs obj push ebx/esi/edi first)
-    int p1 = params[1];
+    /* B20R20: p1 temp eliminated, params[1] inline in call below */
     /* B20R18: db=0 sequenced into the amx argument via a
        comma expression (prior: plain p1 temp B20R16, register
        claimant, db-zero statement placement, volatile amx
@@ -1985,7 +1980,7 @@ int Func00482190(void *amx, int *params)
        load land at the push-amx point, after the callee-
        saved pushes, leaving edx free for p1 as in orig.
        Same values and side-effect order. */
-    Helper00403100((db = 0, *(void * volatile *)&amx), p1, (int *)&params);
+    Helper00403100(amx, (db = 0, params[1]), (int *)&params); /* B20R20: inline params[1] + comma db=0 in 2nd arg (RTL eval: &params, db=0/params[1] load, amx last; p1 temp forced eax=params/eax=[eax+4]/edx=amx at +0xa vs orig ecx=params/edx=[ecx+4]/push ebx/esi/edi) */
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

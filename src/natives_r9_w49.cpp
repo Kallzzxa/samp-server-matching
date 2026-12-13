@@ -157,8 +157,13 @@ int Func00479F10(void *amx, int *params)
            itself merely moves earlier. Same pointer
            value passed to Helper00403250. */
         register char *name = elem->m_d;
-        Helper00403100(amx, params[2], (int *)&cell);
-        Helper00403250((int *)cell, elem->m_d, 0, 0, params[3]);
+        /* B20R20: consume the preloaded register locals
+           (a/addr/name/len were dead and eliminated, obj
+           91 vs orig 95). Passing them makes name/len
+           live across Helper00403100, forcing the
+           callee-saved seat/home orig carries. */
+        Helper00403100(a, addr, (int *)&cell);
+        Helper00403250((int *)cell, name, 0, 0, len);
         return 1;
     }
     return 0;
@@ -217,8 +222,13 @@ int Func00479F70(void *amx, int *params)
            (push/pop + mov) without touching guard
            layout or GetAddr temp colouring. */
         register int len = params[3];
-        Helper00403100(amx, params[2], (int *)&cell);
-        Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
+        /* B20R20: consume preloaded locals + name pointer
+           (a/addr/len were dead/eliminated, obj 94 vs
+           orig 98); name/len live across the first call
+           force the seat/home orig carries. */
+        register char *name = elem->m_112;
+        Helper00403100(a, addr, (int *)&cell);
+        Helper00403250((int *)cell, name, 0, 0, len);
         return 1;
     }
     return 0;
@@ -309,7 +319,11 @@ int Func0047A120(void *amx, int *params)
            zeroing in the return register (xor eax,eax)
            before the split reload mov ax,[esi+4], aiming
            to keep the value in eax and free lea ecx. */
-        bs.Method0044DF40<unsigned short>(params[1]);
+        /* B20R20: Write value from guard vid (already
+           zero-extended ushort) instead of reloading
+           params[1]; reload seated value in edx (lea
+           eax) vs orig eax (lea ecx) at +0x5e. */
+        bs.Method0044DF40<unsigned short>(vid);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1], 0xffff, 2);
@@ -368,7 +382,13 @@ int Func0047A380(void *amx, int *params)
            restoring the reload + bound re-cmp (~9
            bytes) that orig carries; prior axes were
            register/plain net and comma idx only. */
-        CPlayerW49 *player = net->m_8->GetPlayer(params[1]);
+        /* B20R20: volatile local copy of params[1] as
+           GetPlayer arg (obj 249 vs orig 258): plain arg
+           lets guard proof eliminate GetPlayer bound
+           re-cmp/index save; volatile copy is opaque,
+           restoring reload + cmp ax,0x3e8/jae. */
+        volatile int pid = params[1];
+        CPlayerW49 *player = net->m_8->GetPlayer(pid);
         if (player) {
             player->m_2cf5 = 1;
         }

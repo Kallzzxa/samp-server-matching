@@ -63,7 +63,12 @@ struct CPlayerPoolW6 {
     }
     CPlayerW6 *At(unsigned short i)
     {
-        if (i >= 1000) {
+        // B20R20: obj 234 vs orig 257 (-23).  Real
+        // GetPlayer re-checks slot state as well as
+        // bound (GetSlotState + GetPlayer both test
+        // connected), duplicating cmp/jae + slot
+        // load/test/je inline here.
+        if (i >= 1000 || !m_24de4[i]) {
             return 0;
         }
         return m_25d84[i];
@@ -90,6 +95,9 @@ int Func004710A0(void *amx, int *params)
         return 0;
     }
     CPlayerW6 *player = pool->At(id);
+    // B20R20: explicit player null check (orig
+    // if(pPlayer)) before deriving shot pointer.
+    if (player) {
     char *shot = player->GetShotW6();
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
@@ -105,6 +113,7 @@ int Func004710A0(void *amx, int *params)
         Helper00403100(amx, params[7], (int *)&cell);
         *cell = *(int *)(shot + 0x17);
         return 1;
+    }
     }
     return 0;
 }
@@ -241,11 +250,17 @@ int Func00471370(void *amx, int *params)
         char *Name(unsigned short i) { return m_26d24[i]; }
     };
     PoolViewW6 *pool = (PoolViewW6 *)g_004FC438->m_8;
-    if (pool->Is(id)) {
-        return Helper0046FCB0(amx, params[2],
-                              pool->Name(id),
-                              params[3]);
-    }
+    // B20R20: ternary form (fresh axis over if/goto/
+    // block/register/volatile/helper-if forms, all
+    // hoisting push esi to +0xc, obj 76 vs orig 75).
+    // Single-expression conditional return may let
+    // the slot temp's esi save shrink-wrap between
+    // jae and je as in orig.
+    return pool->Is(id)
+        ? Helper0046FCB0(amx, params[2],
+                         pool->Name(id),
+                         params[3])
+        : 0;
     }
 fail:
     return 0;

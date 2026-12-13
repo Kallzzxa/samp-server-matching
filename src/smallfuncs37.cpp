@@ -280,7 +280,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                     i = 0;
                 }
             } while (*++p); /* B20R14: pre-increment in loop-tail test, both walks (obj 343 vs orig 333, printvalue reloc +0xed vs orig +0xea; separate p++/cells++ statements emit inc + reload/test pairs at both loop tails, orig ebp/esi walks inc-and-test the next cell in one form. Merging the increment into the while condition is untried -- prior axes were decl order, slot/register homes for count/state/ch and switch shape) */
-            if (i > 0) {
+            if (i) { /* B20R20: test form (obj 334 vs orig 333;
+                        i>=0 always, cmp i,0 imm8 is the +1) */
                 buf[i] = 0;
                 Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
             }
@@ -926,9 +927,13 @@ static int Func00405F6037B(int *dst, int *src,
         { // B20R10F: branch-scoped cell/mask/nmask/keep
             int *cell = dst + (offset >> 2); // B18R10: orig cell walk
             shift = rem * 8;
-            int mask = (int)(0xffffffffu >> shift);
-            int keep;
-            { register int nmask = ~mask; /* B20R12: scoped register nmask (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R4 register nmask was hoisted to function scope and B20R10F scoped it plain -- register hint at its branch-local birth is untried and should claim ebx=~mask pushed late in the packed branch, freeing ebp for length at entry) */
+            int keep; /* B20R20: mask temp eliminated (obj 403 vs
+                         orig 401, push ebx at entry vs orig push
+                         ebp; mask local is an early allocator
+                         claimant beside nmask=ebx -- deriving
+                         mask as ~nmask at its one loop use drops
+                         that claimant, length should seat ebp) */
+            { register int nmask = ~(int)(0xffffffffu >> shift); /* B20R12: scoped register nmask (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R4 register nmask was hoisted to function scope and B20R10F scoped it plain -- register hint at its branch-local birth is untried and should claim ebx=~mask pushed late in the packed branch, freeing ebp for length at entry) */
             keep = *cell & nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
@@ -950,7 +955,7 @@ static int Func00405F6037B(int *dst, int *src,
                     length = *src >> shift;
                     cell++;
                     src++;
-                    length = (length & mask) | keep;
+                    length = (length & ~nmask) | keep; /* B20R20 */
                     cell[-1] = length;
                     keep = (src[-1] << shift2) & nmask;
                 } while (--rem); // B18R9: orig dec slot/jnz
@@ -1221,8 +1226,14 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
         // shr/push order swapped. Volatile src R6 is new
         // since: its slot reload should now seat lea
         // eax,[edx+ebx*4] after push count as orig)
-        result = Func00405F6037B(dst,
-                                 src + ((unsigned int)start >> 2),
+        result = Func00405F6037B(dst, /* B20R20: &src[index] form
+                                 (same size, ndiff 4 at +0x137: orig
+                                 mov ecx,[esp+14] dst-slot load first,
+                                 obj shr ebx,2/push eax first; pointer-
+                                 add form schedules the shr/lea ahead
+                                 of the ecx dst load, index-address
+                                 form is untried in current shape) */
+                                 &src[(unsigned int)start >> 2],
                                  count, done);
     } else {
         result = Helper0040610037B(src + params->m_c, count, dst);
@@ -2999,7 +3010,12 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        at [esp+1c] as orig; freeing ebp from the
        self-store seat may also let mutex reuse ebp
        via add.  Volatile tick / self reloads kept. */
-    struct { volatile int tick; CUnk004519C0 *self; } volatile slot;
+    struct { volatile int tick; CUnk004519C0 *self; } slot; /* B20R20:
+       outer volatile dropped (obj 402 vs orig 386 after B20R18
+       struct form; volatile whole-struct also makes self
+       volatile, forcing slot reloads at count/vec/Push sites
+       beyond the tick reloads orig shows -- tick member stays
+       volatile, struct layout/slot order unchanged) */
 #define tick slot.tick
     tick = Helper0044E910_37E();
     slot.self = this;

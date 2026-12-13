@@ -154,9 +154,16 @@ int Func00480D70(void *amx, int *params)
            instead of the cast form's single movzx (+2),
            with no aggregate/EH-scope materialisation, so
            the bs dtor tail stays intact. */
-        unsigned short sendId = (unsigned short)params[1];
+        /* B20R20: reuse the pre-guard id local at Send
+           instead of a second sendId reload (obj 346 vs
+           orig 345, +1; R18 declared id early but left
+           the separate sendId in place). Widening the
+           already-materialised id (movzx from its frame
+           slot) is 1 byte shorter than xor+mov ax reload
+           from params[1], targeting exact size while
+           keeping the bs dtor tail intact. */
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                 sendId, 2);
+                                 id, 2);
     }
     }
     }
@@ -288,8 +295,15 @@ int Func00480FF0(void *amx, int *params)
            should materialise orig xor/mov ax id load
            (+2 over the inline-cast movzx) toward 486,
            as the named sendId did in RemoveBuilding. */
-        CBitW61 bs;
+        /* B20R20: actorId declared/loaded BEFORE the bs
+           ctor (obj 484 vs orig 486, -2; actorId after
+           the ctor R18 was size-neutral, pp-before-bs
+           R17 overshot the other way). A ushort claimant
+           live across the ctor call must spill/reload
+           around it, targeting the missing 2 bytes
+           without touching guard/vec/loop shapes. */
         unsigned short actorId = (unsigned short)par[1];
+        CBitW61 bs;
         bs.WriteT(actorId);
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);

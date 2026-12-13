@@ -205,16 +205,26 @@ int Func00476F10(void *amx, int *params)
            on Rot with the sub GetSlotState accessor
            (B20R15) and volatile a-d frame in place.
            Same loads, same semantics. */
-        unsigned short id = (unsigned short)params[1];
+        /* B20R20: register p=params claimed after the
+           g test (obj 177 vs orig 176, +0x1 orig 0d
+           mov ecx,[g] vs obj 15 mov edx,[g]: params
+           still claims ecx ahead of g). Prior axes
+           never named params itself; loading p as
+           the second claimant seats g in ecx and
+           params in edx as orig, and p serves id,
+           GetPlayer, a-d and td so no params reload
+           re-rotates. Same loads/semantics. */
+        register int *p = params;
+        unsigned short id = (unsigned short)p[1];
         if (g_004FC438->m_8->GetSlotState(id)) {
             {
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
+                    g_004FC438->m_8->GetPlayer(p[1]);
                 CSubW39 *sub = player->m_2d4b;
-                a = params[3];
-                b = params[4];
-                c = params[5];
-                d = params[6];
+                a = p[3];
+                b = p[4];
+                c = p[5];
+                d = p[6];
                 /* B20R15: sub guard via GetSlotState
                    accessor (obj 178 vs orig 176, +0x1
                    orig 0d mov ecx,[g] vs obj 15 mov
@@ -228,9 +238,9 @@ int Func00476F10(void *amx, int *params)
                    register-temp test, freeing ecx
                    for g and edx for params. */
                 if (sub) {
-                    if ((unsigned short)params[2] < 256 &&
-                        sub->m_pp[(unsigned short)params[2]]) {
-                        sub->Method0046FD60(params[2], a, b, c, d);
+                    if ((unsigned short)p[2] < 256 &&
+                        sub->m_pp[(unsigned short)p[2]]) {
+                        sub->Method0046FD60(p[2], a, b, c, d);
                         return 1;
                     }
                 }

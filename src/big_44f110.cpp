@@ -886,12 +886,20 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            may pin the load amid the staging stores
            held in edi as orig. Same value/multiset,
            size should stay 2341. */
-        struct SQueue0044F110 {
-            static __forceinline long Get(long v) { return v; }
-        };
+        /* B20R20: plain split assignment, SQueue
+           helper dropped (helper form obj 2367 vs
+           orig 2341, +26, prefix diff +0x8 -- the
+           forceinline call node materialised extra
+           staging; the R18 split shape itself was
+           never tried without the helper).  Plain
+           assignment statement keeps the sequenced
+           store ahead of call staging with no call
+           node, restoring the exact-size base and
+           possibly pinning the [esi+0x108] load
+           amid the staging stores held in edi. */
         register long messagesInQueue;
-        messagesInQueue = SQueue0044F110::Get(
-            (long)s->messagesInInternalOutputQueue);
+        messagesInQueue =
+            (long)s->messagesInInternalOutputQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

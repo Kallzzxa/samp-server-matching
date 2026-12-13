@@ -1208,15 +1208,26 @@ void Func00408010(void *a)
        ecx,[esp+0x18] / push ecx reload, exactly +1,
        without a new local, wrapper type or volatile
        home.  Self-assignment argument form untried. */
+    /* B20R20: CCall::go parameter order rotated, a
+       FIRST (obj 94 vs orig 95: the last-argument a
+       still folds to the 4-byte push dword ptr
+       [esp+...] instead of orig mov ecx,[esp+0x18] /
+       push ecx).  Every a-form in last position
+       folded (register copy, volatile deref/local,
+       struct-by-value, getter); as the wrapper's
+       first parameter a is materialised first, into
+       ecx, before the hi/lo/saved pushes, and the
+       inlined body then pushes that register (+1).
+       Mangling unchanged (local type only). */
     struct CCall00408010 {
         __forceinline static int go(
-            int (__cdecl *f)(void *, int, int, void *),
-            void *s, int l, int h, void *p)
+            void *p, int (__cdecl *f)(void *, int, int, void *),
+            void *s, int l, int h)
         {
             return f(s, l, h, p);
         }
     };
-    CCall00408010::go(fn, saved, lo2, hi, a);
+    CCall00408010::go(a, fn, saved, lo2, hi);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1788,11 +1799,24 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // bOld's first deref is then the m_8 load through
     // edi as orig, leaving esi for result.
     // Mangling unchanged (local reads only).
+    /* B20R20: result zeroed (born) BEFORE the amx/b
+       volatile loads, comma form dropped (obj same
+       size, +0x5 mov eax,[ebp+8] / push esi / mov
+       esi,[ebp+0xc] vs orig mov edx,[ebp+8] / push
+       esi / push edi / mov edi,[ebp+0xc]: bOld, born
+       first, takes esi and amxArg the eax seat, so
+       result lands edi).  Born-order is the seat key
+       here (decl order both ways, class swaps and
+       hints all closed): zeroing result ahead of the
+       loads makes it the first callee-saved claimant
+       (esi, xor scheduled after the pushes as orig),
+       bOld second (edi), leaving edx for amxArg once
+       eax=&bParam and ecx=addr.  Mangling unchanged. */
+    result = 0;
     register void *amxArg = *(void *volatile *)&amxOld;
     register int addr =
         (bOld = *(CUnk004056E0 *volatile *)&bParam)->m_8;
-    Helper00403100((result = 0, amxArg), addr,
-                   (int *)&bParam);
+    Helper00403100(amxArg, addr, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
     // direct return in the alloca branch (B18R6 single

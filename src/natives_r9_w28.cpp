@@ -210,9 +210,17 @@ int Func00474C20(void *amx, int *params)
                and i's original seat, removing the excess
                ~9B without touching the volatile slot
                read, register ids or call argument. */
-            if ((unsigned short)i < 1000 &&
+            /* B20R20: reverse split -- bound plain i,
+               slot index (unsigned short)i (obj 199 vs
+               orig 206). Both-cast R16 overshot to 215
+               and bound-only split R17 fell back to 199;
+               index-only cast untried. The movzx feeds
+               only slot addressing (orig movzx shape)
+               while plain bound keeps counter seat,
+               aiming intermediate +7. */
+            if (i < 1000 &&
                 *(void * volatile *)
-                     &playerPool->m_24de4[i]) {
+                     &playerPool->m_24de4[(unsigned short)i]) {
                 obj->Method0049DFC0(i);
             }
         }
@@ -306,10 +314,17 @@ int Func00474DA0(void *amx, int *params)
         int offset[3];
     } L;
     register unsigned short objectid = (unsigned short)params[1];
-    register unsigned short attachid = (unsigned short)params[2];
     L.offset[0] = params[3];
     L.offset[1] = params[4];
     L.offset[2] = params[5];
+    /* B20R20: attachid extracted amid stores, between
+       offset and rot (obj 216 vs orig 218; R18 Get()
+       overshot -5 from 221). Orig loads si amid rot
+       stores with pushes interleaved; both ids upfront
+       lets VC shrink-wrap. Birthing second register
+       claimant mid-stores should restore interleaved
+       push/reload traffic (+2). */
+    register unsigned short attachid = (unsigned short)params[2];
     L.rot[0] = params[6];
     L.rot[1] = params[7];
     L.rot[2] = params[8];

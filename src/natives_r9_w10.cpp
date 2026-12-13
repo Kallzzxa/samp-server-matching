@@ -181,12 +181,22 @@ int Func00471E30(void *amx, int *params)
                to the single seat assignment, matching orig
                cmp cl,2/je +9/cmp cl,3/je +4/or eax,-1/ret/
                movzx seat/ret block order. */
-            if (player->m_2f95 != 2 &&
-                player->m_2f95 != 3) {
-                return -1;
-            } else {
-                return player->m_3021;
-            }
+            /* B20R20: explicit goto seat label placed
+               after the inner return -1.  Prior return-
+               based forms (sequential ifs, else-if,
+               combined tests) let VC reorder the merged
+               seat block as fallthrough with -1 last
+               (+8 disps, state-3 jne).  A named label
+               anchors block order: cmp cl,2/je seat(+9)/
+               cmp cl,3/je seat(+4)/or eax,-1/ret/seat:
+               movzx/ret, outer -1 merging into inner. */
+            if (player->m_2f95 == 2)
+                goto seat;
+            if (player->m_2f95 == 3)
+                goto seat;
+            return -1;
+        seat:
+            return player->m_3021;
         }
     }
     return -1;

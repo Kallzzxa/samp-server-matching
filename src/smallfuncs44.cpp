@@ -970,8 +970,18 @@ void Func00498340(CRpc44A *arg)
     if (!player) {
         return;
     }
-    f.gamemode = u.net->m_0;
+    /* B20R20: filter assigned BEFORE gamemode (exact
+       size, diffs only game/pid reg bytes +0x19a..
+       +0x1a4, obj game=esi/pid=edi vs orig game=edi/
+       pid=esi; decl/birth order, hints, identity,
+       volatile, split, pool/id reuse, sender parking,
+       union/filter claimants all inert). The m_4 load
+       evaluated ahead of the m_0 slot store is a new
+       scheduling order for the edi claimant: filter/
+       game may take pool's dead edi first, leaving
+       pid in sender's dead esi; semantics same. */
     filter = u.net->m_4;
+    f.gamemode = u.net->m_0;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1559,8 +1569,18 @@ void Func00499090(CRpc44A *arg)
        the plain value param, which may reseat id in
        sender's dead ebx and leave ebp for tick/i; the
        short-circuit order and semantics are unchanged. */
+    /* B20R20: guard helper parameter order swapped
+       (id first, pool second; obj id=ebp/tick-i=ebx vs
+       orig id=ebx/tick-i=ebp at exact size, diffs only
+       reg bytes +0x77/+0x85/+0x89/+0x92; decl/hint/
+       identity/ushort/split/claimant/comma/guard-helper
+       by-value/by-reference/union/live-range-extension
+       axes all inert). Reversed inlined-parameter
+       materialisation order gives id the first param
+       live range, which may seat it in sender's dead
+       ebx and leave ebp for tick/i; semantics same. */
     struct CIdGuard44A {
-        static __forceinline int Bad(CPlayerPool44A *pool, int &id)
+        static __forceinline int Bad(int &id, CPlayerPool44A *pool)
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -1580,7 +1600,7 @@ void Func00499090(CRpc44A *arg)
        call, guard, then tick test unchanged, and m_4274 is
        still read only when the guard passes. */
     if ((highest = g_004FC43844A->Method004933A0(),
-         CIdGuard44A::Bad(pool, u44.id)) ||
+         CIdGuard44A::Bad(u44.id, pool)) || // B20R20
         highest - pool->m_4274[u44.id16] < 2000) {
         return;
     }
@@ -2776,7 +2796,15 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // Batch 18 R14: negated && form (orig cmp ax /
         // jnz body / cmp ax / jz skip; the || form
         // emitted the second cmp as a widening, -2).
-        if (!(m_a4 == neg && m_a6 == neg)) {
+        /* B20R20: De Morgan guard form (obj 728 vs
+           orig 730, guard cmp-mem vs orig mov eax,
+           [esi+0xc1]/cmp eax,edi/jle; every guard-load
+           axis folded). Orig branch shape here is cmp
+           ax/jnz body/cmp ax/jz skip, i.e. the != ||
+           form, not !(== && ==): reshaping this branch
+           tree may materialise the extra 2 bytes and
+           reseat the later guard load; semantics same. */
+        if (m_a4 != neg || m_a6 != neg) {
         WriteInt44C(&bs, m_a8); // B19R12: twin helper
         WriteInt44C(&bs, m_ac); // B19R12: twin helper
         WriteInt44C(&bs, m_b0); // B19R12: twin helper
@@ -5592,7 +5620,16 @@ finish:
                    GS buffer shapes, decl/slot order, register
                    hints, ep split -- compound-assignment
                    encoding here never tried. */
-                digits44d[23] += 1;
+                /* B20R20: explicit load-add-store form
+                   (obj 1027 vs orig 1028, -1; compound
+                   += B20R18 inert, ep temp B20R17 inert,
+                   indexed terminator B20R16 closed
+                   1021->1027). digits[23]=digits[23]+1
+                   as a full assignment may encode the
+                   missing byte at this rounding spot
+                   where inc/add-mem forms normalised;
+                   semantics identical. */
+                digits44d[23] = digits44d[23] + 1;
             pd--;
             exp10++;
             ndigits = 24;

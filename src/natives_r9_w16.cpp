@@ -256,7 +256,17 @@ int Func00472AD0(void *amx, int *params)
        then pool overwrites ecx after the jae for the
        slot test/store, slot temp forced to esi, merged
        xor-eax fail at end. */
-    register unsigned short id = (unsigned short)params[1];
+    /* B20R20: drop register on id (obj 58, ndiff 4:
+       +0x1 obj 54 params=edx vs orig 4c ecx, +0x6 obj
+       4a id=cx vs orig 41 ax, +0x9/a obj 81 f9 cmp
+       cx,1000 vs orig 3d e8 cmp ax,1000 -- register
+       priority seated id in ecx, pushing params to
+       edx and costing the longer cmp form).  Plain
+       unsigned short id as in matched GetPlayerMoney
+       below should seat id ax / params ecx, restore
+       cmp ax,1000 and let score speculate into edx
+       between cmp and jae (orig 8b 51 08). */
+    unsigned short id = (unsigned short)params[1];
     int score = params[2];
     if (id < 1000) {
         CPlayerPoolW16 *pool = g_004FC438->m_8;

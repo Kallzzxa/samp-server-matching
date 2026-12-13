@@ -1514,8 +1514,16 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        merged *count=0 tail, so no zero is live across the
        first test -- test eax,eax / je, cmp byte m_4,1 / je
        as orig, tails cross-jumped to one copy, size kept. */
-    if (m_33c != 0 && m_4 != true) {
-    } else {
+    /* B20R20: actually split the guard as described
+       above (the R18 dose left the combined && in place;
+       obj still xor edx,edx / cmp eax,edx at +0x6 vs
+       orig test eax,eax / je, size already 213, ndiff 4).
+       Two early-return guards, tails cross-jumped. */
+    if (!m_33c) {
+        *count = 0;
+        return 0;
+    }
+    if (m_4 == true) {
         *count = 0;
         return 0;
     }
@@ -2312,9 +2320,19 @@ struct CUnk00451910 {
    volatile-ushort word read late in bx/si without
    the extra claimant weight that seated the ebp
    shuttle at 176.  Top-level cv is unmangled. */
+/* B20R20: volatile a7 only, a6 plain -- the untried
+   split (volatile both B19R11, plain both B20R15,
+   volatile a6 only B20R18; obj 172 vs orig 174, -2 =
+   one missing push/pop callee-saved seat).  a7's word
+   is the late bx/si claimant in both branches; a
+   volatile a7 home slot should give that word a
+   callee-saved seat (+2) while plain a6 (read once
+   per branch into the id dword store) drops the
+   claimant weight that displaced the shuttle before.
+   Top-level cv is unmangled. */
 unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
-                                   int a5, volatile unsigned int a6,
-                                   int a7, int a8, int a9,
+                                   int a5, unsigned int a6,
+                                   volatile int a7, int a8, int a9,
                                    int a10, int a11, int a12)
 {
     // Orig id dword is a5 (ebx/esi), id word is (unsigned

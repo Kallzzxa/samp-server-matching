@@ -184,8 +184,19 @@ int Func0047E4D0(void *amx, int *params)
        slot index + getter pushes instead of repeated
        params casts. Plain vec restores the 438 vec
        stores. Same semantics/order. */
-    CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
+    /* B20R20: pool declared before opool (obj 438 vs
+       orig 439, -1; R19 opool-first + early return +
+       raw params casts reached 438, R18 pool-first was
+       paired with nested positive guard + id locals
+       and shrank to 420).  Pool-first with the R19
+       guard shape is untried: orig derives edx=[g+8]
+       pool before ecx=[g+0x14] opool, and that order
+       seats the transient edi slot index / ebx slot
+       temp (push ebx/edi) whose extra byte is the
+       missing one.  Fresh axis: local declaration
+       order alone. */
     CPlayerPoolW58 *pool = g_004FC438->m_8;
+    CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
     if (!pool || !opool) {
         return 0;
     }
@@ -485,7 +496,18 @@ int Func0047EAB0(void *amx, int *params)
         if (g_004BE968 > p8) {
             p8 = obj->m_4e;
         }
-        if (g_004BE968 > p9) {
+        /* B20R20: p9 comparison back to natural order
+           only (obj 830 vs orig 823, +7; R15 reversing
+           all three took 822 -> 830, flag forms R16-R19
+           size-neutral).  p7/p8 reversed are length-
+           neutral fld/fcomp swaps, but p9 is kept
+           resident on the x87 stack across the p7/p8
+           checks (Fix2), so g > p9 forces a spill/
+           reload of the resident value -- the +8.
+           Natural p9 < g fcomps the resident st(0)
+           against the threshold as orig, expecting
+           830-7=823 with p7/p8 still reversed. */
+        if (p9 < g_004BE968) {
             p9 = obj->m_52;
         }
         WriteW58(&bs, oid);

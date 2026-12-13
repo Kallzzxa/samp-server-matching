@@ -904,8 +904,12 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        fixed the register pair is preserved. Get is a
        pure bounds-checked array load, semantics same. */
     CPlayer35 *playerPtr = pool->Get(packet->m_0);
-    CPlayer35 &player = *playerPtr; /* B21 before bs */
     CBit35 bs(packet->m_10, packet->m_8, 0);
+    /* B20R20: player reference bound after the bs ctor
+       (reference-before-bs left SEH prolog push -1 first
+       vs orig mov eax,fs:[0] at +0x0, same size); pointer
+       fetch stays pre-bs as in matched twins. */
+    CPlayer35 &player = *playerPtr;
     int state = m_5e;
     CGameMode35 &gm = *m_0; // B20R12
     if (state == 1) {
@@ -1377,7 +1381,8 @@ void Func00497890(CArg00497890 *arg)
     // int id with cast bound (R8) emitted movzx
     // before the cmp, same-size.
     unsigned short idu;
-    register int id;
+    int id; /* B20R20: plain id, obj -1 vs orig; register
+               hint was for the older pool-after-bs shape */
     // R10: nested tests (orig cmp ax,0x3e8/jnc, then each
     // pool array tested with its own jz to the epilogue);
     // the && compound was same-size, bytes off.
@@ -2327,6 +2332,11 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        the third callee-saved home (ebx beside esi/edi) orig
        pushes; the loop tail below reads remp as before. */
     unsigned int *&remp = rem; /* B21 reference alias */
+    /* B20R20: register self claimant (obj -2 = missing
+       push/pop pair; div/remp/i/diff claimants tried).
+       self live across memcpy/memset until diff below
+       should claim ebx beside esi/edi. */
+    register CUnk0049B4C0 *self = this;
     if (div == 0) {
         if (remp) {
             *remp = div;
@@ -2353,12 +2363,12 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // constant, forcing a real memcpy call sequence,
     // obj 263 vs orig 243 = +20). Constant 400 should
     // restore the inline rep movsd.
-    memcpy(&tmpA, this, sizeof(tmpA) + sizeof(tmpB));
+    memcpy(&tmpA, self, sizeof(tmpA) + sizeof(tmpB)); // B20R20
     // B19R9: carry zeroed after the memset (orig xor
     // eax,eax ahead of the rep stosd, mov [carry],eax
     // after it); carry=0 before (R9) scheduled as an
     // imm32 store after the memset, +4.
-    memset(m_0, 0, 400); // B20R10F
+    memset(self->m_0, 0, 400); // B20R20
     fr.carry = 0;
     // R4: indexed top-limb scan with signed i (orig esi=99,
     // lea eax,[esp+0x194]=&tmp[97], tests [eax+8]/[eax+4]/
@@ -2477,7 +2487,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         // mov edi,edx / lea eax,[esp+0x10] / sub edi,eax;
         // the one-expression form let VC prove quot ==
         // &this[i] and fold both leas (-8).
-        diff = (int)this; // B20R3: two-step diff, see above
+        diff = (int)self; // B20R20
         diff -= (int)&fr.carry + 4; // B20R3
         /* B20R18: inner remp shadow removed. The
            B20R17 entry remp was meant to live across
@@ -3364,7 +3374,11 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // with e live across the call. Address arithmetic
     // only, no deref before the free: semantics same.
     register CUnk0049D770 *self = this; // B20R11F
-    register CElemView &e = *(CElemView *)((char *)self + idx * 0xd7); // B20R11F
+    /* B20R20: idx*0xd7 first in e address (obj this=ebx/
+       idx=ebp/e=esi vs orig idx=ebx/this=esi/e=ebp at
+       +0x1; claimant permutations exhausted). Operand
+       order may birth imul result (e) before self. */
+    register CElemView &e = *(CElemView *)(idx * 0xd7 + (char *)self);
     if (self->m_e35[idx]) {
         Helper0049F666(self->m_e35[idx]);
     }

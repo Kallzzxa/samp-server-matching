@@ -705,7 +705,17 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // eax,ebx + mov [edi+4],ebx in the resend loop)
     // and spills to the i slot at priority entry
     // (frame 0x2c).
-    for (; i < 4; i++) { // B19R12: i zeroed at decl
+    /* B20R20: priority loop spelled while + tail
+       i++ (obj 1584 vs orig 1595, need +11). Loop
+       form was never varied here -- every prior
+       axis was i/zero provenance, Size/Pop/Peek
+       shape, volatile/register hints. The while
+       form moves the increment off the for-tail
+       edge, changing tail inc/cmp layout and the
+       q=&m_68[i] addressing across the inner
+       while; inner break still lands on i++,
+       goto done still exits. Semantics same. */
+    while (i < 4) { // B19R12: i zeroed at decl
         CQueue45 *q = &m_68[i];
         while (q->Size() != 0) {
             packet = q->Pop();
@@ -769,6 +779,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 m_728.Release(packet);
             }
         }
+        i++;
     }
 
 done:

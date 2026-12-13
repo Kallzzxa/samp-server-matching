@@ -123,8 +123,9 @@ struct CPoolW35W {
         }
         return 1;
     }
-    void SetPreviewRot(unsigned short id, int x, int y,
-                       int z, int zoom)
+    void SetPreviewRot(unsigned short id, const int &x,
+                       const int &y, const int &z,
+                       const int &zoom)
     {
         m_2000[id]->m_2b = x;
         m_2000[id]->m_2f = y;
@@ -231,20 +232,25 @@ int Func00476430(void *amx, int *params)
        (+28 target) while plain x keeps aliasing params[2]
        into the params slot, matching the 0xc frame.  Prior
        axes always gave all four locals the same type. */
-    struct { volatile int i; } x;
-    struct { volatile int i; } y;
-    struct { volatile int i; } z;
-    struct { volatile int i; } zoom;
-    CPoolW35W *pool =
-        (CPoolW35W *)(*(CNetW35 * volatile *)&g_004FC438)->m_1c;
-    x.i = params[2];
-    y.i = params[3];
-    z.i = params[4];
-    zoom.i = params[5];
+    /* B20R20: plain int locals declared after the pool
+       load, passed by const-ref to the inline setter
+       (obj 134 vs orig 125, prefix +0x3 8b vs a1: every
+       volatile form hoists the frame copies ahead of the
+       g load; plain/struct int locals by value aliased
+       away, obj ~97).  Address-taken ref args force the
+       four locals to materialise as frame slots (sub
+       0xc, x reusing the params arg slot) with int-wise
+       copies sequenced after the a1 pool load and before
+       the pool je, as in orig; no volatile anywhere. */
+    CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
+    int x = params[2];
+    int y = params[3];
+    int z = params[4];
+    int zoom = params[5];
     if (pool) {
         if (pool->GetSlotState((unsigned short)params[1])) {
-            pool->SetPreviewRot((unsigned short)params[1], x.i,
-                                y.i, z.i, zoom.i);
+            pool->SetPreviewRot((unsigned short)params[1], x,
+                                y, z, zoom);
             return 1;
         }
     }
@@ -288,7 +294,16 @@ int Func004764B0(void *amx, int *params)
            the esi push/pop onto the success path only,
            deleting the fail-path pop (-1) and seating
            push esi after the je as in orig. */ 
-        int *p = params;
+        /* B20R20: p alias dropped entirely (obj 78 vs
+           orig 77, prefix +0x5 56 push esi vs 8b mov
+           ecx,pool; every prior form kept p=params, so
+           esi is claimed at entry and the fail tail pays
+           the pop, +1).  With params read directly and a
+           plain ushort id, the pool load/test/je come
+           first and push esi shrink-wraps onto the
+           success path where the colour words need it;
+           implicit ushort conversion of the colour args
+           kept from B20R14. */
         // B20R11F: manual id/m_pp guard split (orig params
         // esi, slot index edx; GetSlotState inline seated
         // params edx / index esi, 4 byte diffs same size)
@@ -324,9 +339,9 @@ int Func004764B0(void *amx, int *params)
          * movzx (-2 net after the wider cmp), while the
          * signed >=0 half keeps semantics identical and
          * dx/si stay free for the colour words. */
-        int id = p[1];
-        if (id >= 0 && id < 0x800 && pool->m_pp[id]) {
-            pool->SetPreviewVehCol((unsigned short)id, p[2], p[3]);
+        unsigned short id = (unsigned short)params[1];
+        if (id < 0x800 && pool->m_pp[id]) {
+            pool->SetPreviewVehCol(id, params[2], params[3]);
             return 1;
         }
     }

@@ -196,8 +196,16 @@ int Func00472090(void *amx, int *params)
        between scalar components can. Stores stay
        cast-stripped plain int stores, reads stay
        volatile, exactly as R16/R17 settled. */
+    /* B20R20: plain addr pointer. R18 interleaved addr
+       between scalar components but simultaneously made
+       addr itself volatile, which may pin its frame slot
+       allocation ahead of the components (slots still
+       swapped +0x7e/+0x82, lea disp +0x97 0x20 vs 0x28).
+       Plain addr (address still taken for Helper, so it
+       stays in frame) + interleaved scalars is the
+       untested combination. */
     volatile int vx;
-    int * volatile addr;
+    int *addr;
     volatile int vy;
     volatile int vz;
     if (!g_004FC438->m_8) {
@@ -273,7 +281,18 @@ int Func00472160(void *amx, int *params)
        order, so swapping addr/vec should swap the vec/addr
        slot displacements toward orig without changing any
        instruction selection or size. */
+    /* B20R20: scalar components with addr interleaved
+       between vx and vy, plain addr -- mirroring the
+       camera-pos twin's R18/R20 shape. The struct vec
+       block forces consecutive component slots with addr
+       outside the block, so no declaration order could
+       swap one component slot with addr's (diffs persist
+       +0x7e/+0x82 0x14/0x18, +0x88 0x08 vs 0x01, +0x97
+       0x20 vs 0x28); interleaved scalars can. */
+    volatile int vx;
     int *addr;
+    volatile int vy;
+    volatile int vz;
     /* B20R18: volatile-int vec type + direct volatile
        field reads, combined with the R17 addr-first
        declaration order -- exactly the current camera-pos
@@ -286,7 +305,6 @@ int Func00472160(void *amx, int *params)
        took the volatile-int type identity; stores stay
        plain cast-stripped int stores so lea &addr can
        still float between the x/y stores. */
-    CVectorVolW12 vec;
     if (!g_004FC438->m_8) {
         return 0;
     }
@@ -296,15 +314,15 @@ int Func00472160(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        *(int *)&vec.x = *(int *)&player->m_1.x;
-        *(int *)&vec.y = *(int *)&player->m_1.y;
-        *(int *)&vec.z = *(int *)&player->m_1.z;
+        *(int *)&vx = *(int *)&player->m_1.x;
+        *(int *)&vy = *(int *)&player->m_1.y;
+        *(int *)&vz = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&addr);
-        addr[0] = vec.x;
+        addr[0] = vx;
         Helper00403100(amx, params[3], (int *)&addr);
-        addr[0] = vec.y;
+        addr[0] = vy;
         Helper00403100(amx, params[4], (int *)&addr);
-        addr[0] = vec.z;
+        addr[0] = vz;
         return 1;
     }
     return 0;

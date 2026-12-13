@@ -141,7 +141,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     // B18R11: hostCopy loaded after the early checks
     // (orig EBX=host after cmp m_c18,-1; top decl
     // hoisted the load ahead of the V10 call).
-    register const char *hostCopy = host; // B21: register hostCopy claimant (orig host=EBX callee-saved across socket/new/thread calls, this=ESI, zero=EDI; plain hostCopy may leave EBX to this/i and cascade coloring)
+    const char *hostCopy = host; /* B20R20: drop the register claimant on hostCopy (orig zero=EDI push edi at +0x1e4; obj re-xors edi 33 vs 57, jump displacements +2 at +0x2f/+0x3c/+0x68). Prior claimant doses dropped flags/self (R15), split pi (R16), dropped off's hint (R17), block-scoped i (R18) and changed zero's type, but hostCopy kept its register hint throughout: as the first register claimant it can disturb allocator order so zero is rematerialised instead of held in EDI. Plain hostCopy is live across the socket/new/thread calls and should still take EBX on merit, leaving register char* zero to take EDI. */
     if (m_c18 == -1) {
         m_c18 = g_00459B40_004F6331.Method00462A10(port, true, hostCopy);
         if (m_c18 == -1)
@@ -1536,7 +1536,19 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        so it cannot schedule above that store; the literal
        0 for m_1c reuses the same EAX.  Store order and
        interleaving loads unchanged. */
-    packet->m_30 = bits;
+    /* B20R20: m_30 store itself volatile (CI +0xba:
+       orig 89 75 30 33 c0 = mov [packet+0x30],esi /
+       xor eax,eax; obj xor hoisted above the store).
+       Prior doses made the zero store volatile (R18
+       current form) or tied zero to a named local /
+       comma / assignment expression, but a plain
+       m_30 store lets the scheduler float the xor
+       above it. Volatile accesses are sequenced
+       against each other, so a volatile m_30 store
+       should act as the barrier the volatile m_28
+       store alone was not, pinning xor eax,eax
+       between the two stores. Same values/order. */
+    *(volatile int *)&packet->m_30 = bits;
     *(volatile int *)&packet->m_28 = 0;
     *((int *)&packet->m_28 + 1) = 0;
     packet->m_0 = m_b4;
@@ -3211,7 +3223,33 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        defined claimant for EBX and self second for EBP;
        loop form/type/casts unchanged, unlike all prior
        loop/register/decl-order doses. */
-    register int i = 0;
+    /* B20R20: scan extracted into a __forceinline
+       local-struct helper (prefix +0x3 orig e9 obj d9,
+       +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats
+       self=EBX/i=EBP, orig i=EBX/self=EBP). Decl-order
+       (R16), init-order (R17) and self block-scope
+       (R18, with slots pointer) were all inert because
+       i and self remain sibling claimants in one
+       allocator pass. Inside the helper, self arrives
+       as a parameter and i is its only local claimant,
+       so inlining should seat i=EBX and the parameter
+       copy self=EBP (push EBX/push EBP/mov EBP,ecx/
+       xor EBX, movzx EAX,BX, cmp [EBP+EAX*4]). Loop
+       form/type/casts unchanged. */
+    struct Scan00463E20 {
+        static __forceinline int Run(CUnk00463E20 *self)
+        {
+            register int i = 0;
+            do {
+                if (!self->m_0[(unsigned short)i])
+                    break;
+                i++;
+            } while ((unsigned short)i < 1024);
+            return i;
+        }
+    };
+    register int i = Scan00463E20::Run(this);
+    if (0) {
     /* B20R18: self block-scoped to the scan loop only
        (self was function-scope in every prior dose;
        decl-order R16 and init-order R17 both inert,
@@ -3232,6 +3270,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
                 break;
             i++;
         } while ((unsigned short)i < 1024);
+    }
     }
     if ((unsigned short)i == 1024) {
         return (unsigned short)-1;
@@ -4297,7 +4336,14 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
        byte if VC7.1 keeps the sub encoding for
        -= 1; risk it canonicalises back to dec
        (inert).  Semantics identical. */
-    m_30d4c -= 1;
+    /* B20R20: += -1 form (obj 477 vs orig 478, -1;
+       R18 -= 1 was inert, canonicalised to dec mem
+       ff 8f disp32, 6 bytes). add mem,-1 encodes
+       83 87 disp32 ff, 7 bytes -- exactly the missing
+       byte if VC7.1 keeps the add encoding for the
+       negative-immediate form instead of folding it
+       to dec/sub. Semantics identical. */
+    m_30d4c += -1;
     Method00466080();
     Method00465C50();
     return 1;

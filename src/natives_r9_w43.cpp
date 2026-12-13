@@ -139,8 +139,17 @@ int Func00477C10(void *amx, int *params)
             return 1;
         }
     };
-    CPlayerPoolW43 *pool = g_004FC438->m_8;
+    /* B20R20: declaration-order swap -- sub declared
+       before pool (obj 112 vs orig 111, ndiff 2, pop
+       edi vs orig pop esi at +0xc; every prior axis
+       varied guard shape / temps / casts, never the
+       local declaration order).  Allocation order
+       follows declaration order in VC7.1, so sub
+       should claim esi ahead of pool, matching the
+       orig pop esi and possibly the 1-byte encoding
+       delta that rides on the register choice. */
     CSubW43 *sub;
+    CPlayerPoolW43 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW43 *player =

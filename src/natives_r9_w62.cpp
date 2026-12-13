@@ -76,6 +76,13 @@ int Func004819E0(void *amx, int *params)
 int Func00481A20(void *amx, int *params)
 {
     int id = params[1];
+    /* B20R20: hoist idx load above the !e/log branch
+       (obj 147 vs orig 149; prior axes never moved
+       the params[2] load). idx now lives across the
+       logprintf call, forcing a callee-saved home
+       and its push/pop pair (+2) instead of a late
+       reload after the branch. */
+    register int idx = params[2];
     CElemW62 *e = 0;
     int idm1 = id - 1;
     if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
@@ -111,7 +118,6 @@ int Func00481A20(void *amx, int *params)
            register home forces a callee-saved push/pop instead
            of a params[2] reload folded into the xor, restoring
            the missing 2 bytes. Semantics identical. */
-        register int idx = params[2];
         /* B20R16: preload dst/len into named locals before
          * the bounds branch and pass them to both Helper
          * calls (obj 147 vs orig 149; prior axes were CFG
@@ -156,6 +162,12 @@ int Func00481A20(void *amx, int *params)
 int Func00481AC0(void *amx, int *params)
 {
     int id = params[1];
+    /* B20R20: hoist idx load above the !e/log branch
+       (obj 160 vs orig 162; same untried axis as
+       db_field_name). idx lives across the logprintf
+       call, forcing a callee-saved home and its
+       push/pop pair (+2). */
+    register int idx = params[2];
     CElemW62 *e = 0;
     int idm1 = id - 1;
     if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
@@ -175,7 +187,6 @@ int Func00481AC0(void *amx, int *params)
         }
         return 0;
     }
-    int idx = params[2];
     /* B20R17: field-count preload into named local nf
        used by both the bounds test and the row index
        (obj 160 vs orig 162; prior axes were log return

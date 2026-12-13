@@ -354,11 +354,21 @@ int Func0047A8A0(void *amx, int *params)
        this polarity) it should drop the comma guard's
        extra test/jump pair (-3) while the volatile
        read keeps the GetPlayer re-check. */
+    /* B20R20: named pool local for the guard only
+       (size matches, ndiff 4: orig mov ecx,[edx+8]
+       at +0x1b where obj emits the frame sub --
+       the pool load sinks past frame setup with
+       only net claimed).  Prior pool-local tries
+       predated the R18 volatile-m_8 getter, which
+       now blocks the CSE that killed net/edi; a
+       named pool claimant should pull the load
+       ahead of the frame alloc as orig. */
+    CPlayerPoolW50 *pool = net->m_8;
     if ((unsigned short)params[1] >= 1000) {
         return 0;
     }
     idx = (unsigned short)params[1];
-    if (!net->m_8->m_24de4[idx]) {
+    if (!pool->m_24de4[idx]) {
         return 0;
     }
     {
@@ -476,7 +486,15 @@ int Func0047A9B0(void *amx, int *params)
        volatile g, inline e guard, register mode/veh. */
     register CNetW50 *net = g_004FC438;
     CPlayerPoolW50 *pool = net->m_8;
-    CVehiclePoolW50 *vpool = net->m_c;
+    /* B20R20: register hint on vpool (size matches,
+       ndiff 4 all early register bytes: orig push
+       ebx / ebx-seated temps where obj seats ebp).
+       Prior hints were net/pool/mode/veh/e; vpool
+       itself was never claimed, so VC seats the
+       dying net/pool pair in ebp-family regs.  A
+       register vpool (orig esi=[edx+0xc]) should
+       shift the early allocation to orig's ebx. */
+    register CVehiclePoolW50 *vpool = net->m_c;
     if (pool->GetSlotState((unsigned short)params[1])) {
         /* B20R14: inline vehicle slot guard with a single
            dying register entry temp (prior axes: pool/
@@ -555,16 +573,22 @@ int Func0047AB50(void *amx, int *params)
            bound check stays on the ax cast first, and
            the target getter still re-checks raw
            params[2]. */
+        /* B20R20: nested-positive target guard with
+           assignment-in-condition, merging both fail
+           paths into the single outer return 0
+           (obj 442 vs orig 426, +16; prior axes pool
+           local, volatile getter, bs scoping, R12
+           inline early-return guard).  The two early
+           return-0s each emit their own fail jump/
+           epilogue tail; orig has one fail epilogue
+           at the end, so the && form should shed
+           the duplicate tails while keeping the
+           dying e/idx register temps. */
         register void *e;
-        if ((unsigned short)params[2] >= 1000) {
-            return 0;
-        }
-        register unsigned short idx =
-            (unsigned short)params[2];
-        e = pool->m_24de4[idx];
-        if (!e) {
-            return 0;
-        }
+        register unsigned short idx;
+        if ((unsigned short)params[2] < 1000 &&
+            (e = pool->m_24de4[idx =
+                 (unsigned short)params[2]])) {
         CPlayerW50 *player = pool->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 1;
@@ -585,6 +609,7 @@ int Func0047AB50(void *amx, int *params)
         g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
+        }
     }
     return 0;
 }
@@ -678,13 +703,22 @@ int Func0047AD00(void *amx, int *params)
        load's frame/reload overhead that overshot +8. */
     CPlayerW50 *player =
         pool->GetPlayer(((unsigned short *)params)[2]);
-    player->m_2fe9 = (unsigned char)params[2];
+    /* B20R20: named register team temp feeding both
+       the m_2fe9 store and the later b.m_0 write
+       (obj 285 vs orig 289, need +4; prior axes
+       were all id/guard forms).  Team live across
+       the 16-bit Write call seats in a callee-saved
+       byte register, adding its push/pop pair and
+       reloads, replacing the two params[2] loads. */
+    register unsigned char team =
+        (unsigned char)params[2];
+    player->m_2fe9 = team;
     CBitW50 bs;
     int x;
     CByteW50 b;
     x = (unsigned short)params[1];
     bs.Write((char *)&x, 16, 1);
-    b.m_0 = (unsigned char)params[2];
+    b.m_0 = team;
     bs.Write((char *)&b, 8, 1);
     g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
     return 1;

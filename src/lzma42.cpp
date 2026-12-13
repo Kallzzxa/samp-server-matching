@@ -351,9 +351,20 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
            ecx,[ebx+ebx] / lea edi,[ecx+eax].  Register hint
            on cyclic itself untried -- hashBytes/historySize
            register doses were different locals). */
-        register unsigned int cyclic = historySize;
-        if (EB424(p, 0x1d))
-            cyclic += historySize;
+        /* B20R20: cyclic as a ternary (obj 372 vs orig
+           374, -2, edi/ebp dict/a4 swap behind it; every
+           seating/register/operand-order permutation
+           B19-B20R18 inert or -2, but the cyclic doubling
+           has only ever been copy-then-if-add.  Orig
+           materialises ecx=historySize copy then lea
+           ecx,[ebx+ebx] when the flag byte is set -- the
+           ternary's doubled arm is that lea form, and
+           birthing cyclic from a select instead of a
+           copy+add changes its allocator birth against
+           dictSize/a4 upstream). */
+        register unsigned int cyclic = EB424(p, 0x1d)
+            ? historySize + historySize
+            : historySize;
         /* B20R16: register total (obj 372 vs orig 374;
            register pool/cyclic/hashBytes/historySize,
            size-init and dict/a4 permutations all inert
@@ -943,7 +954,18 @@ __declspec(noinline) void Func0048B030(
                 if (cur[len] != pb[len])
                     break;
             if (len == lenLimit) {
-                *ptr0 = pair[0];
+                /* B20R20: *pair deref form for pair[0]
+                   (obj 304 vs orig 301, frame sub 0x10
+                   vs orig 0xc: one local too many claims
+                   a fourth frame slot.  Register hints on
+                   every local and decl-order permutations
+                   are exhausted; the pair access form was
+                   never varied -- pair[0] index addressing
+                   may keep pair's base+index form live
+                   differently than plain *pair deref,
+                   shifting which local the allocator
+                   spills to the fourth slot). */
+                *ptr0 = *pair;
                 *ptr1 = pair[1];
                 return;
             }
@@ -1257,9 +1279,21 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         cbp++;
         ccur++;
         cpos++;
-        p->m_14 = cbp;
-        p->m_0 = ccur;
+        /* B20R20: second tail stores in reverse field
+           order m_4/m_0/m_14 (obj 376 vs orig 396, -20 =
+           one advance tail cross-jumped; decl-order
+           reversal B20R11, len/result reuse B20R10F-
+           B20R13 and MovePos form B20R3 all left the
+           tails merging, but the store order itself was
+           never varied -- both tails have always stored
+           m_14/m_0/m_4 in field order, making their
+           suffixes byte-identical candidates for the
+           cross-jump.  Reversing this tail's store
+           sequence differentiates the suffix so both
+           tails emit, +20 toward 396). */
         p->m_4 = cpos;
+        p->m_0 = ccur;
+        p->m_14 = cbp;
         if (cpos == clim)
             Helper0048AD70_424(p);
     }
@@ -1516,8 +1550,18 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         unsigned char *pp;
         int negDelta = -(int)delta2;
         pp = cur + len;
+        /* B20R20: pre-increment ++pp in the len loop
+           (obj 445 vs orig 446, -1; loop form, spills,
+           result shape and register count B20R18 all
+           judged, but the increment form itself never
+           varied -- post-increment pp++ is the only
+           form this loop has had.  ++pp drops the
+           old-value copy the allocator may be keeping
+           for pp++, a one-byte-class scheduling change
+           at the loop tail, away from the ICE-prone
+           head declarations). */
         while (pp != cur + lenLimit && pp[negDelta] == *pp)
-            pp++;
+            ++pp;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {

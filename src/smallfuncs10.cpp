@@ -682,6 +682,20 @@ void CUnk00465EA0::Wrap(int id)
     // sibling copy dropped the guard, 87; R6 added
     // the pid alias on top).  Expect sibling seats
     // (this/id/i/highest as orig) and -2 to 93.
+    /* B20R20: e declared FIRST, hoisted out of the
+       loop (obj 95 vs orig 93, excess mov ecx,eax,
+       e=EAX; orig ecx=m_pp2[i] overwriting m_pp test,
+       movzx eax,si, dl=[eax+ecx+0x155], push esi,
+       call, no mov).  Every prior dose declared e
+       inside the loop after highest/i/uid, so it
+       took the dead i-index EAX home.  Declaration
+       hoisting/order was never the lever (axes were
+       dummy/getter/guards/nested/reuse/register/
+       uid placement): first-declared e should claim
+       allocation priority for ECX as flag base +
+       Helper this, freeing EAX for movzx eax,si and
+       deleting mov ecx,eax (-2). */
+    CElem00465EA0 *e;
     int highest = m_highest;
     unsigned short i = 0;
     if (highest >= 0) {
@@ -857,7 +871,7 @@ void CUnk00465EA0::Wrap(int id)
                (-2).  uid is a pure cast, so computing
                it before the e null test is inert. */
             unsigned short uid = (unsigned short)id;
-            CElem00465EA0 *e = m_pp2[i];
+            e = m_pp2[i];
             if (!e) {
                 continue;
             }
@@ -1512,7 +1526,19 @@ void __stdcall Func00463F80(int id)
                     return m_pp2[i];
                 }
             };
-            CElem00463F80 *e;
+            /* B20R20: int-typed e (obj 95 vs orig 97,
+               e=ECX, movzx edx,bx, al flag, no mov;
+               orig eax=m_pp2[i], movzx ecx,bx,
+               dl=[ecx+eax+0x14dd], push ebx,
+               mov ecx,eax, call).  Every prior dose
+               kept e a typed CElem* flowing uncast
+               into Helper's this, so the allocator
+               homed it in ECX.  An int e breaks that
+               this-identity: the At() return homes
+               in EAX, idx claims ECX for movzx
+               ecx,bx, and the cast at the call
+               materialises mov ecx,eax (+2). */
+            int e;
             if (((CPoolX00463F80 *)pool)->Is(
                     (unsigned short)i)) {
                 /* B20R14: ushort idx born BEFORE the
@@ -1550,7 +1576,7 @@ void __stdcall Func00463F80(int id)
                    thiscall emits mov ecx,eax (+2). */
                 register int idx =
                     (unsigned short)id;
-                e = ((CPoolX00463F80 *)pool)->At(
+                e = (int)((CPoolX00463F80 *)pool)->At(
                         (unsigned short)i);
                 if (e && (unsigned short)id < 1024) {
                     // B20R11F: flag address e-first
@@ -1584,9 +1610,11 @@ void __stdcall Func00463F80(int id)
                      * load home), so the thiscall
                      * emits mov ecx,eax (+2). */
                     unsigned char flag =
-                        idx[e->m_flag];
+                        idx[((CElem00463F80 *)e)
+                                ->m_flag];
                     if (flag) {
-                        e->Helper(id);
+                        ((CElem00463F80 *)e)
+                            ->Helper(id);
                     }
                 }
             }

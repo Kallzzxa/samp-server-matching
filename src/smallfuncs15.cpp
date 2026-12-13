@@ -734,17 +734,21 @@ void Func0046D2A0(register char **out, int *rem,
             *p++ = (char)*s++;
         while (--i);
     }
-    char *q = p; /* B20R19 */
+    /* B20R20: q alias dropped, p used directly in
+       the pad loop and final store (q split p into
+       two live ranges, obj 136 vs orig 126 and the
+       entry push ebx lost; the single p range was
+       exact size 126). */
     if (pad > 0) {
         do {
             if (!*r)
                 break;
             (*r)--;
             pad--;
-            *q++ = ' ';
+            *p++ = ' ';
         } while (pad > 0);
     }
-    *out = q;
+    *out = p;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -1018,9 +1022,15 @@ int Func004715D0(void *amx, int *volatile params)
        the slot state is non-null, Wrap only when
        both are non-null. */
     CPool004715D0::CObj004715D0 *obj;
-    if (pool && (e = pool->GetSlotState(id),
-                 obj = pool->GetObject(id),
-                 e != 0 && obj != 0)) {
+    /* B20R20: comma sequence replaced by a plain &&
+       assignment chain (comma form overshot obj 131
+       vs orig 121: the sequenced assignments forced
+       extra reloads/re-tests).  Assignment-in-
+       condition keeps e born at its test in the
+       chain, obj fetched only when e is non-null,
+       with no comma-expression temporaries. */
+    if (pool && (e = pool->GetSlotState(id)) != 0 &&
+        (obj = pool->GetObject(id)) != 0) {
         float x = *(float *)&p[2];
         float y = *(float *)&p[3];
         float z = *(float *)&p[4];

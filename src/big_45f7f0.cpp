@@ -942,7 +942,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                          * the orig dec/jnz tail and a
                          * smaller frame/EH layout. */
                         count = heap->m_0;
-                        while (count-- > 0) {
+                        /* B20R20: do-while countdown
+                           (obj 2614 vs orig 2613, +1;
+                           prior R19 count=heap->m_0
+                           seed kept).  count>=1 here
+                           (outer heap->m_0>0 test), so
+                           the head test of
+                           while(count-- > 0) is dead;
+                           do/while(--count != 0) emits
+                           orig's tail dec dword
+                           [esp+0x14]/jnz directly and
+                           drops the head test bytes,
+                           targeting the +1 excess.  No
+                           continue/break in the body,
+                           so iteration count is
+                           unchanged. */
+                        do {
                             /* B20R17: single extracted
                                identity for the queued head
                                and the Extract result (obj
@@ -990,7 +1005,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                             } else {
                                 heap->Advance(0);
                             }
-                        }
+                        } while (--count != 0);
                         if (indexFound == false)
                             break;
                     }

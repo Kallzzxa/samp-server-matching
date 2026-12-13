@@ -161,7 +161,7 @@ void Func0048E760(register CEnc43a *enc)
     // zero=ebx, i=ebp, lea hoisted above the 0x44
     // store, same size -- first-declared claimant
     // may take ebx and leave ebp for the zero)
-    register int i; /* B20R17: signed i, zero register/uninit-i placement kept (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj xor ebx,ebx + push edi/lea hoisted, zero seated ebx and i ebp). Register-hint placement, decl order and initialized-vs-uninitialized axes B20R12-R16 all kept i unsigned and zero kept winning ebx by use priority; signedness is the untried type lever -- a signed counter (dec/cmp in the fill loop, i only ever 12..1) changes i's allocator class/weight vs unsigned zero, which may seat i=ebx and zero=ebp and sink push edi below the 0x44 store. */ /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
+    int i; /* B20R20: plain i + plain zero below (register hints on i/zero in every combo B20R12-R18 kept zero=ebx/i=ebp seat swap, obj xor ebx + push edi/lea hoisted vs orig xor ebp, mov [esi+0x44],ebp before push edi; dropping both hints lets allocator priority alone seat loop counter i=ebx and zero=ebp) */ /* B20R17: signed i, zero register/uninit-i placement kept (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj xor ebx,ebx + push edi/lea hoisted, zero seated ebx and i ebp). Register-hint placement, decl order and initialized-vs-uninitialized axes B20R12-R16 all kept i unsigned and zero kept winning ebx by use priority; signedness is the untried type lever -- a signed counter (dec/cmp in the fill loop, i only ever 12..1) changes i's allocator class/weight vs unsigned zero, which may seat i=ebx and zero=ebp and sink push edi below the 0x44 store. */ /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
        from zero to i, zero plain (orig xor ebp,ebp at +0x3 then
        mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj
        xor ebx,ebx + push edi/lea hoisted -- B20R12 register zero
@@ -181,7 +181,7 @@ void Func0048E760(register CEnc43a *enc)
        and zero second (ebp); mov ebx,12 can sink
        below the zero stores since i is unused until
        the fill loop. Signed i R17 kept. */
-    register unsigned int zero = 0; /* B20R15: register zero AND register i together (B20R12 register-zero alone seated zero=ebx/i=ebp, B20R14 register-i alone left plain zero in ebx with push edi/lea hoisted above the 0x44 store, CI +0x3 db vs orig ed, +0x9 57 vs orig 89; dual hints in decl order i-then-zero may make i the first claimant for ebx and zero second for ebp, sinking push edi below mov [esi+0x44],ebp) */
+    unsigned int zero = 0; /* B20R15: register zero AND register i together (B20R12 register-zero alone seated zero=ebx/i=ebp, B20R14 register-i alone left plain zero in ebx with push edi/lea hoisted above the 0x44 store, CI +0x3 db vs orig ed, +0x9 57 vs orig 89; dual hints in decl order i-then-zero may make i the first claimant for ebx and zero second for ebp, sinking push edi below mov [esi+0x44],ebp) */
     EU43a(enc, 0x44) = zero;
     EU43a(enc, 0x34) = zero;
     EU43a(enc, 0x38) = zero;
@@ -1361,10 +1361,16 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
        esi,dx / slot test order preserved. */
     if (!pool)
         goto done43f420;
-    if ((unsigned short)id >= 1000)
-        goto done43f420;
     {
-        register void *slot43 = pool->m_25d84[(unsigned short)id];
+        /* B20R20: named ushort uid in goto-tail context
+           (obj 470 vs orig 472; flat-&& named uid B19R8 and
+           inline casts in goto form both -2).  A named uid
+           materialises cmp dx,1000 + movzx esi,dx as its
+           own pair before the slot load, the missing +2. */
+        unsigned short uid43 = (unsigned short)id;
+        if (uid43 >= 1000)
+            goto done43f420;
+        register void *slot43 = pool->m_25d84[uid43];
         if (!slot43)
             goto done43f420;
         g_p004FC43843a->Send(g_sz004BF20C43a, &bs,
@@ -3792,7 +3798,7 @@ NETGAME43C(CUnk00494DC0)
 };
 #pragma pack(pop)
 
-void CUnk00494DC0::Wrap(register CPacket43c *packet)
+void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact sibling 0x494fd0/0x495140 shape (register packet claimant kept push -1 ahead of mov eax,fs:[0] at +0x0, orig 64 a1 first vs obj 6a ff 64 a1 same size; dropping the claimant may let SEH load hoist first)
 {
     // B19R9: natural source order (orig player=
     // pool->Get before bs ctor, mov eax,fs:[0]
@@ -5098,7 +5104,7 @@ void CUnk00496CE0::Wrap(int id)
        count identity forces that load+cmp pair (+2)
        without touching the tail reload or Get. */
     register int count = m_109;
-    if ((i = 0) != count) do {
+    if (count != (i = 0)) do { /* B20R20: head-test operand swap (obj 503 vs orig 505, one merged cmp; i!=count form lets VC fold head into bounds cmp, count-first forces mov eax,[ebx+0x109]/cmp eax,edi/je as orig before Get bounds cmp edi,eax/jb) */
     {
             // B19R5: Get bounds expanded as ternary
             // (orig bounds cmp edi,eax/jc with xor

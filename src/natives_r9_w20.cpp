@@ -160,8 +160,21 @@ int Func004732A0(void *amx, int *params)
            all kept the early-return zero arm, which
            duplicates the cell store/return and the
            adjust fstp (+4, obj 241 vs orig 237). */
+        /* B20R20: zero arm early-returns with a direct
+           *cell store (obj 247 vs orig 237, jae disp
+           +10; guard exact).  Orig zero arm is mov
+           ecx,[esi+0x92] / mov edx,[esp+8] / mov
+           [edx],ecx / mov eax,1 / pop / add / ret --
+           its own epilogue, no angle-slot round-trip.
+           The B20R12 shared tail (int-copy into
+           frame.angle, jmp to shared store) was never
+           retried as early-return inside the current
+           frame-struct + pool-helper + alias layout;
+           early return predates all three.  Angle arm
+           keeps the shared store/return below. */
         if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
-            *(int *)&frame.angle = *(int *)&veh->m_92;
+            *frame.cell = *(int *)&veh->m_92;
+            return 1;
         } else {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle

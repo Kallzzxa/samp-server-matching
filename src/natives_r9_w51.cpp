@@ -174,8 +174,20 @@ int Func0047B090(void *amx, int *params)
 // ctor, getters/Send reload g fresh (orig ebx=g after writes).
 int Func0047B180(void *amx, int *params)
 {
-    CPlayerPoolW51 *playerPool = g_004FC438->m_8;
-    CVehiclePoolW51 *vehiclePool = g_004FC438->m_c;
+    /* B20R20: entry net temp (obj same size, only the
+       entry bytes differ: obj mov ecx,[g] hoisted ahead
+       of push -1, orig push -1 first then mov eax,[g] /
+       push eax).  Two direct g derefs let VC load g into
+       ecx early, before the EH push sequence; a net
+       local takes the natural mov eax,[g] form, and eax
+       is live for the fs:[0] push, so the load cannot
+       hoist ahead of push -1/handler/push eax.  Pools
+       then come off eax as orig mov ecx,[eax+8] /
+       mov edx,[eax+0xc].  Entry net temp untried (the
+       later net local below is a separate dose). */
+    CNetW51 *net = g_004FC438;
+    CPlayerPoolW51 *playerPool = net->m_8;
+    CVehiclePoolW51 *vehiclePool = net->m_c;
     if (!playerPool || !vehiclePool) {
         return 0;
     }

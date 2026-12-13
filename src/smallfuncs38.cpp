@@ -1569,7 +1569,15 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        live from entry overlapping data, claiming bl first
        and seating data in edi behind the grouped
        push esi/push edi; semantics identical (copy=0). */
-    CBit38 bs(data, len, idx);
+    /* B20R20: register lenR claimant passed to bs ctor
+       (idx-before-self B20R18 still same-size, obj mov
+       ebx,[data] before push esi vs orig push esi/push
+       edi/mov edi,[data]; len is the one entry value
+       never claimed -- a live lenR copy overlapping the
+       ctor arg evaluation may take ebx and seat data
+       in edi behind the grouped pushes) */
+    register int lenR = len;
+    CBit38 bs(data, lenR, idx);
     rpc.m_e = self;
     rpc.m_8 = id;
     bs.IgnoreBits(8);
@@ -2165,8 +2173,11 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
            land between the two schedules, restoring the
            key reload/store traffic for exactly the -3
            needed.  Same 16 bytes copied. */
-        CBig4 *dst = (CBig4 *)remoteR->m_89c;
-        *dst = *key;
+        /* B20R20: dst temp eliminated, direct cast store
+           (obj 573 vs orig 570, +3; whole-struct copy via
+           the named dst pointer reloads remoteR/key --
+           the direct form may drop that traffic) */
+        *(CBig4 *)remoteR->m_89c = *key;
         remoteR->m_cb0 = 7;
     }
 }
@@ -2786,8 +2797,13 @@ drain:
         goto drain;
     }
     for (i = 0; i < self->m_3b8.m_4; i++) {
-        CPlugin38 *plugin = ((CPlugin38 **)self->m_3b8.m_0)[i];
-        pluginResult = plugin->V04(self, packet);
+        /* B20R20: plugin temp inlined in second loop
+           (obj 350 vs orig 362, -12; register/queue/list
+           claimant doses inert -- forcing the member-array
+           reload per iteration, as in the first loop, may
+           restore the missing traffic) */
+        pluginResult =
+            ((CPlugin38 **)self->m_3b8.m_0)[i]->V04(self, packet);
         if (pluginResult == 0) {
             self->V15(packet);
             goto drain;
@@ -2920,7 +2936,12 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // m_d94 tests ahead of the in copy, orig copies in
     // and loads id first, obj -1; nesting should keep
     // the copy first and restore the missing byte).
-    if (m_d95 == 1 && !m_d94) if (
+    /* B20R20: compound guard split into nested ifs
+       (obj 1020 vs orig 1024, -4; res/in swap B20R18
+       regressed from -1 -- separate branch tests for
+       m_d95/m_d94 may restore the missing bytes while
+       keeping the in copy first) */
+    if (m_d95 == 1) if (!m_d94) if (
         (id != m_d70 || memcmp(&in, m_d74, sizeof(in)) != 0)) {
         CPacket38 *p = (CPacket38 *)Helper0044FD50(1);
         p->m_10[0] = 0x23;

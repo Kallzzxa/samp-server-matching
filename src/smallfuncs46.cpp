@@ -899,9 +899,20 @@ void Func0049CEA0(CPacket46 *packet)
            at every test orig keeps, restoring missing
            traffic without moving any offset.  ReadBits
            casts already strip volatile. */
-        volatile unsigned char gpciLen;
-        volatile unsigned char nameLen;
-        volatile unsigned char authLen;
+        /* B20R20: plain length bytes again, modByte
+           stays volatile (obj 1668 vs orig 1646, +22
+           overshoot after B20R16-R18 volatile doses
+           on the 1630 base).  The three length bytes
+           are read at ~12 sites (ReadCompressed args,
+           NUL stores, bounds tests), so volatile
+           reloads there cost far more than the -16
+           gap; modByte has a single compare site, so
+           its volatile slot reload is the cheap part
+           of R18 to keep.  Layout unchanged (pads
+           fix offsets). */
+        unsigned char gpciLen;
+        unsigned char nameLen;
+        unsigned char authLen;
         char _pad3[11];
         volatile unsigned char modByte;
         union {
@@ -2002,7 +2013,20 @@ int Func0049E480(unsigned int ip,
        before lenCopy's live range starts, making lenCopy
        the last-born callee-saved claimant for edi.
        Semantics identical; mangling unchanged. */
-    register int lenCopy = (dataCopy = data, *(volatile int *)&len);
+    /* B20R20: const register lenCopy (same size,
+       first diff +0x6 orig push edi/mov edi,len vs
+       obj mov esi,len, edi never claimed; every
+       declaration-order/hint/volatile/comma dose
+       B19R7-B20R18 left lenCopy sharing esi with
+       ipCopy).  Const-ness is the untried axis:
+       lenCopy is never assigned after its
+       initializer, and a const register local is
+       a distinct allocator class in VC7 (no home
+       slot needed for address-taking/writeback),
+       which may seat it as the fourth callee-saved
+       claimant in edi instead of sharing esi.
+       Semantics/mangling unchanged. */
+    register const int lenCopy = (dataCopy = data, *(volatile int *)&len);
     /* B20R18: ipCopy assignment moved to immediately
        after lenCopy's initializer (was deferred to
        after the htons call, B20R10F). Prior axes

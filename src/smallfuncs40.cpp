@@ -3140,13 +3140,24 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        against stores through the dst parameter, which
        may pin vx,vz,vy issue order and drop the extra
        byte.  Semantics identical bit copy. */
+    /* B20R20: register temps init-at-decl inside
+       the copy helper, volatile stores dropped
+       (orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc],
+       obj 325 vs 324 mov ecx second at +0xc;
+       volatile-store helper B20R18 pinned stores
+       but not load seats -- born-initialized
+       register vx/vz/vy inside the inline instance
+       start live ranges in orig load order). */
     struct CCopy40c {
         static __forceinline void Go(CVec40c *dst,
                                      CObjArg40c *src)
         {
-            ((volatile int *)dst)[0] = ((int *)&src->vec)[0];
-            ((volatile int *)dst)[2] = ((int *)&src->vec)[2];
-            ((volatile int *)dst)[1] = ((int *)&src->vec)[1];
+            register int vx = ((int *)&src->vec)[0];
+            register int vz = ((int *)&src->vec)[2];
+            register int vy = ((int *)&src->vec)[1];
+            ((int *)dst)[0] = vx;
+            ((int *)dst)[2] = vz;
+            ((int *)dst)[1] = vy;
         }
     };
     CCopy40c::Go(&vec, s);
@@ -3359,14 +3370,22 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        load above it -- the twin 0x470070 B20R17
        axis, never tried here.  Same temps/types and
        final vec contents; only issue order pinned. */
+    /* B20R20: helper params swapped to (vx,vy),
+       call args in load order, stores kept m_4/m_0
+       (orig mov ecx,[esi+8] at +0x26 then mov
+       edx,[esi+0xc] at +0x29, store disps +4 vs
+       obj; (vy,vx) param order B20R18 evaluated
+       vy first into EDX -- RTL arg evaluation of
+       (vx,vy) loads vy arg last-pushed... vx seat
+       first, restoring push interleave/disps). */
     struct CCopy40d {
-        static __forceinline void Go(CVec40c *dst, int vy, int vx)
+        static __forceinline void Go(CVec40c *dst, int vx, int vy)
         {
             ((int *)dst)[1] = vy;
             ((int *)dst)[0] = vx;
         }
     };
-    CCopy40d::Go(&vec, ((int *)&s->vec)[1], ((int *)&s->vec)[0]);
+    CCopy40d::Go(&vec, ((int *)&s->vec)[0], ((int *)&s->vec)[1]);
     *(int *)&vec.m_8 = ((int *)&s->vec)[2];
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
@@ -5041,11 +5060,11 @@ int Func004784B0_40d(register void *amx, int *params)
                 return p->m_25d84[id];
             }
         };
-        if (id2_40d < 1000) {
-            player = pool->m_25d84[id2_40d];
-        } else {
-            player = 0;
-        }
+        /* B20R20: use the At40d helper above
+           (defined B20R18 but call site kept the
+           if/else; obj 304 vs 303 disp +1 at
+           +0x15). */
+        player = At40d::Call(pool, id2_40d);
     }
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
@@ -5305,7 +5324,16 @@ int Func004793F0_40d(void *amx, int *params)
     } else {
         str1 = 0;
     }
-    char *str2;
+    /* B20R20: register str2 at fetch, pairing
+       register str3 below (orig test eax,eax at
+       +0xb before push ebx/esi/edi, str2=EBX
+       str3=ESI, obj 385 vs 383 push ebx first;
+       register pair was only tried declared
+       before the guard, plain str2/register str3
+       at fetch is current -- both callee-saved
+       hints at fetch may reseat allocation so
+       pushes sink below the guard test). */
+    register char *str2;
     Helper40d_00403100(amx, params[4], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {

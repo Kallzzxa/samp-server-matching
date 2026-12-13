@@ -615,8 +615,7 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
            to 64) and ecx/edx for symbol/prices. */
         /* B20R16: bit reused for its own term, separate register term claimant dropped (obj 63 vs orig 64, only push ebx; orig ebx=bit then neg/sar/and ebx in one live range, edi=prob/idx, push ebx+edi, prices unsaved edx, symbol ecx). Term was a separate named local since B20R10F (unsigned-cast, then signed B20R14, both inert -1) competing with bit/idx for ebx/edi; overwriting bit mirrors orig's single ebx sequence exactly and should free edi for idx (+1 push edi to 64), seating prices in edx and symbol in ecx. Bit reuse was only tried for the price load (B19R9), never for the term. */
         bit = (-bit >> 4) & 0x7f;
-        idx ^= bit;
-        symbol <<= 1;
+        idx ^= bit; /* B20R20: shift moved below add load */
         // B19R9: bit reused for the price load (register
         // prob B19R8 inert, obj same size 64 opening or
         // edx,0x100: symbol=edx, probs=edi, prices=esi,
@@ -649,6 +648,7 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
            seat idx in edi (+1 push edi to 64), prices
            unsaved in edx and symbol in ecx. */
         unsigned int add = prices[idx]; /* B22: plain add, register hint dropped */
+        symbol <<= 1; /* B20R20: orig load ebx / shl ecx,1 / add eax,ebx */
         price += add;
     } while (symbol < 0x10000); /* B19R10 */
     return price;
@@ -1006,7 +1006,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // ecx=b-part / eax=t / ecx+=eax / store b once,
     // expected to drop the volatile mem ops toward
     // 261.  b declared here, used in loop 3 below.
-    unsigned int b;
+    volatile unsigned int a; /* B20R20: a declared before b (slot order) */
     // B19R8: volatile a (t-drop B19R7 hurt 262 ->
     // 263 vs orig 261, named t restored below; obj
     // prologue pushes ebx,ebp,esi first, probs
@@ -1023,7 +1023,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // and drop the extra byte, 263 -> 261.
     // Signature/mangling unchanged, matched caller
     // Func0048C430 untouched.
-    volatile unsigned int a;
+    unsigned int b;
     a = prices[p0 >> 4];
     // B19R10: register p1 (alias B19R9 inert, obj
     // 263 vs orig 261: mov ecx,[probs] / push ebx,ebp,
@@ -1625,8 +1625,7 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
             // jnz; index-first may free oldNext early).
             next = nn;
             nextBack = nnBack;
-            index = oldNext;
-            if (oldNext == 0) {
+            if ((index = oldNext) == 0) { /* B20R20 */
                 break;
             }
         }
@@ -2649,8 +2648,8 @@ void CUnk0048F600::Method()
             // after the Write16 call; count predeclared
             // before the pool test B18R1-R10 obj 271
             // vs orig 268).
-            int count = /* B22: plain count, register hint dropped */
-                EI(*(void **)EP(g_004FC438, 8), 0x30d50);
+            int count = /* B20R20: via pool local, no global reload */
+                EI(pool, 0x30d50);
             // B18R6: guard + do-while loop shape (orig
             // test ebx,ebx / jl exit with i=0 known,
             // body, inc esi / cmp esi,ebx / jle; the

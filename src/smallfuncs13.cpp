@@ -1671,6 +1671,20 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // j++ is still inc eax and (int)j the return);
     // d stays the plain int index in esi/ecx.
     struct CCell00496C30 { char c; };
+    /* B20R20: stores via __forceinline helper Put(base=j,
+       off=d) (every direct addressing node inert at 93:
+       subscript both orders, struct/array element, int+int,
+       __based, volatile lvalue, pointer-to-member, register
+       j, integral subscript, reference slot B20R18; SIB
+       [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
+       Helper extraction is untried: at inline expansion the
+       first parameter is the addressing base operand of
+       base[off], so j=eax should seat as SIB base with
+       d=esi/ecx index, as orig, same size/homes. */
+    struct CStore00496C30 {
+        static __forceinline void Put(char *base, int off, char c)
+        { base[off] = c; }
+    };
     /* B20R16: register hint on j (every addressing-node
        form inert at same size 93: subscript both orders,
        struct/array element, int+int both orders, __based
@@ -1903,9 +1917,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                char &slot00496C30 =
-                    ((unsigned int)j)[(char *)d];
-                slot00496C30 = c; // B20R18: see above
+                CStore00496C30::Put((char *)(unsigned int)j, d, c);
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1927,9 +1939,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             u.i = d; // B20R15: member offset, see above
         }
         {
-            char &term00496C30 =
-                ((unsigned int)j)[(char *)d];
-            term00496C30 = 0; // B20R18: see above
+            CStore00496C30::Put((char *)(unsigned int)j, d, 0);
         }
         return (int)j; // B19R12: written length in eax
     }
@@ -2214,6 +2224,16 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        to entry, values unchanged. */
     bb = b;
     ia = 0;
+    /* B20R20: ic also pre-zeroed here, live across both
+       trims and the ia scan (bb/ia early birth B20R17/18
+       still obj 117 vs orig 119, ebp push/pop missing:
+       only 3 callee homes claimed). ic's zero is consumed
+       by the ic scan below (for-init dropped, so no dead
+       store), hence ic cannot home in a volatile register
+       the trims clobber and must claim the fourth callee
+       home alongside aa/bb/na/ia, restoring push/pop
+       (+2 -> 119) and freeing edx for nc. */
+    ic = 0;
     na = Trim0049B8F0(aa, 4);
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
@@ -2388,7 +2408,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // to reserve at entry, nc should take the
     // volatile edx home. Twin 0x0049b970 same.
     // B19R12: ic/o named assignments, see decl note.
-    for (ic = 0; ic < nc; ic++)
+    for (; ic < nc; ic++) // B20R20: ic pre-zeroed, see above
         if (bb[ic] != 0)
             break;
     // Dose: o born as a call-argument assignment
@@ -2731,6 +2751,17 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        range so it starts after na is born should rotate
        ia to the callee esi home and nc to edx, ecx
        untouched. Twin A gets trim-helper nc instead. */
+    /* B20R20: ic pre-zeroed before the na trim, scan
+       inline on it below (self alias, ia pre-zero B20R18
+       and every prior axis still obj 117 vs orig 119, ebp
+       push/pop missing: only 3 callee homes claimed).
+       ic's zero is consumed by its scan (member Scan
+       helper dropped, so no dead store), hence ic cannot
+       home in a volatile register the trims clobber and
+       must claim the fourth callee home alongside
+       aa/bb/na/ia, restoring push/pop (+2 -> 119) and
+       freeing edx for nc. */
+    ic = 0;
     na = Trim(aa, 3);
     bb = b;
     // B18R8: plain bb alias born after the a-trim
@@ -2788,7 +2819,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // the inlined body never reads it, which should seat
     // nc=edx and the returned ic=eax, ecx untouched as orig.
     // (B19R5 designed this helper but ic stayed inline.)
-    ic = Scan(bb, nc); // B20R3: member scan, see above
+    while (ic < (unsigned int)nc && bb[ic] == 0)
+        ic++; // B20R20: inline scan on pre-zeroed ic, see above
     // B19R2: R1 declaration-order dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax). ic scoped to a block
