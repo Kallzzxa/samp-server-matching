@@ -46,7 +46,7 @@ Foundation & analysis complete for all three binaries:
 
 - **`samp-server.exe`** (repo root):
   - Protector/wrapper analyzed ([docs/protector.md](docs/protector.md)), OEP `0x004a3427`, `main` `0x00492420`.
-  - **3,395 functions** in `asm/text/func_XXXXXXXX.s` (607,301 / 724,522 `.text` bytes, **83.82%**; 546 named).
+  - **3,741 functions** inventoried (3,712 in `config/functions.csv` + 29 gap functions; 652,767 / 724,522 `.text` bytes, **90.10%**; 1988 named, incl. all 443 Pawn natives in `config/natives.csv`).
   - **159 imports** in `config/imports.csv`.
 - **`samp-npc.exe`** (`samp-npc/`):
   - OEP `0x00427707`, `main` `0x00424330`.
@@ -57,7 +57,7 @@ Foundation & analysis complete for all three binaries:
   - **130 functions** in `announce/asm/text/func_XXXXXXXX.s` (21,204 / 23,228 `.text` bytes, **91.29%**; 42 named including all 10 application functions).
   - **62 imports** in `announce/config/imports.csv`.
   - All 10 non-CRT application functions (`WinMain`, `CHttpClient`, `stristr`) decompiled into `announce/src/` (`main.cpp`, `httpclient.h`, `httpclient.cpp`).
-- Progress tracker: `python3 tools/progress.py` → currently **3665/4923 functions matched (74.45%)**, 513661/812739 bytes (63.20%): samp-server 3226/3420 (94.33%, 488134/610891 bytes = 79.91%), announce 47/130, samp-npc 392/1373. Batch 20 round 8 recorded 2026-12-13 (variant sweep gen 2, 680 variants over 28 closest mismatches, +0/-0; see docs/matching-notes.md). Batch 20 round 7 recorded 2026-12-13 (variant sweep harness, 264 variants over 11 closest mismatches, +1/-0; see docs/matching-notes.md). Batch 20 round 6 recorded 2026-12-13 (43 workers, +0/-0; see docs/matching-notes.md). Batch 20 round 5 recorded 2026-12-13 (see docs/matching-notes.md). 3831 functions are mapped in `config/units.csv` and checked in CI with VC7.1 `cl.exe 13.10.3077` (exact build from the VS.NET 2003 Disc 1 ISO) + Platform SDK Feb 2003 headers, flags `/O2 /Ob2 /GF /Gy /MT /EHsc` (no `/GS` — see docs/matching-notes.md). CI fetches both packages from archive.org and caches the toolchain tree; no secret needed.
+- Progress tracker: `python3 tools/progress.py` → currently **3665/5244 functions matched (69.89%)**, 513661/854615 bytes (60.10%): samp-server 3226/3741 (86.23%, 488134/652767 bytes = 74.78%), announce 47/130, samp-npc 392/1373. Denominator corrected 2026-12-13 (Batch 20 round 9): the 326 Pawn natives missing from the Ghidra inventory are now bounded and inventoried, so samp-server progress is 86.23%, not the previously reported 94.33% of the incomplete inventory. Batch 20 round 8 recorded 2026-12-13 (variant sweep gen 2, 680 variants over 28 closest mismatches, +0/-0; see docs/matching-notes.md). Batch 20 round 7 recorded 2026-12-13 (variant sweep harness, 264 variants over 11 closest mismatches, +1/-0; see docs/matching-notes.md). Batch 20 round 6 recorded 2026-12-13 (43 workers, +0/-0; see docs/matching-notes.md). Batch 20 round 5 recorded 2026-12-13 (see docs/matching-notes.md). 3831 functions are mapped in `config/units.csv` and checked in CI with VC7.1 `cl.exe 13.10.3077` (exact build from the VS.NET 2003 Disc 1 ISO) + Platform SDK Feb 2003 headers, flags `/O2 /Ob2 /GF /Gy /MT /EHsc` (no `/GS` — see docs/matching-notes.md). CI fetches both packages from archive.org and caches the toolchain tree; no secret needed.
 
 ## Layout
 

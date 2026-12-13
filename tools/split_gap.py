@@ -20,6 +20,11 @@ def boundaries():
     with open(os.path.join(ROOT, "config", "functions.csv")) as f:
         for row in csv.DictReader(f):
             pts.add(int(row["address"], 16))
+    natives = os.path.join(ROOT, "config", "natives.csv")
+    if os.path.exists(natives):
+        with open(natives) as f:
+            for row in csv.DictReader(f):
+                pts.add(int(row["address"], 16))
     with open(os.path.join(ROOT, "config", "units.csv")) as f:
         for row in csv.DictReader(f):
             if row["target"] == "samp-server":

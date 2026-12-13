@@ -1349,3 +1349,30 @@ samp-server pool: 186 inventoried mismatches plus the
 uninventoried natives. Honest ceiling unchanged: variant
 sweeps over the closest pool are yielding zero-to-satuan per
 round; 100% all-C++ is NOT near.
+
+## Batch 20 round 9 (2026-12-13) — Pawn natives inventory
+
+Denominator correction: the binary's Pawn native table has 443
+natives; 326 were missing from config/functions.csv (all in gaps).
+Adopted config/natives.csv + tools/name_functions.py from the relay
+zip and its 1118 improved function names (address/size verified
+identical, renames of FUN_ labels only; names are labels, nothing
+keys off them). All 326 natives bounded by next known boundary
+(function/unit/native start) with trailing int3 trimmed, asm
+generated via tools/split_gap.py (now natives-aware): 41,876 bytes,
+sizes 5..823, median 83, no internal int3, every function ends in
+ret/jmp except n_GameModeExit (noreturn call + int3 pad, 55B).
+Five natives (SetPlayerObjectMaterial/Text, SetPlayerChatBubble,
+PlayAudioStreamForPlayer, ShowPlayerDialog) start 5 bytes before
+the inventoried row — Ghidra split the `push ebp; lea ebp,[esp-70h]`
+prolog; their units.csv rows already pointed at the native address.
+Those rows are replaced by n_<Native> at the true start, size+5, so
+the corrected samp-server denominator is 3741 (3420+326-5), not
+3746. progress.py now: samp-server 3226/3741 (86.23%, bytes
+488134/652767 = 74.78%), total 3665/5244 (69.89%, bytes 60.10%).
+The relay zip's sqlite3_blob_open 0x445210 match claim is false
+under identical source/flags (units.csv and sqlite3.c byte-identical
+to ours, where CI already judged it a mismatch) — not adopted.
+Remaining samp-server pool: 515 (186 known mismatches + 326 natives
++ 5 prolog-split natives already counted in the 186... net 515 =
+3741-3226). Next: mass-template attack on the natives.
