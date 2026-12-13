@@ -1554,3 +1554,34 @@ Honest ceiling: bytes 80.14%, 100% all-C++ still NOT
 near. Chaining one fix round at 128 workers with fresh
 CI feedback (yield still positive, blob_open flip shows
 fresh axes can still land on big functions).
+
+### Batch 20 round 11 fix round (chained, 2026-12-13)
+
+128 workers over the remaining 240-unit pool (57 chunk
+natives + 183 pre-existing), fresh-axis doses on top of
+round 11, feedback CI 49089426800; 280 patches applied
+(1 skipped, old_text non-unique), 71 files. CI
+49092203376 failed host compile (hasSplit redefinition
+from shadowed decl-init dose; top decl dropped). CI
+49092360463 success but with a regression: +3 natives
+yet sqlite3Update 0x4494f0 lost -- the fix round's two
+small sqlite3.c doses (VdbeExec pp-alias, openStatTable
+comma-seq) perturbed TU codegen for the matched
+Update. sqlite3.c reverted to the round-11 state
+(neither dose had flipped its target), CI 49092589926
+success: **+3 matched, zero losses** ([MATCH] lines
+3755 -> 3758, announce 47 / samp-npc 392 unchanged).
+Gains, all chunk natives: GetPlayerTeam (helper returns
+slot void* directly), PlayerTextDrawSetPreviewVehCol
+(sole-user setter __forceinline + direct double deref),
+PlayerTextDrawDestroy (callee decl int -> unsigned
+short, exact matched-twin shape). Lesson: sqlite3.c is
+codegen-coupled across the whole TU -- any dose there
+risks matched SQLite functions; check Update/blob_open
+in every CI diff. matched.txt union: samp-server
+**3496/3740 (93.48%, bytes 523424/652768 = 80.19%)**,
+total **3935/5243 (75.05%, bytes 64.23%)**. Remaining
+pool: 244 by progress; CI mismatch units 237. Native
+yield +1 -> +3, pre-existing pool zero flips again at
+128 workers. Honest ceiling: bytes 80.19%, 100%
+all-C++ still NOT near.
