@@ -2020,3 +2020,17 @@ unchanged). Gain: native DeletePlayer3DTextLabel
 total **3954/5243 (75.41%, bytes 64.60%)**. Remaining:
 225. Yield satuan/round; plateau otherwise unchanged;
 100% all-C++ not near.
+
+## Batch 20 round 33 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the closest samp-server mismatches
+(sqlite3.c excluded). CI 49123267900 success first try
+(no host-compile drops): **+1 matched, zero losses**
+([MATCH] 3749 -> 3750; announce 47 / samp-npc 392
+unchanged). Gain: native HideMenuForPlayer 0x475d30
+(98B). matched.txt union: samp-server **3516/3740
+(94.01%, bytes 526682/652768 = 80.68%)**, total
+**3955/5243 (75.43%, bytes 64.61%)**. Remaining: 224.
+Yield satuan/round; plateau otherwise unchanged;
+100% all-C++ not near.
