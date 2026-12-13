@@ -68,22 +68,10 @@ struct CPlayerPoolW6 {
        and layout identical; sole caller Func004710A0. */
     int Is(unsigned short i)
     {
-        /* B20R32: GetSlotState register-temp form (matched
-           w02 GetVehicleModel template): orig both callers
-           cmp ax,1000 / jae fail, movzx, push esi /
-           mov esi,used[id] / test esi,esi / (pop esi) /
-           je fail -- slot value dies in esi, helper returns
-           1/0, not the slot value itself. Positive-form
-           return m_used[i] seated esi before the jae in
-           GetPlayerName (obj 76, push at +0xc vs orig jae). */
-        if (i >= 1000) {
-            return 0;
+        if (i < 1000) {
+            return (int)m_24de4[i];
         }
-        register void *e = (void *)m_used[i];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        return 0;
     }
     CPlayerW6 *At(unsigned short i)
     {
@@ -159,17 +147,10 @@ int Func004710A0(void *amx, int *params)
        Is(id) && (shot = At(id)->GetShotW6()). */
     CShotPoolW6 *pool = (CShotPoolW6 *)g_004FC438->m_8;
     if (pool) {
-        /* B20R32: no id local -- orig re-checks bound in
-           At() (cmp ax,1000 / jb / xor ecx / jmp / movzx
-           eax,ax = 13 bytes; obj 244 = 257-13, VC proved
-           bound from the single id SSA value and deleted
-           it). Fresh (unsigned short)params[1] per helper
-           (matched w02/w04 shape) keeps ax live but the
-           At() re-check un-CSE'd. */
+        unsigned short id = (unsigned short)params[1];
         char *shot;
-        if (pool->Is((unsigned short)params[1]) &&
-            (shot = pool->At((unsigned short)params[1])
-                        ->GetShotW6())) {
+        if (pool->Is(id) &&
+            (shot = pool->At(id)->GetShotW6())) {
             Helper00403100(amx, params[2], (int *)&cell);
             *cell = *(int *)(shot + 3);
             Helper00403100(amx, params[3], (int *)&cell);
@@ -242,19 +223,18 @@ int Func00471330(void *amx, int *params)
 // 0x00471370 GetPlayerName
 int Func00471370(void *amx, int *params)
 {
-    /* B20R32: no id local, fresh (unsigned short)params[1]
-       casts (matched w02 shape): orig mov edx,params /
-       mov ax,[edx+4] / cmp ax,1000 / jae fail BEFORE pool
-       load, movzx eax,ax / push esi / esi=used[id] / test /
-       pop esi / je fail / imul eax,25 / lea eax,[eax+ecx+
-       0x26d24]. Register-temp Is() births esi after the jae;
-       id local + positive Is hoisted push esi to +0xc
-       (obj 76 vs orig 75). */
-    if (((CShotPoolW6 *)g_004FC438->m_8)
-            ->Is((unsigned short)params[1])) {
+    unsigned short id = (unsigned short)params[1];
+    /* B20R31: asm-guided: single cmp ax,1000 / jae fail
+       BEFORE the pool load (mov ecx,g / mov ecx,[ecx+8]),
+       then movzx eax,ax / push esi / esi=used[id] / test /
+       pop esi / je fail / imul eax,25 / lea name from the
+       same pool ecx.  One Is(id) guard with bound+used
+       inside the helper, reached via g->m_8 directly --
+       no outer bound block, pool local or reference
+       (those hoisted push esi above the jae, obj 76). */
+    if (((CShotPoolW6 *)g_004FC438->m_8)->Is(id)) {
         return Helper0046FCB0(amx, params[2],
-            ((CShotPoolW6 *)g_004FC438->m_8)
-                ->m_names[(unsigned short)params[1]],
+            ((CShotPoolW6 *)g_004FC438->m_8)->m_names[id],
             params[3]);
     }
     return 0;
