@@ -1523,3 +1523,34 @@ Remaining pool: 249 by progress; CI mismatch units 242
 still positive (+10 -> +7 natives); sqlite trio now
 VdbeExec + blob_open + openStatTable. Honest ceiling:
 bytes 79.88%, 100% all-C++ still NOT near.
+
+## Batch 20 round 11 (2026-12-13)
+
+128 workers over the whole 242-unit samp-server mismatch
+pool (58 chunk natives + 184 pre-existing, one dose per
+function, 260 patches incl. helper pairs, 72 files), CI
+mismatch detail from run 49086921160 as feedback. CI
+49089058785 failed host compile check (volatile flag to
+int&, char* in chained zero assignment); cast fixes, CI
+49089225134 failed VC7.1 ICE C1001 in lzma42 (end-local
+dose for 0x48b3a0 reverted); CI 49089426800 success:
+**+2 matched, zero losses** ([MATCH] lines 3753 -> 3755,
+no previously matched address lost, announce 47 /
+samp-npc 392 unchanged). Gains: **sqlite3_blob_open
+0x445210** (sequential-break split of the retry || test
+flipping pParse/db reload order at the back-edge; the
+relay claim proven false in round 10 now flips with a
+fresh axis -- SQLite down to VdbeExec + openStatTable)
+and native SetVehicleParamsForPlayer 0x47c5d0
+(nested-if + named vpool local hoisting the m_c load
+into the bound-cmp gap). The other 240 units yielded
+zero flips at 128 workers -- native yield collapsed
+(+7 -> +1), pre-existing pool remains scheduling
+coin-flips plus big functions. matched.txt union:
+samp-server **3493/3740 (93.40%, bytes 523102/652768 =
+80.14%)**, total **3932/5243 (75.00%, bytes 64.20%)**.
+Remaining pool: 247 by progress; CI mismatch units 240.
+Honest ceiling: bytes 80.14%, 100% all-C++ still NOT
+near. Chaining one fix round at 128 workers with fresh
+CI feedback (yield still positive, blob_open flip shows
+fresh axes can still land on big functions).
