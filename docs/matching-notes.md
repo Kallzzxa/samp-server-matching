@@ -2687,3 +2687,21 @@ run that starts must verify round 59 for gains/losses/
 compile failures before any number changes. Plateau,
 satuan/round at best; 100% all-C++ not near, link step
 not done.
+
+## Batch 20 round 70 (2026-12-14)
+
+CI retest only: rerun of run 49168713782 (attempt 2, HEAD
+643d3ba incl. round 59 doses bdd0dfc) failed identically —
+completed in seconds, no runner assigned, zero steps.
+Cause confirmed round 63 by check-run annotation: GitHub
+account billing / spending limit. No new doses stacked
+(round 59 still UNVERIFIED; compile-failure pileup risk +
+token budget conservation until 2026-12-17). Numbers remain
+last CI-verified: samp-server **3545/3740 (94.79%, bytes
+532512/652768 = 81.58%)**, total **3984/5243 (75.99%,
+bytes 65.30%)**. Remaining: 195. Unblock needs the user:
+fix GitHub billing/spending limit for Kallzzxa. First CI
+run that starts must verify round 59 for gains/losses/
+compile failures before any number changes. Plateau,
+satuan/round at best; 100% all-C++ not near, link step
+not done.
