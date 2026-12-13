@@ -1466,3 +1466,36 @@ count; CI mismatch units 260 = 75 chunk natives + 185
 pre-existing. Yield declining (+48/+40/+22/+9); round 9 reported
 here, further fix rounds are next-round candidates. Honest
 ceiling unchanged: bytes 78.99%, 100% all-C++ is NOT near.
+
+## Batch 20 round 10 (2026-12-13)
+
+64 workers over the whole 260-unit samp-server mismatch pool
+(75 remaining chunk natives + 185 pre-existing, one dose per
+function, split by file across 77 files), CI mismatch detail
+from run 49082603437 as feedback. First CI 49085066971 failed
+host compile check (smallfuncs40 str3 declared out of scope);
+one-line declaration fix, CI 49085288425 success: **+10
+matched, zero losses** (CI [MATCH] lines 3735 -> 3745, no
+previously matched address lost, announce 47 / samp-npc 392
+unchanged, funclets 175/183 unchanged). All 10 gains are
+chunk natives: GetVehicleVirtualWorld, TextDrawSetShadow/
+SetOutline/Font (w34 nested-positive slot layout),
+PlayerTextDrawUseBox/SetShadow (w37) and SetOutline/Font
+(w38) via forceinline GetSlotState register-temp + inline
+setter, SetPlayerWeather (guard polarity flip to the matched
+twin shape), EditPlayerObject (raw-cast slot check restoring
+the getter re-check). The 185 pre-existing mismatches yielded
+zero flips this round despite fresh-axis doses on every one
+(incl. 0x496c30 based-pointer local, 0x49dcc0 flag/tmp union,
+STL _Buynode inline_depth(0) anchor, SQLite quartet
+scheduling forks, amx_Exec volatile stk read, RakNet
+StatisticsToString signedness, RunUpdateCycle upstream
+two-Receive loop form) -- that pool remains scheduling
+coin-flips plus big functions. matched.txt union:
+samp-server **3483/3740 (93.13%, bytes 516887/652768 =
+79.18%)**, total **3922/5243 (74.80%, bytes 63.47%)**.
+Remaining samp-server pool: 257 by progress count; CI
+mismatch units 250 = 65 chunk natives + 185 pre-existing.
+Yield still positive on natives (+9 -> +10); chaining one
+more fix round. Honest ceiling unchanged: bytes 79.18%,
+100% all-C++ is NOT near.
