@@ -1073,23 +1073,10 @@ void __stdcall ProcessNetworkPacket(
            call), saving the disp32 lea (~-6) without
            restoring the pointer-local form verbatim or
            touching EH scopes; funclets stay credited. */
-        /* B20R22: mutex as a plain pointer local on
-           the current stacked base (obj 2995 vs orig
-           2989, +6; member-direct B20R17 and plain/
-           register reference B20R20/B20R21 all left
-           a disp32 re-lea at Unlock).  The pointer
-           local was the pre-R17 shape on the old
-           2986 base and has never been combined with
-           the B20R18 cookie field-push dose now in
-           place: one lea stored to a disp8 slot and
-           reloaded at both sites is the cheapest
-           seating, ~-6 toward orig.  EH scopes
-           untouched, funclets stay credited. */
-        CMutexB5 *mutex = &rakPeer->m_34c;
-        mutex->Lock();
+        register CMutexB5 &mutex = rakPeer->m_34c;
+        mutex.Lock();
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());
-        mutex->Unlock();
         mutex.Unlock();
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
