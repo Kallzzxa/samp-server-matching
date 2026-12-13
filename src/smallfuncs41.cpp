@@ -532,7 +532,6 @@ int Func0047B810(void *amx, int *params)
        as in orig. Same values/order. */
     int len;
     volatile int time; /* B20R24: volatile plain time only (frame imm obj 0x18 vs orig 0x1c at +0x1a: plain time coalesced/overlapped a dead slot; a volatile slot cannot coalesce, frame grows 4, and the later params=(int*)time read becomes orig's reload edx,[ebp-0x10]. Prior: struct-member time, plain time R17 -- never volatile plain time in this shrunk layout) */
-    volatile int style; /* B20R25: volatile plain style slot declared beside len/time, register style claimant dropped (R24 volatile time alone inert: frame still obj 0x18 vs orig 0x1c, params load hoisted at +0x1f). Style was only ever a register temp here, so it never owned the orig fourth frame word; a volatile style slot cannot coalesce under len/time/bs, frame grows to 0x1c, and params=(int*)style becomes a slot reload mirroring time. Prior axes: amx/par claimant models, explicit cell, plain/volatile time -- volatile style never tried in this function) */
     register int *par;
     void *amxt = *(void * volatile *)&amx; /* B20R24: statement-level volatile amx load sequenced before par=params (R22 comma inside arg2 still let mov eax,[ebp+0xc] hoist ahead at +0x1f; R21 volatile amx sat in arg1, evaluated last). A volatile statement load cannot sink below the par assignment, so mov edx,[ebp+8] emits first, push ebx shrinkwraps between the loads, then mov ebx,[ebp+0xc] as in orig. Same values/order) */
     par = params;
@@ -628,7 +627,6 @@ int Func0047B970(void *amx, int *params)
     struct Frame41b {
         int len;
         volatile int cell;
-        int pad41b; /* B20R25: pad member on top of shrunk fr41 (R24 volatile style inert: frame obj 0x20 vs orig 0x24, cell/len lea obj ec/e8 vs orig e8/e4, fr41 still overlaps the dead style slot). A struct cannot overlap itself: the never-accessed top pad occupies the style-slot position inside fr41, forcing len/cell one word lower (e4/e8) and frame to 0x24, while plain time still coalesces with its Write temp and volatile style keeps its reload/restore. Prior: gap words beside full fr41 R15/R16, single-volatile R24 -- top pad member in the shrunk struct never tried) */
     } fr41;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
     register int *par = params; // Round 5: register par (ebx)
@@ -1764,8 +1762,8 @@ int Func00481C60(void *amx, int *params)
     // B19R3: register par/id kept par in ecx (orig edx);
     // matched sibling 0x482330 shape: plain params, id and
     // idm1 locals, inline bounds on idm1.
-    int *par41c = params; /* B20R25: plain params temp, register+volatile dropped (R24 register volatile par41c inert: obj mov eax,[ebp+0xc]/mov edx,[global] at +0x7..+0xd vs orig mov edx,[ebp+0xc]/push ebx/push esi/mov esi,[global]). A register claimant seats par41c in eax and lets the getter global load hoist; a plain short-lived temp dying at the id load should seat in scratch edx as in orig, with id41 in ecx and the callee-saved pushes shrinkwrapped before the global load. Prior: plain params direct + register id, manual bounds, register volatile par41c R24 -- plain named params temp never tried) */
-    register int id41 = par41c[1]; // B20R25: id via plain params temp
+    register int *par41c = *(int * volatile *)&params; /* B20R24: statement-level volatile params load before the getter (obj mov edx,[global] at +0x7 then mov ebx,[ebp+0xc] at +0xd vs orig mov edx,[ebp+0xc] first, push ebx/esi, mov esi,[global]). The volatile statement pins the params load first in scratch edx; par41c dies at the id load so it claims no callee-saved register, ecx=id follows, and the getter's global load sinks after the pushes as in orig. Prior: plain params + register id R11F, manual bounds -- volatile params statement never tried here) */
+    register int id41 = par41c[1]; // B20R24: id via preloaded params
     e = (CElemC41 *)g_004FC404_C41.Get41(id41); // B20R11F: inline getter, entry store only in-range
     if (!e) { // B20R11F: inline log+return, jnz body over log tail
         if (g_004FC464_C41)
@@ -2000,9 +1998,8 @@ int Func00482190(void *amx, int *params)
        saved pushes, leaving edx free for p1 as in orig.
        Same values and side-effect order. */
     struct Par41d { int m_0; int m_4; }; /* B20R24: struct-shaped params view (template/pool-access shape proven R23) */
-    Par41d *par41d = (Par41d *)params; /* B20R25: named struct-pointer params temp, two-step load (R24 single-expression cast inert: obj mov eax,[ebp+0xc]/mov eax,[eax+4]/mov edx,[ebp+8] at +0xa..+0x10 vs orig mov ecx,[ebp+0xc]/mov edx,[ecx+4]/push ebx/push esi). Materializing the pointer as its own plain local seats ecx=params and edx=p1 at the statement point, ahead of the shrinkwrapped pushes, instead of folding p1 into eax and preloading amx. Prior: plain/register/inline p1, volatile par41 R22, single-expr struct cast R24 -- named struct-pointer local never tried) */
-    int p1 = par41d->m_4; // B20R25: p1 via named struct pointer
-    Helper00403100(amx, (db = 0, p1), (int *)&params); /* B20R25: named-pointer p1, db=0 comma kept */
+    int p1 = ((Par41d *)params)->m_4; /* B20R24: statement-level struct-shaped p1 load before the call (orig mov ecx,[ebp+0xc]/mov edx,[ecx+4] at +0xa..+0xe before push ebx/esi/edi; obj mov eax,[ebp+0xc] then pushes). Prior: plain/register/inline p1 and R22 volatile par41, which seated eax and let pushes hoist. Materializing the struct pointer seats ecx=params and the member load edx=[ecx+4] at the statement point, ahead of the shrinkwrapped callee-saved pushes; p1 is a plain temp dead at the call. Same values/order) */
+    Helper00403100(amx, (db = 0, p1), (int *)&params); /* B20R24: struct-shaped p1, db=0 comma kept */
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

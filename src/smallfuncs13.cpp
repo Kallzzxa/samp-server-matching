@@ -1701,19 +1701,8 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        operand when the store address is formed, aiming to
        seat j=eax as SIB base with d=esi/ecx as index as orig,
        same size/homes. Body and call sites unchanged. */
-    /* B20R25: Put is a function template on the base type
-       (static helper B20R20, integral subscript B20R22 and
-       __fastcall helper B20R23 all inert at 93, SIB
-       [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
-       Template instantiation is the untried shape (proven
-       lever at GetPlayerTargetPlayer/Actor): base deduces
-       as char* at both call sites, but the instantiated
-       body is generated as a template COMDAT inline, whose
-       parameter seating may name base=j=eax as the SIB base
-       with off=d=esi/ecx as index, as orig, same size. */
     struct CStore00496C30 {
-        template <class T>
-        static __forceinline void __fastcall Put(T base, int off, char c)
+        static __forceinline void __fastcall Put(char *base, int off, char c)
         { off[base] = c; }
     };
     /* B20R16: register hint on j (every addressing-node
@@ -2004,18 +1993,7 @@ __forceinline unsigned int Scan0049B8F0(unsigned int *p, unsigned int n)
    coalesce to callee edi, but nc is a volatile-home counter and
    should follow n into edx, freeing ia for esi and leaving ecx
    untouched as orig. p coalesces with aa/bb (ebp/ebx) as before. */
-/* B20R25: Trim is a function template on the limb pointer
-   type (plain/__fastcall helper, decl order, register hints,
-   helper-born and copy-born counters all left obj 115 vs orig
-   119, two callee push/pop pairs short). Template
-   instantiation (proven lever at GetPlayerTargetPlayer/Actor)
-   generates the trim body as a template inline instance for
-   both na and nc: the instantiated n/p seating differs from
-   the plain helper's, aiming to claim the fourth callee home
-   (aa=ebp/bb=ebx/na=edi/ia=esi, nc=edx/ic=eax as orig) and
-   restore +4. Call sites and semantics unchanged. */
-template <class T>
-__forceinline unsigned int __fastcall Trim0049B8F0(T *p, unsigned int n)
+__forceinline unsigned int __fastcall Trim0049B8F0(unsigned int *p, unsigned int n)
 {
     while (n > 0 && p[n - 1] == 0)
         n--;
@@ -2899,19 +2877,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // the inlined body never reads it, which should seat
     // nc=edx and the returned ic=eax, ecx untouched as orig.
     // (B19R5 designed this helper but ic stayed inline.)
-    /* B20R25: ic reborn as the member Scan return over the
-       copy-born ia shape (inline scan on pre-zeroed ic
-       B20R20 + ia=ic copy B20R23 + register ic B20R22 left
-       obj 115 vs orig 119; member Scan ic alone was only
-       tried pre-copy-born, at same size). Scan's count is
-       born in eax as orig (xor eax,eax scan), while ia=ic
-       above still reads ic's pre-zero, so that zero stays
-       live across the na trim and ia keeps its copy birth
-       across the nc trim: both counters must claim callee
-       homes, restoring the missing push/pop pairs (+4 to
-       119) with nc=edx/ic=eax. Value identical: Scan(bb,nc)
-       is the first-nonzero index the inline loop computed. */
-    ic = Scan(bb, (unsigned int)nc);
+    while (ic < (unsigned int)nc && bb[ic] == 0)
+        ic++; // B20R20: inline scan on pre-zeroed ic, see above
     // B19R2: R1 declaration-order dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax). ic scoped to a block

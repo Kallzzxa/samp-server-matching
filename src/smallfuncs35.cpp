@@ -933,17 +933,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        changes entry allocation/scheduling pressure and
        may schedule mov eax,fs:[0] ahead of push -1 as
        orig. Same pointer value, same derefs. */
-    /* B20R25: packet as a reference claimant (CI +0x0
-       orig 64 a1 mov eax,fs:[0] vs obj 6a ff push -1:
-       SEH prolog scheduling). Prior packet axis was a
-       register int alias B20R22; self/pool/playerPtr
-       are pointer claimants and player/gm/fs are
-       references, but packet itself was never a
-       reference. Binding pkt to *packet changes the
-       entry claimant class/order at the EH boundary
-       without touching player=ebx/gm=ebp or semantics;
-       uses below switch to pkt. member form. */
-    CPacket35 &pkt = *packet;
+    register int pkt = (int)packet;
     /* B20R23: register hint on playerPtr, the one
        pre-bs claimant never hinted (prior axes hinted
        pool B20R21 / pkt B20R22 / player-gm pair and
@@ -1500,18 +1490,7 @@ void Func00497890(CArg00497890 *arg)
                 // the pid2 local form is +2 in the
                 // current pool-after-bs shape, direct
                 // was same-size in the older shape.
-                /* B20R25: V69 receiver via the rak
-                   claimant instead of reloading the
-                   global (obj 276 vs orig 273 = +3;
-                   rak claimant B20R24 overshot because
-                   it is only used for V57 while V69/V32
-                   still reload g_0051C18C_35). Routing
-                   V69 through rak extends its live
-                   range across the bs ctor to this call
-                   and drops one disp32 global reload
-                   (~-3), while V32 keeps the global
-                   reload as orig. Same receiver value. */
-                bs.Write2(rak->V69(g_004EBDD4_35), // B20R25
+                bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35),
                           0x138);
                 {
                     CId35 pid;
@@ -2579,19 +2558,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         // [eax+8]/[eax+4]/[eax], sub esi,3/sub eax,0xc);
         // sp=tmp+97 (R8) shifted the base to &tmp[98]
         // with [eax+4]/[eax]/[eax-4] tests.
-        /* B20R25: register hint on scan pointer sp
-           (obj 241 vs orig 243 = one missing push/pop
-           pair). Every prior claimant was div/remp/
-           self/tmp/i/diff, all live across the divide
-           loop and all rematerialisable, so none took
-           the third callee-saved home. sp is the one
-           pointer never hinted: it walks tmp during
-           the unrolled scan, and a register home for
-           it adds exactly the missing push/pop pair
-           beside i=esi/diff=edi. Same scan, same
-           elements, semantics identical. */
-        register unsigned int *sp =
-            (unsigned int *)&tmpB + 46; // B20R25
+        unsigned int *sp = (unsigned int *)&tmpB + 46; // B20R10F: tmpB ref
         i = 99;
     scan49b4c0:
         if (sp[3] != 0) {
@@ -3590,20 +3557,9 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        (~+6) and adding slot pressure that may rotate
        the trio back. Same pointer value, cast back
        for the free call as before. */
-    /* B20R25: old as a reference to the m_e35[idx]
-       slot (obj 273 vs orig 257 = +16; volatile int
-       old B20R24 exploded the frame/slot traffic,
-       while cached pointer B20R21 / register int
-       B20R23 sat at 251, -6 = missing disp32 reloads).
-       A reference claimant for old is untried: the
-       test and the free call each reload through the
-       bound slot address, restoring orig's reload
-       pair (~+6 from the cached form) without a
-       volatile local slot. Same pointer value, same
-       free call, semantics identical. */
-    void *&old = self->m_e35[idx]; // B20R25
+    register volatile int old = (int)self->m_e35[idx];
     if (old) {
-        Helper0049F666(old);
+        Helper0049F666((void *)old);
     }
     // R2: e as an initializer after the free (orig push
     // ebp at the imul/lea, not in the prolog) and the

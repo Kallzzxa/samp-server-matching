@@ -2020,23 +2020,13 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        seat between push pid and push id/uid; the
        constant fn local should fold to the direct
        reloc-masked call, keeping exact size. */
-    /* B20R25: mid-parameter helpers as member templates
-       (orig push pid/mov ecx,this/push id at +0x94 and
-       +0xd1; obj pushes id/uid ahead of mov ecx, exact
-       size).  Plain mid-param helpers B20R22, fastcall/
-       comma/assignment/identity/member-pointer/register-
-       this forms were inert; template instantiation is
-       the fresh IR shape that flipped the target natives
-       and should resequence pid/this/id evaluation. */
     struct Notify1Mid_00483AA0 {
-        template <typename TPid>
-        static __forceinline void Call(int id, CPool00483AA0 *pool, TPid pid)
-        { pool->Method00467860U(id, (unsigned short)pid); }
+        static __forceinline void Call(int id, CPool00483AA0 *pool, unsigned short pid)
+        { pool->Method00467860U(id, pid); }
     };
     struct Notify2Mid_00483AA0 {
-        template <typename TId>
-        static __forceinline int Call(TId id, CSub00483AA0A *sub, unsigned short pid)
-        { return sub->Method0046ECA0U((unsigned short)id, pid); }
+        static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, unsigned short pid)
+        { return sub->Method0046ECA0U(id, pid); }
     };
     /* B20R20: const-pointer this local + direct call
        at both notify sites (orig push pid/mov ecx,this/
@@ -3002,7 +2992,7 @@ struct CMap00483490 {
        transient in ecx and right in edx.  Same
        body, T deduced as the head type. */
     template <typename THead>
-    __forceinline void EraseInline(THead &head) /* B20R25: head by reference param (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right mov edx,[edi+8]/push edx; pointer-param template B20R22, const head local B20R24 and every load/getter form colored both transients EAX, exact size). Reference head locals were tried, a reference parameter claimant was not: its address must materialise in ecx for the parent load, cascading right to edx. */
+    __forceinline void EraseInline(THead *const head)
     {
         // B20R12: byte-offset derefs for parent/right
         // (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
@@ -3073,7 +3063,7 @@ struct CMap00483490 {
            byte-offset, fastcall getters colored EAX; an
            int* index load is a new claimant type and
            should seat the transients in ecx/edx. */
-        root = (CNode00482A60 *)((int *)&head)[1];
+        root = (CNode00482A60 *)((int *)head)[1];
         node = root;
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
@@ -3875,8 +3865,8 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        after the calloc, which should seat id=esi in
        the prologue and sink the ebp push past the
        early return (-1).  Same widening, same uses. */
-    int idx; /* B20R25: signed idx claimant (obj 209 vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi shrink-wrapped past scan). Unsigned idx in plain/register/const/split forms and At() helper B20R22 were inert; signedness of the widened-id claimant was never changed and should reseat id=esi, sinking ebp push past early return (-1). Same value 0..1023, same uses. */
-    idx = (int)id;
+    unsigned int idx;
+    idx = (unsigned int)id;
     /* B20R22: elem through a forceinline At() helper
        (obj 209 vs orig 208, ebp pushed at +0x1 vs
        orig push ebx/esi, ebp/edi shrink-wrapped
@@ -3890,7 +3880,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        and sink ebp past the scan (-1). */
     struct At00487E90 {
         static __forceinline CElem00487E90 &Call(
-            CUnk00487E90 *self, int i)
+            CUnk00487E90 *self, unsigned int i)
         {
             return *(CElem00487E90 *)(
                 (char *)self + i * 0x21);
@@ -4417,18 +4407,8 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        untried here and should claim edi at the
        loop exit, leaving esi for the dest walk
        and dropping the extra pair (-2). */
-    /* B20R25: identity helper as a member template
-       (obj 199 vs orig 197, +0x34 orig push edi/mov
-       edi,s vs obj mov, ebp pair seated instead).
-       Plain identity call B20R22, split register str
-       B20R24 and every str/dest claimant form inert;
-       template instantiation is the fresh IR shape
-       that flipped the target natives and should
-       claim edi for str at loop exit, dropping the
-       extra push/pop pair (-2). */
     struct Str00492E90 {
-        template <typename T>
-        static __forceinline T Call(T p)
+        static __forceinline char *Call(char *p)
         {
             return p;
         }

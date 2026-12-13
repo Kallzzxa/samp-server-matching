@@ -294,25 +294,7 @@ int Func00472090(void *amx, int *params)
            changes its slot base and copy scheduling
            without touching the R23 struct-copy shape. */
         FrameW12 fr;
-        /* B20R25: three named int temps loaded first, then
-           stored. Prior copy axes here were struct copy
-           (R14/R23/R24: obj +2, jae disp 9e vs orig 9c --
-           the pack(1) subobject copy computes player+0xd
-           before loading) and interleaved direct scalar
-           stores (R15/R22). Loading tx/ty/tz into named
-           temps before any store keeps all three live at
-           once while eax still holds the player base, so
-           tx/ty must take ecx/edx and tz reuses eax after
-           the last disp8 load -- orig's ecx/edx/eax load
-           pattern with no address computation, which is
-           where the +2 should come off. Volatile-cast
-           reads after each call unchanged. */
-        int tx = *(int *)&player->m_d.x;
-        int ty = *(int *)&player->m_d.y;
-        int tz = *(int *)&player->m_d.z;
-        *(int *)&fr.vec.x = tx;
-        *(int *)&fr.vec.y = ty;
-        *(int *)&fr.vec.z = tz;
+        fr.vec = player->m_d;
         Helper00403100(amx, params[2], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.x;
         Helper00403100(amx, params[3], (int *)&fr.addr);
@@ -427,22 +409,7 @@ int Func00472160(void *amx, int *params)
            slot base and the copy scheduling without
            touching store/read shapes. */
         FrameW12 fr;
-        /* B20R25: memcpy-intrinsic copy. Every prior copy
-           axis here (volatile/plain scalar stores R11-R15,
-           temps R14, struct copy R16/R24, aggregate forms
-           R21-R23) leaves obj reloading esi from the frame
-           and computing player+1 (inc eax) at +0x54 where
-           orig loads x/y/z straight off the player base
-           with disp8 into ecx/edx/eax (8b 48 01 / 8b 50 05
-           / 8b 40 09). A fixed 12-byte memcpy under /O2
-           (/Oi) expands to exactly those disp8 dword
-           loads/stores with no subobject address
-           computation and no params spill; size is already
-           exact, so only the copy-region coloring needs
-           to move. Volatile-cast reads unchanged. */
-        extern "C" void *memcpy(void *, const void *,
-                                unsigned int);
-        memcpy(&fr.vec, &player->m_1, sizeof(fr.vec));
+        fr.vec = player->m_1;
         Helper00403100(amx, params[2], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.x;
         Helper00403100(amx, params[3], (int *)&fr.addr);

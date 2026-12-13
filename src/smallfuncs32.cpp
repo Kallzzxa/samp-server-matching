@@ -1725,28 +1725,8 @@ int Func00470990(void *amx, register int *params)
     // (unsigned short)p[1] reads should CSE to AX for
     // guard+index with no &p[1] register, cold block
     // sinks to the end (+8 jumps, -2 seating = +6).
-    /* B20R25: template-shaped pool access via a local
-       struct At() forceinline helper taking a ushort id
-       (direct m_24de4 guard / named slot local in every
-       prior dose; register name/sz/str/params, name-first,
-       zero-init flips, ip-comma, sz-hoist, cast, ipstr and
-       register-slot axes inert 266 vs orig 264, prefix +6
-       orig PUSH EBX vs obj MOV). The Is()/At() helper shape
-       flipped GetPlayerTargetPlayer/Actor in natives_tmpl;
-       here the ushort-id helper boundary should reseat
-       slot=ECX test and sz/name=EBX, str=ESI, params=EDI
-       into grouped PUSH EBX/ESI/EDI, dropping the extra
-       entry MOV, -2. Same short-circuit: m_8 derefed only
-       when id<1000, slot value/test unchanged. */
-    struct Slot00470990 {
-        static __forceinline void *At(unsigned short id)
-        {
-            return id < 1000
-                ? g_004FC438->m_8->m_24de4[id] : 0;
-        }
-    };
-    register void *slot;
-    if ((slot = Slot00470990::At((unsigned short)params[1])) != 0) {
+    register void *slot; /* B20R24: register slot claimant (plain slot since B20R21; register name/sz/str/params, name-first, zero-init flips, ip-comma, sz-hoist, cast and ipstr axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Slot is dead after the guard test, so a register slot can claim EBX at entry for the guard and then free it for sz/name reuse exactly as orig EBX=len+1/name, grouping PUSH EBX/ESI/EDI and dropping the late-claim MOV, -2. */
+    if ((unsigned short)params[1] < 1000 &&
         (slot = g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) != 0) { /* B20R21: slot pointer in a named local assigned inside the guard (direct m_24de4 test in every prior dose; register name/sz/str/params, frame, ip-comma, sz-hoist and cast axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig tests the slot in ECX; a named slot live range should force load-then-test in ECX instead of a folded memory test, freeing the entry seating so PUSH EBX/ESI/EDI group, -2. Short-circuit order unchanged. */
     g_004FC438->m_40->GetId(&pid.pid, params[1]);
     {
@@ -2081,7 +2061,7 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
        so the allocator should restore orig PUSH EBX/EBP/ESI
        seating and the MOV EBX,EAX copy after Create, +7.
        No calls intervene, so reading m_c here is identical. */
-    CPool004717E0 *pool = /* B20R25: plain (non-register) pool temp, respawn helper kept (register pool added B20R23 while undershooting at 188; helper restored B20R24 overshot to 197 vs orig 195, prefix +9). Pool is live only across the division/vec stores with no intervening call, so a plain pool can stay caller-saved/rematerialize instead of claiming a callee-saved seat; dropping its push/pop should give exactly -2 while model/respawn/s keep EBX/EBP/ESI. Same m_c read point and value. */
+    register CPool004717E0 *pool =
         (CPool004717E0 *)g_004FC438->m_c;
     int t = s->m_0;
     // B20R5: plain vc temp (compound respawn*=1000
@@ -2402,7 +2382,7 @@ int Func00473C80(void *amx, int *params)
     // slot claim sequenced after the sz load and EBX
     // was claimed late).  Decl order len/sz/str
     // mirrors orig push order.
-    int len; /* B20R24: len decl-initialized to 0 (uninitialized len in every prior dose; R23 else-drop overshot 196->194 vs orig 195). Orig allocs the single len local with PUSH ECX; a zero-initialized frame local should emit PUSH 0 (2B) for that slot instead, restoring exactly the missing byte while sz/str/params keep EBX/ESI/EDI. Init is dead: Helper004031D0 writes len before any read. */
+    int len = 0; /* B20R24: len decl-initialized to 0 (uninitialized len in every prior dose; R23 else-drop overshot 196->194 vs orig 195). Orig allocs the single len local with PUSH ECX; a zero-initialized frame local should emit PUSH 0 (2B) for that slot instead, restoring exactly the missing byte while sz/str/params keep EBX/ESI/EDI. Init is dead: Helper004031D0 writes len before any read. */
     // B19R10: sz/str decl-initialized to 0 and count
     // read separately below (R9 p alias claimed EBX,
     // sz fell to EDI, count in ECX, obj 199 vs orig
@@ -2438,7 +2418,7 @@ int Func00473C80(void *amx, int *params)
     // +4 orig PUSH EBX vs obj MOV; register sz+plain
     // str+register params is the untried combination
     // for grouped PUSH ECX/EBX/ESI/EDI, EBX=len+1).
-    register int sz = 0; /* B20R25: len decl-init dropped, sz decl-initialized to 0 instead (len=0 B20R24 overshot 194->197 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; sz=0 only tried B19R10 with count temp/register-params). Back at the 194 else-dropped form, a live-at-entry sz=0 should claim EBX in grouped PUSH ECX/EBX/ESI/EDI (xor ebx,ebx +2, extra entry MOV -1 = +1 exact) while len keeps the single PUSH ECX local. Both inits dead: len written by Helper004031D0, sz assigned len+1 before any read. */
+    register int sz;
     // B20R3: plain str, register sz kept (R2 no-alias
     // inert 199 vs orig 195, +0x4 orig PUSH EBX vs obj
     // MOV; orig PUSH ECX/EBX/ESI/EDI grouped, EDI=params
@@ -3233,7 +3213,7 @@ int Func00475830(void *amx, register int *params)
         // EAX after it, vec=ESI reusing pool -- plain
         // vec folded that copy, register claim +1).
         register void *amx2 = amx; /* B20R24: amx2 born BEFORE the vec call, live across it (amx2 decl after the vec call in every prior dose; register params/pool/obj/oid/id/vec/amx2, slot local, volatile loads, idx splits and v2 temp inert 196 vs orig 197). Orig PUSH EDI before the vec call with EDI=amx after it; an amx2 live range crossing the call should force that callee-saved PUSH EDI (1B) instead of folding amx into a post-call slot reload, +1 exact. Same value/order of reads. */
-        int *vec = obj->Method0049D8C0(); /* B20R25: plain (non-register) vec, amx2-before-vec kept (register vec since B20R10, plain vec only pre-amx2-move; register params/pool/obj/oid/id/vec/amx2, slot local, volatile loads, idx splits, v2 temp all inert 196 vs orig 197). Orig vec=ESI reusing dead pool, amx=EDI pushed before the call; the register vec claim may fold the MOV ESI,EAX copy, plain vec should seat ESI naturally beside register amx2=EDI, restoring the folded byte, +1. */
+        register int *vec = obj->Method0049D8C0();
         // B18R5: no amx2 alias (orig MOV EDI,[amx slot]
         // after the vec call, cell reuses that slot;
         // the alias copy was +1).
