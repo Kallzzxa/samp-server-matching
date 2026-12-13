@@ -1755,3 +1755,27 @@ matched.txt union: samp-server **3506/3740 (93.74%, bytes
 64.47%)**. Remaining: 234. Yield stays satuan/round
 (+3 -> +2 -> +1 -> +0 -> +1 -> +0 -> +2 adoption -> +1);
 honest ceiling unchanged: plateau, 100% all-C++ not near.
+
+## Batch 20 round 19 (2026-12-13)
+
+48 workers over the 144 closest samp-server mismatches
+(64 Pawn natives first, max 4 per file, file-exclusive;
+sqlite3.c excluded; already-matched excluded), feedback CI
+49104219481; 146 dose patches applied over 63 files, incl.
+both MISSING SYM signature fixes (0x47d7a0 const pointee,
+0x48aeb0 volatile param) and the relay-zip 0x40fda0 section
+ported verbatim (CFlagView0040FDA0 union-alias flag form,
+replacing the local B20R18 helper form; nothing else taken
+from that file). CI 49105561457 failed host compile
+(stl_inst.cpp _Buynode explicit instantiation under
+#pragma optimize("s"): std::_Tree_nod absent in host STL);
+that dose dropped. CI 49105680746 success: **+3 matched,
+zero losses** ([MATCH] lines 3768 -> 3771, announce 47 /
+samp-npc 392 unchanged). Gains: 0x40fda0 (47B, union-alias
+form + /G7 -- the relay claim now CI-proven; /G7 alone on
+the old local form was inert), native gpci 0x471410 (75B),
+native SetPlayerSkillLevel 0x478390 (65B). matched.txt
+union: samp-server **3509/3740 (93.82%, bytes
+525626/652768 = 80.52%)**, total **3948/5243 (75.30%,
+bytes 64.49%)**. Remaining: 231. Yield stays satuan/round;
+honest ceiling unchanged: plateau, 100% all-C++ not near.
