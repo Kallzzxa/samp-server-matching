@@ -282,12 +282,18 @@ int Func00479F10(void *amx, int *params)
            Two volatile loads in separate statements
            must keep source order (w12 evidence),
            pinning addr first, amx second, lea last. */
+        /* B20R35: asm evidence: orig push esi/push edi
+           grouped at +0xf/+0x10, edi=params, esi=elem,
+           amx/params[2]/&cell loaded ecx/edx/eax at the
+           GetAddr call with no addr/amx claimants; obj
+           seats params in esi (mov esi,[esp+0x10] at
+           +0x10) because the R34 volatile addr/a locals
+           are extra live claimants.  Drop them: plain
+           cell, direct amx/params[2] args, dest reload
+           inline, len params[3] direct. */
         int cell;
-        int addr = *(volatile int *)&params[2];
-        void *a = *(void * volatile *)&amx;
-        Helper00403100(a, addr, &cell);
-        addr = cell;
-        Helper00403250((int *)addr, elem->m_d, 0, 0, params[3]);
+        Helper00403100(amx, params[2], &cell);
+        Helper00403250((int *)cell, elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -367,12 +373,25 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
 
 int Func00479F70(void *amx, int *params)
 {
+    /* B20R35: asm evidence: orig is the exact twin of
+       Func00479F10 (push esi/push edi grouped, edi=
+       params, esi=elem, only cell slot, name add
+       esi,0x112 at push); obj is 106 vs orig 98 with
+       params seated esi at +0x10 -- the forceinline
+       helper argument claimants plus R34 volatile
+       addr/a locals add 8 bytes.  Inline the body
+       directly mirroring the twin: register elem,
+       plain cell, direct amx/params args. */
     if (!g_004FC444) {
         return 0;
     }
-    CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
+    register CElemW49 *elem =
+        g_004FC444->Method00496F20(params[1]);
     if (elem) {
-        return SetTexNameW49(elem, amx, params);
+        int cell;
+        Helper00403100(amx, params[2], &cell);
+        Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
+        return 1;
     }
     return 0;
 }
@@ -440,7 +459,17 @@ int Func0047A120(void *amx, int *params)
            cast (matched w53 twin); template
            instantiation + VidOfW49 return (R16)
            still seated value in edx vs orig eax. */
-        bs.WriteW49((unsigned short)params[1]);
+        /* B20R35: asm evidence: orig xor eax/mov ax,
+           [esi+4] value in eax, lea ecx temp, push ecx,
+           dword store mov [temp],eax; obj value in edx,
+           lea eax temp (forceinline param temp seats
+           &v in eax).  Named int vid local declared
+           after bs (temp slot below bs as orig) with
+           direct Method call: cast value materialises
+           in eax, &vid lea is the only address claimant
+           for ecx, dword store matches orig. */
+        int vid = (unsigned short)params[1];
+        bs.Method0044DF40((char *)&vid, 16, 1);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1],
@@ -497,7 +526,19 @@ int Func0047A380(void *amx, int *params)
     unsigned short id = (unsigned short)params[1];
     void *slot = pool->GetSlotW49(id);
     if (slot) {
-        CPlayerW49 *player = net->m_8->GetPlayer(id);
+        /* B20R35: asm evidence: orig re-cmps ax,1000
+           (cmp ax,0x3e8/jae) before the m_25d84 load
+           even though ax is the same id proven by the
+           slot check, with pool reloaded mov ecx,[edx+8]
+           and index push edi/movzx edi,ax/pop edi; obj
+           243 vs 258 eliminated the re-cmp by bound
+           propagation through the named id.  Fresh cast
+           for GetPlayer (id still live for slot/Send
+           shape) breaks bound propagation while VC CSEs
+           the cast onto ax, restoring re-cmp + edi
+           index + pool reload. */
+        CPlayerW49 *player =
+            net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

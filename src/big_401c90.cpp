@@ -1842,9 +1842,21 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
             operand = tbl[0];
             cip = (cell *)(ucell)tbl[1];
             tbl += 2;
-            while (operand > 0 && pri != *tbl) {
-                tbl += 2;
+            /* B20R35: SWITCH loop in orig shape (obj 5172 vs
+               orig 5176, -4; tbl-head split B20R10F kept).
+               Orig 0x402c40 cmp [eax],ebx / jz found /
+               dec ecx / add eax,8 / test ecx,ecx / jg loop,
+               with operand re-stored to its slot on both
+               exits (0x402c4c, 0x402c57) and retested on
+               the found path (0x402c55). The &&-form lets
+               VC fold the found retest and one slot sync;
+               explicit break + dec-before-advance mirrors
+               orig order and should restore ~+4. */
+            while (operand > 0) {
+                if (pri == *tbl)
+                    break;
                 operand--;
+                tbl += 2;
             }
             if (operand > 0)
                 cip = (cell *)(ucell)tbl[1];

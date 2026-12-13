@@ -1238,11 +1238,32 @@ bool CRakPeer::RunUpdateCycle()
                 bs.Reset();
                 int origBytes = (bits + 7) >> 3;
                 bs.Method0044E070(data, origBytes);
-                numberOfBitsUsed = bs.m_0; // B19R6: upstream local
-                m_7e8 += (numberOfBitsUsed + 7) >> 3;
-                if ((unsigned int)numberOfBitsUsed > 0) {
+                /* B20R35: plain nbits snapshot, volatile
+                   numberOfBitsUsed kept (obj 4792 vs orig
+                   4780, +12; R34 volatile numberOfBitsUsed
+                   overshot 4767 -> 4792, +25, by forcing a
+                   slot reload at all four reads). Orig
+                   Huffman: mov ecx,[esp+0x178] (bs.m_0) /
+                   lea eax,[ecx+7] / sar eax,3 / add m_7e8 /
+                   test ecx,ecx / mov [esp+0x40],ecx (the
+                   numberOfBitsUsed slot store) / jbe, alloc
+                   pushes the already-computed eax, and the
+                   ONLY slot reload is Decode's mov
+                   ecx,[esp+0x40] / push ecx. So the first
+                   three uses ride the register value and
+                   only Decode reloads the slot: snapshot
+                   bs.m_0 into plain nbits (ecx), store it
+                   to the volatile slot, use nbits for
+                   m_7e8/test/alloc, keep the volatile read
+                   at Decode. Removes two of the four
+                   volatile reloads R34 added, targeting
+                   -12. Same values/order. */
+                int nbits = bs.m_0;
+                numberOfBitsUsed = nbits;
+                m_7e8 += (nbits + 7) >> 3;
+                if ((unsigned int)nbits > 0) {
                     char *buf = (char *)Helper004A12F1(
-                        (numberOfBitsUsed + 7) >> 3);
+                        (nbits + 7) >> 3);
                     memcpy(buf, bs.m_c, (bs.m_0 + 7) >> 3);
                     bs.Reset();
                     m_7dc->Decode(buf, numberOfBitsUsed, &bs);

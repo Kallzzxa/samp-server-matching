@@ -619,7 +619,20 @@ void Func0046D2A0(register char **out, int *rem,
        is still scheduled p-then-s as orig.  Same
        values/tests. */
     register int *r = rem;
-    register char *p = *out;
+    /* B20R35: p plain, register hint dropped (exact
+       size 126, only p=edx/prec=ecx swapped vs orig
+       p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
+       r-first B34, register width/prec inert).
+       Orig mov ecx,[ebx] seats p in the leftover
+       ecx while prec/pad share edx; the matched
+       narrow twin 0x46d320 has register p and orig
+       p=edx there, so the register hint is what
+       promotes p to the first caller-saved seat
+       edx ahead of prec in this TU.  Plain p (only
+       tried late-born in old pr shapes) should fall
+       to ecx, leaving edx for the prec->pad chain.
+       Same values/tests. */
+    char *p = *out;
     register int n = 0;
     if (!s)
         return;
@@ -943,6 +956,24 @@ int Func004715D0(void *amx, int *volatile params)
     int *p = params;
     unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
+    /* B20R35: coord locals x/y/z DECLARED at top
+       (uninitialised, assigned inside the obj branch;
+       obj 115 vs orig 121, plain p B34).  Orig frame
+       is sub esp,8 with named stack homes: x stored
+       [esp+4], y stored [esp] over the fDistance
+       zero, z in edx pushed + spilled to the dead
+       params slot, then y/x reload pushes before the
+       call.  Locals born inside the branch (B20R28)
+       fold into direct pushes from the params cells
+       and lose those store/reload bytes; homes
+       declared at function top (int x/y-before-test
+       B20R27 was a different shape) should force
+       the orig store+reload-push sequence while the
+       loads still happen only after the obj test.
+       Same values/order. */
+    float x;
+    float y;
+    float z;
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /
@@ -973,9 +1004,9 @@ int Func004715D0(void *amx, int *volatile params)
                locals should restore the missing
                ~16 bytes of stores/reload pushes and
                the fstp/reload tail.  Same values. */
-            float x = *(float *)&p[2];
-            float y = *(float *)&p[3];
-            float z = *(float *)&p[4];
+            x = *(float *)&p[2];
+            y = *(float *)&p[3];
+            z = *(float *)&p[4];
             fDistance = obj->Wrap(x, y, z);
         }
     }

@@ -210,8 +210,15 @@ int Func00480D70(void *amx, int *params)
            itself sinks below the branch. */
         register int *par = params;
         CPlayerPoolW61 *pool = g_004FC438->m_8;
-        if (pool) {
-            if (pool->GetSlotStateW61(par[1])) {
+        /* B20R35: pool+slot as one && chain (fresh;
+           separate nested ifs R25-R34 all sink push
+           esi below the m_8 je). Orig: test eax,eax /
+           push esi / je pop-esi-tail / mov esi,params
+           -- params claimant is live across the pool
+           branch because the slot operand of the same
+           chain reads par[1]; one chain should hoist
+           the esi save between test and je. */
+        if (pool && pool->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -268,7 +275,6 @@ int Func00480D70(void *amx, int *params)
                     (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
-            }
         }
     }
     return 0;
@@ -426,15 +432,21 @@ int Func00480FF0(void *amx, int *params)
                params/playerPool to edi/ebx vs orig
                ebx/edi). Nested form keeps check order
                and all je-to-inc targets. */
+            /* B20R35: exact matched SetActorFacingAngle
+               twin flat-&& loop (fresh combination with
+               register par/getter/vec-stores; player-local
+               nested loop R31-R34 kept ebx/edi swapped).
+               Orig loop reloads actor id from [ebx+4]
+               twice (cmp cx,1000 at 0x481155 and byte
+               index) with playerPool in edi -- the twin
+               flat shape is what seats params in ebx. */
             if ((unsigned short)i < 1000 &&
-                playerPool->m_24de4[(unsigned short)i]) {
-                CPlayerW61 *player =
-                    playerPool->m_25d84[(unsigned short)i];
-                if (player &&
-                    (unsigned short)par[1] < 1000 &&
-                    player->m_28dd[(unsigned short)par[1]]) {
-                    g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
-                }
+                playerPool->m_24de4[(unsigned short)i] &&
+                playerPool->m_25d84[(unsigned short)i] &&
+                (unsigned short)par[1] < 1000 &&
+                playerPool->m_25d84[(unsigned short)i]
+                    ->m_28dd[(unsigned short)par[1]]) {
+                g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }
         }
         return 1;

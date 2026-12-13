@@ -784,11 +784,28 @@ void CUnk00465EA0::Wrap(int id)
                the dead ECX m_pp test register as orig,
                freeing EAX for the movzx index (-2).
                Branch order/polarity unchanged. */
+            /* B20R35: flag byte named in a temp inside
+               the bound branch, split out of the && chain
+               (obj 95 vs orig 93, excess mov ecx,eax,
+               e=EAX; orig ecx=m_pp[i] test, ecx=m_pp2[i]
+               test overwriting same ECX, cmp si,0x3e8,
+               movzx eax,si, dl=[eax+ecx+0x155], test
+               dl,dl, push esi, call, no mov).  The chain
+               form lets the flag load rotate e into EAX;
+               a named byte temp gives the flag its own
+               DL home distinct from the movzx index, so
+               EAX stays the index and e stays seated in
+               ECX as flag base + Helper this, deleting
+               mov ecx,eax (-2).  Test order/polarity and
+               bound-before-flag-access unchanged. */
             if (i != (unsigned short)id && m_pp[i] &&
                 (e = m_pp2[i]) &&
-                (unsigned short)id < 1000 &&
-                e->m_flag[(unsigned short)id]) {
-                e->Helper(id);
+                (unsigned short)id < 1000) {
+                unsigned char f =
+                    e->m_flag[(unsigned short)id];
+                if (f) {
+                    e->Helper(id);
+                }
             }
         } while (++i <= highest);
     }
@@ -1457,26 +1474,25 @@ void __stdcall Func00463F80(int id)
             CElem00463F80 * const e =
                 ((CPool00463F80 *)pool)->Get(
                     (unsigned short)i);
-            /* B20R32: reversed flag subscript, index
-               operand first (obj 95 vs orig 97, e=ECX,
-               movzx edx,bx, al flag, no mov; orig
-               eax=m_pp2[i] overwriting dead index,
+            /* B20R35: explicit ushort idx temp born
+               after the Get load, used for both bound
+               and flag subscript (obj 95 vs orig 97,
+               e=ECX, movzx edx,bx, al flag, no mov;
+               orig eax=m_pp2[i] overwriting dead index,
                cmp bx,0x400, movzx ecx,bx, dl=[ecx+eax+
                0x14dd], push ebx, mov ecx,eax, call).
-               Every prior dose wrote the flag base-first
-               (e->m_flag[id] or (char*)e+id raw), giving
-               e first claim on ECX as base+this.  Orig
-               addressing is index-first [ecx+eax+off]:
-               writing ((ushort)id)[e->m_flag] puts the
-               movzx index operand first so it should
-               claim ECX, leave e in EAX as the second
-               operand, put the byte in DL and
-               materialise mov ecx,eax (+2).  Reversed
-               subscript was only tried on 0x00465ea0
-               (R8, inert there where e already sat in
-               EAX); never here. */ 
-            if (e && (unsigned short)id < 1024 &&
-                e->m_flag[(unsigned short)id]) {
+               The unnamed cast index took EDX while e
+               claimed ECX as this; a named short-lived
+               idx born at orig's movzx point is the
+               claimant for ECX, leaving e in its EAX
+               Get-return home, flag byte in DL, and
+               materialising mov ecx,eax (+2).  Unlike
+               B20R30's register idx born before the
+               loads under the twin shape (bloated 105),
+               this idx is plain ushort, born after e,
+               under the Get shape. */
+            unsigned short idx = (unsigned short)id;
+            if (e && idx < 1024 && e->m_flag[idx]) {
                 e->Helper(id);
             }
         } while (++i != 1000);

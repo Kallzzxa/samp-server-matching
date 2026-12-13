@@ -171,7 +171,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     }
     if (m_4) {
         char ipList[10][16];
-        register int zero; /* B20R34: zero declared before memset, assigned after (orig xor EDI right after rep stosd, EDI live to thread pushes; decl+init after memset B20R33 obj re-xored EAX at +0x1e4, +2) */
+        int zero; /* B20R35: plain zero, register hint dropped (orig xor EDI right after rep stosd, EDI live through descending stores/cmp host,edi/push EDI thread args/cmp EAX,EDI; register zero R33/R34 obj re-xored EAX at +0x1e4 +2 -- register hint forces EDI claimant conflicting with memset dest/plugin-loop i, plain zero lets allocator CSE literal 0 into free EDI) */
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
         /* B20R33: explicit register zero declared after the
            memset (asm evidence: orig xor EDI,EDI right after
@@ -734,7 +734,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        claimant slot should color pkt=EBX, header=ESI,
        self=EDI in orig push order; self-after-pkt in
        this combo is the untried axis). */
-    register CPacket0045C120 *pkt = packet;
+    CPacket0045C120 *pkt = packet; /* B20R35: plain pkt/header/self, no register hints (orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this; register-hint combos R33/R34 obj no push EBX at +0x6, +7) */
     pkt->m_1c = 1;
     // B19R11: upstream decl order header/dataBytes/
     // maxDataSize/payload/offset/chunk/i/array all
@@ -745,8 +745,8 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // from dataBytes-=payload; scattered decls +
     // negPayload local frame 0x20, packet/header
     // swapped, obj +16).
-    register int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R12: header declaration moved to its init after pkt assign+store (orig push EBX/mov EBX,packet/push ESI, pkt=EBX header=ESI; header declared first at top currently wins EBX and pkt takes ESI, prologue swapped +0x7; decl-beside-pkt/pkt-first-then-header-decl/self-copy axes tried, header decl at point of init untried) */ // B20R10: see above // B21: reverse decl order below // B20R4: decl above // B20R3: register header beside register pkt (orig packet=EBX/header=ESI; R2 register pkt + plain header colored pkt=ESI, prologue swapped +0x7; plain pkt + register header also swapped)
-    register CUnk0045C120 *self = this; /* B20R34: self born after header init (orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI; self beside pkt B20R33 obj no push EBX at +0x6, +7) */
+    int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R12: header declaration moved to its init after pkt assign+store (orig push EBX/mov EBX,packet/push ESI, pkt=EBX header=ESI; header declared first at top currently wins EBX and pkt takes ESI, prologue swapped +0x7; decl-beside-pkt/pkt-first-then-header-decl/self-copy axes tried, header decl at point of init untried) */ // B20R10: see above // B21: reverse decl order below // B20R4: decl above // B20R3: register header beside register pkt (orig packet=EBX/header=ESI; R2 register pkt + plain header colored pkt=ESI, prologue swapped +0x7; plain pkt + register header also swapped)
+    CUnk0045C120 *self = this; /* B20R34: self born after header init (orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI; self beside pkt B20R33 obj no push EBX at +0x6, +7) */
     // B21: locals declared reverse (orig slots array/this/chunk/
     // payload/offset/dataBytes ebp-4..-0x18; upstream order put
     // dataBytes at ebp-0xc and swapped pkt/header coloring).
@@ -757,11 +757,11 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     int payload;
     int maxDataSize;
     int dataBytes;
+    dataBytes = (pkt->m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
     maxDataSize = mtu - 0x1c;
     if (self->m_484.Method00463810()) // B20R10F: self
         maxDataSize -= 8;
     payload = maxDataSize - header;
-    dataBytes = (pkt->m_30 + 7) >> 3; /* B20R15: dataBytes load sunk after payload so header dies at payload while pkt stays live across encrypt call for the m_30 load, shortening header vs pkt live range (orig pkt=EBX/header=ESI, mov EBX,packet before push ESI at +0x7; decl-order/register/self-copy/live-extension axes tried, statement reorder of dataBytes vs payload untried) */
     pkt->m_1c = (dataBytes - 1) / payload + 1;
     self->m_394 += pkt->m_1c; // B20R10F: self
     // Batch 17 r7: onStack as unsigned char (orig byte
@@ -2036,7 +2036,7 @@ void CUnk0045DD40::Wrap()
         // store, fstp m_470, fld/fstp m_460/m_468, EDI
         // reload low, high store delayed past adc;
         // t438 split/bw temp obj +11).
-        __int64 t438 = Helper0044E970_0045DD40(); // B20R10F: t438 local, halves via int* casts around FP trio (orig fld g58 before m_438 low store, high store delayed; whole assign B20R10 stored low before fld at +0xac)
+        register __int64 t438 = /* B20R35: register t438 (orig no frame/slot: result EAX:EDX, low stored m_438, low reloaded mov EDI,[ESI+0x438] 6B for histogram add EAX,EDI/adc ECX,EDX; plain t438 local slot reload is 3B, obj -3) */ Helper0044E970_0045DD40(); // B20R10F: t438 local, halves via int* casts around FP trio (orig fld g58 before m_438 low store, high store delayed; whole assign B20R10 stored low before fld at +0xac)
         m_470 = g_004BB058_0045DD40;
         *(int *)&m_438 = ((int *)&t438)[0]; // B20R10F: low half after fld/fstp m_470
         unsigned int pingProd = *(volatile unsigned int *)&m_2d8 * 2000; /* B20R14: volatile m_2d8 read (orig mov EAX,[ESI+0x2d8] at +0xbe before fld g58 at +0xc4; plain pingProd local B20R11F still sinks the load after the fld, only diff is the load/fld swap; volatile read as scheduling barrier untried here) */
@@ -4019,7 +4019,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     int idCopy = *(int *)&id;
     reason = 0;
     bs.WriteVal16Dword(idCopy);
-    bs.WriteVal((unsigned char)reason);
+    bs.WriteVal(*(volatile unsigned char *)&reason); /* B20R35: volatile reason-byte read (orig reason param home zeroed mov [ESP+0x144],EBX before Write16, then mov AL,byte [ESP+0x144] reload for 8-bit Write copy store; plain read after reason=0 constant-folds to imm byte store, obj -5) */
     g_net00466550->SendAll00493960(g_sz004BB310_00466550, &bs, idCopy, 2);
     CObjPool00466550 *pool = g_net00466550->m_14;
     if (pool) {

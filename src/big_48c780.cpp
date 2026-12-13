@@ -1482,17 +1482,24 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         repMatchPrice =
             matchPrice + GetPrice1(p, EW(p, 0x32588 + state * 2));
 
-        // short rep
+        /* B20R35: short-rep cluster via optCur[1] base
+           (obj 4545 vs orig 4548, -3, /Ob1). R30 dosed
+           the literal cluster to optCur[1]; its short-rep
+           twin still recomputes optimum[cur+1] per
+           mention. Orig 0x48d03c-0x48d087 uses the EBX
+           optCur base throughout: cmp [ebx+0x57c],cur,
+           test [ebx+0x580], cmp eax,[ebx+0x564] ja,
+           stores [ebx+0x564/0x57c/0x580/0x56c]. */
         if (matchByte == curByte &&
-            !(p->optimum[cur + 1].PosPrev < cur &&
-              p->optimum[cur + 1].BackPrev == 0)) {
+            !(optCur[1].PosPrev < cur &&
+              optCur[1].BackPrev == 0)) {
             unsigned int price2 =
                 repMatchPrice + GetShortRepPrice(state, p, posState);
-            if (price2 <= p->optimum[cur + 1].Price) {
-                p->optimum[cur + 1].Price = price2;
-                p->optimum[cur + 1].PosPrev = cur;
-                p->optimum[cur + 1].BackPrev = 0;
-                p->optimum[cur + 1].Prev1IsChar = 0;
+            if (price2 <= optCur[1].Price) {
+                optCur[1].Price = price2;
+                optCur[1].PosPrev = cur;
+                optCur[1].BackPrev = 0;
+                optCur[1].Prev1IsChar = 0;
                 newLen = 1;
             }
         }

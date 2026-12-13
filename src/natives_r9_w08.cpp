@@ -62,8 +62,26 @@ struct CPlayerW8 {
            should keep range/x/y resident under it
            and restore the preload + leftover pops.
            Same values/order. */
-        float fSum = dx * dx + dy * dy + dz * dz;
-        return fSum <= range * range;
+        /* B20R35: range-squared as the LHS of >=,
+           named fSum dropped (obj 130 vs orig 144).
+           Orig flds range/x/y/z in that order and
+           keeps range/x/y x87-resident under dz
+           (spilled to dead params slot), dy (fsubr
+           mem) and dx (fld+fsub st(2)); squares
+           summed dx+dy+dz in x87 with no sum home,
+           then fld st(4)/fmul st(5) squares the
+           resident range LAST and fcompp compares
+           range^2 (st0) vs sum (st1), fail on CF
+           (range^2 < sum) -- i.e. success is
+           range*range >= sum with range the first-
+           materialised operand.  B20R34 fSum <=
+           range*range makes the sum the LHS, so
+           range need not preload and the scheduler
+           folds the ref loads into fsub operands;
+           >= polarity with range LHS is untried.
+           Same values/summation order. */
+        return range * range >=
+            dx * dx + dy * dy + dz * dz;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -322,8 +340,25 @@ int Func00471550(void *amx, int *params)
        pointer slot test + pool/id/fDistance birth;
        the volatile alias here forced extra homes.
        Mirror the twin verbatim.  Same values. */
-    register int *p = params;
+    /* B20R35: exact transplant of the matched
+       twin 0x004715d0 entry (smallfuncs15.cpp):
+       pool local first, then PLAIN int *p copy,
+       then id -- replacing register p born before
+       pool (obj 115 vs orig 121).  Orig: sub
+       esp,8 / mov eax,[g] / mov eax,[eax+8] pool /
+       test eax / mov edx,[esp+0x10] params / mov
+       cx,[edx+4] id / mov [esp],0 / je / cmp
+       cx,1000 / push esi dying slot temp.  The
+       twin only reaches 121 with pool-first +
+       plain (non-register) p: register hint
+       over-boosts p and coords fold into direct
+       pushes, dropping x->[esp+4], y->[esp] over
+       the zero, z pushed + stored to dead params
+       slot and y/x reload pushes.  Plain p after
+       pool is untried here (R33 volatile alias,
+       R34 register-first).  Same values/order. */
     CPlayerPoolW8 *pool = g_004FC438->m_8;
+    int *p = params;
     unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
     if (pool && pool->GetSlotState(id)) {
@@ -535,11 +570,32 @@ int Func004716C0(void *amx, int *params)
        tried with repeated derefs, never feeding
        pool locals in the flat direct shape.
        Same values/test order. */
+    /* B20R35: id locals declared (uninitialised)
+       BEFORE net/pools, assigned after the pool
+       loads.  Orig entry: mov edx,[g] / mov
+       eax,[esp+8] params / mov ecx,[edx+8] ppool /
+       test ecx / mov edx,[edx+0xc] vpool / push
+       esi / mov si,[eax+4] / mov ax,[eax+8] / push
+       edi / je / test edx -- net seats edx (reused
+       by vpool), params eax (playerid dies into
+       ax), vehicleid esi, ppool ecx.  With ids
+       initialised after the pools (B20R34, size
+       112) net claims eax (a1) because no earlier
+       claimant reserves eax/esi; declaring the ids
+       first reserves their seats while the split
+       assignments keep the si/ax loads below the
+       vpool load as in orig.  Split declaration
+       untried (prior: ids first initialised,
+       ids inside guard, assignment in chain,
+       volatile reads, pool-order swaps).
+       Same values/test order. */
+    unsigned short vehicleid;
+    unsigned short playerid;
     CNetW8 *net = g_004FC438;
     CPlayerPoolW8 *ppool = net->m_8;
     CVehiclePoolW8 *vpool = net->m_c;
-    unsigned short vehicleid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
+    vehicleid = (unsigned short)params[1];
+    playerid = (unsigned short)params[2];
     if (ppool && vpool && vehicleid < 2000 &&
         vpool->m_2014[vehicleid] && playerid < 1000 &&
         ppool->m_24de4[playerid]) {
@@ -654,10 +710,28 @@ int Func00471730(void *amx, int *params)
        while eax stays free for params/ids and
        ppool takes ecx, tested first as in orig.
        Same values/test order. */
+    /* B20R35: id locals declared (uninitialised)
+       BEFORE the pools, assigned after the pool
+       loads (vehicle twin dose).  Orig entry: mov
+       edx,[g] / mov eax,[esp+8] params / mov
+       ecx,[edx+8] ppool / test ecx / mov
+       edx,[edx+0x28] apool / push esi / mov
+       si,[eax+4] / mov ax,[eax+8] / push edi / je /
+       test edx -- net seats edx (reused by apool,
+       8b 15 encoding, 6 bytes), params eax
+       (playerid dies into ax), actorid esi, ppool
+       ecx.  Obj 111 vs orig 112 is exactly the
+       a1 (5-byte mov eax,[g]) vs 8b 15 (6-byte mov
+       edx,[g]) entry; declaring the ids first
+       reserves esi/eax so net must take edx, and
+       the split assignments keep si/ax loads below
+       the apool load.  Same values/test order. */
+    unsigned short actorid;
+    unsigned short playerid;
     CActorPoolW8 *apool = g_004FC438->m_28;
     CPlayerPoolW8 *ppool = g_004FC438->m_8;
-    unsigned short actorid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
+    actorid = (unsigned short)params[1];
+    playerid = (unsigned short)params[2];
     if (ppool && apool && actorid < 1000 &&
         apool->m_fa0[actorid] && playerid < 1000 &&
         ppool->m_24de4[playerid]) {

@@ -400,10 +400,26 @@ int Func00472090(void *amx, int *params)
                first to claim EAX, pushing addr/value
                to ECX/EDX; scheduler still emits the
                lea after both loads as in orig. */
-            int *pp = &fr[0];
-            int *py = *(int * volatile *)&fr[0];
-            *py = *(volatile int *)&fr[2];
-            Helper00403100(amx, params[4], pp);
+            /* B20R35: plain cycle-2 store, pp/py volatile
+               temps dropped. Orig cycle 2 is plain
+               sequential code (ecx=addr load, edx=y load,
+               lea eax,&addr hoisted before mov [ecx],edx,
+               then params[4] into ecx) -- the same shape
+               as cycles 1/3, with the allocator rotating
+               coloring on its own. R33/R34 pp-before/after
+               py were both inert (obj eax=addr/ecx=y/
+               edx=&addr): the artificial pp web, used
+               only at the push, always takes the third
+               scratch register and pins addr/value to
+               eax/ecx. A plain *(int*)fr[0]=fr[2] store
+               plus direct &fr[0] in the next call removes
+               that web; non-volatile LHS/RHS loads (fr
+               already escaped via &fr[0], so both reload
+               from frame) let the scheduler hoist the lea
+               and the allocator rotate as in orig.
+               Cycles 1/3 volatile temps untouched. */
+            *(int *)fr[0] = fr[2];
+            Helper00403100(amx, params[4], &fr[0]);
         }
         {
             int *pz = *(int * volatile *)&fr[0];
@@ -605,10 +621,21 @@ int Func00472160(void *amx, int *params)
                camera-pos twin (R33 pp-after-py inert,
                pp took edx; orig lea=eax with addr/
                value rotated to ecx/edx). */
-            int *pp = (int *)&fr.addr;
-            int *py = *(int * volatile *)&fr.addr;
-            *py = *(volatile int *)&fr.vec.y;
-            Helper00403100(amx, params[4], pp);
+            /* B20R35: plain cycle-2 store, pp/py volatile
+               temps dropped, mirroring camera-pos twin.
+               Orig cycle 2 is plain sequential code
+               (ecx=addr, edx=y, lea eax,&addr hoisted
+               before mov [ecx],edx, params[4] into ecx),
+               same shape as cycles 1/3 with allocator-
+               chosen rotation. R33/R34 pp axes inert
+               (obj eax=addr/ecx=y/edx=&addr): artificial
+               pp web takes third scratch register. Plain
+               *fr.addr store + direct (int*)&fr.addr in
+               next call removes that web; fr escaped via
+               &fr.addr so both loads reload from frame.
+               Cycles 1/3 untouched. */
+            *fr.addr = *(int *)&fr.vec.y;
+            Helper00403100(amx, params[4], (int *)&fr.addr);
         }
         {
             int *pz = *(int * volatile *)&fr.addr;

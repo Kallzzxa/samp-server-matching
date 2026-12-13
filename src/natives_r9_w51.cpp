@@ -186,7 +186,23 @@ int Func0047B180(void *amx, int *params)
        mov edx,[eax+0xc].  Entry net temp untried (the
        later net local below is a separate dose). */
     CNetW51 *net = g_004FC438;
-    CPlayerPoolW51 *playerPool = net->m_8;
+    /* B20R35: register pool locals (obj exact size 486,
+       only 4 regalloc bytes differ: obj playerPool=edx /
+       vehiclePool=eax vs orig ecx/edx at +0x1b/+0x24/
+       +0x2c/+0x2f). Asm: mov ecx,[eax+8] / test ecx,ecx /
+       je pool-fail / mov edx,[eax+0xc] / test edx,edx /
+       je pool-fail, net stays in eax through both loads,
+       player slot via [ecx+eax*4+0x24de4], vehicle slot
+       via [edx+ecx*4+0x2014]. R34's GetSlotState this=ecx
+       lever did not seat playerPool in ecx, and the
+       in-guard vehiclePool assignment coalesced with the
+       dying net in eax. Register hints on both pools
+       (never tried; register was used on entry/seatid/
+       vehicleid only) give them allocation priority in
+       declaration order ahead of the eax net temp's
+       reuse: playerPool first free reg ecx, vehiclePool
+       next edx. Same loads/tests/order/values. */
+    register CPlayerPoolW51 *playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /
@@ -196,7 +212,7 @@ int Func0047B180(void *amx, int *params)
        assignment keeps the single shared pool-fail
        epilogue and sequences the m_c load after the
        playerPool test as in orig. */
-    CVehiclePoolW51 *vehiclePool;
+    register CVehiclePoolW51 *vehiclePool; /* B20R35: see above */
     /* B20R33: sequential pool tests (obj same size as
        orig 486, only 4 bytes differ, all register
        allocation: obj playerPool=edx / vehiclePool=eax

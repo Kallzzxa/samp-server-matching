@@ -192,6 +192,23 @@ char *Func00468C80(const char *s, register const char *sub)
        push eax), plain *p scan arg (push ecx, cl cache)
        and plain *q inner arg (push edx, dl preload).
        Semantics identical. */
+    /* B20R35: named register char r for the inner
+       LHS result, assigned in the while condition
+       (obj 156 vs orig 152, push esi first vs orig
+       push ebx). Orig seats the inner helper result
+       in BL (mov bl,al at 468cf4, cmp bl,al) and
+       pushes ebx FIRST, before ebp=sub/esi=p -- the
+       inner result is the first register claimant,
+       exactly like the named char ca in matched twin
+       468d50 (bl). The twin base kept this result
+       unnamed (B20R32), so ebx is claimed late and
+       esi pushes first; named claimants tried before
+       were subc/d (scan/peel DL values), never the
+       inner BL result. Declaring register r ahead of
+       p and assigning it in the condition should
+       claim ebx first and drop the excess shuffle.
+       Loop shape/semantics unchanged. */
+    register char r;
     register const char *p = s;
     if (!*p)
         return 0;
@@ -206,8 +223,8 @@ char *Func00468C80(const char *s, register const char *sub)
         if (!*p)
             return 0;
         const char *q = sub;
-        while ((char)Helper00468C60_19(
-                   (unsigned char)p[q - sub]) ==
+        while ((r = (char)Helper00468C60_19(
+                    (unsigned char)p[q - sub])) ==
                (char)Helper00468C60_19(*q)) {
             q++;
             if (!*q)
@@ -565,7 +582,19 @@ struct CUnk0049B000 : CExcBase19 {
 struct CMem0049B060 {
     int m_28;
     int m_2c;
-    __forceinline CMem0049B060(int a, int b) throw()
+    /* B20R35: parameter order swapped to (b, a)
+       (exact size 144, only arg-load/store order
+       swapped: obj loads a=[esp+0x30] first, stores
+       [esi+0x28], then b/[esi+0x2c]; orig loads
+       b=[esp+0x34] into EAX first, a=[esp+0x30]
+       into EDX, stores [esi+0x2c]=eax then
+       [esi+0x28]=edx, vptr last). Body already
+       assigns m_2c=b then m_28=a, yet the scheduler
+       loads/stores in parameter declaration order
+       a-then-b; making b the first parameter (call
+       site below passes (b, a)) mirrors orig's
+       first-loaded arg. Semantics identical. */
+    __forceinline CMem0049B060(int b, int a) throw()
     {
         m_2c = b;
         m_28 = a;
@@ -800,7 +829,7 @@ struct CUnk0049B060 : CUnk0049B000, CMem0049B060 {
        unchanged. */
     __declspec(noinline) CUnk0049B060(int a, int b)
         : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
-          CMem0049B060(a, b)
+          CMem0049B060(b, a) /* B20R35: see CMem param order above */
     {
         // B20R6: aggregate-init local pair (R5 local
         // pair + assignments exact size 144, only

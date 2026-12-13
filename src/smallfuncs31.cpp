@@ -1040,7 +1040,20 @@ void CUnk0045D840::Wrap()
        succeeding head.  A register hint on this live
        entry claimant should seat head/pp succession
        in ebx.  Semantics unchanged. */
-    register void **pp;
+    /* B20R35: dead pp claimant declaration removed
+       (obj 249 vs orig 251, need push/pop ebx +2).
+       R34 replaced the pp walk with children[i]
+       indexing but left register void **pp declared
+       and unused; orig has exactly four callee-saved
+       claimants (ebx=head then the strength-reduced
+       children address lea ebx,[esi+0xd0], ebp=cap,
+       esi=e, edi=i) plus self stack-homed.  A dead
+       register claimant still occupies a slot in
+       VC7.1's allocation order ahead of cap/e/i,
+       which can keep head/children-address merged
+       out of ebx; removing it leaves the orig four
+       claimants head/cap/e/i in push order.
+       Semantics identical: pp was never used. */
     register unsigned int cap;
     register CElem0045D840 *e;
     register int i;
@@ -2229,8 +2242,29 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        pad local competing as a late claimant, which
        is what hoisted the src load between the entry
        pushes (+0x5).  Semantics identical. */
-    if (!src || len < 8 || len % 8 != 0) {
-        return 0;
+    /* B20R35: separate guards with goto to one shared
+       fail tail (obj 255 vs orig 254, prefix +0x5 orig
+       push esi obj mov -- src load hoists between entry
+       pushes under the combined || guard; split returns
+       R33 regressed to 266 from unmerged tails).  Orig
+       evidence: cmp edi,esi / ctx word stores / jz fail,
+       then len loaded mov ebp,[esp+0x24] / cmp ebp,8 /
+       jl fail, modulo test / jnz fail, and the h check
+       jne to the SAME fail tail (xor al,al / pops /
+       ret 0x10) -- three separate conditional branches
+       in orig order to one shared exit, len not loaded
+       until after the src-null branch.  Goto guards
+       mirror that branch structure exactly while keeping
+       one fail tail, so src need not be loaded early for
+       a combined condition.  Semantics identical. */
+    if (!src) {
+        goto fail;
+    }
+    if (len < 8) {
+        goto fail;
+    }
+    if (len % 8 != 0) {
+        goto fail;
     }
     for (; i < len; i += 8) {
         Method004639C0(src + i, src + i + 4);
@@ -2245,7 +2279,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         unsigned char h = (unsigned char)ctx.m_8;
         h = (unsigned char)(h ^ (h << 4));
         if (h != hdr) {
-            return 0;
+            goto fail;
         }
     }
     if (src == dst) {
@@ -2254,6 +2288,8 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     }
     memcpy(dst, src + i + 2, *out);
     return 1;
+fail:
+    return 0;
 }
 // ---- 0x004645d0 (pool slot allocation) ----
 struct CVec004645D0 {

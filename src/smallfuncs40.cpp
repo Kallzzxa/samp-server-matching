@@ -3352,9 +3352,19 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
     register unsigned short id =
         (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
-        s->m_1c, (vx40c = *(int *)&s->vec.m_0,
-                  vz40c = *(int *)&s->vec.m_8,
-                  vy40c = *(int *)&s->vec.m_4,
+        /* B20R35: all three vec temp loads volatile
+           inside the timeout comma slot (orig mov
+           eax,[esi+8] / mov edx,[esi+0x10] / mov
+           ecx,[esi+0xc], push edi, vec stores m_0/m_8/
+           m_4 interleaved with pushes; obj 325 vs 324,
+           vy load issued second, mov ecx at +0xc).
+           Volatile loads were only tried standalone
+           (B20R15), comma temps only plain (R34):
+           volatile accesses stay in source order,
+           sequencing vx,vz,vy in the comma DAG. */
+        s->m_1c, (vx40c = *(volatile int *)&s->vec.m_0,
+                  vz40c = *(volatile int *)&s->vec.m_8,
+                  vy40c = *(volatile int *)&s->vec.m_4,
                   *(int *)&vec.m_0 = vx40c,
                   *(int *)&vec.m_8 = vz40c,
                   *(int *)&vec.m_4 = vy40c, 0x1d4c0));
@@ -3716,8 +3726,18 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
     register int vy40c;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
-        (vx40c = *(int *)&s->vec.m_0,
-         vy40c = *(int *)&s->vec.m_4,
+        /* B20R35: both vec temp loads volatile inside
+           the timeout comma slot (orig mov ecx,[esi+8]
+           then mov edx,[esi+0xc], push timeout, eax=
+           [esi+0x1c], store edx vec.m_4, store ecx
+           vec.m_0; obj swaps ecx/edx seats +0x26/+0x29
+           and loads m_18 at +0x2e).  Volatile loads were
+           only tried standalone (B20R15), comma temps
+           only plain (R34): volatile accesses must stay
+           in source order, sequencing vx before vy in
+           the comma DAG so vx seats ECX, vy EDX. */
+        (vx40c = *(volatile int *)&s->vec.m_0,
+         vy40c = *(volatile int *)&s->vec.m_4,
          *(int *)&vec.m_4 = vy40c,
          *(int *)&vec.m_0 = vx40c,
          vec.m_8 = s->vec.m_8, timeout));
@@ -4997,7 +5017,19 @@ int Func00477ED0_40d(register void *amx, int *params)
        and may seat push ebx/mov ebx,amx as orig,
        dropping +5.  Semantics identical. */
     struct Body40d {
-        static __forceinline int Go(register void *amx, int *params)
+        /* B20R35: register params on the inner helper
+           only (orig push ebx / mov ebx,[ebp+8] /
+           push esi / push edi / mov edi,[ebp+0xc] --
+           amx=EBX and params=EDI both callee-saved;
+           obj 584 vs 579, amx mov at +0x9 ahead of
+           push ebx).  Register params was only tried
+           on the outer function pre-helper (B20R24,
+           dropped B20R30) and the R34 body helper
+           kept inner params plain; pinning params
+           inside the inline instance may seat the
+           ebx/edi saves before their loads. */
+        static __forceinline int Go(register void *amx,
+                                    register int *params)
         {
     // B18R3: buf declared before host, reverting
     // B18R2 (orig buf ebp-0x310, host ebp-0x110,
@@ -5989,8 +6021,16 @@ int Func004793F0_40d(register void *amx, register int *params)
            short.  Born-at-call register temp
            forces the load-then-push shape. */
         register int flagv40d = flag;
+        /* B20R35: amx through a register temp too
+           (orig mov eax,[ebp+8] / push esi(str3) /
+           push eax(amx), like flag/p1/p2 load-then-
+           push; obj 382 vs 383 after the p1/p2/flag
+           temps R33/R34, so amx still memory-pushes
+           1 byte short).  Born-at-call register temp
+           forces the load-then-push shape, +1. */
+        register void *amxv40d = amx;
         return g_004FC438_40d->m_38->Method004816D0_40d(
-            p1v40d, p2v40d, str1, str2, 0, flagv40d, amx, str3);
+            p1v40d, p2v40d, str1, str2, 0, flagv40d, amxv40d, str3);
         /* B20R28: dead ret040d label removed
            (orig mov eax,[g]/test eax,eax at
            +0xb before push ebx/esi/edi; obj 385

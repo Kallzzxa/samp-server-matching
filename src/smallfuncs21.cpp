@@ -1082,8 +1082,9 @@ struct CUnk00465320 {
                              int j); // B20R10F: a/c dropped
     static void Inner00465320(int zero, int zero2, int *p,
                               int *q, int j); /* B20R33: zero2 (see body) */
-    void ClearAll00465320(int zero, int i, int *b,
-                          int j); /* B20R34: outer loop helper */
+    void ClearAll00465320(int zero, int i,
+                          CUnk00465320 *self,
+                          int j); /* B20R35: self param */
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1497,9 +1498,12 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
    net +1 after pad shrink = 92).  Same iterations,
    cursor values and stores; sole caller Wrap. */
 __forceinline void CUnk00465320::ClearAll00465320(
-    register int zero, register int i, register int *b,
-    register int j)
+    register int zero, register int i,
+    register CUnk00465320 *self, register int j)
 {
+    /* B20R35: b born from self inside the boundary
+       (orig lea esi,[eax+0xf46280] after mov eax,ecx) */
+    register int *b = self->m_b;
     do {
         Clear00465320(zero, i, b++, j);
     } while (--i);
@@ -1706,7 +1710,7 @@ void CUnk00465320::Wrap()
            counter, seating zero/i/b/j on ebx/ebp/
            esi/edi with push/pop ebp net +1 after pad
            shrink = 92.  Same values, same loop. */
-        register int *b = self->m_b;
+        /* B20R35: b derived inside ClearAll from self */
         register int i = 2000;
         register int zero = 0;
         /* B20R27: named register j = 1000 in Wrap,
@@ -1769,7 +1773,7 @@ void CUnk00465320::Wrap()
            same cursor values, same stores. */
         /* B20R34: outer loop via ClearAll00465320
            forceinline member (see its definition). */
-        self->ClearAll00465320(zero, i, b, j);
+        self->ClearAll00465320(zero, i, self, j); /* B20R35 */
     }
 }
 

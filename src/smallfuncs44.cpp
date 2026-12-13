@@ -608,8 +608,18 @@ void Func00497EF0(CRpc44A *arg)
         // sites then share one lea ecx/call tail, which
         // the distinct name helper blocked in R6 (1094).
         // Expected 1094 minus the merged tail, toward 1089.
-        unsigned char reason = 4;
-        bsOut.Write((char *)&reason, 8, 1);
+        /* B20R35: max site via forceinline WriteByte like
+           version/serial/name (obj 1095 vs orig 1089, +6;
+           max was plain Write since B19R14 restored it after
+           the plain/outlined member form overshot -15, and
+           forceinline max was never tried). Orig max pushes
+           1/8/lea eax,[esp+0x18]/mov byte 4/push eax then
+           jmps to lea ecx,bsOut+Write call, sharing only the
+           call; with all four chain sites forceinlined the
+           identical suffixes may cross-jump to that shape
+           without the plain site's separate push tail,
+           expected -6. Early keeps plain Write. */
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(4);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
         // Batch 18 R14: revert R13 plain Write (1085 ->
         // 1106 regression) back to member WriteByte,
@@ -3201,8 +3211,16 @@ void CUnk0049DFC044C::Wrap(int playerid)
                is not propagated into the guard, so m_c1 may
                load into eax for cmp eax,edi. i is dead after
                the loop, semantics unchanged. */
-            static __forceinline void Run(int i, CBit44C &bs,
-                                          CUnk0049DFC044C *self)
+            /* B20R35: Run as a non-static member on a layout
+               clone (m_c1 at +0xc1 below), this=self in esi
+               (obj 728 vs orig 730, guard cmp-mem vs orig
+               mov eax,[esi+0xc1]/cmp eax,edi/jle; static
+               helper with self param B20R15/R21/R33/R34 and
+               every guard form folded). A this-pointer
+               claimant is a live range no prior dose had;
+               m_c1 through this may materialise in eax for
+               cmp eax,edi (+2 = whole delta). */
+            __forceinline void Run(int i, CBit44C &bs)
             {
                 /* B20R16: register count born from a
                    volatile source read inside the R15
@@ -3285,16 +3303,18 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    cmp-mem; inside the by-value Run the i param
                    is a distinct live range, so m_c1 may load
                    into eax for cmp eax,edi. Semantics same. */
-                if (self->m_c1 <= i) {
+                if (m_c1 <= i) { /* B20R35: m_c1 through this, see Run decl */
                     return;
                 }
                 do {
-                    self->Wrap0049DD70(i, &bs);
+                    ((CUnk0049DFC044C *)this)->Wrap0049DD70(i, &bs); /* B20R35 */
                     i++;
-                } while (i != self->m_c1);
+                } while (i != m_c1); /* B20R35: bottom reload through this */
             }
+            char _pad0049DFC0[0xc1]; /* B20R35: layout clone, m_c1 at +0xc1 */
+            int m_c1;
         };
-        CLoop44C::Run(i, bs, this); // B20R21
+        ((CLoop44C *)this)->Run(i, bs); // B20R35: member Run, this=esi
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }

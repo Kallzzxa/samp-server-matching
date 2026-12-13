@@ -429,13 +429,38 @@ int Func004732A0(void *amx, int *params)
                the stacked reload jmping to the single fstp,
                fcomp 360 consuming the reload, fld reload
                for fsub. Semantics identical. */
+            /* B20R35: non-compound adjust through the
+               reference alias, cast-before-multiply kept
+               (obj 241 vs orig 237, prefix diff +0x24 is
+               the jae displacement be vs c2, so the guard
+               is byte-exact and the +4 excess is in the
+               body). Orig adjust differs from the matched
+               twin 0x467860: twin fadd arm has its own
+               fstp then jmp, here fadd 360 at 0x47334f
+               jmps to the single shared fstp [esp+4] at
+               0x47336e that the fsub arm falls through
+               to, and the fcomp 360 arm consumes the fld
+               reload. Compound +=/-= through the alias
+               (B34W41 twin form) makes VC7.1 materialise
+               the alias lvalue update with its own store
+               sequence; non-compound angle = angle +/- 360
+               through the alias was only tried with the
+               cast after the multiply (B20R15, pre
+               register-veh/early-return layout), and
+               direct-member non-compound only fused into
+               the compare (B20R33). Alias + separate
+               assign + cast-before-multiply + value-form
+               adjust is the untried combination matching
+               fst angle / fcomp 0 / fld reload / fadd mem
+               on the stacked reload / jmp shared fstp.
+               Semantics identical. */
             float &angle = frame.angle;
             angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
             if (angle < g_004B2700) {
-                angle += g_004BB338;
+                angle = angle + g_004BB338;
             } else if (angle >= g_004BB338) {
-                angle -= g_004BB338;
+                angle = angle - g_004BB338;
             }
         }
         *frame.cell = *(int *)&frame.angle;

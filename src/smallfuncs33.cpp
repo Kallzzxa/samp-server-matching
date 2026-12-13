@@ -463,8 +463,18 @@ struct CBit0047B650 {
        reference claimant changes temp packing vs yr slot. */
     __forceinline void Write16(const unsigned short &v)
     {
-        unsigned short w = v;
-        Write0047B650_0044DF40((char *)&w, 16, 1);
+        /* B20R35: offset temp (R34: size/frame/bs/byte-slot
+           exact, only Write16 temp disp -4 at +0x39/+0x4d/
+           +0x60/+0x69 -- temp packs at bs-8, the Write8
+           temp base, orig ushort value at bs-4). An 8-byte
+           temp with the int value at +4 packs into that
+           same bs-8 slot, so &w.m_4 = bs-4 as orig lea/
+           dword store; int m_4 keeps xor/mov ax + dword
+           store, scheduling unchanged. */
+        struct W160047B650 { char _pad[4]; unsigned int m_4; };
+        W160047B650 w;
+        w.m_4 = v;
+        Write0047B650_0044DF40((char *)&w.m_4, 16, 1);
     }
     /* B20R32: Write8 twin of the const-ref Write16 above
        (orig byte temp at bs-8, ushort temp at bs-4: two
@@ -909,8 +919,18 @@ struct CBit0047B730 {
        address-taken w dword store, +2 back to 213. */
     __forceinline void Write16(const unsigned short &v)
     {
-        unsigned short w = v;
-        Write0047B730_0044DF40((char *)&w, 16, 1);
+        /* B20R35: offset temp (R34: size/frame/bs/byte-slot
+           exact, only Write16 temp disp -4 at +0x39/+0x4d/
+           +0x60/+0x69 -- temp packs at bs-8, the Write8
+           temp base, orig ushort value at bs-4). An 8-byte
+           temp with the int value at +4 packs into that
+           same bs-8 slot, so &w.m_4 = bs-4 as orig lea/
+           dword store; int m_4 keeps xor/mov ax + dword
+           store, scheduling unchanged. */
+        struct W160047B730 { char _pad[4]; unsigned int m_4; };
+        W160047B730 w;
+        w.m_4 = v;
+        Write0047B730_0044DF40((char *)&w.m_4, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
     // (named id before Send R10 obj 211 vs orig

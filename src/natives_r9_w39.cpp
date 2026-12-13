@@ -227,11 +227,31 @@ int Func00476F10(void *amx, int *params)
        (0x477050) and E90; sub guard stays flat
        cmp-mem as orig (no edi at td slot). Volatile
        a-d top kept for sub esp,0x10 frame. */
-    if (g_004FC438) {
+    /* B20R35: named register net combined with the
+       R31-R34 guard shape (obj 177 vs orig 176, +0x1
+       orig 0d mov ecx,[g] vs obj 15 mov edx,[g]).
+       Orig colors the whole chain ecx: g load, pool
+       [ecx+8], m_24de4 base, GetPlayer m_25d84 base,
+       sub test ecx; params stays edx for params[1]
+       word, params[3..6] frame stores and params[2]
+       word. Named net was only tried in the pre-R31
+       shapes (R21/R26, no id/td locals, no register
+       pool/player/sub chain), and R29 removed it for
+       the direct chain the matched twins use -- but
+       here params lives until the params[2] load
+       after the a-d stores, unlike Show/E90, so the
+       direct chain keeps losing ecx to params.
+       register net as the first register local, pool
+       derived from net, gives the ecx chain an
+       explicit claimant at its head on top of the
+       R34 register pool/player/sub links. Same
+       loads/order/semantics. */
+    register CNetW39 *net = g_004FC438;
+    if (net) {
         unsigned short id = (unsigned short)params[1];
         if (id < 1000) {
             register CPlayerPoolW39 *pool =
-                g_004FC438->m_8;
+                net->m_8;
             register void *e = pool->m_24de4[id];
             if (e) {
                 /* B20R32: params touched exactly as orig

@@ -366,6 +366,8 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        diff both allocated the slot late.  Same value). */
     volatile int diff;
     register unsigned int len2;
+    /* B20R35: delta born before son store (obj 232 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 44 mov eax; orig edx=matchPos/ecx=son/eax=cyclicBufferPos then ecx=pos-matchPos delta at entry. Delta claimant born first forces matchPos into edx for the sub, son ecx, len eax->ebx, dropping +5 rotation) */
+    register unsigned int delta = pos - matchPos;
     son[cyclicBufferPos] = matchPos;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
@@ -407,7 +409,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        mp seats edx, son ecx and len eax->ebx as orig, dropping
        the +5 rotation. Compare below auto-converts to unsigned;
        same values. */
-    register unsigned int delta = pos - matchPos; /* B20R32: orig ecx=pos-matchPos, unsigned jnc vs cyclicBufferSize */
+    /* B20R35: delta already born at entry above */
     if (cutValue == 0) {
         return distances;
     }
@@ -1032,7 +1034,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // xor chain so the edi/edx copies return,
             // +4, plus and edi,0x3ff +1 and the AD70
             // reference tail +2 = 213).
-            unsigned int hash2Value;
+            register unsigned int hash2Value; /* B20R35: register hash2 in hv context (obj 212 vs orig 213, -1; orig edi=hash2 copy live to last store, and edi,0x3ff long form. Plain hash2 coalesces toward eax short and-form; register claimant in R34 hv context untried, +1) */
             /* B20R12: register hash3Value only (obj 210 vs orig 213, -3 =
                mov edx,eax hash3 copy + long and edx,0xffff coalesced into
                eax short form; plain trio B19R5/B20R3 and register hash2
@@ -1649,17 +1651,20 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                eax while hv feeds xor ecx,eax, restoring mov
                edi,eax / mov edx,eax + long and-forms; body
                crosses 127 so head jmp expands rel32, +8). */
-            unsigned int hv = data[1];
+            /* B20R35: orig-order hv chain (obj 176 vs orig 171, +5; R34 hv-first overshot from 163). Asm: edi=crc[data[0]], eax=data[1], ebp=mask, ebx=pos, dh=data[2], ecx=crc[data[3]], eax^=edi, shl ecx,5, edi=eax hash2 copy, eax^=edx hash3, ecx^=eax, and ecx,ebp, edx=eax hash3 copy, eax=m_24. crc/byte loads in orig order (volatile data pins them), hash2 copy after shl, hash3 copy taken after hashValue calc so hv stays in eax through xor ecx,eax */
             register unsigned int crcValue = p->m_60[data[0]];
+            unsigned int hv = data[1];
             mask = p->m_2c;
             pos = p->m_4;
+            register unsigned int byte2Value = (unsigned int)data[2] << 8;
             register unsigned int crc3Value = p->m_60[data[3]];
             hv ^= crcValue;
-            hash2Value = hv;
             crc3Value <<= 5;
-            hv ^= (unsigned int)data[2] << 8;
-            hash3Value = hv;
+            hash2Value = hv;
+            hv ^= byte2Value;
             hashValue = crc3Value;
+            hashValue ^= hv;
+            hash3Value = hv;
             hashValue ^= hv;
             // B19R12: hash3Copy taken after hashValue,
             // twin of the 48b850 reorder (orig edi=crc->

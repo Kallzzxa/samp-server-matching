@@ -197,7 +197,7 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
 
 // ---- 0x00403e00 (printstring: stack amx, cells, params, max) ----
 
-int Func00403E00(void *amx, int *cells, int *volatile params,
+int Func00403E00(void *volatile amx /* B20R35: volatile amx (obj 328 vs orig 333, -5 after volatile max R34 grew 325->328; volatile amx itself never tried here). Orig never seats amx in a callee-saved register: case 1 loads it from its arg slot (mov eax,[esp+0x90]) amid the width/params/count/sign/ch setup and case 0 reloads the arg slot (mov eax,[esp+0x90]) before push 10/push eax, exactly like max's arg-slot load. Volatile param forces both arg-slot reloads in orig order, growing toward 333. Top-level volatile not in mangling. Semantics identical. */, int *cells, int *volatile params,
                   volatile int max) /* R34: volatile max (obj 325 vs orig 333, -8 after R33 state-reset/putchar-reload restore; orig loads max from its arg slot in case 0: mov edx,[esp+0x9c]/cmp [count],edx, and amx likewise from arg slot at both call sites, while plain max seats a register and shrinks the case-0 compare. Volatile param forces the arg-slot reload, growing toward orig; top-level volatile on int is not in the mangling. Volatile params+max together overshot in the pre-R33 shape, max alone in current shape untried) */ // B19R6: plain max half-dose (R5
     // volatile params+max overshot +16; max single use)
 {
@@ -968,7 +968,7 @@ static int Func00405F6037B(int *dst, int *src,
                the branch as orig. Semantics identical. */
             register int *&cell = dst;
             shift = rem * 8;
-            register int nmask = ~(int)(0xffffffffu >> shift); /* B20R28: nmask born before keep, keep birth-initialised, nmask at branch scope (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior axes hinted length/nmask/cell/keep/offset and scoped cell/keep/v, but keep was always declared uninitialised ahead of an inner-scoped nmask and assigned only after offset=~nmask, making keep the earlier allocator claimant in the packed branch. Birthing nmask first and initialising keep from it at declaration seats nmask as the branch's first callee-saved claim (orig ebx=~mask pushed late, length ebp at entry) and drops the separate keep assignment, shedding the extra push/pop pair. Semantics identical: same nmask/keep/offset values. */
+            int nmask /* B20R35: plain nmask in current shape (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; register nmask predates slots-struct B20R30, floor4 removal B20R32, plain keep R33 and plain offset R34). Orig ebx=~mask pushed late at 0x405fec inside packed-unaligned branch, ebp=length/esi=src/edi=dst at entry; a register hint claims ebx with an entry save. Plain nmask live across the call-free loop should still seat ebx but shrink-wrap its push into the branch, dropping the extra push/pop pair. Semantics identical. */ = ~(int)(0xffffffffu >> shift); /* B20R28: nmask born before keep, keep birth-initialised, nmask at branch scope (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior axes hinted length/nmask/cell/keep/offset and scoped cell/keep/v, but keep was always declared uninitialised ahead of an inner-scoped nmask and assigned only after offset=~nmask, making keep the earlier allocator claimant in the packed branch. Birthing nmask first and initialising keep from it at declaration seats nmask as the branch's first callee-saved claim (orig ebx=~mask pushed late, length ebp at entry) and drops the separate keep assignment, shedding the extra push/pop pair. Semantics identical: same nmask/keep/offset values. */
             int keep = *cell & nmask; /* R33: plain keep (obj 403 vs orig 401, push ebx vs push ebp at +0x3; orig keep=eax caller-saved through packed loop, ebx=~mask pushed late, ebp=length. register keep forces a callee-saved claim pushed at entry; plain keep can stay eax since loop has no calls) */
             offset = ~nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
@@ -1196,7 +1196,7 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
         // same-size esi/edi swap only, done reused dead
         // params esi). Zeroing while params live should seat
         // done in edi and the packedptr temp in esi.
-        register int start; /* B20R17: register hint on
+        int start; /* B20R35: plain start+done in current shape (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp; register start B20R17/done B20R18 predate endAddr restore B20R32, maxlen hoist R33 and plain d R34). Orig pushes ebx=start only inside the packed branch (push ebx at 0x4067ae, pop before common tail) with amx=ebp/params=esi at entry; register hints on the branch-born pair force an entry callee-saved save. Plain scoped locals should shrink-wrap the ebx push into the branch as orig, shedding the extra byte. Semantics identical. */ /* B20R17: register hint on
            branch-local start (obj 387 vs orig 386,
            prefix +0x3 push ebx vs orig push ebp;
            register amx B20R14 claimed ebx at entry,
@@ -1221,7 +1221,7 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
            params/amx seat esi/ebp first, the ebx push
            defers to the branch, and the extra byte
            (duplicate save) drops. */
-        register int done; /* B20R24: done uninitialized at declaration and zeroed by assignment after the start load (obj 385 vs orig 386, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination and the flat-&& align loop; done has always been birth-initialised (done=0 decl) ahead of start=params->m_c, letting VC7.1 fold the xor edi into the decl sequence. Orig loads ebx=start first and xors edi=done after it; splitting done's zeroing into a statement after the start load restores that order and the one missing byte. Semantics identical. */
+        int done; /* B20R24: done uninitialized at declaration and zeroed by assignment after the start load (obj 385 vs orig 386, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination and the flat-&& align loop; done has always been birth-initialised (done=0 decl) ahead of start=params->m_c, letting VC7.1 fold the xor edi into the decl sequence. Orig loads ebx=start first and xors edi=done after it; splitting done's zeroing into a statement after the start load restores that order and the one missing byte. Semantics identical. */
         start = params->m_c; // pushed late, edi=done zeroed
         done = 0;
         // after start load; done-before-start decl B19R9
@@ -3179,13 +3179,12 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        argument, an intermediate growth between the plain-elem
        374 and volatile-elem 394 shapes, toward orig 386.
        Semantics identical: neither pointer value changes. */
-    char *copy = (char *)operator new(0x10); /* R33: plain copy (obj 390 vs orig 386, frame sub 0x14 vs orig 0x10: one extra slot; orig copy=eax stored straight to [esi], strcpy src in edx, frame slots only vec/mutex/tick/self. volatile copy B20R29 predates B20R30 tail + B20R32 entry fixes that grew obj to 390) */
-    elem->m_0 = copy;
+    elem->m_0 = (char *)operator new(0x10); /* B20R35: copy local eliminated, stored straight to elem->m_0 (obj 393 vs orig 386, frame sub 0x14 vs orig 0x10 at +0x2: one extra slot). Orig frame holds only vec/mutex/tick/self; copy is eax from operator new(0x10) stored directly to [esi] (elem), then edx=eax as strcpy dst, never a frame slot. A separate copy local is the extra slot claimant; eliminating it (strcpy via elem->m_0 below) should restore sub 0x10 and shed bytes. Semantics identical. */
     if (!timeout) /* B20R30: tail expiry as if/else mirroring the loop site's shape instead of the B20R12 ternary (obj 381 vs orig 386, -5). Prior axes were register name/i/cur/count, decl order, self/tick slot structs, volatile timeout/mutex/copy and vec elimination/restoration; since B20R12 the two expiry sites have had asymmetric shapes (loop if/else, tail ternary). Orig has code ours lacks at this size delta: the branchy form restores the separate test/store/add sequence at the tail site, growing toward orig. Semantics identical. */
         elem->m_4 = 0;
     else
         elem->m_4 = tick + timeout;
-    strcpy(copy, name);
+    strcpy(elem->m_0, name);
     mutex->Lock();
     self->m_3ac.Push(elem);
     mutex->Unlock();

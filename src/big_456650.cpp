@@ -1224,11 +1224,24 @@ void __stdcall ProcessNetworkPacket(
            stays cached and outData still feeds
            SendTo2. GetData is a pure m_c read, so
            semantics identical; EH scopes untouched. */
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
-                                       out.GetNumberOfBytesUsed(),
-                                       systemAddress);
+        /* B20R35: cached pair restored before the loop
+           (R29/R30 shape, obj 2987 vs orig 2989, -2;
+           R32 loop-direct-data 2991, R33 bytes-only
+           2975, R34 sunk outBytes 2995) but SendTo2
+           reads out.GetData() direct -- orig loads
+           edi from the out.m_c stack slot at its own
+           site (0x457088 mov edi,[esp+0x3c]) rather
+           than pushing a cached register, while bytes
+           stays the cached claimant. That one disp8
+           reload at the SendTo2 site targets +2 from
+           the 2987 base; loop keeps cached pair.
+           GetData is a pure m_c read, semantics
+           identical, EH scopes untouched. */
         int outBytes = out.GetNumberOfBytesUsed();
+        char *outData = out.GetData();
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
+                                       systemAddress);
         g_004F6331.SendTo2(rakPeer->m_c18, out.GetData(), outBytes,
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);

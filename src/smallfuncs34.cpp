@@ -1975,7 +1975,16 @@ void Func0048F000(float w, float x, float y, float z,
     tail[0] = m21;
     tail[1] = m12;
     *tail[0] = s21;
-    register float s12 = (-wx + yz) + (-wx + yz); /* R34: orig fxch/fsub = yz-wx again (see s21 note) */
+    /* B20R35: s12 as (yz-wx)*2.0f, a different form
+       from s21's (yz-wx)+(yz-wx) (obj 199 vs orig
+       205: CSE merged s21/s12 into one computation
+       stored to both m21/m12 via fstp st(1); orig
+       computes yz-wx, doubles, fstp [m21], then
+       fxch/fsub from retained wx/yz, doubles again,
+       fstp [m12]). The *2.0f form should block the
+       CSE while still emitting fadd st0,st0 doubling
+       from the retained products, +6 to 205. */
+    register float s12 = (yz - wx) * 2.0f;
     *tail[1] = s12;
 }
 
@@ -2168,7 +2177,16 @@ void CUnk0048F600::Method()
             // before the pool test B18R1-R10 obj 271
             // vs orig 268).
             register int count = /* B20R21: register count at its load point (register count only ever predeclared before the pool test/bs R9/B21R1, plain at the load point since B18R11/B20R10F; obj 270 vs orig 268, orig ebx=count loaded after the Write16 call, frame 0x118). Claiming ebx exactly where count is loaded, inside the EH scope, should seat count in ebx without the predeclared form's spill/frame growth, -2 toward 268. EH scope and load point unchanged. */
-                EI(pool, 0x30d50);
+                /* B20R35: count via fresh global pool
+                   reload, not the pool local (orig
+                   mov eax,[g]/mov eax,[eax+8]/mov
+                   ebx,[eax+0x30d50] after Write16;
+                   obj mov ebx,[edi+0x30d50] + lea
+                   esp align pad, 270 vs orig 268).
+                   Orig source re-reads g->pool for
+                   the count while edi=pool serves
+                   the loop arrays. */
+                EI(*(void **)EP(g_004FC438, 8), 0x30d50);
             // B18R6: guard + do-while loop shape (orig
             // test ebx,ebx / jl exit with i=0 known,
             // body, inc esi / cmp esi,ebx / jle; the
@@ -2347,7 +2365,15 @@ void CUnk0048F600::Method()
                    B20R18. Claiming eax for player
                    should drop a reload/mov pair,
                    -2 toward 268. EH scope unchanged. */
-                register void *player = slot[0x3e8];
+                /* B20R35: player2 via direct parallel-
+                   array index, not slot[0x3e8] (orig
+                   mov eax,[edi+eax*4+0x25d84]; obj
+                   lea eax,[edi+eax*4+0x24de4]/mov
+                   eax,[eax+0xfa0], +6 of the 270 vs
+                   orig 268). Orig indexes the second
+                   array directly off pool+i*4. */
+                register void *player = *(void **)EP(
+                    pool, 0x25d84 + (unsigned short)i * 4);
                 if (!player) {
                     continue;
                 }
@@ -2555,11 +2581,23 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
        seats, freeing edi for prob/idx (+1 push
        edi to 64). Anchor is not a matched unit;
        signature/mangling unchanged. */
+    /* B20R35: split calls, prices recomputed for the
+       second call so no prices value is live across a
+       call (obj 63 vs orig 64: prices=edi callee-saved,
+       prob/idx=edx, only push ebx; orig prices=edx
+       unsaved, prob/idx=edi, push ebx+edi). The R34
+       second call site reuses the one prices local
+       across the first call, which seats prices in a
+       callee-saved register in the static convention
+       inference; orig caller lea-computes prices into
+       edx fresh at each call site. Anchor not matched;
+       signature/mangling unchanged. */
+    unsigned int r1 = Func0048C070(probs, symbol, prices);
     unsigned int symbol2 = (unsigned char)enc[0x81];
     unsigned short *probs2 =
         (unsigned short *)(enc + (idx + 1) * 0x600);
-    return (int)(Func0048C070(probs, symbol, prices) +
-                 Func0048C070(probs2, symbol2, prices));
+    unsigned int *prices2 = (unsigned int *)(enc + 0x30d34);
+    return (int)(r1 + Func0048C070(probs2, symbol2, prices2));
 }
 
 // B19R8: separate straight-through anchor for
@@ -2606,6 +2644,16 @@ extern "C" int anchor34d(CEnc34 *enc, unsigned int *out)
     // and zero register, -3 toward 209.  Signature/
     // mangling of Func0048C6A0 unchanged, anchor not
     // a matched unit.
+    /* B20R35: return *out so enc is not live across
+       the call (obj 208 vs orig 209: index=edx,
+       enc=esi callee-saved unsaved-by-callee,
+       next=eax; orig index=eax->esi, enc=ecx unsaved,
+       next=edx, out on stack). Returning EU(enc,0x18)
+       keeps enc live across the call, seating it in
+       callee-saved esi in the inferred convention;
+       orig caller passes enc in ecx with nothing
+       enc-derived needed after. Anchor not matched;
+       signature/mangling unchanged. */
     Func0048C6A0(index, enc, out);
-    return (int)EU(enc, 0x18);
+    return (int)*out;
 }

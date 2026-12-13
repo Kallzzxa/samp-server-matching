@@ -1654,38 +1654,41 @@ __declspec(noinline) static void *Func004A974D(
             register int state;
             CTryEntry974D *tryMap;
             CUnwindEntry36 *unwind;
-            unsigned int idx;
-            /* B20R34: b cast once into register fi
-               (obj 455 vs orig 452, +3, excess before
-               the Func004A961B call). Orig handler
-               loads ecx=b once (mov ecx,[ebp+0x14])
-               and keeps it across the loop for the
-               cmp idx,[ecx+0xc] bound; re-casting the
-               b param at m_8/m_10/m_c lets VC reload
-               ecx from [ebp+0x14] (3B) at the loop
-               head. Same pointer/values/EH shape. */
-            register CFuncInfo974D *fi = (CFuncInfo974D *)b;
-            unwind = (CUnwindEntry36 *)fi->m_8;
+            /* B20R35: register idx + fi local dropped
+               (obj 461 vs orig 452 after R34; R33 form
+               was 455, so register fi cost +6 -- it
+               forced a second ecx home/reload instead
+               of deleting the loop-head reload).
+               Orig handler: mov ecx,[ebp+0x14] b once,
+               eax=[ecx+8] unwind slot, edi=pCatch,
+               eax=[edi+8] state slot, edx=[ecx+0x10]
+               tryMap slot, xor edx,edx idx, head
+               mov [ebp-0x34],edx / cmp edx,[ecx+0xc] /
+               jae exit, lea esi,[edx+edx*4],
+               ebx=[ebp-0x2c], lea esi,[ebx+esi*4],
+               ebx=[esi+4], cmp eax,ebx jle inc,
+               cmp eax,[esi+8] jg inc, lea eax,[ebx+1]
+               store, edx=[ebp-0x30], eax=[edx+eax*8]
+               store, push eax/ecx/0/edi, call 961B;
+               inc edx / jmp head-store out of line.
+               Re-casting b at m_8/m_10/m_c (R33 form)
+               lets VC keep b in ecx as orig; register
+               idx claims edx for the counter across
+               the loop (as register state claimed eax
+               in R32) so the EH slot store at the head
+               is the single homing store and the
+               duplicate idx store/reload at the
+               increment merge (-3, the R33 excess)
+               dies.  Same values/EH shape/mangling. */
+            register unsigned int idx;
+            unwind =
+                (CUnwindEntry36 *)((CFuncInfo974D *)b)->m_8;
             state = ((CReg36 *)pCatch)->m_8;
-            tryMap = (CTryEntry974D *)fi->m_10;
-            /* B20R33: infinite-for with the bound check as
-               a break at the body top (R31 exact-shape
-               index for-loop + R32 register state both
-               obj 455 vs orig 452, excess before the
-               Func004A961B call at +0x12d).  Orig loop
-               head is a single idx slot store
-               (mov [ebp-0x34],edx) followed by cmp/jae,
-               with inc edx out-of-line jumping back to
-               that store -- one store instruction total.
-               A headed for-loop homes idx at both the
-               init and the increment assignments (two
-               3-byte stores, the exact excess); the
-               for(;;) form flows init and increment
-               into the same head store, as in orig.
-               Bound, compares, state update, EH shape
-               and mangling unchanged. */
+            tryMap =
+                (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
             for (idx = 0;; idx++) {
-                if (idx >= (unsigned int)fi->m_c) {
+                if (idx >=
+                    (unsigned int)((CFuncInfo974D *)b)->m_c) {
                     break;
                 }
                 if (state > tryMap[idx].m_4 &&

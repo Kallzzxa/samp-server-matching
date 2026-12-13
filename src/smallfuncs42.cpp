@@ -2377,8 +2377,9 @@ void CUnk00487A50::Wrap422(volatile float a)
                cost the +2; plain bits in ecx stored
                after the conversion must land before the
                ftol call, past fld/push edi). */
+            register int t; /* B20R35: t declared before bits, assigned after its load */
             int bits = *(int *)&m_30a8;
-            register int t = (int)m_30a8;
+            t = (int)m_30a8;
             *(int *)&g422_004FC414 = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
@@ -3006,8 +3007,8 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        of the literal memset zeros; vz-vz/vx-vx as the
        actual fills tie each xor to its register with
        no extra pair, declaration order pins edx first). */
-    int z58 = vz - vz;
-    int z4c = vx - vx;
+    register int z58 = vz - vz; /* B20R35: register derived zeros, z58 first */
+    register int z4c = vx - vx;
     memset(&m_4c, z4c, 12);
     memset(&m_58, z58, 12);
     memset(m_b7, 0, 0x17);
@@ -3327,11 +3328,12 @@ void CUnk00489790::Wrap()
        -1 to edi with mov al,0xff; memset expansion
        emits imm0 stores without claiming a byte
        register for zero, freeing ebx for ff). */
-    memset(&m_b2, 0, 1);
-    memset(&m_b3, 0, 1);
-    memset(&m_b4, 0, 1);
-    memset(&m_ff, 0, 1);
-    memset(&m_100, 0, 1);
+    /* B20R35: volatile imm0 byte stores, no zero-register claim */
+    *(volatile unsigned char *)&m_b2 = 0;
+    *(volatile unsigned char *)&m_b3 = 0;
+    *(volatile unsigned char *)&m_b4 = 0;
+    *(volatile unsigned char *)&m_ff = 0;
+    *(volatile unsigned char *)&m_100 = 0;
     m_105 = g423_004FC438->Method423_004933A0();
     m_101 = g423_004FC438->Method423_004933A0();
     // Batch 16: sixteen individual byte stores (f1,f3,f4,f2,
@@ -3578,6 +3580,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
            fr{b}+w+bs alone is the orig layout). */
         unsigned char b;
         char _pad[3];
+        int i; /* B20R35: int write slot inside fr, below bs */
     } fr;
     /* B20R32: standalone unsigned short w between the
        byte slot and bs (orig byte slot esp+8, w slot
@@ -3586,7 +3589,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        via movzx, -2; matched 0x486010/0x485eb0 shape is
        a ushort local written directly, slot then reused
        via *(int*)&w for the dword writes). */
-    unsigned short w;
+    register unsigned short w; /* B20R35: w is now a pure temp feeding fr.i, no slot of its own */
     CBit423 bs;
     // Batch 18 R4: fr declared before bs (orig v slot
     // below w below bs; bs-first sat the write slots
@@ -3659,12 +3662,13 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        [slot]; push edx; EH state store; mov [slot],ecx -- no
        separate w slot in frame, only byte slot/fr.i/bs; the
        standalone ushort w widened in eax at +0x5d). */
-    w = m_64; /* B20R32: ushort w write, slot reused as int */
-    bs.Write423((char *)&w, 16, 1);
-    *(int *)&w = m_ae;
-    bs.Write423((char *)&w, 32, 1);
-    *(int *)&w = m_aa;
-    bs.Write423((char *)&w, 32, 1);
+    w = m_64;
+    fr.i = w; /* B20R35: dword store of widened w into fr.i slot */
+    bs.Write423((char *)&fr.i, 16, 1);
+    fr.i = m_ae;
+    bs.Write423((char *)&fr.i, 32, 1);
+    fr.i = m_aa;
+    bs.Write423((char *)&fr.i, 32, 1);
     // B19R7: byte writes from the bb2/bb3 register
     // locals, not member reloads (orig dl=a4/al=a5
     // held to the byte stores; m_b2/m_b3 reloads

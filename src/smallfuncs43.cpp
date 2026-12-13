@@ -161,7 +161,7 @@ void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor 
     // zero=ebx, i=ebp, lea hoisted above the 0x44
     // store, same size -- first-declared claimant
     // may take ebx and leave ebp for the zero)
-    int i; /* R33: plain i, init at fill loop below (asm mov ebx,12 after prob leas, zero=ebp xor at +0x3, [esi+0x44] store before push edi; register i + early i=12 obj xor ebx zero wins ebx, push edi hoisted). Late plain-i birth may seat i=ebx/zero=ebp. */ /* B20R22: register i in the scoped-zero43 context (obj xor ebx,ebx + push edi/lea hoisted vs orig xor ebp,ebp +0x3, mov [esi+0x44],ebp +0x9 before push edi; register-i combos B20R12-R18 all had the long-lived outer zero winning ebx by use priority, and plain i + scoped short-lived zero43 B20R21 still kept the seat swap). Now zero43's live range is only the five stores, so the register claimant on i (live through the fill loop) should finally take ebx first and leave ebp for zero43, sinking push edi below the 0x44 store. */ /* B20R20: plain i + plain zero below (register hints on i/zero in every combo B20R12-R18 kept zero=ebx/i=ebp seat swap, obj xor ebx + push edi/lea hoisted vs orig xor ebp, mov [esi+0x44],ebp before push edi; dropping both hints lets allocator priority alone seat loop counter i=ebx and zero=ebp) */ /* B20R17: signed i, zero register/uninit-i placement kept (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj xor ebx,ebx + push edi/lea hoisted, zero seated ebx and i ebp). Register-hint placement, decl order and initialized-vs-uninitialized axes B20R12-R16 all kept i unsigned and zero kept winning ebx by use priority; signedness is the untried type lever -- a signed counter (dec/cmp in the fill loop, i only ever 12..1) changes i's allocator class/weight vs unsigned zero, which may seat i=ebx and zero=ebp and sink push edi below the 0x44 store. */ /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
+    register int i; /* B20R35: register i in literal-zero context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, mov ebx,12 after prob leas; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted). Register i was only tried with a named zero43 variable claimant; now zero is literal-0 CSE, so the register claimant on i (live through fill loop) should claim ebx first and leave ebp to the zero, sinking push edi below the 0x44 store. */ /* R33: plain i, init at fill loop below (asm mov ebx,12 after prob leas, zero=ebp xor at +0x3, [esi+0x44] store before push edi; register i + early i=12 obj xor ebx zero wins ebx, push edi hoisted). Late plain-i birth may seat i=ebx/zero=ebp. */ /* B20R22: register i in the scoped-zero43 context (obj xor ebx,ebx + push edi/lea hoisted vs orig xor ebp,ebp +0x3, mov [esi+0x44],ebp +0x9 before push edi; register-i combos B20R12-R18 all had the long-lived outer zero winning ebx by use priority, and plain i + scoped short-lived zero43 B20R21 still kept the seat swap). Now zero43's live range is only the five stores, so the register claimant on i (live through the fill loop) should finally take ebx first and leave ebp for zero43, sinking push edi below the 0x44 store. */ /* B20R20: plain i + plain zero below (register hints on i/zero in every combo B20R12-R18 kept zero=ebx/i=ebp seat swap, obj xor ebx + push edi/lea hoisted vs orig xor ebp, mov [esi+0x44],ebp before push edi; dropping both hints lets allocator priority alone seat loop counter i=ebx and zero=ebp) */ /* B20R17: signed i, zero register/uninit-i placement kept (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj xor ebx,ebx + push edi/lea hoisted, zero seated ebx and i ebp). Register-hint placement, decl order and initialized-vs-uninitialized axes B20R12-R16 all kept i unsigned and zero kept winning ebx by use priority; signedness is the untried type lever -- a signed counter (dec/cmp in the fill loop, i only ever 12..1) changes i's allocator class/weight vs unsigned zero, which may seat i=ebx and zero=ebp and sink push edi below the 0x44 store. */ /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
        from zero to i, zero plain (orig xor ebp,ebp at +0x3 then
        mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj
        xor ebx,ebx + push edi/lea hoisted -- B20R12 register zero
@@ -3883,7 +3883,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
        Pool was dropped R28 when pid43 existed; sibling
        0x494fd0 keeps it. The pool claimant may reseat
        player=ebx/gm=ebp and restore the pool-load order. */
-    register CPlayer43c *player = pool->Get(packet->m_0);
+    CPlayer43c *player = pool->Get(packet->m_0); /* B20R35: plain player in pool-restored/plain-gm/no-pid43 context (asm push ebx/esi/edi, player=ebx xor ebx,ebx arm, gm=ebp pushed inside block; obj push ebp at +0x1b player=ebp). Register player was added when gm/state/pid claimants differed; matched sibling shape uses plain player, dropping the hint may seat player=ebx first and plain gm=ebp. */
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
@@ -4429,6 +4429,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // ecx/mov cx,[packet]/cmp cx,3e8/dword slot
         // store, player=ebx packet=ebp; zero+word
         // store movzx bx, frame -8, obj +1)
+        CPlayerPool43d *pool = m_8; /* B20R35: pool loaded before id (asm mov eax,[edi+8] pool, push ebx/ebp, mov ebp,packet, xor ecx/mov cx,[ebp]/cmp cx,3e8/mov [id],ecx/jc, player=ebx from [eax+ecx*4+0x25d84]; obj 565 vs orig 566, m_8 loaded at Get after id). Pool claimant in eax across the id widening mirrors orig load order and may restore the missing byte/seating. */
         idu.x = U16_43d(packet->m_0);
         // Batch 18 R12: id as reference alias of the
         // union slot (orig id dword slot esp+0x10 cmp
@@ -4476,7 +4477,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // (orig player=ebx packet=ebp frame 1a4;
         // register player + pad obj +1 frame -8).
         volatile int pad43; // B19R10: pad slot before bs (orig frame 0x1a4 bs esp+0xa0; no pad frame -8)
-        CPlayer43d *player = m_8->Get(idu.w); /* B20R31: plain player (asm player=ebx no home slot; obj player=edi with home stores both Get arms + final reload) */
+        CPlayer43d *player = pool->Get(idu.w); /* B20R35: Get off cached pool, see pool decl above */ /* B20R31: plain player (asm player=ebx no home slot; obj player=edi with home stores both Get arms + final reload) */
         CBit43d bs(packet->m_10, packet->m_8, 0);
         a = 0;
         bs.ReadBits((char *)&a, 8, 1);
@@ -5063,7 +5064,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
         if (m_0) {
             m_0->Method0046EAB0(ip, tok, 0);
         }
-        Helper00491FA0(g_sz004BFF84, id, m_8->Method00465C30(id)); // B20R11: fail-branch printf arg id not tmp (orig reloads id slot esp+0x18 for both Method00465C30 and printf args in fail branch, tmp slot esp+0x14 only in success branch; tmp==id here, obj -8)
+        Helper00491FA0(g_sz004BFF84, ip, m_8->Method00465C30(id)); /* B20R35: fail printf arg is ip, not id (asm mov esi,[esp+0x18] id slot, push esi, call 465c30, push eax, mov eax,[esp+0x18] with 2 pushes = base slot 0x10 = ip slot homed at 661c mov [esp+0x14],eax after 1 push and loaded [esp+0x10] for script calls, push eax, push fmt; obj 731 vs orig 739 with id CSE'd into esi push). Volatile ip reload restores the mov/push pair. */
         Helper00495AE0(this, id, -1, g_sz004BFF40);
     }
 }

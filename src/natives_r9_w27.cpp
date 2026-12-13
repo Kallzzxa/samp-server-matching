@@ -144,8 +144,13 @@ int Func00474B40(void *amx, int *params)
         int rot[3];
         int pos[3];
     } L;
-    CObjPoolW27 *pool = g_004FC438->m_14;
-    if (!pool) {
+    /* B20R35: no pool local; orig keeps pool only in
+       caller-saved ecx (mov eax,g / mov ecx,[eax+0x14]
+       / test ecx, ecx still this at the create call),
+       so it dies at that call and pool2 reloads via
+       mov esi,[eax+0x14] (+3). A named pool local is
+       seated callee-saved and the reload folds. */
+    if (!g_004FC438->m_14) {
         return 0;
     }
     int dist;
@@ -188,7 +193,7 @@ int Func00474B40(void *amx, int *params)
     L.rot[1] = params[6];
     L.rot[2] = params[7];
     dist = params[8];
-    id = pool->Method00465380(params[1], (void *)L.pos,
+    id = g_004FC438->m_14->Method00465380(params[1], (void *)L.pos,
                               (void *)L.rot, dist);
     if ((unsigned short)id != 0xffff) {
         /* B20R34: plain orig shape, dose stack reverted

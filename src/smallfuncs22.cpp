@@ -2094,7 +2094,20 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        evaluation sequences pid, then this, then id,
        exactly orig's push/mov/push order at both
        sites.  Same callees and stack layout. */
-    Notify1_00483AA0::Call(&pool, pid = m_2d53, id); // R34: above
+    /* B20R35: id/uid through a constructor temporary with a
+       conversion operator at both notify sites (orig push pid /
+       mov ecx,this / push id at +0x94 and +0xd1; obj pushes
+       id/uid ahead of mov ecx, exact size; identity-call,
+       assignment, comma, fastcall and member-pointer forms
+       inert).  A user-defined temporary is a fresh evaluation
+       node sequenced after the pid assignment, so its push
+       should seat after mov ecx,this.  Same callees/args. */
+    struct IdWrap00483AA0 {
+        int v;
+        IdWrap00483AA0(int x) : v(x) {}
+        operator int() const { return v; }
+    };
+    Notify1_00483AA0::Call(&pool, pid = m_2d53, IdWrap00483AA0(id));
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2164,7 +2177,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
         Notify2_00483AA0::Call(subA, pid = m_2d53,
-                               (unsigned short)uid); // R34
+                               (unsigned short)IdWrap00483AA0(uid)); // B20R35
     }
 }
 
@@ -3264,7 +3277,13 @@ struct CMap00483490 {
            first).  A const pure-value claimant for begin
            was untried here and should seat its load in
            ecx ahead of both pushes.  Same end/erase. */
-        CNode00482A60 *const begin = end->m_left;
+        /* B20R35: volatile begin load, const dropped (orig mov eax,head /
+           mov ecx,[eax] / push eax / push ecx / lea eax,sret at +0xaa;
+           obj push eax / mov eax,[eax] / push eax, exact size -- const
+           begin R34 inert).  A volatile load is sequenced before the
+           call and colors ecx/edx at other sites; it should seat the
+           begin load in ecx ahead of both pushes.  Same end/erase. */
+        CNode00482A60 *begin = *(CNode00482A60 *volatile *)&end->m_left;
         // Batch 18 R14: named erase result (orig mov
         // eax,m_head / mov ecx,[eax] / push eax / push ecx
         // / lea eax,sret, state -1 before the call, EH
@@ -4039,10 +4058,17 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        should sink ebp/edi past the scan and drop
        the nested branch's extra bytes. Same body,
        same semantics. */
-    if (id == 1024) {
-        return 0xffff; /* B20R31: orig or ax,0xffff / pop ebx / ret 0x24, plain -1 return */
+    /* B20R35: positive branch around the helper call only (orig
+       cmp si,0x400 / jne body, fallthrough pop esi / or ax,0xffff /
+       pop ebx / ret; obj 209 vs 208 pushes ebp at +0x1 and pops it
+       on the early return).  Nested whole body B20R15 grew, but
+       nesting only the tail-helper call gives the shrink-wrapper
+       the orig jne-to-body boundary so ebp/edi sink past the scan
+       (-1).  Same scan/helper/return values. */
+    if (id != 1024) {
+        return AddAt00487E90(this, id, s, a, b, c, d, e, f, g, h);
     }
-    return AddAt00487E90(this, id, s, a, b, c, d, e, f, g, h); // R34
+    return 0xffff;
 }
 
 // 0x00488f20 (add gangzone-like slot)
@@ -4583,52 +4609,20 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c,
     // cmp'd d in a register, 199 vs 197 -- direct
     // stores should restore the scheduler's a/c
     // preload and the memory cmp on d).
+    /* B20R35: tail stores in field order with the flag expression
+       inline at its store (orig mov eax,a / mov ecx,c / store a /
+       mov eax,e / store e / cmp byte d,2 / sete al / inc al /
+       store c from ecx / mov ecx,f / pop esi / store 1351/52/53 /
+       store f; obj loads c before a at +0x7b and is 199 vs 197).
+       Source-order a,e,flag,c,bytes,f with a named flag was kept
+       through every dose; field-order a,c,e,f then the byte
+       stores is the faithful ctor shape and should preload a/c
+       in eax/ecx and drop the extra tail bytes. */
     m_1341 = a;
-    // Batch 18 R12: e loaded into a named local between
-    // the a store and the e store (orig loads a/c up
-    // front, stores a, loads e, stores e, cmp d/sete/inc
-    // al, stores c from ECX, loads f, pop esi, then the
-    // byte/f stores; direct m_1349 = e in R11 stayed
-    // 199 vs 197).
-    m_1349 = e; // B20R6: direct, above
-    // Batch 18 R5: named flag local (orig cmp d/sete/inc
-    // al, store c from ECX, load f into ECX, pop esi, then
-    // 1351/1352/1353/f stores; R4 inline 1351 expression
-    // sequenced the byte store ahead of the f load, same
-    // size 197).
-    // Batch 18 R7: bool flag local, +1 at the store (orig
-    // cmp d/sete/inc al, store c from ECX, load f, pop
-    // esi, then the 1351/1352/1353/f stores; R6 int flag
-    // was 199 vs 197).
-    // Batch 18 R9: unsigned char flag with the +1 folded
-    // in (orig cmp d/sete/inc al, store c from ECX, load
-    // f, pop esi, then 1351/1352/1353/f stores; bool
-    // flag +1 at the store in R8 was 199 vs 197).
-    // Batch 18 R13: flag declared from the compare, inc
-    // as its own statement (orig cmp d,2 / sete al / inc
-    // al, store c from ECX, load f, pop esi, then the
-    // byte/f stores; the folded +1 in R12 was 199 vs
-    // 197).
-    // Batch 18 R14: flag declared up front with zero,
-    // assigned from the compare here (orig cmp d,2 /
-    // sete al / inc al, store c from ECX, load f, pop
-    // esi, then the byte/f stores; declaration-init
-    // flag in R13 was 199 vs 197).
-    // Batch 19 R2: flag declared at the compare, with
-    // the do-while loop above (orig cmp d,2 / sete al /
-    // inc al, store c, load f, pop esi, byte/f stores;
-    // declaration-init flag in Batch 18 R13 was 199 but
-    // that was with the for-loop).
-    unsigned char flag = (unsigned char)(d == 2);
-    flag++;
-    m_1345 = c; // B20R6: direct, above
-    // Batch 18 R11: f loaded into a named local after
-    // the c store (orig cmp d/sete/inc al, store c from
-    // ECX, load f into ECX, pop esi, then the
-    // 1351/1352/1353/f stores; direct m_134d = f in R10
-    // loaded f ahead of the byte stores, 199 vs 197).
-    m_1351 = flag;
+    m_1345 = c;
+    m_1349 = e;
+    m_134d = f;
+    m_1351 = (unsigned char)((d == 2) + 1);
     m_1352 = zero;
     m_1353 = zero;
-    m_134d = f; // B20R6: direct, above
 }

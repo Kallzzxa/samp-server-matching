@@ -1748,7 +1748,7 @@ int Func00470990(void *amx, int *params) /* R34: plain params (register params s
        claim a seat for the CMP AX,1000/slot index and free
        it for sz/name=EBX, grouping PUSH EBX/ESI/EDI at
        entry and dropping the extra entry MOV, -2. */
-    struct { CId32 pid; unsigned short _pad; } pid;
+    struct { CId32 pid; int _pad; } pid; /* B20R35: int pad widens pid wrapper so frame cannot pack to 0xc; orig SUB ESP,0x10, pid [ebp-0x10], ip [ebp-8], len [ebp-4] distinct slots */
     CInAddr32 ip;
     register unsigned short id = (unsigned short)params[1];
     void *slot; /* B20R27: plain (non-register) slot (register slot since B20R21, inert through B20R26 id dose; obj 266 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV). Slot is dead after the guard test, so its register claim is a surplus entry claimant beside name/sz/str/params/id rotating the grouped PUSH EBX/ESI/EDI and forcing the extra entry MOV; a plain slot should stay transient ECX for the orig slot test, dropping 2. Same short-circuit/value. */
@@ -2208,8 +2208,7 @@ int Func004717E0(CDef004717E0 *s) /* R34: plain s (register s since B20R21, pred
             goto done4717e0;
         }
         obj = ((CPool004717E0 *)g_004FC438->m_c)->Get00467470(model);
-        obj->Method00489A60();
-        return (unsigned short)model;
+        obj->Method00489A60(); /* B20R35: no inner return; orig falls through from Method00489A60 call into shared POP/MOVZX EAX,BX epilogue, no jump */
     }
 done4717e0:
     return (unsigned short)model;
@@ -2489,8 +2488,8 @@ int Func00473C80(void *amx, int *params)
     // [EDI] once for both compares/log pushes -- a
     // named n should drop the params[0] reload and
     // sequence the EBX claim into the entry pushes).
+    unsigned int n /* B20R35: n declared/loaded before register str; orig MOV EDI,params/MOV EAX,[EDI] count first, str=ESI born only at alloca/XOR else-branch, so count load should seat params=EDI before str claims ESI, grouping PUSH ECX/EBX/ESI/EDI */ = (unsigned int)params[0]; /* B20R20: unsigned n decl (plain signed n + unsigned casts in guards since B20R12 inert 196 vs orig 195, prefix +4 PUSH EBX vs MOV; orig count compares unsigned in EAX -- declaring n unsigned removes cast live-range splitting so sz/str/params seat EBX/ESI/EDI grouped, -1) B20R12: plain n with register sz/str + plain params (combo untried: plain signed n B18R12 predates register sz/str, register n since B20R10F inert 196 vs orig 195 prefix +4 PUSH EBX vs MOV -- a fourth register claimant may disturb grouped PUSH ECX/EBX/ESI/EDI; plain n should stay transient EAX as orig, sz/str/params seat EBX/ESI/EDI) */
     register char *str; /* B20R31: str uninitialized, orig XOR ESI,ESI only in else branch */ /* B20R21: str decl-initialized to 0 (uninitialized register str in current plain-params/unsigned-n form inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; sz/str=0 in B19R10 predates plain params, register sz and unsigned n and carried a count temp). A live-at-entry str value should claim ESI in the grouped PUSH ECX/EBX/ESI/EDI at entry instead of at the alloca, dropping the extra entry MOV; both branches below reassign str, so the init is semantically dead. */
-    unsigned int n = (unsigned int)params[0]; /* B20R20: unsigned n decl (plain signed n + unsigned casts in guards since B20R12 inert 196 vs orig 195, prefix +4 PUSH EBX vs MOV; orig count compares unsigned in EAX -- declaring n unsigned removes cast live-range splitting so sz/str/params seat EBX/ESI/EDI grouped, -1) B20R12: plain n with register sz/str + plain params (combo untried: plain signed n B18R12 predates register sz/str, register n since B20R10F inert 196 vs orig 195 prefix +4 PUSH EBX vs MOV -- a fourth register claimant may disturb grouped PUSH ECX/EBX/ESI/EDI; plain n should stay transient EAX as orig, sz/str/params seat EBX/ESI/EDI) */
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
     // amx claimed EBX, sz fell to EDI, final call
@@ -2823,7 +2822,7 @@ int Func004756B0(void *amx, int *params) /* R34: plain params (register params s
     // 66 vs obj PUSH EDI -- oid claim still hoisted
     // ahead of the id test; declaring pool first
     // should sequence the EDI claim after CMP AX,1000).
-    CPlayerPool32 *pool;
+    /* B20R35: pool local dropped, see guard below */
     // B20R10F: oid declared inside the guard block
     // below (&& guard in B20R10 inert 207 vs orig
     // 200, prefix +0x11 orig short JNC vs obj long,
@@ -2900,7 +2899,7 @@ int Func004756B0(void *amx, int *params) /* R34: plain params (register params s
     // +0x11 orig short JNC vs obj long; the && chain
     // placed cold adjacent at 4676e0 and comma-assign
     // keeps PUSH EDI/pool load after CMP AX,1000).
-    if (id >= 1000 || !(pool = g_004FC438->m_8)->m_24de4[id]) { return 0; } { /* B20R32: plain block, no if(1)/else -- orig cold XOR EAX epilogue sits right after guard with short JNC/JNZ; the else return-0 at function end cross-jumps the guard return there (long JNC at +0x11) */ /* B20R30: matched-twin transplant -- negated || early-return guard as in matched natives 0x476680/0x476770/0x477ac0 (id>=1000 || !slot return), replacing positive && + else in current register-params/id, direct-chain, volatile-dist shape (combined || B18R7 predates all of those); obj 207 vs orig 200, prefix +0x11 long JNC = cold sank to end, twin form should place cold XOR EAX adjacent with short JNC/JNZ, -7. if(1) keeps body scope/else tail syntactically, folds away. */
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) { return 0; } /* B20R35: direct m_8 chain, no pool local; orig ECX=g, EDI=[ECX+8] pool, EDX=slot, short JNC/JNZ to adjacent cold XOR EAX epilogue */ { /* B20R32: plain block, no if(1)/else -- orig cold XOR EAX epilogue sits right after guard with short JNC/JNZ; the else return-0 at function end cross-jumps the guard return there (long JNC at +0x11) */ /* B20R30: matched-twin transplant -- negated || early-return guard as in matched natives 0x476680/0x476770/0x477ac0 (id>=1000 || !slot return), replacing positive && + else in current register-params/id, direct-chain, volatile-dist shape (combined || B18R7 predates all of those); obj 207 vs orig 200, prefix +0x11 long JNC = cold sank to end, twin form should place cold XOR EAX adjacent with short JNC/JNZ, -7. if(1) keeps body scope/else tail syntactically, folds away. */
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec

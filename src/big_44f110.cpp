@@ -1151,7 +1151,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->orderedMessagesOutOfOrder,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,
-            s->messagesInInternalOutputQueue, /* B20R31 inline */
+            /* B20R35: explicit (unsigned int) cast on the
+               inline queue-count argument.  Asm evidence:
+               sole cluster +0x380 -- orig mov edi,[esi+0x108]
+               (queue load) BEFORE mov [esp+0x78],ecx (spill
+               of reliableMessageDataBitsResent low, loaded
+               [esi+0x90] at +0x33c) and the received-kbits
+               fmul 0.001 at +0x38a; obj emits the spill store
+               first, queue load one slot late.  Signedness
+               was dosed on the queue local (B20R10), helper
+               parameter, and the field declaration itself
+               (R33 signed, R34 const int, both inert), but
+               never as a conversion node in the inline
+               argument tree (B20R31 form) -- the exact tree
+               whose load competes at +0x380.  The cast adds
+               an IL conversion node on that load (qualifier/
+               type flags are proven scheduler tie-break input
+               at this slot, B18R14) while load, push and
+               vararg slot stay bit-identical (%u argument);
+               size should stay 2341.  Risk: cast canonicalizes
+               away (cluster unchanged). */
+            (unsigned int)s->messagesInInternalOutputQueue,
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent,

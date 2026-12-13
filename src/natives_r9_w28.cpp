@@ -446,7 +446,18 @@ int Func00474DA0(void *amx, int *params)
        plain declaration reseats the si claimant and
        its interleaved push ebx/esi for the +1.
        Same truncated params[2] value. */
-    unsigned short attachid = (unsigned short)params[2];
+    /* B20R35: plain int attachid (obj 217 vs orig 218,
+       -1). Orig loads si amid rot stores (66 8b 70 08,
+       4B) and pushes esi at the call; plain ushort
+       attachid before L (R34) and register ushort/int
+       amid objectid/flagv locals (R29/R32) all left
+       obj -1. Widening only attachid to plain int
+       (value still ushort-truncated params[2]) forces
+       movzx esi,word ptr [eax+8] extraction (5B, +1)
+       while the ushort method parameter still takes
+       push esi unchanged -- the missing byte at the
+       register-arg load, no other segment touched. */
+    int attachid = (unsigned short)params[2];
     struct {
         unsigned char flag;
         int rot[3];

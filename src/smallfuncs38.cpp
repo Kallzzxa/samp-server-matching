@@ -1507,11 +1507,20 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        with IgnoreBits(8) push; obj loaded data into ebx
        at +0x24 vs orig edi -- ctor-first order should
        seat data=edi, this=esi as orig). */
-    CBit38 bs(data, len, 0);
+    /* B20R35: data reached through a named local p
+       (orig mov edi,[data] after push ebx/esi/edi,
+       this=esi, idx/onStack=bl; obj loads data into
+       ebx at +0x24, data born first claiming ebx and
+       idx reusing it after data dies -- a separate
+       short-lived p for the ctor arg and the '('
+       test demotes that live range so the byte idx
+       should claim bl and p seat in edi as orig). */
+    char *p = data;
+    CBit38 bs(p, len, 0);
     rpc.m_e = this;
     rpc.m_8 = id;
     bs.IgnoreBits(8);
-    if (data[0] == '(')
+    if (p[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1909,11 +1918,17 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     bs.Write((char *)&u.x, 16, 1);
     u.x = g_004FC470;
     bs.Write((char *)&u.x, 32, 1);
-    unsigned char idx =
-        (unsigned char)(Helper004A1E09() % 256);
-    remote->m_cb4 = idx;
+    /* B20R35: int idx (obj -10; orig full signed
+       mod sequence and ebx,0x800000ff/jns/dec/or/
+       inc, then mov [remote+0xcb4],bl and movzx
+       eax,bl for the name index -- an unsigned
+       char idx lets VC truncate rand's low byte
+       and skip the mod; int idx stored/indexed
+       through its low byte keeps the sequence). */
+    int idx = Helper004A1E09() % 256;
+    remote->m_cb4 = (unsigned char)idx;
     CBit38 bs2;
-    char *name = g_004E4838[idx];
+    char *name = g_004E4838[(unsigned char)idx];
     unsigned char len = (unsigned char)strlen(name);
     len++;
     u.c = 0xc;
@@ -2318,8 +2333,15 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
             // symmetric with eq arm (obj -9, arm tails
             // still cross-jumped; orig duplicates the
             // whole V12 call per arm).
-            volatile CId38 idCopy = id;
-            V12(&bs, 0, 8, 0, *(CId38 *)&idCopy, 0);
+            /* B20R35: plain id, no volatile idCopy
+               (obj frame sub esp,0x120 vs orig 0x118,
+               every esp disp +8 at +0x17/+0x2e/+0x40/
+               +0x44; frame = bs 0x114 + v 4 exactly in
+               orig, the extra 8 is the idCopy slot --
+               orig else-arm loads id dword/word straight
+               from its param slot [esp+0x134]/[esp+0x13c]
+               into the V12 copy). */
+            V12(&bs, 0, 8, 0, id, 0);
             // B19R14: explicit return in the else arm
             // too, symmetric with the eq arm (orig
             // duplicates the whole V12 call per arm,
@@ -2502,9 +2524,15 @@ void *CRak38::Method00457CA0()
        [esp+0x10], then ebx/ebp/esi/edi -- p declared
        inside the drain loop may seat the slot/push
        order differently and lose 2 bytes). */
+    /* B20R35: p declared first (obj -2; orig push
+       ecx dummy for p's slot at [esp+0x10] before
+       push ebx/ebp/esi/edi, p is the first/only
+       stack local while packet/node/i are registers
+       edi/edi/ebx -- declaration order p,packet,
+       node,i mirrors that slot/push order). */
+    void *p;
     void *packet;
     void *node;
-    void *p;
     unsigned int i;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);

@@ -789,8 +789,8 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                axes: volatile size/base, loop forms,
                division signedness -- addr construction
                shape never varied. Same field values. */
-            CAddr45 addr = { addrIp,
-                             (unsigned short)addrPort };
+            /* B20R35: outer addr decl removed; built
+               per iteration in the loop body below. */
             /* B20R33: orig plugin dispatch is count-test
                first (xor edi,edi / test eax,eax / jbe
                skip), then ONE __aulldiv, quotient lo in
@@ -812,9 +812,28 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    (0x4a5380); R28's unsigned cast
                    relocated the wrong helper. */
                 __int64 timeMs = currentTime / 1000;
-                for (; j < plugins->m_4; j++)
+                /* B20R35: addr built per iteration in
+                   the loop body (obj 1610 vs orig
+                   1595, __alldiv reloc at +0x1df vs
+                   orig call +0x1cd: the aggregate
+                   addr declared before the guard is
+                   materialised in its slot ahead of
+                   the division). Orig xor edi,edi /
+                   test count / jbe / push edi,1000,hi,
+                   lo / call __alldiv with no addr
+                   construction before it; addrIp/
+                   addrPort are read from param slots
+                   inside the body each iteration
+                   (ebx=[esp+0x54], bx=word[esp+0x58],
+                   sub esp,8 / [eax]=ebx / [eax+4]=bx).
+                   Declaring addr in the body mirrors
+                   that placement. */
+                for (; j < plugins->m_4; j++) {
+                    CAddr45 addr = { addrIp,
+                                     (unsigned short)addrPort };
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         (int)timeMs, 1);
+                }
             }
         }
         m_374++;
@@ -941,8 +960,8 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    init + for-form here instead of
                    member-assign addr + while j loop
                    (B20R26 dose residue). */
-                CAddr45 addr = { addrIp,
-                                 (unsigned short)addrPort };
+                /* B20R35: outer addr decl removed;
+                   built per iteration below. */
                 /* B20R33: same guarded __int64 timeMs
                    hoist as the resend site -- orig here:
                    mov edi,0 in the m_318 adc, cmp
@@ -953,9 +972,23 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                     /* B20R34: signed, orig __alldiv
                        0x4a0d10 as at the resend site. */
                     __int64 timeMs = currentTime / 1000;
-                    for (; j < plugins->m_4; j++)
-                        plugins->m_0[j]->V9(packet, m_6f8, addr,
+                    /* B20R35: addr per iteration in
+                       body, as resend site: orig
+                       priority dispatch 0x45ea8e-
+                       0x45eaa6 cmp count,edi/jbe,
+                       __alldiv, then body reads
+                       addrIp/addrPort param slots
+                       (ebx=[esp+0x54], bx=word
+                       [esp+0x58]) into the by-value
+                       slot each iteration; no addr
+                       construction before division. */
+                    for (; j < plugins->m_4; j++) {
+                        CAddr45 addr = { addrIp,
+                                         (unsigned short)addrPort };
+                        plugins->m_0[j]->V9(packet, m_6f8,
+                                            addr,
                                             (int)timeMs, 1);
+                    }
                 }
             }
             if (needWrite0b) {

@@ -193,7 +193,19 @@ int Func0047E4D0(void *amx, int *params)
         WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004BE950, &bs,
                                  (unsigned short)params[1], 2);
-        CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
+        /* B20R35: named opool local for the second
+           getter. Orig reloads this via mov ecx,ds:g
+           (8b0d, 6B) / mov ecx,[ecx+0x14]; the flat
+           g_004FC438->m_14->Method form lets VC7.1 load
+           the transient g into eax with the 5B a1 form
+           and mov ecx,[eax+0x14], exactly the -1 byte
+           (obj 438 vs orig 439). A named opool local
+           whose only use is the thiscall this=ecx
+           seats the whole load chain in ecx as orig
+           (same opool-local shape dosed at 0x0047e690).
+           Semantics unchanged. */
+        CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
+        CObjW58 *obj = opool->Method0046FE30(
             (unsigned short)params[1],
             (unsigned short)params[2]);
         obj->m_3a = vec.m_0;
@@ -382,10 +394,20 @@ int Func0047EAB0(void *amx, int *params)
        shorter a1 eax seating / drop the retention);
        Sends below stay via g_004FC438 direct so
        they reload as orig. */
+    /* B20R35: net local ONLY, pool unnamed (untried;
+       R33 pool-only and R34 net+pool both 822 vs orig
+       823). Orig: ecx=g (8b0d, 6B) retained across the
+       slot guard, eax=[ecx+8] pool transient into the
+       slot load/test, then eax=[ecx+0x14] opool. A
+       named pool local gives the allocator two named
+       pointers to seat and it can put net in eax via
+       the 5B a1 form (exactly -1); with pool an
+       unnamed transient it takes eax (slot result)
+       and net seats/retains ecx as orig. Sends still
+       reload ecx=g via g_004FC438 direct. */
     CNetW58 *net = g_004FC438;
-    CPlayerPoolW58 *pool = net->m_8;
     unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotPtr(id)) {
+    if (!net->m_8->GetSlotPtr(id)) {
         return 0;
     }
     unsigned short oid = (unsigned short)params[2];

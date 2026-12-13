@@ -117,8 +117,20 @@ int Func00481A20(void *amx, int *params)
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     } else if (g_004FC464) {
-        return ((int (*)(const char *, ...))Helper00491FA0)(
-            g_sz004BEB90, id) & 0;
+        /* B20R35: orig log tail duplicates xor eax,eax /
+           pop esi / ret (0x481a59) while the no-log je
+           goes to the final epilogue (0x481ab1); R34's
+           single-expression call & 0 folded in the
+           frontend to a constant return and still
+           cross-jumped (-2). Statement form: bind the
+           call result to a named local and mask it in a
+           separate assignment, so this return block is a
+           distinct variable-return node from the constant
+           final return while still emitting xor/pop/ret. */
+        int r = ((int (*)(const char *, ...))Helper00491FA0)(
+            g_sz004BEB90, id);
+        r &= 0;
+        return r;
     }
     return 0;
 }
@@ -175,8 +187,20 @@ int Func00481AC0(void *amx, int *params)
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     } else if (g_004FC464) {
-        return ((int (*)(const char *, ...))Helper00491FA0)(
-            g_sz004BEBC4, id) & 0;
+        /* B20R35: orig log tail duplicates xor eax,eax /
+           pop esi / ret (0x481af9) while the no-log je
+           goes to the final epilogue (0x481b5e); R34's
+           single-expression call & 0 folded in the
+           frontend to a constant return and still
+           cross-jumped (-2). Statement form: bind the
+           call result to a named local and mask it in a
+           separate assignment, so this return block is a
+           distinct variable-return node from the constant
+           final return while still emitting xor/pop/ret. */
+        int r = ((int (*)(const char *, ...))Helper00491FA0)(
+            g_sz004BEBC4, id);
+        r &= 0;
+        return r;
     }
     return 0;
 }

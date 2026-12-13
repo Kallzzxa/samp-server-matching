@@ -1837,8 +1837,22 @@ int Func004708E0(void *amx, int *params)
        ecx, leaving name the sole edi user born at its
        lea and dropping the fail-tail pop. -1. */
     CPool004708E0 *pool;
+    /* B20R35: index via word-pointer load (obj 167
+       vs orig 166, push edi at entry +0x10 + pop edi
+       fail tail: the (unsigned short)params[1] value
+       CSEd across bound+index claims edi, hoisting
+       its save ahead of orig jae). Orig reloads
+       mov ax,[esi+4] for the bound cmp, then
+       movzx ecx,ax seats the index in ecx and
+       ecx=[edx+ecx*4+0x24de4] tests the element in
+       ecx; edi is first pushed at the virtual call.
+       Spelling the index as a fresh word load
+       through the params slot breaks the bound/index
+       CSE so the index/element claimant is born in
+       ecx as in orig, name stays sole edi user born
+       at its lea, dropping entry push + fail pop. */
     if ((unsigned short)params[1] >= 1000 ||
-        !(pool = g_004FC438->m_8)->m_24de4[(unsigned short)params[1]]) {
+        !(pool = g_004FC438->m_8)->m_24de4[*(unsigned short *)&params[1]]) {
         return 0;
     }
     // R5: name declared before id, assigned after the

@@ -816,7 +816,24 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
            diff is never written after init. */
         short diff =
             (short)(packet->m_0 - m_434);
-        short diffv = *(volatile short *)&diff;
+        /* B20R35: plain diffv copy, dropping the last
+           volatile reload (obj 2614 vs orig 2613, +1;
+           R34 plain log arg saved 2616 -> 2614).
+           Orig holds diff purely in AX: mov ax,[ebp]/
+           sub ax,[esi+0x434] (0x45fcc6), movsx ecx,ax
+           (0x45fcd5), test ax,ax, cmp ax,0x8000,
+           movzx ebx,ax -- no diff slot store/reload
+           anywhere.  The volatile init forces a slot
+           store + mov ax,[slot] reload (~+1..4 with
+           pad) that orig lacks; a plain copy keeps
+           the two-identity shape R30-R34 titrated
+           (diff for Size/GetCircular, diffv for the
+           hole/==0/>0x8000 tests) without the reload,
+           targeting the +1 excess.  Risk: basin
+           cascade toward 2582 if the volatile was
+           the allocation anchor; diff/diffv never
+           written after init, semantics identical. */
+        short diffv = diff;
         if (diffv > messageHoleLimit ||
             diffv < -messageHoleLimit) {
             Func00491FA0(

@@ -350,7 +350,7 @@ void *StlBuynodeEarlyAnchor(void *expose,
 struct StlConsoleLike
 {
     CMapStrStl m;
-    void Register(const std::string &k);
+    void Register(const char *k);
 };
 /* B20R31: Register defined OUT-OF-LINE (obj 136 vs
    orig 114, catch in-body at +0x72; orig _Buynode
@@ -366,7 +366,7 @@ struct StlConsoleLike
    is the untried instantiation context; pragmas
    and position unchanged, anchor not a unit,
    matched COMDATs keep their routes. */
-void StlConsoleLike::Register(const std::string &k)
+void StlConsoleLike::Register(const char *k)
 {
     /* B20R33: local std::string copy in the first
        odr-use caller (obj 136 vs orig 114, catch
@@ -385,7 +385,24 @@ void StlConsoleLike::Register(const std::string &k)
        Anchor not a unit; later anchors keep
        emitting the matched COMDATs, risk bounded
        to _Buynode staying 136. */
-    std::string key = k;
+    /* B20R35: first odr-use caller registers by
+       const char* name (obj 136 vs orig 114, catch
+       in-body at +0x72 instead of outlined funclet;
+       orig func_004910c0.s hot path ends ret 0x14
+       at +0x72, catch deallocate+rethrow separate).
+       R33 gave the caller a local string copy from
+       const string&, but every first route still
+       received the key as an already-constructed
+       string; a console register-by-name entry
+       plausibly takes const char* and constructs
+       the local string from it, so basic_string's
+       char* ctor (allocating, throwing) is odr-used
+       in this caller before operator[]/_Insert/
+       _Buynode -- an EH/instantiation context never
+       tried here. Anchor not a unit; later anchors
+       keep emitting matched COMDATs, risk bounded
+       to _Buynode staying 136. */
+    std::string key(k);
     ConsoleVariable_s *&slot = m[key];
     slot = 0;
 }

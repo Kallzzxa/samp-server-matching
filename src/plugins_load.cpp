@@ -60,18 +60,33 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        call.  Volatile flag reads/stores force the
        memory test/reload/imm-store segments; nested
        else (no goto) gives orig block layout. */
+    /* B20R35: orig-evidence head segments (obj 340 vs
+       orig 360). Orig tests LoadLibrary result in eax
+       BEFORE the store (test eax / mov [esi],eax /
+       jnz) = assignment-in-condition, and loads the
+       GetProcAddress IAT pointer once into edi
+       (push edi / mov edi,[0x4b20ac]) with all five
+       resolutions as call edi, hModule reloaded from
+       [esi] at each. Current split assignment + direct
+       GetProcAddress calls let VC store-then-test and
+       emit per-call IAT traffic, reseating esi/edi.
+       A named function-pointer local born after the
+       LoadLibrary success (orig push edi placement)
+       plus assignment-in-condition restores both
+       segments; volatile flag segments untouched. */
     PluginData_s *pPluginData = new PluginData_s;
-    pPluginData->hModule = LoadLibraryA(szPluginPath);
-    if (!pPluginData->hModule) {
+    if (!(pPluginData->hModule = LoadLibraryA(szPluginPath))) {
         delete pPluginData;
         return FALSE;
     }
+    FARPROC (WINAPI *pfnGetProcAddress)(HMODULE, LPCSTR) =
+        GetProcAddress;
     pPluginData->Load =
-        (Load_t)GetProcAddress(pPluginData->hModule, "Load");
+        (Load_t)pfnGetProcAddress(pPluginData->hModule, "Load");
     pPluginData->Unload =
-        (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
+        (Unload_t)pfnGetProcAddress(pPluginData->hModule, "Unload");
     pPluginData->Supports =
-        (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
+        (Supports_t)pfnGetProcAddress(pPluginData->hModule, "Supports");
     if (pPluginData->Load && pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
         if ((int)(pPluginData->dwSupportFlags &
@@ -82,15 +97,15 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         } else {
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {
-                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
-                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+                pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(pPluginData->hModule, "AmxLoad"); /* B20R35: call edi */
+                pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(pPluginData->hModule, "AmxUnload"); /* B20R35: call edi */
             } else {
                 *(volatile AmxLoad_t *)&pPluginData->AmxLoad = NULL;
                 *(volatile AmxUnload_t *)&pPluginData->AmxUnload = NULL;
             }
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
-                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
+                pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(pPluginData->hModule, "ProcessTick"); /* B20R35: call edi */
             } else {
                 *(volatile ProcessTick_t *)&pPluginData->ProcessTick = NULL;
             }

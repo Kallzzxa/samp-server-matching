@@ -1411,9 +1411,23 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // stores -- the register locals' live ranges are
     // the remaining claim rotating b/c and sinking
     // the cleanup, direct params should load together).
-    node->m_107 = b;
-    node->m_ff = a;
-    node->m_103 = a;
+    /* B20R35: aa/bb/cc loaded in parameter order
+       before the stores. Orig after strncpy:
+       mov eax,[esp+0x30]=a, mov ecx,[esp+0x34]=b,
+       mov edx,[esp+0x38]=c, then stores
+       [esi+0x107]=ecx, [esi+0xff]=eax,
+       [esi+0x103]=eax, m_10f=edx later. Direct
+       params with m_107=b written first load b
+       into ECX before a into EAX (diffs
+       +0x2b/+0x2d/+0x2f/+0x31, exact size);
+       ordered locals pin the a/b/c load order
+       while store order stays as orig. */
+    int aa = a;
+    int bb = b;
+    int cc = c;
+    node->m_107 = bb;
+    node->m_ff = aa;
+    node->m_103 = aa;
     // Batch 18 R2: value declared before result (orig result
     // slot at [esp+8], value at [esp+0x10] -- value is the
     // higher/earlier slot; result-first swapped the lea
@@ -1443,7 +1457,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // slot, id/node stores, m_c reload; pair array +
     // named value obj 137 vs 140 -- three pair slots
     // vs orig two, named result+value is untried).
-    node->m_10f = c; /* B19R9: result is the Helper return below */
+    node->m_10f = cc; /* B20R35: cc loaded with aa/bb above, edx=c as orig */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
@@ -2071,10 +2085,21 @@ struct CId00453A50 {
     // preloads both args; written-order body assigns
     // should delay the a load to the temp store, seating
     // a in EDX with EAX=esp temp and DX=b reloaded).
-    CId00453A50(register int a, unsigned short b) /* B20R11F: register ctor a claims EDX, EAX=id temp, DX=b late reload */
+    /* B20R35: init-list ctor in member order. Orig
+       mov edx,[esp+4]=a first, push ebx/esi/edi,
+       push 1/1, sub esp,8, mov eax,esp temp,
+       mov [eax],edx, mov dx,b reloaded late,
+       mov [eax+4],dx. Body-assign ctor (current)
+       preloads a into EAX and b into DX ahead of
+       the pushes (diffs +0x1/+0x4..+0x6); member-
+       init-list construction evaluates m_0(a)
+       first as a distinct init, seating a in EDX
+       (EAX reserved for the esp temp) and delaying
+       the b load to the m_w4 init after the pushes,
+       in the current exact-size claim set. */
+    CId00453A50(register int a, unsigned short b)
+        : m_0(a), m_w4(b)
     {
-        m_0 = a; /* B20R10F */
-        m_w4 = b;
     }
     // Round 6: no user dtor on the id temp (orig sub esp,8 /
     // eax=esp temp stores / call with no EH or cleanup;
@@ -3596,7 +3621,14 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* R34: static r
                 /* R33: shift via base both sides again
                    (R32 self-load regressed obj 110->116,
                    prefix 8b vs orig 56 push esi). */
-                base[i] = base[i - 1];
+                /* B20R35: shift load via self, store via
+                   base. Orig mov esi,[ecx+eax*4] (3B,
+                   =self->m_pp[i-1]) / mov [edi+eax*4],esi
+                   (base[i]); base[i-1] load encodes
+                   [edi+eax*4-4] (4B) = the +1 size delta
+                   (obj 110 vs orig 109). Mixed addressing
+                   matches orig asymmetry exactly. */
+                base[i] = self->m_pp[i - 1];
             } while (--i > pos);
         }
         self->m_pp[pos] = arg.m_0;

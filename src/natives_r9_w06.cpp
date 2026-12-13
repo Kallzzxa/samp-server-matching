@@ -157,46 +157,38 @@ static CPlayerW6 *AtShotW6(CShotPoolW6 *pool,
 int Func004710A0(void *amx, int *params)
 {
     int *cell;
-    /* B20R31: asm-guided reconstruction. Orig: push ecx
-       (cell slot) first, mov eax,g / mov ecx,[eax+8]
-       single pool load, test ecx,ecx / jne with inline
-       xor eax / pop ecx / ret pool-null tail; then
-       push ebx (params), ax=params[1], cmp ax,1000 /
-       push esi / jae fail, esi=used[id] test/je fail
-       (Is = bound+used), cmp ax,1000 / jb load players
-       else xor ecx (At = bound only, no used recheck),
-       lea esi,[ecx+0x307f] / test esi,esi / je fail --
-       shot is tested, player itself never is.  Hence:
-       pool guard only, no volatile re-read, flat
-       Is(id) && (shot = At(id)->GetShotW6()). */
+    /* B20R35: asm 0x4710a9 test ecx,ecx / jne +4 over
+       inline xor eax/pop ecx/ret, THEN push ebx /
+       mov ebx,params / ax=params[1] / cmp / push esi /
+       jae fail.  Positive if(pool){...}return 0 let VC
+       hoist push ebx/push esi above the pool test and
+       merge it into the shared fail tail (obj +0xb
+       53 56 0f 84 vs orig 75 04 33 c0).  Early-return
+       pool guard (proven w20 GetVehicleZAngle shape)
+       keeps the pool-null return inline before any
+       callee-saved push; Is/At static helpers and the
+       separate params[1] casts unchanged. */
     CShotPoolW6 *pool = (CShotPoolW6 *)g_004FC438->m_8;
-    if (pool) {
-        char *shot;
-        /* B20R33: obj 244 vs orig 257 (-13 = exactly At()'s
-           recheck block cmp ax,1000/jb/xor ecx/jmp/movzx).
-           Shared id local let VC prove At()'s bound from
-           Is()'s and delete the recheck.  Separate inline
-           (unsigned short)params[1] casts per helper (w04
-           GetPlayerTeam proven lever) keep ax live but
-           break the range proof, restoring cmp ax,1000 at
-           0x4710d7. */
-        if (IsShotW6(pool, (unsigned short)params[1]) &&
-            (shot = AtShotW6(pool, (unsigned short)params[1])
-                        ->GetShotW6())) {
-            Helper00403100(amx, params[2], (int *)&cell);
-            *cell = *(int *)(shot + 3);
-            Helper00403100(amx, params[3], (int *)&cell);
-            *cell = *(int *)(shot + 7);
-            Helper00403100(amx, params[4], (int *)&cell);
-            *cell = *(int *)(shot + 0xb);
-            Helper00403100(amx, params[5], (int *)&cell);
-            *cell = *(int *)(shot + 0xf);
-            Helper00403100(amx, params[6], (int *)&cell);
-            *cell = *(int *)(shot + 0x13);
-            Helper00403100(amx, params[7], (int *)&cell);
-            *cell = *(int *)(shot + 0x17);
-            return 1;
-        }
+    if (!pool) {
+        return 0;
+    }
+    char *shot;
+    if (IsShotW6(pool, (unsigned short)params[1]) &&
+        (shot = AtShotW6(pool, (unsigned short)params[1])
+                    ->GetShotW6())) {
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = *(int *)(shot + 3);
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = *(int *)(shot + 7);
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = *(int *)(shot + 0xb);
+        Helper00403100(amx, params[5], (int *)&cell);
+        *cell = *(int *)(shot + 0xf);
+        Helper00403100(amx, params[6], (int *)&cell);
+        *cell = *(int *)(shot + 0x13);
+        Helper00403100(amx, params[7], (int *)&cell);
+        *cell = *(int *)(shot + 0x17);
+        return 1;
     }
     return 0;
 }
@@ -266,7 +258,15 @@ int Func00471370(void *amx, int *params)
        jae (obj 76 vs 75, +0xc 56 vs 73). */
     if (id < 1000) {
         CShotPoolW6 *pool = (CShotPoolW6 *)g_004FC438->m_8;
-        register void *e = pool->m_usedp[id];
+        /* B20R35: asm cmp ax,1000 / jae fail at +0xc,
+           pool load, movzx eax,ax, THEN push esi /
+           esi=used[id] / test / pop esi / je fail.
+           The register hint forced the esi save into
+           the prologue before the jae (obj 76 vs 75,
+           +0xc 56 vs 73); a plain local lets VC
+           shrink-wrap push/pop esi inside the bound
+           branch around the used[] load/test. */
+        void *e = pool->m_usedp[id];
         if (e) {
             return Helper0046FCB0(amx, params[2],
                 pool->m_names[id], params[3]);

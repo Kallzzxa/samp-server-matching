@@ -188,14 +188,23 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         {
             unsigned int hashBytes = EU424(p, 0x54);
             unsigned char flag = EB424(p, 0x1d);
-            unsigned int cyclic = historySize;
             hashSizeSum += hashBytes;
-            if (flag)
-                cyclic = historySize + historySize;
             EU424(p, 0x50) = dictSize;
             EU424(p, 0x58) = hashSizeSum;
             EU424(p, 0x18) = historySize;
-            total = cyclic + hashSizeSum;
+            /* B20R35: cyclic born after the stores
+               (obj 370 vs orig 374; asm ebp=[esi+0x54],
+               dl=[esi+0x1d], eax+=ebp, test dl,dl,
+               stores 0x50/0x58/0x18, then mov ecx,ebx
+               preset, jz / lea ecx,[ebx+ebx], lea
+               edi,[ecx+eax] -- cyclic preset/doubling
+               follows the stores, not before them). */
+            {
+                unsigned int cyclic = historySize;
+                if (flag)
+                    cyclic = historySize + historySize;
+                total = cyclic + hashSizeSum;
+            }
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
@@ -567,7 +576,15 @@ __declspec(noinline) void Func0048B030(
     unsigned int lenLimit, unsigned int matchPos,
     unsigned int pos, const unsigned char *cur,
     unsigned int *son, unsigned int cyclicBufferPos,
-    unsigned int cyclicBufferSize, unsigned int cutValue)
+    unsigned int cyclicBufferSize,
+    /* B20R35: volatile cutValue parameter (obj 293
+       vs orig 301 at /Ob2; asm dec dword ptr
+       [esp+0x3c] cutValue parameter slot at the
+       loop head, mov ecx,[esp+0x3c] reload + test
+       at the tail -- plain cutValue stays in a
+       register and the slot dec/reload vanish).
+       Top-level volatile is unmangled. */
+    volatile unsigned int cutValue)
 {
     /* B20R31: loop shape read off the asm.  Orig frame
        sub 0xc holds only ptr1/len0/len1, ptr0 reuses
@@ -1153,9 +1170,15 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
-        delta2 = delta3;
+        /* B20R35: len/count before delta2=delta3
+           (obj 444 vs orig 446; asm mov edx,
+           [esp+0x10] delta3 reload, lea ecx,[edx-1],
+           store, mov eax,3, add edi,2 -- delta2
+           materialises last from the slot reload,
+           not before len/count). */
         len = 3;
         count += 2;
+        delta2 = delta3;
     }
     if (count != 0) {
         unsigned char *pp;
@@ -1274,7 +1297,14 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     }
     if (count != 0) {
         unsigned char *pp;
-        int negDelta = -(int)delta2;
+        /* B20R35: volatile negDelta, twin 0x48b3a0
+           R34 form (obj 426 vs orig 425, frame sub
+           0x14 vs orig 0x10; asm neg edx, mov
+           [esp+0x1c],edx reusing the hash2 slot,
+           loop head mov ebx,[esp+0x1c] reload per
+           iteration -- plain negDelta keeps its own
+           extra frame home behind the +1). */
+        volatile int negDelta = -(int)delta2;
         pp = cur + len;
         while (pp != cur + lenLimit && pp[negDelta] == *pp)
             ++pp;

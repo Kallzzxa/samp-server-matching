@@ -576,10 +576,35 @@ int Func004764B0(void *amx, register int *params) /* B20R32: register param clai
            setter + explicit casts and seats params in
            esi, index in edx; that exact combination
            was never tried here. */
+        /* B20R35: colour locals read before the guard,
+           c2 declared/read first then c1 (orig: params
+           esi, ax=word[esi+4], movzx edx,ax index,
+           cmp [ecx+edx*4],0, dx=word[esi+0xc] c2 loaded
+           BEFORE si=word[esi+8] c1, movzx eax,ax,
+           lea eax,[ecx+eax*4+0x2000]; obj through R34
+           exact-size 77 with params edx / index esi at
+           +0xe/+0x13/+0x1d/+0x20 -- the Model-twin
+           coloring, where the guard index claims esi
+           and params stays scratch edx).  Every prior
+           form read the colours only inside/after the
+           guard (setter args R23/R31, named locals
+           before the lea R27, assignment-in-guard R25),
+           so params had no live range across the guard
+           index.  Materialising c2 then c1 ahead of
+           GetSlotState, in orig's load order, makes
+           params and both colour words live across the
+           guard: params must take callee-saved esi
+           (dx is overwritten by c2 while c1 is still
+           read through params), the guard index falls
+           to scratch edx, and the pure colour loads
+           sink to their orig slots after the slot test.
+           Params array always carries [2]/[3]; values,
+           guard and stores unchanged. */
+        unsigned short c2 = (unsigned short)params[3];
+        unsigned short c1 = (unsigned short)params[2];
         if (pool->GetSlotState((unsigned short)params[1])) {
             pool->SetPreviewVehCol((unsigned short)params[1],
-                                   (unsigned short)params[2],
-                                   (unsigned short)params[3]);
+                                   c1, c2);
             return 1;
         }
     }

@@ -1830,7 +1830,27 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                m_33c test becomes test eax,eax / je tail
                as orig: -2 in the prefix, +2 for the mov
                here, size kept. */
-            register int off = index;
+            /* B20R35: off seeded from volatile found
+               (off=index R22/register off R25 and every
+               guard spelling still hoist xor edx,edx /
+               cmp eax,edx at +0x6 vs orig test eax,eax /
+               je tail; index is const-known 0 here, so
+               off=index const-propagates to a free zero
+               the allocator materialises in edx ahead of
+               the guard for the compare + off reuse).
+               found is volatile and already 0 at this
+               point (cached=index=0, found=cached, slot
+               store before the m_8 pre-check as orig
+               mov [esp+0x18],ebx), so off=found is a
+               volatile slot read whose value the compiler
+               cannot const-propagate: no zero is live
+               across the guard, forcing test eax,eax /
+               je tail and cmp m_4,1 / je tail as orig.
+               The 4-byte mov edx,[found slot] replaces
+               orig xor edx,edx (+2) against the -2 prefix
+               (xor+cmp -> test), size kept at 213.
+               Semantics identical (found==0 here). */
+            register int off = found;
             do {
                 CEntry0044FF40 *entry =
                     (CEntry0044FF40 *)((char *)m_33c + off);
@@ -2609,7 +2629,23 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
     // below and esi for the vtable, with plain f0/f3
     // claiming edx/eax -- no ebp seat.  Shuttle routing
     // removed; else branch unchanged.
-    CArg00451910 *arg = (CArg00451910 *)a2;
+    /* B20R35: register hint on the arg copy (obj 172
+       vs orig 174, -2 = one missing push/pop
+       callee-saved seat; claimants tried: f0/f3/idd/
+       shuttle/self/t12/t1/t5 in if, t5/self in else,
+       volatile a6/a7 splits -- the arg copy itself
+       stayed plain since B20R10F).  Orig seats
+       eax=a2 at entry and keeps it live across the
+       a12..a9 tail pushes until edx=[eax] /
+       eax=[eax+0xc] interleaved with the edi shuttle
+       pushes, with ebx=a6/bx=a7 word and esi=vtable:
+       three callee-saved seats ebx/esi/edi.  A
+       register arg is the one long-lived value never
+       given claimant weight; hinting it should claim
+       the missing seat (+2 push/pop -> 174) while
+       the volatile field reads keep the mov+push
+       interleave.  Else branch untouched. */
+    register CArg00451910 *arg = (CArg00451910 *)a2;
     if (arg) {
         // B19R4: id as inline CId30 ctor temporary in the
         // call below, volatile ctor-arg reads retained

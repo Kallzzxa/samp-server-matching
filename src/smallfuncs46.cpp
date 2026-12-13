@@ -1292,10 +1292,23 @@ void Func0049CEA0(CPacket46 *packet)
         small.reason = 3;
         goto reject;
     }
+    /* B20R35: capture the FindByName result (obj 1653
+       vs orig 1646, +7).  Orig keeps the zero return in
+       eax past the name checks and reuses it three
+       times at the auth setup: push eax / push eax as
+       the two null Method0049CD80 args and mov
+       [esp+0x3c],eax (out slot esp+0x2c with pushes
+       pending) interleaved with the arg pushes.  The
+       plain form re-materialises zero (xor/push 0 x2/
+       imm store to small.out).  findResult is only
+       assigned on the short-circuit path that reaches
+       FindByName, exactly as orig, and is 0 whenever
+       control falls through to the auth block. */
+    register int findResult = 0;
     if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
         small.nameLen < 3 || small.nameLen > 0x14 ||
-        pool->FindByName46(name) != 0) { // B20R5
+        (findResult = pool->FindByName46(name)) != 0) { // B20R5
         // B20R10F: duplicated reject WriteBits tail for
         // the name arm only (obj 1626 vs orig 1646).
         // Orig 0x49d422: push 1 / push 8 / lea eax,
@@ -1332,8 +1345,10 @@ void Func0049CEA0(CPacket46 *packet)
     }
 
         {
-            small.out = 0; // B19R12: union slot (above)
-            big.Method0049CD80(auth, 0x10, 0, 0);
+            small.out = (unsigned int)findResult; // B20R35: orig mov out,eax (above)
+            big.Method0049CD80(auth, 0x10,
+                               (unsigned char *)findResult,
+                               (unsigned char *)findResult);
             big.Method0049B4C0(0x3e9, &small.out);
             // B18R6: nested named s2.  B18R5's
             // expression-temporary s2 left obj 1566 vs
@@ -2315,7 +2330,18 @@ int Func0049E480(unsigned int ip,
         Helper004B2264_46(sock, buf, ptr - buf, 0,
                           &g_0051C190_46, 16);
         Helper0049F666_46(buf);
-        break;
+        /* B20R35: return, not break (obj 1970 vs orig
+           1986, -16).  Orig 'c' jumps to the shared
+           'd' sendto/free tail at 0x49e9c2, which ends
+           in its OWN epilogue copy at 0x49e9e3 (mov
+           eax,1/pop edi,esi,ebp,ebx/add esp,0x24/ret),
+           while 'x'/default/guards share the separate
+           epilogue at 0x49ec0e.  break here merges the
+           c/d tail into the post-switch return that
+           'x'/default also use, dropping the copy orig
+           keeps; return in both c/d plus break in
+           x/default (below) restores orig topology. */
+        return 1;
     }
 
     case 'd': {
@@ -2382,7 +2408,7 @@ int Func0049E480(unsigned int ip,
         Helper004B2264_46(sock, buf, ptr - buf, 0,
                           &g_0051C190_46, 16);
         Helper0049F666_46(buf);
-        break;
+        return 1; // B20R35: own epilogue copy (see 'c' above)
     }
 
     case 'r':
@@ -2473,11 +2499,19 @@ int Func0049E480(unsigned int ip,
         g_0051C1A8_46 = 0;
         g_0051C1A4_46 = 0;
         g_004EBDF4_46 = -1;
-        return 1;
+        /* B20R35: break, not return (see 'c' above).
+           Orig 'x' cleanup at 0x49ebf8 (xor eax, zero
+           both globals, mov sock global,-1) falls
+           straight into the shared epilogue 0x49ec0e,
+           and default jumps there too; neither has its
+           own copy.  break in both makes the
+           post-switch return that shared epilogue,
+           freeing the c/d tail to keep its own. */
+        break;
     }
 
     default:
-        return 1;
+        break;
     }
     // Round 1 changed the 'i'/'c'/'d' case exits to break
     // (orig jumps to the shared mov eax,1 epilogue) but left

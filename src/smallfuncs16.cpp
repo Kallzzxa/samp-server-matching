@@ -1408,7 +1408,18 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        (ecx seat, as orig cmp ecx,ebp) asks for the
        orig entry load order without touching
        remaining/node/dest2 seats or the walk. */
-    int cachedLo = p->m_18;
+    /* B20R35: volatile read of m_18 (CI diff +0x2..+0x7:
+       orig 8b542408 8b4a18 = mov edx,[esp+8] p; mov
+       ecx,[edx+0x18], then dest; obj 8b44240c 8b5424..
+       loads dest for the volatile dest2 store first and
+       p/m_18 after, despite cachedLo being the first
+       statement R34 -- VC hoists the volatile dest2
+       access over the plain m_18 load). A volatile m_18
+       read cannot be reordered past the later volatile
+       dest2 store, forcing orig entry order p, m_18,
+       dest; cachedLo stays a plain local so the cmp
+       ecx,ebp still uses the register, no reload. */
+    int cachedLo = *(volatile int *)&p->m_18;
     register int remaining = len;
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats

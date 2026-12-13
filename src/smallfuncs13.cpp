@@ -1765,7 +1765,13 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        effect is a distinct addressing node: j=eax must stay the
        base operand for the store-then-inc sequence orig encodes,
        with d=esi/ecx as index, same size/homes. */
-    struct CJ00496C30 { int v; CJ00496C30 &operator=(CCell00496C30 *p) { v = (int)p; return *this; } unsigned int operator++(int) { return (unsigned int)v++; } operator unsigned int() const { return (unsigned int)v; } } j;
+    /* B20R35: CJ post-inc back to reference return (R34 old-value
+       return + post-inc subscript regressed obj 93->97, push ebp
+       at +0x1 vs orig mov ebx,[esp+0x10]: returning the old value
+       forced j to a stack slot/frame). Orig has no ebp frame,
+       j=eax inc eax in loop; reference-return j++ as its own
+       statement was the 93-byte form. */
+    struct CJ00496C30 { int v; CJ00496C30 &operator=(CCell00496C30 *p) { v = (int)p; return *this; } CJ00496C30 &operator++(int) { v++; return *this; } operator unsigned int() const { return (unsigned int)v; } } j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1986,7 +1992,8 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                ((char *)d)[j++] = c; // R34W21: post-inc subscript, see CJ note
+                ((char *)d)[(unsigned int)j] = c; /* B20R35: direct subscript, j++ separate (see CJ note) */
+                j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -2090,17 +2097,33 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        priority to callee-saved esi (+2 push/pop); the zeroing
        has no use until the scan, so it should sink to orig's
        xor esi,esi position after the nc trim. */
-    register unsigned int ia = 0;
-    unsigned int na = 4;
-    while (na > 0 && a[na - 1] == 0)
-        na--;
-    unsigned int nc = Trim0049B8F0(b, 4);
-    while (ia < na && a[ia] == 0)
-        ia++;
-    unsigned int ic = 0;
-    while (ic < nc && b[ic] == 0)
-        ic++;
-    Core(a, b, out, ia, na, ic, nc); // R34W21: member core, see decl
+    /* B20R35: twin-transplant of 0x0049b970's R34 for-loop body
+       (orig asm of the twins is identical except limb count 4
+       vs 3, call target and return: push ebx/ebp/esi/edi,
+       a=ebp na=edi=4 trim, b=ebx loaded after a-trim, nc=edx=4
+       trim, ia=esi scan, ic=eax scan, out mov eax,[esp+0x24]
+       mid-push, ecx untouched). Twin body reached obj 119 =
+       orig size; this simple while/member-Core body is obj 117
+       (one callee push/pop short). nc via __fastcall
+       Trim0049B8F0: fastcall second arg n homes in edx, orig
+       nc=edx (mov edx,4/dec edx/test edx), ecx untouched. */
+    register unsigned int *aa = a;
+    register unsigned int *bb;
+    register unsigned int na;
+    register unsigned int ia;
+    unsigned int nc;
+    unsigned int ic;
+    register unsigned int *o;
+    for (na = 4; na > 0 && aa[na - 1] == 0; na--)
+        ;
+    bb = b;
+    nc = Trim0049B8F0(bb, 4);
+    for (ia = 0; ia < na && aa[ia] == 0; ia++)
+        ;
+    for (ic = 0; ic < nc && bb[ic] == 0; ic++)
+        ;
+    o = out;
+    Helper0049B720(aa, bb, o, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
@@ -2188,8 +2211,15 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     for (na = 3; na > 0 && aa[na - 1] == 0; na--)
         ;
     bb = b;
-    for (nc = 3; nc > 0 && bb[nc - 1] == 0; nc--)
-        ;
+    /* B20R35: nc trim via static __fastcall Trim (R34 for-loop
+       body obj 119 = orig size, only nc register wrong: obj
+       mov ecx,3/dec ecx/test ecx vs orig mov edx,3/dec edx/
+       test edx at +0x21/+0x35/+0x3a, ecx untouched in orig).
+       __fastcall homes second parameter n in edx at inline
+       expansion, so the trim counter is born in edx and nc
+       should follow it, freeing ecx; na/ia/ic homes already
+       match (edi/esi/eax) and are unchanged. */
+    nc = Trim(bb, 3);
     for (ia = 0; ia < na && aa[ia] == 0; ia++)
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)

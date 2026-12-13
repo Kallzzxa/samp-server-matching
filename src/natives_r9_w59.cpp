@@ -119,7 +119,13 @@ struct CObjPoolW59 {
 struct CNetW59 {
     char _pad[8];
     CPlayerPoolW59 *m_8;
-    char _pad2[4];
+    /* B20R35: asm evidence: EDF0 mov eax,[ecx+0x14] and
+       F7E0 mov ecx,[edx+0x14] load the object pool, but
+       _pad2[4] seated m_14 at 0x10 (obj 8b5110 at F7E0
+       +0x1c).  Two intervening pool pointers (0xc vehicle,
+       0x10 pickup) precede it: _pad2[8] puts m_14 at
+       0x14.  Only EDF0/F7E0 use m_14 in this TU. */
+    char _pad2[8];
     CObjPoolW59 *m_14;
     void Send00493C10(const char *rpc, CBitW59 *bs,
                       unsigned short id, int type);
@@ -214,16 +220,16 @@ int Func0047EDF0(void *amx, int *params)
        No eager objectid/objPool/playerid2 claimants
        (R31 declared all upfront, g load sank past SEH);
        objectid/obj declared at orig load points. */
-    unsigned short playerid = (unsigned short)params[1];
+    /* B20R35: net/pool declared before playerid.  Asm:
+       edx=params, ecx=[g] net, SEH pushes, eax=[ecx+8]
+       pool, si=word params[1].  Playerid-first (R31-R34)
+       sank the g load past the SEH pushes (CI +0xa);
+       heading with the net->pool chain (FAC0/F7E0 shape,
+       net load before SEH) lets params load first and
+       ecx=[g] follow in the prologue gap. */
     CNetW59 *net = g_004FC438;
-    /* R34: eager pool local (ndiff=4 at +0xa, orig
-       edx=params / ecx=[g] before SEH pushes, then
-       eax=[ecx+8] pool; ecx=net retained for [ecx+14]).
-       Prior axes never had the pool as its own claimant
-       in this decl order: the net->pool load chain
-       heads at the g load, anchoring it in the prologue
-       gap while eax=pool lands after SEH as in orig. */
     CPlayerPoolW59 *pool = net->m_8;
+    unsigned short playerid = (unsigned short)params[1];
     if (pool->GetSlotState(playerid)) {
         unsigned short objectid = (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
@@ -289,7 +295,13 @@ int Func0047F7E0(void *amx, int *params)
        plus eager objPool local (R29 reference binding
        sank the g load past SEH); guard uses objPool. */
     CNetW59 *net = g_004FC438;
-    CObjPoolW59 *objPool = net->m_14;
+    /* B20R35: register hint on objPool.  Asm: edx=[g] net,
+       ecx=[edx+0x14] objPool, later ecx=[edx+8] pool;
+       obj seated net=ecx/objPool=edx (CI +0x7 orig=15
+       obj=0d, +0x1c orig=4a obj=51).  Claiming objPool
+       first seats it in ecx (indexed slot base) and
+       leaves net in edx for both pool loads. */
+    register CObjPoolW59 *objPool = net->m_14;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -492,7 +504,16 @@ int Func0047F9D0(void *amx, int *params)
         /* R33: member Write8 by-value (R32 direct &level
            still seated dl/eax, lea temp+3; orig al/ecx
            member-template shape, diff only here). */
-        bs.Method0044DF40((unsigned char)params[2]);
+        /* B20R35: explicit byte temp local + direct sink.
+           Asm: al=byte params[2], push 1, push 8,
+           lea ecx,temp, push ecx, lea ecx,bs,
+           mov [temp],al.  Member by-value overload seated
+           the value in dl and temp ptr in eax (CI +0x5e
+           orig=46 obj=56, +0x65 orig=4c obj=44); a named
+           temp local addressed directly mirrors the
+           orig lea ecx,temp / al store shape. */
+        unsigned char v = (unsigned char)params[2];
+        bs.Method0044DF40((char *)&v, 8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -529,7 +550,15 @@ int Func0047FAC0(void *amx, int *params)
        let VC7.1 CSE the reload away and keep the slot
        in eax).  Fresh net->m_8 expressions at the null
        test, GetSlotState and player load mirror orig. */
-    if (!net->m_8) {
+    /* B20R35: pool local restored.  Asm: edx=[g] net,
+       eax=[edx+8] pool retained through style chain to
+       slot load [eax+ecx*4+0x24de4], then ONE reload
+       eax=[edx+8] before player load [eax+ecx*4+0x25d84].
+       No-pool form (R34) reloads net->m_8 at every use
+       (obj 350 vs orig 333); pool local + fresh net->m_8
+       only for the player load mirrors orig exactly. */
+    CPlayerPoolW59 *pool = net->m_8;
+    if (!pool) {
         return 0;
     }
     unsigned char style = (unsigned char)params[2];
@@ -549,7 +578,7 @@ int Func0047FAC0(void *amx, int *params)
        pool reload mov eax,[edx+8] before player load;
        raw slot test reused pool eax, no ebp temp).
        Write8 member form (orig lea ecx,temp/bl). */
-    if (net->m_8->GetSlotState(playerid)) {
+    if (pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
         net->m_8->m_25d84[playerid]->m_3020 = style;
         CBitW59 bs;
         Write16UW59(&bs, playerid);

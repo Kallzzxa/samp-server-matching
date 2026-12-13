@@ -148,7 +148,24 @@ double GetElapsedTime()
     // conversion and the multiply sequences the
     // guard load there; init path multiplies for
     // the ctor arg, steady path multiplies after.
-    double cur_raw = (double)timeGetTime();
+    /* B20R35: plain cur_sec computed in one
+       expression inside the R34 else block (obj 264
+       vs orig 272, -8 merged init/steady x87 tails).
+       Orig keeps cur on the x87 stack across the
+       static-init guard: init tail fld st0/fld st1/
+       fsubrp/fxch/fstp prev_time, steady fld
+       prev_time/fld st1/fsubrp/fxch/fstp prev_time,
+       no frame reload of cur. The R30 reference
+       alias below gives cur_sec the cur_raw frame
+       home, enabling store-then-reload tail merge.
+       A plain local born as the fild/fmul result is
+       x87-resident with no home to reload from, so
+       the init continuation must duplicate in full
+       (+8); guard load still hoists before fmul
+       (orig mov cl,[guard] at +0xc5). Plain cur_sec
+       was only tried without the else block / with
+       ctor-static forms. Perf branch untouched. */
+    double cur_sec = (double)timeGetTime() * 0.001;
     // B19R3: volatile prev_time (obj 264 vs orig 272;
     // orig guard bit1 shared with prev_counter, init
     // tail fld st0/fld st1/fsubrp/fxch/fstp prev_time
@@ -496,8 +513,7 @@ double GetElapsedTime()
        both duplicated fxch/fstp prev_time tails; the
        in-place fmul still precedes the static-init
        guard as in orig.  Same values/order. */
-    double& cur_sec = cur_raw;
-    cur_sec *= 0.001;
+    /* B20R35: alias/in-place multiply removed, cur_sec defined above. */
     /* B20R21: identity functor call node as the
        static ctor argument (obj 264 vs orig 272,
        -8 = merged init/steady x87 tails after the

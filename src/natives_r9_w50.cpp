@@ -221,6 +221,39 @@ extern char g_sz004BE8C4[];
 extern char g_sz004BE8C8[];
 extern char g_sz004BE8CC[];
 
+/* B20R35: negative-form getter clones (asm evidence:
+   orig GetPlayer/Get re-checks are cmp/jb over xor+jmp
+   then movzx/load, e.g. Skin 0x47a717 cmp ax,1000 /
+   72 04 jb / xor esi,esi / jmp / movzx eax,ax / load;
+   CI obj flipped to 73 0c jae over the load with xor
+   after, the positive-form block layout.  The >=
+   early-return form lays xor fallthrough + jb to the
+   load block, cf. matched w42 GetPlayerVelocity.
+   Clones only; shared pool structs untouched. */
+struct CPlayerPoolW50Neg {
+    char _pad[0x25d84];
+    CPlayerW50 *m_25d84[1000];
+    CPlayerW50 *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_25d84[id];
+    }
+};
+
+struct CVehiclePoolW50Neg {
+    char _pad[0x3f54];
+    CVehicleW50 *m_3f54[2000];
+    CVehicleW50 *Get(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        return m_3f54[id];
+    }
+};
+
 // 0x0047a6b0 SetPlayerSkin(playerid, skinid) -- pool-null
 // exits before the esi/edi pushes (separate early return);
 // custom skin > 20000 is mapped through g_004FC444, a -1
@@ -251,7 +284,9 @@ int Func0047A6B0(void *amx, int *params)
         return 0;
     }
     if (pool->GetSlotState((unsigned short)params[1])) {
-        CPlayerW50 *player = pool->GetPlayer(params[1]);
+        /* B20R35: neg-form getter clone (see above). */
+        CPlayerW50 *player =
+            ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
         {
             /* B20R32: register skin claimant (orig push ebx after g_004FC444 test, mov ebx,[edi+8], cmp ebx,0x4e20, push ebx for mapping call, stores from ebx, pop ebx before spawned je; R31 plain skin dropped the hint, obj -2 = push/pop ebx pair). */
             register int skin = params[2];
@@ -311,8 +346,17 @@ int Func0047A8A0(void *amx, int *params)
     /* B20R33: register net (orig mov edx,ds:g 8b15 in
        prologue + pool reloads [edx+8]; plain net seated
        eax via a1 load, -1). */
+    /* B20R35: pid born before net (asm evidence: orig
+       mov edx,ds:g 8b15 at +6, mov ecx,[edx+8] before
+       sub esp,0x118, params esi, cmp ax,1000; CI obj
+       mov ecx,ds:g 8b0d and sub esp at +0x1b with no
+       pool load before it -- net claimed ecx and the
+       pool load sank.  Loading the playerid word first
+       claims eax/ax so net takes edx and pool ecx,
+       cf. matched w08 ids-first seating). */
+    unsigned short pid = (unsigned short)params[1];
     register CNetW50 *net = g_004FC438;
-    if (net->m_8->GetSlotState((unsigned short)params[1])) {
+    if (net->m_8->GetSlotState(pid)) {
         /* B20R34: volatile m_8 reload for the getter
            (obj 259 vs orig 260; orig cmp ax,1000 / mov
            ecx,[edx+8] / jb -- the plain net->m_8 getter
@@ -321,7 +365,10 @@ int Func0047A8A0(void *amx, int *params)
            Write(int) overload for the toggle dword. */
         CPlayerPoolW50 *pool =
             *(CPlayerPoolW50 *volatile *)&net->m_8;
-        CPlayerW50 *player = pool->GetPlayer(params[1]);
+        /* B20R35: neg-form getter (orig cmp ax,1000 /
+           mov ecx,[edx+8] / jb / xor eax / jmp / movzx). */
+        CPlayerW50 *player =
+            ((CPlayerPoolW50Neg *)pool)->GetPlayer(pid);
         /* B20R32: register neg claimant (orig or edi,-1 reusing guard idx reg, m_30ad store from edi, edi retained across Write/Send calls for SEH state store mov [esp+0x128],edi before dtor; literal -1 form obj -1). */
         register int neg = -1;
         player->m_30ad = neg;
@@ -372,11 +419,22 @@ int Func0047A9B0(void *amx, int *params)
        a1, -1..2) with volatile fresh g for the vehicle
        getter below so net==g CSE cannot drop orig
        mov edx,ds:g / mov ecx,[edx+0xc] reload. */
+    /* B20R35: pid born before net (asm evidence: orig
+       mov edx,ds:g 8b15, mov ecx,[edx+8], params ebx,
+       cmp ax,1000, movzx esi,ax slot index; obj -3
+       includes net seating eax via a1 load.  Pid word
+       first claims eax/ax, net takes edx, pool ecx,
+       cf. w08 ids-first). */
+    unsigned short pid = (unsigned short)params[1];
     register CNetW50 *net = g_004FC438;
-    if (net->m_8->GetSlotState((unsigned short)params[1])) {
+    if (net->m_8->GetSlotState(pid)) {
         if (net->m_c->GetSlotState((unsigned short)params[2])) {
+        if (pool->GetSlotState((unsigned short)params[2])) {
+            /* B20R35: neg-form getter (orig cmp ax,1000 /
+               mov edx,[edx+8] / jb / xor edi / jmp). */
             CPlayerW50 *player =
-                net->m_8->GetPlayer(params[1]);
+                ((CPlayerPoolW50Neg *)net->m_8)
+                    ->GetPlayer(pid);
             /* B20R34: volatile m_30ad reload (orig
                movzx ecx,word [ebx+8] after GetPlayer;
                plain cast can CSE the vehicle-guard idx
@@ -387,9 +445,19 @@ int Func0047A9B0(void *amx, int *params)
             player->m_30ad =
                 *(volatile unsigned short *)&params[2];
             player->m_30ac = 2;
+            /* B20R35: vid word reload before fresh-g
+               (asm evidence: orig mov ax,[ebx+8] / cmp
+               ax,2000 THEN mov edx,ds:g 8b15 / mov
+               ecx,[edx+0xc] / jb over xor esi,jmp; the
+               ax reload claims eax so fresh takes edx
+               instead of a1 eax, and neg-form Get lays
+               the jb/xor block). */
+            unsigned short vid =
+                *(volatile unsigned short *)&params[2];
             register CNetW50 *fresh =
                 *(CNetW50 *volatile *)&g_004FC438;
-            CVehicleW50 *veh = fresh->m_c->Get(params[2]);
+            CVehicleW50 *veh =
+                ((CVehiclePoolW50Neg *)fresh->m_c)->Get(vid);
             player->Method00486620(veh->m_3c, veh->m_40,
                                    veh->m_44, 1);
             player->Method00483EE0(veh->m_3c, veh->m_40,
@@ -436,11 +504,21 @@ int Func0047AB50(void *amx, int *params)
        [ebx+8]; plain form CSE'd guard2 idx edx, -4),
        volatile fresh g for target getter so net/pool
        CSE cannot drop orig mov edx,ds:g reload. */
+    /* B20R35: pid born before net (asm evidence: orig
+       params ebx, mov ax,[ebx+4], cmp ax,1000, push
+       esi, mov esi,ds:g 8b35, mov ecx,[esi+8] pool
+       retained; obj -2 = net/fresh seating eax via a1
+       loads.  Pid word first claims eax/ax so the
+       register net takes esi and pool ecx). */
+    unsigned short pid = (unsigned short)params[1];
     register CNetW50 *net = g_004FC438;
     CPlayerPoolW50 *pool = net->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
+    if (pool->GetSlotState(pid)) {
         if (pool->GetSlotState((unsigned short)params[2])) {
-            CPlayerW50 *player = pool->GetPlayer(params[1]);
+            /* B20R35: neg-form getter (orig cmp ax,1000 /
+               jb / xor edi / jmp / movzx, pool ecx kept). */
+            CPlayerW50 *player =
+                ((CPlayerPoolW50Neg *)pool)->GetPlayer(pid);
             player->m_30ad =
                 *(volatile unsigned short *)&params[2];
             player->m_30ac = 1;
@@ -448,10 +526,20 @@ int Func0047AB50(void *amx, int *params)
                mov edx,ds:g 8b15 / mov ecx,[edx+8];
                volatile-only form can seat eax via a1,
                -1).  Obj 422 vs orig 426. */
+            /* B20R35: tid word reload before fresh-g
+               (asm evidence: orig mov ax,[ebx+8] / cmp
+               ax,1000 THEN mov edx,ds:g 8b15 / mov
+               ecx,[edx+8] / jb over xor esi,jmp; ax
+               reload claims eax so fresh takes edx
+               instead of a1 eax, neg-form getter lays
+               jb/xor block). */
+            unsigned short tid =
+                *(volatile unsigned short *)&params[2];
             register CNetW50 *fresh =
                 *(CNetW50 *volatile *)&g_004FC438;
             CPlayerW50 *target =
-                fresh->m_8->GetPlayer(params[2]);
+                ((CPlayerPoolW50Neg *)fresh->m_8)
+                    ->GetPlayer(tid);
             player->Method00486620(target->m_2cfd,
                                    target->m_2d01,
                                    target->m_2d05, 1);

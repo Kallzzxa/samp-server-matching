@@ -326,10 +326,27 @@ int Func00471E30(void *amx, int *params)
                with the outer -1 cross-jumping into the
                then-arm (bound jae/player je target it).
                Same checks, same returns. */
-            return (player->m_2f95 != 2 &&
-                    player->m_2f95 != 3)
-                       ? -1
-                       : player->m_3021;
+            /* B20R35: explicit goto seat. Orig block
+               order: cmp cl,2/je seat(+9), cmp cl,3/
+               je seat(+4), or eax,-1/ret, seat: movzx
+               eax,[eax+0x3021]/ret -- seat out-of-line
+               AFTER the -1 fallthrough, both cmps je
+               forward. R34 negated ternary still laid
+               seat fallthrough (jae/je disps +8, first
+               je disp 5 vs 9, cmp cl,3 jne vs orig je),
+               as did ||/if/switch shapes R31-R33. Two
+               forward gotos to a label placed after an
+               inner return -1 force exactly orig block
+               order; outer -1 cross-jumps into the
+               inner or eax,-1/ret. State byte CSEs
+               into cl across both cmps (no calls). */
+            if (player->m_2f95 == 2)
+                goto seat;
+            if (player->m_2f95 == 3)
+                goto seat;
+            return -1;
+        seat:
+            return player->m_3021;
         }
     }
     return -1;

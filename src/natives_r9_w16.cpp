@@ -176,7 +176,21 @@ static __forceinline int __fastcall
 SetScoreW16(int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    int score = params[2];
+    /* B20R35: volatile score load (R34 __fastcall
+       inlined away the ecx fixing: +0x1 obj 54 params
+       edx vs orig 4c ecx, jae right after cmp +0xc
+       obj 73 vs orig 8b -- score load sank below the
+       jae, freeing edx for params). Orig mov
+       edx,[ecx+8] speculated between cmp ax,1000 and
+       jae is unconditional. A volatile read is an
+       observable access that cannot sink below the
+       bound branch, so score loads before the jae;
+       with id in ax/eax and pool taking ecx after
+       the jae, score is forced to edx and params
+       seats ecx for both loads. Volatile was only
+       tried on the g_004FC438 pool read (R26), never
+       on the score load. Same value/order. */
+    int score = *(volatile int *)&params[2];
     if (id >= 1000) {
         return 0;
     }

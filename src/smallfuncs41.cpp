@@ -644,14 +644,21 @@ int Func0047B970(void *amx, int *params)
         volatile int style;
         volatile int time;
     } fr41;
-    CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
     /* B20R31: no par copy; params used directly so it stays
        live in ebx until the send mov cx,[ebx+4] (orig), and
        its home slot [ebp+0xc] cannot be coalesced by the
        plain time local / Write temps. Orig: ecx=pool test,
        ebx=params, mov ax,[ebx+4] cmp ax,0x3e8 jae, entry
        [ecx+edx*4+0x24de4] test; extraction mov ecx,[ebx+8]. */
-    if (pool && pool->EntryA41((unsigned short)params[1])) {
+    /* B20R35: pool inlined via g->m_8 CSE, no pool local
+       (CI frame 0x128 vs orig 0x124, fr41 shifted -4: cell
+       lea ebp-0x1c vs orig -0x18, len lea ebp-0x20 vs -0x1c;
+       the plain pool local took the [ebp-0x10] slot above
+       fr41. Orig pool lives only in ecx: mov ecx,[eax+8],
+       test ecx, entry [ecx+edx*4+0x24de4], never stored.
+       Inline CSE shape as in 0x4802d5 B20R10F.) */
+    if (g_004FC438_A41->m_8 &&
+        g_004FC438_A41->m_8->EntryA41((unsigned short)params[1])) {
     Helper00403100(amx, params[2], (int *)&fr41.cell);
     Helper004031D0(fr41.cell, (int *)&fr41.len);
     register char *str; // B19R4: signed slen still -1; register str (orig esi home)
@@ -712,7 +719,7 @@ int Func0047D495(void *amx, int *params)
     int cell2;
     char *str1;
     int len1a;
-    int p10; // B20R5: plain p10 slot + register copy at send below (orig single mov edi,[ebp+0x40] test/cmp edi; volatile reloads per test)
+    volatile int p10; /* B20R35: volatile p10 slot (asm: par[10] stored mov [ebp+0x40],eax interleaved in Write16 pushes at 47d60d, reloaded mov edi,[ebp+0x40] at 47d707 for test/cmp edi,1; plain p10 can be late-loaded into edi after str2 death skipping store+reload, obj 774 vs orig 778. p10v copy below is the single volatile read, so no per-test reloads as in B20R5.) */
     CPlayerPoolA41 *pool;
     volatile int gap41d[3]; // B20R6: gap[3] (slots +4 vs orig cell1+0x54/str1+0x44, frame overshoot after R5 p10 change) // B19R12: wall one idea gap[4] dose escalate (R11 gap[3] frame 0x138 vs orig 0x13c, pool +0x40 vs +0x3c, all slots +4, obj -1) // B19R11: wall one idea gap[3] (R10 gap[2] frame 0x138 vs orig 0x13c, bs lea ebp-0xd4 vs -0xd8) // B19R10: wall one idea: gap after pool (R9 gap first: frame 0x138 vs orig 0x13c, pool +0x40 vs +0x3c, amx edx vs orig ebx); extra slot below pool
     register char *str2; // Round 6 (b18): str2 register (edi, no slot)
@@ -1227,7 +1234,7 @@ int Func004802D5(void *amx, int *params)
     CPlayerB41 *player; // B20R6: plain player (volatile slot store/reload + jb/jmp materialize vs orig jae far, eax=player al=state)
     register unsigned char state; // B19R10: state al claimant
     if (g_004FC438_B41->m_8 && (entry41 = g_004FC438_B41->m_8->EntryB41((unsigned short)par[1])) && // B20R10F: inline pool entry CSE // B19R12: inline entry + GetPlayer recheck cmp ax (orig cmp ax/jae, entry edi, cmp ax again, player m_25d84)
-        (player = g_004FC438_B41->m_8->GetPlayerB41((unsigned short)par[1])) && // B20R10F: inline pool GetPlayer CSE
+        (player = g_004FC438_B41->m_8->GetPlayerB41(*(volatile unsigned short *)&par[1])) && /* B20R35: volatile id word re-read for GetPlayer bound recheck (asm 480326 cmp ax,0x3e8 / jae tail again before movzx eax,ax player [ecx+eax*4+0x25d84]; same (unsigned short)par[1] expression as EntryB41 lets obj CSE the second bound check, obj 502 vs orig 506. Volatile re-read cannot CSE, forces cmp ax/jae recheck.) */
         (state = *(volatile unsigned char *)&player->m_2f95) && state != 9) { // B20R2: volatile state read (orig al reload/cmp scheduling) // B19R10: nested guard, state in al
     // Round 4: decl in orig slot order (c +0x60, v1 +0x5c, v2
     // +0x58, len +0x54, v3 +0x50, addr +0x4c), len++ in place.
@@ -1907,10 +1914,18 @@ body41e:;
     Helper004031D0((int)params, &len);
     register char *strr; // B19R10: strr ebx claimant (orig mov ebx,esp test ebx, str slot -4)
     register int len1; /* B20R32: len1=len+1 register claimant in && (asm 481e67 lea esi,[eax+1], alloca rounding from esi, 481e83 push esi at Helper; obj -2 recomputing len+1 at alloca+Helper sites merges/shortens, cf. str1 fix R30 in 0x47d495; prior axes here were register cnt/value/er claimants R27-R29, never extraction len1) */
-    if (len > 0 && (str = strr = (char *)_alloca(len1 = len + 1)) != 0) { // B20R32: len1 form
+    /* B20R35: volatile str stores on both extraction paths
+       (asm 481e7b mov [ebp-4],ebx before jz to fail block,
+       481e92 xor ebx / mov [ebp-4],ebx there: orig stores
+       the str slot even when alloca returned null, then
+       stores 0 again; plain str lets obj split/merge the
+       redundant store, obj 330 vs orig 331. Volatile-cast
+       stores force both, strcmp reload mov ebx,[ebp-4] at
+       loop head unchanged.) */
+    if (len > 0 && (*(char *volatile *)&str = strr = (char *)_alloca(len1 = len + 1)) != 0) { // B20R35: volatile str store
         Helper00403350(strr, (int)params, 0, len1); // B20R32: push esi len1
     } else {
-        str = strr = 0;
+        *(char *volatile *)&str = strr = 0; // B20R35: volatile str store
     }
     count = e->m_4; // B19R9: plain e read (ecx CSE)
     int i; // B19R7: late i decl (edi push delayed)
