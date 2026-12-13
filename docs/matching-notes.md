@@ -2162,3 +2162,20 @@ bytes 530391/652768 = 81.25%)**, total **3972/5243
 (75.76%, bytes 65.05%)**. Remaining: 207. Yield
 satuan/round; plateau otherwise unchanged; 100% all-C++
 not near.
+
+## Batch 20 round 41 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 116 closest samp-server mismatches
+(43 Pawn natives first; sqlite3.c excluded), feedback CI
+49133120849; 169 dose patches proposed, 165 applied over
+50 files (4 over per-addr cap). CI 49134096425 failed
+compile (smallfuncs37/41/46); those doses dropped.
+CI 49134286779 success: **+1 matched, zero losses**
+([MATCH] 3796 -> 3797 unique addr+symbol; announce 47 /
+samp-npc 392 unchanged). Gain: native Ban 0x4708e0
+(166B). matched.txt union: samp-server **3534/3740
+(94.49%, bytes 530557/652768 = 81.28%)**, total
+**3973/5243 (75.78%, bytes 65.07%)**. Remaining: 206.
+Yield satuan/round; plateau otherwise unchanged;
+100% all-C++ not near.
