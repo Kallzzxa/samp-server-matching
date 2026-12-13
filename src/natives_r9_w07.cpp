@@ -110,11 +110,20 @@ extern CNetW7 *g_004FC438;
 int Func004713C0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    return (id < 1000 && g_004FC438->m_8->m_24de4[id])
-        ? Helper0046FCB0(amx, params[2],
-                         g_004FC438->m_8->m_1dc9c[id],
-                         params[3])
-        : 0;
+    // B20R11F: flat && ternary hoisted push esi above
+    // the jae (obj 76 vs orig 75, +0xc 56 vs 73).
+    // De Morgan single-if: both fails share one
+    // return-0 block with two predecessors, so VC
+    // places it at the end (jae/je forward, orig)
+    // instead of a fallthrough fail it duplicates
+    // the pop into; slot temp live range is confined
+    // between jae and je for shrink-wrapped push/pop.
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    return Helper0046FCB0(amx, params[2],
+                          g_004FC438->m_8->m_1dc9c[id],
+                          params[3]);
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside
@@ -131,12 +140,21 @@ int Func004713C0(void *amx, int *params)
 // 0x00471410 (PAWN native: gpci)
 int Func00471410(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return Helper0046FCB0(
-            amx, params[2],
-            g_004FC438->m_8->m_5214[(unsigned short)params[1]],
-            params[3]);
+    unsigned short id = (unsigned short)params[1];
+    register void *e;
+    // B20R11F: inline-cast flat && hoisted push esi
+    // above the jae (obj 76 vs orig 75, +0xc 56 vs
+    // 73).  Named register slot local assigned in
+    // the && second operand: its live range starts
+    // only after the bound jae (pool load also stays
+    // behind it), so push/pop esi shrink-wraps
+    // around load+test past the jae with single pop
+    // before je to merged fail (orig); local id in
+    // ax/eax reused for tail imul, no params reload.
+    if (id < 1000 && (e = g_004FC438->m_8->m_24de4[id])) {
+        return Helper0046FCB0(amx, params[2],
+                              g_004FC438->m_8->m_5214[id],
+                              params[3]);
     }
     return 0;
 }

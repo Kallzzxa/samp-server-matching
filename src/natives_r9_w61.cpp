@@ -120,8 +120,14 @@ int Func00480D70(void *amx, int *params)
         bs.WriteT(y);
         bs.WriteT(z);
         bs.WriteT(radius);
-        g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
-                                  params[1], 2);
+        // B20R11F: int-id Send + explicit ushort cast.
+        // The ushort-id SendU (cast or raw params[1])
+        // let VC7.1 push a word ptr directly (-2);
+        // orig zero-extends into eax first (xor eax,
+        // eax / mov ax,[esi+4] / push eax), which the
+        // ushort->int conversion forces.
+        g_004FC438->Send00493C10(g_sz004BE99C, &bs,
+                                 (unsigned short)params[1], 2);
     }
     return 0;
 }
@@ -183,7 +189,20 @@ int Func00480FF0(void *amx, int *params)
     CActorW61 *actor;
     if ((unsigned short)par[1] < 1000 &&
         (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
-        CVecW61 vec;
+        // B20R11F: volatile-field vec (w12 camera
+        // getters axis).  Plain CVecW61 was scalarized
+        // away (obj -21): VC7.1 forwarded par[2..4]
+        // straight into the actor-call pushes and
+        // WriteT temps.  Orig materializes all three
+        // components in stack slots and reloads each
+        // for Method0048F280 and every WriteT;
+        // volatile stores/loads force exactly that.
+        struct CVecVolW61 {
+            volatile float m_0;
+            volatile float m_4;
+            volatile float m_8;
+        };
+        CVecVolW61 vec;
         vec.m_0 = *(float *)&par[2];
         vec.m_4 = *(float *)&par[3];
         vec.m_8 = *(float *)&par[4];

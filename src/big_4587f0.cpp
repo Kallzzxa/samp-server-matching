@@ -1089,8 +1089,7 @@ bool CRakPeer::RunUpdateCycle()
             packet = Alloc0044FD50(1);
             packet->m_c = 8;
             packet->m_10[0] = 0x26;
-            packet->m_2 = id.m_0;
-            packet->m_6 = id.m_4;
+            *(CId *)&packet->m_2 = id;
             packet->m_0 = (unsigned short)i;
             CPacketQueue *queue = &m_dd0;
             *queue->AllocNode() = packet;

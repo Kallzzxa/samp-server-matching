@@ -381,11 +381,21 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // regress, informative) or inert.
             // B20R10: copies 1/2 through u.tmp, the
             // flag's union home (see u decl above).
-            u.tmp = *(int *)&self->m_86;
-            *(int *)&self->m_3a = u.tmp;
+            // B20R11F: copies 1/2 as assignment-
+            // expression stores (unsigned u.tmp
+            // B20R11 inert: copy1 still eax vs orig
+            // edx +0x3e/+0x44, copies 2/3 edx). The
+            // value-of-assignment store form is an
+            // untried expression shape for the copy
+            // tmp; it may colour u.tmp to the just-
+            // freed edx (dl flag store) for copy 1
+            // too, same size, barriers/retval split
+            // unchanged.
+            *(int *)&self->m_3a =
+                (u.tmp = *(int *)&self->m_86);
             _ReadWriteBarrier();
-            u.tmp = *(int *)&self->m_8a;
-            *(int *)&self->m_3e = u.tmp;
+            *(int *)&self->m_3e =
+                (u.tmp = *(int *)&self->m_8a);
             _ReadWriteBarrier();
             tmp3 = *(int *)&self->m_8e; // B20R2
             retval = 1; // B19R14: split into third copy

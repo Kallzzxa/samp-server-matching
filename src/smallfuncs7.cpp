@@ -1213,6 +1213,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // through every nid/node dose; a register self copy
     // claims edi first, leaving esi for the ++m_c/node
     // value as orig). Mangling unchanged.
+    register CNode00482F40 *node; /* B20R11fix: node declared before self */
     register CUnk00482F40 *self = this;
     // B20R3: increment as a bare statement, node
     // init-declared from operator new (R2 self alias +
@@ -1243,9 +1244,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // increment on the pointer-typed m_c is untried and
     // should coalesce into node's ESI home with the
     // push interleaving before the store).
-    register CNode00482F40 *node =
+    node =
         (CNode00482F40 *)++self->m_c; /* B20R11: pointer-typed ++ value born in node */
-    node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1870,30 +1870,14 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     if (!g->GetPlayer(w)) {
         return 0;
     }
-    if (g->m_18) {
-        // B19R14: sign test on m_b4 (R12 duplicated tails
-        // overshot obj 92 -> 99 vs orig 98, +1; cmp cl,0x80
-        // is 3 bytes where orig's cl sign test is test
-        // cl,cl/js, 2 bytes -- (char)m_b4 < 0 is that test,
-        // tails and int Helper unchanged).
-        // B20R3: branches swapped, null tail written
-        // first (R2 pp-first >=0x80: obj 95 vs orig 98;
-        // orig cmp cl,0x80 / jc to the pp tail, so pp
-        // is taken when m_b4 < 0x80 and the null tail
-        // falls through for >=0x80 -- R2 had the tails
-        // inverted vs orig. Null-first if/else should
-        // restore cmp/jc layout and the 3 bytes).
-        // Mangling unchanged.
-        // B20R5: named b4 local (orig mov cl,[esi+4]/cmp
-        // cl,0x80, then movzx ecx,cl on the low path; two
-        // member reads may reload instead of reusing cl).
-        register unsigned char b4 = p->m_b4;
-        if (b4 >= 0x80) {
-            ((CObj00475D30 *)0)->Helper(w);
+    {
+        CSub00475D30 *sub = g->m_18;
+        if (sub) {
+            register unsigned char b4 = p->m_b4;
+            (b4 >= 0x80 ? (CObj00475D30 *)0 : sub->m_pp[b4])
+                ->Helper(w);
             return 1;
         }
-        g->m_18->m_pp[b4]->Helper(w); /* B20R5, B20R10F: via g */
-        return 1;
     }
     return 0;
 }
@@ -1922,7 +1906,7 @@ struct CId00453A50 {
     // preloads both args; written-order body assigns
     // should delay the a load to the temp store, seating
     // a in EDX with EAX=esp temp and DX=b reloaded).
-    CId00453A50(int a, unsigned short b)
+    CId00453A50(register int a, unsigned short b) /* B20R11F: register ctor a claims EDX, EAX=id temp, DX=b late reload */
     {
         m_0 = a; /* B20R10F */
         m_w4 = b;
@@ -3250,6 +3234,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
             // shift head; either register alone obj 108
             // vs 109, both together untried).
             register CNode0040C470 **pp = base;
+            register int lim; /* B20R11F: loop-bottom m_0 reload local, see below */
             // B19R14: while-form search loop (R12 static
             // form obj 108 vs 109, pad 1 short; guarded
             // do-while and plain for both tried, while
@@ -3270,9 +3255,10 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                 if (cur->m_4 > key) {
                     goto insert;
                 }
+                lim = *(volatile int *)self; /* B20R11F: force ebp=[ecx] reload before inc edx/add esi,4/cmp edx,ebp as orig; field-form condition compiled to direct cmp/substituted i, obj 108 vs 109 with align pad off by one */
                 pos++;
                 pp++;
-            } while (pos < self->m_0); // B20R2
+            } while (pos < lim); // B20R2
         }
         // B20R5: append stores node local (orig append path
         // stores esi=node kept/reloaded once, insert path

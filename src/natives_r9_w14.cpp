@@ -156,9 +156,17 @@ int Func004724A0(void *amx, int *params)
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        if (CPlayerW14 *player =
-                pool->GetPlayer((unsigned short)params[1])) {
-            return player->GetModeW14();
+        // B20R11F: reuse the pool local (homed ECX as
+        // GetSlotState this) for the player pointer, so
+        // the GetPlayer load lands in ECX overwriting
+        // the dying pool (orig 8b 8c 81 / test ecx /
+        // movzx eax,[ecx]); the condition-declared
+        // player temp coalesced with the movzx eax,ax
+        // index and seated EAX (CI +0x34 84 vs 8c).
+        pool = (CPlayerPoolW14 *)pool->GetPlayer(
+            (unsigned short)params[1]);
+        if (pool) {
+            return ((CPlayerW14 *)pool)->GetModeW14();
         }
     }
     return -1;
@@ -173,9 +181,15 @@ int Func004724F0(void *amx, int *params)
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        if (CPlayerW14 *player =
-                pool->GetPlayer((unsigned short)params[1])) {
-            f = player->GetAspectW14();
+        // B20R11F: see 0x4724a0 -- reuse the ECX-homed
+        // pool local for the player pointer so the
+        // load/test/field read use ECX (orig 8b 8c 81 /
+        // test ecx / movzx ecx,[ecx+0x1e]), not EAX
+        // (CI +0x3c 84 vs 8c, +0x48 48 vs 49).
+        pool = (CPlayerPoolW14 *)pool->GetPlayer(
+            (unsigned short)params[1]);
+        if (pool) {
+            f = ((CPlayerW14 *)pool)->GetAspectW14();
         }
     }
     return *(int *)&f;
@@ -185,14 +199,18 @@ int Func004724F0(void *amx, int *params)
 int Func00472560(void *amx, int *params)
 {
     float f = 0.0f;
-    // B20R10F: see 0x4724a0 (pool guard, net fetch).
-    CNetW14 *net = g_004FC438;
-    CPlayerPoolW14 *pool = net->m_8;
+    // B20R11F: CI diff is only params seat (obj eax
+    // 8b44240c vs orig edx 8b54240c at +0x15/+0x1a);
+    // the net local seats params in eax, pool-only
+    // fetch seats it in edx (sibling B20R11 note).
+    // Nested shape/player local unchanged (already
+    // size-exact, player in ecx via accessor this).
+    CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool) {
         unsigned short id = (unsigned short)params[1];
         if (pool->GetSlotState(id)) {
             CPlayerW14 *player =
-                net->m_8->GetPlayer((unsigned short)params[1]);
+                pool->GetPlayer((unsigned short)params[1]);
             if (player) {
                 f = player->GetZoomW14();
             }

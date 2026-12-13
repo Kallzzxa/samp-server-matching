@@ -678,7 +678,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
     // in upstream order; fresh lever is the upstream
     // entry statement order at hdr setup below.
     register cell pri;
-    cell *cip;
+    register cell *cip; /* B20R11F: cip register hint (obj 5172 vs orig 5176; register index inert, volatile stk read inert, reset_stk expanded-assign inert). Orig cip lives in callee-saved EBP (index coalesces into it at 0x401cfe) while obj allocation swaps cod/index; cip is the last unhinted long-lived local, so its storage-class flag is a fresh allocator-priority input that may seat cip in EBP and cascade entry schedule +4. Risk inert if VC7.1 ignores hint. */
 
     if (amx->callback == 0)
         return AMX_ERR_CALLBACK;

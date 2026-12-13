@@ -188,8 +188,22 @@ int Func0047B180(void *amx, int *params)
     // the id once, so the cmp/index share the single
     // ax load, with the player entry homed in edi via
     // the register temp and the vehicle entry in eax.
-    if (playerPool->GetSlotState((unsigned short)params[1]) &&
-        vehiclePool->GetSlotState((unsigned short)params[2])) {
+    // B20R11F: sequential-break split of the && guard
+    // (obj 491 vs orig 486, +5): orig jae/je from each
+    // bound/slot test jump straight to the pop edi/esi
+    // fail epilogue, while the nested-positive && form
+    // materializes/tests each GetSlotState return value.
+    // Separate early returns let VC branch directly on
+    // the cmp/test of each guard; bs stays scoped in
+    // the block below so no dtor runs on guard failure,
+    // matching orig's three fail epilogues.
+    if (!playerPool->GetSlotState((unsigned short)params[1])) {
+        return 0;
+    }
+    if (!vehiclePool->GetSlotState((unsigned short)params[2])) {
+        return 0;
+    }
+    {
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);
         bs.Method0044DF40((unsigned char)params[3]);

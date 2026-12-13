@@ -1198,7 +1198,14 @@ struct CQueue38 {
         // B19R11: wrap arm first (orig jne to the normal
         // m_0[m_4-1] arm, fallthrough m_0[m_c-1] with
         // ecx=m_c; m_4-first gave je + eax index, +3).
-        if (!m_4)
+        // B20R11F: volatile reload of m_4 in the wrap
+        // test (Receive obj -2; orig reloads eax=[ebp+4]
+        // after the conditional m_4=0 store and tests
+        // that, while the split m_4++ form lets VC test
+        // the register copy and skip the reload --
+        // volatile read should restore it. Pop is used
+        // only by Receive 0x457ca0.)
+        if (!*(volatile unsigned int *)&m_4)
             return m_0[m_c - 1];
         return m_0[m_4 - 1];
     }
@@ -1554,7 +1561,13 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
         return 0;
     {
         struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
-        CRpcFn38 *fn;
+        // B20R11F: register fn (CI same-size +0x24 obj
+        // data=ebx vs orig edi=data/bl=idx+onStack,
+        // esi=self/buf, edi=fn; register idx/onStack
+        // B20R11 inert -- fn is the untried edi claimant
+        // overlapping onStack/buf, prioritising it may
+        // seat fn=edi and coalesce data into edi).
+        register CRpcFn38 *fn;
         fn = (CRpcFn38 *)self->m_80c.Method00460AB0(*(int *)&data);
         if (!fn)
             return 0;
@@ -1714,7 +1727,13 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     // may force the extra slot).
     unsigned int idx;
     unsigned int count;
-    unsigned int i;
+    // B20R11F: register i in the plain-locals shape
+    // (obj +33, 805 vs orig 772; orig i=edi held
+    // across the send loop, bytes=ebx, self=esi,
+    // time pushed from param slots -- register i
+    // was only tried in frame-struct shapes, plain
+    // i here lets edi cache time and spills i).
+    register unsigned int i;
     // B20R10F: plain indices local, broadcast-slot
     // punn dropped (idx2 arm B20R10 inert +33; orig
     // indices ptr stored once in the dead broadcast
@@ -1894,10 +1913,21 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         }
     } else {
         f.indices = (int *)_alloca(m_8 * 4);
-        for (f.i = 0; f.i < m_8; f.i++) {
-            if (m_33c[f.i].m_0 && m_33c[f.i].m_1.NotEqual(&id))
-                f.indices[f.count] = f.i;
-                f.count++;
+        // B20R11F: guarded do-while scan with the split
+        // count++ back inside the conditional (R11 split
+        // left it unconditional, obj -2; orig test m_8/
+        // jbe return-0, xor edi, body-first rotation with
+        // inc edi/cmp/jc tail and count inc only on a
+        // stored index).
+        if (m_8) {
+            f.i = 0;
+            do {
+                if (m_33c[f.i].m_0 &&
+                    m_33c[f.i].m_1.NotEqual(&id)) {
+                    f.indices[f.count] = f.i;
+                    f.count++;
+                }
+            } while (++f.i < m_8);
         }
         // B19R11: !count return inside the broadcast arm
         // (orig test count at arm end, xor al/jmp
@@ -2036,11 +2066,16 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     u.c = len;
     bs2.Write((char *)&u.c, 8, 1);
     bs2.Write2(name, len);
-    // B19R4: bs2 bits stored into the dead name slot
-    // (orig mov [esp+0x14],ecx reusing name; separate
-    // bs2bits/bs2data locals were -11).
-    *(int *)&name = bs2.m_0;
-    self->Method00453AC0(bs2.m_c, *(int *)&name, 0, 8, 0, *id, 0, 0,
+    // B20R11F: bs2 data pointer punned into the dead
+    // name slot with bits in a register local (obj -7;
+    // orig mov ecx,bs2.m_c / mov ebx,bs2.m_0 / mov
+    // [name slot],ecx before GetTime, then push ebx and
+    // reload data from the name slot -- the B19R4 bits-
+    // in-name-slot shape loads both fields directly
+    // after the call and merges that spill traffic).
+    *(char **)&name = bs2.m_c;
+    register int bs2bits = bs2.m_0;
+    self->Method00453AC0(*(char **)&name, bs2bits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
     // B18R13: assign then test flag separately.
     remoteR->m_8ac = flag;
@@ -2302,7 +2337,13 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
     // and were -44 vs orig).
     v.m_0 = 0x29;
     bs.Write((char *)&v, 8, 1);
-    bs.Write2(m_c.m_c, (m_c.m_0 + 7) >> 3);
+    // B20R11F: volatile reload of m_c.m_0 for the
+    // Write2 length (obj -9 = mov/add/sar recompute;
+    // orig recomputes (m_c.m_0+7)>>3 after bs.Write
+    // instead of CSE-ing the ctor-arg value across
+    // the calls -- volatile read should force the
+    // reload and restore the 9 bytes).
+    bs.Write2(m_c.m_c, (*(volatile int *)&m_c.m_0 + 7) >> 3);
     // B19R4: ternary broadcast arg (orig duplicates the
     // Equal/GetTimeMS sequence per branch with a shared
     // arg tail; nested-if form was +5).
@@ -2783,7 +2824,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // doses B20R3-R5 inert -- bound test form is the
     // untried axis for the lea esp pad byte).
     for (j = 0; j < 16; j++) // B20R10F: j<16, decl at top
-        *(remote->m_89c + j) = ((char *)random)[j] ^ packet[j + 1];
+        remote->m_89c[j] = packet[j + 1] ^ ((char *)random)[j]; // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried)
     remote->m_8ac = 1;
     packet++;
     // B18R15: named payload dwords loaded in orig order

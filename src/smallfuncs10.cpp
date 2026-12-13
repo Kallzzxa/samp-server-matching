@@ -802,11 +802,34 @@ void CUnk00465EA0::Wrap(int id)
             if (i == (unsigned short)id) {
                 continue;
             }
-            CElem00465EA0 *e = Get(i);
+            // B20R11F: matched-sibling guard order
+            // (bound before e load, member flag) with
+            // the e null test inserted after the load
+            // (B20R10F Get+GetFlag obj 95 vs orig 93,
+            // prefix diff +0x10 jump offset 0x48 vs
+            // orig 0x46, excess mov ecx,eax; orig
+            // ecx=m_pp[i] test, ecx=m_pp2[i] test, cmp
+            // si,0x3e8, movzx eax,si, dl=[eax+ecx+
+            // 0x155], push esi, call, no mov).  Bound-
+            // before-load was only tried without the
+            // e test in siblings 465e40/465f00; here
+            // the inserted e test should let the
+            // scheduler hoist the m_pp2 load into
+            // ECX (overwriting m_pp) ahead of the
+            // bound cmp, freeing EAX for movzx eax,si
+            // and deleting mov ecx,eax.  Expect
+            // 95 -> 93.
+            if (!m_pp[i]) {
+                continue;
+            }
+            if ((unsigned short)id >= 1000) {
+                continue;
+            }
+            CElem00465EA0 *e = m_pp2[i];
             if (!e) {
                 continue;
             }
-            if (!e->GetFlag(id)) {
+            if (!e->m_flag[(unsigned short)id]) {
                 continue;
             }
             e->Helper(id);
@@ -1381,9 +1404,21 @@ void __stdcall Func00463F80(int id)
                 e = (CElem00463F80 *)
                         pool->m_pp2[(unsigned short)i];
                 if (e && (unsigned short)id < 1024) {
+                    // B20R11F: flag address e-first
+                    // ((int)e + idx; B20R10F idx-first
+                    // obj 95 vs orig 97, e=ECX, movzx
+                    // edx,bx, al flag, no mov; orig
+                    // eax=m_pp2[i], cmp bx,0x400, movzx
+                    // ecx,bx, dl=[ecx+eax+0x14dd], push
+                    // ebx, mov ecx,eax, call).  Making e
+                    // the first address operand may seat
+                    // it in EAX as the scaled index with
+                    // idx claiming ECX as base, so the
+                    // thiscall materialises mov ecx,eax
+                    // (+2).  Expect 95 -> 97.
                     int idx = (unsigned short)id;
                     unsigned char flag =
-                        *(unsigned char *)(idx + (int)e + 0x14dd);
+                        *(unsigned char *)((int)e + idx + 0x14dd);
                     if (flag) {
                         e->Helper(id);
                     }

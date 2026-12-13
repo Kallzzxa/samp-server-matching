@@ -67,16 +67,21 @@ struct CPlayerPoolW28 {
     // the load+test into CMP dword [edi+edx*4+disp],0
     // (8B); orig MOV EAX,[edi+edx*4+0x24de4] / TEST
     // EAX,EAX (9B) is the shared -1 in both loops.
-    int IsConnected(unsigned short id)
+    // B20R11F: pointer-return slot accessor (matched
+    // 0x00479fe0 IsConnected shape).  The int 1/0
+    // return forms (register int e, register void *e)
+    // all stayed obj -1 in both broadcast loops: VC
+    // folds the booleanised slot test into CMP dword
+    // [edi+edx*4+0x24de4],0 (8B); orig MOV
+    // EAX,[edi+edx*4+0x24de4] / TEST EAX,EAX (9B).
+    // Returning the slot pointer itself forces the
+    // load to materialise in EAX for the caller test.
+    void *IsConnected(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
         }
-        register void *e = m_24de4[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        return m_24de4[id];
     }
 };
 
@@ -226,7 +231,7 @@ int Func00474DA0(void *amx, int *params)
             return 0;
         }
         register int highest = playerPool->m_30d50;
-        for (int i = 0; i <= highest; i++) {
+        for (register int i = 0; i <= highest; i++) {
             // B20R10F: slot test via plain-inline
             // IsConnected (register int temp, w09
             // GetSlotStateW9 shape); direct inline

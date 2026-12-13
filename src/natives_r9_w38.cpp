@@ -211,9 +211,9 @@ int Func00476D80(void *amx, int *params)
             CSubW38P *sub = (CSubW38P *)player->m_2d4b;
             if (sub &&
                 sub->GetSlotState((unsigned short)params[2])) {
-                bool v = (bool)(unsigned char)params[3];
                 sub->SetProportional(
-                    (unsigned short)params[2], v);
+                    (unsigned short)params[2],
+                    (bool)(unsigned char)params[3]);
                 return 1;
             }
         }

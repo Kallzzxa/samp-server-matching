@@ -744,7 +744,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_40c = m_408;
             m_408 = 0;
         }
-        if ((unsigned int)m_40c > messagesLimit) {
+        if ((unsigned int)m_40c >
+            *(volatile unsigned int *)&messagesLimit) { /* B20R11F: orig slot reload mov eax,[esp+0x38] before cmp/ja, obj -3 */
             Func00491FA0(
                 "[warning] client exceeded "
                 "'messageslimit' %s (%d) Limit: %d/sec",

@@ -128,6 +128,13 @@ int Func0047EDF0(void *amx, int *params)
     // reload/re-encode g, obj +1).
     CNetW59 *net = g_004FC438;
     CPlayerPoolW59 *pool = net->m_8;
+    // B20R11F: named object-pool local claimant (orig
+    // ecx=net retained, eax=[ecx+0x14] mid-guard; obj
+    // 291 vs orig 292 = net seated in eax via a1 ds:g
+    // 5B instead of orig 8b0d mov ecx,ds:g 6B).  The
+    // objPool local should claim eax for the m_14 load
+    // and force net into ecx (+1).
+    CObjPoolW59 *objPool = net->m_14;
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
@@ -141,7 +148,7 @@ int Func0047EDF0(void *amx, int *params)
     unsigned short playerid2 = (unsigned short)params[1];
     if (pool->GetSlotState(playerid) &&
         (objectid = (unsigned short)params[2],
-         obj = net->m_14->GetPlayer(playerid2, objectid)) &&
+         obj = objPool->GetPlayer(playerid2, objectid)) &&
         (obj->m_96 & 1)) {
         obj->m_96 = obj->m_96 & 0xfe;
         CBitW59 bs;
@@ -182,11 +189,20 @@ int Func0047F7E0(void *amx, int *params)
         // Fix4: no f3 local -- orig fld params[3] /
         // fstp straight into the Write temp, while
         // params[4..8] are hoisted into locals first.
-        f4 = *(float *)&params[4];
-        f5 = *(float *)&params[5];
-        float f6 = *(float *)&params[6];
-        float f7 = *(float *)&params[7];
-        float f8 = *(float *)&params[8];
+        // B20R11F: int bit-cast stores into the float
+        // slots (orig hoists params[4..8] with int
+        // mov reg,[esi+x] / mov [slot],reg interleaved
+        // into the WriteFloat(params[3]) setup; float
+        // assignments fld/fstp-serialize the hoist and
+        // cost an extra reg copy, obj 483 vs orig 481).
+        *(int *)&f4 = params[4];
+        *(int *)&f5 = params[5];
+        float f6;
+        float f7;
+        float f8;
+        *(int *)&f6 = params[6];
+        *(int *)&f7 = params[7];
+        *(int *)&f8 = params[8];
         WriteFloatW59(&bs, *(float *)&params[3]);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
@@ -213,13 +229,15 @@ int Func0047F9D0(void *amx, int *params)
     CPlayerW59 *player = pool->GetPlayer(params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
+        unsigned char level;
         CBitW59 bs;
         // B20R11: by-value Write8 temp created after the
         // bs ctor (orig lea ecx,[esp+8] ctor, then mov
         // al,[esi+8] reload into temp at esp+4); the
         // named level local was loaded into dl before
         // the ctor lea (CI diff at +0x54).
-        Write8W59(&bs, (unsigned char)params[2]);
+        level = (unsigned char)params[2];
+        Write8W59(&bs, level);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
@@ -268,8 +286,8 @@ valid:
         // pool via [edx+8] for the store; the inline
         // slot test CSE'd both away (obj -6).
         if (pool->GetSlotState(playerid)) {
-            CBitW59 bs;
             net->m_8->m_25d84[playerid]->m_3020 = style;
+            CBitW59 bs;
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);
             g_004FC438->Send00493A40(

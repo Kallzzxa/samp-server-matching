@@ -241,7 +241,8 @@ char *Func00468C80(const char *s, const char *sub)
             // forces the dl preload orig uses; q is
             // dead on the return path, so semantics
             // are identical. Expected 153 -> 152.
-            if (!q[1])
+            register char nc = q[1]; // B20R11F: named preload
+            if (!nc)
                 return (char *)p;
             q++;
         }
@@ -807,8 +808,9 @@ struct CUnk0049B060 : CUnk0049B000 {
         register int rb = b; // B20R11: dual register claimants
         register int ra = a;
         CPair0049B060 t;
-        t.m_4 = rb;
-        t.m_0 = ra;
+        int *p = &t.m_0; // B20R11F: pointer local claims ecx
+        p[1] = rb;
+        p[0] = ra;
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

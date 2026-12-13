@@ -162,9 +162,19 @@ int Func00474B40(void *amx, int *params)
     if ((unsigned short)id != 0xffff) {
         // Ternary flipped (orig CMP CX,2000 / JB to
         // the m_f46280 load, XOR EBP,EBP fallthrough).
+        // B20R11F: named register object-pool local
+        // assigned in the load arm (obj 218 vs orig
+        // 221; orig cmp cx,2000 / mov eax,g / jb /
+        // mov esi,[eax+0x14] / movzx edx,cx / mov
+        // ebp,[esi+edx*4+0xf46280] -- the plain
+        // g->m_14->m_f46280 chain folds the pool load
+        // into the indexed disp, dropping the 3-byte
+        // mov esi,[eax+0x14]; register local assigned
+        // only in the arm forces it materialised).
+        register CObjPoolW27 *pool2;
         CObjW27 *obj = (unsigned short)id >= 2000
                            ? 0
-                           : g_004FC438->m_14
+                           : (pool2 = g_004FC438->m_14)
                                  ->m_f46280[(unsigned short)id];
         CPlayerPoolW27 *pool = g_004FC438->m_8;
         if (obj && pool) {

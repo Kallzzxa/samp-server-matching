@@ -930,26 +930,24 @@ void __stdcall ProcessNetworkPacket(
                                 &rakPeer->m_3b8,
                                 rakPeer->m_c0c,
                                 &flag) == false) {
-            if (!((data[0] == 0x18 && length <= 3) ||
-                  (data[0] == 0x1a && length <= 3) ||
-                  (data[0] == 0x19 && length <= 2) ||
-                  (data[0] == 0x1d && length <= 2) ||
-                  ((data[0] == 0x08 || data[0] == 0x07 ||
-                    data[0] == 0x27) &&
-                   (unsigned int)length >= 5) ||
-                  (data[0] == 0x37 && length < 0x190))) {
-                packet = Alloc0044FD50(1);
-                packet->m_10[0] = 0x26;
-                packet->m_c = 8;
-                /* B20 dose reduction (see cookie site):
-                 * fieldwise restored here; only the
-                 * found-packet struct copy remains. */
-                packet->m_2.m_0 = systemAddress.m_0;
-                packet->m_2.m_4 = systemAddress.m_4;
-                packet->m_0 = (unsigned short)
-                    rakPeer->Method004538A0(systemAddress, 1);
-                rakPeer->QueuePacket(packet);
-            }
+            if ((data[0] == 0x18 && length <= 3) ||
+                (data[0] == 0x1a && length <= 3) ||
+                (data[0] == 0x19 && length <= 2) ||
+                (data[0] == 0x1d && length <= 2) ||
+                ((data[0] == 0x08 || data[0] == 0x07 ||
+                  data[0] == 0x27) &&
+                 (unsigned int)length >= 5) ||
+                (data[0] == 0x37 && length < 0x190))
+                return;
+            packet = Alloc0044FD50(1);
+            packet->m_10[0] = 0x26;
+            packet->m_c = 8;
+            packet->m_2.m_0 = systemAddress.m_0;
+            packet->m_2.m_4 = systemAddress.m_4;
+            packet->m_0 = (unsigned short)
+                rakPeer->Method004538A0(systemAddress, 1);
+            rakPeer->QueuePacket(packet);
+            return;
         }
         // B20R10F: R10 flag else-if reverted (obj
         // 2986 -> 3003 vs orig 2989; the else-if

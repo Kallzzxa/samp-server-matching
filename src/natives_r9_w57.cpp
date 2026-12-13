@@ -227,7 +227,12 @@ int Func0047DE70(void *amx, int *params)
     // / fmul [result slot], orig fld [result slot] /
     // fmul ds:g_004BE954 at +0x2a1; swapping the
     // source operands should flip the x87 load order.
-    return (int)(result *= g_004BE954); // B20R11
+    // B20R11F: literal operand swap (untried; B20R11
+    // *= still fld const/fmul [slot] per CI +0x2a2).
+    // VC7.1 loads the RHS first: result*g gave fld
+    // ds:g/fmul [result]; g*result should give orig
+    // fld [result]/fmul ds:g at +0x2a1, same size.
+    return (int)(g_004BE954 * result);
 }
 
 // 0x0047e140 (StopObject): only a moving object (flag bit 0)

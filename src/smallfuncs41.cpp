@@ -237,16 +237,16 @@ int Func004798D0(void *amx, int *params)
     Helper004031D0(cell, &len);
     register int len2; // B19R10: len2 ebx claimant for 2nd extraction (orig lea ebx,[eax+1], push ebx, str1 reload mov ebx,[ebp-4] after); R9 len+1 merged into params slot, no reload
     // to the && form.
-    if (len > 0) { // B20R11: nested form; orig jle skips str1 reload straight to xor edi, reload only on alloc-null/success paths (flat && merged reloads, obj -4)
-        if ((str2 = (char *)_alloca(len2 = len + 1)) != 0) {
-            Helper00403350(str2, cell, 0, len2);
-            str1r = (char *)str1;
-            goto done241g;
-        }
-        str1r = (char *)str1;
+    if (len <= 0) goto zero241g; // B20R11F: goto form mirroring orig jle straight to xor edi (nested form merged str1 reloads, obj -5)
+    if ((str2 = (char *)_alloca(len2 = len + 1)) != 0) {
+        Helper00403350(str2, cell, 0, len2);
+        str1r = (char *)str1; // B20R11F: success-path reload kept separate
+        goto done241g;
     }
+    str1r = (char *)str1; // B20R11F: alloc-null reload kept separate
+zero241g:
     str2 = 0;
-done241g:; // B20R10F: done label
+done241g:; // B20R11F: done label
     if (str1r && str2 && // B20R6: guard tests reloaded str1r nested positive guard
         (obj = pool->Get0046FE10(U16_A41((unsigned short)par[1])))) { // B19R11: obj in guard
         obj->Method0048F710(str1r, str2, par[4], par[5] != 0, // B20R6: push ebx str1r // B20R5: direct bool arg exprs, no locals (orig right-to-left eval: p9 push, b8/b7 setnz dl/cl, b6/b5 setnz, p4)
@@ -288,10 +288,10 @@ int Func0047A230(void *amx, int *params)
     // after return 1; R9 nested guard je short + body inline).
     if (!pool41->Entry25A41((unsigned short)par[1])) // B20R10F: pool41 guard // B20R4: plain early return (obj +17, goto tail duplicated dtor; orig inline dtor return-0, body fallthrough)
         return 0;
-    int yv41 = par[3]; // B20R5: plain temps in orig load order (eax=y, fld x, ecx=z, fstp x, edx=w, stores interleaved with Write pushes)
+    register int yv41 = par[3]; // B20R11F: register temps, no home slot below fr41 (CI size-exact but frame/bs/params/SEH offsets all +4 vs orig 0x128/bs+0x18; orig y/z/w only in eax/ecx/edx)
     fr41.x = *(float *)&par[2]; // B20R5: fld/fstp between y/z loads
-    int zv41 = par[4]; // B20R5: z temp ecx
-    int wv41 = par[5]; // B20R5: w temp edx
+    register int zv41 = par[4]; // B20R11F: register z temp ecx, no slot
+    register int wv41 = par[5]; // B20R11F: register w temp edx, no slot
     fr41.y = yv41; // B20R5: slot stores after loads
     fr41.z = zv41; // B20R5: z store
     fr41.w = wv41; // B20R5: w store
@@ -364,13 +364,14 @@ ok141h:;
     // Round 12 (b18): success byte stored after the method
     // call (orig test bl/jz store-0, call, test eax,
     // mov byte [params+3],1, jz skip store-0).
-    if (slen) {
+    if (slen) { // B20R11F: shared store-0 tail (orig test bl/jz store0, call, test eax, mov byte [ebp+0xf],1, jz done, fallthrough shared mov byte,0; B20R11 ternary obj +20)
         int found = g_004FC438_A41->m_8->Method00465DE0(str);
-        *(volatile unsigned char *)((unsigned char *)&params + 3) =
-            found ? 0 : 1; // B20R11: ternary success store (orig test eax / mov byte [ebp+0xf],1 / jz skip store-0; separate store-1+if(found) store-0 scheduled store before test, obj +16)
-    } else {
-        *(volatile unsigned char *)((unsigned char *)&params + 3) = 0;
+        *(volatile unsigned char *)((unsigned char *)&params + 3) = 1;
+        if (!found)
+            goto succ41h;
     }
+    *(volatile unsigned char *)((unsigned char *)&params + 3) = 0;
+succ41h:;
     { // B20R10: inner bs block, early -1 return outside bs scope
     CBitA41 bs;
     unsigned char slentmp41h; // B20R10F: slentmp decl inside bs block after bs (scope: only used in bs block; orig slen byte slot -0x10 above cell, tmp -0x1c; decl outside bs shifted slots, obj +16)
@@ -444,9 +445,8 @@ int Func0047B370(void *amx, int *params) // Round 5: plain params (mangling PAH)
     ((unsigned char *)&params)[3] = slenb; // B20R4: bl byte store
     bs.Write((char *)&params + 3, 8, 1);
     bs.Write2(str, slenb); // B20R4: movzx bl
-    ((CNetA41u *)g_004FC438_A41)
-        ->Send00493C10(g_sz004BE8E0_A41, &bs,
-                       (unsigned short)par[1], 3); // B20R5: plain pid word reload (orig xor edx/mov dx,[edi+4]; volatile dword cast loads full dword, obj -6)
+    g_004FC438_A41->Send00493C10(g_sz004BE8E0_A41, &bs,
+                       U16_A41((unsigned short)par[1]), 3); // B20R11F: int id via U16 (orig mov ecx,g first, xor edx/mov dx,[edi+4], push3/lea bs/push edx; ushort/uchar params obj +11, proven int-id lever 0x47dxxx)
     return 1;
     } // B20R10: inner bs block close
     } // B20R6: nested guard close
@@ -481,10 +481,8 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
     CBitA41 bs;
     // Round 11 (b18): U16 conversion into params-slot temp
     // (orig xor eax/mov ax,[par+4], mov [params],eax).
-    params = (int *)U16_A41((unsigned short)par[1]); // B19R10: plain U16 reload (orig xor eax/mov ax,[edi+4])
-    bs.Write((char *)&params, 16, 1);
-    ((unsigned char *)&params)[3] = slenb;
-    bs.Write((char *)&params + 3, 8, 1);
+    Write16A41(&bs, U16_A41((unsigned short)par[1])); // B20R11F: by-value id temp coalesces dead params slot (orig xor eax/mov ax,[edi+4], push1/16, lea ecx,[ebp+c], push, lea ecx,bs, state store, late store eax; self-assign stored before pushes, obj +7)
+    Write8A41(&bs, slenb); // B20R11F: by-value slen byte temp (orig push1/8, lea edx,[ebp+f], push, lea ecx,bs, late mov [ebp+f],bl)
     bs.Write2(str, slenb);
     ((CNetA41u *)g_004FC438_A41)
         ->SendAll00493960(g_sz004BE8E0_A41, &bs, 0xffff, 3);
@@ -499,10 +497,8 @@ int Func0047B810(void *amx, int *params)
 {
     // Round 7: plain cell local + Write temps in params slot
     // (ebp+0xc), time/len decl order (slots -0x10/-0x14).
-    register int *par; // B20R11: separate assignments, amx first (orig mov edx,[ebp+8] before push ebx / mov ebx,[ebp+0xc] / mov ecx,[ebx+4]; decl-init order loaded par into eax first, byte +0x1f)
+    register int *par; // B20R11F: assignments comma-sequenced into the Helper call below (separate statements still scheduled par load first, byte +0x1f obj 45 0c 8b 50; orig edx=amx, push ebx, ebx=params, ecx=[ebx+4])
     register void *amxr;
-    amxr = amx;
-    par = params;
     register char *str;
     // B19R9: decl-order swap inert in R8 (len still -0x10, time
     // -0x14; orig len-0x14/time-0x10) and volatile len read gave
@@ -513,7 +509,8 @@ int Func0047B810(void *amx, int *params)
         int len;
         int time;
     } fr41;
-    Helper00403100(amxr, par[1], (int *)&params); // B20R6: amxr arg
+    (amxr = amx, par = params,
+     Helper00403100(amxr, par[1], (int *)&params)); // B20R11F: comma sequence pins amx load before par load/par[1] deref
     Helper004031D0((int)params, &fr41.len);
     // Round 5: && extraction; str test before time/style loads
     // (orig test esi, loads in the shadow, jnz skip).
@@ -594,8 +591,10 @@ int Func0047B970(void *amx, int *params)
     CBitA41 bs;
     // B18R14: revert R13 direct slot Writes (393->381)
     // to by-value temps.
-    Write32A41(&bs, fr41.style); // B20R10F: by-value Write32 temp coalesces style slot (orig reload edx, push1/20, lea eax style slot, lea ecx bs, state store, store edx; self-assign store before push, byte +0xe6)
-    Write32A41(&bs, fr41.time); // B20R11: by-value time temp (orig ecx=[-0x10], push1/20, lea edx,[-0x10], late store ecx; self-assign stored before pushes +0x101)
+    int &style41 = fr41.style; // B20R11F: plain reference aliases (member access kept fr41 object live, by-value temps took params slot +0xc, diffs +0xe5/+0xf6/+0x105/+0x108 obj 0c vs orig ec/f0; alias live range ends at its Write so temp coalesces style/time slot)
+    int &time41 = fr41.time;
+    Write32A41(&bs, style41);
+    Write32A41(&bs, time41);
     fr41.time = slen; // B19R11: slen temp into dead time slot (orig lea eax,[ebp-0x10], mov [ebp-0x10],edi)
     bs.Write((char *)(int *)&fr41.time, 32, 1); // B19R11: slen via time slot
     bs.Write2(str, slen);
@@ -710,7 +709,7 @@ int Func0047D495(void *amx, int *params)
         // edi, pool-entry test jz second send, send A, test
         // edi/cmp 1, send B fallthrough).
         register int p10v = p10; // B20R5: p10 edi claimant single load
-        if (!p10v && !pool->m_2de6c[(unsigned short)par[1]]) // B20R5: p10v test first
+        if (!p10v && !(*(CPlayerPoolA41 *volatile *)&pool)->m_2de6c[(unsigned short)par[1]]) // B20R11F: volatile pool reload at send guard (orig mov edx,[ebp+0x3c] before m_2de6c index; plain pool can cache in ebx after len2 death, obj -4)
             goto sendb41d;
         ((CNetA41u *)g_004FC438_A41)
             ->Send00493A40(g_sz004BE940_A41, &bs,
@@ -938,8 +937,10 @@ int Func0047EF25(register void *amx, int *params) // B20R11: register amx ebx cl
     // B19R10: R9 volatile reads gave cmp word ptr + &par[1] cache
     // slot stores (frame 0x140 vs orig 0x13c, obj +15); scoped
     // plain id0 single read (orig mov ax,[edi+4] cmp ax, par edi).
-    if (pool->EntryB41((unsigned short)par[1]) && // B20R6: nested positive guard incl. m_14 (orig jae/je far to tail frame 0x13c; R5 flat je mid xor/jmp, &par[1] slot cache, frame +4, slots shifted)
-        (params = (int *)net41->m_14) != 0) { // B20R10F: m_14 via net41 edx
+    if (!pool->EntryB41((unsigned short)par[1]) || // B20R11F: flat early-return guard on current register net/amx code (orig jae/je/je far to xor eax tail; nested-positive scope obj +15)
+        (params = (int *)net41->m_14) == 0) // B20R11F: m_14 null early return, block scope kept below
+        return 0;
+    {
     // Round 7 (b18): style/tdid/model assignment order (orig
     // cx=tdid, dl=style, ax=model loads, stores interleaved).
     *(unsigned short *)&tdid = (unsigned short)par[2]; // B19R6: tdid load before style (orig cx=tdid, dl=style; obj had cl/dx swapped)
@@ -1069,12 +1070,14 @@ int Func0047F275(void *amx, int *params)
     b2 = (unsigned char)par[5];
     Helper00403100(amx, par[6], &addr2);
     Helper004031D0(addr2, &len2);
-    if (len2 <= 0)
+    register int len2r = len2; // B20R11F: register len2 copy mirroring len1r (orig mov ebx,[ebp+0x48]/test/inc ebx, push ebx at Helper, no len2 slot store; lea len2+1 form reloads len2 at alloca+Helper sites, obj +15)
+    if (len2r <= 0)
         return 0;
-    char *str2 = (char *)_alloca(len2 + 1); // B19R7: ++len2 in-place inc/store +21 excess; len2+1 lea form at both sites like matched siblings, no len2 store
+    ++len2r;
+    char *str2 = (char *)_alloca(len2r);
     if (!str2)
         return 0;
-    Helper00403350(str2, addr2, 0, len2 + 1); // B19R7: lea form
+    Helper00403350(str2, addr2, 0, len2r);
     if (!(v2 = strlen(str2)))
         return 0;
     if (strlen(str2) > 0x20)
@@ -1177,8 +1180,7 @@ int Func004802D5(void *amx, int *params)
     CBitB41 bs;
     // B18R14: revert R13 temp-id-slot/direct Writes
     // (503->483) to by-value temps.
-    len = U16_A41((unsigned short)par[1]); // B19R11: id temp into dead len slot +0x54 (orig lea edx,[ebp+0x54] store ecx; R10 temp params slot)
-    bs.Write((char *)&len, 16, 1); // B19R11: id via len temp
+    Write16B41(&bs, U16_A41((unsigned short)par[1])); // B20R11F: by-value id temp (orig xor ecx,ecx/mov cx,[esi+4], push1/16, lea edx,[ebp+0x54], late store ecx; direct len assignment emits movzx ecx,word [esi+4] 1B short, obj -1)
     v1 = v1; // B20R10: volatile self-assign reload/restore own slot (orig mov eax,[+5c] store back; direct lea-only obj -17)
     bs.Write((char *)(int *)&v1, 32, 1); // B19R11: direct volatile v1 slot +0x5c
     v2 = v2; // B20R10: volatile v2 reload/restore
@@ -1237,9 +1239,9 @@ int Func004804D0(void *amx, int *params)
     Write32B41(&bs, obj->m_2cfd);
     Write32B41(&bs, obj->m_2d01);
     Write32B41(&bs, obj->m_2d05);
-    ((CNetB41u *)g_004FC438_B41)
+    g_004FC438_B41 // B20R11F: player send int id via U16 too, symmetric with veh send (orig veh jmp into shared mov ecx,g/push rpc/call/dtor suffix; ushort-vs-int asymmetry duplicated suffix, obj +9)
         ->Send00493C10(g_004BE994_B41, &bs,
-                       (unsigned short)par[1], 2);
+                       U16_A41((unsigned short)par[1]), 2);
     return 1;
 veh41b:; // B20R10: veh block after player send, cross-jump into send suffix
     {
@@ -1325,15 +1327,12 @@ int Func004807F5(void *amx, int *params)
         // Round 6 (b18): v/b assignments after strlen (orig
         // loads interleaved between strlen and first Write).
         register int slen = strlen(str); // B19R6: volatile slen took slot +0x44, c byte at +0x5f vs orig bl/+0x58; register slen in ebx
-        register int t5 = par[5]; // B20R11: register temps pin load order ecx=par5
-        register int t3 = par[3]; // B20R11: edx=par3 second
-        register int t4 = par[4]; // B20R11: eax=par4 third (direct slot stores rotated par4/par5/par3, byte +0xd9)
-        v3 = t5; // B20R11: store v3 from ecx temp
-        v1 = t3; // B20R11: store v1 from edx temp
-        c = (unsigned char)slen; // B20R10F: c byte store between v1/v2 (orig push1, store v3, push8, lea c, store v1, load addr, store v2, load b)
-        v2 = t4; // B20R11: store v2 from eax temp
+        *(volatile int *)&v3 = par[5]; // B20R11F: volatile stores sequence orig order v3/v1/v2/addr/b/c (register temps still sorted loads par3/4/5 + v1 store first, byte +0xd9/+0xe8)
+        *(volatile int *)&v1 = par[3]; // B20R11F: v1 store second, edx=par3
+        *(volatile int *)&v2 = par[4]; // B20R11F: v2 store third, eax=par4
         addr = par[6];
         b = (unsigned char)par[7];
+        c = (unsigned char)slen; // B20R11F: c byte store last (orig mov [ebp+0x58],bl after b store, before Write call)
         bs.Write((char *)(unsigned char *)&c, 8, 1); // B19R7: cast volatile c addr
         bs.Write2(str, (unsigned char)slen);
     }
@@ -1435,14 +1434,14 @@ int Func004809F5(void *amx, int *params)
     }
     // B18R14: revert R13 temp-tdid/direct style Write
     // (882->872) to by-value temps.
-    Write16B41(&bs, *(unsigned short *)&tdid); // B20R3: plain tdid read by-value (obj -5, volatile-cast overshoot; drop reload, temp only)
+    Write16B41(&bs, *(int *)&tdid); // B20R11F: dword tdid slot read by-value (orig mov eax,[ebp+0x44] push1/16 lea ecx,[ebp+0x4c] late store eax; ushort read movzx eax,word, obj +9)
     Write8B41(&bs, (unsigned char)style);
     style = *(unsigned char *)&len1; // B20R5: len1 slot-byte read (obj -5; orig movzx eax,byte[len1 +0x40] at Write2, byte store style +0x60)
     bs.Write((char *)(unsigned char *)&style, 8, 1); // B19R9: cast volatile style addr
     bs.Write2(str1, *(volatile unsigned char *)&len1); // B20R5: volatile len1 byte reload movzx
-    style = (unsigned char)len;
+    style = *(unsigned char *)&len; // B20R11F: len slot-byte read (orig mov dl,byte[len +0x58] byte store style +0x60; int cast dword load)
     bs.Write((char *)(unsigned char *)&style, 8, 1); // B19R9: cast volatile style addr
-    bs.Write2(str2, (unsigned char)len);
+    bs.Write2(str2, *(volatile unsigned char *)&len); // B20R11F: volatile len byte reload (orig movzx ecx,byte[ebp+0x58] push ecx; uchar cast of int slot and-mask)
     style = (unsigned char)len3;
     bs.Write((char *)(unsigned char *)&style, 8, 1); // B19R9: cast volatile style addr
     bs.Write2(str3, (unsigned char)len3);
@@ -1678,16 +1677,13 @@ int Func00481C60(void *amx, int *params)
     // B19R3: register par/id kept par in ecx (orig edx);
     // matched sibling 0x482330 shape: plain params, id and
     // idm1 locals, inline bounds on idm1.
-    int id41 = params[1];
-    int idm1 = id41 - 1;
-    if ((unsigned int)idm1 < g_004FC404_C41.m_count) {
-        e = (CElemC41 *)g_004FC404_C41.m_pp[idm1];
-        if (e)
-            goto body41c;
+    register int id41 = params[1]; // B20R11F: register id ecx claimant with inline getter like siblings 0x481df0/0x481f40 (orig edx=params, ecx=id, push ebx/esi, esi=m_count, lea eax,[ecx-1], cmp eax,esi, push edi, jnc log, esi=m_pp entry store; plain id/idm1 slots + manual bounds merged loads, obj -7)
+    e = (CElemC41 *)g_004FC404_C41.Get41(id41); // B20R11F: inline getter, entry store only in-range
+    if (!e) { // B20R11F: inline log+return, jnz body over log tail
+        if (g_004FC464_C41)
+            Helper00491FA0(g_sz004BEC30_C41, id41);
+        return 0;
     }
-    if (g_004FC464_C41)
-        Helper00491FA0(g_sz004BEC30_C41, id41);
-    return 0;
 body41c:
     {
     Helper00403100(amx, params[2], &addr);
@@ -1803,7 +1799,9 @@ found41:
     // (orig test edi/jl, cmp edi,count/jge to return-0 tail).
     {
         int cnt41 = count;
-        if (i < 0 || i >= cnt41)
+        if (i < 0) // B20R11F: separate bounds returns (orig test edi/near jl + cmp edi,eax/near jge straight to early xor tail; compound || merged short-jump return block, obj -2)
+            return 0;
+        if (i >= cnt41)
             return 0;
         char *value = arr[(e->m_10 + 1) * cnt41 + i];
         // Round 11 (b18): separate null test (orig test eax/
@@ -1883,9 +1881,11 @@ found41f:
         char *value = arr[(e->m_10 + 1) * count + i]; // B19R9: plain e read (ecx CSE)
         if (value) {
             f = (float)Helper004A02AD(value);
-        }
+        } else
+            goto tail41f; // B20R11F: value-null short jz to far tail like orig 740c
     }
-    return *(int *)&f;
+tail41f:
+    return *(volatile int *)&f; // B20R11F: volatile tail read unmerges far f-load epilogue from loop-end epilogue (orig distinct tail at +0x146, bounds/value short jumps to it; nested form merged, obj -12)
     }
 }
 
@@ -1895,9 +1895,8 @@ int Func00482190(void *amx, int *params)
     void *db; // B20R4: plain db, zero store moved to call site below (same-size +0xc; orig mov [db],0 interleaved in arg pushes before call)
     int len; // B19R6: volatile len reloads, str in esi vs orig edi; plain len + register len1 (esi) below
     char buf[260]; // B20R3: str claimant decl delayed below (same-size +0xc orig mov edx,[ecx+4]/push ebx vs obj push ebx/esi/edi first)
-    register int arg41 = params[1]; // B20R11: register arg deref load first like sibling register id41=params[1] (orig mov ecx,params/mov edx,[ecx+4] before push ebx/esi/edi; register par pointer copy sank after pushes, byte +0xc)
     db = 0; // B20R10F: db zero stmt before call, store interleaved in pushes
-    Helper00403100(amx, arg41, (int *)&params); // B20R11: arg41 in edx pushed after lea params/amx load
+    Helper00403100(amx, params[1], (int *)&params); // B20R11F: inline params[1] like matched twins 0x477550/0x473090 (orig mov ecx,params/mov edx,[ecx+4] before push ebx/esi/edi; register arg41 claimant took eax/amx edx, byte +0xa)
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;
@@ -2485,10 +2484,9 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
         rtimer->m_117 = 0; // B19R11: rtimer
     }
     rtimer->m_113 = count; // B19R11: rtimer
-    CPairResC41 res;
     pair.m_first = rself->m_c; // B19R11: rself tail
     pair.m_second = timer; // B20R5: timer slot reload at tail (orig mov ebx,[ebp-8] on count paths)
-    res = selfslot->Method00482A60(&pair); // B20R5: self slot reload at tail (orig mov esi,[ebp-0xc])
+    CPairResC41 res = selfslot->Method00482A60(&pair); // B20R11F: res initialization, direct hidden-ptr construction into dead len slot -0x1c (orig lea edx,[ebp-0x1c]/push, no copy; decl+assign temp grew frame 0x428->0x42c, obj +28)
     return selfslot->m_c; // B20R5: selfslot tail
 }
 
@@ -2753,9 +2751,13 @@ void CUnk00483320::Wrap(int elapsed)
                 // loop (orig edi=cnt, ebp=args, esi=i).
                 register int cnt41 = node41->m_10->m_113; // B20R10: cnt via node
                 register int *args41 = node41->m_10->m_117; // B20R10: args via node
-                for (i = 0; i < cnt41; i++) // B20R4: indexed loop
-                    Helper00401C50(p, args41[i]); // B20R4: indexed arg
-                node41 = it.m_0;
+                i = 0;
+                if (cnt41 > 0) { // B20R11FIX: guarded do-while, node reload only on loop-ran path (orig test edi/jle skips mov ebp,[esp+0x10]; unconditional B20R11 reload obj +4, push ebp prologue)
+                    do
+                        Helper00401C50(p, args41[i]);
+                    while (++i < cnt41);
+                    node41 = it.m_0;
+                }
                 Helper00401C90(p, &local, out);
                 self = (CUnk00483320 *)selfslot; // B20R5: self reload from slot (orig mov edi,[selfslot] before add esp, edi was cnt)
             }
@@ -2839,8 +2841,8 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
         // m_0 in esi, each call test jz to the exit).
         CSubD41 *sub4 = g_004FC438_D41->m_4; // B20R4: plain sub4/sub0 + flat compound (obj -4, claimants short; orig ecx=sub4 test esi=sub0 interleaved, each jz exit)
         CSubD41 *sub0 = g_004FC438_D41->m_0; // B20R4: plain sub0
-        if (sub4 && sub0 && sub4->Method46CF80(m_2d53, pkt->m_0) && // B20R10F: plain && sub tests (orig ecx=sub4 test, esi=sub0 load before jz sub4, test esi jz, movzx args; bitwise & materialized bool, obj +8)
-            sub0->Method46F760(m_2d53, *(volatile unsigned short *)&pkt->m_0)) // B20R11: volatile pkt id reload (orig movzx ecx,[ebp] again before 46F760; obj -4, id likely cached in free edi)
+        if (sub4 && sub0 && sub4->Method46CF80(*(volatile unsigned short *)&m_2d53, pkt->m_0) && // B20R11FIX: volatile m_2d53 reloads at both sub calls (orig movzx eax/edx,[ebx+0x2d53] each time; B20R11 volatile pkt id was size-inert, so free edi caches m_2d53, obj -4)
+            sub0->Method46F760(*(volatile unsigned short *)&m_2d53, *(volatile unsigned short *)&pkt->m_0)) // B20R11: volatile pkt id reload kept
             m_2f8d = 1; // B20R4: compound body
         }
         }
@@ -2917,7 +2919,7 @@ unsigned char CUnk004842C0::Wrap(CPkt2D41 *pkt)
     // (xor edi/mov di), type in bl.
     CPkt2D41 *rpkt = pkt; // B20R4: rpkt/b decl before self (obj -4, dup+reload short; orig push ecx push esi esi=pkt mov al,[esi+27] cmp al,16 mov edx,ecx store slot)
     unsigned char b = rpkt->m_27; // B20R4: b load before self slot store
-    CUnk004842C0 *selfslot41 = this; // B20R10: self slot only, no volatile reload (orig push ecx slot, edx=self store slot; R4 volatile reload obj +4)
+    CUnk004842C0 * volatile selfslot41 = this; // B20R11F: volatile self slot forces both edx reloads (orig mov edx,[esp+0x10] at 4348 and 4382; plain slot let VC7.1 merge/eliminate one reload, obj 459 vs 463 = -4)
     // B18R13: revert R12 compound guard (461->469); orig
     // jc fail / jbe ok / cmp 0x26 jz ok layout via goto.
     // B19R9: inverted guard gave jb/jne far to inline body
@@ -3023,7 +3025,8 @@ void CUnk00484600::Wrap()
     m_302c = 0;
     m_3030 = 0;
     m_30ac = 0;
-    m_30ad = -1;
+    register int neg41 = -1; // B20R11F: -1 register claimant before wp/i/p/q (orig or ebp,-1 in prologue, ebp feeds m_30ad store and all three SEH state -1 stores; without claimant imm32 state stores inflate, obj +25, seh-tail diff at first delete +0x226)
+    m_30ad = neg41; // B20R11F: m_30ad from ebp -1 claimant, p reuses ebp after last SEH state
     m_2cdd = 0;
     m_2ce1 = 0;
     m_2fcb = 0;
@@ -3144,7 +3147,7 @@ void CUnk00484C20::Wrap()
     // (orig ebp=i, xor ebp after pool test).
     register CPoolD41 *pool = g_004FC438_D41->m_8; // B20R6: pool claimant first, self second, i third (orig pool ebx self edi i ebp, frame +4; R5 self esi pool edi, highest ebx vs eax)
     register CPlayerD41 *self = this; // B20R6: self second claimant
-    register int i41 = 0; // B20R10: int i ebp, edi=movzx bp index copy (orig inc ebp movzx edi,bp cmp edi,highest; ushort i obj +10)
+    int i41 = 0; // B20R11F: plain i with home slot (orig mov [i slot],ebp zero store pre-loop, store ebp to slot each iter end, mov ebp,[i slot] restore after vy reuses ebp; register i has no slot so spill/restore is extra, obj +9)
     volatile CPlayerD41 *selfslot41; // B19R12: selfslot decl
     selfslot41 = self; // B19R12: volatile selfslot store esp+0x14
     if (!pool)
@@ -3211,11 +3214,11 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
     // edi (obj +0x1c); orig push ebx,ebp(self),esi(i) then edi(pp)
     // late inside the m_6c block. Self/i register first, pp/pool
     // declared inside the block below.
-    CUnk00484EB0 *self = this; // B20R11: plain self (orig ebp=self, edi=pp late; register self ranked above pp claimant giving push esi/edi, self edi, pp ebp at +0x1c)
+    // B20R11F: no self alias, this direct (orig push ebx/ebp=self/esi=i, edi=pp late; explicit self local outranks pp giving push esi/edi, self edi at +0x1c; no-alias this=ebp as in matched tree erase)
     CBitD41 bs; // B20R10F: bs decl before i/ra claimants (scope: i/ra used after bs; orig push ebx/ebp, mov ebp,ecx, push esi, lea bs ctor, xor esi in Write pushes; claimants-first pushed esi/edi, byte +0x1c)
     register unsigned short i; // B20R10F: i claimant after bs
     register unsigned char ra; // B20R10F: ra claimant after bs
-    Write16UD41(&bs, self->m_2d53); // B19R6: self home
+    Write16UD41(&bs, m_2d53); // B19R6: self home
     i = 0; // B18R13: esi zeroed after the first Write pushes
     ra = a; // B20R4: ra load after Write16 (orig mov bl,[a slot] after first Write)
     Write8D41(&bs, ra);
@@ -3232,12 +3235,12 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
         for (; i != 1000; i++, pp++) { // Round 10: for form
             // Round 7 (b18): explicit i<1000 in the guard (orig
             // cmp si,ax / cmp si,0x3e8 jnc before the *pp test).
-            if ((unsigned short)i != self->m_2d53 &&
+            if ((unsigned short)i != m_2d53 &&
                 (unsigned short)i < 1000 && *pp &&
-                pool->Method465D60(self->m_2d53, i) <= dist)
+                pool->Method465D60(m_2d53, i) <= dist)
                 g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, i, 3);
         }
-        g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, self->m_2d53, 3);
+        g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, m_2d53, 3);
     } else {
         g_004FC438_D41->Wrap493960(g_004BE8E0_D41, &bs, 0xffff, 3);
     }
@@ -3274,8 +3277,8 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b) // B19R5: volatile b 
             // B18R14: both name locals, name2 first (orig
             // ebp=name2, edi=name1, GetName(b) param-slot
             // bound check).
-            char *name1 = g_004FC438_D41->m_8->GetName(self->m_2d53); // B20R10F: inline pool name1 (orig edx=pool, ax=id cmp, name1 ebp, b slot cmp, name2 edi)
-            char *name2 = g_004FC438_D41->m_8->GetName(b); // B20R10F: inline pool name2 CSE edx
+            register char *name1 = g_004FC438_D41->m_8->GetName(self->m_2d53); // B20R11F: register name1/name2 (orig name1 ebp/name2 edi pushed direct across Method494420 call, no slots; plain locals obj +10)
+            register char *name2 = g_004FC438_D41->m_8->GetName(b); // B20R11F: register name2 edi claimant reusing rb
             Helper00491FA0(g_004BEF24_D41, name2, name1, // B20R11: orig pushes ebp=self-name then edi=b-name => args (fmt, b-name, self-name); swapped call lets name1=ebp, name2=edi reusing rb
                            g_004FC438_D41->Method494420(ra)); // B20R5: ra arg (orig push ebx)
         }

@@ -72,18 +72,20 @@ extern CNetW17 *g_004FC438;
 // Nested-positive keeps the merged 0xffff fail at end.
 int Func00472CB0(void *amx, int *params)
 {
+    // B20R11FIX: size/prefix exact, only player reg
+    // EDX vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs
+    // 80).  Fresh axis = declaration order: player
+    // declared first (before id/pool/entry) and
+    // assigned in-branch, so allocator priority
+    // claims dead id reg EAX instead of reusing
+    // entry's EDX.
+    register CPlayerW17 *player;
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            // B20R11: forceinline getter still EDX
-            // (94/82 vs orig 84/80).  New axis =
-            // register player local (register hint
-            // on the player temp itself, direct
-            // array load) to seat it in EAX.
-            register CPlayerW17 *player =
-                pool->m_25d84[id];
+            player = pool->m_25d84[id];
             return player->m_3076;
         }
     }
@@ -98,14 +100,19 @@ int Func00472CF0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    // B20R11: register entry temp + getter return
-    // temp still seat player in EDX (94/82 vs orig
-    // 84/80).  New axis = forceinline GetSlotState
-    // (bound check + register entry inside getter,
-    // id local first keeps params-first prefix)
-    // with direct player array load in return.
-    if (pool->GetSlotState(id)) {
-        return pool->m_25d84[id]->m_3078;
+    // B20R11FIX: size/prefix exact, only player reg
+    // EDX vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs
+    // 80).  Fresh axis = named player local bound
+    // to forceinline GetPlayer return temp (getter
+    // temp seats EAX; direct-return temp and direct
+    // array load both took EDX), register entry
+    // temp kept for mov edx/test entry check.
+    if (id < 1000) {
+        register void *e = pool->m_24de4[id];
+        if (e) {
+            CPlayerW17 *player = pool->GetPlayer(id);
+            return player->m_3078;
+        }
     }
     return 0xffff;
 }
@@ -138,8 +145,15 @@ int Func00472D30(void *amx, int *params)
         // 0x24de4] / test edx,edx, +1B over cmp-mem
         // fold = 146) instead of the accessor.
         if ((unsigned short)params[1] < 1000) {
-            register void *e =
-                pool->m_24de4[(unsigned short)params[1]];
+            // B20R11F: register void* e still folded to
+            // cmp-mem (obj 145 vs orig 146).  Fresh
+            // axis = int-typed register temp (w09
+            // int slot-state template) so the entry
+            // materialises as mov edx,[ecx+eax*4+
+            // 0x24de4] / test edx,edx (+1B) instead
+            // of the pointer cmp-mem fold.
+            register int e =
+                (int)pool->m_24de4[(unsigned short)params[1]];
             if (e) {
                 CPlayerW17 *player =
                     pool->m_25d84[(unsigned short)params[1]];

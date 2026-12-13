@@ -1125,17 +1125,34 @@ void CUnk0045D840::Wrap()
             e = (CElem0045D840 *)q.m_0[head - 1];
         }
         if (!e->m_0) {
-            int cnt = e->m_4 + 1;
-            if (cnt > 0) {
-                i = 0;
-                pp = e->m_d0;
-                do {
-                    q.Method0044E2A0(pp);
-                    pp++;
-                } while (++i < *(volatile int *)&e->m_4 + 1);
-                cap = q.m_c;
-                head = q.m_4;
+            // B20R11F: inner push loop as for over
+            // e->m_4+1, cnt guard and volatile cast
+            // dropped (B20R11 register tail inert, obj
+            // 249 vs orig 251, no ebx).  Orig entry
+            // test is the loop test itself: mov edx,
+            // [esi+4] / xor edi,edi / inc edx / test
+            // edx,edx / jle skip -- i zeroed before
+            // the cnt test, lea ebx,[esi+0xd0] only on
+            // the entered path, bottom reload mov eax,
+            // [esi+4] / inc edi / add ebx,4 / inc eax /
+            // cmp edi,eax / jl, cap/head reloads only
+            // on the entered path.  The do-while+cnt
+            // form zeroes i inside the guard and the
+            // volatile cast pins the reload scheduling;
+            // the for form lets VC7.1 fold i=0 into
+            // the entry test, sink the pp lea and the
+            // cap/head reloads to the entered path
+            // (q unchanged on the skip path), and seat
+            // pp in ebx succeeding head (push/pop ebx
+            // +2 -> 251).  m_4 reloads per iteration
+            // anyway across the push call.
+            pp = e->m_d0;
+            for (i = 0; i < e->m_4 + 1; i++) {
+                q.Method0044E2A0(pp);
+                pp++;
             }
+            cap = q.m_c;
+            head = q.m_4;
         }
         self->Method0045C910(e); /* B19R12: via self alias */
         *(int *)e = 0;
@@ -1955,6 +1972,18 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // edi=src / esi=i then pad / ebp=len then out
     // seat as orig (+3 back to 254).
     unsigned char pad;
+    // B20R11F: hdr declared as a frame local with
+    // pad at entry, assigned at dst[0] below
+    // (B20R11 h local inert, obj 253 vs orig 254).
+    // Orig homes hdr in the reused src param slot:
+    // mov al,[ebx] / mov [esp+0x20],al, compared
+    // later cmp cl,[esp+0x20] -- a slot store plus
+    // memory-operand compare.  Born-at-use hdr can
+    // register-home and drop that materialisation
+    // (the missing byte); a frame local known from
+    // entry should slot-color into the dead src
+    // slot as orig, restoring store+cmp-mem -> 254.
+    unsigned char hdr;
     // B20R10F: register i in the twin-mirror form
     // (B20R10 twin-mirror direct parameters inert,
     // obj 253 vs orig 254; register i was inert only
@@ -2032,7 +2061,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // R10 255 form, d claimant after the loop is
     // untried and should materialise the +1 byte,
     // orig ebx=dst through hdr/pad/copy arms).
-    unsigned char hdr = dst[0]; /* B20R10: born here, twin form */
+    hdr = dst[0]; /* B20R11F: frame local, see decl */
     // B19R9: pad as its own register local, i dead
     // after the decrypt loop (obj xor ecx,ecx / mov
     // cl,[ebx+1] / and ecx,0xf / mov edi,ecx widening

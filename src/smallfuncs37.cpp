@@ -287,7 +287,6 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             }
         }
     } else if (*cells) {
-        int r; // B20R10: plain r (see count note above)
         int chInt; // B20R10F: int ch temp born first (obj 345
         // vs orig 333, printvalue reloc +0xf0 vs orig +0xea;
         // orig movsx eax,byte[ebp] / push eax / mov [ch],al
@@ -300,13 +299,12 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
         do { // B19R2: cells param walk (orig ebp), no p copy
             chInt = (signed char)*cells; // B20R10F
             ch = (char)chInt;
-            r = Helper00403D30_37A(chInt, &state, &sign, &fill,
-                                   &prec, &width); // B20R4 seat order
+            switch (Helper00403D30_37A(chInt, &state, &sign, &fill,
+                                   &prec, &width)) { // B20R11F: switch on eax directly, r temp eliminated (orig cmp eax,-1/test eax/cmp eax,1, no r slot; obj +10, printvalue reloc +3)
             // B19R10: switch(r) form (orig cmp -1 je putchar
             // block at end, test je max-check, cmp 1 jne end,
             // printvalue fallthrough; R9 if-chain put putchar
             // fallthrough first, obj +12). Case order -1/0/1.
-            switch (r) { // B20R11: case bodies in orig layout
             case 1:      // order (printvalue fallthrough, max
                 count += Func00403AA0(params[count], ch, sign, amx, width); // check, putchar last)
                 state = 0;
@@ -871,6 +869,7 @@ static int Func00405F6037B(int *dst, int *src,
             return 0;
         }
         { // B20R10F: branch-scoped cell/mask/nmask/keep
+            int v; // B20R11F: packed-branch v shadows function-scope v (now dead; B20R11 split only unpacked v, packed v still claimed ebx pushed at entry, obj 403 vs orig 401 prefix push ebx vs push ebp/mov ebp,length; orig packed v reuses ebp, ebx=~mask pushed late)
             int *cell = dst + (offset >> 2); // B18R10: orig cell walk
             shift = rem * 8;
             int mask = (int)(0xffffffffu >> shift);
@@ -1146,9 +1145,7 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     // twin tails B19R4 no longer cross-jump-merge under
     // volatile src/dst + lenReg, obj +8, pack reloc +0x149
     // vs orig +0x145)
-    if (result)
-        return Helper004030F037B(amx, result);
-    return count;
+    return result ? Helper004030F037B(amx, result) : count; // B20R11F: ternary tail (obj +8, pack reloc +0x149 vs orig +0x145; B20R11 shared if-tail still not cross-jump-merged, orig single test eax/jz count tail after pop ebx/jmp; ternary forces one merged tail expression)
 }
 #undef count
 #undef len
@@ -2960,7 +2957,7 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // known size/alignment from the decl leaves only the
     // constant 10, so the intrinsic should fall back to
     // cmpsb ecx=10 with edi=global/esi=name as orig)
-    if (strncmp(name, "127.0.0.1", 10) == 0) // B20R11: strncmp literal (memcmp global/literal and strncmp global all chose ecx-first/cmpsw or call; orig mov edi,str/mov esi,ebx/mov ecx,10/xor eax/repe cmpsb is strncmp-with-known-literal shape; equality equivalent)
+    if (strcmp(name, "127.0.0.1") == 0) // B20R11F: strcmp literal (B20R11 strncmp literal became call, obj 378 vs orig 386 -8; orig mov edi,str/mov esi,ebx/mov ecx,10/xor eax/repe cmpsb/jz is known-length strcmp intrinsic incl NUL; only strcmp-vs-extern-array tried B19R12, literal untried; equality equivalent)
         return;
     if (!name || !*name)
         return;

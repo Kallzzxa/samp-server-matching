@@ -71,25 +71,23 @@ struct CPlayerPoolW4 {
     // keyword (see Func00470E50).  Added decl only;
     // non-virtual inline, layout unchanged, matched
     // GetSlotState callers untouched.
-    __forceinline int GetSlotStatePlain(unsigned short id)
+    __forceinline void *GetSlotStatePlain(unsigned short id)
     {
-        // B20R11: no named slot local (obj 76 vs
-        // orig 74, jae displacement +0x32 vs orig
-        // +0x30: plain twin B20R10F still homes
-        // the named slot temp in callee-saved esi
-        // with push/pop around the load; orig
-        // keeps it in edx, test edx,edx, no push.
-        // Testing the slot inline leaves no named
-        // temp for the allocator to home in esi,
-        // while the helper form still preserves
-        // GetPlayer's bound re-check).
+        // B20R11F: return the slot pointer itself
+        // (B20R11 inline test inert: obj 76 vs orig
+        // 74, jae disp +0x32 vs orig +0x30, extra
+        // push/pop pair still emitted for the int
+        // 0/1 result materialization.  Orig loads
+        // the slot into edx and tests edx,edx
+        // directly; returning void* makes the slot
+        // value the helper result, so no boolean
+        // temp needs a callee-saved home, while
+        // the helper form still preserves
+        // GetPlayer's bound re-check in the caller).
         if (id >= 1000) {
             return 0;
         }
-        if (!m_24de4[id]) {
-            return 0;
-        }
-        return 1;
+        return m_24de4[id];
     }
 };
 

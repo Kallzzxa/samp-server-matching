@@ -168,7 +168,15 @@ int Func0047E4D0(void *amx, int *params)
     // unnamed CSE freed eax for the index, folding
     // 1B short.
     CNetW58 *net = g_004FC438;
-    if (!net->m_8 || !net->m_14) {
+    // B20R11F: sequential split of the || pool guard
+    // (obj 438 vs orig 439): orig is two separate
+    // test/je-to-fail-epilogue checks (edx=m_8 je,
+    // then ecx=m_14 je, fallthrough body); the ||
+    // form lets VC7.1 merge into jne/jmp, 1B short.
+    if (!net->m_8) {
+        return 0;
+    }
+    if (!net->m_14) {
         return 0;
     }
     if (net->m_8->GetSlotState((unsigned short)params[1]) &&
@@ -290,8 +298,10 @@ int Func0047E980(void *amx, int *params)
     // mov edx,g into the prologue), net local second
     // so it CSEs onto the retained edx=g for the
     // m_14 getter loads instead of seating a1 eax.
-    if (g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotState(
+    CPlayerPoolW58 *pool = g_004FC438->m_8;
+    CNetW58 *net = g_004FC438;
+    if (pool &&
+        pool->GetSlotState(
             (unsigned short)params[1])) {
         // Fix3: GetSlotState guard; the raw-params[1]
         // pass (fix2) still let VC7 prove id<1000 and
@@ -301,10 +311,10 @@ int Func0047E980(void *amx, int *params)
         // against the getter (w14 template), so the
         // identical inline cast can be restored; orig
         // slot temp is ebx with edi=movzx ax.
-        if (((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+        if (((CPerPlayerObjPoolW58Inline *)net->m_14)
                     ->Method0046FE30((unsigned short)params[1],
                                      (unsigned short)params[2]) &&
-            ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+            ((CPerPlayerObjPoolW58Inline *)net->m_14)
                     ->Method004656C0((unsigned short)params[1],
                                      (unsigned short)params[2])) {
             CBitW58 bs;
@@ -360,8 +370,9 @@ int Func0047EAB0(void *amx, int *params)
             ->Method0046FE30(id2, oid);
     float result = 0;
     if (obj) {
-        if (obj->m_96 & 1) {
-            obj->m_96 = obj->m_96 & 0xfe;
+        unsigned char flag = obj->m_96;
+        if (flag & 1) {
+            obj->m_96 = flag & 0xfe;
             CBitW58 bs2;
             WriteW58(&bs2, oid);
             g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);

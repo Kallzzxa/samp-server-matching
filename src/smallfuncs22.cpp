@@ -1514,12 +1514,21 @@ void CUnk00487730::Wrap()
         // declared z/x/y in the caller, first-use z,
         // should seat the three volatile regs in load
         // order with no helper this/param claimants).
+        // B20R11F: assignments in y/x/z order on the
+        // B20R11 register decls (orig loads z/x/y into
+        // ECX/EDX/EAX, z pair, push 0/mov ecx,esi, x/y
+        // dest-grouped; B20R11 decl y/x/z + assign z/x/y
+        // still colored z=EAX at +0x4a and hoisted push 0
+        // ahead of the z pair at +0x5b, exact size --
+        // claimant order y first should seat y=EAX,
+        // x=EDX, z=ECX by elimination, and z in ECX then
+        // forces its pair stores ahead of mov ecx,esi).
         register int y;
         register int x;
         register int z;
-        z = m_2ff3.m_8;
-        x = m_2ff3.m_0;
         y = m_2ff3.m_4;
+        x = m_2ff3.m_0;
+        z = m_2ff3.m_8;
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
         Method00484290(0);
@@ -1654,8 +1663,17 @@ struct CPool00483AA0 {
     // seats mov ecx,pool between the pushes; dummy
     // symbol is reloc-masked, no units.csv row).
     void Method00467860U(int id, unsigned short playerid);
-    __forceinline void Notify00467860(int id,
-                                      unsigned short pid)
+    // B20R11F: helper params swapped to pid/id (orig
+    // push pid / mov ecx,pool / push id at +0x94 and
+    // push pid / mov ecx,subA / push uid at +0xd1;
+    // B20R11 id/pid helper still pushed id/uid ahead
+    // of mov ecx at both sites, exact size -- right-
+    // to-left evaluation of a pid/id helper call
+    // creates the id node before the pid node, which
+    // should seat mov ecx,this between the pushes;
+    // dummy call inside keeps stack order id/pid).
+    __forceinline void Notify00467860(unsigned short pid,
+                                      int id)
     {
         Method00467860U(id, pid);
     }
@@ -1691,8 +1709,15 @@ struct CSub00483AA0A {
     // ecx,this between the pushes, as the ushort
     // pid does at site 1; reloc-masked dummy).
     int Method0046ECA0U(unsigned short id, int playerid);
-    __forceinline int Notify0046ECA0(unsigned short id,
-                                     unsigned short pid)
+    // B20R11F: helper params swapped to pid/id, as
+    // Notify00467860 above (orig push pid / mov
+    // ecx,ebx / push edi at +0xd1; B20R11 id/pid
+    // helper pushed edi ahead of mov ecx, exact
+    // size -- pid/id evaluation order should seat
+    // mov ecx,this between the pushes; dummy call
+    // inside keeps stack order id/pid).
+    __forceinline int Notify0046ECA0(unsigned short pid,
+                                     unsigned short id)
     {
         return Method0046ECA0U(id, pid);
     }
@@ -1870,7 +1895,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // shape should drop the slot and seat its push
     // ahead of mov ecx,pool).
     unsigned short pid = Pid00483AA0(); // B20R10F: above
-    pool.Notify00467860(id, pid);
+    pool.Notify00467860(pid, id); // B20R11F: above
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -1940,8 +1965,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
         (*(CSub00483AA0A *)subA)
-            .Notify0046ECA0((unsigned short)uid,
-                            Pid00483AA0()); // B20R10F: above
+            .Notify0046ECA0(Pid00483AA0(),
+                            (unsigned short)uid); // B20R11F: above
     }
 }
 
@@ -2715,7 +2740,7 @@ struct CIterRet00483490 {
 struct CNodeHead00483490 {
     char _pad[4];
     CNode00482A60 *m_parent;
-    __forceinline CNode00482A60 *Parent()
+    __forceinline CNode00482A60 *__fastcall Parent() // B20R11F: fastcall this=head must seat ecx (orig mov ecx,[esi+4]/mov ebp,[ecx+4]; plain getter B20R10F still colored head=EAX at +0x68/+0x6b, exact size)
     {
         return m_parent;
     }
@@ -2762,6 +2787,20 @@ struct CMap00483490 {
     __forceinline CNode00482A60 *RightOf(CNode00482A60 *node)
     {
         return node->m_right;
+    }
+    // B20R11F: __fastcall wrapper for the erase call
+    // (orig mov edx,[edi+8]/push edx/mov ecx,esi; every
+    // named/register/volatile/reference right form and
+    // the RightOf getter B20R10F still colored right=EAX
+    // at +0x75/+0x77, exact size).  Member __fastcall
+    // seats this in ecx and the first argument in edx,
+    // so the right load should land directly in edx and
+    // push edx ahead of mov ecx,esi.  Sole caller
+    // EraseInline below.
+    __forceinline void __fastcall Call00482730(
+        CNode00482A60 *right)
+    {
+        Method00482730(right);
     }
     __forceinline void EraseInline(register CNode00482A60 *head)
     {
@@ -2831,17 +2870,7 @@ struct CMap00483490 {
                 // -- register+split+plain is untried,
                 // register was only on the volatile
                 // load in B19R14).
-                register CNode00482A60 *right;
-                // B20R5: volatile right load on the
-                // register+split shape (orig mov
-                // edx,[edi+8]/push edx; register split
-                // plain load B20R4 still colored EAX,
-                // register+volatile-init B19R14 also
-                // diffed -- split+volatile-load is the
-                // untried combination, should color
-                // edx, the free volatile reg).
-                right = RightOf(node); // B20R10F: above
-                Method00482730(right); // B20R3: above
+                Call00482730(RightOf(node)); // B20R11F: right as direct __fastcall arg expression, no named local (see wrapper above)
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
                 // operator delete at all three 483490 sites
@@ -3548,24 +3577,19 @@ unsigned short CUnk00487E90::Wrap(register char *s, int a, int b,
     // loads + reference in R1 stayed 209 vs 208, and
     // interleaved loads were only tried with the pointer
     // elem).
-    unsigned char hv = h;
+    // B20R11F: hv/fv/gv locals dropped, direct stores
+    // in orig order on the register-s shape (obj 209
+    // vs 208, ebp pushed at +0x1 instead of orig push
+    // ebx/esi; the three named load locals are extra
+    // live ranges the scheduler can seat in callee-
+    // saved regs, direct param stores let it interleave
+    // h/f/g loads as orig: load h, store e, load f,
+    // store h, load g, store -1, store f/g).
     elem.m_14 = e;
-    unsigned short fv = f;
-    // Batch 18 R12: f/g loaded into named locals at the
-    // orig points (orig load h into AL, store e, load f
-    // into DX, store h, load g into AX, store m_19=-1,
-    // then store f/g; R11 sequenced only the -1 store
-    // and stayed 209 vs 208).
-    elem.m_18 = hv;
-    unsigned short gv = g;
-    // Batch 18 R11: m_19 = -1 sequenced between the h
-    // store and the f/g stores (orig loads f into DX
-    // and g into AX, stores m_19 = -1, then stores
-    // f/g; f/g/-1 source order in R10 stored -1 after
-    // f/g with an extra reload, 209 vs 208).
+    elem.m_18 = h;
     elem.m_19 = -1;
-    elem.m_1d = fv;
-    elem.m_1f = gv;
+    elem.m_1d = f;
+    elem.m_1f = g;
     m_8400[idx] = 1; // B20R6: member form, above
     Method00487CE0(id); // B20R6: member form, above
     return id;
@@ -3976,6 +4000,16 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // and no split live range, so it should claim edi
     // at this decl point after the clear loop and
     // drop the extra push/pop pair.  Predict -2.
+    // B20R11F: split register dest claimant declared
+    // before the const str, assigned at the strcpy
+    // below (obj 199 vs 197, ebp pushed at +0x34
+    // instead of orig push edi/mov edi,s, lea
+    // esi,[edx+1] dest walk; const str alone still
+    // seated ebp with dest taking edi, claimant
+    // order dest-then-str should seat dest=esi and
+    // str=edi and drop the extra push/pop pair;
+    // split dest was only tried with register str).
+    register char *dest;
     char *const str = s;
     m_1301 = 1;
     m_321 = zero;
@@ -3987,7 +4021,8 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // esi,[edx+1] / mov eax,edi / sub esi,edi inline
     // copy; R2 named dest local and R1 cast-expression
     // dest were both obj +2).
-    strcpy(m_1, str); // B20R2: member dest, above
+    dest = m_1;
+    strcpy(dest, str); // B20R11F: dest claimant, above
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

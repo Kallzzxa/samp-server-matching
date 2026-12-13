@@ -1146,9 +1146,9 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    __int64 v = lo; // B20R11: genuine __int64 conversion (plain hi=lo>>31/lo2 obj 94 vs orig 95; shift form folds sign extension one byte short, __int64 cast forces orig cdq / mov ebx,eax / mov ebp,edx pair; untried beside register saved + at getter)
-    int lo2 = (int)v;
-    int hi = (int)(v >> 32);
+    register __int64 v = lo; // B20R11F: register __int64 pair + register lo2/hi (B20R11 plain __int64 v overshot obj 99 vs orig 95, +4 = v/lo2/hi stack homing and reloads; register hints should seat the cdq pair in ebx/ebp beside register fn/saved esi/edi, dropping the homes)
+    register int lo2 = (int)v;
+    register int hi = (int)(v >> 32);
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1778,8 +1778,15 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf) {
+            // B20R11F: alloca arm falls through to the
+            // common return instead of returning directly
+            // (obj 141 vs orig 143: direct return elides
+            // orig mov esi,eax after the copy call; with
+            // result live at the merge with the buf-null
+            // and else arms, the esi assignment must
+            // materialise, +2, epilogue duplicated as
+            // orig). Mangling unchanged.
             result = Helper0049FC99(buf, bOld->m_4);
-            return result;
         }
     } else {
         result = Helper00405120(

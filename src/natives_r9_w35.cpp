@@ -210,11 +210,11 @@ int Func00476430(void *amx, int *params)
     volatile int z;
     volatile int zoom;
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    if (pool) {
-        x = params[2];
-        y = params[3];
-        z = params[4];
-        zoom = params[5];
+    // B20R11F: copies in comma condition (unconditional,
+    // orig test ecx then copies then je; nested copies
+    // sank sub esp into branch, obj +9 a1-first)
+    if ((x = params[2], y = params[3], z = params[4],
+         zoom = params[5], pool)) {
         if (pool->GetSlotState((unsigned short)params[1])) {
             pool->SetPreviewRot((unsigned short)params[1], x,
                                 y, z, zoom);
@@ -233,9 +233,13 @@ int Func004764B0(void *amx, int *params)
     // jne at +0xa where orig has push esi then je to
     // fail at end (fail block sat mid-function).
     if (pool) {
-        if (pool->GetSlotState((unsigned short)p[1])) {
+        // B20R11F: manual id/m_pp guard split (orig params
+        // esi, slot index edx; GetSlotState inline seated
+        // params edx / index esi, 4 byte diffs same size)
+        unsigned short id = (unsigned short)p[1];
+        if (id < 0x800 && pool->m_pp[id]) {
             unsigned short c2 = (unsigned short)p[3];
-            pool->SetPreviewVehCol((unsigned short)p[1],
+            pool->SetPreviewVehCol(id,
                                    (unsigned short)p[2], c2);
             return 1;
         }

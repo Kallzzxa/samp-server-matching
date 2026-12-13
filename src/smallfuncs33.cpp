@@ -672,7 +672,15 @@ int Func0047B650(void *amx, CParams0047B650 *params)
         };
     };
     CFrame0047B650 fr;
-    unsigned short &w = fr.w;
+    // B20R11F: w bound through the int union member
+    // (frame-union form obj 209 vs orig 211: direct
+    // fr.w member assign is mov ax + word store,
+    // -1 per write vs orig xor eax / mov ax,[esi+4]
+    // / dword store; aliasing w via &fr.x should
+    // materialise the standalone-w xor/mov-ax/dword
+    // store of matched 486270, +2, frame layout
+    // y/w/bs and direct Write scheduling unchanged)
+    unsigned short &w = *(unsigned short *)&fr.x;
     CByte0047B650 &yr = fr.y;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
@@ -944,10 +952,18 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // push vs orig lea ecx,slot/push ecx/lea ecx,bs/
     // SEH/mov slot,eax; matched 486270 plain-w form
     // seats slot first). Expected same size.
-    w = params->m_8;  // B19R14: direct &w write
-    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
-    w = params->m_c;  // B19R14: direct &w write
-    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
+    // B20R11F: slot-store helper into the union
+    // frame slot (R11 union frame obj 211 vs orig
+    // 213: fr.w member assign is mov ax + word
+    // store, -1/write vs orig xor eax/mov ax +
+    // dword store; helper alone B19R11 reached
+    // 213 but slot disp/scheduling diffed with the
+    // old frame). Helper by-value v + standalone w
+    // dword-copied into &fr.x restores xor/mov ax
+    // + dword store (+2 -> 213) while the single
+    // 8-byte frame keeps orig y/w/bs layout.
+    Write16U0047B730(params->m_8, &bs, &fr.x);
+    Write16U0047B730(params->m_c, &bs, &fr.x);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1318,9 +1334,19 @@ int Func0047D7A0(void *amx,
     // bs should keep push ebx/push esi prologue
     // while the load sinks inside the branch.
     // B19R11: par alias dropped (see signature note).
-    CBit0047D7A0 bs;
+    // B20R11F: flag/id split-declared BEFORE bs
+    // (plain flag + register id after bs: same
+    // size, first diff +0x1c lea ecx,[esp+8] vs
+    // orig push esi / lea ecx,[esp+c] -- esi save
+    // shrink-wrapped into if(pool)). Claimant
+    // order pool/flag/id ahead of bs (register
+    // flag variant B20R10 diffed; plain flag is
+    // the fresh combination) may claim push ebx /
+    // push esi in the prologue while the params
+    // load still sinks past the pool test.
     int flag;
     register unsigned short id;
+    CBit0047D7A0 bs;
     // B18R14: named net local feeding pool and both
     // sends (plain flag R13 same size, diff; id
     // local, reversed Write16U, typed params, par
@@ -1821,32 +1847,36 @@ void CUnk00485DB0::Wrap(char *p)
         // yp keeps the 0xce store sinkable past the
         // arg pushes as orig mov byte [slot],0xce
         // after lea ecx,slot / push ecx / lea ecx,bs.
-        // B20R10F: pad-first frame {int pad;
-        // CByte y} (pp/prev dropped B20R10: same
-        // size, y/w slots swapped vs orig -- y
-        // disp 4 above at +0x63/+0x77, w disp 4
-        // below at +0x8e/+0x97). 8-byte fr below w
-        // seats fr.y above the pad hole and w
-        // above y (orig y/w/bs), frame size same.
+        // B20R11F: single 8-byte frame {CByte y;
+        // union {ushort w; int x}} below bs, twin of
+        // 47b650 R11W53 (pad-first fr + standalone w
+        // + volatile: frame 0x120 vs orig 0x11c at
+        // +0x17, param disp +4 at +0x2d, bs disp +4
+        // at +0x56, y lea disp +8 at +0x63). Orig
+        // layout y at bs-8, w at bs-4, bs, frame
+        // 0x11c = 0x114 bs + 8: exactly this struct
+        // declared after bs, no standalone w slot,
+        // no pad hole. References w/yr bind the
+        // members with no homes of their own, so
+        // the w use sites below are unchanged; the
+        // int union alias on w should keep orig
+        // xor edx/mov dx,[esi+2d53]/dword store
+        // since &w escapes to Write and the full
+        // dword home is aliased by x. Non-volatile
+        // fr lets the 0xce byte store sink past the
+        // arg pushes as in orig.
         struct CFrame00485DB0 {
-            int pad;
             CByte00485DB0 y;
+            union {
+                unsigned short w;
+                int x;
+            };
         };
-        // B21: w declared before volatile fr (volatile fr
-        // + w-after seated w one slot below fr.y, orig y
-        // below w below bs; w-first was pre-volatile and
-        // stack-packed, volatile fr now keeps homes
-        // distinct so decl order should seat orig slots).
-        unsigned short w;
-        volatile CFrame00485DB0 fr;
-        // B20R5: byte through a reference alias,
-        // twin of 47b650 B20R5 (B20R4 pointer alias;
-        // orig lea ecx,slot / push ecx / lea ecx,bs
-        // / mov byte [slot],0xce, value xor edx/mov
-        // dx at the 16-bit write -- dropping the
-        // pointer claimant should free ecx/edx).
-        (*(CByte00485DB0 *)&fr.y).m_0 = 0xce;
-        bs.Write((char *)&fr.y, 8, 1);
+        CFrame00485DB0 fr;
+        unsigned short &w = fr.w;
+        CByte00485DB0 &yr = fr.y;
+        yr.m_0 = 0xce;
+        bs.Write((char *)&yr, 8, 1);
         // B19R9: fr.w assignment moved into the
         // slot-store helper call below.
         // B18R14: named ushort id for the Write16
@@ -2476,7 +2506,18 @@ int __fastcall Func0048966F(CUnk0048966F *self,
                 continue;
             }
             {
-                CElem0048966F *e =
+                // B20R11F: register e (obj 95 vs orig
+                // 96, only delta loop-head pad orig
+                // mov edi,edi head +0x11 vs obj nop
+                // +0x10; register i/highest, ushort
+                // i, switch, guard, goto, split
+                // polarity all 95). Orig present in
+                // ebx, e in eax, bx reuses ebx: a
+                // register claim on e is the one
+                // claimant not yet tried and may
+                // shift allocation/head alignment
+                // onto the 2-byte pad (+1 -> 96).
+                register CElem0048966F *e =
                     pool->m_pp2[idx];
                 if (!e) {
                     continue;
@@ -2629,7 +2670,18 @@ void CUnk0048A230::Wrap(int a1, int model)
     // seat this in edi, with push esi still shrink-
     // wrapped to the assignment point.
     unsigned short m = (unsigned short)model;
-    if (m >= 0x3e8 && m <= 0x4a9) {
+    // B20R11F: guard polarity flipped to early
+    // return, body in a plain block (same size
+    // 261, diffs only esi/edi swap +0x28/+0x2a/
+    // +0x4a/+0x4c: obj this=esi/slot=edi, orig
+    // this=edi/slot=esi; every self/slot
+    // register, alias, reference and decl-order
+    // dose inert). Orig jc/ja exit to the
+    // epilogue with fallthrough body: the
+    // early-return block layout is the untried
+    // axis and may seat this=edi, slot=esi.
+    if (m < 0x3e8 || m > 0x4a9) return;
+    {
         // B19R7: self alias declared inside the range
         // test, before idx/slot, top register slot
         // dropped (R6 register slot at top inert:

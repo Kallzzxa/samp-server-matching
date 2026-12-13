@@ -131,11 +131,18 @@ int Func004732A0(void *amx, int *params)
             // before fnstsw, fadd on the stacked value,
             // fcomp 360 consuming the reload (smallfuncs42
             // member-angle shape).  No decl changes.
+            // B20R11F: non-compound adjust (obj 241 vs
+            // orig 237, jae disp +4; orig fadd/fsub mem
+            // on the fld-reloaded angle, while compound
+            // +=/-= through the reference alias loads
+            // the 360 const first -- fld const/fadd st1
+            // per arm, +2 each = +4, smallfuncs40 R6
+            // note on the same reference-alias shape).
             if ((angle = (float)atan2(-veh->m_1c, veh->m_20) *
                          g_004BB33C) < g_004B2700)
-                angle += g_004BB338;
+                angle = angle + g_004BB338;
             else if (angle >= g_004BB338)
-                angle -= g_004BB338;
+                angle = angle - g_004BB338;
             *frame.cell = *(int *)&frame.angle;
         }
         return 1;

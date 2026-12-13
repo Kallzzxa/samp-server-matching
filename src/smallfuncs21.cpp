@@ -1062,6 +1062,8 @@ struct CUnk00465320 {
     void Wrap();
     int Clear00465320(int zero, int i, int *b,
                       int j); // B20R10F: a/c dropped
+    void Inner00465320(int zero, int *p, int *q,
+                       int j); // B20R11F: see below
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1270,6 +1272,32 @@ struct CUnk00465320 {
 // with zero/i/j threaded through a forceinline
 // helper).  Clear00465320 sole caller is Wrap
 // below, grep-verified.
+// B20R11F: inner loop in its own forceinline member
+// (obj 75 vs orig 92; B20R11 local a/c/q claimants only
+// lifted 73 -> 75, every single-boundary form flattens
+// to a walk with no callee-saved set or align pads).
+// Orig push ebx/ebp/esi/edi, zero=ebx, i=ebp, b=esi,
+// j=edi, edx derived from esi, pads at both heads.
+// Now a/c (stored after the call) plus zero/i/b must
+// survive the Inner inline boundary while p/q/j/zero
+// enter as parameters with their own homes -- two
+// nested boundaries IV analysis must honour instead
+// of flattening both loops into one walk.  Semantics
+// unchanged: same stores, same counts.  Sole caller
+// Clear00465320 below.
+__forceinline void CUnk00465320::Inner00465320(int zero,
+                                                int *p,
+                                                int *q,
+                                                int j)
+{
+    do {
+        p[0] = zero;
+        q[0] = zero;
+        p += 2000;
+        q += 2000;
+    } while (--j);
+}
+
 __forceinline int CUnk00465320::Clear00465320(int zero, int i,
                                               int *b, int j)
 {

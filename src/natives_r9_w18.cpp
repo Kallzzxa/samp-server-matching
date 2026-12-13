@@ -128,16 +128,31 @@ int Func00472F70(void *amx, int *params)
     // jne +3 over it to the call), as in orig.
     // Inline casts keep params in edx, player local
     // pins this=ecx.
-    if ((unsigned short)params[1] < 1000) {
-        CPlayerW18 *player =
-            g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
-        if (!player) {
-            return 0;
+    // B20R11F: B20R11 outer-positive/inner-negative
+    // still laid fail at end (+0xd jae +0x2d vs orig
+    // +0x17; +0x21 xor vs orig test ecx,ecx/jne +3).
+    // Fresh axis = matched TogglePlayerClock twin
+    // seating (ushort id local + player local) with
+    // explicit goto labels pinning orig block order:
+    // jae to merged fail in the middle, jne +3 over
+    // it to the call (no jb inversion / fail-at-end
+    // relayout VC7.1 chose for both guard forms).
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        goto fail;
+    }
+    {
+        CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            goto ok;
         }
+        goto fail;
+    ok:
         player->Method00485C20((unsigned char)params[2],
                                (unsigned char)params[3]);
         return 1;
     }
+fail:
     return 0;
 }
 

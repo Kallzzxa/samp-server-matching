@@ -183,6 +183,18 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                       pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);
         } else {
+            // B20R11F: register ppData local live across the
+            // AmxLoad/ProcessTick arms to the Load call (obj
+            // 345 vs orig 360; ebx xor-zero register kept for
+            // the three NULL stores, orig imm mov [esi+0x18],0
+            // stores, no ebx, push ebp for Load).  A named
+            // register value live across the GetProcAddress
+            // calls claims ebx (ebp=this, esi=pPluginData,
+            // edi=GetProcAddress IAT), so the zero has no
+            // callee-saved home and the NULL stores go imm
+            // (+4 each); push ebx for Load matches push ebp
+            // size.  ppData == m_pPluginData decayed, exact.
+            register void **ppData = m_pPluginData;
             if (pPluginData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {
                 pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
@@ -245,7 +257,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // a register from the test; expect -2..-3
             // toward 360. Risk orig reloads the member
             // (then size matches, bytes differ there).
-            if (pPluginData->Load(m_pPluginData)) { // B20R6: call [esi+8]
+            if (pPluginData->Load(ppData)) { // B20R6: call [esi+8]
                 m_Plugins.push_back(pPluginData);
                 return TRUE;
             } else {

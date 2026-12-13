@@ -274,8 +274,10 @@ int Func00471C40(void *amx, int *params)
     };
     char *str;
     int len;
+    void *a = amx;
     register int *p = params;
-    Helper00403100(amx, p[2], (int *)&params);
+    int addr = p[2];
+    Helper00403100(a, addr, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);

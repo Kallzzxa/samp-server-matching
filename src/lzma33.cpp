@@ -395,8 +395,20 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // R4 emitted an extra final dec/store block,
     // obj 233 vs orig 227.  This form should drop
     // that block, -10, keeping dec/store/reload).
-    for (;;) {
-        register unsigned int delta = pos - matchPos;
+    // B20R11F: orig loop shape -- delta computed before
+    // the loop and recomputed at the tail (ecx=[pos]-
+    // [matchPos] at tail), entry test cutValue/jz exit,
+    // dec at head, tail test of decremented cutValue
+    // with no final dec (for(;;) head-recompute +
+    // combined cutValue-- test B20R3/B20R10F obj 218 vs
+    // orig 227, -9 = missing entry/tail tests and tail
+    // delta reloads). Plain cutValue now (volatile form
+    // overshot in B19R5 context); body unchanged.
+    register unsigned int delta = pos - matchPos;
+    if (cutValue == 0) {
+        return distances;
+    }
+    do {
         // B19R9: volatile cyclic parameters read direct in
         // the expressions, no cycSize/cycPos plain locals
         // (orig esi=cyclicBufferSize / eax=cyclicBufferPos
@@ -405,7 +417,8 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
         // absorbed the reloads inside the body, obj 221 vs
         // orig 227, len=ebp/cur=edi rotation.  Direct-param
         // form is the twin 48aeb0/48b030 shape).
-        if (cutValue-- == 0 || delta >= cyclicBufferSize) {
+        cutValue--;
+        if (delta >= cyclicBufferSize) {
             return distances;
         }
         {
@@ -482,7 +495,9 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                 }
             }
         }
-    }
+        delta = pos - matchPos;
+    } while (cutValue != 0);
+    return distances;
 }
 
 
@@ -759,25 +774,15 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // with a mov ecx,edx copy; loading hash
             // while data/crc seats are live should
             // claim ecx for it and drop the copy, -2).
-            unsigned int crcValue = p->m_60[data[0]];
+            // B20R11F: orig order crc(edi)/byte1/dh/hash(ecx)/
+            // xor hash2; register crc + hashValue dh-part first
+            // so volatile m_24 load pins after dh, before xor.
+            register unsigned int crcValue = p->m_60[data[0]];
             unsigned int byte1Value = data[1];
+            unsigned int hashValue = (unsigned int)data[2] << 8;
             hash = p->m_24;
             unsigned int hash2Value = crcValue ^ byte1Value;
-            // B19R11: hash local read from the volatile
-            // member right after hash2, stores through it
-            // (orig ecx=hash base loaded before the xor,
-            // edi=crc->mask->pos, edx=hashValue, ebx=
-            // oldPos, count in its stack slot; R10 field
-            // base at the stores reloads m_24 per store
-            // + lea slot, freed a callee-saved seat so
-            // count took ebx, obj 178 vs orig 163; R9
-            // plain hash local after hashValue took edi,
-            // mask ebx, mov ecx,edx copy, obj 165.  The
-            // volatile read pins the load early while
-            // data/crc seats are live, aiming ecx=hash
-            // and restoring count to its slot, -15).
-            unsigned int hashValue =
-                ((unsigned int)data[2] << 8) ^ hash2Value;
+            hashValue ^= hash2Value;
             hashValue &= p->m_2c;
             // pos live across the oldPos load (obj mask=ebx
             // hoisted, hash=edi, hashValue copied edx->ecx,
@@ -1103,11 +1108,16 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // store, and edi,0x3ff, hash2 store; both
             // masks before the stores B20R4 was the
             // emulation grouping).
-            hash[hashValue + 0x10400] = p->m_4;
+            // B20R11F: pos local for the three stores only
+            // (orig ebx=m_4 once for stores, ecx=m_4 reload
+            // for helper push kept below); field RHS x3
+            // reloads m_4, +3 vs orig.
+            register unsigned int pos = p->m_4;
+            hash[hashValue + 0x10400] = pos;
             hash3Value &= 0xffff;
-            hash[hash3Value + 0x400] = p->m_4;
+            hash[hash3Value + 0x400] = pos;
             hash2Value &= 0x3ff;
-            hash[hash2Value] = p->m_4;
+            hash[hash2Value] = pos;
             // B18R11: helper pos argument reloaded from
             // the field (orig ebx=pos for the hash
             // stores, then ecx=m_4 reloaded and pushed;
@@ -1305,7 +1315,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // chain claims ebx first, crc/hash2 edi,
             // short-lived mask ebp freed for oldPos;
             // scheduler may still emit crc load first).
-            pos = p->m_4; /* B20R5 no mask local */
+            register unsigned int mask; /* B20R11F: mask seat, assigned below */
             // B19R14: upstream HASH2/3/4_CALC masked
             // forms, copy locals dropped (twin of
             // 48b850; orig edi=hash2 copy / edx=hash3
@@ -1349,6 +1359,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // at the hash-base load, long and-forms,
             // body crosses 127, head jmp rel32, +8).
             hash2Value = data[1];
+            mask = p->m_2c;
+            pos = p->m_4;
             hash2Value ^= p->m_60[data[0]];
             // B19R8: hash base loaded between hash2 and
             // hash3, as 48b850 (orig mov edi,eax hash2
@@ -1414,7 +1426,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // copies are live, forcing hash2Copy=edi and
             // hash3Copy=edx; in-place &= gives the long
             // and-forms, +5).
-            hashValue &= p->m_2c; /* B20R5 field mask */
+            hashValue &= mask; /* B20R11F: and ecx,ebp */
             // Single hash local at the orig load point
             // (field base reloads eax/ebp/edx per store,
             // obj 176 vs orig 171; orig eax=hash once,

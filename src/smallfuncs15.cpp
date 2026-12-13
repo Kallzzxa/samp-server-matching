@@ -487,7 +487,7 @@ static __inline int Scan0046D2A0(register int prec, const int *s)
 
 void Func0046D2A0(register char **out, int *rem,
                   register const int *s, int width, // B20R10: plain width again, see Scan note
-                  int prec)
+                  register int prec) // B20R11F: register prec in Scan-helper shape
 {
     // B18R3: volatile rem param pins rem to its stack
     // slot (B18R2 plain rem, obj 128 vs orig 126). Orig
@@ -940,14 +940,23 @@ int Func00470B30(void *amx, int *params)
 int Func004715D0(void *amx, int *volatile params)
 {
     CPool004715D0 *pool = g_004FC438->m_c;
+    // B20R11F: plain p alias of volatile params (R11
+    // inline params[1] twice reloads the volatile
+    // pointer, so GetObject bound re-check cannot
+    // eliminate, obj 143 vs orig 121, sub esp,0xc vs
+    // 8; orig mov edx,params once, cx=id, single
+    // cmp cx,2000, coords via edx).  One volatile
+    // read into p lets p[1] CSE and the re-check
+    // fold, seating p in edx.
+    int *p = params;
     float fDistance = 0.0f;
-    if (pool && pool->GetSlotState((unsigned short)params[1])) {
+    if (pool && pool->GetSlotState((unsigned short)p[1])) {
         CPool004715D0::CObj004715D0 *obj =
-            pool->GetObject((unsigned short)params[1]);
+            pool->GetObject((unsigned short)p[1]);
         if (obj) {
-            float x = *(float *)&params[2];
-            float y = *(float *)&params[3];
-            float z = *(float *)&params[4];
+            float x = *(float *)&p[2];
+            float y = *(float *)&p[3];
+            float z = *(float *)&p[4];
             fDistance = obj->Wrap(x, y, z);
         }
     }

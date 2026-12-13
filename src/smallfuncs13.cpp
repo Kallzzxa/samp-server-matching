@@ -1833,7 +1833,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // subscript node, so ((int)j)[d] should
                 // seat j=eax as SIB base with d=esi as
                 // index, as orig, at identical size.
-                j[(int)d].c = c; // B20R11: struct-element subscript, j array operand, (int)d index
+                (&j->c)[(int)d] = c; // B20R11F: address-of-member subscript, member-address of j as array operand, (int)d index
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1853,7 +1853,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = dst; // B20R10F: empty-arm d load
         }
-        j[(int)d].c = 0; // B20R11: struct-element subscript, see above
+        (&j->c)[(int)d] = 0; // B20R11F: address-of-member subscript, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2050,7 +2050,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // nc asks for nc's edx home directly and leaves ia to
     // take the remaining callee home esi. Twin B gets decl
     // order instead, so the levers are separable.
-    unsigned int ia;
+    register unsigned int ia; // B20R11F: register ia, see below
     // B19R12: named ic/o restored (R7 arg-expression
     // ic/out dropped ebp push/pop, obj 117 vs orig 119
     // through R11; R11 full register-hint set inert at
@@ -2561,8 +2561,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // 0x0049b8f0 instead completes the register-
     // hint set, so the levers are separable.
     bb = b;
-    for (; na > 0 && aa[na - 1] == 0; na--)
-        ; // B19R12: frame-struct counters, see decl note
+    na = Trim(aa, 3); // B20R11F: na helper-born like nc/ia/ic; sole inline counter removed (obj nc=ecx/ia=edx vs orig nc=edx/ia=esi at +0x21/+0x3e)
     // B18R8: plain bb alias born after the a-trim
     // (twin A/B vs 0x0049b8f0's direct volatile
     // out pass; for-form + split o same-size in

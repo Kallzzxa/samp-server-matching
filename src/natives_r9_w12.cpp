@@ -134,11 +134,23 @@ int Func00472040(void *amx, int *params)
     // slot directly for orig EDX scratch (w5 twin).
     if (g_004FC438->m_8->GetSlotStateW12(
             (unsigned short)params[1])) {
-        CPlayerW12 *player;
-        if ((player = g_004FC438->m_8->GetPlayer(
-                 (unsigned short)params[1])) &&
-            player->m_2f95 == 1) {
-            return player->m_a3;
+        // B20R11F: assignment-in-&& (B20R11) left size
+        // exact but seated player in ECX (diffs +0x2f
+        // 8c/84, +0x36 c9/c0, +0x3a b9/b8, +0x44
+        // 81/80: mov ecx,[ecx+eax*4+..] / test ecx /
+        // cmp [ecx+..] / movzx eax,[ecx+..]) vs orig
+        // player in EAX with pool kept in ECX.  Nested
+        // separate positive ifs (declaration-init +
+        // player test, then state test) change the
+        // coloring so the getter result lands in the
+        // return register EAX as in orig, same merged
+        // fail block and short jumps.
+        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(
+            (unsigned short)params[1]);
+        if (player) {
+            if (player->m_2f95 == 1) {
+                return player->m_a3;
+            }
         }
     }
     return 0;
@@ -172,11 +184,11 @@ int Func00472090(void *amx, int *params)
         // calls still force the vec slots to materialize.
         *(CVectorW12 *)&vec = player->m_d;
         Helper00403100(amx, params[2], (int *)&addr);
-        *addr = *(int *)&vec.x;
+        *addr = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
-        *addr = *(int *)&vec.y;
+        *addr = vec.y;
         Helper00403100(amx, params[4], (int *)&addr);
-        *addr = *(int *)&vec.z;
+        *addr = vec.z;
         return 1;
     }
     return 0;
@@ -204,11 +216,11 @@ int Func00472160(void *amx, int *params)
         // calls still force the vec slots to materialize.
         *(CVectorW12 *)&vec = player->m_1;
         Helper00403100(amx, params[2], (int *)&addr);
-        *addr = *(int *)&vec.x;
+        *addr = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
-        *addr = *(int *)&vec.y;
+        *addr = vec.y;
         Helper00403100(amx, params[4], (int *)&addr);
-        *addr = *(int *)&vec.z;
+        *addr = vec.z;
         return 1;
     }
     return 0;

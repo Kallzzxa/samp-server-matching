@@ -1503,12 +1503,19 @@ extern "C" void _ReadWriteBarrier(void);
 // mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword
 // [ebp-0x48],0 / mov eax,[edi-4].  Mangling/EH/slots
 // unchanged (refs bind the same locals).
-static __forceinline void Init974D(void *est, void *&result,
-                                   int &flag, void *pCatch,
+static __forceinline void Init974D(void *est, void *volatile &result,
+                                   volatile int &flag, void *pCatch,
                                    void *&savedCatch,
                                    CExcept36 *pExcept,
                                    void *&frameInfo,
-                                   CFrameInfo974D &frameBuf) // B20R10F
+                                   CFrameInfo974D &frameBuf) // B20R11F: volatile
+    // result/flag refs: B20R11 volatile flag local was cast
+    // away at the call, so no volatile access sequenced the
+    // prolog and edi/esi param loads still hoist ahead of
+    // mov ebx,ecx at +0xd. Volatile result store + volatile
+    // flag store inside the helper sequence after the
+    // volatile est read (orig mov ebx,ecx / mov edi,[ebp+0xc]
+    // / mov esi,[ebp+8] / mov [ebp-0x20],ebx / and flag,0).
 {
     result = est;
     flag = 0;

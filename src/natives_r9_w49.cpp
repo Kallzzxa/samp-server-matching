@@ -111,15 +111,18 @@ extern char g_sz004BE888[];
 // shared fail epilogue at end (orig block layout).
 int Func00479F10(void *amx, int *params)
 {
-    if (!g_004FC444) {
+    // B20R11F: named register custom-model pool local
+    // (proven lever) -- size-exact, only diffs are the
+    // GetAddr temp rotation at +0x25/+0x28/+0x2c/+0x2f
+    // (orig ecx=params[2],edx=amx,eax=&cell vs obj
+    // edx/eax/ecx); seating g in a named register local
+    // first may re-seed volatile coloring ecx-first
+    // while emitting the same mov ecx,g/test/jne guard.
+    register CCustomW49 *custom = g_004FC444;
+    if (!custom) {
         return 0;
     }
-    // B20R11: elem declared in condition -- orig
-    // GetAddr temps ecx=params[2],edx=amx,eax=&cell
-    // vs obj rotated edx/eax/ecx (size-exact, diffs
-    // +0x25/+0x28/+0x2c/+0x2f only); condition-scope
-    // elem may shift temp coloring back to ecx-first.
-    if (CElemW49 *elem = g_004FC444->Method00496EE0(params[1])) {
+    if (CElemW49 *elem = custom->Method00496EE0(params[1])) {
         // B20R10F: cell declared in elem scope (was at
         // function top) -- allocation order rotated the
         // Helper temps edx/eax/ecx vs orig ecx/edx/eax.
@@ -148,10 +151,17 @@ int Func00479F70(void *amx, int *params)
         // edx=amx,eax=&cell vs obj rotated edx/eax/ecx
         // (size-exact); named addr may seat ecx first
         // in temp coloring, then amx edx, &cell eax.
+        // B20R11F: cell as plain int (address taken
+        // without cast, cast on use) -- size-exact, only
+        // diffs are GetAddr temp rotation +0x25/+0x28/
+        // +0x2c/+0x2f (orig ecx=params[2],edx=amx,
+        // eax=&cell vs obj edx/eax/ecx); removing the
+        // (int *)&cell cast node may shift temp coloring
+        // back to ecx-first, lea/load bytes unchanged.
         int addr = params[2];
-        int *cell;
-        Helper00403100(amx, addr, (int *)&cell);
-        Helper00403250(cell, elem->m_112, 0, 0, params[3]);
+        int cell;
+        Helper00403100(amx, addr, &cell);
+        Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -182,11 +192,19 @@ int Func0047A120(void *amx, int *params)
     // first Write value reload lands in eax (lea ecx
     // temp) instead of edx (lea eax).
     CVehiclePoolW49 *pool = g_004FC438->m_c;
-    register CVehicleW49 *veh = pool->GetVehicleW49(params[1]);
+    CVehicleW49 *veh = pool->GetVehicleW49(params[1]);
     if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;
-        bs.Method0044DF40((unsigned short)params[1]);
+        // B20R11F: size-exact, first Write temp still
+        // edx (xor edx/mov dx, lea eax) vs orig eax
+        // (xor eax/mov ax, lea ecx) at +0x5e..+0x6b;
+        // register hint was on veh (dead after store).
+        // Move it to a named vid temp so the Write
+        // value materialises in eax, freeing lea ecx.
+        register unsigned short vid =
+            (unsigned short)params[1];
+        bs.Method0044DF40(vid);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1], 0xffff, 2);
@@ -208,12 +226,14 @@ int Func0047A120(void *amx, int *params)
 // + jae and the edi index save are restored.
 int Func0047A380(void *amx, int *params)
 {
-    // B20R11: size-exact, only diff is prologue order:
-    // orig loads edx=g before the SEH pushes (+0x6
-    // 8b 15..), obj defers it.  Named register net
-    // local declared first pins g in edx early; Send
-    // still reloads ecx from g_004FC438 as in orig.
-    register CNetW49 *net = g_004FC438;
+    // B20R11F: register net shrank obj to 253 vs
+    // orig 258 (-5: bound re-cmp/edi index save
+    // folded once net pinned in edx).  Keep the
+    // named net local (early edx=g load before SEH
+    // pushes, ecx=[edx+8] twice as orig) but drop
+    // the register hint so GetPlayer's cmp ax,0x3e8
+    // re-check and edi index save survive.
+    CNetW49 *net = g_004FC438;
     if (net->m_8->GetSlotW49(params[1])) {
         CPlayerW49 *player =
             net->m_8->GetPlayer(params[1]);

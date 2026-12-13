@@ -898,9 +898,6 @@ void Func0049CEA0(CPacket46 *packet)
     CSmall46 small;
     small.pool = 0;
     small.addr = packet->m_8;
-    small.challenge = 0;
-    small.authLen = 0;
-    small.gpciLen = 0;
     // B18R11: volatile reason (tune on top of R10
     // volatile packet, obj 1573 -> 1578 vs orig 1646,
     // still -68; packet volatile kept, it moved the
@@ -995,6 +992,7 @@ void Func0049CEA0(CPacket46 *packet)
     // auth-check below.
 
     small.pool = g_004FC438_46->m_8;
+    small.challenge = 0; // B20R11F: orig mov [esp+0x34],esi here
     memset(name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
     // B18R7: unsigned short playerId (reverts B18R2
     // int).  Orig mov esi,eax / movzx ebx,si after
@@ -1063,6 +1061,8 @@ void Func0049CEA0(CPacket46 *packet)
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
     // before the bs pair in round 9, see above).
+    small.authLen = 0; // B20R11F: orig zero stores in arg pushes
+    small.gpciLen = 0; // B20R11F: orig mov [esp+0x1d],al
     bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
@@ -1827,9 +1827,24 @@ int Func0049E480(unsigned int ip,
     // while playersI owns the esp+0x1c slot; a
     // plain int competes for a slot like its
     // neighbours.
-    int maxPlayers; // B19R11: plain again (R5 base; register
-                    // maxPlayers R6-R10 claimed edi ahead
-                    // of len and rotated the homes)
+    // B20R11F: register maxPlayers on the current
+    // base (R11 split lenCopy/dataCopy assignments
+    // inert, same size, first diff +0x6: obj push
+    // ebx,ebp,esi / mov esi,len vs orig push
+    // ebx,ebp,esi,edi / mov edi,len -- lenCopy shares
+    // esi with ipCopy and edi is never claimed).
+    // Register maxPlayers was only tried on pre-
+    // deferred-ipCopy bases (R6-R10, where it did
+    // claim edi ahead of len); orig homes maxPlayers
+    // in edi in the 'i' case (mov edi,eax / sub
+    // edi,eax / mov word [ptr],di) sharing edi with
+    // the by-then-dead len.  With ipCopy now the
+    // deferred esi claimant and dataCopy=ebx /
+    // ptr=ebp seated, a register maxPlayers is the
+    // fourth callee-saved claimant: it should
+    // restore push edi in the prolog and may rotate
+    // lenCopy into the shared edi home.
+    register int maxPlayers; // B20R11F
     // Batch 18 R2: bool password (orig byte store/test
     // in the 'i' case; unsigned char rounds left obj
     // frame 0x18-0x20 vs orig 0x24, data/len homes

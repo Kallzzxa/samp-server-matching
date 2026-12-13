@@ -102,13 +102,12 @@ struct CSubW39 {
     {
         m_400[id]->m_29 = v;
     }
-    void SetPreviewVehCol(unsigned short id,
+    __forceinline void SetPreviewVehCol(unsigned short id,
                           unsigned short c1,
                           unsigned short c2)
     {
-        CElemW39 **slot = &m_400[id];
-        (*slot)->m_3b = c1;
-        (*slot)->m_3d = c2;
+        m_400[id]->m_3b = c1;
+        m_400[id]->m_3d = c2;
     }
     void Method00488A20(unsigned short id);
     void Method00488B40(unsigned short id);
@@ -180,13 +179,12 @@ int Func00476F10(void *amx, int *params)
     volatile int b;
     volatile int c;
     volatile int d;
-    register CNetW39 *net = g_004FC438;
-    if (net) {
+    if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && net->m_8->m_24de4[id]) {
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             {
                 CPlayerW39 *player =
-                    net->m_8->GetPlayer(params[1]);
+                    g_004FC438->m_8->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
                 a = params[3];
                 b = params[4];

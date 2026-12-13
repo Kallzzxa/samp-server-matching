@@ -1609,10 +1609,15 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // lands in ebx and the final mov [ebp],bx needs
         // no reload, exactly orig.  Index plain again
         // as in R12 seating).
-        volatile int found;
+        // B20R11F: cached declared/seeded before found
+        // (R11 ++out reorder inert, obj 212 vs orig 213;
+        // orig xor ebx, xor edi, cmp m_8,di, mov slot,ebx
+        // -- ebx zero is the first claimant and the slot
+        // store sources ebx, not the index register).
         register int cached;
-        found = index;
+        volatile int found;
         cached = index;
+        found = cached;
         // B20R10: guard + do-while instead of for (volatile
         // found + cached mirror R6 obj 212 vs orig 213).
         // Orig pre-check is cmp word [ecx+8],di / mov
@@ -2491,7 +2496,14 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // ebx for idd and esi for the vtable, dropping
         // the ebp push/pop (-2 -> 174).  Else branch
         // keeps the plain form (orig eax shuttle there).
-        register unsigned int idd;
+        // B20R11F: plain idd (R11 idd-first decl order
+        // inert, obj 176 vs orig 174, +0x7 push ebp vs
+        // orig push esi: register hint seats idd in the
+        // callee-saved pool ahead of the push shuttle,
+        // displacing it to ebp; plain idd still lives
+        // across the tail pushes so ebx remains natural
+        // while the shuttle can claim edi as orig).
+        unsigned int idd;
         int f0;
         int f3;
         return V21(*(volatile int *)&a1,

@@ -16,7 +16,7 @@
 
 struct CSubW40 {
     void *m_pp[256];
-    void Method00488D40(int id);
+    void Method00488D40(unsigned short id);
 };
 
 #pragma pack(push, 1)
@@ -127,8 +127,7 @@ int Func00477130(void *amx, int *params)
                 if (sub) {
                     if ((unsigned short)params[2] < 256 &&
                         sub->m_pp[(unsigned short)params[2]]) {
-                        sub->Method00488D40(
-                            (unsigned short)params[2]);
+                        sub->Method00488D40(params[2]);
                         return 1;
                     }
                 }

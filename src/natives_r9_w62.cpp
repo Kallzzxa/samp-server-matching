@@ -91,8 +91,14 @@ int Func00481A20(void *amx, int *params)
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     } else if (g_004FC464) {
-        Helper00491FA0(g_sz004BEB90, id);
-        return 0;
+        // B20R11F: capture log call result (eax) and
+        // return r ^ r -- IR-distinct from final
+        // return 0 so tail merger cannot cross-jump
+        // this epilogue (obj -2); encodes xor eax,eax
+        // as orig duplicated epilogue.
+        extern int Helper00491FA0W62(const char *fmt, ...);
+        int r = Helper00491FA0W62(g_sz004BEB90, id);
+        return r ^ r;
     }
     return 0;
 }
@@ -113,7 +119,15 @@ int Func00481AC0(void *amx, int *params)
     }
     if (!e) {
         if (g_004FC464) {
-            Helper00491FA0(g_sz004BEBC4, id);
+            // B20R11F: log branch own return r ^ r
+            // (eax self-xor = orig xor eax,eax),
+            // IR-distinct from final return 0 so the
+            // epilogue is duplicated not cross-jumped
+            // (obj -2); no-log return 0 merges with
+            // final as orig je to final epilogue.
+            extern int Helper00491FA0W62(const char *fmt, ...);
+            int r = Helper00491FA0W62(g_sz004BEBC4, id);
+            return r ^ r;
         }
         return 0;
     }

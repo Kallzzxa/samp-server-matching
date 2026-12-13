@@ -280,7 +280,14 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         // B20R4: upstream hashSizeSum/newSize separate
         // locals (orig eax=hashSizeSum kept, lea edi,
         // [ecx+eax]=newSize; mutated total folded in place).
-        hashSizeSum += EU424(p, 0x54);
+        /* B20R11F: named tail temps (orig ebp=m_54
+           loaded then add eax,ebp; ecx=historySize
+           copy, lea ecx,[ebx+ebx] if flag, lea
+           edi,[ecx+eax] total; folded add eax,
+           [esi+0x54] and total mutated in place
+           shrink obj to 368 vs orig 374). */
+        register unsigned int hashBytes = EU424(p, 0x54);
+        hashSizeSum += hashBytes;
         EU424(p, 0x50) = dictSize;
         EU424(p, 0x58) = hashSizeSum;
         EU424(p, 0x18) = historySize;
@@ -289,10 +296,10 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         // flag byte set, lea edi,[ecx+eax] newSize;
         // historySize mutated in place + total=
         // hashSizeSum+historySize folded the copy).
-        unsigned int total = historySize;
+        unsigned int cyclic = historySize;
         if (EB424(p, 0x1d))
-            total += historySize;
-        total += hashSizeSum;
+            cyclic += historySize;
+        unsigned int total = cyclic + hashSizeSum;
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
             Helper0048AA70_424(alloc, p);
@@ -584,14 +591,20 @@ __declspec(noinline) unsigned int *Func0048AEB0(
                 matchMinLen = len;
             }
         }
+        // B20R11fix: ptr0/ptr1 swapped in branches
+        // vs upstream form (orig pb<cur stores via
+        // ptr0 home [esp+0x10]=son+2*cyclic and sets
+        // ptr0=pair+1/len1; else via ptr1 home
+        // [esp+0x14] and ptr1=pair/len0; limit exit
+        // *ptr0=pair[0], *ptr1=pair[1] unchanged).
         if (pb[len] < cur[len]) {
-            *ptr1 = matchPos;
-            ptr1 = pair + 1;
+            *ptr0 = matchPos;
+            ptr0 = pair + 1;
             matchPos = pair[1];
             len1 = len;
         } else {
-            *ptr0 = matchPos;
-            ptr0 = pair;
+            *ptr1 = matchPos;
+            ptr1 = pair;
             matchPos = pair[0];
             len0 = len;
         }
@@ -813,14 +826,20 @@ __declspec(noinline) void Func0048B030(
                 return;
             }
         }
+        // B20R11fix: ptr0/ptr1 swapped in branches,
+        // twin of 48aeb0 (orig pb<cur stores via the
+        // matchPos-slot home [esp+0x24]=son+2*cyclic
+        // and sets it pair+1/len1, else via frame
+        // home [esp+0x10] set to pair/len0; frame
+        // sub 0xc vs obj 0x10 at CI +0x2, obj +3).
         if (pb[len] < cur[len]) {
-            *ptr1 = matchPos;
-            ptr1 = pair + 1;
+            *ptr0 = matchPos;
+            ptr0 = pair + 1;
             matchPos = pair[1];
             len1 = len;
         } else {
-            *ptr0 = matchPos;
-            ptr0 = pair;
+            *ptr1 = matchPos;
+            ptr1 = pair;
             matchPos = pair[0];
             len0 = len;
         }
@@ -1066,11 +1085,19 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // it in edi, differentiating the tails so both
     // emit, +20.  len is function-scope, dead after
     // the call argument).
-    len = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
-                                      p->m_28, p->m_14, p->m_18,
-                                      p->m_30,
-                                      dist + count, len) -
-                         dist);
+    // B20R11F: result pointer kept live across
+    // the second advance tail, difference taken
+    // after it (reverse-decl tail B20R11 inert,
+    // obj 376 vs orig 396, -20 = tails still
+    // cross-jumped with len homed like count;
+    // orig edi=result live across tail2 while
+    // tail1 returns literal 2 after the pops --
+    // a live pointer result differentiates the
+    // suffix so both tails emit, +20).
+    unsigned int *result = Func0048AEB0(lenLimit, matchPos, p->m_4,
+                                        cur, p->m_28, p->m_14,
+                                        p->m_18, p->m_30,
+                                        dist + count, len);
     // B20R3: second advance in upstream MovePos
     // field-increment form, first exit keeps the
     // spelled locals (walking loop B20R2 inert at
@@ -1102,7 +1129,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         if (cpos == clim)
             Helper0048AD70_424(p);
     }
-    return len; /* B20R10F, see above */
+    return (unsigned int)(result - dist); /* B20R11F */
 }
 
 // Batch 17 R4: b3a0/b560 decl-order + no-pos changes reverted --
@@ -1263,6 +1290,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // its own tail issue, b3a0 never had it on
         // this frame.  One slot dose, +6).
         matchPos = hash[0x10400 + hashValue];
+        *(volatile unsigned int *)&matchPos = matchPos; /* B20R11F: orig matchPos slot [esp+0x18] reloaded for both calls; delta3-spill frame obj 443 vs orig 446, -3 = one missing slot store/reload, matchPos spill alone untried since B20R4 plain pass stripped it */
         // B19R7: matchPos spill actually emitted
         // (R4 comment promised it, no line existed;
         // orig matchPos through its ebp slot,
@@ -1367,7 +1395,6 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     // also p slot as in 48b210 where orig does
     // reuse p slot; cur-first declaration should
     // claim p slot for cur, lenLimit frame slot).
-    unsigned char *cur;
     // B20R11: hash2Value declared before lenLimit
     // (obj 434 vs orig 425, prefix diff +0x11:
     // lenLimit stored to the p parameter slot
@@ -1380,6 +1407,16 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     // slot as orig mov [esp+0x24],ecx does).
     unsigned int hash2Value;
     unsigned int lenLimit = p->m_10;
+    // B20R11F: cur declared after lenLimit (B20R11
+    // hash2-first inert: obj 434 vs orig 425, prefix
+    // +0x11 lenLimit still stored [esp+0x18] p slot
+    // vs orig [esp+0x8] frame slot, cur in a frame
+    // slot vs orig p slot [esp+0x24].  Cur-first
+    // claims the first frame slot; declaring cur
+    // after the initialized lenLimit should let
+    // lenLimit take the frame slot and cur reuse
+    // the dead p parameter slot as orig does).
+    unsigned char *cur;
     unsigned int hash3Value;
     unsigned int hashValue;
     // Batch 18: volatile matchPos (orig matchPos

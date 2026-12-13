@@ -92,13 +92,14 @@ int Func00477C10(void *amx, int *params)
     CPlayerW43 *player;
     CSubW43 *sub;
     register void *label;
+    unsigned short labelId;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1]) &&
         (player = pool->GetPlayer((unsigned short)params[1])) &&
-        (unsigned short)params[2] < 0x400 &&
+        (labelId = (unsigned short)params[2]) < 0x400 &&
         (label = (sub = player->m_2d4f)
-                     ->m_8400[(unsigned short)params[2]])) {
-        sub->Method00487F60((unsigned short)params[2]);
+                     ->m_8400[labelId])) {
+        sub->Method00487F60(labelId);
         return 1;
     }
     return 0;

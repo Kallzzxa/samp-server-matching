@@ -460,7 +460,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // JNC -- an oid claimed first but first used in
     // the loop should group PUSH EBX/EBP/ESI while
     // the guard keeps AX=id and cold stays adjacent).
-    int oid = id;
+    int oid; // B20R11F: uninit, assigned in guard below
     struct { int best; int count; } L;
     // B19R2: register oid claimed before pool (frame
     // struct dose 239->235 toward orig; remaining +2,
@@ -635,7 +635,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // -- && was only tried in pre-frame-struct
     // shapes B18R3/R7, the single-test chain should
     // place cold adjacent with short jumps).
-    if ((unsigned short)id < 2000 && m_2014[id] && pool) { // B20R10F: oid above
+    if ((unsigned short)id < 2000 && (oid = id, m_2014[oid]) && pool) { // B20R11F: comma-assign oid after first test, orig MOVZX EBX,AX after JNC before m_2014 index
         // B19R10: count through a temp so the stores
         // order bestdist-imm then count (orig MOV EAX,
         // [ESI+0x30d50]/PUSH EDI/XOR EDI,EDI/TEST EAX/
@@ -1459,7 +1459,7 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // rotation of source ret/e1/e2, as with the
     // f/et decl rotations; rotating source by one
     // should land orig ret/e1/e2 after the pushes).
-    (L.ret = 1, E1_46F1C0 = et1, E2_46F1C0 = et2);
+    (*(volatile int *)&L.ret = 1, *(volatile int *)&e = et1, *(volatile int *)&f = et2); // B20R11F: all-volatile stores via cast (no ref locals) pin ret/e1/e2 order
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
     // local, e0 middle, ret lowest, e1/e2 in dead e/f
     // arg slots), stores e0/e1/e2 then ret=1 last so
@@ -1648,7 +1648,7 @@ int Func00470990(void *amx, register int *params)
     // from B20R3 may claim EBX at entry and disturb
     // the grouped PUSH EBX/ESI/EDI; plain name was
     // only tried before register params).
-    char *name;
+    register char *name; // B20R11F: register name WITH register params (combo untried: register name B20R3 predated register params B20R4, plain name since B20R5; obj 266 vs orig 264, diff +0x6 orig PUSH EBX vs obj MOV -- name claimant disjoint from sz should share EBX and group PUSH EBX/ESI/EDI at entry, params seated EDI)
     // B20R10F: frame struct reverted (B20R10 full
     // struct regressed 266->270), pid pad widened
     // to int below instead (scalar form frame 0xc
@@ -2030,11 +2030,12 @@ int Func004717E0(CDef004717E0 *s)
         // local surviving both calls should claim
         // EBX, emitting MOV EBX,EAX, TEST/CMP BX,
         // PUSH EBX and MOVZX EAX,BX as orig.
-        register int gid = model;
-        if ((unsigned short)gid == 0) {
+        register union { int i; unsigned short s; } gid; // B20R11F: union gid (plain register gid B20R11 inert obj 193 vs orig 195, folded MOV EBX,EAX; distinct union type + s-member tests should block model/gid coalescing, emitting MOV EBX,EAX/TEST BX/CMP BX,0xffff/PUSH EBX)
+        gid.i = model;
+        if (gid.s == 0) {
             goto done4717e0;
         }
-        if ((unsigned short)gid == 0xffff) {
+        if (gid.s == 0xffff) {
             goto done4717e0;
         }
         if (n < 9) {
@@ -2044,9 +2045,9 @@ int Func004717E0(CDef004717E0 *s)
             goto done4717e0;
         }
         obj = ((CPool004717E0 *)g_004FC438->m_c)
-                  ->Get00467470(gid);
+                  ->Get00467470(gid.i);
         obj->Method00489A60();
-        model = gid;
+        model = gid.i;
     }
 done4717e0:
     return (unsigned short)model;
@@ -2313,7 +2314,7 @@ int Func00473C80(void *amx, int *params)
     // PUSH ECX/EBX/ESI/EDI grouped with ESI=str --
     // register str was only tried before register
     // params, the pair should seat ESI+EDI at entry).
-    char *str; // B21: plain, see sz note above
+    register char *str; // B20R11F: register str with plain params + register sz/n (untried combo; orig PUSH ECX/EBX/ESI/EDI grouped, ESI=str claimed at entry, obj +1 prefix +4 MOV vs PUSH EBX)
     // B20R10F: register count temp n (register sz
     // alone in B20R10 inert 196 vs orig 195, prefix
     // +4 orig PUSH EBX vs obj MOV; orig MOV EAX,
@@ -2652,8 +2653,7 @@ int Func004756B0(void *amx, register int *params)
     // +0x11 orig short JNC vs obj long; the && chain
     // placed cold adjacent at 4676e0 and comma-assign
     // keeps PUSH EDI/pool load after CMP AX,1000).
-    if (id < 1000 && (pool = g_004FC438->m_8,
-                      pool->m_24de4[id])) { // B20R10F: oid inside
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) { // B20R11F: pool local eliminated, direct chain (pool was guard-only; orig ECX=g/EDI=m_8/slot EDX, cold adjacent short JNC/JNZ)
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec
@@ -2903,7 +2903,7 @@ int Func00475830(void *amx, register int *params)
     // still mismatched at 196/197 -- swapping the
     // register claim to id should seat AX=id and
     // restore the oid extension).
-    unsigned short oid;
+    register unsigned short oid; // B20R11F: register oid + register id combo (obj 196 vs orig 197; orig CX=oid kept across CMP AX,1000 then MOVZX ECX,CX -- register oid was only tried with plain id B20R3, register id only with plain oid B20R4; both register should restore the folded oid extension, +1)
     CObj00475830 *obj;
     // B19R11: id full-width int, guard/slot/index test
     // the low word, re-check below tests the full

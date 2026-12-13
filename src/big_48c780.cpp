@@ -812,7 +812,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         numAvailableBytes = 0x111;
 
     data = GetData(p);
+    CLzmaEnc *enc = p; /* B20R11F: named register enc local */
     unsigned char &curByte = *(unsigned char *)&p; /* B20R11: dead p-arg slot home */
+#define p enc /* B20R11F: main-loop p mentions use enc, not address-taken param */
     curByte = data[0];
     repMaxIndex = 0;
     // R7: plain index form (SDK source shape).  Orig strength-

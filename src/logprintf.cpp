@@ -300,6 +300,15 @@ double GetElapsedTime()
         // store after result with cur_sec live under it
         // on the x87 stack, restoring the fxch form.
         __forceinline void Set(double v) { t = v; }
+        // B20R11F: forceinline getter for the prev_time
+        // read (setter-only B20R10F obj 270 vs orig 272,
+        // -2 = one fxch pair missing on a tail; orig both
+        // tails fxch/fstp prev_time with cur under result).
+        // A getter call node sequences the prev load as a
+        // distinct value before the subtraction/store, so
+        // cur_sec stays live under result on both duplicated
+        // tails and the fxch form emits in full (+2).
+        __forceinline double Get() { return t; }
     };
     static SPrevTime prev_time(cur_raw); // B20R5
     const double cur_sec = cur_raw * 0.001; // B20R2
@@ -317,7 +326,7 @@ double GetElapsedTime()
     // store (orig fxch/fstp form) instead of a spill
     // pair; expected -2 to 272. Perf branch untouched.
     double result = cur_sec;
-    result -= prev_time.t;
+    result -= prev_time.Get(); // B20R11F
     // B20R4: prev_time store comma-sequenced in the
     // return (const result B20R3, obj 274 vs orig
     // 272). Sequencing the store with the return

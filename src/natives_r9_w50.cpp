@@ -210,12 +210,18 @@ int Func0047A6B0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
+    // B20R11F: id local for GetPlayer, guard keeps the
+    // raw cast (distinct expression, EditPlayerObject
+    // shape) so the early-return guard's id<1000 proof
+    // does not transfer and orig cmp ax,1000/jb/xor/jmp
+    // GetPlayer re-check (+10) survives; obj 485 vs 495.
+    unsigned short id = (unsigned short)params[1];
     if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
     {
         CPlayerW50 *player =
-            pool->GetPlayer(params[1]);
+            pool->GetPlayer(id);
         // B20R10F: register skin scoped to the custom
         // block, loaded after GetPlayer (orig mov
         // ecx,ds:custom / test / push ebx / mov
@@ -259,9 +265,13 @@ int Func0047A6B0(void *amx, int *params)
 // BitStream is constructed.
 int Func0047A8A0(void *amx, int *params)
 {
+    // B20R11F: no pool local (obj 258 vs orig 260):
+    // the pool local let VC CSE net->m_8 via the stack
+    // and kill net plus the edi id temp; inline
+    // net->m_8 in guard and getter keeps net in edx
+    // for orig [edx+8] pool reload and edi push/pop.
     CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
+    if (net->m_8->GetSlotState((unsigned short)params[1])) {
         CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         register int neg = -1;
         player->m_30ad = neg;
@@ -283,39 +293,40 @@ int Func0047A8A0(void *amx, int *params)
 // player is teleported to the vehicle pos, state 9.
 int Func0047A9B0(void *amx, int *params)
 {
-    // B20R10F: net scoped to the guard block (guards via
-    // net expressions, no pool/vpool locals), player/veh
-    // declared outside -- net dies before the methods/
-    // Send so vehicle Get and Send reload ds:g as orig
-    // (+5).
-    CPlayerW50 *player;
-    CVehicleW50 *veh;
-    {
-        CNetW50 *net = g_004FC438;
-        if (!net->m_8->GetSlotState((unsigned short)params[1]) ||
-            !net->m_c->GetSlotState((unsigned short)params[2])) {
-            return 0;
+    // B20R11F: matched SetVehicleParamsForPlayer shape
+    // (0x0047c5d0) -- player-pool local forces orig
+    // mov edx,ds:g before the SEH pushes with g an
+    // unnamed CSE temp, nested vehicle-pool local for
+    // orig esi=[edx+0xc] in the cmp cx,7d0 gap, player
+    // via inline g->m_8 for orig edx=[edx+8] reload,
+    // volatile vehicle getter + unscoped bs for the
+    // fresh ds:g reloads at Get/Send (+5 vs 409).
+    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        CVehiclePoolW50 *vpool = g_004FC438->m_c;
+        if (vpool->GetSlotState((unsigned short)params[2])) {
+            CPlayerW50 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
+            player->m_30ad = (unsigned short)params[2];
+            player->m_30ac = 2;
+            CVehicleW50 *veh =
+                (*(CNetW50 *volatile *)&g_004FC438)->m_c->Get(params[2]);
+            player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
+            player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
+            player->Method00483630(9);
+            CBitW50 bs;
+            int x;
+            CByteW50 b;
+            x = (unsigned short)params[2];
+            bs.Write((char *)&x, 16, 1);
+            b.m_0 = (unsigned char)params[3];
+            bs.Write((char *)&b, 8, 1);
+            g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
+                                     (unsigned short)params[1], 2);
+            return 1;
         }
-        player = net->m_8->GetPlayer(params[1]);
     }
-    player->m_30ad = (unsigned short)params[2];
-    player->m_30ac = 2;
-    veh = (*(CNetW50 *volatile *)&g_004FC438)->m_c->Get(params[2]);
-    player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
-    player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
-    player->Method00483630(9);
-    {
-        CBitW50 bs;
-        int x;
-        CByteW50 b;
-        x = (unsigned short)params[2];
-        bs.Write((char *)&x, 16, 1);
-        b.m_0 = (unsigned char)params[3];
-        bs.Write((char *)&b, 8, 1);
-        g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
-                                 (unsigned short)params[1], 2);
-    }
-    return 1;
+    return 0;
 }
 
 // 0x0047ab50 PlayerSpectatePlayer(playerid, targetid,
@@ -323,30 +334,27 @@ int Func0047A9B0(void *amx, int *params)
 // teleported to the target pos, state 9.
 int Func0047AB50(void *amx, int *params)
 {
-    // B20R10F: net/pool scoped to the guard block,
-    // player/target declared outside -- net/pool die
-    // before target getter/methods/Send so both reload
-    // ds:g as orig and esi is free for target (+5).
-    CPlayerW50 *player;
-    CPlayerW50 *target;
-    {
-        CNetW50 *net = g_004FC438;
-        CPlayerPoolW50 *pool = net->m_8;
-        if (!pool->GetSlotState((unsigned short)params[1]) ||
-            !pool->GetSlotState((unsigned short)params[2])) {
-            return 0;
-        }
-        player = pool->GetPlayer(params[1]);
-    }
-    player->m_30ad = (unsigned short)params[2];
-    player->m_30ac = 1;
-    target = (*(CNetW50 *volatile *)&g_004FC438)->m_8->GetPlayer(params[2]);
-    player->Method00486620(target->m_2cfd, target->m_2d01,
-                           target->m_2d05, 1);
-    player->Method00483EE0(target->m_2cfd, target->m_2d01,
-                           target->m_2d05);
-    player->Method00483630(9);
-    {
+    // B20R11F: pool local only (no net local), nested-
+    // positive guards -- orig keeps pool in ecx through
+    // both slot checks and GetPlayer (slot temps
+    // edx/edi), net temp in esi overwritten by target;
+    // volatile target getter and unscoped bs restore
+    // orig fresh mov edx/ecx,ds:g reloads at target
+    // GetPlayer and Send, fail epilogue at end (+4
+    // vs 422).
+    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    if (pool->GetSlotState((unsigned short)params[1]) &&
+        pool->GetSlotState((unsigned short)params[2])) {
+        CPlayerW50 *player = pool->GetPlayer(params[1]);
+        player->m_30ad = (unsigned short)params[2];
+        player->m_30ac = 1;
+        CPlayerW50 *target =
+            (*(CNetW50 *volatile *)&g_004FC438)->m_8->GetPlayer(params[2]);
+        player->Method00486620(target->m_2cfd, target->m_2d01,
+                               target->m_2d05, 1);
+        player->Method00483EE0(target->m_2cfd, target->m_2d01,
+                               target->m_2d05);
+        player->Method00483630(9);
         CBitW50 bs;
         int x;
         CByteW50 b;
@@ -356,8 +364,9 @@ int Func0047AB50(void *amx, int *params)
         bs.Write((char *)&b, 8, 1);
         g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
                                  (unsigned short)params[1], 2);
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 // 0x0047ad00 SetPlayerTeam(playerid, teamid) -- team byte
@@ -373,9 +382,30 @@ int Func0047AD00(void *amx, int *params)
     // reloads mov ecx,ds:g as orig.
     CNetW50 *net = g_004FC438;
     CPlayerPoolW50 *pool = net->m_8;
-    if (!pool ||
-        !pool->GetSlotState((unsigned short)params[1])) {
+    if (!pool) {
         return 0;
+    }
+    // B20R11F: inline the slot guard with dying register
+    // temps (obj 284 vs orig 289): orig cmp ax,1000/jae
+    // fail, then push ebx/push edi, movzx edi,ax,
+    // mov ebx,[ecx+edi*4+0x24de4], pop edi, test ebx,
+    // pop ebx, je fail -- the GetSlotState form kept the
+    // index/entry in caller-saved regs and dropped the
+    // push/pop pair (-4) plus a byte.  e declared before
+    // idx so e seats in ebx and idx in edi; bound check
+    // stays on the ax cast before the pushes, and
+    // GetPlayer still re-checks ax from raw params[1].
+    {
+        register void *e;
+        if ((unsigned short)params[1] >= 1000) {
+            return 0;
+        }
+        register unsigned short idx =
+            (unsigned short)params[1];
+        e = pool->m_24de4[idx];
+        if (!e) {
+            return 0;
+        }
     }
     CPlayerW50 *player = pool->GetPlayer(params[1]);
     player->m_2fe9 = (unsigned char)params[2];

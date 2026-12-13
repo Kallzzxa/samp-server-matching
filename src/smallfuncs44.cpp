@@ -667,7 +667,16 @@ void Func00497EF0(CRpc44A *arg)
         // version/serial (B20R5 padded-struct reason at
         // obj 1106 vs orig 1089; member shape was the
         // 1094-era form, shared lea/call tail).
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(2);
+        // B20R11F: name reason in a pad-8 struct + plain
+        // Write (obj -4 = merged lea ecx,[esp+0x10]; orig
+        // mov byte [esp+0x20],2 / lea ecx,[esp+0x20] / jmp
+        // push tail. B20R5 pad-16 caller struct overshot
+        // +21, likely frame/disp growth; halving the pad
+        // to 8 may keep the distinct lea (+4) without the
+        // frame cost. Version/serial keep WriteByte.)
+        struct { char _pad[8]; unsigned char reason; } nr;
+        nr.reason = 2;
+        bsOut.Write((char *)&nr.reason, 8, 1);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -892,8 +901,15 @@ void Func00498340(CRpc44A *arg)
     // B20R11: named pidTmp split, pid born after the
     // pool load (orig mov edi,[g] then mov esi,eax;
     // pid born at V57 took pool's edi, game esi).
+    // B20R11F: plain pool reload BEFORE the V57, pool
+    // live across the call in its edi home so pid born
+    // after cannot take edi and falls to sender's esi
+    // (orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax;
+    // obj swapped esi/edi, 4 diff bytes). Non-volatile
+    // load stays schedulable after the call as orig;
+    // B20R11 volatile-after-call split was inert.)
+    pool = (CPlayerPool44A *)g_004FC43844A;
     int pidTmp = g_0051C18C44A->V57(sender);
-    pool = (CPlayerPool44A *)*(CNet44A *volatile *)&g_004FC43844A;
     register int pid = pidTmp;
     player = // B20R5: predeclared at entry, see above
         ((CNet44A *)pool)->m_8->Method00463D80((unsigned short)pid);
@@ -1442,12 +1458,18 @@ void Func00499090(CRpc44A *arg)
     // leave sender's dead ebx for id). Order kept:
     // tick call, then id cmp, then pool test.
     int highest;
+    // B20R11F: 66120 test folded into the comma guard's
+    // || chain (orig id=ebx/tick-i=ebp, obj swapped at
+    // exact size, diffs only mov/cmp reg bytes at
+    // +0x77/+0x85/+0x89/+0x92; B20R11 comma alone inert
+    // -- extending id/tick live ranges across the 66120
+    // call inside one condition may reseat id in
+    // sender's dead ebx and tick/i in ebp; short-circuit
+    // order tick/id/slot/66120 unchanged).
     if ((highest = g_004FC43844A->Method004933A0(),
          (unsigned short)id >= 1000 ||
-         !pool->m_24de4[(unsigned short)id])) {
-        return;
-    }
-    if (!pool->Method00466120(id)) { // B19R11: frame-struct pair
+         !pool->m_24de4[(unsigned short)id] ||
+         !pool->Method00466120(id))) {
         return;
     }
     // Batch 18 R6: last inlined into the tick test (orig
@@ -2720,8 +2742,20 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // [esi+0xc1]/cmp eax,edi/jle, +2; free getter/
         // flip/volatile/offset deref all folded cmp-mem
         // -- thiscall getter return should load eax).
-        struct CCountBits44C { int v : 32; }; // B20R11: 32-bit signed bitfield overlay read of m_c1 (orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole -2 delta; getter/flip/volatile/identity/offset-deref all folded to cmp-mem, bitfield extraction must load the value into eax before cmp)
-        if (((CCountBits44C *)&m_c1)->v > i) {
+        // B20R11F: forceinline comparator helper taking
+        // m_c1 as first argument (orig mov eax,[esi+0xc1]/
+        // cmp eax,edi/jle, +2 = whole -2 delta at 728 vs
+        // 730; B20R11 bitfield overlay folded to cmp-mem
+        // like getter/flip/volatile/identity before it --
+        // argument materialization for Gt(m_c1,i) should
+        // load m_c1 into eax before the cmp, i stays edi).
+        struct CCountCmp44C {
+            static __forceinline bool Gt(int a, int b)
+            {
+                return a > b;
+            }
+        };
+        if (CCountCmp44C::Gt(m_c1, i)) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -3404,7 +3438,15 @@ void *Func004A103544C(void *p, unsigned int size)
     unsigned int oldSize;
     // B20R10F: plain block again (B20R10 volatile grew
     // 425->430 vs orig 412); goto polarity below.
-    void *block;
+    // B20R11F: block in a slot struct (orig block slot
+    // [ebp-0x20] stored at both find_block sites and
+    // reloaded for free_block/if(!block); plain block
+    // main body is 4 short per the +0x1f jmp disp,
+    // volatile overshot +5 -- slot struct is the
+    // pv.p/fl.flag-proven middle dose in this file).
+    struct {
+        void *block;
+    } bv;
     void *result;
     // B20R10F: guard polarity twin (orig cmp edi,ebx/
     // jnz haveP, cmp esi,ebx/jnz haveSize; if(!p)/
@@ -3446,10 +3488,10 @@ void *Func004A103544C(void *p, unsigned int size)
                 // 425, orig outlined funclet 0x4a119d).
                 Helper004A3A6F44C(4);
                 __try {
-                    block = Helper004A487B44C(p);
-                    if (block) {
+                    bv.block = Helper004A487B44C(p);
+                    if (bv.block) {
                         if (size <= g_0051C92044C) {
-                            if (Helper004A4D7B44C(block, p, size)) {
+                            if (Helper004A4D7B44C(bv.block, p, size)) {
                                 result = p;
                             } else {
                                 result = Helper004A505A44C(size);
@@ -3462,8 +3504,8 @@ void *Func004A103544C(void *p, unsigned int size)
                                     // the find_block result to
                                     // the block slot and defers
                                     // arg cleanup (add esp,0x18).
-                                    block = Helper004A487B44C(p);
-                                    Helper004A48A644C(block, p); // B20R10F: plain block
+                                    bv.block = Helper004A487B44C(p);
+                                    Helper004A48A644C(bv.block, p); // B20R11F: slot-struct block
                                 }
                             }
                         }
@@ -3479,13 +3521,13 @@ void *Func004A103544C(void *p, unsigned int size)
                             Helper004A632044C(
                                 result, p,
                                 oldSize < size ? oldSize : size);
-                            Helper004A48A644C(block, p); // B20R10F: plain block
+                            Helper004A48A644C(bv.block, p); // B20R11F: slot-struct block
                         }
                     }
                 } __finally {
                     Helper004A39BA44C(4); // B20R6: unlock in __finally, before if(!block) as orig
                 }
-                if (!block) {
+                if (!bv.block) {
                     if (!size) {
                         size = 1;
                     }
@@ -3658,8 +3700,8 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         pw = (unsigned short *)_alloca(pwBytes);
         memset(pw, 0, pwBytes);
     } __except (1) { // B20R6: revert B19R14 ternary filter (obj 473 vs orig 434; __except(1) was 457, body exact-size, remaining +23 outlined-funclet gap)
+        Helper004AB99944D(); // B20R11F: reset before pw=0 (orig handler gap bytes: mov esp,[ebp-0x18]/call _resetstkoflw/xor edi/xor ebx/or state/mov esi,wlen; pw=0 first zeroed ebx before the call; smallfuncs47 __strlwr twin has reset-first order)
         pw = 0;
-        Helper004AB99944D();
     }
     if (!pw) {
         pw = (unsigned short *)Helper004A1F7C44D(2, wlen);
@@ -3876,8 +3918,9 @@ int Func004AFD1644D(int sig)
     // slot/handler, jmp global=1 tail at 0x4afda3,
     // handler slot store after the merge). Expected
     // back to <=377, frame 0x20.
-    int global; // B20R11: plain int, zero assigned as separate statement below (orig xor ecx,ecx / mov [ebp-0x1c],ecx dword slot; bool gave mov byte c6 at +0xc, declaration-init gave and [global],0)
-    global = 0;
+    register int zero = 0; // B20R11F: register zero claimant (orig xor ecx,ecx zero reg through handler/global tests, _lock push, m_58/table/*slot stores; obj and [global],0 at +0xc, +21)
+    int global;
+    global = zero;
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -3927,6 +3970,7 @@ int Func004AFD1644D(int sig)
         slot = (CSigHandler44D *)(
             Helper004AFCE844D(pv.ptd->m_54, sig) + 2);
         handler = *slot;
+        zero = 0; // B20R11F: orig xor ecx,ecx at 0x4afd94 after siglookup
         break;
     case 2:
         slot = &g_0051C6B044D; // B20R6: slot born as address, handler deref (orig mov esi,addr/mov edi,[addr]; obj handler=ebx/slot=edi)
@@ -3941,14 +3985,16 @@ globalTail:
 handlerTest:
     if (handler == (CSigHandler44D)1)
         return 0;
-    if (handler == (CSigHandler44D)0) // B19R14: literal zero
+    if (handler == (CSigHandler44D)zero) // B20R11F: orig cmp edi,ecx
         Helper004A296344D(3);
-    if (global != 0) // B19R14: literal zero
-        Helper004A3A6F44D(0);
+    if (global != zero) { // B20R11F: orig cmp [global],ecx / push ecx
+        Helper004A3A6F44D(zero);
+        zero = 0; // B20R11F: orig xor ecx,ecx at 0x4afdd0 after pop ecx
+    }
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {
             saved58 = pv.ptd->m_58;
-            pv.ptd->m_58 = 0; // B19R14: literal zero
+            pv.ptd->m_58 = zero; // B20R11F: orig mov [ebx+0x58],ecx
             if (sig == 8) {
                 saved5c = pv.ptd->m_5c;
                 pv.ptd->m_5c = 0x8c;
@@ -3968,11 +4014,11 @@ handlerTest:
             for (;;) {
                 if (i >= g_004EC83C44D + g_004EC83844D)
                     break;
-                pv.ptd->m_54[i * 3 + 2] = 0; // B19R14: literal zero
+                pv.ptd->m_54[i * 3 + 2] = zero; // B20R11F: orig mov [esi+edx*4+8],ecx
                 i++;
             }
         } else {
-            *slot = (CSigHandler44D)0; // B19R14: literal zero
+            *slot = (CSigHandler44D)zero; // B20R11F: orig mov [esi],ecx
         }
     } __finally {
         if (global)
@@ -4032,9 +4078,13 @@ int Func004AC85344D(int type, const char *src, int len,
     // Batch 17 R3: R2 switch grew +16 (470 vs 454). Orig test
     // order is cmp 2 / cmp 0 / cmp 1 with the wide block first:
     // goto dispatch in that order, wide block physically first.
-    if (g_0051C60C44D == 2 || g_0051C60C44D == 0)
+    // B20R11F: named probeState single load (orig mov
+    // eax,[g]/cmp eax,2/cmp eax,esi/cmp eax,1; source
+    // reloaded g per test beside the funclet, obj +29).
+    int probeState = g_0051C60C44D;
+    if (probeState == 2 || probeState == 0)
         goto ansiPath;
-    if (g_0051C60C44D == 1) {
+    if (probeState == 1) {
         // Batch 18 R4: wide locals declared in orig slot
         // order pw -0x2c / wlen -0x28 / result -0x24 /
         // allocFlag -0x20 (frame 0x1c; result/alloc-first
@@ -4315,13 +4365,14 @@ ansiPath2:
         // Batch 18 R6: ansi locals declared in orig slot
         // order buf2 -0x44 / ansiCp -0x40 / allocFlag
         // -0x3c / buf -0x28 / mlen -0x24, inits after.
-        char *buf2;
+        register char *buf2; // B20R11F: register buf2 (orig buf2=edi + home slot -0x44, push edi for memset/convert/free; plain local pushed [buf2] slot each time, obj +52)
         int ansiCp;
         int allocFlag;
         char *buf;
         int mlen;
         int result;
         buf = 0;
+        buf2 = 0;
         allocFlag = 0;
         // Batch 18 R4: locale/cp overwritten in their
         // param slots (orig cmp/push [ebp+0x20] cp and
@@ -4798,14 +4849,23 @@ manual:
             // next); count==0 or run!=1 enters the
             // while. if/else, not copy-then-while
             // (obj -9, missing the jmp-over-while).
+            // B20R11F: else-while exploded 1130->1200
+            // (orig 1139, +61); goto form keeps the
+            // orig jump-over-while layout (cmp run,1/
+            // jnz while-test, jmp format=next) without
+            // the else nesting that duplicated the
+            // volatile-count COPYCHAR traffic.
             if (run == 1 && *count > 0) {
                 COPYCHAR44D(ampm);
-            } else while (*ampm) {
+                goto tDone44D;
+            }
+            while (*ampm) {
                 if (*count > 0)
                     COPYCHAR44D(ampm);
                 else
                     ampm++;
             }
+        tDone44D:
             fv.format = nv.next;
             continue;
         }
@@ -5001,13 +5061,17 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // B20R10F: char digitsBuf[33] again (B20R10 uint
     // array regressed 1021->1005 vs orig 1028, no GS
     // cookie); register pd below is the fresh axis.
-    char digitsBuf[33];
-    // B19R14: no digits pointer local (orig lea
-    // esi,[ebp-0x30] straight into pd/savedPd; the
-    // digits local took a slot/register and compressed
-    // the frame to 0x54 vs orig 0x5c, digits ebp-0x20
-    // vs orig ebp-0x30). Cast at the four use sites.
-#define digits44d (digitsBuf) // B20R10F: plain char array
+    // B20R11F: digits as struct char[25]+int pad (orig
+    // digits ebp-0x30, 4-byte gap, ld ebp-0x14, GS
+    // cookie ebp-4 = -7 delta/frame 0x5c; plain char[33]
+    // and ushort/struct-element shapes emitted no
+    // cookie -- convertcp CCpInfo char-array-in-struct
+    // is the /GS-triggering shape in this file).
+    struct {
+        char digits[25];
+        int pad;
+    } digitsSt;
+#define digits44d (digitsSt.digits) // B20R11F: struct digits
     // B20R11: ld as struct wrapping unsigned short[6]
     // (orig GS cookie [ebp-4] + tail check = -7 delta,
     // frame 0x5c; every digits-buffer shape inert, but

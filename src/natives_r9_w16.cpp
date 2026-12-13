@@ -161,9 +161,26 @@ int Func00472A00(void *amx, int *params)
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
 {
+    // B20R11F: forceinline setter still seats params
+    // in edx (CI +0x1 obj 54 vs orig 4c) and loads
+    // pool before the jae (+0xd).  Fresh axis: id
+    // local only + direct nested slot test, score
+    // read inline in the store so params stays in
+    // ecx until params[2] speculates into edx
+    // between cmp ax,1000 and jae, pool then
+    // overwrites ecx after the jae; register e
+    // seats slot in esi, inline g CSEs pool for
+    // the store, merged xor-eax fail at end.
     unsigned short id = (unsigned short)params[1];
-    int score = params[2];
-    return g_004FC438->m_8->SetScore(id, score);
+    if (id < 1000) {
+        register void *e =
+            g_004FC438->m_8->m_24de4[id];
+        if (e) {
+            g_004FC438->m_8->m_1394[id] = params[2];
+            return 1;
+        }
+    }
+    return 0;
 }
 
 // 0x00472b10 (PAWN native: GetPlayerScore)

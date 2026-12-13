@@ -61540,10 +61540,10 @@ case OP_OpenWrite: {
   Db *pDb;
 #endif /* local variables moved into u.aw */
 
-  if( p->expired ){
+  { Vdbe *pp = p; if( pp->expired ){ /* dose: short-lived pp alias so p reload lands EAX/CL, not EDI/AL */
     rc = SQLITE_ABORT;
     break;
-  }
+  } }
 
   u.aw.nField = 0; u.aw.pKeyInfo = 0; /* B20R10F revert chained zero-store overshoot (EDI vs orig EDX) */
   u.aw.p2 = pOp->p2;
@@ -71452,7 +71452,7 @@ static void openStatTable(
   }
 
   /* Open the sqlite_stat[12] tables for writing. */
-  for(i=0; i<ArraySize(aTable); i++){ Vdbe *vv = v; int dbIdx = iDb; /* B20R11 dbIdx copy after vv: sequence v reload before iDb reload */
+  for(i=0; i<ArraySize(aTable); i++){ Vdbe *vv = v; int dbIdx = (vv, iDb); /* B20R11fix comma-seq: vv read sequences v reload before iDb reload */
     sqlite3VdbeAddOp3(vv, OP_OpenWrite, iStatCur+i, *(aRoot+i), dbIdx), /* dose: pointer-deref form */
       sqlite3VdbeChangeP4(v, -1, (char *)3, P4_INT32),
       sqlite3VdbeChangeP5(v, *(aCreateTbl+i));

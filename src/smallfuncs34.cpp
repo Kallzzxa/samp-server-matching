@@ -525,8 +525,21 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // for-header + plain prices + anchor34c form
         // at 64 it is the new combination.  Mangling
         // unchanged, anchor call unchanged.
-        register unsigned int idx = symbol >> 8;
-        register unsigned int prob = pr[idx]; /* B20R3 via alias */
+        // B20R11F: prob temp eliminated, idx is
+        // the single shifted load (obj 63 vs orig
+        // 64, symbol=edx/prices=edi/bit=ecx/
+        // prob-idx=ebx, only push ebx; orig
+        // symbol=ecx/prices=edx unsaved/bit=ebx/
+        // prob-idx=edi, push ebx+edi: orig movzx
+        // edi,word [esi+edi*2] / shr edi,4 keeps
+        // prob and idx in ONE edi live range).
+        // Separate register prob+idx claimants
+        // compete for ebx/edi; one expression
+        // should claim edi for idx, seat bit=ebx,
+        // prices unsaved edx, symbol ecx, +1 push
+        // edi to 64.
+        register unsigned int idx =
+            pr[symbol >> 8] >> 4;
         // B21R1: two-step register idx (obj 63 vs orig
         // 64, symbol=edx/prices=edi/bit=ecx/prob-idx=
         // ebx, only push ebx, shr prob before and
@@ -537,7 +550,6 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // orig edi sequence and claims edi for idx,
         // expected to seat bit=ebx, prices unsaved
         // edx, symbol ecx and add push edi, +1 to 64.
-        idx = prob >> 4;
         // B20R10F: named register term local for the
         // bit term (register prices B20R10 inert, obj
         // 63 vs orig 64, symbol=edx/prices=edi/bit=ecx/
@@ -945,8 +957,8 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     unsigned int bpart = prices[(p1 ^ 0x7f0) >> 4]; /* B20R10F */
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
     b = bpart + t; /* B20R10F */
-    register unsigned int c = prices[p1c >> 4] + t;
-    register unsigned int i;
+    unsigned int c = prices[p1c >> 4] + t; /* B20R11F plain c/i */
+    unsigned int i;
     for (i = 0; i < 8; i++) {
         if (i >= num) {
             return;
@@ -1256,7 +1268,7 @@ struct COpt34 {
 // ->esi and enc=ecx unsaved, dropping the spill
 // slot and zero register, -3 toward 209.
 // Mangling/anchor unchanged.
-static void Func0048C6A0(unsigned int index,
+static void Func0048C6A0(register unsigned int index, /* B20R11F */
                          CEnc34 * volatile enc,
                          unsigned int *out)
 {
@@ -2200,9 +2212,21 @@ void Func0048F000(float w, float x, float y, float z,
     // both references and storing s21 before s12
     // is computed sequences the volatile slot
     // loads between the sums as orig.
-    m21[0] = s21;
+    // B20R11F: plain p21/p12 locals declared at
+    // their store points, split around s12
+    // (direct m21[0]/m12[0] index stores
+    // B20R11 hoisted mov ecx,[m21] to +0x80
+    // into orig fstp st0; plain locals after
+    // s21 historically hoisted only to +0xa0,
+    // and declaring p12 after the s12 sum
+    // sequences the second volatile slot read
+    // at its store as orig paired loads at
+    // +0xb8).  Signature unchanged.
+    float *p21 = m21;
+    *p21 = s21;
     float s12 = (yz - wx) + (yz - wx);
-    m12[0] = s12;
+    float *p12 = m12;
+    *p12 = s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -2539,8 +2563,15 @@ void CUnk0048F600::Method()
                 // seat count=ebx/frame 0x118, back
                 // toward 268.  Slot scope is this
                 // loop body only.
-                void **slot =
-                    &((void **)EP(pool, 0x24de4))[(unsigned short)i];
+                // B20R11F: slot via EP byte-offset
+                // form, plain local kept (indexing
+                // form obj 274 vs orig 268 after
+                // register-slot removal B20R11;
+                // the EP form was the exact-size
+                // 268 B20R3 shape and is the only
+                // remaining code delta from it).
+                void **slot = (void **)EP(
+                    pool, 0x24de4 + (unsigned short)i * 4);
                 if (!*slot) {
                     continue;
                 }

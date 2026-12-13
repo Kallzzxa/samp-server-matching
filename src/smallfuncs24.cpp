@@ -1887,9 +1887,20 @@ int Func004708E0(void *amx, int *params)
     // pair drop, 167 -> 166.  Bool dummy and nested
     // Import kept.
     // B20R10: no else arm; name=0 default above.
+    // B20R11F: else arm name=0 (raw-params B20R11
+    // still obj 167 vs orig 166, push edi at +0xc
+    // before orig mov ax,[esi+4]): assigning name
+    // on both arms after the virtual call makes
+    // the pre-check name=0 a dead store, so name's
+    // edi lifetime starts at the lea/xor edi,edi
+    // arms as in orig and push edi should shrink-
+    // wrap to the virtual call, dropping the
+    // fail-tail pop edi. Predict 167 -> 166.
     if (*(unsigned short *)&params[1] < 1000) {
         name = g_004FC438->m_8->m_26d24[
             *(unsigned short *)&params[1]];
+    } else {
+        name = 0;
     }
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /

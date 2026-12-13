@@ -1375,7 +1375,16 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // dest2 + register node + join rem is untried
     // and should drop the reload traffic toward
     // 228 while dest2 keeps its orig slot traffic.
-    int remaining = len;
+    // B20R11F: register remaining in hoisted-rem
+    // combo (R11 hoist obj 226 vs orig 228, need
+    // +2; orig edi=remaining homed [esp+0x10]
+    // around rep movs, reloaded at loop bottom,
+    // node=ebx, rem=esi, lea ecx pad).  Register
+    // remaining was tried pre-hoist/join forms,
+    // never with plain rem hoisted + volatile
+    // dest2 + register node; hint may claim edi
+    // and restore homing bytes.
+    register int remaining = len;
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov

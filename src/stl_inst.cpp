@@ -122,33 +122,27 @@ typedef std::vector<int> CVecIntStl;
 // _Buynode via the call anchors below, so another
 // anchor on that path repeats an existing route.
 #if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R6
-#pragma optimize("s", on) // B20R8
-// B20R10 dose: inline_depth(0) around the early
-// anchor (B20R6 implicit-instantiation anchor and
-// B20R8 optimize-s both inert, still 136 vs 114
-// with the catch block in-symbol at +0x72).
-// _Buynode is defined in-class in xtree
-// (implicitly inline, like insert), so at natural
-// depth it likely inlined into CallBuynode and no
-// early COMDAT was ever emitted -- the explicit
-// instantiation below then produced the 136B body
-// under default flags, and neither prior dose
-// actually reached an instantiation point.
-// inline_depth(0) here (same lever that emitted
-// insert via StlInsertCallAnchors) forces the
-// implicit _Buynode COMDAT to emit at this point,
-// under optimize-s, testing whether that outlines
-// the catch to the orig 114B + Catch funclet.
-// Scoped to the anchor region only; pragmas are
-// restored before the explicit instantiations, so
-// the 7 matched COMDATs stay under default flags.
-// If the catch is simply in-section in every
-// VC7.1 COMDAT (orig catch sits exactly at parent
-// end +0x72, referenced only from EH data, no
-// code reloc), this is inert and the remaining
-// axis is checker seh-tail anchoring via the EH
-// funcinfo rather than code relocs.
-#pragma inline_depth(0) // B20R10
+// B20R11F dose: R11 removed the explicit instantiation
+// of map<string,...> yet _Buynode stayed obj 136 vs orig
+// 114 (CI 49089426800), catch still in-body at +0x72.
+// Every prior emission context was contaminated: R6
+// natural early anchor and R8 optimize-s / R10
+// inline_depth(0) / R10F address-of all ran while the
+// explicit instantiation line below still existed and
+// could be the actual COMDAT emitter; R11 removed that
+// line but kept the forcing pragmas around this anchor.
+// Fresh combination, never tested: natural implicit
+// emission only -- no optimize-s, no inline_depth(0)
+// around the early anchor (address-of odr-use kept so
+// the COMDAT still emits), matching the orig console TU
+// where _Buynode was reached implicitly through the
+// _Insert call chain at default /O2 /Ob2.  If the
+// forcing-pragma context is what keeps the catch block
+// in-section instead of outlined as Catch@00491132,
+// this flips 136 -> 114.  Scoped to this anchor region;
+// restore pragmas below are now no-ops and the explicit
+// instantiations / call anchors (7 matched COMDATs)
+// stay under proven default flags either way.
 // B20R10F dose: B20R10 inline_depth(0) around the
 // early call anchor still left 136 vs 114 (CI
 // 49085288425), catch in-symbol at +0x72.  A call

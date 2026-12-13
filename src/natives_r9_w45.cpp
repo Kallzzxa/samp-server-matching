@@ -159,11 +159,21 @@ extern CNetW45 *g_004FC438;
 // in matched Func00471210 (pool tested before params[1] read).
 int Func00479080(void *amx, int *params)
 {
-    if (g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotStateW45(
-            (unsigned short)params[1])) {
+    // B20R11F: named pool local (proven object-pool
+    // lever) instead of three g->m_8 derefs.  Obj was
+    // 86 vs orig 88 through every tail restyle, so the
+    // missing pair is the entry temp's push/pop esi:
+    // pinning the pool in a named local (orig ecx,
+    // loaded once from eax=g) leaves edx for params/id
+    // and forces the dying slot entry into callee-saved
+    // esi.  Inline id casts kept, so params[1] is still
+    // read only after the pool test and the GetPlayer
+    // bound re-check (cmp ax,1000) is not CSE'd away.
+    CPlayerPoolW45 *pool = g_004FC438->m_8;
+    if (pool &&
+        pool->GetSlotStateW45((unsigned short)params[1])) {
         CPlayerW45 *player =
-            g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
+            pool->GetPlayer((unsigned short)params[1]);
         return player->GetWeaponStateW45();
     }
     return 0;

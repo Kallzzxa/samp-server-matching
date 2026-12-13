@@ -90,16 +90,15 @@ int Func00478170(void *amx, int *params)
 int Func00478390(void *amx, int *params)
 {
     CPoolW44 *pool = g_004FC438->m_8;
-    if (pool) {
-        CPlayerW44 *player =
-            pool->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            player->Method00486010(params[2],
-                                   (unsigned short)params[3]);
-            return 1;
-        }
+    CPlayerW44 *player;
+    if (pool &&
+        (player = pool->GetPlayer((unsigned short)params[1]))) {
+        player->Method00486010(params[2],
+                               (unsigned short)params[3]);
+        return 1;
+    } else {
+        return 0;
     }
-    return 0;
 }
 
 // 0x00478aa0 (GetPVarNameAtIndex): guard on m_24de4, then the

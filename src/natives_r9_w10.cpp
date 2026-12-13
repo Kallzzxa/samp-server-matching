@@ -130,13 +130,25 @@ int Func00471E30(void *amx, int *params)
     if (id < 1000) {
         CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
         if (player) {
-            switch (player->m_2f95) {
-            default:
-                return -1;
-            case 2:
-            case 3:
-                return player->m_3021;
+            // B20R11F: switch (B20R11) range-checked
+            // (cmp cl,2 / jb +0xd, seat inline before
+            // fail, jae disp 0x2f vs orig 0x27).  Orig
+            // je's to an out-of-line seat load after the
+            // merged -1 fallthrough; explicit goto to a
+            // shared seat tail after the inner -1 return
+            // encodes exactly that block order (cmp cl,2
+            // / je seat / cmp cl,3 / je seat / or eax,-1
+            // / ret / movzx seat / ret), state byte CSE'd
+            // into CL across both tests.
+            if (player->m_2f95 == 2) {
+                goto seat;
             }
+            if (player->m_2f95 == 3) {
+                goto seat;
+            }
+            return -1;
+        seat:
+            return player->m_3021;
         }
     }
     return -1;

@@ -65,11 +65,22 @@ extern CNetW6 *g_004FC438;
 int Func004710A0(void *amx, int *params)
 {
     int *cell;
-    if (!g_004FC438->m_8) {
+    // B20R11F: named pool local (fresh axis over the
+    // B20R11 ternary in GetPlayer, which left the player
+    // temp in eax at +0x3e/+0x45/+0x4c).  Inline
+    // g->m_8 CSE kept pool as an anonymous ecx temp and
+    // the GetPlayer result took the return-reg eax
+    // preference; a named pool local pinned to ecx
+    // (matched pool-local natives e.g. natives_r9_w04)
+    // makes the player temp coalesce with the dead
+    // pool/this=ecx: xor ecx / mov ecx,[ecx+eax*4+
+    // 0x25d84] / lea esi,[ecx+0x307f] as in orig.
+    CPlayerPoolW6 *pool = g_004FC438->m_8;
+    if (!pool) {
         return 0;
     }
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+    if (id >= 1000 || !pool->m_24de4[id]) {
         return 0;
     }
     // Fix4: size exact, only player register differed
@@ -88,7 +99,7 @@ int Func004710A0(void *amx, int *params)
     // the return-register eax preference a plain member
     // access gave it.
     char *shot =
-        g_004FC438->m_8->GetPlayer(params[1])->GetShotW6();
+        pool->GetPlayer(params[1])->GetShotW6();
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
@@ -188,24 +199,25 @@ int Func00471330(void *amx, int *params)
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    // B20R11: sequential early-return guards (untried
-    // combo: pool local + inline slot test, no named
-    // slot temp).  Nested-positive hoisted push esi
-    // above the jae (+0xc 56 vs orig 73, obj 76 vs 75);
-    // with both fails as early returns to the shared
-    // xor eax tail, the esi slot temp's live range is
-    // confined between the jae and the je, so its
-    // push/pop should shrink-wrap inside that span
-    // (push esi / mov esi,[ecx+eax*4+0x24de4] / test /
-    // pop esi / je fail) as in orig.
+    // B20R11F: goto-fail merged tail (fresh axis over
+    // B20R11 sequential early returns, which flipped to
+    // jb over an inline fail block: obj 79 vs orig 75,
+    // +0xc 72 vs orig 73 jae).  An explicit fail label
+    // at the end gives both guards a direct branch to
+    // the shared xor eax tail (jae fail / je fail as in
+    // orig) and confines the esi slot temp between the
+    // jae and je so push/pop esi shrink-wraps there.
+    CPlayerPoolW6 *pool;
     if (id >= 1000) {
-        return 0;
+        goto fail;
     }
-    CPlayerPoolW6 *pool = g_004FC438->m_8;
+    pool = g_004FC438->m_8;
     if (!pool->m_24de4[id]) {
-        return 0;
+        goto fail;
     }
     return Helper0046FCB0(amx, params[2],
                           pool->m_26d24[id],
                           params[3]);
+fail:
+    return 0;
 }
