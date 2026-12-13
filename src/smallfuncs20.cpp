@@ -1119,23 +1119,12 @@ void Func00408010(void *a)
        declared ahead of fn/saved claim ebx/ebp as the
        R29/R30 pair was meant to, leaving esi=fn /
        edi=saved, no frame. Mangling unchanged. */
-    /* B20R36: lo2/hi split replaced by one register
-       __int64 v and fn retyped (void*, __int64, void*)
-       (obj 94 vs orig 95: a folds to push dword ptr
-       [esp+...] in every split-lo/hi form). Orig cdq /
-       mov ebx,eax / mov ebp,edx then pushes ebp,ebx as
-       one hi,lo pair between saved and a -- a genuine
-       __int64 argument; __int64 v was only tried
-       unhinted (B19R11 obj 93, hi rematerialised by cdq
-       at the call). The register hint should hold the
-       ebx/ebp pair across Helper00407E90 as orig, and
-       __int64 argument evaluation materialises a in ecx
-       (orig mov ecx,[esp+0x18]/push ecx, +1). */
-    register __int64 v;
-    register int (__cdecl *fn)(void *, __int64, void *) =
-        (int (__cdecl *)(void *, __int64, void *)) *
-        (volatile int (__cdecl **)(void *, __int64, void *)) &
-        g_004ED540; // B20R36
+    register int lo2;
+    register int hi;
+    register int (__cdecl *fn)(void *, int, int, void *) =
+        (int (__cdecl *)(void *, int, int, void *)) *
+        (volatile int (__cdecl **)(void *, int, int, void *)) &
+        g_004ED540; // B20R10F
     // B19R12: register hint dropped from saved (R11 real
     // types + volatile saved read: obj 93 vs orig 95,
     // fn=edi/saved=esi swapped, ebp hi half lost -- cdq
@@ -1173,7 +1162,7 @@ void Func00408010(void *a)
     // / cdq / mov ebx,eax / mov ebp,edx: the cdq sits after
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
-    v = Helper00407390(0); /* B20R36: int result sign-extended into register __int64 v (orig xor eax/call/cdq) */ /* B20R25: lo/lo2 duplicate copy eliminated -- the Helper00407390 result is born directly as lo2 (obj 97 vs orig 95, prefix push ebp vs orig push esi: R24 removed the __int64 v claimant but left lo AND its pure copy lo2=lo as two claimants, costing the extra push/pop ebp pair; direct lo/hi split was B18R2 at 94 pre-volatile-ref-wrapper, and a single lo value was never tried beside the B20R22 reload). One lo2/hi pair live across Helper00407E90 should seat ebx/ebp via cdq, fn esi first, shedding exactly +2. Mangling unchanged. */
+    lo2 = Helper00407390(0); /* B20R25: lo/lo2 duplicate copy eliminated -- the Helper00407390 result is born directly as lo2 (obj 97 vs orig 95, prefix push ebp vs orig push esi: R24 removed the __int64 v claimant but left lo AND its pure copy lo2=lo as two claimants, costing the extra push/pop ebp pair; direct lo/hi split was B18R2 at 94 pre-volatile-ref-wrapper, and a single lo value was never tried beside the B20R22 reload). One lo2/hi pair live across Helper00407E90 should seat ebx/ebp via cdq, fn esi first, shedding exactly +2. Mangling unchanged. */
     saved = (void *)*(volatile void **)&g_004ED544; // B19R11
     // B19R12: lo/hi as named register ints, hi computed
     // right after the saved load (R11 __int64 v: obj 93
@@ -1184,7 +1173,7 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    /* B20R36: hi half is v's, via cdq above */
+    hi = lo2 >> 31;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1194,7 +1183,7 @@ void Func00408010(void *a)
     // call; named locals live across that call seat
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
-    Helper00407E90(g_004ED530); // B20R36: comma duplicate-a dropped, inert at 94
+    Helper00407E90((a, g_004ED530)); // R34 comma duplicate-a, see below
     // B19R14: a taken into a short-lived register
     // copy right before the fn call (R12 named
     // lo2/hi: obj 94 vs orig 95, exactly one byte
@@ -1997,7 +1986,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        (esi, xor scheduled after the pushes as orig),
        bOld second (edi), leaving edx for amxArg once
        eax=&bParam and ecx=addr.  Mangling unchanged. */
-    int amxArg = *(int volatile *)&amxOld; /* B20R36: read through the amxOld alias again, keeping R34 pointer bOld (obj 136 vs orig 143: R34 changed two things at once -- direct &amx read AND pointer bOld -- and left amxOld declared but unused, so the alias is dropped, the amx slot is no longer reserved, len merges into it and the orig push ecx len slot [ebp-4] plus lea esp,[ebp-0xc] epilogues collapse, -7). Alias-read was only CI-compared with reference bOld (R33, 145) or pre-volatile-ordering; alias-read + volatile pointer bOld + register result is the untried combination and should restore the frame at 143 with orig mov edx,[ebp+8] first. */ /* R34: volatile read direct from the amx parameter slot, not through the amxOld alias (R33 reference bOld: obj 145 vs orig 143, prefix mov ecx,[ebp+0xc] b-load first vs orig mov edx,[ebp+8] amx first / push esi / push edi / mov edi,[ebp+0xc]; the alias read deferred behind the b load in every prior form). &amx itself reserves the slot against len merging; alias kept declared above. Mangling unchanged. */ /* B20R24: register hints dropped from BOTH scratch temps amxArg and addr, kept only on result/bOld (obj +0x5 mov eax,[ebp+0xc]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: hinting the short-lived amxArg/addr makes them allocator claimants ahead of the callee-saved pair, so bOld is born into esi and its load hoists first; decl order, class swaps, born placement and amxArg retype all closed, but scratch-temp hints were never dropped). Plain amxArg/addr should take caller-saved edx/ecx as orig, leaving esi=result/edi=bOld. Mangling unchanged. */ /* B20R23: amxArg retyped scalar int (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: pointer amxArg defers behind the bOld load and bOld takes esi; decl order, result/bOld class swaps, hints and born placement B20R20-22 all closed, but amxArg itself was always void*). A scalar-int amxArg changes its allocator class against the pointer result/bOld pair, so it should seat as the early caller-saved edx load (orig) instead of an eax scratch claimant, leaving esi=result/edi=bOld. Cast back at the call; mangling unchanged. */
+    int amxArg = *(int volatile *)&amx; /* R34: volatile read direct from the amx parameter slot, not through the amxOld alias (R33 reference bOld: obj 145 vs orig 143, prefix mov ecx,[ebp+0xc] b-load first vs orig mov edx,[ebp+8] amx first / push esi / push edi / mov edi,[ebp+0xc]; the alias read deferred behind the b load in every prior form). &amx itself reserves the slot against len merging; alias kept declared above. Mangling unchanged. */ /* B20R24: register hints dropped from BOTH scratch temps amxArg and addr, kept only on result/bOld (obj +0x5 mov eax,[ebp+0xc]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: hinting the short-lived amxArg/addr makes them allocator claimants ahead of the callee-saved pair, so bOld is born into esi and its load hoists first; decl order, class swaps, born placement and amxArg retype all closed, but scratch-temp hints were never dropped). Plain amxArg/addr should take caller-saved edx/ecx as orig, leaving esi=result/edi=bOld. Mangling unchanged. */ /* B20R23: amxArg retyped scalar int (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: pointer amxArg defers behind the bOld load and bOld takes esi; decl order, result/bOld class swaps, hints and born placement B20R20-22 all closed, but amxArg itself was always void*). A scalar-int amxArg changes its allocator class against the pointer result/bOld pair, so it should seat as the early caller-saved edx load (orig) instead of an eax scratch claimant, leaving esi=result/edi=bOld. Cast back at the call; mangling unchanged. */
     /* B20R22: result zeroed BETWEEN the amx load
        and the b/addr load (obj +0x5 mov eax,[ebp+8] /
        push esi / mov esi,[ebp+0xc] vs orig mov
