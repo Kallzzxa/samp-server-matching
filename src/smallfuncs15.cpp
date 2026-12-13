@@ -724,31 +724,15 @@ void Func0046D2A0(register char **out, int *rem,
        history) reorders the caller-saved queue so
        prec/pad claim edx and p falls to ecx.
        Same values/tests/order. */
-    /* B20R44: ss copy reverted + n plain (R43 ss copy
-       regressed exact 126 to prefix mismatch +0x0
-       orig=53 obj=8b: obj opens mov ecx,[esp+0xc]
-       instead of orig push ebx / mov ebx,out / mov
-       ecx,[ebx]; ss claimant hoisted the s load and
-       broke out=ebx seating).  Restoring direct s
-       returns to the exact-126 baseline; new axis is
-       dropping register on n: orig n is the eax scan/
-       clamp value (xor eax,eax, cmp [esi+eax*4],0 /
-       inc eax / cmp eax,edx, clamp cmp eax,edx) with
-       no callee-saved claim, while register n is an
-       extra priority claimant in the queue that seats
-       p=edx ahead of prec/pad=ecx (orig p=ecx via mov
-       ecx,[ebx], prec/pad=edx).  Plain n should fall
-       to eax on its scan/clamp live range, reordering
-       the caller-saved queue so prec/pad claim edx
-       and p falls to ecx.  Same values/tests/order. */
+    const int *ss = s;
     char *p = *out;
-    int n = 0;
-    if (!s)
+    register int n = 0;
+    if (!ss)
         return;
     if (prec >= 0) {
-        n = Scan0046D2A0(s, prec); /* B20R44: direct s, ss reverted */
+        n = Scan0046D2A0(ss, prec);
     } else {
-        while (s[n++]) { /* B20R44: direct s, ss reverted */
+        while (ss[n++]) {
         }
         n--;
     }
@@ -1204,22 +1188,7 @@ int Func004715D0(void *amx, int *volatile params)
        test (as sibling 0x4714c0 shape) removes that
        claimant.  Same test/value. */
     if (pool && pool->GetSlotState(id)) {
-        /* B20R44: register obj (obj 116 vs orig 121;
-           register pool/id/p trio B20R42/R43 in place).
-           Orig obj is the ecx-chain value: movzx ecx,cx
-           id, slot temp dying in push esi / mov esi,
-           [eax+ecx*4+0x2014] / test esi,esi / pop esi,
-           then mov ecx,[eax+ecx*4+0x3f54] / test ecx,ecx
-           and ecx is the Wrap thiscall this.  Plain obj
-           is a weak claimant, so the slot value can take
-           a caller-saved seat and the coord stores fold
-           (5 bytes short); register obj gives the
-           id->obj ecx chain full priority against pool
-           eax / params edx, forcing the dying slot temp
-           into esi push/pop and the x->[esp+4] /
-           y->[esp] homes + z spill to the dead params
-           slot exactly as orig.  Same values/order. */
-        register CPool004715D0::CObj004715D0 *obj =
+        CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {
             /* B20R28: float coord locals x/y/z born

@@ -1078,12 +1078,10 @@ struct CUnk00465320 {
        Call sites unchanged (static members remain
        callable via self-> and unqualified), same
        stores/counts. */
-    /* B20R44: dead threaded i/self/j claimants dropped
-       (see Clear body); orig i is pure ebp counter,
-       p derived from esi cursor, edi born inner. */
-    static void Clear00465320(int zero, int *b);
+    static void Clear00465320(int zero, int i, int *b, /* B20R38: void, no dead i-1 return (see definition) */
+                             int j, CUnk00465320 *self); /* B20R36: self for i-indexed p */
     static void Inner00465320(int zero, int zero2, int *p,
-                              int *q);
+                              int *q, int j); /* B20R33: zero2 (see body) */
     /* B20R37: ClearAll static like Clear/Inner R30
        (obj 91 vs orig 92, ebp never claimed). Orig has
        exactly one this value: mov eax,ecx then lea
@@ -1101,7 +1099,8 @@ struct CUnk00465320 {
        (static member callable via self->), definition
        unchanged, same stores/counts. */
     static void ClearAll00465320(int zero, int i,
-                          CUnk00465320 *self); /* B20R44: no j */
+                          CUnk00465320 *self,
+                          int j); /* B20R35: self param */
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1337,7 +1336,8 @@ struct CUnk00465320 {
 __forceinline void CUnk00465320::Inner00465320(register int zero,
                                                 register int zero2,
                                                 register int *p,
-                                                register int *q) /* B20R44: j local */
+                                                register int *q,
+                                                register int j) /* B20R33: zero2 */
 {
     /* B20R15: inner stores through volatile int casts
        (obj 69 vs orig 92; nested forceinline Inner call

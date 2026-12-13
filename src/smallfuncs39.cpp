@@ -209,9 +209,8 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
             m_234 = Import00459B40_004B2278(host);
         if (m_5 == false) {
             unsigned int ProcessPacketsThreadID = 0;
-            m_374 = Helper00459B40_004A1EF1((void *)0, 0x200000,
-                                            Thread00459B40, this,
-                                            (void *)0, /* B20R44: explicit (void*)0 for both security and flags (asm evidence: orig push EDI flags at +0x1e4 and push EDI security, same EDI zero CSE'd from xor EDI after rep stosd, also cmp EBX,EDI/mov tid,EDI/cmp EAX,EDI/push EDI V09; obj xor reg,reg at +0x1e4 +2 jump disps with literal-0 args R42/R43 -- int literal 0 converted to void* at each arg breaks the CSE, same-typed (void*)0 constants should share the EDI claimant) */
+            m_374 = Helper00459B40_004A1EF1(0, 0x200000,
+                                            Thread00459B40, this, 0,
                                             &ProcessPacketsThreadID);
             if (m_374 == 0) {
                 V09(0, 0);
@@ -813,7 +812,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     int payload;
     int maxDataSize;
     int dataBytes;
-    dataBytes = (packet->m_30 + 7) >> 3; /* B20R44: dataBytes via packet param, pkt dies at header call (asm evidence: orig push EBX/mov EBX,packet, header=ESI, EBX reused for mtu mov EBX,[EBP+0xc] after call, packet reloaded from [EBP+8] for m_1c store; obj push ESI at +0x7 pkt=ESI/header=EBX in all decl-order/register doses R33-R43 because pkt stayed live across the call for pkt->m_30, overlapping header claimant. Ending pkt live range at the call frees EBX) */ /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
+    dataBytes = (pkt->m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
     maxDataSize = mtu - 0x1c;
     if (m_484.Method00463810()) // B20R10F: self
         maxDataSize -= 8;
@@ -2091,10 +2090,9 @@ void CUnk0045DD40::Wrap()
         // store, fstp m_470, fld/fstp m_460/m_468, EDI
         // reload low, high store delayed past adc;
         // t438 split/bw temp obj +11).
-        union { __int64 v; struct { int lo; int hi; } h; } t438; /* B20R44: t438 union split halves (asm evidence: orig result EAX:EDX, fld g58, low store mov [ESI+0x438],EAX, fstp m_470, low reloaded mov EDI,[ESI+0x438] 6B, add EAX,EDI/adc ECX,EDX, high store mov [ESI+0x43c],EDX delayed past adc; obj 394 vs 405 whole-assign/hist-from-t438 R43 inert, CSE deletes reload+delayed high store = -11. Union halves let low store/reload/high store be separate statements) */
-        t438.v = Helper0044E970_0045DD40();
+        register __int64 t438 = /* B20R35: register t438 (orig no frame/slot: result EAX:EDX, low stored m_438, low reloaded mov EDI,[ESI+0x438] 6B for histogram add EAX,EDI/adc ECX,EDX; plain t438 local slot reload is 3B, obj -3) */ Helper0044E970_0045DD40(); // B20R10F: t438 local, halves via int* casts around FP trio (orig fld g58 before m_438 low store, high store delayed; whole assign B20R10 stored low before fld at +0xac)
         m_470 = g_004BB058_0045DD40;
-        *(int *)&m_438 = t438.h.lo; /* B20R44: low half only here, high delayed below */
+        m_438 = t438; /* B20R41: whole member assign after m_470 (orig fld g58/low store/fstp m_470, high store delayed past hist adc; hist reads m_438 member below so low reloads mov EDI,[ESI+0x438] 6B, high CSE EDX) */
         unsigned int pingProd = *(volatile unsigned int *)&m_2d8 * 2000; /* B20R14: volatile m_2d8 read (orig mov EAX,[ESI+0x2d8] at +0xbe before fld g58 at +0xc4; plain pingProd local B20R11F still sinks the load after the fld, only diff is the load/fld swap; volatile read as scheduling barrier untried here) */
         /* B20R15: volatile double source for m_460 only
            (orig mov EAX,[ESI+0x2d8] at +0xbe before fld
@@ -2116,9 +2114,7 @@ void CUnk0045DD40::Wrap()
            3B slot reload of spilled t438 low. Volatile
            member read forces the 6B member reload, high
            half stays EDX from t438) */
-        union { __int64 v; struct { int lo; int hi; } h; } hist; /* B20R44: hist halves: low reloaded volatile from m_438 member (orig mov EDI,[ESI+0x438] 6B), high from t438 EDX */
-        hist.h.lo = *(volatile int *)&m_438;
-        hist.h.hi = t438.h.hi;
+        __int64 hist = t438; /* B20R43: hist from t438 local again, register histEnd born-at-assignment kept (asm evidence: orig hist EAX:ECX add EAX,EDI/adc ECX,EDX/add 500000/adc ECX,EBX, high store mov [ESI+0x43c],EDX delayed past adc, histEnd EDX:EAX; hist-from-member R41/R42 obj 394 vs orig 405, hist-from-t438 context R33 was obj -3. Reverting the member read while keeping R42 register histEnd is the untried combination in the closer direction) */
         /* B20R16: named __int64 hist temp feeding both
            stores (orig at +0x103: 89 8e 4c 04 = mov
            [esi+0x44c],ecx, high half stored straight
@@ -3713,7 +3709,7 @@ void CUnk00465560::Wrap(float dt)
            flag, xor EDI,EDI j, mov EBX,0x7d0 n; obj -1
            with flag/n/j decl order through R42. Claimant
            order flag,j,n mirrors orig birth order) */
-        register int j = 0; /* B20R44: register j in second loop (asm evidence: orig lea ESI flag / xor EDI,EDI j / mov EBX,0x7d0 n, all three callee-saved, j=EDI inc/push EDI; obj -1 with flag+n register but plain j through R43 decl-order dose. Register hint on all three mirrors orig claimant set) */
+        int j = 0;
         register int n = 2000;
         do {
             if (!flag[-2002000] && flag[0]) {
