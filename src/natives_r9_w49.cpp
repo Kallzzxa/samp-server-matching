@@ -237,23 +237,10 @@ int Func00479F10(void *amx, int *params)
            (ecx), amx second (edx), &dest lea last
            (eax), mirroring orig evaluation order.
            Semantics identical. */
-        /* B20R53: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr, edx=amx stack reload,
-           lea eax=&dest, pushes eax/ecx/edx; obj
-           rotated edx/eax/ecx under comma-sequenced
-           addr (R52) and every scalar dest form
-           (int/int*/cast/overload). Dest as a
-           1-element array: arg3 is array decay
-           (int**) not address-of a scalar, and the
-           SetString reload is dest[0] -- a different
-           claimant kind for the lea/reload pair,
-           aiming lea to eax and freeing ecx/edx
-           for addr/amx in orig load order. Frame
-           slot (push ecx) and semantics unchanged. */
         int addr;
-        int *dest[1];
-        Helper00403100((addr = p[2], amx), addr, dest);
-        Helper00403250(dest[0], elem->m_d, 0, 0, p[3]);
+        int *dest;
+        Helper00403100((addr = p[2], amx), addr, &dest);
+        Helper00403250(dest, elem->m_d, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -392,23 +379,10 @@ int Func00479F70(void *amx, int *params)
            inside arg1 so addr evaluates/seats first
            (ecx), amx second (edx), &dest lea last
            (eax), as orig. Semantics identical. */
-        /* B20R53: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr, edx=amx stack reload,
-           lea eax=&dest, pushes eax/ecx/edx; obj
-           rotated edx/eax/ecx under comma-sequenced
-           addr (R52) and every scalar dest form
-           (int/int*/cast/overload). Dest as a
-           1-element array: arg3 is array decay
-           (int**) not address-of a scalar, and the
-           SetString reload is dest[0] -- a different
-           claimant kind for the lea/reload pair,
-           aiming lea to eax and freeing ecx/edx
-           for addr/amx in orig load order. Frame
-           slot (push ecx) and semantics unchanged. */
         int addr;
-        int *dest[1];
-        Helper00403100((addr = p[2], amx), addr, dest);
-        Helper00403250(dest[0], elem->m_112, 0, 0, p[3]);
+        int *dest;
+        Helper00403100((addr = p[2], amx), addr, &dest);
+        Helper00403250(dest, elem->m_112, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -520,19 +494,7 @@ int Func0047A120(void *amx, int *params)
            materialises xor eax/mov ax and the dword
            temp store (+2), value in eax freeing ecx
            for the temp lea. Semantics identical. */
-        /* B20R53: asm evidence: orig Write value is
-           xor eax,eax / mov ax,WORD [esi+4] -- a
-           direct 16-bit memory load seated in eax,
-           lea ecx temp, dword store mov [temp],eax;
-           obj xor edx / mov dx / lea eax under cast
-           (ushort)params[1] (R52), which implies a
-           32-bit int load then truncate claimant.
-           Load w directly as ushort from params+4
-           memory, mirroring orig access width and
-           source, aiming value to eax / temp lea
-           to ecx. Semantics identical. */
-        unsigned short w =
-            *(unsigned short *)((char *)params + 4);
+        unsigned short w = (unsigned short)params[1];
         bs.Method0044DF40((char *)&w, 16, 1);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,

@@ -975,20 +975,7 @@ void Func0049CEA0(CPacket46 *packet)
            struct member (pads fix layout) was never tried
            and its ~4 reload sites match the -13 gap. */
         volatile unsigned char nameLen;
-        /* B20R53: volatile authLen too (obj 1637 vs orig
-           1646, -9; volatile nameLen B20R52 moved
-           1633->1637).  Orig reloads authLen from its
-           byte slot at all three uses: mov al,[esp+0x1f]
-           test (0x49d025), movzx ecx,[esp+0x1f]
-           ReadCompressed arg (0x49d07a), movzx
-           eax,[esp+0x1f] NUL store (0x49d099).  Plain
-           member lets VC cache it across the
-           GetAddress/ReadCompressed calls.  gpciLen
-           stays plain: orig reuses al for its ==0 test
-           and movzx eax,al ReadCompressed arg
-           (0x49d0d4/0x49d0f4), reloading only for the
-           NUL store.  Layout unchanged (pads fix it). */
-        volatile unsigned char authLen;
+        unsigned char authLen;
         char _pad3[11];
         volatile unsigned char modByte;
         union {
@@ -2141,17 +2128,7 @@ int Func0049E480(unsigned int ip,
         char *gamemode;
         char *language;
         /* B20R52: no hostLen member (see alias below) */
-        /* B20R53: no gameLen member either (obj frame
-           0x28 vs orig 0x24, only ebx saved; hostLen
-           member removal B20R52 shrank frame
-           0x2c->0x28).  Orig gameLen never owns a slot:
-           mov ebp,eax strlen, cmp ebp,0x1e / mov
-           ebp,0x1e clamp, add edx,ebp total, mov
-           [eax],ebp store, memcpy length ecx=ebp --
-           ebp throughout the 'i' case, sharing ebp
-           with ptr in 'c'/'d'.  Struct member forces
-           the extra slot orig lacks; register local
-           below is the ebp claimant (push ebp). */
+        int gameLen; // B19R11: back in struct (R5 base)
         int langLen;
         int total;   // B20R6: was plain local below
         // B20R10: password back to a plain local
@@ -2181,7 +2158,6 @@ int Func0049E480(unsigned int ip,
        extra slot orig lacks; ip is dead in the 'i' case
        (last read pre-switch for the query log). */
     int &hostLen = *(int *)&ip;
-    register int gameLen; /* B20R53: orig ebp home (above) */
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2348,9 +2324,9 @@ int Func0049E480(unsigned int ip,
         if ((unsigned int)hostLen > 50)
             hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        gameLen = (int)strlen(frame.gamemode); /* B20R53 */
-        if ((unsigned int)gameLen > 30)
-            gameLen = 30;
+        frame.gameLen = (int)strlen(frame.gamemode);
+        if ((unsigned int)frame.gameLen > 30)
+            frame.gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");
         frame.langLen = (int)strlen(frame.language);
         if ((unsigned int)frame.langLen > 30)

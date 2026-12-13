@@ -925,22 +925,7 @@ struct CElem0045D840 {
 };
 
 struct CQueue0045D840 {
-    /* B20R53: volatile m_0 pointer field (obj 245 vs
-       orig 251; volatile head m_4 R41 regressed, but
-       m_0 was never volatile). Orig reloads q.m_0 in
-       every pop arm -- wrap mov eax,[q.m_0] / mov esi,
-       [eax+ebp*4-4], head==0 same eax load, else mov
-       ecx,[q.m_0] / mov esi,[ecx+ebx*4-4] -- three
-       separate base loads, duplicated cap-1 element
-       load. Plain m_0 lets VC7.1 load the base once
-       per iteration and cross-jump merge the wrap/
-       head==0 cap-1 loads (R45/R46 result-temp forms
-       inert for exactly that reason). A volatile m_0
-       makes each arm's base read a distinct volatile
-       access that cannot be CSE'd/merged across arms,
-       restoring the per-arm reloads. Layout/mangling
-       unchanged; semantics identical. */
-    void * volatile m_0;
+    void **m_0;
     /* B20R41: volatile head field (obj 246 vs orig
        251, R40 register pp first claimant inert).
        Orig treats q.m_4 as memory-resident every
@@ -2223,28 +2208,23 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        leaves the four successions to seat ebx/ebp/esi/edi
        (push ebx + pop ebx in three tails = 4 bytes). */
     unsigned char hdr = dst[0];
-    /* B20R53: pad as a distinct register value from i,
-       outLen local restored (obj 248 vs orig 254; R52
-       dropping outLen regressed 250->248, and every
-       d/o/hdr/loop claimant axis R44-R51 was inert with
-       pad folded into i's esi succession). Orig seats
-       four callee-saved regs push ebx/ebp/esi/edi with
-       ebx=this->dst, ebp=len->out, esi=i->pad, edi=src,
-       hdr stack-homed, and keeps outLen in eax (lea
-       eax,[ebp-2] after sub ebp,esi). Here pad is born
-       while i is still live: the guards above (l>=8,
-       l%8==0, i steps 0,8,... while i<l) prove i==l at
-       loop exit, so outLen=i-pad-2 is identical to
-       orig l-pad-2, but i and pad now overlap, forcing
-       a fifth colour at that point instead of letting
-       the allocator coalesce pad into i and drop ebx
-       (push ebx + pop ebx in three tails = 4 of the
-       missing bytes; restored outLen = the other 2).
-       Semantics identical. */
-    register int pad = (unsigned char)(dst[1] & 0xf);
-    int outLen = i - pad - 2;
-    *out = outLen;
-    ctx.Method0044E170(s + 1, outLen + pad + 1);
+    i = (unsigned char)(dst[1] & 0xf);
+    l -= i;
+    /* B20R52: no outLen local (obj 250 vs orig 254;
+       register dst/out R51 and d/o/hdr/loop axes
+       inert). Orig keeps the length only in eax:
+       lea eax,[ebp-2] / mov ebp,[esp+0x2c] out /
+       lea ecx,[eax+esi+1] push / lea edx,[edi+1]
+       push / lea ecx,ctx / mov [ebp],eax store
+       after the arg pushes, and the tail reloads
+       *out via [ebp] for memmove/memcpy. A named
+       outLen local is an extra live value across
+       the ctx call that orig does not have; writing
+       *out directly and deriving the call length
+       from *out mirrors the eax-only residence and
+       the late store. Semantics identical. */
+    *out = l - 2;
+    ctx.Method0044E170(s + 1, *out + i + 1);
     {
         /* B20R49: shifted byte is the accumulator
            (obj 250 vs orig 254). Orig mov al,[ctx.m_8]
@@ -2260,10 +2240,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         }
     }
     if (s == dst) {
-        Helper004A0850(dst, s + pad + 2, *out);
+        Helper004A0850(dst, s + i + 2, *out);
         return 1;
     }
-    memcpy(dst, s + pad + 2, *out);
+    memcpy(dst, s + i + 2, *out);
     return 1;
 fail:
     return 0;
