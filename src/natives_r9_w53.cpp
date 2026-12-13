@@ -117,38 +117,43 @@ extern char g_sz004BE910[];
 // the slot order (named float locals would allocate in
 // reverse declaration order).  Cut is clamped to 2 unless
 // 1..2 (cmp bl,1/jb, cmp bl,2/jbe).
+// Fix round 3 (obj 469 vs 461, +8 = two near jumps):
+// orig fail epilogue is inline after the guard with
+// short jae/jne, so the guard is the negated
+// early-return form (w14/w41), not if-positive with
+// fail at end.  Same flip for 0x47c300/0x47c4d0.
 int Func0047C130(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        CBitW53 bs;
-        float f[6];
-        f[0] = *(float *)&params[2];
-        f[1] = *(float *)&params[3];
-        f[2] = *(float *)&params[4];
-        f[3] = *(float *)&params[5];
-        f[4] = *(float *)&params[6];
-        f[5] = *(float *)&params[7];
-        int time = params[8];
-        unsigned char cut = (unsigned char)params[9];
-        if (cut < 1 || cut > 2) {
-            cut = 2;
-        }
-        bs.Method0044DE90();
-        bs.WriteW53(f[0]);
-        bs.WriteW53(f[1]);
-        bs.WriteW53(f[2]);
-        bs.WriteW53(f[3]);
-        bs.WriteW53(f[4]);
-        bs.WriteW53(f[5]);
-        bs.WriteW53(time);
-        bs.WriteW53(cut);
-        CNetW53 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE900, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    CBitW53 bs;
+    float f[6];
+    f[0] = *(float *)&params[2];
+    f[1] = *(float *)&params[3];
+    f[2] = *(float *)&params[4];
+    f[3] = *(float *)&params[5];
+    f[4] = *(float *)&params[6];
+    f[5] = *(float *)&params[7];
+    int time = params[8];
+    unsigned char cut = (unsigned char)params[9];
+    if (cut < 1 || cut > 2) {
+        cut = 2;
+    }
+    bs.Method0044DE90();
+    bs.WriteW53(f[0]);
+    bs.WriteW53(f[1]);
+    bs.WriteW53(f[2]);
+    bs.WriteW53(f[3]);
+    bs.WriteW53(f[4]);
+    bs.WriteW53(f[5]);
+    bs.WriteW53(time);
+    bs.WriteW53(cut);
+    CNetW53 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE900, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047c300 InterpolateCameraLookAt(playerid, Float:FromX,
@@ -157,35 +162,35 @@ int Func0047C130(void *amx, int *params)
 int Func0047C300(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        CBitW53 bs;
-        float f[6];
-        f[0] = *(float *)&params[2];
-        f[1] = *(float *)&params[3];
-        f[2] = *(float *)&params[4];
-        f[3] = *(float *)&params[5];
-        f[4] = *(float *)&params[6];
-        f[5] = *(float *)&params[7];
-        int time = params[8];
-        unsigned char cut = (unsigned char)params[9];
-        if (cut < 1 || cut > 2) {
-            cut = 2;
-        }
-        bs.Method0044DE70();
-        bs.WriteW53(f[0]);
-        bs.WriteW53(f[1]);
-        bs.WriteW53(f[2]);
-        bs.WriteW53(f[3]);
-        bs.WriteW53(f[4]);
-        bs.WriteW53(f[5]);
-        bs.WriteW53(time);
-        bs.WriteW53(cut);
-        CNetW53 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE900, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    CBitW53 bs;
+    float f[6];
+    f[0] = *(float *)&params[2];
+    f[1] = *(float *)&params[3];
+    f[2] = *(float *)&params[4];
+    f[3] = *(float *)&params[5];
+    f[4] = *(float *)&params[6];
+    f[5] = *(float *)&params[7];
+    int time = params[8];
+    unsigned char cut = (unsigned char)params[9];
+    if (cut < 1 || cut > 2) {
+        cut = 2;
+    }
+    bs.Method0044DE70();
+    bs.WriteW53(f[0]);
+    bs.WriteW53(f[1]);
+    bs.WriteW53(f[2]);
+    bs.WriteW53(f[3]);
+    bs.WriteW53(f[4]);
+    bs.WriteW53(f[5]);
+    bs.WriteW53(time);
+    bs.WriteW53(cut);
+    CNetW53 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE900, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047c4d0 TogglePlayerControllable(playerid, toggle) --
@@ -196,31 +201,35 @@ int Func0047C300(void *amx, int *params)
 int Func0047C4D0(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        CPlayerW53 *player =
-            pool->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            player->m_2cf9 = params[2] != 0;
-        }
-        CBitW53 bs;
-        bs.WriteW53((unsigned char)params[2]);
-        g_004FC438->Send00493C10(g_sz004BE904, &bs,
-                                 (unsigned short)params[1], 2);
-        return 1;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    CPlayerW53 *player =
+        pool->GetPlayer((unsigned short)params[1]);
+    if (player) {
+        player->m_2cf9 = params[2] != 0;
+    }
+    CBitW53 bs;
+    bs.WriteW53((unsigned char)params[2]);
+    g_004FC438->Send00493C10(g_sz004BE904, &bs,
+                             (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047c5d0 SetVehicleParamsForPlayer(vehicleid, playerid,
-// objective, doorslocked) -- player (params[2]) checked
+// objective, doorslocked) -- fix round 3 (obj 311 vs
+// 310): dropped the net local; it forced a1 g-load
+// plus a mov copy into edx, orig is a single
+// mov edx,ds:g CSEd across both pool loads, which
+// the inline g->m_8 / g->m_c form should give.
+// Player (params[2]) checked
 // first, then vehicle (params[1] < 2000, vehicle pool
 // m_c slot array at +0x2014); writes vehicleid ushort,
 // objective byte, doorslocked byte, sends to playerid.
 int Func0047C5D0(void *amx, int *params)
 {
-    CNetW53 *net = g_004FC438;
-    if (net->m_8->GetSlotState((unsigned short)params[2]) &&
-        net->m_c->GetSlotState((unsigned short)params[1])) {
+    if (g_004FC438->m_8->GetSlotState((unsigned short)params[2]) &&
+        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
         CBitW53 bs;
         bs.WriteW53((unsigned short)params[1]);
         bs.WriteW53((unsigned char)params[3]);
@@ -235,10 +244,15 @@ int Func0047C5D0(void *amx, int *params)
 // 0x0047c820 SetPlayerAmmo(playerid, weaponid, ammo) --
 // writes weaponid byte then ammo ushort; orig keeps the id
 // in si across the writes and pushes esi for the Send.
+// Fix round 3 (obj 248 vs 247): pool local forces the
+// a1 g-load (5B) orig has; inline g->m_8 seated g in
+// ecx (8b 0d, 6B) -- w14's +1.  Positive-if shape
+// kept: orig fail block is at the end, near jumps.
 int Func0047C820(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (g_004FC438->m_8->GetSlotState(id)) {
+    CPlayerPoolW53 *pool = g_004FC438->m_8;
+    if (pool->GetSlotState(id)) {
         CBitW53 bs;
         bs.WriteW53((unsigned char)params[2]);
         bs.WriteW53((unsigned short)params[3]);

@@ -71,26 +71,27 @@ int Func00478170(void *amx, int *params)
 
 // 0x00478390 (SetPlayerSkillLevel): pool taken from g->m_8 with no
 // g null check; player from m_25d84, level zero-extended from the
-// params[3] word.  Sequential early-return guards (w01/w02
-// RepairVehicle/AddVehicleComponent shape): orig places the
-// return-0 block between the guard and the body (JE/JAE to it,
-// JNE +3 over it); the flat || chain flipped success inline
-// with JE to a trailing fail block (same 65 bytes, 4 diffs).
+// params[3] word.  Sequential early-return guards with NO pool /
+// player locals, re-accessing g->m_8->m_25d84[...] each time
+// (w02 AddVehicleComponent matched shape, identical guard
+// prologue): caching pool/player in locals stopped VC7.1 merging
+// all three return-0 blocks into the one orig places between the
+// player test and the body (JE/JAE forward to it, JNE +3 over
+// it); obj instead emitted an early fail block after the id
+// guard (JB +3 over xor/ret) plus a second one (+3 bytes).
 int Func00478390(void *amx, int *params)
 {
-    CPoolW44 *pool = g_004FC438->m_8;
-    if (!pool) {
+    if (!g_004FC438->m_8) {
         return 0;
     }
     if ((unsigned short)params[1] >= 1000) {
         return 0;
     }
-    CPlayerW44 *player =
-        pool->m_25d84[(unsigned short)params[1]];
-    if (!player) {
+    if (!g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
         return 0;
     }
-    player->Method00486010(params[2], (unsigned short)params[3]);
+    g_004FC438->m_8->m_25d84[(unsigned short)params[1]]
+        ->Method00486010(params[2], (unsigned short)params[3]);
     return 1;
 }
 
@@ -112,11 +113,19 @@ int Func00478AA0(void *amx, int *params)
         if (id < 1000 && pool->m_24de4[id]) {
             char *name = pool->GetPlayer(params[1])
                              ->m_30cb->Method00489270(params[2]);
-            if (name) {
-                return Helper0046FCB0(amx, params[3], name,
-                                      params[4]);
+            // Negated early return: orig falls through into the
+            // empty-string helper call, then the shared xor/pop/
+            // ret fail block, with JNE +0x16 over both to the
+            // success helper tail.  The positive if(name) return
+            // shape flipped the blocks (success inline, JE to a
+            // trailing empty block, fail xor 0x10 later).
+            if (!name) {
+                Helper0046FCB0(amx, params[3], g_004FC400,
+                               params[4]);
+                return 0;
             }
-            Helper0046FCB0(amx, params[3], g_004FC400, params[4]);
+            return Helper0046FCB0(amx, params[3], name,
+                                  params[4]);
         }
     }
     return 0;

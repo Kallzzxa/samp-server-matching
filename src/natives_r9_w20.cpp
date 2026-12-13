@@ -82,18 +82,26 @@ int Func004732A0(void *amx, int *params)
     if ((unsigned short)params[1] < 2000 &&
         (veh = g_004FC438->m_c->m_3f54[(unsigned short)params[1]])) {
         int *cell;
-        float angle;
         Helper00403100(amx, params[2], (int *)&cell);
+        // R9 fix3: if/else with angle declared+initialised
+        // in the else and a single return 1 (orig shares
+        // the fstp angle between the fadd arm, which jmps
+        // to it, and the fsub fallthrough, with the
+        // no-adjust jne skipping it to the int store;
+        // early-return zero arm + top-declared angle
+        // duplicated the fstp in the fadd arm, obj 241
+        // vs orig 237, prefix exact to the jae disp).
         if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
             *cell = *(int *)&veh->m_92;
-            return 1;
+        } else {
+            float angle = (float)atan2(-veh->m_1c, veh->m_20) *
+                          g_004BB33C;
+            if (angle < g_004B2700)
+                angle += g_004BB338;
+            else if (angle >= g_004BB338)
+                angle -= g_004BB338;
+            *cell = *(int *)&angle;
         }
-        angle = (float)atan2(-veh->m_1c, veh->m_20) * g_004BB33C;
-        if (angle < g_004B2700)
-            angle += g_004BB338;
-        else if (angle >= g_004BB338)
-            angle -= g_004BB338;
-        *cell = *(int *)&angle;
         return 1;
     }
     return 0;

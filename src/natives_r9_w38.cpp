@@ -60,9 +60,10 @@ int Func00476C00(void *amx, int *params)
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW38 *sub = player->m_2d4b;
-            unsigned short td = (unsigned short)params[2];
-            if (sub && td < 256 && sub->m_pp[td]) {
-                sub->m_400[td]->m_1a = params[3];
+            if (sub && (unsigned short)params[2] < 256 &&
+                sub->m_pp[(unsigned short)params[2]]) {
+                sub->m_400[(unsigned short)params[2]]->m_1a =
+                    params[3];
                 return 1;
             }
         }
@@ -98,9 +99,10 @@ int Func00476D00(void *amx, int *params)
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW38 *sub = player->m_2d4b;
-            unsigned short td = (unsigned short)params[2];
-            if (sub && td < 256 && sub->m_pp[td]) {
-                sub->m_400[td]->m_1f = params[3];
+            if (sub && (unsigned short)params[2] < 256 &&
+                sub->m_pp[(unsigned short)params[2]]) {
+                sub->m_400[(unsigned short)params[2]]->m_1f =
+                    params[3];
                 return 1;
             }
         }
@@ -117,9 +119,9 @@ int Func00476D80(void *amx, int *params)
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW38 *sub = player->m_2d4b;
-            unsigned short td = (unsigned short)params[2];
-            if (sub && td < 256 && sub->m_pp[td]) {
-                sub->m_400[td]->m_prop =
+            if (sub && (unsigned short)params[2] < 256 &&
+                sub->m_pp[(unsigned short)params[2]]) {
+                sub->m_400[(unsigned short)params[2]]->m_prop =
                     (bool)(unsigned char)params[3];
                 return 1;
             }

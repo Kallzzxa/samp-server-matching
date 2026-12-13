@@ -49,7 +49,7 @@ struct CPlayerPoolW4 {
             int m_2cecc[1000];
         };
     };
-    __forceinline CPlayerW4 *GetPlayer(unsigned short id)
+    CPlayerW4 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -108,12 +108,13 @@ int Func00470C00(void *amx, int *params)
         (player = pool->m_25d84[(unsigned short)params[1]])) {
         CSpawnW4 s;
         int r;
-        if (g_004FC444 && params[3] > 20000 &&
-            (r = g_004FC444->Method00497120(params[3])) != -1) {
+        int skin = params[3];
+        if (g_004FC444 && skin > 20000 &&
+            (r = g_004FC444->Method00497120(skin)) != -1) {
             s.m_1 = r;
-            s.m_5 = params[3];
+            s.m_5 = skin;
         } else {
-            s.m_1 = params[3];
+            s.m_1 = skin;
             s.m_5 = 0;
         }
         s.m_0 = (unsigned char)params[2];
@@ -155,8 +156,8 @@ int Func00470D90(void *amx, int *params)
 // 0x00470e50 GetPlayerTeam
 int Func00470E50(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
         return g_004FC438->m_8->GetPlayer(params[1])
             ->m_2fe9;
     }

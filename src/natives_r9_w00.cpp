@@ -17,8 +17,13 @@ extern void *Helper004A003AW0(void);        // _tmpfile
 // Real 0x00405120 (fputs_cell): eax = cells, esi = file,
 // utf8 on stack. Dummy: cells dereferenced first and dead
 // after (eax), file live across the call (esi).
-static __declspec(noinline) int Helper00405120W0(int *cells,
-                                                 void *f, ...)
+// Fix dose 3: parameter order swapped to upstream
+// fputs_cell(file, str, utf8); doses 1-2 (value/utf8
+// locals, str-first dummy) seated params in eax with
+// utf8/value in edx/ecx, orig params=ecx, utf8 then
+// value both transient in eax.
+static __declspec(noinline) int Helper00405120W0(void *f,
+                                                 int *cells, ...)
 {
     int m = *cells;
     int n = *(int *)f;
@@ -32,19 +37,23 @@ static __declspec(noinline) int Helper00405120W0(int *cells,
 // file/size/utf8 to the stack.
 static __declspec(noinline) int Helper00404EF0W0(int *dst, ...)
 {
-    // Fix dose 2: mirror the proven 0x00418b00 dummy in
-    // src/smallfuncs17.cpp (keep claims esi first, the
-    // parameter written only after the call seats edi).
-    // Dose 1 (int keep = dst[1], dst used before the
-    // call) still seated dst in esi: only the push/pop
-    // and lea register bytes differed from orig.
+    // Fix dose 3: three-claimant birth order mirroring
+    // the proven Helper0041DB50 dummy in
+    // src/smallfuncs17.cpp/18.cpp (db2 claims esi,
+    // register pz2 claims edi, z ebx). Dose 2 (keep +
+    // dst parameter used directly after the call) still
+    // seated dst in esi: only push/pop/lea register
+    // bytes differed from orig. Here keep is born first
+    // (esi claimant, live across the call), register
+    // dst2 second (edi), r third.
     int *keep = (int *)dst[0];
+    register int *dst2 = dst;
     int r = Helper0049FA47W0(keep);
     if (keep[0])
-        dst[1] = r;
+        dst2[1] = r;
     else
-        dst[0] = (int)keep;
-    return dst[0];
+        dst2[0] = (int)keep;
+    return dst2[0];
 }
 
 // 0x00404ed0 (listenport): dgramPort = (short)params[1]
@@ -67,21 +76,20 @@ int Func004056C0(void *amx, int *params)
 int Func00405830(void *amx, int *params)
 {
     unsigned int result;
-    // Fix dose 2: utf8 local loaded before value (orig:
-    // ecx=params, eax=params[3], sub esp,8, test eax,
-    // eax=params[2], je raw arm). Dose 1 hoisted value
-    // alone and obj still seated params in eax with a
-    // push eax; loading params[3] first should seat
-    // params in ecx with both loads dying in eax.
-    int utf8 = params[3];
-    int value = params[2];
-    if (utf8) {
+    // Fix dose 3: plain upstream shape, no utf8/value
+    // locals (doses 1-2 hoisting them seated params in
+    // eax, utf8/value in edx/ecx; orig ecx=params,
+    // eax=params[3], sub esp,8, test eax,
+    // eax=params[2] hoisted before the je, both loads
+    // transient in eax) plus the dummy parameter order
+    // swapped to upstream fputs_cell(file, str, 1).
+    if (params[3]) {
         int str[2];
-        str[0] = value;
+        str[0] = params[2];
         str[1] = 0;
-        result = Helper00405120W0(str, (void *)params[1], 1);
+        result = Helper00405120W0((void *)params[1], str, 1);
     } else {
-        Helper0049FAB9W0(value, (void *)params[1]);
+        Helper0049FAB9W0(params[2], (void *)params[1]);
     }
     return result;
 }

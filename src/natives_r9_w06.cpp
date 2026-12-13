@@ -24,12 +24,19 @@ struct CPlayerPoolW6 {
     void *m_24de4[1000];
     CPlayerW6 *m_25d84[1000];
     char m_26d24[1000][25];
+    // >= early-return form (w32 GetPlayerFightingStyle /
+    // w02 GetVehicleModel matched template): with the
+    // unchecked shot-pointer deref after it, orig lays
+    // out cmp ax,1000 / jb load / xor ecx,ecx fallthrough
+    // / jmp join.  The positive if(id<1000) form flipped
+    // to jae over the load with xor after (same size,
+    // byte mismatch at +0x3b).
     CPlayerW6 *GetPlayer(unsigned short id)
     {
-        if (id < 1000) {
-            return m_25d84[id];
+        if (id >= 1000) {
+            return 0;
         }
-        return 0;
+        return m_25d84[id];
     }
 };
 
@@ -123,13 +130,27 @@ int Func00471330(void *amx, int *params)
 }
 
 // 0x00471370 GetPlayerName
+// Orig checks bound before loading pool (jae fail, then
+// mov ecx,g / mov ecx,[ecx+8] / movzx eax,ax / push esi /
+// mov esi,[ecx+eax*4+0x24de4] / test / pop esi / je fail /
+// imul eax,eax,25 / lea eax,[eax+ecx+0x26d24]).  Flat
+// id<1000 && m_24de4[id] hoisted push esi above the jae
+// and duplicated pop esi (obj 76 vs orig 75).  Dose
+// (w07 GetPlayerVersion/gpci, identical orig shape):
+// sequential early-return guard, then register e declared
+// after the guard so push esi sinks past the jae; inline
+// g->m_8 twice so pool CSEs into ecx, id stays ax/eax.
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        return Helper0046FCB0(amx, params[2],
-                              g_004FC438->m_8->m_26d24[id],
-                              params[3]);
+    if (id >= 1000) {
+        return 0;
     }
-    return 0;
+    register void *e = g_004FC438->m_8->m_24de4[id];
+    if (!e) {
+        return 0;
+    }
+    return Helper0046FCB0(amx, params[2],
+                          g_004FC438->m_8->m_26d24[id],
+                          params[3]);
 }

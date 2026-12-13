@@ -13,24 +13,6 @@ struct CPlayerPoolW7 {
     void *m_24de4[1000];
     char _p3[0x30d50 - (0x24de4 + 1000 * 4)];
     int m_30d50;
-    // Shape copied from matched natives_r9_w27
-    // (IsTrailerAttachedToVehicle/GetVehicleTrailer):
-    // register e gives orig push esi / mov esi,m_24de4[id] /
-    // test esi,esi / pop esi, with the push sunk past the
-    // bound-check jae. The flat `id < 1000 && m_24de4[id]`
-    // form hoisted push esi above the jae and duplicated
-    // pop esi at both exits (obj 76 vs orig 75).
-    int GetSlotState(unsigned short id)
-    {
-        if (id >= 1000) {
-            return 0;
-        }
-        register void *e = m_24de4[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
-    }
 };
 
 struct CVehiclePoolW7 {
@@ -53,30 +35,52 @@ struct CNetW7 {
 
 extern CNetW7 *g_004FC438;
 
+// Fix round 3: orig checks the bound BEFORE loading the
+// pool (mov ax,[edx+4] / cmp ax,1000 / jae fail, then
+// mov ecx,g_004FC438 / mov ecx,[ecx+8] / movzx eax,ax /
+// push esi / mov esi,[ecx+eax*4+0x24de4] / test / pop esi /
+// je fail / imul eax,eax,stride / lea eax,[eax+ecx+off]).
+// The GetSlotState method form evaluated this=g->m_8 first
+// and reloaded params[1] for the array index (obj 81 vs
+// orig 75, push esi hoisted above the jae); the flat
+// `id < 1000 && m_24de4[id]` form (w06 GetPlayerName, same
+// orig shape) also hoisted push esi above the jae and
+// duplicated pop esi (obj 76). Dose: local id + sequential
+// early-return guard, then register e (w27/smallfuncs15
+// dying-temp shape) declared after the guard so push esi
+// sinks past the jae; inline g->m_8 twice so VC CSEs the
+// pool into ecx across the test and the lea, and id stays
+// in ax/eax for the imul.
 // 0x004713c0 (PAWN native: GetPlayerVersion)
 int Func004713C0(void *amx, int *params)
 {
-    if (g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1])) {
-        return Helper0046FCB0(
-            amx, params[2],
-            g_004FC438->m_8->m_1dc9c[(unsigned short)params[1]],
-            params[3]);
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        return 0;
     }
-    return 0;
+    register void *e = g_004FC438->m_8->m_24de4[id];
+    if (!e) {
+        return 0;
+    }
+    return Helper0046FCB0(amx, params[2],
+                          g_004FC438->m_8->m_1dc9c[id],
+                          params[3]);
 }
 
 // 0x00471410 (PAWN native: gpci)
 int Func00471410(void *amx, int *params)
 {
-    if (g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1])) {
-        return Helper0046FCB0(
-            amx, params[2],
-            g_004FC438->m_8->m_5214[(unsigned short)params[1]],
-            params[3]);
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        return 0;
     }
-    return 0;
+    register void *e = g_004FC438->m_8->m_24de4[id];
+    if (!e) {
+        return 0;
+    }
+    return Helper0046FCB0(amx, params[2],
+                          g_004FC438->m_8->m_5214[id],
+                          params[3]);
 }
 
 // 0x00471460 (PAWN native: GetPlayerPoolSize)

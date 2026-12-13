@@ -131,11 +131,13 @@ int Func0047B090(void *amx, int *params)
 }
 
 // 0x0047b180 (PutPlayerInVehicle)
+// Orig fail blocks sit at the end in reverse nesting order
+// (bs-dtor fail, slot-guard fail, pool fail) with near jumps:
+// fully nested-positive guards and a single trailing return 0.
+// The early-return pool check + extra return 0s cost +8.
 int Func0047B180(void *amx, int *params)
 {
-    if (!g_004FC438->m_8 || !g_004FC438->m_c) {
-        return 0;
-    }
+    if (g_004FC438->m_8 && g_004FC438->m_c) {
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
         (unsigned short)params[2] < 2000 &&
@@ -162,22 +164,29 @@ int Func0047B180(void *amx, int *params)
                                      (unsigned short)params[1], 2);
             return 1;
         }
-        return 0;
+    }
     }
     return 0;
 }
 
 // 0x0047bb00 (SetPlayerInterior)
+// Orig has the merged fail block inline right after the guard
+// (jae short to it, jne short over it to the bs body), unlike
+// the larger siblings whose fail block is at the end: sequential
+// separate early-return guards, not nested-positive / flat ||
+// (both gave success-inline + near jumps, +4).
 int Func0047BB00(void *amx, int *params)
 {
     CPlayerPoolW51 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW51 bs;
-        bs.Method0044DF40((unsigned char)params[2]);
-        g_004FC438->Send00493C10(g_sz004BE8EC, &bs,
-                                 (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
     }
-    return 0;
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
+    }
+    CBitW51 bs;
+    bs.Method0044DF40((unsigned char)params[2]);
+    g_004FC438->Send00493C10(g_sz004BE8EC, &bs,
+                             (unsigned short)params[1], 2);
+    return 1;
 }

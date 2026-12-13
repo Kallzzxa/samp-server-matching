@@ -137,18 +137,19 @@ int Func004795E0(void *amx, int *params)
 int Func004796C0(void *amx, int *params)
 {
     CVecW46 pos;
-    // Orig stores y first ([esp+4]), then x ([esp]), then z,
-    // with the g load interleaved as mov edx,[g] (6 bytes,
-    // params still live in eax, x in ecx) right after the y
-    // store; obj was 1 byte short, i.e. the inline g in the
-    // return expression let the scheduler load it into eax
-    // (a1 form, 5 bytes) once params was dead.  A net local
-    // declared between the y and x stores pins the load to
-    // that point, where only edx is free; net then dies at
-    // the m_28 deref and edx is reused for the angle.
+    // Orig: mov ecx,[params+8] (x) / mov edx,[params+0xc]
+    // (y) / store y [esp+4] / mov edx,[g] / store x [esp] /
+    // load+store z via ecx / pool ecx / angle edx / model
+    // eax.  With the net local between the y and x stores
+    // (fix2) obj was 61 but flipped: x in edx stored first,
+    // y in ecx.  A named x local preloaded before the y
+    // store extends x's liveness across the g load, so x
+    // takes ecx and y/g/angle share edx in turn, with the
+    // y store emitted before the x store as orig.
+    int x = params[2];
     pos.m_4 = params[3];
     CNetW46 *net = g_004FC438;
-    pos.m_0 = params[2];
+    pos.m_0 = x;
     pos.m_8 = params[4];
     return net->m_28->Method004645D0(params[1], &pos, params[5]);
 }
@@ -156,18 +157,22 @@ int Func004796C0(void *amx, int *params)
 // 0x00479700 DestroyActor(actorid)
 int Func00479700(void *amx, int *params)
 {
-    // Entry getter, no pool null test: orig starts mov
-    // eax,[g] (a1 form, 5 bytes), mov edx,params, mov
-    // ecx,[eax+0x28], mov ax,[edx+4] -- the id word lands in
-    // ax over the dead net pointer, so the later push eax
-    // passes it with dirty upper bits.  Obj was 1 byte long
-    // starting 8b (g loaded into a non-eax register, 6
-    // bytes).  A net local as the first statement pins the
-    // g load first into eax; the inline casts stay so the
-    // id CSEs in ax exactly as orig.
-    CNetW46 *net = g_004FC438;
-    if (net->m_28->EntryW46((unsigned short)params[1])) {
-        net->m_28->Method00464810((unsigned short)params[1]);
+    // Asm is byte-identical in shape to matched
+    // DestroyVehicle 0x004718b0 (w09) modulo pool offset
+    // 0x28, entry array 0xfa0 and the destroy call: mov
+    // eax,[g] (a1) / mov edx,params / mov ecx,[eax+0x28] /
+    // mov ax,[edx+4] / cmp ax,1000 / movzx edx,ax / push
+    // esi / mov esi,entry / test / pop esi / push eax.
+    // Copy that template exactly: pool local (net dies, so
+    // g loads into eax and id overwrites ax), unsigned
+    // short id local, entry in a named local (esi temp).
+    // The net-local + inline-cast form was 54 vs 53,
+    // starting 8b (g in a non-eax register).
+    CActorPoolW46 *pool = g_004FC438->m_28;
+    unsigned short id = (unsigned short)params[1];
+    void *entry = pool->EntryW46(id);
+    if (entry) {
+        pool->Method00464810(id);
         return 1;
     }
     return 0;

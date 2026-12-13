@@ -6,22 +6,32 @@
 // Shared shapes follow the matched natives Func00471210 /
 // Func00472B70 (src/smallfuncs32.cpp): player pool at
 // g_004FC438->m_8 with the connected array m_24de4 and the
-// player array m_25d84 (GetPlayer re-checks id < 1000;
-// positive-form getter, guard on a local unsigned short
-// id but raw int params[n] arg to the getter, so VC
-// cannot prove the bound and drop the re-check -- the
-// identical inline cast in guard + raw arg still let it
-// prove and delete the re-check, 11-26 bytes undersize;
-// local-id shape as in matched 0x0047fd20), the
+// player array m_25d84.  Fix round 3 (CI 49079888636:
+// obj 490/259/388/400/287 vs orig 495/260/414/426/289):
+// the guard is the inline GetSlotState accessor (register
+// slot temp: orig dying-temp push/pop in SetPlayerTeam,
+// edi/esi temps elsewhere), not a local-id flat guard --
+// the local-id form let VC prove the second getter's
+// bound in both spectate natives and delete its whole
+// re-check block (cmp/movzx/net+pool reload/jb/xor/jmp
+// = 26 bytes each, exactly the spectate undersize), and
+// cost ~1 byte per guard elsewhere; the accessor's bound
+// check is not CSE'd against GetPlayer/Get (w02/w04
+// matched template), so both re-checks stay.  Send id is
+// unsigned short: orig reloads it XOR reg,reg /
+// MOV reg16,[params+4] at every send; the int view
+// emitted a 2-byte-shorter MOVZX per send (Skin x3,
+// others x1; broadcast 0xffff stays push imm32 either
+// way, cf. matched w56).  GetPlayer/Get keep the
+// positive form (orig cmp/jb/xor/jmp/movzx/load) and take
+// the raw int params[n] (implicit truncation, ax/cx/dx
+// retained from the accessor guard).  The
 // 0x114-byte BitStream (ctor 0x0044d8a0, dtor 0x0044d9b0,
 // Reset 0x0044d9d0, Write 0x0044df40, Write2 0x0044dff0).
 // The BitStream is constructed late (inside the success
 // branch, after the field stores), not early: orig has no
-// ctor/dtor on the return-0 paths.  Send id is the int view:
-// orig reloads it with XOR reg,reg / MOV reg16,[params+4]
-// (zero-extension) at every send, unlike the ushort-id
-// template shape which pushes a register with a leftover
-// upper half.  Write temps: int x for 16/32-bit writes
+// ctor/dtor on the return-0 paths.  Write temps: int x
+// for 16/32-bit writes
 // (x = (unsigned short)params[n] gives the xor+mov16 store),
 // CByteW50 for 8-bit writes (byte stored at the low byte of
 // its slot).  Declaration order bs, x, b seats b/x/bs at
@@ -74,6 +84,17 @@ struct CPlayerPoolW50 {
         }
         return 0;
     }
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CVehicleW50 {
@@ -101,17 +122,31 @@ struct CVehiclePoolW50 {
         }
         return 0;
     }
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        register void *e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CNetW50 {
     char _pad[8];
     CPlayerPoolW50 *m_8;
     CVehiclePoolW50 *m_c;
-    void Send00493C10(const char *rpc, CBitW50 *bs, int id,
+    void Send00493C10(const char *rpc, CBitW50 *bs,
+                      unsigned short id,
                       int type);
-    void Send00493A40(const char *rpc, CBitW50 *bs, int id,
+    void Send00493A40(const char *rpc, CBitW50 *bs,
+                      unsigned short id,
                       int type);
-    void Send00493960(const char *rpc, CBitW50 *bs, int id,
+    void Send00493960(const char *rpc, CBitW50 *bs,
+                      unsigned short id,
                       int type);
 };
 
@@ -142,8 +177,7 @@ int Func0047A6B0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && pool->m_24de4[id]) {
+    if (pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW50 *player =
             pool->GetPlayer(params[1]);
         int r;
@@ -183,8 +217,8 @@ int Func0047A6B0(void *amx, int *params)
 // BitStream is constructed.
 int Func0047A8A0(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+    if (g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1])) {
         CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
         player->m_30ad = -1;
         player->m_30ac = 0;
@@ -205,29 +239,28 @@ int Func0047A8A0(void *amx, int *params)
 // player is teleported to the vehicle pos, state 9.
 int Func0047A9B0(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        unsigned short vid = (unsigned short)params[2];
-        if (vid < 2000 && g_004FC438->m_c->m_2014[vid]) {
-            CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
-            player->m_30ad = (unsigned short)params[2];
-            player->m_30ac = 2;
-            CVehicleW50 *veh =
-                g_004FC438->m_c->Get(params[2]);
-            player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
-            player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
-            player->Method00483630(9);
-            CBitW50 bs;
-            int x;
-            CByteW50 b;
-            x = (unsigned short)params[2];
-            bs.Write((char *)&x, 16, 1);
-            b.m_0 = (unsigned char)params[3];
-            bs.Write((char *)&b, 8, 1);
-            g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
-                                     (unsigned short)params[1], 2);
-            return 1;
-        }
+    if (g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1]) &&
+        g_004FC438->m_c->GetSlotState(
+            (unsigned short)params[2])) {
+        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+        player->m_30ad = (unsigned short)params[2];
+        player->m_30ac = 2;
+        CVehicleW50 *veh =
+            g_004FC438->m_c->Get(params[2]);
+        player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
+        player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
+        player->Method00483630(9);
+        CBitW50 bs;
+        int x;
+        CByteW50 b;
+        x = (unsigned short)params[2];
+        bs.Write((char *)&x, 16, 1);
+        b.m_0 = (unsigned char)params[3];
+        bs.Write((char *)&b, 8, 1);
+        g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
+                                 (unsigned short)params[1], 2);
+        return 1;
     }
     return 0;
 }
@@ -237,30 +270,29 @@ int Func0047A9B0(void *amx, int *params)
 // teleported to the target pos, state 9.
 int Func0047AB50(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        unsigned short tid = (unsigned short)params[2];
-        if (tid < 1000 && g_004FC438->m_8->m_24de4[tid]) {
-            CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
-            player->m_30ad = (unsigned short)params[2];
-            player->m_30ac = 1;
-            CPlayerW50 *target = g_004FC438->m_8->GetPlayer(params[2]);
-            player->Method00486620(target->m_2cfd, target->m_2d01,
-                                   target->m_2d05, 1);
-            player->Method00483EE0(target->m_2cfd, target->m_2d01,
-                                   target->m_2d05);
-            player->Method00483630(9);
-            CBitW50 bs;
-            int x;
-            CByteW50 b;
-            x = (unsigned short)params[2];
-            bs.Write((char *)&x, 16, 1);
-            b.m_0 = (unsigned char)params[3];
-            bs.Write((char *)&b, 8, 1);
-            g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
-                                     (unsigned short)params[1], 2);
-            return 1;
-        }
+    if (g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1]) &&
+        g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[2])) {
+        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+        player->m_30ad = (unsigned short)params[2];
+        player->m_30ac = 1;
+        CPlayerW50 *target = g_004FC438->m_8->GetPlayer(params[2]);
+        player->Method00486620(target->m_2cfd, target->m_2d01,
+                               target->m_2d05, 1);
+        player->Method00483EE0(target->m_2cfd, target->m_2d01,
+                               target->m_2d05);
+        player->Method00483630(9);
+        CBitW50 bs;
+        int x;
+        CByteW50 b;
+        x = (unsigned short)params[2];
+        bs.Write((char *)&x, 16, 1);
+        b.m_0 = (unsigned char)params[3];
+        bs.Write((char *)&b, 8, 1);
+        g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
+                                 (unsigned short)params[1], 2);
+        return 1;
     }
     return 0;
 }
@@ -269,21 +301,20 @@ int Func0047AB50(void *amx, int *params)
 // stored, then broadcast to all except 0xffff (0x00493960).
 int Func0047AD00(void *amx, int *params)
 {
-    if (g_004FC438->m_8) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-            CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
-            player->m_2fe9 = (unsigned char)params[2];
-            CBitW50 bs;
-            int x;
-            CByteW50 b;
-            x = (unsigned short)params[1];
-            bs.Write((char *)&x, 16, 1);
-            b.m_0 = (unsigned char)params[2];
-            bs.Write((char *)&b, 8, 1);
-            g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
-            return 1;
-        }
+    if (g_004FC438->m_8 &&
+        g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1])) {
+        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+        player->m_2fe9 = (unsigned char)params[2];
+        CBitW50 bs;
+        int x;
+        CByteW50 b;
+        x = (unsigned short)params[1];
+        bs.Write((char *)&x, 16, 1);
+        b.m_0 = (unsigned char)params[2];
+        bs.Write((char *)&b, 8, 1);
+        g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
+        return 1;
     }
     return 0;
 }

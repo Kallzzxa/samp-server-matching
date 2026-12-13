@@ -57,6 +57,17 @@ struct CPlayerPoolW59 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW59 *m_25d84[1000];
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     __forceinline CPlayerW59 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
@@ -102,14 +113,18 @@ extern CNetW59 *g_004FC438;
 // of m_96, writes the objectid and sends the RPC.
 int Func0047EDF0(void *amx, int *params)
 {
+    // Fix3: orig ecx=net retained for the m_14 load,
+    // eax=pool; net/pool locals (inline g accesses
+    // reload/re-encode g, obj +1).
+    CNetW59 *net = g_004FC438;
+    CPlayerPoolW59 *pool = net->m_8;
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
-    if (playerid < 1000 &&
-        g_004FC438->m_8->m_24de4[playerid] &&
+    if (playerid < 1000 && pool->m_24de4[playerid] &&
         (objectid = (unsigned short)params[2],
-         obj = g_004FC438->m_14->GetPlayer(params[1],
-                                           objectid)) &&
+         obj = net->m_14->GetPlayer(params[1],
+                                    objectid)) &&
         (obj->m_96 & 1)) {
         obj->m_96 = obj->m_96 & 0xfe;
         CBitW59 bs;
@@ -129,10 +144,15 @@ int Func0047EDF0(void *amx, int *params)
 // the player; returns 0 on every path.
 int Func0047F7E0(void *amx, int *params)
 {
+    // Fix3: orig edx=net retained across both pool
+    // loads ([edx+14] then [edx+8]); inline g accesses
+    // reload g for m_8 (obj +2).  Sends keep the direct
+    // g form (orig reloads ecx from ds at each Send).
+    CNetW59 *net = g_004FC438;
     if ((unsigned short)params[1] < 2000 &&
-        g_004FC438->m_14->m_f46280[(unsigned short)params[1]] &&
+        net->m_14->m_f46280[(unsigned short)params[1]] &&
         (unsigned short)params[2] < 1000 &&
-        g_004FC438->m_8->m_25d84[(unsigned short)params[2]]) {
+        net->m_8->m_25d84[(unsigned short)params[2]]) {
         CBitW59 bs;
         Write16UW59(&bs, (unsigned short)params[1]);
         Write16UW59(&bs, (unsigned short)params[2]);
@@ -161,8 +181,11 @@ int Func0047F7E0(void *amx, int *params)
 // at m_301f and written as 8 bits.
 int Func0047F9D0(void *amx, int *params)
 {
-    CPlayerW59 *player =
-        g_004FC438->m_8->GetPlayer(params[1]);
+    // Fix3: pool local forces orig a1 g load (eax=net,
+    // ecx=pool); inline g->m_8->GetPlayer seats g in
+    // ecx (8b0d, +1, w14 pattern).
+    CPlayerPoolW59 *pool = g_004FC438->m_8;
+    CPlayerW59 *player = pool->GetPlayer(params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
         CBitW59 bs;
@@ -182,15 +205,28 @@ int Func0047F9D0(void *amx, int *params)
 // to the player.
 int Func0047FAC0(void *amx, int *params)
 {
+    // Fix3: orig edx=net retained (store reloads pool
+    // via [edx+8], connected slot in push/pop ebp since
+    // eax=pool/ecx=index/edx=net all live) and the
+    // return-0 block sits inline after the style chain
+    // (short je from pool test / je-valid chain).
+    // Sequential early-return guards + net local; the
+    // flat nested form put fail at the end and reloaded
+    // g for the store (obj +8).
+    CNetW59 *net = g_004FC438;
+    CPlayerPoolW59 *pool = net->m_8;
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
-    CPlayerPoolW59 *pool = g_004FC438->m_8;
-    if (pool &&
-        (style == 4 || style == 5 || style == 6 ||
-         style == 7 || style == 15 || style == 16)) {
+    if (!pool) {
+        return 0;
+    }
+    if (!(style == 4 || style == 5 || style == 6 ||
+          style == 7 || style == 15 || style == 16)) {
+        return 0;
+    }
+    {
         if (playerid < 1000 && pool->m_24de4[playerid]) {
-            g_004FC438->m_8->m_25d84[playerid]->m_3020 =
-                style;
+            net->m_8->m_25d84[playerid]->m_3020 = style;
             CBitW59 bs;
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);
@@ -211,9 +247,17 @@ int Func0047FAC0(void *amx, int *params)
 // otherwise WriteBit(1) plus the hover colour dword.
 int Func0047FC10(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        if (g_004FC438->m_8->GetPlayer(params[1])) {
+    // Fix3: orig re-cmp ax,1000 / jae return-1 before
+    // the m_25d84 load and push/pop edi for the slot
+    // load; the flat chain CSE'd the getter re-check
+    // away (obj -6).  Pool local (a1 g load, ecx=pool
+    // retained) + GetSlotState guard, then GetPlayer
+    // with the same inline cast (w14 pattern: bound
+    // re-check not CSE'd against GetSlotState).
+    CPlayerPoolW59 *pool = g_004FC438->m_8;
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
+        if (pool->GetPlayer((unsigned short)params[1])) {
             CBitW59 bs;
             bs.Method0044DE90();
             Write32W59(&bs, params[2]);

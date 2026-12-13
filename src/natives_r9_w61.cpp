@@ -62,6 +62,10 @@ struct CNetW61 {
     CActorPoolW61 *m_28;
     void Send00493C10(const char *rpc, CBitW61 *bs,
                       int id, int type);
+    // R9 fix3: ushort-id twin (orig xor+mov16 send id);
+    // int version kept for the matched SetActorFacingAngle.
+    void SendU00493C10(const char *rpc, CBitW61 *bs,
+                       unsigned short id, int type);
 };
 
 extern CNetW61 *g_004FC438;
@@ -78,7 +82,10 @@ int Func00480D70(void *amx, int *params)
         (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CBitW61 bs;
-        int model = params[2];
+        // R9 fix3: register model (orig push edi / mov
+        // edi,params[2] / pop edi; was folded into the
+        // WriteT temp, -2) + ushort send id below (-2).
+        register int model = params[2];
         float radius = *(float *)&params[6];
         float x = *(float *)&params[3];
         float z = *(float *)&params[5];
@@ -88,8 +95,8 @@ int Func00480D70(void *amx, int *params)
         bs.WriteT(y);
         bs.WriteT(z);
         bs.WriteT(radius);
-        g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                 (unsigned short)params[1], 2);
+        g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
+                                  (unsigned short)params[1], 2);
     }
     return 0;
 }
@@ -99,13 +106,16 @@ int Func00480ED0(void *amx, int *params)
 {
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        // R9 fix3: identical (unsigned short) cast so the
+        // getter re-check (cmp ax,1000/jae/movzx) is not
+        // CSEd away (-10); ushort send id below (-2).
         CPlayerW61 *player =
-            g_004FC438->m_8->GetPlayer(params[1]);
+            g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
         if (player && player->Method00484490(params[2])) {
             CBitW61 bs;
             bs.WriteT(params[2]);
-            g_004FC438->Send00493C10(g_sz004BE9A0, &bs,
-                                     (unsigned short)params[1], 2);
+            g_004FC438->SendU00493C10(g_sz004BE9A0, &bs,
+                                      (unsigned short)params[1], 2);
             player->m_2d41 = 1;
         }
         return 1;
@@ -114,7 +124,10 @@ int Func00480ED0(void *amx, int *params)
 }
 
 // 0x00480ff0 (PAWN native: SetActorPos)
-int Func00480FF0(void *amx, register int *params)
+// R9 fix3: mirror matched SetActorFacingAngle exactly
+// (plain params + pp local for highest); register params
+// flipped params/playerPool to edi/ebx (orig ebx/edi).
+int Func00480FF0(void *amx, int *params)
 {
     int i = 0;
     CActorPoolW61 *pool = g_004FC438->m_28;
@@ -138,7 +151,8 @@ int Func00480FF0(void *amx, register int *params)
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
-        int highest = g_004FC438->m_8->m_30d50;
+        CPlayerPoolW61 *pp = g_004FC438->m_8;
+        int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             if ((unsigned short)i < 1000 &&
                 playerPool->m_24de4[(unsigned short)i] &&

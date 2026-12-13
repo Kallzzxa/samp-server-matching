@@ -38,8 +38,8 @@ struct CObjW57 {
     int m_42;
     char _pad2[0x96 - 0x46];
     unsigned char m_96;
-    float Method0049D910(int x, int y, int z, int w,
-                         int a, int b, int c);
+    float Method0049D910(float x, float y, float z, float w,
+                         float a, float b, float c);
 };
 
 struct CPlayerW57 {
@@ -52,6 +52,19 @@ struct CPlayerPoolW57 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW57 *m_25d84[1000];
+    // Slot-state accessor: its bound check is not CSEd
+    // against GetPlayer's, so orig's re-check stays.
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     CPlayerW57 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
@@ -137,24 +150,30 @@ int Func0047DE70(void *amx, int *params)
             g_004FC438->Send00493960(g_sz004BE95C, &bs2, 0xffff, 2);
         }
         CBitW57 bs;
-        int p2 = params[2];
-        int p3 = params[3];
-        int p4 = params[4];
-        int p5 = params[5];
-        int p6 = params[6];
-        int p7 = params[7];
-        int p8 = params[8];
+        // Float locals: orig preloads all seven params to
+        // stack slots (int-mov copies) before the first
+        // Write and reloads the slots for each Write and
+        // for the 0x0049d910 call.  Int locals let VC7.1
+        // substitute params[i] reloads and elide the
+        // stores (obj was 688 vs orig 712).
+        float p2 = *(float *)&params[2];
+        float p3 = *(float *)&params[3];
+        float p4 = *(float *)&params[4];
+        float p5 = *(float *)&params[5];
+        float p6 = *(float *)&params[6];
+        float p7 = *(float *)&params[7];
+        float p8 = *(float *)&params[8];
         Write16W57(&bs, id);
         Write32W57(&bs, obj->m_3a);
         Write32W57(&bs, obj->m_3e);
         Write32W57(&bs, obj->m_42);
-        Write32W57(&bs, p2);
-        Write32W57(&bs, p3);
-        Write32W57(&bs, p4);
-        Write32W57(&bs, p5);
-        Write32W57(&bs, p6);
-        Write32W57(&bs, p7);
-        Write32W57(&bs, p8);
+        Write32W57(&bs, *(int *)&p2);
+        Write32W57(&bs, *(int *)&p3);
+        Write32W57(&bs, *(int *)&p4);
+        Write32W57(&bs, *(int *)&p5);
+        Write32W57(&bs, *(int *)&p6);
+        Write32W57(&bs, *(int *)&p7);
+        Write32W57(&bs, *(int *)&p8);
         g_004FC438->Send00493960(g_sz004BE958, &bs, 0xffff, 2);
         result = obj->Method0049D910(p2, p3, p4, p5, p6, p7, p8);
     }
@@ -186,28 +205,27 @@ int Func0047E140(void *amx, int *params)
 // marks a global object.
 int Func0047E250(void *amx, int *params)
 {
-    // w29 SelectObject nested shape: local id in the guard
-    // but raw params[1] to GetPlayer, so VC7.1 cannot prove
-    // the bound and orig's cmp ax,1000 / jae re-check stays.
-    if (g_004FC438->m_8) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id] &&
-            g_004FC438->m_14) {
-            unsigned short oid = (unsigned short)params[2];
-            CObjW57 *obj = g_004FC438->m_14->Get(oid);
-            CPlayerW57 *player =
-                g_004FC438->m_8->GetPlayer(params[1]);
-            if (player && obj) {
-                CBitW57 bs;
-                bs.Method0044DE70();
-                Write16W57(&bs, oid);
-                g_004FC438->Send00493C10(
-                    g_sz004BE960, &bs,
-                    (unsigned short)params[1], 2);
-                player->m_2d3d = 1;
-            }
-            return 1;
+    // Pool locals first: orig preloads ecx=m_8 / edx=m_14
+    // at entry.  Flat guard through the GetSlotState
+    // accessor (ax bound + slot load inline) so VC7.1
+    // cannot prove GetPlayer's id<1000 re-check
+    // (cmp ax,1000 / jae) redundant; obj was 306 vs 315.
+    CPlayerPoolW57 *pool = g_004FC438->m_8;
+    CObjPoolW57 *objPool = g_004FC438->m_14;
+    if (pool && pool->GetSlotState(params[1]) && objPool) {
+        unsigned short oid = (unsigned short)params[2];
+        CObjW57 *obj = objPool->Get(oid);
+        CPlayerW57 *player = pool->GetPlayer(params[1]);
+        if (player && obj) {
+            CBitW57 bs;
+            bs.Method0044DE70();
+            Write16W57(&bs, oid);
+            g_004FC438->Send00493C10(
+                g_sz004BE960, &bs,
+                (unsigned short)params[1], 2);
+            player->m_2d3d = 1;
         }
+        return 1;
     }
     return 0;
 }
@@ -216,19 +234,21 @@ int Func0047E250(void *amx, int *params)
 // comes from the per-player pool getter and Write1 marks it.
 int Func0047E390(void *amx, int *params)
 {
-    // Same nested shape as EditObject: id local held in si
-    // across the 0x0046fe30 call (orig push esi), oid/edi
-    // only inside the guard, raw params[1] to GetPlayer.
-    if (g_004FC438->m_8) {
+    // objPool local first: orig entry loads ecx=m_14
+    // (the 0x0046fe30 this) before ebx=m_8.  id local in
+    // si across the call; guard via GetSlotState(id) so
+    // GetPlayer(id) keeps its cmp si,1000 re-check from
+    // the kept register instead of reloading ax from
+    // params[1] (obj was 311 vs orig 307, +4 = ax reload).
+    CPerPlayerObjPoolW57 *objPool =
+        (CPerPlayerObjPoolW57 *)g_004FC438->m_14;
+    CPlayerPoolW57 *pool = g_004FC438->m_8;
+    if (pool) {
         unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id] &&
-            g_004FC438->m_14) {
+        if (pool->GetSlotState(id) && objPool) {
             unsigned short oid = (unsigned short)params[2];
-            CObjW57 *obj =
-                ((CPerPlayerObjPoolW57 *)g_004FC438->m_14)
-                    ->Method0046FE30(id, oid);
-            CPlayerW57 *player =
-                g_004FC438->m_8->GetPlayer(params[1]);
+            CObjW57 *obj = objPool->Method0046FE30(id, oid);
+            CPlayerW57 *player = pool->GetPlayer(id);
             if (player && obj) {
                 CBitW57 bs;
                 bs.Method0044DE90();

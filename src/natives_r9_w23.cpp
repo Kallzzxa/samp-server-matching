@@ -117,17 +117,21 @@ int Func00473AF0(void *amx, int *params)
 
 // 0x00473c40 (PAWN native: GetPlayerWeapon)
 // Single lookup via the inline getter (raw params[1],
-// implicit truncation): the flat && chain re-loaded
-// m_25d84[id] for the return and laid success out
-// fallthrough with the -1 block last; orig reuses the
-// pointer in eax and places or eax,-1 before success.
+// implicit truncation), pointer reused in eax. CI
+// 49079888636: positive if(player) laid success out
+// fallthrough with the -1 block last (jae +0x22,
+// je +0x0b); orig has the merged -1 block inline
+// before success (jae +0x17, jne +0x04 over it), the
+// sequential early-return-guard layout (cf. matched
+// DestroyPickup 0x004708a0: if(!pool) return 0;
+// return ...; = test/jne over the inline fail block).
 int Func00473C40(void *amx, int *params)
 {
     CPlayerW23 *player = g_004FC438->m_8->GetPlayer(params[1]);
-    if (player) {
-        return player->m_a2 & 0x3f;
+    if (!player) {
+        return -1;
     }
-    return -1;
+    return player->m_a2 & 0x3f;
 }
 
 // 0x00473dd0 (PAWN native: GetPlayerArmour)

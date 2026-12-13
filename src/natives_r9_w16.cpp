@@ -109,13 +109,16 @@ int Func00472A00(void *amx, int *params)
 int Func00472AD0(void *amx, int *params)
 {
     // GetSlotState guard (register slot temp = orig
-    // push/pop esi) and params[2] read in the body:
-    // orig params in ecx, score speculated into edx
-    // between cmp ax,1000 and jae, pool in ecx.
+    // push/pop esi).  Score is a named local read up
+    // front (fix round 3): orig params in ecx, score
+    // speculated into edx between cmp ax,1000 and jae,
+    // pool in ecx; reading params[2] only in the body
+    // kept params in edx and cost +5 (obj 63 vs 58).
+    int score = params[2];
     if (g_004FC438->m_8->GetSlotState(
             (unsigned short)params[1])) {
         g_004FC438->m_8->m_1394[(unsigned short)params[1]] =
-            params[2];
+            score;
         return 1;
     }
     return 0;
@@ -124,12 +127,19 @@ int Func00472AD0(void *amx, int *params)
 // 0x00472b10 (PAWN native: GetPlayerScore)
 int Func00472B10(void *amx, int *params)
 {
-    // Early-return guard: orig jae to the xor eax,eax
-    // block in the middle, slot test jne over it to
-    // the score load (nested form laid success inline
-    // with je to a trailing fail block).
-    if ((unsigned short)params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    // Sequential separate early-return guards (fix
+    // round 3, w54/w55 matched shape): orig jae to the
+    // xor eax,eax block in the middle, slot test jne
+    // over it to the score load.  The flat || form laid
+    // success inline with je to a trailing fail block
+    // (same 48 bytes, layout flipped).  No pool local:
+    // orig loads pool in ecx only after the jae, and
+    // the inline g_004FC438->m_8 CSE retains it for
+    // the score load.
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
+    }
+    if (!g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     return g_004FC438->m_8->m_1394[(unsigned short)params[1]];

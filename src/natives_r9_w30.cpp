@@ -61,8 +61,11 @@ struct CNetW30 {
     CPerPlayerObjPoolW30 *m_14;
     char _pad3[0x5c - 0x18];
     unsigned char m_5c;
+    // unsigned short id: orig xor ecx,ecx / mov cx,
+    // [esi+4]; an int id + ushort-cast arg compiled
+    // to a 2-byte-shorter movzx (w29/w60 pattern).
     void Send00493C10(const char *rpc, CBitW30 *bs,
-                      int id, int type);
+                      unsigned short id, int type);
 };
 
 extern CNetW30 *g_004FC438;
@@ -72,24 +75,27 @@ extern CNetW30 *g_004FC438;
 // lives only inside the GetPlayer arm (no dtor on other paths).
 int Func004755D0(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        // params[1] passed raw (implicit truncation):
-        // orig re-checks cmp ax,1000 / jae inside the
-        // inlined GetPlayer; the explicit ushort cast
-        // lets VC7 prove id<1000 from the outer check
-        // and eliminate the re-check + movzx (obj -10,
-        // same as SelectObject in natives_r9_w29.cpp).
-        // Send id is int: orig xor ecx,ecx / mov cx,
-        // [esi+4] zero-extends the ushort cast.
-        CPlayerW30 *player =
-            g_004FC438->m_8->GetPlayer(params[1]);
-        if (player) {
-            CBitW30 bs;
-            g_004FC438->Send00493C10(g_sz004BE718, &bs,
-                                     (unsigned short)params[1], 2);
+    // w60 CancelSelectTextDraw / w29 SelectObject
+    // shape: guard on a local id but pass params[1]
+    // (implicit truncation) to GetPlayer.  The flat
+    // && guard with identical inline casts let VC7.1
+    // prove the inlined GetPlayer id<1000 re-check
+    // (cmp ax,1000 / jae / movzx eax,ax) redundant
+    // and drop it despite the raw pass; the separate
+    // local breaks that proof.  No player local:
+    // orig tests the player pointer in edx, with the
+    // slot value a dying push/pop-edi temp.
+    if (g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            if (g_004FC438->m_8->GetPlayer(params[1])) {
+                CBitW30 bs;
+                g_004FC438->Send00493C10(
+                    g_sz004BE718, &bs,
+                    (unsigned short)params[1], 2);
+            }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }
@@ -140,17 +146,21 @@ int Func00475900(void *amx, int *params)
 // 0x00475960 (IsValidPlayerObject): inline per-player object
 // pool Get (oid>=2000 / id>=1000 early returns, index
 // (id+1001)*2000+oid); m_14 itself is not null-checked.
-// params[1] passed raw (implicit truncation) so VC7 cannot
-// prove id<1000 from the outer check and keeps the getter
-// re-check cmp ax,1000 / jae plus the movzx/add/imul index
-// sequence and the ebx/edi slot-load shape (obj was -25).
+// Guard on a local id but pass params[1] raw to Get:
+// the flat && guard with identical inline casts let
+// VC7.1 prove Get's id>=1000 re-check (cmp ax,1000 /
+// jae, exactly the -6) redundant despite the raw
+// pass; the separate local breaks that proof, ax
+// held across the ebx/edi slot load (w29/w60 shape).
 int Func00475960(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-        g_004FC438->m_14->Get(params[1],
-                              (unsigned short)params[2])) {
-        return 1;
+    if (g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id] &&
+            g_004FC438->m_14->Get(params[1],
+                                  (unsigned short)params[2])) {
+            return 1;
+        }
     }
     return 0;
 }

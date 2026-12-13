@@ -91,19 +91,25 @@ extern CNetW56 *g_004FC438;
 // valid branch, weather byte stored at the low byte
 // of the slot below bs, Send id xor edx / mov dx,
 // [esi+4]; invalid returns 0, valid returns 1.
+// Fix3: flat || early-return guard (identical-asm
+// sibling SetPlayerSpecialAction 0x0047bbe0 shape in
+// w52): orig fail block sits inline before the valid
+// block (jae +0xe to fail, slot test jne +0x18 over
+// it, both short); the nested-positive && form put
+// fail at the end with a near jump (obj 217 vs 213).
 int Func0047D3B0(void *amx, int *params)
 {
     CPlayerPoolW56 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW56 bs;
-        bs.Write((unsigned char)params[2]);
-        CNetW56 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE93C, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned short)params[1] >= 1000 ||
+        !pool->m_24de4[(unsigned short)params[1]]) {
+        return 0;
     }
-    return 0;
+    CBitW56 bs;
+    bs.Write((unsigned char)params[2]);
+    CNetW56 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE93C, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047d8a0 (PAWN native: AttachTrailerToVehicle)

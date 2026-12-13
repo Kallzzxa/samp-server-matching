@@ -127,47 +127,54 @@ int Func00474B40(void *amx, int *params)
     // ECX held as this through to the call; the CSE form
     // loaded the pool into EAX instead).
     CObjPoolW27 *pool = g_004FC438->m_14;
-    // Locals hoisted above the null check (orig MOV
-    // ECX,[EAX+0x14] / SUB ESP,0x1c / TEST ECX, with
-    // ADD ESP,0x1c in the early return; declaring them
-    // after the check let the frame allocation sink
-    // past it and dropped that ADD, obj 218 vs 221).
+    // Fix3: nested-positive outer guard (orig MOV
+    // ECX,[EAX+0x14] / SUB ESP,0x1c / TEST ECX / JNE
+    // over inline XOR EAX / ADD ESP,0x1c / RET). The
+    // early-return form let the frame allocation sink
+    // past the null check and dropped that ADD (obj
+    // 218 vs orig 221, exactly -3; hoisting the local
+    // declarations above the check in fix2 did not
+    // stop the sink). Positive guard with the body
+    // inside and return 0 after it allocates the frame
+    // at entry and inlines the cold return after the
+    // test (cf. w28 AttachObjectToVehicle fix2,
+    // smallfuncs32 0x004756b0 create shape).
     // Orig frame 0x1c: pos top, rot below, dist/id
     // coalesced at the bottom (dist home store, then id
     // dword store/reload in the same slot).
-    int pos[3];
-    int rot[3];
-    int dist;
-    int id;
-    if (!pool) {
-        return 0;
-    }
-    pos[0] = params[2];
-    pos[1] = params[3];
-    pos[2] = params[4];
-    rot[0] = params[5];
-    rot[1] = params[6];
-    rot[2] = params[7];
-    dist = params[8];
-    id = pool->Method00465380(params[1], pos, rot, dist);
-    if ((unsigned short)id != 0xffff) {
-        // Ternary flipped (orig CMP CX,2000 / JB to the
-        // m_f46280 load, XOR EBP,EBP fallthrough).
-        CObjW27 *obj = (unsigned short)id >= 2000
-                           ? 0
-                           : g_004FC438->m_14
-                                 ->m_f46280[(unsigned short)id];
-        CPlayerPoolW27 *pool = g_004FC438->m_8;
-        if (obj && pool) {
-            int highest = pool->m_30d50;
-            for (int i = 0; i <= highest; i++) {
-                if (pool->GetSlotState((unsigned short)i)) {
-                    obj->Method0049DFC0(i);
+    if (pool) {
+        int pos[3];
+        int rot[3];
+        int dist;
+        int id;
+        pos[0] = params[2];
+        pos[1] = params[3];
+        pos[2] = params[4];
+        rot[0] = params[5];
+        rot[1] = params[6];
+        rot[2] = params[7];
+        dist = params[8];
+        id = pool->Method00465380(params[1], pos, rot, dist);
+        if ((unsigned short)id != 0xffff) {
+            // Ternary flipped (orig CMP CX,2000 / JB to
+            // the m_f46280 load, XOR EBP,EBP fallthrough).
+            CObjW27 *obj = (unsigned short)id >= 2000
+                               ? 0
+                               : g_004FC438->m_14
+                                     ->m_f46280[(unsigned short)id];
+            CPlayerPoolW27 *pool = g_004FC438->m_8;
+            if (obj && pool) {
+                int highest = pool->m_30d50;
+                for (int i = 0; i <= highest; i++) {
+                    if (pool->GetSlotState((unsigned short)i)) {
+                        obj->Method0049DFC0(i);
+                    }
                 }
+            } else {
+                return 0;
             }
-        } else {
-            return 0;
         }
+        return (unsigned short)id;
     }
-    return (unsigned short)id;
+    return 0;
 }

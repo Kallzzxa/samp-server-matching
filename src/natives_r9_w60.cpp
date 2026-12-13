@@ -136,11 +136,18 @@ int Func0047FD20(void *amx, int *params)
 // test (short jae/jne over it), so this is the
 // early-return form, not if/return-1/return-0
 // (which laid the fail block at the end and
-// forced long jumps, +7 net).
+// forced long jumps, +7 net).  Pool is a named
+// local: the inline g->m_8->GetPlayer form loaded
+// g into ecx (8b 0d, 6 bytes) instead of eax
+// (a1, 5 bytes) for the this=ecx pool load,
+// obj 264 vs orig 263 = +1, invariant to the
+// getter form (w55 proven lever); orig entry is
+// mov eax,ds:g / mov ecx,[eax+8].
 int Func0047FE30(void *amx, int *params)
 {
-    if (!((CPlayerPoolW60B *)g_004FC438->m_8)->GetPlayer(
-            (unsigned short)params[1])) {
+    CPlayerPoolW60B *pool =
+        (CPlayerPoolW60B *)g_004FC438->m_8;
+    if (!pool->GetPlayer((unsigned short)params[1])) {
         return 0;
     }
     CBitW60 bs;

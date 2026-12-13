@@ -144,17 +144,23 @@ int Func0047D010(void *amx, int *params)
 // fail block sits inline after its guard (short jae to it,
 // short jne over it and the tail to the body); the nested
 // form sank the fail blocks to the end, making the guard
-// jumps near (obj 402 vs orig 389 = +13).
+// jumps near (obj 402 vs orig 389 = +13).  Pool is a named
+// local loaded after the ctor, before the id guard (orig
+// order: mov eax,ds:g / mov ecx,[eax+8] / mov ax,[esi+4] /
+// cmp ax,1000): the inline g->m_8->... form loaded g into
+// ecx (8b 0d, 6 bytes) instead of eax (a1, 5 bytes),
+// obj 390 vs orig 389 = +1 (dtor reloc shifted to +0x6e).
 int Func0047D130(void *amx, int *params)
 {
     if ((unsigned char)params[2] >= 100) {
         return 0;
     }
     CBitW55 bs;
+    CPlayerPoolW55 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] >= 1000) {
         return 0;
     }
-    if (!g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
+    if (!pool->m_25d84[(unsigned short)params[1]]) {
         return 0;
     }
     bs.Method0044DF40((unsigned char)params[2]);

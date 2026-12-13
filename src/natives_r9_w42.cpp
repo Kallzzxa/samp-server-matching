@@ -29,10 +29,10 @@ struct CPlayerPoolW42 {
     }
     CPlayerW42 *GetPlayer(unsigned short id)
     {
-        if (id < 1000) {
-            return m_25d84[id];
+        if (id >= 1000) {
+            return 0;
         }
-        return 0;
+        return m_25d84[id];
     }
     int GetDrunkLevel(unsigned short id)
     {
@@ -91,9 +91,13 @@ int Func00477820(void *amx, int *params)
 // R9 fix2: orig cmp ax,1000 / jb load-block / xor esi,esi
 // fallthrough / jmp join, with g->m_8 loaded inside the
 // load block. The ternary form flipped it (jae over the
-// load, xor after). Positive-form inline pool getter
-// with raw params[1] (implicit truncation) is the proven
-// shape for that layout (w5/w12 GetPlayer templates).
+// load, xor after).
+// R9 fix3: positive-form getter also flipped it (CI
+// 49079888636: obj jae +0x15 over load, xor after load).
+// VC lays the then-branch fallthrough, so >= early-return
+// getter puts xor esi fallthrough + jb to the load block
+// (majority sibling shape w04/w06/w14...). GetPlayer is
+// used only here, so matched siblings are unaffected.
 int Func00477830(void *amx, int *params)
 {
     CPlayerW42 *player =

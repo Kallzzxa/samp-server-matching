@@ -27,6 +27,13 @@ struct CPlayerPoolW18 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW18 *m_25d84[1000];
+    __forceinline CPlayerW18 *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_25d84[id];
+    }
 };
 
 struct CNetW18 {
@@ -67,8 +74,17 @@ int Func00472E90(void *amx, int *params)
     // (a1, 5 bytes) then pool into ECX; the inline
     // CSE loaded g into ECX (8b 0d, 6 bytes), +1.
     CPlayerPoolW18 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] >= 1000 ||
-        !pool->m_24de4[(unsigned short)params[1]]) {
+    // Sequential separate early-return guards (fix
+    // round 3): the flat || form laid success inline
+    // with jae/je to a trailing fail block (+0x34 obj
+    // 6f vs orig 0e, +0x41 obj 74 61 vs orig 75 18);
+    // separate guards merge the fail block inline
+    // after the slot test (jae +0xe, jne +0x18 over
+    // xor eax/pop esi), as in matched GetPlayerScore.
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
+    }
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     CBitW18 bs;
@@ -85,23 +101,26 @@ int Func00472F50(void *amx, int *params)
 }
 
 // 0x00472f70 (PAWN native: SetPlayerTime)
-// Early-return layout like matched TogglePlayerClock:
-// orig fail block is inline (jae +0x17, jne +3 over
-// xor eax/ret); nested-positive put success inline
-// and fail at the end (jae +0x2d, je).
+// Inline GetPlayer accessor (fix round 3): orig fail
+// block is merged inline (jae +0x17, jne +3 over
+// xor eax/ret, pool loaded in ecx only after the
+// jae).  Nested-positive put fail at the end
+// (jae +0x2d, je); sequential early-return guards
+// like matched TogglePlayerClock flipped to fail
+// immediately after the cmp (obj jb +3, xor eax at
+// +0xe vs orig 8b 0d pool load).  The accessor's
+// return-0 merging with the outer return 0 should
+// place the shared fail block in the middle.
 int Func00472F70(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    CPlayerW18 *player = g_004FC438->m_8->GetPlayer(
+        (unsigned short)params[1]);
+    if (player) {
+        player->Method00485C20((unsigned char)params[2],
+                               (unsigned char)params[3]);
+        return 1;
     }
-    CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    player->Method00485C20((unsigned char)params[2],
-                           (unsigned char)params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00473050 (PAWN native: TogglePlayerClock)

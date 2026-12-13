@@ -55,6 +55,20 @@ struct CPlayerPoolW45 {
         }
         return m_24de4[id];
     }
+    // w02/w15 matched template: register temp gives orig
+    // push esi / mov esi,m_24de4[id] / test / pop esi in
+    // GetPlayerWeaponState; EntryW45 form was 2 short.
+    int GetSlotStateW45(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     CPlayerW45 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
@@ -87,6 +101,20 @@ struct CVehiclePoolW45 {
         }
         return m_2014[id];
     }
+    // Same register-temp slot test for
+    // GetVehicleDamageStatus (orig esi = entry, then veh;
+    // push esi before the jae, pop esi in the fail block).
+    int GetSlotStateW45(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        register void *e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     CVehicleW45 *GetVehicle(unsigned short id)
     {
         if (id >= 2000) {
@@ -110,10 +138,9 @@ extern CNetW45 *g_004FC438;
 // in matched Func00471210 (pool tested before params[1] read).
 int Func00479080(void *amx, int *params)
 {
-    void *entry;
     if (g_004FC438->m_8 &&
-        (entry = g_004FC438->m_8->EntryW45(
-             (unsigned short)params[1]))) {
+        g_004FC438->m_8->GetSlotStateW45(
+            (unsigned short)params[1])) {
         CPlayerW45 *player =
             g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
         return player->m_2f95 == 1 ? player->m_1d >> 6 : -1;
@@ -128,21 +155,20 @@ int Func00479080(void *amx, int *params)
 int Func004790E0(void *amx, int *params)
 {
     int *cell;
-    if (g_004FC438 && g_004FC438->m_c) {
-        if (g_004FC438->m_c->EntryW45(
-                (unsigned short)params[1])) {
-            CVehicleW45 *veh = g_004FC438->m_c->GetVehicle(
-                (unsigned short)params[1]);
-            Helper00403100(amx, params[2], (int *)&cell);
-            *cell = veh->m_ae;
-            Helper00403100(amx, params[3], (int *)&cell);
-            *cell = veh->m_aa;
-            Helper00403100(amx, params[4], (int *)&cell);
-            *cell = veh->m_b2;
-            Helper00403100(amx, params[5], (int *)&cell);
-            *cell = veh->m_b3;
-            return 1;
-        }
+    if (g_004FC438 && g_004FC438->m_c &&
+        g_004FC438->m_c->GetSlotStateW45(
+            (unsigned short)params[1])) {
+        CVehicleW45 *veh = g_004FC438->m_c->GetVehicle(
+            (unsigned short)params[1]);
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = veh->m_ae;
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = veh->m_aa;
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = veh->m_b2;
+        Helper00403100(amx, params[5], (int *)&cell);
+        *cell = veh->m_b3;
+        return 1;
     }
     return 0;
 }

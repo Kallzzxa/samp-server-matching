@@ -109,16 +109,20 @@ int Func00477640(void *amx, int *params)
 // 0x00477700 (PAWN native: EnableStuntBonusForPlayer)
 int Func00477700(void *amx, int *params)
 {
-    // Early-return guard: orig hoists ecx=[g+8] before the
-    // frame and the return-0 block sits inline right after
-    // the guard (short jae to it, short jne over it to the
-    // body).  The nested-positive form sank the fail block
-    // to the end, making both guard jumps near (+8), partly
-    // offset by the int-id movzx (-2) = obj +6.  No
-    // pool-null check in orig.
+    // Orig hoists ecx=[g+8] before the frame and the
+    // return-0 block sits inline right after the guard
+    // (short jae to it, short jne over it to the body).
+    // The single flat-|| guard still sank the fail block
+    // to the end: both guard jumps near = obj 237 vs
+    // orig 229 (+8 exactly).  Dose: two sequential
+    // early-return guards, which merge the fail block
+    // inline with short jumps.  No pool-null check in
+    // orig.
     CPlayerPoolW41 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] >= 1000 ||
-        !pool->m_24de4[(unsigned short)params[1]]) {
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
+    }
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     if (params[2] != 1) {

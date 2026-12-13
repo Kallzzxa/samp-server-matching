@@ -15,6 +15,10 @@ struct CTextDrawPoolW33 {
     void Method00466D70(unsigned short id, int a, int b);
     void Method00466DA0(unsigned short id, unsigned char mode);
     void Method00466DF0(unsigned short id, int color);
+    void SetUseBox(unsigned short id, bool v)
+    {
+        m_2000[id]->m_useBox = v;
+    }
 };
 
 struct CNetW33 {
@@ -82,22 +86,24 @@ int Func00476190(void *amx, int *params)
 }
 
 // 0x004761d0 (PAWN native: TextDrawUseBox)
-// Fix dose: inline-cast id at each use instead of a local
-// (orig keeps id in ax across the slot test: push esi /
-// movzx esi,ax scratch index, pop esi, then a second
-// movzx eax,ax for the element load; a local id let VC
-// CSE a single movzx eax,ax, -5 bytes: obj 70 vs orig 75).
+// Fix dose: direct field write through an inline pool
+// setter (this=ecx), local id, (bool)(unsigned char) arg
+// -- exactly the w35 SetProportional shape (0x00476360,
+// identical asm bar the bit position). Plain inline-cast
+// field write got size 75 but rotated registers
+// (pool eax / params ecx vs orig pool ecx / params edx,
+// id ax, push/pop esi scratch, second movzx eax,ax,
+// cl=byte params[2] setne-normalized after element load).
 int Func004761D0(void *amx, int *params)
 {
     CTextDrawPoolW33 *pool = g_004FC438->m_1c;
     if (!pool) {
         return 0;
     }
-    if ((unsigned short)params[1] >= 0x800 ||
-        !pool->m_pp[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 0x800 || !pool->m_pp[id]) {
         return 0;
     }
-    pool->m_2000[(unsigned short)params[1]]->m_useBox =
-        (unsigned char)params[2];
+    pool->SetUseBox(id, (bool)(unsigned char)params[2]);
     return 1;
 }

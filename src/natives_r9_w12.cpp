@@ -14,6 +14,19 @@ struct CVectorW12 {
     float z;
 };
 
+// Local camera-vector copy with volatile fields: the plain
+// CVectorW12 copy was scalarized away by VC7.1 (obj -18/-20,
+// vec read straight through &player->m_d / &player->m_1 with
+// an inc eax for the +1 offset).  Orig materializes all three
+// components in the stack frame before the first amx_GetAddr
+// and reloads each from its slot after the call; volatile
+// stores/loads force exactly that.
+struct CVectorVolW12 {
+    volatile int x;
+    volatile int y;
+    volatile int z;
+};
+
 struct CPlayerW12 {
     char _pad[0x1];
     CVectorW12 m_1;                 // camera front vector
@@ -81,15 +94,22 @@ int Func00472010(void *amx, int *params)
 }
 
 // 0x00472040 (PAWN native: GetPlayerSpecialAction)
+// Fix3: orig slot test is movzx edx,ax / mov edx,m_24de4[id]
+// / test edx,edx with no callee-saved push; the negated
+// early-return guard seated the slot in esi (push/pop esi,
+// obj 79 vs orig 77, prefix identical to the first jae).
+// Positive nested && guard should seat it in edx and put
+// the merged fail block at the end with short jumps, as in
+// orig.  Raw params[1] to the getter keeps the re-check.
 int Func00472040(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
-    CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
-    if (player && player->m_2f95 == 1) {
-        return player->m_a3;
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        CPlayerW12 *player =
+            g_004FC438->m_8->GetPlayer(params[1]);
+        if (player && player->m_2f95 == 1) {
+            return player->m_a3;
+        }
     }
     return 0;
 }
@@ -97,7 +117,7 @@ int Func00472040(void *amx, int *params)
 // 0x00472090 (PAWN native: GetPlayerCameraPos)
 int Func00472090(void *amx, int *params)
 {
-    CVectorW12 vec;
+    CVectorVolW12 vec;
     int *addr;
     if (!g_004FC438->m_8) {
         return 0;
@@ -108,7 +128,9 @@ int Func00472090(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        vec = player->m_d;
+        vec.x = *(int *)&player->m_d.x;
+        vec.y = *(int *)&player->m_d.y;
+        vec.z = *(int *)&player->m_d.z;
         Helper00403100(amx, params[2], (int *)&addr);
         *addr = *(int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
@@ -123,7 +145,7 @@ int Func00472090(void *amx, int *params)
 // 0x00472160 (PAWN native: GetPlayerCameraFrontVector)
 int Func00472160(void *amx, int *params)
 {
-    CVectorW12 vec;
+    CVectorVolW12 vec;
     int *addr;
     if (!g_004FC438->m_8) {
         return 0;
@@ -134,7 +156,9 @@ int Func00472160(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        vec = player->m_1;
+        vec.x = *(int *)&player->m_1.x;
+        vec.y = *(int *)&player->m_1.y;
+        vec.z = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&addr);
         *addr = *(int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);

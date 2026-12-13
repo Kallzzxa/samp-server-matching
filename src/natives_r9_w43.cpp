@@ -28,16 +28,46 @@ struct CPlayerPoolW43 {
         }
         return m_25d84[id];
     }
-    // R9 fix2: inline IsNPC accessor (IsConnected shape of
-    // matched GetPlayerDrunkLevel, natives_r9_w42): orig
-    // cmp dx,1000 / push esi / movzx esi,dx / push edi /
-    // mov edi,m_24de4[esi] / test / movzx edx,dx /
-    // mov esi,m_2de6c[edx] / test -- the plain && chain in
-    // the native let VC CSE the index and use cmp-mem
-    // tests (obj 67 vs orig 72).
-    int IsNPC(unsigned short id)
+    // R9 fix3: GetSlotState accessor (w04 proven shape)
+    // for DeletePlayer3DTextLabel: orig push edi /
+    // mov edi,m_24de4[esi] / test edi / pop edi around
+    // the slot test -- the direct && guard let VC use a
+    // caller-saved/cmp-mem test, obj 109 vs orig 111
+    // (exactly the push/pop edi pair). register e forces
+    // the callee-saved allocation; not CSEd vs GetPlayer.
+    __forceinline int GetSlotState(unsigned short id)
     {
-        return id < 1000 && m_24de4[id] && m_2de6c[id];
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    // R9 fix3: IsNPC with two register locals + early
+    // returns (GetSlotState shape doubled): orig
+    // cmp dx,1000 / push esi / movzx esi,dx / push edi /
+    // mov edi,m_24de4[esi] / test edi / movzx edx,dx /
+    // mov esi,m_2de6c[edx] / test esi / pop edi /
+    // pop esi -- the &&-chain version (fix2) let VC CSE
+    // the index into cmp-mem tests, obj 67 vs orig 72.
+    // register e/n force edi/esi + per-index movzx.
+    __forceinline int IsNPC(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        register void *n = m_2de6c[id];
+        if (!n) {
+            return 0;
+        }
+        return 1;
     }
 };
 
@@ -76,8 +106,8 @@ int Func00477BD0(void *amx, int *params)
 int Func00477C10(void *amx, int *params)
 {
     if (g_004FC438->m_8 &&
-        (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1])) {
         // R9 fix2: raw params[1] (implicit truncation) so
         // the inlined getter re-check survives: orig second
         // cmp ax,1000 / jae / movzx eax,ax before the

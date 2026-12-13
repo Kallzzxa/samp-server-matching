@@ -8,6 +8,23 @@ extern int Helper00403100(void *amx, int addr, int *out);
 struct CPlayerW9 {
     char _pad[0x53d];
     unsigned char m_53d[2000];
+    // Fix3: streamed-vehicle test via inline accessor so
+    // the ushort id stays in ax (orig mov ax,[esi+0x64] /
+    // cmp ax,2000 / jae / movzx eax,ax) and the byte is
+    // materialised (mov cl,[eax+ebx+0x53d] / test cl,cl);
+    // the flat veh->m_64<2000 && m_53d[veh->m_64] form
+    // promoted to movzx eax,word / cmp eax,2000 (-2).
+    int IsStreamedW9(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        register unsigned char e = m_53d[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     void Method00483EE0(int a, int b, int c);
     void Method00484050();
     void Method00485890(int v);
@@ -40,6 +57,21 @@ struct CPlayerPoolW9 {
             return 0;
         }
         return m_25d84[id];
+    }
+    // Fix3: slot-state guard via inline accessor (register
+    // temp forces orig mov ecx,[ebp+eax*4+0x24de4] /
+    // test ecx,ecx; the flat && array test folded to
+    // cmp dword ptr [mem],0, -1).
+    int GetSlotStateW9(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register int e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
     }
 };
 
@@ -110,21 +142,26 @@ int Func00471980(void *amx, int *params)
             veh->m_0 = veh->m_3c;
             veh->m_4 = veh->m_40;
             veh->m_8 = veh->m_44;
-            int highest = playerPool->m_30d50;
+            // Fix3: register highest (orig spill slot +
+            // mov eax,[esp+0x10] / inc edi / cmp edi,eax
+            // at the loop bottom; plain local folded to
+            // cmp edi,[slot], -2) and 16-bit driver
+            // compare (orig cmp word ptr [esi+0x6a],di;
+            // veh->m_6a == i promoted to movzx+cmp, +2).
+            register int highest = playerPool->m_30d50;
             for (int i = 0; i <= highest; i++) {
-                if ((unsigned short)i < 1000 &&
-                    playerPool->m_24de4[(unsigned short)i]) {
+                if (playerPool->GetSlotStateW9(
+                        (unsigned short)i)) {
                     CPlayerW9 *player =
                         playerPool->m_25d84[(unsigned short)i];
-                        if (veh->m_64 < 2000 &&
-                            player->m_53d[veh->m_64]) {
-                            veh->Method00489D10(i, veh->m_3c,
-                                                veh->m_40, veh->m_44);
-                            if (veh->m_6a == i) {
-                                player->Method00483EE0(veh->m_3c,
-                                                       veh->m_40,
-                                                       veh->m_44);
-                            }
+                    if (player->IsStreamedW9(veh->m_64)) {
+                        veh->Method00489D10(i, veh->m_3c,
+                                            veh->m_40, veh->m_44);
+                        if (veh->m_6a == (unsigned short)i) {
+                            player->Method00483EE0(veh->m_3c,
+                                                   veh->m_40,
+                                                   veh->m_44);
+                        }
                     }
                 }
             }

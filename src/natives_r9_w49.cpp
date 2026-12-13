@@ -13,6 +13,10 @@ struct CBitW49 {
     CBitW49();
     ~CBitW49();
     void Method0044DF40(char *data, int bits, int flag);
+    template <class T> void Method0044DF40(T var)
+    {
+        Method0044DF40((char *)&var, sizeof(T) * 8, 1);
+    }
 };
 
 #pragma pack(push, 1)
@@ -78,32 +82,30 @@ extern char g_sz004BE888[];
 int Func00479F10(void *amx, int *params)
 {
     int *cell;
-    if (!g_004FC444) {
-        return 0;
+    if (g_004FC444) {
+        CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
+        if (elem) {
+            Helper00403100(amx, params[2], (int *)&cell);
+            Helper00403250(cell, elem->m_d, 0, 0, params[3]);
+            return 1;
+        }
     }
-    CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
-    if (!elem) {
-        return 0;
-    }
-    Helper00403100(amx, params[2], (int *)&cell);
-    Helper00403250(cell, elem->m_d, 0, 0, params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00479f70 FindTextureFileNameFromCRC
 int Func00479F70(void *amx, int *params)
 {
     int *cell;
-    if (!g_004FC444) {
-        return 0;
+    if (g_004FC444) {
+        CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
+        if (elem) {
+            Helper00403100(amx, params[2], (int *)&cell);
+            Helper00403250(cell, elem->m_112, 0, 0, params[3]);
+            return 1;
+        }
     }
-    CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
-    if (!elem) {
-        return 0;
-    }
-    Helper00403100(amx, params[2], (int *)&cell);
-    Helper00403250(cell, elem->m_112, 0, 0, params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x0047a0c0 GetPlayerCustomSkin
@@ -126,10 +128,8 @@ int Func0047A120(void *amx, int *params)
         if (veh) {
             veh->m_a2 = params[2];
             CBitW49 bs;
-            unsigned short w = (unsigned short)params[1];
-            bs.Method0044DF40((char *)&w, 16, 1);
-            unsigned char y = (unsigned char)params[2];
-            bs.Method0044DF40((char *)&y, 8, 1);
+            bs.Method0044DF40((unsigned short)params[1]);
+            bs.Method0044DF40((unsigned char)params[2]);
             g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                      (unsigned short)params[1], 0xffff, 2);
             return 1;
@@ -150,8 +150,7 @@ int Func0047A380(void *amx, int *params)
             player->m_2cf5 = 1;
         }
         CBitW49 bs;
-        int x = 2;
-        bs.Method0044DF40((char *)&x, 32, 1);
+        bs.Method0044DF40(2);
         g_004FC438->Send00493C10(g_sz004BE888, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
