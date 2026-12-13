@@ -1687,9 +1687,14 @@ int Func004708E0(void *amx, int *params)
     // direct m_24de4 load/test has no return
     // value, so name's edi claim should arise at
     // its lea after the virtual call as in orig.
-    if (*(unsigned short *)&params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[
-            *(unsigned short *)&params[1]]) {
+    // B20R3: pid named once for bound+element
+    // (inlined element test B20R2 inert, obj 167
+    // vs orig 166, push edi at entry). One named
+    // ushort value seats movzx ecx,ax once with
+    // element test in ecx, leaving name the sole
+    // edi claimant born at its lea as orig.
+    unsigned short pid = *(unsigned short *)&params[1];
+    if (pid >= 1000 || !g_004FC438->m_8->m_24de4[pid]) {
         goto fail;
     }
     {

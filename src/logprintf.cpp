@@ -282,7 +282,13 @@ double GetElapsedTime()
     // x87 fxch pair on one tail). Direct member read
     // keeps the duplicated init/steady tails, trims
     // the copy. Perf branch untouched.
-    double result = cur_sec - prev_time.t;
+    // B20R3: const result (B20R2 raw/multiply split
+    // inert, obj 274 vs orig 272, +2). A const local
+    // cannot be homed to a frame slot, so the result
+    // stays on the x87 stack across the prev_time
+    // store (orig fxch/fstp form) instead of a spill
+    // pair; expected -2 to 272. Perf branch untouched.
+    const double result = cur_sec - prev_time.t;
     prev_time.t = cur_sec;
     return result;
 }

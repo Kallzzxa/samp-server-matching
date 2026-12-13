@@ -1350,7 +1350,14 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // orig edi=remaining homed [esp+0x10], ebx=node,
     // ebp/esi=offset; hoisted obj 224 seats node=eax,
     // remaining=ebx, offset ebp/edi).
-    register int remaining = len;
+    // B20R3: volatile remaining, register dropped
+    // (plain node B20R2 inert, obj 224 vs orig
+    // 228, need +4; orig remaining=edi homed
+    // [esp+0x10] around rep movs). Volatile was
+    // tried on dest/rem, never remaining: its
+    // home slot + reload/update traffic is the
+    // missing +4 and may flip node->ebx.
+    volatile int remaining = len;
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov

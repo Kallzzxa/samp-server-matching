@@ -1585,20 +1585,28 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // member homes in frame slot like volatile
         // but accesses may cache in ebx, targeting
         // the intermediate +10 over plain.
-        struct {
-            int found;
-        } vf;
-        vf.found = index;
+        // B20R3: found as reference alias to the
+        // dead count param slot (frame-struct
+        // member R2 obj 203 vs orig 213, same as
+        // plain; volatile found 215; orig found
+        // ONLY in count slot [esp+0x18] with ebx
+        // cache at bound/inc, final mov [ebp],bx
+        // no reload).  The alias literally homes
+        // found in that slot; accesses may still
+        // cache in ebx, targeting +10 over plain
+        // without volatile's final reload.
+        int &found = *(int *)&count;
+        found = index;
         for (; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
-                if (vf.found < *cnt) {
+                if (found < *cnt) {
                     *out = m_33c[index].m_id;
                 }
                 ++out;
-                ++vf.found;
+                ++found;
             }
         }
-        *cnt = (unsigned short)vf.found;
+        *cnt = (unsigned short)found;
         return 0;
     } else {
         register int found;
@@ -2387,10 +2395,18 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // Plain locals assigned in the arg sequence
         // should still claim edx/eax for the fields
         // without the ebp seat, -2 -> 174.
+        // B20R3: single f0 local, f3 inline
+        // (plain f0/f3 R2 obj 176 vs orig 174,
+        // +0x7 obj push ebp vs orig push esi:
+        // two claimants still seat an ebp
+        // shuttle).  One claimant should claim
+        // edx=[a2] live across the id build,
+        // f3 inline volatile field gives orig
+        // mov eax,[eax+0xc] / push eax, and the
+        // ebp seat drops (-2 -> 174).
         int f0;
-        int f3;
         return V21(*(volatile int *)&a1,
-                   (f3 = ((CArg00451910 *)a2)->m_c),
+                   ((CArg00451910 *)a2)->m_c,
                    (f0 = ((CArg00451910 *)a2)->m_0),
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,

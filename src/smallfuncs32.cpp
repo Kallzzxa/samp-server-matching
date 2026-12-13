@@ -496,7 +496,12 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // 235, +2, closest ever).  Decl-init restores that
     // claim order with the current index/obj doses;
     // guard still tests the id low word.
-    register int oid = id;
+    // B20R3: plain int oid decl-init, register pool kept
+    // (R2 register oid decl-init inert 246 vs orig 233,
+    // cold sank, long JNC at +0x21; orig MOVZX EBX,AX
+    // only after the JAE, so a plain oid should let EBX
+    // claim after the guard and cold sit adjacent, -13).
+    int oid = id;
     register CPlayerPool32 *pool = g_004FC438->m_8;
     // B18R10: best decl-initialized (orig best=0xffff
     // store before the JNC) combined with the R9
@@ -1372,9 +1377,14 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // pinning orig ECX=e[0]/EDX=e[1]/EAX=e[2] grouped
     // before the e0/ret/e2/e1 stores, with no frame
     // home for the temps.
-    register int et0 = ((volatile int *)e)[0];
-    register int et1 = ((volatile int *)e)[1];
-    register int et2 = ((volatile int *)e)[2];
+    // B20R3: plain e reads into register temps (R2 plain
+    // cast macros inert, same size, lea idx [esp+0x30]
+    // vs orig [esp+0x14] -- volatile et reads may home
+    // the temps in frame; plain reads should shrink the
+    // frame to orig sub 0xc layout).
+    register int et0 = e[0];
+    register int et1 = e[1];
+    register int et2 = e[2];
     L.e0 = et0;
     // B19R10: volatile ret store (R9 same size, only
     // diff = ret=1 store sank after the e1/e2 arg-slot
@@ -1573,7 +1583,11 @@ int Func00470990(void *amx, int *params)
     // inert 266 vs orig 264, prefix +0x8 orig PUSH EDI
     // vs obj MOV -- alias local still claimed late;
     // params itself should seat EDI at entry).
-    char *name;
+    // B20R3: register name (R2 no-alias inert 266 vs orig
+    // 264, +0x8 orig PUSH EDI vs obj MOV; orig name=EBX
+    // in the tail, a third register claimant should
+    // group PUSH EBX/ESI/EDI at entry as orig).
+    register char *name;
     int len;
     // B19R3: pid in an 8-byte wrapper (orig SUB ESP,
     // 0x10 frame, pid [ebp-0x10], ip [ebp-8], len
@@ -1731,8 +1745,13 @@ static __forceinline int Respawn004717E0(CDef004717E0 *s)
     // undershot -2 as the fold merged test+scale --
     // separate field reads should restore orig's
     // extra load/mov, +2).
-    if (s->m_20 != -1) {
-        return s->m_20 * 1000;
+    // B20R3: respawn field in a named local (R2 reload
+    // form inert 193 vs orig 195; orig EBP=m_20 loaded
+    // once, CMP -1, IMUL EBP,1000 -- a named local
+    // should block the fold that shortened obj by 2).
+    int r = s->m_20;
+    if (r != -1) {
+        return r * 1000;
     }
     return -1;
 }
@@ -2147,7 +2166,12 @@ int Func00473C80(void *amx, int *params)
     // sz/str declared before p the allocator should
     // seat sz=EBX/str=ESI/p=EDI and count in EAX, -4.
     register int sz;
-    register char *str;
+    // B20R3: plain str, register sz kept (R2 no-alias
+    // inert 199 vs orig 195, +0x4 orig PUSH EBX vs obj
+    // MOV; orig PUSH ECX/EBX/ESI/EDI grouped, EDI=params
+    // -- dropping the str claim should seat params in
+    // EDI at entry and group the pushes).
+    char *str;
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
     // amx claimed EBX, sz fell to EDI, final call
@@ -2443,8 +2467,13 @@ int Func004756B0(void *amx, int *params)
     // with the volatile dist store below (missing
     // home-store was -4 of the +7).  Expected cold
     // adjacent, short jumps, slot EDX, -7 net.
-    oid = 0;
-    if (id < 1000) {
+    // B20R3: oid preset sequenced into the guard test
+    // (R2 pool-before-oid inert 203 vs orig 200, +0xc
+    // orig CMP AX,1000 vs obj PUSH EDI; the standalone
+    // oid=0 statement claimed EDI before the CMP --
+    // comma-sequencing the preset with the test should
+    // sink PUSH EDI after CMP as orig).
+    if ((oid = 0, id < 1000)) {
         pool = g_004FC438->m_8;
         if (pool->m_24de4[id]) {
     // B18R10: both vecs in one struct, v2 below v1
@@ -2680,7 +2709,11 @@ int Func00475830(void *amx, int *params)
     // the end (orig long JNC/JZ/JNC/JNC all to the
     // single POP ESI/XOR EAX/POP EBX/RET there, pool
     // ESI claimed only after CMP AX,1000).
-    unsigned short oid;
+    // B20R3: register oid (R2 volatile id load inert
+    // 196 vs orig 197; orig CX=oid kept across the
+    // re-check CMP AX,1000 then MOVZX ECX,CX -- a
+    // register oid should restore that extension, +1).
+    register unsigned short oid;
     CObj00475830 *obj;
     // B19R11: id full-width int, guard/slot/index test
     // the low word, re-check below tests the full

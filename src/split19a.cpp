@@ -170,8 +170,14 @@ char *Func00468C80(const char *s, const char *sub)
         // in the scan loop).  Left operand first
         // evaluation should LICM helper(*sub) into
         // DL once and drop the excess byte.
-        while ((char)Helper00468C60_19(*sub) !=
-               (char)Helper00468C60_19(*p)) {
+        // B20R3: helper(*sub) named subc per outer
+        // iteration (operand swap B20R2 inert, obj
+        // 153 vs orig 152, +0xd je disp). Explicit
+        // named value should seat DL once at the
+        // outer top as orig first=helper(*sub),
+        // scan cmp al,dl, dropping the excess byte.
+        char subc = (char)Helper00468C60_19(*sub);
+        while ((char)Helper00468C60_19(*p) != subc) {
             p++;
             if (!*p)
                 break;
@@ -390,8 +396,16 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // suggest, and direct construction on p keeps
     // frame 0xc, state0/temp2/state1/null-test.
     CAlloc004910C0 &alloc = m_alloc;
-    CObj004910C0 *p = alloc.allocate(1);
+    // B20R3: allocation moved INSIDE the try
+    // (direct placement + alloc ref B20R2 inert,
+    // obj 141 vs orig 114, frame 0x38 vs 0xc).
+    // Orig state0/temp stores precede the alloc
+    // result test; arming EH before allocate
+    // sequences temp1/state0 ahead of the call
+    // and may drop the materialised-temp frame.
+    CObj004910C0 *p;
     try {
+        p = alloc.allocate(1);
         if (p) {
             new (p) CObj004910C0(a, b, c, d, e);
         }
@@ -670,11 +684,16 @@ struct CUnk0049B060 : CUnk0049B000 {
         // store order, under current helper-throw()
         // + inline-derived base, are the untried
         // combination (body form predates R12 fix).
-        __forceinline CPair0049B060(int a, int b)
-        {
-            m_4 = b;
-            m_0 = a;
-        }
+        // B20R3: pair POD again, stores moved to
+        // derived ctor body below (body-assign pair
+        // ctor B20R2 inert: vptr imm store still
+        // interleaved before pair stores +0x74 vs
+        // orig m_2c/m_28/vptr last). POD+body was
+        // only tried pre-helper-throw()/inline-
+        // derived (R5/R7, size era); now size is
+        // exact and body stores after the base
+        // call are sequenced statements the vptr
+        // store cannot interleave ahead of.
     } m_28;
     // B19R3: ctor defined inline in the class
     // (noinline outlined definition + throw() pair
@@ -701,9 +720,10 @@ struct CUnk0049B060 : CUnk0049B000 {
     // credited funclet 0x4b1ca0 (temp cleanup) state
     // map may change with the COMDAT form.
     __declspec(noinline) CUnk0049B060(int a, int b)
-        : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
-          m_28(a, b)
+        : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
     {
+        m_28.m_4 = b; // B20R3: orig store order
+        m_28.m_0 = a; // B20R3
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

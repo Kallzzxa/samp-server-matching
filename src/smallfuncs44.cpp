@@ -638,7 +638,15 @@ void Func00497EF0(CRpc44A *arg)
         // [esp+0x20],2 / lea ecx / jmp push tail),
         // expected +4 to 1089. Version/serial keep
         // WriteByte, max keeps plain Write.
-        volatile unsigned char reason = 2;
+        // B20R3: B20R2 volatile bare reason inert
+        // (1085, -4; merged into version/serial slot).
+        // Name-only CByte44A temp (4-byte struct, own
+        // slot home): should materialize at orig dead
+        // slot esp+0x20 with its own lea ecx into the
+        // push tail (+4 to 1089). Version/serial keep
+        // WriteByte, max keeps plain Write.
+        CByte44A reason;
+        reason.m_0 = 2;
         bsOut.Write((char *)&reason, 8, 1);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
@@ -839,25 +847,30 @@ void Func00498340(CRpc44A *arg)
     // (edi), both overwritten before use -- coalescing
     // should seat id in esi and game in edi. No size
     // change expected (dead assigns eliminated).
+    // B20R3: B20R2 dead-home claimants alone inert
+    // (exact size, game=esi/id=edi). Combo untested:
+    // claimants + game stored in pool's OWN variable
+    // (B19R3 pool-reuse alone also inert) -- pool's
+    // established edi home should carry game/filter,
+    // id falls to sender's dead esi as orig.
     id = (int)sender.m_0;
     id = g_0051C18C44A->V57(sender);
-    CNet44A *game = (CNet44A *)pool;
-    game = *(CNet44A *volatile *)&g_004FC43844A;
+    pool = (CPlayerPool44A *)*(CNet44A *volatile *)&g_004FC43844A;
     CPlayer44A *player =
-        game->m_8->Method00463D80((unsigned short)id); // B19R14: id reuse
+        ((CNet44A *)pool)->m_8->Method00463D80((unsigned short)id);
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
     if (!player) {
         return;
     }
-    f.gamemode = game->m_0; // B19R14: id reuse, see above
+    f.gamemode = ((CNet44A *)pool)->m_0; // B20R3: game in pool var
     // Batch 18 R11: filter born into game's own local
     // (orig mov edi,[edi+4], filter reuses game edi;
     // a separate filter local competed for esi/ebx).
     // B19R5: filter into game's variable (see above).
-    game = (CNet44A *)game->m_4; // B19R14: id reuse, see above
-    CFilter44A *filter = (CFilter44A *)game;
+    pool = (CPlayerPool44A *)((CNet44A *)pool)->m_4; // B20R3
+    CFilter44A *filter = (CFilter44A *)pool;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1362,8 +1375,14 @@ void Func00499090(CRpc44A *arg)
     // allocator weights so id may take sender's dead
     // ebx and tick/i ebp. No size change expected.
     highest = g_004FC43844A->Method004933A0();
-    unsigned short id16 = (unsigned short)id; // B19R11: frame-struct pair
-    if (id16 >= 1000 || !pool->m_24de4[id16]) {
+    // B20R3: B20R2 plain-id combo still frame +4
+    // (sub 0x130 vs orig 0x12c, first diff bytes).
+    // Drop the separate id16 live range (split was
+    // inert on the old baseline): its home slot is
+    // the extra frame word; (unsigned short)id casts
+    // at the uses should shrink frame to 0x12c.
+    if ((unsigned short)id >= 1000 ||
+        !pool->m_24de4[(unsigned short)id]) {
         return;
     }
     if (!pool->Method00466120(id)) { // B19R11: frame-struct pair
@@ -1372,10 +1391,10 @@ void Func00499090(CRpc44A *arg)
     // Batch 18 R6: last inlined into the tick test (orig
     // m_4274 load to eax, tick-last in ecx; named last
     // competed for a callee-saved reg at exact size).
-    if (highest - pool->m_4274[id16] < 2000) { // B19R14: tick in highest
+    if (highest - pool->m_4274[(unsigned short)id] < 2000) { // B19R14: tick in highest
         return;
     }
-    pool->m_4274[id16] = highest; // B19R14: tick in highest
+    pool->m_4274[(unsigned short)id] = highest; // B19R14: tick in highest
     highest = pool->m_30d50;
     // Batch 17 R8: R7 for-init i grew 524->534 and regs
     // rotated (sender esi/pool edi/id ebp/tick ebx vs
@@ -2616,11 +2635,19 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // R14 baseline (R11 ran on the old write shapes):
     // inlined return should load m_c1 into eax for
     // orig mov eax,[esi+0xc1]/cmp eax,edi/jle (+2).
-    if (i < Count0049DFC044C(this)) {
+    // B20R3: B20R2 shaped-dummy getter inert (728,
+    // -2, cmp-mem guard). Reference alias to m_c1:
+    // deref through the reference should load eax,
+    // [esi+0xc1] for cmp eax,edi/jle as orig (+2);
+    // bottom test stays plain m_c1 reload.
+    {
+        int &count = m_c1;
+        if (i < count) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
         } while (i != m_c1);
+        }
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }
@@ -4567,17 +4594,22 @@ manual:
         // volatile fv.format per compare (obj 1141 vs
         // orig 1139, +2). Cache first char for scan +
         // switch.
+        // B20R3: B20R2 switch-reload inert (1135, -4).
+        // Swap which site caches: scan reloads
+        // *fv.format per compare (volatile slot deref
+        // traffic), switch keeps cached first char
+        // (orig movsx ecx,cl). Expected +~4 to 1139.
         char first = *fv.format;
         do {
             nv.next++;
             run++;
-        } while (*nv.next == first);
+        } while (*nv.next == *fv.format);
         // B20R2: R14 first-char cache overshot 1141 ->
         // 1135 (orig 1139, -4). Halve it: scan keeps
         // the cached cl compare, switch reloads
         // *fv.format (orig movsx ecx,cl; reload adds
         // the format deref, expected +~4 to 1139).
-        switch (*fv.format) {
+        switch (first) { // B20R3: cached, see scan note
         case 'a':
         case 'A': {
             // Batch 18 R9: named fmt local (orig ebx =
@@ -4830,8 +4862,18 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // array. Wrap digits the same way; expected
     // cookie load/store [ebp-4] + tail check call
     // and frame growth toward orig 0x5c/1028.
+    // B20R3: B20R2 struct-wrapped ushort[13] still
+    // no GS cookie (1021, -7, frame 0x54 vs orig
+    // 0x5c). Array-of-struct buffer shape (25 digit
+    // structs, address-taken + passed out): VC7.1
+    // /GS heuristic may trigger on struct-element
+    // buffers where char/ushort arrays did not.
+    // Expected cookie [ebp-4] + tail check (~7 =
+    // delta) and frame toward orig 0x5c.
     struct {
-        unsigned short m[13];
+        struct {
+            char c;
+        } m[25];
     } digitsS;
     // B19R14: no digits pointer local (orig lea
     // esi,[ebp-0x30] straight into pd/savedPd; the

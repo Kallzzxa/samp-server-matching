@@ -725,8 +725,21 @@ void __stdcall ProcessNetworkPacket(
             packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
             packet->m_c = 8;
-            packet->m_2.m_0 = systemAddress.m_0;
-            packet->m_2.m_4 = systemAddress.m_4;
+            /* B20R3: one-site struct copy at this found
+             * packet (obj 2986 vs orig 2989, -3; Batch
+             * 20 portAlias removal inert).  Upstream
+             * RakPeer.cpp assigns packet->playerId =
+             * playerId as a whole struct; ours splits
+             * all five sites fieldwise (m_2.m_0/m_4).
+             * A packed 6-byte struct copy at ONE site
+             * changes that site's load/store scheduling
+             * (dword+word through one temp vs two
+             * independent field trees) for ~+3, the
+             * other four sites staying fieldwise as
+             * control.  Risk inert (identical codegen)
+             * or copy via extra temp overshoots;
+             * EH scopes untouched, funclets stay. */
+            packet->m_2 = systemAddress;
             packet->m_0 = 0xffff;
             CPacketListB5 *queue = &rakPeer->m_dd0;
             queue->InsertNode()->m_0 = packet;

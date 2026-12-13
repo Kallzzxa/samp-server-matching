@@ -327,7 +327,13 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // barriers unchanged, size unchanged.
             register int tmp3;
             _ReadWriteBarrier();
-            register int tmp = *(int *)&self->m_86;
+            // B20R3: tmp plain, register only on
+            // tmp3 (tmp3-declared-first B20R2 inert:
+            // copy1 still eax +0x3e/+0x44, copies
+            // 2/3 edx). Sole register claimant tmp3
+            // should reserve eax for third load /
+            // mov eax,1, colouring plain tmp edx.
+            int tmp = *(int *)&self->m_86;
             *(int *)&self->m_3a = tmp;
             _ReadWriteBarrier();
             tmp = *(int *)&self->m_8a;

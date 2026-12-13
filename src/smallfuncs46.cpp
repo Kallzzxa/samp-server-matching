@@ -973,7 +973,16 @@ void Func0049CEA0(CPacket46 *packet)
     // GetAddress and the slot-taken log.  Ushort id
     // parameters on those four methods keep esi as
     // the pushed register (obj 1576 vs orig 1646).
-    unsigned short playerId = g_0051C18C_46->GetIndex46(small.addr);
+    // B20R3: register playerId (register
+    // playerIdInt R2 inert, obj 1632 vs orig
+    // 1646; orig mov esi,eax / movzx ebx,si,
+    // esi=ushort pushed to Get46/Kick/Add/
+    // OnConnect, ebx=int copy to GetAddress/
+    // log).  Hinting the ushort itself claims
+    // esi, forcing the int copy into ebx live
+    // across memsets/reads.
+    register unsigned short playerId =
+        g_0051C18C_46->GetIndex46(small.addr);
     // B19R14: named int copy of playerId (obj 1632 vs
     // orig 1646 on the R12 CSmall46+separate-bs+union
     // base, union inert for size).  Orig mov esi,eax /
@@ -1736,7 +1745,15 @@ int Func0049E480(unsigned int ip,
     // order: ipCopy claims esi, lenCopy is then
     // the fourth claimant for edi (orig push
     // ebx,ebp,esi,edi / mov edi,len / cmp edi,4).
-    register unsigned int ipCopy = ip;
+    // B20R3: plain ipCopy, lenCopy sole register
+    // copy (ip-before-len R2 inert, same size,
+    // +0x6 obj mov vs orig push edi: len shares
+    // esi with ip, edi never claimed; orig push
+    // ebx/ebp/esi/edi, edi=len, ebx=data, esi=ip
+    // loaded after htons).  Dropping ip's hint
+    // lets lenCopy claim edi at entry and ip
+    // load into esi at first use.
+    unsigned int ipCopy = ip;
     register int lenCopy = len;
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared

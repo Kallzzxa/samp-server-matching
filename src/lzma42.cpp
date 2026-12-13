@@ -198,6 +198,14 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         size = dictSize >> 3;
     else if (dictSize >= 0x80000000)
         size = dictSize >> 2;
+    // B20R3: p->dictSize (m_50) stored early, upstream
+    // LzmaEnc_Alloc order (const params + total local
+    // B20R2 inert at +7, obj ebp=dict/edi=a4 + a4 slot
+    // reload vs orig push edi=dict first, ebp=a4;
+    // dictSize first stored late in the block gave it
+    // the shorter live range.  Early store lengthens
+    // dict across the helper call toward the edi seat).
+    EU424(p, 0x50) = dictSize;
     EU424(p, 0x40) = dictSize + a3 + 1;
     EU424(p, 0x44) = a5 + a4;
     // Batch 17 R9: m_20 store before the helper call
@@ -251,7 +259,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         // dictSize, then edi=total at the m_460
         // compare/store; a separate total local
         // spilled a frame slot, +7 bytes).
-        EU424(p, 0x50) = dictSize;
+        // B20R3: m_50 store moved early (see above).
         // B20R2: total local, dictSize const (see above).
         unsigned int total = numProbs + EU424(p, 0x54);
         EU424(p, 0x58) = total;
@@ -430,18 +438,24 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // lens instead is the untried combination).
     register unsigned int len0 = 0;
     register unsigned int len1 = 0;
+    // B20R3: upstream GetMatchesSpec1 skeleton below --
+    // delta declared inside a for(;;) loop, combined
+    // cutValue--/delta test with the zeroing exit in
+    // the loop, distances[0]/[1] + distances += 2
+    // (plain matchMinLen B20R2 inert at obj 370 vs
+    // orig 373; while-form + outside delta + tail
+    // recompute + *distances++ twice is the emulation,
+    // upstream skeleton untried as a package, +3).
     // B19R9: register delta with register ptr0
     // (orig edx=delta, esi=ptr0, ebp=matchPos,
     // frame sub 0x10; R6 plain delta took esi and
     // rotated ptr/len homes, +2; register delta
     // alone in R4 rotated them the other way --
     // both pinned is the untried combination).
-    unsigned int delta;
     // B18R14: len1 declared before len0 (orig ptr0/
     // ptr1/len0/len1 in the four frame slots in that
     // order; len0-first declaration rotated the len
     // slots). Volatile son kept.
-    delta = pos - matchPos;
     // Batch 18 R5: reference aliases for the read-only
     // parameters the loop reloads (orig mov edi,
     // [cyclicBufferPos] at the loop head, cur reloaded
@@ -472,13 +486,17 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // obj 368 vs orig 373.  Plain cutValue should
     // home to its slot under pressure, +5; scalar
     // volatile removal leaves mangling unchanged).
-    while (cutValue-- != 0) {
+    for (;;) {
+        unsigned int delta = pos - matchPos;
         unsigned int cyclicPos;
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
-        if (delta >= cyclicBufferSize)
-            break;
+        if (cutValue-- == 0 || delta >= cyclicBufferSize) {
+            *ptr0 = 0;
+            *ptr1 = 0;
+            return distances;
+        }
         // Batch 17 R5: faithful LzFind form -- unsigned
         // cyclicPos, wrap test against cyclicBufferSize
         // (orig cmp cyclicBufferPos,delta; sbb/and size;
@@ -499,8 +517,9 @@ __declspec(noinline) unsigned int *Func0048AEB0(
             while (++len != lenLimit && cur[len] == pb[len])
                 ;
             if (matchMinLen < len) {
-                *distances++ = len;
-                *distances++ = delta - 1;
+                distances[0] = len;
+                distances[1] = delta - 1;
+                distances += 2;
                 if (len == lenLimit) {
                     *ptr0 = pair[0];
                     *ptr1 = pair[1];
@@ -520,11 +539,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
             matchPos = pair[0];
             len0 = len;
         }
-        delta = pos - matchPos;
     }
-    *ptr0 = 0;
-    *ptr1 = 0;
-    return distances;
 }
 
 // ---- 0x0048b030 SkipMatchesSpec-like ----
@@ -617,8 +632,12 @@ __declspec(noinline) void Func0048B030(
     // ebp=matchPos; register delta took ebp and
     // inflated the frame to sub 0x10, -3 bytes).
     // B19R9: register delta (see lenLimit above).
-    register unsigned int delta;
     unsigned int *ptr1;
+    // B20R3: upstream SkipMatchesSpec skeleton below --
+    // register delta inside for(;;), combined
+    // cutValue--/delta test, zeroing exit in loop
+    // (volatile cutValue on while form B20R2 obj 296
+    // vs orig 301, -5; twin of 48aeb0 B20R3 package).
     // B19R8: register len0/len1 (orig frame sub
     // 0xc ptr1/len slots only, xor esi/ebx lens,
     // eax=delta, ebp=matchPos; plain lens plus
@@ -638,7 +657,6 @@ __declspec(noinline) void Func0048B030(
     // for ptr1/len0/len1, ptr0 over the matchPos
     // slot, delta in a register; plain delta took
     // a fourth frame slot, sub 0x10, +3 bytes).
-    delta = pos - matchPos;
     // Batch 18 R8: reference aliases for the read-only
     // parameters the loop reloads, as in 0x48aeb0
     // (orig ecx=cyclicBufferPos reloaded at the loop
@@ -675,13 +693,17 @@ __declspec(noinline) void Func0048B030(
     // orig 301, frame sub 0x10.  Plain cutValue
     // drops the volatile home keeping ptr0's slot
     // reuse, -3; mangling unchanged).
-    while (cutValue-- != 0) {
+    for (;;) {
+        register unsigned int delta = pos - matchPos;
         unsigned int cyclicPos;
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
-        if (delta >= cyclicBufferSize)
-            break;
+        if (cutValue-- == 0 || delta >= cyclicBufferSize) {
+            *ptr0 = 0;
+            *ptr1 = 0;
+            return;
+        }
         // Batch 17 R5: faithful LzFind form -- unsigned
         // cyclicPos, wrap test against cyclicBufferSize
         // (orig cmp cyclicBufferPos,delta; sbb/and size;
@@ -718,10 +740,7 @@ __declspec(noinline) void Func0048B030(
             matchPos = pair[0];
             len0 = len;
         }
-        delta = pos - matchPos;
     }
-    *ptr0 = 0;
-    *ptr1 = 0;
 }
 
 // ---- 0x0048b210 Bt2_GetMatches-like ----
@@ -943,26 +962,18 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                                         p->m_30,
                                         dist + count, len) -
                            dist);
-    // B19R3: spelled-out advance at this exit too
-    // (orig duplicates the advance tail at both
-    // exits with different register homes; the
-    // inline Advance424 merged/cross-jumped the
-    // two tails, -2 bytes).
-    {
-        // B19R9: cpos-first advance locals, as above.
-        unsigned int cpos = p->m_4;
-        unsigned int cbp = p->m_14;
-        unsigned char *ccur = p->m_0;
-        unsigned int clim = p->m_8;
-        cbp++;
-        ccur++;
-        cpos++;
-        p->m_14 = cbp;
-        p->m_0 = ccur;
-        p->m_4 = cpos;
-        if (cpos == clim)
-            Helper0048AD70_424(p);
-    }
+    // B20R3: second advance in upstream MovePos
+    // field-increment form, first exit keeps the
+    // spelled locals (walking loop B20R2 inert at
+    // obj 371 vs orig 396, -25 = one advance tail;
+    // two identical spelled blocks cross-jump into
+    // one copy.  Source-distinct MovePos form at
+    // this exit should emit the second tail as
+    // orig duplicates it, +25).
+    p->m_14++;
+    p->m_0++;
+    if (++p->m_4 == p->m_8)
+        Helper0048AD70_424(p);
     return count;
 }
 
@@ -1100,6 +1111,13 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
+        // B20R3: delta3 spill, twin of 48b560 B19R9
+        // (named-end loop B20R2 obj 440 vs orig 446,
+        // -6; orig delta3 slot reloaded for both
+        // compares, b560 with the spill is -16 with
+        // its own tail issue, b3a0 never had it on
+        // this frame.  One slot dose, +6).
+        *(volatile unsigned int *)&delta3 = delta3;
         matchPos = hash[0x10400 + hashValue];
         // B19R7: matchPos spill actually emitted
         // (R4 comment promised it, no line existed;
@@ -1185,7 +1203,6 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
                                         p->m_30,
                                         distances + count, len) -
                            distances);
-advance:
     Advance424(p);
     return count;
 }
@@ -1396,7 +1413,15 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         distances[count - 2] = len;
         if (len == lenLimit) {
             p->m_28[p->m_14] = matchPos;
-            goto advance; // Batch 17 R3: shared advance tail
+            // B20R3: upstream MovePos at this exit too,
+            // no shared goto tail (negDelta loop B20R2
+            // inert at obj 409 vs orig 425, -16 = one
+            // advance tail minus the jmp; orig
+            // duplicates MovePos at both exits with
+            // count in different homes, the shared
+            // tail cross-jumps them into one).
+            Advance424(p);
+            return count;
         }
     }
     if (len < 3)

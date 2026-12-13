@@ -695,6 +695,18 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * Risk inert (litPrice hoist R8 was) -- then
      * the -3 is pad/scheduling, not slot count. */
     unsigned int newLen;
+    /* B20R3: numFastBytes hoisted to function scope
+     * beside newLen (B20R2 newLen hoist inert, obj
+     * 4545 vs orig 4548, -3, frame sub 0x64 vs orig
+     * 0x6c -- two slots short). numFastBytes was the
+     * last in-loop scalar with a volatile bound read;
+     * function-scope decl claims its own slot (+4
+     * frame toward 0x6c) and reseats price-family
+     * slots, expected +3 toward 4548. Volatile bound
+     * read kept, stores plain. Risk inert like
+     * litPrice/newLen hoists -- then -3 is pure
+     * scheduling/pad and decl-order route closes. */
+    unsigned int numFastBytes;
     volatile unsigned int optimumEndIndex;
     unsigned int cur;
     unsigned int i;
@@ -948,7 +960,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * newLen volatile on the 4539 base is next;
          * or inert at 4539 if obj already reloads
          * the bound from its slot. */
-        unsigned int numFastBytes;
+        // B20R3: numFastBytes declared at function scope.
         /* B19R5: volatile litPrice (ascending init
          * loop B19R4 inert, 4539 vs orig 4548, -9;
          * volatile family: price/lenMain/numPairs

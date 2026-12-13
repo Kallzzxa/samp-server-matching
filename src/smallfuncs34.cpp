@@ -422,6 +422,18 @@ static void Func0048C020(unsigned int *prices)
 // below (probs lea-computed, symbol byte load,
 // prices lea offset, as orig caller 0x48c780)
 // is the untried combination).
+// B20R3: register alias pr restored, loop reads
+// through pr (direct volatile probs B20R2 obj 67
+// vs orig 64: the volatile slot is re-read every
+// iteration, +3 over orig esi=probs held across
+// the loop, symbol=ecx, prices=edx, push ebx+edi).
+// Volatile+alias was only judged under the old
+// anchor34c shapes (B19R11, obj 63, symbol=edx);
+// with the B20R2 orig-shaped anchor seating
+// symbol/prices, the alias copy should claim esi
+// for probs and drop the per-iteration volatile
+// reloads, -3 toward 64.  Mangling unchanged
+// ?Func0048C070@@YAIRAGIPAI@Z, anchor unchanged.
 static unsigned int Func0048C070(unsigned short *volatile probs,
                                  unsigned int symbol,
                                  unsigned int *prices)
@@ -466,6 +478,7 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
     // Expected: loop rotation to the orig do-while
     // shape without the increment-clause duplication,
     // 66 -> 64.
+    register unsigned short *pr = probs; /* B20R3 */
     price = 0; /* B19R10: do-while, see above */
     symbol |= 0x100;
     do {
@@ -500,7 +513,7 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // for-header + plain prices + anchor34c form
         // at 64 it is the new combination.  Mangling
         // unchanged, anchor call unchanged.
-        register unsigned int prob = probs[symbol >> 8]; /* B20R2 direct */
+        register unsigned int prob = pr[symbol >> 8]; /* B20R3 via alias */
         unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
@@ -693,8 +706,18 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 // ?Func0048C320@@YAXAAIPAGIIRAI@Z; matched
 // caller Func0048C430 call shape unchanged,
 // but convention reseating is the TU-mate risk.
+// B20R3: register hint on the probs parameter
+// itself (same size 261, obj +0x3 push ebx,ebp,esi
+// vs orig mov edx,[esp+0xc] probs load before the
+// pushes, esi=prices, edi=p1, ebp=c; alias pr
+// B19R14 and b-before-t B20R2 both left the pushes
+// first).  Claiming a register home for the stack
+// parameter at entry should materialize the edx
+// load ahead of the callee-save pushes as orig.
+// Mangling unchanged (register not mangled),
+// matched caller Func0048C430 unchanged in shape.
 __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
-                  unsigned short *probs,
+                  register unsigned short *probs,
                   volatile unsigned int posState,
                   volatile unsigned int num,
                   unsigned int * volatile out)
@@ -1180,14 +1203,27 @@ static void Func0048C6A0(register unsigned int index,
     // 0x550] / add eax,ecx; indexed EU form B18R6-R10
     // obj 208-212 vs orig 209, R10 oldNext overshot
     // and is reverted below).
-    char *opt0 = (char *)e + index * 0x30;
+    // B20R3: opt0 base local dropped, next/nextBack
+    // loaded indexed off e (obj 212 vs orig 209,
+    // prefix push ecx spill slot vs orig push ebx;
+    // orig lea eax,[esi+esi*2] / shl eax,4 loads
+    // edx=[eax+ecx+0x54c] / ebp=[eax+ecx+0x550] with
+    // enc=ecx unsaved, nextBack=ebp, imm-0 stores;
+    // shaped anchor B20R2 inert).  The named opt0
+    // base live across both loads and the EI store
+    // is the extra live range behind the nextBack
+    // spill; indexed loads let the lea/shl temp die
+    // at the second load, expected to seat
+    // nextBack in ebp and drop push/pop ecx, -3
+    // toward 209.  Indexed form was only judged
+    // pre-volatile-enc/plain-nextBack/shaped
+    // anchor.  Mangling/anchor unchanged.
     // B18R14: register next (orig edx=next held across
     // the loop, esi=cur / ebp=nextBack / ecx=enc;
     // plain next B18R6-R13 obj 208-212 vs orig 209).
-    register unsigned int next =
-        *(unsigned int *)(opt0 + 0x54c);
+    register unsigned int next = EU(e, index * 0x30 + 0x54c);
     unsigned int nextBack =  // B19R14: plain, see above
-        *(unsigned int *)(opt0 + 0x550);
+        EU(e, index * 0x30 + 0x550);
     EI(e, 0x18) = (int)index;
     // B18R13: loop condition on oldNext (orig edi=
     // next / test edi,edi before the tail loads,
@@ -1994,10 +2030,21 @@ void Func0048F000(float w, float x, float y, float z,
     // +0xb8 after both sums; named s12 was only
     // judged with register p21/p12 B19R12).
     float s12 = (yz - wx) + (yz - wx);
-    float *p21 = m21;
-    float *p12 = m12;
-    *p21 = s21;
-    *p12 = s12;
+    // B20R3: tail stores through reference locals
+    // bound after s12 (named s12 + plain p21/p12
+    // B20R2 same size 205, obj mov eax,[m21] hoisted
+    // to +0xa0 into orig fstp st0 slot, orig paired
+    // mov ecx,m21 / mov edx,m12 at +0xb8 after both
+    // sums).  Pointer locals in every form give the
+    // scheduler a hoistable load; reference bindings
+    // tie each volatile slot read to its store
+    // lvalue at the binding point after s12, so the
+    // paired loads should stay late as orig, same
+    // size.  Signature/mangling unchanged.
+    float &r21 = *m21;
+    float &r12 = *m12;
+    r21 = s21;
+    r12 = s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -2233,7 +2280,20 @@ void CUnk0048F600::Method()
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }
-                unsigned int idx = (unsigned short)i;
+                // B20R3: player slot pointer local, idx
+                // local dropped (same size 268, obj
+                // movzx eax,si hoisted between cmp
+                // si,1000 and jae at +0x79 vs orig cmp
+                // si,1000 / jae / movzx eax,si feeding
+                // both SIB loads; idx-after-guard
+                // B20R2 inert).  The named idx is the
+                // hoistable live range; computing the
+                // slot address (movzx+lea) only on the
+                // fall-through, with player2 at a fixed
+                // slot offset, leaves no single
+                // instruction to fill the cmp/jae gap,
+                // so the movzx should land after jae
+                // as orig.  EH scope/loop unchanged.
                 // B18R3: one idx local (orig movzx eax,si
                 // once, eax*4 reused for both player
                 // loads; obj 271 vs orig 268 = the extra
@@ -2274,7 +2334,9 @@ void CUnk0048F600::Method()
                 // to 273 with count spill; inline was
                 // the 267 form, x/flag dose above and
                 // below supplies the last byte).
-                if (!*(void **)EP(pool, 0x24de4 + idx * 4)) {
+                void **slot = (void **)EP(
+                    pool, 0x24de4 + (unsigned short)i * 4);
+                if (!*slot) {
                     continue;
                 }
                 // B18R10: register player (orig eax=
@@ -2287,8 +2349,7 @@ void CUnk0048F600::Method()
                 // after the player1 test; predeclared
                 // register player B18R10-R12 obj 271
                 // vs orig 268).
-                register void *player =
-                    *(void **)EP(pool, 0x25d84 + idx * 4);
+                register void *player = slot[0x3e8]; /* B20R3 */
                 if (!player) {
                     continue;
                 }

@@ -1756,9 +1756,18 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // arm and gives the empty arm its own ecx load.
     // Mangling unchanged (volatile dst kept).
     {
-        int d;
+        // B20R3: d as a CCell pointer, stores d[(int)j].c
+        // (B20R2 reversed subscript ((char *)d)[(int)j] inert,
+        // same 93, SIB still [esi+eax]/[ecx+eax] vs orig
+        // [eax+esi]/[eax+ecx]). Every char* subscript form
+        // canonicalises the pointer as SIB base; a struct-
+        // element subscript (sizeof 1, member .c) goes through
+        // the scaled-element addressing path, which may seat
+        // the subscript j (eax) as base and d (esi/ecx) as
+        // index, as orig. j/d homes and size unchanged.
+        CCell00496C30 *d;
         if (i != len) {
-            d = (int)dst;
+            d = (CCell00496C30 *)dst; // B20R3: struct-pointer d
             char c;
         loop00496C30:
             c = s[i];
@@ -1792,16 +1801,16 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // making j the subscript and d the pointer
                 // should flip both stores to orig addressing
                 // at identical size.
-                ((char *)d)[(int)j] = c; // B20R2: reversed subscript
+                d[(int)j].c = c; // B20R3: struct-element store
                 j++;
             }
             if (++i != len) {
                 goto loop00496C30;
             }
         } else {
-            d = (int)dst; // B19R11: empty arm's own load, see above
+            d = (CCell00496C30 *)dst; // B20R3: empty arm load
         }
-        ((char *)d)[(int)j] = 0; // B20R2: reversed subscript, see above
+        d[(int)j].c = 0; // B20R3: struct-element store, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -1977,6 +1986,12 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // extension), so the two levers are separable.
     register unsigned int *bb; // B19R11: full callee set, see above
     register unsigned int na;
+    // B20R3: register hint moved from nc to ic below (B20R2
+    // ia plain + register nc inert, same 119, nc=ecx/ia xor
+    // edx vs orig nc=edx/ia=esi). Hinting nc seated it in
+    // ecx; hinting ic (born as the Scan return in eax) may
+    // reserve eax for ic at entry allocation, leaving edx
+    // to plain nc and esi to ia. Twin B gets member Scan.
     // B20R2: ia plain + register nc below (R14 nc-before-ic/o
     // inert, same 119, nc=ecx/ia xor edx vs orig nc=edx/
     // ia=esi). The register hint set aa/bb/na/ia seated ia in
@@ -2005,8 +2020,8 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // nc first among the volatile claimants should
     // seat it in edx at entry allocation, ic (born
     // as Scan return) still taking eax, o after it.
-    register unsigned int nc; // B20R2: hint moved from ia, see above
-    unsigned int ic;
+    unsigned int nc; // B20R3: plain nc, hint on ic
+    register unsigned int ic; // B20R3: see above
     unsigned int *o;
     // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
@@ -2452,9 +2467,14 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     ia = 0;
     for (; ia < na && aa[ia] == 0; ia++)
         ;
-    ic = 0; // B19R14: named ic, inline scan
-    for (; ic < nc && bb[ic] == 0; ic++)
-        ;
+    // B20R3: ic via the member Scan helper (B20R2 nc-before-ia
+    // decl order inert, same 119, nc=ecx vs orig nc=edx, ia
+    // xor edx vs orig ia=esi). The member helper's implicit
+    // this is an ecx claimant during allocation even though
+    // the inlined body never reads it, which should seat
+    // nc=edx and the returned ic=eax, ecx untouched as orig.
+    // (B19R5 designed this helper but ic stayed inline.)
+    ic = Scan(bb, nc); // B20R3: member scan, see above
     // B19R2: R1 declaration-order dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax). ic scoped to a block

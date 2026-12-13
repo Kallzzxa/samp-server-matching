@@ -258,7 +258,13 @@ int Func00471C40(void *amx, int *params)
     // frame -0x10, +3 to 130. Twin untouched.
     struct SLen00471C40 {
         int v;
-        SLen00471C40() {}
+        // B20R3: ctor member-initializes v=0 (empty
+        // ctor struct B20R2 inert, obj 127 vs orig
+        // 130, len shares dead amx slot). A real
+        // member store in the ctor node must claim
+        // its own [ebp-4] slot: push ecx, frame
+        // -0x10, +3 to 130. Twin untouched.
+        SLen00471C40() : v(0) {}
     };
     SLen00471C40 len;
     char *str;

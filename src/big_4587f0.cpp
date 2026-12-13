@@ -910,8 +910,21 @@ bool CRakPeer::RunUpdateCycle()
         // the 4767 upstream allocation. EH scopes
         // inside unchanged; no units.csv change.
         if ((remote = &m_33c[i])->m_0) {
-        id.m_0 = remote->m_1.m_0; // B19R6: upstream playerId local
-        id.m_4 = remote->m_1.m_4;
+        /* B20R3: whole-struct playerId copy (obj 4783
+         * vs orig 4780, +3, frame 0x91c vs 0x914;
+         * B20R2 assign-in-condition inert).  Upstream
+         * RakPeer::RunUpdateCycle does playerId =
+         * remoteSystemList[i].playerId as one packed
+         * 6-byte struct assignment; ours splits it
+         * fieldwise (id.m_0/id.m_4), two independent
+         * load/store trees at the remote-loop head
+         * competing with the lea/cmp/spill of remote.
+         * The struct form is one copy tree and may
+         * drop the extra slot claim behind the +8
+         * frame / +3 size.  Risk inert (same dword+
+         * word codegen) or temp materialises and
+         * grows; EH scopes inside unchanged. */
+        id = remote->m_1;
         if (time == 0) {
             time = Helper0044E970();
             currentTimeMS = (unsigned int)(time / 1000);

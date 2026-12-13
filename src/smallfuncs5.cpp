@@ -449,6 +449,8 @@ CUnk0049EC60::CUnk0049EC60()
 }
 
 // 0x0040fda0
+extern "C" void _ReadWriteBarrier(void); // B20R3 fwd decl for Touch
+#pragma intrinsic(_ReadWriteBarrier)     // B20R3
 struct CNode0040FDA0 {
     char _pad0[2];
     // Orig is `or byte ptr [esi+2],1`.  The bitfield form
@@ -488,6 +490,14 @@ struct CNode0040FDA0 {
     {
         unsigned char &flag = m_b2;
         CNode0040FDA0 *child = m_8;
+        // B20R3: barrier INSIDE Touch between child
+        // load and reference or (member Touch
+        // B20R2 inert: 47B, or ahead of mov
+        // eax,[esi+8] +0x10). Call-site barriers
+        // split the RMW; inside the inline
+        // instance it fences load-then-or only,
+        // orig order at same size.
+        _ReadWriteBarrier();
         flag |= 1;
         return child;
     }

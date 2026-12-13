@@ -538,6 +538,15 @@ void Func0046D2A0(register char **out, int *rem,
     // orig p=ecx/prec=edx at +0x6/+0x13; register p
     // boosts p into edx, first caller-saved seat.
     // Plain p was only tried pre-helper, R8).
+    // B20R3: register pr copy born BEFORE p, used
+    // for the prec test/scan (plain p R2 inert:
+    // same size, p=edx/prec=ecx swapped vs orig
+    // p=ecx/prec=edx; pr-first was B19R12 pre-
+    // helper, inert when the scan was inline).
+    // With the Scan helper boundary, pr as first
+    // caller-saved claimant should take edx and
+    // leave ecx for p.
+    register int pr = prec;
     char *p = *out;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
@@ -611,8 +620,8 @@ void Func0046D2A0(register char **out, int *rem,
     // B19R11: twin R10 scan verbatim (while-&&,
     // n=0 in arms; R10 nested pr tests still
     // merged into one test/jl/jle).
-    if (prec >= 0) {
-        n = Scan0046D2A0(s, prec); // B19R14: see helper
+    if (pr >= 0) { // B20R3: pr copy, see above
+        n = Scan0046D2A0(s, pr); // B19R14: see helper
     } else {
         while (s[n++]) {
         }
@@ -1144,7 +1153,16 @@ int Func004715D0(void *amx, int *volatile params)
         // volatile iz.  Plain iz is the new lever:
         // orig z in edx pushed + stored to params
         // slot, no homing reload for z).
-        int iz = p[4];
+        // B20R3: volatile iz restored + int res
+        // below (plain iz+plain res R2 obj 131 vs
+        // orig 121, same overshoot as volatile
+        // res; plain res with volatile iz was
+        // 116).  An int res cell seeded with iz
+        // should home in the dead params slot
+        // (orig z store there, fstp result over
+        // it, mov eax reload) without the float
+        // res homing that shifted iy.
+        volatile int iz = p[4];
         // B19R11: separate res temp seeded with z,
         // assigned the Wrap result (orig z in edx,
         // mov eax,edx / push eax, x reload eax,
@@ -1181,10 +1199,11 @@ int Func004715D0(void *amx, int *volatile params)
         // into a register-only tail, targeting the
         // params-slot store + fstp + mov eax reload
         // (+5).  Expect 116 -> 121.
-        float res = *(float *)&iz; // B20R2: plain
-        res = obj->Wrap(*(float *)&ix, *(float *)&iy,
-                        res);
-        return *(int *)&res;
+        int res = iz; // B20R3: int res cell, see above
+        *(float *)&res = obj->Wrap(*(float *)&ix,
+                                   *(float *)&iy,
+                                   *(float *)&res);
+        return res;
         }
     }
     return iy; /* B19R12: iy cell is the rr slot */

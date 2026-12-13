@@ -1384,7 +1384,13 @@ struct CFrame974D {
     void *savedCatch;
     char _ehgap[0x14];
     void *result;
-    CFrame974D(void *est) { result = est; } // B19R14: flag=0 moved out (below)
+    // B20R3: flag &= 0 inside ctor after result
+    // (statement flag&=0 B20R2 inert, obj 454 vs
+    // orig 452; ctor flag=0 R12 overshot, AND
+    // form in ctor node untried). Sequenced in
+    // the ctor, orig 83 65 b8 00 AND should emit
+    // at prolog position, -2 to 452.
+    CFrame974D(void *est) { result = est; flag &= 0; }
 };
 
 // Batch 18 R3: volatile-est form judged same-size,
@@ -1622,7 +1628,7 @@ __declspec(noinline) static void *Func004A974D(
     // read-modify-write spelling should emit the
     // 4-byte AND instead of the longer store,
     // -2 to 452, frame struct otherwise kept.
-    frame.flag &= 0;
+    // B20R3: flag &= 0 moved into CFrame974D ctor above.
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi
     // param loads ahead of mov ebx,ecx (same size, first

@@ -321,8 +321,14 @@ int Func00401320(CAmx29 *amx, char *hdrp)
             char _pad[0x18];
             char *stp;
         };
-        *(int *)(((CHdrPtr00401320 *)hdr)->stp +
-                 (int)hdr - 4) = 0;
+        // B20R3: subscript spelling (pointer-typed
+        // stp member B20R2 inert, SIB obj 06
+        // [esi+eax-4] vs orig 30 [eax+esi-4]).
+        // stp_ptr[hdr-4] makes stp the subscript
+        // base operand and hdr the index, the
+        // orig base/index assignment.
+        *(int *)&((CHdrPtr00401320 *)hdr)
+                      ->stp[(int)hdr - 4] = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;

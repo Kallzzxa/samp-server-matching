@@ -1206,9 +1206,19 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // claims edi first, leaving esi for the ++m_c/node
     // value as orig). Mangling unchanged.
     register CUnk00482F40 *self = this;
-    register CNode00482F40 *node;
-    node = (CNode00482F40 *)(++self->m_c);
-    node = (CNode00482F40 *)operator new(0x11b);
+    // B20R3: increment as a bare statement, node
+    // init-declared from operator new (R2 self alias +
+    // node=(++m_c) reuse: same size, +0x8 obj 47 vs
+    // orig 77, +0xa obj 40 inc eax vs orig 46 inc esi,
+    // +0x11 obj 47 vs orig 77, +0x19 obj 4c vs orig f0
+    // mov esi,eax -- the cast-reuse kept the increment
+    // value in EAX and node off ESI; a bare ++m_c
+    // statement with node born at the new result was
+    // only tried pre-self-alias, here EDI=self should
+    // leave ESI for both the increment temp and node).
+    ++self->m_c;
+    register CNode00482F40 *node =
+        (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1784,17 +1794,19 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
         // is 3 bytes where orig's cl sign test is test
         // cl,cl/js, 2 bytes -- (char)m_b4 < 0 is that test,
         // tails and int Helper unchanged).
-        // B20R2: unsigned >=0x80 test, pp tail first (R14
-        // sign test: obj 95 vs orig 98; orig is cmp cl,0x80
-        // / jc to the pp tail with the null tail falling
-        // through -- not test cl,cl/js. The >=0x80 form
-        // with pp written first should restore the cmp/jc
-        // shape and tail layout). Mangling unchanged.
+        // B20R3: branches swapped, null tail written
+        // first (R2 pp-first >=0x80: obj 95 vs orig 98;
+        // orig cmp cl,0x80 / jc to the pp tail, so pp
+        // is taken when m_b4 < 0x80 and the null tail
+        // falls through for >=0x80 -- R2 had the tails
+        // inverted vs orig. Null-first if/else should
+        // restore cmp/jc layout and the 3 bytes).
+        // Mangling unchanged.
         if (p->m_b4 >= 0x80) {
-            g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
+            ((CObj00475D30 *)0)->Helper(p->m_w8);
             return 1;
         }
-        ((CObj00475D30 *)0)->Helper(p->m_w8);
+        g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
         return 1;
     }
     return 0;
@@ -1942,8 +1954,17 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // w-after-call was only tried before best went
     // ushort, now it should restore edx=a / dx=b-reload
     // prologue at full size). Mangling unchanged.
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    // B20R3: register w declared before the call but
+    // NOT initialised from b (R2 w-after-call: +0x1
+    // obj 44 mov eax,[esp+4] vs orig 54 mov edx,[esp+4],
+    // +0x4 obj 66 vs orig 53 push ebx, b preloaded
+    // into DX ahead of the pushes; R12 w=b before the
+    // call caused that same early DX load. An
+    // uninitialised w claim before the call should
+    // reserve DX for the loop w, forcing a into EDX
+    // first and b's DX reload after the pushes).
     register unsigned short w;
+    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
         return 0;
     }
@@ -3013,7 +3034,14 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
     // register node in the static form with the do-while
     // search is untried -- node should claim esi, ecx
     // stays self). Mangling unchanged.
-    register CNode0040C470 *node = arg.m_0;
+    // B20R3: plain node local (R2 register node +
+    // do-while: obj 116 vs orig 109, prefix obj 57
+    // push edi vs orig 56 push esi -- the register
+    // claim rotated the prologue and overshot by 7;
+    // plain node in the static form is untried and
+    // should seat node in ESI as orig without the
+    // extra claim pressure). Mangling unchanged.
+    CNode0040C470 *node = arg.m_0;
     if (node && node->m_b9) {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop

@@ -1052,13 +1052,20 @@ void CUnk0045D840::Wrap()
     // Register tail is a fresh claimant at the loop
     // top where orig seats ebx=head: tail/head/cap
     // competition should seat push/pop ebx +2.
-    CUnk0045D840 *self = this;
+    // B20R3: register self + plain tail below
+    // (register tail R2 overshot 249 -> 262 vs
+    // orig 251; plain self 249 no ebx, volatile
+    // self 262).  Register self is the untried
+    // claimant strength: esi=self-then-e as
+    // orig, forcing head/pp into ebx (+2)
+    // without tail's extra seat.
+    register CUnk0045D840 *self = this;
     CQueue0045D840 q;
     q.Method0044E2A0(self->m_10);
     cap = q.m_c;
     head = q.m_4;
     for (;;) {
-        register unsigned int tail = q.m_8; // B20R2
+        unsigned int tail = q.m_8; // B20R3: plain, see self
         unsigned int size;
         if (head > tail) {
             size = cap - head + tail;
@@ -1976,7 +1983,14 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // i's dead home, -2, with l-=pad / lea outLen
     // and the ebp=out arm reloads netting -1 to 254
     // if the rotation above seats).
-    unsigned char pad = (unsigned char)(d[1] & 0xf);
+    // B20R3: register pad (register d R2 obj
+    // 253 vs orig 254; orig movzx esi,al pad
+    // in esi through sub/lea/copy arms).
+    // Register int pad was R9, narrowed plain
+    // pad R10; register unsigned char pad is
+    // the untried combination, targeting +1.
+    register unsigned char pad =
+        (unsigned char)(d[1] & 0xf);
     // B18R14: pad narrowed through unsigned char
     // (orig mov al,[ebx+1] / and al,0xf / movzx
     // esi,al; B18R13 combined-check form was 255

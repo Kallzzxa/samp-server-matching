@@ -232,8 +232,14 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // count slot at 0x403f41 -- so the duplicated epilogue
     // was not the excess). Plain count slot again; the new
     // lever this round is the formatstate dummy param order.
-    struct { int count; } cs;
-#define count cs.count
+    // B20R3: plain register count (B20R2 plain chars inert:
+    // obj 359 vs orig 333; orig xor edi,edi count zero +
+    // count slot stores/reloads, obj struct-slot count pays
+    // disp accesses at case-1 add, case-0 max cmp and the
+    // return. Plain pair was +16 pre-switch/pre-upstream-
+    // param-order; in the current shape a register count
+    // should seat edi and trim the slot traffic).
+    register int count;
     int state;
     count = 0;
     state = 0;
@@ -289,7 +295,6 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     }
     return count; // B18R8: orig returns count (edi 0) on both paths
 }
-#undef count
 #undef state
 
 // ---- 0x00404200 (console getvalue: stack amx, params;
@@ -741,8 +746,8 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // ---- 0x00405f60 (401 bytes): pack length chars from src cells
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
-static int Func00405F6037B(int *dst, int *src, int length,
-                           int offset)
+static int Func00405F6037B(int *dst, int *src, register int length,
+                           int offset) // B20R3: register length param
     // B19R12: upstream amx_StrPack param order (dest,source,
     // len,offs) -- the order the orig compiler saw. R8-R11
     // (src,dst,offset,length) seated offset in eax and src
@@ -782,8 +787,12 @@ static int Func00405F6037B(int *dst, int *src, int length,
     int mask;
     int keep;
     int v;
-    register int len = length;
-#define length len
+    // B20R3: length param itself register, len alias dropped
+    // (B20R2 decl reorder inert: obj 403 vs orig 401, prefix
+    // +0x3 push ebx vs orig push ebp, len copy seated ebx;
+    // orig ebp loaded straight from the stack length arg at
+    // entry. A register param should claim ebp directly
+    // with no copy). Mangling unchanged (register not in it).
     if ((unsigned int)*src > 0xffffff) {
         rem = offset & 3;
         if (rem == 0) {
@@ -1025,8 +1034,18 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         // Naming d before the call statement forces the
         // dst value to materialise (ecx, the dest
         // register arg) ahead of the start>>2 shr/push.
-        result = Func00405F6037B(dst, src + ((unsigned int)start >> 2), // B20R2
-                                   count, done);
+        // B20R3: count/dst materialised into named temps, in
+        // that order, before the call (B20R2 volatile dst
+        // inert: same-size diff +0x137 obj shr ebx,2/push eax
+        // first vs orig mov eax,count slot / mov ecx,[esp+14]
+        // dst slot / push eax / shr ebx,2 / lea eax,[edx+ebx*4]
+        // / mov edx,edi). Temp births should seat the two
+        // slot loads ahead of the shr/push.
+        { int cntCall = count;
+          int *dstCall = dst;
+          result = Func00405F6037B(dstCall,
+                                     src + ((unsigned int)start >> 2),
+                                     cntCall, done); }
         // B19R4: twin tail suffixes in both arms (obj +1,
         // prefix push ebx vs orig push ebp; identical return
         // suffixes cross-jump-merge per R4 lever and let
@@ -2828,8 +2847,15 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // sizeof (R7/R8), size from the extern array decl
     // itself, which should keep ecx=10 cmpsb with
     // edi=global / esi=name.
-    if (!memcmp(name, g_sz004BAA98, sizeof(g_sz004BAA98)))
-        return;
+    // B20R3: exempt string via named pointer local born
+    // before the memcmp (B20R2 name-after-tick inert: obj
+    // 390 vs orig 386, prefix +0x1a mov ecx,10 vs orig mov
+    // edi,0x4baa98 / mov esi,ebx / mov ecx,10 / xor eax /
+    // repe cmpsb). Materialising exempt first should seat
+    // edi=global ahead of the ecx=10 setup.
+    { const char *exempt = g_sz004BAA98;
+      if (!memcmp(name, exempt, sizeof(g_sz004BAA98)))
+        return; }
     if (!name || !*name)
         return;
     if (strlen(name) > 0xf)

@@ -1400,7 +1400,11 @@ void CUnk00465320::Wrap()
         // claim the last callee-saved seat/pad
         // byte. zero/i/b register kept.
         register int *w = &m_w[0][0];
-        int *q = &m_v[0][0];
+        // B20R3: register hint on q (register w
+        // B20R2 inert, obj 91 vs orig 92, need +1
+        // pad/push byte). q is next plain cursor
+        // claimant for the last callee-saved seat.
+        register int *q = &m_v[0][0];
         int *a = m_a;
         int *c = m_c;
         do {

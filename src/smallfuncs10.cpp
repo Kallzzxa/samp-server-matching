@@ -741,23 +741,21 @@ void CUnk00465EA0::Wrap(int id)
             // siblings' guard shape -- should seat
             // e=ecx as flag base+this and delete the
             // mov.  Flag dummy no longer used here.
-            if (i == (unsigned short)id) {
-                continue;
+            // B20R3: nested-positive form (continue
+            // guards R2 still obj 95 vs orig 93, excess
+            // mov ecx,eax; orig ecx=m_pp2[i] test /
+            // cmp si,0x3e8 / eax=movzx si / dl=[eax+ecx
+            // +0x155] / push esi / call, no mov).
+            // Positive nesting with e scoped inside
+            // the m_pp arm (matched-sibling shape)
+            // should seat e=ecx as flag base+this.
+            if (i != (unsigned short)id && m_pp[i]) {
+                CElem00465EA0 *e = m_pp2[i];
+                if (e && (unsigned short)id < 1000 &&
+                    e->m_flag[(unsigned short)id]) {
+                    e->Helper(id);
+                }
             }
-            if (!m_pp[i]) {
-                continue;
-            }
-            CElem00465EA0 *e = m_pp2[i];
-            if (!e) {
-                continue;
-            }
-            if ((unsigned short)id >= 1000) {
-                continue;
-            }
-            if (!e->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            e->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -1299,18 +1297,26 @@ void __stdcall Func00463F80(int id)
             if (!pool->m_pp[(unsigned short)i]) {
                 continue;
             }
-            CElem00463F80 *e =
-                (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+            // B20R3: void* e in the guard form (typed
+            // guard R2 obj 96 vs orig 97; orig eax=
+            // m_pp2[i] test / cmp bx,0x400 / ecx=movzx
+            // bx / dl=[ecx+eax+0x14dd] / push ebx /
+            // mov ecx,eax / call).  Void* was only
+            // tried in the && chain (96); in guards
+            // the cast at flag/call breaks e's
+            // this-identity so eax stays its home
+            // and mov ecx,eax materialises (+1).
+            void *e = pool->m_pp2[(unsigned short)i];
             if (!e) {
                 continue;
             }
             if ((unsigned short)id >= 1024) {
                 continue;
             }
-            if (!e->m_flag[(unsigned short)id]) {
+            if (!((CElem00463F80 *)e)->m_flag[(unsigned short)id]) {
                 continue;
             }
-            e->Helper(id);
+            ((CElem00463F80 *)e)->Helper(id);
         } while (++i != 1000);
     }
 }

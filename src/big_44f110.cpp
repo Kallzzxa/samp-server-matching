@@ -696,11 +696,28 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // Sent kbits keeps the full local product as
         // the control.  Same instruction multiset,
         // size should stay 2341.
-        unsigned int messagesInQueue =
-            *(volatile unsigned int *)
-                &s->messagesInInternalOutputQueue;
         const double kbitsPerSecondReceived =
             receivedBits * inverseElapsedTime;
+        /* B20R3: messagesInQueue plain again and
+         * interposed BETWEEN the kbits locals (the
+         * Batch 20 volatile read at the pre-kbits
+         * position still regressed 2341 -> 2349, +8
+         * slot materialisation, same as R9/R12; every
+         * plain position tried was before both kbits
+         * locals or branch head).  Plain restores the
+         * exact-size 2341 base; the between-kbits
+         * forest position -- after the received-kbits
+         * tree, before sent -- is untried and puts
+         * the [esi+0x108] load tree adjacent to the
+         * received fmul/staging cluster at +0x380
+         * (orig mov edi,[esi+0x108] amid the staging
+         * stores, obj sinks it to its push) without
+         * a volatile-forced home slot.  Expected
+         * size back to 2341, sole-cluster readout;
+         * risk load still sinks (wall) or slot
+         * materialises again (+8). */
+        unsigned int messagesInQueue =
+            s->messagesInInternalOutputQueue;
         const double kbitsPerSecondSent =
             sentBits * inverseElapsedTime * 0.001;
         Helper0049F710(

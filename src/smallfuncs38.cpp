@@ -1490,11 +1490,18 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // seated late; register self should push ESI/EDI
     // early as orig).
     register CRak38 *self = this;
+    // B20R3: register data alias claimed second (R2
+    // register self inert, same size, +0x24 orig PUSH
+    // ESI/PUSH EDI vs obj MOV; orig EDI=data, ESI=this
+    // grouped pushes -- dataR should claim EDI at entry
+    // beside self=ESI; idx byte store still punns the
+    // data param slot below).
+    register char *dataR = data;
     int diff;
     char *buf;
     unsigned char onStack;
     CRpc38 rpc;
-    CBit38 bs(data, len, 0);
+    CBit38 bs(dataR, len, 0); // B20R3: dataR, above
     // B19R8: peer store before id copy + shared goto
     // success label (R5 id-first + direct returns hurt
     // 413->439; reverting both should restore +9, then
@@ -1502,7 +1509,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     rpc.m_e = self;
     rpc.m_8 = id;
     bs.IgnoreBits(8);
-    if (data[0] == '(')
+    if (dataR[0] == '(') // B20R3: dataR, above
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     // B19R4: idx local restored with the byte store into
@@ -1666,7 +1673,11 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     // param slots, obj +33); plain i (R12-R13) let
     // edi cache time and spilled i. Register i was
     // tried only in the {count;idx} frame shape.
-    register unsigned int i;
+    // B20R3: plain i, plain bytes kept (R2 plain bytes
+    // inert 805 vs orig 772, +33; register i was the
+    // remaining claimant spilling time/bytes -- plain
+    // i in the {idx;count} frame shape is untried).
+    unsigned int i;
     struct { unsigned int idx; unsigned int count; } f;
     bool flag;
     // B20R2: plain bytes, register i kept (R14 register
@@ -1786,7 +1797,12 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         int *indices;
         volatile unsigned int count;
         char _pad[3];
-        unsigned char usePlugin;
+        // B20R3: volatile usePlugin member (R2 volatile
+        // i/count inert 694 vs orig 731, -37; orig slot
+        // traffic for the plugin flag is the next reload
+        // class -- pinned usePlugin reads should restore
+        // frame traffic in the send loop).
+        volatile unsigned char usePlugin;
     } f;
     if (!broadcast) {
         f.count = 0;
@@ -1912,7 +1928,11 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // before name/len (orig ctor at +0x104, EH state 1
     // after it; bs2-at-top was -11).
     CBit38 bs2;
-    char *volatile name = g_004E4838[(unsigned char)idx];
+    // B20R3: plain name, volatile dropped (R2 register
+    // remoteR inert 565 vs orig 570, -5; volatile name
+    // may pin an extra home store -- plain name should
+    // free the seating toward orig this=EBP/remote=EDI).
+    char *name = g_004E4838[(unsigned char)idx];
     // B19R3: unsigned char len (orig inc al / mov bl,al /
     // movzx edx,bl for Write2; R2 int len was wrong route).
     unsigned char len = (unsigned char)(strlen(name) + 1);
@@ -2211,9 +2231,13 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // 358 vs orig 367, -9; uchar eq may merge the
         // arm tails -- bool test form is untried in the
         // current 4-arm shape).
-        bool eq = id.Equal(&g_004CAC3C);
+        // B20R3: bsbits/bsdata claimed before eq (R2 bool
+        // eq inert 358 vs orig 367, -9; orig bs fields
+        // loaded ahead of the Equal test -- sequencing
+        // the loads first should unmerge the arm tails).
         int bsbits = bs.m_0;
         char *bsdata = bs.m_c;
+        bool eq = id.Equal(&g_004CAC3C);
         if (eq) {
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
@@ -2424,7 +2448,11 @@ void *CRak38::Method00457CA0()
     // B19R8: upstream offset/pluginResult locals declared
     // at top (offset=1 before ShiftIncomingTimestamp,
     // plugin result in a named slot; inline forms -6).
-    int pluginResult;
+    // B20R3: register pluginResult (R2 register i inert
+    // 352 vs orig 362, -10; orig plugin result tested
+    // in-register across the drain loop -- a register
+    // claimant should restore the missing traffic).
+    register int pluginResult;
     int offset;
     for (i = 0; i < self->m_3b8.m_4; i++)
         ((CPlugin38 **)self->m_3b8.m_0)[i]->V03(self);
@@ -2592,8 +2620,13 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // B19R8: upstream plain byte XOR loop (manual 4-wide
     // unroll stuck at -1; compiler's own unroll of the
     // j<16 form may differ by the missing byte).
-    for (int j = 0; j <= 15; j++)
-        remote->m_89c[j] = packet[1 + j] ^ ((char *)random)[j];
+    // B20R3: j < 16 restored + packet[j + 1] operand
+    // order (R2 j <= 15 regressed 1023 -> 1053 vs orig
+    // 1024, unroll shape changed; empty-dtor j<16 was
+    // -1, the closest shape -- index-first addressing
+    // is the untried +1 lever for the remaining byte).
+    for (int j = 0; j < 16; j++)
+        remote->m_89c[j] = packet[j + 1] ^ ((char *)random)[j];
     remote->m_8ac = 1;
     packet++;
     // B18R15: named payload dwords loaded in orig order

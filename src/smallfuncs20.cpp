@@ -1148,7 +1148,14 @@ void Func00408010(void *a)
     // slot read cannot fold into the push, forcing orig
     // mov ecx,[esp+0x18] / push ecx reload, +1).
     // Mangling unchanged.
-    fn(saved, lo2, hi, *(void *volatile *)&a); // B20R2
+    // B20R3: volatile aCopy local (volatile
+    // deref of a R2 obj 94 vs orig 95, push
+    // still folds to memory).  A volatile
+    // local copy must home in a slot and
+    // reload mov ecx,[esp+0x18] / push ecx
+    // as orig (+1).  Mangling unchanged.
+    void *volatile aCopy = a;
+    fn(saved, lo2, hi, aCopy); // B20R3
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn;
@@ -1618,8 +1625,18 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // restores orig mov esi,eax in the alloca epilogue
     // and mov esi,[edi+4] in the else arm. Mangling
     // unchanged (local types only).
-    register char *result;
-    register int bOld; // B19R10: after result
+    // B20R3: allocator classes swapped back --
+    // int result, pointer bOld (alias-read R2
+    // same size, +0x5 obj mov eax,[ebp+0xc]
+    // b-load first vs orig mov edx,[ebp+8] amx
+    // first, push esi/edi, mov edi,[ebp+0xc]).
+    // Pointer bOld was only tried pre-alias-
+    // read/born-order (R6 seat swap); now it
+    // should seat edi=bOld with the amx edx
+    // load first and esi=result.  Mangling
+    // unchanged (local types only).
+    register int result;
+    register CUnk004056E0 *bOld; // B19R10: after result
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
@@ -1683,9 +1700,9 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // esi=result / edi=bOld with orig push esi /
     // push edi / mov edi,[ebp+0xc] order, dropping
     // the extra byte. Mangling unchanged.
-    bOld = (int)bParam; // B19R8: late assignment, see above
+    bOld = bParam; // B19R8: late assignment, see above
     result = 0; // B19R11: born after bOld, see above
-    Helper00403100(amxOld, ((CUnk004056E0 *)bOld)->m_8, // B20R2
+    Helper00403100(amxOld, bOld->m_8, // B20R3: pointer bOld
                    (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
@@ -1702,13 +1719,13 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf)
-            return result = Helper0049FC99(
-                buf, ((CUnk004056E0 *)bOld)->m_4);
+            return (char *)(result = (int)Helper0049FC99(
+                buf, bOld->m_4)); // B20R3
     } else {
-        result = Helper00405120(
-            bParam, (int *)((CUnk004056E0 *)bOld)->m_4, 1);
+        result = (int)Helper00405120(
+            bParam, (int *)bOld->m_4, 1); // B20R3
     }
-    return result;
+    return (char *)result; // B20R3
 }
 
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)

@@ -347,7 +347,16 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // ~2610 plus slot/pad reshuffle toward 2613;
     // bs/ackRanges EH scopes untouched.
     unsigned char channel;
-    int pluginTime;
+    // B20R3: pluginTime top decl REVERTED to in-loop
+    // (B20R2 cascaded 2610 -> 2586 vs orig 2613, same
+    // -24 as dword channel -- top-scalar slot claims
+    // cascade here). Fresh structural dose: the two
+    // heap locals in the ordered arm (hole-check heap
+    // and drain heap) merged into one local declared
+    // before the m_12 test, upstream single-heap
+    // shape; orig reuses one heap register/slot across
+    // InsertOrderedPacket return path and the drain.
+    // Expected back ~2610 plus slot reshuffle to 2613.
     // B19R1: acksLimit as a reference alias of the
     // packet slot (obj 2611 vs orig 2613, frame 0x15c
     // vs orig 0x154; nested-scope packet R3 did not
@@ -592,7 +601,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // argument only forces that reload without
         // volatile-store traffic.  Predict +2 toward
         // 2613 if obj hoists it, inert if it reloads.
-        pluginTime = (int)(time / 1000); // B20R2: top decl
+        int pluginTime = (int)(time / 1000); // B20R3: in-loop restored
         for (i = 0; i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
                 packet, m_6fc, systemAddress,
@@ -729,10 +738,10 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             // Ordered.
             if (packet->m_10 >= 0x20)
                 goto freePacket;
+            CHeap0045F7F0 *heap; // B20R3: single heap local
             if (packet->m_12 != m_254[packet->m_10]) {
                 m_3b8++;
-                CHeap0045F7F0 *heap =
-                    GetOrderingHeap(packet->m_10);
+                heap = GetOrderingHeap(packet->m_10);
                 if (heap && heap->m_0 > messageHoleLimit) {
                     Func00491FA0(
                         "[warning] Too many out-of-order "
@@ -759,7 +768,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_c.Push(&packet);
             m_254[channel]++;
             {
-                CHeap0045F7F0 *heap = GetOrderingHeap(channel);
+                heap = GetOrderingHeap(channel); // B20R3
                 // B19R6: upstream ordering-list loop shape
                 // verbatim (src/raknet ReliabilityLayer.cpp):
                 // while (size > 0) { Beginning;

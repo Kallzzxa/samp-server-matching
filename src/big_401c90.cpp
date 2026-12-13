@@ -795,11 +795,24 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
          * first (+7..+8, 5179-5180 -- then drop this
          * and the hea half is the dose instead). */
         stk = amx->stk;
+        /* B20R3: CONT assignments in exact stock
+         * src/amx/amx.c order (frm, stk, [hea], pri,
+         * alt, reset_stk, reset_hea, cip last); the
+         * B20 stk re-store alone was inert (obj still
+         * 5172 vs orig 5176, -4), so the remaining
+         * allocator play is statement order: ours had
+         * cip third, before alt/reset_*, where stock
+         * (and orig's register schedule) puts the cip
+         * load last.  hea half still omitted (volatile
+         * hea load+store would overshoot).  Expected
+         * entry/CONT allocation cascade ~+4; risk
+         * inert at 5172 (then hea-half swap is next)
+         * or cascade past 5176. */
         pri = amx->pri;
-        cip = (cell *)(ucell)amx->cip;
         alt = amx->alt;
         reset_stk = amx->reset_stk;
         reset_hea = amx->reset_hea;
+        cip = (cell *)(ucell)amx->cip;
     } else {
         if (index < 0 ||
             index >= (hdr->natives - hdr->publics) / hdr->defsize)

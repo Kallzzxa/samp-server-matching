@@ -310,7 +310,17 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // Size()/Pop()/Peek + register packet +
     // volatile reliable. Bounded: 3 assigns,
     // 2 test+assign sites.
-    volatile bool needWrite0b;
+    // B20R3: volatile needWrite0b REVERTED to plain
+    // (B20R2 overshot hard 1586 -> 1648 vs orig 1595,
+    // same cascade class as i=ackBits; volatile bool
+    // route closed in this allocation). Fresh dose:
+    // plain needWrite0b zero-initialised at decl --
+    // orig byte slot is materialised before the ACK
+    // arms, and an init store here may seat the slot
+    // / zero register without volatile traffic.
+    // Expected back ~1586 plus init-store reshuffle
+    // toward 1595.
+    bool needWrite0b = false;
     unsigned int sent = 0;
     // B19R2: volatile needWrite0 (B19 literal-zero
     // inert 1590/1595). Orig byte slot traffic at
