@@ -757,7 +757,7 @@ void Func0046D2A0(char **out, int *rem,
        load, no new instruction), claiming edx ahead
        of p so p falls to ecx; pad is overwritten by
        width-n before any use.  Same values/tests. */
-    char *p = *out; /* B20R53: p first, see pad note */
+    char *p = SeatP0046D2A0(*out); /* B20R54: BOTH seats at once - p via fastcall SeatP (ecx) AND pad via SeatPrec (edx) below; SeatP alone R47 and SeatPrec alone R49/R52/R53 were each inert (exact126, p=edx/prec=ecx swapped vs orig p=ecx mov ecx,[ebx] / prec=edx mov edx,[esp+0x1c]). Orig claims both caller-saved seats simultaneously, p holding ecx through copy mov [ecx],al, pad mov [ecx],0x20 and final mov [ebx],ecx while prec/pad share edx; seating only one claimant left the other free to take the first seat. Same value/order. */
     register int pad = SeatPrec0046D2A0(0, prec); /* B20R53: p born BEFORE pad, orig birth order (R52 merged seated pad-before-p inert, exact126 p=edx/prec=ecx vs orig p=ecx/prec=edx). Orig mov ecx,[ebx] births p first, prec mov edx,[esp+0x1c] only after s test; every dose since R38 kept pad/pr claimant before p, inverting orig birth order. Spelling orig order should seat p in ecx at its first load, prec/pad chain then taking edx. R52 merged chain kept. /* was B20R52: pr/pad merged into one seated claimant (R51 prec-only seat inert, exact126 p=edx/prec=ecx vs orig p=ecx/prec=edx). Orig prec and pad are a single edx chain: mov edx,[esp+0x1c]/test/jl/scan cmp eax,edx then mov edx,width/sub edx,eax, never two values; separate pr+pad copies split that chain into two claimants p outranks. One pad value carrying prec through scan then overwritten width-n spells the single chain, claiming edx, p falls ecx. */
     /* B20R35: p plain, register hint dropped (exact
        size 126, only p=edx/prec=ecx swapped vs orig
@@ -1308,10 +1308,23 @@ int Func004715D0(void *amx, int *volatile params)
             x = p[2];
             y = p[3];
             z = p[4];
-            fDistance = /* B20R41: plain float assignment, see float-home note above */
-                obj->Wrap(*(float *)(int *)&x,
-                          *(float *)(int *)&y,
-                          *(float *)(int *)&z);
+            /* B20R54: success result in its own temp r with an
+               early return (R53 explicit e inert, obj116 vs
+               orig121). Orig has TWO tails and two homes: fail
+               mov eax,[esp] (fDistance zero home, overwritten
+               by y in success path) / add esp,8 / ret, and
+               success fstp [esp+0x10] (dead params slot) /
+               mov eax,[esp+0x10] / add esp,8 / ret. Assigning
+               into fDistance with one merged return lets the
+               compiler cross-jump/coalesce those tails and
+               homes (~5 bytes short); a branch-local r whose
+               address is taken by the bit-cast return spells
+               the separate fstp home + duplicate tail, while
+               fDistance stays the fail-only zero. Same value. */
+            float r = obj->Wrap(*(float *)(int *)&x,
+                                *(float *)(int *)&y,
+                                *(float *)(int *)&z);
+            return *(int *)&r;
         }
       }
     }

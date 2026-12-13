@@ -266,9 +266,21 @@ int Func00474B40(void *amx, int *params)
        the m_14 reload into esi. Semantics identical. */
     {
         CObjPoolW27 *pool = g_004FC438->m_14;
-        if (!pool) {
-            return 0;
-        }
+        /* B20R54: guard as if(pool){body} return 0
+           (obj 218 vs orig 221). Orig layout is jne
+           over the cold xor eax/add esp,0x1c/ret into
+           the body, frame sub esp,0x1c before test
+           ecx -- the if-arm form, not an early return
+           inside a scoped block (every dose R36-R52
+           kept if(!pool) return 0; in a block scoped
+           to guard+create, letting VC shrink-wrap the
+           frame past the guard and drop the cold
+           add esp,0x1c, -3B). Wrapping the whole body
+           in the pool arm makes the frame live on the
+           fallthrough return-0 path. Semantics
+           identical: pool null still returns 0, id
+           read only inside the arm. */
+        if (pool) {
         /* B20R50: model extracted into a named local
            after the guard, before the frame copies
            (obj 218 vs orig 221). Orig pins the frame
@@ -308,7 +320,7 @@ int Func00474B40(void *amx, int *params)
         L.dist = params[8];
         id = pool->Method00465380(model, (void *)L.pos,
                                   (void *)L.rot, L.dist);
-    }
+    /* B20R54: id check inside the pool arm. */
     if ((unsigned short)id != 0xffff) {
         /* B20R34: plain orig shape, dose stack reverted
            (obj 216 vs orig 221). R32 register ppool-before
@@ -428,4 +440,7 @@ int Func00474B40(void *amx, int *params)
         }
     }
     return (unsigned short)id;
+        }
+        return 0;
+    }
 }

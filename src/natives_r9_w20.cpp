@@ -802,8 +802,36 @@ int Func004732A0(void *amx, int *params)
                expression on the plain local keeps fst/
                fcomp/single fld reload as orig. Semantics
                identical. */
-            angle = (float)atan2(-veh->m_1c, veh->m_20) *
-                    g_004BB33C;
+            /* B20R54: named local for the atan2 product,
+               assignment to the angle slot fused into
+               the first compare (obj 241 vs orig 237,
+               jae disp be vs c2: guard byte-exact, +4
+               excess in body; R53 separate veh assign
+               inert like R52 constant-first checks and
+               R51 volatile angle). Orig angle block:
+               fpatan / fmul g_004BB33C / fst [esp+4]
+               (no pop) / fcomp g_004B2700 / fld
+               [esp+4] reload / fnstsw / test ah,5 /
+               jp second check, fadd mem on the reload
+               jmping to the single shared fstp, fcomp
+               360 consuming the reload -- the product
+               is held on the x87 stack through the
+               store and compare. Every prior form here
+               assigned the expression straight to the
+               slot (separate assign R43/R46/R47, or
+               fused (angle = expr) < 0 R32/R38/R40),
+               so VC7.1 fstp's and reloads it (+4 fld).
+               The matched sibling in smallfuncs42
+               (B20R2 note: direct assignment-in-compare
+               reloaded, named local held st0 through
+               both fcoms) uses exactly float local =
+               (float)atan2(...) * g; if ((member =
+               local) < 0) ...; the local is dead after
+               the fused assign so it shares the angle
+               slot, frame stays sub esp,8. Semantics
+               identical. */
+            float a = (float)atan2(-veh->m_1c, veh->m_20) *
+                      g_004BB33C;
             /* B20R47: non-compound adjust under the
                R46 pack(1) frame + reference-alias layout
                (obj 241 vs orig 237, jae disp be vs c2:
@@ -827,7 +855,7 @@ int Func004732A0(void *amx, int *params)
                Value form angle = angle +/- 360 lets the
                stacked reload feed fadd/fsub mem directly
                as orig. Semantics identical. */
-            if (angle < g_004B2700) {
+            if ((angle = a) < g_004B2700) {
                 angle = angle + g_004BB338;
             } else if (angle >= g_004BB338) {
                 angle = angle - g_004BB338;

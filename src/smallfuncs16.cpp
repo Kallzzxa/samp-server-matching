@@ -1989,35 +1989,29 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            dead after the loop, so skipping its
            update on the break path is unobservable.
            Same values, same exit condition. */
-        remaining -= avail;
-        /* B20R28: break test as remaining <= -1
-           (obj 227 vs orig 228, need +1; B20R27
-           moving dest2 past the test overshot
-           229->227).  Every prior form tested
-           remaining < 0, which VC folds into
-           test/js on the sub flags; <= -1 asks
-           for an explicit cmp edi,-1 (3 bytes vs
-           2-byte test), exactly the missing byte,
-           without touching seats, volatile
-           traffic, or tail order.  Same exit. */
-        if (remaining <= -1)
-            break;
-        dest2 += n; /* B20R51: dest2 updated in its slot */
-        node = node->m_0;
-        /* B20R15: rem zeroed after the node advance
-           (obj 226 vs orig 228, need +2). Register/
-           volatile/hoist/selection-layout/loop-
-           polarity axes all tried; rem=0 placement
-           untried -- zeroing before the remaining<0
-           break lets the compiler fold the xor into
-           the memcpy tail, while orig bottom order
-           (sub/js, node advance, test/jg, lea ecx
-           pad) zeroes rem at the loop tail. Moving
-           it past the advance asks for that tail
-           scheduling and the missing pad/homing
-           bytes; break path returns anyway. */
+        /* B20R54: orig post-memcpy order with cached
+           remaining (mov ecx,[esp+0x1c] dest / mov
+           edi,[esp+0x10] remaining / add ecx,eax n /
+           sub edi,edx avail / store dest,remaining /
+           mov esi,0 rem / js exit / node=node->m_0 /
+           jz exit / test edi,edi / jg loop: one edi
+           reload feeds sub, js and jg, dest stored
+           and rem zeroed before the js). Current form
+           reloads volatile remaining for the break
+           and while tests and updates dest2/rem only
+           after the break. newRem (declared R52 but
+           unused) caches curRem-avail for both tests;
+           dest2/rem updates move before the break as
+           orig. Node still not advanced when
+           newRem<0, advanced when newRem==0. */
+        dest2 += n;
+        newRem = curRem - avail;
+        remaining = newRem;
         rem = 0;
-    } while (node && remaining > 0);
+        if (newRem < 0)
+            break;
+        node = node->m_0;
+    } while (node && newRem > 0);
     p->m_20 = node;
     *(__int64 *)&p->m_18 = offset + len; /* B20R31 */
     return 0;

@@ -1098,7 +1098,7 @@ struct CUnk00465320 {
        +1 after pad shrink = 92). Call site unchanged
        (static member callable via self->), definition
        unchanged, same stores/counts. */
-    static void ClearAll00465320(CUnk00465320 *self); /* B20R50: i/zero born inside, see def */
+    static void ClearAll00465320(CUnk00465320 *self, int *b, int i, int zero); /* B20R54: per-column, see def */
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1551,28 +1551,12 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
    net +1 after pad shrink = 92).  Same iterations,
    cursor values and stores; sole caller Wrap. */
 __forceinline void CUnk00465320::ClearAll00465320(
-    register CUnk00465320 *self)
+    register CUnk00465320 *self, register int *b,
+    register int i, register int zero)
 {
-    /* B20R50: orig birth order is lea esi,[eax+0xf46280]
-       (b), then mov ebp,0x7d0 (i), then xor ebx,ebx
-       (zero); edi=0x3e8 is born only at the inner head.
-       R47/R48 only reordered parameter homes while
-       i/zero/j were still born as Wrap locals before b
-       existed (obj 91 vs orig 92, ebp never claimed).
-       Birthing b/i/zero as locals inside ClearAll in
-       orig order and passing literal 1000 for j (Inner
-       rebirths j=1000) removes those three pre-b
-       parameter homes, aiming to seat b/i/zero/j on
-       esi/ebp/ebx/edi with push/pop ebp net +1. */
-    register int *b = self->m_b;
-    register int i = 2000;
-    register int zero = 0;
-    do {
-        /* B20R52: pass column 2000-i, keep i a pure
-           dec/jnz counter as orig ebp (never an
-           addressing operand; edx derives from esi). */
-        Clear00465320(self, b++, 2000 - i, zero, 1000);
-    } while (--i);
+    /* B20R54: per-column boundary only; loop and
+       b/i/zero births restored to Wrap (see Wrap). */
+    Clear00465320(self, b, i, zero, 1000);
 }
 
 void CUnk00465320::Wrap()
@@ -1761,6 +1745,24 @@ void CUnk00465320::Wrap()
            push/pop ebp net +1 after pad shrink = 92.
            Same values, same loop. */
         register CUnk00465320 *self = this;
+        /* B20R54: orig births in Wrap prologue order:
+           lea esi,[eax+0xf46280] (b), mov ebp,0x7d0
+           (i), xor ebx,ebx (zero), dec ebp/jnz at the
+           outer bottom in this same function.  R34-R53
+           held the loop inside ClearAll (births moved
+           there R50, column R52, dead locals R53) and
+           stayed 91 vs orig 92, ebp never claimed.
+           Restoring loop+births to Wrap atop the R43
+           volatile outer stores / R52 column form,
+           with ClearAll demoted to a per-column
+           boundary between Wrap's live b/i/zero and
+           Clear/Inner, mirrors orig seating
+           zero/i/b/j = ebx/ebp/esi/edi, aiming push/
+           pop ebp net +1 after pad shrink = 92.
+           Same iterations, cursor values, stores. */
+        register int *b = self->m_b;
+        register int i = 2000;
+        register int zero = 0;
         /* B20R24: Wrap local birth order -- cursor b
            declared before counter i (obj 91 vs orig
            92).  Declaration order proved to be the

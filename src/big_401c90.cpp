@@ -1769,14 +1769,32 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             /* B20R53: MOVS volatile data re-read reverted (R52 overshot obj 5172->5188 vs orig 5176, +16 cascade, not the priced +4); plain memcpy restored, dose moved to PUSH_R single-load site below. */
             memcpy(data + alt, data + pri, operand);
             break;
-        case OP_CMPS:
+        case OP_CMPS: {
+            /* B20R54: hoisted volatile home-slot read of data at CMPS
+               (obj 5172 vs orig 5176, -4; R53 PUSH_R hoisted read inert,
+               R52 MOVS inline volatile first-arg + plain second mention
+               cascaded +16). Orig CMPS loads data from its home slot
+               once, 0x402a00 mov eax,[esp+0x30], feeds both
+               lea edi,[ebx+eax] / lea esi,[edx+eax], then reloads
+               esi from the slot after rep cmpsb at 0x402a1d. Source
+               mentions plain data twice, so obj can feed both leas
+               from the data register with no slot load -- one 4-byte
+               mov short. A single hoisted volatile re-read into a
+               block-local feeding both memcmp arguments mirrors
+               orig's one-load shape without MOVS's double mention.
+               Semantics identical: data unwritten. Risk: obj already
+               loads the home slot here post-R51 (inert, 5172) or the
+               block-local re-seats data (cascade). */
+            unsigned char *d;
             operand = *cip++;
             CHKMEM();
             CHKMEM_END(pri, operand);
             CHKMEM_D();
             CHKMEM_END(alt, operand);
-            pri = memcmp(data + pri, data + alt, operand);
+            d = *(unsigned char *volatile *)&data;
+            pri = memcmp(d + pri, d + alt, operand);
             break;
+        }
         case OP_FILL:
             operand = *cip++;
             CHKMEM_D();

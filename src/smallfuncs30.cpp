@@ -1875,8 +1875,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         volatile int found;
         /* B20R52: cached zero derived from out (literal cached=0 R51 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx inside out branch after esi=out load, no zero live across guard). Sole literal zero in function is cached; deriving it from the already-loaded out pointer ties materialisation to in-branch esi, so guard should test eax in place. */
         /* B20R53: volatile found seeded first, cached/index derived from volatile read (cached=out-out R52 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx/mov [esp+0x18],ebx slot store, edi zero separate). A compiler-provable zero in cached is CSE-shared into edx above guard; volatile slot is orig's found home, seeding it first ties zero to ebx/slot store and cached/index loads cannot const-propagate across guard. */ found = 0;
-        cached = (unsigned short)found;
-        index = found;
+        /* B20R54: single volatile found read seeding both cached and index (two separate volatile reads R53 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig has one ebx zero stored to found slot and edi zeroed separately in-branch, no second slot read). One chained read removes the extra claimant/zero value the allocator materialises in edx above guard. */ index = cached = (unsigned short)found;
         // B20R10: guard + do-while instead of for (volatile
         // found + cached mirror R6 obj 212 vs orig 213).
         // Orig pre-check is cmp word [ecx+8],di / mov
@@ -2763,7 +2762,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
        the missing seat (+2 push/pop -> 174) while
        the volatile field reads keep the mov+push
        interleave.  Else branch untouched. */
-    register CArg00451910 *arg = (CArg00451910 *)a2;
+    /* B20R54: plain arg, register hint dropped (plain else-self R53 inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register arg added in 172 context before t11/idd/idw claimants). Orig seats exactly ebx=a6/bx word, esi=vtable/else a6, edi=shuttle, eax=a2 tested at entry and dead after field loads; plain arg keeps eax test/field reads but yields excess callee-saved claimant forcing ebp. */ CArg00451910 *arg = (CArg00451910 *)a2;
     if (arg) {
         // B19R4: id as inline CId30 ctor temporary in the
         // call below, volatile ctor-arg reads retained

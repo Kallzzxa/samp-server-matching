@@ -376,12 +376,32 @@ int Func00476F10(void *amx, int *params)
                    so the g/pool/player/sub ecx chain can
                    win while volatile stores restore the
                    19 missing bytes. Same loads/order. */
-                volatile int a, b, c, d;
-                a = params[3];
+                /* B20R54: float bit-cast locals combined
+                   with R51 single-load id/td (obj 157 vs
+                   orig 176; R52 volatile aggregate and
+                   R53 volatile int scalars inert, frame
+                   copies still collapsed). Orig 0x476f5b-7b
+                   copies params[3..6] int-wise through eax
+                   into descending slots [esp+0x10..0x4]
+                   after test ecx, je sub-null delayed past
+                   stores, reload-pushes d,c,b,a at
+                   0x476f95-a8, no x87 anywhere: float locals
+                   bit-cast in from int params and back to
+                   int for the int-bits callee. Float form
+                   was only tried pre-R51 (R48, multi-load
+                   params, frame present at 177); the twin
+                   TextDrawSetPreviewRot proved float
+                   bit-cast materialises frame copies that
+                   plain/volatile int locals alias away.
+                   Single-load id/td (6 params uses, orig
+                   load count) is kept so g/pool/sub chain
+                   can seat ecx. Same order/semantics. */
+                float a, b, c, d;
+                a = *(float *)&params[3];
                 CSubW39 *sub = player->m_2d4b;
-                b = params[4];
-                c = params[5];
-                d = params[6];
+                b = *(float *)&params[4];
+                c = *(float *)&params[5];
+                d = *(float *)&params[6];
                 if (sub) {
                     /* B20R49: slot guard via __forceinline
                        thiscall on a cloned sub struct (obj
@@ -444,7 +464,10 @@ int Func00476F10(void *amx, int *params)
                         (unsigned short)params[2];
                     if (td < 256 &&
                         ((CSubGuardW39 *)sub)->HasSlot(td)) {
-                        sub->Method0046FD60(td, a, b, c, d);
+                        sub->Method0046FD60(td, *(int *)&a,
+                                            *(int *)&b,
+                                            *(int *)&c,
+                                            *(int *)&d);
                         return 1;
                     }
                 }

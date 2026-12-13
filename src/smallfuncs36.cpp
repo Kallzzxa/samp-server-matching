@@ -1599,10 +1599,28 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    or regressed). Plain static form should claim ebx for
    result=est at entry before the edi/esi homing loads.
    Mangling/EH/slots unchanged. */
+/* B20R54: register hints on pExcept/pCatch params.
+   R53 (y-on restore) stacked on R52 flag dependency and
+   R51 noinline-drop; CI detail still the +0xd rotation:
+   obj mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead of orig
+   mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] /
+   mov [ebp-0x20],ebx / and dword [ebp-0x48],0 (asm
+   func_004a974d.s). Orig homes pCatch in edi and
+   pExcept in esi for the whole span (edi reused in
+   handler/finally, esi in finally), i.e. both are
+   register-resident params claimed at entry alongside
+   ebx=result. Register hints on these two params were
+   only compiled in B19R2 under volatile-result +
+   barrier + a-off layers; never with initializer
+   locals, plain flag dependency, plain static form
+   and y-on. Claiming edi/esi as param homes at entry
+   reschedules their homing loads against the ebx
+   claim in parameter order (est first). Mangling
+   unchanged (register not mangled), EH/slots same. */
 static void *Func004A974D(
     void *volatile est, void *dummyEdx,
-    CExcept36 *pExcept,
-    void *pCatch, int a, void *b, void *c, int d)
+    register CExcept36 *pExcept,
+    register void *pCatch, int a, void *b, void *c, int d)
 {
     (void)dummyEdx;
     // B20 dose (see CFrameInfo974D note above): scalar

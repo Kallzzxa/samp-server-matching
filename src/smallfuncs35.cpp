@@ -804,7 +804,18 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        state local: m_5e read in the condition and
        again as ReadBits arg, plain bs member calls. */
     state = m_5e;
-    if (state == 1) {
+    /* B20R54: asm evidence: orig lea ecx,[esp+0x24] (&bs)
+       before jnz state, ecx reused as ReadBits this on
+       fallthrough and dtor this on jnz edge (jnz target
+       skips merge lea); obj jnz at +0x65, lea rematerialized
+       per use. Bsr/bsp/goto-label/state-decl axes inert.
+       Plain early return makes bs destruction the direct
+       jnz cleanup while ReadBits needs ecx on fallthrough,
+       so &bs materializes ahead of the branch. */
+    if (state != 1) {
+        return;
+    }
+    {
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
@@ -1098,7 +1109,15 @@ void Func00497890(CArg00497890 *arg)
        +8; struct copy from dereferenced char*+8
        address materializes add eax,8, pool reference
        bound after bs ctor keeps claimant order. */
-    CId35 pid = *(CId35 *)((char *)arg + 8);
+    /* B20R54: asm evidence: orig mov eax,arg/add eax,8/
+       push edi/mov edi,[eax] lo/mov bx,[eax+4] hi before
+       bs ctor, esi=pool after ctor. Char*+8 struct copy
+       (R51) materialized add but lo took esi; mutated arg
+       (R43) forced add but plain pool pointer took ebx;
+       pool reference (R37) gave lo=edi/hi=bx/pool=esi but
+       folded +8. Combine mutated arg with pool reference. */
+    arg = (CArg00497890 *)((char *)arg + 8);
+    CId35 pid = *(CId35 *)arg;
     CBit35 bs;
     CPlayerPool35 &pool = *g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
@@ -2496,9 +2515,17 @@ struct CStr0049B860 {
     // it cost +16: EH state stores around the inline
     // Assign/~s that orig does not have).
     __forceinline CStr0049B860(const CStr0049B860 &other) throw() {
+        /* B20R54: asm evidence: orig xor ebx,ebx once after
+           push ebx at +0x18, ebx stored to EH state, s
+           size/buf, and return-slot size/buf after fill
+           call; obj 144 vs orig 140 with mov at +0x18
+           instead of push ebx. Default/pointer ctors use
+           z temp for the ebx zero, copy ctor (which builds
+           return slot) still uses literals; mirror z form. */
+        unsigned int z = 0;
         m_cap = 15;
-        m_size = 0;
-        m_buf[0] = 0;
+        m_size = z;
+        m_buf[0] = (char)z;
         Assign(other, 0, (unsigned int)-1);
     }
     // R8: assign-ctor form for the return temporary (orig
@@ -2998,11 +3025,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            order follows declaration, so t6 declared
            first takes al, t5 second dl, t7 before t9
            puts a7 load ahead of a9. */
-        unsigned char t6;
-        unsigned char t5;
-        int t7;
-        unsigned char t9;
-        int t8;
+        /* B20R54: asm evidence: orig load order al=a6,
+           dl=a5, ecx=a7, store m_cd, al=a9, store m_cc,
+           edx=a8, stores m_d6/m_ce/m_d2. Plain temps in
+           either decl order (R50-R52) still load a5 first
+           and a9 before a7: scheduler reorders independent
+           plain-temp loads. Register temps raise load
+           priority in assignment order a6/a5/a7. */
+        register unsigned char t6;
+        register unsigned char t5;
+        register int t7;
+        register unsigned char t9;
+        register int t8;
         t6 = a6;
         t5 = a5;
         t7 = a7;

@@ -262,7 +262,7 @@ void Func0048E760(CEnc43a *enc) /* B20R51: plain enc in probInit/i-reuse/mask58 
            [esi+0x44] store). The pr base local coalesced with enc
            is an extra claimant in colouring; orig materialises
            both walk pointers straight off enc. Same addresses. */
-        register unsigned int probInit; /* B20R46: explicit 0x400 claimant (asm mov edi,0x400 after leas/mov ebx,12, edi feeds all inner+G0 word stores then edi reused for spec; obj zero CSE wins ebx, i=ebp, push edi hoisted). Tail-chain R45 inert; 0x400 was always a literal, so edi claimant was compiler-chosen. A named register probInit born at the fill mirrors orig edi live range and may reseat i=ebx/zero=ebp. Same values. */
+        unsigned int probInit; /* B20R54: plain probInit (asm edi=0x400 born after leas/mov ebx,12, push edi after [esi+0x44]=ebp store, zero=ebp/i=ebx; obj zero CSE wins ebx, i=ebp, push edi hoisted, mask54-in-i R52 inert same CI). Register probInit R46 predates i-reuse-to-tail R49/R52; its edi claimant may force the edi save hoist and reseat colouring, dropping it in current context may sink push edi below the 0x44 store and seat i=ebx/zero=ebp. Same value. */ /* B20R46: explicit 0x400 claimant (asm mov edi,0x400 after leas/mov ebx,12, edi feeds all inner+G0 word stores then edi reused for spec; obj zero CSE wins ebx, i=ebp, push edi hoisted). Tail-chain R45 inert; 0x400 was always a literal, so edi claimant was compiler-chosen. A named register probInit born at the fill mirrors orig edi live range and may reseat i=ebx/zero=ebp. Same values. */
         unsigned short *pG0 = (unsigned short *)EP43a(enc, 0x325a0);
         unsigned short *pLong = (unsigned short *)EP43a(enc, 0x325e8);
         i = 12; /* B20R50: i born before probInit claimant (asm lea ecx,[esi+0x325a0]/lea eax,[esi+0x325e8]/mov ebx,12/mov edi,0x400, zero=ebp xor at +0x3, [esi+0x44]=ebp before push edi; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted). probInit R46 was assigned before the for-init i=12, so the edi claimant was born ahead of i's loop value; birthing i=12 first mirrors orig mov order and may seat i=ebx/zero=ebp. Same values. */
@@ -2323,8 +2323,9 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
         // pPacket; separate itor sync, obj +14).
         ++*(CIter43b *)&node;
     }
-    Import004B2264_43b(s, pPacket, (int)(pCur - pPacket), 0, to, tolen);
-    Helper0049F666_43b(pPacket);
+    char *pkt = pPacket; /* B20R54: pkt copy for send/free (asm esi=pPacket invariant, restored mov esi,[esp+0x10] after memcpy clobbers esi, sub ebp,esi/push esi import, push esi free, single home reload; obj 528 vs orig 518, register count R52 inert). pPacket is reference alias of itor slot so each send/free use reloads slot; plain pkt copy mirrors one esi restore feeding len+import+free. Same pointer. (R53 dose dropped untested as collateral.) */
+    Import004B2264_43b(s, pkt, (int)(pCur - pkt), 0, to, tolen);
+    Helper0049F666_43b(pkt);
 }
 
 // ---- 0x00490ce0 (CConsole::Execute) ----
@@ -3903,7 +3904,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
     CPlayer43c *player; /* B20R52: plain player in split-decl/gm-after-call/register-fs/plain-pool context (asm push ebx/esi/edi prologue, packet=edi, player=ebx xor ebx,ebx/mov ebx,[ecx+eax*4+0x25d84], gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp/gm=ebx, gm-after-call R51 inert same CI). Register player dates to pre-split contexts; the register claimant may be seated ebp by claimant ordering while plain gm wins ebx, dropping it lets player's long live range claim ebx by priority and gm take ebp pushed inside. Not mangled, same value. */ /* B20R49: split player decl/assign (asm push ebx/esi/edi prologue, packet=edi, player=ebx xor ebx,ebx/mov ebx,[ecx+eax*4+0x25d84], gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp/gm=ebx). Player was always init-declared from Get in every claimant context; declaring the register claimant before pool's Get evaluation (assign on next line) births player claimant ahead of gm/state/bs colouring, may seat player=ebx/gm=ebp. Same value. */
     player = pool->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
-    CGameMode43c *gm; /* B20R50: gm declared after bs ctor (asm push ebx/esi/edi, packet=edi, player=ebx xor ebx,ebx/mov ebx,[ecx+eax*4+0x25d84], bs ctor, state=[esi+0x5e], lea ecx,&bs before jne, gm=ebp push ebp inside block, mov ebp,[esi] only after player call; obj push ebp at +0x1b, player=ebp/gm=ebx). Gm decl-top R42 and gm-inside-block both inert; gm claimant born between bs and state is untried position and mirrors orig gm materialising late, may seat player=ebx/gm=ebp. Same value/order of loads. */
+    /* B20R54: gm declared at bind point after player call below (asm push ebx/esi/edi, packet=edi, player=ebx, gm=ebp push ebp inside block before player call, mov ebp,[esi] after call; obj push ebp at +0x1b, player=ebp/gm=ebx, plain-player R52 inert same CI). Function-level gm decl (after bs R50, bound after call R51) keeps a gm claimant live across bs/state/helpers that wins ebx; declaring gm only at its bind removes that early claimant so player may claim ebx and gm ebp. Same value. */
     int state = m_5e; /* B20R37: state loaded after bs ctor in pool-restored/plain-player/plain-gm/no-pid43 context (asm mov eax,fs:[0] SEH load first at +0x0, player=ebx, gm=ebp pushed inside block, lea ecx,&bs before jne; obj push -1 first after R36 state-before-bs). State-after-bs fixed the SEH prologue R21 in an older claimant context; R34 pool restore + R35 plain player changed seating since, so the cross-ctor state claimant is now the one flipping prologue scheduling. Semantics identical. */
     /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
@@ -3929,7 +3930,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
             Helper0048ED50(buf + 6)) {
             /* B20R42: gm decl moved to top after player, see there */ /* B20R39: register gm alongside register player (asm push ebx/esi/edi prologue, player=ebx xor ebx,ebx in Get arm, gm=ebp push ebp inside block before player call, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp, gm wins ebx). Register gm alone (plain player) won ebx and plain gm with register player still wins ebx; both-register claimant order player-then-gm may seat player=ebx first and gm=ebp. Not mangled, semantics identical. */ /* R33: plain gm in no-pid43 context (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x2e orig mov ecx,[esi+8] vs obj jc: register gm wins ebx, player ebp, Get cmp merged early). Dropping gm claimant may seat player=ebx/gm=ebp pushed inside block. */ /* B20R27: register gm in the pid43 + 63da0-reload context (obj 319 vs orig 314, +5 after R26 reload overshot the -4). Register gm was only tried pre-pid43 (B20R11, dropped B20R22 when plain player lost ebx to it); now register player + pid43 claimants sit ahead of gm, so a gm claimant should take ebp cleanly (orig gm=ebp pushed inside block) instead of homed slot store/reload traffic, trimming the +5 excess without touching the reload widening. */ /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
             player->Method00487040(buf, 0);
-            gm = m_0; /* B20R51: gm bound AFTER player call (asm push ebp before push 0/lea buf/call 487040, then mov ecx,[esi+4]/test ecx/mov ebp,[esi] -- gm value materialises only after the call; obj push ebp prologue, player=ebp/gm=ebx). Gm-before-call R43 predates plain pool R45/register fs R46/split player R49/gm-decl-after-bs R50 (inert); binding gm after the call removes its cross-call live range that wins ebx, may seat player=ebx/gm=ebp pushed inside block. Same value/order as orig. */
+            CGameMode43c *gm = m_0; /* B20R54: gm decl at bind, see above */ /* B20R51: gm bound AFTER player call (asm push ebp before push 0/lea buf/call 487040, then mov ecx,[esi+4]/test ecx/mov ebp,[esi] -- gm value materialises only after the call; obj push ebp prologue, player=ebp/gm=ebx). Gm-before-call R43 predates plain pool R45/register fs R46/split player R49/gm-decl-after-bs R50 (inert); binding gm after the call removes its cross-call live range that wins ebx, may seat player=ebx/gm=ebp pushed inside block. Same value/order as orig. */
             // B20R6: nested-if/goto script check, fs cached,
             // gm loaded unconditionally (a-separate inert same
             // size lea after jne/push ebp late/xor ecx; orig
@@ -4533,18 +4534,19 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
            register claimant born before the player test
            while keeping the esi live range; may trim the
            +5 toward orig. Semantics identical. */
+        CVehiclePool43d *vehPool; /* B20R54: vehPool local loaded in vehw comma test, used for m_2014 + Method00467470 (asm mov edx,[buf]/cmp dx,0x7d0/mov ecx,[edi+0xc]/jnc/movzx eax,dx/mov esi,[ecx+eax*4+0x2014], push edx/call 0x467470 ecx still vehPool no reload; obj 572 vs orig 566, plain vehw/fs/gm R52 stuck). Field form m_c-> at both uses reloads ecx from this; named vehPool born before bound branch mirrors single ecx load kept across array load/test into call. Method004676E0 keeps m_c field form (orig reloads ecx,[edi+0xc] there). Same values. (R53 dose dropped untested as collateral of compile-failing file.) */
         if (player &&
-            (vehw = *(unsigned int *)buf,
+            (vehw = *(unsigned int *)buf, vehPool = m_c,
              (unsigned short)vehw < 2000)) {
             CVehicle43d *vehicle = /* B20R50: register vehicle at use + nested fs/gm ifs reverted to && below (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi, mov esi,eax from Method00467470 kept across dest stores/script calls, fs ecx=[edi+4]/test/mov edi,[edi] gm/jz/test edi/jz single chain; obj 572 vs orig 566, nested-if R49 regressed 571->572). Plain vehicle at use R39 predates fs/gm locals R46; register claimant at first load mirrors esi live range with no home slot, may trim excess. Same values. */ /* B20R51: plain vehicle restored (R50 register vehicle regressed obj 571->572 vs orig 566; asm vehicle=esi from [ecx+eax*4+0x2014] then mov esi,eax from Method00467470). Revert known +1 regression, paired with register fs/gm below. */
-                m_c->m_2014[(unsigned short)vehw];
+                vehPool->m_2014[(unsigned short)vehw];
             if (vehicle && player->m_53d[(unsigned short)vehw]) {
             // Batch 18 R13: register vehicle (orig
             // vehicle=esi kept across dest stores
             // and script calls; plain vehicle,
             // obj +1).
             vehicle = // B20R4: register vehicle in volatile-vehw context (volatile vehicle inert obj -4; orig vehicle=esi across dest/script, register claimant may seat esi)
-                m_c->Method00467470(vehw);
+                vehPool->Method00467470(vehw);
             // Batch 18 R11: dest stores in orig order
             // 30/34/10/38/14/0/18/4/8 (orig interleaved
             // store schedule, buf[2] test amid them;

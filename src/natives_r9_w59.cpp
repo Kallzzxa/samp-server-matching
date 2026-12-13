@@ -313,7 +313,13 @@ int Func0047EDF0(void *amx, register int *params)
            never with the member overload whose ushort
            param home is the dword temp slot. Same
            value/checks/bits. */
-        unsigned short objectid = (unsigned short)params[2];
+        /* B20R54: objectid unsigned int + R53 dword-temp
+           Write16 helper. Asm: mov di,[edx+8] cmp di,0x7d0,
+           movzx edx,di index, mov [temp],edi dword store.
+           Uint load movzx edi,word same length, index
+           mov edx,edi 1B shorter; getter/helper ushort
+           params truncate for cmp/store. Obj +1. */
+        unsigned int objectid = (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
            against GetSlotState via named playerid;
@@ -847,12 +853,22 @@ int Func0047F7E0(void *amx, register int *params)
            Send (obj -1; orig xor edx/mov dx,[esi+8] and
            xor ecx/mov cx,[esi+8] reloads, no id local
            live across sends). */
+        /* B20R54: Send ids via ushort by-value helper.
+           Asm: xor edx/mov dx,[esi+8] reload for first
+           Send, xor ecx/mov cx,[esi+8] for second -- no
+           id local live across sends, zero-extend via
+           xor+mov16 not movzx. Obj -4 (477 vs 481). */
+        struct Id54 {
+            static __forceinline unsigned short
+            Id(unsigned short v)
+            {
+                return v;
+            }
+        };
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
-                                 (unsigned short)params[2],
-                                 2);
+                                 Id54::Id(params[2]), 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
-                                 (unsigned short)params[2],
-                                 2);
+                                 Id54::Id(params[2]), 2);
     }
     return 0;
 }
@@ -927,6 +943,9 @@ int Func0047F9D0(void *amx, register int *params)
            Asm: temp esp+4 below bs esp+8, al=params[2]
            byte, lea ecx,temp, mov [temp],al. Named v
            claimant seats dl/eax in obj (CI +0x5e). */
+        /* B20R54: explicit dword wt slot before bs (see
+           Write8 below); temp esp+4 below bs esp+8. */
+        unsigned int wt54;
         CBitW59 bs;
         /* R33: member Write8 by-value (R32 direct &level
            still seated dl/eax, lea temp+3; orig al/ecx
@@ -1022,14 +1041,21 @@ int Func0047F9D0(void *amx, register int *params)
            and every member/direct form: bs/temp
            address claimed before value. Value-first
            param order mirrors orig claim order. */
-        struct W8Ref50 {
-            static __forceinline void
-            Write(unsigned char v, CBitW59 &b)
+        /* B20R54: value-first dst helper into wt54 slot.
+           Asm: mov al,[esi+8] first claimant, lea
+           ecx,temp second, mov [temp],al byte store. */
+        struct W8D54 {
+            static __forceinline char *
+            Write(unsigned char v, char *dst)
             {
-                b.Method0044DF40((char *)&v, 8, 1);
+                *(unsigned char *)dst = v;
+                return dst;
             }
         };
-        W8Ref50::Write((unsigned char)params[2], bs);
+        bs.Method0044DF40(
+            W8D54::Write((unsigned char)params[2],
+                         (char *)&wt54),
+            8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -1139,7 +1165,14 @@ int Func0047FAC0(void *amx, register int *params)
        di local is orig's claimant; uint movzx load
        plus index copy is the extra encoding. Same
        value/checks/bits. */
-    unsigned short playerid = (unsigned short)params[1];
+    /* B20R54: playerid unsigned int + R53 dword-temp
+       Write16 helper. Asm: mov di,[esi+4] cmp di,0x3e8,
+       movzx ecx,di slot index (ecx retained for player
+       load), mov [temp],edi dword store. Uint load
+       movzx edi,word same length, index mov ecx,edi
+       1B shorter; GetSlotState/helper ushort params
+       truncate. Obj +1 (334 vs 333). */
+    unsigned int playerid = (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
                  style == 16)) {

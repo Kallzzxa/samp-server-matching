@@ -455,35 +455,42 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                Semantics identical incl. empty sub. */
             const char *a = p;
             const char *b = sub;
-            for (;;) {
-                /* B20R52: register ca on the a/b base
-                   (obj 154 vs orig 152, push esi vs orig
-                   push ebx; R51 two-pointer a/b moved
-                   155->154, so continue that direction).
-                   Orig pushes ebx FIRST (468c80) before
-                   ebp=sub/esi=p/edi=p-sub, yet ebx/bl is
-                   only written deep in the inner loop
-                   (mov bl,al 468cf4, cmp bl,al 468cfe) --
-                   ca is the first callee-saved claimant
-                   despite its late first use. Register ca
-                   was only tried on pre-a/b bases (B20R39
-                   explicit-peel, B20R47 function-top
-                   do-while, both inert at 155/156); on
-                   the current a/b base ca is a plain
-                   in-loop initializer and p still claims
-                   esi first. Hinting ca here should seat
-                   ebx=ca ahead of esi=p, restoring orig
-                   push order ebx,ebp,esi,edi and dropping
-                   the excess shuffle bytes. Semantics
-                   identical. */
-                /* B20R53: assignment to top-declared ca. */
-                ca = (char)Helper00468C60_19(
-                    (unsigned char)*a);
-                if (ca != (char)Helper00468C60_19(*b))
-                    break;
-                if (!*++b)
-                    return (char *)p;
-                ++a;
+            /* B20R54: explicit peel + advance-first inner
+               (obj 154 vs orig 152, push esi vs orig ebx;
+               R53 top-declared ca inert). Orig inner is
+               advance-first: peel helper(*p) in DL vs
+               re-called helper(*sub) at 468cbf-468cd9
+               (both zero-extended, xor eax/mov al), edi=
+               p-sub only after it passes, loop head
+               dl=q[1]/inc ecx/test dl/je found at 468ce0,
+               then bl=helper([edi+ecx]) vs push edx
+               helper(*q), cmp bl,al/je loop head,
+               fallthrough to outer advance. Current
+               compare-then-advance a/b loop forces the
+               compiler to synthesize that peel by
+               rotation, seating esi=p first. Writing the
+               peel + advance-first shape literally on
+               the a/b base (explicit peel was only tried
+               pre-a/b, B20R38-R40 index form) mirrors
+               orig block order; peel LHS keeps the
+               (unsigned char) cast (orig zero-extended
+               reload) unlike the scan's plain *p cache
+               push, so it is not textually the scan-exit
+               equality. Semantics identical. */
+            if ((char)Helper00468C60_19(
+                    (unsigned char)*a) ==
+                (char)Helper00468C60_19(
+                    (unsigned char)*b)) {
+                for (;;) {
+                    if (!*++b)
+                        return (char *)p;
+                    ++a;
+                    ca = (char)Helper00468C60_19(
+                        (unsigned char)*a);
+                    if (ca !=
+                        (char)Helper00468C60_19(*b))
+                        break;
+                }
             }
         }
     } while (*++p);

@@ -470,8 +470,28 @@ int Func0047B180(void *amx, int *params)
        const local VC7.1 enregisters at its load instead
        of coalescing the mutable assignment temp into
        the dying eax net and pushing playerPool to edx. */
-    CVehiclePoolW51 * const vehiclePool =
-        playerPool ? net->m_c : 0;
+    /* B20R54: vehiclePool as a reference to net->m_c,
+       ternary-const form removed (R53 const ternary grew
+       obj 486 -> 492, +6, seh-tail reloc shifted; exact-
+       size form was register vehiclePool assigned in the
+       guard, only 4 regalloc bytes off obj playerPool=edx
+       / vehiclePool=eax vs orig ecx/edx; reference was
+       tried on playerPool R51, never on vehiclePool).
+       Asm: mov eax,[g] / mov ecx,[eax+8] / test ecx,ecx /
+       je pool-fail / mov edx,[eax+0xc] / test edx,edx /
+       je pool-fail, then edx is vehicle slot base
+       [edx+ecx*4+0x2014] -- net stays the eax base for
+       BOTH pool loads, playerPool claims ecx first,
+       vehiclePool edx second. A reference local keeps
+       net->m_c addressable through the vehicle slot
+       guard below, so net stays live in eax past the
+       m_c load and vehiclePool cannot coalesce into eax
+       and push playerPool to edx. Binding computes only
+       the field address; the short-circuit guard reads
+       m_c only after the playerPool test passes, same
+       load/test order, values and shared pool-fail
+       epilogue. */
+    CVehiclePoolW51 *&vehiclePool = net->m_c;
     if (!playerPool || !vehiclePool) {
         return 0;
     }

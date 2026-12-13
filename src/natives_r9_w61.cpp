@@ -67,6 +67,18 @@ struct CActorW61 {
 struct CActorPoolW61 {
     char _pad[0x1f40];
     CActorW61 *m_1f40[1000];
+    /* B20R54: inline actor getter with register temp,
+       used only by Func00480FF0; matched
+       SetActorFacingAngle keeps direct m_1f40 access,
+       codegen untouched. */
+    __forceinline CActorW61 *GetActorW61(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register CActorW61 *e = m_1f40[id];
+        return e;
+    }
 };
 
 struct CNetW61 {
@@ -298,8 +310,22 @@ int Func00480D70(void *amx, register int *par) /* B20R51: register on parameter 
     if (!g_004FC438) {
         return 0;
     }
-    if (g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotStateW61(par[1])) {
+    /* B20R54: pool/slot as ternary, not flat && (asm:
+       g test je no-pop epilogue 0x480d90-92, pool
+       load/test, push esi BETWEEN test and je
+       0x480d98-9e, je and slot je both to pop-esi
+       tail 0x480eb1, mov esi,par after je 0x480da4;
+       flat && R51 and else-if(par) R53 sank push esi
+       below je, sole diff +0x2d..0x30). Ternary makes
+       pool-null produce the guard value on the same
+       shared fail path as slot-null instead of a
+       short-circuit shortcut to a no-pop epilogue, so
+       the par esi save must dominate the pool branch
+       while par[1] stays in the taken arm after it.
+       Getter/body/send/else-if tail unchanged. */
+    if (g_004FC438->m_8 ?
+            g_004FC438->m_8->GetSlotStateW61(par[1])
+                         : 0) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -483,8 +509,13 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        register to playerPool, restoring the missing pair
        without displacing esi=i/ebx=par/ebp=highest. */
     register CActorW61 *actor;
-    if ((unsigned short)par[1] < 1000 &&
-        (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
+    /* B20R54: guard via GetActorW61 inline getter
+       (asm id bound+slot load+null test 0x48103a-54
+       as one inlined getter; direct m_1f40 access in
+       every prior dose, obj 484 vs orig 486). Implicit
+       ushort truncation of par[1] keeps mov ax,[ebx+4]
+       /cmp ax,1000; body/loop unchanged. */
+    if ((actor = pool->GetActorW61(par[1])) != 0) {
         /* B20R29: vec built field-by-field into an
            uninitialized CVecW61 instead of one struct
            copy (layout/access-path axis; plain copy in

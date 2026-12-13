@@ -1679,21 +1679,13 @@ void CUnk00487730::Wrap()
            does not touch m_2ff3, should hoist their
            loads above the arg setup into edx/eax. */
         /* B20R53: decl-init order y/z/x (orig loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX = z/x/y, z pair, push 0/mov ecx,esi, x/y dest-grouped; obj exact size, only rotation at +0x4b/+0x50/+0x51/+0x56: x=ecx/z=eax/y=edx on decl z/x/y, preload B20R51 and call-resequence B20R52 left this rotation). Observed coloring maps decl pos1->eax, pos2->ecx, pos3->edx, so decl y/z/x seats y=eax/z=ecx/x=edx as orig. */
-        int y = m_2ff3.m_4;
-        /* B20R51: x/y preloaded with z, before the z pair
-           stores and the Method00484290(0) arg setup (orig
-           loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX up front,
-           z pair 8c/2d05, push 0/mov ecx,esi, then x/y
-           dest-grouped; obj loads z=EAX and hoists push 0
-           ahead of the x/y loads at +0x4a/+0x4f, exact size
-           after the B20R50 stdcall tail fix).  Preloading
-           x/y was last tried in Batch18 R13 when the tail
-           still had the +2 ecx reload (168 vs 166); on the
-           now-exact-size base, three live ranges born in
-           z/x/y load order should seat z=ecx/x=edx/y=eax
-           and force the z pair ahead of mov ecx,esi. */
-        int z = m_2ff3.m_8; /* B20R53: decl y/z/x, see above */
-        int x = m_2ff3.m_0;
+        int y;
+        int z;
+        int x;
+        /* B20R54: decl y/z/x kept for coloring (now z=ecx/x=edx/y=eax correct), assignments sequenced z/x/y -- decl-init y/z/x B20R53 loaded z/y/x, x/y load order swapped at +0x50/+0x56; orig loads z=ecx,x=edx,y=eax in that order, split decl/assign pins load sequence without changing claimant order. */
+        z = m_2ff3.m_8;
+        x = m_2ff3.m_0;
+        y = m_2ff3.m_4;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -2329,10 +2321,10 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        scheduler must materialise before the call
        sequence, seating push pid ahead of mov
        ecx,this with push id/uid after. */
-    pid = m_2d53;
+    /* B20R54: pid pre-assignment dropped, getter arg below */
     /* B20R48: void-cast call expression, arithmetic node dropped (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94, movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes ebx/edi ahead of mov ecx, exact size; arithmetic +0 B20R47 inert, as were helper/assignment/comma/identity/member-pointer/reference forms). A cast node wrapping the whole call is a fresh evaluation node for the call sequence, which should seat mov ecx,this between the pid and id pushes. Same callee/args. */
     /* B20R49: comma callee expression at both notify sites (orig push pid/mov ecx,this/push id at +0x94/+0xd1; void-cast whole-call B20R48 inert, comma was only tried inside arguments B20R14/B20R39, never in the callee expression itself). Sequencing the this-object as the left comma operand makes the callee node evaluate after the right-to-left pid push and before the id push, seating mov ecx,pool/subA between them; comma emits no code. */
-    (pool, pool).Method00467860U(id, pid);
+    (pool, pool).Method00467860U(id, Pid00483AA0()); /* B20R54: pid via forceinline getter call node (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx; getter only tried on pre-comma-callee bases, this combo untried) */
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -4254,7 +4246,7 @@ CUnk00487E90::AddAt00487E90(
     elem.m_19 = -1;
     elem.m_1d = f;
     elem.m_1f = g;
-    m_8400[id] = 1; /* B20R47: same widened temp as elem, orig [ebx+ebp*4+0x8400]=1 */
+    m_8400[idx] = 1; /* B20R54: flag store via widened idx (orig movzx ebp,si once after calloc, ebp reused [ebx+ebp*4+0x8400]=1, esi pushed only for the call; obj 211 vs 208, ebp at +0x1, plain-idx B20R53 inert -- m_8400[id] on the const-ref ushort id is a second widening/live range, idx reuses the single ebp) */
     Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }

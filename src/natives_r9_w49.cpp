@@ -237,10 +237,20 @@ int Func00479F10(void *amx, int *params)
            (ecx), amx second (edx), &dest lea last
            (eax), mirroring orig evaluation order.
            Semantics identical. */
-        int addr;
-        int *dest;
-        Helper00403100((addr = p[2], amx), addr, &dest);
-        Helper00403250(dest, elem->m_d, 0, 0, p[3]);
+        /* B20R54: asm evidence: orig GetAddr loads
+           ecx=[edi+8] addr, edx=amx, lea eax=&dest,
+           pushes eax/ecx/edx, dest reload mov ecx,
+           [slot] for SetString; obj rotated edx/eax/
+           ecx under direct args, addr/a/dest locals
+           (R51) and comma-sequenced addr (R52), all
+           inert. Dest as a 1-element array: arg3 is
+           array decay (lea of frame base, same bytes)
+           instead of &local, a different claimant
+           shape never tried; addr/amx direct again.
+           Semantics identical. */
+        int *dest[1];
+        Helper00403100(amx, p[2], dest);
+        Helper00403250(dest[0], elem->m_d, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -379,10 +389,16 @@ int Func00479F70(void *amx, int *params)
            inside arg1 so addr evaluates/seats first
            (ecx), amx second (edx), &dest lea last
            (eax), as orig. Semantics identical. */
-        int addr;
-        int *dest;
-        Helper00403100((addr = p[2], amx), addr, &dest);
-        Helper00403250(dest, elem->m_112, 0, 0, p[3]);
+        /* B20R54: exact twin of Func00479F10: orig
+           GetAddr ecx=[edi+8]/edx=amx/lea eax=&dest,
+           pushes eax/ecx/edx, name add esi,0x112 at
+           push; obj rotated edx/eax/ecx (R51 locals
+           and R52 comma inert). Dest as 1-element
+           array, arg3 = array decay lea (same bytes,
+           new claimant), addr/amx direct. */
+        int *dest[1];
+        Helper00403100(amx, p[2], dest);
+        Helper00403250(dest[0], elem->m_112, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -463,42 +479,38 @@ int Func0047A120(void *amx, int *params)
        eax slot load, as orig. (Getter form R39-R47
        carried its own bound check; this is direct
        array + assignment.) */
+    /* B20R54: asm evidence: orig template-Write
+       shape -- xor eax,eax/mov ax,[esi+4] value in
+       eax, push 1/16, lea ecx temp, push ecx, lea
+       ecx bs, dword store mov [temp],eax; byte
+       dl=[esi+8] with lea eax temp; Send xor ecx/
+       mov cx,[esi+4]. Obj value edx/lea eax under
+       cast claimants, WriteW49 overload (R50), int
+       vid (R51, -2 movzx) and direct &w (R52, no
+       temp copy). Params as a struct view with a
+       ushort id field at +4 and int interior at
+       +8: every load keeps its orig encoding
+       (mov ax/cmp ax/movzx edx, ecx=[esi+8] store,
+       dl byte, cx reload) but the Write value is a
+       member-access claimant, not a cast, and the
+       genuine template Write temp copy is restored. */
+    struct PVW49 {
+        int _0;
+        unsigned short id;
+        unsigned short _pad;
+        int interior;
+    };
+    PVW49 *pv = (PVW49 *)params;
     CVehiclePoolW49 *pool = g_004FC438->m_c;
     CVehicleW49 *veh;
-    if ((unsigned short)params[1] < 2000 &&
-        (veh = pool->m_3f54[(unsigned short)params[1]])) {
-        veh->m_a2 = params[2];
+    if (pv->id < 2000 &&
+        (veh = pool->m_3f54[pv->id])) {
+        veh->m_a2 = pv->interior;
         CBitW49 bs;
-        /* B20R50: asm evidence: orig Write value
-           xor eax/mov ax,[esi+4] seated in eax with
-           lea ecx temp slot, byte dl=[esi+8] second;
-           obj value in edx/lea eax under the template
-           Write on the current veh-assignment skeleton
-           (R49 fixed the slot load, rotation remains).
-           Matched w55 siblings use a plain forceinline
-           ushort overload, not a template instantiation;
-           WriteW49 is that shape (named ushort param
-           v, &v temp), changing the Write-value
-           claimant from template var copy to overload
-           parameter. Byte Write stays template. */
-        /* B20R52: asm evidence: orig Write value
-           xor eax,eax/mov ax,[esi+4] seated in eax,
-           push 1/16, lea ecx temp, push ecx, lea
-           ecx bs, dword store mov [temp],eax; obj
-           261 vs orig 263 (-2) under WriteW49
-           overload (R50) and int vid local (R51):
-           movzx load + word store is exactly the
-           missing 2 bytes. A named address-taken
-           ushort w assigned from the (ushort) cast
-           is the genuine Write<T> var shape: it
-           materialises xor eax/mov ax and the dword
-           temp store (+2), value in eax freeing ecx
-           for the temp lea. Semantics identical. */
-        unsigned short w = (unsigned short)params[1];
-        bs.Method0044DF40((char *)&w, 16, 1);
-        bs.Method0044DF40((unsigned char)params[2]);
+        bs.Method0044DF40(pv->id);
+        bs.Method0044DF40((unsigned char)pv->interior);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
-                                 (unsigned short)params[1],
+                                 pv->id,
                                  0xffff, 2);
         return 1;
     }

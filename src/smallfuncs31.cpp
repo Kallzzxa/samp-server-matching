@@ -1147,7 +1147,7 @@ void CUnk0045D840::Wrap()
        the allocator form the orig head->pp ebx
        succession itself. Semantics identical. */
     unsigned int head;
-    void **pp;
+    /* B20R54: pp local removed (see inner for) */
     unsigned int cap;
     CElem0045D840 *e;
     int i;
@@ -1328,19 +1328,27 @@ void CUnk0045D840::Wrap()
         }
         if (!e->m_0) {
             i = 0;
-            /* B20R49: guard on the count itself (obj
-               245 vs orig 251). Orig mov edx,[esi+4] /
-               xor edi,edi / inc edx / test edx,edx /
-               jle skip -- the m_4+1 value is tested
-               directly, i is only zeroed beside it;
-               if(i<e->m_4+1) ties the guard to i. */
+            /* B20R54: indexed for loop, pp walk dropped
+               (obj 245 vs orig 251; plain claimants R52
+               and arm layout R51 inert). Orig guard is
+               the for rotation pre-test: mov edx,[esi+4]
+               / xor edi,edi / inc edx / test edx,edx /
+               jle skip, then lea ebx,[esi+0xd0] walk /
+               push ebx / call / mov eax,[esi+4] / inc
+               edi / add ebx,4 / inc eax / cmp edi,eax /
+               jl -- ebx walk is compiler strength
+               reduction of &e->m_d0[i], not a source pp
+               local, and i++/count-reload order is the
+               for increment+condition. The explicit
+               pp do-while keeps pp as a fifth claimant
+               merging head out of ebx. Guard retained so
+               cap/head reload only on the entered path
+               as orig mov ebp,[q.m_c]/mov ebx,[q.m_4]
+               after the loop. Semantics identical. */
             if (e->m_4 + 1 > 0) {
-                pp = &e->m_d0[0];
-                do {
-                    q.Method0044E2A0(pp);
-                    i++;
-                    pp++;
-                } while (i < e->m_4 + 1);
+                for (; i < e->m_4 + 1; i++) {
+                    q.Method0044E2A0(&e->m_d0[i]);
+                }
                 cap = q.m_c;
                 head = q.m_4;
             }
@@ -2079,171 +2087,74 @@ struct CUnk00463C60 {
 // esi,esi.  Top-level volatile is unmangled, row
 // unchanged.
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
-                                 register unsigned char *dst,
-                                 register int *out)
+                                 unsigned char *dst,
+                                 int *out)
 {
-    /* B20R51: register dst/out parameters (obj 250
-       vs orig 254, missing push ebx + pop ebx in
-       three tails; register/plain/early/late d/o
-       locals R44-R50 all inert). Orig ebx=self
-       then dst (mov ebx,[esp+0x28]), ebp=len then
-       out (mov ebp,[esp+0x2c]), esi=i then pad,
-       edi=src. Naming dst/out as register params
-       makes them entry claimants for the ebx/ebp
-       successions instead of rematerialisable
-       param-slot values. Semantics identical. */
-    /* B20R44: exactly four register variables, one per
-       orig callee-saved register, declared in push order
-       ebx/ebp/esi/edi, each spanning its orig succession:
-       d=this->dst (mov ebx,ecx ... mov ebx,[esp+0x28]),
-       l=len->out (mov ebp,[esp+0x24] ... mov ebp,
-       [esp+0x2c], tails reload *out via [ebp]), i=counter
-       ->pad (xor esi,esi ... movzx esi,al), s=src (mov
-       edi,[esp+0x20], cmp edi,ebx in tail). Prior doses
-       named only subsets (self/dst R36/R40, out R41, hdr
-       R42, all inert obj 250 vs orig 254 = push ebx + pop
-       ebx in three tails missing) while src/len stayed
-       implicit param-slot values the allocator could
-       reload, so ebx was never seated; hdr is NOT a
-       claimant in orig (stack slot mov [esp+0x20],al /
-       cmp cl,[esp+0x20]) so it goes back to plain, and
-       the separate o alias is folded into l's succession.
-       l is assigned only after the src-null guard, as
-       orig loads len after the jz. Semantics identical. */
-    /* B20R46: successions unfolded into distinct
-       register values (obj 250 vs orig 254; R44 folded
-       d=this->dst / l=len->out and R45 register hdr
-       both inert, ebx never seated). Orig ebx holds
-       two distinct source values in succession (mov
-       ebx,ecx this for the loop calls, then mov
-       ebx,[esp+0x28] dst), ebp likewise (mov ebp,
-       [esp+0x24] len, then mov ebp,[esp+0x2c] out),
-       esi=i->pad, edi=src: four values live across
-       the loop calls (self/s/l/i) and five across
-       the ctx call (d/o/i/s/hdr, hdr stack-spilled
-       mov [esp+0x20],al). Folding each succession
-       into one twice-assigned variable lets the
-       allocator reload it from its param slot and
-       drop ebx; distinct self/d and l/o claimants
-       mirror the orig live ranges and should seat
-       push ebx + pop ebx in three tails (+4).
-       Semantics identical. */
+    /* B20R54: plain params/body, no register aliases
+       (obj 248 vs orig 254; R52 dropping outLen
+       regressed 250->248, register dst/out R51 and
+       every self/l/i/s claimant form inert). Orig
+       seats exactly four callee-saved successions
+       push ebx/ebp/esi/edi: ebx=this (mov ebx,ecx)
+       then dst (mov ebx,[esp+0x28] after loop),
+       ebp=len (mov ebp,[esp+0x24] after src-null
+       jz) then out (mov ebp,[esp+0x2c]), esi=i
+       (xor esi,esi, ctx.m_8=esi) then pad (movzx
+       esi,al), edi=src (mov edi,[esp+0x20], cmp
+       edi,esi / jz, cmp edi,ebx in tail); dst/out
+       load only after the loop, hdr stack-homed
+       mov [esp+0x20],al. Writing it plainly --
+       implicit this, src/len params used directly
+       (len-=pad, lea eax,[ebp-2] outLen in eax,
+       store [ebp] after arg pushes), plain i/hdr
+       -- lets the allocator form those successions
+       itself. Loop pre-test len>i / bottom i<len mirrors
+       orig cmp ebp,esi / jle skip and cmp esi,ebp /
+       jl back exactly. outLen local
+       restored per R52 regression. Semantics
+       identical. */
     CLocal00463B50 ctx;
-    /* B20R50: dst/out read straight from their param
-       slots after the loop, no d/o locals (obj 250 vs
-       orig 254, missing push ebx + pop ebx x3; d/o
-       register/early/plain-hdr/loop-shape axes R44-R49
-       all inert). Orig has exactly four callee-saved
-       values live across the decrypt calls -- ebx=this,
-       ebp=len, esi=i, edi=src, push ebx/ebp/esi/edi --
-       and dst/out are NOT among them: they are loaded
-       only after the loop from param slots (mov ebx,
-       [esp+0x28] dst, mov ebp,[esp+0x2c] out) as the
-       ebx/ebp successions. Naming d/o register locals
-       creates fake live ranges the allocator rematerialises
-       from the param slots, letting it drop ebx; with
-       only self/l/i/s claimants in orig push order and
-       dst/out as plain params, the four successions
-       must seat ebx/ebp/esi/edi. Semantics identical. */
-    register CUnk00463C60 *self = this;
-    register int l;
-    register int i = 0;
-    register unsigned char *s = src;
+    int i = 0;
+    unsigned char hdr;
     ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    if (!s) {
+    if (!src) {
         goto fail;
     }
-    l = len;
-    if (l < 8) {
+    if (len < 8) {
         goto fail;
     }
-    if (l % 8 != 0) {
+    if (len % 8 != 0) {
         goto fail;
     }
-    /* B20R49: explicit pre-test + do-while loop shape
-       (obj 250 vs orig 254; claimant/hdr axes R44-R48
-       inert). Orig loop is cmp ebp,esi / jle skip
-       before entry, body lea ecx,[esi+edi+4] push /
-       lea edx,[esi+edi] push / mov ecx,ebx / call,
-       then add esi,8 / cmp esi,ebp / jl back -- an
-       if(i<l) do{...}while(i<l) rotation written in
-       source, not a for-loop the compiler rotates
-       itself. Mirroring that shape keeps i/l/s/self
-       live ranges in orig form across the calls.
-       Semantics identical. */
-    if (i < l) {
+    if (len > i) {
         do {
-            self->Method004639C0(s + i, s + i + 4);
+            Method004639C0(src + i, src + i + 4);
             i += 8;
-        } while (i < l);
+        } while (i < len);
     }
-    /* B20R45: register hdr as fifth claimant (obj 250
-       vs orig 254; R44 four register successions
-       d/l/i/s inert, register hdr alone R42 inert in
-       the older context). Orig push ebx/ebp/esi/edi
-       with ebx=this->dst, ebp=len->out, esi=i->pad,
-       edi=src all live across the ctx call, while hdr
-       itself is stack-homed (mov [esp+0x20],al before
-       the call, cmp cl,[esp+0x20] after). Naming hdr
-       register makes five values live across that
-       call for four callee-saved homes, so the four
-       successions must seat ebx/ebp/esi/edi (push ebx
-       + pop ebx in three tails = the 4 missing bytes)
-       and hdr spills to its orig stack slot.
-       Semantics identical. */
-    /* B20R48: plain hdr in the R47 d/o-early context
-       (obj 250 vs orig 254; register hdr was only tried
-       with d/o assigned after the loop R45, and plain hdr
-       only with d/o late R44 -- the combination is the
-       untried cell). Orig hdr is stack-homed across the
-       ctx call: mov al,[ebx] / mov [esp+0x20],al before
-       the call, cmp cl,[esp+0x20] after, while ebx=self
-       then dst, ebp=len then out, esi=i then pad, edi=src
-       are the four callee-saved seats. A register hdr
-       claim can merge into one of those successions and
-       drop ebx; plain hdr takes its orig stack slot and
-       leaves the four successions to seat ebx/ebp/esi/edi
-       (push ebx + pop ebx in three tails = 4 bytes). */
-    unsigned char hdr = dst[0];
+    hdr = dst[0];
     i = (unsigned char)(dst[1] & 0xf);
-    l -= i;
-    /* B20R52: no outLen local (obj 250 vs orig 254;
-       register dst/out R51 and d/o/hdr/loop axes
-       inert). Orig keeps the length only in eax:
-       lea eax,[ebp-2] / mov ebp,[esp+0x2c] out /
-       lea ecx,[eax+esi+1] push / lea edx,[edi+1]
-       push / lea ecx,ctx / mov [ebp],eax store
-       after the arg pushes, and the tail reloads
-       *out via [ebp] for memmove/memcpy. A named
-       outLen local is an extra live value across
-       the ctx call that orig does not have; writing
-       *out directly and deriving the call length
-       from *out mirrors the eax-only residence and
-       the late store. Semantics identical. */
-    *out = l - 2;
-    ctx.Method0044E170(s + 1, *out + i + 1);
+    len -= i;
     {
-        /* B20R49: shifted byte is the accumulator
-           (obj 250 vs orig 254). Orig mov al,[ctx.m_8]
-           / mov cl,al / shl cl,4 / xor cl,al / cmp cl,
-           [hdr slot] / jne fail -- cl holds the shifted
-           copy and accumulates the xor, al keeps the
-           original; h=h^(h<<4) makes h the accumulator.
-           A distinct shifted local mirrors cl. */
+        int outLen = len - 2;
+        *out = outLen;
+        ctx.Method0044E170(src + 1, outLen + i + 1);
+    }
+    {
         unsigned char h = (unsigned char)ctx.m_8;
         unsigned char shifted = (unsigned char)(h << 4);
         if ((unsigned char)(shifted ^ h) != hdr) {
             goto fail;
         }
     }
-    if (s == dst) {
-        Helper004A0850(dst, s + i + 2, *out);
+    if (src == dst) {
+        Helper004A0850(dst, src + i + 2, *out);
         return 1;
     }
-    memcpy(dst, s + i + 2, *out);
+    memcpy(dst, src + i + 2, *out);
     return 1;
 fail:
     return 0;

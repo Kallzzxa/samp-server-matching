@@ -934,9 +934,20 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        dst=v is then a plain int dword store into the
        volatile bs-4 home; no truncation inside the helper
        (the B19R10 int-v form truncated via ushort w=v). */
+    /* B20R54: SetW v by const unsigned short& (R53 int-v
+       worsened obj to -4: ushort field -> int argument is
+       movzx eax,word [esi+4] per write, -2/write; R49
+       by-value ushort v was -2, dst=v movzx from v home).
+       Orig xor eax/mov ax,[esi+4] then dword mov [bs-4],eax,
+       xor edx/mov dx,[esi+8] second write: the const-ref
+       Write16 form (B20R27) materialised exactly xor/mov ax
+       from the params field into an address-taken dword
+       store, so dst=v through a const ushort& bound to the
+       field should emit xor/mov ax + dword store into the
+       volatile bs-4 home, +2/write back to orig size. */
     struct SetW0047B650 {
         static __forceinline void Do(volatile int &dst,
-                                     int v)
+                                     const unsigned short &v)
         {
             dst = v;
         }
@@ -1409,9 +1420,19 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        dst=v is then a plain int dword store into the
        volatile bs-4 home; no truncation inside the helper
        (the B19R10 int-v form truncated via ushort w=v). */
+    /* B20R54: SetW v by const unsigned short&, twin of
+       47b650 (R53 int-v worsened obj to -4: ushort field ->
+       int argument is movzx eax,word [esi+8] per write,
+       -2/write; R49 by-value ushort v was -2). Orig xor
+       eax/mov ax,[esi+8] then dword mov [bs-4],eax, xor
+       edx/mov dx,[esi+c] second write: const-ref ushort
+       binding (B20R27 form) materialised xor/mov ax from
+       the params field into an address-taken dword store,
+       so dst=v through const ushort& should restore
+       xor/mov ax + dword store, +2/write to orig size. */
     struct SetW0047B730 {
         static __forceinline void Do(volatile int &dst,
-                                     int v)
+                                     const unsigned short &v)
         {
             dst = v;
         }
@@ -3318,7 +3339,19 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            seats edi) is untried -- c local was *slot, never
            the table byte. Semantics identical. */
         /* B20R52: t local dropped, table byte inline in slot lea again (R50 named t overshot obj 261->264 vs orig 261 with seh-tail reloc mismatch; orig movzx ecx,byte[eax+0x4befa0]/lea esi,[ecx+edi+0xb7] is a transient ecx value dying at the lea, not a named claimant). Restores 261 shape; Send a-local also dropped below as the fresh axis. */
-        unsigned char *const slot = g_table0048A230[idx] + self.m_b7;
+        /* B20R54: slot as address-of-subscript &m_b7[table]
+           (pointer-arithmetic g_table[idx]+m_b7 through
+           R37-R53: this=esi/slot=edi swapped at +0x28/+0x4a,
+           orig push edi/mov edi,ecx between bx compares,
+           push esi/lea esi,[ecx+edi+0xb7]). Orig lea is a
+           subscript address computation off this (edi) with
+           the table byte in ecx; &self.m_b7[g_table[idx]]
+           mirrors that operand structure (base=this member,
+           index=table byte) instead of pointer+int, which
+           may recolor this=edi, slot=esi. Address-of-
+           subscript was only tried in pre-R37 claimant-zoo
+           shape (B20R20), never plain body. Semantics same. */
+        unsigned char *const slot = &self.m_b7[g_table0048A230[idx]];
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx

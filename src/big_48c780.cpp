@@ -1515,7 +1515,21 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                 } else {
                     state = g_004BF16C[state];
                 }
-                if (backPrev < kNumReps) {
+                /* B20R54: single volatile read of backPrev at
+                   the rotation test (obj 4545 vs orig 4548, -3;
+                   R53 matchPrice read, R52 curByte read inert).
+                   Asm 0x48cdf8/0x48ce0a stores backPrev to the
+                   dead-arg slot [esp+0x80], then 0x48ce1e/
+                   0x48ce2e reloads it into ECX after the state
+                   slot store for cmp ecx,4 at 0x48ce3f, and
+                   0x48ce5c reloads it again for the memcpy
+                   count: slot-resident, not carried in a
+                   register from the else-if test above.
+                   backPrev was never dosed. One volatile read
+                   here forces the slot home + reload, expected
+                   +3..+5 bracketing 4548; other mentions plain.
+                   Semantics identical. */
+                if (*(volatile unsigned int *)&backPrev < kNumReps) {
                     // upstream SDK shape: two memcpy calls
                     // (orig rep movsd at 0x48ce6e/0x48ce83)
                     reps[0] = p->optimum[posPrev].Backs[backPrev];

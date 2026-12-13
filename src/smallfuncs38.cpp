@@ -1573,7 +1573,15 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        the param range itself should color to edi once
        idx+onStack claim ebx). */
     register CRpcFn38 *fn; /* B20R52: register fn, see above */
-    CBit38 bs(data, len, 0);
+    /* B20R54: named len copy loaded before bs ctor
+       (orig mov eax,[len] before push ebx/esi/edi,
+       then mov edi,[data], push 0/push eax/mov esi,ecx/
+       push edi; obj loads data into ebx at +0x24 ahead
+       of the pushes -- a len temp born first claims the
+       eax load slot and leaves data to edi; register
+       decl shuffles B20R43-R52 all inert at +0x24) */
+    int lenCopy = len;
+    CBit38 bs(data, lenCopy, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
@@ -1761,10 +1769,18 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
        reload mov ebx,[ebp-0x1c] after else-arm Send where
        bl clobbered ebx; register bytes B20R37 may emit an
        extra slot store/reload, obj +3). */
+    /* B20R54: broadcast byte copied before bytes
+       (orig mov al,[broadcast] is the very first
+       load, before push ebx/mov ebx,[bits]/add/sar,
+       test al after sar, flag/count stores, jnz
+       broadcast arm; obj -1 with the test reading
+       the param slot after bytes -- an early named
+       byte copy restores orig load order/scheduling) */
+    unsigned char bc = broadcast;
     unsigned int bytes = (bits + 7) >> 3;
     f.flag = false;
     f.count = 0;
-    if (!broadcast) {
+    if (!bc) {
         *(unsigned int **)&broadcast =
             (unsigned int *)_alloca(4);
         int idx2 = Method004538A0(id, 1); /* B20R36: signed idx, cmp eax,-1/imul */
@@ -2189,7 +2205,11 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        increment stay inc al before bl caching). */
     unsigned char len =
         (unsigned char)strlen(f.name);
-    len++;
+    ++len; /* B20R54: prefix increment (orig strlen
+       loop sub eax,ecx / inc al / push 1 / mov bl,al;
+       postfix len++ with plain len B20R52 still obj
+       -1 = inc eax 1 byte vs inc al 2 bytes -- prefix
+       form has no old-value use, byte-width inc al) */
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len; /* B20R50: len already unsigned char, byte store bl */
@@ -2902,12 +2922,30 @@ drain:
        Head site -- plain while with the re-Head before
        Push is the remaining loop shape, its rotation
        keeps initial test and bottom test separate) */
-    node = list->Head();
-    while (node) {
+    /* B20R54: distinct next range with explicit goto
+       loop (orig two Head sites: initial mov ecx,ebx/
+       call Head/mov edi,eax/test edi,jz skip, body
+       p=*node, Next, second Head before lea/push &p,
+       mov edi,eax, Push, test edi,jnz body; while
+       B20R53 obj 350 vs orig 362 -12 = merged Head
+       site, distinct next with for(;;)+break B20R50
+       overshot +30 duplicating body -- goto loop with
+       next assigned to node after Push keeps one body
+       and both Head sites) */
+    {
+        void *next;
+        node = list->Head();
+        if (!node)
+            goto drain_done54;
+    drain_body54:
         p = *(void **)node;
         list->Next();
-        node = list->Head();
+        next = list->Head();
         queue->Push((void **)&p);
+        node = next;
+        if (node)
+            goto drain_body54;
+    drain_done54:;
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the

@@ -190,7 +190,8 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
        competitor) */
     if (m_4) {
         /* B20R52: ipList decl moved to upstream position below */
-        register int zero; /* B20R50: zero declared inside m_4 block (asm evidence: orig xor EDI,EDI after rep stosd inside m_4 block, live to push EDI flags+security at +0x1e4, then fresh xor EDI plugin counter; obj xor reg,reg at +0x1e4 with zero declared before the block R47/R49, scope spanning whole function. Block-local scope ends zero live range at block exit like orig) */
+        /* B20R54: zero declared+initialized after memset below (asm evidence: orig xor EDI,EDI immediately after rep stosd, EDI live to push EDI flags at +0x1e4; obj xor reg,reg at +0x1e4 with zero declared before memset and assigned after R50-R52, decl claimant born before memset dest EDI claimant. Birth at the xor point mirrors orig) */
+        /* B20R50: zero declared inside m_4 block (asm evidence: orig xor EDI,EDI after rep stosd inside m_4 block, live to push EDI flags+security at +0x1e4, then fresh xor EDI plugin counter; obj xor reg,reg at +0x1e4 with zero declared before the block R47/R49, scope spanning whole function. Block-local scope ends zero live range at block exit like orig) */
         /* B20R42: literal 0 everywhere, named zero dropped
            (asm evidence: orig xor EDI,EDI right after rep
            stosd, EDI live through descending stores/cmp
@@ -214,8 +215,8 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
            conflicting with zero's live range; register zero
            assigned at the orig xor point, with i block-local
            and separate pluginIndex, is the untried combo) */
-        memset(m_3dc, 0, sizeof(unsigned int) * 256); /* B20R46: zero decl moved above m_4 block, see there */
-        zero = 0;
+        memset(m_3dc, 0, sizeof(unsigned int) * 256);
+        register int zero = 0; /* B20R54: born after memset, see above */
         m_7f0 = zero;
         m_7ec = zero;
         m_7e8 = zero;
@@ -850,7 +851,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        colored header=EBX/pkt=ESI. Pkt-first was only
        tried without slot locals declared first) */
     register CPacket0045C120 &pkt = *packet; /* B20R50: pkt as reference (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, header=ESI mov ESI,EAX; obj push ESI/mov ESI,packet at +0x7 in every pointer decl-order/register/temp dose R33-R49. Reference claimant is a different allocator entity than pointer copy) */
-    int header; /* B20R47: header plain, pkt sole register claimant (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX in both decl orders with both register R37/R43/R45/R46. Dropping the register hint on the longer-lived header lets register pkt claim EBX first, header takes next callee-saved ESI; pkt-only register was tried R9 only without slot-locals-first decls) */
+    register int header; /* B20R54: register header with reference pkt (asm evidence: orig push EBX/mov EBX,packet +0x6, push ESI/push EDI, header=ESI mov ESI,EAX after call; obj push ESI/mov ESI,packet at +0x7 = pkt ESI/header EBX with reference pkt + plain header R50-R52. Both-register was tried only with pointer pkt R37/R43/R45/R46; register header in reference-pkt context is a different claimant pair) */ /* B20R47: header plain, pkt sole register claimant (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX in both decl orders with both register R37/R43/R45/R46. Dropping the register hint on the longer-lived header lets register pkt claim EBX first, header takes next callee-saved ESI; pkt-only register was tried R9 only without slot-locals-first decls) */
     pkt.m_1c = 1;
     /* B20R49: header result in a temp, header computed
        after dataBytes (asm evidence: orig push EBX/mov
@@ -2151,7 +2152,7 @@ void CUnk0045DD40::Wrap()
         // t438 split/bw temp obj +11).
         __int64 t438 = /* B20R50: plain t438, register hint dropped (asm evidence: orig no frame, push EBX first, t438 in EAX:EDX call result, low reloaded mov EDI,[ESI+0x438], high EDX into adc; obj 410 vs 405 with push EBP frame at +0x1 from register t438+hist split R49. Dropping hint lets allocator keep halves in regs without spill frame) */ /* B20R35: register t438 (orig no frame/slot: result EAX:EDX, low stored m_438, low reloaded mov EDI,[ESI+0x438] 6B for histogram add EAX,EDI/adc ECX,EDX; plain t438 local slot reload is 3B, obj -3) */ Helper0044E970_0045DD40(); // B20R10F: t438 local, halves via int* casts around FP trio (orig fld g58 before m_438 low store, high store delayed; whole assign B20R10 stored low before fld at +0xac)
         m_470 = g_004BB058_0045DD40;
-        m_438 = t438; /* B20R41: whole member assign after m_470 (orig fld g58/low store/fstp m_470, high store delayed past hist adc; hist reads m_438 member below so low reloads mov EDI,[ESI+0x438] 6B, high CSE EDX) */
+        *(int *)&m_438 = (int)t438; /* B20R54: low half only here, high half stored after hist below (asm evidence: orig fld g58/mov [ESI+0x438],EAX low/fstp m_470, ping load at +0xbe, high store mov [ESI+0x43c],EDX only after hist add/adc; obj 406 vs 405 store byte 89 at +0xbe = high store scheduled early with whole m_438=t438 R41-R53. Explicit split delays high store to orig point) */ /* B20R41: whole member assign after m_470 (orig fld g58/low store/fstp m_470, high store delayed past hist adc; hist reads m_438 member below so low reloads mov EDI,[ESI+0x438] 6B, high CSE EDX) */
         /* B20R53: pingProd claimant removed, product inlined into hist below (asm evidence: orig no frame push EBX/xor EAX, ping product lives only in EAX imul EAX,EAX,0x7d0 then add EAX,EDI/adc ECX,EDX; obj 410 vs 405 push EBP frame at +0x1 through R52 histEnd removal. Named pingProd is an extra allocator claimant beside zero/this/t438/hist) */
         /* B20R15: volatile double source for m_460 only
            (orig mov EAX,[ESI+0x2d8] at +0xbe before fld
@@ -2208,6 +2209,7 @@ void CUnk0045DD40::Wrap()
                        (unsigned int)*(int *)&m_438 +
                        (t438 >> 32 << 32);
         hist += 500000;
+        *((int *)&m_438 + 1) = (int)(t438 >> 32); /* B20R54: high half delayed to orig store point after hist adc, before m_448 stores */
         m_448 = hist;
         /* B20R33: named histEnd computed before the m_28
            copy (asm evidence: orig mov [ESI+0x448],EAX /
@@ -3763,7 +3765,7 @@ void CUnk00465560::Wrap(float dt)
                     if (*used) if (self->m_0[idx * 2000 + j]) { // B20R11F: nested split of inner && (orig cmp [EBP],0 jz tail, cmp [EBX+ECX*4],0 jz tail as separate tests; combined && obj -2)
                         if (((CObj00465560 *)
                                  self->m_0[(idx + 1001) * 2000 + j])
-                                ->Method0049DCC0(*(int *)&dt | 0) /* B20R52: force reg load, orig mov EDX,[ESP+0x24]/push EDX; int-param dose R51 inert obj 340 vs 341 push-mem */ /* B20R51: int bit-pattern dt arg, orig mov EDX,[ESP+0x24]/push EDX */ &
+                                ->Method0049DCC0(*(volatile int *)&dt) /* B20R54: volatile dt read at call site (asm evidence: orig mov EDX,[ESP+0x24]/push EDX inner and mov EAX,[ESP+0x20]/push EAX second loop, load-then-push 5B vs push-mem 4B; obj 340 vs 341 with |0 force R52 inert and int-param R51 inert. Volatile read cannot fold to push-mem) */ /* B20R52: force reg load, orig mov EDX,[ESP+0x24]/push EDX; int-param dose R51 inert obj 340 vs 341 push-mem */ /* B20R51: int bit-pattern dt arg, orig mov EDX,[ESP+0x24]/push EDX */ &
                             1) {
                             g_net00465560->m_4->Method0046B9A0(idx, j);
                             if (g_net00465560->m_0) {
@@ -3801,7 +3803,7 @@ void CUnk00465560::Wrap(float dt)
                as two separate tests, like the inner-loop
                split B20R11F; combined && obj -1) */
             if (!flag[-2002000]) if (flag[0]) {
-                if (((CObj00465560 *)flag[2000])->Method0049DCC0(*(int *)&dt) & 1) { /* B20R51: int bit-pattern dt arg, orig mov EAX,[ESP+0x20]/push EAX */
+                if (((CObj00465560 *)flag[2000])->Method0049DCC0(*(volatile int *)&dt) & 1) { /* B20R54: volatile dt read, orig mov EAX,[ESP+0x20]/push EAX */ /* B20R51: int bit-pattern dt arg, orig mov EAX,[ESP+0x20]/push EAX */
                     g_net00465560->m_4->Method0046B930(j);
                     if (g_net00465560->m_0) {
                         g_net00465560->m_0->Method0046E620(j);

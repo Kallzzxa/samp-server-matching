@@ -1166,6 +1166,25 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                guard/division zero materialisation
                away. Restoring the R45 placement
                recovers that ground toward 1593. */
+            /* B20R54: j = 0 BEFORE the m_318 add, now
+               combined with the R53 count > j guard
+               (obj 1593 vs orig 1595, -2; R52 reliable
+               form and R53 guard inert). Orig 0x45ea79-
+               0x45ea98: eax=packet->m_30, edx/ecx=
+               m_318[i] lo/hi, add edx,eax, mov edi,0
+               (5 bytes), adc ecx,edi, stores, cmp
+               [ecx+4],edi / jbe guard -- j's zero is
+               materialised inside the 64-bit add and
+               is the guard's compare operand. Current
+               j=0 after the add gives adc ecx,0 (3) +
+               xor edi,edi (2) = 5 vs orig mov+adc-reg
+               = 7, exactly the -2. R47 tried early j=0
+               under the plain count-test guard and
+               shrank (zero folded away); with count>j
+               the zero is a live compare operand, so
+               it must materialise across the add as
+               orig. Same values throughout. */
+            j = 0;
             m_318[i] += packet->m_30;
             // B19R9: no plugin Size() guard (upstream);
             // orig mov edi,0 inside the m_318 adc
@@ -1215,7 +1234,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    and makes j the live bound operand
                    orig compares against. j is 0 here,
                    semantics identical. */
-                j = 0; /* B20R48: restored R45 placement, see above */
+                /* B20R54: j zeroed before the m_318 add above (orig mov edi,0 in adc); no second zeroing here. */
                 /* B20R53: priority plugin guard spelled
                    count > j (obj 1593 vs orig 1595; R52
                    reliable default-store inert, R46

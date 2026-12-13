@@ -1488,7 +1488,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // vs orig two, named result+value is untried).
     /* B20R43: zero stores written before m_10f. Orig xor eax/add esp,0x10 cleanup BEFORE mov [esi+0x10f],edx, then lea/push &value, zero stores m_113/m_10b/m_117. R42 named value moved diff to +0x4a: obj stores m_10f ahead of add-esp cleanup. Writing zeros first materialises xor eax early and ties cleanup ahead of the m_10f store; plain field stores can still schedule m_10f before zero stores as orig. */
     /* B20R44: m_10f written before zero stores, as orig (add esp cleanup, mov [esi+0x10f],edx, lea/push &value, m_113/m_10b/m_117 zero stores); volatile m_10f pins it after the cleanup, plain zero stores can still sink past lea/push. */
-    int zero = 0; /* B20R53: zero local materialised before m_10f, zero stores after value. Orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx/zero stores m_113,m_10b,m_117. R52 early m_113 store moved xor ahead (CI now +0x4a orig 83 add esp vs obj 89 m_113 store) but the store itself emitted before cleanup/m_10f. A named zero local keeps xor eax materialisation at this written point with no store to emit early; the three plain zero stores written after value construction can sink past lea/push as orig, zero dying before Helper call. */
+    register int zero = 0; /* B20R54: register zero. Orig xor eax/add esp,0x10 cleanup/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx &value/zero stores m_113,m_10b,m_117 from EAX, then mov eax,[edi+0xc]=m_c clobbers it; CI +0x48 orig 33 xor eax vs obj 89 96 0f 01 (m_10f store before xor/cleanup) through R51 value-after-m_10f. Plain zero local (R53) is a stack claimant with no register pressure; a register zero claims EAX at this written point, so xor eax materialises before the m_10f store and the zero stores must emit before the m_c load reuses EAX, pinning cleanup/m_10f/lea-push/zero-store order as orig. */
     node->m_10f = cc;
     CPair00482F40 value(node, (int)m_c); /* B20R51: value constructed after m_10f, before zero stores. Orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx &value/zero stores m_113/m_10b/m_117/mov eax,[edi+0xc]=m_c late; CI +0x48 orig 33 xor eax vs obj 8b 4f 0c mov ecx,[edi+0xc] - R45 value-before-m_10f hoists m_c load ahead of xor/cleanup/m_10f now that R50 volatile stores fixed earlier diffs. Declaring value at orig lea position pins construction after m_10f; plain zero stores can still interleave before m_c load. */
     node->m_113 = zero;
@@ -2341,7 +2341,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     int i;
     CId00453A50 id; /* B20R51: named id, sequential field assigns */
     id.m_0 = a;
-    id.m_w4 = *(volatile unsigned short *)&b;
+    id.m_w4 = b; /* B20R54: plain b read in sequential-id/no-aa set. Orig mov edx,[esp+4]=a/push ebx,esi,edi/push 1,1/sub esp,8/mov eax,esp/mov [eax],edx/mov dx,[esp+0x24]=b late/mov [eax+4],dx; CI +0x1 orig 54 vs obj 44 (eax=a), +0x4 orig 53 vs obj 66 (dx=b before pushes) unchanged through R51 named-id/R53 no-aa, both keeping volatile-deref b. The volatile b read is a pinned load the scheduler emits at function entry, seating DX early and forcing a into EAX; a plain param read at the second field assign can sink to the [eax+4] store after the pushes, freeing EDX for a first and EAX for the esp temp. Plain b was only tried in ctor-arg forms, not sequential field assigns. */
     if (!(obj = Helper(id, 1, 1))) {
         return 0;
     }
@@ -3542,7 +3542,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain
            behind the guard as orig and trim the align
            byte; compare below casts to unsigned so
            ordering semantics are identical). */
-        unsigned int key = node->m_4; /* B20R52: plain unsigned key, cast dropped. Orig push esi/mov esi,[esp+8]=arg.m_0/guards, ebx=[esi+4]=key, cmp [ebp+4],ebx/ja insert (unsigned compare, m_4 is unsigned int); obj 110 vs 109 prefix 8b arg caller-saved before any push, R51 plain node inert. Key was register unsigned pre-R23, register signed R23-R46, plain signed R47+ - plain unsigned in current claim set untried; exact-type key claimant recolors ebx claim against node/self, may seat node in ESI first and shrink-wrap pushes behind guards, trimming extra byte. Compare cur->m_4 > key stays unsigned, semantics identical. */
+        register unsigned int key = node->m_4; /* B20R54: register unsigned key in current claim set. Orig push esi/mov esi,[esp+8]=arg.m_0/guards, mov eax,[ecx]=m_0/push ebx/mov ebx,[esi+4]=key/push ebp/xor edx=pos/push edi: key homes in callee-saved EBX with its push sunk behind the guards, node in ESI first. Obj 110 vs 109, prefix 8b (arg caller-saved before any push) unchanged through R51 plain node/R52 plain unsigned key/R53 plain pp. Register unsigned key was only tried pre-R23 (then register signed, plain signed, plain unsigned); with node/pp/base/cur all plain now, the EBX key claim completes the callee-saved set (esi node/pp, ebx key, ebp cur, edi base) and may seat node in ESI with push esi first, trimming the extra byte. Compare stays unsigned. */
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
         // pp obj 108 vs 109).

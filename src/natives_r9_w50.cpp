@@ -820,7 +820,8 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                cmp/jb gap with ax live, forcing edx 8b15;
                prior volatile forms were inline getter
                without the register tpool local). */
-            register CPlayerPoolW50 *tpool =
+            /* B20R54: tpool plain, register hint dropped (asm mov ax,[ebx+8] / cmp ax,1000 / mov edx,ds:g 8b15 / mov ecx,[edx+8] / jb / movzx eax,ax / mov esi,[ecx+eax*4+0x25d84] -- tpool is caller-saved ecx dying at the getter load, orig pushes only ebx/esi/edi; obj 428 vs orig 426 = one extra push/pop pair, and with register net now kept live through both guards (R53) the register tpool claimant is the remaining hint that can force a callee-saved seat for a value orig keeps in ecx. Plain tpool destination ecx still forces the volatile g temp into edx 8b15; R45 plain tpool predates the R52/R53 net-live form). */
+            CPlayerPoolW50 *tpool =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_8;
             register CPlayerW50 *target =
                 ((CPlayerPoolW50Neg *)tpool)->GetPlayer(tid);
@@ -977,7 +978,8 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
        forces g temp edx, plain net=g CSEs onto retained
        edx kept live by getter net->m_8). */
     CPlayerPoolW50 *pool = g_004FC438->m_8;
-    CNetW50 *net = g_004FC438;
+    /* B20R54: register net second, pool-first plain form kept (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8] pool / test ecx / ax guard / push ebx / push edi / movzx edi,ax / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx / getter via retained ecx -- net edx stays live through the clone guard via the R52 net->m_8 guard expression, so clone idx/e cannot seat edx and take dying ebx/edi; obj 286 vs orig 289 = missing dying-temp pressure plus a1 seat with plain net. Register net=g CSEs onto the edx g temp forced by pool destination ecx and claims that seat; pool-first+register-net-only untried -- R44 paired register pool+net before pid-drop/Write16-by-value/getter-via-pool/idx-int, R46 was register-net-first). */
+    register CNetW50 *net = g_004FC438;
     /* B20R48: pid local dropped, guard takes direct cast
        (asm mov ax,[esi+4] / cmp ax,1000 / jae / push ebx /
        push edi / movzx edi,ax slot, getter re-checks same

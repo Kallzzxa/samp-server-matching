@@ -714,8 +714,30 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        cleanup, inviting the AL reuse. Same call, same
        store to packet, same return; semantics identical,
        EH scopes untouched. */
-    if (!(packet = DeserializePacket(&bs, time)))
-        return hasAcks;
+    /* B20R54: explicit first-packet temp (obj 2614 vs
+       orig 2613, +1; R53 assignment-in-condition inert,
+       R52 ack-window load order inert). Orig
+       0x45fb1d-0x45fb36: mov ebp,eax / test ebp,ebp /
+       mov [esp+0x14],ebp / jnz loop / lea
+       ecx,[esp+0x20] / mov byte [esp+0x16c],AL / call
+       ~CRangeList -- the result is homed in callee-
+       saved ebp, mirrored to the packet slot, and eax
+       (still the tested zero) supplies the EH state
+       byte. Assigning straight through the packet
+       slot alias lets VC test/store via the slot and
+       kill eax before cleanup (imm-0 state store,
+       +1). A named temp distinct from the slot alias
+       invites the orig ebp home + slot mirror + AL
+       reuse. Same call, same packet value, same
+       return; semantics identical, EH scopes
+       untouched. */
+    {
+        CPacket0045F7F0 *firstPacket =
+            DeserializePacket(&bs, time);
+        packet = firstPacket;
+        if (!firstPacket)
+            return hasAcks;
+    }
 
     // B19R7: upstream loop shape verbatim
     // (src/raknet ReliabilityLayer.cpp:

@@ -326,8 +326,19 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 *(HMODULE volatile *)&pPluginData->hModule;
             pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(hGpaModule, "AmxUnload"); /* B20R50: orig call edi here too (0x46a6b3), edi live across flag else-arms */
         } else {
-            pPluginData->AmxLoad = NULL;
-            pPluginData->AmxUnload = NULL;
+            /* B20R54: volatile else-arm NULL stores. Orig
+               0x46a6ba/0x46a6c1/0x46a6e0: imm mov dword
+               [esi+0x18/0x1c/0x14],0 (7B each), no ebx
+               zero register anywhere (pushes ecx/ebp/esi,
+               edi only after LoadLibrary success). Plain
+               member NULL stores (R44+) let VC keep a
+               callee-saved zero register for 3B reg stores,
+               saving ~12B vs orig -- matching the remaining
+               346 vs 360 gap if ctor stores now emit.
+               Volatile stores cannot be merged into a zero-
+               register sequence and emit the imm form. */
+            *(AmxLoad_t volatile *)&pPluginData->AmxLoad = NULL;
+            *(AmxUnload_t volatile *)&pPluginData->AmxUnload = NULL;
         }
         if (pPluginData->dwSupportFlags &
             SUPPORTS_PROCESS_TICK) {
@@ -335,7 +346,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 *(HMODULE volatile *)&pPluginData->hModule;
             pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(hGpaModule, "ProcessTick"); /* B20R50: orig call edi (0x46a6d9), last GPA use after both flag tests */
         } else {
-            pPluginData->ProcessTick = NULL;
+            *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL; /* B20R54: imm mov [esi+0x14],0 as orig */
         }
         if (!pPluginData->Load(m_pPluginData)) {
             FreeLibrary(pPluginData->hModule);

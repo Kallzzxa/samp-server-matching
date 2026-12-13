@@ -902,7 +902,26 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            stay 2341. Risk: hint canonicalizes. */
         register const double receivedBits =
                 (double)s->actualBitsReceived,
-            sentBits = (double)s->actualBitsSent;
+            /* B20R54: implicit u64->double conversion for
+               sentBits (drop explicit cast; receivedBits
+               keeps its cast). Asm: cluster +0x36c orig
+               and ebx,0x80000000 (sign mask of actualBitsSent
+               high dword, mov edi,[esi+0xc4]/mov ebx,edi at
+               +0x356) BEFORE mov edx,[esi+0x94]
+               (reliableMessageDataBitsResent high); obj emits
+               the [esi+0x94] load first, AND one slot late.
+               B20R52 sent *0.001-to-arg moved cluster
+               +0x380 -> +0x36c; B20R53 const on actualBitsSent
+               field inert (same cluster). The AND belongs to
+               this local's conversion tree; const/register on
+               the local (B18R14/B20R45) and const on the field
+               (B20R53) were dosed, but the conversion node's
+               own form never was. Implicit assignment
+               conversion is a fresh IL shape on exactly that
+               tree; value, fild sequence and multiset
+               unchanged, size should stay 2341. Risk: front
+               end canonicalizes to same conversion node. */
+            sentBits = s->actualBitsSent;
         // B19R2: const elapsed/inst too, completing the
         // qualifier set (const kbits R1 inert, same diff
         // +0x386 orig mov [esp+0x78],ecx staging store

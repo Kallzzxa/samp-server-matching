@@ -618,8 +618,10 @@ double GetElapsedTime()
        volatile store now present) sequences fmul before
        the guard as orig; the copies + volatile store keep
        both fxch tails. Same values/order. */
-    double cur_sec = cur_raw * 0.001;
-    static double prev_time = cur_sec;
+    /* B20R54: revert R53 multiply-before-static (regressed obj 270 -> 264, tails re-merged) to R51 form: cur_sec copy before static, static init multiplies pre-mutation copy, compound multiply after. Orig guard load before fmul, duplicated tails. */
+    double cur_sec = cur_raw;
+    static double prev_time = cur_sec * 0.001;
+    cur_sec *= 0.001;
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec
@@ -847,7 +849,8 @@ double GetElapsedTime()
        under the live result on both tails (+2), with
        no ctor/setter call node (those overshot
        273/274). Same values/order. */
-    double prev = prev_time;
+    /* B20R54: volatile prev read (store already volatile R46/R51; read cast untried in scalar split form) so init-path prev==cur identity is not visible and fxch/fstp prev under result emits on both tails (+2 from 270). */
+    double prev = *(volatile double *)&prev_time;
     /* B20R49: explicit cur copy as the subtraction operand
        (R48 delta-copy and R47 perf-init goto inert, obj 270
        vs orig 272; prev copy alone R44/R46 also 270). Orig

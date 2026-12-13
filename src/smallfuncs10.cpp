@@ -979,7 +979,28 @@ void CUnk00465EA0::Wrap(int id)
                                leave e2 in ECX as flag base +
                                Helper this, deleting mov ecx,eax
                                (-2). */
-                            if (idx[e2->m_flag]) {
+                            /* B20R54: normal subscript
+                               e2->m_flag[idx], reversed
+                               idx[e2->m_flag] dropped under
+                               R50 single-var + R52 pid +
+                               R53 uint idx (obj 95 vs orig
+                               93, excess mov ecx,eax, e2=EAX;
+                               orig ecx=m_pp[i] test, ecx=
+                               m_pp2[i] test overwriting same
+                               ECX, cmp si,0x3e8, movzx eax,si,
+                               dl=[eax+ecx+0x155], push esi,
+                               call, no mov).  The reversed
+                               subscript makes idx the base
+                               expression, claiming ECX and
+                               rotating e2 into EAX; member-
+                               base form gives e2 the ECX
+                               flag-base + Helper-this seat
+                               and idx the EAX movzx home,
+                               deleting mov ecx,eax (-2).
+                               Normal subscript under this
+                               exact pid/uint-idx combo was
+                               never tried. */
+                            if (e2->m_flag[idx]) {
                                 e2->Helper(pid);
                             }
                         }
@@ -1757,8 +1778,22 @@ void __stdcall Func00463F80(int id)
                    claimant that may keep its EAX load home
                    while idx takes ECX, materialising
                    mov ecx,eax (+2). */
-                CElem00463F80 *e =
-                    (CElem00463F80 *)pool->m_pp2[idx];
+                /* B20R54: e held as void* under the
+                   R52 pid + R53 fidx shape (obj 95 vs
+                   orig 97, e=ECX, no mov; orig eax=
+                   m_pp2[i] overwriting dead i-index,
+                   cmp bx,0x400, movzx ecx,bx, dl=[ecx+
+                   eax+0x14dd], push ebx, mov ecx,eax,
+                   call).  Typed e carries a thiscall
+                   ECX claim from birth and seats ECX;
+                   void* e has no member/this claim
+                   until the flag/call casts, so it
+                   keeps its EAX load home while fidx
+                   takes ECX, materialising mov
+                   ecx,eax (+2).  void* was only tried
+                   as p-reuse under dummy shapes
+                   (B19R12), never here. */
+                void *e = pool->m_pp2[idx];
                 if (e && (unsigned short)pid < 1024) {
                     /* B20R53: separate full-width flag index
                        fidx (obj 95 vs orig 97, e=ECX, no mov;
@@ -1778,8 +1813,8 @@ void __stdcall Func00463F80(int id)
                        ecx,eax (+2).  Pool idx/head cmp si
                        unchanged. */
                     unsigned int fidx = (unsigned short)pid;
-                    if (e->m_flag[fidx]) {
-                        CElem00463F80 *e2 = e;
+                    if (((CElem00463F80 *)e)->m_flag[fidx]) {
+                        CElem00463F80 *e2 = (CElem00463F80 *)e;
                         e2->Helper(pid);
                     }
                 }

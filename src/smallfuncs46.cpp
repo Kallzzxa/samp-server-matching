@@ -975,7 +975,19 @@ void Func0049CEA0(CPacket46 *packet)
            struct member (pads fix layout) was never tried
            and its ~4 reload sites match the -13 gap. */
         volatile unsigned char nameLen;
-        unsigned char authLen;
+        /* B20R54: volatile authLen member too (obj 1637
+           vs orig 1646, -9; volatile nameLen B20R52
+           moved 1633 -> 1637, same direction).  Orig
+           reloads authLen from its byte slot at every
+           use: mov al,[esp+0x1f] / test (0x49d025),
+           movzx ecx,[esp+0x1f] ReadCompressed arg
+           (0x49d07a), movzx eax,[esp+0x1f] NUL store
+           (0x49d099), plus the imm8 zero store
+           0x49cfab.  Plain member lets VC cache it
+           across the GetRemote/ReadCompressed calls.
+           gpciLen stays plain (only 2 reload sites);
+           pads fix layout, ReadBits cast strips it. */
+        volatile unsigned char authLen;
         char _pad3[11];
         volatile unsigned char modByte;
         union {
@@ -2249,7 +2261,25 @@ int Func0049E480(unsigned int ip,
        register straight to the store and drop the
        slot store/reload pair.  Volatile forces
        both; single write/read site. */
-    volatile bool password;
+    /* B20R54: password as volatile bool& alias onto
+       the dead len parameter slot (obj frame 0x28,
+       only ebx saved, vs orig sub esp,0x24 / push
+       ebx,ebp,esi,edi).  Orig password byte lives in
+       the len slot: setnz byte ptr [esp+0x44]
+       (0x49e670) and reload mov cl,[esp+0x48] under
+       the malloc push (0x49e69f); it owns no frame
+       slot.  hostLen alias onto ip (B20R52) already
+       removed one extra slot (0x2c -> 0x28); the
+       volatile bool local is the remaining extra
+       slot.  Volatile ref keeps the setnz store +
+       slot reload B20R33 wanted, without the slot.
+       len is dead in the 'i' case (last read is the
+       pre-switch len<11 check; 'p'/'x' never write
+       password).  B20R30 tried this alias with
+       register copies + sockCopy in place; direct
+       parameters (B20R31) + hostLen alias is the
+       untried combination. */
+    volatile bool &password = *(volatile bool *)&len;
 #define lenCopy len
 #define dataCopy data
 #define ipCopy ip

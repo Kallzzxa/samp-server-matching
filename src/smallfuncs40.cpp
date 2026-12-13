@@ -3279,7 +3279,13 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R46: volatile manual stores in source order x/y/z. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc]; obj 325 vs 324, +0xc orig 56 vs obj 4e (vy load second despite volatile x/z/y source order R45, scheduler swaps 2nd/3rd). Mirroring the observed swap in source order should issue vz second in EDX as orig. */
     /* B20R48: volatile vec destination stores too, x/z/y load-store pairs. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi, stores interleaved with pushes; obj 325 vs 324 vy load second at +0xc despite volatile loads (R45) and volatile s (R47 inert). Volatile dst stores sequence each load against its store (encodings unchanged dword movs), untried standalone in body-helper shape. */
     /* B20R49: struct copy vec from s->vec, volatile load/store pairs dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] all three loads before push edi and any vec store, stores interleaved with pushes; obj 325 vs 324 store (89) at +0xb right after first load (R48 volatile pairs sequence each store against its load). 12-byte struct-copy expansion loads x/z/y first then stores interleaved; standalone struct copy last tried R38 pre-volatile-s/register-id combination. */
-    vec = *(const CVec40c *)&s->vec;
+    /* B20R54: register int temps vx/vz/vy init-at-decl from volatile loads, stores m_0/m_8/m_4, struct copy dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] all loads before push edi and any vec store, stores interleaved with pushes; obj 326 vs 324 push edi at +0x8 (R49 struct copy regressed 325->326, R48 volatile pairs store early). Born-initialized register temps in load order in helper+volatile-s+register-id shape untried; live ranges seat eax/edx/ecx before EDI save. */
+    register int vx40c = *(volatile int *)&s->vec.m_0;
+    register int vz40c = *(volatile int *)&s->vec.m_8;
+    register int vy40c = *(volatile int *)&s->vec.m_4;
+    *(int *)&vec.m_0 = vx40c;
+    *(int *)&vec.m_8 = vz40c;
+    *(int *)&vec.m_4 = vy40c;
     /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
     /* B20R43: register int id in body-helper+standalone-struct-copy shape. Asm: orig vec loads eax/edx/ecx then push edi at +0x11, edi=eax full; obj 326 vs 324 push edi at +0x8 (R42 plain outer s inert, R39/R40 plain ushort/int id). Register id last tried R27 pre-helper; pinning EDI result may sink its save below vec loads. */
     register int id =
@@ -3341,14 +3347,9 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
     // ecx=m_8/edx=m_c vec loads at +0x26/+0x29 swapped
     // vs obj; size-first declaration B19R5 kept the
     // push ahead of the second load, same size).
-    int timeout;
-    /* B20R49: register size. Asm: orig size=EBX callee-saved (mov ebx,eax/sar ebx,2, cmp ebx,9 late), timeout transient EAX, frame sub esp,0xc push ebx/push esi no ebp; obj 397 vs 396 push ebp at +0x4 despite R48 dropping transient register hints. size plain since early rounds; pinning the EBX live range may remove ebp-frame pressure. */
-    register int size;
-    size = s->m_0 / 4;
-    // B18R8: timeout if-form (orig eax=m_20, cmp -1/jz
-    // skip imul, timeout in EAX pushed first; B18R7
-    // ternary was +6).
-    timeout = s->m_20;
+    /* B20R54: size/timeout init-at-declaration in orig compute order, separate decl/assign dropped. Asm: orig sub esp,0xc/push ebx/push esi no ebp frame, eax=[esi]/cdq/and/add/mov ebx,eax/sar ebx,2 then eax=[esi+0x20]/cmp -1, size=EBX timeout=EAX transient; obj 397 vs 396 push ebp at +0x4 (R49 register size inert, R48 plain temps inert). Born-initialized size then timeout removes decl/assign home pressure that forces ebp frame. */
+    register int size = s->m_0 / 4;
+    int timeout = s->m_20;
     if (timeout != -1)
         timeout *= 1000;
     // B18R10: vec as int[3], vec[1]/vec[0]/vec[2]
@@ -4548,7 +4549,8 @@ int Func004747D0_40d(register void *amx, register int *params)
         // iteration, no initial i store).
         do {
             i40d--;
-            char c = format[i40d];
+            /* B20R54: register char c. Asm: orig frame sub esp,0x430, loop dec eax/store i/mov al,[eax+edx]/sub edi,4/cmp al,0x61 then cmp al,0x73, c=AL transient no slot; obj 828 vs 827 frame 0x434 one spill home (R51 register str inert). Plain char c is remaining non-frame local that can reserve spill home; register hint seats AL and may shrink frame to 0x430. */
+            register char c = format[i40d];
             params--;
             if (c == 'a') {
                 size = *Helper40d_0046FCA0(amx, params[1]);

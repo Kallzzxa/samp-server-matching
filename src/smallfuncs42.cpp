@@ -892,8 +892,8 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     bs.Write((char *)&w, 16, 1);
     *(int *)&w = *(int *)&a; /* B20R46: second write reloads the parameter slot as a dword (orig mov edx,dword ptr [a slot]; mov [w slot],edx after the first Write -- ebp aa is only the callback home, never the write source; obj 276 vs orig 282 on the volatile-ushort-read aa frame, and the pre-B20R20 reload form sat +7 over the w=aa form, so restoring the orig dword reload on this frame should close most of the -6; same 16 bits written). */
     bs.Write((char *)&w, 16, 1);
-    *(char *)&fr.v = (char)bb; // B19R10: byte via v
-    bs.Write((char *)&fr.v, 8, 1);
+    fr.c = bb; /* B20R54: byte write through union byte view fr.c (orig mov byte [esp+0x1c],bl, lea v slot for 8-bit Write, v below w below bs; obj 283 vs orig 282 +1, union fr B20R52 inert because byte store/write still went through *(char*)&fr.v cast -- actually reading/writing fr.c makes fr the live byte-addressable claimant as orig, shifting lea/store encoding by the extra byte; same slot/value). */
+    bs.Write((char *)&fr.c, 8, 1);
     // B19R9: Send id through a ushort local (orig
     // mov ecx,[g]; xor edx/mov dx,[m_2d53]; push edx;
     // direct member took xor ecx/mov cx, +1 byte).
@@ -2419,8 +2419,9 @@ void CUnk00487A50::Wrap422(volatile float a)
                forces gp ecx bit copy, which must issue before
                ftol call and hoists ahead of fld/push edi) */
             /* B20R53: no bits local, int-view global store before register t conversion (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol, edi=t; obj 378 vs orig 370 +8, float-struct bits B20R45 added a slot claimant with fld/fstp traffic -- direct int-view store is the orig ecx bit copy with no named local, and register t declared in the conversion seats edi with push edi in the ftol setup; same bits/value). */
-            *(int *)&g422_004FC414 = *(int *)&m_30a8;
+            unsigned int bits = *(unsigned int *)&m_30a8; /* B20R54: unsigned bits loaded first, stored after register t conversion (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol -- obj hoists mov [g],ecx before fld at +0xc7, same size; signed/float/struct/volatile bits and direct int-view store B20R53 all inert/hoisted, unsigned bits is the untried type class for the ecx claimant whose store must sink past fld/push-edi yet land before ftol; same bits/value). */
             register int t = (int)m_30a8;
+            *(unsigned int *)&g422_004FC414 = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -3419,22 +3420,22 @@ void CUnk00489790::Wrap()
        ebx/bl, pushing zero to edi (imm0 byte zeros,
        cmp ecx,edi), restoring the missing 3 bytes. */
     /* B20R31: literal 0xff ef stores (orig mov [m_ef+n],bl, ebx=-1 materialized at c6/ca). */
-    m_ef[2] = negb; /* B20R46: ef stores from negb (orig mov [m_ef+n],bl). B20R44: ef[2] back in orig f1-first sequence */
-    m_ef[4] = negb;
-    m_ef[5] = negb;
-    m_ef[3] = negb;
-    m_ef[0] = negb;
-    m_ef[1] = negb;
-    m_ef[6] = negb;
-    m_ef[7] = negb;
-    m_ef[8] = negb;
-    m_ef[9] = negb;
-    m_ef[10] = negb;
-    m_ef[11] = negb;
-    m_ef[12] = negb;
-    m_ef[13] = negb;
-    m_ef[14] = negb;
-    m_ef[15] = negb;
+    m_ef[2] = (unsigned char)negb; /* B20R54: ef stores through explicit unsigned char conversion (orig or ebx,-1; xor edi,edi; mov [m_ef+n],bl byte stores, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, register negb decl-init B20R53 inert -- implicit int-to-uchar conversion was every direct-store frame; explicit byte conversion makes negb the live byte-addressable claimant that must seat ebx/bl, pushing literal zero to edi and restoring 3 bytes; same 0xff values). */ /* B20R46: ef stores from negb (orig mov [m_ef+n],bl). B20R44: ef[2] back in orig f1-first sequence */
+    m_ef[4] = (unsigned char)negb;
+    m_ef[5] = (unsigned char)negb;
+    m_ef[3] = (unsigned char)negb;
+    m_ef[0] = (unsigned char)negb;
+    m_ef[1] = (unsigned char)negb;
+    m_ef[6] = (unsigned char)negb;
+    m_ef[7] = (unsigned char)negb;
+    m_ef[8] = (unsigned char)negb;
+    m_ef[9] = (unsigned char)negb;
+    m_ef[10] = (unsigned char)negb;
+    m_ef[11] = (unsigned char)negb;
+    m_ef[12] = (unsigned char)negb;
+    m_ef[13] = (unsigned char)negb;
+    m_ef[14] = (unsigned char)negb;
+    m_ef[15] = (unsigned char)negb;
     /* B20R31: no volatile reload (orig ef stores then mov eax,[g]; mov ecx,[eax+8]; cmp ecx,edi directly; reload added 3 bytes, obj 384 vs 381). */
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
@@ -3784,7 +3785,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        was 384 -- direct g access keeps g claimant across
        calls costing extra push/pop; register p0 seats ebx
        saved inside branch, p4 caller-saved ecx load first) */
-    union { int i; unsigned short s; } tov; /* B20R47: union tov, ushort view live (orig mov ebp,[to] after writes, cmp bp,0xffff, movzx edi,bp at both callbacks, push ebp at send; obj 384 vs orig 382 +2, register-p0 B20R46 inert -- plain int tov with casts at compare/calls was every prior frame; live .s view makes tov the 16-bit ebp claimant as idv in 0x48a4c0, dropping the extra claimant pair; full-width .i for send). */
+    register union { int i; unsigned short s; } tov; /* B20R54: register union tov (orig push ebp FIRST before push esi, mov ebp,[to] after writes, cmp bp,0xffff, movzx edi,bp, push ebp at send, ebx/edi shrink-wrapped inside branch; obj 384 vs orig 382 +2 extra push/pop, g/p4/p0 decl-init B20R52 inert -- plain union tov B20R47 never had register hint; register seats tov ebp as first callee-saved claimant, letting p0/edi shrink-wrap and dropping the extra pair; same value). */ /* B20R47: union tov, ushort view live (orig mov ebp,[to] after writes, cmp bp,0xffff, movzx edi,bp at both callbacks, push ebp at send; obj 384 vs orig 382 +2, register-p0 B20R46 inert -- plain int tov with casts at compare/calls was every prior frame; live .s view makes tov the 16-bit ebp claimant as idv in 0x48a4c0, dropping the extra claimant pair; full-width .i for send). */
     tov.i = to;
     if (tov.s != 0xffff) {
         CNet423 *g = g423_004FC438; /* B20R52: g declared first, p4/p0 declaration-initialized in orig load order (orig mov eax,[g]; mov ecx,[eax+4] p4 first, push ebx inside branch, mov ebx,[eax] p0 second, test ebx, test ecx, push edi/movzx edi,bp after tests; obj 384 vs orig 382 +2 extra push/pop pair, p4-before-p0 declaration with separate assignments B20R51 inert -- decl-init makes p4 a caller-saved ecx claimant born at its load and p0 the shrink-wrapped ebx claimant, dropping the extra pair; same pointers/tests/calls). */
