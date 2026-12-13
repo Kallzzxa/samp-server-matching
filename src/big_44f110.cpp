@@ -107,7 +107,18 @@ struct RakNetStatistics {
     unsigned int messagesReceivedInvalid;           // 0xfc
     unsigned int duplicateMessagesReceived;         // 0x100
     unsigned int splitMessagesWaitingForReassembly; // 0x104
-    unsigned int messagesInInternalOutputQueue;     // 0x108
+    /* R33: signed field type for the queue count (sole
+       cluster +0x380: orig mov edi,[esi+0x108] before
+       mov [esp+0x78],ecx / received-kbits fmul, obj
+       staging store first, load one slot late; every
+       prior dose varied the LOCAL's type/qualifiers/
+       position or inline form B20R31, never the field
+       declaration itself).  The load/push/vararg slot
+       are bit-identical; the signed member type is a
+       fresh IL tie-break input at the load source.
+       Field is read only by that one high-branch
+       argument.  Size should stay 2341. */
+    int messagesInInternalOutputQueue;              // 0x108
     char _pad10c[4];                                // 0x10c
     double bitsPerSecondOverLastSecond;             // 0x110
     unsigned int connectionStartTime;               // 0x118

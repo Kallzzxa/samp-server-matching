@@ -1933,7 +1933,16 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // short-lived decl-init pid on the register-uid
     // shape should drop the slot and seat its push
     // ahead of mov ecx,pool).
-    register unsigned short pid = Pid00483AA0(); // B20R13: register pid on getter+direct-call base (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx; plain getter pid B20R10F + direct calls B20R12 still pushed id ahead of mov ecx at +0x94, exact size -- register claimant untried on this base, should seat pid in ecx until its push)
+    /* R33: pid assignment expression as the second
+       argument at both notify sites, direct dummy calls
+       (orig push pid/mov ecx,this/push id at +0x94 and
+       +0xd1; obj pushes id/uid ahead of mov ecx, exact
+       size).  Assignment was only tried on the stack/id
+       argument (B20R16); an assignment node for pid,
+       evaluated first right-to-left, should pin the
+       xor/mov16 load and its push ahead of mov ecx,this,
+       with push id/uid after.  Same callees/args. */
+    unsigned short pid; // R33: assigned in the call below
     // B20R12: direct dummy calls, swapped-param
     // helpers dropped at both sites (orig push pid /
     // mov ecx,pool / push id at +0x94, push pid / mov
@@ -2063,7 +2072,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        schedule after that push and before push id,
        exactly orig; same at site 2 with mov ecx,ebx
        between push eax and push edi. */
-    register CPool00483AA0 *poolPtr = &pool;
+    // R33: register poolPtr dropped, direct call below.
     /* B20R22: call through the mid-parameter helpers
        defined above but never called (orig push pid /
        mov ecx,this / push id at +0x94 and +0xd1; obj
@@ -2075,7 +2084,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        evaluation sequences pid, then this, then id,
        exactly orig's push/mov/push order at both
        sites.  Same callees and stack layout. */
-    Notify1Mid_00483AA0::Call(id, poolPtr, pid);
+    pool.Method00467860U(id, pid = m_2d53); // R33: above
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2144,9 +2153,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // -- reference-form this was only tried with
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
-        register CSub00483AA0A *subPtr = subA; // B20R24: above
-        Notify2Mid_00483AA0::Call((unsigned short)uid, subPtr,
-                                  Pid00483AA0()); // B20R22: above
+        subA->Method0046ECA0U((unsigned short)uid,
+                              pid = m_2d53); // R33: above
     }
 }
 
@@ -3006,8 +3014,19 @@ struct CMap00483490 {
        target natives) and should reseat the head
        transient in ecx and right in edx.  Same
        body, T deduced as the head type. */
-    template <typename THead>
-    __forceinline void EraseInline(THead *const head)
+    /* R33: faithful Dinkumware _Tree::_Erase(root)
+       shape: root is the parameter (orig mov ecx,
+       [esi+4] head / mov ebp,[ecx+4] root at the
+       clear() call site, right mov edx,[edi+8]/push
+       edx; obj colors both transients EAX, exact
+       size).  Head-as-parameter/template/getter/
+       fastcall/int-index forms were all inert; the
+       plain root parameter claimant born at the
+       parent load, plus the direct node->m_right
+       field argument below, is the untried faithful
+       combination and should seat head in ecx and
+       right in edx.  Sole caller: ClearInline. */
+    __forceinline void EraseInline(CNode00482A60 *root)
     {
         // B20R12: byte-offset derefs for parent/right
         // (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
@@ -3069,8 +3088,7 @@ struct CMap00483490 {
            into the wrapper B20R13) should cascade
            both short-lived loads off EAX to ECX/EDX.
            Same loads, same semantics. */
-        register CNode00482A60 *node;
-        register CNode00482A60 *root;
+        register CNode00482A60 *node; // R33: root is the parameter
         /* B20R20: int-index loads for parent/right
            (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
            mov edx,[edi+8]/push edx; obj both EAX, exact
@@ -3089,10 +3107,9 @@ struct CMap00483490 {
            which should cascade head to ecx and the
            right load to edx.  Same load, same value. */
         /* B20R28: head reference alias inside EraseInline (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right mov edx,[edi+8]/push edx; obj colors both transients EAX, exact size). Head reference/register/const/split forms were tried in ClearInline, never as an alias born inside the template at the parent load; the reference claimant should seat head in ecx and cascade right to edx. */
-        THead &headRef = *head;
+        // R33: head reference alias dropped, root param above.
         /* B20R30: parent load through a local clone-struct view of head (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right mov edx,[edi+8]; obj colors both transients EAX, exact size). Int-index/field/byte-offset/pointer-index loads and the head reference alias were inert; a differently-typed view pointer born at the load is the untried access path and should seat head in ecx, cascading right to edx. Same offset/value. */
-        struct HeadView00483490 { char _pad[4]; CNode00482A60 *m_parent; };
-        node = root = ((HeadView00483490 *)&headRef)->m_parent;
+        node = root; // R33: root parameter, above
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -3156,7 +3173,7 @@ struct CMap00483490 {
                 // -- register+split+plain is untried,
                 // register was only on the volatile
                 // load in B19R14).
-                Call00482730((CNode00482A60 *)((int *)node)[2]); // B20R20: int-index, above
+                Method00482730(node->m_right); // R33: direct field, above
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
                 // operator delete at all three 483490 sites
@@ -3206,10 +3223,7 @@ struct CMap00483490 {
            claims at other sites) and should seat the
            head load in ecx, cascading right to edx.
            Same volatile load, same call. */
-        CNodeHead00483490 *const headPtr =
-            (CNodeHead00483490 *)
-            *(CNode00482A60 *volatile *)&m_head;
-        EraseInline(headPtr);
+        EraseInline(m_head->m_parent); // R33: faithful _Erase(_Parent(_Myhead))
         CNode00482A60 *h;
         h = *(CNode00482A60 *volatile *)&m_head;
         h->m_parent = h;
@@ -3656,6 +3670,11 @@ struct CUnk00487E90 {
     unsigned short Wrap(char *s, int a, int b, int c, int d, int e,
                         unsigned short f, unsigned short g,
                         unsigned char h);
+    unsigned short AddAt00487E90(unsigned short id, char *s,
+                                 int a, int b, int c, int d,
+                                 int e, unsigned short f,
+                                 unsigned short g,
+                                 unsigned char h);
 };
 #pragma pack(pop)
 
@@ -3684,142 +3703,20 @@ struct CUnk00487E90 {
    there (orig s=EDI loaded after scan), seat id=ESI
    and shrink-wrap ebp/edi past scan. Nested body,
    register id, plain idx unchanged. */
-unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
-                                  int c, int d,
-                                  int e, unsigned short f,
-                                  unsigned short g, unsigned char h)
+/* R33: post-scan body in a __forceinline tail helper
+   (orig push ebx/esi only, ebp/edi pushed after the
+   scan/early return; obj 209 vs 208 pushes ebp at +0x1
+   and must pop it on the early-return path).  Every
+   claimant/scan/elem form kept one function body, so
+   ebp's live range crossed the early return; a helper
+   boundary born inside the id!=1024 branch should
+   shrink-wrap ebp/edi past the scan (-1).  Sole
+   caller: Wrap below. */
+__forceinline unsigned short CUnk00487E90::AddAt00487E90(
+    unsigned short id, char *s, int a, int b, int c, int d,
+    int e, unsigned short f, unsigned short g,
+    unsigned char h)
 {
-    // Round 9: no str local, s loaded from its param slot
-    // after the scan (orig this=EBX, id=ESI, s=EDI loaded
-    // at +0x38; R8 str local + early elem spilled this to
-    // a stack slot, 224 vs 208).
-    // Batch 18 R2: plain for-scan (orig movzx eax,si /
-    // test slot / inc esi / cmp si,0x400 / jc, exit
-    // cmp si,0x400 / or ax,0xffff; R1 do-while with
-    // explicit widening was obj +1).
-    // Batch 18 R10: while-form scan (orig jmp into the
-    // test with a 7-byte alignment pad at the loop head,
-    // movzx/test/inc/cmp si,0x400/jc; for-form in R9 was
-    // 209 vs 208).
-    // B19R6: register id plus a late register str
-    // local below (orig push ebx/esi only, id in
-    // ESI, ebp pushed after the scan for the
-    // widened id, s in EDI; R5 inline widening
-    // still colored id=EBP in the prologue with
-    // esi/edi late, 209 vs 208 -- register claimants
-    // in declaration order should seat id/str in
-    // esi/edi and leave ebp for the widening).
-    // B19R10: register id on top of R9 register str,
-    // plain s kept (orig push ebx/esi, id=ESI, ebp/edi
-    // pushed after the scan, str=EDI, widened id=EBP,
-    // elem=ECX; R9 register-str-only colored id=EBP in
-    // the prologue and elem=ESI, 209 vs 208 -- register
-    // id+str was only tried on volatile s in R6, where
-    // it overshot to 210; on plain s the two claimants
-    // in declaration order should seat id=esi/str=edi
-    // and leave ebp for the widening).
-    // B19R11: register idx claimant declared before
-    // id/str, assigned after the calloc below (orig
-    // push ebx/esi, id=ESI, ebp/edi pushed after the
-    // scan, str=EDI, widened id=EBP, elem=ECX; R10
-    // register id+str colored id=EBP in the prologue
-    // and str=ESI, 209 vs 208 -- claimants in
-    // declaration order idx/id/str should seat
-    // idx=ebp/id=esi/str=edi, split decl/assign
-    // keeps the movzx at the calloc point; named
-    // idx after the calloc in R4 was inert).
-    // B19R12: register self reference declared
-    // first, idx plain late (orig push ebx/esi,
-    // this=EBX/id=ESI, ebp/edi pushed after scan;
-    // R11 register idx/id/str still pushed ebp at
-    // +0x1, 209 vs 208 -- claimant order self/id/
-    // str should seat ebx/esi/edi and leave ebp
-    // for the late widening, which no longer
-    // claims a register at entry).
-    // B19R14: plain self reference, register dose
-    // dropped (orig push ebx/esi at +0x1, obj 209
-    // vs 208 pushed ebp there; R12 register self
-    // claimed ebp at entry -- plain reference was
-    // untried, id/str keep their register hints).
-    // B20R6: self reference dropped, member form
-    // below (orig push ebx/esi only, id=ESI, ebp/edi
-    // pushed after the scan, elem=ECX computed after
-    // the calloc; plain self + plain id B20R5 still
-    // pushed ebp at +0x1 and hoisted elem ahead of
-    // the calloc, 209 vs 208 -- removing the self
-    // claimant on the plain-id/no-str shape should
-    // seat id=esi and sink ebp past the scan).
-    // B20R2: idx declared at its assignment after the
-    // calloc below (orig push ebx/esi, ebp pushed
-    // only after the scan loop for the widened id;
-    // idx predeclared before the loop pushed ebp at
-    // +0x1, obj 209 vs orig 208 -- late declaration
-    // should shrink-wrap ebp and drop the byte).
-    // B20R5: plain id, register dropped (orig push
-    // ebx/esi only, ebp pushed after the scan for
-    // the widened id; no-str + register id B20R4
-    // still pushed ebp at +0x1, 209 vs 208 -- plain
-    // id on the no-str/late-idx shape is untried,
-    // removing the claimant should sink ebp).
-    // B20R10F: register id on top of the B20R10 late
-    // register idx (orig push ebx/esi only, id=ESI,
-    // ebp/edi pushed after the scan, movzx ebp,si;
-    // plain id + late register idx B20R10 still pushed
-    // ebp at +0x1, 209 vs 208 -- register id was only
-    // tried without a late idx claimant or with str/
-    // self claimants; claimant order id-then-idx
-    // should seat id=esi in the prologue and shrink-
-    // wrap idx=ebp past the early return).
-    /* B20R20: plain id on the B20R18 early-return/
-       flat-&&/const-idx/plain-s base (obj 209 vs orig
-       208, +0x1 orig push esi vs obj push ebp).  Plain
-       id only tried on older shapes (B20R5); dropping
-       the register claimant should seat id=esi and
-       shrink-wrap ebp/edi past the scan (-1). */
-    /* B20R30: register id on the current plain-s/split-buf/signed-idx base (obj 209 vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi with ebp/edi shrink-wrapped past scan). Register id was only tried on older claimant bases (volatile s, str/self/idx claimants, nested body); plain id B20R20 plus split buf B20R27 and signed idx B20R28 changed the claimant set since, so a lone register id now should seat id=esi in the prologue and sink ebp past the early return (-1). */
-    unsigned short id; /* B20R31: plain id, for-scan below */
-    // B20R14: flat && scan condition (orig push
-    // ebx/esi only, id=ESI, ebp/edi pushed after
-    // the scan; while+break scan on register s/id/
-    // idx shape still pushed ebp at +0x1, 209 vs
-    // 208, as did for/do-while scans and every
-    // claimant permutation -- the flat && loop
-    // shape is untried and its single rotated test
-    // should seat id=esi and shrink-wrap ebp past
-    // the early return, dropping the extra byte).
-    /* B20R31: for+break scan (orig loop head movzx eax,si / mov ecx,[ebx+eax*4+0x8400] / test ecx,ecx / jz exit, tail inc esi / cmp si,0x400 / jc head: slot tested first, bound only in tail increment -- the for(id=0;id<1024;id++) if(!slot) break rotation, not while(id<1024 && slot) which tests bound first). */
-    for (id = 0; id < 1024; id++) {
-        if (!m_8400[id]) {
-            break;
-        }
-    }
-    /* B20R15: nested-positive body instead of early
-       return (orig push ebx/esi only at +0x1, ebp/edi
-       pushed after the scan; obj 209 vs 208 pushes ebp
-       at +0x1. Every register-claimant permutation,
-       scan form, str/self/idx placement tried so far
-       kept the early-return shape and stayed 209 --
-       with the whole body inside the id!=1024 branch,
-       ebp (idx) and edi (buf/s) first uses sit inside
-       that branch, giving the shrink-wrapper a block
-       boundary to sink both pushes past the scan;
-       cmp si,0x400/je encoding and the or-form return
-       are preserved, just relocated after the body.) */
-    /* B20R18: early-return shape restored on the
-       plain-s/plain-idx/register-id base (obj 211
-       vs orig 208, +0x1 orig 56 push esi vs obj 55
-       push ebp). Nested-positive B20R15 was added
-       on register-s/register-idx and grew 209->211;
-       plain idx B20R16 and plain s B20R17 never
-       recovered it. Early return was only tried
-       with register/volatile claimants or plain id;
-       on the current claimant base the flat exit
-       should sink ebp/edi past the scan and drop
-       the nested branch's extra bytes. Same body,
-       same semantics. */
-    if (id == 1024) {
-        return 0xffff; /* B20R31: orig or ax,0xffff / pop ebx / ret 0x24, plain -1 return */
-    }
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
     // ecx = ebp*0x21+this computed once, mov [ecx],eax, ebp
@@ -3981,6 +3878,145 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     m_8400[id] = 1; /* B20R32: widened-id temp reused, above */
     Method00487CE0(id); // B20R6: member form, above
     return id;
+}
+
+unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
+                                  int c, int d,
+                                  int e, unsigned short f,
+                                  unsigned short g, unsigned char h)
+{
+    // Round 9: no str local, s loaded from its param slot
+    // after the scan (orig this=EBX, id=ESI, s=EDI loaded
+    // at +0x38; R8 str local + early elem spilled this to
+    // a stack slot, 224 vs 208).
+    // Batch 18 R2: plain for-scan (orig movzx eax,si /
+    // test slot / inc esi / cmp si,0x400 / jc, exit
+    // cmp si,0x400 / or ax,0xffff; R1 do-while with
+    // explicit widening was obj +1).
+    // Batch 18 R10: while-form scan (orig jmp into the
+    // test with a 7-byte alignment pad at the loop head,
+    // movzx/test/inc/cmp si,0x400/jc; for-form in R9 was
+    // 209 vs 208).
+    // B19R6: register id plus a late register str
+    // local below (orig push ebx/esi only, id in
+    // ESI, ebp pushed after the scan for the
+    // widened id, s in EDI; R5 inline widening
+    // still colored id=EBP in the prologue with
+    // esi/edi late, 209 vs 208 -- register claimants
+    // in declaration order should seat id/str in
+    // esi/edi and leave ebp for the widening).
+    // B19R10: register id on top of R9 register str,
+    // plain s kept (orig push ebx/esi, id=ESI, ebp/edi
+    // pushed after the scan, str=EDI, widened id=EBP,
+    // elem=ECX; R9 register-str-only colored id=EBP in
+    // the prologue and elem=ESI, 209 vs 208 -- register
+    // id+str was only tried on volatile s in R6, where
+    // it overshot to 210; on plain s the two claimants
+    // in declaration order should seat id=esi/str=edi
+    // and leave ebp for the widening).
+    // B19R11: register idx claimant declared before
+    // id/str, assigned after the calloc below (orig
+    // push ebx/esi, id=ESI, ebp/edi pushed after the
+    // scan, str=EDI, widened id=EBP, elem=ECX; R10
+    // register id+str colored id=EBP in the prologue
+    // and str=ESI, 209 vs 208 -- claimants in
+    // declaration order idx/id/str should seat
+    // idx=ebp/id=esi/str=edi, split decl/assign
+    // keeps the movzx at the calloc point; named
+    // idx after the calloc in R4 was inert).
+    // B19R12: register self reference declared
+    // first, idx plain late (orig push ebx/esi,
+    // this=EBX/id=ESI, ebp/edi pushed after scan;
+    // R11 register idx/id/str still pushed ebp at
+    // +0x1, 209 vs 208 -- claimant order self/id/
+    // str should seat ebx/esi/edi and leave ebp
+    // for the late widening, which no longer
+    // claims a register at entry).
+    // B19R14: plain self reference, register dose
+    // dropped (orig push ebx/esi at +0x1, obj 209
+    // vs 208 pushed ebp there; R12 register self
+    // claimed ebp at entry -- plain reference was
+    // untried, id/str keep their register hints).
+    // B20R6: self reference dropped, member form
+    // below (orig push ebx/esi only, id=ESI, ebp/edi
+    // pushed after the scan, elem=ECX computed after
+    // the calloc; plain self + plain id B20R5 still
+    // pushed ebp at +0x1 and hoisted elem ahead of
+    // the calloc, 209 vs 208 -- removing the self
+    // claimant on the plain-id/no-str shape should
+    // seat id=esi and sink ebp past the scan).
+    // B20R2: idx declared at its assignment after the
+    // calloc below (orig push ebx/esi, ebp pushed
+    // only after the scan loop for the widened id;
+    // idx predeclared before the loop pushed ebp at
+    // +0x1, obj 209 vs orig 208 -- late declaration
+    // should shrink-wrap ebp and drop the byte).
+    // B20R5: plain id, register dropped (orig push
+    // ebx/esi only, ebp pushed after the scan for
+    // the widened id; no-str + register id B20R4
+    // still pushed ebp at +0x1, 209 vs 208 -- plain
+    // id on the no-str/late-idx shape is untried,
+    // removing the claimant should sink ebp).
+    // B20R10F: register id on top of the B20R10 late
+    // register idx (orig push ebx/esi only, id=ESI,
+    // ebp/edi pushed after the scan, movzx ebp,si;
+    // plain id + late register idx B20R10 still pushed
+    // ebp at +0x1, 209 vs 208 -- register id was only
+    // tried without a late idx claimant or with str/
+    // self claimants; claimant order id-then-idx
+    // should seat id=esi in the prologue and shrink-
+    // wrap idx=ebp past the early return).
+    /* B20R20: plain id on the B20R18 early-return/
+       flat-&&/const-idx/plain-s base (obj 209 vs orig
+       208, +0x1 orig push esi vs obj push ebp).  Plain
+       id only tried on older shapes (B20R5); dropping
+       the register claimant should seat id=esi and
+       shrink-wrap ebp/edi past the scan (-1). */
+    /* B20R30: register id on the current plain-s/split-buf/signed-idx base (obj 209 vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi with ebp/edi shrink-wrapped past scan). Register id was only tried on older claimant bases (volatile s, str/self/idx claimants, nested body); plain id B20R20 plus split buf B20R27 and signed idx B20R28 changed the claimant set since, so a lone register id now should seat id=esi in the prologue and sink ebp past the early return (-1). */
+    unsigned short id; /* B20R31: plain id, for-scan below */
+    // B20R14: flat && scan condition (orig push
+    // ebx/esi only, id=ESI, ebp/edi pushed after
+    // the scan; while+break scan on register s/id/
+    // idx shape still pushed ebp at +0x1, 209 vs
+    // 208, as did for/do-while scans and every
+    // claimant permutation -- the flat && loop
+    // shape is untried and its single rotated test
+    // should seat id=esi and shrink-wrap ebp past
+    // the early return, dropping the extra byte).
+    /* B20R31: for+break scan (orig loop head movzx eax,si / mov ecx,[ebx+eax*4+0x8400] / test ecx,ecx / jz exit, tail inc esi / cmp si,0x400 / jc head: slot tested first, bound only in tail increment -- the for(id=0;id<1024;id++) if(!slot) break rotation, not while(id<1024 && slot) which tests bound first). */
+    for (id = 0; id < 1024; id++) {
+        if (!m_8400[id]) {
+            break;
+        }
+    }
+    /* B20R15: nested-positive body instead of early
+       return (orig push ebx/esi only at +0x1, ebp/edi
+       pushed after the scan; obj 209 vs 208 pushes ebp
+       at +0x1. Every register-claimant permutation,
+       scan form, str/self/idx placement tried so far
+       kept the early-return shape and stayed 209 --
+       with the whole body inside the id!=1024 branch,
+       ebp (idx) and edi (buf/s) first uses sit inside
+       that branch, giving the shrink-wrapper a block
+       boundary to sink both pushes past the scan;
+       cmp si,0x400/je encoding and the or-form return
+       are preserved, just relocated after the body.) */
+    /* B20R18: early-return shape restored on the
+       plain-s/plain-idx/register-id base (obj 211
+       vs orig 208, +0x1 orig 56 push esi vs obj 55
+       push ebp). Nested-positive B20R15 was added
+       on register-s/register-idx and grew 209->211;
+       plain idx B20R16 and plain s B20R17 never
+       recovered it. Early return was only tried
+       with register/volatile claimants or plain id;
+       on the current claimant base the flat exit
+       should sink ebp/edi past the scan and drop
+       the nested branch's extra bytes. Same body,
+       same semantics. */
+    if (id == 1024) {
+        return 0xffff; /* B20R31: orig or ax,0xffff / pop ebx / ret 0x24, plain -1 return */
+    }
+    return AddAt00487E90(id, s, a, b, c, d, e, f, g, h);
 }
 
 // 0x00488f20 (add gangzone-like slot)
@@ -4174,11 +4210,26 @@ done:;
 }
 
 // 0x00492e90 (ctor, script object)
+struct CSub00492E90 {
+    unsigned char m_0;
+    char _pad[0x1f];
+    unsigned char m_20;
+    char _pad2[0x1f];
+};
+
 #pragma pack(push, 1)
 struct CUnk00492E90 {
     unsigned char m_0;
     char m_1[32];
-    char _pad[0x321 - 0x21];
+    /* R33: the 12 sub-objects are a real member array
+       at +0x21 (12*0x40 ends exactly at m_321), not a
+       cast pointer local (orig lea ecx,[edx+0x1305] /
+       lea eax,[edx+0x41] / mov esi,12, push edi/mov
+       edi,s only after the loop; obj 200 vs 197 pushes
+       edi in the prologue).  Removing the subs pointer
+       claimant should leave edi for s at the loop exit
+       and drop the extra bytes. */
+    CSub00492E90 m_21[12];
     unsigned char m_321;
     char _pad2[0x341 - 0x322];
     unsigned char m_341;
@@ -4281,16 +4332,9 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        over subs[i].m_0/m_20 + m_1305[i]=1; byte-index
        form seated push edi in the prologue, obj 200 vs
        orig 197, edi only for s after the loop). */
-    struct Sub00492E90 {
-        unsigned char m_0;
-        char _pad[0x1f];
-        unsigned char m_20;
-        char _pad2[0x1f];
-    };
-    Sub00492E90 *subs = (Sub00492E90 *)((char *)this + 0x21);
-    for (int i = 0; i < 12; i++) {
-        subs[i].m_0 = zero;
-        subs[i].m_20 = zero;
+    for (int i = 0; i < 12; i++) { // R33: member array, above
+        m_21[i].m_0 = zero;
+        m_21[i].m_20 = zero;
         m_1305[i] = 1;
     }
     // Round 9: str local declared after the clear loop

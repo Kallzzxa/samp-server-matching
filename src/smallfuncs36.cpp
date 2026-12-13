@@ -1660,9 +1660,27 @@ __declspec(noinline) static void *Func004A974D(
             state = ((CReg36 *)pCatch)->m_8;
             tryMap =
                 (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
-            for (idx = 0;
-                 idx < (unsigned int)((CFuncInfo974D *)b)->m_c;
-                 idx++) {
+            /* B20R33: infinite-for with the bound check as
+               a break at the body top (R31 exact-shape
+               index for-loop + R32 register state both
+               obj 455 vs orig 452, excess before the
+               Func004A961B call at +0x12d).  Orig loop
+               head is a single idx slot store
+               (mov [ebp-0x34],edx) followed by cmp/jae,
+               with inc edx out-of-line jumping back to
+               that store -- one store instruction total.
+               A headed for-loop homes idx at both the
+               init and the increment assignments (two
+               3-byte stores, the exact excess); the
+               for(;;) form flows init and increment
+               into the same head store, as in orig.
+               Bound, compares, state update, EH shape
+               and mangling unchanged. */
+            for (idx = 0;; idx++) {
+                if (idx >=
+                    (unsigned int)((CFuncInfo974D *)b)->m_c) {
+                    break;
+                }
                 if (state > tryMap[idx].m_4 &&
                     state <= tryMap[idx].m_8) {
                     state = tryMap[idx].m_4 + 1;

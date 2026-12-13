@@ -541,7 +541,15 @@ int Func00474DA0(void *amx, int *params)
        as the plain Get() result and reseat the
        callee-saved push inside the obj block,
        aiming the missing +2. */
-    CObjW28 *obj;
+    /* B20R33: register obj + assignment-in-condition,
+       mirroring matched twin 0x474c20 (obj 217 vs orig
+       218, -1; register attachid B20R32 inert). Plain
+       obj (R23) and split assignment (R28) predate the
+       R31 no-objectid/no-flagv shape; orig push ebx
+       interleaved amid the rot stores, ebx=slot load,
+       test ebx/je fail -- the twin's register-obj
+       in-condition form. Same Get() call and test. */
+    register CObjW28 *obj;
     /* B20R18: template-shaped pool access via the
        forceinline Get() helper (obj 221 vs orig 218,
        prefix +0x5 orig 8b mov vs obj 83 sub esp).
@@ -572,8 +580,7 @@ int Func00474DA0(void *amx, int *params)
        be seated and tested, restoring the missing
        test/reseat traffic (+2). Semantics identical:
        same Get() call, same null test, same block. */
-    obj = pool->Get((unsigned short)params[1]); /* B20R31: late params[1] re-read into ax */
-    if (obj) {
+    if ((obj = pool->Get((unsigned short)params[1]))) { /* B20R31 late ax re-read; B20R33 in-condition */
         // Fix4: register int preload via the int-flag
         // twin (Fix3's uchar-param form was size-neutral
         // in CI: conversion let VC push the frame dword

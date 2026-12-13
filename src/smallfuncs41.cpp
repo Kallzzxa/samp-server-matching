@@ -625,8 +625,8 @@ int Func0047B970(void *amx, int *params)
        ahead of fr41 seat at -0x10/-0x14 above cell/len
        -0x18/-0x1c; dead plain locals coalesce with the
        by-value Write temps as in orig. Same values. */
-    int style; /* B20R32: style declared before time (asm: params[3]->[ebp-0x10] f0, params[4]->[ebp-0x14] ec, first Write temp ec; CI obj had f0/ec swapped at +0xb0/+0xb3/+0xde/+0xe5, so decl order time,style seated time=ec/style=f0 -- reverse decls to seat style=ec/time=f0, slen via time=f0 as orig) */
-    int time; // B20R32: time second decl (see above)
+    int time; /* R33: time declared before style (asm: params[3]=time->[ebp-0x10] f0, params[4]=style->[ebp-0x14] ec, first Write temp ec=style, second/slen f0=time; CI with style,time decls had obj ec/f0 swapped at +0xb0/+0xb3/+0xde/+0xe5, i.e. first decl seats f0 -- swap back) */
+    int style; // R33: style second decl (see above)
     /* B20R28: trailing volatile pad member INSIDE fr41
        (standalone volatile gap41b R27 inert: frame still
        0x20 vs orig 0x24, cell/len lea ec/e8 vs orig e8/e4;
@@ -1264,9 +1264,7 @@ int Func004802D5(void *amx, int *params)
     v1 = par[3];
     // Round 6 (b18): int slen (orig ebx, cmp bl,0x90).
     register int slen = strlen(str); // B19R5: volatile c+len -12->-1; register slen (orig ebx) final steer
-    if ((unsigned char)slen > 0x90) /* B20R30: flat early-return slen guard, bs in bare block (obj +3: nested-positive ja-far + shared xor tail emits extra branch/tail bytes; flat return before bs scope needs no dtor tail, cf. flat guards in 0x47b810/0x4807f5 twins; prior axes were volatile len/state/v-slots, never slen guard flattening) */
-        return 0;
-    {
+    if ((unsigned char)slen <= 0x90) { /* R33: nested-positive slen guard (asm: cmp bl,0x90 ja far to shared xor tail, bs body fallthrough, return-1 jmp over xor tail; flat early return R30 + lenr R32 left obj 503 vs orig 506, missing ja-far/jmp/xor-tail bytes) */
     CBitB41 bs;
     // B18R14: revert R13 temp-id-slot/direct Writes
     // (503->483) to by-value temps.
@@ -1878,13 +1876,23 @@ int Func00481DF0(void *amx, int *params)
     // 0x481c60/0x481f40 siblings.
     // B19R3: matched sibling 0x482330 shape (plain params,
     // id/idm1 locals) for orig edx=params, ecx=id.
-    register int id41 = params[1]; // B20R10F: register id ecx claimant with inline getter (orig edx=params, ecx=id, push ebx/esi, esi=m_count, push edi, lea eax,[ecx-1]; len-slot alias obj +1, prefix +0x14)
-    e = (CElemC41 *)g_004FC404_C41.Get41(id41); // B20R10: inline getter (orig jae short log, entry store only in-range; R6 e=0 flat obj +1)
-    if (!e) { // B20R6: inline log+return
-        if (g_004FC464_C41)
-            Helper00491FA0(g_sz004BEC68_C41, id41);
-        return 0;
-    }
+    register int id41 = params[1]; // B20R10F: register id ecx claimant (orig edx=params, ecx=id, push ebx/esi, esi=m_count, push edi, lea eax,[ecx-1])
+    /* R33: manual getter in orig layout like sibling 0x481c60
+       R31 (asm: cmp eax,esi jae short log, esi=m_pp, entry
+       test/store e, jnz body over log block; inline Get41 +
+       if(!e) left obj 329 vs orig 331). Volatile m_count load
+       cannot hoist above the id load / saved-reg pushes. */
+    if ((unsigned int)(id41 - 1) >=
+        *(volatile unsigned int *)&g_004FC404_C41.m_count)
+        goto log41e;
+    e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1];
+    if (e)
+        goto body41e;
+log41e:
+    if (g_004FC464_C41)
+        Helper00491FA0(g_sz004BEC68_C41, id41);
+    return 0;
+body41e:;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     register char *strr; // B19R10: strr ebx claimant (orig mov ebx,esp test ebx, str slot -4)
@@ -1918,13 +1926,18 @@ found41:
     // B19R4: sibling shape still -1; separate signed bounds
     // (orig test edi/jl, cmp edi,count/jge to return-0 tail).
     {
-        register CElemC41 *er = e; /* B20R29: cache element pointer in register local for found block (obj 329 vs orig 331, -2 = missing push/pop pair; register cnt41 R27 and register value R28 inert). er live across bounds into m_10 access claims a callee-saved reg, adding push/pop, and replaces e slot reload with reg-based disp access. Prior: register cnt/value, bounds forms -- cached element pointer never tried. Same values/order. */
-        register int cnt41 = count; /* B20R27: register cnt41 claimant (obj 329 vs orig 331, -2: a missing push/pop pair). Plain cnt41 seats a caller-saved reg for cmp/imul; a register claimant live across the bounds and mul can claim esi, adding push esi/pop esi and matching orig size. Prior: plain cnt41 copy, separate/compound bounds forms -- register cnt41 never tried) */
-        if (i < 0) // B20R11F: separate bounds returns (orig test edi/near jl + cmp edi,eax/near jge straight to early xor tail; compound || merged short-jump return block, obj -2)
+        /* R33: plain found block in orig order (asm: test edi
+           jl, mov eax,[count], cmp edi,eax jge, mov ecx,[e],
+           edx=[ecx+0x10] inc/imul eax, eax=[arr], value in eax
+           test/push; register er/cnt/value claimants R27-R29
+           were inert at obj 329 and load cnt/er before the
+           i<0 test, unlike orig). */
+        if (i < 0) // B20R11F: separate bounds returns (orig test edi/near jl + cmp edi,eax/near jge straight to early xor tail)
             return 0;
+        int cnt41 = count; // R33: count load after i<0 test (orig mov eax,[ebp-8])
         if (i >= cnt41)
             return 0;
-        register char *value = arr[(er->m_10 + 1) * cnt41 + i]; /* B20R28: register value claimant (obj 329 vs orig 331, -2 = one missing push/pop pair; register cnt41 R27 inert, plain value seats eax test/push). A register value live across the null test into the atoi call can claim a callee-saved reg, adding the push/pop pair orig has. Prior: register cnt41, separate/compound bounds -- register value never tried. Same values/order. */
+        char *value = arr[(e->m_10 + 1) * cnt41 + i]; // R33: plain value eax
         // Round 11 (b18): separate null test (orig test eax/
         // jz shared return-0 tail, then push/call atoi).
         if (!value)
@@ -3353,7 +3366,8 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
     // late inside the m_6c block. Self/i register first, pp/pool
     // declared inside the block below.
     // B20R11F: no self alias, this direct (orig push ebx/ebp=self/esi=i, edi=pp late; explicit self local outranks pp giving push esi/edi, self edi at +0x1c; no-alias this=ebp as in matched tree erase)
-    CBitD41 bs; // B20R10F: bs decl before i/ra claimants (scope: i/ra used after bs; orig push ebx/ebp, mov ebp,ecx, push esi, lea bs ctor, xor esi in Write pushes; claimants-first pushed esi/edi, byte +0x1c)
+    register void **pp; /* R33: pp claimant declared first, assigned in m_6c block below (asm: push ebx/ebp, mov ebp,ecx=this, push esi=i, edi=pp late push in block, pool=ebx; CI obj push esi/edi, mov edi,ecx at +0x1c -- pp ranked below this and took ebp, this took edi. Earliest pp claimant should outrank this: pp=edi, this=ebp) */
+    CBitD41 bs; // B20R10F: bs decl before i/ra claimants (orig push ebx/ebp, mov ebp,ecx, push esi, lea bs ctor, xor esi in Write pushes)
     register unsigned short i; // B20R10F: i claimant after bs
     register unsigned char ra; // B20R10F: ra claimant after bs
     Write16UD41(&bs, m_2d53); // B19R6: self home
@@ -3368,7 +3382,7 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
         float dist = g_004FC438_D41->m_6e; // B20R5: dist second
         // Round 4: unsigned short loop counter (cmp si,ax;
         // cmp si,0x3e8 jae in original).
-        register void **pp = &pool->m_24de4[0]; // B21: register pp claimant inside block (orig pp=edi late push, pool=ebx, self=ebp; plain pp was the only non-register loop claimant)
+        pp = &pool->m_24de4[0]; // R33: pp assigned here (orig push edi, lea edi,[ebx+0x24de4])
         // Round 5: for loop (orig cmp si,0x3e8 at the bottom).
         for (; i != 1000; i++, pp++) { // Round 10: for form
             // Round 7 (b18): explicit i<1000 in the guard (orig

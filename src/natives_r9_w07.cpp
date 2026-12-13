@@ -318,13 +318,15 @@ int Func004713C0(void *amx, int *params)
        past the bound jae and shrink-wrap push/pop esi
        around the slot load+test as in orig. Same
        offsets, values and semantics. */
+#pragma pack(push,1)
     struct PP29 {
         char a[0x1dc9c];
         char names[0x3e8][25];
         char b[0x24de4 - (0x1dc9c + 0x3e8 * 25)];
         int used[0x3e8];
-        int Is(unsigned short i) { if (i >= 0x3e8) return 0; return used[i]; }
+        bool Is(unsigned short i) { if (i >= 0x3e8) return false; return used[i] != 0; }
     };
+#pragma pack(pop)
     /* B20R31: asm-guided: orig jae fail is at +0xc,
        BEFORE mov ecx,g_004FC438 / mov ecx,[ecx+8] and
        push esi / mov esi,[ecx+eax*4+0x24de4] / test /
@@ -358,15 +360,26 @@ int Func004713C0(void *amx, int *params)
        the guards the esi slot temp's live range is
        strictly inside the bound block so push/pop
        shrink-wraps past the jae. Same semantics. */
-    int r = 0;
-    if (id < 0x3e8) {
-        PP29 *pp = (PP29 *)g_004FC438->m_8;
-        if (pp->Is(id)) {
-            r = Helper0046FCB0(amx, params[2],
-                               pp->names[id], params[3]);
-        }
+    /* B20R33: revert single-exit r (R32 obj 77, push
+       esi hoisted to +0x0) to the flat template shape
+       (pp decl-init, if (pp->Is(id)) return Helper,
+       return 0) and make Is bool-returning under
+       pack(1), exactly the flipped natives_tmpl twins
+       (R28/R29/R31 flat forms all used int/void* Is
+       without pack). Orig: jae fail before pool load,
+       push esi around slot load/test/pop, je merged
+       fail; eax=id (imul 0x19), ecx=pp (lea names),
+       edx=params live across the test, so the slot
+       temp is esi. A bool Is result is a pure test
+       value with no int result to materialise, so
+       VC can sink the pp load past the jae and
+       shrink-wrap push/pop esi past it. */
+    PP29 *pp = (PP29 *)g_004FC438->m_8;
+    if (pp->Is(id)) {
+        return Helper0046FCB0(amx, params[2],
+                              pp->names[id], params[3]);
     }
-    return r;
+    return 0;
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside

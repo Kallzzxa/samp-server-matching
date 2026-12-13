@@ -324,7 +324,22 @@ int Func00476430(void *amx, int *params)
 struct CPoolW35V {
     void *m_pp[0x800];
     CElemW35 *m_2000[0x800];
-    __forceinline int GetSlotState(unsigned short id)
+    /* B20R33: __fastcall guard (obj exact-size 77,
+       params/index still swapped edx/esi at
+       +0xe/+0x13/+0x1d/+0x20 after B20R32 register
+       param; orig mov esi,[esp+0xc] params,
+       ax=word[esi+4], cmp ax,0x800, movzx edx,ax
+       index, cmp [ecx+edx*4],0, then dx=word[esi+0xc],
+       si=word[esi+8]).  Every prior axis varied
+       locals/aliases/casts/guard shape, never the
+       inline guard's calling convention: member
+       __fastcall seats this=ecx and the first arg
+       id in edx, so the inlined guard claims edx
+       for the slot index exactly as orig and leaves
+       esi for params (live for both colour words).
+       Clone V is VehCol-only, matched siblings
+       untouched; semantics identical. */
+    __forceinline int __fastcall GetSlotState(unsigned short id)
     {
         if (id >= 0x800) {
             return 0;

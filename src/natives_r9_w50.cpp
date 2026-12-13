@@ -238,7 +238,10 @@ int Func0047A6B0(void *amx, int *params)
                 player->m_2fee = skin;
             } else {
                 player->m_2fea = skin;
-                player->m_2fee = 0;
+                /* B20R33: volatile zero store (orig imm32
+                   store c7 86 ee2f0000 00000000; plain form
+                   let VC xor a free reg + reg store, -2). */
+                *(volatile int *)&player->m_2fee = 0;
             }
         }
         if (player->m_301b) {
@@ -282,7 +285,10 @@ int Func0047A8A0(void *amx, int *params)
        accessor guard + raw-params getter both via
        net->m_8, id-then-type stores, bs,x order; all
        idx/pool/volatile/register cache forms dropped. */
-    CNetW50 *net = g_004FC438;
+    /* B20R33: register net (orig mov edx,ds:g 8b15 in
+       prologue + pool reloads [edx+8]; plain net seated
+       eax via a1 load, -1). */
+    register CNetW50 *net = g_004FC438;
     if (net->m_8->GetSlotState((unsigned short)params[1])) {
         CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         /* B20R32: register neg claimant (orig or edi,-1 reusing guard idx reg, m_30ad store from edi, edi retained across Write/Send calls for SEH state store mov [esp+0x128],edi before dtor; literal -1 form obj -1). */
@@ -331,13 +337,22 @@ int Func0047A9B0(void *amx, int *params)
        ecx,[edx+0xc] fresh at 0x47aa52; named net local
        let VC prove net==g and reuse edx for vehicle
        Get, dropping the 6-byte fresh load, obj -5). */
-    if (g_004FC438->m_8->GetSlotState((unsigned short)params[1])) {
-        if (g_004FC438->m_c->GetSlotState((unsigned short)params[2])) {
+    /* B20R33: register net local (orig mov edx,ds:g
+       retained for pool/vpool/GetPlayer reloads
+       [edx+8]/[edx+0xc]; inline-g form seated eax via
+       a1, -1..2) with volatile fresh g for the vehicle
+       getter below so net==g CSE cannot drop orig
+       mov edx,ds:g / mov ecx,[edx+0xc] reload. */
+    register CNetW50 *net = g_004FC438;
+    if (net->m_8->GetSlotState((unsigned short)params[1])) {
+        if (net->m_c->GetSlotState((unsigned short)params[2])) {
             CPlayerW50 *player =
-                g_004FC438->m_8->GetPlayer(params[1]);
+                net->m_8->GetPlayer(params[1]);
             player->m_30ad = (unsigned short)params[2];
             player->m_30ac = 2;
-            CVehicleW50 *veh = g_004FC438->m_c->Get(params[2]);
+            CVehicleW50 *veh =
+                (*(CNetW50 *volatile *)&g_004FC438)
+                    ->m_c->Get(params[2]);
             player->Method00486620(veh->m_3c, veh->m_40,
                                    veh->m_44, 1);
             player->Method00483EE0(veh->m_3c, veh->m_40,
@@ -379,14 +394,24 @@ int Func0047AB50(void *amx, int *params)
        Send xor/mov dx params[1] -- no tid/mode/e/idx
        caches or register hints. Pool local + accessor
        guards + raw-params getters, fresh-g target. */
-    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    /* B20R33: register net (orig push esi / mov
+       esi,ds:g / mov ecx,[esi+8] pool retained; plain
+       pool=g->m_8 seated eax via a1, -1), volatile
+       m_30ad reload below (orig movzx ecx,word
+       [ebx+8]; plain form CSE'd guard2 idx edx, -4),
+       volatile fresh g for target getter so net/pool
+       CSE cannot drop orig mov edx,ds:g reload. */
+    register CNetW50 *net = g_004FC438;
+    CPlayerPoolW50 *pool = net->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
         if (pool->GetSlotState((unsigned short)params[2])) {
             CPlayerW50 *player = pool->GetPlayer(params[1]);
-            player->m_30ad = (unsigned short)params[2];
+            player->m_30ad =
+                *(volatile unsigned short *)&params[2];
             player->m_30ac = 1;
             CPlayerW50 *target =
-                g_004FC438->m_8->GetPlayer(params[2]);
+                (*(CNetW50 *volatile *)&g_004FC438)
+                    ->m_8->GetPlayer(params[2]);
             player->Method00486620(target->m_2cfd,
                                    target->m_2d01,
                                    target->m_2d05, 1);

@@ -475,7 +475,13 @@ struct CBit0047B650 {
        to its own slot below the ushort temp. */
     __forceinline void Write8(const unsigned char &v)
     {
-        unsigned char w = v;
+        // R33: 4-byte struct temp (plain uchar w packed at
+        // slot+3, lea/mov disp 0x0f vs orig 0x0c at +0x79/
+        // +0x7d, only diff). Struct puts byte at slot base
+        // as orig lea edx,[esp+c] / mov [esp+c],cl.
+        struct W0047B650 { unsigned char m_0; char _pad[3]; };
+        W0047B650 w;
+        w.m_0 = v;
         Write0047B650_0044DF40((char *)&w, 8, 1);
     }
 };
@@ -916,7 +922,12 @@ struct CBit0047B730 {
        should seat ushort at bs-4, byte at bs-8 as orig. */
     __forceinline void Write8(const unsigned char &v)
     {
-        unsigned char w = v;
+        // R33: 4-byte struct temp, twin of 47b650 (plain
+        // uchar w at slot+3, disp 0x0f vs orig 0x0c at
+        // +0x79/+0x7d, only diff; byte at slot base).
+        struct W0047B730 { unsigned char m_0; char _pad[3]; };
+        W0047B730 w;
+        w.m_0 = v;
         Write0047B730_0044DF40((char *)&w, 8, 1);
     }
 };
@@ -1541,7 +1552,15 @@ struct CParams0047D7A0 {
    never inlines in VC7.1, wrapper is a call stub; register
    const params kept, PBU mangling preserved) plus Is()/At()
    pool helpers above. */
-int Func0047D7A0(void *amx,
+/* R33: register hint on the unused amx parameter (every
+   params/pool/flag/id/pr claimant dose left push esi
+   shrink-wrapped past lea ecx,bs at +0x1c..1f, size exact;
+   register on amx itself untried). The extra register
+   claimant at entry may claim the callee-saved saves in
+   prologue order (orig push ebx/push esi/lea ecx,[esp+c])
+   while params' esi load still sinks past the pool test;
+   mangling unchanged. */
+int Func0047D7A0(register void *amx,
                  register const CParams0047D7A0 *params)
 {
     // B18R3: no par alias, params direct (orig esi=params
@@ -2946,7 +2965,17 @@ int __fastcall Func0048966F(CUnk0048966F *self,
                 // continue guard may encode the
                 // second state test jne-to-inc with
                 // a separate jmp found (+1 -> 96).
-                if (e->m_3022 != self->m_64) {
+                // R33: named ushort id local in the
+                // current guard-continue form (direct
+                // field compare since B18R5; id local
+                // only tried with do-while R4). Orig
+                // mov bx,[eax+3022] / cmp bx,[ecx+64]
+                // behind the 2-byte mov edi,edi head
+                // pad, obj 95 vs orig 96 (1-byte nop):
+                // the extra claimant may shift loop-
+                // head alignment onto the 2-byte pad.
+                unsigned short id0048966F = e->m_3022;
+                if (id0048966F != self->m_64) {
                     continue;
                 }
                 if (e->m_2f95 != 2 && e->m_2f95 != 3) {

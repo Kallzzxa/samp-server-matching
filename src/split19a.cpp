@@ -135,7 +135,18 @@ __declspec(noinline) int Helper00468C60_19(unsigned char c)
    parameter claimant after register p it should
    claim ebp ahead of q/d/subc and drop the excess
    shuffle byte. Mangling unaffected. */
-char *Func00468C80(const char *s, const char *sub)
+/* R33W27: register hints on the twin form (obj 156
+   vs orig 152, first push esi vs orig ebx -- register
+   seating off: orig ebx=bl inner result, ebp=sub,
+   esi=p, edi=p-sub). Register p/sub were only tried
+   on pre-twin forms (B20R21/R22, obj 153 in the
+   register-param shape); the restored twin structure
+   (B20R32) dropped every hint. Hinting the p local
+   copy and the sub parameter on the twin base should
+   seat esi=p / ebp=sub ahead of q/diff/result
+   claimants and restore the orig push order
+   ebx,ebp,esi,edi. Mangling unaffected. */
+char *Func00468C80(const char *s, register const char *sub)
 {
     /* B20R32: exact twin structure restored (orig asm:
        esi=p loaded, cl=*p tested, je ret0, THEN ebp=sub
@@ -165,7 +176,7 @@ char *Func00468C80(const char *s, const char *sub)
        push eax), plain *p scan arg (push ecx, cl cache)
        and plain *q inner arg (push edx, dl preload).
        Semantics identical. */
-    const char *p = s;
+    register const char *p = s;
     if (!*p)
         return 0;
     for (;;) {
@@ -726,9 +737,22 @@ struct CUnk0049B060 : CUnk0049B000 {
     // body instead of inlining it away. EH risk:
     // credited funclet 0x4b1ca0 (temp cleanup) state
     // map may change with the COMDAT form.
+    /* R33W27: both plain ints mem-initialised with the
+       init list REVERSED (m_2c before m_28; split-phase
+       B20R32 obj still interleaves: m_2c store, vptr imm
+       at +0x77, m_28 store at +0x7d vs orig m_2c/m_28/
+       vptr-last). Both-mem-init in declaration list
+       order (B20R31) interleaved the same way; reversed
+       list order on plain-int members was never tried
+       (pair mem-init list B19R14 is a different shape).
+       MSVC schedules member-init stores in list order
+       as a hint despite declaration-order semantics, so
+       listing m_2c first should emit m_2c, m_28, then
+       the vptr store last as orig. Layout/semantics
+       unchanged. */
     __declspec(noinline) CUnk0049B060(int a, int b)
         : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
-          m_28(a) /* B20R32: m_2c assigned in body below, see there */
+          m_2c(b), m_28(a)
     {
         // B20R6: aggregate-init local pair (R5 local
         // pair + assignments exact size 144, only
@@ -1017,7 +1041,8 @@ struct CUnk0049B060 : CUnk0049B000 {
            should schedule after both member stores
            as orig, with b still loading eax first.
            Semantics identical. */
-        m_2c = b;
+        /* R33W27: body assignment removed; both stores
+           are mem-inits in reversed list order above. */
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

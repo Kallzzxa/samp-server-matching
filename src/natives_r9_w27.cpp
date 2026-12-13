@@ -392,12 +392,31 @@ int Func00474B40(void *amx, int *params)
            materialising mov esi,[eax+0x14] ahead of
            mov ebp,[esi+edx*4+0xf46280] as orig. Load is
            side-effect free; semantics identical. */
-        register CPlayerPoolW27 *pool = net->m_8;
+        register CPlayerPoolW27 *ppool = net->m_8;
         union {
             CObjPoolW27 *p;
             CObjPoolAtW27 *a;
         } pool2;
-        pool2.p = net->m_14;
+        /* B20R33: pool2 value taken from the pre-call
+           pool local instead of reloading net->m_14
+           (obj 217 vs orig 221; orig mov eax,g / mov
+           esi,[eax+0x14] / mov ebp,[esi+edx*4+
+           0xf46280]). Every prior dose reloaded the
+           pool pointer from net->m_14 after the
+           create call (plain/register/volatile/comma/
+           union/reference/At forms R11-R32), letting
+           VC fold +0x14 into the indexed displacement
+           [eax+edx*4+0xf46294]. The top pool local is
+           the same pointer (already null-checked,
+           orig this=ecx held from entry to the create
+           call); sourcing pool2 from that pre-call
+           value cannot fold through net, so the pool
+           must rematerialise in its own seat (esi;
+           eax=net, ecx=id, edx=index, ebp=obj,
+           edi=ppool occupied) ahead of the indexed
+           load, as orig. Player-pool local renamed
+           ppool only to unshadow pool. */
+        pool2.p = pool;
         /* B20R29: reference local bound to the pool2
            union slot, At() invoked through the
            reference (obj 218 vs orig 221, need +3 =
@@ -429,10 +448,10 @@ int Func00474B40(void *amx, int *params)
            [edi+0x30d50]; a register hint on this local
            claims edi and forces that 3-byte load. */
         /* B20R32: player-pool local moved above At() (see above). */
-        if (obj && pool) {
-            int highest = pool->m_30d50;
+        if (obj && ppool) {
+            int highest = ppool->m_30d50;
             for (int i = 0; i <= highest; i++) {
-                if (pool->GetSlotState((unsigned short)i)) {
+                if (ppool->GetSlotState((unsigned short)i)) {
                     obj->Method0049DFC0(i);
                 }
             }

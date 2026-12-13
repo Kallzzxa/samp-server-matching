@@ -1735,7 +1735,15 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
            integral parameter base=j and the subscripted operand
            is the pointer (char *)off=dst, across the inline
            boundary -- the one combination not yet tried. */
-        static __forceinline void __fastcall Put(char *base, int off, char c)
+        /* B20R33: Put parameter order swapped (off first, base
+           second; fastcall (base,off) B20R23 and every addressing
+           node inert at 93, SIB [esi+eax]/[ecx+eax] vs orig
+           [eax+esi]/[eax+ecx]). Fastcall homes off=ecx/base=edx at
+           the inline boundary now, so base=j is the second-register
+           parameter when the store address forms -- untried input
+           to base/index selection, aiming j=eax base, d=esi/ecx
+           index as orig, same size/homes. Body unchanged. */
+        static __forceinline void __fastcall Put(int off, char *base, char c)
         { ((int)base)[(char *)off] = c; }
     };
     /* B20R16: register hint on j (every addressing-node
@@ -1970,7 +1978,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                CStore00496C30::Put((char *)(unsigned int)j, d, c);
+                CStore00496C30::Put(d, (char *)(unsigned int)j, c);
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1992,7 +2000,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             u.i = d; // B20R15: member offset, see above
         }
         {
-            CStore00496C30::Put((char *)(unsigned int)j, d, 0);
+            CStore00496C30::Put(d, (char *)(unsigned int)j, 0);
         }
         return (int)j; // B19R12: written length in eax
     }
@@ -2054,17 +2062,19 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        unsigned counters; ecx never touched). Prior body birthed
        bb/ia/ic before the trims plus o/this comma tricks, obj 115
        vs orig 119. Params used directly, no aliases/helpers. */
+    /* B20R33: ia born (zeroed) before both trims (register ia
+       born after nc trim B20R32 inert, obj 117 vs orig 119 =
+       missing push/pop esi; orig pushes ebx/ebp/esi/edi all at
+       entry and xor esi,esi only after the nc trim). A live
+       range spanning both trim loops raises ia's allocation
+       priority to callee-saved esi (+2 push/pop); the zeroing
+       has no use until the scan, so it should sink to orig's
+       xor esi,esi position after the nc trim. */
+    register unsigned int ia = 0;
     unsigned int na = 4;
     while (na > 0 && a[na - 1] == 0)
         na--;
-    /* B20R32: nc via __fastcall Trim0049B8F0 (n homes edx)
-       and register ia (orig nc=edx, ia=esi callee-saved,
-       ecx untouched; plain B20R31 body obj 117 vs orig 119
-       = missing push/pop esi, ia kept in a volatile reg).
-       Register hint on ia should claim esi (+2 push/pop);
-       fastcall trim seats nc in edx as orig. */
     unsigned int nc = Trim0049B8F0(b, 4);
-    register unsigned int ia = 0;
     while (ia < na && a[ia] == 0)
         ia++;
     unsigned int ic = 0;
@@ -2130,17 +2140,17 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        unsigned counters, not signed nc/ia; ecx never touched).
        Prior body birthed self/ia/ic before the trims plus o/self
        comma tricks, obj 115 vs orig 119. Params used directly. */
+    /* B20R33: ia born (zeroed) before both trims, twin of
+       0x0049b8f0 (register ia born after nc trim B20R32 inert,
+       obj 117 vs orig 119 = missing push/pop esi; orig pushes
+       ebx/ebp/esi/edi at entry, xor esi,esi after nc trim).
+       Live range spanning both trims should claim callee esi
+       (+2); zeroing sinks to first use at the scan. */
+    register unsigned int ia = 0;
     unsigned int na = 3;
     while (na > 0 && a[na - 1] == 0)
         na--;
-    /* B20R32: nc via static __fastcall member Trim (n homes
-       edx) and register ia (orig nc=edx, ia=esi callee-saved,
-       ecx untouched; plain B20R31 body obj 117 vs orig 119
-       = missing push/pop esi, ia kept in a volatile reg).
-       Register hint on ia should claim esi (+2 push/pop);
-       fastcall trim seats nc in edx as orig. */
     unsigned int nc = Trim(b, 3);
-    register unsigned int ia = 0;
     while (ia < na && a[ia] == 0)
         ia++;
     unsigned int ic = 0;

@@ -91,34 +91,24 @@ static __forceinline CElemW62 *LookupW62A(int id,
 
 int Func00481A20(void *amx, int *params)
 {
-    /* B20R32: two-return if/else reconstruction. Orig
-       block order is test ecx,e / jne success (0x481a5d),
-       log-flag test / je final tail (0x481ab1), log call
-       then its OWN xor eax,eax/pop esi/ret, success arm,
-       idx-fail set-empty arm falling through to the final
-       xor/pop/ret. That is exactly two return-0 statements:
-       one inside the log branch, one shared final reached
-       by the log-disabled je and the idx-fail fallthrough.
-       The R31 three-return form (log return + !e return +
-       final return, log value r^r) still obj -2: the tail
-       merger cross-jumps the log epilogue into the final
-       one (2B jmp replacing 4B xor/pop/ret). Dropping the
-       middle return and putting the success/fail arms in
-       the else block keeps orig block order while removing
-       the third identical tail that enables the merge;
-       plain void log call as in matched twins. */
+    /* B20R33: if(e) / else-if(log) reconstruction. Orig
+       je on log-disabled goes to the FINAL tail (0x481ab1),
+       not to a tail after the log call, while log-enabled
+       returns through its OWN xor/pop/ret -- the natural
+       source shape is if(e){...} else if(log){log;return 0;}
+       return 0; R32's if(!e){if(log)return}else{...} is the
+       same CFG but still obj -2 (log epilogue cross-jumped
+       into final tail); the else-if chain changes frontend
+       block ordering/ids, which is the remaining lever on
+       the tail merger. e=0 lookup kept (orig prologue is
+       params-first, matching this form at obj -2). */
     int id = params[1];
     CElemW62 *e = 0;
     int idm1 = id - 1;
     if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
         e = g_004FC404[idm1];
     }
-    if (!e) {
-        if (g_004FC464) {
-            Helper00491FA0(g_sz004BEB90, id);
-            return 0;
-        }
-    } else {
+    if (e) {
         int idx = params[2];
         if (idx >= 0 && idx < e->m_4) {
             char *name = e->m_8[idx];
@@ -127,6 +117,9 @@ int Func00481A20(void *amx, int *params)
             return 1;
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+    } else if (g_004FC464) {
+        Helper00491FA0(g_sz004BEB90, id);
+        return 0;
     }
     return 0;
 }
@@ -157,30 +150,24 @@ static __forceinline CElemW62 *LookupW62B(int id,
 
 int Func00481AC0(void *amx, int *params)
 {
-    /* B20R32: two-return if/else reconstruction, same
-       evidence as db_field_name: orig is test eax,e /
-       jne success (0x481afd), log-flag test / je final
-       tail (0x481b5e), log call then its OWN xor/pop/ret,
-       success arm (push edi index computation, pop edi
-       before the len push), idx-fail set-empty arm falling
-       through to the final xor/pop/ret. Exactly two
-       return-0 statements (log branch + shared final);
-       the R31 three-return r^r form still obj -2 via the
-       log epilogue cross-jumping into the final tail.
-       Success/fail arms move into the else block, middle
-       return dropped, plain void log call. */
+    /* B20R33: ternary forceinline lookup + if(e) /
+       else-if(log) two-return reconstruction. Orig je on
+       log-disabled goes to the FINAL tail (0x481b5e) while
+       log-enabled returns through its OWN xor/pop/ret, and
+       the lookup has no zero-init (jae straight to the log
+       block, test eax,e / jne success) with the count load
+       first (8b 15 <count>). R21 tried the ternary lookup
+       under the old three-return CFG; R32 tried the
+       two-return CFG under if(!e)/else with e=0 lookup;
+       both obj -2 via log-epilogue cross-jump. This dose
+       combines the ternary lookup (count-first prologue,
+       no e=0) with the else-if chain (frontend block
+       ordering lever on the tail merger) -- a combination
+       not previously tried. Twin db_field_name hedges the
+       other lookup form under the same else-if CFG. */
     int id = params[1];
-    CElemW62 *e = 0;
-    int idm1 = id - 1;
-    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
-        e = g_004FC404[idm1];
-    }
-    if (!e) {
-        if (g_004FC464) {
-            Helper00491FA0(g_sz004BEBC4, id);
-            return 0;
-        }
-    } else {
+    CElemW62 *e = LookupW62B(id, (unsigned int)g_004FC408);
+    if (e) {
         int idx = params[2];
         if (idx >= 0 && idx < e->m_4) {
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
@@ -189,6 +176,9 @@ int Func00481AC0(void *amx, int *params)
             return 1;
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+    } else if (g_004FC464) {
+        Helper00491FA0(g_sz004BEBC4, id);
+        return 0;
     }
     return 0;
 }

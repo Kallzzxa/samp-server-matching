@@ -788,10 +788,23 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        returns toward the 5172 baseline while the lea
        for &hdr->dat retains one extra entry instruction
        (~+4) toward orig 5176. Semantics identical. */
-    cell &hdat = hdr->dat;
-    codesize = (cell)(ucell)(hdat - hdr->cod);
+    /* B20R33: reference the cod field instead of dat
+       (obj 5184 vs orig 5176, +8; R29/R30 hdat reference
+       cascaded +12 over the 5172 baseline and R32 plain
+       code=/data= was inert on top of it). Orig loads
+       cod once into ECX (0x401cd1), subtracts it for
+       codesize (0x401cda) and reuses it for the code
+       store (0x401cdc add ecx,eax) -- cod is the field
+       with two entry uses, dat only feeds codesize and
+       the data ternary via ESI. Binding &hdr->cod and
+       reading it at both cod sites mirrors that reuse
+       through one lea, pricing differently from the
+       single-use hdat reference; target shed ~8 toward
+       5176. Semantics identical: cod unwritten. */
+    cell &hcod = hdr->cod;
+    codesize = (cell)(ucell)(hdr->dat - hcod);
     /* B20R32: plain hdr deref for code=, volatile reload dropped (obj 5184 vs orig 5176, +8 after B20R29/R30 hdat reference). Orig caches hdr in eax across the whole entry cluster: 0x401ccf mov eax,[edi] / ecx=[eax+0xc] cod / esi=[eax+0x10] dat / codesize edx / 0x401cde code store / data ternary reuses eax, no hdr slot reload anywhere. The volatile reload here (and at data= below) only became real traffic on top of the hdat reference (+12 cascade); removing both restores orig's cached-eax shape and should shed ~8. */
-    code = amx->base + hdr->cod;
+    code = amx->base + hcod;
     /* B20R26: volatile re-read of amx->base at its
        third entry mention, the data-ternary else arm
        (obj 5172 vs orig 5176, -4; R25 flags+data

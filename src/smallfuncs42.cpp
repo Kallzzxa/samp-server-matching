@@ -2363,14 +2363,19 @@ void CUnk00487A50::Wrap422(volatile float a)
                reference parameter is the first use, so the
                bit-copy store sinks past fld/push-edi but
                stays before the ftol call). */
-            struct Conv422 {
-                static int F(float &v)
-                {
-                    g422_004FC414 = v;
-                    return (int)v;
-                }
-            };
-            register int t = Conv422::F(m_30a8);
+            /* R33W17: bits loaded first, global store
+               through a pointer alias after the conversion
+               (orig mov ecx,[m_30a8]; fld m_30a8; push edi;
+               mov [g],ecx; ftol -- direct/functor store
+               forms hoisted mov [g],ecx before the fld at
+               +0xc7; a pointer store may alias m_30a8, so
+               the fld read must precede it, while bits in
+               caller-saved ecx forces the store ahead of
+               the ftol call). */
+            float *gp = &g422_004FC414;
+            int bits = *(int *)&m_30a8;
+            register int t = (int)m_30a8;
+            *(int *)gp = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2984,8 +2989,14 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        +0xac; vx/vz sit in eax/edx from the m_86 loads and
        are dead after m_3c stores, zeroing vz first pins
        xor edx ahead of xor eax, memset values/sizes same). */
-    vz = 0;
-    vx = 0;
+    /* R33W17: self-xor zeroing (orig xor edx,edx before
+       xor eax,eax at +0xac, obj 469 vs 465 -- plain vz=0;
+       vx=0 assignments are independent constants the
+       scheduler reorders eax-first; vz^=vz / vx^=vx are
+       read-modify-writes tied to the vec-load registers
+       edx/eax, pinning xor edx ahead of xor eax). */
+    vz ^= vz;
+    vx ^= vx;
     memset(&m_4c, vx, 12);
     memset(&m_58, vz, 12);
     memset(m_b7, 0, 0x17);
@@ -3291,11 +3302,18 @@ void CUnk00489790::Wrap()
     // stores -- no dil -- with zero in edi for the
     // dword stores/compares; (uchar)zero stores
     // came from bl in the flipped frame, -3).
-    m_b2 = 0;
-    m_b3 = 0;
-    m_b4 = 0;
-    m_ff = 0;
-    m_100 = 0;
+    /* R33W17: byte zeros as 1-byte memsets (orig imm0
+       byte stores, zero in edi, -1/ff in ebx/bl, obj
+       378 vs 381 -- literal byte stores coalesce with
+       the dword zero, seating it in ebx/bl and pushing
+       -1 to edi with mov al,0xff; memset expansion
+       emits imm0 stores without claiming a byte
+       register for zero, freeing ebx for ff). */
+    memset(&m_b2, 0, 1);
+    memset(&m_b3, 0, 1);
+    memset(&m_b4, 0, 1);
+    memset(&m_ff, 0, 1);
+    memset(&m_100, 0, 1);
     m_105 = g423_004FC438->Method423_004933A0();
     m_101 = g423_004FC438->Method423_004933A0();
     // Batch 16: sixteen individual byte stores (f1,f3,f4,f2,
@@ -3531,6 +3549,12 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         // lea 4 off in both pad positions, same
         // size -- uchar b + pad[3] is the untried
         // frame-slot class vs int v B19R10/R11).
+        /* R33W17: dead dword below the byte slot (orig
+           byte slot base+8, w base+0xc, bs base+0x10;
+           obj leas 4 low at +0x69/+0x79/+0x90/+0x99 --
+           one extra dword in fr shifts b/w/bs up 4
+           into the frame top pad, same frame size). */
+        int _dead;
         unsigned char b;
         char _pad[3];
     } fr;

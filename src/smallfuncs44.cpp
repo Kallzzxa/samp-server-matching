@@ -418,7 +418,7 @@ struct CBit44AWriteByte {
     // temps should take dead slots 0x10/0x20, cross-jump
     // to one push tail, and shift sender/pool slots to
     // orig offsets. Expected -5 (1094 -> 1089).
-    void WriteByte(unsigned char v) // B19R10: plain again, see WriteByteName note
+    __forceinline void WriteByte(unsigned char v) /* R33W18: forceinline version/serial WriteByte only (obj 1097 vs orig 1089, +8; B19R9 forceinline-pair was 1100 on the old baseline where the name site was an outlined WriteByteName call, B19R7 both-forceinline 1112, both-plain 1094). Name site is now a direct pad-2 Write and max/early are plain Writes, so inlining only the identical version/serial pair may let that pair cross-jump to orig's one push tail (mov byte [esp+0x10],imm/lea ecx/jmp tail) without the outlined call sites, expected -8; semantics unchanged. */
     {
         // B19R8: R7 forceinline both regressed 1094->1112:
         // WriteByte's CByte temp vs WriteByteName's bare
@@ -998,10 +998,7 @@ void Func00498340(CRpc44A *arg)
        u.net may take pool's dead edi (orig mov edi,[g] /
        mov ecx,[edi+8]) leaving pid in sender's dead esi
        (mov esi,eax); semantics unchanged. */
-    union { /* B20R29: game accessed as void** slot array pp[2]/pp[0]/pp[1] instead of CNet44A member derefs (exact size, game/pid reg bytes swapped; union claimant B20R15 declared pp but never read it, struct wrapper B20R27 read members). Array-of-pointers access path is the struct-layout lever: scaled-index loads of pool/gamemode/filter slots change scheduling/allocator weighting of the edi claimant vs pid, semantics identical. */
-        CNet44A *net;
-        void **pp;
-    } u;
+    /* R33W18: union u removed, see direct-global note below. */
     /* B20R25: pid assignment and game load comma-merged
        into one expression statement (exact size, diffs only
        game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
@@ -1014,7 +1011,19 @@ void Func00498340(CRpc44A *arg)
        against the global load, which may seat game in
        pool's dead edi and pid in sender's dead esi as orig;
        evaluation order and semantics unchanged. */
-    pid = g_0051C18C44A->V57(sender), u.net = (CNet44A *)g_004FC43844A;
+    /* R33W18: direct global derefs for pool/gamemode/filter
+       instead of the u.pp slot-array view (exact size, diffs
+       only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
+       pid=edi vs orig game=edi/pid=esi; union claimant B20R15,
+       struct wrapper B20R27, pp-array B20R29 all inert, and
+       direct-global derefs B17R9 were tried only on the old
+       baseline without the filter/pid/player predeclares).
+       CSE of the repeated g_004FC43844A load is a fresh
+       claimant born after the V57 call (orig mov edi,[g]/
+       mov ecx,[edi+8]/mov esi,eax), which may seat game in
+       pool's dead edi and pid in sender's dead esi; the
+       union u is now unused. Order/semantics unchanged. */
+    pid = g_0051C18C44A->V57(sender);
     /* B20R30: filter loaded BEFORE the 63D80 player call
        (exact size, game/pid reg bytes swapped; filter was
        always loaded after player, only its order vs gamemode
@@ -1023,13 +1032,13 @@ void Func00498340(CRpc44A *arg)
        game/filter may seat in pool's dead edi and pid in
        sender's dead esi as orig; gamemode store stays after. */
     player = // B20R5: predeclared at entry, see above
-        ((CPlayerPool44A *)u.pp[2])->Method00463D80((unsigned short)pid);
+        g_004FC43844A->m_8->Method00463D80((unsigned short)pid); // R33W18
     /* B20R31: orig order -- gamemode slot store BEFORE player null check, filter loaded AFTER it (orig call 63d80/mov ebx,eax/test ebx/mov eax,[edi]/mov [esp+0x14],eax/jz/mov edi,[edi+4]); B20R30 filter-before-call cost +6 (549 vs 543) by keeping filter live across the call. */
-    f.gamemode = (CGamemode44A *)u.pp[0];
+    f.gamemode = g_004FC43844A->m_0; // R33W18
     if (!player) {
         return;
     }
-    filter = (CFilter44A *)u.pp[1];
+    filter = g_004FC43844A->m_4; // R33W18
     /* B20R20: filter assigned BEFORE gamemode (exact
        size, diffs only game/pid reg bytes +0x19a..
        +0x1a4, obj game=esi/pid=edi vs orig game=edi/
@@ -1710,7 +1719,18 @@ void Func00499090(CRpc44A *arg)
            test materialisation across the 66120 call, which
            may reseat id in sender's dead ebx and leave ebp
            for tick/i; short-circuit order/semantics same. */
-        __forceinline bool Bad(CPlayerPool44A *&pool, int id)
+        /* R33W18: Bad id parameter as unsigned short (exact
+           size, diffs only id/tick-i reg bytes +0x77/+0x85/
+           +0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/
+           tick-i=ebp; guard helper axes tried were param
+           by-value-int/by-ref/order/member-this/bool-return,
+           and ushort was only a local id/split id16, never
+           the inlined parameter type). Orig cmp bx,1000/
+           movzx edi,bx with push ebx full for 66120: a
+           ushort inlined-param live range is a distinct
+           claimant class that may seat id in sender's dead
+           ebx and leave ebp for tick/i; semantics same. */
+        __forceinline bool Bad(CPlayerPool44A *&pool, unsigned short id)
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -3135,7 +3155,18 @@ void CUnk0049DFC044C::Wrap(int playerid)
                materialisation may force m_c1 to load
                into eax for the guard cmp (+2 = delta);
                loop order/semantics unchanged. */
-            static __forceinline void Run(int &i, CBit44C &bs,
+            /* R33W18: Run i parameter by value, not reference
+               (exact size, diffs only guard bytes +0x26d/
+               +0x272..+0x274: obj mov ecx,[esi+0xc1]/neg ecx/
+               jns from i-m_c1>=0 with i known 0, orig mov
+               eax,[esi+0xc1]/cmp eax,edi/jle). Every guard
+               form inside the by-reference helper folded or
+               constant-propagated i=0; a by-value inlined
+               parameter is a distinct live range whose value
+               is not propagated into the guard, so m_c1 may
+               load into eax for cmp eax,edi. i is dead after
+               the loop, semantics unchanged. */
+            static __forceinline void Run(int i, CBit44C &bs,
                                           CUnk0049DFC044C *self)
             {
                 /* B20R16: register count born from a

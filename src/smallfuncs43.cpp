@@ -161,7 +161,7 @@ void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor 
     // zero=ebx, i=ebp, lea hoisted above the 0x44
     // store, same size -- first-declared claimant
     // may take ebx and leave ebp for the zero)
-    register int i; /* B20R22: register i in the scoped-zero43 context (obj xor ebx,ebx + push edi/lea hoisted vs orig xor ebp,ebp +0x3, mov [esi+0x44],ebp +0x9 before push edi; register-i combos B20R12-R18 all had the long-lived outer zero winning ebx by use priority, and plain i + scoped short-lived zero43 B20R21 still kept the seat swap). Now zero43's live range is only the five stores, so the register claimant on i (live through the fill loop) should finally take ebx first and leave ebp for zero43, sinking push edi below the 0x44 store. */ /* B20R20: plain i + plain zero below (register hints on i/zero in every combo B20R12-R18 kept zero=ebx/i=ebp seat swap, obj xor ebx + push edi/lea hoisted vs orig xor ebp, mov [esi+0x44],ebp before push edi; dropping both hints lets allocator priority alone seat loop counter i=ebx and zero=ebp) */ /* B20R17: signed i, zero register/uninit-i placement kept (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj xor ebx,ebx + push edi/lea hoisted, zero seated ebx and i ebp). Register-hint placement, decl order and initialized-vs-uninitialized axes B20R12-R16 all kept i unsigned and zero kept winning ebx by use priority; signedness is the untried type lever -- a signed counter (dec/cmp in the fill loop, i only ever 12..1) changes i's allocator class/weight vs unsigned zero, which may seat i=ebx and zero=ebp and sink push edi below the 0x44 store. */ /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
+    int i; /* R33: plain i, init at fill loop below (asm mov ebx,12 after prob leas, zero=ebp xor at +0x3, [esi+0x44] store before push edi; register i + early i=12 obj xor ebx zero wins ebx, push edi hoisted). Late plain-i birth may seat i=ebx/zero=ebp. */ /* B20R22: register i in the scoped-zero43 context (obj xor ebx,ebx + push edi/lea hoisted vs orig xor ebp,ebp +0x3, mov [esi+0x44],ebp +0x9 before push edi; register-i combos B20R12-R18 all had the long-lived outer zero winning ebx by use priority, and plain i + scoped short-lived zero43 B20R21 still kept the seat swap). Now zero43's live range is only the five stores, so the register claimant on i (live through the fill loop) should finally take ebx first and leave ebp for zero43, sinking push edi below the 0x44 store. */ /* B20R20: plain i + plain zero below (register hints on i/zero in every combo B20R12-R18 kept zero=ebx/i=ebp seat swap, obj xor ebx + push edi/lea hoisted vs orig xor ebp, mov [esi+0x44],ebp before push edi; dropping both hints lets allocator priority alone seat loop counter i=ebx and zero=ebp) */ /* B20R17: signed i, zero register/uninit-i placement kept (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj xor ebx,ebx + push edi/lea hoisted, zero seated ebx and i ebp). Register-hint placement, decl order and initialized-vs-uninitialized axes B20R12-R16 all kept i unsigned and zero kept winning ebx by use priority; signedness is the untried type lever -- a signed counter (dec/cmp in the fill loop, i only ever 12..1) changes i's allocator class/weight vs unsigned zero, which may seat i=ebx and zero=ebp and sink push edi below the 0x44 store. */ /* B20R16: i declared uninitialized, assigned 12 after the zero stores below (orig xor ebp,ebp at +0x3, mov [esi+0x44],ebp at +0x9 before push edi/lea rc; dual register i-then-zero B20R15 still seated zero=ebx with push edi/lea hoisted, CI +0x3 db vs ed, +0x9 57 vs 89 -- i keeps first declaration claim on ebx but its value materializes late, so zero's xor ebp and the 0x44 store emit first and push edi sinks below them; initialized-vs-uninitialized placement untried) */ /* B20R14: register hint moved
        from zero to i, zero plain (orig xor ebp,ebp at +0x3 then
        mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj
        xor ebx,ebx + push edi/lea hoisted -- B20R12 register zero
@@ -169,7 +169,7 @@ void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor 
        exact seat swap; hinting i instead makes i the first
        claimant for ebx, leaving ebp to plain zero, which may
        also sink push edi below the 0x44 store as orig) */
-    i = 12; /* B20R18: i assigned BEFORE zero is
+    /* R33: i=12 moved to for-init */ /* B20R18: i assigned BEFORE zero is
        initialized (orig xor ebp,ebp +0x3, mov
        [esi+0x44],ebp +0x9 before push edi/lea; obj
        xor ebx,ebx, zero=ebx/i=ebp seat swap). Prior:
@@ -258,7 +258,7 @@ void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor 
         // B19R10: pG0 declared first (orig lea ecx,IsRepG0 before lea eax,IsRepLong; pLong-first swapped leas, same size)
         unsigned short *pG0 = pr->IsRepG0;
         unsigned short *pLong = pr->IsRepLong[0];
-        for (; i != 0; i--) { // B20R3: i preset above
+        for (i = 12; i != 0; i--) { // R33: i init here (asm mov ebx,12 after leas)
             for (unsigned int j = 16; j != 0; j--) { // B20R6: scoped j, see top
                 pLong[-0xf0] = 0x400;
                 *pLong++ = 0x400;
@@ -3907,7 +3907,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
         bs.Read(buf, 0x44);
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
-            register CGameMode43c *gm; /* B20R27: register gm in the pid43 + 63da0-reload context (obj 319 vs orig 314, +5 after R26 reload overshot the -4). Register gm was only tried pre-pid43 (B20R11, dropped B20R22 when plain player lost ebx to it); now register player + pid43 claimants sit ahead of gm, so a gm claimant should take ebp cleanly (orig gm=ebp pushed inside block) instead of homed slot store/reload traffic, trimming the +5 excess without touching the reload widening. */ /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
+            CGameMode43c *gm; /* R33: plain gm in no-pid43 context (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x2e orig mov ecx,[esi+8] vs obj jc: register gm wins ebx, player ebp, Get cmp merged early). Dropping gm claimant may seat player=ebx/gm=ebp pushed inside block. */ /* B20R27: register gm in the pid43 + 63da0-reload context (obj 319 vs orig 314, +5 after R26 reload overshot the -4). Register gm was only tried pre-pid43 (B20R11, dropped B20R22 when plain player lost ebx to it); now register player + pid43 claimants sit ahead of gm, so a gm claimant should take ebp cleanly (orig gm=ebp pushed inside block) instead of homed slot store/reload traffic, trimming the +5 excess without touching the reload widening. */ /* B20R22: plain gm, register hint dropped in the state-after-bs context (CI now +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap, SEH prologue fixed by R21). Register gm B20R11 was added when player sat ebp for other reasons; now the gm claimant itself wins ebx ahead of plain player, pushing player to ebp. Dropping it lets earlier-declared player claim ebx and plain gm take ebp, pushed inside the block as orig. */ // B20R11: register gm (inline m_8 Get inert, obj push ebp in prologue vs orig push ebx at +0x1b; orig gm=ebp pushed inside block, player=ebx -- gm claimant may take ebp and reseat player to ebx)
             player->Method00487040(buf, 0);
             // B20R6: nested-if/goto script check, fs cached,
             // gm loaded unconditionally (a-separate inert same
@@ -4561,7 +4561,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
                     return;
                 }
                 if (m_c->Method004676E0(*(int *)buf) !=
-                    idu.w) {
+                    idu.x) { /* R33: int id compare (asm cmp ax,word [esp+0x14] id slot; obj 565 vs orig 566, word compare may drop a widening byte) */
                     return;
                 }
                 flag = 0;
@@ -5257,10 +5257,8 @@ void CUnk00496CE0::Wrap(int id)
        i=0 in the test expression lets VC fold head+bounds
        into one cmp; zeroing i inside the branch forces the
        separate head cmp eax,edi/je pair (+2). */
-    if (m_109 != 0) {
-        i = 0;
-        pid = id;
-        do {
+    pid = id; /* R33: for-loop rotation (asm head cmp eax,edi/je + Get bounds cmp edi,eax/jc + tail cmp/jnz = 3 cmps; obj 503 vs orig 505 merged head+bounds). for-init test + Get bounds + tail may restore separate cmps; pid hoisted by LICM as orig mov ebp,id once. */
+    for (i = 0; i < (unsigned int)m_109; i++) {
     {
             // B19R5: Get bounds expanded as ternary
             // (orig bounds cmp edi,eax/jc with xor
@@ -5323,8 +5321,7 @@ void CUnk00496CE0::Wrap(int id)
             }
             bs.Reset();
     }
-        } while (++i != m_109); /* B20R31: close pid branch */
-    }
+    } /* R33: for tail */
 }
 
 // ---- 0x00496f60 (show zone/object entry for player, script

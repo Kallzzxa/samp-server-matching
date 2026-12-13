@@ -298,10 +298,24 @@ int Func00471E30(void *amx, int *params)
                with default (-1) as fallthrough, exactly
                orig block order; switch never tried in
                prior ||/else/ternary/helper/if shapes. */
+            /* B20R33: switch (R32) still laid seat
+               fallthrough, merged -1 last (jae/je +8,
+               cmp cl,3 jne vs orig je).  Add explicit
+               default: return -1 INSIDE the player
+               block: the switch default is the natural
+               fallthrough after cmp cl,2/je seat(+9)/
+               cmp cl,3/je seat(+4), and the outer -1
+               cross-jumps into that same or eax,-1/ret
+               block (bound jae/player je target it),
+               seat load out-of-line after it -- orig
+               order.  No-default switch fell through
+               to the outer -1 placed last. */
             switch (player->m_2f95) {
             case 2:
             case 3:
                 return player->m_3021;
+            default:
+                return -1;
             }
         }
     }

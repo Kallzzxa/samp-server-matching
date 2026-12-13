@@ -158,6 +158,26 @@ int Func00472A00(void *amx, int *params)
 // shrink-wrapped around load+test, store via
 // ecx+eax*4+0x1394, merged xor-eax fail at end.
 // Predicted orig 58 bytes exactly.
+struct CParamsW16 {
+    int m_0;
+    unsigned short m_4;
+    unsigned short m_6;
+    int m_8;
+    __forceinline int SetScore()
+    {
+        unsigned short id = m_4;
+        int score = m_8;
+        if (id >= 1000) {
+            return 0;
+        }
+        if (!g_004FC438->m_8->m_24de4[id]) {
+            return 0;
+        }
+        g_004FC438->m_8->m_1394[id] = score;
+        return 1;
+    }
+};
+
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
 {
@@ -370,16 +390,27 @@ int Func00472AD0(void *amx, int *params)
        id+score extracted first params is dead and
        can seat ecx, score speculating into edx in
        the cmp/jae shadow. */
-    unsigned short id = (unsigned short)params[1];
-    int score = params[2];
-    if (id >= 1000) {
-        return 0;
-    }
-    if (!g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
-    g_004FC438->m_8->m_1394[id] = score;
-    return 1;
+    /* B20R33: params overlay as `this` (R32 early
+       returns still params=edx +0x1 obj 54 vs orig
+       4c, jae right after cmp +0xc obj 73 vs orig
+       8b; R10-R32 claimants were pool/setter-this/
+       Is()-this/register id/score/entry/params-alias,
+       never params itself as the this=ecx holder).
+       Orig ecx holder until the jae IS params:
+       mov ecx,[esp+8] / mov ax,[ecx+4] / cmp
+       ax,1000 / mov edx,[ecx+8] speculated between
+       cmp and jae, pool overwrites ecx only after
+       the jae.  A __forceinline method on a params
+       overlay makes params the this=ecx claimant
+       for both loads, id falls to ax, score is the
+       independent load available to speculate into
+       edx in the cmp/jae shadow, this dies after
+       the loads so pool takes ecx for the slot
+       test/store, slot temp forced to esi
+       (eax=id/ecx=pool/edx=score), merged xor-eax
+       fail at end.  Overlay layout exact: word id
+       at +4, dword score at +8. */
+    return ((CParamsW16 *)params)->SetScore();
 }
 
 // 0x00472b10 (PAWN native: GetPlayerScore)

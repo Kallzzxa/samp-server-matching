@@ -18,6 +18,13 @@ struct CBitW59 {
     ~CBitW59(); // 0x0044d9b0
     void Method0044DF40(char *data, int bits, int flag);
     void Method0044DE90(); // WriteBit(1)
+    // R33: member by-value Write8 (RakNet Write<T> shape:
+    // orig lea ecx,temp / push ecx / lea ecx,bs, value
+    // in al; free helper/direct &local seated dl/eax).
+    __forceinline void Write8(unsigned char v)
+    {
+        Method0044DF40((char *)&v, 8, 1);
+    }
 };
 
 // RakNet BitStream::Write<T> by-value temp shapes.
@@ -202,7 +209,13 @@ int Func0047EDF0(void *amx, int *params)
     CNetW59 *net = g_004FC438;
     if (net->m_8->GetSlotState(playerid)) {
         unsigned short objectid = (unsigned short)params[2];
-        CObjW59 *obj = net->m_14->GetPlayer(playerid, objectid);
+        /* R33: fresh cast params[1] to object getter
+           (obj -11 = cmp si,1000 + jae re-check CSE'd
+           against GetSlotState via named playerid;
+           w14 pattern: fresh cast re-check not CSE'd,
+           orig re-cmp si before index). */
+        CObjW59 *obj = net->m_14->GetPlayer(
+            (unsigned short)params[1], objectid);
         if (obj) {
             register unsigned int mf = obj->m_96;
             if (mf & 1) {
@@ -415,11 +428,16 @@ int Func0047F7E0(void *amx, int *params)
            than movzx word load; both Sends take ushort
            so implicit truncation at each call preserves
            the exact sent value. */
-        int playerid2 = params[2];
+        /* R33: playerid2 local dropped, fresh cast per
+           Send (obj -1; orig xor edx/mov dx,[esi+8] and
+           xor ecx/mov cx,[esi+8] reloads, no id local
+           live across sends). */
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
-                                 playerid2, 2);
+                                 (unsigned short)params[2],
+                                 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
-                                 playerid2, 2);
+                                 (unsigned short)params[2],
+                                 2);
     }
     return 0;
 }
@@ -445,12 +463,10 @@ int Func0047F9D0(void *amx, int *params)
     if (player) {
         player->m_301f = (unsigned char)params[2];
         CBitW59 bs;
-        /* B20R32: asm reloads byte params[2] into al after
-           ctor, lea ecx for temp/bs, stores al to temp
-           slot; explicit byte local + direct method call
-           (helper temp took dl/eax) seats value in al/ecx. */
-        unsigned char level = (unsigned char)params[2];
-        bs.Method0044DF40((char *)&level, 8, 1);
+        /* R33: member Write8 by-value (R32 direct &level
+           still seated dl/eax, lea temp+3; orig al/ecx
+           member-template shape, diff only here). */
+        bs.Write8((unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -497,11 +513,16 @@ int Func0047FAC0(void *amx, int *params)
         style != 7 && style != 15 && style != 16) {
         return 0;
     }
-    if (playerid < 1000 && pool->m_24de4[playerid]) {
+    /* R33: GetSlotState register-temp form (obj -6;
+       orig push ebp/mov ebp,slot/test ebp/pop ebp and
+       pool reload mov eax,[edx+8] before player load;
+       raw slot test reused pool eax, no ebp temp).
+       Write8 member form (orig lea ecx,temp/bl). */
+    if (pool->GetSlotState(playerid)) {
         net->m_8->m_25d84[playerid]->m_3020 = style;
         CBitW59 bs;
         Write16UW59(&bs, playerid);
-        Write8W59(&bs, style);
+        bs.Write8(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],
                                  2);

@@ -1396,8 +1396,28 @@ void CUnk0045D840::Wrap()
                    same slot address pushed once per
                    iteration, pp advances after the
                    argument value is taken. */
-                for (; i < e->m_4 + 1; i++) {
-                    q.Method0044E2A0(pp++);
+                /* R33: pp++ back in the for increment
+                   clause after i++, plain pp argument
+                   (obj 249 vs orig 251, need push/pop
+                   ebx +2).  The increment-clause form
+                   was inert in the B20R21 context, but
+                   since then the pop order (R27/R31),
+                   register head (R30) and plain size
+                   (R32) all changed the claimant pool;
+                   the current argument postincrement
+                   (B20R25) updates pp before the call,
+                   giving it a call-crossing live range
+                   orig does not have -- orig bottom is
+                   inc edi / add ebx,4 / reload e->m_4 /
+                   cmp, both increments in the loop-
+                   control tail, i first then pp.  As a
+                   loop-control claimant alongside i, pp
+                   should seat ebx succeeding head.
+                   Semantics identical: same slot pushed
+                   once per iteration, pp advances after
+                   the call. */
+                for (; i < e->m_4 + 1; i++, pp++) {
+                    q.Method0044E2A0(pp);
                 }
                 cap = q.m_c;
                 head = q.m_4;
@@ -2185,7 +2205,25 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    if (!src || len < 8 || len % 8 != 0) {
+    /* R33: guard split into two ifs in orig order
+       (obj 255 vs orig 254, prefix +0x5 orig push esi
+       obj mov -- src load hoists between the entry
+       pushes).  Every claimant/register/volatile axis
+       R2-R32 kept the combined || guard; orig tests
+       src first (cmp edi,esi / ctx stores / jz fail)
+       and loads len only after that je (mov ebp,
+       [esp+0x24] / cmp ebp,8 / jl / %8 test).  The
+       combined guard lets VC7.1 evaluate src as part
+       of one condition block scheduled ahead of the
+       pushes; separate ifs make the src test its own
+       block after ctx init, so all four pushes should
+       seat before mov edi,src and the redundant
+       condition materialisation (-1) should drop.
+       Semantics identical. */
+    if (!src) {
+        return 0;
+    }
+    if (len < 8 || len % 8 != 0) {
         return 0;
     }
     for (; i < len; i += 8) {

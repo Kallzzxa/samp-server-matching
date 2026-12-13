@@ -172,29 +172,44 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     if (m_4) {
         char ipList[10][16];
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
-        /* B20R32: chained zero assignment (asm evidence: orig stores descend m_7f0,m_7ec,m_7e8,m_7e4 all from EDI zero after xor EDI,EDI post-rep-stosd, and EDI zero is still live at cmp EBX,EDI and the thread pushes push EDI/push EDI/mov [esp+0x24],EDI; obj re-xors EDI at +0x1e4 with four separate literal stores. Right-to-left chain evaluation emits the descending stores from one zero value, keeping EDI as the chain value through the block). */
-        m_7e4 = m_7e8 = m_7ec = m_7f0 = 0;
+        /* B20R33: explicit register zero declared after the
+           memset (asm evidence: orig xor EDI,EDI right after
+           rep stosd, descending EDI stores m_7f0..m_7e4, EDI
+           still live at cmp EBX,EDI, push EDI/push EDI/
+           mov [esp+0x24],EDI, cmp EAX,EDI, push EDI/push EDI
+           and mov m_374,EDI; chained literal assignment
+           B20R32 still re-xored EDI at +0x1e4, shifting the
+           three false-exit jumps +2. A named zero born at
+           the xor point and used for every zero use in the
+           block keeps one claimant live across the calls;
+           zero declared at function top was tried and lost,
+           post-memset declaration is the untried axis). */
+        register int zero = 0;
+        m_7f0 = zero;
+        m_7ec = zero;
+        m_7e8 = zero;
+        m_7e4 = zero;
         m_364 = 0;
         m_4 = 0;
         m_c14 = a3;
         Method00452200();
         g_00459B40_004F6331.Method00462D10(ipList[0]);
         m_238 = port;
-        if (host == 0 || host[0] == 0)
+        if (host == (const char *)zero || host[0] == 0)
             m_234 = Import00459B40_004B2278(ipList[0]);
         else
             m_234 = Import00459B40_004B2278(host);
         if (m_5 == false) {
             unsigned int ProcessPacketsThreadID = 0;
-            m_374 = Helper00459B40_004A1EF1(0, 0x200000,
-                                            Thread00459B40, this, 0,
+            m_374 = Helper00459B40_004A1EF1((void *)zero, 0x200000,
+                                            Thread00459B40, this, zero,
                                             &ProcessPacketsThreadID);
-            if (m_374 == 0) {
-                V09(0, 0);
+            if (m_374 == (void *)zero) {
+                V09(zero, zero);
                 return false;
             }
             Import00459B40_004B2060(m_374);
-            m_374 = 0;
+            m_374 = (void *)zero;
             while (m_5 == false)
                 Helper00459B40_0045AE30(10);
         }
@@ -710,9 +725,16 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // colored packet=ESI/header=EBX, prologue swapped
     // at +0x7, same size; full register pkt R9 also
     // colored ESI).
-    register CUnk0045C120 *self = this; // B20R10F: register self copy (orig this=EDI spilled, pkt=EBX, header=ESI; no self copy colored pkt=ESI/header=EBX prologue swapped +0x7)
-    register CPacket0045C120 *pkt; // B20R10: header declared+init after pkt store below (orig push EBX/mov EBX,packet/push ESI, header=ESI; header decl beside pkt R5 colored pkt=ESI prologue swapped +0x7) // B20R5: pkt declared first uninit, header second, pkt assigned after both decls (orig push EBX/mov EBX,packet/push ESI, header=ESI; header-first R4, pkt-init-first R2/R3 prologue swapped +0x7)
-    pkt = packet; // B20R2: register pkt + plain header in R11 decl-order context (orig packet=EBX/header=ESI; R14 plain pkt+register header colored packet=ESI, prologue swapped +0x7; R9 register pkt pre-R11 obj +4)
+    /* B20R33: pkt declared and assigned before the self
+       copy (asm evidence: orig push EBX/mov EBX,packet at
+       +0x6/+0x7, then push ESI/push EDI/mov EDI,this;
+       self-first declaration B20R10F+R12+R15 obj has no
+       push EBX at +0x6 and is +7. Giving pkt the first
+       claimant slot should color pkt=EBX, header=ESI,
+       self=EDI in orig push order; self-after-pkt in
+       this combo is the untried axis). */
+    register CPacket0045C120 *pkt = packet;
+    register CUnk0045C120 *self = this;
     pkt->m_1c = 1;
     // B19R11: upstream decl order header/dataBytes/
     // maxDataSize/payload/offset/chunk/i/array all
@@ -2048,9 +2070,19 @@ void CUnk0045DD40::Wrap()
            histogram result temp). */
         __int64 hist = m_438 + 500000 + pingProd;
         m_448 = hist;
-        /* B20R32: m_28 load/store between the histogram stores (asm evidence: orig mov [ESI+0x448],EAX / mov [ESI+0x44c],ECX / mov EAX,ECX / mov ECX,[ESI+0x400] / add EDX,0x3d090 / adc EAX,EBX / mov [ESI+0x28],ECX / push 0x3e8 -- hist high half is copied ECX->EAX precisely because ECX is reused for the m_118->m_28 copy before m_440 is stored; m_28 after both stores lets obj keep high in ECX and drop the copy, obj -3). */
+        /* B20R33: named histEnd computed before the m_28
+           copy (asm evidence: orig mov [ESI+0x448],EAX /
+           mov [ESI+0x44c],ECX / mov EAX,ECX / mov
+           ECX,[ESI+0x400] / add EDX,0x3d090 / adc EAX,EBX /
+           mov [ESI+0x28],ECX, m_440 stores delayed past
+           the zero stores; B20R32 m_28 between the stores
+           with hist+250000 computed at the m_440 assign
+           still obj -3. Computing histEnd as a named
+           __int64 before m_28 forces the high-half copy
+           ECX->EAX and the interleaved m_28 load). */
+        __int64 histEnd = hist + 250000;
         m_28 = m_2e8.m_118;
-        m_440 = hist + 250000;
+        m_440 = histEnd;
     }
     m_2d5 = (bool)zero;
     m_2d4 = (bool)zero;
@@ -4000,7 +4032,16 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
                                 m_26d24[idx], idx, r);
         m_2de6c[idx] = 0;
     }
-    m_30d4c--;
+    /* B20R33: explicit cnt local for the decrement (asm
+       evidence: orig mov EAX,[EDI+0x30d4c] / add ESP,0x10 /
+       dec EAX / mov ECX,EDI / mov [EDI+0x30d4c],EAX, a
+       load/dec/store sequence; plain m_30d4c-- obj is -5,
+       consistent with a folded dec-memory form. A named
+       cnt forces the load/dec/store shape). */
+    {
+        int cnt = m_30d4c;
+        m_30d4c = cnt - 1;
+    }
     Method00466080();
     Method00465C50();
     return 1;

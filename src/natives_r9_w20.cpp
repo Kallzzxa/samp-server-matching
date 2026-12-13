@@ -394,12 +394,31 @@ int Func004732A0(void *amx, int *params)
                layout; direct-member fused form in the
                current layout was never tried. Semantics
                identical. */
+            /* B20R33: non-compound adjust on the direct
+               frame.angle member, assignment still fused
+               into the first compare (obj 241 vs orig 237,
+               jae disp +4: guard exact, excess in body).
+               Orig adjust: fst angle / fcomp 0 / fld angle
+               reload / fnstsw / jp second check; fadd 360
+               mem on that stacked reload, jmp to the one
+               shared fstp angle; second check fcomp 360
+               consumes the reload, fld angle / fsub 360 /
+               fstp angle. Compound +=/-= on a struct member
+               (R31/R32 direct forms) makes VC7.1 treat the
+               member as an lvalue to reload for the update
+               -- one extra 4-byte fld [esp+4], exactly the
+               excess. Non-compound angle = angle +/- 360
+               was only tried through the reference alias
+               (R11F/R15, pre-frame/shared-tail layouts),
+               never direct+fused. The value form lets the
+               already-stacked reload feed fadd mem directly
+               as orig. Semantics identical. */
             if ((frame.angle = (float)(atan2(-veh->m_1c,
                     veh->m_20) * g_004BB33C)) <
                     g_004B2700) {
-                frame.angle += g_004BB338;
+                frame.angle = frame.angle + g_004BB338;
             } else if (frame.angle >= g_004BB338) {
-                frame.angle -= g_004BB338;
+                frame.angle = frame.angle - g_004BB338;
             }
         }
         *frame.cell = *(int *)&frame.angle;

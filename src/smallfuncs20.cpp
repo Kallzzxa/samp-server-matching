@@ -1317,7 +1317,23 @@ void Func00408010(void *a)
        value node the scheduler must materialise in a
        register, so the push should be of ecx, +1 over
        the folded form. Mangling unchanged. */
-    fn(saved, lo2, hi, (void *)(int)a);
+    /* R33: callback takes one 16-byte struct by value
+       (obj 94 vs orig 95: int-cast a still folds to the
+       4-byte push dword ptr [esp+...]; every scalar
+       a-form folded/overshot). Orig pushes a / hi / lo /
+       saved -- exactly a struct copy of {saved, lo, hi,
+       a} pushed in reverse field order, and building the
+       argument area loads the a field into ecx first
+       (orig mov ecx,[esp+0x18] / push ecx, +1). Local
+       type only, mangling unchanged. */
+    struct CCall00408010 {
+        void *saved;
+        int lo;
+        int hi;
+        void *a;
+    };
+    CCall00408010 call = {saved, lo2, hi, a};
+    ((int (__cdecl *)(CCall00408010))fn)(call);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1623,14 +1639,18 @@ struct CUnk004056E0 {
    keep the body unchanged. Mangling:
    ?Func004056E0@@YAPADPAXPAUCUnk004056E0@@@Z ->
    ?Func004056E0@@YAPADUCArgs004056E0@@@Z. */
-struct CArgs004056E0 {
-    void *amx;
-    CUnk004056E0 *b;
-};
-char *Func004056E0(CArgs004056E0 args)
+/* R33: exact two-parameter signature restored (the
+   B20R29 struct-by-value parameter changed the mangling
+   to ?Func004056E0@@YAPADUCArgs004056E0@@@Z, so CI has
+   no ?Func004056E0@@YAPADPAXPAUCUnk004056E0@@@Z symbol
+   to compare). bOld below is a true reference to
+   *bParam instead of the pair-field alias: reference
+   locals take a different allocator seat than pointer
+   locals/pair fields (all closed with bOld=esi /
+   result=edi), so result should claim esi and the
+   reference edi, derefs still [edi+8]/[edi+4] as orig. */
+char *Func004056E0(void *amx, CUnk004056E0 *bParam)
 {
-    void *&amx = args.amx;
-    CUnk004056E0 *&bParam = args.b;
     // B18R9: b as a reference parameter plus a named
     // b slot local (B18R8 struct len: obj 139 vs orig
     // 143). Orig's b parameter slot [ebp+0xc] is itself
@@ -1878,12 +1898,7 @@ char *Func004056E0(CArgs004056E0 args)
        should claim esi and bOld edi, letting the
        amx edx load lead before push esi/push edi
        as orig. Mangling unchanged. */
-    struct CPair004056E0 {
-        char *resultF;
-        CUnk004056E0 *bOldF;
-    } pair = {0, bParam}; /* B20R28: bOld seeded in the pair aggregate init (R27 {0,0}: +0x5 obj mov eax,[ebp+0xc]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc] -- bOld still seats esi, result edi, amx load deferred; pair field/alias order, class swaps, hints, born placement of the later loads all closed, but bOld was always born at the addr assignment below, after result). Seeding bOld as the second aggregate field births result first (esi) and bOld second (edi) at declaration, ahead of the amxArg/addr volatile loads, so the amx edx load should lead before push esi/push edi and mov edi,[ebp+0xc] follow as orig; the later volatile reassignment of the same value is unchanged. Mangling unchanged. */
-    char *&result = pair.resultF;
-    CUnk004056E0 *&bOld = pair.bOldF;
+    register char *result;
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
@@ -1988,8 +2003,8 @@ char *Func004056E0(CArgs004056E0 args)
        ecx=addr. Born placement between the two loads
        untried; decl order/class/hints closed. */
     result = 0;
-    int addr =
-        (bOld = *(CUnk004056E0 *volatile *)&bParam)->m_8;
+    CUnk004056E0 &bOld = *bParam;
+    int addr = bOld.m_8;
     Helper00403100((void *)amxArg, addr, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
@@ -2014,11 +2029,11 @@ char *Func004056E0(CArgs004056E0 args)
             // and else arms, the esi assignment must
             // materialise, +2, epilogue duplicated as
             // orig). Mangling unchanged.
-            result = Helper0049FC99(buf, bOld->m_4);
+            result = Helper0049FC99(buf, bOld.m_4);
         }
     } else {
         result = Helper00405120(
-            bParam, (int *)bOld->m_4, 1); // B20R10F
+            bParam, (int *)bOld.m_4, 1); // B20R10F
     }
     return result; // B20R10F
 }

@@ -257,12 +257,22 @@ int Func00479F10(void *amx, int *params)
            three values as plain locals in orig load
            order (addr, a, pc) so allocator seats them
            ecx/edx/eax.  Semantics identical. */
+        /* B20R33: asm evidence: orig seats GetAddr
+           args addr=ecx, amx=edx, &cell=eax (load
+           order ecx=params[2], edx=amx, eax=&cell);
+           obj rotated addr=edx, amx=eax, &cell=ecx
+           with separate a/pc claimants (R32).  Drop
+           a/pc and reuse the addr local for the
+           dest reload after the call (orig mov
+           ecx,[cell] / push ecx): addr is then the
+           only claimant with two uses, aiming to
+           seat it ecx first and leave edx/eax for
+           amx/&cell.  Semantics identical. */
         int cell;
         int addr = params[2];
-        void *a = amx;
-        int *pc = &cell;
-        Helper00403100(a, addr, pc);
-        Helper00403250((int *)cell, elem->m_d, 0, 0, params[3]);
+        Helper00403100(amx, addr, &cell);
+        addr = cell;
+        Helper00403250((int *)addr, elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -322,12 +332,17 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
        load order (addr, a, pc) inside the helper so
        allocator seats them ecx/edx/eax.  Semantics
        identical. */
+    /* B20R33: same addr-reuse axis as twin
+       Func00479F10: orig addr=ecx, amx=edx,
+       &cell=eax; obj rotated edx/eax/ecx with
+       separate a/pc claimants.  Reusing addr for
+       the dest reload makes it the two-use
+       claimant, aiming to seat it ecx. */
     int cell;
     int addr = params[2];
-    void *a = amx;
-    int *pc = &cell;
-    Helper00403100(a, addr, pc);
-    Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
+    Helper00403100(amx, addr, &cell);
+    addr = cell;
+    Helper00403250((int *)addr, elem->m_112, 0, 0, params[3]);
     return 1;
 }
 
@@ -392,9 +407,18 @@ int Func0047A120(void *amx, int *params)
        net local is a separate claimant from the
        pool this-pointer, seating net in eax and
        pool in ecx.  Semantics identical. */
+    /* B20R33: asm evidence: orig mov eax,ds:g
+       (a1 moffs) / mov ecx,[eax+0xc] pool; obj
+       +1 byte with only a net claimant, which
+       coalesces with the pool this-pointer so g
+       loads straight into ecx (8b 0d).  Separate
+       net and pool claimants: net must materialise
+       in eax for the [eax+0xc] load while pool
+       takes ecx.  Semantics identical. */
     CNetW49 *net = g_004FC438;
+    CVehiclePoolW49 *pool = net->m_c;
     CVehicleW49 *veh =
-        net->m_c->GetVehicleW49((unsigned short)params[1]);
+        pool->GetVehicleW49((unsigned short)params[1]);
     if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;
@@ -431,8 +455,20 @@ int Func0047A380(void *amx, int *params)
        forceinline GetSlotW49 so its bound stays
        inside the getter; no idx/pid claimants, bs
        after store, fresh casts throughout. */
+    /* B20R33: asm evidence: orig keeps edx=g live
+       across the slot check, pool=ecx is overwritten
+       by the slot load (mov ecx,[ecx+edi*4+0x24de4],
+       index push edi/movzx edi,ax/pop edi), then
+       pool reloads mov ecx,[edx+8] for GetPlayer
+       (-5 in obj: no edi save, no reload).  Separate
+       net/pool/slot claimants so net, pool, index
+       and slot are four simultaneous values as in
+       orig, instead of coalescing net/pool into one
+       claimant that frees eax/ecx.  Semantics same. */
     CNetW49 *net = g_004FC438;
-    if (net->m_8->GetSlotW49((unsigned short)params[1])) {
+    CPlayerPoolW49 *pool = net->m_8;
+    void *slot = pool->GetSlotW49((unsigned short)params[1]);
+    if (slot) {
         CPlayerW49 *player =
             net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {

@@ -368,7 +368,25 @@ struct StlConsoleLike
    matched COMDATs keep their routes. */
 void StlConsoleLike::Register(const std::string &k)
 {
-    ConsoleVariable_s *&slot = m[k];
+    /* B20R33: local std::string copy in the first
+       odr-use caller (obj 136 vs orig 114, catch
+       in-body at +0x72 instead of outlined
+       Catch@00491132; R32 natural-pragma member
+       route inert).  Every prior first route --
+       free/member anchors, operator[]/insert/direct
+       _Buynode, depths 0-3, optimize-s,
+       auto_inline(off) -- reached _Insert/_Buynode
+       from a caller with no destructible local, i.e.
+       no EH cleanup state of its own.  A console
+       register-by-name caller plausibly holds the
+       name in a local string; that EH-context
+       instantiation point is the untried cell and
+       may outline the catch as the orig funclet.
+       Anchor not a unit; later anchors keep
+       emitting the matched COMDATs, risk bounded
+       to _Buynode staying 136. */
+    std::string key = k;
+    ConsoleVariable_s *&slot = m[key];
     slot = 0;
 }
 #pragma auto_inline(on)

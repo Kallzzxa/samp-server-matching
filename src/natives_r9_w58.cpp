@@ -156,29 +156,29 @@ extern CNetW58 *g_004FC438;
 // 0x0046fe30 (no null check on the second fetch).
 int Func0047E4D0(void *amx, int *params)
 {
-    /* B20R32: two-part guard restored (flat early
-       returns R31 merged fail epilogues, 426 vs orig
-       439; this shape measured 438). Orig tails:
-       pool/opool test/je to no-esi-pop tail, slot/
-       getter test/je to esi-pop tail, return 1 tail
-       -- exactly if(!pool||!opool) return 0; if(slot
-       && getter){...return 1;} return 0;. Named net
-       local first for the missing byte: orig eax=g
-       (a1) retained, edx=[eax+8], ecx=[eax+0x14],
-       then ax=params[1] word overwrites eax low and
-       push eax is the getter id arg, forcing the
-       transient edi=movzx ax / ebx=slot push/pop;
-       unnamed g CSE freed eax for the index (-1).
-       Send/second getter still reload ecx=g from
-       memory as orig (net dead after derivation). */
-    CNetW58 *net = g_004FC438;
-    CPlayerPoolW58 *pool = net->m_8;
-    CPerPlayerObjPoolW58 *opool = net->m_14;
-    if (!pool || !opool) {
+    /* B20R33: no locals at all for net/pool/opool.
+       R32 named net local overshot (444 vs orig 439);
+       pool/opool locals measured 438 (unnamed g CSE
+       freed eax for the slot index, losing the
+       transient edi/ebx push/pop). Orig reads as
+       direct g accesses: eax=g (a1) retained,
+       edx=[eax+8] pool test/je, ecx=[eax+0x14] opool
+       test/je (both no-esi-pop tail), esi=params,
+       ax=params[1] word overwrites eax low, cmp/jae,
+       transient push ebx/edi, edi=movzx ax, ebx=slot,
+       pop edi, test ebx, pop ebx, je esi-pop tail,
+       getter push oid-word / push eax (ax=id),
+       this=ecx=opool. Accessing through g_004FC438
+       in both guards should CSE g into eax and keep
+       it live until the ax overwrite, exactly as
+       orig; Send/second getter reload ecx=g after
+       calls, as orig. */
+    if (!g_004FC438->m_8 || !g_004FC438->m_14) {
         return 0;
     }
-    if (pool->GetSlotState((unsigned short)params[1]) &&
-        opool->Method0046FE70(
+    if (g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1]) &&
+        g_004FC438->m_14->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
         CVecW58 vec;
@@ -378,20 +378,22 @@ int Func0047EAB0(void *amx, int *params)
     CObjW58 *obj =
         ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
             ->Method0046FE30(id2, oid);
-    /* B20R32: result and p3 share one slot in orig
-       ([esp+0x14]: mov dword,0 zero store after the
-       getter test, p3 stored over it, fstp result
-       back into it, fld at the tail; bs2 Write temp
-       colors onto it too). Separate locals let VC7.1
-       fold the zero into an fldz on the obj==0 path
-       and drop the store (818 vs orig 823). The
-       anonymous union forces the shared slot and
-       the explicit zero store. */
-    union {
-        float result;
-        float p3;
-    };
-    result = 0;
+    /* B20R33: twin-transplant from matched MoveObject
+       0x0047de70 (natives_r9_w57): plain float result
+       (R32 union was size-neutral, still 818 vs orig
+       823), float locals declared in natural param
+       order so result shares the first float local's
+       slot as in orig ([esp+0x14]: mov dword,0 after
+       the getter test, p3 stored over it, fstp result
+       back, fld at the tail) and in the twin (result
+       shares p2). R32 declared p9 first, which may
+       have broken that slot coloring and let the zero
+       fold into fldz. Threshold/scale are pooled
+       literals in orig (fcomp ds:0x4be968 = -1000.0f,
+       fld [result] / fmul ds:0x4be954 = 1000.0f);
+       the twin proved the extern form flips the fmul
+       load order, the literal form matches. */
+    float result = 0;
     if (obj) {
         if (obj->m_96 & 1) {
             obj->m_96 = obj->m_96 & 0xfe;
@@ -401,20 +403,20 @@ int Func0047EAB0(void *amx, int *params)
                                      id2, 2);
         }
         CBitW58 bs;
-        float p9 = *(float *)&params[9];
-        p3 = *(float *)&params[3];
+        float p3 = *(float *)&params[3];
         float p4 = *(float *)&params[4];
         float p5 = *(float *)&params[5];
         float p6 = *(float *)&params[6];
         float p7 = *(float *)&params[7];
         float p8 = *(float *)&params[8];
-        if (p7 < g_004BE968) {
+        float p9 = *(float *)&params[9];
+        if (p7 < -1000.0f) {
             p7 = obj->m_4a;
         }
-        if (p8 < g_004BE968) {
+        if (p8 < -1000.0f) {
             p8 = obj->m_4e;
         }
-        if (p9 < g_004BE968) {
+        if (p9 < -1000.0f) {
             p9 = obj->m_52;
         }
         WriteW58(&bs, oid);
@@ -432,5 +434,5 @@ int Func0047EAB0(void *amx, int *params)
         result = obj->Method0049D910(p3, p4, p5, p6,
                                      p7, p8, p9);
     }
-    return (int)(result * g_004BE954);
+    return (int)(result * 1000.0f);
 }

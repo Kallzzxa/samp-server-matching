@@ -378,10 +378,25 @@ int Func00472090(void *amx, int *params)
         }
         Helper00403100(amx, params[3], &fr[0]);
         {
+            /* R33: &addr temp for the NEXT call bound
+               before the y store. R32 volatile addr
+               temp fixed cycles 1/3; only cycle 2
+               coloring remains (orig ecx=addr /
+               edx=y / lea eax,&addr / mov [ecx],edx
+               vs obj eax/ecx/edx/[eax],ecx, diffs
+               +0x95/+0x99/+0x9d/+0xa1). Orig lea
+               register rotates with the following
+               params load (edx/eax for params[3],
+               eax/ecx for params[4]); a pp temp live
+               across the store reserves a third
+               scratch register for the lea, pushing
+               addr/value to ecx/edx as in orig.
+               Cycles 1/3 untouched. */
             int *py = *(int * volatile *)&fr[0];
+            int *pp = &fr[0];
             *py = *(volatile int *)&fr[2];
+            Helper00403100(amx, params[4], pp);
         }
-        Helper00403100(amx, params[4], &fr[0]);
         {
             int *pz = *(int * volatile *)&fr[0];
             *pz = *(volatile int *)&fr[3];
@@ -566,10 +581,23 @@ int Func00472160(void *amx, int *params)
         }
         Helper00403100(amx, params[3], (int *)&fr.addr);
         {
+            /* R33: &addr temp for the NEXT call bound
+               before the y store, mirroring the
+               camera-pos twin. R32 volatile addr
+               temp fixed cycles 1/3; only cycle 2
+               coloring remains (orig ecx=addr /
+               edx=y / lea eax,&addr / mov [ecx],edx
+               vs obj eax/ecx/edx/[eax],ecx, diffs
+               +0x95/+0x99/+0x9d/+0xa1). A pp temp
+               live across the store reserves a
+               third scratch register for the lea,
+               pushing addr/value to ecx/edx as in
+               orig. Cycles 1/3 untouched. */
             int *py = *(int * volatile *)&fr.addr;
+            int *pp = (int *)&fr.addr;
             *py = *(volatile int *)&fr.vec.y;
+            Helper00403100(amx, params[4], pp);
         }
-        Helper00403100(amx, params[4], (int *)&fr.addr);
         {
             int *pz = *(int * volatile *)&fr.addr;
             *pz = *(volatile int *)&fr.vec.z;

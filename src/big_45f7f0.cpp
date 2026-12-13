@@ -840,12 +840,25 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
            excess; plain diff restores test ax,ax.
            Other volatile sites kept to avoid the
            2582-basin cascade; diff never written. */
-        if (diff == 0) {
+        /* B20R33: route ==0 and >0x8000 through diffv
+           (obj still 2616 vs orig 2613 after R32, so
+           plain diff ==0 was inert -- diff stays
+           slot-homed and cmp word [slot],0 persists).
+           diffv is the copy already loaded for the
+           hole test, matching orig's single AX value
+           flowing through movsx/test ax,ax/cmp
+           ax,0x8000/movzx ebx,ax with no reload.
+           Volatile log-arg site kept as the cascade
+           anchor (R29 single-volatile was inert at
+           2582, R30 multi-site reached this basin);
+           diff/diffv never written after init.
+           Predicted -3 to 2613; risk diffv also
+           slot-homed (inert) or basin cascade. */
+        if (diffv == 0) {
             if (m_424.Size() != 0)
                 m_424.Pop();
             m_434++;
-        } else if ((unsigned short)*(volatile short *)&diff >
-                   0x8000) {
+        } else if ((unsigned short)diffv > 0x8000) {
             m_3e8++;
             goto freePacket;
         } else if ((unsigned int)(unsigned short)diff <

@@ -247,9 +247,24 @@ int Func00476F10(void *amx, int *params)
                    id/td locals cut params to orig's 6 loads so
                    the g->pool->player->sub ecx chain can win
                    ecx as in matched Show/E90. */
+                /* B20R33: R32 obj 157 vs orig 176 (-19):
+                   GetPlayer(id) let VC prove id<1000
+                   from the outer guard and delete the
+                   inline recheck (cmp ax,1000/jb/xor/
+                   jmp/movzx) plus esi/edi pressure.
+                   Orig rechecks ax, so restore raw
+                   GetPlayer(params[1]) (matched Show
+                   shape); td local kept (orig mov dx/
+                   cmp dx,256/movzx eax,dx/push edx).
+                   New regalloc axis on top: register
+                   sub -- sub is the ecx this-chain tail
+                   (g->pool->player->sub all ecx in
+                   orig, params edx); strengthening
+                   that chain's claimant should flip
+                   the +1 g-in-edx coloring. */
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(id);
-                CSubW39 *sub = player->m_2d4b;
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                register CSubW39 *sub = player->m_2d4b;
                 a = params[3];
                 b = params[4];
                 c = params[5];

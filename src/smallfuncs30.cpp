@@ -1634,7 +1634,24 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        else entry=list below drops its reload.  Helper
        struct left unused; body/seating untouched. */
     CEntry0044FF40 *list = m_33c;
-    if (list) if (m_4 != true) {
+    /* B33W28: goto shared tail (every guard spelling
+       R18-R32 -- split early-return, positive combined,
+       nested positive, bool-cast, forceinline helper,
+       volatile member/tail, named list copy -- still
+       hoists xor edx,edx / cmp eax,edx at +0x6 vs orig
+       85 c0 0f 84 test eax,eax / je tail, cmp m_4,1 /
+       je tail; size already 213).  Orig CFG is exactly
+       two negative tests jumping to ONE shared tail
+       after the body; split early-returns duplicated
+       that tail (+4) and positive forms branch over
+       the body.  Goto to the single labelled tail
+       below is the untried spelling of orig's CFG:
+       no zero need be live across the first test, so
+       test eax,eax / je with edx zeroed inside the
+       out branch as orig, size kept.  Body untouched. */
+    if (!list) goto tail0044FF40;
+    if (m_4 == true) goto tail0044FF40;
+    {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
     // upstream mirror obj 227 vs orig 213: count ptr
@@ -1898,6 +1915,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         return 0;
     }
     }
+tail0044FF40:
     /* B20R23: merge the zero tail into one statement,
        return *count = 0 (guard shapes R18/R20/R21 and
        off=index seeding R22 all still hoist xor edx,edx /
@@ -2954,7 +2972,10 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            at the sixth-argument slot should claim the
            missing callee-saved seat (+2) without the
            ebp displacement the self+t5 pair caused. */
-        int t5 = *(volatile int *)&a5;
+        /* B33W28: t5 claimant moved to the else branch
+           (see there); a5 back to its volatile read at
+           its own slot in this branch. */
+        /* int t5 removed from if branch */
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -3005,7 +3026,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)arg,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
-                   t5,
+                   *(volatile int *)&a5,
                    CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,
@@ -3080,9 +3101,23 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            still loads esi=a6 after the a11 push as orig,
            but no named local competes for a callee-saved
            seat, targeting push/pop ebp removal (-2). */
+        /* B33W28: else-only t5 claimant (obj 176 vs orig
+           174, prefix +0x7 push ebp vs orig push esi;
+           every prior claimant -- t12/t1/t5/self in the
+           if branch, idd/f0/f3 in both -- overshoots to
+           175/176 or is inert at the 172 both-inline
+           baseline, one callee-saved seat short).  Orig
+           else uses only esi=a6 of the pushed ebx/esi/
+           edi set (eax shuttle, edx vtable), so a t5
+           live across the tail pushes + id build here
+           can claim the spare ebx seat without
+           displacing any shuttle to ebp; union with the
+           if branch's seats is exactly ebx/esi/edi.
+           Else-only claimant placement never tried. */
+        int t5 = *(volatile int *)&a5;
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
-                   *(volatile int *)&a5,
+                   t5,
                    CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,

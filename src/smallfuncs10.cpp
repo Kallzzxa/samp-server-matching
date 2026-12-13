@@ -754,29 +754,28 @@ void CUnk00465EA0::Wrap(int id)
                where orig loads m_pp2).  Get(i) + nested &&
                reconstructs orig test order/polarity and
                seats e in ECX as flag base + Helper this. */
-            if (i == (unsigned short)id) {
-                continue;
-            }
-            /* B20R32: register e (obj 95 vs orig 93,
-               excess mov ecx,eax, e=EAX; orig ecx=
-               m_pp[i] test, ecx=m_pp2[i] test same ECX
-               overwritten, cmp si,0x3e8, movzx eax,si,
-               dl=[eax+ecx+0x155], push esi, call, no
-               mov -- EAX is already claimed by the
-               loop index home xor eax/movzx eax,bx).
-               The register hint was never applied to
-               e here (axes were dummy/getter/guards/
-               reuse/hoist/uid/GetFlag); register idx
-               gained a byte on 0x00463f80 (B20R26), so
-               VC7.1 does honour it in allocator
-               priority.  Register e born at the Get(i)
-               load should claim ECX as flag base +
-               Helper this ahead of the index's EAX,
-               deleting mov ecx,eax (-2). */
-            register CElem00465EA0 *e = Get(i);
-            if (e && (unsigned short)id < 1000 &&
-                e->m_flag[(unsigned short)id]) {
-                e->Helper(id);
+            /* B20R33: nested direct loads, getter and
+               register hint dropped (obj 95 vs orig 93,
+               excess mov ecx,eax, e=EAX; orig cmp bx,si
+               self-skip, ecx=m_pp[i] test, ecx=m_pp2[i]
+               test overwriting the same ECX, cmp si,
+               0x3e8, movzx eax,si, dl=[eax+ecx+0x155],
+               push esi, call, no mov).  The inline Get
+               return value homes in EAX, which is what
+               forces the extra mov for the thiscall;
+               a direct m_pp2 load born inside the m_pp
+               branch has no return-value home and can
+               overwrite the dead ECX test register as
+               orig, freeing EAX for the movzx flag
+               index.  Nested-positive form also matches
+               orig test order/polarity exactly, unlike
+               the continue-guard twin transplant. */
+            if (i != (unsigned short)id && m_pp[i]) {
+                CElem00465EA0 *e = m_pp2[i];
+                if (e && (unsigned short)id < 1000 &&
+                    e->m_flag[(unsigned short)id]) {
+                    e->Helper(id);
+                }
             }
         } while (++i <= highest);
     }
@@ -1409,7 +1408,26 @@ void __stdcall Func00463F80(int id)
                dropping idx and routing through the
                existing CPool00463F80::Get reconstructs
                orig order, seats and size. */
-            CElem00463F80 *e =
+            /* B20R33: e held as unsigned char* from
+               the Get return, flag via byte subscript
+               e[id+0x14dd], cast only at the call
+               (obj 95 vs orig 97, e=ECX, movzx edx,bx,
+               al flag, no mov; orig eax=m_pp2[i]
+               overwriting the dead index, cmp bx,
+               0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd],
+               push ebx, mov ecx,eax, call).  A typed
+               CElem* e claims ECX as flag base + Helper
+               this ahead of the index; a byte pointer
+               has no this claim, so the Get return
+               should stay in its EAX home, the movzx
+               index take ECX, the flag byte DL, and
+               the cast thiscall materialise mov
+               ecx,eax (+2).  Int-e (B19R2) and void*-e
+               (B19R12) were tried under manual-load/
+               dummy shapes, not byte-subscript under
+               the Get shape; reversed subscript
+               (B20R32) was inert and is dropped. */
+            unsigned char *e = (unsigned char *)
                 ((CPool00463F80 *)pool)->Get(
                     (unsigned short)i);
             /* B20R32: reversed flag subscript, index
@@ -1431,8 +1449,8 @@ void __stdcall Func00463F80(int id)
                (R8, inert there where e already sat in
                EAX); never here. */ 
             if (e && (unsigned short)id < 1024 &&
-                ((unsigned short)id)[e->m_flag]) {
-                e->Helper(id);
+                e[(unsigned short)id + 0x14dd]) {
+                ((CElem00463F80 *)e)->Helper(id);
             }
         } while (++i != 1000);
     }

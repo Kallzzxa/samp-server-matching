@@ -1400,9 +1400,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
 
         data = GetData(p);
         curByte = data[0];
-        /* B20R32: bind repData0 once at matchByte time (orig 0x48cef7-0x48cf16: eax=data-reps[0], matchByte=[eax-1], dec eax, stored to slot [esp+0x40]; reloaded 0x48d0f6 for the !newLen scan) instead of recomputing data[len-reps[0]-1] in the scan loop; obj -3. */
-        unsigned char *repData0 = data - reps[0] - 1;
-        matchByte = repData0[0];
+        /* B20R33: repData0 bound WITHOUT the -1 (obj
+           4545 vs orig 4548, -3, /Ob1).  R32's
+           data-reps[0]-1 / repData0[0] / repData0[len]
+           form folded orig's explicit dec away: orig
+           0x48cef7-0x48cf16 computes eax=data-reps[0],
+           reads matchByte=[eax-1], then dec eax and
+           stores the decremented pointer to slot
+           [esp+0x40] for the !newLen scan reload at
+           0x48d0f6.  Binding data-reps[0] and writing
+           the -1 at both use sites (repData0[-1],
+           repData0[len-1] in the scan) is the source
+           shape that derivation comes from; expected
+           +1..+3 (dec and/or disp8) bracketing 4548.
+           Semantics identical. */
+        unsigned char *repData0 = data - reps[0];
+        matchByte = repData0[-1];
         posState = position & EU(p, 0x58);
         // posState*0x110 is NOT computed here: orig computes
         // posState * 0x110 inside the rep loop after the
@@ -1485,7 +1498,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             unsigned int len = 1;
             if (limit > numAvailableBytes)
                 limit = numAvailableBytes;
-            while (len < limit && data[len] == repData0[len]) /* B20R32: scan via bound repData0 (orig slot reload 0x48d0f6) */
+            while (len < limit && data[len] == repData0[len - 1]) /* B20R33: -1 at use site, orig dec+slot reload 0x48d0f6 */
                 len++;
             len--;
             if (len >= 2) {

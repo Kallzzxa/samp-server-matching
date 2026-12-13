@@ -560,8 +560,16 @@ static __inline int Scan0046D2A0(const int *s, int prec)
 /* B20R32: register width (see body note). */
 void Func0046D2A0(register char **out, int *rem,
                   register const int *s,
-                  register int width, int prec)
+                  register int width, register int prec)
 {
+    /* B33: register prec (obj exact 126, only
+       p=edx/prec=ecx swapped vs orig p=ecx/prec=edx;
+       register width B20R32 inert).  Orig prec/pad
+       share edx and p holds ecx; the prec->pad chain
+       needs the stronger claim, so prec joins width
+       as a register parameter (only tried in the old
+       pre-reconstruction shape).  Mangling unchanged,
+       same values/tests. */
     /* B20R31: orig-asm reconstruction, twin 0x46d320
        matched shape.  Orig: push ebx / mov ebx,out /
        mov ecx,[ebx] (p=ecx) / push esi / mov esi,s /
@@ -900,7 +908,16 @@ int Func004715D0(void *amx, int *volatile params)
        the orig load order, params then seats edx
        and id stays in cx through the bound test. */
     CPool004715D0 *pool = g_004FC438->m_c;
-    unsigned short id = (unsigned short)params[1];
+    /* B33: register copy of params born between pool
+       and id (obj 122 vs orig 121, params=ecx vs orig
+       edx at +0xe).  The volatile parameter itself
+       claims ecx (id's widening seat), forcing an
+       extra move when obj takes ecx; a plain register
+       copy is a fresh claimant whose live range (id
+       load through coord loads) matches orig edx,
+       leaving cx->ecx for id/obj.  Same values. */
+    register int *p = params;
+    unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
@@ -932,9 +949,9 @@ int Func004715D0(void *amx, int *volatile params)
                locals should restore the missing
                ~16 bytes of stores/reload pushes and
                the fstp/reload tail.  Same values. */
-            float x = *(float *)&params[2];
-            float y = *(float *)&params[3];
-            float z = *(float *)&params[4];
+            float x = *(float *)&p[2];
+            float y = *(float *)&p[3];
+            float z = *(float *)&p[4];
             fDistance = obj->Wrap(x, y, z);
         }
     }

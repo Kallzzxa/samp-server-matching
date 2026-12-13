@@ -169,16 +169,24 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
             EU424(p, 0x54) += 0x10000;
         if (numHashBytes > 4)
             EU424(p, 0x54) += 0x100000;
-        /* B20R32: inline hashBytes/cyclic per asm
-           (see decl note); byte at +0x1d tested
-           before the 0x50/0x58/0x18 stores. */
+        /* R33: cyclic local restored, hashBytes stays
+           inlined (R32 removing both went 372 -> 378
+           vs orig 374; asm ebp=[esi+0x54], eax+=ebp,
+           test dl=[esi+0x1d], stores 0x50/0x58/0x18,
+           ecx=ebx history, jz / lea ecx,[ebx+ebx],
+           lea edi,[ecx+eax] -- a named cyclic born
+           before the stores and summed after them,
+           not total mutated in place). */
         hashSizeSum += EU424(p, 0x54);
-        total = historySize + hashSizeSum;
-        if (EB424(p, 0x1d))
-            total += historySize;
-        EU424(p, 0x50) = dictSize;
-        EU424(p, 0x58) = hashSizeSum;
-        EU424(p, 0x18) = historySize;
+        {
+            unsigned int cyclic = historySize;
+            if (EB424(p, 0x1d))
+                cyclic += historySize;
+            EU424(p, 0x50) = dictSize;
+            EU424(p, 0x58) = hashSizeSum;
+            EU424(p, 0x18) = historySize;
+            total = cyclic + hashSizeSum;
+        }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
             Helper0048AA70_424(alloc, p);
@@ -579,7 +587,15 @@ __declspec(noinline) void Func0048B030(
        reuses the matchPos slot -- obj frame was
        0x10, one extra home for in-loop delta). */
     {
-    unsigned int delta = pos - matchPos;
+    /* R33: register delta (obj 304 vs orig 301, frame
+       sub 0x10 vs orig 0xc; asm delta in eax only,
+       born before entry cutValue test and recomputed
+       at tail 0x48b12e, frame slots ptr1/len0/len1
+       only with ptr0 in the matchPos parameter slot.
+       Plain delta on this shape keeps a fourth home;
+       register hint on delta itself untried since
+       the R31/R32 loop-shape rewrite). */
+    register unsigned int delta = pos - matchPos;
     while (cutValue != 0) {
         unsigned int *pair;
         const unsigned char *pb;
@@ -1147,7 +1163,26 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         count = (unsigned int)(result - distances);
     }
 advance:
-    Advance424(p);
+    /* R33: spelled advance tail (obj 443 vs orig
+       446, -3; asm ebp=m_14, ebx=m_0, edx=m_4,
+       ecx=m_8, inc ebp/ebx/edx, eax=edx cmp ecx,
+       stores m_4/m_14/m_0, jnz past the ad70 call
+       -- Advance424 field increments emit shorter
+       inc-[mem] forms). */
+    {
+        unsigned int cbp = p->m_14;
+        unsigned char *ccur = p->m_0;
+        unsigned int cpos = p->m_4;
+        unsigned int clim = p->m_8;
+        cbp++;
+        ccur++;
+        cpos++;
+        p->m_4 = cpos;
+        p->m_14 = cbp;
+        p->m_0 = ccur;
+        if (cpos == clim)
+            Helper0048AD70_424(p);
+    }
     return count;
 }
 
@@ -1228,12 +1263,22 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     }
     if (len < 3)
         len = 3;
-    count = (unsigned int)(Helper0048ADC0_424(len, lenLimit, matchPos,
-                                              p->m_4, cur, p->m_28,
-                                              p->m_14, p->m_18,
-                                              p->m_30,
-                                              distances + count) -
-                           distances);
+    /* R33: result-block form mirroring twin 0x48b3a0
+       (obj 428 vs orig 425, frame sub 0x14 vs orig
+       0x10; asm edi=eax result, sub edi,ebp
+       distances, add esp,0x24, sar edi,2 -- the fused
+       cast expression keeps an extra home across the
+       9-stack-arg static call, twin's named result
+       block does not). */
+    {
+        unsigned int *result;
+        result = Helper0048ADC0_424(len, lenLimit, matchPos,
+                                    p->m_4, cur, p->m_28,
+                                    p->m_14, p->m_18,
+                                    p->m_30,
+                                    distances + count);
+        count = (unsigned int)(result - distances);
+    }
 advance:
     Advance424(p);
     return count;

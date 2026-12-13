@@ -768,16 +768,26 @@ void CUnk00467860::Wrap(int id, int to)
         // R11+pad fixed head frame but tail x still
         // homed at pkt+4, disps +4 at +0x1bf/+0x1ef/
         // +0x1fc/+0x209; &pkt forces base home).
-        if ((*(int *)&frame40a.pkt = strlen(elem->m_ce)) != 0) {
+        /* R33: tail x addressed as ((int *)&frame40a.x3)[1]
+           (orig strlen/id/byte stores and Write leas at
+           pkt base esp+0x10, trailer x3 esp+0xc; cast
+           *(int *)&pkt B20R12-B20R30 homed the tail int
+           at pkt+4 esp+0x14, disps +4 at +0x1bf/+0x1ef/
+           +0x1fc/+0x209, same size).  Deriving the tail
+           address from the x3 slot (+4) forces the home
+           to pkt base while x3 stays esp+0xc; union/
+           alias/plain-local forms all homed +4 or -4. */
+        if ((((int *)&frame40a.x3)[1] = strlen(elem->m_ce)) != 0) {
         CBit40a bs2;
         // B18R8: int len (orig len=EBX full strlen,
         // byte store bl, movzx eax,bl for Write2;
         // B18R7 unsigned-char local was same-size).
         int len = strlen(elem->m_ce);
-        *(int *)&frame40a.pkt = id;
-        bs2.Write((char *)&frame40a.pkt, 16, 1);
-        *(unsigned char *)&frame40a.pkt = (unsigned char)len;
-        bs2.Write((char *)&frame40a.pkt, 8, 1);
+        ((int *)&frame40a.x3)[1] = id;
+        bs2.Write((char *)((int *)&frame40a.x3 + 1), 16, 1);
+        *(unsigned char *)((int *)&frame40a.x3 + 1) =
+            (unsigned char)len;
+        bs2.Write((char *)((int *)&frame40a.x3 + 1), 8, 1);
         bs2.Write2(elem->m_ce, (unsigned char)len);
         g_004FC438_40a->Send00493C10(g_sz004BB330_40a, &bs2, to, 2);
         }
@@ -1542,8 +1552,26 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // d8/d9 0e/0f 12/11; the w[i] store before
         // the volatile load pins s0 computation
         // ahead of s1, accumulator stays in EDI).
-        w[i] = ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^
-               (x15 >> 3);
+        /* R33: s0 computed in a local-class forceinline
+           helper instance (orig mov edi,eax s0 first at
+           +0xae, s1 into EAX, add edi,eax; obj mov
+           edi,ecx s1 first, diffs f8/f9 d8/d9 0e/0f
+           12/11, same size).  Store-before-volatile-load
+           B20R11F and every decl/assoc/register dose
+           left s0/s1 as independent expressions in this
+           frame for the scheduler to interleave s1-
+           first; a separate inline instance returning
+           s0 sequences its computation ahead of the x2
+           load/s1, seating s0 in EDI as orig. */
+        struct CS040b {
+            static __forceinline unsigned int Go(
+                register unsigned int x)
+            {
+                return ROTR40B(x, 18) ^ ROTR40B(x, 7) ^
+                       (x >> 3);
+            }
+        };
+        w[i] = CS040b::Go(x15);
         register unsigned int x2 =
             *(volatile unsigned int *)&w[i - 2];
         w[i] += ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^
@@ -2974,6 +3002,25 @@ struct CObjArg40c {
    and drops the extra bytes. */
 unsigned short Func00470070(void *amx, register CObjArg40c *s)
 {
+    /* R33: whole body in a local-class forceinline
+       helper instance (orig sub esp,0xc / push esi /
+       mov esi,[esp+0x18], vec loads eax=[esi+8]/
+       edx=[esi+0x10]/ecx=[esi+0xc], push edi after
+       them; obj 325 vs 324, prefix mismatch at +0xc
+       orig 56 push esi vs obj 4e).  Copy shape/
+       placement/temps/volatile/helper-copy/register-
+       s/register-id/ushort-id axes B19R2-B20R32 all
+       kept the body in this frame, so callee-saved
+       allocation hoists ahead of the vec loads; a
+       separate inline instance for the whole body
+       (the axis that seated the 0x4793f0 prefix)
+       sequences allocation inside the instance and
+       may seat push esi/edi as orig, dropping +1.
+       Semantics identical. */
+    struct Body40c {
+        static __forceinline unsigned short Go(
+            void *amx, register CObjArg40c *s)
+        {
     // B18R3: vec declared before id (orig vec at
     // esp+0, id=EDI, movzx eax,di at return).
     // B18R10: vec struct, m_0/m_8/m_4 store order
@@ -3312,6 +3359,9 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
                                             s->m_1c, -1);
     }
     return (unsigned short)id;
+        }
+    };
+    return Body40c::Go(amx, s);
 }
 
 // ---- 0x004701c0 (create object, param timeout, attach if big) ----
@@ -5859,9 +5909,17 @@ int Func004793F0_40d(register void *amx, register int *params)
            the prefix).  A born-at-call register temp
            forces the load-then-push shape; guard,
            fetches, flag store and arg order kept. */
+        /* R33: p2 through a register temp too (orig
+           mov edx,[ebp-0x14] / push edx load-then-push
+           for p2 like p1's mov eax,[ebp-0x18]/push eax;
+           obj 382 vs 383 after B20R32 p1 temp -- one
+           tail arg still memory-pushes, 1 byte short).
+           Born-at-call register temp forces the
+           load-then-push shape, +1 to orig size. */
         register int p1v40d = p1;
+        register int p2v40d = p2;
         return g_004FC438_40d->m_38->Method004816D0_40d(
-            p1v40d, p2, str1, str2, 0, flag, amx, str3);
+            p1v40d, p2v40d, str1, str2, 0, flag, amx, str3);
         /* B20R28: dead ret040d label removed
            (orig mov eax,[g]/test eax,eax at
            +0xb before push ebx/esi/edi; obj 385

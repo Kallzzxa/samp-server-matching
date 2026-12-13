@@ -349,7 +349,14 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        diff initializer or pool At() exists in orig; plain diff
        declared first takes the push-ecx slot, len itself is the
        ebx claimant, direct indexed store seats edx/ecx/eax. */
-    int diff;
+    /* B20R33: register diff (obj 231 vs orig 227, prefix orig 51
+       push ecx diff slot vs obj 8b mov first; plain diff declared
+       first in R32 reconstruction still allocates its slot late.
+       Orig diff spills to the push-ecx slot and reloads in the
+       inner loop; a register claimant changes frame-slot
+       allocation order at entry toward push ecx first, dropping
+       the +4 entry rotation. Same slot/value semantics. */
+    register int diff;
     register unsigned int len2;
     son[cyclicBufferPos] = matchPos;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
@@ -838,7 +845,14 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             hash2Value ^= crcValue;
             hashValue ^= hash2Value;
             hashValue &= p->m_2c;
-            register unsigned int oldPos = hash[hashValue + 0x400];
+            /* B20R33: plain oldPos in R32 context (obj 165 vs orig 163,
+               +2 mov ecx,edx copy, crc/mask=ebx hash=edi pos=edx vs
+               orig crc->mask->pos=edi hash=ecx hashValue=edx
+               ebx=oldPos). Register oldPos outranks register crc
+               for a callee-saved seat; plain oldPos live to the
+               helper push should still seat ebx by liveness while
+               crc claims edi, dropping the copy, -2. */
+            unsigned int oldPos = hash[hashValue + 0x400];
             unsigned int pos = p->m_4;
             hash[hashValue + 0x400] = pos;
             hash2Value &= 0x3ff;
@@ -1031,7 +1045,13 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                be evicted by the hash-base load into mov edx,eax with
                the long and-form, +3. */
             register unsigned int hashValue;
-            register unsigned int mask;
+            /* B20R33: plain mask (obj 210 vs orig 213, -3 mov edx,eax
+               hash3 copy + long and coalesced). Register mask is one
+               of nine register claimants here; orig ebx=mask->pos
+               by liveness across the xor chain. Dropping the hint
+               reshuffles allocator pressure so hash3 stays in eax
+               until eax=m_24 evicts it to edx, restoring copy +3. */
+            unsigned int mask;
             register unsigned char *data = p->m_0;
             // B18R13: register hash2Value (orig edi=
             // crc copy, then edi=hash2 copy held to
@@ -1736,9 +1756,14 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                their copy points so both copies materialise in
                edi/edx with long and-forms; body crosses 127 so
                the head jmp expands rel32, +8.  Same store. */
-            register unsigned int *son = p->m_28;
-            register unsigned int cyclicPos = p->m_14;
-            son[cyclicPos] = oldPos;
+            /* B20R33: direct son store, no son/cyclicPos claimants
+               (obj 163 vs orig 171, -8 copies coalesced + short and
+               + head jmp rel8; claimant pair was a pressure trick
+               that stayed inert). Orig edx=m_14 / eax=m_28 /
+               [eax+edx*4]=ebp with no extra live ranges; removing
+               both claimants reshuffles pressure at the hash2/hash3
+               copy points toward mov edi,eax / mov edx,eax. */
+            p->m_28[p->m_14] = oldPos;
             {
                 // B18R2: all four loads first, incs, cmp,
                 // then stores (orig ebx=m_14 / edi=m_0 /

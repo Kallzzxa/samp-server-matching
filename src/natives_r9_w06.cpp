@@ -106,7 +106,10 @@ extern CNetW6 *g_004FC438;
 #pragma pack(push, 1)
 struct CShotPoolW6 {
     char _pad[0x24de4];
-    volatile int m_used[1000];
+    union {
+        volatile int m_used[1000];
+        void *m_usedp[1000];
+    };
     CPlayerW6 *m_players[1000];
     char m_names[1000][25];
     int Is(unsigned short i)
@@ -125,6 +128,24 @@ struct CShotPoolW6 {
             return m_players[i];
         }
         return 0;
+    }
+    /* B20R33: w27 register-temp slot-state form (matched
+       GetVehicleModel): register void *e born after the
+       bound jae homes the slot in esi with push/pop
+       shrink-wrapped around load/test, branch-fused to
+       test esi/je.  Direct volatile-int Is() return
+       hoisted push esi above the jae (obj 76 vs 75,
+       +0xc 56 vs 73).  Sole caller Func00471370. */
+    int IsR(unsigned short i)
+    {
+        if (i >= 1000) {
+            return 0;
+        }
+        register void *e = m_usedp[i];
+        if (!e) {
+            return 0;
+        }
+        return 1;
     }
 };
 #pragma pack(pop)
@@ -147,10 +168,18 @@ int Func004710A0(void *amx, int *params)
        Is(id) && (shot = At(id)->GetShotW6()). */
     CShotPoolW6 *pool = (CShotPoolW6 *)g_004FC438->m_8;
     if (pool) {
-        unsigned short id = (unsigned short)params[1];
         char *shot;
-        if (pool->Is(id) &&
-            (shot = pool->At(id)->GetShotW6())) {
+        /* B20R33: obj 244 vs orig 257 (-13 = exactly At()'s
+           recheck block cmp ax,1000/jb/xor ecx/jmp/movzx).
+           Shared id local let VC prove At()'s bound from
+           Is()'s and delete the recheck.  Separate inline
+           (unsigned short)params[1] casts per helper (w04
+           GetPlayerTeam proven lever) keep ax live but
+           break the range proof, restoring cmp ax,1000 at
+           0x4710d7. */
+        if (pool->Is((unsigned short)params[1]) &&
+            (shot = pool->At((unsigned short)params[1])
+                        ->GetShotW6())) {
             Helper00403100(amx, params[2], (int *)&cell);
             *cell = *(int *)(shot + 3);
             Helper00403100(amx, params[3], (int *)&cell);
@@ -232,7 +261,7 @@ int Func00471370(void *amx, int *params)
        inside the helper, reached via g->m_8 directly --
        no outer bound block, pool local or reference
        (those hoisted push esi above the jae, obj 76). */
-    if (((CShotPoolW6 *)g_004FC438->m_8)->Is(id)) {
+    if (((CShotPoolW6 *)g_004FC438->m_8)->IsR(id)) {
         return Helper0046FCB0(amx, params[2],
             ((CShotPoolW6 *)g_004FC438->m_8)->m_names[id],
             params[3]);

@@ -1002,9 +1002,15 @@ void Func0049CEA0(CPacket46 *packet)
            (defined inside this function), so no
            matched function is affected; semantics
            identical. */
-        __forceinline ~CSmall46()
-        {
-        }
+        /* B20R33: no small dtor (obj 1653 vs orig
+           1646, +7): orig EH states 0/1/2/3 are
+           bsIn/bsOut/s1-s2/s only; small (reason/
+           addr/length bytes/pool/challenge/version)
+           is a plain aggregate with no cleanup, same
+           as big/frame after B20R31.  The B20R29
+           inline dtor makes small a destructible EH
+           object and adds state/funclet traffic orig
+           lacks (seh-tail reloc crossing). */
     };
     CSmall46 small;
     small.pool = 0;
@@ -2108,7 +2114,15 @@ int Func0049E480(unsigned int ip,
        sub esp,0x24 / push ebx,ebp,esi,edi).  Macros
        map the copy names onto the parameters so all
        use sites read the parameter slots as orig. */
-    bool password;
+    /* B20R33: volatile password (obj 1970 vs orig
+       1986, -16): orig setnz byte ptr [len slot]
+       after the password GetString, then reloads
+       mov cl,[len slot] after the malloc push for
+       the buf[11] store; a plain bool can ride a
+       register straight to the store and drop the
+       slot store/reload pair.  Volatile forces
+       both; single write/read site. */
+    volatile bool password;
 #define lenCopy len
 #define dataCopy data
 #define ipCopy ip

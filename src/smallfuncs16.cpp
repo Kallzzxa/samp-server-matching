@@ -1387,7 +1387,16 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // never with plain rem hoisted + volatile
     // dest2 + register node; hint may claim edi
     // and restore homing bytes.
-    register int remaining; /* B20R32: init after selection (orig loads p/m_18/dest, cmps lo before len homing) */
+    /* B20R33: remaining/dest2 init at declaration again
+       (obj 233 vs orig 228, +5, __allrem reloc late at
+       +0x70). B20R32 init-after-selection is anti-orig:
+       orig loads edi=len and eax=dest, homes remaining
+       in the push-ecx slot [esp+0x10] and dest in its
+       own arg slot [esp+0x1c] BEFORE the selection
+       branches. Init-after forces arg reloads + extra
+       homing after the walk. Cached-first positive
+       selection (R32, orig layout) kept. */
+    register int remaining = len;
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov
@@ -1520,7 +1529,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // stored after rep movs; a volatile local
     // homes/reloads exactly so, freeing edi for
     // remaining and node->ebx, +4 homing bytes.
-    char *volatile dest2; /* B20R32: init after selection */
+    char *volatile dest2 = dest; /* B20R33: init at decl, see above */
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk
@@ -1702,8 +1711,6 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        claimant (after register remaining/node) can
        take esi as offset-hi dies, restoring orig seat
        and pad bytes without volatile reload traffic. */
-    remaining = len; /* B20R32 */
-    dest2 = dest;
     register int rem = (int)(offset % 0x3fc);
     do {
         // Round 11: register avail/n in the copy loop

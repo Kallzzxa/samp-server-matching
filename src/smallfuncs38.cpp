@@ -1496,6 +1496,11 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        slot above bs); diff/buf/onStack plain locals, onStack
        reusing idx's bl (xor bl,bl before alloca test). */
     CRpc38 rpc;
+    /* B20R33: register idx declared before bs (obj same
+       size, data seated ebx at +0x24 vs orig edi with
+       idx/onStack in bl; an early ebx claimant for idx
+       should push data to edi, this to esi as orig). */
+    register unsigned char idx;
     /* B20R32: bs constructed before rpc field stores
        (orig: push 0/len/data, call bs ctor, only then
        id dword+word and rpc.m_e=this stores interleaved
@@ -1509,7 +1514,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     if (data[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
-    unsigned char idx = m_80c.Method00460AC0(len);
+    idx = m_80c.Method00460AC0(len);
     *(unsigned char *)&data = idx;
     if (!bs.ReadC(&rpc.m_4, 32, 1))
         return 0;
@@ -1905,12 +1910,13 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     u.c = len;
     bs2.Write((char *)&u.c, 8, 1);
     bs2.Write2(name, len);
-    /* B20R32: bsbits claimed before bsdata (orig:
-       mov ebx,[bs2.m_0] held across GetTime, bsdata
-       stored to the dead name slot [esp+0x14] and
-       reloaded for Send; obj -3). */
-    int bsbits = bs2.m_0;
+    /* B20R33: bsdata claimed before bsbits (R32 swap
+       regressed -3 -> -10; orig mov ecx,[bs2.m_0] /
+       mov ebx,[bs2.m_c] / mov [name slot],ecx, bsdata
+       in ebx across GetTime, bsbits spilled to the
+       dead name slot and reloaded for Send). */
     char *bsdata = bs2.m_c;
+    int bsbits = bs2.m_0;
     Method00453AC0(bsdata, bsbits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
     remote->m_8ac = flag;
@@ -2255,8 +2261,14 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
            a shared id-copy tail. Merged single call with
            eq as broadcast arg is obj 347 vs orig 367,
            -20 = one duplicated GetTime+push sequence). */
-        register int bsbits = bs.m_0;
+        /* B20R33: bsdata register claimed before bsbits
+           (obj -9; orig mov ebx,[bs.m_c] / mov edi,
+           [bs.m_0] after the Equal test, data in ebx
+           and bits in edi, pushed edi then ebx in the
+           shared tail -- bsbits-first seats them
+           swapped and lets the arms merge short). */
         register char *bsdata = bs.m_c;
+        register int bsbits = bs.m_0;
         if (eq) {
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
@@ -2478,7 +2490,13 @@ drain:
         node = m_dd0.Head();
         m_de8.Push(&p);
     }
-    if (!m_de8.Size())
+    /* B20R33: named size local (obj -2; orig Size()
+       materializes eax -- mov eax,ecx / jmp over the
+       wrap arm, then test eax,eax -- while the direct
+       !Size() test can test the subtraction register
+       and skip the materialization). */
+    unsigned int size = m_de8.Size();
+    if (!size)
         return 0;
     packet = m_de8.Pop();
     CPacket38 *pkt = (CPacket38 *)packet;

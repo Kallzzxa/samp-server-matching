@@ -333,139 +333,45 @@ int Func00471C40(void *amx, int *params)
     };
     /* B20R29: lg via a derived struct (obj 129 vs orig 130, -1 = orig push ecx len slot; plain/volatile/array/SLen/functor/named-ctor-object len homes B19R10-B20R28 all slot-shared dead amx [ebp+8]). Inheritance layout never tried: lg is now a derived-class object whose ctor chain (derived + base SLenGet) is sequenced at the first declaration, and len binds to the inherited member lg.l at offset 0, so accesses encode identically. The base-subobject construction node may make VC7.1 home lg in its own [ebp-4] frame slot (push ecx at entry, lea eax,[ebp-4] for &len) instead of reusing the dead amx parameter slot, exactly +1 -> 130. Empty ctors emit no store; body/temps/tail unchanged, twin untouched. */
     struct SOuter00471C40 : SLenGet00471C40 { SOuter00471C40() {} };
-    char *str; /* B20R31: str declared first, twin 0x004774c0 order (orig push ecx len slot first, esi=str) */
-    /* B20R32: plain int len + plen=&len taken HERE, before
-       a=amx/addr temps and GetAddr (obj 127 vs orig 130;
-       derived-ctor lg B20R29-R31 still slot-shared dead amx
-       [ebp+8]). Orig: push ecx len slot at +0x3, lea
-       eax,[ebp-4] for &len after GetAddr, mov eax,[ebp-4]
-       reload, lea esp,[ebp-0x10]+mov esp,ebp epilogue.
-       Address-taking len while amx is still live for
-       a=amx/GetAddr makes len's live range overlap amx's,
-       so it cannot reuse [ebp+8]; plen is rematerialised
-       as lea eax,[ebp-4] at the StrLen call. Early plain
-       pointer-to-len never tried (B20R28 bound a reference
-       to lg.l, not &plain-len). */
-    int len;
-    int *plen = &len;
-    /* B20R28: bind int &len = lg.l HERE, before the
-       a/p/addr temps kill amx (obj 129 vs orig 130,
-       -1 = orig push ecx len slot; lg declared first
-       B20R27 still slot-shared dead amx [ebp+8]
-       because lg.l was first address-taken inside
-       operator() after GetAddr, when amx/a were
-       dead -- same for every len home B19R10-B20R27).
-       Binding the reference at the top address-takes
-       lg.l while amx is still live for a = amx below,
-       so lg's live range overlaps amx's and cannot
-       reuse [ebp+8]: lg claims its own [ebp-4] slot
-       (push ecx at entry, lea eax,[ebp-4] for &len),
-       exactly +1 -> 130.  StrLen now called directly
-       with &len (== &lg.l); functor call after
-       GetAddr dropped, semantics identical.  Early
-       reference binding never tried (B20R25 bound
-       len after GetAddr).  Twin untouched. */
-    /* B20R32: len is the plain local above; plen aliases it. */
-    /* B20R12: actually instantiate the SLen aggregate
-       for len under the current a/p/addr temps +
-       &params-direct + combined-&& shape (obj 129 vs
-       orig 130).  Prior SLen doses ran under direct-
-       params/member-tail shapes (137 with the v(0)
-       store); here the struct is defined but len is
-       still a plain int, so it can slot-share the
-       dead amx slot and drop orig's 1B push ecx len
-       slot.  An aggregate with a ctor node must claim
-       its own [ebp-4] slot (push ecx, lea eax,[ebp-4],
-       frame -0x10), restoring exactly +1; len.v
-       accesses encode identically to plain len. */
+    char *str;
     void *a = amx;
     register int *p = params;
     int addr = p[2];
-    int *cptr; /* B20R31: cptr local homes in dead params slot [ebp+0xc] as orig lea eax,[ebp+0xc]; reloads mov ecx,[ebp+0xc]/mov edx,[ebp+0xc] are cptr, not overwritten params (matched twin 0x004774c0 shape, never combined with lg len home) */
-    /* B20R15: SLen len declared after the a/p/addr
-       temps, just before GetAddr (SLen aggregate
-       and amx-liveness ternary both inert at obj
-       129 vs orig 130: len still shares the dead
-       amx slot [ebp+8], dropping orig's push ecx
-       len slot). Declaration placement after the
-       temps changes slot-assignment order in the
-       aggregate shape and may claim len its own
-       [ebp-4] slot (push ecx, lea eax,[ebp-4]),
-       exactly +1; decl order was only tried with
-       plain int len. */
-    /* B20R18: len produced by a forceinline functor
-       whose address-taken local l lives inside the
-       inlined call (obj 127 vs orig 130; plain/volatile/
-       array/SLen-aggregate len B19R11-B20R17 all shared
-       the dead amx slot [ebp+8], dropping orig push ecx
-       len slot + mov ebp,esp epilogue, and amx/a liveness
-       extensions were inert or regressed).  A local born
-       inside an inlined helper body is homed by the
-       inliner's frame layout, not by parameter-slot
-       reuse: l should claim its own [ebp-4] slot (push
-       ecx, lea eax,[ebp-4], mov eax,[ebp-4] for the
-       return value, frame -0x10), exactly +3 -> 130,
-       with n still seating edi via lea edi,[eax+1].
-       Helper-shape len never tried; SLen definition
-       above now unused. */
-    Helper00403100(a, addr, (int *)&cptr);
-    /* B20R22: stateful functor -- len storage is a
-       member of the temporary object itself, not a
-       scalar local inside the inlined body (obj 129
-       vs orig 130, missing orig's 1B push ecx len
-       slot; scalar/volatile/array/aggregate len and
-       the B20R18 scalar-local functor all slot-shared
-       the dead amx slot [ebp+8]).  A temporary object
-       whose member address is taken must be homed in
-       frame storage by the inliner, claiming its own
-       [ebp-4] slot: push ecx at entry, lea eax,
-       [ebp-4] for &l, mov eax,[ebp-4] for the return
-       value, exactly +1 -> 130.  Member-storage
-       temporary never tried; all other shape (temps,
-       twin statement form, amx?str:str tail) kept. */
-    /* B20R21: matched-twin 0x004774c0 statement
-       shape under the functor-len form: len named
-       separately, n born as len + 1 inside the
-       branch, str assigned then tested (obj 129 vs
-       orig 130, -1). The in-place ++n plus
-       assignment-in-condition (B20R20) never ran
-       with a separate len/n pair; the twin's
-       n = len + 1 is orig's lea edi,[eax+1] with
-       edi retained for push edi at GetString, and
-       assign-then-test seats esi=str across the
-       alloca as in the twin. Prior n=len+1 forms
-       predated the functor len and ran under
-       direct-params/member-tail shapes. Twin
-       untouched. */
-    /* B20R25: named functor object + reference len
-       (B20R24 return-by-reference from a temporary
-       was inert, obj 136 vs orig 130, prefix +0x3
-       orig 51 push ecx vs obj 8b). Binding the
-       returned int& to a plain int len still copies
-       out of the temporary's member home into a
-       second len home -- the +6. A named object lg
-       lives for the whole scope, so its member l
-       is a real frame local claiming its own
-       [ebp-4] slot (orig push ecx at +0x3), and
-       int& len aliases that home directly: no
-       temporary, no by-value copy, len reads encode
-       as the orig [ebp-4] reload. Prior shapes were
-       scalar-local functor (127, slot-shared),
-       by-value member temp (136) and by-ref temp
-       copied to int (136); named-object + reference
-       alias never tried. */
-    Helper004031D0((int)cptr, plen); /* B20R32: orig lea eax,[ebp-4] */
-    if (len > 0) {
-        int n = len + 1;
-        str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)cptr, 0, n); /* B20R31: orig mov edx,[ebp+0xc] reload is cptr */
+    /* R33: authentic amx_StrParam macro shape --
+       do { cell *amx_cstr_; int amx_length_; ... }
+       while (0) with cptr/len declared inside the
+       block (obj 127 vs orig 130; plain/volatile/
+       array/ctor/functor/derived/early-ref/early-
+       plen len homes all slot-shared the dead amx
+       slot [ebp+8], dropping orig push ecx len
+       slot + lea esp,[ebp-0x10]/mov esp,ebp
+       epilogue).  Block-scope locals are homed by
+       the block frame layout at entry, not by
+       parameter-slot reuse, so len should claim
+       its own [ebp-4] slot (push ecx at +0x3, lea
+       eax,[ebp-4] for &len, mov eax,[ebp-4]
+       reload) while cptr still shares the dead
+       params slot [ebp+0xc] (orig lea
+       eax,[ebp+0xc], mov ecx/edx,[ebp+0xc]
+       reloads).  Nested if/else str shape, temps
+       and tail unchanged; twin untouched. */
+    do {
+        int *cptr;
+        int len;
+        Helper00403100(a, addr, (int *)&cptr);
+        Helper004031D0((int)cptr, &len);
+        if (len > 0) {
+            int n = len + 1;
+            str = (char *)_alloca(n);
+            if (str) {
+                Helper00403350(str, (int)cptr, 0, n);
+            } else {
+                str = g_buf00471C40;
+            }
         } else {
             str = g_buf00471C40;
         }
-    } else {
-        str = g_buf00471C40;
-    }
+    } while (0);
     /* B20R16: comma use of the a copy in the tail str
        argument, return ternary dropped (obj 129 vs orig
        130; SLen aggregate B20R12, decl placement B20R15

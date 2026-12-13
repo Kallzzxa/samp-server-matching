@@ -773,9 +773,28 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                shape never varied. Same field values. */
             CAddr45 addr = { addrIp,
                              (unsigned short)addrPort };
-            for (j = 0; j < plugins->m_4; j++)
-                plugins->m_0[j]->V9(packet, m_6f8, addr,
-                                    (int)((unsigned __int64)currentTime / 1000), 1);
+            /* B20R33: orig plugin dispatch is count-test
+               first (xor edi,edi / test eax,eax / jbe
+               skip), then ONE __aulldiv, quotient lo in
+               EBP and hi stored to slot [esp+0x38], then
+               the loop body (jmp+pad to head). The inline
+               division argument inside the for-body lets
+               VC place the __aulldiv reloc at +0x1df vs
+               orig call at +0x1cd and no hi slot store.
+               Hoist it into a guarded unsigned __int64
+               local (division only when count nonzero,
+               hi materialises in the slot, (int) cast at
+               the V9 call) at both plugin sites; the
+               unguarded signed timeMs local was dropped
+               in B19R8 in a different allocation. */
+            j = 0;
+            if (j < plugins->m_4) {
+                unsigned __int64 timeMs =
+                    (unsigned __int64)currentTime / 1000;
+                for (; j < plugins->m_4; j++)
+                    plugins->m_0[j]->V9(packet, m_6f8, addr,
+                                        (int)timeMs, 1);
+            }
         }
         m_374++;
         m_378 += packet->m_30;
@@ -903,9 +922,19 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    (B20R26 dose residue). */
                 CAddr45 addr = { addrIp,
                                  (unsigned short)addrPort };
-                for (j = 0; j < plugins->m_4; j++)
-                    plugins->m_0[j]->V9(packet, m_6f8, addr,
-                                        (int)((unsigned __int64)currentTime / 1000), 1);
+                /* B20R33: same guarded __int64 timeMs
+                   hoist as the resend site -- orig here:
+                   mov edi,0 in the m_318 adc, cmp
+                   [ecx+4],edi / jbe skip, __aulldiv, hi
+                   stored [esp+0x38], body falls through. */
+                j = 0;
+                if (j < plugins->m_4) {
+                    unsigned __int64 timeMs =
+                        (unsigned __int64)currentTime / 1000;
+                    for (; j < plugins->m_4; j++)
+                        plugins->m_0[j]->V9(packet, m_6f8, addr,
+                                            (int)timeMs, 1);
+                }
             }
             if (needWrite0b) {
                 bitStream->Write0();

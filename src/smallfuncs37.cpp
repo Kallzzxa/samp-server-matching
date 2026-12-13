@@ -369,7 +369,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                    printvalue) before the pushes and
                    frees params/count, trimming the
                    setup excess; semantics identical. */
-                state = 0; /* B20R29: state reset moved ahead of the
+                /* R33: state reset restored after printvalue call below (obj 324 vs orig 333, -9 after B20R32; orig add esi,eax/mov count,esi/mov [state],0 imm store after call. B20R29 moved it before call to shed +1 in older shape) */
+                /* B20R29: state reset moved ahead of the
                    printvalue call (obj 334 vs orig 333, +1, and the
                    printvalue reloc already sits at orig +0xea, so the
                    excess byte is in the tail after the call). Prior
@@ -384,14 +385,15 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                    of paying a separate tail store, shedding the
                    extra byte. */
                 { int addr = params[count];
-                  count = count + Func00403AA0(addr, ch, sign, amx, width); } // check, putchar last)
+                  count = count + Func00403AA0(addr, ch, sign, amx, width); }
+                state = 0; /* R33: orig imm zero store after call */
                 break;
             case 0:
                 if (count >= max)
                     Helper004030F0_37A(amx, 10);
                 break;
             case -1:
-                Helper0049F565_37A(chInt); /* B20R30: putchar takes the live sign-extended chInt instead of reloading the ch byte slot (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping and hint, switch/loop-tail/test forms, addr temp, flush-store form and state-reset placement; the case -1 argument source was never changed. Orig movsx eax,byte[cells] feeds formatstate from eax, so the putchar arm reusing that eax value drops the byte-slot reload/sign-extend. Semantics identical: ch == (char)chInt and putchar takes the int. */
+                Helper0049F565_37A((signed char)ch); /* R33: putchar reloads ch byte slot (orig movsx ecx,byte [ch]; obj -9, B20R30 chInt reuse shed bytes in older +1 shape) */ /* B20R30: putchar takes the live sign-extended chInt instead of reloading the ch byte slot (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping and hint, switch/loop-tail/test forms, addr temp, flush-store form and state-reset placement; the case -1 argument source was never changed. Orig movsx eax,byte[cells] feeds formatstate from eax, so the putchar arm reusing that eax value drops the byte-slot reload/sign-extend. Semantics identical: ch == (char)chInt and putchar takes the int. */
                 break;
             }
         } while (*++p); /* B20R32: p walk, see above */
@@ -967,7 +969,7 @@ static int Func00405F6037B(int *dst, int *src,
             register int *&cell = dst;
             shift = rem * 8;
             register int nmask = ~(int)(0xffffffffu >> shift); /* B20R28: nmask born before keep, keep birth-initialised, nmask at branch scope (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior axes hinted length/nmask/cell/keep/offset and scoped cell/keep/v, but keep was always declared uninitialised ahead of an inner-scoped nmask and assigned only after offset=~nmask, making keep the earlier allocator claimant in the packed branch. Birthing nmask first and initialising keep from it at declaration seats nmask as the branch's first callee-saved claim (orig ebx=~mask pushed late, length ebp at entry) and drops the separate keep assignment, shedding the extra push/pop pair. Semantics identical: same nmask/keep/offset values. */
-            register int keep = *cell & nmask;
+            int keep = *cell & nmask; /* R33: plain keep (obj 403 vs orig 401, push ebx vs push ebp at +0x3; orig keep=eax caller-saved through packed loop, ebx=~mask pushed late, ebp=length. register keep forces a callee-saved claim pushed at entry; plain keep can stay eax since loop has no calls) */
             offset = ~nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
@@ -1173,16 +1175,17 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // ecx,[esi+14] ahead of the jbe, dec ecx in the unpacked
     // arm; per-arm params->m_14 reads sink the load into
     // each branch)
+    int maxlen = params->m_14; /* R33: maxlen hoisted before packed test and shifted in packed arm (orig mov ecx,[esi+14] ahead of jbe, shl ecx,2/lea edx,[ecx-1] packed, dec ecx unpacked; CI diff +0x92 obj and/lea form from maxlen*4-1 computed inside packed arm only, unpacked reread params->m_14). Semantics identical. */
     int endAddr; /* B20R32: packed materialisation dropped, endAddr local restored (obj 403 vs orig 386, pack reloc mismatch at +0x155). Orig never materialises a packed flag: cmp dword [src],0xffffff / mov ecx,[params+0x14] / jbe unpacked clamp, endAddr built in ecx inside each clamp arm (packed lea ecx,[m_4+eax*4-1], unpacked lea ecx,[m_4+eax*4+3]), then mov edi,ebp / call check; the packed branch re-tests cmp [edx],0xffffff later. The B20R30 int packed plus ternary endAddr added a claimant and a second test shape. Semantics identical: same clamps, same endAddr values. */
     if ((unsigned int)*src > 0xffffff) {
-        int maxlen = params->m_14;
-        if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1))
-            count = maxlen * 4 - 1;
+        maxlen <<= 2; /* R33: shl ecx,2 as orig */
+        if ((unsigned int)count > (unsigned int)(maxlen - 1))
+            count = maxlen - 1;
         endAddr = params->m_4 +
             (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
-        if (count > params->m_14 - 1)
-            count = params->m_14 - 1;
+        if (count > maxlen - 1) /* R33: dec ecx form */
+            count = maxlen - 1;
         endAddr = params->m_4 + count * 4 + 3;
     }
     if (Helper004061C037B(amx, endAddr))
@@ -3176,7 +3179,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        argument, an intermediate growth between the plain-elem
        374 and volatile-elem 394 shapes, toward orig 386.
        Semantics identical: neither pointer value changes. */
-    char *volatile copy = (char *)operator new(0x10);
+    char *copy = (char *)operator new(0x10); /* R33: plain copy (obj 390 vs orig 386, frame sub 0x14 vs orig 0x10: one extra slot; orig copy=eax stored straight to [esi], strcpy src in edx, frame slots only vec/mutex/tick/self. volatile copy B20R29 predates B20R30 tail + B20R32 entry fixes that grew obj to 390) */
     elem->m_0 = copy;
     if (!timeout) /* B20R30: tail expiry as if/else mirroring the loop site's shape instead of the B20R12 ternary (obj 381 vs orig 386, -5). Prior axes were register name/i/cur/count, decl order, self/tick slot structs, volatile timeout/mutex/copy and vec elimination/restoration; since B20R12 the two expiry sites have had asymmetric shapes (loop if/else, tail ternary). Orig has code ours lacks at this size delta: the branchy form restores the separate test/store/add sequence at the tail site, growing toward orig. Semantics identical. */
         elem->m_4 = 0;

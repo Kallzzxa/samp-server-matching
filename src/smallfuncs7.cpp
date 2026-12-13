@@ -1223,7 +1223,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        self should still home in EDI naturally (live to the
        Helper call/return), freeing the allocator to seat
        cnt/node in ESI with push interleaving before store. */
-    CUnk00482F40 *self = this;
+    /* R33: self alias dropped, this used direct (exact
+       size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov
+       eax,[edi+0xc], inc/store in EAX before push 0x11b;
+       plain self R28 still an extra EDI claimant ahead
+       of the increment -- direct this homes in EDI
+       naturally, leaving ESI for ++m_c/node coalesce). */
     // B20R3: increment as a bare statement, node
     // init-declared from operator new (R2 self alias +
     // node=(++m_c) reuse: same size, +0x8 obj 47 vs
@@ -1235,15 +1240,15 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // only tried pre-self-alias, here EDI=self should
     // leave ESI for both the increment temp and node).
     // B20R4: increment through a volatile reference
-    // alias bound to self->m_c (orig mov esi,[edi+0xc]/
+    // alias bound to m_c (orig mov esi,[edi+0xc]/
     // inc esi/push 0x11b/mov [edi+0xc],esi, esi then
-    // reused for node; bare ++self->m_c in R3 and every
+    // reused for node; bare ++m_c in R3 and every
     // nid/node-reuse form before it kept the increment
     // value in EAX or rotated this/node -- a reference
     // alias makes the counter a named lvalue whose
     // load/inc/store should claim ESI, node's home,
     // with the push interleaving before the store).
-    // B20R10F: direct ++self->m_c, cnt reference alias
+    // B20R10F: direct ++m_c, cnt reference alias
     // dropped (orig mov esi,[edi+0xc]/inc esi/push 0x11b/
     // mov [edi+0xc],esi, esi then node; B20R10 pointer
     // m_c through the R4 reference alias still took EAX
@@ -1256,7 +1261,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     /* B20R14: increment folded into the operator new
        argument via comma expression (orig mov
        esi,[edi+0xc]/inc esi/push 0x11b/mov [edi+0xc],esi,
-       esi then node; bare ++self->m_c statement obj
+       esi then node; bare ++m_c statement obj
        8b 47 0c 40 89 47 0c -- EAX temp, store before the
        push, diffs +0x8..+0xc at exact size through every
        nid/node/self/pointer-type dose. Making the
@@ -1357,7 +1362,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        ESI home like the presumed original counter
        variable, letting push 0x11b interleave between
        inc esi and the m_c store. Semantics identical. */
-    /* B20R29: counter load via raw char* base+0xc view (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc]). Every prior form loaded cnt through self->m_c member access and took EAX. A named char* base claimant for self plus differently-typed pointer deref at +0xc recolors the access path: base should home in EDI, freeing cnt/node to claim ESI with push interleaving before the m_c store. */
+    /* B20R29: counter load via raw char* base+0xc view (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc]). Every prior form loaded cnt through m_c member access and took EAX. A named char* base claimant for self plus differently-typed pointer deref at +0xc recolors the access path: base should home in EDI, freeing cnt/node to claim ESI with push interleaving before the m_c store. */
     /* B20R31: id born from the increment, live to the
        pair below. Orig: mov esi,[edi+0xc]/inc esi/push
        0x11b/mov [edi+0xc],esi/call new/mov esi,eax --
@@ -1369,7 +1374,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        seats the increment in ESI; base/cnt/node-copy/
        comma contortions took EAX and stored pre-push. */
     /* B20R32: no live id local (see pair below). */
-    ++self->m_c;
+    ++m_c;
     node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1473,12 +1478,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // the by-value return (see Helper decl above; named
     // value + explicit out rotated the lea/store order).
     /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
-    CPair00482F40 result = self->Helper(CPair00482F40((int)self->m_c, node)); // B20R2
+    CPair00482F40 result = Helper(CPair00482F40((int)m_c, node)); // B20R2
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
     // obj 137 vs 140 = missing 3-byte reload).
-    return (int)*(CByte00482F40 *volatile *)&self->m_c; /* B20R10 */
+    return (int)*(CByte00482F40 *volatile *)&m_c; /* B20R10 */
 }
 
 // 0x00492e40
@@ -2001,7 +2006,23 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
        keeps dx=[esi+8]/cmp dx,1000 and push edx tails. */
     register unsigned short w;
     w = p->m_w8;
-    if (g_p00475D30->GetPlayer(w) && g_p00475D30->m_18) {
+    /* R33: sequential early returns (obj layout diffs
+       +0xf jnc disp, +0x28 jz disp, +0x2e je vs orig jne:
+       && chain lays success fallthrough with fail block
+       sunk to end; orig fail block sits in the middle,
+       jnc/jz into it, m_18 test jne over it -- exactly
+       three guard returns with the last falling through
+       to the merged fail block). */
+    if (w >= 1000) {
+        return 0;
+    }
+    if (!g_p00475D30->GetPlayer(w)) {
+        return 0;
+    }
+    if (!g_p00475D30->m_18) {
+        return 0;
+    }
+    {
         CObj00475D30 *obj;
         if (p->m_b4 >= 0x80) {
             obj = 0;
@@ -2011,7 +2032,6 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
         obj->Helper(w);
         return 1;
     }
-    return 0;
 }
 
 // 0x00453a50
@@ -2203,7 +2223,13 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
         return 0;
     }
     void *result = 0;
-    int best = 0xffff;
+    /* R33: best as unsigned short (obj 102 vs 103; w
+       seats in AX, cmp ax,0xffff 4-byte form vs orig
+       mov dx,[ecx]/cmp dx,0xffff 5-byte -- a ushort
+       best was exact-size pre do-while/register-ctor,
+       here it should claim the DX/ESI pairing orig
+       shows: mov esi,0xffff, cmp edx,esi, mov esi,edx). */
+    unsigned short best = 0xffff;
     int i = 0;
     CItem00453A50 *item = obj->m_items;
     /* B20R32: explicit do-while. Orig has no loop-entry
@@ -2219,7 +2245,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
         if (w == 0xffff) {
             break;
         }
-        if ((int)w < best) {
+        if (w < best) {
             result = item->m_4;
             best = w;
         }
@@ -3435,7 +3461,11 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                cur born before the loop should claim
                EBP once, sequential with lim, trimming
                the extra prologue byte/pressure). */
-            register CNode0040C470 *cur;
+            /* R33: plain cur, register hint dropped in
+               current claim set (orig ebp=cur natural;
+               register cur since B19R7 may pull push ebp
+               ahead of the guard, obj 110 vs 109). */
+            CNode0040C470 *cur;
             // B19R14: while-form search loop (R12 static
             // form obj 108 vs 109, pad 1 short; guarded
             // do-while and plain for both tried, while
@@ -3521,8 +3551,10 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
                    on every iteration, trim the excess
                    bytes and free ECX/self pressure so
                    node can take ESI). */
-                /* B20R32: shift load via self, store via base (orig mov esi,[ecx+eax*4] / mov [edi+eax*4],esi). */
-                base[i] = self->m_pp[i - 1];
+                /* R33: shift via base both sides again
+                   (R32 self-load regressed obj 110->116,
+                   prefix 8b vs orig 56 push esi). */
+                base[i] = base[i - 1];
             } while (--i > pos);
         }
         self->m_pp[pos] = arg.m_0;

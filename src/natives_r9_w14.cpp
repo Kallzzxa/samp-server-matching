@@ -180,7 +180,7 @@ struct CPlayerPoolTmplW14Mode {
     char _pad[0x24de4];
     void *m_slots[1000];
     CPlayerW14 *m_players[1000];
-    int Is(unsigned short id)
+    __forceinline int Is(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -191,7 +191,16 @@ struct CPlayerPoolTmplW14Mode {
         }
         return 1;
     }
-    CPlayerW14 *At(unsigned short id)
+    /* B20R33: __forceinline on Is()/At() -- every
+       prior mode dose used implicit-inline helpers
+       and the player load coalesced with the EAX
+       index temp (84/c0/00 vs orig 8c/c9/01);
+       forceinline expansion is a different inliner
+       path in VC7.1 and may colour the load into
+       pool's dying ECX seat at zero byte cost.
+       Raw base+offset spelling, split-source id
+       and fastcall pool helper unchanged. */
+    __forceinline CPlayerW14 *At(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -334,8 +343,12 @@ struct CPlayerPoolTmplW14Aspect {
        the player (seat erased by inlining); a
        thiscall spanning the fetch is untried.
        Fail paths return 0.0f for the merged
-       fstp/mov eax,[esp] tail. */
-    float GetAspectW14(int *params)
+       fstp/mov eax,[esp] tail. B20R33: R32 member
+       was NOT inlined (obj 38 vs orig 100, call
+       outlined), so the thiscall-spanning dose
+       never actually ran; __forceinline forces
+       the expansion so it is finally tested. */
+    __forceinline float GetAspectW14(int *params)
     {
         if (Is((unsigned short)params[1])) {
             CPlayerW14 *player =
@@ -443,8 +456,12 @@ struct CPlayerPoolTmplW14Zoom {
        pool thiscall spanning the fetch is
        untried on zoom. Split-product fmul/fmul/
        fadd order and 0.0f fail return preserved
-       for the merged fstp tail. */
-    float GetZoomW14(int *params)
+       for the merged fstp tail. B20R33: R32 member
+       was NOT inlined (obj 38 vs orig 111, call
+       outlined), so the thiscall-spanning dose
+       never actually ran; __forceinline forces
+       the expansion so it is finally tested. */
+    __forceinline float GetZoomW14(int *params)
     {
         if (Is((unsigned short)params[1])) {
             CPlayerW14 *player =

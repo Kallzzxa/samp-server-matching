@@ -401,6 +401,24 @@ double GetElapsedTime()
         {
             return t;
         }
+        /* R33: whole tail as one forceinline member
+           call (obj 264 vs orig 272, -8 = merged
+           init/steady x87 tails; getter/setter as
+           separate call nodes, volatile ctor store,
+           comma/assignment sequencing all merged).
+           Orig duplicates fld/fld st1/fsubrp/fxch/
+           fstp prev_time on both guard paths.  A
+           single call node spanning subtraction +
+           store is sequenced after the guard like
+           the ctor, so its inlined body should
+           duplicate across the guard instead of
+           tail-merging (+8).  Same values/order. */
+        __forceinline double Finish(double cur)
+        {
+            double r = cur - t;
+            t = cur;
+            return r;
+        }
     };
     /* B20R18: cur_sec multiply hoisted ABOVE the static
        prev_time declaration, ctor now plain t(v) (split
@@ -596,6 +614,10 @@ double GetElapsedTime()
        temp sequenced after the guard, deleting the
        pre-guard fld (-1 to 272) while volatile t +
        reference accessors keep both tails. */
+    /* R33: see Finish above; result/Set/return
+       replaced by the single tail call. */
+    return prev_time.Finish(cur_sec);
+#if 0
     double result = cur_sec - prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the
     // return (const result B20R3, obj 274 vs orig
@@ -612,6 +634,7 @@ double GetElapsedTime()
     // orig fxch/fstp prev_time under result.
     prev_time.Set(cur_sec); // B20R10F
     return result;
+#endif
 }
 
 // 0x00492380

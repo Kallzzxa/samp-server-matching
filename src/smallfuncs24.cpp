@@ -1987,7 +1987,22 @@ int Func004708E0(void *amx, int *params)
        bloated obj to 174). Inlined guard-return
        GetName above carries exactly that recheck
        with pool load inside the bound-ok arm. */
-    char *name = g_004FC438->GetName((unsigned short)params[1]);
+    /* B20R33: name as inline argument expression, no
+       named local (obj 167 vs orig 166, push edi at
+       entry +0x10 + pop edi on fail tail; orig push
+       edi only at the virtual call 0x470914, fail
+       tail pops esi only). Every prior dose kept
+       name a named local (plain/register, declared
+       before/after check/call, default-init, manual
+       lea, GetName member, template At), so its edi
+       claim was visible at function entry and the
+       save hoisted there. As a direct argument temp
+       born after the virtual call, the edi save
+       should shrink-wrap into the success block
+       (orig lea edi / xor edi,edi, push edi as the
+       Method004940E0 arg after the Import call),
+       dropping the fail-tail pop. Argument order
+       and evaluation values unchanged. */
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /
     // push g_sz / push eax / call Import / mov ecx,g /
@@ -2010,8 +2025,9 @@ int Func004708E0(void *amx, int *params)
     // the element in ecx (name=edi claimed only at
     // the lea), dropping the entry push/fail pop
     // pair. Expected 167 -> 166.
-    g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
-                               g_sz004BE4E0);
+    g_004FC438->Method004940E0(
+        g_004FC438->GetName((unsigned short)params[1]),
+        Import004B2258(id.m_0), g_sz004BE4E0);
     // Orig xor ecx,ecx / mov cx,[params+4]: unsigned
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);

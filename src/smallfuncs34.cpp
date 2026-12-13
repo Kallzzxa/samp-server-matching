@@ -505,6 +505,9 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     // push edi/lea ebx,[ebx] align). Delaying the probs copy
     // past the or may restore prologue order + align pad.
     unsigned short *pr = probs; /* B20R25: plain pr alias, register hint dropped (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Register hints were shuffled on symbol/probs/prices/idx/bit/symIdx/add/price and dropped from price/add/m4-style locals, but pr itself was register in every alias form since B19R11. The register claim on pr seats the probs copy in a callee-saved home competing with prices=edi; a plain alias lets probs stay in its inferred esi seat while freeing edi for symIdx/idx (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Same pointer value. */
+    unsigned int bit;
+    unsigned int prob;
+    unsigned int add;
     do {
         /* B20R32: named plain bit/prob locals in orig
            evaluation order (orig ebx=(symbol>>7)&1
@@ -520,9 +523,14 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            edi live ranges, expected to free edi for
            prob/idx (+1 push edi to 64), prices
            unsaved edx, symbol ecx. Same index math. */
-        unsigned int bit = (symbol >> 7) & 1;
-        unsigned int prob = pr[symbol >> 8];
-        unsigned int add = prices[(prob >> 4) ^
+        /* R33: bit/prob/add assigned, declared above
+           the loop (in-loop decls obj 63 vs orig 64,
+           only push ebx; orig ebx=bit, edi=prob/idx,
+           push ebx+edi). Function-scope live ranges
+           may claim edi for prob/idx (+1 push). */
+        bit = (symbol >> 7) & 1;
+        prob = pr[symbol >> 8];
+        add = prices[(prob >> 4) ^
             (unsigned int)((-(int)bit >> 4) & 0x7f)];
         symbol <<= 1;
         price += add;
@@ -1069,7 +1077,12 @@ static void Func0048C6A0(unsigned int index,
 {
     CEnc34 *e = enc;
     unsigned int next = EU(e, index * 0x30 + 0x54c);
-    unsigned int nextBack = EU(e, index * 0x30 + 0x550);
+    /* R33: register nextBack in the clean form
+       (plain obj 208 vs orig 209; orig ebp=nextBack
+       held across loop, push ebx,ebp,esi,edi + nop
+       loop-head align). Claiming ebp may restore
+       the missing push/align byte. */
+    register unsigned int nextBack = EU(e, index * 0x30 + 0x550);
     EI(e, 0x18) = (int)index;
     for (;;) {
         if (EU(e, index * 0x30 + 0x53c) != 0) {
@@ -1933,7 +1946,13 @@ void Func0048F000(float w, float x, float y, float z,
        to one point after s21 with indexed tail[0]/tail[1] stores,
        a different addressing/scheduling shape that should keep
        the paired m21/m12 loads late at +0xb8 as orig, same size. */
-    float *tail[2] = { m21, m12 };
+    /* R33: tail split decl/assign, separate volatile
+       reads after s21 (aggregate init obj hoists m21
+       load to +0xa0 into orig fstp st0; orig paired
+       mov ecx,m21 / mov edx,m12 at +0xb8). */
+    float *tail[2];
+    tail[0] = m21;
+    tail[1] = m12;
     *tail[0] = s21;
     register float s12 = (yz - wx) + (yz - wx);
     *tail[1] = s12;
@@ -2375,7 +2394,13 @@ void CUnk0048F600::Method()
                 }
             } while (++i <= count);
         }
-        memset(EP(this, 0x21), 0, 0x23 * 4 + 3); /* B20R30: merged zeroing (obj 270 vs orig 268; byte store at 0x21 plus memset at 0x22 in every form, guard/claimant/struct-view axes inert). One memset from 0x21 length 0x8f zeroes exactly the same bytes 0x21..0xaf, dropping the separate byte-store instruction behind the +2 toward 268. EH scope unchanged. */
+        /* R33: split zeroing restored (merged memset
+           obj 267 vs orig 268; orig mov byte [ebp+21],0
+           / xor eax / mov ecx,23 / lea edi,[ebp+22] /
+           rep stosd / stosw). Separate byte store +
+           memset at 0x22 may restore the +1 byte. */
+        EB(this, 0x21) = 0;
+        memset(EP(this, 0x22), 0, 0x23 * 4 + 2); /* B20R30: merged zeroing (obj 270 vs orig 268; byte store at 0x21 plus memset at 0x22 in every form, guard/claimant/struct-view axes inert). One memset from 0x21 length 0x8f zeroes exactly the same bytes 0x21..0xaf, dropping the separate byte-store instruction behind the +2 toward 268. EH scope unchanged. */
     }
 }
 

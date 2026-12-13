@@ -197,20 +197,26 @@ int Func0047B180(void *amx, int *params)
        epilogue and sequences the m_c load after the
        playerPool test as in orig. */
     CVehiclePoolW51 *vehiclePool;
-    /* B20R28: split pool guard into two separate early
-       returns (obj 480 vs orig 486, -6; R27 success-guard
-       split shrank 485->480). Splits/merges were tried on
-       slot guards (R11/R15/R16) and success guard (R21/R27)
-       but the entry pool guard always stayed one flat ||.
-       Orig has a distinct no-pops pool-fail epilogue apart
-       from slot-fail pop edi/esi; two separate tests let VC
-       emit duplicated pool-fail returns/jumps toward orig,
-       aiming at the +6. Same order, same values, bs still
-       scoped below so no dtor on either failure. */
-    /* B20R31: merged pool guard (asm: test ecx,ecx /
-       je 0x47b34f and test edx,edx / je 0x47b34f, both
-       pool tests jump to the SAME no-pops epilogue). */
-    if (!playerPool || !(vehiclePool = net->m_c)) {
+    /* B20R33: sequential pool tests (obj same size as
+       orig 486, only 4 bytes differ, all register
+       allocation: obj playerPool=edx / vehiclePool=eax
+       vs orig ecx/edx at +0x1b/+0x24/+0x2c/+0x2f).
+       R32's short-circuit assignment in one || lets VC
+       allocate playerPool to edx and overwrite net in
+       eax with vehiclePool; orig loads/tests ecx first,
+       then loads edx from the still-live eax net and
+       tests it, both je to the same no-pops epilogue.
+       Spelling that exact load/test/load/test sequence
+       as two early returns (the slot guards below are
+       already separate returns merged to one epilogue
+       at exact size) should give ecx to the first pool
+       and edx to the second. Same order/values, bs
+       still scoped below so no dtor on either failure. */
+    if (!playerPool) {
+        return 0;
+    }
+    vehiclePool = net->m_c;
+    if (!vehiclePool) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16

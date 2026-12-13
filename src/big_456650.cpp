@@ -1189,7 +1189,17 @@ void __stdcall ProcessNetworkPacket(
            is semantically identical; mutex/pingCopy/ba
            axes untouched, EH scopes unchanged. */
         int outBytes = out.GetNumberOfBytesUsed();
-        char *outData = out.GetData();
+        /* B20R33: drop the outData local entirely; SendTo2
+           below reads out.GetData() direct (obj 2991 vs
+           orig 2989, +2; R32 loop-direct overshot +4 from
+           the 2987 cached pair). Orig never caches data
+           across the loop: loop reloads m_c per iteration
+           (0x45706a) and SendTo2 loads edi=[esp+0x3c] at
+           its own site (0x457088), while bytes stays the
+           one cached claimant (esi). Removing the second
+           callee-saved claimant + its init load targets
+           -2; outBytes caching and loop form untouched,
+           EH scopes unchanged. */
         /* B20R32: loop V07 data arg back to direct
            out.GetData() (obj 2987 vs orig 2989, -2;
            R29 caching both accessors saved 8, R30
@@ -1205,7 +1215,7 @@ void __stdcall ProcessNetworkPacket(
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(out.GetData(), outBytes,
                                        systemAddress);
-        g_004F6331.SendTo2(rakPeer->m_c18, outData, outBytes,
+        g_004F6331.SendTo2(rakPeer->m_c18, out.GetData(), outBytes,
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);
         return;

@@ -23,165 +23,33 @@ struct CPlayerW8 {
     // float locals (fix1 locals + 3-arg squared-
     // distance inline folded the loads into fsub
     // memory operands, obj 103 vs orig 144).
-    __forceinline int Method004714C0(float range, float x, float y,
-                       float z)
+    /* B20R33: const float& parameters + plain
+       dz/dy/dx locals, nested DistSq/volatile
+       members/mz temp dropped (obj 166 vs orig
+       144).  Orig flds range/x/y/z in parameter
+       order from the params cells and keeps
+       range/x/y x87-resident (leftover fstp pops
+       after fcompp), dz computed first and
+       spilled to the dead params slot, z popped,
+       dy via fsubr mem, dx fld+fsub st(2), squares
+       summed dx+dy+dz, fcompp range^2 vs sum.
+       By-value params substituted through to the
+       cells and folded (88-130 through every
+       volatile dose); reference params have no
+       substitutable home, so the scheduler should
+       preload all four cell values resident in
+       declaration order, then plain dz/dy/dx
+       locals in that birth order give dz the
+       spill home while dy/dx stay resident.
+       Same values/summation order. */
+    __forceinline int Method004714C0(const float &range,
+                       const float &x, const float &y,
+                       const float &z)
     {
-        /* B20R15: dz-first computation with dz in a
-           volatile local plus named distSq/rangeSq
-           locals. Orig computes dz first and spills
-           it to the dead params slot, keeps dy/dx
-           x87-resident, then fcompp range^2 vs sum
-           with leftover fstp pops; the dx,dy,dz
-           single-expression return folds into fsub
-           memory operands (obj 102 vs orig 144)
-           through every argument-materialisation
-           dose (by-value/ref ctof, volatile args).
-           A volatile dz must fstp/fld (the orig
-           spill) and named sum/rangeSq force the
-           squares and range product to materialise
-           as separate fstp/fld temps instead of
-           folding. Same order of summation. */
-        /* B20R18: volatile reads of the position members
-           (obj 102 vs orig 144; volatile was tried on the
-           four arguments B20R14, on dz B20R15 and on the
-           squares/sums B20R17, but the member reads stayed
-           plain, so they still fold into fsub memory
-           operands against the parameter temps and the
-           x87-resident sequence never materialises).  A
-           volatile member read must fld [this+offset] as
-           its own x87 value before the subtraction, in
-           dz/dy/dx order, mirroring orig's resident dz
-           spilled to the dead params slot, dy/dx via
-           fsubr, squares and leftover fstp pops.  Same
-           values, one read of each member. */
-        /* B20R22: dz local plain again, volatile only
-           on the member reads (obj 172 vs orig 144).
-           Volatile dz dates from B20R15, before volatile
-           member reads B20R18 materialised the inputs;
-           since then the two volatiles stack: dz gets a
-           forced fstp/fld home plus reload in the merged
-           B20R21 tree that orig (dz spilled once to the
-           dead params slot, then x87-resident) lacks.
-           A plain dz born from the volatile member read
-           keeps the materialised input but lets the
-           square tree keep dz resident, shrinking toward
-           144. Prior plain-dz shapes all had plain member
-           reads (folded ~102); plain dz + volatile
-           member reads + merged tree is untried. */
-        /* B20R23: volatile member read on dz only,
-           dy/dx members plain again (obj 172 vs
-           orig 144). B20R18 made all three member
-           reads volatile and B20R22 then un-volatiled
-           the dz local, but volatile dy/dx reads
-           still force each diff a materialised home
-           plus reload in the merged B20R21 tree --
-           orig spills only dz (first, to the dead
-           params slot) and keeps dy/dx x87-resident
-           via fsubr. Anchoring the sequence with the
-           volatile dz read while letting dy/dx fold
-           against the resident argument temps should
-           shrink toward 144. Prior member volatility
-           was all-or-none (all B20R18-22, none with
-           volatile args B20R14 at obj 88); dz-only
-           untried. Same values/order. */
-        /* B20R25: volatile member read on dy as well
-           as dz, dx member plain (obj 130 vs orig
-           144). B20R24 plain args + volatile-dz-only
-           shrank 172->130, overshooting downward;
-           volatile dy/dx members were only tried
-           stacked under volatile args (B20R18-23,
-           172). With plain args, adding the dy
-           volatile read materialises dy's fld/fsubr
-           sequence as its own x87 value (orig keeps
-           dz spilled, dy/dx resident via fsubr) while
-           dx still folds, aiming +14 toward 144.
-           dz+dy-only member volatility with plain
-           args untried. Same values/order. */
-        /* B20R26: volatile member read on dx as well,
-           all three diffs volatile with plain args
-           (obj 130 vs orig 144). All-volatile members
-           were only tried stacked under volatile args
-           B20R18-23 (172); plain args were only paired
-           with dz-only B20R24 / dz+dy B20R25 (both 130,
-           dy dose inert). Plain dx still folds into an
-           fsub memory operand against the resident x
-           temp; forcing its fld materialises the last
-           diff sequence orig keeps x87-resident via
-           fsubr, aiming +14. Same values/order. */
-        /* B20R27: named rangeSq temp born BEFORE the
-           diffs and used in the comparison (obj 130 vs
-           orig 144). Named squares were only tried as
-           the full five-temp set stacked under volatile
-           args (B20R16/R17/R20, overshoot) or dropped
-           for the merged tree B20R21; a single rangeSq
-           identity with plain args + volatile member
-           reads is untried. Born first it forces range
-           to materialise and spill/reload around the
-           dz/dy/dx sequence (orig flds range first,
-           keeps it x87-resident to the fcompp) instead
-           of anonymous range*range folding into the
-           comparison, aiming +14. Same arithmetic. */
-        /* B20R28: volatile rangeSq home (obj 130 vs
-           orig 144). Named plain rangeSq B20R27 was
-           inert; volatile squares were only tried as
-           the full five-temp set under volatile args
-           (B20R17, overshoot). A single volatile
-           rangeSq with plain args + volatile member
-           reads forces fstp/fld materialisation of
-           range*range around the dz/dy/dx sequence
-           (orig flds range first, keeps it resident
-           to the fcompp) instead of folding into the
-           comparison, aiming +14. Same arithmetic. */
-        /* B20R31: no rangeSq local (see return). */
-        /* B20R30: dz member bound to a named mz temp
-           before the subtraction, dy/dx volatile
-           member reads in place (obj 172 vs orig
-           144; B20R29 pack(1) pos copy overshot the
-           138-byte B20R28 shape by +34, so the copy
-           goes). The matched 0x00484130 twin reads
-           the pack(1) position members in place;
-           orig differs by spilling dz first to the
-           dead params slot. A named mz identity
-           (never tried: member values were only
-           read inline into the diffs, plain or
-           volatile) forces that first materialised
-           home plus reload, aiming +6 over the
-           138 shape toward 144, while dy/dx stay
-           resident via fsubr. Same values/order. */
-        /* B20R32: two-level inline -- range*range is
-           the comparison LHS and x/y/z are arguments
-           to a nested inlined squared-distance calc.
-           Orig flds range,x,y,z in that order and
-           keeps x/y/range x87-resident as leftovers
-           (fstp pops after fcompp), dz computed
-           first and spilled to the dead params slot,
-           dy via fsubr, dx, squares summed
-           dx+dy+dz; the single-level method (obj 130
-           vs orig 144) substitutes the plain argument
-           cells and folds dy/dx into fsub memory
-           operands, so x/y/range never materialise
-           resident.  A nested inline call boundary
-           for x/y/z under the range LHS should
-           materialise all four floats resident as
-           in orig.  Same values/summation order. */
-        struct DistSqW8 {
-            CPlayerW8 *self;
-            __forceinline float Calc(float x, float y,
-                                     float z)
-            {
-                float mz =
-                    *(volatile float *)&self->m_2d05;
-                float dz = mz - z;
-                float dy =
-                    *(volatile float *)&self->m_2d01 - y;
-                float dx =
-                    *(volatile float *)&self->m_2cfd - x;
-                return dx * dx + dy * dy + dz * dz;
-            }
-        };
-        DistSqW8 distSq;
-        distSq.self = this;
-        return range * range >= distSq.Calc(x, y, z);
+        float dz = m_2d05 - z;
+        float dy = m_2d01 - y;
+        float dx = m_2cfd - x;
+        return range * range >= dx * dx + dy * dy + dz * dz;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -421,15 +289,28 @@ int Func00471550(void *amx, int *params)
        the zero, z pushed + stored to dead params
        slot, y/x reload pushes, fstp result to
        params slot.  Same values/order. */
+    /* B20R33: twin 0x004715d0 transplant -- local
+       volatile params alias + slot tested as
+       pointer, (int) cast dropped (obj 115 vs
+       orig 121).  The twin's identical plain shape
+       only reaches 121 with int *volatile params
+       (its row mangling RAH) and pointer slot test
+       (its B20R32); this row is PAH, so the
+       volatility moves to a local alias read for
+       id/coords, forcing the coord dword homes
+       x->[esp+4], y->[esp] over the zero, z pushed
+       + stored to the dead params slot and y/x
+       reload pushes orig has.  Same values/order. */
+    int *volatile p = params;
     CPlayerPoolW8 *pool = g_004FC438->m_8;
-    unsigned short id = (unsigned short)params[1];
+    unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
-    if (pool && (int)pool->GetSlotState(id)) {
+    if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            float x = *(float *)&params[2];
-            float y = *(float *)&params[3];
-            float z = *(float *)&params[4];
+            float x = *(float *)&p[2];
+            float y = *(float *)&p[3];
+            float z = *(float *)&p[4];
             fDistance = player->Method004840F0(x, y, z);
         }
     }
@@ -605,15 +486,31 @@ int Func004716C0(void *amx, int *params)
        the vpool load while the plain loads still
        hoist above the je/test branches as orig.
        Same short-circuit order/values. */
-    unsigned short vehicleid;
-    unsigned short playerid;
-    if (g_004FC438->m_8 && g_004FC438->m_c &&
-        (vehicleid = (unsigned short)params[1]) < 2000 &&
-        g_004FC438->m_c->m_2014[vehicleid] &&
-        (playerid = (unsigned short)params[2]) < 1000 &&
-        g_004FC438->m_8->m_24de4[playerid]) {
+    /* B20R33: pool locals born first, ids born
+       after them, flat chain over the locals
+       (obj 113 vs orig 112, entry a1 mov eax,[g]
+       vs orig 8b 15 mov edx,[g] / params eax /
+       ppool ecx test / vpool edx / push esi /
+       si/ax id loads / push edi / je / test
+       vpool).  Repeated-deref shapes let net
+       claim eax; with ppool/vpool as named locals
+       net's last use is the vpool load, so net
+       should die into edx (reused by vpool),
+       ppool take ecx and params eax for the id
+       loads scheduled below both pool loads.
+       Pool-locals-before-ids was only tried with
+       getters/named slot temps; with direct array
+       accesses and dying slot temps it is untried.
+       Same short-circuit order/values. */
+    CPlayerPoolW8 *ppool = g_004FC438->m_8;
+    CVehiclePoolW8 *vpool = g_004FC438->m_c;
+    unsigned short vehicleid = (unsigned short)params[1];
+    unsigned short playerid = (unsigned short)params[2];
+    if (ppool && vpool && vehicleid < 2000 &&
+        vpool->m_2014[vehicleid] && playerid < 1000 &&
+        ppool->m_24de4[playerid]) {
         CPlayerW8 *player =
-            g_004FC438->m_8->Method00463D80(playerid);
+            ppool->Method00463D80(playerid);
         if (player &&
             player->Method00465B90(vehicleid)) {
             return 1;
@@ -702,15 +599,25 @@ int Func00471730(void *amx, int *params)
        esi/si/ax below the apool load while plain
        loads still hoist above je/test as orig.
        Same short-circuit order/values. */
-    unsigned short actorid;
-    unsigned short playerid;
-    if (g_004FC438->m_8 && g_004FC438->m_28 &&
-        (actorid = (unsigned short)params[1]) < 1000 &&
-        g_004FC438->m_28->m_fa0[actorid] &&
-        (playerid = (unsigned short)params[2]) < 1000 &&
-        g_004FC438->m_8->m_24de4[playerid]) {
+    /* B20R33: pool locals born first, ids born
+       after them, flat chain over the locals
+       (vehicle twin dose; obj 113 vs orig 112,
+       entry a1 mov eax,[g] vs orig 8b 15 mov
+       edx,[g] / params eax / ppool ecx test /
+       apool edx / push esi / si/ax / push edi /
+       je / test apool).  Named pool locals make
+       net's last use the apool load, so net
+       should die into edx (reused by apool),
+       ppool ecx, params eax.  Same order/values. */
+    CPlayerPoolW8 *ppool = g_004FC438->m_8;
+    CActorPoolW8 *apool = g_004FC438->m_28;
+    unsigned short actorid = (unsigned short)params[1];
+    unsigned short playerid = (unsigned short)params[2];
+    if (ppool && apool && actorid < 1000 &&
+        apool->m_fa0[actorid] && playerid < 1000 &&
+        ppool->m_24de4[playerid]) {
         CPlayerW8 *player =
-            g_004FC438->m_8->Method00463D80(playerid);
+            ppool->Method00463D80(playerid);
         if (player &&
             player->Method00465BD0(actorid)) {
             return 1;

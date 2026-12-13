@@ -79,6 +79,13 @@ struct CNetW61 {
     // int version kept for the matched SetActorFacingAngle.
     void SendU00493C10(const char *rpc, CBitW61 *bs,
                        unsigned short id, int type);
+    // B20R33: inline player-pool getter, used only
+    // by Func00480FF0; matched siblings keep direct
+    // m_8 accesses, codegen untouched.
+    __forceinline CPlayerPoolW61 *GetPlayerPoolW61()
+    {
+        return m_8;
+    }
 };
 
 extern CNetW61 *g_004FC438;
@@ -181,17 +188,31 @@ int Func00480D70(void *amx, int *params)
            EditAttachedObject sibling; pool itself stays
            in scratch eax (single slot use), params
            keeps esi. Getter/send/vec shapes kept. */
+        /* B20R33: par alias born BEFORE the pool
+           load/test, used for every params read
+           inside (asm: mov eax,[g+8] / test eax /
+           push esi / je pop-esi / mov esi,params --
+           only diff is obj je before push esi, je
+           straight to epilogue; size exact). Par
+           born between the levels (R31) and pool
+           local (R32) were inert; a params claimant
+           whose scope starts before the pool test
+           is the shape that hoists the esi save
+           above the je while its load sinks below
+           it, as in the matched EditAttachedObject
+           sibling. Getter/model/vec/send kept. */
+        int *par = params;
         CPlayerPoolW61 *pool = g_004FC438->m_8;
         if (pool) {
-            if (pool->GetSlotStateW61(params[1])) {
+            if (pool->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
                 // the model load past the ctor and reshuffle
                 // the EH-state/temp-slot scheduling (-4).
-                register int model = params[2];
+                register int model = par[2];
                 CBitW61 bs;
-                float radius = *(float *)&params[6];
+                float radius = *(float *)&par[6];
                 /* B20R29: xyz as one CVecW61 struct copy
                    from &params[3] (layout/access-path
                    axis, untried here; four separate float
@@ -203,7 +224,7 @@ int Func00480D70(void *amx, int *params)
                    float temps, the +2 orig keeps; radius
                    still declared first, model/bs order
                    and guard/send shapes untouched. */
-                CVecW61 vec = *(CVecW61 *)&params[3];
+                CVecW61 vec = *(CVecW61 *)&par[3];
                 bs.WriteT(model);
                 bs.WriteT(vec.m_0);
                 bs.WriteT(vec.m_4);
@@ -237,7 +258,7 @@ int Func00480D70(void *amx, int *params)
                    Same target function, semantics
                    identical. */
                 unsigned short sendId =
-                    (unsigned short)params[1];
+                    (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
             }
@@ -333,7 +354,20 @@ int Func00480FF0(void *amx, int *params)
         vec.m_4 = *(float *)&params[3];
         vec.m_8 = *(float *)&params[4];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
-        CPlayerPoolW61 *playerPool = g_004FC438->m_8;
+        /* B20R33: playerPool/pp via __forceinline
+           GetPlayerPoolW61 getter (asm: ebx=params,
+           edi=playerPool; obj swaps them, size
+           exact; register i/highest/pp/playerPool
+           and par alias all tried, plain pp R32
+           still swapped). The getter call shape
+           demotes the playerPool claimant below
+           params in allocation order, reseating
+           params to ebx and playerPool to edi,
+           while inlined body keeps mov edi,[eax+8]
+           and the pp reload for highest. Vec field
+           stores and player-local loop kept. */
+        CPlayerPoolW61 *playerPool =
+            g_004FC438->GetPlayerPoolW61();
         if (!playerPool) {
             return 0;
         }
@@ -366,7 +400,7 @@ int Func00480FF0(void *amx, int *params)
            coalesces with playerPool) allocation
            priority over params, flipping ebx/edi.
            Vec field stores and player-local loop kept. */
-        CPlayerPoolW61 *pp = g_004FC438->m_8;
+        CPlayerPoolW61 *pp = g_004FC438->GetPlayerPoolW61();
         int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load

@@ -746,21 +746,32 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
         if (player) {
+            /* R33: register gm declared before the player
+               call + fs local nested form (obj 271 vs orig
+               274; member fs/gm form B20R32 let VC reload
+               m_0 after the fs call, losing orig push ebp
+               before the player call / ebp=gm held across
+               fs call / pop ebp). Sibling 494dc0 pattern:
+               gm claimant born at block entry takes ebp,
+               fs=m_4/gm=m_0 loaded after player call, orig
+               ecx=[esi+4] test, ebp=[esi] speculative, jz,
+               test ebp. Same tests/calls/order. */
+            register CGameMode35 *gm;
             player->Method004876A0(buf);
-            /* B20R32: fs/gm accessed directly via members, no
-               fs/gm locals. Orig after player call: ecx=[esi+4]
-               test, ebp=[esi] test, fs call on ecx, gm held in
-               ebp across it; named fs/gm locals rotated
-               player=ebp/gm=ebx (push ebp +0x1b vs orig push
-               ebx). Member tests load gm before the fs call so
-               it still needs the late-pushed callee-saved home,
-               but with one fewer named claimant player may
-               retake ebx. Same tests/calls/order. */
-            if (m_4 && m_0) {
-                if (!(m_4->Method0046BF30(packet->m_0) &&
-                      m_0->Method0046EB60(packet->m_0))) {
-                    if (m_8->Method00463DA0(packet->m_0)) {
-                        player->m_2d55 = 0;
+            {
+                CFilterScripts35 *fs = m_4;
+                gm = m_0;
+                if (fs) {
+                    if (gm) {
+                        if (fs->Method0046BF30(packet->m_0)) {
+                            if (gm->Method0046EB60(packet->m_0)) {
+                                goto done495280;
+                            }
+                        }
+                        if (m_8->Method00463DA0(packet->m_0)) {
+                            player->m_2d55 = 0;
+                        }
+                    done495280:;
                     }
                 }
             }
@@ -921,7 +932,15 @@ void Func00497890(CArg00497890 *arg)
        &bs,1,8,0,pid,0,0) reusing edi/bx. No pool/
        rak/pidLo/pidHi/id/slot claimants, pool born
        after bs ctor as orig. */
-    CId35 pid = arg->m_8;
+    /* R33: pid assigned hi-first member-wise (obj pid
+       lo=esi/hi=di, pool=ebx vs orig hi=bx, pool=esi,
+       lo=edi; struct copy claimed pool first). Hi born
+       first may claim ebx, pool esi next, lo edi last,
+       matching orig push ebx/esi, add eax,8, push edi,
+       mov edi,[eax], mov bx,[eax+4] scheduling. */
+    CId35 pid;
+    pid.m_4 = arg->m_8.m_4;
+    pid.m_0 = arg->m_8.m_0;
     CBit35 bs;
     CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
@@ -1838,7 +1857,14 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     done49b4c0:;
     }
     if (i >= 0) {
-        diff = (int)this - (int)&tmpA;
+        /* R33: diff via &tmpB+sizeof(tmpB) (obj 235 vs
+           orig 243; qoff/quot locals B20R32 inert, VC
+           folds &tmpA+(this-&tmpA)+i*4 to this+i*4,
+           losing orig lea edx,[edi+esi*4] / lea eax,
+           [esp+edx+0x14] pair and diff computation).
+           tmpB form breaks the visible algebra; value
+           identical since tmpB follows tmpA. */
+        diff = (int)this - (int)&tmpB + (int)sizeof(tmpB);
         for (; i >= 0; i--) {
             /* B20R32: quot materialized via named qoff/quot
                locals (orig lea edx,[edi+esi*4] then lea
@@ -2544,7 +2570,12 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        +0x19b; eax=[esi+0xc1] reloaded, inc, stored.
        No nm reference/volatile idx+old/t1..t9 temps/
        register self; CElemView keeps +0xc5 base. */
-    int idx = m_c1;
+    register int idx = m_c1; /* R33: register idx/e
+       below (obj this=ebx/idx=ebp/e=esi vs orig
+       idx=ebx/this=esi/e=ebp; plain idx + pointer e
+       B20R32 left implicit this first claimant).
+       Register claimants in decl order idx then e may
+       seat ebx/ebp, pushing this to esi, name edi. */
     if (idx >= 0x10) {
         return;
     }
@@ -2557,7 +2588,8 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        this=ebx/idx=ebp/e=esi, mov ebx,ecx at +0x1 vs orig
        push esi/mov esi,ecx, idx=ebx). Pointer claimant
        class untried in the clean shape. */
-    CElemView *e = (CElemView *)((char *)this + idx * 0xd7);
+    register CElemView *e =
+        (CElemView *)((char *)this + idx * 0xd7); /* R33 */
     m_e35[idx] = 0;
     memset(&e->m_0, 0, 0xd7);
     strcpy((char *)(m_e35[idx] =
