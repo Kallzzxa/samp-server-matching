@@ -1264,3 +1264,41 @@ Honest ceiling unchanged: 94.30% functions but 79.87% bytes
 -- 100% all-C++ is NOT near; two consecutive dose rounds
 (+2, +0) confirm the pool is scheduling coin-flips plus big
 functions, and per-function dose/response yield is drying up.
+
+## Batch 20 round 7 (2026-12-13)
+
+Variant harness built (tools/variant_check.py + non-failing CI
+step; config/variants.csv manifest, src/variants/ TUs switching
+on VARIANT macro, fitness = differing non-relocation bytes).
+22 workers wrote 24 variants each (12 statement-order + 12
+expression-form) for the 11 closest samp-server mismatches:
+regalloc quartet 0x496c30/0x49dcc0/0x401320/0x46d2a0 + reorder
+seven 0x40fda0/0x483aa0/0x48e760/0x48f000/0x487730/0x4056e0/
+0x487550 = 264 variants in one CI run (49073252105). Result:
+**2 byte-matching variants, both 0x00401320** (family B V6
+unsigned temp + unsigned casts for the sentinel store, V9
+pointer-temp member access). V6 adopted into smallfuncs29.cpp;
+CI 49073491368 success, [MATCH] 0x00401320 exact 222B, zero
+losses (CI match lines 3488 -> 3489, diff exactly +0x00401320).
+Round total **+1, zero losses: samp-server 3226/3420 (94.33%,
+bytes 488134/610891 = 79.91%), total 3665/4923 (74.45%, bytes
+63.20%)**; funclets 174/183; samp-npc/announce unchanged.
+Remaining samp-server pool: 186 mismatches.
+
+Fitness signals for next sweep: 0x49dcc0 best diffbytes=2
+(family A V1-V3, int-tmp single-claimant forms; copy-1 register
+byte only) -- closest now. 0x496c30 stuck at diffbytes=3 across
+all 24 (SIB flip inert to every form tried; new axis needed,
+e.g. flag variants /Ob1 /Og- or different skeleton). 0x483aa0
+family A V9 diffbytes=6 (pid field-form site 2) but baseline
+V0 in variant TU is 228 vs orig 224 (TU context differs from
+smallfuncs22.cpp -- dummy shapes), so fitness there is
+relative only. 0x40fda0 best 7, 0x46d2a0 best 22 (family A V1),
+0x48f000 best 26 (family A V8 pointer locals), 0x487730 best
+34, 0x4056e0/0x487550 best 83/86 (prolog-level divergence, not
+scheduling), 0x48e760 all variants 308 vs orig 303 in variant
+TU (extern helpers vs static register-arg dummies -- TU
+fidelity issue, fix dummy shapes before re-sweeping).
+Honest ceiling unchanged: 94.33% functions but 79.91% bytes --
+100% all-C++ is NOT near; variant sweeps yield satuan per
+round on the closest pool.
