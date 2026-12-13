@@ -131,7 +131,18 @@ int Func0047EDF0(void *amx, int *params)
        SEH setup, obj emits SEH pushes then push eax;
        prior axes were mf form/guard shape/decl order,
        never net's register claimant). */
-    CNetW59 *net = g_004FC438;
+    /* B20R21: volatile read of g for net (size already
+       equal, ndiff=4 at +0xa: orig mov ecx,[g] sits
+       BEFORE the SEH push -1/push handler, obj emits
+       the SEH pushes first and loads net after; prior
+       axes were mf form/guard shape/decl order and
+       net's register hint R20, never the load's
+       volatility).  A volatile load cannot be sunk
+       past the SEH registration sequence, so VC7.1
+       must schedule the identical 8b0d encoding in
+       the prologue gap as in orig, with no size or
+       semantics change (one read of g, same value). */
+    CNetW59 *net = *(CNetW59 * volatile *)&g_004FC438;
     // B20R12: declaration-order swap -- objPool claimed
     // before pool (B20R11F added objPool after pool and
     // stayed obj -1, net still seated in eax via a1).
@@ -310,7 +321,18 @@ int Func0047F7E0(void *amx, int *params)
         *(int *)&f6 = params[6];
         *(int *)&f7 = params[7];
         *(int *)&f8 = params[8];
-        WriteFloatW59(&bs, *(float *)&params[3]);
+        /* B20R21: params[3] written via the int32 helper
+           (obj 482 vs orig 481; prior f3 axis was a hoist
+           local R17, which overshot +9 by shifting the bs
+           frame, and float decl-order/hoist placement for
+           f4..f8).  The float by-value temp forces an
+           fld/fstp round-trip for &v; orig hoists f4..f8
+           as raw int bit copies, so params[3] most likely
+           also entered the stream as a 32-bit int temp.
+           Write32W59 copies the identical 32 bits with a
+           plain int load/store, dropping the extra byte
+           before the SEH tail, no frame change. */
+        Write32W59(&bs, params[3]);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
         WriteFloatW59(&bs, f6);
@@ -374,11 +396,20 @@ int Func0047F9D0(void *amx, int *params)
        B20R18 note described this but bs stayed inside
        the branch; obj -10 = missing dtor cleanup on
        the fail path, as in twin FAC0). */
+    /* B20R21: single-exit result local (obj 244 vs orig
+       230, +14 after bs hoisted before the guard R20;
+       prior axes: pool local, level/Write8 forms,
+       register player R16, playerid local R17, bs
+       placement R18/R20 -- always two returns).  With bs
+       live across the guard, return 0 and return 1 each
+       materialize their own dtor cleanup block (dtor
+       call + EH state store); one result local set on
+       the success path and a single return merges both
+       into one cleanup epilogue, dropping ~14 bytes.
+       Semantics identical: 1 iff player, else 0. */
     CBitW59 bs;
-    if (!player) {
-        return 0;
-    }
-    {
+    int result = 0;
+    if (player) {
         /* B20R15: construct bs first, then ONE level load
            feeding both the m_301f store and the Write8
            temp.  Prior axes only varied the Write8 side
@@ -396,9 +427,9 @@ int Func0047F9D0(void *amx, int *params)
         Write8W59(&bs, level);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  playerid, 2);
-        return 1;
+        result = 1;
     }
-    return 0;
+    return result;
 }
 
 // 0x0047fac0 (SetPlayerFightingStyle): pool null or a
@@ -469,7 +500,21 @@ valid:
         // push/pop ebp around the slot load and reloads
         // pool via [edx+8] for the store; the inline
         // slot test CSE'd both away (obj -6).
-        if (pool->GetSlotState(playerid)) {
+        /* B20R21: fresh inline cast at the GetSlotState
+           guard only (obj 322 vs orig 333, -11; prior axes:
+           goto layout, inline setter, bs-before-guards,
+           sequential style tests, playerid at Sends R20,
+           playerid2 at setter R18 -- the guard always took
+           the cached playerid local).  playerid was loaded
+           before the bs ctor call, so passing it lets VC7.1
+           CSE the guard slot index into the setter store;
+           a fresh truncated reload of params[1] after the
+           ctor (twin FC10 guard-cast pattern) breaks that
+           value numbering and restores orig's slot load
+           push/pop plus [edx+8] pool/index recompute at
+           the store, worth the missing ~11 bytes.  Sends
+           and setter keep their locals. */
+        if (pool->GetSlotState((unsigned short)params[1])) {
             /* B20R17: inline (ushort)params[1] cast at the
                setter only (prior axes: goto layout, inline
                setter shape, GetSlotState guard, bs-before-

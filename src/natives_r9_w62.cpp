@@ -73,21 +73,26 @@ int Func004819E0(void *amx, int *params)
 // return-0 tails are no longer identical for the
 // tail merger. All plain return-0 shapes (fix1-4,
 // goto) merged.
+/* B20R21: template-shaped pool access via a forceinline
+   ternary lookup helper (the lever that flipped
+   GetPlayerTargetPlayer/Actor), replacing the e=0 +
+   conditional-assign lookup. Prior axes were CFG shape,
+   return provenance, dst/len preload, register hint and
+   the R20 idx hoist, which overshot obj 147->151 vs orig
+   149; the ternary form drops the zero-init/test pair
+   (-2) while keeping the hoisted register idx whose
+   prologue already matches orig for 5 bytes. */
+static __forceinline CElemW62 *LookupW62A(int id)
+{
+    return (unsigned int)(id - 1) < (unsigned int)g_004FC408
+        ? g_004FC404[id - 1] : (CElemW62 *)0;
+}
+
 int Func00481A20(void *amx, int *params)
 {
     int id = params[1];
-    /* B20R20: hoist idx load above the !e/log branch
-       (obj 147 vs orig 149; prior axes never moved
-       the params[2] load). idx now lives across the
-       logprintf call, forcing a callee-saved home
-       and its push/pop pair (+2) instead of a late
-       reload after the branch. */
     register int idx = params[2];
-    CElemW62 *e = 0;
-    int idm1 = id - 1;
-    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
-        e = g_004FC404[idm1];
-    }
+    CElemW62 *e = LookupW62A(id);
     /* B20R14: flatten to the matched-twin CFG of
      * Func00481990/Func004819E0/Func00481B70 in this
      * file (!e early-return, then negative-bounds
@@ -159,20 +164,28 @@ int Func00481A20(void *amx, int *params)
 // is IR-distinct from the final return 0 and cannot
 // cross-jump into it (obj -2, orig duplicates the
 // xor/pop/ret epilogue).
+/* B20R21: forceinline ternary pool-lookup helper (the
+   template-shaped access lever) with idx declared plain
+   AFTER the lookup instead of register-hoisted before it.
+   Orig starts 8b 15 <count> (global count load first, no
+   leading push esi) while obj starts 56 8b 74 24 (push +
+   params/idx load) at equal size; prior axes (CFG, return
+   provenance, preloads, R20 register hoist) never changed
+   lookup shape or idx placement relative to it. The helper
+   condition loads g_004FC408 first; idx still lives across
+   the logprintf call, retaining the callee-saved push/pop
+   that keeps the size at orig. */
+static __forceinline CElemW62 *LookupW62B(int id)
+{
+    return (unsigned int)(id - 1) < (unsigned int)g_004FC408
+        ? g_004FC404[id - 1] : (CElemW62 *)0;
+}
+
 int Func00481AC0(void *amx, int *params)
 {
     int id = params[1];
-    /* B20R20: hoist idx load above the !e/log branch
-       (obj 160 vs orig 162; same untried axis as
-       db_field_name). idx lives across the logprintf
-       call, forcing a callee-saved home and its
-       push/pop pair (+2). */
-    register int idx = params[2];
-    CElemW62 *e = 0;
-    int idm1 = id - 1;
-    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
-        e = g_004FC404[idm1];
-    }
+    CElemW62 *e = LookupW62B(id);
+    int idx = params[2];
     if (!e) {
         if (g_004FC464) {
             // B20R11F: log branch own return r ^ r

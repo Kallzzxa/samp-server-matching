@@ -258,8 +258,15 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // pays store+reload per switch compare. Plain pair
     // was only tried pre-switch; in current shape count
     // must spill around the &width edi setup = orig slot)
-    int count;
-    count = 0;
+    int count = 0; /* B20R21: count/state zeroed at declaration
+       instead of separate assignment statements (obj 334 vs
+       orig 333, +1). Prior axes were decl order, slot/register
+       homes, switch/loop-tail/test forms and the addr temp;
+       initialized-vs-assigned locals untried. Birth-initialised
+       count should seat the xor-zero at its allocator birth
+       (orig xor edi count zero at entry) and merge the two
+       zero stores into the decl sequence, shedding the extra
+       byte. Semantics identical. */
     state = 0;
     // B19R3: p/i scoped to no-params branch (orig esi=cells
     // walk, eax=i; hoisted pair held slots/registers across
@@ -934,6 +941,18 @@ static int Func00405F6037B(int *dst, int *src,
                          mask as ~nmask at its one loop use drops
                          that claimant, length should seat ebp) */
             { register int nmask = ~(int)(0xffffffffu >> shift); /* B20R12: scoped register nmask (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R4 register nmask was hoisted to function scope and B20R10F scoped it plain -- register hint at its branch-local birth is untried and should claim ebx=~mask pushed late in the packed branch, freeing ebp for length at entry) */
+            int mask = ~nmask; /* B20R21: mask restored as a
+               late-born initialized local AFTER register nmask
+               (obj 407 vs orig 401, prefix +0x2 orig 0c obj 10;
+               B20R20 mask elimination grew obj 403->407, the
+               ~nmask recompute in the loop costing more than
+               the temp). Pre-R20 mask was declared before
+               nmask as an early claimant; born here, after
+               nmask claims ebx and initialized from it, mask
+               is a short-lived loop value that should take a
+               caller-saved seat / overlay a dead slot instead
+               of forcing the extra frame dword, while the loop
+               use below reads mask directly as orig. */
             keep = *cell & nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
@@ -955,7 +974,7 @@ static int Func00405F6037B(int *dst, int *src,
                     length = *src >> shift;
                     cell++;
                     src++;
-                    length = (length & ~nmask) | keep; /* B20R20 */
+                    length = (length & mask) | keep; /* B20R21 */
                     cell[-1] = length;
                     keep = (src[-1] << shift2) & nmask;
                 } while (--rem); // B18R9: orig dec slot/jnz
@@ -1226,15 +1245,19 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
         // shr/push order swapped. Volatile src R6 is new
         // since: its slot reload should now seat lea
         // eax,[edx+ebx*4] after push count as orig)
-        result = Func00405F6037B(dst, /* B20R20: &src[index] form
-                                 (same size, ndiff 4 at +0x137: orig
-                                 mov ecx,[esp+14] dst-slot load first,
-                                 obj shr ebx,2/push eax first; pointer-
-                                 add form schedules the shr/lea ahead
-                                 of the ecx dst load, index-address
-                                 form is untried in current shape) */
-                                 &src[(unsigned int)start >> 2],
-                                 count, done);
+        { register int *d = dst; /* B20R21: register-hinted dst
+           temp born as its own statement before the pack call
+           (same size, ndiff 4 at +0x137: orig mov ecx,[esp+14]
+           dst-slot load first, obj shr ebx,2/push eax first).
+           Plain named d (B19R14) and four plain temps (B20R3/4)
+           were scheduled after the shr; volatile dst (B20R2)
+           and &src[index] form (B20R20) inert. A register hint
+           on the short-lived temp is untried: it should claim
+           ecx (the dst register arg) at its birth statement,
+           seating the slot load ahead of the shr/push as orig
+           with no extra bytes. */
+          result = Func00405F6037B(d, &src[(unsigned int)start >> 2],
+                                   count, done); }
     } else {
         result = Helper0040610037B(src + params->m_c, count, dst);
     }
@@ -3010,12 +3033,17 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        at [esp+1c] as orig; freeing ebp from the
        self-store seat may also let mutex reuse ebp
        via add.  Volatile tick / self reloads kept. */
-    struct { volatile int tick; CUnk004519C0 *self; } slot; /* B20R20:
-       outer volatile dropped (obj 402 vs orig 386 after B20R18
-       struct form; volatile whole-struct also makes self
-       volatile, forcing slot reloads at count/vec/Push sites
-       beyond the tick reloads orig shows -- tick member stays
-       volatile, struct layout/slot order unchanged) */
+    struct { CUnk004519C0 *self; volatile int tick; } slot; /* B20R21:
+       struct members flipped, self first (CI +0xc orig 1c vs
+       obj 18, +0x19 orig 18 vs obj 1c: tick store sits at
+       [esp+18] in obj but [esp+1c] in orig, self store the
+       reverse -- orig tick is ABOVE self). Decl-order swap
+       (B20R16) and assignment-order swap (B20R17) were inert
+       for separate locals and B20R18 struct form chose
+       tick-first; member order inside the struct is the one
+       layout lever that actually swaps the two slots, and
+       self-first is untried. Volatile tick / self reloads
+       and frame size unchanged. */
 #define tick slot.tick
     tick = Helper0044E910_37E();
     slot.self = this;

@@ -199,7 +199,24 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // (ebp=this, esi=pPluginData, edi=IAT, ppData claiming
     // ebx) and let the plain NULL stores go imm
     // mov [esi+0x18],0 (+4 each) with no ebx zero register.
-    if (pPluginData->Load && pPluginData->Supports) {
+    /* B20R21: register-qualified Load/Supports test
+       locals (obj 351 vs orig 360, -9 = imm NULL
+       stores +12 minus push/pop/xor ebx). Plain
+       named locals B19R10 DID kill the ebx xor-zero
+       register but cost sub esp,8 stack slots;
+       de-localizing (B20R6/R12) restored the frame
+       and the ebx zero with it, and every claimant
+       since (pEarly/path/ppData/pData) left ebx
+       seated. Register locals were never tried:
+       load/supports test as test reg,reg (no zero
+       operand anywhere), supports retained in eax
+       for call eax as orig, load dies at the test
+       (member call [esi+8] kept below), so no stack
+       slots and the ctor zero should die in ecx,
+       NULL stores go imm mov [esi+0x18],0. */
+    register Load_t load = pPluginData->Load;
+    register Supports_t supports = pPluginData->Supports;
+    if (load && supports) {
         // B20R3: named flags local for the supports()
         // return (B20R2 plain log-arg read inert, obj
         // 361 vs orig 360, need -1). Holding the return
@@ -218,7 +235,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         // the branch (register pressure the orig
         // does not have); the direct form frees that
         // pressure and emits the orig reload shape.
-        pPluginData->dwSupportFlags = pPluginData->Supports(); // B20R6: call eax retained
+        pPluginData->dwSupportFlags = supports(); // B20R6: call eax retained
         // B20R4: named version local (flags local
         // B20R3, obj 361 vs orig 360, need -1).
         // Masking once into version lets test and

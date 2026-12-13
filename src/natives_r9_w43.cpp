@@ -148,16 +148,32 @@ int Func00477C10(void *amx, int *params)
        should claim esi ahead of pool, matching the
        orig pop esi and possibly the 1-byte encoding
        delta that rides on the register choice. */
+    /* B20R21: template-shaped ushort id locals --
+       playerId/labelId born-initialized from params
+       before pool (obj 112 vs orig 111, pop edi vs
+       orig pop esi at +0xc). Prior axes varied guard
+       shape, temps, casts, decl order of sub/pool
+       (B20R20) and a lone born-init labelId
+       (B20R14), but never held BOTH ids as ushort
+       locals feeding every pool/label/method call,
+       the shape that flipped GetPlayerTargetPlayer/
+       Actor. The extra long-lived ushort claimant
+       declared first should reseat the callee-saved
+       pair toward orig pop esi and drop the repeated
+       params reload/truncate encoding behind the
+       1-byte excess. Values and call order same. */
+    unsigned short playerId = (unsigned short)params[1];
+    unsigned short labelId = (unsigned short)params[2];
     CSubW43 *sub;
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
+        pool->GetSlotState(playerId)) {
         CPlayerW43 *player =
-            pool->GetPlayer((unsigned short)params[1]);
+            pool->GetPlayer(playerId);
         if (player &&
             CLabelSlotW43::GetSlotState(sub = player->m_2d4f,
-                                        (unsigned short)params[2])) {
-            sub->Method00487F60((unsigned short)params[2]);
+                                        labelId)) {
+            sub->Method00487F60(labelId);
             return 1;
         }
     }

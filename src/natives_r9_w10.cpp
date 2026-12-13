@@ -124,6 +124,29 @@ int Func00471DD0(void *amx, int *params)
 // cmp cl,2 / je +9 / cmp cl,3 / je +4 / or eax,-1 /
 // ret / movzx seat / ret.  Outer nested-positive bound
 // + player guards unchanged (prefix already matched).
+/* B20R21: forceinline helper shape for the state/seat
+   tail.  Every prior axis reshaped control flow inside
+   the native body itself (nested-positive, else arm,
+   !=2&&!=3, switch, goto seat label B20R20, ternary,
+   flat guard, sequential ifs, else-if, single-exit
+   result local) and VC always laid the seat load as
+   fallthrough with merged -1 last (+8 jae/je disps,
+   state-3 jne vs orig je).  Moving the state test and
+   both returns into a __forceinline helper changes the
+   inliner tree the block placer sees (the template-
+   shaped helper lever that flipped the target natives):
+   the helper's -1 return can become the fallthrough
+   after cmp cl,2/je seat(+9)/cmp cl,3/je seat(+4) with
+   the seat load out-of-line, orig block order, while
+   the outer bound/player guards and their merged -1
+   are unchanged. */
+static __forceinline int Seat00471E30(CPlayerW10 *player)
+{
+    if (player->m_2f95 == 2 || player->m_2f95 == 3)
+        return player->m_3021;
+    return -1;
+}
+
 int Func00471E30(void *amx, int *params)
 {
     /* B20R15: fully flat negated guard with the
@@ -190,13 +213,7 @@ int Func00471E30(void *amx, int *params)
                anchors block order: cmp cl,2/je seat(+9)/
                cmp cl,3/je seat(+4)/or eax,-1/ret/seat:
                movzx/ret, outer -1 merging into inner. */
-            if (player->m_2f95 == 2)
-                goto seat;
-            if (player->m_2f95 == 3)
-                goto seat;
-            return -1;
-        seat:
-            return player->m_3021;
+            return Seat00471E30(player);
         }
     }
     return -1;

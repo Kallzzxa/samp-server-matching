@@ -980,8 +980,17 @@ void Func00498340(CRpc44A *arg)
        scheduling order for the edi claimant: filter/
        game may take pool's dead edi first, leaving
        pid in sender's dead esi; semantics same. */
-    filter = u.net->m_4;
-    f.gamemode = u.net->m_0;
+    /* B20R21: filter/gamemode assignments comma-merged
+       into one expression statement (obj 541 vs orig
+       543, -2, game/pid reg bytes swapped; B20R20
+       separate filter-first statements shrank -2,
+       decl/birth/hint/identity/volatile/split/pool-
+       reuse/union/filter-claimant axes inert). One
+       comma expression changes scheduling of the m_4
+       load vs m_0 slot store, which may restore the
+       2 bytes and seat game/filter in pool's dead edi
+       with pid in sender's dead esi; order kept. */
+    filter = u.net->m_4, f.gamemode = u.net->m_0;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1580,7 +1589,15 @@ void Func00499090(CRpc44A *arg)
        live range, which may seat it in sender's dead
        ebx and leave ebp for tick/i; semantics same. */
     struct CIdGuard44A {
-        static __forceinline int Bad(int &id, CPlayerPool44A *pool)
+        /* B20R21: pool by REFERENCE, id by value, pool
+           first (B20R12 pool/id both by value, B20R15
+           id-by-ref, B20R20 id-ref-first all inert;
+           pool-by-ref never tried). Address-taken pool
+           gives the esi claimant a distinct inlined-
+           param live range across the 66120 call, which
+           may reseat id in sender's dead ebx and leave
+           ebp for tick/i; order/semantics unchanged. */
+        static __forceinline int Bad(CPlayerPool44A *&pool, int id)
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -1600,7 +1617,7 @@ void Func00499090(CRpc44A *arg)
        call, guard, then tick test unchanged, and m_4274 is
        still read only when the guard passes. */
     if ((highest = g_004FC43844A->Method004933A0(),
-         CIdGuard44A::Bad(u44.id, pool)) || // B20R20
+         CIdGuard44A::Bad(pool, u44.id)) || // B20R21
         highest - pool->m_4274[u44.id16] < 2000) {
         return;
     }
@@ -2924,8 +2941,20 @@ void CUnk0049DFC044C::Wrap(int playerid)
            m_c1 should materialize in eax for cmp eax,edi
            (+2 = whole delta); loop order/semantics same. */
         struct CLoop44C {
-            static __forceinline void Run(CUnk0049DFC044C *self,
-                                          int &i, CBit44C &bs)
+            /* B20R21: Run parameter order rotated
+               (i, bs, self; obj 728 vs orig 730, guard
+               cmp-mem vs orig mov eax,[esi+0xc1]/cmp
+               eax,edi/jle; flip/volatile/identity/
+               getter/bitfield/comparator/subtraction/
+               assignment-expr/volatile-offset/register-
+               volatile/union guard forms and the B20R15
+               helper extraction in (self,i,bs) order all
+               folded). Rotated inlined-parameter
+               materialisation may force m_c1 to load
+               into eax for the guard cmp (+2 = delta);
+               loop order/semantics unchanged. */
+            static __forceinline void Run(int &i, CBit44C &bs,
+                                          CUnk0049DFC044C *self)
             {
                 /* B20R16: register count born from a
                    volatile source read inside the R15
@@ -2982,7 +3011,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                 } while (i != self->m_c1);
             }
         };
-        CLoop44C::Run(this, i, bs);
+        CLoop44C::Run(i, bs, this); // B20R21
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }
@@ -5631,7 +5660,14 @@ finish:
                    semantics identical. */
                 digits44d[23] = digits44d[23] + 1;
             pd--;
-            exp10++;
+            exp10 += 1; /* B20R21: compound += on the int
+               exp10 slot (obj 1027 vs orig 1028, -1;
+               compound += B20R18 was on the byte
+               digits[23] and inert, explicit load-add-
+               store B20R20 inert, ep temp B20R17 inert).
+               add dword [slot],1 encodes one byte longer
+               than inc dword [slot] at this untouched
+               int-slot spot; semantics identical. */
             ndigits = 24;
         }
         if (ndigits <= 0) {

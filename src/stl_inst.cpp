@@ -366,8 +366,26 @@ volatile int StlInsertSink; // B20R5
 int StlInsertCallAnchors(CMapStrStl &m, CMapUintStl &u, // B20R5
                          const CMapStrStl::value_type &v,
                          const CMapUintStl::value_type &w,
+                         const std::string &k,
                          void *expose)
 {
+    /* B20R21: operator[] odr-use added BEFORE the
+       insert anchor (obj 136 vs orig 114, catch in-body
+       at +0x72 instead of outlined Catch@00491132).
+       Every prior round reached _Buynode first through
+       an insert(pair) anchor (natural R6/R17, depth-0
+       R5-, address-of R10F/R20) or a direct _Buynode
+       anchor; removals R13-R20 only subtracted routes.
+       The orig console TU registers console variables
+       by name, i.e. it reaches _Insert/_Buynode through
+       map::operator[] (lower_bound + insert of a
+       default pair), a first-instantiation context
+       never tried here.  Placing m[k] first under the
+       same inline_depth(0) makes that chain the first
+       odr-use; the insert call below stays so the
+       matched insert COMDAT still emits exactly as
+       before.  Slot sunk via the sink sum below. */
+    ConsoleVariable_s *&slot = m[k];
     std::pair<CMapStrStl::iterator, bool> r1 = m.insert(v); // B20R5
     std::pair<CMapUintStl::iterator, bool> r2 = u.insert(w); // B20R5
     void *node = 0; // B20R5

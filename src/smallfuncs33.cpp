@@ -692,6 +692,21 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        slot above it as orig, while yr cast away from
        volatile keeps the byte load/store sinkable to the
        orig position after the 2nd write. */
+    /* B20R21: explicit dead slot claimant between bs and yr
+       (volatile yr B20R20: size/frame/bs/yr disp all exact,
+       only Write16 temp disp -4 at +0x39/+0x4d/+0x60/+0x69 --
+       temp stack-packs into yr's slot, leaving the orig w
+       slot above yr as a hole; volatile/frame/reference/
+       decl-order axes all left that packing). A volatile
+       dead int declared after bs and before yr claims that
+       hole slot with its own home; the inlined Write16 temp,
+       dead between calls, should stack-pack into the dead
+       claimant's slot one above yr, as in orig, frame and
+       yr/bs disp unchanged. Prior dead-slot axes were frame
+       members (subobjects of a live aggregate, unreusable);
+       a standalone dead local is reusable by packing. */
+    volatile int dead0047B650;
+    (void)&dead0047B650;
     volatile CByte0047B650 yr;  // B20R20: volatile home
     (void)&yr;
     // B19R12: direct standalone w dword-copied into
@@ -1060,6 +1075,17 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        the temp pack between y and bs at orig disp;
        fr is uninitialized until the byte assign
        below, so semantics identical. */
+    /* B20R21: explicit dead slot claimant between bs and yr,
+       twin of 47b650 B20R21 (volatile yr B20R20: size/frame/
+       bs/yr disp exact, only Write16 temp disp -4 at +0x39/
+       +0x4d/+0x60/+0x69 -- temp packs into yr, orig w slot
+       above yr is a hole). Standalone volatile dead int
+       claims the hole; Write16 temp should pack into it one
+       slot above yr as orig. Frame-member dead slots tried
+       before are subobjects of a live aggregate and cannot
+       be reused by packing; a dead local can. */
+    volatile int dead0047B730;
+    (void)&dead0047B730;
     volatile CByte0047B730 yr;  // B20R20: volatile home
     (void)&yr;
     bs.Write16(params->m_8);
@@ -1474,7 +1500,18 @@ int Func0047D7A0(void *amx,
        the params load still sinks past the pool test). */
     register unsigned short id;
     register const CParams0047D7A0 *p = params;  // B20R20
-    CBit0047D7A0 bs;
+    /* B20R21: copy-initialisation form for bs (register p
+       B20R20: same size, only +0x1c..1f -- obj lea ecx,
+       [esp+8] / push esi vs orig push esi / lea ecx,
+       [esp+c]; every claimant-order/register/volatile/
+       alias dose left the esi save shrink-wrapped one
+       instruction past the bs lea). Direct-init bs lets
+       the lea schedule ahead of the esi save; copy-init
+       from a temporary (elided, same ctor/SEH) is an
+       untried declaration form that may claim the callee-
+       saved saves in the prologue before materialising
+       the bs address, restoring orig push order. */
+    CBit0047D7A0 bs = CBit0047D7A0();
     // B18R14: named net local feeding pool and both
     // sends (plain flag R13 same size, diff; id
     // local, reversed Write16U, typed params, par
@@ -2834,8 +2871,17 @@ void CUnk0048A230::Wrap(int a1, int model)
     // epilogue with fallthrough body: the
     // early-return block layout is the untried
     // axis and may seat this=edi, slot=esi.
-    if (m < 0x3e8 || m > 0x4a9) return;
-    {
+    /* B20R21: nested-positive guard with current claimants
+       (early-return guard B20R11F plus const self/register
+       idx/address-of-subscript slot B20R20: same size, only
+       esi/edi swap +0x28/+0x2a/+0x4a/+0x4c, obj this=esi/
+       slot=edi vs orig this=edi/slot=esi; nested-positive
+       was last tried before those claimant changes landed).
+       Restoring the positive range test as the branch
+       condition (same block/braces, fallthrough exit) is a
+       fresh combination that may recolor this=edi, slot=esi
+       as in orig. */
+    if (m >= 0x3e8 && m <= 0x4a9) {
         // B19R7: self alias declared inside the range
         // test, before idx/slot, top register slot
         // dropped (R6 register slot at top inert:

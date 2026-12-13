@@ -204,10 +204,22 @@ int Func00472090(void *amx, int *params)
        Plain addr (address still taken for Helper, so it
        stays in frame) + interleaved scalars is the
        untested combination. */
+    /* B20R21: full-reverse scalar declaration order
+       (vz,vy,vx,addr). Prior orders were vec-block/addr
+       swaps (R16/R17) and interleaved vx,addr,vy,vz
+       (R18/R20), all inert: vx/vy frame slots stay
+       exchanged (+0x7e/+0x82 orig 0x14/0x18 obj
+       0x18/0x14) and addr sits 8 bytes too high
+       (+0x97 lea disp orig 0x20 obj 0x28), i.e. orig
+       layout ascending is addr,vx,vy,vz while VC7.1
+       allocates these scalars in reverse declaration
+       order. Declaring the exact reverse of the orig
+       layout should seat addr lowest, then vx,vy,vz
+       ascending, without touching store/read shapes. */
+    volatile int vz;
+    volatile int vy;
     volatile int vx;
     int *addr;
-    volatile int vy;
-    volatile int vz;
     if (!g_004FC438->m_8) {
         return 0;
     }
@@ -289,10 +301,25 @@ int Func00472160(void *amx, int *params)
        swap one component slot with addr's (diffs persist
        +0x7e/+0x82 0x14/0x18, +0x88 0x08 vs 0x01, +0x97
        0x20 vs 0x28); interleaved scalars can. */
-    volatile int vx;
-    int *addr;
-    volatile int vy;
-    volatile int vz;
+    /* B20R21: single frame struct with fields
+       addr,vx,vy,vz in orig ascending slot order.
+       Prior axes used separate scalar/struct locals
+       (R16/R17 vec-block vs addr order, R18/R20
+       interleaved scalars vx,addr,vy,vz), all inert:
+       vx/vy slots exchanged (+0x7e/+0x82 orig
+       0x14/0x18 obj 0x18/0x14) and addr 8 bytes too
+       high (+0x97 orig 0x20 obj 0x28). Struct fields
+       take consecutive slots in field order, so one
+       aggregate local forces addr below vx<vy<vz
+       regardless of allocator declaration-order
+       habits; store/read volatility shapes unchanged. */
+    struct FrameW12 {
+        int *addr;
+        volatile int vx;
+        volatile int vy;
+        volatile int vz;
+    };
+    FrameW12 fr;
     /* B20R18: volatile-int vec type + direct volatile
        field reads, combined with the R17 addr-first
        declaration order -- exactly the current camera-pos
@@ -314,15 +341,15 @@ int Func00472160(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        *(int *)&vx = *(int *)&player->m_1.x;
-        *(int *)&vy = *(int *)&player->m_1.y;
-        *(int *)&vz = *(int *)&player->m_1.z;
-        Helper00403100(amx, params[2], (int *)&addr);
-        addr[0] = vx;
-        Helper00403100(amx, params[3], (int *)&addr);
-        addr[0] = vy;
-        Helper00403100(amx, params[4], (int *)&addr);
-        addr[0] = vz;
+        *(int *)&fr.vx = *(int *)&player->m_1.x;
+        *(int *)&fr.vy = *(int *)&player->m_1.y;
+        *(int *)&fr.vz = *(int *)&player->m_1.z;
+        Helper00403100(amx, params[2], (int *)&fr.addr);
+        fr.addr[0] = fr.vx;
+        Helper00403100(amx, params[3], (int *)&fr.addr);
+        fr.addr[0] = fr.vy;
+        Helper00403100(amx, params[4], (int *)&fr.addr);
+        fr.addr[0] = fr.vz;
         return 1;
     }
     return 0;

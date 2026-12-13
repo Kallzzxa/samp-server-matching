@@ -1717,8 +1717,9 @@ int Func00470990(void *amx, register int *params)
     // (unsigned short)p[1] reads should CSE to AX for
     // guard+index with no &p[1] register, cold block
     // sinks to the end (+8 jumps, -2 seating = +6).
+    void *slot;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        (slot = g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) != 0) { /* B20R21: slot pointer in a named local assigned inside the guard (direct m_24de4 test in every prior dose; register name/sz/str/params, frame, ip-comma, sz-hoist and cast axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig tests the slot in ECX; a named slot live range should force load-then-test in ECX instead of a folded memory test, freeing the entry seating so PUSH EBX/ESI/EDI group, -2. Short-circuit order unchanged. */
     g_004FC438->m_40->GetId(&pid.pid, params[1]);
     {
         // B18R12: ip store moved adjacent to the
@@ -1869,7 +1870,7 @@ static __forceinline int Respawn004717E0(CDef004717E0 *s)
     return -1;
 }
 
-int Func004717E0(CDef004717E0 *s)
+int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plain s in every prior dose; register/plain model/respawn/n/obj/gid permutations all undershoot, now 189 vs orig 195). Orig PUSH EBX/EBP/ESI with s=ESI, model/id=EBX, respawn=EBP; a register parameter claimant for s should seat ESI at entry and rotate model/respawn into EBX/EBP, restoring the missing callee-saved pushes and MOV EBX,EAX, +6. Register is unmangled, no row change. */
 {
     // Round 9: model and the created id are the same
     // local (model = Create(model, ...)), extending
@@ -2401,7 +2402,7 @@ int Func00473C80(void *amx, int *params)
     // PUSH ECX/EBX/ESI/EDI grouped with ESI=str --
     // register str was only tried before register
     // params, the pair should seat ESI+EDI at entry).
-    register char *str; // B20R11F: register str with plain params + register sz/n (untried combo; orig PUSH ECX/EBX/ESI/EDI grouped, ESI=str claimed at entry, obj +1 prefix +4 MOV vs PUSH EBX)
+    register char *str = 0; /* B20R21: str decl-initialized to 0 (uninitialized register str in current plain-params/unsigned-n form inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; sz/str=0 in B19R10 predates plain params, register sz and unsigned n and carried a count temp). A live-at-entry str value should claim ESI in the grouped PUSH ECX/EBX/ESI/EDI at entry instead of at the alloca, dropping the extra entry MOV; both branches below reassign str, so the init is semantically dead. */
     // B20R10F: register count temp n (register sz
     // alone in B20R10 inert 196 vs orig 195, prefix
     // +4 orig PUSH EBX vs obj MOV; orig MOV EAX,
@@ -3155,7 +3156,7 @@ int Func00475830(void *amx, register int *params)
        compound statements keep idx live across the multiply
        and the oid add separately, restoring the folded
        lea/mov byte without touching guard/register claims. */
-    idx += oid;
+    idx += (unsigned int)oid; /* B20R21: explicit unsigned extension of oid in the idx add (bare oid add in every prior dose; unsigned idx B20R18 and compound split B20R16 inert 196 vs orig 197). Orig MOVZX ECX,CX zero-extends oid into the index; the explicit cast should keep that extension as its own instruction instead of folding it into the lea/add, restoring the missing byte. Value unchanged. */
     obj = (CObj00475830 *)g_004FC438->m_14->m_pp[idx];
     if (obj) {
         // B20R10: register vec (obj 196 vs orig 197;

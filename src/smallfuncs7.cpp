@@ -1309,8 +1309,25 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        took EAX -- postfix discarded-value form is
        untried and may coalesce into node's ESI home
        with push 0x11b interleaving before the store). */
-    self->m_c++;
-    node = new CNode00482F40;
+    /* B20R21: split load/inc into a node-typed register
+       cnt, m_c store folded into the operator-new
+       argument comma (exact size, +0x8 orig 77
+       mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc],
+       inc/store in EAX before push 0x11b; orig inc
+       esi/push 0x11b/mov [edi+0xc],esi, esi then
+       node).  Every prior form incremented the member
+       or a nid in one expression (bare/postfix/+=/
+       nid=++m_c/node-reuse/comma/helper/new-expr) and
+       took EAX.  Here cnt is born as a CNode* -- node's
+       own type/home -- from a plain load, incremented
+       as a separate statement, and only the store is
+       folded into the alloc argument, so the temp
+       should claim ESI and the push interleave
+       between inc and the m_c store as orig. */
+    register CNode00482F40 *cnt = (CNode00482F40 *)self->m_c;
+    cnt = (CNode00482F40 *)((char *)cnt + 1);
+    node = (CNode00482F40 *)operator new(
+        (self->m_c = (CByte00482F40 *)cnt, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1973,8 +1990,27 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
         return 0;
     }
     g = g_p00475D30; /* B20R10F */
-    if (!g->GetPlayer(w)) {
-        return 0;
+    /* B20R21: direct register-pool slot access in Wrap,
+       GetPlayer inline dropped (obj 91 vs orig 98, -7;
+       orig push edi/edi=m_8 pool/movzx eax,dx/player
+       load/pop edi/eax=m_18, dx=w, ecx=global, push
+       edx at both tails).  Direct pool access was only
+       tried in the old steering forms (rounds 4-7,
+       obj 92, pre register-w/g/sub, split w, bit-test
+       b4 and duplicated tails); the GetPlayer inline
+       in the current claim set folds the pool into
+       g's register and drops the edi save/movzx.  A
+       register pool born here, indexed by ushort w,
+       should restore push edi/edi=pool/movzx eax,dx/
+       pop edi (+6..7) and reseat w/global/sub/b4 to
+       DX/ECX/EAX/CL.  Semantics identical: the
+       w>=1000 guard above already covers GetPlayer's
+       own re-check. */
+    {
+        register CPool00475D30 *pool = g->m_8;
+        if (!pool->m_pp[w]) {
+            return 0;
+        }
     }
     {
         if ((sub = g->m_18) != 0) {
@@ -2319,12 +2355,21 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
         // was only tried before the volatile params).
         w = item->m_w0; /* B19R8: w declared above */
         if (w == 0xffff) {
-            // B18R14: break with w-in-loop + volatile params
-            // (orig dx=item->m_w0, cmp dx,0xffff, jz epilogue
-            // behind the 7-byte align pad; goto-done form
-            // obj 102 vs 103 in this combination -- break
-            // was only tried before the volatile params).
-            break;
+            /* B20R21: direct return of result on the
+               sentinel, break dropped (obj 100 vs orig
+               103, -3; orig cmp dx,0xffff/jz epilogue
+               behind the 7-byte align pad).  Break and
+               goto-done forms were tried in older claim
+               sets, a direct return never: it makes the
+               sentinel edge a full exit edge in the
+               current item-first/register w/obj/while
+               shape, which should reseat the loop-head
+               align pad and cmp dx form toward orig
+               (+3) instead of merging into the shared
+               loop-exit epilogue.  Semantics identical:
+               result is exactly what the post-loop
+               return yields. */
+            return result;
         }
         int wi = w;
         if (wi < best) {
@@ -3241,7 +3286,22 @@ struct CNode0040C470 {
     char _pad[4];
     unsigned int m_4;
     char _pad2[1];
-    unsigned char m_b9;
+    /* B20R21: volatile m_b9 guard field (obj 110 vs
+       orig 109, prefix +0x4 arg offset 0x10 vs orig
+       0x8 -- obj pushes extra callee-saved regs before
+       loading arg.m_0, orig pushes only esi, loads/
+       tests, sinks the rest behind the guards).
+       Prior axes steered node register/plain/volatile-
+       arg-load/uninitialised forms and guard shapes
+       (flat ||, negated), never a scheduling barrier
+       on the second guard load itself: a volatile
+       m_b9 read must be emitted in guard order right
+       after the node null test, pinning the guard
+       sequence at the prologue so the remaining
+       pushes shrink-wrap behind it as orig, trimming
+       the extra align byte.  Read once, semantics
+       identical; struct used only by this function. */
+    volatile unsigned char m_b9;
 };
 
 struct CArg0040C470 {

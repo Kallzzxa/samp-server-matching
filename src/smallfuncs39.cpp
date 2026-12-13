@@ -212,6 +212,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // B18R12: a3 copy loaded before memset (orig
         // EDX=a3 ahead of rep stosd, m_c14 store after
         // the byte stores; param-direct sank the load).
+        register char *zero; /* B20R21: split zero declaration from its init -- declare zero BEFORE a3Copy/memset, assign 0 after memset at the orig xor point (CI +0x1e4 orig 57 push edi, obj 33 re-xor, early jumps +2). Prior doses changed zero type, dropped register claimants (hostCopy/off/i/pi/flags/self) and split i/pi ranges, but zero was always declared+initialized after memset, i.e. after a3Copy which is live across memset to the m_c14 store and can claim EDI ahead of zero in allocator order. Declaring zero first makes it the earlier claimant for EDI while the xor edi,edi still materialises after memset exactly where orig has it. */
         int a3Copy = a3;
         memset(m_3dc, 0, 0x400);
         // B18R10: zero declared after memset (orig xor
@@ -232,7 +233,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // push EDI at +0x1e4; R11/R12 literal stores still
         // re-xored EDI there, 57 vs 33; earlier zero-var
         // forms used chained/ascending or byte stores).
-        register char *zero = 0; /* B20R15: claimant reduction - drop accumulated flags (B20R14) and late self (B20R12) register claimants together, keeping register hostCopy + char* zero combo; orig only host=EBX/this=ESI/zero=EDI callee-saved, extra claimants force EDI reuse and re-xor 33 vs push 57 at +0x1e4 with +2 jump displacements at +0x2f/+0x3c/+0x68; each claimant removed singly before but never both with hostCopy-register+char-zero retained */ // B20R11: char* zero (orig zero=EDI push EDI at +0x1e4, cmp hostCopy vs EDI; void* register zero re-xored EDI there, 57 vs 33)
+        zero = 0; /* B20R15: claimant reduction - drop accumulated flags (B20R14) and late self (B20R12) register claimants together, keeping register hostCopy + char* zero combo; orig only host=EBX/this=ESI/zero=EDI callee-saved, extra claimants force EDI reuse and re-xor 33 vs push 57 at +0x1e4 with +2 jump displacements at +0x2f/+0x3c/+0x68; each claimant removed singly before but never both with hostCopy-register+char-zero retained */ // B20R11: char* zero (orig zero=EDI push EDI at +0x1e4, cmp hostCopy vs EDI; void* register zero re-xored EDI there, 57 vs 33)
         m_7f0 = (int)zero;
         m_7ec = (int)zero;
         m_7e8 = (int)zero;
@@ -1548,9 +1549,15 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        should act as the barrier the volatile m_28
        store alone was not, pinning xor eax,eax
        between the two stores. Same values/order. */
-    *(volatile int *)&packet->m_30 = bits;
-    *(volatile int *)&packet->m_28 = 0;
-    *((int *)&packet->m_28 + 1) = 0;
+    struct Store0045D290 {
+        static __forceinline void Run(CPacket0045D290 *p, int bits)
+        {
+            p->m_30 = bits;
+            *(int *)&p->m_28 = 0;
+            *((int *)&p->m_28 + 1) = 0;
+        }
+    }; /* B20R21: store sequence extracted into a __forceinline local-struct helper (CI +0xba orig 89 75 30 33 c0 = mov [packet+0x30],esi / xor eax,eax; obj xor hoisted above the store). Named-zero, comma, assignment-expression and volatile-store barriers (R18/R20 current form) were all inert: in one function body the xor is a free node the scheduler floats above the independent m_30 store. Inside the inlined helper the three stores form one sequenced block whose first store must materialise before the zeroing xor of the second, pinning xor eax,eax between mov [m_30],esi and the m_28 store. Same values/order; volatile dropped inside helper. */
+    Store0045D290::Run(packet, bits);
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
@@ -3237,9 +3244,8 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        xor EBX, movzx EAX,BX, cmp [EBP+EAX*4]). Loop
        form/type/casts unchanged. */
     struct Scan00463E20 {
-        static __forceinline int Run(CUnk00463E20 *self)
+        static __forceinline int Run(register int i, register CUnk00463E20 *self) /* B20R21: i as FIRST register parameter, self second (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats self=EBX/i=EBP, orig i=EBX/self=EBP). R20 helper had self as sole parameter and i as its local, so self remained first claimant and still took EBX; decl/init-order swaps in the plain body (R16/R17) were likewise inert. Making i a parameter defined before self at the call Run(0,this) reverses claimant order inside the inlined helper, so i should take EBX (xor ebx, movzx eax,bx) and self EBP (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/casts unchanged. */
         {
-            register int i = 0;
             do {
                 if (!self->m_0[(unsigned short)i])
                     break;
@@ -3248,7 +3254,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
             return i;
         }
     };
-    register int i = Scan00463E20::Run(this);
+    register int i = Scan00463E20::Run(0, this);
     if (0) {
     /* B20R18: self block-scoped to the scan loop only
        (self was function-scope in every prior dose;
@@ -4307,12 +4313,14 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     if (pool) {
         // B18R3: zero reused as the counter (orig i=EBX
         // =zero reg, xor ebx,ebx after the loop).
-        for (zero = 0; zero < 2000; zero++) {
+        zero = 0;
+        do { /* B20R21: explicit do-while pool loop (obj 477 vs orig 478, -1). Prior axes varied decrement encoding (-=1 R18, +=-1 R20, both canonicalised to dec mem), idx/zero/r/idCopy/rVal coloring, volatile slots and WriteVal copy shapes -- the 2000-iteration loop form was never varied. The for-loop lets VC7.1 rotate/fold the entry test+increment into a shorter tail; an explicit do-while with increment after the call should restore the orig inc/cmp/jl tail byte. Pool is non-null here and the count is fixed 2000, so semantics identical. */
             // B19R8: id dword param reload per iteration
             // (orig mov ECX,[id slot] / push EBX counter
             // / push ECX; ushort id movzx form obj -4).
             pool->Method004656C0(*(int *)&id, zero);
-        }
+            zero++;
+        } while (zero < 2000);
         zero = 0;
     }
     // B19R8: log args idx + r slot, not id/reason

@@ -1577,9 +1577,21 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        ctor arg evaluation may take ebx and seat data
        in edi behind the grouped pushes) */
     register int lenR = len;
+    /* B20R21: named id copy claimed before the bs ctor
+       (self/idx/onStack/buf/fn/dataR/lenR register
+       claimants B20R2-B20R20 all inert same-size, obj
+       mov ebx,[data] before push esi vs orig push
+       esi/push edi/mov edi,[data] at +0x24; the by-value
+       id param is the one entry value never copied to a
+       named local -- claiming its 6-byte copy before the
+       ctor arg evaluation schedules the id loads ahead
+       of the data load and may seat data in edi behind
+       the grouped pushes; rpc.m_8 takes the copy,
+       semantics identical) */
+    CId38 idR = id;
     CBit38 bs(data, lenR, idx);
     rpc.m_e = self;
-    rpc.m_8 = id;
+    rpc.m_8 = idR;
     bs.IgnoreBits(8);
     if (data[0] == '(') // B20R10F: plain data, above
         bs.IgnoreBits(0x28);
@@ -2177,7 +2189,17 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
            (obj 573 vs orig 570, +3; whole-struct copy via
            the named dst pointer reloads remoteR/key --
            the direct form may drop that traffic) */
-        *(CBig4 *)remoteR->m_89c = *key;
+        /* B20R21: key copy as two direct 8-byte half
+           copies, no dst temp (whole-struct direct copy
+           B20R20 obj 566 vs orig 570, -4; four dword
+           stores B20R17 and half copies via named dst
+           B20R18 both overshot to 573 -- copy granularity
+           direct at half width is the untried middle and
+           may restore exactly the key reload/store
+           traffic; same 16 bytes copied) */
+        struct CHalf38 { unsigned int m[2]; };
+        ((CHalf38 *)remoteR->m_89c)[0] = ((CHalf38 *)key)[0];
+        ((CHalf38 *)remoteR->m_89c)[1] = ((CHalf38 *)key)[1];
         remoteR->m_cb0 = 7;
     }
 }
@@ -2787,9 +2809,19 @@ drain:
         return 0;
     packet = queue->Pop();
     CPacket38 *pkt = (CPacket38 *)packet;
-    if ((unsigned int)pkt->m_8 >= 5 && pkt->m_10[0] == 0x28) {
-        offset = 1;
-        self->Method00455DC0(pkt->m_10 + offset, pkt->m_2);
+    /* B20R21: nested-positive form of the 0x28 guard
+       (obj 350 vs orig 362, -12; register claimants on
+       i/packet/node/pluginResult, queue/list pointer
+       locals, Head-loop shape and plugin-temp inlining
+       B20R2-B20R20 all inert -- the flat && guard shape
+       here was never reshaped; nesting gives each test
+       its own branch target and may restore the missing
+       test/branch traffic; semantics identical) */
+    if ((unsigned int)pkt->m_8 >= 5) {
+        if (pkt->m_10[0] == 0x28) {
+            offset = 1;
+            self->Method00455DC0(pkt->m_10 + offset, pkt->m_2);
+        }
     }
     if (pkt->m_10[0] == 0x15) {
         self->Method00450870(pkt->m_10, pkt->m_8, pkt->m_2);
@@ -2941,7 +2973,15 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        regressed from -1 -- separate branch tests for
        m_d95/m_d94 may restore the missing bytes while
        keeping the in copy first) */
-    if (m_d95 == 1) if (!m_d94) if (
+    /* B20R21: hybrid guard -- compound m_d95/m_d94
+       test, nested id/memcmp test (fully nested
+       B20R20 obj 1020 vs orig 1024, -4; fully compound
+       was 1023, -1; declaration-placement, j
+       bound/operand/register and dtor-shape doses all
+       inert -- the hybrid branch layout is untried and
+       its extra branch target may restore the lea-esp
+       pad byte the other two layouts miss) */
+    if (m_d95 == 1 && !m_d94) if (
         (id != m_d70 || memcmp(&in, m_d74, sizeof(in)) != 0)) {
         CPacket38 *p = (CPacket38 *)Helper0044FD50(1);
         p->m_10[0] = 0x23;

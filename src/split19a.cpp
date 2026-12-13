@@ -89,7 +89,7 @@ __declspec(noinline) char Helper00468C60_19(char c)
 // was 172 vs orig 152 -- register params were added
 // B18R11 in the goto shape and never dropped since;
 // plain params + do-while inner is untried).
-char *Func00468C80(const char *s, const char *sub)
+char *Func00468C80(register const char *p, const char *sub)
 {
     // B19R10: verbatim twin-copy of the announce
     // stristr algorithm (announce/src/httpclient.cpp
@@ -171,7 +171,16 @@ char *Func00468C80(const char *s, const char *sub)
     // claimant it should seat esi ahead of ebp=sub /
     // ecx=q / bl=d / dl=subc and drop the excess
     // byte. Casts from R10 kept (not an overshoot).
-    register const char *p = s; // B20R10F
+    /* B20R21: p is the register parameter itself, local
+       copy dropped (obj 153 vs orig 152, entry je disp
+       +1 at +0xd; register p local B20R10F, register
+       params only pre-twin B18R11 in the goto shape).
+       Orig esi is the mutated s parameter, not a copy:
+       a parameter claimant seats differently from a
+       local copy claimant against subc/d/q, which may
+       drop the excess byte. Body below unchanged (p
+       already names the scan pointer everywhere);
+       mangling unaffected by param name/register. */
     for (; *p; p++) {
         // B20R2: scan operands swapped (obj 153 vs
         // orig 152, je disp +1; orig helper(*sub)
@@ -1007,10 +1016,22 @@ struct CUnk0049B060 : CUnk0049B000 {
            edx (second store) and leave ecx for the
            EH reload ahead of m_2c/m_28/vptr stores.
            Size/semantics unchanged expected. */
-        CLocalPair0049B060 t;
-        t.m_0 = a;
-        t.m_4 = CLocalPair0049B060::Pass(b);
-        m_28 = t;
+        /* B20R21: direct member stores, local pair copy
+           dropped (R20 reversed local assignments: obj
+           mov ecx,a / mov eax,b / mov [esi+0x28],ecx at
+           +0x69.. vs orig mov eax,b / mov edx,a / mov
+           ecx,[esp+0x20] EH/vptr reload, then stores
+           m_2c/m_28/vptr). The local t copy is what
+           seats a in ecx (first local store, copied to
+           m_28 first); direct stores were only tried
+           pre-Pass (B20R3, vptr interleaved). Pass(b)
+           births b in eax for the m_2c store, a then
+           loads into edx for m_28, leaving ecx for the
+           reload ahead of the stores as orig. The
+           CLocalPair definition above is kept only as
+           the Pass holder. Size/semantics unchanged. */
+        m_28.m_4 = CLocalPair0049B060::Pass(b);
+        m_28.m_0 = a;
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

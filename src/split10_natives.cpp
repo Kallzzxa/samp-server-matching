@@ -323,17 +323,25 @@ int Func00471C40(void *amx, int *params)
             return l;
         }
     };
-    int n = SLenGet00471C40()((int)params);
-    if (n > 0) {
-        ++n;
-        /* B20R20: assignment-in-condition for the
-           alloca result (obj 129 vs orig 130, -1;
-           functor-len B20R18 + amx?str:str tail).
-           Fusing the str store into the null test
-           changes str's live-range start/scheduling
-           vs the separate assign-then-test, may
-           restore the missing 1B push/mov. */
-        if ((str = (char *)_alloca(n)) != 0) {
+    /* B20R21: matched-twin 0x004774c0 statement
+       shape under the functor-len form: len named
+       separately, n born as len + 1 inside the
+       branch, str assigned then tested (obj 129 vs
+       orig 130, -1). The in-place ++n plus
+       assignment-in-condition (B20R20) never ran
+       with a separate len/n pair; the twin's
+       n = len + 1 is orig's lea edi,[eax+1] with
+       edi retained for push edi at GetString, and
+       assign-then-test seats esi=str across the
+       alloca as in the twin. Prior n=len+1 forms
+       predated the functor len and ran under
+       direct-params/member-tail shapes. Twin
+       untouched. */
+    int len = SLenGet00471C40()((int)params);
+    if (len > 0) {
+        int n = len + 1;
+        str = (char *)_alloca(n);
+        if (str) {
             Helper00403350(str, (int)params, 0, n);
         } else {
             str = g_buf00471C40;

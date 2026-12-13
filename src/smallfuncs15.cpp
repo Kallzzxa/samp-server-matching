@@ -473,7 +473,23 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // weight above p without new instructions, so prec
 // should claim edx and p fall to ecx.
 /* B20R18: Scan as __forceinline instead of __inline (exact size, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx). Every birth-order, register-hint, pr/pad-copy, volatile-prec placement, arg-order and lim-copy dose was inert under /Ob1 discretionary inlining; __forceinline removes the inline-cost heuristic from the helper boundary, changing how prec's live range is weighted against p when the scan is spliced in, so prec should claim edx (pad coalescing there) and p fall to ecx. Body and semantics unchanged. */
-static __forceinline int Scan0046D2A0(register int prec, const int *s)
+/* B20R21: Scan impl as __fastcall with (s, prec)
+   parameter order, reached through a macro wrapper
+   so the call site is untouched (exact size 126,
+   only p=edx/prec=ecx swapped vs orig p=ecx/
+   prec=edx).  Birth order, register hints, pr/pad
+   copies, volatile prec reads, plain arg-order swap
+   (B20R10), do-while spelling, lim copy (B20R16)
+   and __forceinline (B20R18) were all inert under
+   /Ob1 discretionary inlining.  Calling convention
+   is the untried seat axis: __fastcall binds the
+   first parameter to ecx and the second to edx in
+   the inlinee's allocation model, so prec (second)
+   should claim edx with pad coalescing there, s
+   (long-lived) still falls to esi, and p is left
+   ecx.  Body and semantics unchanged. */
+static __forceinline int ScanImpl0046D2A0(
+    register const int *s, register int prec)
 {
     /* B20R16: helper-local register lim copy of prec,
        used for both scan tests (fresh axis: pr/pad copies
@@ -498,6 +514,7 @@ static __forceinline int Scan0046D2A0(register int prec, const int *s)
     }
     return n;
 }
+#define Scan0046D2A0(prec_, s_) ScanImpl0046D2A0(s_, prec_)
 
 void Func0046D2A0(register char **out, int *rem,
                   register const int *s, int width, // B20R10: plain width again, see Scan note
@@ -1021,20 +1038,31 @@ int Func004715D0(void *amx, int *volatile params)
        order and semantics: obj is only fetched when
        the slot state is non-null, Wrap only when
        both are non-null. */
-    CPool004715D0::CObj004715D0 *obj;
-    /* B20R20: comma sequence replaced by a plain &&
-       assignment chain (comma form overshot obj 131
-       vs orig 121: the sequenced assignments forced
-       extra reloads/re-tests).  Assignment-in-
-       condition keeps e born at its test in the
-       chain, obj fetched only when e is non-null,
-       with no comma-expression temporaries. */
-    if (pool && (e = pool->GetSlotState(id)) != 0 &&
-        (obj = pool->GetObject(id)) != 0) {
+    /* B20R21: fetch BOTH getters before testing e
+       (obj 115 vs orig 121, missing push esi / mov
+       esi,e / test / pop esi).  Every prior shape
+       tested e before the GetObject fetch (nested
+       ifs, flat && B20R18, comma B20R20, assignment-
+       in-condition), so e died at its own test in
+       eax and was discarded.  Fetching obj first
+       keeps e live across the obj load's index
+       addressing, which clobbers eax/ecx; with
+       params in edx e must seat in callee-saved
+       esi, restoring orig push/pop (+6).  Semantics
+       identical: GetObject is bounds-checked, so
+       fetching it when the slot is null only reads
+       m_3f54[id] for id<2000 and Wrap still runs
+       only when both are non-null. */
+    if (pool) {
+        e = pool->GetSlotState(id);
+        CPool004715D0::CObj004715D0 *obj =
+            pool->GetObject(id);
+        if (e && obj) {
         float x = *(float *)&p[2];
         float y = *(float *)&p[3];
         float z = *(float *)&p[4];
         fDistance = obj->Wrap(x, y, z);
+        }
     }
     return *(int *)&fDistance;
 }

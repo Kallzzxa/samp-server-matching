@@ -410,7 +410,19 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        the already-loaded mp should seat in edx and eax stays
        free for len, dropping the +5 rotation. Statements and
        mp declaration otherwise unchanged. */
-    son[cyclicBufferPos] = mp;
+    /* B20R21: named register sonBase temp born at the entry
+       store (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44 =
+       first load edx vs eax; mp copy/reference/decl-order/
+       signedness/pointer-arithmetic axes B20R10F-B20R20 all
+       seat the matchPos load in eax, rotating len off eax->ebx
+       for +5).  Son itself was never given a named claimant:
+       register sonBase live only for this store should claim
+       ecx as orig (ecx=son), so the volatile mp load seats in
+       the remaining edx and eax stays free for len->ebx,
+       dropping the +5 rotation.  Loop son[cyclicPos] reload
+       below unchanged, semantics identical. */
+    register unsigned int *sonBase = son;
+    sonBase[cyclicBufferPos] = mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -861,7 +873,20 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                load itself can sink to its orig point.
                Prior axes: decl-at-use, byte1-first,
                register oldPos, volatile data/mask. */
-            register unsigned int pos = p->m_4;
+            /* B20R21: volatile read for pos (obj 165 vs orig 163,
+               +2 mov ecx,edx hashValue copy, crc=ebx/hash=edi vs
+               orig crc->mask->pos=edi, hash=ecx).  Prior axes:
+               decl-at-use, byte1-first, register pos/oldPos,
+               volatile data/mask/hash-base member, index forms --
+               the pos load itself was always a plain field read
+               free to sink below the volatile m_24 hash load, so
+               hash seats edi first.  A volatile pos read cannot
+               sink past the volatile hash-base load: pos is
+               seated (edi) before hash is loaded, hash falls to
+               the freed ecx as orig and the copy drops, -2.
+               Same value, semantics identical. */
+            register unsigned int pos =
+                *(volatile unsigned int *)&p->m_4;
             unsigned int *hash = p->m_24; /* B20R12 decl-at-use */
             hash2Value ^= crcValue;
             hashValue ^= hash2Value;
@@ -1272,7 +1297,26 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                the mov edx,eax copy with the long
                and-form at its masked store, +3). */
             register unsigned int hash3Copy = hash3Value; /* B20R19 born first */
-            register unsigned int *hash = p->m_24;
+            /* B20R21: hash base via value-returning forceinline
+               helper (obj 210 vs orig 213, -3 = mov edx,eax hash3
+               copy + long and edx,0xffff coalesced; register hash
+               B20R17, register hash3, byte1-first, Step-born hash3
+               and copy-placement axes all let hash3 be born in
+               edx or hash seat outside eax).  A return value is
+               born in eax as orig (eax=hash base): hash claiming
+               eax at its load evicts hash3Value from eax into the
+               hash3Copy edx seat, materialising mov edx,eax and
+               the long and-form at the masked store, +3.  Helper
+               shape untried for the hash base itself. */
+            struct CHashBase0048B850 {
+                static __forceinline unsigned int *
+                Base(CUnk0048B850 *mf)
+                {
+                    return mf->m_24;
+                }
+            };
+            register unsigned int *hash =
+                CHashBase0048B850::Base(p);
             hashValue &= mask;
             register unsigned int oldPos =
                 hash[hashValue + 0x10400];
@@ -1749,7 +1793,23 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             register unsigned int hash2Copy = hash2Value;
             hash2Copy &= 0x3ff;
             hash[hash2Copy] = pos;
-            p->m_28[p->m_14] = oldPos;
+            /* B20R21: named register son/cyclicPos temps for the
+               son store (obj 163 vs orig 171, -8 = hash2/hash3
+               copy movs coalesced + short and-form + head jmp
+               rel8; masked/unmasked calcs, plain/register copies,
+               byte1-first, crc/byte2/crc3 temps, Step-born hash3,
+               register hash/hashValue and store-block copies all
+               let hash2/hash3 be born in edi/edx).  The son store
+               was always a direct field-index expression with no
+               claimant: register son/cyclicPos live ranges
+               starting at the store block reserve eax/ecx there,
+               adding allocator pressure against hash2/hash3 at
+               their copy points so both copies materialise in
+               edi/edx with long and-forms; body crosses 127 so
+               the head jmp expands rel32, +8.  Same store. */
+            register unsigned int *son = p->m_28;
+            register unsigned int cyclicPos = p->m_14;
+            son[cyclicPos] = oldPos;
             {
                 // B18R2: all four loads first, incs, cmp,
                 // then stores (orig ebx=m_14 / edi=m_0 /

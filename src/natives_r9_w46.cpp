@@ -219,7 +219,17 @@ int Func004796C0(void *amx, int *params)
        targeting y-store / g-load / x-store order. */
     pos.m_4 = params[3];
     net = g_004FC438;
-    pos.m_0 = x;
+    /* B20R21: volatile x STORE (prior: volatile x read
+       B20R14/B18, separate statements B20R20 -- CI +0xe
+       obj 0c vs orig 54, +0x10 obj 8b vs orig 04: obj
+       still hoists the plain x store 89 0c 24 ahead of
+       the y store/net load to free ecx). A volatile
+       store is a sequence point VC7.1 will not hoist
+       across the y store and g load, pinning it after
+       net=g exactly as orig (y store 89 54 24 04, g
+       load into edx, then x store); same mov encoding,
+       no extra bytes, pos address already escapes. */
+    ((volatile int *)&pos)[0] = x;
     pos.m_8 = params[4];
     int angle = params[5];
     /* B20R15: single-local axis (prior: plain stores, angle+

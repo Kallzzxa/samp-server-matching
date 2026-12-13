@@ -1519,14 +1519,22 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        obj still xor edx,edx / cmp eax,edx at +0x6 vs
        orig test eax,eax / je, size already 213, ndiff 4).
        Two early-return guards, tails cross-jumped. */
-    if (!m_33c) {
-        *count = 0;
-        return 0;
-    }
-    if (m_4 == true) {
-        *count = 0;
-        return 0;
-    }
+    /* B20R21: positive combined guard wrapping the body,
+       zero tail after the body (R20 split early-return
+       guards regressed obj 213 -> 217 and prefix +0x6
+       still xor edx,edx vs orig 85 test eax,eax: the two
+       duplicated *count=0 tails cost +4 and the zero is
+       still materialised ahead of the m_33c test; the
+       pre-R20 combined negative || guard was 213 but
+       also hoisted xor edx for its immediate tail).
+       Untried shape: if (m_33c && m_4 != true) { body }
+       *count=0; return 0; -- both tests branch forward
+       to the single tail placed after the whole body
+       (test eax,eax / je tail, cmp byte m_4,1 / je tail
+       as orig), the zero store lives only in that tail
+       so nothing is live across the first test, and one
+       tail copy restores 213.  Body/seating untouched. */
+    if (m_33c && m_4 != true) {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
     // upstream mirror obj 227 vs orig 213: count ptr
@@ -1754,6 +1762,9 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         *cnt = (unsigned short)found;
         return 0;
     }
+    }
+    *count = 0;
+    return 0;
 }
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
@@ -2662,7 +2673,18 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            exactly the ebp push/pop pair (-2 -> 174)
            while the volatile field read keeps the
            mov+push interleave with edi shuttle. */
-        return V21(*(volatile int *)&a1,
+        /* B20R21: register self copy claimant, if branch
+           only (obj 172 vs orig 174, -2 = one missing
+           push/pop callee-saved seat; volatile a6/a7
+           splits R18/R20, f0/f3/idd/shuttle claimants and
+           arg copy all tried, a this-copy never).  Orig
+           seats esi=vtable in this branch (edx in else),
+           so a register self live until the virtual call
+           should claim that esi seat (+2 push/pop) with
+           the vtable loaded straight into esi, while the
+           else branch keeps the plain this form. */
+        register CUnk00451910 *self = this;
+        return self->V21(*(volatile int *)&a1,
                    (a2 = (void *)arg->m_c, (int)a2),
                    (a2 = (void *)arg->m_0, (int)a2),
                    *(volatile int *)&a3,

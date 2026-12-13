@@ -730,7 +730,16 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // 494f00/4953a0 handlers (orig mov esi,ecx after the
     // packet-id cmp, ecx=[esi+8] for the Get inline);
     // m_8->Get direct was same-size, bytes off.
-    CPlayerPool35 *pool = m_8;
+    /* B20R21: register hint on pool, the one entry-born
+       claimant never hinted (every prior axis hinted/
+       reordered player/gm/fs/state or moved bs; CI +0x0
+       orig 64 a1 mov eax,fs:[0] vs obj 6a ff push -1 is
+       pure SEH-prolog scheduling at entry). Pool is born
+       first and dies at the Get inline; hinting it
+       changes entry scheduling/allocation pressure
+       without touching the player=ebx/gm=ebp pair or
+       any semantics. */
+    register CPlayerPool35 *pool = m_8;
     // B19R2: register hint moved from player to gm
     // below (orig player=ebx pushed in prolog, gm=ebp
     // pushed at block entry); hint on player still
@@ -1259,7 +1268,14 @@ void Func00497890(CArg00497890 *arg)
        pool+pidc are register and pidLo/pidHi plain, so the
        long-lived scalars are the unhinted claimants. */
     register unsigned short pidHi;
-    register unsigned int pidLo;
+    /* B20R21: pidLo signed (obj 272 vs orig 273, trio
+       rotated pidLo=esi/pool=ebx/pidHi=di vs orig
+       edi/bx/esi; prior axes were decl/register order,
+       pool placement/volatile read, struct-copy shape,
+       never pidLo signedness). Signed claimant class
+       may rotate allocation and restore the missing
+       byte; bits stored to pid.m_0 are unchanged. */
+    register int pidLo;
     // B19R12: pid scalars loaded through a reference to
     // arg->m_8 (orig add eax,8 / mov edi,[eax] / mov
     // bx,[eax+4] before the bs ctor, pool=esi after);
@@ -2331,7 +2347,17 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        across the early returns and the loop, remp should take
        the third callee-saved home (ebx beside esi/edi) orig
        pushes; the loop tail below reads remp as before. */
-    unsigned int *&remp = rem; /* B21 reference alias */
+    /* B20R21: remp as a register pointer again, now
+       paired with the register self claimant below
+       (obj 241 vs orig 243 = exactly one missing
+       push/pop pair; the reference alias claims no
+       register and VC rematerializes rem from its param
+       slot at the tail, while register remp B20R17 was
+       only tried before self existed as a claimant).
+       Live from entry across memcpy/memset and every
+       divide call to the tail store, remp must take a
+       callee-saved home beside i=esi/diff=edi: +2. */
+    register unsigned int *remp = rem;
     /* B20R20: register self claimant (obj -2 = missing
        push/pop pair; div/remp/i/diff claimants tried).
        self live across memcpy/memset until diff below
@@ -3379,8 +3405,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        +0x1; claimant permutations exhausted). Operand
        order may birth imul result (e) before self. */
     register CElemView &e = *(CElemView *)(idx * 0xd7 + (char *)self);
-    if (self->m_e35[idx]) {
-        Helper0049F666(self->m_e35[idx]);
+    /* B20R21: old element pointer cached in a named
+       register temp (CI +0x1 this=ebx/idx=ebp/e=esi vs
+       orig idx=ebx/this=esi/e=ebp; every prior axis was
+       idx/self/e/nm claimant order/type or the volatile
+       count load, never a fourth named claimant born at
+       the free test). The temp is live across the free
+       call, adding allocation pressure that may rotate
+       the trio back; no intervening write, so the
+       cached value is identical to the reload. */
+    register void *old = self->m_e35[idx];
+    if (old) {
+        Helper0049F666(old);
     }
     // R2: e as an initializer after the free (orig push
     // ebp at the imul/lea, not in the prolog) and the

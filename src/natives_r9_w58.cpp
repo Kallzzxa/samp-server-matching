@@ -197,12 +197,28 @@ int Func0047E4D0(void *amx, int *params)
        order alone. */
     CPlayerPoolW58 *pool = g_004FC438->m_8;
     CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
+    /* B20R21: ushort id local alone in the current
+       pool-first two-part-guard shape (obj 438 vs
+       orig 439, -1).  Id locals were only tried
+       inside the R18 nested-positive guard (420,
+       guard shape dominated) and R19/R20 went back
+       to raw params casts; declaration order (R20)
+       was inert.  A named ushort id seats ax=id once
+       (orig: ax overwrites the g eax, push eax is
+       the getter id arg, slot index spills to
+       transient edi with slot in ebx) -- the
+       template-shaped ushort-id lever that flipped
+       GetPlayerTargetPlayer/Actor -- forcing the
+       push edi / movzx edi,ax byte the raw-cast
+       form folds away.  Oid stays a raw cast so
+       only the id axis moves. */
+    unsigned short id = (unsigned short)params[1];
     if (!pool || !opool) {
         return 0;
     }
-    if (pool->GetSlotState((unsigned short)params[1]) &&
+    if (pool->GetSlotState(id) &&
         opool->Method0046FE70(
-            (unsigned short)params[1],
+            id,
             (unsigned short)params[2])) {
         CVecW58 vec;
         vec.m_0 = *(float *)&params[3];
@@ -214,9 +230,9 @@ int Func0047E4D0(void *amx, int *params)
         WriteW58(&bs, vec.m_4);
         WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004BE950, &bs,
-                                 (unsigned short)params[1], 2);
+                                 id, 2);
         CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
-            (unsigned short)params[1], (unsigned short)params[2]);
+            id, (unsigned short)params[2]);
         obj->m_3a = vec.m_0;
         obj->m_3e = vec.m_4;
         obj->m_42 = vec.m_8;
@@ -409,8 +425,26 @@ int Func0047EAB0(void *amx, int *params)
        (B20R12) and float locals (B20R10F), never
        result placement. */
     float result = 0;
+    /* B20R21: named net local retained across the
+       getter and both sends (obj 826 vs orig 823,
+       +3; seh-tail dtor reloc at +0x114 is the
+       knock-on of the size shift).  Orig entry
+       loads g into ecx before the SEH pushes and
+       keeps ecx=g for the later m_14 load (Fix3),
+       yet the current form reloads g_004FC438
+       three times (getter base + two Send bases).
+       Seating g once in a named local after the
+       guard lets VC7.1 keep it in a retained
+       register and drop the repeated absolute
+       loads, worth the +3.  Prior axes were
+       guard/getter-id, result placement, flag
+       clear form, float locals and comparison
+       order -- a net local was never tried here.
+       Declared after the guard/result so the
+       prologue and fldz/fstp placement stay put. */
+    CNetW58 *net = g_004FC438;
     CObjW58 *obj =
-        ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+        ((CPerPlayerObjPoolW58Inline *)net->m_14)
             ->Method0046FE30(id2, oid);
     if (obj) {
         // B20R12: direct member flag test/store (obj 818
@@ -459,7 +493,7 @@ int Func0047EAB0(void *amx, int *params)
             obj->m_96 = (unsigned char)(obj->m_96 & 0xfe);
             CBitW58 bs2;
             WriteW58(&bs2, oid);
-            g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);
+            net->Send00493C10(g_sz004BE95C, &bs2, id, 2);
         }
         CBitW58 bs;
         // Fix2: p9 loaded first (orig fld params[9]/fst
@@ -521,7 +555,7 @@ int Func0047EAB0(void *amx, int *params)
         WriteW58(&bs, p7);
         WriteW58(&bs, p8);
         WriteW58(&bs, p9);
-        g_004FC438->Send00493C10(g_sz004BE958, &bs, id, 2);
+        net->Send00493C10(g_sz004BE958, &bs, id, 2);
         result = obj->Method0049D910(p3, p4, p5, p6, p7, p8, p9);
     }
     return (int)(result * g_004BE954);

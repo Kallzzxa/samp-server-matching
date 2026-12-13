@@ -1268,9 +1268,25 @@ void CUnk0045D840::Wrap()
                    cap, e, i, tail, self and cnt, but
                    never reviving the entry-order pp. */
                 pp = e->m_d0;
-                for (; i < e->m_4 + 1; i++) {
+                /* B20R21: pp++ moved from loop body into
+                   the for increment clause after i++
+                   (obj 249 vs orig 251, need push/pop
+                   ebx +2).  Prior axes varied claimant
+                   order/hints, self/tail/cnt forms and
+                   pp vs pp2 lifetime, but pp always
+                   incremented as a body statement before
+                   the for i++.  Orig loop bottom is inc
+                   edi / add ebx,4 / reload e->m_4 / cmp
+                   -- both increments in the loop-control
+                   tail, i first then pp.  Putting pp++
+                   in the increment clause makes pp a
+                   loop-control claimant alongside i, so
+                   its add should schedule in that tail
+                   and seat pp succeeding head in ebx.
+                   Semantics identical: pp still advances
+                   once per pushed element, after the call. */
+                for (; i < e->m_4 + 1; i++, pp++) {
                     q.Method0044E2A0(pp);
-                    pp++;
                 }
                 cap = q.m_c;
                 head = q.m_4;
@@ -2212,7 +2228,23 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // Register int pad was R9, narrowed plain
     // pad R10; register unsigned char pad is
     // the untried combination, targeting +1.
-    pad = (unsigned char)(dst[1] & 0xf); /* B20R10 */
+    /* B20R21: pad split into byte load through the
+       register d alias plus compound &= (obj 251 vs
+       orig 254, need +3).  Prior pad axes varied type
+       (int/uchar), register hint and cast form, and
+       B20R16 extended d to the compare/copy arms, but
+       pad was always one cast expression reading the
+       dst parameter directly, letting VC7.1 widen/
+       fold it and reload dst from its slot.  Orig is
+       mov al,[ebx+1] / and al,0xf / movzx esi,al with
+       ebx=dst kept through the arms.  A separate byte
+       load via d then pad &= 0xf makes pad itself the
+       byte accumulator and keeps d live from hdr
+       through pad into the arms, targeting the ebx=dst
+       home plus movzx materialisation.  Semantics
+       identical: d==dst, same low nibble. */
+    pad = d[1];
+    pad &= 0xf;
     // B18R14: pad narrowed through unsigned char
     // (orig mov al,[ebx+1] / and al,0xf / movzx
     // esi,al; B18R13 combined-check form was 255

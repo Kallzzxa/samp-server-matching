@@ -339,7 +339,17 @@ int Func0047A8A0(void *amx, int *params)
        reusing the guard's ax for the getter, forcing
        the orig movzx reload from the id slot (+1:
        obj 259 vs orig 260). */
-    register int idx;
+    /* B20R21: plain (non-register) idx.  Obj 261 vs orig
+       260 (+1); idx has been register since R12 through
+       every later polarity/volatile/pool-local change,
+       yet it dies at the m_30ad store before any call,
+       so the hint only forces a callee-saved seat and
+       its push/encoding shuffle.  Plain idx can stay in
+       the caller-saved guard temp (net/player keep
+       their register claims), shedding the extra byte
+       while the R18 volatile-m_8 getter re-check and
+       R20 pool local stay untouched. */
+    int idx;
     /* B20R17: early-return guard polarity instead of
        the R12 comma-expression flat && guard (obj 263
        vs orig 260; prior axes net/pool locals, idx
@@ -484,7 +494,18 @@ int Func0047A9B0(void *amx, int *params)
        reloads (the early plain-net overshoot kept net
        live to Send).  Prior axes: plain/register pool,
        volatile g, inline e guard, register mode/veh. */
-    register CNetW50 *net = g_004FC438;
+    /* B20R21: plain (non-register) net, register vpool
+       kept.  Size matches; first diffs are orig push
+       ebx/inc ebx (+0x24/+0x2e) vs obj push ebp/inc ebp,
+       i.e. one early claimant seats ebp instead of ebx.
+       Net dies at the vpool load and orig holds it in
+       edx, but its R18 register hint makes it a
+       callee-saved claimant ahead of e/mode; R20 only
+       added register vpool on top of register net.
+       Plain net (untried as a two-use local) should
+       stay caller-saved edx, freeing ebx for the
+       orig temp with no size change. */
+    CNetW50 *net = g_004FC438;
     CPlayerPoolW50 *pool = net->m_8;
     /* B20R20: register hint on vpool (size matches,
        ndiff 4 all early register bytes: orig push
@@ -602,9 +623,22 @@ int Func0047AB50(void *amx, int *params)
         CBitW50 bs;
         int x;
         CByteW50 b;
+        /* B20R21: named register mode temp loaded before
+           the 16-bit Write, consumed after it (obj 422
+           vs orig 426, need +4; prior axes pool local,
+           volatile target getter, bs scoping, inline/
+           nested target guard -- mode was always a raw
+           params[3] reload after the Write).  Mode live
+           across the Write call seats in a callee-saved
+           byte register, adding its push/pop pair and
+           load/store shuffle, exactly the lever that
+           gained bytes in the PlayerSpectateVehicle
+           sibling (R15) in this file. */
+        register unsigned char mode =
+            (unsigned char)params[3];
         x = (unsigned short)params[2];
         bs.Write((char *)&x, 16, 1);
-        b.m_0 = (unsigned char)params[3];
+        b.m_0 = mode;
         bs.Write((char *)&b, 8, 1);
         g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
                                  (unsigned short)params[1], 2);
@@ -710,15 +744,25 @@ int Func0047AD00(void *amx, int *params)
        the 16-bit Write call seats in a callee-saved
        byte register, adding its push/pop pair and
        reloads, replacing the two params[2] loads. */
-    register unsigned char team =
-        (unsigned char)params[2];
-    player->m_2fe9 = team;
+    /* B20R21: plain int team temp instead of the R20
+       register unsigned char (obj 307 vs orig 289,
+       +18 -- the register byte seat across the Write
+       exploded into callee-saved shuffles; baseline
+       without any team temp was 285, need +4).  A
+       plain dword local homes on the stack across the
+       16-bit Write and reloads its low byte for both
+       stores, adding only the frame store/reload
+       bytes orig has, with no register claim.  Prior
+       axes were id/guard forms plus register team;
+       a widened plain temp is untried. */
+    int team = params[2];
+    player->m_2fe9 = (unsigned char)team;
     CBitW50 bs;
     int x;
     CByteW50 b;
     x = (unsigned short)params[1];
     bs.Write((char *)&x, 16, 1);
-    b.m_0 = team;
+    b.m_0 = (unsigned char)team;
     bs.Write((char *)&b, 8, 1);
     g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
     return 1;

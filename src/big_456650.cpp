@@ -1061,7 +1061,19 @@ void __stdcall ProcessNetworkPacket(
            lea of rakPeer+0x34c reused at Lock/Unlock
            instead of two disp32 leas, ~-6 toward
            orig; EH scopes untouched. */
-        CMutexB5 &mutex = rakPeer->m_34c;
+        /* B20R21: register hint on the mutex reference
+           (obj 2995 vs orig 2989, +6; pointer local was
+           the old 2986-base shape, member-direct R17 and
+           plain reference R20 both left the Unlock site
+           re-lea-ing rakPeer+0x34c disp32).  register on
+           the reference claimant should seat the mutex
+           address in esi at the Lock lea and keep it
+           across out.Write2 so Unlock is mov ecx,esi
+           like orig (0x456fff lea once, mov ecx,esi per
+           call), saving the disp32 lea (~-6) without
+           restoring the pointer-local form verbatim or
+           touching EH scopes; funclets stay credited. */
+        register CMutexB5 &mutex = rakPeer->m_34c;
         mutex.Lock();
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());

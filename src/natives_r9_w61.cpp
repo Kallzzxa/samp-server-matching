@@ -120,9 +120,22 @@ int Func00480D70(void *amx, int *params)
        shaving the extra byte the second params[1]
        reload cost, dtor tail intact. */
     unsigned short id = (unsigned short)params[1];
-    if (g_004FC438) {
-    if (g_004FC438->m_8) {
-    if (g_004FC438->m_8->GetSlotStateW61(id)) {
+    /* B20R21: flat && guard combined with the
+       pre-guard ushort id reused at Send (obj 390
+       vs orig 345, +45, SEH-tail dtor reloc off).
+       Flat was only tried with a guard cast plus a
+       separate sendId (343); nested-positive (R12,
+       aimed +4) was only tried before id moved
+       ahead of the guard (R18/R20). Nesting three
+       scopes around the bs EH object with id live
+       across all of them now duplicates the
+       g_004FC438->m_8 reload/test chain and the
+       cleanup funclet orig keeps single; flattening
+       while keeping the template-shaped id local
+       and getter should collapse that duplication
+       toward 345 with the dtor tail restored. */
+    if (g_004FC438 && g_004FC438->m_8 &&
+        g_004FC438->m_8->GetSlotStateW61(id)) {
         // B20R13: model declared before bs, matching
         // orig push edi / mov edi,[esi+8] ahead of the
         // bs ctor call; bs-first decl lets VC7.1 sink
@@ -164,8 +177,6 @@ int Func00480D70(void *amx, int *params)
            keeping the bs dtor tail intact. */
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
                                  id, 2);
-    }
-    }
     }
     return 0;
 }
@@ -268,7 +279,19 @@ int Func00480FF0(void *amx, int *params)
         // and each WriteT.
         CVecW61 vec = *(CVecW61 *)&par[2];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
-        CPlayerPoolW61 *playerPool = g_004FC438->m_8;
+        /* B20R21: register playerPool (obj 481 vs
+           orig 486, -5; register par R16, guard/vec/
+           pp-placement/actorId axes tried, register
+           on playerPool never). playerPool is live
+           across the bs EH scope and the whole loop
+           while par and pp also claim callee-saved
+           regs; making it an explicit register
+           claimant should reseat par/playerPool
+           toward orig ebx/edi and force the extra
+           spill/reload pair (+5) orig keeps instead
+           of folding tests through pp. */
+        register CPlayerPoolW61 *playerPool =
+            g_004FC438->m_8;
         if (!playerPool) {
             return 0;
         }

@@ -202,8 +202,23 @@ int Func004713C0(void *amx, int *params)
        first branch and the register slot temp's
        push/pop shrink-wraps past it; pp reused for
        the m_1dc9c lea, id ax/eax for the imul. */
-    CPlayerPoolW7 *pp = g_004FC438->m_8;
-    if (pp->GetSlotState(id)) {
+    /* B20R21: pool assignment inside the short-circuit
+       && (obj 76 vs orig 75, +0xc 8b pool load vs orig
+       jae 73; pp decl-init R20 loads g->m_8 before the
+       bound test, inline g->m_8 twice / guard&&accessor
+       R10 / getter / ternary / goto / loop forms all
+       hoisted push esi or duplicated the pop).  pp is
+       declared uninitialised and assigned as the second
+       && operand, so the bound jae is emitted first
+       (orig order) and the pool load is control-dependent
+       on it, while pp still seats in ecx across the
+       accessor slot test and the m_1dc9c lea and id
+       stays in ax/eax for the imul.  The assignment-
+       expression form is untried here; accessor bound
+       re-check still eliminated by the caller id<1000. */
+    CPlayerPoolW7 *pp;
+    if (id < 1000 &&
+        (pp = g_004FC438->m_8)->GetSlotState(id)) {
         return Helper0046FCB0(amx, params[2],
                               pp->m_1dc9c[id], params[3]);
     }

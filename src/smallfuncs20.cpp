@@ -1219,9 +1219,28 @@ void Func00408010(void *a)
        ecx, before the hi/lo/saved pushes, and the
        inlined body then pushes that register (+1).
        Mangling unchanged (local type only). */
+    /* B20R21: CCall::go first parameter by
+       REFERENCE (obj 94 vs orig 95: a-first
+       rotation B20R20 still folds to the 4-byte
+       push dword ptr [esp+...] instead of orig
+       mov ecx,[esp+0x18]/push ecx).  Every
+       by-value a-form folded (register copy,
+       volatile deref/local, struct-by-value,
+       getter, self-assignment, param rotation);
+       a reference parameter binds to a's own
+       stack slot, so passing p on to f is a
+       dereference load of that slot which
+       cannot fold into a memory push -- it
+       must materialise mov ecx,[esp+0x18]/
+       push ecx, exactly +1.  Reference-a as
+       the function's own parameter (B18R7,
+       overshot in old context) is a different
+       axis from a reference wrapper parameter
+       in the current register-v shape.
+       Mangling unchanged (local type only). */
     struct CCall00408010 {
         __forceinline static int go(
-            void *p, int (__cdecl *f)(void *, int, int, void *),
+            void *&p, int (__cdecl *f)(void *, int, int, void *),
             void *s, int l, int h)
         {
             return f(s, l, h, p);
@@ -1812,10 +1831,29 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        (esi, xor scheduled after the pushes as orig),
        bOld second (edi), leaving edx for amxArg once
        eax=&bParam and ecx=addr.  Mangling unchanged. */
-    result = 0;
     register void *amxArg = *(void *volatile *)&amxOld;
     register int addr =
         (bOld = *(CUnk004056E0 *volatile *)&bParam)->m_8;
+    /* B20R21: result zeroed BETWEEN the volatile
+       amx/b loads and the Helper00403100 call
+       (obj +0x5 mov eax,[ebp+8]/push esi/mov
+       esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push
+       esi/push edi/mov edi,[ebp+0xc]: bOld seats
+       esi, result edi, amxArg eax).  Zeroing
+       before the loads (B20R20) and born-in-arms
+       (pre-B20R20) both gave bOld=esi -- the
+       second-born callee-saved claimant takes
+       esi here, so result must be born second,
+       immediately after bOld, not first and not
+       in the arms; orig xor esi sits after the
+       arg pushes, exactly this placement.  With
+       result=esi/bOld=edi the amx load is freed
+       to edx (eax=&bParam, ecx=addr).  Decl
+       order, class swaps, hints and volatile
+       load order are all closed axes; born
+       placement between loads and call untried.
+       Mangling unchanged. */
+    result = 0;
     Helper00403100(amxArg, addr, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a

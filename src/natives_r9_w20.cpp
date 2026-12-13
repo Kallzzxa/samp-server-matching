@@ -127,7 +127,21 @@ int Func004732A0(void *amx, int *params)
        the pool null check so params is still untouched
        before it, as orig. */
     unsigned short id = (unsigned short)params[1];
-    if (pool->Is(id) && (veh = pool->At(id))) {
+    /* B20R21: drop the Is() slot re-check, keep only
+       At() (obj 241 vs orig 237, prefix diff +0x24 in
+       the guard).  Is(id) tests m_3f54[id] != 0 and the
+       veh assignment then truthiness-tests the same
+       slot again -- a duplicate test/je pair worth
+       exactly the +4 excess right where the prefix
+       diverges.  Orig guard is cmp ax,2000/jae, one
+       slot load into esi, one test.  The flat
+       id<2000 && (veh = slot) form predates the frame
+       struct, the pool-helper boundary and the B20R20
+       early-return zero arm (which took 247 -> 241);
+       At()-only inside the current layout was never
+       tried.  Semantics identical: bound check first,
+       then veh non-null. */
+    if (id < 2000 && (veh = pool->At(id))) {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

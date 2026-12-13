@@ -354,10 +354,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // bs/ackRanges EH scopes untouched; if frame
     // stays 0x15c, i/acked were already register-
     // only and the +8 is count/size or heap.
-    unsigned char channel;
+    /* B20R21: channel back below messageHoleLimit,
+       isolating half of the B21 slot-map dose (obj
+       2582 vs orig 2613, -31; B20R20 do-while left
+       2614, B21 then cascaded -32).  B21 changed two
+       things at once: i/ackedHistogramCounter scoped
+       at use sites AND channel declared first among
+       the top scalars.  Top-scalar slot-claim changes
+       have cascaded -24 twice before (scoped int
+       channel R10, pluginTime top decl B20R2), while
+       i (edi) and ackedHistogramCounter (eax) were
+       register-only with no slot to reclaim.  Restoring
+       the B19R12 declaration order messages/timeMs/
+       hole/channel while KEEPING the i/acked scoping
+       splits the dose: if channel-first caused the
+       cascade, size returns toward 2610-2614 with the
+       scoping benefit retained.  bs/ackRanges EH
+       scopes untouched. */
     unsigned int messagesLimit;
     int timeMs;
     int messageHoleLimit;
+    unsigned char channel;
     // B19R12: channel hoisted to a top local (obj
     // 2610 vs orig 2613, frame 0x15c vs orig 0x154;
     // R11 frame-struct hasAcks/packet packing inert

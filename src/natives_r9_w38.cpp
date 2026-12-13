@@ -282,11 +282,29 @@ int Func00476D80(void *amx, int *params)
                 g_004FC438->m_8->GetPlayer(params[1]);
             // B20R10F: pack(1)-element writer (above).
             CSubW38P *sub = (CSubW38P *)player->m_2d4b;
+            /* B20R21: value live-range placement (prior axes
+               all changed the element/setter type shape --
+               pack(1), bool/int params, manual RMW, (bool)
+               cast, xor/and/xor expr, widened unit, exact
+               w35 sibling shape -- and the insert still
+               collapses to byte and/or, obj 122 vs orig
+               138; the identical w35 shape emits orig's
+               generic SETNE/SHL/XOR/AND/XOR insert, so the
+               difference is register context, not types).
+               Materialising the bool in a named register
+               temp BEFORE the guard keeps it live across
+               GetSlotState in a callee-saved register
+               (esi/edi, no byte part) instead of a fresh
+               byte-register temp at the call, which should
+               force the generic insert tail (+16) as in
+               w35.  params[3] is only read, so evaluating
+               it before the guard is semantics-identical. */
+            register bool prop =
+                (bool)(unsigned char)params[3];
             if (sub &&
                 sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetProportional(
-                    (unsigned short)params[2],
-                    (bool)(unsigned char)params[3]);
+                    (unsigned short)params[2], prop);
                 return 1;
             }
         }

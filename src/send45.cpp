@@ -640,7 +640,23 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         // restored in resend loop (R8 inline sum made
         // the compare unsigned ja; orig cmp ecx,eax /
         // jg signed, eax=header += m_30 += bits).
-        size = GetPacketSize(packet) + packet->m_30;
+        /* B20R21: split the fused size sum into
+           size = GetPacketSize(packet); then
+           size += packet->m_30; (obj 1584 vs orig
+           1595, need +11; every prior axis was i/zero
+           provenance, Size/Pop/Peek shape, volatile/
+           register hints, priority loop form B20R20 --
+           the size statement form was never varied
+           since B19R9 restored the local). The fused
+           add lets the compiler fold packet->m_30
+           into the call-return add and keep packet
+           cheap; the split forces an m_30 reload
+           after the call with packet live across it,
+           adding reload bytes and packet register
+           pressure toward orig EBP seating. Same
+           value, same compare below. */
+        size = GetPacketSize(packet);
+        size += packet->m_30;
         if (size + bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
             // Orig jumps straight to the epilogue check here

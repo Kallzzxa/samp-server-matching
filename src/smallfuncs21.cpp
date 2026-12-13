@@ -1369,15 +1369,21 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
     b[0] = zero;
     c[0] = zero;
     register int *p = b - 4004000;
-    /* B20R20: derive q from b, not p (obj 91 vs orig
-       92; q=p+2002000 makes q a p-relative IV, orig
-       inner cursor edx derives from the outer esi
-       cursor and m_v store is a displacement off it).
-       q=b-2002000 ties both inner cursors to the
-       outer cursor like orig, aiming at the last
-       seat/pad byte.  Same address stored. */
-    register int *q = b - 2002000;
-    Inner00465320(zero, p, q, j);
+    /* B20R21: q back to p-relative AND born in the
+       Inner call argument (obj collapsed 91 -> 74 vs
+       orig 92 after R20 derived q from b: tying both
+       inner cursors to the outer cursor let IV fold
+       the nest back to the flat walk).  Restoring
+       q = p + 2002000 returns to the 91-byte coloring
+       (a/c stores before Inner R17/R18, volatile q
+       walk R15/R16); spelling it as a call-argument
+       expression instead of a named register local
+       is the fresh axis -- no q local competing for
+       a callee-saved seat, so the allocator should
+       seat zero/i/b/j on ebx/ebp/esi/edi with p on
+       edx and the aligned pads, netting the last
+       byte to 92.  Same address stored. */
+    Inner00465320(zero, p, p + 2002000, j);
     return i - 1;
 }
 

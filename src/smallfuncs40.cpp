@@ -3148,19 +3148,35 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        but not load seats -- born-initialized
        register vx/vz/vy inside the inline instance
        start live ranges in orig load order). */
+    /* B20R21: copy helper taking the three axes by
+       const reference, loads dereferenced inside in
+       vx/vz/vy order (orig eax=[esi+8]/edx=[esi+0x10]/
+       ecx=[esi+0xc], push esi at +0xc; obj 325 vs 324
+       with the vy load second).  Prior doses passed
+       dst/src pointers or values (register init-at-decl
+       temps B20R20, volatile stores B20R18, interleaved
+       pairs B20R17, volatile/subscript/&0 axes), so the
+       three loads stayed independent [esi+disp] loads
+       the scheduler reordered vy-second.  Reference
+       params bind as addresses at the call site and
+       the derefs inside sequence against the dst
+       stores in orig axis order, a shape untried here. */
     struct CCopy40c {
         static __forceinline void Go(CVec40c *dst,
-                                     CObjArg40c *src)
+                                     const int &vx,
+                                     const int &vz,
+                                     const int &vy)
         {
-            register int vx = ((int *)&src->vec)[0];
-            register int vz = ((int *)&src->vec)[2];
-            register int vy = ((int *)&src->vec)[1];
-            ((int *)dst)[0] = vx;
-            ((int *)dst)[2] = vz;
-            ((int *)dst)[1] = vy;
+            register int x = vx;
+            register int z = vz;
+            register int y = vy;
+            ((int *)dst)[0] = x;
+            ((int *)dst)[2] = z;
+            ((int *)dst)[1] = y;
         }
     };
-    CCopy40c::Go(&vec, s);
+    CCopy40c::Go(&vec, ((int *)&s->vec)[0],
+                 ((int *)&s->vec)[2], ((int *)&s->vec)[1]);
     // B18R13: int id (orig edi=eax full, movzx eax,di
     // only at return; ushort id forced a movzx on
     // assignment). R12 switch reverted below (325 ->
@@ -3378,14 +3394,28 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        vy first into EDX -- RTL arg evaluation of
        (vx,vy) loads vy arg last-pushed... vx seat
        first, restoring push interleave/disps). */
+    /* B20R21: __fastcall copy helper, vx/vy as the
+       ECX/EDX register params (orig mov ecx,[esi+8]
+       at +0x26 then mov edx,[esi+0xc] at +0x29, vec
+       stores at esp+0x1c/+0x18; obj swaps the load
+       seats and store disps are -4).  Every prior
+       dose (decl/register/volatile/subscript/&0-pin/
+       init-at-decl/interleaved/helper param order
+       B20R20) left vx/vy as ordinary values the
+       scheduler seated vy-first in EDX.  A fastcall
+       signature binds vx to ECX and vy to EDX by
+       calling convention, so the loads must land in
+       the orig seats; dst stays the stack arg and
+       the m_4/m_0 store order is kept. */
     struct CCopy40d {
-        static __forceinline void Go(CVec40c *dst, int vx, int vy)
+        static __forceinline void __fastcall Go(int vx, int vy,
+                                                CVec40c *dst)
         {
             ((int *)dst)[1] = vy;
             ((int *)dst)[0] = vx;
         }
     };
-    CCopy40d::Go(&vec, ((int *)&s->vec)[0], ((int *)&s->vec)[1]);
+    CCopy40d::Go(((int *)&s->vec)[0], ((int *)&s->vec)[1], &vec);
     *(int *)&vec.m_8 = ((int *)&s->vec)[2];
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
@@ -5050,21 +5080,22 @@ int Func004784B0_40d(register void *amx, int *params)
            provably <1000) while removing the goto/
            label/id2+0 scaffolding, which should drop
            the extra byte and shorten the head branch. */
-        struct At40d {
-            static __forceinline CPlayer40d *Call(
-                CPlayerPool40d *p, unsigned short id)
-            {
-                if (id >= 1000) {
-                    return 0;
-                }
-                return p->m_25d84[id];
-            }
-        };
-        /* B20R20: use the At40d helper above
-           (defined B20R18 but call site kept the
-           if/else; obj 304 vs 303 disp +1 at
-           +0x15). */
-        player = At40d::Call(pool, id2_40d);
+        /* B20R21: second get through the pool's own
+           GetInline_40d member (int id, ushort cast
+           inside), fed the volatile id2 reload (orig
+           303 vs obj 299, ax retained across both
+           cmp ax,1000, movzx eax,ax index load; the
+           local At40d helper B20R18/B20R20 with a
+           ushort param shrank obj 4 short, and plain
+           GetInline on params[1] B18R4 dropped the
+           redundant check).  Member-call shape with
+           this=pool in ECX plus the int->ushort cast
+           inside is the template-pool access form
+           that flipped the target natives; the
+           volatile reload keeps the second check
+           non-redundant while the cast restores the
+           word cmp/movzx bytes obj is missing. */
+        player = pool->GetInline_40d(id2_40d);
     }
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
@@ -5267,7 +5298,27 @@ int Func004793F0_40d(void *amx, int *params)
     // B20R10 hoisted push ebx, obj +2; volatile
     // guard was only tried with register str2/
     // str3 before the guard B20R3/B20R4).
-    if (!g_004FC438_40d) goto ret040d; /* B20R17: inverted plain goto guard, frame struct still after the guard and register str2/str3 still at fetch points (orig mov eax,[g]/test eax,eax at +0xb before push ebx/esi/edi, jz to return-0 tail, obj +1 with push ebx at +0xb). Positive plain nesting frame-after B20R16 and inverted volatile goto frame-after B20R11F/B20R14 both hoisted push ebx; inverted PLAIN goto frame-after is untried -- dropping the nested body scope and the volatile load lets the guard test fall through at function top level exactly as orig jz-to-tail, so callee-saved pushes may sink below test eax,eax and the +1 scope/branch byte may drop. */
+    /* B20R21: guard through a forceinline Is()
+       helper, goto tail and frame-after-guard kept
+       (orig mov eax,[g]/test eax,eax at +0xb before
+       push ebx/esi/edi; obj 385 vs 383 with push ebx
+       at +0xb).  Plain/volatile/reference net forms,
+       positive nesting, inverted goto B20R17 and
+       str2/str3 placement/register axes all hoisted
+       push ebx ahead of the test.  The Is() pool-
+       shape helper (the lever that flipped the
+       target natives) makes the guard a separate
+       inline instance whose result test is sequenced
+       before the body's callee-saved allocation,
+       which may sink the pushes below test eax,eax
+       and drop the extra bytes. */
+    struct Net40d {
+        static __forceinline bool Is()
+        {
+            return g_004FC438_40d != 0;
+        }
+    };
+    if (!Net40d::Is()) goto ret040d; /* B20R17: inverted plain goto guard, frame struct still after the guard and register str2/str3 still at fetch points (orig mov eax,[g]/test eax,eax at +0xb before push ebx/esi/edi, jz to return-0 tail, obj +1 with push ebx at +0xb). Positive plain nesting frame-after B20R16 and inverted volatile goto frame-after B20R11F/B20R14 both hoisted push ebx; inverted PLAIN goto frame-after is untried -- dropping the nested body scope and the volatile load lets the guard test fall through at function top level exactly as orig jz-to-tail, so callee-saved pushes may sink below test eax,eax and the +1 scope/branch byte may drop. */
     struct Frame40d {
         int p1;
         int p2;

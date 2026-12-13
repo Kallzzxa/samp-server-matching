@@ -533,7 +533,7 @@ int Func0047B810(void *amx, int *params)
     int len;
     int time;
     register int * const par = params; /* B20R20: const par pointer (obj eax=params/edx=[eax+4] at +0x1f vs orig edx=amx/push ebx/ebx=params; const claimant must materialize par in ebx, freeing edx for amx load ahead of push) */
-    Helper00403100(amx, par[1], (int *)&params); /* B21 cell in params slot */
+    Helper00403100(*(void * volatile *)&amx, par[1], (int *)&params); /* B20R21: volatile-cast amx reload (proven sibling 0x4798d0: mov edx,[ebp+8] per call); prior axes were amxr/par register models, explicit/plain cell+len+time and const par, never a volatile amx source read -- obj loads params/par[1] first at +0x1f (8b45 0c 8b50) vs orig amx load 8b55 08, push ebx, then par; the volatile load cannot sink past the par[1] load/push ebx shrinkwrap, seating edx=amx ahead of it */ /* B21 cell in params slot */
     Helper004031D0((int)params, &len);
     register char *str;
     register int len1;
@@ -608,11 +608,11 @@ int Func0047B970(void *amx, int *params)
     struct Frame41b {
         int len;
         volatile int cell;
-        volatile int style;
-        volatile int time;
+        int style; /* B20R21: plain style/time members of the single frame struct (orig by-value Write temps lea ebp-0x14/-0x10 ec/f0, obj lea ebp+0xc params slot at +0xe5/+0x105); B20R20 struct pinned slots but volatile members block by-value temp coalescing into their own slots, B20R12 plain locals coalesced but overlapped fr41 -- plain members in one struct get both: no self-overlap and temp coalescing into style/time slots */
+        int time;
     } fr41;
-    volatile int &time = fr41.time;
-    volatile int &style = fr41.style;
+    int &time = fr41.time;
+    int &style = fr41.style;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
     register int *par = params; // Round 5: register par (ebx)
     // Round 7 (b18): flat early-return guard, pool first (orig
@@ -1222,7 +1222,7 @@ int Func004802D5(void *amx, int *params)
        domain test, but it emits test/jne to the alloca
        body as in orig instead of cmp/jge, and the flag
        form may reseat the ++len register to esi. */
-    if (len != 0 && (str = (char *)_alloca(++len)) != 0) {
+    if (*(volatile unsigned int *)&len != 0 && (str = (char *)_alloca(++len)) != 0) { /* B20R21: volatile len test read (CI +0x34 orig 75 jne vs obj 7d jge, +0x38 inc esi vs inc edi despite B20R18 len!=0 and B20R20 unsigned len -- VC still range-transforms the plain unsigned test to signed jge and seats ++len in edi; prior volatile axes were state/v-slots, never the len test itself. A volatile load must be materialized and tested as-is: test/jne, and the reload frees esi for the in-place ++len inc as in orig) */
         Helper00403350(str, addr, 0, len);
     } else {
         str = g_004FC400_B41;
@@ -1980,7 +1980,8 @@ int Func00482190(void *amx, int *params)
        load land at the push-amx point, after the callee-
        saved pushes, leaving edx free for p1 as in orig.
        Same values and side-effect order. */
-    Helper00403100(amx, (db = 0, params[1]), (int *)&params); /* B20R20: inline params[1] + comma db=0 in 2nd arg (RTL eval: &params, db=0/params[1] load, amx last; p1 temp forced eax=params/eax=[eax+4]/edx=amx at +0xa vs orig ecx=params/edx=[ecx+4]/push ebx/esi/edi) */
+    int *par41 = params; /* B20R21: plain par pointer local (CI +0xc orig 8b51 04 53 mov edx,[ecx+4]/push ebx vs obj 53 56 57 8d push ebx/esi/edi first; prior axes: plain/register p1 temp, inline params[1], db=0 comma placement, volatile amx -- never a named par pointer. A plain par live until the call arg ties ecx=params/edx=[ecx+4] ahead of the callee-saved push shrinkwrap, then dies and coalesces with the params home slot; no register claimant, so ebx/esi/edi pushes stay shrinkwrapped after the load as in orig) */
+    Helper00403100(amx, (db = 0, par41[1]), (int *)&params); /* B20R21: par41[1] arg, db=0 comma kept */
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

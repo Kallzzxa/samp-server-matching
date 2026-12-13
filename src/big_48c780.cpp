@@ -810,15 +810,33 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         EU(enc, 0x1c) = enc->optimum[cur].PosPrev;
         return len;
     }
-    EU(p, 0x18) = EU(p, 0x1c) = 0;
+    /* B20R21: pre-#define mentions use enc, not
+       the p parameter (obj 4641 vs orig 4548,
+       +93, frame sub 0x70 vs orig 0x6c at +0x2).
+       B20R20 bound one register enc for the
+       whole function but this block, above the
+       #define p enc, still mentions the raw
+       parameter: two encoder claimants (enc
+       held callee-saved plus p reloaded from
+       its arg slot at every EU/ReadMatchDistances
+       mention), bloating reloads and claiming
+       the extra frame slot.  Mentioning enc
+       here unifies the claimant as orig's
+       single EBP home; curByte's dead-arg-slot
+       reference to &p below is untouched.
+       Getter/mention unification in this block
+       untried (prior doses were volatile
+       locals, hoists, bind placement).
+       Mangling unchanged. */
+    EU(enc, 0x18) = EU(enc, 0x1c) = 0;
 
-    if (EU(p, 0x30) == 0) {
-        lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs);
+    if (EU(enc, 0x30) == 0) {
+        lenMain = ReadMatchDistances(enc, (unsigned int *)&numPairs);
     } else {
-        lenMain = EU(p, 0x20);
-        numPairs = EU(p, 0x24);
+        lenMain = EU(enc, 0x20);
+        numPairs = EU(enc, 0x24);
     }
-    numAvailableBytes = EU(p, 0x28);
+    numAvailableBytes = EU(enc, 0x28);
     if (numAvailableBytes < 2) {
         *backRes = 0xffffffff;
         return 1;

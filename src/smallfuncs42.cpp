@@ -675,7 +675,7 @@ void CUnk004851D0::Wrap()
                 } else if (gstreamed.b) {
                     Method00483E70(gangI);
                 }
-            } else if (m_28dd[(unsigned short)gangI]) {
+            } else if (gid.s < 1000 && m_28dd[gid.s]) { /* B20R21: bound re-check in gang stream-out else (obj 1174 vs orig 1180, -6 = one cmp di,0x3e8/jae pair; vehicle/player/object else branches all re-check their bound before the streamed-array load, gang else was the only bare m_28dd load -- gid struct defeats CSE of the gid.s<1000 in the if condition as iv/piv/gid did, restoring the missing re-check; gid.s<1000 already true here, semantics same). */
                 Method00483E70(gangI);
             }
           }
@@ -845,7 +845,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // while fr keeps v below w below bs).
     *(short *)&w = (short)m_2d53;
     bs.Write((char *)&w, 16, 1);
-    *(int *)&w = aa; /* B20R20: second write from the register aa
+    w = aa; /* B20R21: plain ushort assignment for second write (obj 276 vs orig 282, -6; B20R20 *(int *)&w = aa stored ebp direct and overshot short -- plain w = aa should materialize xor eax/mov ax,aa dword slot store as orig/matched 0x486010 shape, restoring ~6 bytes; prior forms were *(int *)&a reload and *(int *)&w = aa, never plain ushort assignment). B20R20: second write from the register aa
        (obj 283 vs orig 282; every prior dose varied bb/aa
        declaration/register/init form but the write always
        reloaded *(int *)&a from the parameter slot -- storing
@@ -2945,8 +2945,8 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        flipped -- zeroing both up front in z58/z4c order
        should emit xor edx before xor eax while the memsets
        follow orig lea order). */
+    z4c = 0; /* B20R21: standalone zeros assigned z4c first, z58 second (obj 469 vs orig 465, +0xac orig xor edx,edx before xor eax,eax; B20R20 assigned z58 then z4c yet scheduler still emitted xor eax first, so reversing standalone assignment order should flip scheduler emission to xor edx first while memsets keep orig lea order m_4c then m_58; prior axes varied decl/memset order and in-argument zeroing, never reversed standalone assignment on the register pair). */
     z58 = 0;
-    z4c = 0;
     memset(&m_4c, z4c, 12);
     memset(&m_58, z58, 12);
     zb7 = 0;
@@ -3211,7 +3211,7 @@ void CUnk00489790::Wrap()
     // pair still flipped to ebx=zero/edi=neg with
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
-    union { int i; unsigned char c; } neg;
+    register union { int i; unsigned char c; } neg; /* B20R21: register union neg (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg, byte zeros from bl, mov al,0xff; register was tried on plain int neg and union type on plain neg, never register+union together -- the register claimant with a live byte view should take byte-addressable ebx/bl for the ef stores, pushing zero to edi for imm0 byte zeros and cmp ecx,edi, restoring 3 bytes). */
     union { int i; unsigned char c; } zero; /* B20R20: zero union
        declared beside neg, still assigned late below (obj 378
        vs orig 381, neg/zero flipped ebx=zero/edi=neg; the

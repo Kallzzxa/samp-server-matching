@@ -182,11 +182,25 @@ void Func0048E760(register CEnc43a *enc)
        below the zero stores since i is unused until
        the fill loop. Signed i R17 kept. */
     unsigned int zero = 0; /* B20R15: register zero AND register i together (B20R12 register-zero alone seated zero=ebx/i=ebp, B20R14 register-i alone left plain zero in ebx with push edi/lea hoisted above the 0x44 store, CI +0x3 db vs orig ed, +0x9 57 vs orig 89; dual hints in decl order i-then-zero may make i the first claimant for ebx and zero second for ebp, sinking push edi below mov [esi+0x44],ebp) */
-    EU43a(enc, 0x44) = zero;
-    EU43a(enc, 0x34) = zero;
-    EU43a(enc, 0x38) = zero;
-    EU43a(enc, 0x3c) = zero;
-    EU43a(enc, 0x40) = zero;
+    { /* B20R21: scoped short-lived zero43 for the five stores
+       (orig xor ebp,ebp +0x3, mov ebx,12, mov [esi+0x44],ebp
+       +0x9 before push edi/lea rc; obj xor ebx,ebx, i seated
+       ebp, push edi/lea hoisted). Prior axes were register
+       hints on i/zero in every combo, decl order, signed i,
+       init placement and plain/plain R20 -- all kept zero
+       winning ebx by use-count/live-range priority over i.
+       Scoping the zero to just these stores (outer zero decl
+       goes dead) shortens its live range below i's, which
+       spans the fill loop, so i should claim ebx first and
+       zero43 take ebp, sinking push edi below the 0x44 store.
+       Scope/lifetime shortening is untried here. */
+        unsigned int zero43 = 0;
+        EU43a(enc, 0x44) = zero43;
+        EU43a(enc, 0x34) = zero43;
+        EU43a(enc, 0x38) = zero43;
+        EU43a(enc, 0x3c) = zero43;
+        EU43a(enc, 0x40) = zero43;
+    }
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     unsigned short *probs;
     unsigned short *spec;
@@ -1236,7 +1250,17 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
     // plain len2 + data2 kept (orig len homed
     // esp+0x18, byte-reloaded for the Write;
     // plain len, obj +7).
-    volatile int len = strlen(data->m_0);
+    volatile unsigned char len = /* B20R21: volatile uchar len
+       (obj 470 vs orig 472, need +2). Prior axes: volatile/plain
+       int len, len2 type/register combos, temp-slot shapes,
+       tail pool-if nesting/goto/uid -- all -2. Orig len is homed
+       in its slot and byte-reloaded (movzx) for Write/Write2;
+       volatile int len lets VC reload the dword and truncate in
+       a register, merging the widening. A volatile unsigned
+       char forces a byte store plus movzx byte reload pair at
+       the (unsigned char)len uses, the missing +2. len is only
+       ever used as a byte, so semantics identical. */
+        (unsigned char)strlen(data->m_0);
     // Batch 17 R8: b declared before w (orig w slot above
     // b slot, only 4 slot bytes differ at same size; R7
     // w-before-b allocated them swapped).
@@ -3823,8 +3847,18 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
     CPlayer43c *player = pool->Get(packet->m_0);
-    int state = m_5e;
     CBit43c bs(packet->m_10, packet->m_8, 0);
+    int state = m_5e; /* B20R21: state loaded AFTER the bs ctor
+       (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
+       6a ff ahead of it, same size). Prior axes: register/plain
+       packet param R20, sibling decl shape R18, register gm,
+       nested-if script check -- all kept state live across the
+       bs ctor, a claimant spanning the SEH-protected region
+       that may force the push -1 handler-state store ahead of
+       the fs:[0] load in prologue scheduling. Loading state
+       after the ctor removes that cross-ctor claimant; state
+       placement relative to bs was only ever moved the other
+       way (before bs) in the siblings. */
     // B19R11: pbs pointer bound before the state
     // test (orig lea ecx,&bs before jne, ecx kept
     // into ReadBits; obj jne first, lea ecx after
@@ -5129,10 +5163,15 @@ void CUnk00496CE0::Wrap(int id)
                bounds cmp+jb, restoring the orig
                two-cmp structure (+2).  Semantics
                identical (Get returns 0 out of bounds). */
-            if (i < (unsigned int)m_109)
-                elem = m_105[i];
-            else
-                elem = 0;
+            elem = Get(i); /* B20R21: inline Get(i) restored in the
+               count-head-swap context (obj 503 vs orig 505, one
+               merged cmp; orig head cmp eax,edi/je plus Get bounds
+               cmp edi,eax/jb with xor esi else arm). The explicit
+               caller-side bounds if/else R18 lets VC merge its cmp
+               with the head test; Get's positive-return form R15
+               was only tried before the R20 head-operand swap.
+               Get inlined keeps its own bounds cmp+jb and xor esi
+               else arm as a separate pair, restoring +2. */
             x = i;
             bs.Write((char *)&x, 32, 1);
             x = m_109;

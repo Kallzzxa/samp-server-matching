@@ -253,7 +253,21 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
        toward orig ebp=a4 loaded with the sums and kept
        across the helper call, edi=dictSize. Addition
        is commutative; same values/order of stores. */
-    register unsigned int pool = a3;
+    /* B20R21: plain pool on the split-accumulation
+       form (obj 376 vs orig 374, +2 = one extra
+       push/pop, prefix push ebp vs orig push edi:
+       dict/a4 seating swap plus an extra callee-saved
+       claim).  Register pool B20R15 was judged when
+       pool was a single a4-first sum; since then pool
+       became split accumulation (pool=a3, +=a4, +=a5)
+       and register hashSizeSum/total/cyclic hints
+       accumulated around it.  Dropping pool's hint on
+       this frame lets the short-lived pool (dies at
+       the helper argument) stay in a caller-saved
+       register, freeing edi for dictSize and ebp for
+       a4 as orig, instead of claiming a third
+       callee-saved seat. */
+    unsigned int pool = a3;
     EU424(p, 0x40) = dictSize + a3 + 1;
     pool += a4;
     pool += a5;
@@ -757,7 +771,19 @@ __declspec(noinline) void Func0048B030(
     // matchPos parameter slot -- volatile matchPos
     // since B18 keeps that slot home alive, ptr0
     // takes a fifth frame slot; twin dose 48aeb0).
-    unsigned int matchPos,
+    /* B20R21: register matchPos parameter (obj 304
+       vs orig 301, frame sub 0x10 vs orig 0xc at
+       +0x2: one local too many claims a fourth frame
+       slot, ptr0 not reusing the matchPos parameter
+       slot as orig).  Volatile/plain matchPos and
+       register hints on every local (delta/ptr0/ptr1/
+       len0/len1/pair/pb/len) are exhausted, but a
+       register hint on the matchPos parameter itself
+       was never tried: orig ebp=matchPos register-
+       only, which is exactly what frees its parameter
+       slot for ptr0.  Top-level register is
+       unmangled, row unchanged. */
+    register unsigned int matchPos,
     // B18R13: plain pos (orig edx=[pos] reload at the
     // loop tail under register pressure; volatile
     // pos over-pinned it, +5 bytes).
@@ -1294,7 +1320,20 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         p->m_4 = cpos;
         p->m_0 = ccur;
         p->m_14 = cbp;
-        if (cpos == clim)
+        /* B20R21: clim == cpos compare-operand swap in
+           this second tail only (obj 376 vs orig 396,
+           -20 = one advance tail cross-jumped; decl-
+           order reversal, store-order reversal B20R20,
+           len/result reuse and MovePos form all left
+           the suffixes byte-identical so they merge,
+           because the scheduler canonicalises store/
+           decl order).  Swapping the equality operands
+           flips the cmp register order in this tail's
+           suffix at identical size, so the two tails
+           are no longer identical candidates and both
+           emit, +20 toward 396.  First tail keeps
+           cpos == clim. */
+        if (clim == cpos)
             Helper0048AD70_424(p);
     }
     return len;
@@ -1547,7 +1586,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            split reorders the cur+len lea after the
            negDelta materialisation, a one-byte-class
            scheduling change in the loop head. */
-        unsigned char *pp;
+        /* B20R21: register pp, split declaration kept
+           (obj 445 vs orig 446, -1; loop form, spills,
+           result shape, register count/len and ++pp
+           B20R14-B20R20 all judged, but pp itself was
+           never hinted -- only its declaration was split
+           from the seed in B20R16).  Hinting the walking
+           pointer raises its allocator priority against
+           negDelta/cur at the loop head, the one-byte-
+           class scheduling change left, away from the
+           ICE-prone head declarations. */
+        register unsigned char *pp;
         int negDelta = -(int)delta2;
         pp = cur + len;
         /* B20R20: pre-increment ++pp in the len loop

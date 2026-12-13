@@ -242,15 +242,37 @@ int Func00476430(void *amx, int *params)
        0xc, x reusing the params arg slot) with int-wise
        copies sequenced after the a1 pool load and before
        the pool je, as in orig; no volatile anywhere. */
+    /* B20R21: single aggregate frame local, members
+       bound to the setter's const-ref args (obj 97 vs
+       orig 125: plain/struct-wrapped int locals and
+       plain const-ref locals all aliased straight to
+       params, while every volatile form overshot to
+       134 and hoisted copies ahead of the a1 g load).
+       One address-taken aggregate cannot alias member
+       by member: VC7.1 must materialise the 0xc frame
+       (x reusing the params arg slot) with int-wise
+       copies sequenced after the pool load, then
+       reload each member for the setter stores --
+       the missing +28 -- with no volatile scheduling
+       side effects.  Aggregate-by-member-ref was
+       never tried; prior struct locals were separate
+       wrappers passed by value. */
+    struct RotFrameW35 {
+        int x;
+        int y;
+        int z;
+        int zoom;
+    };
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    int x = params[2];
-    int y = params[3];
-    int z = params[4];
-    int zoom = params[5];
+    RotFrameW35 f;
+    f.x = params[2];
+    f.y = params[3];
+    f.z = params[4];
+    f.zoom = params[5];
     if (pool) {
         if (pool->GetSlotState((unsigned short)params[1])) {
-            pool->SetPreviewRot((unsigned short)params[1], x,
-                                y, z, zoom);
+            pool->SetPreviewRot((unsigned short)params[1], f.x,
+                                f.y, f.z, f.zoom);
             return 1;
         }
     }
@@ -278,10 +300,20 @@ int Func004764B0(void *amx, int *params)
        replaced by the twin's early-return shape here;
        id width, manual guard and setter conversion
        are unchanged.  Semantics identical. */
-    if (!pool) {
-        return 0;
-    }
-    {
+    /* B20R21: nested-positive guard restored with a
+       direct element local below (obj 82 vs orig 77,
+       prefix +0xa orig 56 push esi vs obj 75 jne:
+       early-return + dropped p pushed the branch
+       ahead of any esi claim and inflated the body).
+       Template-shaped At() access -- guard, then one
+       named element pointer -- was never tried here;
+       every prior form stored through the inline
+       setter, which lea's the m_2000 slot and reloads
+       the element per colour store.  One elem load
+       deletes the lea + second reload (-5 target)
+       and the live elem/params pair claims esi
+       shrink-wrapped after the pool test, as orig. */
+    if (pool) {
         /* B20R17: register p declared inside the pool
            branch (obj 78 vs orig 77, prefix +0x5 obj 56
            push esi vs orig 8b mov ecx,pool; prior axes
@@ -341,7 +373,9 @@ int Func004764B0(void *amx, int *params)
          * dx/si stay free for the colour words. */
         unsigned short id = (unsigned short)params[1];
         if (id < 0x800 && pool->m_pp[id]) {
-            pool->SetPreviewVehCol(id, params[2], params[3]);
+            CElemW35 *elem = pool->m_2000[id];
+            elem->m_3b = (unsigned short)params[2];
+            elem->m_3d = (unsigned short)params[3];
             return 1;
         }
     }

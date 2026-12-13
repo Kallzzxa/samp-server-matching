@@ -311,22 +311,34 @@ int Func0047B180(void *amx, int *params)
             net->m_c->Method00467470(vehicleid);
         CPlayerW51 *player = net->m_8->Method00463D80(
             (unsigned short)params[1]);
-        if (vehicle && player) {
-            player->Method00483AA0(
-                (unsigned short)vehicleid, 0);
-            if ((unsigned short)params[3] == 0) {
-                vehicle->m_6a = (unsigned short)params[1];
-            }
-            player->m_3022 = (unsigned short)params[2];
-            player->Method00486620(vehicle->m_3c, vehicle->m_40,
-                                   vehicle->m_44, 1);
-            player->Method00483EE0(vehicle->m_3c, vehicle->m_40,
-                                   vehicle->m_44);
-            g_004FC438->Send00493C10(g_sz004BE8DC, &bs,
-                                     (unsigned short)params[1], 2);
-            return 1;
+        /* B20R21: invert the success guard to an early
+           return (obj 485 vs orig 486, -1).  Every prior
+           axis steered the entry load (R20), slot guards
+           (R10F-R16) or vehicleid live range/extension
+           (R17-R19); the vehicle/player success-block
+           shape itself was never varied.  Flat success
+           after if (!vehicle || !player) return 0 keeps
+           both returns inside the bs scope (dtor on
+           both paths, orig's bs-dtor fail epilogue) but
+           flips the test polarity/layout VC7.1 emits
+           for the block, aiming at the single missing
+           byte.  Same calls, same order, same values. */
+        if (!vehicle || !player) {
+            return 0;
         }
-        return 0;
+        player->Method00483AA0(
+            (unsigned short)vehicleid, 0);
+        if ((unsigned short)params[3] == 0) {
+            vehicle->m_6a = (unsigned short)params[1];
+        }
+        player->m_3022 = (unsigned short)params[2];
+        player->Method00486620(vehicle->m_3c, vehicle->m_40,
+                               vehicle->m_44, 1);
+        player->Method00483EE0(vehicle->m_3c, vehicle->m_40,
+                               vehicle->m_44);
+        g_004FC438->Send00493C10(g_sz004BE8DC, &bs,
+                                 (unsigned short)params[1], 2);
+        return 1;
     }
 }
 

@@ -1775,7 +1775,21 @@ int Func004708E0(void *amx, int *params)
        ecx and shrink-wrap push edi to the call,
        dropping the fail-tail pop. 167 -> 166. */
     CId24 id;
-    char *name;
+    /* B20R21: name default-initialised before the
+       check (template Is/At + volatile At read
+       B20R18/B20R20 obj 162 vs orig 166, -4).
+       name=0 before the check was only tried on
+       the pre-template base (B20R10/B20R10F, obj
+       167: the live-across-check/call name claim
+       seated edi early, entry push edi + fail-tail
+       pop edi).  That claimant effect overshot by
+       +1 then; on the current -4 base the same
+       xor edi,edi + push/pop pair is the missing
+       bytes, and orig itself has xor edi,edi for
+       name.  Semantics identical (At assigns name
+       on the success path, fail path never reads
+       it).  Predict 162 -> ~166. */
+    char *name = 0;
     /* B20R12: two-arg __fastcall element dummy
        (single-ptr PlayerSet24 B20R6 inert: the
        element load itself stayed in the caller

@@ -111,59 +111,25 @@ extern char g_sz004BE888[];
 // shared fail epilogue at end (orig block layout).
 int Func00479F10(void *amx, int *params)
 {
-    /* B20R15: register amx local pinned at entry --
-       R14 volatile params[2] regressed the prologue
-       (diff moved to +0x10: orig push edi/mov edi,
-       [esp+..] params vs obj mov esi,[esp+0x10], i.e.
-       amx dropped from its callee-saved home and params
-       took esi). Prior amx axis was a plain local inside
-       the elem scope (R12), too late/plain to be seated.
-       A register amx declared first should seat esi=amx
-       before the guard, forcing params into edi as orig,
-       which then colours GetAddr ecx=params[2],edx=amx,
-       eax=&cell; volatile read reverted to plain. */
-    register void *a = amx;
-    // B20R11F: named register custom-model pool local
-    // (proven lever) -- size-exact, only diffs are the
-    // GetAddr temp rotation at +0x25/+0x28/+0x2c/+0x2f
-    // (orig ecx=params[2],edx=amx,eax=&cell vs obj
-    // edx/eax/ecx); seating g in a named register local
-    // first may re-seed volatile coloring ecx-first
-    // while emitting the same mov ecx,g/test/jne guard.
-    register CCustomW49 *custom = g_004FC444;
-    if (!custom) {
+    /* B20R21: single-live-local reduction (obj 90 vs
+       orig 95).  Prior rounds stacked register
+       a/custom/addr/len/name + volatile cell; consumed
+       together (R20) they share/reuse callee-saved
+       seats and shrink 5 below orig, while the plain
+       hybrid skeleton was 93.  Keep ONLY register len
+       live across Helper00403100 (one extra seat,
+       push/pop +2 over plain) and revert every other
+       preload to direct amx/params/elem derefs with a
+       plain cell, so no second preload can absorb the
+       seat.  Semantics identical. */
+    if (!g_004FC444) {
         return 0;
     }
-    if (CElemW49 *elem = custom->Method00496EE0(params[1])) {
-        /* B20R17: volatile cell slot (obj 93 vs orig 95;
-           prior axes guard layout, register amx/custom/
-           addr/len R11-R16, never the GetAddr out-cell
-           itself in this twin).  Plain int* cell[1] lets
-           VC keep the written pointer in a register
-           across both calls; a volatile cell forces the
-           store/reload through its frame slot, the +2
-           class orig implies.  Semantics identical. */
-        volatile int cell;
-        register int addr = params[2];
+    if (CElemW49 *elem = g_004FC444->Method00496EE0(params[1])) {
+        int cell;
         register int len = params[3];
-        /* B20R18: register name pointer taken before
-           GetAddr (prior axes: guard layout, register
-           amx/custom/addr/len, volatile cell R17; elem
-           was always dereferenced for m_d only after
-           both calls, so its lea could sink there).
-           A named name local live across Helper00403100
-           needs a callee-saved seat (push/pop, +2 to
-           orig 95) or a home/reload, while the lea
-           itself merely moves earlier. Same pointer
-           value passed to Helper00403250. */
-        register char *name = elem->m_d;
-        /* B20R20: consume the preloaded register locals
-           (a/addr/name/len were dead and eliminated, obj
-           91 vs orig 95). Passing them makes name/len
-           live across Helper00403100, forcing the
-           callee-saved seat/home orig carries. */
-        Helper00403100(a, addr, (int *)&cell);
-        Helper00403250((int *)cell, name, 0, 0, len);
+        Helper00403100(amx, params[2], &cell);
+        Helper00403250((int *)cell, elem->m_d, 0, 0, len);
         return 1;
     }
     return 0;
@@ -174,62 +140,34 @@ int Func00479F10(void *amx, int *params)
 // (obj 94 vs orig 98, sequential early returns +4).
 // B20R10: sequential obj 96 vs 98; same hybrid
 // early-g / nested-positive-elem layout as above.
+/* B20R21: forceinline helper shape (obj 93 vs orig
+   98).  Prior axes were all in-body: guard layout,
+   register a/custom/addr/len/name, volatile cell;
+   consumed together they shrink 5 below orig.
+   Routing the two calls through a forceinline helper
+   taking (amx, params, name) materialises the name
+   lea as a call argument evaluated before the body,
+   so name/params/amx liveness is seeded by argument
+   passing rather than preload locals, aiming to
+   restore the orig seats/colouring.  Semantics
+   identical. */
+static __forceinline int SetTexNameW49(void *amx, int *params,
+                                       char *name)
+{
+    int cell;
+    Helper00403100(amx, params[2], &cell);
+    Helper00403250((int *)cell, name, 0, 0, params[3]);
+    return 1;
+}
+
 int Func00479F70(void *amx, int *params)
 {
-    /* B20R15: register amx local pinned at entry --
-       same +0x10 prologue regression as the model twin
-       after R14 volatile (orig push edi/mov edi,params
-       vs obj mov esi,[esp+0x10]): amx was never given a
-       named home here, so params took esi and amx is
-       stack-reloaded, rotating GetAddr temps. Pinning
-       register amx first should seat esi=amx, edi=params
-       as orig and colour ecx=params[2],edx=amx,eax=&cell;
-       volatile read reverted to plain addr load. */
-    register void *a = amx;
-    /* B20R18: named register custom-model pool local,
-       as in the model twin (its B20R11F seat); this
-       texture twin never had it -- prior axes here were
-       guard layout, register amx/addr/len and volatile
-       cell, obj 96 vs orig 98.  Seating g in a named
-       register local before the guard should emit the
-       orig mov/test through that seat (push/pop + mov,
-       +2 class) and re-seed GetAddr temp colouring,
-       instead of the direct global test/load pair. */
-    register CCustomW49 *custom = g_004FC444;
-    if (!custom) {
+    if (!g_004FC444) {
         return 0;
     }
-    CElemW49 *elem = custom->Method00496F20(params[1]);
+    CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
     if (elem) {
-        register int addr = params[2];
-        /* B20R16: volatile cell slot -- prior axes
-           were guard layout, register amx/addr and
-           (twin) volatile params[2] read, never the
-           GetAddr out-cell itself.  Obj is -4: plain
-           cell lets VC keep the written pointer in a
-           register across both calls; a volatile
-           cell forces the store/reload through its
-           frame slot orig implies, +4 class. */
-        volatile int cell;
-        /* B20R17: register len=params[3] taken before
-           the GetAddr call. Prior axes here: guard
-           layout, register amx/addr, volatile cell
-           (B20R16, still obj 94 vs orig 98); params[3]
-           was always reloaded as push dword[edi+0xc]
-           after both calls. A register len live across
-           Helper00403100 needs a callee-saved seat or
-           home+reload, restoring the missing ~4 bytes
-           (push/pop + mov) without touching guard
-           layout or GetAddr temp colouring. */
-        register int len = params[3];
-        /* B20R20: consume preloaded locals + name pointer
-           (a/addr/len were dead/eliminated, obj 94 vs
-           orig 98); name/len live across the first call
-           force the seat/home orig carries. */
-        register char *name = elem->m_112;
-        Helper00403100(a, addr, (int *)&cell);
-        Helper00403250((int *)cell, name, 0, 0, len);
-        return 1;
+        return SetTexNameW49(amx, params, elem->m_112);
     }
     return 0;
 }
@@ -289,7 +227,17 @@ int Func0047A120(void *amx, int *params)
     unsigned short vid = (unsigned short)params[1];
     CVehicleW49 *veh;
     if (vid < 2000 && (veh = pool->m_3f54[vid])) {
-        veh->m_a2 = params[2];
+        /* B20R21: named interior local (obj 261 vs
+           orig 263).  Every prior axis reshaped vid/
+           guard/bs placement; params[2] was always
+           reloaded for the second Write.  Holding it
+           in a named local used by both the store and
+           the Write keeps it live across the bs ctor
+           and first Write call, forcing the extra
+           callee-saved seat (push/pop, +2) orig
+           carries.  Semantics identical. */
+        int interior = params[2];
+        veh->m_a2 = interior;
         CBitW49 bs;
         // B20R11F: size-exact, first Write temp still
         // edx (xor edx/mov dx, lea eax) vs orig eax
@@ -324,7 +272,7 @@ int Func0047A120(void *amx, int *params)
            params[1]; reload seated value in edx (lea
            eax) vs orig eax (lea ecx) at +0x5e. */
         bs.Method0044DF40<unsigned short>(vid);
-        bs.Method0044DF40((unsigned char)params[2]);
+        bs.Method0044DF40((unsigned char)interior);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1], 0xffff, 2);
         return 1;
@@ -387,8 +335,18 @@ int Func0047A380(void *amx, int *params)
            lets guard proof eliminate GetPlayer bound
            re-cmp/index save; volatile copy is opaque,
            restoring reload + cmp ax,0x3e8/jae. */
-        volatile int pid = params[1];
-        CPlayerW49 *player = net->m_8->GetPlayer(pid);
+        /* B20R21: GetPlayer(idx) (obj 264 vs orig 258,
+           +6, bs dtor reloc shifted to +0xd1).  The
+           volatile pid copy (R20) restored the bound
+           re-cmp but overshot: its store/reload costs
+           more than orig.  idx already holds the
+           zero-extended params[1] in a register from
+           the comma guard, and the bound proof was on
+           the params cast, not on idx, so passing idx
+           should keep GetPlayer's cmp ax,0x3e8/jae
+           re-check while dropping the volatile
+           store/reload bytes.  Semantics identical. */
+        CPlayerW49 *player = net->m_8->GetPlayer(idx);
         if (player) {
             player->m_2cf5 = 1;
         }

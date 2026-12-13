@@ -1647,7 +1647,18 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        walk (esi free for offset-hi, then rem=esi),
        and plain type drops the volatile reload
        traffic in avail/memcpy-src/rem=0. */
-    int rem = (int)(offset % 0x3fc);
+    /* B20R21: register rem born at the JOIN (obj 225
+       vs orig 228, need +3; register rem was only tried
+       hoisted above the selection pre-flatten, where it
+       claimed esi through the walk and evicted offset-
+       hi; plain join rem B20R17 in the current break-
+       block/do-while/volatile-avail combo homes rem
+       and drops orig rem=esi scheduling plus the lea
+       ecx pad). Born after the walk, a register rem
+       claimant (after register remaining/node) can
+       take esi as offset-hi dies, restoring orig seat
+       and pad bytes without volatile reload traffic. */
+    register int rem = (int)(offset % 0x3fc);
     do {
         // Round 11: register avail/n in the copy loop
         // (orig edx=avail, eax=n via cmp edi,edx / mov

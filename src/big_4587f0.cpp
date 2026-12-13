@@ -564,7 +564,20 @@ bool CRakPeer::RunUpdateCycle()
     CRemote *remote;
     unsigned int i;
     CPacket *packet;
-    unsigned int lastPing; /* B20R20: plain top local, used below */
+    /* B20R21: ping/lastPing seats swapped -- ping
+     * takes the early top-block seat after packet,
+     * lastPing moves to the END of the block after
+     * stats (obj 4750 vs orig 4780, -30).  Prior
+     * permutations: both upstream-adjacent 4785,
+     * both scoped 4750, ping-upstream + lastPing
+     * scoped 4750 (R12), ping-at-end + lastPing
+     * scoped 4750 (R18), lastPing-early + ping-at-
+     * end 4750 (R20).  Ping-early + lastPing-last
+     * is the one untried claim order; slot-claim
+     * order is the proven 24-30 byte cascade lever
+     * here, targeting +30 toward 4780.  EH scopes
+     * unchanged, semantics identical. */
+    unsigned int ping;
     /* B20R12: ping hoisted back to the top block,
      * lastPing stays scoped in the pong handler
      * (B20R10F scoping both overshot 4785 -> 4750
@@ -615,7 +628,7 @@ bool CRakPeer::RunUpdateCycle()
        4785 and 4750 shapes, targeting +30 back toward
        4780 without touching lastPing's pong scope or
        any EH scope. */
-    unsigned int ping;
+    unsigned int lastPing;
     // B19R1 (one hypothesis; B18R15 socket-local
     // revert above kept, expected back to ~4789 vs
     // orig 4780, +9): data/bits hoisted to the top

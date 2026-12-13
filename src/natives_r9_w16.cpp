@@ -266,8 +266,23 @@ int Func00472AD0(void *amx, int *params)
        below should seat id ax / params ecx, restore
        cmp ax,1000 and let score speculate into edx
        between cmp and jae (orig 8b 51 08). */
-    unsigned short id = (unsigned short)params[1];
-    int score = params[2];
+    /* B20R21: named register temp for the params
+       pointer itself (prior axes: register id R20
+       seated id in cx pushing params to edx, +0x1
+       obj 54 vs orig 4c / cmp cx,1000 81 f9 vs orig
+       cmp ax,1000 3d e8; register score/e, locals
+       either order, comma, pool placement, setter
+       and direct/flat/nested guards all kept params
+       in edx).  R20 proved the first register temp
+       claims ecx in this body, so giving that claim
+       to a params alias should seat params in ecx
+       (orig mov ecx,[esp+4] / mov ax,[ecx+4] /
+       cmp ax,1000), id falling to ax/eax and score
+       speculating into edx between cmp and jae
+       (orig 8b 51 08), pool then overwriting ecx. */
+    register int *p = params;
+    unsigned short id = (unsigned short)p[1];
+    int score = p[2];
     if (id < 1000) {
         CPlayerPoolW16 *pool = g_004FC438->m_8;
         if (pool->m_24de4[id]) {

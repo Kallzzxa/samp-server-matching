@@ -1644,33 +1644,41 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
             SAVE_STATE();
             pri = ((AMX_NATIVE)(ucell)operand)(amx,
                                                (cell *)(data + stk));
-            if (amx->error == 0)
+            /* B20R21: bind amx->error once into operand
+               (fresh axis: every prior dose kept the
+               three separate error reads -- plain triple
+               read at the 5172 baseline, R17 volatile in
+               RETURN_ERROR and R20 volatile at the SLEEP
+               compare both obj 5244 vs orig 5176, +68;
+               R18/R19 shed the cod/dat temps without
+               effect, so the volatile read anywhere in
+               this block is the remaining suspect, per
+               R20's own note).  Dropping the volatile
+               read should restore cross-jumping of this
+               tail into the shared RETURN_ERROR suffix
+               and shed the +68 cascade; binding the value
+               once into the now-dead operand slot (instead
+               of returning to the plain triple read) makes
+               RETURN_ERROR(operand) textually identical
+               to the SYSREQ_C/HALT variable tails so the
+               merge is exact, and the operand slot
+               store/load is the candidate for the missing
+               +4 over the 5172 baseline.  Semantics: the
+               callback has returned and nothing between
+               the reads writes amx->error (SAVE_SLEEP /
+               RETURN_ERROR store pri/alt/stk/hea only),
+               so one read is identical.  Risk: bind-once
+               is inert vs triple read (5172 stands, -4
+               elsewhere) or operand routing blocks the
+               merge (5244 stands, culprit elsewhere). */
+            operand = amx->error;
+            if (operand == 0)
                 break;
-            /* B20R20: move the single-site volatile
-               amx->error re-read from the RETURN_ERROR
-               argument to this SLEEP compare.  R16/R17
-               landed obj 5244 vs orig 5176 (+68 over the
-               5172 baseline); R18 (plain cod/dat temps)
-               and R19 (temps removed entirely) both
-               failed to shed it, leaving the R17 volatile
-               read inside RETURN_ERROR as the remaining
-               suspect -- there it blocks cross-jumping
-               of this tail into the shared RETURN_ERROR
-               suffix and cascades epilogue copies.  At
-               the compare site it should still break the
-               CSE of the three error reads (+3..+4 toward
-               5176 from the 5172 baseline) while the
-               plain RETURN_ERROR(amx->error) tail can
-               merge as before.  Risk: site move inert
-               (5244 stands, culprit elsewhere) or the
-               +68 was the volatile read itself anywhere
-               in this block (then drop it next round). */
-            if (*(volatile int *)&amx->error ==
-                AMX_ERR_SLEEP) {
+            if (operand == AMX_ERR_SLEEP) {
                 SAVE_SLEEP();
                 return operand;
             }
-            RETURN_ERROR(amx->error);
+            RETURN_ERROR(operand);
             break;
         case OP_SYMBOL:
             cip = (cell *)((unsigned char *)cip + *cip +

@@ -582,7 +582,7 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
            should claim edi for idx (+1 push edi to
            64), seating bit=ebx, prices unsaved edx,
            symbol ecx.  Value computed is identical. */
-        idx = pr[symbol >> 8];
+        idx = *(volatile unsigned short *)&pr[symbol >> 8]; /* B20R21: volatile prob read (register/type/decl-order shuffles on idx/bit/term/add/price all inert at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/bit=ecx/prob-idx=ebx; orig movzx edi,word [esi+edi*2] / shr edi,4, push ebx+edi, symbol=ecx/prices=edx unsaved/bit=ebx). A volatile load cannot coalesce into the ebx bit-term sequence, so its result claims the edi prob/idx live range orig shows, seating bit=ebx, prices unsaved in edx and symbol in ecx, +1 push edi to 64. Same prob value, read once. */
         idx >>= 4;
         // B21R1: two-step register idx (obj 63 vs orig
         // 64, symbol=edx/prices=edi/bit=ecx/prob-idx=
@@ -968,8 +968,8 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        b/t adds lets the scheduler group callee-save pushes
        ahead of the probs load, plain p0 should stay transient
        so the volatile read materialises edx=probs first. */
-    unsigned short *&pr = probs; /* B22: reference alias bound before p0 load */
-    p0 = *(volatile unsigned short *)pr;
+    unsigned short *pr; /* B20R21: pr bound inside the p0 assignment expression (reference alias B22 and every separate alias binding B19R9-B20R18 left obj pushes ebx,ebp,esi first at +0x3 vs orig mov edx,[esp+0xc] probs load before the pushes). Evaluating (pr = probs) as the deref operand must materialise the probs stack slot into a register for the volatile p0 read at this statement, sequencing that load ahead of callee-save grouping as orig; pr then serves the p1 load as before, same value. */
+    p0 = *(volatile unsigned short *)(pr = probs);
     /* B20R15: plain prices alias, register hint
        dropped (obj pushes ebx,ebp,esi at +0x3 vs orig
        mov edx,[esp+0xc] probs load before the pushes;
@@ -1405,7 +1405,7 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
                          CEnc34 * volatile enc,
                          unsigned int *out)
 {
-    register CEnc34 *e = enc; /* B19R11 */
+    CEnc34 *e = enc; /* B20R21: plain e alias, register hint dropped (register e in every form since B19R11, no-alias B19R6 and register-alias B19R4 both in the old 212-byte spill layout; obj now 208 vs orig 209, orig enc=ecx unsaved held across the loop). The register claim steers e toward a callee-saved seat and shrinks the loop-head alignment; a plain alias in the current opt0/nextOpt/m4 layout should seat e in caller-saved ecx as orig and restore the missing byte toward 209. Same pointer value. */
     // B19R1: no enc alias local at all, enc used
     // directly (orig enc=ECX unsaved, pushes
     // ebx,ebp,esi,edi; obj 212 vs orig 209 pushed
@@ -2648,7 +2648,7 @@ void CUnk0048F600::Method()
             // after the Write16 call; count predeclared
             // before the pool test B18R1-R10 obj 271
             // vs orig 268).
-            int count = /* B20R20: via pool local, no global reload */
+            register int count = /* B20R21: register count at its load point (register count only ever predeclared before the pool test/bs R9/B21R1, plain at the load point since B18R11/B20R10F; obj 270 vs orig 268, orig ebx=count loaded after the Write16 call, frame 0x118). Claiming ebx exactly where count is loaded, inside the EH scope, should seat count in ebx without the predeclared form's spill/frame growth, -2 toward 268. EH scope and load point unchanged. */
                 EI(pool, 0x30d50);
             // B18R6: guard + do-while loop shape (orig
             // test ebx,ebx / jl exit with i=0 known,

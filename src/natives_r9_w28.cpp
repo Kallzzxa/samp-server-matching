@@ -170,7 +170,23 @@ int Func00474C20(void *amx, int *params)
             return 0;
         }
         register int highest = playerPool->m_30d50;
-        for (register int i = 0; i <= highest; i++) {
+        /* B20R21: broadcast counter itself is unsigned
+           short (obj 216 vs orig 206, +10). Prior axes
+           cast an int counter at the bound/index
+           (R16 both-cast 215, R17 bound-only 199, R20
+           index-only 216): the cast forces a movzx of
+           a 32-bit counter plus reseat traffic each
+           iteration, overshooting by ~10, while plain
+           int undershoots by 7. A genuinely 16-bit
+           counter (untried type axis here) keeps i in
+           a 16-bit seat with inc/cmp ax and a single
+           movzx feeding slot addressing/call arg --
+           the orig movzx shape -- without the cast's
+           extra zero-extend of a dword counter,
+           trimming the excess. Casts below become
+           no-ops on the ushort i; bound, volatile
+           slot read and call argument unchanged. */
+        for (register unsigned short i = 0; i <= highest; i++) {
             /* B20R12: volatile slot-pointer read.
              * Prior axes changed the accessor shape
              * (int 1/0 return, register temp, plain
@@ -325,10 +341,26 @@ int Func00474DA0(void *amx, int *params)
        claimant mid-stores should restore interleaved
        push/reload traffic (+2). */
     register unsigned short attachid = (unsigned short)params[2];
+    /* B20R21: flag byte extracted into a register
+       local before the rot stores, stored to L.flag
+       after them (obj 216 vs orig 218, -2). Prior
+       flag axes only touched the call-site read
+       (uchar vs int param, volatile dword B20R10)
+       and id axes extracted objectid/attachid; the
+       flag value itself was still loaded straight
+       from params[9] into the frame slot after the
+       rot stores, letting VC shrink-wrap. A third
+       register claimant live across the rot stores
+       forces its own seat/push-pop interleaved amid
+       the stores (orig interleaved-push shape) for
+       the missing +2, without touching the volatile
+       dword flag read at the call. Value/order of
+       frame stores unchanged. */
+    register unsigned char flagv = (unsigned char)params[9];
     L.rot[0] = params[6];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
-    L.flag = (unsigned char)params[9];
+    L.flag = flagv;
     register CObjW28 *obj;
     /* B20R18: template-shaped pool access via the
        forceinline Get() helper (obj 221 vs orig 218,

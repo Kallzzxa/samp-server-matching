@@ -242,12 +242,26 @@ int Func00474B40(void *amx, int *params)
            before the load, forcing its seat (esi) to
            materialise ahead of
            mov ebp,[esi+edx*4+0xf46280]. */
-        CObjPoolW27 *pool2;
+        /* B20R21: volatile read of the pool pointer
+           itself (obj 218 vs orig 221, need +3 = folded
+           mov esi,[eax+0x14]).  Prior volatile axis
+           (B20R12) qualified the pool2 local/pointee, so
+           the m_14 load itself stayed an ordinary load
+           VC could fold into the indexed displacement;
+           register/plain/comma-sequenced pool2 (R11,
+           R18, R20) folded the same way.  Casting
+           &net->m_14 to a pointer-to-volatile-pointer
+           makes the pool load a volatile access that
+           must materialise in its own register (esi,
+           orig seat; eax=net, ecx=id, edx=index,
+           ebp=obj all occupied) ahead of
+           mov ebp,[esi+edx*4+0xf46280].  No pool2 local
+           remains to fold through. */
         if ((unsigned short)id >= 2000) {
             obj = 0;
         } else {
-            obj = (pool2 = net->m_14,
-                   pool2->m_f46280[(unsigned short)id]);
+            obj = (*(CObjPoolW27 * volatile *)&net->m_14)
+                      ->m_f46280[(unsigned short)id];
         }
         CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {

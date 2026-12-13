@@ -343,7 +343,29 @@ double GetElapsedTime()
        fld/fsubrp/fxch/fstp prev_time tail bytes.
        Perf branch / TU mates untouched. */
     double cur_sec = cur_raw * 0.001;
-    static SPrevTime prev_time(cur_sec);
+    /* B20R21: identity functor call node as the
+       static ctor argument (obj 264 vs orig 272,
+       -8 = merged init/steady x87 tails after the
+       B20R18 fmul hoist + B20R20 plain cur_sec arg;
+       multiply-in-ctor duplicated the tails at 270
+       but sequenced fmul after the guard load,
+       opposite orig). Passing cur_sec through a
+       forceinline identity call keeps the fmul
+       before the guard test (orig order) while the
+       call node sequences the init continuation
+       like the old multiply-in-ctor form, so the
+       fld/fsubrp/fxch/fstp prev_time tail should
+       duplicate in full (+8). Getter/setter
+       helpers were tried; a ctor-arg call node was
+       not. Same value/order; perf branch and TU
+       mates untouched. */
+    struct SCurSec {
+        __forceinline double operator()(double v) const
+        {
+            return v;
+        }
+    };
+    static SPrevTime prev_time(SCurSec()(cur_sec));
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

@@ -54,12 +54,24 @@ struct CPlayerPoolW6 {
        inlined bodies, so At()'s result phi should colour
        with dead this=ecx: xor ecx / mov ecx,[ecx+eax*4+
        0x25d84] / lea esi,[ecx+0x307f]. */
+    /* B20R21: stock positive-form pool helpers (fresh
+       axis over B20R18 template helpers + B20R20 At
+       recheck/player-null, which kept both helpers in
+       early-return negative form: obj 250 vs orig 257,
+       -7).  Real GetSlotState/GetPlayer are written
+       positive -- if(i<1000) return slot; return 0 and
+       if(i<1000 && slot) return player; return 0 -- so
+       each inlined body carries its own xor-eax fail
+       tail and jae/je-to-tail layout instead of the
+       merged short-jump early-return skeleton, which
+       should restore the missing ~7 bytes.  Semantics
+       and layout identical; sole caller Func004710A0. */
     int Is(unsigned short i)
     {
-        if (i >= 1000) {
-            return 0;
+        if (i < 1000) {
+            return (int)m_24de4[i];
         }
-        return (int)m_24de4[i];
+        return 0;
     }
     CPlayerW6 *At(unsigned short i)
     {
@@ -68,10 +80,10 @@ struct CPlayerPoolW6 {
         // bound (GetSlotState + GetPlayer both test
         // connected), duplicating cmp/jae + slot
         // load/test/je inline here.
-        if (i >= 1000 || !m_24de4[i]) {
-            return 0;
+        if (i < 1000 && m_24de4[i]) {
+            return m_25d84[i];
         }
-        return m_25d84[i];
+        return 0;
     }
 };
 
@@ -207,9 +219,17 @@ int Func00471370(void *amx, int *params)
     // the shared xor eax tail (jae fail / je fail as in
     // orig) and confines the esi slot temp between the
     // jae and je so push/pop esi shrink-wraps there.
-    if (id >= 1000) {
-        goto fail;
-    }
+    /* B20R21: nested-positive bound enclosing the
+       B20R18 helper + B20R20 ternary body (fresh combo:
+       nested-positive was only tried pre-helper, where
+       push esi hoisted; goto-fail/ternary forms flip to
+       jb at +0xc over an inline xor/ret fail block,
+       obj 79 vs orig 75 -- exactly the +4 duplicated
+       tail).  if(id<1000){...} return 0 restores orig
+       cmp ax,1000 / jae (73) short to the shared tail,
+       and the this=ecx helper shape should now seat
+       push esi after the jae as in orig. */
+    if (id < 1000) {
     {
     /* B20R14: pool/slot declared inside a block entered
        only after the jae, in the goto-fail form (fresh
@@ -262,6 +282,6 @@ int Func00471370(void *amx, int *params)
                          params[3])
         : 0;
     }
-fail:
+    }
     return 0;
 }

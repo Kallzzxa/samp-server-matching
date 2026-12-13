@@ -1575,35 +1575,35 @@ __declspec(noinline) static void *Func004A974D(
     // 452 B span restored; prolog rotation (orig mov
     // ebx,ecx before mov edi,[ebp+0xc] / mov
     // esi,[ebp+8]) is the open question for CI.
-    void *result; // B20R10: register hint dropped (result
-    // is bound by reference in Init974D above)
+    /* B20R21: initialized locals instead of
+       uninitialized decls + assignment statements
+       (prior axes: barrier, slot-order decls, comma
+       chain, volatile params/result/flag, register
+       hints on est/pExcept/pCatch, optimize a/w/t,
+       frame struct, forceinline Init974D in by-value/
+       volatile-ref/reference-param forms, volatile
+       savedCatch deref, and R16 hand-inlined volatile
+       stores -- all inert at +0xd, obj mov
+       edi,[ebp+0xc] / mov esi,[ebp+8] ahead of orig
+       mov ebx,ecx).  Anchoring result=est and flag=0
+       as declaration initializers, in declaration
+       order before any pCatch/pExcept use, ties the
+       ebx claim to the first declaration point so the
+       edi/esi param loads for savedCatch/frameInfo
+       sequence after it (orig mov ebx,ecx / mov
+       edi,[ebp+0xc] / mov esi,[ebp+8] / mov
+       [ebp-0x20],ebx / and flag,0).  Same slots,
+       values, mangling and EH shape; Init974D stays
+       defined but unreferenced. */
+    void *result = est;
     CExcept36 *excTmp;
     int excFlag;
     void *savedCatch;
     void *frameInfo;
     void *saved7c;
     int saved80;
-    volatile int flag; // B20R11: volatile flag store sequences
-    // the edi/esi param loads after mov ebx,ecx (orig +0xd)
+    volatile int flag = 0;
     CFrameInfo974D frameBuf;
-    /* B20R16: helper boundary removed -- prolog
-       statements inlined by hand at the call site.
-       Every Init974D variant (by-value R10/R10F/
-       R11F, volatile refs, reference params R15)
-       stayed inert at +0xd: obj mov edi,[ebp+0xc]
-       / mov esi,[ebp+8] ahead of mov ebx,ecx, as
-       if the edi/esi loads are call-argument
-       evaluation for the inline instance.  Plain
-       statements combining the post-helper levers
-       (volatile result store, volatile flag store,
-       volatile savedCatch deref R12) without any
-       helper boundary were never compiled; the
-       volatile stores sequence before the edi/esi
-       param loads, giving orig mov ebx,ecx first.
-       Same values/order, mangling/EH/slots same;
-       Init974D left defined but unreferenced. */
-    *(void *volatile *)&result = est;
-    flag = 0;
     savedCatch = *(void *volatile *)((char *)pCatch - 4);
     frameInfo =
         Helper004A165A((void *)&frameBuf, pExcept->m_18);

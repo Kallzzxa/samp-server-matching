@@ -897,9 +897,29 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            node, restoring the exact-size base and
            possibly pinning the [esi+0x108] load
            amid the staging stores held in edi. */
+        /* B20R21: pointer-temp deref for the queue
+           count.  Prior axes varied the local itself
+           (plain/const/volatile/register/signed/long,
+           split assignment B20R18/B20R20, union-alias
+           read, pointer-index arithmetic) or its
+           forest position/sequencing (hoists, comma,
+           helper argument), and the load always sank
+           to its push (sole cluster +0x380 orig mov
+           edi,[esi+0x108] amid staging stores, obj
+           mov [esp+0x78],ecx first).  Taking the
+           field address into a named pointer temp
+           and dereferencing it is a distinct IL tree
+           never tried here: the address computation
+           is its own sequenced statement ahead of the
+           call staging, which may pin the folded
+           [esi+0x108] load amid the staging stores
+           held in edi as orig.  Same value; if the
+           lea materialises, size grows and the plain
+           split form returns. */
         register long messagesInQueue;
-        messagesInQueue =
-            (long)s->messagesInInternalOutputQueue;
+        unsigned int *queuePtr =
+            &s->messagesInInternalOutputQueue;
+        messagesInQueue = (long)*queuePtr;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

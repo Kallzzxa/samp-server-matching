@@ -80,12 +80,21 @@ struct CPlayerW8 {
            the resident inputs while plain squares let
            fmul/fadd stay x87-resident toward fcompp,
            shrinking toward 144. Same arithmetic. */
-        float dxSq = dx * dx;
-        float dySq = dy * dy;
-        float dzSq = dz * dz;
-        float distSq = dxSq + dySq + dzSq;
-        float rangeSq = range * range;
-        return distSq <= rangeSq;
+        /* B20R21: merged single-expression comparison,
+           dropping the five named square/sum locals
+           (obj 174 vs orig 144). Plain named squares
+           B20R20 still give each square/sum a schedulable
+           identity the allocator homes with fstp/fld
+           pairs orig lacks; volatile diffs above already
+           materialise the inputs (the part plain-member
+           shapes folded away at ~102), so the anonymous
+           dx*dx+dy*dy+dz*dz tree should stay x87-resident
+           toward fcompp range*range, shrinking ~30.
+           Prior single-expression returns had plain
+           member reads; merged tree + volatile diffs is
+           untried. Same arithmetic/order. */
+        return dx * dx + dy * dy + dz * dz <=
+            range * range;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -251,7 +260,20 @@ int Func00471550(void *amx, int *params)
        claim [esp] and emit sub esp,8 + [esp]=0 ahead
        of the pool test as in orig, possibly dropping
        the extra byte. Declaration order untried here. */
-    float fDistance = 0.0f;
+    /* B20R21: fDistance declared uninitialised, zero
+       assigned as its own statement before the pool
+       load (obj 122 vs orig 121, prefix a1 global load
+       vs orig 83 sub esp,8). B20R20 moving the
+       initialised declaration first was inert: the
+       scheduler hoists the global load above the
+       initializer's frame store. A separate assignment
+       statement is a sequenced store the pool load
+       cannot cross as freely, so sub esp,8 + [esp]=0
+       should emit first as in orig, possibly dropping
+       the extra byte. Volatile frame/args and plain
+       xyz/ctof axes differ; split init untried. */
+    float fDistance;
+    fDistance = 0.0f;
     CPlayerPoolW8 *pool = g_004FC438->m_8;
     register unsigned short id = (unsigned short)params[1];
     if (pool && pool->GetSlotState(id)) {
@@ -383,12 +405,24 @@ int Func004716C0(void *amx, int *params)
        assignment-in-condition, pool locals before ids,
        flat chain) never nested the id births inside a
        pool-only guard.  Same short-circuit order. */
+    /* B20R21: vehicleid born BEFORE the net load,
+       playerid stays inside the pool guard (entry byte
+       mismatch: obj a1.. mov eax,[g] vs orig 8b 15..
+       mov edx,[g]; mov eax,[esp+8] params). Loading
+       params[1] first claims eax for params/vehicleid,
+       pushing net into edx (reused for vpool) as in
+       orig, while the split birth keeps playerid's
+       si/ax load below the pool tests. Prior axes
+       moved both ids together (both first in flat
+       chain, both inside nested guard B20R15) or
+       changed slot shape (getters/temp/register
+       B20R16-20); split id birth untried. */
+    unsigned short vehicleid =
+        (unsigned short)params[1];
     CNetW8 *net = g_004FC438;
     register CPlayerPoolW8 *ppool = net->m_8;
     register CVehiclePoolW8 *vpool = net->m_c;
     if (ppool && vpool) {
-        unsigned short vehicleid =
-            (unsigned short)params[1];
         unsigned short playerid =
             (unsigned short)params[2];
         /* B20R16: slot tests via inline GetSlotState
@@ -524,12 +558,24 @@ int Func00471730(void *amx, int *params)
            player slot test; a register claimant at
            its birth should claim that seat and
            restore the missing byte. Same semantics. */
+        /* B20R21: slot/GetPlayer via the ppool/apool
+           register locals instead of repeated
+           net->m_28/m_8 derefs (obj 111 vs orig 112).
+           Mirror of the vehicle twin's B20R20 dose,
+           never applied here: the pool locals were only
+           tested, then net re-dereferenced for every
+           use, keeping net live in a register and
+           dropping orig's dying-temp push/pop byte.
+           Consuming the locals kills net after the
+           guard. Prior actor axes: nested guard,
+           player split, getters, named/register slot
+           temp (B20R15-20). Same order/semantics. */
         register void *actorSlot =
-            net->m_28->GetSlotState(actorid);
+            apool->GetSlotState(actorid);
         if (actorSlot &&
-            net->m_8->GetSlotState(playerid)) {
+            ppool->GetSlotState(playerid)) {
             CPlayerW8 *player =
-                net->m_8->Method00463D80(playerid);
+                ppool->Method00463D80(playerid);
             if (player &&
                 player->Method00465BD0(actorid)) {
                 return 1;

@@ -870,7 +870,27 @@ void CUnk00465EA0::Wrap(int id)
                base + Helper this, deleting mov ecx,eax
                (-2).  uid is a pure cast, so computing
                it before the e null test is inert. */
-            unsigned short uid = (unsigned short)id;
+            /* B20R21: register INT uid born before
+               the e load (obj 95 vs orig 93, excess
+               mov ecx,eax, e=EAX, movzx uid in ECX,
+               prefix +0x10 jump 0x48 vs orig 0x46;
+               orig ecx=m_pp2[i] overwriting m_pp
+               test, cmp si,0x3e8, movzx eax,si, dl=
+               [eax+ecx+0x155], push esi, call, no
+               mov).  Prior uid doses kept it unsigned
+               short (plain B20R15/B20R17/B20R18,
+               register ushort B20R16): a 16-bit uid
+               can stay in a 16-bit home and be
+               re-widened late into ECX, letting e
+               claim EAX.  A register int uid must be
+               materialised by movzx at its birth,
+               before e is defined, claiming EAX for
+               the index and forcing e into ECX as
+               flag base + Helper this, deleting
+               mov ecx,eax (-2).  Bound still compares
+               (ushort)id inline (B20R18 split kept),
+               flag index value unchanged. */
+            register int uid = (unsigned short)id;
             e = m_pp2[i];
             if (!e) {
                 continue;
@@ -1613,8 +1633,29 @@ void __stdcall Func00463F80(int id)
                         idx[((CElem00463F80 *)e)
                                 ->m_flag];
                     if (flag) {
-                        ((CElem00463F80 *)e)
-                            ->Helper(id);
+                        /* B20R21: typed self-copy born
+                           AFTER the flag test, inside
+                           the taken arm (obj 95 vs orig
+                           97, e=ECX, movzx edx,bx, al
+                           flag, no mov; orig eax=
+                           m_pp2[i], movzx ecx,bx, dl=
+                           [ecx+eax+0x14dd], push ebx,
+                           mov ecx,eax, call).  The e2
+                           self-copy was only tried born
+                           BEFORE the flag test (B19R3),
+                           where it coalesced with e's
+                           ECX this-home; a copy whose
+                           live range starts only at the
+                           call leaves e free to stay in
+                           EAX as flag base (idx taking
+                           ECX for movzx ecx,bx) and
+                           materialises the copy as
+                           mov ecx,eax (+2).  Declaration
+                           placement of the copy, not
+                           dummy/guard/idx-type axes. */
+                        CElem00463F80 *self =
+                            (CElem00463F80 *)e;
+                        self->Helper(id);
                     }
                 }
             }

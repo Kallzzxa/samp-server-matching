@@ -179,7 +179,19 @@ int Func00476F10(void *amx, int *params)
     volatile int b;
     volatile int c;
     volatile int d;
-    if (g_004FC438) {
+    /* B20R21: named register net=g claimed BEFORE
+       params (obj 177 vs orig 176, +0x1 orig 0d
+       mov ecx,[g] vs obj 15 mov edx,[g]). Prior
+       axes named the pool (g->m_8, R16/R17: pool
+       took ecx, g fell to eax) or params itself
+       (R20: params still scheduled first into ecx).
+       Naming g itself as the first claimant models
+       orig exactly: mov ecx,[g]/test ecx, then
+       params loads second into edx, and both pool
+       accesses go through net->m_8 off the ecx base
+       instead of reloading g. Same loads/semantics. */
+    register CNetW39 *net = g_004FC438;
+    if (net) {
         /* B20R17: pool declared/loaded BEFORE id --
            prior axes (flat guard, volatile a-d top,
            int id B20R14, sub accessor B20R15, named
@@ -216,10 +228,10 @@ int Func00476F10(void *amx, int *params)
            re-rotates. Same loads/semantics. */
         register int *p = params;
         unsigned short id = (unsigned short)p[1];
-        if (g_004FC438->m_8->GetSlotState(id)) {
+        if (net->m_8->GetSlotState(id)) {
             {
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(p[1]);
+                    net->m_8->GetPlayer(p[1]);
                 CSubW39 *sub = player->m_2d4b;
                 a = p[3];
                 b = p[4];
