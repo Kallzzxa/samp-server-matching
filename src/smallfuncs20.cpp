@@ -1195,16 +1195,7 @@ void Func00408010(void *a)
        (orig push esi) and land at 95, the folded
        push dword[esp+..] offset by the register-v
        cdq pair. Mangling unchanged. */
-    /* B20R17: a passed via assignment expression
-       (obj 94 vs orig 95, -1; register copy B19R14,
-       volatile deref B20R2, volatile local B20R3,
-       struct-by-value B20R10, getter B20R10F and direct
-       a B20R16 all folded to push dword ptr [esp+...]).
-       The assignment value must materialise in a
-       register, forcing orig mov ecx,[esp+0x18] /
-       push ecx reload (+1) with no new local, seat or
-       parameter-type change. */
-    fn(saved, lo2, hi, (a = a)); // B20R17
+    fn(saved, lo2, hi, a); // B20R16
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1699,7 +1690,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // esi=result / edi=bOld. Mangling unchanged
     // (local type only).
     register CUnk004056E0 *bOld; /* B20R12: bOld declared BEFORE register result (current char* result + both-volatile-loads + fallthrough context: obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] = bOld born first and seated esi, result edi, vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]; result-first declaration here evidently gives the LATER local the esi seat, so swapping declaration order -- untried since B19R8/R9 int-result/alias context, never with char*+volatile loads -- should seat result=esi/bOld=edi and let the amx edx load lead) */
-    register char *result = 0; /* B20R17: result initialized at its declaration (later result=0 kept, redundant). Prior axes moved bOld's birth (standalone assign, decl-order swap B20R12, addr temp, register amxArg, merged assignment-expression birth B20R16) but result was always born uninitialized and zeroed after amxArg, so bOld remained first-born callee-saved claimant seating esi vs orig esi=result/edi=bOld with amx edx load leading. Seeding result at declaration makes it the earliest-born register local, claiming esi before bOld's merged birth; VC can sink the xor esi past the pushes as orig does. Initialized-at-decl in this char*/volatile-load/merged-birth context untried. */
+    register char *result; // B20R12
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
