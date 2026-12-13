@@ -1614,9 +1614,20 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // orig xor ebx, xor edi, cmp m_8,di, mov slot,ebx
         // -- ebx zero is the first claimant and the slot
         // store sources ebx, not the index register).
-        register int cached;
+        // B20R12: cached as unsigned short (register int
+        // cached + volatile found obj 212 vs orig 213;
+        // every prior dose kept cached a full int, so the
+        // ++found mirror and final *cnt store shared one
+        // ebx value with no truncation step.  Orig keeps
+        // the slot inc cached in ebx and stores bx at the
+        // end; a ushort cached is semantically identical
+        // (only the truncated value is ever stored to
+        // *cnt) but forces the truncation/movzx on the
+        // cached=++found mirror, targeting the missing
+        // byte without touching the ebp/esi/edi seating).
+        register unsigned short cached;
         volatile int found;
-        cached = index;
+        cached = (unsigned short)index;
         found = cached;
         // B20R10: guard + do-while instead of for (volatile
         // found + cached mirror R6 obj 212 vs orig 213).
@@ -2503,7 +2514,20 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // displacing it to ebp; plain idd still lives
         // across the tail pushes so ebx remains natural
         // while the shuttle can claim edi as orig).
-        unsigned int idd;
+        // B20R12: idd claimant dropped, a6 read directly
+        // as the CId30 ctor argument (plain idd + f0/f3 +
+        // typed arg copy obj 176 vs orig 174, prefix +0x7
+        // obj push ebp vs orig push esi: one claimant too
+        // many seats the ebp shuttle).  The idd local
+        // predates the B20R10F arg copy that now seats
+        // eax=a2; with arg/f0/f3/vtable/shuttle already
+        // claiming eax/edx/esi/edi, the redundant named
+        // idd is what displaces the shuttle to ebp.  The
+        // volatile a6 read at the ctor slot still loads
+        // ebx=a6 between the tail pushes and the id build
+        // exactly as orig, but no named local competes
+        // for a callee-saved seat, dropping push/pop ebp
+        // (-2 -> 174).  Else branch unchanged.
         int f0;
         int f3;
         return V21(*(volatile int *)&a1,
@@ -2512,7 +2536,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30((idd = a6),
+                   CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,

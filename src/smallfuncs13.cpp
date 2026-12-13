@@ -1833,7 +1833,16 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // subscript node, so ((int)j)[d] should
                 // seat j=eax as SIB base with d=esi as
                 // index, as orig, at identical size.
-                (&j->c)[(int)d] = c; // B20R11F: address-of-member subscript, member-address of j as array operand, (int)d index
+                /* B20R12: j cast to pointer-to-array char(*)[1], stores
+                   written (*cast)[(int)d] (address-of-member subscript
+                   B20R11F and every char*/struct/int/__based form inert:
+                   same 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/
+                   [eax+ecx]). A dereferenced array object is a distinct
+                   addressing node from a struct member or plain
+                   subscript: the array base j=eax should seat as SIB
+                   base with d=esi/ecx as index, as orig, same size.
+                   Terminator store below gets the same form. */
+                (*(char (*)[1])j)[(int)d] = c; // B20R12: pointer-to-array cast, see above
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1853,7 +1862,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = dst; // B20R10F: empty-arm d load
         }
-        (&j->c)[(int)d] = 0; // B20R11F: address-of-member subscript, see above
+        (*(char (*)[1])j)[(int)d] = 0; // B20R12: pointer-to-array cast, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2139,9 +2148,15 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // only after the a-trim makes nc born when
     // edx is the free volatile home, like orig.
     // Twin 0x0049b970 gets the same block shape.
-    nc = 4;
-    while (nc > 0 && bb[nc - 1] == 0)
-        nc--;
+    /* B20R12: nc born as a Trim-helper return (inline while-trim
+       left nc=ecx/ia=edx vs orig nc=edx/ia=esi at +0x21/+0x35/
+       +0x3a/+0x3e, same size; na helper-born B20R5 made nc the
+       sole inline counter and it still took ecx, and a trim
+       helper was only ever used for twin B's nc, never here).
+       With na/nc/ic all helper returns, ia is the sole inline
+       counter and should claim the callee esi home, freeing
+       edx for the helper-born nc, ecx untouched as orig. */
+    nc = Trim0049B8F0(bb, 4);
     // B20R4: ia born as a Scan-helper return, like ic
     // below (B20R3 register ic inert/regressed: obj
     // 117 vs orig 119, ia xor edx / nc=ecx, esi push
@@ -2560,8 +2575,17 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // to orig's post-trim position. Twin A/B:
     // 0x0049b8f0 instead completes the register-
     // hint set, so the levers are separable.
+    /* B20R12: bb = b moved after the na trim, orig timing
+       (bb-at-entry B19R11 was inert in the old 117 shape and
+       has stayed since; with all counters helper-born the
+       obj still seats nc=ecx/ia=edx vs orig nc=edx/ia=esi
+       at +0x21/+0x35/+0x3a/+0x3e, same size). Orig loads
+       b=ebx only after the a-trim: shortening bb's live
+       range so it starts after na is born should rotate
+       ia to the callee esi home and nc to edx, ecx
+       untouched. Twin A gets trim-helper nc instead. */
+    na = Trim(aa, 3);
     bb = b;
-    na = Trim(aa, 3); // B20R11F: na helper-born like nc/ia/ic; sole inline counter removed (obj nc=ecx/ia=edx vs orig nc=edx/ia=esi at +0x21/+0x3e)
     // B18R8: plain bb alias born after the a-trim
     // (twin A/B vs 0x0049b8f0's direct volatile
     // out pass; for-form + split o same-size in

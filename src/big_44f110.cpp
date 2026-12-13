@@ -920,10 +920,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             // B19R8: * 0.001 in the argument; B20R8:
             // queue load sequenced before it as a
             // helper-call argument (comma form inert).
+            /* B20R12: drop the last-argument reassignment.
+             * The B20R8 helper sequencing and every form
+             * since (comma, signed, register, pointer-index,
+             * B20R11F initialized register local) kept
+             * `messagesInQueue = ...[1]` in this last
+             * argument, and the load kept sinking to its
+             * push (sole cluster +0x380: orig mov
+             * edi,[esi+0x108] amid staging, obj mov
+             * [esp+0x78],ecx staging store first) -- the
+             * reassignment tree in the last argument is
+             * the anchor the scheduler sinks the single
+             * CSEd load to.  With the B20R11F initialized
+             * register local as the only load, anchored
+             * at its declaration right before the call,
+             * and both uses plain, the load should
+             * schedule amid the staging stores and hold
+             * in edi as orig.  Same value (no intervening
+             * write), same instruction multiset/size. */
             ScaleKbitsReceived(
                 kbitsPerSecondReceived,
-                messagesInQueue =
-                    (&s->splitMessagesWaitingForReassembly)[1]));
+                messagesInQueue));
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

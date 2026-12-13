@@ -138,9 +138,21 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // dies in ecx as orig.  Predict +8..+15 from 345
     // toward 360; risk plain flag test becomes
     // test eax,imm or hModule CSEs into a register.
-    Load_t load = pPluginData->Load;
-    Supports_t supports = pPluginData->Supports;
-    if (load && supports) {
+    // B20R12: de-localized Load/Supports test, direct
+    // member reads (obj 345 vs orig 360; load/supports
+    // locals kept through B20R10F plain-store stripping
+    // and B20R11F register ppData, both inert at 345).
+    // De-localized tests were only ever paired with the
+    // volatile adornments (B20R6 obj 353, volatile NULL
+    // stores mov [esi+0x18],ebx); plain stores were only
+    // paired with the locals.  Orig tests the members in
+    // place -- mov ecx,[esi+8] / test ecx / test eax with
+    // Supports retained in eax from GetProcAddress -- so
+    // dropping the locals should restore that allocation
+    // (ebp=this, esi=pPluginData, edi=IAT, ppData claiming
+    // ebx) and let the plain NULL stores go imm
+    // mov [esi+0x18],0 (+4 each) with no ebx zero register.
+    if (pPluginData->Load && pPluginData->Supports) {
         // B20R3: named flags local for the supports()
         // return (B20R2 plain log-arg read inert, obj
         // 361 vs orig 360, need -1). Holding the return

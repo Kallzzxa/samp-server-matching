@@ -1512,12 +1512,12 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // regalloc-only diff: obj data=ebx vs orig edi=data,
     // esi=this, bl=idx; an early ebx claimant for idx
     // should push dataR to edi).
-    register unsigned char idx; // B20R11: both byte locals register (each alone inert; two ebx claimants may push data from ebx to orig edi)
+    register unsigned char idx = 0; /* B20R12: byte locals initialized at entry (register-only claimants B20R6/B20R10/B20R11 inert, obj mov ebx,[data] before push esi vs orig push esi/push edi then mov edi,[data]; an early xor ebx,ebx for idx/onStack should claim bl first and seat data in edi) */ // B20R11: both byte locals register (each alone inert; two ebx claimants may push data from ebx to orig edi)
     // B20R10: register onStack claimed at entry, idx
     // plain (register idx B20R6 inert same-size, obj
     // data=ebx vs orig edi=data/bl=idx+onStack; the
     // onStack ebx claimant is untried).
-    register unsigned char onStack;
+    register unsigned char onStack = 0;
     // B20R3: register data alias claimed second (R2
     // register self inert, same size, +0x24 orig PUSH
     // ESI/PUSH EDI vs obj MOV; orig EDI=data, ESI=this
@@ -1884,14 +1884,16 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         // frame traffic in the send loop).
         volatile unsigned char usePlugin;
     } f;
-    // B20R6: count/usePlugin zeroed once before the
-    // broadcast test (obj xor ebx zero-reg + cmp forms
-    // vs orig mov al,[broadcast]/test al with immediate
-    // zero stores, obj -6; single pre-test zeroing in
-    // the all-volatile frame shape is untried).
-    f.count = 0;
-    f.usePlugin = 0;
+    // B20R12: count/usePlugin zeroed inside both arms
+    // (pre-test zeroing B20R6 seats xor ebx,ebx at +0x25
+    // ahead of the data test, obj push ebx/push esi/xor
+    // vs orig test eax,eax/push ebx/push esi; orig
+    // immediate zero stores sit after the broadcast
+    // test in each arm -- volatile stores there cannot
+    // hoist into an early zero register).
     if (!broadcast) {
+        f.count = 0;
+        f.usePlugin = 0;
         f.indices = (int *)_alloca(4);
         int idx = Method004538A0(id, 0);
         // B19R7: nested valid-target guard (orig separate
@@ -1912,6 +1914,8 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             f.count = 1;
         }
     } else {
+        f.count = 0;
+        f.usePlugin = 0;
         f.indices = (int *)_alloca(m_8 * 4);
         // B20R11F: guarded do-while scan with the split
         // count++ back inside the conditional (R11 split
@@ -2740,7 +2744,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // back to j < 16 below (j != 16 B20R10 regressed
     // -1 -> -51, unroll lost; top declaration is the
     // fresh axis for the lea esp pad byte).
-    register int j;
+    register unsigned int j; /* B20R12: unsigned j (obj 1023 vs orig 1024, lea-esp pad short; register/operand/bound/indexing doses B20R3-R5/B20R10/B20R11 inert -- signedness of the XOR-loop counter is untried and may flip the unroll remainder test/pad) */
     CSub4522A0 keyObj;
     char buf[0x48];
     CBig8E in;

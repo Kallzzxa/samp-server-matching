@@ -172,7 +172,18 @@ int Func00479080(void *amx, int *params)
     CPlayerPoolW45 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotStateW45((unsigned short)params[1])) {
-        CPlayerW45 *player =
+        /* B20R12: register player temp (named pool local
+           B20R11F inert, still obj 86 vs orig 88 = missing
+           push/pop esi pair). Pinning the player pointer --
+           live from the GetPlayer load into the inline
+           getter -- as a register temp forces it into
+           callee-saved esi (orig esi = entry, then player,
+           as in the vehicle twin below), adding exactly
+           the push/pop pair; pool stays the named local
+           in ecx and inline id casts keep the bound
+           re-check. Distinct from B20R10F tail restyle
+           and B20R11F pool naming. */
+        register CPlayerW45 *player =
             pool->GetPlayer((unsigned short)params[1]);
         return player->GetWeaponStateW45();
     }

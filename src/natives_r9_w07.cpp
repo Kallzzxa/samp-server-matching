@@ -110,16 +110,29 @@ extern CNetW7 *g_004FC438;
 int Func004713C0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    // B20R11F: flat && ternary hoisted push esi above
-    // the jae (obj 76 vs orig 75, +0xc 56 vs 73).
-    // De Morgan single-if: both fails share one
-    // return-0 block with two predecessors, so VC
-    // places it at the end (jae/je forward, orig)
-    // instead of a fallthrough fail it duplicates
-    // the pop into; slot temp live range is confined
-    // between jae and je for shrink-wrapped push/pop.
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+    /* B20R12: block-scoped register slot temp after a
+       lone bound early-return (flat &&, De Morgan ||,
+       nested-positive, goto-merged-fail and function-
+       scope register e all hoisted push esi above the
+       jae, obj 76 vs orig 75, +0xc 56 vs 73).  The
+       inner block gives e a lexical live range that
+       begins only past the jae and ends before the
+       Helper tail, so VC shrink-wraps push/pop esi
+       around just the slot load+test inside the block
+       (orig push after jae, single pop before je to
+       the merged fail) instead of hoisting the push
+       into the prologue and duplicating the pop on
+       the bound-fail path.  Inline g->m_8 twice CSEs
+       pool into ecx across slot test and lea; local
+       id in ax/eax reused for the tail imul. */
+    if (id >= 1000) {
         return 0;
+    }
+    {
+        register void *e = g_004FC438->m_8->m_24de4[id];
+        if (!e) {
+            return 0;
+        }
     }
     return Helper0046FCB0(amx, params[2],
                           g_004FC438->m_8->m_1dc9c[id],
@@ -141,19 +154,23 @@ int Func004713C0(void *amx, int *params)
 int Func00471410(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    register void *e;
-    // B20R11F: inline-cast flat && hoisted push esi
-    // above the jae (obj 76 vs orig 75, +0xc 56 vs
-    // 73).  Named register slot local assigned in
-    // the && second operand: its live range starts
-    // only after the bound jae (pool load also stays
-    // behind it), so push/pop esi shrink-wraps
-    // around load+test past the jae with single pop
-    // before je to merged fail (orig); local id in
-    // ax/eax reused for tail imul, no params reload.
-    if (id < 1000 && (e = g_004FC438->m_8->m_24de4[id])) {
-        return Helper0046FCB0(amx, params[2],
-                              g_004FC438->m_8->m_5214[id],
+    /* B20R12: forceinline string getter with NO caller
+       bound guard (B20R10F getter kept an explicit
+       id<1000 caller guard and B20R11F named register
+       e in flat &&; both hoisted push esi above the
+       jae, obj 76 vs orig 75, +0xc 56 vs 73).  With
+       the bound check only inside GetGpciW7, the
+       inlined body is the sole owner of the jae, so
+       the pool load sinks past it and the getter's
+       register slot temp shrink-wraps push/pop esi
+       around load+test after the jae (orig single
+       pop before je); the getter null returns thread
+       both fails to the merged return-0, and named s
+       carries the lea result into the Helper tail
+       with no params/id reload. */
+    char *s = g_004FC438->m_8->GetGpciW7(id);
+    if (s) {
+        return Helper0046FCB0(amx, params[2], s,
                               params[3]);
     }
     return 0;

@@ -173,13 +173,17 @@ int Func0047E4D0(void *amx, int *params)
     // test/je-to-fail-epilogue checks (edx=m_8 je,
     // then ecx=m_14 je, fallthrough body); the ||
     // form lets VC7.1 merge into jne/jmp, 1B short.
-    if (!net->m_8) {
-        return 0;
-    }
-    if (!net->m_14) {
-        return 0;
-    }
-    if (net->m_8->GetSlotState((unsigned short)params[1]) &&
+    // B20R12: flat && guard (obj 430 vs orig 439 after
+    // the B20R11F split early returns, which let VC7.1
+    // share/merge the fail epilogues and shrank the
+    // function by 8; the earlier ||-guard + inner-if
+    // was 438).  One four-term && chain is a different
+    // shape from both: each term gets its own
+    // test/je to the single return-0 tail (orig edx=m_8
+    // je, ecx=m_14 je, then slot/getter checks), with
+    // no early-return blocks to merge.
+    if (net->m_8 && net->m_14 &&
+        net->m_8->GetSlotState((unsigned short)params[1]) &&
         net->m_14->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
@@ -298,8 +302,19 @@ int Func0047E980(void *amx, int *params)
     // mov edx,g into the prologue), net local second
     // so it CSEs onto the retained edx=g for the
     // m_14 getter loads instead of seating a1 eax.
-    CPlayerPoolW58 *pool = g_004FC438->m_8;
-    CNetW58 *net = g_004FC438;
+    // B20R12: volatile read of g, net-first (size-exact,
+    // obj push -1 at +6 vs orig 8b15 mov edx,g before
+    // the SEH pushes).  Pool-first, pool-alone and
+    // plain net-first (B20R10/B20R10F) all let VC7.1
+    // sink the plain g load below the SEH prologue;
+    // a volatile load is an observable access that
+    // cannot be deferred/reordered that way, so it
+    // should hoist into the prologue as orig, with
+    // net retained in edx for [edx+0x14] and pool
+    // derived into ecx=[edx+8].  Single volatile load
+    // only, so size stays exact.
+    CNetW58 *net = *(CNetW58 *volatile *)&g_004FC438;
+    CPlayerPoolW58 *pool = net->m_8;
     if (pool &&
         pool->GetSlotState(
             (unsigned short)params[1])) {
@@ -370,9 +385,17 @@ int Func0047EAB0(void *amx, int *params)
             ->Method0046FE30(id2, oid);
     float result = 0;
     if (obj) {
-        unsigned char flag = obj->m_96;
-        if (flag & 1) {
-            obj->m_96 = flag & 0xfe;
+        // B20R12: direct member flag test/store (obj 818
+        // vs orig 823, -5).  The named unsigned-char flag
+        // temp lets VC7.1 keep m_96 in al and elide the
+        // second member load; testing and clearing
+        // obj->m_96 directly (the w57 MoveObject shape)
+        // forces a reload of [obj+0x96] for the store,
+        // worth ~5-6 bytes.  Fresh axis: prior doses
+        // were guard/getter-id (B20R10/B20R11) and float
+        // locals (B20R10F), never the flag temp.
+        if (obj->m_96 & 1) {
+            obj->m_96 = obj->m_96 & 0xfe;
             CBitW58 bs2;
             WriteW58(&bs2, oid);
             g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);

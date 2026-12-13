@@ -584,6 +584,17 @@ void Func0046D2A0(register char **out, int *rem,
     // With the Scan helper boundary, pr as first
     // caller-saved claimant should take edx and
     // leave ecx for p.
+    /* B20R12: volatile self-read of prec BEFORE p is
+       born (exact size, only p=edx/prec=ecx swapped vs
+       orig p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c).
+       Every birth-order/register/pr-copy dose was inert
+       because the scheduler sank the prec load after
+       the *out load, so p stayed first caller-saved
+       claimant.  A volatile read cannot sink: prec is
+       materialised first and should claim edx (pad
+       coalescing there), leaving ecx for p.  Identity
+       assignment, semantics unchanged. */
+    prec = *(volatile int *)&prec;
     register char *p = *out; // B20R10: twin shape, see Scan note
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
@@ -949,10 +960,20 @@ int Func004715D0(void *amx, int *volatile params)
     // read into p lets p[1] CSE and the re-check
     // fold, seating p in edx.
     int *p = params;
+    /* B20R12: named unsigned-short id local read once
+       before the pool test (obj 125 vs orig 121; the
+       two inline (unsigned short)p[1] casts reload and
+       re-truncate id for GetObject).  Orig loads cx=id
+       once before the pool jz and reuses it for the
+       single cmp cx,2000 and both getter expansions;
+       a named 16-bit local gives CSE that one value
+       instead of two cast expressions, unlike the
+       B20R11F p-alias dose which only CSE'd params. */
+    unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
-    if (pool && pool->GetSlotState((unsigned short)p[1])) {
+    if (pool && pool->GetSlotState(id)) {
         CPool004715D0::CObj004715D0 *obj =
-            pool->GetObject((unsigned short)p[1]);
+            pool->GetObject(id);
         if (obj) {
             float x = *(float *)&p[2];
             float y = *(float *)&p[3];

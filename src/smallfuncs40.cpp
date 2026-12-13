@@ -3053,7 +3053,17 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // + vz/vy/vx loads B21 obj +1).
     register int vx40c;
     register int vz40c;
-    register int vy40c;
+    // B20R12: vy plain int, vx/vz stay register
+    // (orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc]
+    // loads in that order; all-register temps with
+    // array form B20R11F scheduled vy second,
+    // mov ecx,[esi+0xc] at +0xb vs orig mov
+    // edx,[esi+0x10], obj +1; mixed register/plain
+    // temps untried -- dropping vy's register hint
+    // lowers its allocation/scheduling priority so
+    // vz takes the second load seat, vy still gets
+    // the free ECX for its store).
+    int vy40c;
     CVec40c vec;
     // B21: loads in orig order vz/vy/vx, stores kept
     // (orig edx=[esi+0x10] ecx=[esi+0xc] before the
@@ -3231,8 +3241,16 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // esp+0x14/0x10 after push; plain loads
     // B20R10 swapped ecx/edx at +0x26/+0x29,
     // store disps -4).
-    vx40c = *(int *)&s->vec.m_0, vy40c = *(int *)&s->vec.m_4,
-        vz40c = *(int *)&s->vec.m_8;
+    // B20R12: array-subscript loads (orig
+    // ecx=[esi+8]/edx=[esi+0xc]; member-offset
+    // loads B20R11F scheduled vy first, swapped
+    // ecx/edx seats at +0x26/+0x29 same size;
+    // subscript form was only tried in the
+    // 0x470070 twin B20R11F, never here -- the
+    // scaled-index addressing changes the load
+    // DAG so vx takes the first ECX seat).
+    vx40c = ((int *)&s->vec)[0], vy40c = ((int *)&s->vec)[1],
+        vz40c = ((int *)&s->vec)[2];
     // B20R11F: natural vec store order m_0/m_4/m_8
     // with register temps + comma loads kept (orig
     // ecx=[esi+8]/edx=[esi+0xc], vy store first in
@@ -4878,7 +4896,16 @@ int Func004784B0_40d(void *amx, int *params)
     // flattened early returns B18R8 shared tails the
     // orig does not have).
     if (len > 0) {
-        char *str1 = (char *)_alloca(len + 1);
+        // B20R12: register str1 (orig obj one byte
+        // larger, 303 vs 302; frame-first/plain
+        // pool/goto second get/id2+0/direct !=0
+        // return all landed -1, bool local and
+        // ternary/if-else second-get forms +1 in
+        // older shapes; register string temp
+        // untried here -- the hint pins str1 in a
+        // callee-saved register across the second
+        // fetch, adding the missing push/word op).
+        register char *str1 = (char *)_alloca(len + 1);
         if (str1) {
             Helper40d_00403350(str1, cell, 0, len + 1);
             Helper40d_00403100(amx, params[3], &cell);

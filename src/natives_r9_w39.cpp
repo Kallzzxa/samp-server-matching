@@ -180,7 +180,14 @@ int Func00476F10(void *amx, int *params)
     volatile int c;
     volatile int d;
     if (g_004FC438) {
-        unsigned short id = (unsigned short)params[1];
+        /* B20R12: id an int local (obj 177 vs orig 176,
+           +0x1 orig 0d obj 15 = g loaded edx not ecx;
+           ushort id claims cx as in E90, evicting g to
+           edx -- int id seats eax, freeing ecx for g
+           and edx for params as orig.  Flat guard and
+           volatile-top axes already tried R10/R10F;
+           slot-local type untried here). */
+        int id = (unsigned short)params[1];
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             {
                 CPlayerW39 *player =

@@ -812,7 +812,18 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         numAvailableBytes = 0x111;
 
     data = GetData(p);
-    CLzmaEnc *enc = p; /* B20R11F: named register enc local */
+    /* B20R12: register hint on enc (obj 4593 vs orig
+     * 4548, +45, frame 0x68 vs orig 0x6c; R11 curByte
+     * reference homes address-taken p in its arg slot and
+     * R11F routed every later p mention through plain
+     * enc, which the allocator can home in a frame slot
+     * and reload at each EU/EP/optimum mention -- the
+     * +45 bloat). Orig keeps the encoder in EBP for the
+     * whole function; a register hint on enc (never
+     * actually applied, despite the R11F comment) claims
+     * that callee-saved home, eliminating enc slot
+     * reloads and freeing the frame slot toward 0x6c. */
+    register CLzmaEnc *enc = p;
     unsigned char &curByte = *(unsigned char *)&p; /* B20R11: dead p-arg slot home */
 #define p enc /* B20R11F: main-loop p mentions use enc, not address-taken param */
     curByte = data[0];

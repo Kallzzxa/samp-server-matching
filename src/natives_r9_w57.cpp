@@ -232,7 +232,18 @@ int Func0047DE70(void *amx, int *params)
     // VC7.1 loads the RHS first: result*g gave fld
     // ds:g/fmul [result]; g*result should give orig
     // fld [result]/fmul ds:g at +0x2a1, same size.
-    return (int)(g_004BE954 * result);
+    /* B20R12: literal-constant axis.  Every prior dose
+     * kept the extern float g_004BE954 (result*g, g*result,
+     * *=) and VC7.1 canonicalized all of them to fld
+     * ds:g / fmul [result slot] (CI +0x2a2 orig=44
+     * obj=05: orig fld [esp+disp]/fmul ds:0x004be954).
+     * The pooled constant at 0x004be954 is 1000.0f, so
+     * writing the literal changes the RHS IL node from
+     * an extern-variable load to a constant-pool operand:
+     * x87 codegen then loads the LHS local first and
+     * fmuls the pooled constant, as orig.  Same size,
+     * identical semantics. */
+    return (int)(result * 1000.0f);
 }
 
 // 0x0047e140 (StopObject): only a moving object (flag bit 0)

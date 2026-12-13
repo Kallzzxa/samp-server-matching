@@ -1760,9 +1760,27 @@ int Func004708E0(void *amx, int *params)
     // the bound-fail arm as in orig, dropping
     // the fail-tail pop.  Predict 167 -> 166.
     char *name = 0;
+    /* B20R12: two-arg __fastcall element dummy
+       (single-ptr PlayerSet24 B20R6 inert: the
+       element load itself stayed in the caller
+       and coloured edi, push edi at entry; plain
+       PlayerAt24 dummy B19R11 also inert).  Here
+       id seats ecx and pool edx inside the dummy,
+       mirroring orig movzx ecx,ax / edx=[eax+8] /
+       ecx=[edx+ecx*4+0x24de4] / test ecx, so name
+       is the sole edi claimant born at its lea
+       after the call.  Predict 167 -> 166. */
+    struct PlayerAt24F {
+        static __forceinline bool __fastcall
+        Test(unsigned short id, CPool004708E0 *pool)
+        {
+            return pool->m_24de4[id] != 0;
+        }
+    };
     if (*(unsigned short *)&params[1] >= 1000 ||
-        !PlayerSet24(g_004FC438->m_8->m_24de4[
-            *(unsigned short *)&params[1]])) {
+        !PlayerAt24F::Test(
+            *(unsigned short *)&params[1],
+            g_004FC438->m_8)) {
         goto fail;
     }
     {

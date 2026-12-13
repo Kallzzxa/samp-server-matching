@@ -241,7 +241,20 @@ char *Func00468C80(const char *s, const char *sub)
             // forces the dl preload orig uses; q is
             // dead on the return path, so semantics
             // are identical. Expected 153 -> 152.
-            register char nc = q[1]; // B20R11F: named preload
+            /* B20R12: plain (non-register) nc preload
+             * (obj 161 vs orig 152, entry branch long at
+             * +0xc; the named register nc of R11F sits on
+             * top of register p/q/subc/d claimants, five
+             * register hints for a function whose orig
+             * homes are esi/ebp/edi/ecx/dl/bl/cl -- claimant
+             * over-subscription forcing homing/long entry
+             * branch). Dropping only nc's register hint
+             * keeps the q[1] preload/test shape orig uses
+             * (dl=q[1], test, inc ecx, push edx next arg)
+             * while letting the allocator seat nc in dl
+             * naturally; plain named nc was never tried
+             * (R11 unnamed q[1], R11F register nc). */
+            char nc = q[1];
             if (!nc)
                 return (char *)p;
             q++;
@@ -808,7 +821,18 @@ struct CUnk0049B060 : CUnk0049B000 {
         register int rb = b; // B20R11: dual register claimants
         register int ra = a;
         CPair0049B060 t;
-        int *p = &t.m_0; // B20R11F: pointer local claims ecx
+        /* B20R12: volatile pointee stores (obj exact size,
+         * +0x69 loads ecx=a then eax=b vs orig eax=b then
+         * edx=a; register claimants R11 and the pointer
+         * claimant R11F only moved a from edx to ecx and
+         * left load order swapped). Making p point to
+         * volatile int sequences the two t stores, so the
+         * rb load/store must issue before the ra store is
+         * formed, claiming eax for b first and leaving edx
+         * for a with ecx free for the EH reload; the t-copy
+         * store order m_2c/m_28/vptr and size are unchanged.
+         * Volatile-store sequencing was never tried here. */
+        volatile int *p = &t.m_0;
         p[1] = rb;
         p[0] = ra;
         m_28 = t;

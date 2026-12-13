@@ -1519,7 +1519,21 @@ static __forceinline void Init974D(void *est, void *volatile &result,
 {
     result = est;
     flag = 0;
-    savedCatch = *(void **)((char *)pCatch - 4);
+    /* B20R12: volatile deref for the savedCatch load.
+       Barrier, slot-order decls, comma chain, volatile
+       params/result/flag, register hints, optimize
+       a/w/t-off, frame-struct and the forceinline
+       Init974D boundary (R10/R10F/R11F) are all inert:
+       obj mov edi,[ebp+0xc] / mov esi,[ebp+8] still
+       hoist ahead of mov ebx,ecx at +0xd (orig mov
+       ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] /
+       mov [ebp-0x20],ebx).  A volatile load is an
+       observable access sequenced after the volatile
+       result/flag stores, so VC7.1 should not hoist
+       its address load (edi=pCatch) above the ebx
+       claim; esi=pExcept then follows for frameInfo.
+       Same value/semantics, mangling/EH unchanged. */
+    savedCatch = *(void *volatile *)((char *)pCatch - 4);
     frameInfo =
         Helper004A165A((void *)&frameBuf, pExcept->m_18);
 }

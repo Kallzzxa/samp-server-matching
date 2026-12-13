@@ -275,9 +275,12 @@ int Func0047A230(void *amx, int *params)
     // x/gap/y/z/w slots above bs, volatile-cast reads at the
     // Writes give orig reload+restore of each temp slot.
     CBitA41 bs; // B20R11: bs declared before frame struct (orig frame 0x128/bs esp+0x18; fr41-first gave frame 0x12c/bs esp+0x1c, all first diffs +4)
+    // B20R12: gap member dropped (all CI diffs obj=orig+4:
+    // frame/bs/slot displacements one slot too large; the
+    // by-value temps already coalesce the dead x/y slots, so
+    // the explicit gap is now a pure extra 4 bytes)
     struct Frame41a {
         volatile float x;
-        int gap41a;
         volatile int y;
         volatile int z;
         volatile int w;
@@ -497,21 +500,22 @@ int Func0047B810(void *amx, int *params)
 {
     // Round 7: plain cell local + Write temps in params slot
     // (ebp+0xc), time/len decl order (slots -0x10/-0x14).
-    register int *par; // B20R11F: assignments comma-sequenced into the Helper call below (separate statements still scheduled par load first, byte +0x1f obj 45 0c 8b 50; orig edx=amx, push ebx, ebx=params, ecx=[ebx+4])
-    register void *amxr;
-    register char *str;
-    // B19R9: decl-order swap inert in R8 (len still -0x10, time
-    // -0x14; orig len-0x14/time-0x10) and volatile len read gave
-    // mov edi,[len]/inc edi vs orig lea edi,[eax+1]; frame
-    // struct {len,time} pins member slots len-0x14/time-0x10,
-    // plain len so test load in eax feeds the lea.
+    // B20R12: initialized decls in amx-then-params order, str
+    // declared after extraction like the matched twins (comma
+    // sequencing in R11 was inert: obj still loads params to
+    // eax and derefs it before amx; orig mov edx,[ebp+8] /
+    // push ebx / mov ebx,params). Separate initialized
+    // register decls tie the ebx push to the par initializer
+    // after the amx load into edx.
+    register void *amxr = amx;
+    register int *par = params;
     struct Frame41c {
         int len;
         int time;
     } fr41;
-    (amxr = amx, par = params,
-     Helper00403100(amxr, par[1], (int *)&params)); // B20R11F: comma sequence pins amx load before par load/par[1] deref
+    Helper00403100(amxr, par[1], (int *)&params);
     Helper004031D0((int)params, &fr41.len);
+    register char *str;
     // Round 5: && extraction; str test before time/style loads
     // (orig test esi, loads in the shadow, jnz skip).
     register int len1; // B19R8: len reload+inc edx at Helper; register len1 assigned in the && (orig lea edi,[eax+1] pushed), edi claimant frees ebx for par
@@ -558,11 +562,18 @@ int Func0047B970(void *amx, int *params)
     // -0x1c gives len-0x1c/cell-0x18/style-0x14/time-0x10.
     // Plain len (volatile read merged alloca rounding, no
     // edi=len+1; orig lea edi,[eax+1] pushed at Helper).
+    // B20R12: style/time as plain locals outside the frame
+    // struct, declared time/style/fr41 for orig slot order
+    // time-0x10/style-0x14/cell-0x18/len-0x1c. Struct-member
+    // slots never coalesce with by-value Write temps (fr41
+    // stays live for later members; R11 reference aliases
+    // inert, temps took params slot +0xc vs orig ec/f0);
+    // plain dead locals do coalesce (cf. x slot in 0x47d495).
+    int time;
+    int style;
     struct Frame41b {
         int len;
         volatile int cell;
-        int style; // B20R11: plain style (volatile blocked by-value temp coalescing into style slot, temp took params slot +0xc)
-        int time; // B20R11: plain time, same coalescing
     } fr41;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
     register int *par = params; // Round 5: register par (ebx)
@@ -582,8 +593,8 @@ int Func0047B970(void *amx, int *params)
     // Round 12 (b18): time/style loaded/stored in the
     // fallback shadow (orig test esi, eax=time, ecx=style,
     // stores, jnz skip fallback).
-    fr41.time = par[3]; // B19R8: frame time/style stores
-    fr41.style = par[4];
+    time = par[3]; // B20R12: plain time/style stores
+    style = par[4];
     if (!str) // B19R2: ternary inert (-1); register unsigned slen route
         str = g_004FC400_A41;
     register int slen = strlen(str); // B19R3: unsigned slen still -1; signed slen (orig edi, test edi)
@@ -591,12 +602,10 @@ int Func0047B970(void *amx, int *params)
     CBitA41 bs;
     // B18R14: revert R13 direct slot Writes (393->381)
     // to by-value temps.
-    int &style41 = fr41.style; // B20R11F: plain reference aliases (member access kept fr41 object live, by-value temps took params slot +0xc, diffs +0xe5/+0xf6/+0x105/+0x108 obj 0c vs orig ec/f0; alias live range ends at its Write so temp coalesces style/time slot)
-    int &time41 = fr41.time;
-    Write32A41(&bs, style41);
-    Write32A41(&bs, time41);
-    fr41.time = slen; // B19R11: slen temp into dead time slot (orig lea eax,[ebp-0x10], mov [ebp-0x10],edi)
-    bs.Write((char *)(int *)&fr41.time, 32, 1); // B19R11: slen via time slot
+    Write32A41(&bs, style); // B20R12: by-value temp coalesces plain style slot -0x14
+    Write32A41(&bs, time); // B20R12: by-value temp coalesces plain time slot -0x10
+    time = slen; // B19R11: slen temp into dead time slot (orig lea eax,[ebp-0x10], mov [ebp-0x10],edi)
+    bs.Write((char *)&time, 32, 1); // B20R12: slen via plain time slot
     bs.Write2(str, slen);
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E8_A41, &bs,

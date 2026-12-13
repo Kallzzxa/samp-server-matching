@@ -137,22 +137,25 @@ int Func00472F70(void *amx, int *params)
     // jae to merged fail in the middle, jne +3 over
     // it to the call (no jb inversion / fail-at-end
     // relayout VC7.1 chose for both guard forms).
+    /* B20R12: preset-null player local flattening the
+       nesting (initialized-local axis, untried: prior
+       nested-positive / sequential-negative / goto
+       forms all laid fail at end, jae +0x2d, je +0x16).
+       Bound guard only gates the slot load; the final
+       top-level positive player test falls through to
+       the merged return-0 block, so VC7.1 should emit
+       jae +0x17 to it and jne +3 over xor eax/ret to
+       the call, as in orig. */
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        goto fail;
+    CPlayerW18 *player = 0;
+    if (id < 1000) {
+        player = g_004FC438->m_8->m_25d84[id];
     }
-    {
-        CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
-        if (player) {
-            goto ok;
-        }
-        goto fail;
-    ok:
+    if (player) {
         player->Method00485C20((unsigned char)params[2],
                                (unsigned char)params[3]);
         return 1;
     }
-fail:
     return 0;
 }
 

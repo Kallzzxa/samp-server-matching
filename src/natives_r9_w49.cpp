@@ -126,8 +126,17 @@ int Func00479F10(void *amx, int *params)
         // B20R10F: cell declared in elem scope (was at
         // function top) -- allocation order rotated the
         // Helper temps edx/eax/ecx vs orig ecx/edx/eax.
+        /* B20R12: named register addr + named amx local
+           (cell declared first) -- prior axes were cell
+           placement and register pool local, both left
+           GetAddr temps rotated edx/eax/ecx vs orig
+           ecx=params[2],edx=amx,eax=&cell; giving both
+           scalar args named homes in load order may
+           re-seed volatile coloring ecx-first. */
         int *cell;
-        Helper00403100(amx, params[2], (int *)&cell);
+        register int addr = params[2];
+        void *a = amx;
+        Helper00403100(a, addr, (int *)&cell);
         Helper00403250(cell, elem->m_d, 0, 0, params[3]);
         return 1;
     }
@@ -158,9 +167,17 @@ int Func00479F70(void *amx, int *params)
         // eax=&cell vs obj edx/eax/ecx); removing the
         // (int *)&cell cast node may shift temp coloring
         // back to ecx-first, lea/load bytes unchanged.
-        int addr = params[2];
+        /* B20R12: assignment-expression argument --
+           prior axes were addr-local-before-cell and
+           plain-int cell, both left GetAddr temps
+           rotated edx/eax/ecx vs orig ecx=params[2],
+           edx=amx,eax=&cell; making arg2 an assignment
+           node (addr declared uninitialized) changes
+           temp creation order for the call, aiming to
+           shift coloring one step to ecx/edx/eax. */
+        int addr;
         int cell;
-        Helper00403100(amx, addr, &cell);
+        Helper00403100(amx, addr = params[2], &cell);
         Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -202,9 +219,16 @@ int Func0047A120(void *amx, int *params)
         // register hint was on veh (dead after store).
         // Move it to a named vid temp so the Write
         // value materialises in eax, freeing lea ecx.
-        register unsigned short vid =
-            (unsigned short)params[1];
-        bs.Method0044DF40(vid);
+        /* B20R12: assignment-expression Write argument
+           -- prior axes were inline cast, getter shape
+           and register vid, all leaving value in edx
+           (lea eax temp) vs orig eax (lea ecx) at
+           +0x5e..+0x6b; passing vid=(ushort)params[1]
+           as the template argument makes the assignment
+           result the Write var source, aiming to seat
+           the zero-extended value in eax. */
+        unsigned short vid;
+        bs.Method0044DF40(vid = (unsigned short)params[1]);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1], 0xffff, 2);

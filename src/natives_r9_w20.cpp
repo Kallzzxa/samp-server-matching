@@ -103,11 +103,19 @@ int Func004732A0(void *amx, int *params)
         // early-return zero arm + top-declared angle
         // duplicated the fstp in the fadd arm, obj 241
         // vs orig 237, prefix exact to the jae disp).
+        /* B20R12: shared-tail if/else (smallfuncs40
+           vehicle-sync shape): zero arm int-copies
+           m_92 into frame.angle instead of storing
+           *cell and returning early, angle arm in
+           the else, ONE shared *cell store + return
+           after.  Prior axes (frame struct, ref
+           alias, assign-in-compare, non-compound)
+           all kept the early-return zero arm, which
+           duplicates the cell store/return and the
+           adjust fstp (+4, obj 241 vs orig 237). */
         if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
-            *frame.cell = *(int *)&veh->m_92;
-            return 1;
-        }
-        {
+            *(int *)&frame.angle = *(int *)&veh->m_92;
+        } else {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
             // B19R5 shape: same m_1c/m_20 atan2 + 0/360
@@ -143,8 +151,8 @@ int Func004732A0(void *amx, int *params)
                 angle = angle + g_004BB338;
             else if (angle >= g_004BB338)
                 angle = angle - g_004BB338;
-            *frame.cell = *(int *)&frame.angle;
         }
+        *frame.cell = *(int *)&frame.angle;
         return 1;
     }
     return 0;

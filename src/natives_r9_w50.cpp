@@ -271,8 +271,16 @@ int Func0047A8A0(void *amx, int *params)
     // net->m_8 in guard and getter keeps net in edx
     // for orig [edx+8] pool reload and edi push/pop.
     CNetW50 *net = g_004FC438;
+    /* B20R12: id local for GetPlayer, guard keeps the
+       raw cast (matched SetPlayerSkin twin shape, not
+       tried here -- prior axes were net/pool locals and
+       scoping).  The distinct id expression stops VC
+       reusing the guard's ax for the getter, forcing
+       the orig movzx reload from the id slot (+1:
+       obj 259 vs orig 260). */
+    unsigned short id = (unsigned short)params[1];
     if (net->m_8->GetSlotState((unsigned short)params[1])) {
-        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
+        CPlayerW50 *player = net->m_8->GetPlayer(id);
         register int neg = -1;
         player->m_30ad = neg;
         player->m_30ac = 0;
@@ -307,7 +315,16 @@ int Func0047A9B0(void *amx, int *params)
         if (vpool->GetSlotState((unsigned short)params[2])) {
             CPlayerW50 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
-            player->m_30ad = (unsigned short)params[2];
+            /* B20R12: named vehicle-id local feeding the
+               m_30ad store and the Write temp below
+               (guards/Get keep raw casts).  Prior axes
+               were pool locals, volatile getter and bs
+               scoping; a vid live across the three
+               Method calls and bs ctor should seat in a
+               callee-saved reg with orig push/pop pair
+               (+2: obj 412 vs orig 414). */
+            unsigned short vid = (unsigned short)params[2];
+            player->m_30ad = vid;
             player->m_30ac = 2;
             CVehicleW50 *veh =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_c->Get(params[2]);
@@ -317,7 +334,7 @@ int Func0047A9B0(void *amx, int *params)
             CBitW50 bs;
             int x;
             CByteW50 b;
-            x = (unsigned short)params[2];
+            x = vid;
             bs.Write((char *)&x, 16, 1);
             b.m_0 = (unsigned char)params[3];
             bs.Write((char *)&b, 8, 1);
@@ -343,8 +360,29 @@ int Func0047AB50(void *amx, int *params)
     // GetPlayer and Send, fail epilogue at end (+4
     // vs 422).
     CPlayerPoolW50 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1]) &&
-        pool->GetSlotState((unsigned short)params[2])) {
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        /* B20R12: inline the target slot guard with
+           dying register temps (SetPlayerTeam shape in
+           this file, not tried here -- prior axes were
+           pool local, volatile getter, bs scoping).
+           Orig keeps a callee-saved slot temp (edi) for
+           the target check; the forceinline accessor
+           keeps idx/entry caller-saved and drops the
+           push/pop pairs (-4: obj 422 vs orig 426).
+           e declared before idx so e/idx seat ebx/edi;
+           bound check stays on the ax cast first, and
+           the target getter still re-checks raw
+           params[2]. */
+        register void *e;
+        if ((unsigned short)params[2] >= 1000) {
+            return 0;
+        }
+        register unsigned short idx =
+            (unsigned short)params[2];
+        e = pool->m_24de4[idx];
+        if (!e) {
+            return 0;
+        }
         CPlayerW50 *player = pool->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 1;

@@ -146,27 +146,29 @@ int Func004723E0(void *amx, int *params)
 // inline accessor on the player so this=ECX pins
 // the load into ECX overwriting the dying pool.
 // 0x004724a0 (PAWN native: GetPlayerCameraMode)
+// B20R12: __fastcall forceinline extractor -- first
+// arg homes in ECX, so the player load must land in
+// ECX (orig 8b 8c 81/test ecx/movzx eax,[ecx]) rather
+// than coalescing with the EAX index temp.  Prior
+// axes (named local, condition temp, pool reuse,
+// thiscall accessor) all seated the player in EAX
+// (CI +0x34 84 vs 8c) because inlining erased the
+// thiscall seat; a fastcall arg seat is a new lever.
+static __forceinline unsigned char __fastcall
+GetModeFastW14(CPlayerW14 *player)
+{
+    return player->m_0;
+}
+
 int Func004724A0(void *amx, int *params)
 {
-    // B20R11: pool-only guard (params seats EDX as in
-    // R2/R4; any net local put params in EAX, the sole
-    // 2-byte CI diff) + player declared in the if
-    // condition so the unnamed condition temp seats
-    // ECX as accessor this, overwriting dying pool.
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        // B20R11F: reuse the pool local (homed ECX as
-        // GetSlotState this) for the player pointer, so
-        // the GetPlayer load lands in ECX overwriting
-        // the dying pool (orig 8b 8c 81 / test ecx /
-        // movzx eax,[ecx]); the condition-declared
-        // player temp coalesced with the movzx eax,ax
-        // index and seated EAX (CI +0x34 84 vs 8c).
         pool = (CPlayerPoolW14 *)pool->GetPlayer(
             (unsigned short)params[1]);
         if (pool) {
-            return ((CPlayerW14 *)pool)->GetModeW14();
+            return GetModeFastW14((CPlayerW14 *)pool);
         }
     }
     return -1;
@@ -181,15 +183,18 @@ int Func004724F0(void *amx, int *params)
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        // B20R11F: see 0x4724a0 -- reuse the ECX-homed
-        // pool local for the player pointer so the
-        // load/test/field read use ECX (orig 8b 8c 81 /
-        // test ecx / movzx ecx,[ecx+0x1e]), not EAX
-        // (CI +0x3c 84 vs 8c, +0x48 48 vs 49).
-        pool = (CPlayerPoolW14 *)pool->GetPlayer(
+        // B20R12: const-qualified player local, singly
+        // initialized -- a const pointer cannot be the
+        // reassigned pool local (R11F, still EAX per CI
+        // +0x3c 84 vs 8c) nor the plain named local of
+        // R2/R4; const single-assignment coloring may
+        // claim ECX (orig 8b 8c 81 / test ecx /
+        // movzx ecx,[ecx+0x1e]) instead of reusing the
+        // dying EAX index register.
+        CPlayerW14 * const player = pool->GetPlayer(
             (unsigned short)params[1]);
-        if (pool) {
-            f = ((CPlayerW14 *)pool)->GetAspectW14();
+        if (player) {
+            f = player->GetAspectW14();
         }
     }
     return *(int *)&f;
@@ -198,18 +203,21 @@ int Func004724F0(void *amx, int *params)
 // 0x00472560 (PAWN native: GetPlayerCameraZoom)
 int Func00472560(void *amx, int *params)
 {
+    // B20R12: declaration-order lever -- player is
+    // declared first (uninitialized) before f and
+    // pool, so regalloc colors it before the pool /
+    // index temps; prior in-block initialized player
+    // local seated EAX (CI +0x3c 84 vs 8c, test eax
+    // vs ecx, [eax+0x1d] vs [ecx+0x1d]).  First-
+    // declared coloring may claim ECX, sharing the
+    // dying pool's seat as in orig.
+    CPlayerW14 *player;
     float f = 0.0f;
-    // B20R11F: CI diff is only params seat (obj eax
-    // 8b44240c vs orig edx 8b54240c at +0x15/+0x1a);
-    // the net local seats params in eax, pool-only
-    // fetch seats it in edx (sibling B20R11 note).
-    // Nested shape/player local unchanged (already
-    // size-exact, player in ecx via accessor this).
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool) {
         unsigned short id = (unsigned short)params[1];
         if (pool->GetSlotState(id)) {
-            CPlayerW14 *player =
+            player =
                 pool->GetPlayer((unsigned short)params[1]);
             if (player) {
                 f = player->GetZoomW14();

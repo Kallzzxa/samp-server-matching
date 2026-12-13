@@ -512,8 +512,24 @@ struct CNode0040FDA0 {
     // [esi+0x20],di / call.  Predict 52 -> 47.
     __forceinline CNode0040FDA0 *Touch0040FDA0(CNode0040FDA0 *child) // B20R10F
     {
-        unsigned char &flag = m_b2; // B20R11F: reference-or inside child-param Touch
-        flag |= 1;
+        /* B20R12: flag through a pointer local inside
+           the child-param Touch (fresh axis over
+           B20R10F member-or and B20R11F reference-or
+           inside Touch, both obj 52 vs orig 47 with
+           the RMW split mov cl,[esi+2]/or cl,1/store).
+           The pointer-alias flag was the 47-byte form
+           in-body (B18R13, memory-or whole, but or
+           ahead of the child load); it was never tried
+           inside Touch, where the child argument load
+           eax=[esi+8] is already materialised before
+           the inlined body and stays live in eax as
+           the return value.  Pointer or should emit
+           the single or byte ptr [esi+2],1 after that
+           load: orig mov eax,[esi+8] / or byte ptr
+           [esi+2],1 / push edi / push eax / mov
+           [esi+0x20],di / call, 52 -> 47. */
+        unsigned char *flag = &m_b2;
+        *flag |= 1;
         return child;
     }
     char _pad3[0x20 - 0x10];

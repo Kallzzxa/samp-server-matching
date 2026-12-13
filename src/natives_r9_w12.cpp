@@ -145,12 +145,18 @@ int Func00472040(void *amx, int *params)
         // coloring so the getter result lands in the
         // return register EAX as in orig, same merged
         // fail block and short jumps.
+        /* B20R12: ternary-return shape. B20R11 assignment-in-&&
+           and B20R11F nested positive ifs both left player in
+           ECX (pool's dead register) vs orig EAX, size exact.
+           Returning the conditional expression directly puts
+           the player test/state test in return-value context,
+           which should seat the getter result in EAX (the
+           return register) while pool stays in ECX, with the
+           same merged zero tail. */
         CPlayerW12 *player = g_004FC438->m_8->GetPlayer(
             (unsigned short)params[1]);
         if (player) {
-            if (player->m_2f95 == 1) {
-                return player->m_a3;
-            }
+            return player->m_2f95 == 1 ? player->m_a3 : 0;
         }
     }
     return 0;
@@ -165,7 +171,7 @@ int Func00472040(void *amx, int *params)
 // x store) and be pushed for the first Helper call.
 int Func00472090(void *amx, int *params)
 {
-    CVectorVolW12 vec;
+    CVectorW12 vec;
     int *addr;
     if (!g_004FC438->m_8) {
         return 0;
@@ -176,19 +182,23 @@ int Func00472090(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        // B20R11: whole struct-copy assignment instead of
-        // scalar volatile stores + comma arg2 (which sank
-        // lea ecx,&addr after the vec.y store, diff +0x64);
-        // struct-copy scheduling interleaves lea between
-        // the x/y stores as orig, volatile reads after the
-        // calls still force the vec slots to materialize.
-        *(CVectorW12 *)&vec = player->m_d;
+        /* B20R12: plain float-struct local + plain struct
+           assignment, volatile only on the post-call reads.
+           B20R11 copied through a cast into the volatile-int
+           struct, which cost +2 bytes (obj 207 vs orig 205,
+           jae disp 9e vs 9c at +0x25: an extra lea of
+           &player->m_d). A same-type CVectorW12 copy loads
+           [player+0xd/+0x11/+0x15] directly as orig, while
+           the volatile int reads of &vec.x/y/z still force
+           all three slots to materialize before the first
+           Helper call and reload after each call. */
+        vec = player->m_d;
         Helper00403100(amx, params[2], (int *)&addr);
-        *addr = vec.x;
+        *addr = *(volatile int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
-        *addr = vec.y;
+        *addr = *(volatile int *)&vec.y;
         Helper00403100(amx, params[4], (int *)&addr);
-        *addr = vec.z;
+        *addr = *(volatile int *)&vec.z;
         return 1;
     }
     return 0;
@@ -208,14 +218,21 @@ int Func00472160(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        // B20R11: whole struct-copy assignment instead of
-        // scalar volatile stores + comma arg2 (which sank
-        // lea ecx,&addr after the vec.y store, diff +0x64);
-        // struct-copy scheduling interleaves lea between
-        // the x/y stores as orig, volatile reads after the
-        // calls still force the vec slots to materialize.
-        *(CVectorW12 *)&vec = player->m_1;
-        Helper00403100(amx, params[2], (int *)&addr);
+        /* B20R12: scalar volatile stores + named paddr local
+           defined between the x and y stores. B20R11 struct
+           copy of m_1 (offset 1) made VC7.1 bump the player
+           pointer (mov eax,[esp+..] / inc eax at +0x54) vs
+           orig direct loads mov ecx,[eax+1] / mov edx,[eax+5];
+           scalar int-cast stores restore the disp8 loads.
+           Defining paddr between the x/y stores (not the
+           B20R11-predecessor comma arg, which sank) pins
+           lea ecx,&addr there as orig; paddr is used only
+           for the first call so it dies in ECX. */
+        vec.x = *(int *)&player->m_1.x;
+        int **paddr = &addr;
+        vec.y = *(int *)&player->m_1.y;
+        vec.z = *(int *)&player->m_1.z;
+        Helper00403100(amx, params[2], (int *)paddr);
         *addr = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = vec.y;

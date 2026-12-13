@@ -140,15 +140,19 @@ int Func00471E30(void *amx, int *params)
             // / je seat / cmp cl,3 / je seat / or eax,-1
             // / ret / movzx seat / ret), state byte CSE'd
             // into CL across both tests.
-            if (player->m_2f95 == 2) {
-                goto seat;
-            }
-            if (player->m_2f95 == 3) {
-                goto seat;
-            }
-            return -1;
-        seat:
-            return player->m_3021;
+            /* B20R12: inverted ternary, not goto/else/
+               switch/early-return (all kept seat as
+               fallthrough, state-3 jne to merged fail,
+               jae/je disps +8). VC7 ternary lays the
+               true arm as fallthrough and jumps to the
+               false arm (cf. CreateObject ternary flip
+               in natives_r9_w27): state!=2 je seat,
+               state!=3 je seat, or eax,-1 fallthrough,
+               movzx seat out-of-line -- orig layout. */
+            return (player->m_2f95 != 2 &&
+                    player->m_2f95 != 3)
+                       ? -1
+                       : player->m_3021;
         }
     }
     return -1;

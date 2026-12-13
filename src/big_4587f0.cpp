@@ -564,22 +564,19 @@ bool CRakPeer::RunUpdateCycle()
     CRemote *remote;
     unsigned int i;
     CPacket *packet;
-    // B20R10F: ping/lastPing scoped into the pong
-    // handler below (obj 4785 vs orig 4780, frame
-    // 0x91c vs orig 0x914 = one extra slot; B20R10
-    // dispatch-loop shape inert on size).  Orig
-    // homes both register-only in pong (ping eax,
-    // lastPing movzx esi,word at 0x4592d0, test
-    // esi/jbe, lea esi,[esi+esi*2] for ping*3) with
-    // no frame slot for either, while the B19R6
-    // upstream top-block declaration lets VC7.1
-    // claim top-frame homes for two locals used at
-    // exactly one site.  Declaring them at the pong
-    // assignment makes their ranges disjoint from
-    // every other top local, targeting frame
-    // 0x91c -> 0x914 and the -5 pad/slot reshuffle.
-    // Plain ints, no EH scope change; risk inert if
-    // both were already register-only in obj.
+    /* B20R12: ping hoisted back to the top block,
+     * lastPing stays scoped in the pong handler
+     * (B20R10F scoping both overshot 4785 -> 4750
+     * vs orig 4780, -30: removing both top-frame
+     * slot claims cascaded regalloc/pads well past
+     * the -5 gap).  Splitting the pair -- ping in
+     * its upstream top-block seat (remote, i,
+     * packet, ping, ...), lastPing scoped -- is
+     * the untried intermediate between the 4785
+     * both-top and 4750 both-scoped shapes and
+     * should restore roughly half the cascade,
+     * toward 4780.  EH scopes unchanged. */
+    unsigned int ping;
     unsigned int numberOfBitsUsed;
     int bits, bytes;
     char *data;
@@ -1266,7 +1263,7 @@ bool CRakPeer::RunUpdateCycle()
                 // B19R6: upstream ping/lastPing locals
                 // and lastPing<=0 test form.
                 // B20R10F: declared here, see top block.
-                unsigned int ping = // B20R10F
+                ping = // B20R12: top-block local
                     currentTimeMS > sendTime
                     ? currentTimeMS - sendTime : 0;
                 unsigned int lastPing = // B20R10F

@@ -1239,8 +1239,24 @@ void Func0049CEA0(CPacket46 *packet)
                 CStr46 s1 = big.Method0049B860(0x10);
                 if (s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
+                    /* B20R12: explicit else reason=1 store
+                       kept ON TOP of the preset (obj 1639
+                       vs orig 1646, -7).  Per-arm stores
+                       WITHOUT the preset regressed twice
+                       (B19R5/R9), but orig does store
+                       reason=1 on the failing arm after
+                       the s2 size compare (0x49d2f7) while
+                       the preset-only form merges that
+                       store away entirely.  small.reason
+                       is volatile, so the redundant else
+                       store cannot be eliminated and adds
+                       back the missing store traffic
+                       without touching the proven preset
+                       or the EH scope shape. */
                     if (s2.m_14 > 1)
                         small.reason = 0;
+                    else
+                        small.reason = 1;
                 }
             }
         }
@@ -1896,8 +1912,22 @@ int Func0049E480(unsigned int ip,
     // and lenCopy the fourth callee-saved claimant
     // for edi.  Mangling unchanged.
     register unsigned int ipCopy; // B20R10F: assigned after htons
-    register int lenCopy;
     register char *dataCopy;
+    /* B20R12: lenCopy declared LAST of the register
+       copies (dataCopy/lenCopy declaration swap only;
+       assignment order unchanged).  R12 last-declared
+       lenCopy was on a base with no ipCopy/dataCopy/
+       register maxPlayers, and every copy dose since
+       (R14, B20R2-R5, R10F, R11F) left lenCopy
+       second-to-last with dataCopy after it: obj same
+       size, first diff +0x6 orig push edi / mov
+       edi,len vs obj mov esi,len, edi never claimed.
+       Making lenCopy the final register declaration
+       makes it the fourth callee-saved claimant in
+       declaration order (ptr=ebp, ipCopy=esi,
+       dataCopy=ebx already seated), so it should take
+       edi and restore push ebx,ebp,esi,edi. */
+    register int lenCopy;
     lenCopy = len;
     dataCopy = data;
     // B19R14: register ipCopy declared AFTER lenCopy,

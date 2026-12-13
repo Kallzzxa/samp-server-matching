@@ -273,14 +273,26 @@ int Func00471C40(void *amx, int *params)
         SLen00471C40() {}
     };
     char *str;
-    int len;
+    /* B20R12: actually instantiate the SLen aggregate
+       for len under the current a/p/addr temps +
+       &params-direct + combined-&& shape (obj 129 vs
+       orig 130).  Prior SLen doses ran under direct-
+       params/member-tail shapes (137 with the v(0)
+       store); here the struct is defined but len is
+       still a plain int, so it can slot-share the
+       dead amx slot and drop orig's 1B push ecx len
+       slot.  An aggregate with a ctor node must claim
+       its own [ebp-4] slot (push ecx, lea eax,[ebp-4],
+       frame -0x10), restoring exactly +1; len.v
+       accesses encode identically to plain len. */
+    SLen00471C40 len;
     void *a = amx;
     register int *p = params;
     int addr = p[2];
     Helper00403100(a, addr, (int *)&params);
-    Helper004031D0((int)params, &len);
-    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len + 1);
+    Helper004031D0((int)params, &len.v);
+    if (len.v > 0 && (str = (char *)_alloca(len.v + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, len.v + 1);
     } else {
         str = g_buf00471C40;
     }

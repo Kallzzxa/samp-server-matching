@@ -209,12 +209,23 @@ int Func00476430(void *amx, int *params)
     volatile int y;
     volatile int z;
     volatile int zoom;
-    CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    // B20R11F: copies in comma condition (unconditional,
-    // orig test ecx then copies then je; nested copies
-    // sank sub esp into branch, obj +9 a1-first)
-    if ((x = params[2], y = params[3], z = params[4],
-         zoom = params[5], pool)) {
+    // B20R12: volatile read of g_004FC438 as a sequencing
+    // barrier, plain unconditional copies after the pool
+    // load (comma condition B20R11F obj +9, prefix +0x3
+    // 8b vs orig a1: the volatile copies hoisted ahead of
+    // the non-volatile g load, same hoist that sank plain
+    // post-pool copies in B20R10F).  A volatile g read is
+    // sequenced before the volatile frame copies, so orig
+    // order sub 0xc / a1 / pool->ecx / test ecx / copies /
+    // je should emit with no extra instruction (a1 is the
+    // same encoding); copies stay unconditional as orig.
+    CPoolW35W *pool =
+        (CPoolW35W *)(*(CNetW35 * volatile *)&g_004FC438)->m_1c;
+    x = params[2];
+    y = params[3];
+    z = params[4];
+    zoom = params[5];
+    if (pool) {
         if (pool->GetSlotState((unsigned short)params[1])) {
             pool->SetPreviewRot((unsigned short)params[1], x,
                                 y, z, zoom);
@@ -236,7 +247,15 @@ int Func004764B0(void *amx, int *params)
         // B20R11F: manual id/m_pp guard split (orig params
         // esi, slot index edx; GetSlotState inline seated
         // params edx / index esi, 4 byte diffs same size)
-        unsigned short id = (unsigned short)p[1];
+        // B20R12: register id (manual guard B20R11F obj +2,
+        // only the pool-je displacement differs at +0xc, so
+        // the extra 2 bytes sit in the body).  A plain local
+        // seats id in ax (accumulator cmp ax,0x800) and then
+        // needs movzx edx,ax to index m_pp/m_2000; a register
+        // hint should seat it in dx via movzx edx,word[p+4]
+        // so edx indexes directly -- cmp dx,0x800 costs +1
+        // over cmp ax but the movzx edx,ax (3) dies, net -2.
+        register unsigned short id = (unsigned short)p[1];
         if (id < 0x800 && pool->m_pp[id]) {
             unsigned short c2 = (unsigned short)p[3];
             pool->SetPreviewVehCol(id,

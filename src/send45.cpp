@@ -461,20 +461,25 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         if (m_1c.Size() > 0) {
             bitStream->Write1();
             sent++;
+            /* B20R12: i = mtuSize - mtuSize moved BEFORE
+               the Serialize call (B20R11F placed it after
+               the m_368 add: obj 1586 vs orig 1595, adc
+               edx,0, no ebx zero -- post-call the computed
+               zero is rematerialisable, so nothing forces
+               it into a callee-saved register).  Computed
+               before the call, i is live across Serialize
+               and must materialise in a callee-saved home:
+               mtuSize already rides ebx, so sub ebx,ebx
+               seats i=0 in ebx across the call, feeding
+               adc edx,ebx in the m_368 add (orig mov
+               ebx,0/adc edx,ebx) and staying live as the
+               resend-loop zero (cmp eax,ebx, mov
+               [edi+4],ebx) to the i-slot spill at priority
+               entry.  mtuSize is by-value, semantics
+               unchanged; other arms keep literal i=0. */
+            i = mtuSize - mtuSize;
             m_368 += m_1c.Serialize(bitStream,
                                     (mtuSize - 0x1c) * 8 - 1, 1);
-            // B20R11F: i = mtuSize - mtuSize (obj 1586 vs orig
-            // 1595, adc edx,0, no ebx zero; orig mov ebx,0
-            // before adc edx,ebx here and xor ebx,ebx in the
-            // needWrite0 arm, ebx=0 through resend loop).
-            // mtuSize rides ebx and is dead after Serialize;
-            // the self-subtraction is a computed zero the
-            // allocator must materialise in ebx itself,
-            // unlike literal i=0 (rematerialised as imm) or
-            // i=ackBits (volatile cascade 1648).  Other arms
-            // keep literal i=0, joining i in ebx at the
-            // resend head as orig's xor ebx,ebx entry.
-            i = mtuSize - mtuSize;
             // B19R14: i = ackBits in the Serialize arm
             // only (R12 i=0-at-decl inert, obj 1586 vs
             // orig 1595, still no EBX zero/adc edx,0).

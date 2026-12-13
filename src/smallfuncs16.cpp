@@ -1565,10 +1565,19 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // optimises to fallthrough.  Predict -18 to
     // orig 228.
     for (;;) {
+    /* B20R12: selection flattened, else dropped
+       (obj 226 vs orig 228, need +2; orig cached
+       branch jmps to the join and the walk falls
+       through -- every prior form kept if/else or
+       goto selection, whose block placement inverts
+       that layout and loses the lea ecx pad/homing
+       bytes.  Register/volatile/hoist axes all
+       tried; else-vs-fallthrough layout untried). */
     if (p->m_18 == offset && offset) {
         node = p->m_20;
         break;
-    } else {
+    }
+    {
         // Batch 18 round 9: register __int64 pos (orig pos
         // lives only in eax/ecx through the walk -- add
         // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,

@@ -150,22 +150,28 @@ int Func004796C0(void *amx, int *params)
     // locals flipped x/y; these live only past the
     // stores).  g still dereferenced only in the call,
     // so its edx load interleaves between y/x stores.
-    pos.m_0 = params[2];
+    /* B20R12: comma-assignment sequencing axis (prior:
+       plain stores, angle/model locals, initialized net
+       local between stores, initialized pool local).
+       CI first diff +0x12: orig 15 38 c4 4f = mov
+       edx,ds:g right after the y store, obj 50 10 89 0c
+       = z load hoisted into edx before the x store,
+       because the pool statement's ecx deref conflicts
+       with x still live in ecx.  Assigning an
+       uninitialized net local inside the x-store comma
+       expression sequences the g load before the x
+       store completes but delays the m_28 deref to the
+       call: x cannot sit in edx (net load would clobber
+       it pre-store), forcing orig x=ecx / y=edx, g load
+       into edx between y store and x store, z load in
+       ecx after, pool deref in ecx after the z store. */
+    CNetW46 *net;
+    pos.m_0 = (net = g_004FC438, params[2]);
     pos.m_4 = params[3];
-    // B20R11F: actor-pool local in place of the R11 net
-    // local (obj 62 vs orig 61, first diff +0x8: obj
-    // 0x50 = x loaded into edx, orig 0x48 = x in ecx).
-    // The net local flipped the x/y register pair and
-    // cost a byte; naming the pool itself keeps the
-    // g load anchored between the y and x stores
-    // (orig mov edx,ds:g there) while its m_28 deref
-    // is the ecx load orig does after the z store,
-    // restoring x=ecx / y=edx scheduling.
-    CActorPoolW46 *pool = g_004FC438->m_28;
     pos.m_8 = params[4];
     int angle = params[5];
     int model = params[1];
-    return pool->Method004645D0(model, &pos, angle);
+    return net->m_28->Method004645D0(model, &pos, angle);
 }
 
 // 0x00479700 DestroyActor(actorid)

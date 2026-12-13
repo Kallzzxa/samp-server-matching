@@ -137,12 +137,21 @@ int Func00474C20(void *amx, int *params)
         }
         int highest = playerPool->m_30d50;
         for (int i = 0; i <= highest; i++) {
-            // B20R10F: slot test via plain-inline
-            // IsConnected (register int temp, w09
-            // GetSlotStateW9 shape); direct inline
-            // test (B20R10) still folded to CMP mem,0.
-            if (playerPool->IsConnected(
-                    (unsigned short)i)) {
+            /* B20R12: volatile slot-pointer read.
+             * Prior axes changed the accessor shape
+             * (int 1/0 return, register temp, plain
+             * inline, pointer return B20R11F) and VC
+             * still folded the test to CMP mem,0 (8B),
+             * leaving obj -1 vs orig MOV EAX,[slot] /
+             * TEST EAX,EAX (9B).  A volatile deref of
+             * the slot itself cannot be folded into a
+             * memory compare: the load must materialise
+             * in a register and be tested there, +1B.
+             * Bounds check kept explicit, identical to
+             * IsConnected's, so nothing else changes. */
+            if ((unsigned short)i < 1000 &&
+                *(void * volatile *)
+                     &playerPool->m_24de4[i]) {
                 obj->Method0049DFC0(i);
             }
         }
@@ -232,12 +241,20 @@ int Func00474DA0(void *amx, int *params)
         }
         register int highest = playerPool->m_30d50;
         for (register int i = 0; i <= highest; i++) {
-            // B20R10F: slot test via plain-inline
-            // IsConnected (register int temp, w09
-            // GetSlotStateW9 shape); direct inline
-            // test (B20R10) still folded to CMP mem,0.
-            if (playerPool->IsConnected(
-                    (unsigned short)i)) {
+            /* B20R12: volatile slot-pointer read (twin
+             * of the 0x474c20 dose; the volatile axis
+             * here was only tried on the flag dword
+             * B20R10, never on the broadcast slot).
+             * Accessor-shape axes (int/pointer return,
+             * register temp, plain inline) all folded
+             * to CMP mem,0 (8B); orig MOV EAX,[slot] /
+             * TEST EAX,EAX is 9B and obj is -1.  The
+             * volatile deref forces the load into a
+             * register before the test, +1B, with the
+             * IsConnected bounds check kept explicit. */
+            if ((unsigned short)i < 1000 &&
+                *(void * volatile *)
+                     &playerPool->m_24de4[i]) {
                 obj->Method0049DFC0(i);
             }
         }

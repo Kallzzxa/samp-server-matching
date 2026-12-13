@@ -98,8 +98,24 @@ int Func004710A0(void *amx, int *params)
     // coalesces with ecx (pool/this) instead of taking
     // the return-register eax preference a plain member
     // access gave it.
-    char *shot =
-        pool->GetPlayer(params[1])->GetShotW6();
+    /* B20R12: manual inline of the GetPlayer ternary
+       into a named player local (fresh axis over
+       B20R10 named p inside GetPlayer, B20R11 ternary
+       inside GetPlayer, B20R10F GetShotW6 this-chain,
+       B20R11F named pool -- player temp stayed in eax
+       at +0x3e/+0x45/+0x4c in all).  The inlined
+       getter still materialises an anonymous return-
+       value temp with the eax preference; a named
+       player local holding the ternary phi directly
+       has no return-reg preference, so it should
+       coalesce with the dead pool=ecx: xor ecx /
+       mov ecx,[ecx+eax*4+0x25d84] / lea esi,[ecx+
+       0x307f].  pid reloads params[1] so the bound
+       re-check (cmp ax,1000 / jb load / xor / jmp)
+       is not proven away by the id guard above. */
+    unsigned short pid = (unsigned short)params[1];
+    CPlayerW6 *player = pid >= 1000 ? 0 : pool->m_25d84[pid];
+    char *shot = player->GetShotW6();
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
@@ -208,11 +224,29 @@ int Func00471370(void *amx, int *params)
     // orig) and confines the esi slot temp between the
     // jae and je so push/pop esi shrink-wraps there.
     CPlayerPoolW6 *pool;
+    register void *slot;
     if (id >= 1000) {
         goto fail;
     }
     pool = g_004FC438->m_8;
-    if (!pool->m_24de4[id]) {
+    /* B20R12: named register slot temp in the goto-
+       fail form (fresh axis over B20R10 dropped e,
+       B20R10F pool local inside bound block, B20R11
+       sequential returns, B20R11F goto-fail with the
+       slot load tested inline -- push esi still
+       hoisted above the jae at +0xc, obj 76 vs orig
+       75).  An explicit register slot local declared
+       beside pool but assigned only after the jae
+       gives the esi temp a named live range confined
+       between jae and je, so its save/restore should
+       shrink-wrap there (push esi / mov esi,[ecx+
+       eax*4+0x24de4] / test / pop esi / je fail) with
+       a single pop, as orig, instead of the prologue
+       push + duplicated pop.  Register e was only
+       tried with early-return/nested forms, never
+       with the merged goto-fail tail. */
+    slot = pool->m_24de4[id];
+    if (!slot) {
         goto fail;
     }
     return Helper0046FCB0(amx, params[2],

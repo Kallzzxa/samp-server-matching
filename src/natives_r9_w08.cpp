@@ -162,21 +162,23 @@ int Func004714C0(void *amx, int *params)
 // [esp].
 int Func00471550(void *amx, int *params)
 {
-    // B20R10F: upstream shape copied from the
-    // sibling's B20R10 dose (plain pool/id/fDistance/
-    // coords + two inline getters, getter re-check
-    // elimination), replacing the volatile
-    // frame-struct scaffolding and B20R10 flat-&&
-    // guard restyle, both stuck at obj 123 vs orig
-    // 121 with push esi hoisted to +0x1d where orig
-    // has push esp in the call tail.  Plain params
-    // kept (this row mangles PAH, sibling RAH).
+    /* B20R12: named ushort id local born between
+       pool and fDistance (orig order pool/cx=id/
+       [esp]=0), replacing the two (unsigned short)
+       params[1] casts.  Prior axes (volatile frame
+       struct, flat-&&, nested getters) all re-read
+       params[1] for the second getter, keeping the
+       params pointer live across GetSlotState and
+       forcing the extra spill slot behind sub esp,12
+       (obj +0x2 = 0c vs orig 08, obj 123 vs 121).
+       A single id identity should let the second
+       getter's bounds re-check eliminate, free edx
+       for the coord loads, and drop the frame to 8. */
     CPlayerPoolW8 *pool = g_004FC438->m_8;
+    unsigned short id = (unsigned short)params[1];
     float fDistance = 0.0f;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
-        CPlayerW8 *player =
-            pool->GetPlayerW8((unsigned short)params[1]);
+    if (pool && pool->GetSlotState(id)) {
+        CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
             float x = *(float *)&params[2];
             float y = *(float *)&params[3];
@@ -219,28 +221,30 @@ int Func00471650(void *amx, int *params)
 // Method00465B90(vehicleid) on the player.
 int Func004716C0(void *amx, int *params)
 {
-    // B20R11F: R9 fix2 flat all-inline shape (exact
-    // size 112, entry net edx/params eax/ppool ecx
-    // through +0xf; sole flaw was push esi/id loads
-    // scheduled before the vpool load at +0xf) with
-    // the B20R11 raw-params axis kept: no ushort id
-    // locals born before the condition, ids enter as
-    // (unsigned short)params[] casts inside the &&
-    // chain, so the si/ax id loads should sink below
-    // mov edx,[edx+0xc] into their orig slots after
-    // push esi.  Nested-getter B20R10F+B20R11 gave
-    // obj 117 vs orig 112, a1 net load at +0x0.
-    if (g_004FC438->m_8 && g_004FC438->m_c &&
-        (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]] &&
-        (unsigned short)params[2] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[2]]) {
+    /* B20R12: named net local declared FIRST, then
+       ushort id locals, flat chain through net->
+       instead of repeated g_004FC438-> derefs.
+       Prior axes: R9 flat shape with id locals was
+       exact-size 112 but id loads/push esi hoisted
+       before the vpool load; B20R11 raw params[]
+       casts (no id locals) regressed to obj 117
+       with a1 mov eax,[g] at +0x0 vs orig 8b.
+       Birthing net first should pin it in edx via
+       8b 15 (orig entry net edx/params eax/ppool
+       ecx), sink the si/ax id loads below the pool
+       loads, and remove the repeated absolute net
+       reloads that cost the extra 5 bytes. */
+    CNetW8 *net = g_004FC438;
+    unsigned short vehicleid = (unsigned short)params[1];
+    unsigned short playerid = (unsigned short)params[2];
+    if (net->m_8 && net->m_c && vehicleid < 2000 &&
+        net->m_c->m_2014[vehicleid] &&
+        playerid < 1000 &&
+        net->m_8->m_24de4[playerid]) {
         CPlayerW8 *player =
-            g_004FC438->m_8->Method00463D80(
-                (unsigned short)params[2]);
+            net->m_8->Method00463D80(playerid);
         if (player &&
-            player->Method00465B90(
-                (unsigned short)params[1])) {
+            player->Method00465B90(vehicleid)) {
             return 1;
         }
     }
@@ -253,21 +257,26 @@ int Func004716C0(void *amx, int *params)
 // < 1000, and Method00465BD0(actorid).
 int Func00471730(void *amx, int *params)
 {
-    // B20R11F: same flat all-inline + raw-cast dose
-    // as 0x004716c0 (actor pool at net+0x28, bound
-    // 1000); nested-getter shape gave obj 116 vs
-    // orig 112, a1 net load at +0x0.
-    if (g_004FC438->m_8 && g_004FC438->m_28 &&
-        (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_28->m_fa0[(unsigned short)params[1]] &&
-        (unsigned short)params[2] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[2]]) {
+    /* B20R12: same named-net-first declaration axis
+       as 0x004716c0 (actor pool net+0x28, bound
+       1000): net local born before the ushort id
+       locals, flat chain through net->.  Raw-cast
+       B20R11 gave obj 116 vs orig 112 with a1 net
+       load at +0x0 vs orig 8b; pinning net in a
+       register first should restore the 8b entry,
+       sink id loads below the pool loads, and cut
+       the repeated absolute net reloads. */
+    CNetW8 *net = g_004FC438;
+    unsigned short actorid = (unsigned short)params[1];
+    unsigned short playerid = (unsigned short)params[2];
+    if (net->m_8 && net->m_28 && actorid < 1000 &&
+        net->m_28->m_fa0[actorid] &&
+        playerid < 1000 &&
+        net->m_8->m_24de4[playerid]) {
         CPlayerW8 *player =
-            g_004FC438->m_8->Method00463D80(
-                (unsigned short)params[2]);
+            net->m_8->Method00463D80(playerid);
         if (player &&
-            player->Method00465BD0(
-                (unsigned short)params[1])) {
+            player->Method00465BD0(actorid)) {
             return 1;
         }
     }

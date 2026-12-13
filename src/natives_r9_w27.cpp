@@ -172,9 +172,19 @@ int Func00474B40(void *amx, int *params)
         // mov esi,[eax+0x14]; register local assigned
         // only in the arm forces it materialised).
         register CObjPoolW27 *pool2;
+        /* B20R12: volatile read of the pool pointer.
+           Register pool2 (B20R11) was inert: the plain
+           g->m_14->m_f46280[id] chain still folds +0x14
+           into the indexed displacement (obj 218 vs
+           orig 221). A volatile load cannot be folded
+           into the indexed addressing mode, forcing
+           orig mov esi,[eax+0x14] (3 bytes) before
+           mov ebp,[esi+edx*4+0xf46280], while keeping
+           the ternary cmp/jb layout and g-load order. */
         CObjW27 *obj = (unsigned short)id >= 2000
                            ? 0
-                           : (pool2 = g_004FC438->m_14)
+                           : (pool2 = *(CObjPoolW27 *volatile *)
+                                            &g_004FC438->m_14)
                                  ->m_f46280[(unsigned short)id];
         CPlayerPoolW27 *pool = g_004FC438->m_8;
         if (obj && pool) {

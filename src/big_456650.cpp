@@ -596,9 +596,25 @@ void __stdcall ProcessNetworkPacket(
     // Scope check: ba is function-scope, first use is
     // the systemAddress.m_0 store right below; the
     // top locals have no initializers to cross.
-    register unsigned int ba = binaryAddress;
-    systemAddress.m_0 = ba;
-    systemAddress.m_4 = port;
+    /* B20R12: split ba declaration from its
+     * assignment and sink the systemAddress stores
+     * below the bf initialisation.  Evidence: ba
+     * declared+initialised before the top locals sat
+     * at obj 2986 (-3); B20R10F moving the whole
+     * decl+init below the top locals flipped obj to
+     * 3003 (+14 vs orig 2989), so the decl/init
+     * interleaving with the top locals drives the
+     * allocation flip.  A third arrangement never
+     * tried: uninitialised register decl in the
+     * current spot, assignment after bf.flag=false
+     * with the systemAddress stores following it.
+     * This separates the register claimant's live
+     * range start from its declaration point without
+     * restoring either prior position verbatim, and
+     * should reshuffle slot/pad allocation back
+     * toward orig.  EH scopes untouched, funclets
+     * 4b0ea6/4b18db/4b1d10 stay credited. */
+    register unsigned int ba;
     // Round 4: buffer+flag as one struct local. Orig packs
     // buffer[esp+0x18..0x1e]+flag[0x1f] in a single 8-byte
     // slot (frame 0x35c); separate locals gave flag 0x1a/
@@ -606,6 +622,9 @@ void __stdcall ProcessNetworkPacket(
     // regressed. A struct {char[7]; bool;} forces adjacency.
     struct { char buffer[7]; bool flag; } bf;
     bf.flag = false;
+    ba = binaryAddress;
+    systemAddress.m_0 = ba;
+    systemAddress.m_4 = port;
 #define buffer bf.buffer
 #define flag bf.flag
     // Round 14 (B18R14): R13 three-loop top-declared

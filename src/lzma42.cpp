@@ -296,7 +296,14 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
         // flag byte set, lea edi,[ecx+eax] newSize;
         // historySize mutated in place + total=
         // hashSizeSum+historySize folded the copy).
-        unsigned int cyclic = historySize;
+        /* B20R12: register cyclic (obj 372 vs orig 374, -2;
+           plain cyclic from B20R5 named-newSize dose can fold
+           the historySize copy into the total lea, orig
+           materializes ecx=historySize copy then lea
+           ecx,[ebx+ebx] / lea edi,[ecx+eax].  Register hint
+           on cyclic itself untried -- hashBytes/historySize
+           register doses were different locals). */
+        register unsigned int cyclic = historySize;
         if (EB424(p, 0x1d))
             cyclic += historySize;
         unsigned int total = cyclic + hashSizeSum;
@@ -785,7 +792,15 @@ __declspec(noinline) void Func0048B030(
     // reloaded at tail. While form last judged
     // B19R14 in /Ob1 old decl frame at 296; now
     // /Ob2 + ptr1-first decls + cyclicPos inline).
-    unsigned int delta = pos - matchPos;
+    /* B20R12: register delta on the B20R11 while skeleton
+       (obj 304 vs orig 301, frame sub 0x10 vs orig 0xc at
+       +0x2: plain delta claims the fourth frame slot while
+       orig keeps delta in eax and only ptr1/len0/len1 in
+       frame slots, ptr0 over the matchPos parameter slot.
+       Register delta was judged only on the old
+       if+do-while/volatile-param frames B19, never on
+       while+/Ob2+ptr1-first decls). */
+    register unsigned int delta = pos - matchPos;
     while (cutValue-- != 0) {
         unsigned int *pair;
         const unsigned char *pb;
@@ -1281,6 +1296,15 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // both R1/R2 doses toward the +6 form).
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
+        /* B20R12: delta2 spill store (obj 443 vs orig 446,
+           -3 = one missing slot store/reload; delta3 and
+           matchPos spills already present B20R10F/B20R11F,
+           hash2/hashValue spills tried and removed in
+           earlier frames, but delta2 itself was never
+           spilled -- forcing its home before the delta3
+           load should add the one slot store orig's
+           delta2 compare/neg-delta reloads imply). */
+        *(volatile unsigned int *)&delta2 = delta2;
         delta3 = pos - hash[0x400 + hash3Value];
         *(volatile unsigned int *)&delta3 = delta3; /* B20R10F */
         // B20R3: delta3 spill, twin of 48b560 B19R9

@@ -1523,12 +1523,19 @@ void CUnk00487730::Wrap()
         // claimant order y first should seat y=EAX,
         // x=EDX, z=ECX by elimination, and z in ECX then
         // forces its pair stores ahead of mov ecx,esi).
-        register int y;
-        register int x;
-        register int z;
-        y = m_2ff3.m_4;
-        x = m_2ff3.m_0;
-        z = m_2ff3.m_8;
+        // B20R12: unsigned decl-init locals in z/x/y
+        // order (orig loads z/x/y into ECX/EDX/EAX, z
+        // pair, push 0/mov ecx,esi, x/y dest-grouped;
+        // signed register decls y/x/z + assign y/x/z
+        // B20R11F colored z=EAX/y=EDX/x=EDI at
+        // +0x4a/+0x51/+0x56, exact size, as did every
+        // signed param/local permutation -- unsigned
+        // claimant type with decl-init z first is the
+        // untried signedness axis and should seat
+        // z=ecx/x=edx/y=eax by first store use).
+        register unsigned int z = (unsigned int)m_2ff3.m_8;
+        register unsigned int x = (unsigned int)m_2ff3.m_0;
+        register unsigned int y = (unsigned int)m_2ff3.m_4;
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
         Method00484290(0);
@@ -1895,7 +1902,17 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // shape should drop the slot and seat its push
     // ahead of mov ecx,pool).
     unsigned short pid = Pid00483AA0(); // B20R10F: above
-    pool.Notify00467860(pid, id); // B20R11F: above
+    // B20R12: direct dummy calls, swapped-param
+    // helpers dropped at both sites (orig push pid /
+    // mov ecx,pool / push id at +0x94, push pid / mov
+    // ecx,ebx / push edi at +0xd1; pid/id helper
+    // B20R11F still pushed id/edi ahead of mov ecx,
+    // exact size -- direct (id,pid) dummy args are
+    // evaluated right-to-left so pid pushes first,
+    // and on the current getter-pid/register-uid
+    // base, untried since the helper was added, the
+    // this setup should seat between the pushes).
+    pool.Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -1965,8 +1982,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
         (*(CSub00483AA0A *)subA)
-            .Notify0046ECA0(Pid00483AA0(),
-                            (unsigned short)uid); // B20R11F: above
+            .Method0046ECA0U((unsigned short)uid,
+                             Pid00483AA0()); // B20R12: direct, above
     }
 }
 
@@ -2804,8 +2821,18 @@ struct CMap00483490 {
     }
     __forceinline void EraseInline(register CNode00482A60 *head)
     {
+        // B20R12: byte-offset derefs for parent/right
+        // (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
+        // mov edx,[edi+8]/push edx; fastcall Parent
+        // getter + fastcall Call wrapper B20R11F still
+        // colored head=EAX at +0x68/+0x6b and right=EAX
+        // at +0x75/+0x77, exact size, as did every
+        // named/register/volatile/reference local --
+        // explicit (char*)head+4 / (char*)node+8
+        // address arithmetic is the untried load shape
+        // and should seat the base loads in ecx/edx).
         CNode00482A60 *root =
-            ((CNodeHead00483490 *)head)->Parent(); // B20R10F
+            *(CNode00482A60 **)((char *)head + 4);
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -2870,7 +2897,7 @@ struct CMap00483490 {
                 // -- register+split+plain is untried,
                 // register was only on the volatile
                 // load in B19R14).
-                Call00482730(RightOf(node)); // B20R11F: right as direct __fastcall arg expression, no named local (see wrapper above)
+                Call00482730(*(CNode00482A60 **)((char *)node + 8)); // B20R12: byte-offset right load, above
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
                 // operator delete at all three 483490 sites

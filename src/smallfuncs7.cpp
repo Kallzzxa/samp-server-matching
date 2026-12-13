@@ -1863,6 +1863,16 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // -- merged return-0s should sit in the middle with
     // the m_18 jne over them, unmerging the tails and
     // rotating w/global/pool/sub/b to DX/ECX/EDI/EAX/CL).
+    /* B20R12: sub declared before the guards and
+       assigned in the m_18 test itself (orig eax=m_18
+       kept across the middle fail block into the
+       Helper tails, obj 97 vs 98; prior doses moved
+       w/g/pool/b4 claims and branch shapes, never
+       sub's declaration point in this shape -- an
+       early sub claim live across both guards should
+       seat sub in EAX from the test onward and
+       restore the missing byte). */
+    CSub00475D30 *sub;
     if (w >= 1000) { /* B20R10F: see g above */
         return 0;
     }
@@ -1871,8 +1881,7 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
         return 0;
     }
     {
-        CSub00475D30 *sub = g->m_18;
-        if (sub) {
+        if ((sub = g->m_18) != 0) {
             register unsigned char b4 = p->m_b4;
             (b4 >= 0x80 ? (CObj00475D30 *)0 : sub->m_pp[b4])
                 ->Helper(w);
@@ -2157,8 +2166,19 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
             break;
         }
         if ((int)w < best) {
-            result = item->m_4;
+            /* B20R12: best assigned before result
+               (orig dx=w/cmp dx,0xffff 4-byte form
+               behind the 7-byte align pad, esi=best,
+               ebx=result, obj 102 vs 103 with w in AX;
+               prior doses moved declarations, register
+               hints, ctor/param claims and loop form,
+               never the assignment order inside this
+               block -- consuming w into best first,
+               before the item->m_4 load claims EAX,
+               should rotate w to DX and restore the
+               missing cmp byte). */
             best = w;
+            result = item->m_4;
         }
     }
     return result;
@@ -3147,7 +3167,18 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
     // plain node in the static form is untried and
     // should seat node in ESI as orig without the
     // extra claim pressure). Mangling unchanged.
-    CNode0040C470 *node = arg.m_0;
+    /* B20R12: register node in the current claim
+       set (orig push esi/esi=arg.m_0 first, ecx=self,
+       ebx=key, edi=base, ebp=cur/lim, edx=pos,
+       eax=m_0, obj 116 vs 109 prefix 8b vs orig 56;
+       register node was tried pre-lim when it took
+       EDI and overshot -- with key/base/cur/lim/pos/i
+       now claiming ebx/edi/ebp/edx/eax, ESI is the
+       only callee-saved home left, so a register
+       node should restore push esi/esi=node, drop
+       the arg-slot reloads on the append path, and
+       trim the 7 excess bytes). */
+    register CNode0040C470 *node = arg.m_0;
     if (!node || !node->m_b9) return;
     {
         // Round 7: no n local, field-form m_0 throughout

@@ -1147,8 +1147,8 @@ void Func00408010(void *a)
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
     register __int64 v = lo; // B20R11F: register __int64 pair + register lo2/hi (B20R11 plain __int64 v overshot obj 99 vs orig 95, +4 = v/lo2/hi stack homing and reloads; register hints should seat the cdq pair in ebx/ebp beside register fn/saved esi/edi, dropping the homes)
-    register int lo2 = (int)v;
-    register int hi = (int)(v >> 32);
+    int lo2 = (int)v; /* B20R12: register hints dropped from lo2/hi, kept on v/fn/saved (obj 99 vs orig 95, +4 in register-v+getter context; hinting all five claimants fn/saved/v/lo2/hi over-subscribes the four callee-saved seats and forces homing/reload traffic, while plain lo2/hi extracted from register v should still seat ebx/ebp as the cdq pair by liveness across Helper00407E90 -- hint-drop on this pair untried, B19R12 added them in plain-v context) */
+    int hi = (int)(v >> 32); // B20R12
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1680,8 +1680,8 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // register hint + volatile load order now seat
     // esi=result / edi=bOld. Mangling unchanged
     // (local type only).
-    register char *result; // B20R10F
-    CUnk004056E0 *bOld; // B20R5: plain bOld (volatile amxArg R4; result-only hint predates pointer-bOld+volatile-copy context, plain bOld should seat edi after esi=result)
+    CUnk004056E0 *bOld; /* B20R12: bOld declared BEFORE register result (current char* result + both-volatile-loads + fallthrough context: obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] = bOld born first and seated esi, result edi, vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]; result-first declaration here evidently gives the LATER local the esi seat, so swapping declaration order -- untried since B19R8/R9 int-result/alias context, never with char*+volatile loads -- should seat result=esi/bOld=edi and let the amx edx load lead) */
+    register char *result; // B20R12
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge

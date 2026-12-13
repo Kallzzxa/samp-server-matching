@@ -1745,7 +1745,7 @@ int Func00470990(void *amx, register int *params)
     // B19R12: plain p[1] tail reloads (volatile word
     // reads R10/R11 formed the &p[1] register; orig
     // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
-    name = g_004FC438->m_8->GetName(*(unsigned short *)&params[1]);
+    name = g_004FC438->m_8->GetName((unsigned short)params[1]) /* B20R12: value-cast id arg instead of word-deref alias (deref form kept since B19R12, obj 266 vs orig 264 prefix +6 PUSH EBX vs MOV; inline GetName id>=1000 re-check CSE/scheduling differs by cast form -- value cast may fold the reload/extension, -2, freeing EBX claim to entry) */;
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip), str);
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
@@ -2321,7 +2321,7 @@ int Func00473C80(void *amx, int *params)
     // [EDI] once for both compares/log pushes -- a
     // named n should drop the params[0] reload and
     // sequence the EBX claim into the entry pushes).
-    register int n = params[0];
+    int n = params[0]; /* B20R12: plain n with register sz/str + plain params (combo untried: plain signed n B18R12 predates register sz/str, register n since B20R10F inert 196 vs orig 195 prefix +4 PUSH EBX vs MOV -- a fourth register claimant may disturb grouped PUSH ECX/EBX/ESI/EDI; plain n should stay transient EAX as orig, sz/str/params seat EBX/ESI/EDI) */
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
     // amx claimed EBX, sz fell to EDI, final call
@@ -3010,8 +3010,8 @@ int Func00475830(void *amx, register int *params)
     // MOV AX,[EBX+4] would be +4 against the long-
     // jump gains, net still toward orig 197).
     if (oid < 2000 && ((volatile unsigned short *)params)[2] < 1000) {
-    obj = (CObj00475830 *)g_004FC438->m_14
-        ->m_pp[(id + 1001) * 2000 + oid];
+    int idx = (id + 1001) * 2000 + oid; /* B20R12: named index temp split from subscript (obj 196 vs orig 197, -1; inline index algebra in every prior form folded one lea/mov -- a named idx live across the m_14 load should restore the missing byte without touching guard/register claims) */
+    obj = (CObj00475830 *)g_004FC438->m_14->m_pp[idx];
     if (obj) {
         // B20R10: register vec (obj 196 vs orig 197;
         // orig PUSH EDI before the vec call, MOV ESI,

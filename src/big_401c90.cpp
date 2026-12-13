@@ -774,7 +774,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
      * order, see note); data ternary upstream form. */
     data = (amx->data != 0) ? amx->data
                             : amx->base + hdr->dat;
-    hea = amx->hea;
+    hea = *(volatile cell *)&amx->hea; /* B20R12: single-site volatile field read for hea (obj 5172 vs orig 5176, -4; register index/cip, volatile stk-local read, CONT re-stores and hdr reloads all inert/exhausted, volatile hea LOCAL is long-standing but the amx->hea field read itself was never made volatile -- orig loads hea into EDX at entry and reuses it for reset_hea, obj likewise caches it; a volatile field read should break that caching/value-numbering and force one extra 4-byte slot reload at reset_hea=hea, landing 5176; risk inert if VC still reuses EDX) */
     stk = amx->stk;
     /* B20R10 (obj 5172 vs orig 5176, -4; register
      * index B20R6 inert, CONT/SDIV doses exhausted):

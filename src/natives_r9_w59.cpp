@@ -127,14 +127,14 @@ int Func0047EDF0(void *amx, int *params)
     // eax=pool; net/pool locals (inline g accesses
     // reload/re-encode g, obj +1).
     CNetW59 *net = g_004FC438;
-    CPlayerPoolW59 *pool = net->m_8;
-    // B20R11F: named object-pool local claimant (orig
-    // ecx=net retained, eax=[ecx+0x14] mid-guard; obj
-    // 291 vs orig 292 = net seated in eax via a1 ds:g
-    // 5B instead of orig 8b0d mov ecx,ds:g 6B).  The
-    // objPool local should claim eax for the m_14 load
-    // and force net into ecx (+1).
+    // B20R12: declaration-order swap -- objPool claimed
+    // before pool (B20R11F added objPool after pool and
+    // stayed obj -1, net still seated in eax via a1).
+    // Loading m_14 first should claim eax for objPool
+    // while net is still live for the m_8 load, forcing
+    // net into ecx (8b0d, +1) as in orig.
     CObjPoolW59 *objPool = net->m_14;
+    CPlayerPoolW59 *pool = net->m_8;
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
@@ -173,10 +173,19 @@ int Func0047F7E0(void *amx, int *params)
     // reload g for m_8 (obj +2).  Sends keep the direct
     // g form (orig reloads ecx from ds at each Send).
     CNetW59 *net = g_004FC438;
-    if ((unsigned short)params[1] < 2000 &&
-        net->m_14->m_f46280[(unsigned short)params[1]] &&
-        (unsigned short)params[2] < 1000 &&
-        net->m_8->m_25d84[(unsigned short)params[2]]) {
+    // B20R12: named ushort id locals (prior axes were
+    // float-slot declaration order and int bit-cast
+    // hoists; obj still +2).  Repeated inline casts of
+    // params[1]/params[2] in guard, Write16s and both
+    // Sends reload/truncate; caching both ids once
+    // should seat them in callee-saved regs and drop
+    // the extra reload encodings (-2).
+    unsigned short objectid = (unsigned short)params[1];
+    unsigned short playerid = (unsigned short)params[2];
+    if (objectid < 2000 &&
+        net->m_14->m_f46280[objectid] &&
+        playerid < 1000 &&
+        net->m_8->m_25d84[playerid]) {
         // B20R11: f4/f5 declared before bs (orig slots
         // esp+0x18/0x1c just below bs at esp+0x20, while
         // f6/f7/f8 sit at esp+8/0xc/0x10); assignments
@@ -184,8 +193,8 @@ int Func0047F7E0(void *amx, int *params)
         float f4;
         float f5;
         CBitW59 bs;
-        Write16UW59(&bs, (unsigned short)params[1]);
-        Write16UW59(&bs, (unsigned short)params[2]);
+        Write16UW59(&bs, objectid);
+        Write16UW59(&bs, playerid);
         // Fix4: no f3 local -- orig fld params[3] /
         // fstp straight into the Write temp, while
         // params[4..8] are hoisted into locals first.
@@ -210,9 +219,9 @@ int Func0047F7E0(void *amx, int *params)
         WriteFloatW59(&bs, f7);
         WriteFloatW59(&bs, f8);
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
-                                 (unsigned short)params[2], 2);
+                                 playerid, 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
-                                 (unsigned short)params[2], 2);
+                                 playerid, 2);
     }
     return 0;
 }
@@ -229,15 +238,16 @@ int Func0047F9D0(void *amx, int *params)
     CPlayerW59 *player = pool->GetPlayer(params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
-        unsigned char level;
         CBitW59 bs;
-        // B20R11: by-value Write8 temp created after the
-        // bs ctor (orig lea ecx,[esp+8] ctor, then mov
-        // al,[esi+8] reload into temp at esp+4); the
-        // named level local was loaded into dl before
-        // the ctor lea (CI diff at +0x54).
-        level = (unsigned char)params[2];
-        Write8W59(&bs, level);
+        // B20R12: drop the named level local entirely and
+        // pass the inline cast (B20R11 only moved the
+        // named local's assignment after the ctor; CI
+        // reg diffs remain: orig al/ecx/eax vs obj
+        // dl/eax/edx at +0x5e/+0x65/+0x68/+0x79).  The
+        // by-value temp is then created purely as the
+        // Write8 argument, freeing the register rotation
+        // toward orig al load and ecx temp lea/push.
+        Write8W59(&bs, (unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1], 2);
         return 1;

@@ -908,8 +908,21 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                         int size;        // B20R10F
                         indexFound = false;
                         size = heap->m_0;
-                        count = 0;
-                        while (count++ < size) {
+                        /* B20R12: explicit countdown
+                         * (obj +17 after R11 volatile
+                         * pair; prior axes were slot/
+                         * decl/volatile levers, and the
+                         * count++ < size form was only
+                         * hoped to strength-reduce to
+                         * orig dec dword [esp+0x14]/jnz).
+                         * Writing the countdown directly
+                         * removes the per-iteration cmp
+                         * against size and lets size die
+                         * after seeding count, targeting
+                         * the orig dec/jnz tail and a
+                         * smaller frame/EH layout. */
+                        count = size;
+                        while (count-- > 0) {
                             CPacket0045F7F0 *queued =
                                 heap->m_8->m_0;
                             if (queued->m_12 == *expected) {

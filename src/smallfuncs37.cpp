@@ -874,7 +874,7 @@ static int Func00405F6037B(int *dst, int *src,
             shift = rem * 8;
             int mask = (int)(0xffffffffu >> shift);
             int keep;
-            { int nmask = ~mask; // B20R10F (orig ebx=~mask late)
+            { register int nmask = ~mask; /* B20R12: scoped register nmask (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R4 register nmask was hoisted to function scope and B20R10F scoped it plain -- register hint at its branch-local birth is untried and should claim ebx=~mask pushed late in the packed branch, freeing ebp for length at entry) */
             keep = *cell & nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
@@ -1029,12 +1029,8 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     struct { union { int count; int len; }; } cnt;
 #define count cnt.count
 #define len cnt.len
-    // B20R6: volatile src (orig reloads src from its slot
-    // at both packed tests, the align-loop tail and both
-    // call setups, edx=src; obj keeps src in eax, +2 with
-    // mov eax,edi at the pack call and a src reload in the
-    // unpacked arm).
-    int *volatile src;
+    /* B20R12: plain src, volatile dst kept (obj 394 vs orig 386, pack reloc +0x149 vs orig +0x145; B20R6 volatile src predates the lenReg/direct-call/ternary-tail combination and forces a slot reload at every src use incl. the align loop and both packed tests, while orig keeps src in edx for lea eax,[edx+ebx*4] and only reloads dst from its slot into ecx -- dropping volatile src alone should shed the extra reloads without losing the dst-slot load) */
+    int *src;
     // B20R2: volatile dst (R14 named d copy inert: same
     // size, +0x137 obj shr ebx,2/push src-offset first vs
     // orig mov ecx,[esp+0x14] dst-slot load first; a
@@ -1047,7 +1043,7 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
     int result;
     int endAddr;
-    Helper0040310037B(amx, params->m_8, (int **)&src); // B20R6 volatile src
+    Helper0040310037B(amx, params->m_8, &src); // B20R12 plain src
     Helper0040310037B(amx, params->m_4, (int **)&dst); // B20R2 volatile dst
     Helper004031D037B(src, &len);
     // B20R10F: len register temp for the clamps (obj 394 vs
@@ -2974,10 +2970,8 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     vec = self->m_3ac.m_0;
     for (cur = vec; i < count; i++, cur++) {
         if (strcmp(name, (*cur)->m_0) == 0) {
-            if (!timeout) // B18R10: orig zero block first
-                vec[i]->m_4 = 0;
-            else
-                vec[i]->m_4 = tick + timeout;
+            /* B20R12: ternary expiry, zero arm first (obj 390 vs orig 386, prefix matches through the strcmp/null/empty checks, first diff is the early-return jump distance +4; B18R10 if/else zero-first shape at both expiry sites duplicates test/store/add sequences -- !timeout ternary keeps zero-first ordering while letting VC7.1 merge each site into a single conditional store, ~2 bytes per site) */
+            vec[i]->m_4 = !timeout ? 0 : tick + timeout;
             mutex->Unlock();
             return;
         }
@@ -2987,10 +2981,7 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     CElem37E *elem = (CElem37E *)operator new(8);
     char *copy = (char *)operator new(0x10);
     elem->m_0 = copy;
-    if (!timeout) // B18R10: orig zero block first, tick block last
-        elem->m_4 = 0;
-    else
-        elem->m_4 = tick + timeout;
+    elem->m_4 = !timeout ? 0 : tick + timeout; // B20R12: see loop site
     strcpy(copy, name);
     mutex->Lock();
     self->m_3ac.Push(elem);

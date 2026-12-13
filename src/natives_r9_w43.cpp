@@ -88,17 +88,23 @@ int Func00477C10(void *amx, int *params)
     // cmp ax,1000 / jae / movzx eax,ax survives vs
     // GetSlotState; raw params[1] in fix2/fix3 forced
     // a params/ax reload, +4).
+    /* B20R12: drop the named register label temp and
+       test the slot directly (untried axis: prior
+       doses only varied pool local / GetSlotState /
+       GetPlayer cast). Obj is +4 vs orig with the
+       first je displacement 0x62 vs orig 0x5e; the
+       register temp costs push/pop edi on both exits
+       plus mov+test reg where orig plausibly cmp-mem
+       tests m_8400[labelId], accounting for the 4. */
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     CPlayerW43 *player;
     CSubW43 *sub;
-    register void *label;
     unsigned short labelId;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1]) &&
         (player = pool->GetPlayer((unsigned short)params[1])) &&
         (labelId = (unsigned short)params[2]) < 0x400 &&
-        (label = (sub = player->m_2d4f)
-                     ->m_8400[labelId])) {
+        (sub = player->m_2d4f)->m_8400[labelId]) {
         sub->Method00487F60(labelId);
         return 1;
     }

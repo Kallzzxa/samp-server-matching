@@ -910,9 +910,17 @@ void Func00498340(CRpc44A *arg)
     // B20R11 volatile-after-call split was inert.)
     pool = (CPlayerPool44A *)g_004FC43844A;
     int pidTmp = g_0051C18C44A->V57(sender);
-    register int pid = pidTmp;
+    register int pid;
+    /* B20R12: pid assignment nested in the 63D80 argument
+       (orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax; obj
+       swapped esi/edi at exact size through decl/hint/
+       identity/volatile/split/pool-reuse/pidTmp-split axes
+       -- pid born only at argument evaluation, after the
+       pool/m_8 load, may take sender's dead esi while pool
+       keeps its edi home; pidTmp stays in eax until then). */
     player = // B20R5: predeclared at entry, see above
-        ((CNet44A *)pool)->m_8->Method00463D80((unsigned short)pid);
+        ((CNet44A *)pool)->m_8->Method00463D80(
+            (unsigned short)(pid = pidTmp));
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
@@ -1466,10 +1474,24 @@ void Func00499090(CRpc44A *arg)
     // call inside one condition may reseat id in
     // sender's dead ebx and tick/i in ebp; short-circuit
     // order tick/id/slot/66120 unchanged).
+    /* B20R12: id guard via local forceinline helper taking
+       pool/id as parameters (orig id=ebx/tick-i=ebp, obj
+       swapped at exact size through decl/hint/identity/
+       ushort/split/claimant/comma axes -- parameter
+       materialization for Bad(pool,id) gives id a distinct
+       inlined-param live range across the 66120 call, which
+       may seat id in sender's dead ebx and leave ebp for
+       tick/i; short-circuit order unchanged). */
+    struct CIdGuard44A {
+        static __forceinline bool Bad(CPlayerPool44A *pool, int id)
+        {
+            return (unsigned short)id >= 1000 ||
+                   !pool->m_24de4[(unsigned short)id] ||
+                   !pool->Method00466120(id);
+        }
+    };
     if ((highest = g_004FC43844A->Method004933A0(),
-         (unsigned short)id >= 1000 ||
-         !pool->m_24de4[(unsigned short)id] ||
-         !pool->Method00466120(id))) {
+         CIdGuard44A::Bad(pool, id))) {
         return;
     }
     // Batch 18 R6: last inlined into the tick test (orig
@@ -2749,13 +2771,15 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // like getter/flip/volatile/identity before it --
         // argument materialization for Gt(m_c1,i) should
         // load m_c1 into eax before the cmp, i stays edi).
-        struct CCountCmp44C {
-            static __forceinline bool Gt(int a, int b)
-            {
-                return a > b;
-            }
-        };
-        if (CCountCmp44C::Gt(m_c1, i)) {
+        /* B20R12: assignment-expression guard (orig mov
+           eax,[esi+0xc1]/cmp eax,edi/jle, obj 728 vs 730
+           cmp-mem; flip/volatile/identity/getter/bitfield/
+           comparator-helper/subtraction all folded -- the
+           value of (count = m_c1) must materialize in eax
+           for the comparison, and count is dead after the
+           guard so no slot store should survive, +2). */
+        int count;
+        if ((count = m_c1) > i) {
         do {
             Wrap0049DD70(i, &bs);
             i++;

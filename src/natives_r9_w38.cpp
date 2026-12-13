@@ -107,7 +107,20 @@ struct CSubW38P {
         }
         return 1;
     }
-    void SetProportional(unsigned short id, bool v)
+    /* B20R12: setter value-type axis (prior: GetSlotState
+       register temp, pack(1) element -- both inert for
+       this tail, still obj 122 vs orig 138).  A bool
+       parameter lets VC7.1 prove v in {0,1} at the
+       inlined bitfield assignment and collapse the
+       insert to a byte test/and/or, 16 bytes short of
+       orig's generic SETNE/SHL/XOR/AND/XOR insert.
+       Taking int instead makes the assignment RHS a
+       plain int, so the 1-bit field store goes through
+       the full mask/shift/xor-and-xor sequence; the
+       call site still passes (bool)(unsigned char)
+       params[3], so the value reaching the field is
+       exactly 0/1 as before and semantics are unchanged. */
+    void SetProportional(unsigned short id, int v)
     {
         m_400[id]->m_prop = v;
     }

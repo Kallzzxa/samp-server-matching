@@ -391,8 +391,16 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // freed edx (dl flag store) for copy 1
             // too, same size, barriers/retval split
             // unchanged.
+            /* B20R12: copy 1 through tmp3, not u.tmp
+               (assignment-expression u.tmp B20R11F
+               inert: copy 1 still eax vs orig edx,
+               copies 2/3 edx; tmp3's third-copy
+               range already colours edx).  Giving
+               tmp3 the first copy too extends that
+               edx claimant profile to copy 1, while
+               u.tmp keeps copy 2 only.  Same size. */
             *(int *)&self->m_3a =
-                (u.tmp = *(int *)&self->m_86);
+                (tmp3 = *(int *)&self->m_86);
             _ReadWriteBarrier();
             *(int *)&self->m_3e =
                 (u.tmp = *(int *)&self->m_8a);

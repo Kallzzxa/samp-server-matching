@@ -743,7 +743,14 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // the mask cannot take ebx and falls to the
             // freed edi, hash declared early takes ecx,
             // the copy drops, -2).
-            unsigned int *hash;
+            /* B20R12: hash/oldPos declared at their use points below, not
+               uninitialized-first (obj crc=ebx/hash=edi per +0x1f ModRM 5c
+               vs orig 7c edi and +0x26 mov edi,[esi+0x24] vs orig xor
+               edx,edx; early hash/oldPos decls outrank register crc for
+               callee-saved seats.  Decl-at-use demotes hash to the freed
+               ecx at its load and oldPos to ebx at its load, leaving
+               edi for crc->mask->pos as orig; prior axes were register/
+               volatile/order-of-load, never declaration placement). */
             // B20R3: plain oldPos, upstream decl (hash
             // base before hash2 B20R2 inert at obj 165
             // vs orig 163, +2 = mov ecx,edx hashValue
@@ -753,7 +760,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // should let mask take ebx->pos chain as
             // orig edi=crc->mask->pos... ecx=hash,
             // dropping the copy, -2).
-            unsigned int oldPos;
+            /* B20R12: oldPos declared at its load below. */
             // B20R10: plain data (obj 165 vs orig 163,
             // +2 = mov ecx,edx hashValue copy, mask=ebx/
             // hash=edi/pos=edx; orig data=ecx, crc->mask
@@ -780,7 +787,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             register unsigned int crcValue = p->m_60[data[0]];
             unsigned int byte1Value = data[1];
             unsigned int hashValue = (unsigned int)data[2] << 8;
-            hash = p->m_24;
+            unsigned int *hash = p->m_24; /* B20R12 decl-at-use */
             unsigned int hash2Value = crcValue ^ byte1Value;
             hashValue ^= hash2Value;
             hashValue &= p->m_2c;
@@ -791,7 +798,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // edi while hash is live to the stores should
             // force hash to the freed ecx and drop the copy).
             register unsigned int pos = p->m_4;
-            oldPos = hash[hashValue + 0x400];
+            unsigned int oldPos = hash[hashValue + 0x400]; /* B20R12 */
             hash[hashValue + 0x400] = pos;
             // B20R5: hash2 mask statement at its orig
             // point between the stores (orig and
@@ -960,7 +967,13 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // +4, plus and edi,0x3ff +1 and the AD70
             // reference tail +2 = 213).
             unsigned int hash2Value;
-            unsigned int hash3Value;
+            /* B20R12: register hash3Value only (obj 210 vs orig 213, -3 =
+               mov edx,eax hash3 copy + long and edx,0xffff coalesced into
+               eax short form; plain trio B19R5/B20R3 and register hash2
+               B18R13 tried, register hash3 alone never.  Hinting just the
+               value orig copies to edx should materialize the copy at the
+               hash-base load and the long and-form at its store, +3). */
+            register unsigned int hash3Value;
             unsigned int hashValue;
             register unsigned int mask;
             register unsigned char *data = p->m_0;
@@ -1359,9 +1372,19 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // at the hash-base load, long and-forms,
             // body crosses 127, head jmp rel32, +8).
             hash2Value = data[1];
+            /* B20R12: explicit register crc local loaded before the
+               mask/pos assignments, xor after them (obj 163 vs orig 171,
+               -8 = hash2/hash3 copy movs coalesced + short and + head jmp
+               rel8; byte1-first fused crc operand B20R10F inert, split crc
+               only tried pre-byte1-first/pre-register-mask.  Crc live
+               across mask/pos loads claims edi as orig, xor eax,edi then
+               frees edi for the mov edi,eax hash2 copy, hash3 in eax
+               forces mov edx,eax, long ands, body crosses 127 so head
+               jmp expands rel32, +8). */
+            register unsigned int crcValue = p->m_60[data[0]];
             mask = p->m_2c;
             pos = p->m_4;
-            hash2Value ^= p->m_60[data[0]];
+            hash2Value ^= crcValue;
             // B19R8: hash base loaded between hash2 and
             // hash3, as 48b850 (orig mov edi,eax hash2
             // copy, mov edx,eax hash3 copy, eax=hash

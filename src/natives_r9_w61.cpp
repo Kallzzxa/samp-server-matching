@@ -103,8 +103,15 @@ int Func00480D70(void *amx, int *params)
     // (mov cx / cmp cx,1000 / jae / movzx ecx,cx /
     // mov edx,slot / test edx / je); send id back
     // to the plain cast form.
-    if (g_004FC438 && g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotStateW61(
+    /* B20R12: nested-positive guard, not flat &&
+       (fresh axis; getter/register-model/send-id
+       tried, obj 341 vs orig 345). Nesting makes
+       VC7.1 re-test/reload g_004FC438->m_8 per level
+       instead of sharing the flat-&& proof, the +4
+       orig keeps; getter still hides id<1000 proof. */
+    if (g_004FC438) {
+    if (g_004FC438->m_8) {
+    if (g_004FC438->m_8->GetSlotStateW61(
             (unsigned short)params[1])) {
         CBitW61 bs;
         // R9 fix3: register model (orig push edi / mov
@@ -128,6 +135,8 @@ int Func00480D70(void *amx, int *params)
         // ushort->int conversion forces.
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
                                  (unsigned short)params[1], 2);
+    }
+    }
     }
     return 0;
 }
@@ -219,11 +228,19 @@ int Func00480FF0(void *amx, int *params)
         CPlayerPoolW61 *pp = g_004FC438->m_8;
         int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
+            /* B20R12: loop tests via playerPool, pp
+               only for highest -- exact shape of the
+               matched SetActorFacingAngle twin below
+               (fresh axis; register-par and volatile
+               vec tried, obj 481 vs orig 486). Keeping
+               playerPool live across bs/loop forces the
+               extra spill/reload orig has (+5) instead
+               of folding everything through pp. */
             if ((unsigned short)i < 1000 &&
-                pp->m_24de4[(unsigned short)i] &&
-                pp->m_25d84[(unsigned short)i] &&
+                playerPool->m_24de4[(unsigned short)i] &&
+                playerPool->m_25d84[(unsigned short)i] &&
                 (unsigned short)par[1] < 1000 &&
-                pp->m_25d84[(unsigned short)i]
+                playerPool->m_25d84[(unsigned short)i]
                     ->m_28dd[(unsigned short)par[1]]) {
                 g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }

@@ -171,12 +171,23 @@ int Func00472AD0(void *amx, int *params)
     // overwrites ecx after the jae; register e
     // seats slot in esi, inline g CSEs pool for
     // the store, merged xor-eax fail at end.
+    /* B20R12: extract BOTH id and score into locals
+       before the guard (prior axes kept params live
+       into the store/setter call, seating it in edx:
+       +0x1 obj 54 vs orig 4c).  With params dead
+       after the two loads it can sit in ecx
+       (mov ecx,[esp+8] / mov ax,[ecx+4]), the score
+       local speculates into edx between cmp ax,1000
+       and jae (orig 8b 51 08 at +0xc), and pool then
+       overwrites ecx after the jae; register e
+       seats the slot in esi, merged xor-eax fail. */
     unsigned short id = (unsigned short)params[1];
+    int score = params[2];
     if (id < 1000) {
         register void *e =
             g_004FC438->m_8->m_24de4[id];
         if (e) {
-            g_004FC438->m_8->m_1394[id] = params[2];
+            g_004FC438->m_8->m_1394[id] = score;
             return 1;
         }
     }

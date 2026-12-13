@@ -278,17 +278,18 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
             // push EDI at +0x1e4, cmp EAX,EDI, m_374=EDI;
             // R14 literal args re-xored EDI at +0x1e4, +2
             // compensated by pad, return block +2).
+            register CUnk00459B40 *self = this; /* B20R12: late register self claimant inside thread block, used for m_374/m_5/this-arg (orig zero=EDI push EDI at +0x1e4, this in another callee-saved reg; implicit this apparently takes EDI across inet_addr forcing re-xor 33 vs 57 and +2 jump displacements; zero type/flags/test axes all tried, explicit late self untried here) */
             unsigned int threadId = (unsigned int)zero; // B20R10F: void* zero args
             register unsigned int flags = (unsigned int)zero; // B20R11F: named register flags temp from zero (orig push EDI at +0x1e4; char* zero alone re-xored EDI there, 57 vs 33, +2 return shift; extra register claimant for the flags push untried)
-            m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
-                                            Thread00459B40, this,
+            self->m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
+                                            Thread00459B40, self,
                                             flags, &threadId);
-            if (m_374 == zero) {
+            if (self->m_374 == zero) {
                 V09((int)zero, (int)zero);
                 return false;
             }
-            Import00459B40_004B2060(m_374);
-            m_374 = zero; // B20R10F: void* zero store
+            Import00459B40_004B2060(self->m_374);
+            self->m_374 = zero; // B20R10F: void* zero store
             // B19R4: plain while wait (orig test/jnz skip,
             // sleep loop test at bottom; if+do-while form
             // duplicated the m_5 test).
@@ -814,7 +815,6 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // colored packet=ESI/header=EBX, prologue swapped
     // at +0x7, same size; full register pkt R9 also
     // colored ESI).
-    register int header;
     register CUnk0045C120 *self = this; // B20R10F: register self copy (orig this=EDI spilled, pkt=EBX, header=ESI; no self copy colored pkt=ESI/header=EBX prologue swapped +0x7)
     register CPacket0045C120 *pkt; // B20R10: header declared+init after pkt store below (orig push EBX/mov EBX,packet/push ESI, header=ESI; header decl beside pkt R5 colored pkt=ESI prologue swapped +0x7) // B20R5: pkt declared first uninit, header second, pkt assigned after both decls (orig push EBX/mov EBX,packet/push ESI, header=ESI; header-first R4, pkt-init-first R2/R3 prologue swapped +0x7)
     pkt = packet; // B20R2: register pkt + plain header in R11 decl-order context (orig packet=EBX/header=ESI; R14 plain pkt+register header colored packet=ESI, prologue swapped +0x7; R9 register pkt pre-R11 obj +4)
@@ -828,7 +828,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // from dataBytes-=payload; scattered decls +
     // negPayload local frame 0x20, packet/header
     // swapped, obj +16).
-    header = (Method0045B1F0(pkt) + 7) >> 3; // B20R10: see above // B21: reverse decl order below // B20R4: decl above // B20R3: register header beside register pkt (orig packet=EBX/header=ESI; R2 register pkt + plain header colored pkt=ESI, prologue swapped +0x7; plain pkt + register header also swapped)
+    register int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R12: header declaration moved to its init after pkt assign+store (orig push EBX/mov EBX,packet/push ESI, pkt=EBX header=ESI; header declared first at top currently wins EBX and pkt takes ESI, prologue swapped +0x7; decl-beside-pkt/pkt-first-then-header-decl/self-copy axes tried, header decl at point of init untried) */ // B20R10: see above // B21: reverse decl order below // B20R4: decl above // B20R3: register header beside register pkt (orig packet=EBX/header=ESI; R2 register pkt + plain header colored pkt=ESI, prologue swapped +0x7; plain pkt + register header also swapped)
     // B21: locals declared reverse (orig slots array/this/chunk/
     // payload/offset/dataBytes ebp-4..-0x18; upstream order put
     // dataBytes at ebp-0xc and swapped pkt/header coloring).
@@ -1522,8 +1522,7 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     // reliability, splitPacketCount (orig m_30 store
     // before xor EAX, m_8 store before m_c/push/mov ecx;
     // separate m_28/m_2c zero stores swapped both).
-    *(volatile int *)&packet->m_30 = bits; // B20R11F: volatile m_30 store as scheduling barrier (orig mov [EBP+0x30],ESI then xor EAX; int* cast B20R10F and named zero B20R11 both still hoisted xor ahead at +0xba)
-    int zero = 0; // B20R11: named zero local after m_30 store (orig mov [EBP+0x30],ESI then xor EAX; constant zero hoisted xor ahead at +0xba)
+    int zero = (packet->m_30 = bits) - bits; /* B20R12: zero derived from m_30 assignment expression, data-dependent on the store (orig mov [EBP+0x30],ESI then xor EAX at +0xba; volatile store/named zero/int-cast all let scheduler hoist independent xor ahead of the store, 33 c0 vs 89 75; assignment-expression dependency untried) */
     packet->m_28 = zero;
     // B18R11: chained zero stores (orig xor EAX, both
     // stores from EAX interleaved with m_0/m_8 loads;

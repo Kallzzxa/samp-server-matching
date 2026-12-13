@@ -200,7 +200,24 @@ int Func0047B180(void *amx, int *params)
     if (!playerPool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    if (!vehiclePool->GetSlotState((unsigned short)params[2])) {
+    /* B20R12: direct sequential vehicle guard instead of
+       the forceinline GetSlotState helper.  The R11 split
+       overshot to obj 475 vs orig 486 (-11): the helper
+       shares one ax load between bound cmp and slot index
+       and branches on the entry in eax, while orig's
+       vehicle check reloads the id word (xor+mov16) for
+       the slot index and keeps separate bound/slot fail
+       jumps to the pop edi/esi epilogue.  Restoring the
+       direct cast-twice form for the vehicle pool only
+       (player helper/edi entry untouched, sequential
+       early-return layout kept) adds back that reload
+       plus the second fail jump; distinct from the
+       pre-helper compound && direct guard (+5/+8 in the
+       old nested layout). */
+    if ((unsigned short)params[2] >= 2000) {
+        return 0;
+    }
+    if (!vehiclePool->m_2014[(unsigned short)params[2]]) {
         return 0;
     }
     {

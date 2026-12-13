@@ -1146,13 +1146,42 @@ void CUnk0045D840::Wrap()
             // pp in ebx succeeding head (push/pop ebx
             // +2 -> 251).  m_4 reloads per iteration
             // anyway across the push call.
-            pp = e->m_d0;
-            for (i = 0; i < e->m_4 + 1; i++) {
-                q.Method0044E2A0(pp);
-                pp++;
+            /* B20R12: cnt-guarded for with i pre-zeroed
+               (B20R11F unguarded for dropped obj 249 ->
+               245 vs orig 251; the older cnt guard was
+               paired with a do-while, never with the
+               for form, and every claimant/register/
+               self/tail axis R2-R11 either kept 249
+               with no ebx or overshot 262).  Orig entry
+               is xor edi,edi / mov edx,[esi+4] / inc
+               edx / test edx,edx / jle skip, lea
+               ebx,[esi+0xd0] only on the entered path,
+               bottom reload mov eax,[esi+4] / inc edi /
+               add ebx,4 / inc eax / cmp edi,eax / jl,
+               cap/head reloads only on the entered
+               path, ebx=head then pp.  Zeroing i before
+               an explicit cnt test and guarding pp/for/
+               reloads restores that entered-path shape
+               while the for condition still reloads
+               e->m_4 per iteration as orig; the guard
+               structure should seat pp succeeding head
+               in ebx (push/pop ebx) and restore the
+               entry-test bytes (+6 -> 251).  Semantics
+               identical: cnt is the initial entry test
+               only, loop bound still re-read each
+               iteration, reloads skipped only when q
+               is unchanged. */
+            i = 0;
+            int cnt = e->m_4 + 1;
+            if (cnt > 0) {
+                pp = e->m_d0;
+                for (; i < e->m_4 + 1; i++) {
+                    q.Method0044E2A0(pp);
+                    pp++;
+                }
+                cap = q.m_c;
+                head = q.m_4;
             }
-            cap = q.m_c;
-            head = q.m_4;
         }
         self->Method0045C910(e); /* B19R12: via self alias */
         *(int *)e = 0;
@@ -1972,18 +2001,24 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // edi=src / esi=i then pad / ebp=len then out
     // seat as orig (+3 back to 254).
     unsigned char pad;
-    // B20R11F: hdr declared as a frame local with
-    // pad at entry, assigned at dst[0] below
-    // (B20R11 h local inert, obj 253 vs orig 254).
-    // Orig homes hdr in the reused src param slot:
-    // mov al,[ebx] / mov [esp+0x20],al, compared
-    // later cmp cl,[esp+0x20] -- a slot store plus
-    // memory-operand compare.  Born-at-use hdr can
-    // register-home and drop that materialisation
-    // (the missing byte); a frame local known from
-    // entry should slot-color into the dead src
-    // slot as orig, restoring store+cmp-mem -> 254.
-    unsigned char hdr;
+    /* B20R12: volatile hdr frame local (B20R11F plain
+       frame hdr inert, obj 253 vs orig 254 -- the plain
+       local still register-homes or slot-colors without
+       the orig materialisation; every claimant/alias/
+       pad-type/hdr-placement axis R2-R11F either kept
+       the rotation or undershot by this one byte).
+       Orig homes hdr in the reused src param slot:
+       mov al,[ebx] / mov [esp+0x20],al, compared later
+       cmp cl,[esp+0x20] -- a slot store plus a
+       memory-operand compare.  A volatile hdr cannot
+       stay register-homed: the dst[0] assignment must
+       store to its slot and the h != hdr test must
+       reload/compare from that slot, restoring the
+       orig store+cmp-mem materialisation (+1 -> 254)
+       while freeing the register hdr was occupying.
+       Volatile on a local does not mangle; semantics
+       identical (single store, single compare read). */
+    volatile unsigned char hdr;
     // B20R10F: register i in the twin-mirror form
     // (B20R10 twin-mirror direct parameters inert,
     // obj 253 vs orig 254; register i was inert only

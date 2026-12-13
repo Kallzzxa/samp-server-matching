@@ -847,6 +847,14 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // claimant class untried for player (gm reference
     // currently takes ebx); player bound first may take
     // ebx and leave ebp to gm, lea bs order may follow.
+    /* B20R12: gm reference bound BEFORE player (reference
+       gm was only born inside the block B21/B20R11F, and
+       live-from-entry gm was only pointer/int B20R3/R4;
+       obj player=ebp/gm=ebx vs orig player=ebx/gm=ebp).
+       First reference claimant may take ebp, leaving ebx
+       to player; the m_0 load is independent and may sink
+       to orig's speculative post-call position. */
+    CGameMode35 &gm = *m_0; // B20R12
     CPlayer35 &player = *pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
@@ -904,7 +912,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             // reversed the two loads, same-size.
             {
                 CFilterScripts35 *fs = m_4;
-                CGameMode35 &gm = *m_0; // B21: reference gm,
+                // B20R12: gm reference bound at entry above,
                 // orig mov ebp,[esi] speculative before fs jz
                 // speculative between fs test and its jz
                 if (fs) {
@@ -1164,8 +1172,16 @@ void Func00497890(CArg00497890 *arg)
     // in load order. Inverse of B19R5 (register pid, plain
     // pool); untried in the B20R11 struct-assignment shape.
     register CPlayerPool35 *pool;
-    unsigned int pidLo;
+    /* B20R12: pidHi declared before pidLo (pool-first
+       register + struct-assignment shape B20R11/R11F had
+       pidLo before pidHi and rotated pidLo=esi/pidHi=edi/
+       pool=ebx vs orig pidLo=edi/pidHi=bx/pool=esi, push
+       edi at +0x27; B21 pidHi-first was in the scalar-load
+       shape with pool in the middle). Claim order
+       pool/pidHi/pidLo may map esi/ebx/edi; loads below
+       stay lo-then-hi as orig. */
     unsigned short pidHi;
+    unsigned int pidLo;
     // B19R12: pid scalars loaded through a reference to
     // arg->m_8 (orig add eax,8 / mov edi,[eax] / mov
     // bx,[eax+4] before the bs ctor, pool=esi after);
@@ -3099,6 +3115,15 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // e=esi vs orig idx=ebx/this=esi/e=ebp). Unsigned
     // claimant class untried; bound test casts back to
     // int for orig signed jge.
+    /* B20R12: nm declared (unassigned) BEFORE idx, bound
+       after the memset below (register nm born after
+       memset B20R5 and every idx/self/e claimant pairing
+       left this=ebx/idx=ebp/e=esi vs orig idx=ebx/this=
+       esi/e=ebp, mov ebx,ecx at +0x1). A fourth claimant
+       declared first without a live range may rotate the
+       trio back while the name load still sinks to orig's
+       post-memset edi point. */
+    register const char *nm; // B20R12
     register unsigned int idx =
         *(unsigned int *)((char *)this + 0xc1); // B20R10F
     // B20R4: e declared after idx (pointer e first
@@ -3165,7 +3190,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // point may rotate idx/self/e back; plain nm local
     // (B19R6) was consumed by the inline strcpy, the
     // register form is untried.
-    register const char *nm = name; // B20R5
+    nm = name; // B20R12: nm declared before idx above
     // R3: cache the calloc result and strcpy into it
     // directly (orig stores eax to self->m_e35[idx] then runs
     // the inline strcpy with eax as dest, no reload of

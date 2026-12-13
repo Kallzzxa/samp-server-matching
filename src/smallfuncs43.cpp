@@ -161,12 +161,19 @@ void Func0048E760(register CEnc43a *enc)
     // zero=ebx, i=ebp, lea hoisted above the 0x44
     // store, same size -- first-declared claimant
     // may take ebx and leave ebp for the zero)
-    register unsigned int i = 12; // B20R11F: explicit zero local eliminated, literal 0 stores (i-before-zero inert same size, CI +0x3 xor ebx vs orig xor ebp,ebp and push edi/lea hoisted above 0x44 store; implicit zero as second claimant after i may seat i=ebx/zero=ebp and sink push edi/lea below the 0x44 store)
-    EU43a(enc, 0x44) = 0;
-    EU43a(enc, 0x34) = 0;
-    EU43a(enc, 0x38) = 0;
-    EU43a(enc, 0x3c) = 0;
-    EU43a(enc, 0x40) = 0;
+    unsigned int i = 12; /* B20R12: plain short-lived i + explicit
+       register zero used at every zero store (top and mask tail);
+       literal-zero form gave xor ebx,ebx + push edi/lea hoisted
+       above the 0x44 store, explicit zero with long-lived i gave
+       zero=ebx/i=ebp -- shortening i (scoped counters below) makes
+       zero the only whole-function claimant, seating zero=ebp
+       and i=ebx as orig, sinking push edi below the 0x44 store */
+    register unsigned int zero = 0;
+    EU43a(enc, 0x44) = zero;
+    EU43a(enc, 0x34) = zero;
+    EU43a(enc, 0x38) = zero;
+    EU43a(enc, 0x3c) = zero;
+    EU43a(enc, 0x40) = zero;
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     unsigned short *probs;
     unsigned short *spec;
@@ -263,8 +270,8 @@ void Func0048E760(register CEnc43a *enc)
         // + volatile count obj -2; indexed loop is
         // the shape VC7.1 expands to orig rep
         // stosd/stosw idiom, expect +2).
-        for (i = 0; i < count; i++)
-            spec[i] = 0x400;
+        for (unsigned int ks = 0; ks < count; ks++)
+            spec[ks] = 0x400;
     }
     {
         // B19R10: probs fills as upstream ushort indexed
@@ -275,11 +282,11 @@ void Func0048E760(register CEnc43a *enc)
         // eax per fill, +6)
         unsigned short *pw =
             (unsigned short *)EP43a(enc, 0x32768);
-        for (i = 0; i < 0x100; i++)
-            pw[i] = 0x400;
+        for (unsigned int kw = 0; kw < 0x100; kw++)
+            pw[kw] = 0x400;
         pw = (unsigned short *)EP43a(enc, 0x32968);
-        for (i = 0; i < 0x72; i++)
-            pw[i] = 0x400;
+        for (unsigned int kx = 0; kx < 0x72; kx++)
+            pw[kx] = 0x400;
     }
     Helper43a0048C230(EP43a(enc, 0x32a6c)); // len coder init
     Helper43a0048C230(EP43a(enc, 0x372b4)); // rep len coder init
@@ -294,8 +301,8 @@ void Func0048E760(register CEnc43a *enc)
         // -6 -- ushort idiom may reload eax, +5)
         unsigned short *pd =
             (unsigned short *)EP43a(enc, 0x32a4c);
-        for (i = 0; i < 16; i++)
-            pd[i] = 0x400;
+        for (unsigned int kd = 0; kd < 16; kd++)
+            pd[kd] = 0x400;
     }
 
     // Batch 18 R5: masks computed into locals before the
@@ -308,9 +315,9 @@ void Func0048E760(register CEnc43a *enc)
         // mask58-first swapped eax/edx, obj -6)
         unsigned int mask54 = (1 << EU43a(enc, 0x4c)) - 1;
         unsigned int mask58 = (1 << EU43a(enc, 0x50)) - 1;
-        EU43a(enc, 0x18) = 0;
-        EU43a(enc, 0x1c) = 0;
-        EU43a(enc, 0x30) = 0;
+        EU43a(enc, 0x18) = zero;
+        EU43a(enc, 0x1c) = zero;
+        EU43a(enc, 0x30) = zero;
         EU43a(enc, 0x58) = mask58;
         EU43a(enc, 0x54) = mask54;
     }
@@ -2004,9 +2011,14 @@ void CUnk004905E0::Method004905E0()
         const char *ro = (flags & 2) // B20R6: volatile ro (register ro overshot obj -4 to +12; orig ro=esi flag string, homed ro store+reload at printf is the smaller dose)
                              ? g_sz004BF3B4_43b
                              : g_sz004B6404_43b;
-        const char *pad = strlen(name) >= 6 // B19R14: pad guard flipped (orig strlen pad select after flag strings, obj -4; branch direction may match orig layout)
-                              ? g_sz004B6404_43b
-                              : g_sz004BF3B0_43b;
+        const char *pad = 6u > strlen(name) /* B20R12: reversed-operand
+                              pad select (single-byte CI diff +0xf8 orig jb
+                              vs obj jae; B19R14 >= ternary emits jae to the
+                              empty-string arm, reversed 6u>len form is
+                              untried and may canonicalize to cmp eax,6/jb
+                              to the pad arm as orig, same size/layout) */
+                              ? g_sz004BF3B0_43b
+                              : g_sz004B6404_43b;
         Helper00491FA0_43b(g_sz004BF39C_43b, name, pad,
                            szVal, ro, debug, rule);
         itor.Method00490340();
@@ -2341,7 +2353,12 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
         // Batch 19 R2: unsigned char bReadOnly (orig
         // and cl,2/cmp cl,2/sete bl, test bl,bl in
         // cases; bool form, obj +16).
-        unsigned char bReadOnly =
+        register unsigned char bReadOnly = /* B20R12: register bReadOnly
+            claimant (orig bReadOnly=bl reusing ebx after i, ConVar=edi
+            homed, szVal=esi; uchar type tried B19R2 and register doses
+            on szCmd/cmd/ConVar/szVal/pNewStr all inert at obj +16, but
+            bReadOnly itself never got the register hint -- a bl claimant
+            may rotate i/off/cmd seats toward orig i=ebx/off=esi/cmd=edi) */
             (unsigned char)((ConVar->m_4 & 2) == 2);
         if (ConVar->m_4 & 1) {
             Helper00491FA0_43b(g_sz004BF4E0_43b, szCmd);

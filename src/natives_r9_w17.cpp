@@ -72,21 +72,25 @@ extern CNetW17 *g_004FC438;
 // Nested-positive keeps the merged 0xffff fail at end.
 int Func00472CB0(void *amx, int *params)
 {
-    // B20R11FIX: size/prefix exact, only player reg
-    // EDX vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs
-    // 80).  Fresh axis = declaration order: player
-    // declared first (before id/pool/entry) and
-    // assigned in-branch, so allocator priority
-    // claims dead id reg EAX instead of reusing
-    // entry's EDX.
-    register CPlayerW17 *player;
+    // B20R12: size/prefix exact, only player reg EDX
+    // vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs 80).
+    // Declaration-order/register player (R11) was
+    // inert.  Fresh axis = drop the named player
+    // local entirely and return straight through
+    // the forceinline GetPlayer temp: an unnamed
+    // getter return value feeding the movzx return
+    // expression should seat in EAX (return-value
+    // register), instead of a named local coalescing
+    // onto entry's dead EDX.  (Named local bound to
+    // GetPlayer in the twin below also took EDX, so
+    // the unnamed direct-return form is the untried
+    // combination.)
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            player = pool->m_25d84[id];
-            return player->m_3076;
+            return pool->GetPlayer(id)->m_3076;
         }
     }
     return 0xffff;
@@ -100,18 +104,21 @@ int Func00472CF0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    // B20R11FIX: size/prefix exact, only player reg
-    // EDX vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs
-    // 80).  Fresh axis = named player local bound
-    // to forceinline GetPlayer return temp (getter
-    // temp seats EAX; direct-return temp and direct
-    // array load both took EDX), register entry
-    // temp kept for mov edx/test entry check.
+    // B20R12: size/prefix exact, only player reg EDX
+    // vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs 80).
+    // Named local bound to forceinline GetPlayer
+    // (R11) was inert (coalesced onto entry's dead
+    // EDX).  Fresh axis = assignment-expression
+    // return: player declared uninitialized inside
+    // the branch and assigned within the return
+    // expression itself, so the assignment result
+    // value (not a separately declared local) feeds
+    // the movzx and should seat in EAX.
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            CPlayerW17 *player = pool->GetPlayer(id);
-            return player->m_3078;
+            CPlayerW17 *player;
+            return (player = pool->m_25d84[id])->m_3078;
         }
     }
     return 0xffff;
@@ -145,15 +152,20 @@ int Func00472D30(void *amx, int *params)
         // 0x24de4] / test edx,edx, +1B over cmp-mem
         // fold = 146) instead of the accessor.
         if ((unsigned short)params[1] < 1000) {
-            // B20R11F: register void* e still folded to
-            // cmp-mem (obj 145 vs orig 146).  Fresh
-            // axis = int-typed register temp (w09
-            // int slot-state template) so the entry
-            // materialises as mov edx,[ecx+eax*4+
-            // 0x24de4] / test edx,edx (+1B) instead
-            // of the pointer cmp-mem fold.
+            // B20R12: register void* and register int
+            // entry temps both folded to cmp-mem
+            // (obj 145 vs orig 146).  Fresh axis =
+            // volatile read of the entry slot: a
+            // volatile load must materialise the
+            // value in a register (mov edx,[ecx+eax*4+
+            // 0x24de4] / test edx,edx, +1B over the
+            // cmp dword ptr [mem],0 fold) instead of
+            // letting the optimiser fold the test
+            // into memory.  Semantics unchanged (one
+            // read of the slot, same null test).
             register int e =
-                (int)pool->m_24de4[(unsigned short)params[1]];
+                *(int volatile *)&pool->m_24de4[
+                    (unsigned short)params[1]];
             if (e) {
                 CPlayerW17 *player =
                     pool->m_25d84[(unsigned short)params[1]];

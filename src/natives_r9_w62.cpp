@@ -85,8 +85,19 @@ int Func00481A20(void *amx, int *params)
         int idx = params[2];
         if (idx >= 0 && idx < e->m_4) {
             char *name = e->m_8[idx];
-            Helper0046FCB0(amx, params[3],
-                           name ? name : g_sz004B6404, params[4]);
+            /* B20R12: statement-form null coalesce
+             * instead of ternary argument (obj -2;
+             * prior axes all attacked the log
+             * epilogue return provenance and still
+             * merged). A conditional assignment
+             * statement forces a test/branch (or
+             * cmov) materialising name in a register
+             * before the call setup, a different
+             * +2-byte shape than the ternary folded
+             * into the push sequence. */
+            if (!name)
+                name = g_sz004B6404;
+            Helper0046FCB0(amx, params[3], name, params[4]);
             return 1;
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
@@ -132,14 +143,25 @@ int Func00481AC0(void *amx, int *params)
         return 0;
     }
     int idx = params[2];
-    if (idx >= 0 && idx < e->m_4) {
+    /* B20R12: negative-bounds early form, mirroring
+     * matched twin Func00481B70 in this file
+     * (idx < 0 || idx >= e->m_4), instead of the
+     * positive && nest with fallthrough empty-call
+     * (obj -2; prior axes only changed log-branch
+     * return provenance). The inverted test swaps
+     * which Helper call is branch-target vs
+     * fallthrough, changing jump layout by the
+     * missing ~2 bytes. */
+    if (idx < 0 || idx >= e->m_4) {
+        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+        return 0;
+    }
+    {
         char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
         Helper0046FCB0(amx, params[3],
                        v ? v : g_sz004B6404, params[4]);
         return 1;
     }
-    Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
-    return 0;
 }
 
 // 0x00481b70 (db_get_field_int)

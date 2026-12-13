@@ -458,7 +458,20 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
     // (orig push ebx / xor eax,eax / or ecx,0x100 /
     // push edi / lea ebx,[ebx] align; m-first
     // register form B18R12 obj 63 vs orig 64).
-    register unsigned int price; /* B18R15: split price init */
+    /* B20R12: plain price, register hint dropped
+       (obj 63 vs orig 64, symbol=edx/prices=edi/
+       bit=ecx/prob-idx=ebx, only push ebx; orig
+       symbol=ecx/prices=edx unsaved/bit=ebx/
+       prob-idx=edi, push ebx+edi.  Register price
+       has been present in every form since B18R13;
+       register hints were shuffled on symbol, probs,
+       prices, prob, idx and term, never removed
+       from price).  Price is the eax accumulator in
+       orig and needs no callee-saved claim; dropping
+       its hint frees the allocator to seat idx in
+       edi (+1 push edi to 64), bit in ebx, prices
+       unsaved in edx and symbol in ecx. */
+    unsigned int price; /* B18R15: split price init */
     // B18R14: symbol parameter mutated in place with
     // register price declared first (orig push ebx /
     // xor eax,eax / or ecx,0x100 / push edi / lea
@@ -849,7 +862,18 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // the first statement forces the probs stack
     // load ahead of the callee-save pushes; pr
     // then serves p1 and the loop bases as before.
-    register unsigned int p0 = probs[0];
+    /* B20R12: p0 via a volatile deref of probs as the
+       first statement (register probs param B20R3/B20R10
+       same size, obj pushes ebx,ebp,esi at +0x3 vs orig
+       mov edx,[esp+0xc] probs load before the pushes;
+       volatile was tried on the probs/posState/num/out
+       parameters and on a/b, never as a volatile read
+       of probs[0] itself).  The volatile access must
+       sequence at this point, forcing the probs slot
+       load into edx ahead of the callee-save pushes
+       as orig; pr/prices/a sequence unchanged. */
+    register unsigned int p0 =
+        *(volatile unsigned short *)probs;
     register unsigned short *pr = probs;
     register unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
@@ -2224,7 +2248,18 @@ void Func0048F000(float w, float x, float y, float z,
     // +0xb8).  Signature unchanged.
     float *p21 = m21;
     *p21 = s21;
-    float s12 = (yz - wx) + (yz - wx);
+    /* B20R12: register s12, mirroring register s21
+       (obj mov eax,[esp+0x30] m21 load hoisted to
+       +0xa0 into orig fstp st0 slot; register s21
+       B20R10, plain/register/reference p21/p12 and
+       named/inline s12 in every prior form left the
+       hoist at +0x80/+0xa0, but s12 itself was never
+       register-claimed).  The extra x87 live-range
+       claim known to the allocator from entry raises
+       x87 stack pressure through the +0xa0 region,
+       removing the free slot the m21 load hoists
+       into so the paired loads stay late as orig. */
+    register float s12 = (yz - wx) + (yz - wx);
     float *p12 = m12;
     *p12 = s12;
 }

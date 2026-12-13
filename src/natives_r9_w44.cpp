@@ -91,14 +91,23 @@ int Func00478390(void *amx, int *params)
 {
     CPoolW44 *pool = g_004FC438->m_8;
     CPlayerW44 *player;
-    if (pool &&
-        (player = pool->GetPlayer((unsigned short)params[1]))) {
-        player->Method00486010(params[2],
-                               (unsigned short)params[3]);
-        return 1;
-    } else {
+    /* B20R12: literal negated compound guard (the code was
+       the positive if/else form despite the B20R10F note).
+       CI shows obj je +0x16 at +0x26 to a fail block after
+       the body, with pool/id displacements inflated by
+       0x16; orig has jne +3 over an inline xor/ret fail
+       block between the player test and the body.  Making
+       return 0 the then-arm of !pool || !player puts that
+       shared fail block in the orig position; distinct
+       from the earlier sequential early returns (separate
+       fail blocks) and from positive nested/else layout. */
+    if (!pool ||
+        !(player = pool->GetPlayer((unsigned short)params[1]))) {
         return 0;
     }
+    player->Method00486010(params[2],
+                           (unsigned short)params[3]);
+    return 1;
 }
 
 // 0x00478aa0 (GetPVarNameAtIndex): guard on m_24de4, then the

@@ -1306,12 +1306,16 @@ __forceinline int CUnk00465320::Clear00465320(int zero, int i,
     b[0] = zero;
     register int *p = b - 4004000;
     register int *q = p + 2002000;
-    do {
-        p[0] = zero;
-        q[0] = zero;
-        p += 2000;
-        q += 2000;
-    } while (--j);
+    /* B20R12: actually CALL Inner00465320 (obj 75 vs
+       orig 92; B20R11F defined the nested forceinline
+       inner helper but Clear still duplicated its loop
+       inline, so the second boundary never existed and
+       IV flattened both loops to the 73-75 walk).
+       Routing p/q/j/zero through Inner's parameter
+       homes while a/c/zero/i/b survive the call is the
+       untried nested-boundary pressure that should
+       claim ebx/ebp/esi/edi + aligned pads. */
+    Inner00465320(zero, p, q, j);
     a[0] = zero;
     c[0] = zero;
     return i - 1;

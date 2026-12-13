@@ -786,7 +786,9 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // from bl; bb struct + register ushort aa is +1 byte
     // at 283 vs 282 -- params-direct was +2 only on the
     // pre-ushort-aa frame where a re-widened per call).
+    register unsigned char bb; /* B20R12: register uchar bb homed in bl beside register ushort aa, assigned before aa (orig mov bl,[b], movzx ebp,[a], movzx edi,bl, byte store from bl; obj 283 vs 282 -- struct bb + ushort aa was +1 and params-direct is +1, register bb was only tried with int-width aa, so the byte/ushort register pair is the fresh axis) */
     {
+    bb = b;
     aa = a;
     // B19R8: separate id locals per callback (orig
     // edx=m_2d53 reloaded for call 2, edi=movzx bl,
@@ -805,7 +807,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // eax=[g] apart; R11 plain int id took eax and
     // merged the global reload into ecx, same size).
     register int id = m_2d53;
-    g421_004FC438->m_4->Method0046B480(id, aa, b);
+    g421_004FC438->m_4->Method0046B480(id, aa, bb);
     // B19R3: p0 local declared after the first call
     // (orig mov eax,[g]; mov ecx,[eax]; test ecx;
     // call with ecx; direct member test+call
@@ -813,7 +815,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     CSub421A *p0 = g421_004FC438->m_0;
     if (p0) {
         register int id2 = m_2d53; // B19R12: see id
-        p0->Method0046E120(id2, aa, b);
+        p0->Method0046E120(id2, aa, bb);
     }
     }
     // Batch 17 R5: standalone ushort write slot assigned
@@ -830,7 +832,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     bs.Write((char *)&w, 16, 1);
     *(int *)&w = *(int *)&a;
     bs.Write((char *)&w, 16, 1);
-    *(char *)&fr.v = (char)b; // B19R10: byte via v
+    *(char *)&fr.v = (char)bb; // B19R10: byte via v
     bs.Write((char *)&fr.v, 8, 1);
     // B19R9: Send id through a ushort local (orig
     // mov ecx,[g]; xor edx/mov dx,[m_2d53]; push edx;
@@ -1885,8 +1887,9 @@ void CUnk00487550::Wrap422(CPass422 *src)
             // the b4 spill; interleaved separate
             // statements spilled b4 first at +0xa4,
             // same size inert R1).
+            /* B20R12: volatile read of m_3 for masked (orig xor eax,eax; mov al,[m_3] at +0xa4 before the b4 slot spill mov [esp+0x10],ecx; decl/order/comma/register/struct/union masked forms all spilled b4 first, same size -- a volatile byte load is a scheduling side effect that may anchor the eax load ahead of the ordinary spill store) */
             (b4 = m_pass.m_4, b5 = m_pass.m_5,
-             masked.b = m_pass.m_3);
+             masked.b = *(volatile unsigned char *)&m_pass.m_3);
             // B19R6: masked as int from the byte member
             // (orig xor eax,eax; mov al,[m_3] before
             // the fild slot store, and eax,0xffffff3f
@@ -2245,8 +2248,10 @@ void CUnk00487A50::Wrap422(volatile float a)
             // frame (orig edi=t, ecx=bits, push edi
             // only; plain t took ebp with extra
             // push/pop and bits took edi, +2).
+            struct { int i; } bits; /* B20R12: struct bits loaded before t, stored after t (orig mov ecx,[m_30a8] at +0xc1, fld m_30a8, push edi, mov [g],ecx, ftol; plain/register/float bits and volatile store-after emitted fld first at +0xc1 and sank the store past push/ftol -- struct wrapper may pin bits in caller-saved ecx across fld/push, forcing the store between push edi and the ftol call) */
+            bits.i = *(int *)&m_30a8;
             register int t = (int)m_30a8;
-            *(volatile int *)&g422_004FC414 = *(int *)&m_30a8; // B20R11F: volatile global store after t (orig mov ecx,[m_30a8] at +0xc1, fld, push edi, mov [g],ecx, ftol; plain store after t emitted fld first and sank store past push/call -- volatile store anchored after t may force ecx load up and store before ftol)
+            *(int *)&g422_004FC414 = bits.i;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-

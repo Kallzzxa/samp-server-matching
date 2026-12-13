@@ -693,7 +693,17 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // fr keeps y/w/bs slots distinct, w copy keeps
     // xor eax/mov ax + dword store. Expected same
     // size, scheduling to orig.
-    w = params->m_4;  // B19R14: direct &w write
+    // B20R12: direct fr.x int-union store of a
+    // ushort cast of an int-alias read (w member
+    // assign via &fr.x ref B20R11F obj 209 vs orig
+    // 211: mov ax + word store, -1/write; helper
+    // slot-store B19R11 hit 211 but seated lea bs/
+    // SEH before the slot push). (ushort)*(int*)
+    // field converted to int for fr.x should emit
+    // orig xor eax / mov ax,[esi+4] / dword store
+    // with direct-write scheduling (lea slot /
+    // push / lea bs / SEH / mov slot,eax), +2.
+    fr.x = (unsigned short)*(int *)&params->m_4;
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
@@ -705,7 +715,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // register choice ecx vs eax as in orig.
     // B19R12: second write direct, twin of first
     // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
-    w = params->m_8;  // B19R14: direct &w write
+    fr.x = (unsigned short)*(int *)&params->m_8;  // B20R12
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
@@ -962,8 +972,22 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // dword-copied into &fr.x restores xor/mov ax
     // + dword store (+2 -> 213) while the single
     // 8-byte frame keeps orig y/w/bs layout.
-    Write16U0047B730(params->m_8, &bs, &fr.x);
-    Write16U0047B730(params->m_c, &bs, &fr.x);
+    // B20R12: direct fr.x int-union store of a
+    // ushort cast of an int-alias read + direct
+    // Write (helper slot-store B20R11F: first diff
+    // +0x39 lea disp 0x14 vs orig 0x10 then SEH
+    // store c7 84 24 before push ecx, vs orig
+    // lea ecx,[esp+10] / push ecx / lea ecx,bs /
+    // SEH / mov slot,eax -- helper temp slot and
+    // this/bs evaluation seat SEH early). Direct
+    // (ushort)*(int*)field -> fr.x should emit
+    // xor eax / mov ax,[esi+8] / dword store at
+    // the frame slot with orig lea/push/lea/SEH
+    // scheduling, same size.
+    fr.x = (unsigned short)*(int *)&params->m_8;
+    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
+    fr.x = (unsigned short)*(int *)&params->m_c;
+    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
