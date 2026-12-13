@@ -199,23 +199,31 @@ struct CPlayerPoolW8 {
        the pointer lets it die caller-saved and folds
        push/pop. Ushort bound kept (orig cmp cx,0x3e8).
        Only 0x004714c0/0x00471550 use this getter. */
-    int GetSlotState(unsigned short id)
+    /* B20R51: __forceinline helpers + register slot
+       temp returning 1 (R47 register-e/0-1 was NOT
+       forceinline and R48 direct (int) return left
+       obj 138/116, now 138/104; matched template
+       helpers in natives_r9_w04/w06 are exactly
+       __forceinline + register void *e + return 1).
+       Orig both fns: cmp cx,0x3e8/jae, push esi /
+       mov esi,[eax+ecx*4+0x24de4] / test esi,esi /
+       pop esi / je fail, then player load
+       [eax+ecx*4+0x25d84] -- slot value is a dying
+       helper-local temp in callee-saved esi while
+       pool=eax, params=edx, id=ecx live. Only
+       0x4714c0/0x471550 use these getters. */
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= (unsigned short)1000) {
             return 0;
         }
-        /* B20R48: direct (int) slot return (helper
-           register-e + 0/1 R47 inert, obj 138/116).
-           Orig tests slot value itself in esi (push
-           esi/mov esi,[eax+ecx*4+0x24de4]/test esi/
-           pop esi/je) with pool=eax,params=edx,
-           id=ecx live, never materialises 1; pointer-
-           as-int result makes dying value the helper
-           result claimant needing esi (twin 0x4715d0
-           R47 shape). Only 0x4714c0/0x471550 use it. */
-        return (int)m_24de4[id];
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
     }
-    CPlayerW8 *GetPlayerW8(unsigned short id)
+    __forceinline CPlayerW8 *GetPlayerW8(unsigned short id)
     {
         if (id >= (unsigned short)1000) {
             return 0;
@@ -633,7 +641,16 @@ int Func00471550(void *amx, int *params)
     /* B20R50: x/y volatile homes in x,y declaration order, z register (decl-order swap R48 + register player R49 inert, obj 116 vs orig 121). Orig coord traffic is asymmetric: x mov eax,[edx+8]/mov [esp+4],eax and y mov eax,[edx+0xc]/mov [esp],eax are volatile stack homes reloaded for pushes, but z is mov edx,[edx+0x10] register-resident, pushed via mov eax,edx/push eax and only dead-spilled mov [esp+0x14],edx to the params slot, never reloaded. Volatile z forces a home reload orig lacks and folds the eax-copy push+spill; register z claims edx materialising that sequence while volatile x/y keep store/reload homes. Same values/order. */
     volatile int x;
     volatile int y;
-    register int z;
+    /* B20R51: volatile int z restored (register z
+       R50 regressed obj 116 -> 104 vs orig 121).
+       Orig z: mov edx,[edx+0x10] / mov eax,edx /
+       push eax / mov [esp+0x14],edx dead spill to
+       params slot, y/x reload pushes -- a volatile
+       home store+reload shape (R39-R40 volatile-int
+       coords reached 116), register z folded the
+       homes. Combined with B20R51 forceinline
+       helper above for the push/pop esi slot temp. */
+    volatile int z;
     /* B20R46: explicit register slot-state temp e in nested ifs (obj 116 vs orig 121; volatile z read R45 inert). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load into ecx. The && inline test lets it die in a caller-saved seat folding the 5 deficit bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
     if (pool) {
         /* B20R47: test helper int result directly;

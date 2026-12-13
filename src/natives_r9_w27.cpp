@@ -210,6 +210,12 @@ int Func00474B40(void *amx, int *params)
        at all three uses, semantics identical. */
     int id;
     };
+    /* B20R51: obj/i/ppool declared at entry in orig
+       push order ebp/esi/edi, obj/i zeroed after the
+       guard below (see there). */
+    CObjW27 *obj;
+    int i;
+    CPlayerPoolW27 *ppool;
     /* B20R36: pool local scoped to guard + create call.
        Orig mov eax,g / mov ecx,[eax+0x14] / test ecx,ecx
        with ecx held as this through the params copy
@@ -286,6 +292,13 @@ int Func00474B40(void *amx, int *params)
            eax while the claimant pins frame/pushes.
            Semantics identical: same params[1] value. */
         int model = params[1];
+        /* B20R51: obj/i zeroed here, before the frame
+           copies, so ebp/esi claimants live across
+           the copies + create call and pin sub esp
+           before the guard test (orig cold add
+           esp,0x1c); R50 model alone was inert. */
+        obj = 0;
+        i = 0;
         L.pos[0] = params[2];
         L.pos[1] = params[3];
         L.pos[2] = params[4];
@@ -378,9 +391,7 @@ int Func00474B40(void *amx, int *params)
            edi=ppool all claimed). Semantics identical:
            same bounds check, same element, 0 if id
            out of range. */
-        CObjW27 *obj;
-        CPlayerPoolW27 *ppool;
-        int highest;
+        int highest; /* B20R51: obj/ppool now at entry */
         obj = (unsigned short)id < 2000
                   ? g_004FC438->m_14->m_f46280[(unsigned short)id]
                   : 0;

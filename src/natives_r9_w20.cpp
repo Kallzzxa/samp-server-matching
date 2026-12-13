@@ -393,12 +393,30 @@ int Func004732A0(void *amx, int *params)
            unchanged. Semantics identical. */
 #pragma pack(push, 1)
         struct Frame004732A0 {
-            float angle;
+            /* B20R51: volatile angle slot (obj 241 vs orig
+               237, jae disp be vs c2: guard byte-exact, +4
+               excess in body; R50 full arg-temp mirroring
+               inert like R49 addr temp, R47 non-compound
+               and R46 pack frame -- every dose to date kept
+               a non-volatile angle). Orig treats the angle
+               slot as memory-resident at every touch: fst
+               [esp+4] (no pop) / fcomp 0 / fld [esp+4]
+               reload before fnstsw, fadd mem on that
+               reload jmping to the shared fstp [esp+4],
+               fcomp 360 consuming the reload, a second
+               fld [esp+4] in the fsub arm, and the final
+               store reads the bits from memory (mov ecx,
+               [esp+4]). A volatile member forces exactly
+               those reloads and keeps the product off the
+               x87 stack between the assign and the adjust,
+               dropping the extra 4-byte stack juggling the
+               non-volatile slot needs. Semantics identical. */
+            volatile float angle;
             int *cell;
         };
 #pragma pack(pop)
         Frame004732A0 frame;
-        float &angle = frame.angle;
+        volatile float &angle = frame.angle;
         int *&cell = frame.cell;
         /* B20R49: explicit addr temp for the amx_GetAddr
            second argument (obj 241 vs orig 237, jae disp

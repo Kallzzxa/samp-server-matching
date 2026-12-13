@@ -1807,7 +1807,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // it (orig xor ebx/edi, cmp di,m_8, mov slot,ebx;
         // R11 register zero const-propagated into the
         // 8-byte immediate slot store).
-        index = 0;
+        /* B20R51: index seeded after cached/found below (orig xor ebx,xor edi order; index=0 first + cached=(ushort)index made one shared zero the allocator hoists into edx above guard) */
         // B19R14: plain found again, volatile dropped
         // (R12 obj 215 vs orig 213, -14 from R11: cnt/
         // out/index seating now orig ebp/esi/edi, so
@@ -1873,8 +1873,9 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // byte without touching the ebp/esi/edi seating).
         register unsigned short cached;
         volatile int found;
-        cached = (unsigned short)index;
+        cached = 0; /* B20R51: ebx zero first as orig */
         found = cached;
+        index = cached;
         // B20R10: guard + do-while instead of for (volatile
         // found + cached mirror R6 obj 212 vs orig 213).
         // Orig pre-check is cmp word [ecx+8],di / mov
@@ -3261,20 +3262,21 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* B20R46: plain t4 instead of t3 (plain/register t3 R44/R45 overshot 172->176, push ebp vs orig push esi; t1/t5/t12 tried, t4 never). Orig pushes a4 via edi shuttle one push before a3, after id build; t4 live across tail pushes+id build but dies one slot earlier than t3, aiming intermediate claimant weight for missing seat without ebp displacement. */
         /* B20R47: plain t8 instead of t4 (t3/t4/t5 plain/register overshot 172->176 push ebp vs orig push esi; t12 inert, t1 175; tail-arg temp never tried). Orig pushes a8 via edi shuttle as last tail push before in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. t8 live across a12..a9 pushes but dies at a8 slot before id build -- shorter than t3/t4/t5 which span id build -- aiming claim missing callee-saved seat (+2) without ebp displacement. */
         /* B20R48: plain t10 instead of t8 (t8 R47 obj 172->175 vs orig 174, prefix +0x7 push ebp vs orig push esi; t12 inert at 172, t3/t4/t5 176). Orig pushes a12..a8 via edi shuttle, ebx=a6/bx word, esi=vtable, edi=shuttle: exactly three callee-saved seats. t8 live across a12..a9 pushes claimed a seat but displaced shuttle to ebp (+3); t10 dies at its slot after only a12/a11 pushes, shorter live range aiming claim the missing seat (+2 -> 174) without ebp displacement. */
-        int t10 = *(volatile int *)&a10;
+        /* B20R51: plain t11 instead of t10 (t10 R48-R50 obj 175 vs orig 174, push ebp vs orig push esi; t12 inert 172, t8 175, t3/t4/t5 176 -- t11 untried, dies after only a12 push, shortest live range that can claim missing seat) */
+        int t11 = *(volatile int *)&a11;
         return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   /* B20R50: id dword is a5, not a6 (ebx=[esp+0x28] after push ebx/esi/edi + a12/a11, esp=-0x14, slot=entry+0x14=a5; a6 never read, a5 reloaded late for sixth-arg push) */
-                   CId30(idd = *(volatile unsigned int *)&a5,
+                   /* B20R51: id dword is a6 (ebx=[esp+0x28] loaded BEFORE push a11: esp=-0x10 after push ebx/esi/edi+a12, slot=entry+0x18=a6; R50 miscounted esp=-0x14; a5 is sixth-arg push only) */
+                   CId30(idd = a6,
                          idw),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
-                   t10, /* B20R48: t10 at its own slot, a8/a9 back to volatile shuttle reads */
-                   *(volatile int *)&a11,
+                   *(volatile int *)&a10,
+                   t11, /* B20R51: t11 at its own slot */
                    *(volatile int *)&a12);
     } else {
         // B18R7: mapping re-derived counting pushes: id=
@@ -3393,8 +3395,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         return self->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   /* B20R50: else id dword also a5 (esi=[esp+0x28] after push ebx/esi/edi + a12/a11 = entry+0x14=a5, si=a7 word late, a5 reloaded for sixth-arg push; a6 unused) */
-                   CId30(idd = *(volatile unsigned int *)&a5,
+                   /* B20R51: else id dword also a6 (esi=[esp+0x28] after push ebx/esi/edi+a12 only, esp=-0x10, slot=entry+0x18=a6; si=a7 word late) */
+                   CId30(idd = a6,
                          idw = *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,

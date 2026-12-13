@@ -100,16 +100,22 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         ProcessTick_t ProcessTick;
         AmxLoad_t AmxLoad;
         AmxUnload_t AmxUnload;
-        PluginDataLocal0046A5D0()
+        /* B20R51: forceinline + member-init list ctor.
+           CI obj hex: ctor is NOT inlined under /Ob1 --
+           mov ecx,eax / call ctor (reloc 22) where orig
+           has xor ecx,ecx / mov edx,eax / eight zero
+           stores [edx]..[edx+0x1c] / mov esi,eax; that
+           call-vs-stores gap is the whole 341 vs 360
+           size diff (rest of obj is orig-shaped). The
+           implicit-inline body-assign ctor was left
+           out-of-line; __forceinline expands it here
+           and the init list emits the explicit offset-
+           order zero stores orig shows. */
+        __forceinline PluginDataLocal0046A5D0()
+            : hModule(NULL), dwSupportFlags(0), Load(NULL),
+              Unload(NULL), Supports(NULL), ProcessTick(NULL),
+              AmxLoad(NULL), AmxUnload(NULL)
         {
-            hModule = NULL;
-            dwSupportFlags = 0;
-            Load = NULL;
-            Unload = NULL;
-            Supports = NULL;
-            ProcessTick = NULL;
-            AmxLoad = NULL;
-            AmxUnload = NULL;
         }
     };
     /* B20R47: volatile pointee (obj 341 vs orig 360,

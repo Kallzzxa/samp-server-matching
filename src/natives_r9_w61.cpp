@@ -118,7 +118,7 @@ extern char g_sz004BE9A8[];
 extern char g_sz004BEAFC[];
 
 // 0x00480d70 (PAWN native: RemoveBuildingForPlayer)
-int Func00480D70(void *amx, int *params)
+int Func00480D70(void *amx, register int *par) /* B20R51: register on parameter itself (asm: pool test / push esi / je pop-esi tail / mov esi,params after je 0x480d9b-a4; goto R50 and split decl/assign R49 sank push esi below je, par alias born before guard R46 hoisted mov esi above je). Parameter claimant region starts at entry so the esi save can hoist between pool test and je, while par[1] is first read in the third flat-&& operand after the je, keeping the load dominated. Same axis as FF0 R45. */
 {
     // B20R10F: guard via __forceinline GetSlotState
     // (proven axis).  Flat inline-cast guard (fix3)
@@ -282,15 +282,12 @@ int Func00480D70(void *amx, int *params)
        body falls through to, so the esi save must
        dominate the pool branch while the params load
        stays after it. Getter/body/send unchanged. */
-    register int *par;
-    if (!g_004FC438) {
-        return 0;
-    }
-    if (!g_004FC438->m_8) {
-        goto doneW61;
-    }
-    par = params;
-    if (g_004FC438->m_8->GetSlotStateW61(par[1])) {
+    /* B20R51: flat && guard, par is the register
+       parameter; g-null je no-pop epilogue, pool
+       test/push esi/je pop-esi tail, id/slot inside
+       getter (asm 0x480d90-dc6). Body/send unchanged. */
+    if (g_004FC438 && g_004FC438->m_8 &&
+        g_004FC438->m_8->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -357,7 +354,6 @@ int Func00480D70(void *amx, int *params)
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
     }
-doneW61:
     return 0;
 }
 
@@ -518,6 +514,18 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            moved AWAY 484->480 vs orig 486, field stores 480,
            int copy was 484). Copy restores the contiguous
            slot + late z store scheduling. */
+        /* B20R51: register playerPool declared
+           (uninitialized) BEFORE vec/Method, assigned
+           after the Method call below (asm: push edi
+           0x48106b between vec stores, BEFORE Method
+           call 0x48107d, but edi loaded [g+8] only
+           after it 0x481087; register playerPool
+           born+init after Method R50 inert obj 484
+           vs orig 486 = one missing push/pop pair).
+           Split decl/assign starts the edi claimant
+           region ahead of the call so its save lands
+           at 0x48106b while the load stays after. */
+        register CPlayerPoolW61 *playerPool;
         struct CVecIntW61 { int m_0; int m_4; int m_8; };
         CVecIntW61 vec = *(CVecIntW61 *)&par[2];
         /* B20R40: int fields passed direct, matching
@@ -565,8 +573,7 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            only tried alone in the old R21 shape, never
            with the other three orig claimants explicit.
            Body/loop unchanged. */
-        register CPlayerPoolW61 *playerPool =
-            g_004FC438->m_8;
+        playerPool = g_004FC438->m_8; /* B20R51: assign split-declared register playerPool after Method (asm mov edi,[g+8] 0x481087) */
         if (!playerPool) {
             return 0;
         }

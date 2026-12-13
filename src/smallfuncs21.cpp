@@ -1081,7 +1081,7 @@ struct CUnk00465320 {
     static void Clear00465320(CUnk00465320 *self, int *b, /* B20R48: orig birth order self/b/i/zero/j */
                              int i, int zero, int j);
     static void Inner00465320(int zero, int zero2, int *p,
-                              int *q, int j); /* B20R33: zero2 (see body) */
+                              int j); /* B20R51: q born inside Inner (see body) */
     /* B20R37: ClearAll static like Clear/Inner R30
        (obj 91 vs orig 92, ebp never claimed). Orig has
        exactly one this value: mov eax,ecx then lea
@@ -1334,8 +1334,7 @@ struct CUnk00465320 {
 __forceinline void CUnk00465320::Inner00465320(register int zero,
                                                 register int zero2,
                                                 register int *p,
-                                                register int *q,
-                                                register int j) /* B20R33: zero2 */
+                                                register int j) /* B20R51: no q param */
 {
     /* B20R15: inner stores through volatile int casts
        (obj 69 vs orig 92; nested forceinline Inner call
@@ -1416,6 +1415,18 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
        for i (orig ebp=2000 dec/jnz, push/pop ebp)
        while zero/b keep ebx/esi. Same stores/counts:
        q==p+2002000 at call, j always 1000. */
+    /* B20R51: q derived from p inside Inner. Obj 91 vs
+       orig 92: ebp=i/ebx=zero/pushes all four already,
+       but threaded q became an outer qcol cursor in edi
+       (lea edi,[ecx+0x7a3140], add edi,4) with b=edx,
+       const esi=-0x7a3140 for the m_w store, j=ecx.
+       Orig has no qcol/const: b=esi, lea edx,[esi-
+       0xf46280], j=edi, inner [edx]/[edx+0x7a3140].
+       Birthing q=p+2002000 at the inner head (orig lea
+       edx then mov edi,1000) removes the outer qcol IV
+       and its add, aiming to seat b/j on esi/edi. Same
+       addresses/values: q==p+2002000 as at old call. */
+    register int *q = p + 2002000;
     j = 1000;
     do {
         *(volatile int *)p = zero;

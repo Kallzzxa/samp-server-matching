@@ -930,7 +930,23 @@ void CUnk00465EA0::Wrap(int id)
                         if ((unsigned short)id < 1000) {
                             unsigned short idx =
                                 (unsigned short)id;
-                            if (e2->m_flag[idx]) {
+                            /* B20R51: reversed flag subscript
+                               idx[e2->m_flag] under R50 single-
+                               variable shape (obj 95 vs orig 93,
+                               excess mov ecx,eax, e2=EAX; orig
+                               ecx=m_pp[i] test, ecx=m_pp2[i] test
+                               overwriting same ECX, cmp si,0x3e8,
+                               movzx eax,si, dl=[eax+ecx+0x155]
+                               index-first encoding, push esi,
+                               call, no mov).  Reversed subscript
+                               was only tried inside GetFlag (R8),
+                               never with idx born in the bound
+                               branch; index-as-base expression
+                               may claim EAX for movzx eax,si and
+                               leave e2 in ECX as flag base +
+                               Helper this, deleting mov ecx,eax
+                               (-2). */
+                            if (idx[e2->m_flag]) {
                                 e2->Helper(id);
                             }
                         }
@@ -1681,7 +1697,19 @@ void __stdcall Func00463F80(int id)
                Bound cmp stays on bx before the reassignment. */
             unsigned short idx = (unsigned short)i;
             if (idx < 1000 && pool->m_pp[idx]) {
-                CElem00463F80 * const e =
+                /* B20R51: const dropped from e under the
+                   R50 idx-reuse shape (obj 95 vs orig 97,
+                   e=ECX, no mov; orig eax=m_pp2[i]
+                   overwriting dead i-index, cmp bx,0x400,
+                   movzx ecx,bx, dl=[ecx+eax+0x14dd], push
+                   ebx, mov ecx,eax, call).  Const-e was the
+                   R34 lever under the Get shape and stayed
+                   layered through R37/R39/R40/R50 inert;
+                   a plain mutable e is a distinct allocator
+                   claimant that may keep its EAX load home
+                   while idx takes ECX, materialising
+                   mov ecx,eax (+2). */
+                CElem00463F80 *e =
                     (CElem00463F80 *)pool->m_pp2[idx];
                 if (e && (unsigned short)id < 1024) {
                     idx = (unsigned short)id;

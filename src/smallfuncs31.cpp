@@ -1276,40 +1276,38 @@ void CUnk0045D840::Wrap()
            both fallthroughs and the duplicated
            cap-1 loads in orig positions. Semantics
            identical. */
-        if (head > tail)
-            size = cap - head + tail;
-        else
+        /* B20R51: orig fallthrough arm layout (obj 245
+           vs orig 251; R49 head>tail/head!=cap arm order
+           and R50 result temp inert). Orig size: cmp
+           ebx,ecx / ja cap-arm, fallthrough tail-head
+           then jmp test -- that is if(head<=tail)
+           fallthrough with cap arm as the jumped-to
+           else. Orig pop: inc ebx / cmp ebx,ebp / store
+           / jne non-wrap arm, fallthrough wrap load /
+           xor ebx,ebx / store / jmp -- that is
+           if(head==cap) wrap fallthrough, else non-wrap.
+           R49 put the jumped-to arms first in source,
+           inverting both layouts vs orig (three short
+           jmps = 6 missing bytes). Semantics identical. */
+        if (head <= tail)
             size = tail - head;
+        else
+            size = cap - head + tail;
         if (!size)
             break;
         ++head;
         q.m_4 = head;
-        if (head != cap) {
+        if (head == cap) {
+            void *result = q.m_0[cap - 1];
+            head = 0;
+            q.m_4 = head;
+            e = (CElem0045D840 *)result;
+        } else {
             if (head == 0) {
                 e = (CElem0045D840 *)q.m_0[cap - 1];
             } else {
                 e = (CElem0045D840 *)q.m_0[head - 1];
             }
-        } else {
-            /* B20R50: wrap element loaded into a named
-               result before the head zero/store (obj 245
-               vs orig 251; polarity/guard R49 and claimant
-               order R48 lost bytes, result-temp was only
-               tried inside upstream Pop() R46, never in
-               this fused pop). Orig duplicates the 5-byte
-               last-element load: wrap arm mov esi,[eax+
-               ebp*4-4] / xor ebx,ebx / mov [q.m_4],ebx,
-               head==0 arm the same load with no store --
-               5 of the 6 missing bytes. Assigning e
-               directly lets VC7.1 cross-jump the two loads
-               into one; a result born before head=0 keeps
-               the wrap load on its own continuation ahead
-               of the xor/store as orig. Semantics
-               identical. */
-            void *result = q.m_0[cap - 1];
-            head = 0;
-            q.m_4 = head;
-            e = (CElem0045D840 *)result;
         }
         if (!e->m_0) {
             i = 0;
@@ -2022,8 +2020,9 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
 
 struct CUnk00463C60 {
     void Method004639C0(unsigned char *a, unsigned char *b);
-    unsigned char Wrap(unsigned char *src, int len, unsigned char *dst,
-                       int *out);
+    unsigned char Wrap(unsigned char *src, int len,
+                       register unsigned char *dst,
+                       register int *out);
 };
 
 // B19R4: register src parameter used directly, s
@@ -2063,8 +2062,19 @@ struct CUnk00463C60 {
 // esi,esi.  Top-level volatile is unmangled, row
 // unchanged.
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
-                                 unsigned char *dst, int *out)
+                                 register unsigned char *dst,
+                                 register int *out)
 {
+    /* B20R51: register dst/out parameters (obj 250
+       vs orig 254, missing push ebx + pop ebx in
+       three tails; register/plain/early/late d/o
+       locals R44-R50 all inert). Orig ebx=self
+       then dst (mov ebx,[esp+0x28]), ebp=len then
+       out (mov ebp,[esp+0x2c]), esi=i then pad,
+       edi=src. Naming dst/out as register params
+       makes them entry claimants for the ebx/ebp
+       successions instead of rematerialisable
+       param-slot values. Semantics identical. */
     /* B20R44: exactly four register variables, one per
        orig callee-saved register, declared in push order
        ebx/ebp/esi/edi, each spanning its orig succession:

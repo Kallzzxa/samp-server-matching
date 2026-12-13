@@ -585,9 +585,9 @@ double GetElapsedTime()
        cur_sec is not a visible identity on the init path
        and its fxch should emit (+2); fmul still sequenced
        after the guard load on both paths. Same values. */
-    /* B20R50: plain-copy static init of already-scaled cur (see below). */
-    double cur_sec = cur_raw * 0.001;
-    static double prev_time = cur_sec;
+    /* B20R51: R50 plain-copy static init regressed obj 270 -> 264 (init/steady x87 tails re-merged); restore pre-R50 form: cur_sec copy declared before static, static init multiplies that pre-mutation copy, compound multiply after (below). Orig mov cl,[guard] before fmul, duplicated fld/fld st1/fsubrp/fxch/fstp prev tails. */
+    double cur_sec = cur_raw;
+    static double prev_time = cur_sec * 0.001;
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec
@@ -615,7 +615,7 @@ double GetElapsedTime()
        expression, so equality is not visible and
        both tails should emit fxch (+2); fmul qword
        0.001 unchanged. Perf branch untouched. */
-    /* B20R50: compound multiply removed; cur_sec scaled before static decl above. */
+    cur_sec *= 0.001; /* B20R51: compound multiply restored, see above */
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline
@@ -833,7 +833,9 @@ double GetElapsedTime()
        Same values/order; perf branch untouched. */
     double cur_copy = cur_sec;
     double result = cur_copy - prev;
-    return (*(volatile double *)&prev_time = cur_sec, result);
+    /* B20R51: volatile prev_time store as its own statement after result (comma form merged/coalesced at 264; separate store only tried in ctor-static form R10). Orig fxch/fstp prev_time under live result on both tails. */
+    *(volatile double *)&prev_time = cur_sec;
+    return result;
     }
 #if 0
     double result = cur_sec - prev_time.Get();

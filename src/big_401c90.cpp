@@ -877,6 +877,21 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, register int index)
     /* B20R38: else arm adds base to seeded data (orig 0x401cf5 add esi,eax, dat already in ESI), not a fresh hdr->dat load. */
     data = (amx->data != 0) ? *(unsigned char *volatile *)&amx->data
                             : data + (cell)amx->base;
+    /* B20R51: volatile home-slot store of data (obj 5160 vs orig 5176, -16;
+       R49 register amx and R50 dropping register data both inert, first diff
+       still amx/data swap at +0x4). Orig slot-homes data at entry:
+       0x401d05 mov [esp+0x30],esi, interleaved with the hea/stk/reset slot
+       stores, and reloads that home slot after the pointer-writing cases
+       (PUSH_R/FILL/MOVS/CMPS family), while source data is never
+       address-taken, so VC keeps it purely in EDI (the swapped seat) with
+       no home store or reloads -- merged traffic matching the -16 gap.
+       A single volatile alias store address-takes data exactly once,
+       forcing its home slot + entry store as in orig and demoting data to
+       a home-synced claimant, which may also rotate amx/data to orig
+       EDI/ESI. Semantics identical: stores data's own value. Risk: data
+       loses its register entirely and reloads per mention (cascade past
+       5176, revert) or store emitted but allocation unchanged (+4 only). */
+    *(unsigned char *volatile *)&data = data;
     hea = *(volatile cell *)&amx->hea; /* B20R12: single-site volatile field read for hea (obj 5172 vs orig 5176, -4; register index/cip, volatile stk-local read, CONT re-stores and hdr reloads all inert/exhausted, volatile hea LOCAL is long-standing but the amx->hea field read itself was never made volatile -- orig loads hea into EDX at entry and reuses it for reset_hea, obj likewise caches it; a volatile field read should break that caching/value-numbering and force one extra 4-byte slot reload at reset_hea=hea, landing 5176; risk inert if VC still reuses EDX) */
     stk = amx->stk;
     /* B20R10 (obj 5172 vs orig 5176, -4; register

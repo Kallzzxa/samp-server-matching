@@ -601,7 +601,8 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
                freeing eax for a1 fresh-g load -1 -- int vid
                materialises movzx eax,word + cmp ax, claiming
                eax so fresh takes edx 8b15 as orig). */
-            int vid =
+            /* B20R51: vid back to unsigned short (asm evidence: orig +0x9a mov ax,word [ebx+8] 66 8b 43 08 / cmp ax,2000 / mov edx,ds:g / mov ecx,[edx+0xc] / jb / movzx eax,ax index; CI first diff +0x9a obj 0f b7 = int vid materialising movzx eax,word, size otherwise exact so prologue/guard/getter-reload now match. Ushort vid loads mov ax as orig and the neg getter re-extend movzx eax,ax stays; the R41 a1-fresh concern predates plain vpool=g->m_c whose ecx destination forces the g temp into edx regardless of vid seat). */
+            unsigned short vid =
                 *(volatile unsigned short *)&params[2];
             /* B20R38: vpool declared before fresh
                (asm mov ax,[ebx+8] / cmp ax,2000 / mov
@@ -719,8 +720,9 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                Write/Send, m_30ad/m_30ac stores via edi;
                R43 register params inert obj -1, player/
                target were plain unlike sibling veh). */
+            /* B20R51: player getter via net->m_8, net kept live (asm evidence: orig push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained through both guards and GetPlayer cmp ax,jb via kept ecx, no pool reload; obj -1 = one a1 seat, and with int tid claiming eax at the target getter the remaining a1 candidate is the net load -- net currently dies at pool=net->m_8 so VC can seat it eax a1 and load pid ax after. Getter expression net->m_8 keeps net live past the ax guard and both slot temps edx/edi, forcing the callee-saved esi seat 8b35, while pool ecx CSEs with no reload as orig). */
             register CPlayerW50 *player =
-                ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
+                ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
             player->m_30ad =
                 *(volatile unsigned short *)&params[2];
             player->m_30ac = 1;
@@ -982,8 +984,9 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
     if (pool &&
         ((CPlayerPoolW50Team *)pool)
             ->GetSlotState((unsigned short)params[1])) {
+        /* B20R51: player getter via retained pool, not net->m_8 (asm evidence: orig mov edx,ds:g / mov ecx,[edx+8] pool / test ecx / ax guard with dying ebx/edi temps / getter cmp ax,1000 / jb / xor eax / movzx eax,ax / load [ecx+eax*4+0x25d84] -- pool ecx retained, NO [edx+8] reload, net edx dead after the pool load; obj +3 = exactly one 3-byte mov ecx,[edx+8] reload invited by the net->m_8 getter expression, shifting the dtor call at the SEH tail. Getter via pool local removes the reload; register params esi + clone register idx/e keep the ebx/edi dying-temp seat, cf. R38 getter-via-pool which predated register params and pool-first form). */
         CPlayerW50 *player =
-            ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
+            ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
         /* B20R47: by-value Write overloads, x/b temps
            dropped (asm Write16 xor edx,edx / mov

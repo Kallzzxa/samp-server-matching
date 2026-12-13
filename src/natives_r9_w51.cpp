@@ -349,7 +349,25 @@ int Func0047B180(void *amx, int *params)
        seating playerPool in ecx at its load so vehiclePool
        cannot coalesce into the dying eax net and push it
        to edx. Load/test order and values unchanged. */
-    CPlayerPoolW51 * const playerPool = net->m_8;
+    /* B20R51: playerPool as a reference to net->m_8
+       (R50 const playerPool inert, same 4 regalloc bytes
+       obj playerPool=edx/vehiclePool=eax vs orig ecx/edx;
+       register hints, decl order, pool-first, direct net
+       access, fastcall helper all inert too -- every dose
+       kept playerPool a plain pointer local, so net died
+       at the m_c load and vehiclePool coalesced into eax,
+       pushing playerPool to edx). Asm: mov eax,[g] /
+       mov ecx,[eax+8] / test ecx,ecx / je pool-fail /
+       mov edx,[eax+0xc] / test edx,edx / je pool-fail,
+       then mov edi,[ecx+eax*4+0x24de4] -- net is still
+       the eax base at the player slot load, playerPool
+       the ecx base, vehiclePool already seated in edx.
+       A reference local keeps net->m_8 addressable
+       through the GetSlotState this below, so net stays
+       live in eax past the m_c load and vehiclePool
+       cannot take eax; the first pool load claims ecx.
+       Same pointer value, load/test order unchanged. */
+    CPlayerPoolW51 *&playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /

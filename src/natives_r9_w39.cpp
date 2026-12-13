@@ -325,7 +325,7 @@ int Func00476F10(void *amx, int *params)
                 g_004FC438->m_8->m_24de4[id];
             if (e) {
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
+                    g_004FC438->m_8->GetPlayer(id);
                 /* B20R50: a-d as ONE aggregate frame local
                    (fields declared d,c,b,a so a sits at the
                    highest slot [esp+0x10], d lowest
@@ -382,11 +382,35 @@ int Func00476F10(void *amx, int *params)
                             return m_pp[id] != 0;
                         }
                     };
-                    if ((unsigned short)params[2] < 256 &&
-                        ((CSubGuardW39 *)sub)->HasSlot(
-                            (unsigned short)params[2])) {
+                    /* B20R51: single-load id/td axis (obj
+                       177 vs orig 176, +0x1 orig 0d mov
+                       ecx,[g] vs obj 15 mov edx,[g]; R50
+                       aggregate inert). Orig 0x476f26-54:
+                       ax=params[1] word loaded once, cmp
+                       ax,1000 twice (guard + GetPlayer
+                       recheck), movzx esi,ax and movzx
+                       eax,ax from the same ax -- params[1]
+                       is never reloaded, so GetPlayer
+                       takes the id local, not params[1].
+                       Orig 0x476f81-a9: dx=params[2] word
+                       loaded once, cmp dx,256, movzx
+                       eax,dx for the slot cmp, then push
+                       edx as the call arg -- one td local
+                       feeding guard, HasSlot and call.
+                       Source syntactically used params 9x
+                       (id, GetPlayer, a-d, three params[2]
+                       casts), the constant keeping params
+                       claiming ecx over the g/pool/player/
+                       sub chain in every dose R21-R50;
+                       single-load form cuts it to 6 uses
+                       matching orig load count exactly.
+                       Same loads/order/semantics. */
+                    unsigned short td =
+                        (unsigned short)params[2];
+                    if (td < 256 &&
+                        ((CSubGuardW39 *)sub)->HasSlot(td)) {
                         sub->Method0046FD60(
-                            (unsigned short)params[2],
+                            td,
                             *(int *)&rot.a, *(int *)&rot.b,
                             *(int *)&rot.c, *(int *)&rot.d);
                         return 1;

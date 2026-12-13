@@ -1077,8 +1077,15 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                live across it, as at the resend site
                (0x45e7a6 mov ebx,[ebp+0x30] after call).
                Same value, same compares. */
-            int sizeP = GetPacketSize(packet);
-            sizeP += packet->m_30;
+            /* B20R51: fused priority sizeP restored --
+               R48 split (above) was the only net change
+               from the R44/R45 1593 form (j=0 placement
+               restored to R45 in same dose) yet obj fell
+               to 1577, and R49 volatile sent / R50 plain-
+               first Size were inert at 1577. Orig sum
+               lives in EAX 0x45e9d7-0x45ea3c across the
+               delete test; fused init was the 1593 form. */
+            int sizeP = GetPacketSize(packet) + packet->m_30;
             /* B20R45: delete-test spelled currentTime >
                sum (obj 1593 vs orig 1595 after R44 plain
                ackBits 1610->1593). Orig 0x45e9f9: mov

@@ -1457,7 +1457,6 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_107 = bb;
     node->m_ff = aa;
     node->m_103 = aa;
-    CPair00482F40 value(node, (int)m_c); /* B20R45: value constructed before m_10f store. Orig stores m_107/m_ff/m_103, xor eax, add esp,0x10 cleanup, mov [esi+0x10f],edx, lea/push &value, zero stores; volatile m_10f R44 inert (obj m_10f before cleanup, +0x4a). Value slot stores are esp-relative and its address lea/push materialises right after m_10f in orig, so construction written here ties cleanup ahead of the m_10f store; plain-sinking value stores still land at call. */
     // Batch 18 R2: value declared before result (orig result
     // slot at [esp+8], value at [esp+0x10] -- value is the
     // higher/earlier slot; result-first swapped the lea
@@ -1490,6 +1489,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     /* B20R43: zero stores written before m_10f. Orig xor eax/add esp,0x10 cleanup BEFORE mov [esi+0x10f],edx, then lea/push &value, zero stores m_113/m_10b/m_117. R42 named value moved diff to +0x4a: obj stores m_10f ahead of add-esp cleanup. Writing zeros first materialises xor eax early and ties cleanup ahead of the m_10f store; plain field stores can still schedule m_10f before zero stores as orig. */
     /* B20R44: m_10f written before zero stores, as orig (add esp cleanup, mov [esi+0x10f],edx, lea/push &value, m_113/m_10b/m_117 zero stores); volatile m_10f pins it after the cleanup, plain zero stores can still sink past lea/push. */
     node->m_10f = cc;
+    CPair00482F40 value(node, (int)m_c); /* B20R51: value constructed after m_10f, before zero stores. Orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx &value/zero stores m_113/m_10b/m_117/mov eax,[edi+0xc]=m_c late; CI +0x48 orig 33 xor eax vs obj 8b 4f 0c mov ecx,[edi+0xc] - R45 value-before-m_10f hoists m_c load ahead of xor/cleanup/m_10f now that R50 volatile stores fixed earlier diffs. Declaring value at orig lea position pins construction after m_10f; plain zero stores can still interleave before m_c load. */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
@@ -2133,6 +2133,7 @@ struct CId00453A50 {
     /* B20R39: mixed ctor, m_0 init-list + m_w4 body assign (see Wrap). */
     /* B20R41: ctor params reversed (y,x), call site CId(b,a). Orig loads a first (mov edx,[esp+4]) before push ebx/esi/edi/push 1,1, and b late (mov dx,[esp+0x24]) after mov eax,esp/mov [eax],edx; mixed ctor with (x,y) params (R39/R40 register obj inert) preloads a into EAX and b into DX ahead of the pushes (CI +0x1 orig 54 vs obj 44, +0x4 orig 53 vs obj 66). VC evaluates ctor args right-to-left, so declaring (y,x) makes a the last arg evaluated first, seating it in EDX, while the m_w4 body-assign phase loads b late into DX. */
     /* B20R42: __forceinline ctor (R41 reversed params inert, same CI +0x1 orig 54 vs obj 44, +0x4 orig 53 vs obj 66: obj preloads eax=a/dx=b ahead of pushes; orig mov edx,[esp+4]=a, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,b late, mov [eax+4],dx). Forceinline was never tried on CId; it re-colors the inlined ctor arg evaluation against the Helper call setup, which may seat a in EDX and delay the b reload past the pushes. */
+    __forceinline CId00453A50() {} /* B20R51: default ctor for field-assign id temp (see Wrap) */
     __forceinline CId00453A50(unsigned short y, int x) : m_0(x) { m_w4 = y; }
     // Round 6: no user dtor on the id temp (orig sub esp,8 /
     // eax=esp temp stores / call with no EH or cleanup;
@@ -2337,7 +2338,10 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     register void *result;
     register unsigned short best;
     register int i;
-    if (!(obj = Helper(CId00453A50(*(volatile unsigned short *)&b, aa), 1, 1))) {
+    CId00453A50 id; /* B20R51: named id, sequential field assigns m_0=aa then m_w4=b (orig mov [eax],edx / mov dx,b late / mov [eax+4],dx); ctor-temp form preloads eax=a/dx=b ahead of pushes */
+    id.m_0 = aa;
+    id.m_w4 = *(volatile unsigned short *)&b;
+    if (!(obj = Helper(id, 1, 1))) {
         return 0;
     }
     result = 0;
@@ -3447,7 +3451,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain
        arg first and shrink-wrap the rest behind the
        guard, trimming the extra byte. Semantics same. */
     /* B20R42: plain node, register hint dropped in current claim set (obj 110 vs orig 109, prefix orig 56 push esi vs obj 8b mov: arg loaded into caller-saved reg before any push; orig push esi/mov esi,[esp+8]/test, ebx/ebp/edi pushes sunk behind guards). Register node since R38 through register-self R39 and shared-tail R41 inert; plain node last tried pre pos-before-base/cur-reuse/shared-tail. Dropping the hint may let node home in ESI naturally and shrink-wrap remaining pushes behind guard, trimming extra byte. */
-    register CNode0040C470 *node = arg.m_0; /* B20R50: register node init-declared from volatile arg.m_0 at scope entry, split assign below dropped. Orig 56 push esi, 8b742408 mov esi,[esp+8]=arg.m_0, test esi, guard byte, ebx/ebp/edi pushes sunk behind guards; obj 110 vs 109 prefix 8b (arg in caller-saved before any push) through R49 split decl+assign. Init-declaration makes node birth and the pinned volatile load one first statement, seating node in ESI with push esi first; init-declared form untried in volatile-arg/separate-guards/plain-key set (R45-R49 assign-in-guard/split). */
+    CNode0040C470 *node = arg.m_0; /* B20R51: plain node init-declared from volatile arg.m_0, register hint dropped. Orig 56 push esi/8b742408 mov esi,[esp+8]/test esi/guards, ebx/ebp/edi sunk behind guards; obj 110 vs 109 prefix 8b arg caller-saved before any push through R50 register-node init-decl (inert). Plain node was only tried split-assign (R42) / pre-volatile-arg; register claim may rotate node off ESI, plain node live to key load should home in ESI naturally with push esi first, trimming extra byte. */
     /* B20R18: flat || guard, one shared early return
        (obj 110 vs orig 109, prefix +0x4 arg offset
        0x10 vs orig 0x8 -- obj pushes two extra

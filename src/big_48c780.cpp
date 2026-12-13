@@ -1013,7 +1013,17 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
        R44 dosed repMaxLen at the max site; a single
        volatile read of repMaxIndex at this one site
        was never tried. Expected +3..+5. */
-    repMaxLen = repLens[*(volatile unsigned int *)&repMaxIndex];
+    /* B20R51: R48 volatile repMaxIndex read reverted to plain.
+       R48 was dosed on the 4545 base expecting +3..+5 but
+       overshot +16 to 4561 (R50 note: 'R48 repMaxIndex read
+       overshot'); R49 pairIndex-alias and R50 bound-opt were
+       then inert only atop that overshoot configuration and
+       have never been measured on the 4545 base. Orig asm
+       0x48c8dc mov ecx,[esp+0x34] slot reload is already what
+       the plain form emitted at 4545, so the volatile read
+       bought only cascade traffic. Reverting restores ~4545
+       and lets R49+R50 supply any residual toward 4548. */
+    repMaxLen = repLens[repMaxIndex];
     if (repMaxLen >= EU(p, 0x2c)) {
         *backRes = repMaxIndex;
         MovePos(p, repMaxLen - 1);

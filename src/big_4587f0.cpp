@@ -1499,8 +1499,8 @@ bool CRakPeer::RunUpdateCycle()
                     rel->Method0045C520((unsigned short)ping);
                     /* B20R50: explicit next-index local (obj 4778 vs orig 4780, -2; R49 volatile isState5 moved +4, keep it). Orig pong tail 0x459337: mov ecx,[edi+0x774]/inc ecx/mov eax,ecx/cmp eax,5/mov [edi+0x774],ecx/jnz -- the incremented value is copied to a second register for the ==5 compare while the store back is delayed past the cmp, a 2-byte mov eax,ecx the plain m_774++/re-read spelling need not emit (single-register inc/store/cmp). Naming the next index as its own local, storing it, then comparing the local mirrors that two-register shape, targeting exactly +2. Semantics identical. */
                     int nextPingIndex = remote->m_774 + 1;
-                    remote->m_774 = nextPingIndex;
-                    if (nextPingIndex == 5)
+                    /* B20R51: fold the store into the ==5 test (obj 4778 vs orig 4780, -2; R50 plain local inert). Orig pong tail 0x459337: mov ecx,[edi+0x774]/inc ecx/mov eax,ecx/cmp eax,5/mov [edi+0x774],ecx/jnz -- the compare consumes a second-register copy of the incremented value while the member store is delayed past the cmp. Separate store+compare statements (R50) coalesce to one register; assignment-as-condition-value makes the stored value itself the compare operand, mirroring orig's copy-then-cmp-then-store shape, targeting the missing 2-byte mov. Semantics identical. */
+                    if ((remote->m_774 = nextPingIndex) == 5)
                         remote->m_774 = 0;
                 }
                 if (data)

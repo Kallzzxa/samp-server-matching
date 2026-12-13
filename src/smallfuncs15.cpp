@@ -791,7 +791,7 @@ void Func0046D2A0(char **out, int *rem,
        mov ebx,out / mov ecx,[ebx] p / push esi / mov
        esi,s; s parameter mutated directly in copy loop
        add esi,4 as in pre-R43 exact-size shape. */
-    char *p = SeatP0046D2A0(*out); /* B20R47: fastcall seat, see helper note */
+    char *p = *out; /* B20R51: SeatP fastcall seat dropped, SeatPrec kept (R49 both seats inert, exact 126, p=edx/prec=ecx swapped vs orig p=ecx/prec=edx). Orig p born mov ecx,[ebx] plain deref of out=ebx, prec mov edx,[esp+0x1c] test/jl scan cmp eax,edx, pad coalesces edx. Two competing __fastcall inlinee seats (p first-arg ecx, prec second-arg edx) cancel in allocator weighting; prec-only seat is untried combo (R47 p-only inert, R49 both inert) and should claim edx for prec/pad leaving ecx for plain p. Same value/order. */
     int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;
@@ -1262,7 +1262,7 @@ int Func004715D0(void *amx, int *volatile params)
        register push+spill sequence; plain z should materialise
        mov eax,edx/push/spill (+~5 bytes) while volatile x/y keep
        their store/reload homes. Same values/order. */
-    register int z; /* B20R49: register z (R48 plain z regressed obj 116->104 vs orig 121; volatile z was 116). Orig z alone is register-resident: mov edx,[edx+0x10] / mov eax,edx / push eax / mov [esp+0x14],edx dead spill to params slot, never a home reload like x/y (mov eax,[esp+8] / mov edx,[esp+4] reload pushes). Plain z folded the whole coord sequence; register z should claim edx, materialise the eax copy push + dead spill, while volatile x/y keep store/reload homes. Same values/order. */
+    volatile int z; /* B20R51: volatile z restored (R49 register z regressed 116->104 like plain; volatile was 116 vs orig 121). Orig z mov edx,[edx+0x10]/mov eax,edx/push eax/mov [esp+0x14],edx spill; volatile home materialises store/reload bytes plain/register fold. Same values/order. */
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /
@@ -1287,7 +1287,7 @@ int Func004715D0(void *amx, int *volatile params)
        e spelled as its own statement should claim esi
        exactly as orig.  Same checks/order/values. */
     if (pool && pool->GetSlotState(id)) { /* B20R46: helper-local e, see GetSlotState note */
-        CPool004715D0::CObj004715D0 *obj =
+        register CPool004715D0::CObj004715D0 *obj = /* B20R51: register obj (volatile-z shape obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx then ecx retained as Wrap this across coord loads x/y/z and pushes; register obj is untried claimant for that ecx seat, forcing slot temp (pool eax/params edx/id ecx live) into push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi. Same value/checks. */
             pool->GetObject(id);
         if (obj) {
             /* B20R28: float coord locals x/y/z born

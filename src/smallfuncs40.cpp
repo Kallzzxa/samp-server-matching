@@ -1477,7 +1477,8 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         w[i] = (data[j] << 24) | (data[j + 1] << 16) |
                (data[j + 2] << 8) | (data[j + 3]);
     /* B20R50: pointer-induction w-expansion loop, plain x15/x2 loads in orig order, single s0+s1+w[i-16]+w[i-7] expression. Asm: orig lea edx,[esp+ecx*4+0x1c] p=&w[i-2], mov eax,[edx-0x34] w[i-15], mov ecx,[edx] w[i-2], s0 into EDI first (mov edi,eax +0xae), s1 into EAX, add edi,eax, add [edx-0x38], add [edx-0x14], store [edx+8], edx+=4, esi countdown dec/jnz. Obj computes s1 first (mov edi,ecx) through every volatile/register/helper dose in i-indexed form; explicit p=&w[14] induction mirrors orig addressing/scheduling. */
-    for (unsigned int *p40b = &w[14]; i < 64; ++i, ++p40b) {
+    /* B20R51: p derived from i, &w[i-2], not constant &w[14]. Asm: orig lea edx,[esp+ecx*4+0x1c] with ecx=i=16 (p=&w[i-2]), then mov eax,[edx-0x34] x15 first; obj rebased p to w base (lea disp 0x24) and loads x2 first mov ecx,[edx+0x38] at +0xa9, R50 pointer-induction otherwise same size. i-derived p mirrors orig lea/load order. */
+    for (unsigned int *p40b = &w[i - 2]; i < 64; ++i, ++p40b) {
         register unsigned int x15 = p40b[-13];
         register unsigned int x2 = p40b[0];
         p40b[2] = (ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^
@@ -1571,8 +1572,8 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // (orig i=EAX, lea edi after the length sub; plain
     // i seated EDX with the lea hoisted, same size;
     // register i was only tried pre-arm-shape B19R2).
+    /* B20R51: c40b reference alias declaration moved below the padding branch (next patch), only i declared at head. Asm: orig push esi/mov esi,[esp+8]/mov eax,[esi+0x40]/mov byte [eax+esi],0x80/cmp/inc eax/push edi; obj push edi at +0x6, i=EDX, mov eax,edx copy at +0x8. Alias live from head through every register-i dose; declaring it at first use (bits) removes head live range. */
     register unsigned int i = ctx->m_40;
-    CSha40b &c40b = *ctx;
     // B19R6: i assigned inside the index expression on
     // the reference alias (orig esi=ctx, eax=[esi+0x40],
     // mov byte [eax+esi],0x80, cmp/inc eax, push edi;
@@ -1663,6 +1664,7 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // and hoisted the lea edi ahead of the memset setup).
     // B18R6: post-increment in the first test (orig
     // cmp eax,0x38 / inc eax / jnc, then cmp 0x38/0x40).
+    CSha40b &c40b = *ctx; /* B20R51: alias born at first use, see head note */
     unsigned int bits = c40b.m_40 << 3;
     if (c40b.m_44 > ~bits) {
         c40b.m_48++;
@@ -4061,7 +4063,8 @@ int Func00474420(void *amx, register int *volatile params)
                         addrPtr++;
                     }
                 } else if (c == 's') {
-                    char *str = 0;
+                    /* B20R51: register str. Asm: orig str=ESI (mov esi,esp alloca, push esi, str[0] via esi, xor esi,esi only on fail path), frame sub 0x440=16 frame slots+big[0x100]; obj 959 vs 935 frame 0x444, R50 register volatile params inert. Plain str is the remaining spill candidate; register seats ESI as orig, shrinking frame. */
+                    register char *str = 0;
                     Helper00403100_40c(amx, param[0], &saddr);
                     Helper004031D0_40c(saddr, &slen);
                     if (slen > 0) {
@@ -4560,7 +4563,8 @@ int Func004747D0_40d(register void *amx, register int *params)
                 // flattened str&&strlen test was -21).
                 /* B20R43: register str. Asm: orig str=ESI (mov esi,esp after alloca, push esi args, str[0] via esi), frame sub 0x430 = 12 slots+big[0x100]; obj 838 vs 827 frame 0x438 (+8 spill). Plain str local spills a slot; register hint seats it in ESI as orig, shrinking frame. */
                 /* B20R48: str reference-aliased onto dest frame slot, no separate local. Asm: orig frame sub 0x430 = 12 frame slots + big[0x100], str=ESI (mov esi,esp alloca, push esi, str[0] via esi), dest slot [ebp-0x24] used only in 'a' branch; obj 828 vs 827 frame 0x434 (R47 formatLen alias inert, R46 count alias shrank frame). dest dead in 's' branch, aliasing removes str spill home toward 0x430. */
-                char *&str = *(char **)&dest;
+                /* B20R51: register str, dest-slot reference alias dropped. Asm: orig str=ESI (mov esi,esp alloca, push esi, str[0] via esi), frame sub 0x430=12 slots+big[0x100]; obj 844 vs 827 frame 0x434, R48 alias regressed from 828. Register str was only tried R43 before count (R46) and formatLen (R47) slot aliases removed the other spills; in current shape it may seat ESI and drop last spill home to 0x430. */
+                register char *str;
                 str = 0;
                 Helper40d_00403100(amx, *params, &cell3);
                 Helper40d_004031D0(cell3, &len3);

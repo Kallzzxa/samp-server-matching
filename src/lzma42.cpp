@@ -642,10 +642,10 @@ __declspec(noinline) void Func0048B030(
        lea+slot store at assignment, before matchPos). */
     unsigned int * volatile ptr1;
     /* B20R50: register len0 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm xor esi,esi len0 / xor ebx,ebx len1 pair, len0 slot store [esp+0x14], reload mov esi,[esp+0x14] in decide -- len1 register R48/R49 inert, len0 itself never hinted; seating esi home may reorder push/lea scheduling). */
-    register unsigned int len0 = 0;
+    unsigned int len0; /* B20R51: plain len0, zeroed after ptr block below (asm xor esi,esi len0 / xor ebx,ebx len1 only after lea ptr0/ptr1, push ebp/esi/edi, ebp=matchPos, edi=cutValue -- declaration zeroing + register hints R48-R50 inert obj309 prefix+0xb lea before push ebx; birth order is the lever) */
     /* B20R48: register len1 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea ptr0, xor ebx,ebx len1 zero, len1 slot store -- len1 is first callee-saved home seated, plain len1 lets lea emit before push ebx). */
     /* B20R49: len1 zeroed inside the ptr block below, before the ptr0 lea (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea eax ptr0 -- len1 is ebx's value, zeroing it at declaration sinks xor/push behind the lea; birth before ptr0tmp seats ebx first). */
-    register unsigned int len1;
+    unsigned int len1; /* B20R51: plain len1, born with len0 below */
     /* R34: matchPos copied to a register local and
        ptr0 aliased onto the dead matchPos parameter
        slot (obj 304 vs orig 301, frame sub 0x10 vs
@@ -697,7 +697,6 @@ __declspec(noinline) void Func0048B030(
        spelled ptr1 = ptr0tmp + 1 after matchPosReg,
        so the lea sinks behind push ebp). */
     {
-        len1 = 0; /* B20R49: len1 born before ptr0 lea, push ebx first */
         unsigned int *ptr0tmp =
             &((Pair424 *)son)[cyclicBufferPos].a;
         ptr1 = ptr0tmp + 1; /* B20R47: volatile store first */
@@ -935,6 +934,8 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         // B18R12: no hash2Value spill, hashValue spill kept.
         hashValue ^= (unsigned int)cur[2] << 8;
         hashValue &= p->m_2c;
+        /* B20R51: hashValue volatile spill store (obj378 vs orig396; asm ebp=hashValue mov [esp+0x14],ebp 0x48b260 before matchPos load, reload mov edi,[esp+0x14] 0x48b273 for hash store, negDelta reuses same slot 0x48b2aa -- plain hashValue + negDelta alias R46 keeps value register-only, slot store/reload pair missing; spill doses on pre-alias shapes inert, untried with alias+field tail+both-register R50 inert). */
+        *(volatile unsigned int *)&hashValue = hashValue;
         // B19R9: hashValue spill restored, plain
         // mask kept (orig ebx=m_2c then ebx=pos,
         // edi=hash2, ebp=hashValue spilled to its
@@ -967,7 +968,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         // (orig delta2 in edx for the compare and the
         // dec/store pair; R10 spill overshot, +9).
         hash[hash2Value] = pos;
-        hash[0x400 + hashValue] = pos;
+        hash[0x400 + *(volatile unsigned int *)&hashValue] = pos; /* B20R51: mov edi,[esp+0x14] reload before store [ecx+edi*4+0x1000] */
     }
     // Batch 18 R4: dist assigned after the hash stores
     // (orig ebx=distances loaded once the hash/delta
@@ -1289,8 +1290,10 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     cur = p->m_0;
     hashValue = p->m_60[cur[0]] ^ cur[1];
     /* B20R49: hash2Value born through volatile slot store (asm ebp=hash2, mov [esp+0x1c],ebp before delta2, reload at hash store; plain birth + volatile read R43/R47 inert at 444, R48 late self-assign 458 -- birth placement untried). */
-    *(volatile unsigned int *)&hash2Value = hashValue & 0x3ff;
+    /* B20R51: plain hash2Value birth (R49 volatile birth overshot obj444->448 vs orig446, R50 plain read inert at 448) + mask local born here (asm mov edx,[esi+0x2c] mask loaded before shl ecx,5 crc3 / xor ecx,eax / and ecx,edx -- direct &= p->m_2c folds to and-mem, -2; R42 mask temps at finalisation point inert, early mask home untried). */
+    hash2Value = hashValue & 0x3ff;
     pos = p->m_4;
+    unsigned int mask = p->m_2c;
     hashValue ^= (unsigned int)cur[2] << 8;
     /* B20R42: explicit mask/crc3 temps in asm birth
        order (obj 444 vs orig 446, R41 lenLimitReg
@@ -1312,7 +1315,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        extra local home). */
     hash3Value = hashValue & 0xffff;
     hashValue ^= p->m_60[cur[3]] << 5;
-    hashValue &= p->m_2c;
+    hashValue &= mask; /* B20R51: and ecx,edx mask reg */
     unsigned int *dist;
     {
         unsigned int *hash = p->m_24;
@@ -1484,12 +1487,12 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        stays register-resident and the slot
        store/reload traffic vanishes). */
     /* B20R50: plain matchPos, volatile hash2 birth kept (R49 volatile birth moved obj419->433 frame0x14 vs orig425/0x10, prefix +0x2 orig10 obj14; asm frame slots only delta3/lenLimit/matchPos/hash2, matchPos slot store [esp+0x18]/reloads under register pressure -- volatile matchPos R42 was inert on old frame but now is extra home inflating frame; plain should slot under pressure and restore 0x10). */
-    unsigned int matchPos;
+    volatile unsigned int matchPos; /* B20R51: volatile matchPos restored (R50 plain matchPos worsened obj433->435 frame0x14 vs orig425/0x10; asm matchPos slot-only store [esp+0x18] 0x48b5e4, reloads 0x48b694/0x48b6c7) */
     unsigned int delta2;
     unsigned int pos;
     unsigned int delta3;
     /* B20R39: register count (obj 426 vs orig 425, frame sub 0x14 vs orig 0x10 at +0x2; asm count in edi from xor edi,edi through add edi,2, test edi, lea [ebp+edi*4] and sar result into edi, frame slots only delta3/lenLimit/matchPos/hash2 -- plain count is the fifth home; register len B20R36 alone left frame 0x14, count itself never hinted here). */
-    register unsigned int count;
+    unsigned int count; /* B20R51: plain count (register count R39 added on frame0x14 shape, never dropped since cur-alias shrank frame; asm count edi natural home xor edi,edi/add edi,2, frame slots only delta3/lenLimit/matchPos/hash2 -- hint may force fifth spill home behind frame0x14) */
     /* B20R36: register len (obj 426 vs orig 425,
        frame sub 0x14 vs orig 0x10; asm len lives
        in eax from xor eax,eax through mov eax,2/3,
@@ -1500,7 +1503,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        Register len was tried on twin-adjacent
        0x48b210, never here; decl order unchanged
        for the ICE-prone head). */
-    register unsigned int len;
+    unsigned int len; /* B20R51: plain len, twin of count above (asm len eax xor eax,eax/mov eax,2/3/clamp, natural home; register len R36 inert on old frame) */
     if (lenLimit < 4) {
         Helper0048B160_424(q);
         return 0;

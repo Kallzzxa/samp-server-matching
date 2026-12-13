@@ -516,7 +516,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // the plain oid decl-init before the guard may
     // claim EBX early and sink the cold block; no-oid
     // was only tried in pre-&& shapes, Batch 18).
-    register CPlayerPool32 *pool = g_004FC438->m_8;
+    CPlayerPool32 *pool = g_004FC438->m_8; /* B20R51: plain pool (register pool since B18R14, plain obj R50 inert 246 vs orig 233, prefix +0x21 long JNC = cold sank). Orig EAX=g/PUSH EBX,EBP,ESI/ESI=[EAX+8] then AX=id cmp, cold OR AX,0xffff adjacent with short JNC/JZ/JNZ; register pool is a surplus entry claimant that can rotate seats/sink cold. Plain pool live whole function should seat ESI naturally, cold adjacent, -13. */
     // B18R10: best decl-initialized (orig best=0xffff
     // store before the JNC) combined with the R9
     // return-inside/literal-after shape, count/bestdist
@@ -1438,8 +1438,7 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
        frame homes. et2 alone (must be read before
        the e slot is overwritten) should stay EAX
        transient, frame back to 0xc, -8. */
-    L.e0 = e[0];
-    int et2 = e[2];
+    L.e0 = e[0]; /* B20R51: no et2 temp; e[2] stored direct to dead f arg slot in comma below (R50 et2-only moved 223->219, frame still 0x10 vs orig 0xc). Orig EAX=e[2] transient then store to f slot, f0/f1/f2+this exactly fill EBX/EBP/EDI/ESI across lookup call; et2 live across call is 5th value forcing a frame home. Direct f-slot store (f loads already done, e ptr intact until last store) should restore sub 0xc, -4. */
     // B19R10: volatile ret store (R9 same size, only
     // diff = ret=1 store sank after the e1/e2 arg-slot
     // stores; orig lea/push idx, push name, push this,
@@ -1469,7 +1468,7 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // rotation of source ret/e1/e2, as with the
     // f/et decl rotations; rotating source by one
     // should land orig ret/e1/e2 after the pushes).
-    (*(volatile int *)&L.ret = 1, *(volatile int *)&e = e[1], *(volatile int *)&f = et2); /* B20R50: e[1] read direct in volatile store (RHS evaluated before e-slot overwrite), et2 temp above */
+    (*(volatile int *)&L.ret = 1, *(volatile int *)&f = e[2], *(volatile int *)&e = e[1]); /* B20R51: e[2] direct to f slot before e slot overwritten (see L.e0 note); store order ret/e2/e1, e[1] RHS read before e overwrite */
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
     // local, e0 middle, ret lowest, e1/e2 in dead e/f
     // arg slots), stores e0/e1/e2 then ret=1 last so
@@ -1804,8 +1803,13 @@ int Func00470990(void *amx, int *params) /* B20R49: plain params in current plai
            the entry PUSH ESI/EDI instead of being claimed
            late inside the condition, dropping the extra MOV.
            Semantics identical: len+1 has no side effect. */
-        if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) { /* B20R46: inline len+1, see decl note */
-            Helper00403350(str, (int)params, 0, len + 1);
+        if (len > 0) { /* B20R51: nested StrParam macro shape (combined && in every dose here; plain str R50 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig TEST len/JLE XOR ESI, alloca, TEST ESI/JZ same XOR ESI, GetString, JMP over it -- two distinct str=0 paths merging, the nested shape of matched twins; combined && merges tests and rotates entry seats. Nested form should group PUSH EBX/ESI/EDI, -2. */
+            str = (char *)_alloca(len + 1);
+            if (str) {
+                Helper00403350(str, (int)params, 0, len + 1);
+            } else {
+                str = 0;
+            }
         } else {
             str = 0;
         }
@@ -2552,13 +2556,16 @@ int Func00473C80(void *amx, int *params)
     // B18R15: goto guards 196->200/195, early returns restored.
     /* B20R43: no n local in current register-sz/str + struct-tail form (n local since B20R38, early register sz R42 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped, MOV EDI,params, MOV EAX,[EDI] count transient for CMP 16/JNC, CMP 0x410/JBE, PUSH EAX at both logs -- no named count home; the n decl-init hoists a params load ahead of the grouped pushes (obj MOV at +4). Direct (unsigned)params[0] reads should CSE to the single EAX load after EDI seats, grouping pushes, -1. */
     /* B20R48: else-if guard chain, main in else (separate early returns in current len-first/register-str/inline form, register str R47 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig CMP EAX,16/JNC second-test, cold log1/RET, CMP EAX,0x410/JBE main, cold log2/RET, main -- one if/else-if/else dispatch with main as final else, not two independent early returns; chain shape should reseat EBX/ESI/EDI grouped PUSH ECX/EBX/ESI/EDI, -1. */
+    /* B20R51: separate early returns restored in current nested-StrParam/plain-str/struct-tail form (else-if R48, nested R49, plain str R50 each inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; early returns only tried pre-nested/pre-plain-str). Orig CMP EAX,16/JNC over cold log1, CMP EAX,0x410/JBE over cold log2, main fallthrough -- two independent guards, not a dispatch chain; restoring that shape in current form should group PUSH ECX/EBX/ESI/EDI, -1. */
     if ((unsigned int)params[0] < 16) {
         Helper00491FA0(g_sz004BE5C8, (unsigned int)params[0]);
         return 0;
-    } else if ((unsigned int)params[0] > 0x410) {
+    }
+    if ((unsigned int)params[0] > 0x410) {
         Helper00491FA0(g_sz004BE59C, (unsigned int)params[0]);
         return 0;
-    } else {
+    }
+    {
     // B18R2: cell in params arg slot via (int *)&params
     // (orig LEA EAX,[EBP+0xc], params live in EDI for
     // the tail fields; R1 int cell local missed).
@@ -2654,7 +2661,7 @@ int Func00473C80(void *amx, int *params)
     return g_004FC438->m_3c->Method00482FD0(
         str, ((CParams00473C80 *)params)->m_8,
         ((CParams00473C80 *)params)->m_c, params, amx);
-    } /* B20R48: close else-if main block */
+    } /* B20R51: close main block (early returns above) */
 }
 
 // 0x00473ff0 (PAWN native: hash two strings, store result)

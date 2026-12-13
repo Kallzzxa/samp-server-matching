@@ -842,8 +842,24 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            three-instruction swap is the fresh input.
            Value/multiset unchanged, size should stay
            2341. Risk: hint canonicalizes. */
-        register const double receivedBits =
-            (double)s->actualBitsReceived;
+        /* B20R51: merge the two conversion locals into one
+           multi-declarator declaration. Asm: sole cluster
+           +0x380 orig mov edi,[esi+0x108] (queue load)
+           BEFORE mov [esp+0x78],ecx (reliableMessageData-
+           BitsResent low spill), then received-kbits fmul
+           0.001 at +0x38a; obj emits spill first, queue
+           load one slot late (B20R50 kbits-pair merge
+           inert, same cluster). Statement-merge was only
+           ever applied to elapsedSeconds/instKbits
+           (B20R30) and the kbits pair (B20R50), never to
+           this conversion pair whose trees bracket the
+           swap: received fmul st1 at +0x378 immediately
+           before it, sent loads [esi+0xc0]/[esi+0xc4] at
+           +0x329/+0x356 before and its fild at +0x39a
+           after. Declarator order, types, qualifiers,
+           values and instruction multiset unchanged,
+           size should stay 2341. Risk: grouping
+           canonicalizes (cluster unchanged). */
         /* B20R45: register on sentBits only. Asm
            evidence: sole cluster +0x380 -- orig mov
            edi,[esi+0x108] (queue load) BEFORE mov
@@ -869,7 +885,9 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            that tree is the fresh input; value and
            instruction multiset unchanged, size should
            stay 2341. Risk: hint canonicalizes. */
-        register const double sentBits = (double)s->actualBitsSent;
+        register const double receivedBits =
+                (double)s->actualBitsReceived,
+            sentBits = (double)s->actualBitsSent;
         // B19R2: const elapsed/inst too, completing the
         // qualifier set (const kbits R1 inert, same diff
         // +0x386 orig mov [esp+0x78],ecx staging store

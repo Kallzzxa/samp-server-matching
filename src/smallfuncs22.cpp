@@ -1679,6 +1679,20 @@ void CUnk00487730::Wrap()
            does not touch m_2ff3, should hoist their
            loads above the arg setup into edx/eax. */
         int z = m_2ff3.m_8;
+        /* B20R51: x/y preloaded with z, before the z pair
+           stores and the Method00484290(0) arg setup (orig
+           loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX up front,
+           z pair 8c/2d05, push 0/mov ecx,esi, then x/y
+           dest-grouped; obj loads z=EAX and hoists push 0
+           ahead of the x/y loads at +0x4a/+0x4f, exact size
+           after the B20R50 stdcall tail fix).  Preloading
+           x/y was last tried in Batch18 R13 when the tail
+           still had the +2 ecx reload (168 vs 166); on the
+           now-exact-size base, three live ranges born in
+           z/x/y load order should seat z=ecx/x=edx/y=eax
+           and force the z pair ahead of mov ecx,esi. */
+        int x = m_2ff3.m_0;
+        int y = m_2ff3.m_4;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1695,8 +1709,7 @@ void CUnk00487730::Wrap()
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
         Method00484290(0);
-        int x = m_2ff3.m_0; /* B20R40: see z above */
-        int y = m_2ff3.m_4;
+        /* B20R51: x/y decls moved up with z, see above */
         // B20R13: x/y stores source-grouped on unsigned
         // register locals (orig loads z/x/y into
         // ECX/EDX/EAX, z pair, push 0/mov ecx,esi, then
@@ -4398,9 +4411,19 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        VC7.1 rotates to jne-body, and ebp/edi
        claimants born after it should shrink-wrap
        past the -1 return. */
-    if (id == 1024) {
-        return 0xffff;
+    /* B20R51: goto-body layout mirroring orig cmp si,0x400 /
+       jne body with fallthrough pop esi/or ax,0xffff/pop ebx/
+       ret, ebp/edi pushed only at body entry (obj 209 vs 208
+       pushes ebp at +0x1; early-return, nested-positive,
+       helper-param/register/idx claimant forms all inert,
+       goto layout untried).  The explicit label gives the
+       shrink-wrapper the orig branch boundary so ebp/edi
+       sink past the -1 return.  Same scan/helper/returns. */
+    if (id != 1024) {
+        goto Add00487E90;
     }
+    return 0xffff;
+Add00487E90:
     AddAt00487E90(s, a, b, c, d, e, f, g, h, id); /* B20R42 */
     return id;
 }

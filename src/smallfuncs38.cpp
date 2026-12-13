@@ -1554,13 +1554,22 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        in ebx at +0x24 -- two non-overlapping register
        byte ranges coalesce into bl and claim ebx ahead
        of the plain p range, leaving p/fn to edi). */
-    char *p = data;
+    /* B20R51: no p local, data param used directly with
+       the two separate register bytes idx/onStack kept
+       (orig mov edi,[data] after push ebx/esi/edi, bs
+       ctor push edi, cmp byte [edi],0x28, idx/onStack
+       in bl, buf reusing esi, fn mov edi,eax reusing
+       data's edi; plain p with two register bytes
+       B20R50 still seated data in ebx at +0x24 -- the
+       p range born before bs claims ebx ahead of idx,
+       the param range itself should color to edi once
+       idx+onStack claim ebx). */
     CRpcFn38 *fn;
-    CBit38 bs(p, len, 0);
+    CBit38 bs(data, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (p[0] == '(')
+    if (data[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1813,23 +1822,24 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                exactly that branch-to-bl pattern, while
                the if/else uchar 1/0 stores kept obj +3
                in the loop body in every type combo). */
-            bool useData = (unsigned char)a && !f.flag &&
-                           i + 1 == f.count;
-            /* B20R50: makeDataCopy is a named bool local
-               passed to Send (orig mov ecx,[channel] /
-               mov edx,[rel] / test bl,bl / setz cl /
-               push ecx -- the bool arg materializes as
-               setz cl into the channel-loaded ecx with
-               upper bytes left as channel, no movzx
-               ecx,cl; passing !useData expression
-               directly B20R49 still obj +3 in loop body
-               = the 3-byte movzx -- a named bool local
-               should materialize byte-width only). */
-            bool makeDataCopy = !useData;
+            /* B20R51: negated condition inline in the Send
+               arg, flag store re-tests the same condition
+               (orig mov al,[a]/test, mov al,[flag]/test,
+               cmp i+1,count, mov bl,1 vs xor bl,bl, then
+               mov ecx,[channel] loaded before test bl,bl /
+               setz cl / push ecx with no movzx, and test
+               bl,bl again after Send for the flag store --
+               one condition materialized in bl, inverted
+               byte-width into cl for the arg, re-tested
+               from bl; named useData/makeDataCopy bool
+               locals B20R49/B20R50 both kept obj +3 =
+               movzx ecx,cl in the loop body). */
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
-                makeDataCopy, m_c0c, time); /* B20R50: named bool local, setz cl/push ecx */
-            if (useData)
+                !((unsigned char)a && !f.flag &&
+                  i + 1 == f.count), m_c0c, time);
+            if ((unsigned char)a && !f.flag &&
+                i + 1 == f.count)
                 f.flag = true;
         }
         if (rel == 8 || rel == 9 || rel == 10) {
@@ -2140,8 +2150,16 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        in an unsigned char, so VC narrows the +1 to
        inc al; signed char len with separate len++
        B20R49 still obj -1 = inc eax). */
+    /* B20R51: len cast to unsigned char before the
+       increment (orig strlen loop sub eax,ecx / inc
+       al / push 1 / mov bl,al, len byte-stored to
+       scratch, movzx edx,bl for Write2 -- the +1 is
+       byte-width inc al on the already-truncated
+       length; cast of the sum B20R50 and signed char
+       len++ B20R49 both still obj -1 = inc eax). */
     register unsigned char len =
-        (unsigned char)(strlen(f.name) + 1);
+        (unsigned char)strlen(f.name);
+    len++;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = len; /* B20R50: len already unsigned char, byte store bl */
@@ -2816,16 +2834,25 @@ drain:
        condition shapes merged to one Head site -- a
        separate next range with the test after Push
        cannot un-rotate into a single Head site). */
+    /* B20R51: single node range reassigned by the
+       second Head before Push, break test after Push
+       (orig initial Head/test edi,jz skip, body
+       p=*node store [esp+0x10], Next, second Head
+       scheduled before lea/push &p, mov edi,eax,
+       Push, test edi,jnz body -- node is one edi
+       range across both Head sites; distinct next
+       variable B20R50 overshot obj -16 to +30,
+       duplicating the drain body, while break-at-top
+       B20R49 merged to one Head site obj -16). */
     node = list->Head();
     if (node) {
         for (;;) {
             p = *(void **)node;
             list->Next();
-            void *next = list->Head();
+            node = list->Head();
             queue->Push((void **)&p);
-            if (!next)
+            if (!node)
                 break;
-            node = next;
         }
     }
     /* B20R33: named size local (obj -2; orig Size()

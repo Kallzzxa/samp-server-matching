@@ -972,10 +972,12 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length) /* B20R48
                    length/nmask and scoping cell/mask/keep. */
                 rem = (int)(((unsigned int)(length - 1) >> 2) + 1); // B20R13: orig dec/shr/inc count form
                 do { /* B20R23: packed-loop stores/loads before pointer increments (obj 407 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior axes were register length/nmask, scoping cell/keep/v, and mask placement (local B20R21 / offset param B20R22); the loop body statement order was never changed. Incrementing cell/src first forces cell[-1]/src[-1] disp8 addressing and keeps both pre-increment values live, inflating the loop and the allocator pressure behind the entry ebx push; storing via *cell and reading keep from *src before the increments drops both displacements. Semantics identical: keep still derives from the same src cell just consumed. */
-                    *cell = keep | ((*src >> shift) & offset); /* B20R26: packed-loop store merged, length scratch eliminated (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length). Prior axes were register hints on length/nmask/cell/keep, scoping cell/keep/v, mask placement and the B20R23 loop statement reorder; length has always been reused as the loop scratch, keeping it live (and a callee-saved claimant pushed at entry) through the packed loop even though its real value is dead once rem is computed. Storing the merged expression directly ends length's live range before the loop, so ebx is claimed only by nmask late in the packed branch as orig and the extra push/pop pair drops. Semantics identical: length is not read after the loop. */
+                    /* B20R51: packed loop restored to orig increment-first form with v scratch (obj 388 vs orig 401, -13; R50 shift2-in-guard shrank 390->388). Orig loop 00406020: ebp=*src, sar ebp,shift, edx(cell)+=4, esi(src)+=4, and/or, mov [edx-4],ebp, eax=[esi-4], shl eax,shift2, and eax,nmask, dec count slot. B20R23 store-before-increment merged form (when obj was 407) drops the disp-4 addressing and v scratch orig has; restoring it in current shape grows toward orig. Semantics identical: same cell/src consumed. */
+                    int v = *src;
                     cell++;
-                    keep = (*src << shift2) & nmask;
                     src++;
+                    cell[-1] = keep | ((v >> shift) & offset);
+                    keep = (v << shift2) & nmask;
                 } while (--rem); // B18R9: orig dec slot/jnz
             }
             if (((char *)cell)[-4] == 0)
@@ -1121,14 +1123,14 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     int count;
     /* B20R40: src+dst as members of one ptrs struct (obj 387 vs orig 386, prefix +0x3 obj 53 push ebx vs orig 55 push ebp; R39 plain params inert). Orig src is a frame slot reloaded at every use (mov ecx,[esp+0xc]/cmp [ecx],0xffffff; mov edx,[esp+0xc] before second packed test; lea eax,[edx+ebx*4]) and dst likewise (mov ecx,[esp+0x14] at pack call, mov edx,[esp+0x10] unpacked), with ebp=amx/esi=params/edi=done and ebx=start pushed late only. Plain src live across three calls claims ebx at entry; volatile src overshot in older shape. Aggregate members (twin 0x406930 dst struct-slot form) keep both addressable in the two frame slots without a callee-saved home, dst member stays volatile. Semantics identical. */
     /* B20R49: src/dst ptrs struct restored, plain len/count kept (obj 358 vs orig 386, -28 after R48 dissolved both structs). Orig src/dst are frame slots reloaded at every use (lea eax,[esp+0xc] &src, mov edx,[esp+0xc] 004067a2 retest, mov ecx,[esp+0x14] dst at pack call 004067f7, mov edx,[esp+0x10] dst unpacked 00406819) with frame sub 0x8 and ebp=amx/esi=params/edi=done; plain locals seat registers and shrink 28 bytes. Struct members force the orig slot homes/reloads; plain len/count (R48) retained as the untried combination. Semantics identical. */
-    struct { int *src; int *volatile dst; } ptrs37B; /* B20R50: dst member volatile, src plain (obj 358 vs orig 386, -28; R49 restored plain ptrs struct and was inert -- plain members scalarize to registers). Orig dst is a frame slot reloaded at every use (mov ecx,[esp+0x14] pack call 004067f7, mov edx,[esp+0x10] unpacked 00406819, align-loop dst slot loads) while src reloads come from the plain struct slot; R40 dst-volatile shape was 387 with the old cnt union, now plain len/count (R48) is the untried combination toward 386. Cast at GetAddr already present. Semantics identical. */
+    struct { int *volatile src; int *volatile dst; } ptrs37B; /* B20R51: src member volatile too, continuing R50 dst-volatile direction (obj 359 vs orig 386, -27; R50 moved 358->359 toward orig). Orig src is a frame slot reloaded at every use: mov ecx,[esp+0xc]/cmp [ecx],0xffffff 0040673e, mov edx,[esp+0xc] packed retest 004067a2, align-loop edx=src slot reloads 004067ce/004067e3, lea eax,[edx+ebx*4] pack 004067ff, lea eax,[edx+ecx*4] unpacked 00406816, frame sub 0x8 with ebp=amx/esi=params. Plain src member scalarizes to a register and shrinks; volatile forces orig slot reloads. Semantics identical: src value never changes after GetAddr. */ /* B20R50: dst member volatile, src plain (obj 358 vs orig 386, -28; R49 restored plain ptrs struct and was inert -- plain members scalarize to registers). Orig dst is a frame slot reloaded at every use (mov ecx,[esp+0x14] pack call 004067f7, mov edx,[esp+0x10] unpacked 00406819, align-loop dst slot loads) while src reloads come from the plain struct slot; R40 dst-volatile shape was 387 with the old cnt union, now plain len/count (R48) is the untried combination toward 386. Cast at GetAddr already present. Semantics identical. */
 #define src ptrs37B.src
 #define dst ptrs37B.dst
     // B19R3: start/done scoped to packed branch, shared result
     // (orig ebx=start pushed late in packed branch, edi=done;
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
     /* B20R44: result local eliminated properly, branch-local r at tail (obj 387 vs orig 386, +0x3 push ebx vs orig push ebp; R43 attempt dropped untested for compile-fail, R42 dst-direct moved 388->387). Orig result lives only in eax (call, test eax/jz count tail at 00406822, push eax/call RaiseError), ebx=start pushed late in packed branch 004067ae, ebp=amx/esi=params at entry. Function-scope result live across both calls is a callee-saved claimant seated ebx at entry. */
-    Helper0040310037B(amx, params->m_8, &src); // B20R12 plain src
+    Helper0040310037B(amx, params->m_8, (int **)&src); /* B20R51: cast for volatile src member, mirroring dst cast below */
     Helper0040310037B(amx, params->m_4, (int **)&dst); // B20R2 volatile dst
     Helper004031D037B(src, &len);
     // B20R10F: len register temp for the clamps (obj 394 vs
@@ -3123,13 +3125,13 @@ void CUnk004519C0::Method(char *name /* B20R44: plain name param (obj 391 vs ori
         if (strcmp(name, (*cur)->m_0) == 0) {
             /* B20R12: ternary expiry, zero arm first (obj 390 vs orig 386, prefix matches through the strcmp/null/empty checks, first diff is the early-return jump distance +4; B18R10 if/else zero-first shape at both expiry sites duplicates test/store/add sequences -- !timeout ternary keeps zero-first ordering while letting VC7.1 merge each site into a single conditional store, ~2 bytes per site) */
             /* B20R50: shared hit temp loaded once from vec[i] before the timeout branch (obj 382 vs orig 386, -4; plain timeout R49 overshot downward). Orig reloads vec slot once (mov edx,[esp+0x10] 00451abc) and loads elem [edx+edi*4] in each arm, timeout test first; duplicated vec[i] in both arms lets VC7.1 fold/shrink the pair. A named hit born at the match mirrors the single vec reload + indexed elem load, growing toward orig. Semantics identical. */
-            CElem37E *hit = vec[i];
+            /* B20R51: R50 shared hit temp reverted, per-arm vec[i] loads restored (obj 372 vs orig 386, -14; R50 hit shrank 382->372, harmful). Orig tests timeout first (mov eax,[esp+0x28]/test/jnz 00451ab6), then in EACH arm reloads vec slot (mov edx,[esp+0x10]) and loads elem [edx+edi*4] before the m_4 store (00451ac2 zero arm, 00451ae5 tick arm); a shared hit loaded once lets VC7.1 fold the pair and shrink. Duplicated vec[i] mirrors per-arm elem loads. Semantics identical. */
             if (!timeout) {
-                hit->m_4 = 0; /* R34: expiry via vec[i] base, see B20R50 hit */
+                vec[i]->m_4 = 0;
                 mutex->Unlock();
                 return;
             }
-            hit->m_4 = tick + timeout; /* R34: vec[i] store, see above */
+            vec[i]->m_4 = tick + timeout;
             mutex->Unlock();
             return;
         }

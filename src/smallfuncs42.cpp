@@ -758,10 +758,10 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // R12 reference alias of the fr.w union member
     // gave mov dx/word store -- struct v keeps the
     // low slot while standalone w materializes).
+    unsigned short w; /* B20R51: w declared before fr (orig v slot base+0x10 below w base+0x14 below bs base+0x18, xor eax/mov ax,[m_2d53] dword store; obj 283 vs orig 282 +1, register ushort aa B20R50 inert -- fr-first is every prior fr frame and w-first standalone predated the fr struct; w-first declaration lets the allocator seat fr.v below w without the extra lea-offset byte; same slots/values). */
     struct {
         int v;
     } fr;
-    unsigned short w;
     CBit421 bs;
     // Batch 17 R2: sub4 local restored (R1 removal flipped
     // id to eax / global to ecx, +2 bytes); U16 widening for
@@ -3374,8 +3374,13 @@ void CUnk00489790::Wrap()
     negb = -1; /* B20R50: negb/c6/ca before struct vec copies, orig store order (orig mov ecx,[m_86.y]/eax,[m_86.x]/edx,[m_86.z] loads, or ebx,-1, xor edi,edi, mov [m_c6],ebx, mov [m_ca],ebx, then m_3c/m_0 stores x/y/z from eax/ecx/edx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped -- six direct int member stores B20R43-B20R49 let zero claim ebx/bl; whole-struct assignment m_3c=m_86/m_0=m_86 is the untried copy shape, one 12-byte claimant loaded once into eax/ecx/edx with negb materialized between loads and stores as orig, seating negb ebx/bl and zero edi, restoring 3 bytes; same bits). */
     m_c6 = negb;
     m_ca = negb;
-    m_3c = m_86;
-    m_0 = m_86;
+    /* B20R51: direct dword member stores written y/x/z after c6/ca (orig mov ecx,[m_86.y]; mov eax,[m_86.x]; mov edx,[m_86.z]; or ebx,-1; xor edi,edi; c6/ca from ebx; m_3c/m_0 stores x/y/z from eax/ecx/edx; obj 388 vs orig 381 +7, whole-struct copies B20R50 overshot from 378 -- struct assignment claimant cost 10; direct int-view stores in orig load order y/x/z, placed after negb/c6/ca as orig store order, should load once into ecx/eax/edx and seat negb ebx/bl, zero edi; same bits). */
+    *(int *)&m_3c.y = *(int *)&m_86.y;
+    *(int *)&m_3c.x = *(int *)&m_86.x;
+    *(int *)&m_3c.z = *(int *)&m_86.z;
+    *(int *)&m_0.y = *(int *)&m_86.y;
+    *(int *)&m_0.x = *(int *)&m_86.x;
+    *(int *)&m_0.z = *(int *)&m_86.z;
     m_a6 = 1000.0f;
     m_aa = 0; /* B20R31: literal zero stores (orig mov [m_aa],edi / mov [m_ae],edi after m_a6 imm). */
     m_ae = 0;
@@ -3785,8 +3790,8 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     union { int i; unsigned short s; } tov; /* B20R47: union tov, ushort view live (orig mov ebp,[to] after writes, cmp bp,0xffff, movzx edi,bp at both callbacks, push ebp at send; obj 384 vs orig 382 +2, register-p0 B20R46 inert -- plain int tov with casts at compare/calls was every prior frame; live .s view makes tov the 16-bit ebp claimant as idv in 0x48a4c0, dropping the extra claimant pair; full-width .i for send). */
     tov.i = to;
     if (tov.s != 0xffff) {
-        CSubA423 *p0; /* B20R48: plain p0, plain p4 (orig mov ecx,[eax+4] p4 caller-saved, push ebx inside branch / mov ebx,[eax] p0 tested in ebx, push edi only after both tests for movzx edi,bp; obj 384 vs orig 382 +2 with dtor reloc 2 late = one extra push/pop pair, union tov B20R47 inert and register p0 B20R46 inert -- register hint on p0 forces its ebx save at function entry instead of shrink-wrapped inside the branch; plain p0 live across both callbacks still takes ebx but the save sinks into the branch as orig, dropping the extra pair; same pointers/tests/calls). */
-        CSubB423 *p4;
+        CSubB423 *p4; /* B20R51: p4 declared before p0, matching orig load order (orig mov eax,[g]; mov ecx,[eax+4] p4 first, push ebx inside branch, mov ebx,[eax] p0 second, test ebx, test ecx, push edi after tests; obj 384 vs orig 382 +2 extra push/pop pair, single-g B20R50 and plain p0/p4 B20R48 inert -- p0-first declaration seats p0 claimant ahead of p4 despite p4-first assignment; declaring in orig load order should shrink-wrap ebx and drop the extra pair; same pointers/tests/calls). */
+        CSubA423 *p0;
         CNet423 *g = g423_004FC438; /* B20R50: single named global load serving both pool loads (orig mov eax,[g]; mov ecx,[eax+4] p4; push ebx inside branch; mov ebx,[eax] p0; test ebx; test ecx; push edi after tests, movzx edi,bp; obj 384 vs orig 382 +2 = extra push/pop pair, plain p0/p4 B20R48 and tov16 B20R49 inert -- direct g423_004FC438->m_4/m_0 member accesses let the global claimant be born at entry and cost the extra save; one branch-local g mirrors orig eax born inside the branch, p4 caller-saved ecx first and p0 shrink-wrapped ebx second, dropping the pair; same pointers/tests/calls). */
         p4 = g->m_4;
         p0 = g->m_0;
@@ -4337,7 +4342,7 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         // tested in eax, reloaded for call 2;
         // volatile second reloaded the slot for the
         // test, -2 bytes).
-        CWrap424 *second = g_004FC438_424->m_4;
+        CWrap424 * volatile second = g_004FC438_424->m_4; /* B20R51: volatile second on volatile-aa/bb frame (orig mov ecx,[eax] first tested in ecx, mov eax,[eax+4] second stored to slot [esp+0x14], test eax, second call reloads ecx,[esp+0x14]; obj 373 vs orig 379 -6 rotated, volatile aa/bb reads B20R50 inert -- plain second stays a register claimant rotating aa/idv/bb; volatile second forces the orig slot spill/reload, changing claimant weights so idv seats ebp with cmp bp,0xffff and movzx eax,bp; same pointer/tests/calls). */
         if (!first || !second)
             return;
         if (!(first->Wrap(idv.s, m_64, aa.i, bb.i) && /* B20R46: ushort view idv.s at both calls too (orig cmp bp,0xffff before esi/edi pushes, movzx eax,bp at both callbacks, push ebp at send; obj 373 vs orig 379 rotated ebx=b/ebp=a/edi=id -- B20R30 made idv.s live only at the compare while both calls still cast (unsigned short)idv.i, so the 16-bit view was dead across the callback block; reading idv.s at the calls makes idv the 16-bit claimant through the whole block, seating id in ebp and aa/bb in ebx/edi; same ushort argument). */

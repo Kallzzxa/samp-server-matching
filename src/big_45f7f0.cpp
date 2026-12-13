@@ -1195,7 +1195,23 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                read, mirrors the orig bl+slot shape;
                both hold packet->m_10, never written
                after, semantics identical. */
-            unsigned char channelByte = orderedChannel; /* B20R50: orig mov bl,al, see above */
+            /* B20R51: half-revert of R50 single ordered-
+               channel identity (obj 2614 -> 2598 vs orig
+               2613, overshoot -15). Orig does load al once
+               (0x45ff4d) and mov bl,al (0x45ff6d), but it
+               ALSO keeps the separate channel slot store
+               mov [esp+0x40],bl (0x45ff7e) and dword slot
+               reload mov ecx,[esp+0x3c] (0x45ff8d) for
+               GetOrderingHeap. The full single identity
+               let VC prove channel==orderedChannel and
+               collapse that slot traffic (-16). Reloading
+               channelByte from packet->m_10 restores the
+               two-identity shape for the bl/slot home
+               while orderedChannel still serves the range
+               check and m_254 index (orig movzx edx,al);
+               packet->m_10 unwritten between, semantics
+               identical. Target +15 back toward 2613. */
+            unsigned char channelByte = packet->m_10;
             channel = channelByte; // B19R12: top local
             m_3bc++;
             m_c.Push(&packet);

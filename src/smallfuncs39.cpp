@@ -267,7 +267,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
        rematerialize zero at the thread pushes. Separate
        counter was tried R41/R45 only with unsigned/void*
        zero, not with the signed int zero of R47) */
-    for (register int pluginIndex = 0;
+    for (int pluginIndex = 0; /* B20R51: plain pluginIndex, register hint dropped (asm evidence: orig zero=EDI xor after rep stosd live to push EDI flags at +0x1e4, then fresh xor EDI,EDI plugin counter; obj xor reg,reg at +0x1e4 +2 jump disps with register pluginIndex R49/R50, whose claimant competes with zero for EDI and lets allocator rematerialize zero at thread pushes while reusing it as counter. Plain counter removes that claimant) */
          pluginIndex < (unsigned int)m_3bc; pluginIndex++)
         m_3b8[pluginIndex]->V02(this);
     return true;
@@ -862,9 +862,8 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        R33-R47. Computing header only after pkt dies
        mirrors orig claimant birth order pkt=EBX first,
        header=ESI second) */
-    int headerTmp = Method0045B1F0(&pkt);
-    dataBytes = (pkt.m_30 + 7) >> 3;
-    header = (headerTmp + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
+    header = (Method0045B1F0(&pkt) + 7) >> 3; /* B20R51: header direct from call, headerTmp dropped, pkt reference kept (asm evidence: orig push EBX/mov EBX,packet +0x6, push ESI/push EDI/mov EDI,ECX, mov ESI,EAX header result then mov EAX,[EBX+0x30] pkt last use interleaved add ESI,7/sar; obj push ESI/mov ESI,packet at +0x7 with headerTmp split R49 + reference pkt R50, extra headerTmp claimant born at call competing for EBX. Direct header assignment in reference-pkt context untried) */
+    dataBytes = (pkt.m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
     maxDataSize = mtu - 0x1c;
     if (m_484.Method00463810()) // B20R10F: self
         maxDataSize -= 8;
@@ -2212,7 +2211,7 @@ void CUnk0045DD40::Wrap()
            still obj -3. Computing histEnd as a named
            __int64 before m_28 forces the high-half copy
            ECX->EAX and the interleaved m_28 load). */
-        register __int64 histEnd = hist + 250000; /* B20R42: register histEnd born at assignment inside block (asm evidence: orig no frame, histEnd EDX:EAX born mov EDX,EAX/mov EAX,ECX after m_448 stores, live across zero stores to m_440 EDX/EAX stores; plain histEnd R41 obj 394 vs 405, register histEnd declared at top R40 obj 410 frame sub esp because claimant born before t438/pingProd. Born-at-assignment register claimant, stores below in same scope, untried) */
+        __int64 histEnd = hist + 250000; /* B20R51: plain histEnd, register hint dropped (asm evidence: orig no frame push EBX first, histEnd EDX:EAX born mov EDX,EAX/mov EAX,ECX after m_448 stores live across zero stores; obj 410 vs 405 push EBP frame at +0x1 with register histEnd + plain t438 R50. Register histEnd claimant forces spill frame for hist/t438 halves; plain histEnd was tried R41 only in pre-split hist context) */ /* B20R42: register histEnd born at assignment inside block (asm evidence: orig no frame, histEnd EDX:EAX born mov EDX,EAX/mov EAX,ECX after m_448 stores, live across zero stores to m_440 EDX/EAX stores; plain histEnd R41 obj 394 vs 405, register histEnd declared at top R40 obj 410 frame sub esp because claimant born before t438/pingProd. Born-at-assignment register claimant, stores below in same scope, untried) */
         m_28 = m_2e8.m_118;
         m_2d5 = (bool)zero;
     m_2d4 = (bool)zero;
@@ -3605,7 +3604,7 @@ void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 
 // ---- 0x00465560 (object pool stream update) ----
 struct CObj00465560 {
-    unsigned char Method0049DCC0(float dt);
+    unsigned char Method0049DCC0(int dt); /* B20R51: dt param int bit-pattern (asm evidence: orig mov EDX,[ESP+0x24]/push EDX inner, mov EAX,[ESP+0x20]/push EAX second loop, dt loaded to reg then pushed; obj 345 vs 341 pool slot shifted +0x13 with volatile float dt R50, plain float dt push-mem -1. Int param forces load-then-push without volatile frame) */
 };
 
 struct CSub00465560 {
@@ -3755,7 +3754,7 @@ void CUnk00465560::Wrap(float dt)
                     if (*used) if (self->m_0[idx * 2000 + j]) { // B20R11F: nested split of inner && (orig cmp [EBP],0 jz tail, cmp [EBX+ECX*4],0 jz tail as separate tests; combined && obj -2)
                         if (((CObj00465560 *)
                                  self->m_0[(idx + 1001) * 2000 + j])
-                                ->Method0049DCC0(*(volatile float *)&dt) /* B20R50: volatile dt read (asm evidence: orig mov EDX,[ESP+0x24]/push EDX inner and mov EAX,[ESP+0x20]/push EAX second loop, dt loaded to reg then pushed; obj -1 = push dword ptr [esp+..] direct at a call site. Volatile param read forces load-then-push) */ &
+                                ->Method0049DCC0(*(int *)&dt) /* B20R51: int bit-pattern dt arg, orig mov EDX,[ESP+0x24]/push EDX */ &
                             1) {
                             g_net00465560->m_4->Method0046B9A0(idx, j);
                             if (g_net00465560->m_0) {
@@ -3793,7 +3792,7 @@ void CUnk00465560::Wrap(float dt)
                as two separate tests, like the inner-loop
                split B20R11F; combined && obj -1) */
             if (!flag[-2002000]) if (flag[0]) {
-                if (((CObj00465560 *)flag[2000])->Method0049DCC0(*(volatile float *)&dt) & 1) { /* B20R50: volatile dt read, orig mov EAX,[ESP+0x20]/push EAX */
+                if (((CObj00465560 *)flag[2000])->Method0049DCC0(*(int *)&dt) & 1) { /* B20R51: int bit-pattern dt arg, orig mov EAX,[ESP+0x20]/push EAX */
                     g_net00465560->m_4->Method0046B930(j);
                     if (g_net00465560->m_0) {
                         g_net00465560->m_0->Method0046E620(j);

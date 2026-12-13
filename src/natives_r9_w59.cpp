@@ -365,8 +365,19 @@ int Func0047EDF0(void *amx, register int *params)
                    named wt claimant costs the extra
                    byte, member temp seats lea eax +
                    dword edi store directly. Same bits. */
-                bs.Method0044DF40(
-                    (unsigned short)objectid);
+                /* B20R51: Write16 via static Write16UW59
+                   helper. Asm: push 1/push 0x10/lea
+                   eax,temp/push eax/lea ecx,bs/mov
+                   [temp],edi -- temp ptr in eax, value
+                   edi (di=objectid, upper zero from
+                   movzx edi,si). Obj +1 (293 vs 292)
+                   under wrapper temps (R46-R48) and
+                   member overload (R49/R50, ushort and
+                   uint objectid); the static by-value
+                   helper (matched lea eax,temp shape)
+                   was never tried in this function.
+                   Same 16 bits/order. */
+                Write16UW59(&bs, objectid);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -602,8 +613,19 @@ int Func0047F7E0(void *amx, register int *params)
            assigned f3 local lets the member overload
            temp reuse its slot with xor/mov16 form.
            Same slot map/bits/order. */
-        float f3;
+        /* B20R51: f3 back inside the seven-slot struct.
+           Asm frame sub esp,0x130, bs esp+0x20, slots
+           f3/temp +4, f6 +8, f7 +0xc, f8 +0x10, pad
+           +0x14, f4 +0x18, f5 +0x1c, and every float
+           write reloads its hoisted slot into the +4
+           temp. R50 separate f3 local + member Write16s
+           shrank obj 477->463 (-18 vs orig 481): the
+           distinct-object f3 let VC7.1 fold the fs
+           hoist stores/reloads into direct params
+           copies. Struct-resident f3 (R49, 477) keeps
+           slot store+reload per float. Same bits. */
         struct FSlots50 {
+            float f3;
             float f6;
             float f7;
             float f8;
@@ -657,12 +679,37 @@ int Func0047F7E0(void *amx, register int *params)
         /* B20R50: member Write16 overloads (see f3
            decl): xor eax/mov ax,[esi+4]/mov [temp],eax
            then xor edx/mov dx,[esi+8] same temp slot. */
-        bs.Method0044DF40((unsigned short)params[1]);
-        bs.Method0044DF40((unsigned short)params[2]);
-        f3 = *(float *)&params[3];
+        /* B20R51: Write16s via ushort-by-value helper
+           into fs.f3 slot (R49 form, obj 477) and hoist
+           assignments in orig load order. Asm: xor eax/
+           mov ax,[esi+4]/lea ecx,temp/mov [temp],eax,
+           xor edx/mov dx,[esi+8]/lea eax,temp same slot;
+           hoists fld params[3]/fstp f3, ecx=params[4],
+           eax=params[6], edx=params[5], ecx=params[7],
+           edx=params[8] -- load order 3,4,6,5,7,8, not
+           sequential. Member overloads (R50) folded
+           hoists (-18); helper dst=&fs.f3 + orig load
+           order mirrors temp slot and claim order. */
+        struct W16H51 {
+            static __forceinline char *Write(char *dst,
+                                             unsigned short v)
+            {
+                *(unsigned short *)dst = v;
+                return dst;
+            }
+        };
+        bs.Method0044DF40(
+            W16H51::Write((char *)&fs.f3,
+                          (unsigned short)params[1]),
+            16, 1);
+        bs.Method0044DF40(
+            W16H51::Write((char *)&fs.f3,
+                          (unsigned short)params[2]),
+            16, 1);
+        fs.f3 = *(float *)&params[3];
         *(int *)&fs.f4 = params[4];
-        *(int *)&fs.f5 = params[5];
         *(int *)&fs.f6 = params[6];
+        *(int *)&fs.f5 = params[5];
         *(int *)&fs.f7 = params[7];
         *(int *)&fs.f8 = params[8];
         /* B20R21: params[3] written via the int32 helper
@@ -710,21 +757,24 @@ int Func0047F7E0(void *amx, register int *params)
            coupled only the Write16s). Coupled int
            assignment into f3 for f4..f8 and direct
            &f3 for f3 mirror orig temp reuse. */
-        bs.Method0044DF40((char *)&f3, 32, 1);
+        /* B20R51: float writes direct-sink via fs.f3
+           temp slot (see f3 decl): mov reg,[fN slot]/
+           lea temp,esp+4/mov [temp],reg per orig. */
+        bs.Method0044DF40((char *)&fs.f3, 32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&f3 = *(int *)&fs.f4),
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f4),
             32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&f3 = *(int *)&fs.f5),
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f5),
             32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&f3 = *(int *)&fs.f6),
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f6),
             32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&f3 = *(int *)&fs.f7),
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f7),
             32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&f3 = *(int *)&fs.f8),
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f8),
             32, 1);
         /* B20R27: single shared playerid2 for both Sends,
            playerid assignment-cache local dropped (obj
@@ -806,9 +856,20 @@ int Func0047F9D0(void *amx, register int *params)
        w50 shape), cl=byte[esi+8] store, al=byte[esi+8]
        reload for Write8, dx=params[1] reload for
        Send -- no level/playerid claimant exists. */
-    CPlayerPoolW59 *pool = g_004FC438->m_8;
-    CPlayerW59 *player = pool->GetPlayer(params[1]);
-    if (player) {
+    /* B20R51: player declared in the if condition,
+       pool transient. Asm: eax=[g], ecx=[eax+8] pool
+       transient, ax=params[1] cmp 0x3e8, eax=
+       [ecx+edx*4+0x25d84] player, je fail; Write8
+       mov al,[esi+8]/lea ecx,temp. Obj seats dl/eax
+       (CI +0x5e 46/56, +0x65 4c/44, +0x68 51/50,
+       +0x79 44/54) under every Write8 form R33-R50
+       with pool+player as two named claimants ahead
+       of the temp/value; condition-declared player
+       makes player the sole claimant (eax) and pool
+       the transient ecx, freeing al/ecx seating.
+       Same checks/store/order. */
+    if (CPlayerW59 *player =
+            g_004FC438->m_8->GetPlayer(params[1])) {
         player->m_301f = (unsigned char)params[2];
         /* B20R36: byte temp v declared BEFORE bs (assigned
            after ctor below).  Asm: bs lea ecx,[esp+8], temp
@@ -1014,7 +1075,18 @@ int Func0047FAC0(void *amx, register int *params)
        [temp],edi. R37 uint+helper and R38 ushort+member
        both +2; uint local (movzx edi,word, upper zero
        known) with member overload mirrors dword store. */
-    unsigned int playerid = (unsigned short)params[1];
+    /* B20R51: playerid back to unsigned short. Asm:
+       mov di,[esi+4] word load (upper edi untouched),
+       cmp di,0x3e8, movzx ecx,di slot index, Write16
+       mov [temp],edi dword store of the di local.
+       Obj +2 (335 vs 333) under uint playerid with
+       register params (R44), register net (R49) and
+       member Write16/Write8 (R50); ushort playerid
+       was last tried at R38, before all three. The
+       di local is orig's claimant; uint movzx load
+       plus index copy is the extra encoding. Same
+       value/checks/bits. */
+    unsigned short playerid = (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
                  style == 16)) {

@@ -773,32 +773,20 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        member calls is the untried claimant order: state
        claimant precedes bs, so &bs materializes ahead
        of cmp/jnz and serves ReadBits/Read/dtor. */
-    int state;
     CBit35 bs(packet->m_10, packet->m_8, 0);
-    /* B20R49: asm evidence: orig lea ecx,[esp+0x24] (&bs)
-       at +0x65 before jnz state, ecx reused as ReadBits
-       this and dtor this on jnz edge. State-declared-first
-       (R48) still emitted jnz at +0x65; reference bound
-       after state load (R47) likewise. Binding bsr=&bs
-       BEFORE the state load materializes &bs in ecx ahead
-       of cmp/jnz, and bsr calls keep ecx as this. */
-    CBit35 &bsr = bs;
-    state = m_5e;
-    /* B20R50: asm evidence: orig lea ecx,[esp+0x24] (&bs)
-       at +0x65 BEFORE jnz state, ecx reused as ReadBits
-       this on fallthrough and dtor this on jnz edge (jnz
-       target skips merge lea); obj emits jnz at +0x65 and
-       rematerializes &bs inside. Reference/pointer/state-
-       decl axes (R35/R47-R49) all inert. Literal goto
-       control flow matching orig jnz-to-dtor shape makes
-       &bs live-in to both successors of the branch. */
-    if (state != 1) {
-        goto done495280;
-    }
-    {
+    /* B20R51: asm evidence: orig mov eax,[esi+0x5e]/
+       cmp eax,1, lea ecx,[esp+0x24] (&bs) before jnz,
+       push eax as ReadBits third arg: state is a CSE
+       temp in caller-saved eax, not a callee-saved
+       local (matched sibling 494f00 keeps its state
+       local in esi). Named state/bsr/goto axes
+       (R35/R47-R50) all emitted jnz at +0x65. No
+       state local: m_5e read in the condition and
+       again as ReadBits arg, plain bs member calls. */
+    if (m_5e == 1) {
         a = 0;
-        bsr.ReadBits((char *)&a, 8, state);
-        bsr.Read(buf, 0x12);
+        bs.ReadBits((char *)&a, 8, m_5e);
+        bs.Read(buf, 0x12);
         if (player) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
@@ -833,7 +821,6 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             }
         }
     }
-    done495280:;
 }
 
 // 0x004953a0 (packet handler: byte + 54-byte block, validated)
@@ -1080,45 +1067,21 @@ void Func00497890(CArg00497890 *arg)
        register order ebx/esi/edi, assigned in orig load
        order lo/hi via src (forces add eax,8), pool after
        bs ctor, pid rebuilt from lo/hi for V57/V32 copies. */
-    unsigned short hi;
-    CPlayerPool35 *pool;
-    unsigned int lo;
-    /* B20R48: asm evidence: orig mov eax,[esp+0x124] arg,
-       add eax,8, mov edi,[eax] lo, mov bx,[eax+4] hi
-       before bs ctor, esi=pool after ctor; obj 270 vs
-       orig 273 = folded add eax,8 (3 bytes). Src-pointer
-       form (R47) folded +8 into displacements. Integer
-       address base += 8 cannot fold into a displacement,
-       forcing add eax,8 with lo/hi loads [eax]/[eax+4],
-       hi/pool/lo claimant order unchanged. */
-    /* B20R49: asm evidence: orig mov eax,[esp+0x124] arg,
-       add eax,8, mov edi,[eax] lo, mov bx,[eax+4] hi
-       before bs ctor, esi=pool after ctor. Integer base
-       (R48) and src-pointer (R47) forms folded +8 into
-       displacements (obj 270 vs orig 273). A const
-       reference bound to arg->m_8 materializes the
-       sender address itself (add eax,8) before the
-       lo/hi loads through it, hi/pool/lo claimant
-       order unchanged. */
-    /* B20R50: asm evidence: orig mov eax,[esp+0x124] arg,
-       add eax,8, mov edi,[eax] lo, mov bx,[eax+4] hi
-       before bs ctor; obj 270 vs orig 273 = folded
-       add eax,8. Member-reference (R49), src-pointer
-       (R46/R47) and integer-base (R48) forms all folded
-       +8 into displacements. Sender pointer computed by
-       char* arithmetic on arg materializes the +8
-       address in eax before the lo/hi loads through it,
-       hi/pool/lo claimant order unchanged. */
-    CId35 *sender = (CId35 *)((char *)arg + 8);
-    lo = sender->m_0;
-    hi = sender->m_4;
+    /* B20R51: asm evidence: orig mov eax,arg/add
+       eax,8/mov edi,[eax] lo/mov bx,[eax+4] hi before
+       bs ctor, esi=pool after ctor; obj 270 vs orig
+       273 = folded add eax,8. Sender-pointer/member-
+       ref/integer-base lo-hi forms (R46-R50) folded.
+       R35 struct copy pid=arg->m_8 with pool
+       reference gave lo=edi/hi=bx/pool=esi but folded
+       +8; struct copy from dereferenced char*+8
+       address materializes add eax,8, pool reference
+       bound after bs ctor keeps claimant order. */
+    CId35 pid = *(CId35 *)((char *)arg + 8);
     CBit35 bs;
-    pool = g_004FC438_35->m_8;
-    CId35 pid;
-    pid.m_0 = lo;
-    pid.m_4 = hi;
+    CPlayerPool35 &pool = *g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
-    if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
+    if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
                            pid, 0, 0);
@@ -2025,7 +1988,19 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
         return 0;
     }
-    memcpy(&tmp, this, sizeof(tmp));
+    /* B20R51: asm evidence: orig loop entry mov
+       edi,edx (this)/lea eax,[esp+0x10] (&tmp)/sub
+       edi,eax byte-diff, per iter lea edx,[edi+esi*4]/
+       lea eax,[esp+edx+0x14] quot anchored at tmp
+       base; obj 235 vs orig 243 = folded 8-byte diff.
+       Explicit/inline diff, dst/src/self-reference
+       quot forms (R35-R50) all folded, and same-type
+       tmp was only ever filled by memcpy. Struct
+       assignment tmp=*(CBig*)this (orig rep movsd
+       esi=this/edi=&tmp) makes tmp a copy of *this
+       for IV optimization, plain &m_0[i] quot against
+       tmp.m_0[i] load forms the edi diff. */
+    tmp = *(CBig0049B4C0 *)this;
     memset(m_0, 0, 400);
     carry = 0;
     {
@@ -2125,9 +2100,8 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                &self.m_0[i] against tmp.m_0[i] load gives
                IV optimization a reference base distinct
                from the tmp stack base, forming edi diff. */
-            CUnk0049B4C0 &self = *this;
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &self.m_0[i], &carry);
+                           &m_0[i], &carry);
         }
     }
     if (rem) {
@@ -2951,13 +2925,29 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            Named temps assigned in exact orig load order
            (a6/a5/a7, then a9, then a8 interleaved with
            the cd/cc stores) give the scheduler that DAG. */
-        unsigned char t6 = a6;
-        unsigned char t5 = a5;
-        int t7 = a7;
+        /* B20R51: asm evidence: orig loads al=a6,
+           dl=a5, ecx=a7, stores m_cd, al=a9, stores
+           m_cc, edx=a8, stores m_d6/m_ce/m_d2. Obj
+           (R50 temps) loads a6 first but into dl and
+           a5 into al: al went to the second-declared
+           byte temp, and a9 load jumped ahead of a7.
+           Temps declared uninitialized in reverse
+           claimant order (t5,t6,t9,t8,t7), assigned
+           in orig load order, so t6 is the second
+           byte claimant (al) and t7 the last (ecx
+           load ahead of a9). */
+        unsigned char t5;
+        unsigned char t6;
+        unsigned char t9;
+        int t8;
+        int t7;
+        t6 = a6;
+        t5 = a5;
+        t7 = a7;
         m_c5[idx].m_cd = t6;
-        unsigned char t9 = a9;
+        t9 = a9;
         m_c5[idx].m_cc = t5;
-        int t8 = a8;
+        t8 = a8;
         m_c5[idx].m_d6 = t9;
         m_c5[idx].m_ce = t7;
         m_c5[idx].m_d2 = t8;

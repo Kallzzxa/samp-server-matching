@@ -1467,6 +1467,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // plain/register remaining pre-hoist; with
     // volatile remaining homing in its slot,
     // node may claim ebx as orig.
+    /* B20R51: plain dest2 local born second, after cachedLo (CI +0x6 obj 42 vs orig 4a: cachedLo in eax, dest load gone after R50 dropped dest2; orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest, dest homed back into its arg slot [esp+0x1c], reloaded edi at loop head). Plain (not volatile R5-R49) dest2 in current register-cachedLo/off combo asks eax=dest competing load so cachedLo takes ecx, and slot homing/update as orig. */
+    char *dest2 = dest;
     register CNode0040E190 *node;
     /* B20R39: register remaining, declared after node.
        Orig push order ebx(node), ebp(offset-lo, cmp
@@ -1951,7 +1953,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            address/semantics. */
         register char *src = (char *)node + 4;
         src += rem;
-        memcpy(dest, src, n); /* B20R50: dest param, orig mov edi,[esp+0x1c] */
+        memcpy(dest2, src, n); /* B20R51: dest2 slot reload edi */
         /* B20R25: remaining update before dest2
            update (obj 225 vs orig 228, need +3).
            Register/volatile/hoist/selection/loop-
@@ -1993,7 +1995,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            traffic, or tail order.  Same exit. */
         if (remaining <= -1)
             break;
-        dest += n; /* B20R50: dest param updated in its slot */
+        dest2 += n; /* B20R51: dest2 updated in its slot */
         node = node->m_0;
         /* B20R15: rem zeroed after the node advance
            (obj 226 vs orig 228, need +2). Register/

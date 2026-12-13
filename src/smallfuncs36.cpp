@@ -1585,7 +1585,20 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    after the function. */
 /* B20R50: revert B20R48 optimize("g",off) (obj 582 vs orig 452, seh-tail reloc crosses boundary) and scope optimize("y",off) instead. y-on is inherited from line 967 and was never turned off for this function; orig prolog 0x4a974d push 0x40/push table/call SEH-prolog then mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword [ebp-0x48],0 -- a full ebp frame with ebp-based locals throughout incl. funclets, while obj rotates edi/esi loads ahead of mov ebx,ecx at +0xd. Frame-pointer-omission off changes the allocator/scheduler environment (ebp reserved) without touching EH shape, slots, or mangling; a/w/t/g-off, barrier, volatile/register hints and forceinline axes all inert or regressed. Restored after the function. */
 #pragma optimize("y", off)
-__declspec(noinline) static void *Func004A974D(
+/* B20R51: drop __declspec(noinline) (R50 y-off inert, same
+   +0xd rotation: obj mov edi,[ebp+0xc] / mov esi,[ebp+8]
+   ahead of orig mov ebx,ecx / mov edi,[ebp+0xc] /
+   mov esi,[ebp+8] / mov [ebp-0x20],ebx). Authentic CRT
+   CallCatchBlock carries no noinline; the __try/__except
+   body already prevents inlining into Anchor974D, so the
+   attribute is redundant for emission but marks the
+   function in the inliner/scheduler, an environment axis
+   never varied (a/w/t/g/y-off, barrier, volatile/register
+   hints, comma, slot-order, forceinline helper all inert
+   or regressed). Plain static form should claim ebx for
+   result=est at entry before the edi/esi homing loads.
+   Mangling/EH/slots unchanged. */
+static void *Func004A974D(
     void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
     void *pCatch, int a, void *b, void *c, int d)

@@ -419,14 +419,33 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                set between push/call 468cc0), rotated
                loop copy in BL because DL holds q[1]
                preload (468ce0). Semantics identical. */
-            const char *q = sub;
+            /* B20R51: inner two-pointer a/b form (obj 155
+               vs orig 152, push esi vs orig ebx; R50
+               in-loop ca initializer inert). Orig inner
+               keeps ecx=q advancing with dl=q[1] preload
+               (468ce0) and edi=p-sub constant, loading
+               [edi+ecx] (468cea) -- the strength-reduced
+               shape of two pointers a=p / b=sub advancing
+               together (a-b invariant = p-sub in edi,
+               b in ecx), never tried: every dose since
+               the twin base wrote the index form
+               p[q-sub] explicitly, which seats p as the
+               first claimant (push esi). Declaring a/b
+               locals for the inner loop changes claimant
+               order toward orig ebx=ca first, ebp=sub,
+               esi=p, edi=a-b. Peel copy still lands in
+               DL, rotated copy in BL (dl=q[1] preload).
+               Semantics identical incl. empty sub. */
+            const char *a = p;
+            const char *b = sub;
             for (;;) {
                 char ca = (char)Helper00468C60_19(
-                    (unsigned char)p[q - sub]);
-                if (ca != (char)Helper00468C60_19(*q))
+                    (unsigned char)*a);
+                if (ca != (char)Helper00468C60_19(*b))
                     break;
-                if (!*++q)
+                if (!*++b)
                     return (char *)p;
+                ++a;
             }
         }
     } while (*++p);
