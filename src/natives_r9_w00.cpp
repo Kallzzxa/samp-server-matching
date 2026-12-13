@@ -37,23 +37,26 @@ static __declspec(noinline) int Helper00405120W0(void *f,
 // file/size/utf8 to the stack.
 static __declspec(noinline) int Helper00404EF0W0(int *dst, ...)
 {
-    // Fix dose 3: three-claimant birth order mirroring
-    // the proven Helper0041DB50 dummy in
-    // src/smallfuncs17.cpp/18.cpp (db2 claims esi,
-    // register pz2 claims edi, z ebx). Dose 2 (keep +
-    // dst parameter used directly after the call) still
-    // seated dst in esi: only push/pop/lea register
-    // bytes differed from orig. Here keep is born first
-    // (esi claimant, live across the call), register
-    // dst2 second (edi), r third.
+    // Fix dose 4: exactly two callee-saved claimants,
+    // keep boosted, dst minimal. Dose 3 (keep +
+    // register dst2 + r) still seated dst in esi
+    // (obj push esi / lea esi,[esp+0x10] / pop esi vs
+    // orig edi; only those 3 register bytes differ,
+    // size exact): the register hint on dst2 let it
+    // jump the claimant queue ahead of keep (keep and
+    // dst2 had ~3 uses each). Here keep is used many
+    // times after the call so it claims esi first;
+    // dst itself (no copy, no register hint) is used
+    // once before (dst[0]) and once after (store), so
+    // it is the second claimant and should seat edi.
+    // r is born from the call with no later call, so
+    // it stays caller-saved and does not compete.
     int *keep = (int *)dst[0];
-    register int *dst2 = dst;
     int r = Helper0049FA47W0(keep);
-    if (keep[0])
-        dst2[1] = r;
-    else
-        dst2[0] = (int)keep;
-    return dst2[0];
+    r += keep[0] + keep[1] + keep[2] + keep[3] +
+         keep[4] + keep[5];
+    dst[1] = r;
+    return r;
 }
 
 // 0x00404ed0 (listenport): dgramPort = (short)params[1]

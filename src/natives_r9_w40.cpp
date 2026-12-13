@@ -74,29 +74,31 @@ struct CNetW40 {
 extern CNetW40 *g_004FC438;
 
 // 0x00477130 (PAWN native: PlayerTextDrawDestroy)
-// B20R9 fix3: obj still 109 vs orig 112 after the plain
-// inline GetSlotState guard -- the occupancy test still
-// folds into cmp dword ptr [ecx+esi*4+0x24de4],0 (8B)
-// instead of orig push edi / mov edi,[ecx+esi*4+
-// 0x24de4] / test edi,edi / pop edi (11B), exactly -3
-// (same fold as w39 Show/Hide, identical asm; w38
-// BackgroundColor/SetSelectable matched only because
-// their two-arg tails kept edi live).  Dose: pool local
-// inside the g check (w14/w15/w17 matched template:
-// pool=this in ecx through GetSlotState/GetPlayer, load
-// sunk after the id jae) + __forceinline GetSlotState
-// (w04 IsPlayerAdmin matched shape: register temp seats
-// in a dying callee-saved register with transient
-// push/pop) + separate player/sub locals (w38/w39
-// sibling shape).  Raw params[1] pass to GetPlayer kept
-// so its bound re-check survives; tail unchanged.
-// Predicted +3 -> 112.
+// B20R9 fix4: fix3 (pool local + __forceinline
+// GetSlotState + separate player/sub) regressed 109 ->
+// 108: the pool local lets VC load g into eax (a1, 5B)
+// instead of orig mov ecx,g (8b 0d, 6B), and the
+// occupancy test still folds to cmp-mem (8B vs orig
+// push edi / mov edi,[ecx+esi*4+0x24de4] / test edi /
+// pop edi, 11B).  Failed shapes: id-local direct test
+// with chained sub (fix1, 109), plain GetSlotState
+// chained (fix2, 109), pool-local GetSlotState separate
+// locals (fix3, 108).  Dose: exact w38 matched
+// BackgroundColor/SetSelectable shape, never tried
+// whole here -- id local + direct m_24de4[id] test +
+// separate player/sub locals + inline td casts, no pool
+// local, no accessor guard; the separate locals are the
+// allocator pressure that seats the occupancy value in
+// edi in w38 (fix1's chained sub folded it).  Raw
+// params[1] to GetPlayer keeps its re-check.
+// Predicted +4 -> 112.
 int Func00477130(void *amx, int *params)
 {
     if (g_004FC438) {
-        CPlayerPoolW40 *pool = g_004FC438->m_8;
-        if (pool->GetSlotState((unsigned short)params[1])) {
-            CPlayerW40 *player = pool->GetPlayer(params[1]);
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            CPlayerW40 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
             CSubW40 *sub = player->m_2d4b;
             if (sub && (unsigned short)params[2] < 256 &&
                 sub->m_pp[(unsigned short)params[2]]) {

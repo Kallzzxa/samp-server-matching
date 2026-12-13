@@ -71,28 +71,29 @@ int Func00478170(void *amx, int *params)
 
 // 0x00478390 (SetPlayerSkillLevel): pool taken from g->m_8 with no
 // g null check; player from m_25d84, level zero-extended from the
-// params[3] word.  Sequential early-return guards with NO pool /
-// player locals, re-accessing g->m_8->m_25d84[...] each time
-// (w02 AddVehicleComponent matched shape, identical guard
-// prologue): caching pool/player in locals stopped VC7.1 merging
-// all three return-0 blocks into the one orig places between the
-// player test and the body (JE/JAE forward to it, JNE +3 over
-// it); obj instead emitted an early fail block after the id
-// guard (JB +3 over xor/ret) plus a second one (+3 bytes).
+// params[3] word.  Failed shapes: pool/player locals with
+// sequential early returns, and sequential early returns with no
+// locals re-accessing g->m_8->m_25d84[...] (w02
+// AddVehicleComponent shape) -- both emitted an early fail block
+// after the id guard (JE +0xe, JB +3 over xor/ret at +0x1a) plus
+// a second fail block (+3 bytes).  Orig has ONE fail block
+// between the player test and the body (pool JE +0x1c, id
+// JAE +0xe, player JNE +3 over it): nested-positive pool check
+// with the inlined GetPlayer accessor (its id>=1000 null arm
+// merges into the shared return 0) and a positive player check.
 int Func00478390(void *amx, int *params)
 {
-    if (!g_004FC438->m_8) {
-        return 0;
+    CPoolW44 *pool = g_004FC438->m_8;
+    if (pool) {
+        CPlayerW44 *player =
+            pool->GetPlayer((unsigned short)params[1]);
+        if (player) {
+            player->Method00486010(params[2],
+                                   (unsigned short)params[3]);
+            return 1;
+        }
     }
-    if ((unsigned short)params[1] >= 1000) {
-        return 0;
-    }
-    if (!g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
-        return 0;
-    }
-    g_004FC438->m_8->m_25d84[(unsigned short)params[1]]
-        ->Method00486010(params[2], (unsigned short)params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00478aa0 (GetPVarNameAtIndex): guard on m_24de4, then the

@@ -22,6 +22,26 @@ struct CPlayerW14 {
     char _pad[0x1c];
     unsigned char m_1d;     // camera zoom (low 6 bits)
     unsigned char m_1e;     // camera aspect ratio index
+    // Fix round 4: inline accessors so the player
+    // pointer is a thiscall this (ECX seat), matching
+    // orig mov ecx,[ecx+eax*4+0x25d84] / test ecx /
+    // field [ecx]; a plain named player local seated
+    // in EAX (round 2, size-exact), and the flat &&
+    // double-GetPlayer form was not CSE'd (+24 bytes
+    // each, CI 49081239590).
+    unsigned char GetModeW14() { return m_0; }
+    float GetAspectW14()
+    {
+        return (float)m_1e * g_004BE488 + g_004BE484;
+    }
+    float GetZoomW14()
+    {
+        // Split first product into a named local to
+        // pin fmul g_004BE490 / fmul g_004BE48C /
+        // fadd g_004BE48C order (round 3 dose, kept).
+        float t = (float)(m_1d & 0x3f) * g_004BE490;
+        return t * g_004BE48C + g_004BE48C;
+    }
 };
 #pragma pack(pop)
 
@@ -105,41 +125,34 @@ int Func004723E0(void *amx, int *params)
     return 1;
 }
 
-// Getters below (fix round 2): pool local + inline
-// GetSlotState guard (register slot temp: orig push
-// esi / mov esi,m_24de4[id] / test / pop esi) then
-// GetPlayer with the same inline cast, whose bound
-// re-check VC7.1 does not CSE against GetSlotState
-// (orig re-cmp ax,0x3e8 / jae / movzx eax,ax).  The
-// previous flat pool && id<1000 && slot chain was
-// 5 bytes short on each getter (re-check + push/pop
-// deleted, partly offset by a dead movzx/reload).
-// Shape copied from GetPlayerAnimationIndex
-// (0x4741e0, natives_r9_w26, size-exact).
-// Fix round 3: all three getters size-exact but the
-// named player local seats in EAX (mov eax,[ecx+
-// eax*4+0x25d84] / test eax / field [eax]) where
-// orig has player in ECX overwriting the dying pool
-// (8b 8c / test ecx / field [ecx]).  Orig's bound
-// re-check jumps jae straight to fail (no xor-null
-// materialisation, unlike 0x4741e0), which is the
-// signature of GetPlayer inlined in boolean context
-// inside a flat && chain, then called again for the
-// field read: the CSE'd pointer temp should seat in
-// ECX since EAX is the return/computation register.
-// Zoom also had obj fadd where orig has fmul
-// g_004BE48C (x*a*c+c reassociated to x*a+c+c);
-// splitting the first product into a named local
-// should pin the fmul/fadd order.
+// Getters below: pool local + inline GetSlotState
+// guard (register slot temp: orig push esi / mov
+// esi,m_24de4[id] / test / pop esi) then GetPlayer
+// with the same inline cast, whose bound re-check
+// VC7.1 does not CSE against GetSlotState (orig
+// re-cmp ax,0x3e8 / jae fail / movzx eax,ax).
+// Round 2 (named player local): size-exact all
+// three, but player seated in EAX vs orig ECX.
+// Round 3 (flat && GetPlayer in condition, called
+// again for the field): not CSE'd, +24 bytes each
+// (CI 49081239590: 94/123/134 vs 70/100/111).
+// Fix round 4: nested-positive with player local
+// tested explicitly (bound jae threads straight
+// to the merged fail at the end, no xor-null, as
+// in round 2's size-exact layout), field read via
+// inline accessor on the player so this=ECX pins
+// the load into ECX overwriting the dying pool.
 // 0x004724a0 (PAWN native: GetPlayerCameraMode)
 int Func004724A0(void *amx, int *params)
 {
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
-        pool->GetSlotState((unsigned short)params[1]) &&
-        pool->GetPlayer((unsigned short)params[1])) {
-        return pool->GetPlayer((unsigned short)params[1])
-            ->m_0;
+        pool->GetSlotState((unsigned short)params[1])) {
+        CPlayerW14 *player =
+            pool->GetPlayer((unsigned short)params[1]);
+        if (player) {
+            return player->GetModeW14();
+        }
     }
     return -1;
 }
@@ -150,12 +163,12 @@ int Func004724F0(void *amx, int *params)
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
-        pool->GetSlotState((unsigned short)params[1]) &&
-        pool->GetPlayer((unsigned short)params[1])) {
-        f = (float)pool->GetPlayer((unsigned short)params[1])
-                    ->m_1e *
-                g_004BE488 +
-            g_004BE484;
+        pool->GetSlotState((unsigned short)params[1])) {
+        CPlayerW14 *player =
+            pool->GetPlayer((unsigned short)params[1]);
+        if (player) {
+            f = player->GetAspectW14();
+        }
     }
     return *(int *)&f;
 }
@@ -166,14 +179,12 @@ int Func00472560(void *amx, int *params)
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
-        pool->GetSlotState((unsigned short)params[1]) &&
-        pool->GetPlayer((unsigned short)params[1])) {
-        float t =
-            (float)(pool->GetPlayer((unsigned short)params[1])
-                        ->m_1d &
-                    0x3f) *
-            g_004BE490;
-        f = t * g_004BE48C + g_004BE48C;
+        pool->GetSlotState((unsigned short)params[1])) {
+        CPlayerW14 *player =
+            pool->GetPlayer((unsigned short)params[1]);
+        if (player) {
+            f = player->GetZoomW14();
+        }
     }
     return *(int *)&f;
 }

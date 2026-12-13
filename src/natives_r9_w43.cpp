@@ -28,43 +28,20 @@ struct CPlayerPoolW43 {
         }
         return m_25d84[id];
     }
-    // R9 fix3: GetSlotState accessor (w04 proven shape)
-    // for DeletePlayer3DTextLabel: orig push edi /
-    // mov edi,m_24de4[esi] / test edi / pop edi around
-    // the slot test -- the direct && guard let VC use a
-    // caller-saved/cmp-mem test, obj 109 vs orig 111
-    // (exactly the push/pop edi pair). register e forces
-    // the callee-saved allocation; not CSEd vs GetPlayer.
-    __forceinline int GetSlotState(unsigned short id)
+    // R9 fix4: w14 matched template -- plain inline
+    // (not __forceinline) GetSlotState, register slot
+    // temp (orig push edi / mov edi,m_24de4[esi] /
+    // test edi / pop edi), GetPlayer bound re-check
+    // not CSEd against it. fix3 (__forceinline +
+    // inline g->m_8 + raw params[1] GetPlayer) was
+    // obj 115 vs orig 111; fix2 direct guard was 109.
+    int GetSlotState(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
         }
         register void *e = m_24de4[id];
         if (!e) {
-            return 0;
-        }
-        return 1;
-    }
-    // R9 fix3: IsNPC with two register locals + early
-    // returns (GetSlotState shape doubled): orig
-    // cmp dx,1000 / push esi / movzx esi,dx / push edi /
-    // mov edi,m_24de4[esi] / test edi / movzx edx,dx /
-    // mov esi,m_2de6c[edx] / test esi / pop edi /
-    // pop esi -- the &&-chain version (fix2) let VC CSE
-    // the index into cmp-mem tests, obj 67 vs orig 72.
-    // register e/n force edi/esi + per-index movzx.
-    __forceinline int IsNPC(unsigned short id)
-    {
-        if (id >= 1000) {
-            return 0;
-        }
-        register void *e = m_24de4[id];
-        if (!e) {
-            return 0;
-        }
-        register void *n = m_2de6c[id];
-        if (!n) {
             return 0;
         }
         return 1;
@@ -105,17 +82,17 @@ int Func00477BD0(void *amx, int *params)
 // 0x00477c10 (PAWN native: DeletePlayer3DTextLabel)
 int Func00477C10(void *amx, int *params)
 {
-    if (g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1])) {
-        // R9 fix2: raw params[1] (implicit truncation) so
-        // the inlined getter re-check survives: orig second
-        // cmp ax,1000 / jae / movzx eax,ax before the
-        // m_25d84 load; identical cast in guard + getter
-        // let VC prove the bound and delete it (obj 109
-        // vs orig 111).
-        CPlayerW43 *player = g_004FC438->m_8->GetPlayer(
-            params[1]);
+    // R9 fix4: pool local (forces a1 g-load, ecx=pool
+    // held across slot/player/label tests as orig) +
+    // same inline cast to GetPlayer (w14: re-check
+    // cmp ax,1000 / jae / movzx eax,ax survives vs
+    // GetSlotState; raw params[1] in fix2/fix3 forced
+    // a params/ax reload, +4).
+    CPlayerPoolW43 *pool = g_004FC438->m_8;
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
+        CPlayerW43 *player =
+            pool->GetPlayer((unsigned short)params[1]);
         if (player && (unsigned short)params[2] < 0x400 &&
             player->m_2d4f->m_8400[(unsigned short)params[2]]) {
             player->m_2d4f->Method00487F60(
@@ -163,10 +140,24 @@ int Func00477CD0(void *amx, int *params)
 // 0x00478120 (PAWN native: IsPlayerNPC)
 int Func00478120(void *amx, int *params)
 {
+    // R9 fix4: split the doubled accessor (fix3 obj 67
+    // vs orig 72, register e/n cmp-mem folded inside
+    // IsNPC) into GetSlotState (register e forces
+    // push edi / mov edi,m_24de4[esi] / test / pop edi
+    // as in DeletePlayer3DTextLabel) + register npc
+    // local in the caller (orig movzx edx,dx /
+    // mov esi,m_2de6c[edx] / test esi, esi pushed
+    // before edi as the slot index). Single bound
+    // check, ecx=pool held, result preset in eax.
     int result = 0;
     if (g_004FC438 && g_004FC438->m_8 &&
-        g_004FC438->m_8->IsNPC((unsigned short)params[1])) {
-        result = 1;
+        g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1])) {
+        register void *n =
+            g_004FC438->m_8->m_2de6c[(unsigned short)params[1]];
+        if (n) {
+            result = 1;
+        }
     }
     return result;
 }

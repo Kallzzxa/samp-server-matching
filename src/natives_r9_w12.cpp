@@ -101,20 +101,32 @@ int Func00472010(void *amx, int *params)
 // Positive nested && guard should seat it in edx and put
 // the merged fail block at the end with short jumps, as in
 // orig.  Raw params[1] to the getter keeps the re-check.
+// Fix4: nested form still 79 (jae disp +2, prefix otherwise
+// identical) -- slot temp still push/pop esi, kept alive
+// across the inner block.  Orig getter re-check jae and
+// player test je both jump straight to the merged fail
+// block with player in eax: signature of GetPlayer in
+// boolean context in one flat && chain (w14 template),
+// repeated for the state test and return, CSE'd to one
+// pointer temp; slot then dies in edx as in orig.
 int Func00472040(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        CPlayerW12 *player =
-            g_004FC438->m_8->GetPlayer(params[1]);
-        if (player && player->m_2f95 == 1) {
-            return player->m_a3;
-        }
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id] &&
+        g_004FC438->m_8->GetPlayer(params[1]) &&
+        g_004FC438->m_8->GetPlayer(params[1])->m_2f95 == 1) {
+        return g_004FC438->m_8->GetPlayer(params[1])->m_a3;
     }
     return 0;
 }
 
 // 0x00472090 (PAWN native: GetPlayerCameraPos)
+// Fix4 (both camera getters, size-exact 205): only diff
+// is scheduling -- orig lea ecx,[esp+8] (&addr) sits
+// between the vec.x and vec.y stores, obj sinks it after
+// vec.y.  A named paddr local defined between the x and
+// y stores should pin the lea there (ecx, freed by the
+// x store) and be pushed for the first Helper call.
 int Func00472090(void *amx, int *params)
 {
     CVectorVolW12 vec;
@@ -129,9 +141,10 @@ int Func00472090(void *amx, int *params)
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
         vec.x = *(int *)&player->m_d.x;
+        int **paddr = &addr;
         vec.y = *(int *)&player->m_d.y;
         vec.z = *(int *)&player->m_d.z;
-        Helper00403100(amx, params[2], (int *)&addr);
+        Helper00403100(amx, params[2], (int *)paddr);
         *addr = *(int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = *(int *)&vec.y;
@@ -157,9 +170,10 @@ int Func00472160(void *amx, int *params)
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
         vec.x = *(int *)&player->m_1.x;
+        int **paddr = &addr;
         vec.y = *(int *)&player->m_1.y;
         vec.z = *(int *)&player->m_1.z;
-        Helper00403100(amx, params[2], (int *)&addr);
+        Helper00403100(amx, params[2], (int *)paddr);
         *addr = *(int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = *(int *)&vec.y;

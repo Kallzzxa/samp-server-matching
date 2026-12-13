@@ -6,6 +6,21 @@
 // Placeholder names encode addresses.  Never run
 // the original binary; static only.
 //
+// B20R9 fix round 4 (CI 49081239590: E90 -4, Rot -49,
+// FC0 same-size regalloc rotation, Show/Hide -3): the
+// occupancy test folds to cmp-mem in E90/Show/Hide/Rot
+// (Show/Hide exactly -3 = push/pop edi + mov/test vs
+// cmp-mem; E90 -4 = that plus prologue push edi and
+// both pop edi), so guard through a caller-side
+// register void *e (id local + nested ifs, w38 shape)
+// to seat the slot value in edi.  FC0 already loads
+// edi but rotates params/index (edx/esi vs orig
+// esi/edx, colour1 reusing si): register int *p=params
+// used throughout.  Rot float locals collapsed to
+// direct params pushes (-49): volatile int locals
+// after sub + int method args (callee 0x46fd60 takes
+// int bits, smallfuncs4) force orig frame stores
+// a/b/c/d to [esp+0x10..0x4] and reload pushes.
 // B20R9 fix round 3 (CI 49079888636: -4/-8/+11/-3/-3):
 // E90/FC0 get a td local (w38 Outline/Font shape: cx kept,
 // movzx per index, FC0 lea's the m_400 slot); Show/Hide/Rot
@@ -40,8 +55,8 @@ struct CElemW39 {
 struct CSubW39 {
     void *m_pp[256];
     CElemW39 *m_400[256];
-    void Method0046FD60(unsigned short id, float a, float b,
-                        float c, float d);
+    void Method0046FD60(unsigned short id, int a, int b,
+                        int c, int d);
     void Method00488A20(int id);
     void Method00488B40(int id);
 };
@@ -89,15 +104,18 @@ int Func00476E90(void *amx, int *params)
 {
     if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-            CPlayerW39 *player =
-                g_004FC438->m_8->GetPlayer(params[1]);
-            CSubW39 *sub = player->m_2d4b;
-            unsigned short td = (unsigned short)params[2];
-            if (sub && td < 256 && sub->m_pp[td]) {
-                sub->m_400[td]->m_29 =
-                    (unsigned short)params[3];
-                return 1;
+        if (id < 1000) {
+            register void *e = g_004FC438->m_8->m_24de4[id];
+            if (e) {
+                CPlayerW39 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                CSubW39 *sub = player->m_2d4b;
+                unsigned short td = (unsigned short)params[2];
+                if (sub && td < 256 && sub->m_pp[td]) {
+                    sub->m_400[td]->m_29 =
+                        (unsigned short)params[3];
+                    return 1;
+                }
             }
         }
     }
@@ -108,18 +126,22 @@ int Func00476E90(void *amx, int *params)
 int Func00476F10(void *amx, int *params)
 {
     if (g_004FC438) {
-        if (g_004FC438->m_8->GetSlotState(
-                (unsigned short)params[1])) {
-            CSubW39 *sub =
-                g_004FC438->m_8->GetPlayer(params[1])->m_2d4b;
-            float a = *(float *)&params[3];
-            float b = *(float *)&params[4];
-            float c = *(float *)&params[5];
-            float d = *(float *)&params[6];
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
-                sub->Method0046FD60(params[2], a, b, c, d);
-                return 1;
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000) {
+            register void *e = g_004FC438->m_8->m_24de4[id];
+            if (e) {
+                CPlayerW39 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                CSubW39 *sub = player->m_2d4b;
+                volatile int a = params[3];
+                volatile int b = params[4];
+                volatile int c = params[5];
+                volatile int d = params[6];
+                if (sub && (unsigned short)params[2] < 256 &&
+                    sub->m_pp[(unsigned short)params[2]]) {
+                    sub->Method0046FD60(params[2], a, b, c, d);
+                    return 1;
+                }
             }
         }
     }
@@ -129,18 +151,19 @@ int Func00476F10(void *amx, int *params)
 // 0x00476fc0 (PAWN native: PlayerTextDrawSetPreviewVehCol)
 int Func00476FC0(void *amx, int *params)
 {
+    register int *p = params;
     if (g_004FC438) {
-        unsigned short id = (unsigned short)params[1];
+        unsigned short id = (unsigned short)p[1];
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW39 *player =
-                g_004FC438->m_8->GetPlayer(params[1]);
+                g_004FC438->m_8->GetPlayer(p[1]);
             CSubW39 *sub = player->m_2d4b;
-            unsigned short td = (unsigned short)params[2];
+            unsigned short td = (unsigned short)p[2];
             if (sub && td < 256 && sub->m_pp[td]) {
                 sub->m_400[td]->m_3b =
-                    (unsigned short)params[3];
+                    (unsigned short)p[3];
                 sub->m_400[td]->m_3d =
-                    (unsigned short)params[4];
+                    (unsigned short)p[4];
                 return 1;
             }
         }
@@ -152,14 +175,18 @@ int Func00476FC0(void *amx, int *params)
 int Func00477050(void *amx, int *params)
 {
     if (g_004FC438) {
-        if (g_004FC438->m_8->GetSlotState(
-                (unsigned short)params[1])) {
-            CSubW39 *sub =
-                g_004FC438->m_8->GetPlayer(params[1])->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
-                sub->Method00488A20((unsigned short)params[2]);
-                return 1;
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000) {
+            register void *e = g_004FC438->m_8->m_24de4[id];
+            if (e) {
+                CPlayerW39 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                CSubW39 *sub = player->m_2d4b;
+                if (sub && (unsigned short)params[2] < 256 &&
+                    sub->m_pp[(unsigned short)params[2]]) {
+                    sub->Method00488A20((unsigned short)params[2]);
+                    return 1;
+                }
             }
         }
     }
@@ -170,14 +197,18 @@ int Func00477050(void *amx, int *params)
 int Func004770C0(void *amx, int *params)
 {
     if (g_004FC438) {
-        if (g_004FC438->m_8->GetSlotState(
-                (unsigned short)params[1])) {
-            CSubW39 *sub =
-                g_004FC438->m_8->GetPlayer(params[1])->m_2d4b;
-            if (sub && (unsigned short)params[2] < 256 &&
-                sub->m_pp[(unsigned short)params[2]]) {
-                sub->Method00488B40((unsigned short)params[2]);
-                return 1;
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000) {
+            register void *e = g_004FC438->m_8->m_24de4[id];
+            if (e) {
+                CPlayerW39 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                CSubW39 *sub = player->m_2d4b;
+                if (sub && (unsigned short)params[2] < 256 &&
+                    sub->m_pp[(unsigned short)params[2]]) {
+                    sub->Method00488B40((unsigned short)params[2]);
+                    return 1;
+                }
             }
         }
     }

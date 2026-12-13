@@ -28,12 +28,14 @@ struct CVecW52 {
 struct CPlayerPoolW52 {
     char _pad[0x24de4];
     void *m_24de4[1000];
-    // Fix3: inline slot-state accessor (w53 form).  The
-    // flat early-return || guard emitted near jumps to a
-    // fail block at the end (+4/jump); the accessor form
-    // merges the fail epilogue inline with short jumps
-    // (jae/jne) as in orig, and is not CSEd against the
-    // object getter re-check in Func0047C020.
+    // Fix4: negated early-return accessor guard (w14/
+    // w53 form).  Fix3's positive-if put the fail block
+    // at the end with near jumps (+4..+16 across the
+    // five); orig has the fail epilogue inline right
+    // after the guard with short jae/je/jne to it /
+    // over it, which the negated form reproduces.
+    // Accessor is not CSEd against the object getter
+    // re-check in Func0047C020.
     int GetSlotState(unsigned short id)
     {
         if (id >= 1000) {
@@ -90,75 +92,77 @@ extern CNetW52 *g_004FC438;
 int Func0047BBE0(void *amx, int *params)
 {
     CPlayerPoolW52 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        CBitW52 bs;
-        bs.WriteT((unsigned char)params[2]);
-        CNetW52 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE8F0, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    CBitW52 bs;
+    bs.WriteT((unsigned char)params[2]);
+    CNetW52 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE8F0, &bs,
+                      (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047bcc0 (PAWN native: SetPlayerCameraPos)
 int Func0047BCC0(void *amx, int *params)
 {
     CPlayerPoolW52 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        CBitW52 bs;
-        CVecW52 vec;
-        vec.m_0 = *(float *)&params[2];
-        vec.m_4 = *(float *)&params[3];
-        vec.m_8 = *(float *)&params[4];
-        bs.WriteT(vec.m_0);
-        bs.WriteT(vec.m_4);
-        bs.WriteT(vec.m_8);
-        g_004FC438->Send00493C10(g_sz004BE8F4, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    CBitW52 bs;
+    CVecW52 vec;
+    vec.m_0 = *(float *)&params[2];
+    vec.m_4 = *(float *)&params[3];
+    vec.m_8 = *(float *)&params[4];
+    bs.WriteT(vec.m_0);
+    bs.WriteT(vec.m_4);
+    bs.WriteT(vec.m_8);
+    g_004FC438->Send00493C10(g_sz004BE8F4, &bs,
+                              (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047bde0 (PAWN native: SetPlayerCameraLookAt)
 int Func0047BDE0(void *amx, int *params)
 {
     CPlayerPoolW52 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        CBitW52 bs;
-        CVecW52 vec;
-        vec.m_0 = *(float *)&params[2];
-        vec.m_4 = *(float *)&params[3];
-        vec.m_8 = *(float *)&params[4];
-        unsigned char cut = (unsigned char)params[5];
-        if (cut < 1 || cut > 2) {
-            cut = 2;
-        }
-        bs.WriteT(vec.m_0);
-        bs.WriteT(vec.m_4);
-        bs.WriteT(vec.m_8);
-        bs.WriteT(cut);
-        g_004FC438->Send00493C10(g_sz004BE8F8, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    if (!pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    CBitW52 bs;
+    CVecW52 vec;
+    vec.m_0 = *(float *)&params[2];
+    vec.m_4 = *(float *)&params[3];
+    vec.m_8 = *(float *)&params[4];
+    unsigned char cut = (unsigned char)params[5];
+    if (cut < 1 || cut > 2) {
+        cut = 2;
+    }
+    bs.WriteT(vec.m_0);
+    bs.WriteT(vec.m_4);
+    bs.WriteT(vec.m_8);
+    bs.WriteT(cut);
+    g_004FC438->Send00493C10(g_sz004BE8F8, &bs,
+                              (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047bf20 (PAWN native: AttachCameraToObject)
 int Func0047BF20(void *amx, int *params)
 {
     CNetW52 *net = g_004FC438;
-    if (net->m_8->GetSlotState((unsigned short)params[1]) &&
-        net->m_14->GetSlotState((unsigned short)params[2])) {
-        CBitW52 bs;
-        bs.WriteT((unsigned short)params[2]);
-        g_004FC438->Send00493C10(g_sz004BE8FC, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    if (!net->m_8->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    if (!net->m_14->GetSlotState((unsigned short)params[2])) {
+        return 0;
+    }
+    CBitW52 bs;
+    bs.WriteT((unsigned short)params[2]);
+    g_004FC438->Send00493C10(g_sz004BE8FC, &bs,
+                              (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047c020 (PAWN native: AttachCameraToPlayerObject)
@@ -168,14 +172,16 @@ int Func0047C020(void *amx, int *params)
     // Identical inline cast to the getter (was raw
     // params[1]): keeps ax live from the slot check for
     // the getter's id re-check (cmp ax,1000 in orig).
-    if (net->m_8->GetSlotState((unsigned short)params[1]) &&
-        net->m_14->Get((unsigned short)params[1],
-                       (unsigned short)params[2])) {
-        CBitW52 bs;
-        bs.WriteT((unsigned short)params[2]);
-        g_004FC438->Send00493C10(g_sz004BE8FC, &bs,
-                                  (unsigned short)params[1], 2);
-        return 1;
+    if (!net->m_8->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    if (!net->m_14->Get((unsigned short)params[1],
+                        (unsigned short)params[2])) {
+        return 0;
+    }
+    CBitW52 bs;
+    bs.WriteT((unsigned short)params[2]);
+    g_004FC438->Send00493C10(g_sz004BE8FC, &bs,
+                              (unsigned short)params[1], 2);
+    return 1;
 }

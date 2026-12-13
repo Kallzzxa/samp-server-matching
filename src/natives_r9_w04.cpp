@@ -154,12 +154,20 @@ int Func00470D90(void *amx, int *params)
 }
 
 // 0x00470e50 GetPlayerTeam
+// fix4: was local ushort id + inline g->m_8 chain
+// (obj 77 vs 74, prefix 8b vs a1).  Pool local forces
+// the a1 g-load + ecx pool (entry schedule as matched
+// IsPlayerAdmin); inline (ushort)params[1] casts in the
+// guard CSE into ax, while raw params[1] into GetPlayer
+// keeps its bound re-cmp ax,1000 / jb + xor ecx path
+// (identical cast would let VC prove the bound and
+// delete the re-check orig has).
 int Func00470E50(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        return g_004FC438->m_8->GetPlayer(params[1])
-            ->m_2fe9;
+    CPlayerPoolW4 *pool = g_004FC438->m_8;
+    if ((unsigned short)params[1] < 1000 &&
+        pool->m_24de4[(unsigned short)params[1]]) {
+        return pool->GetPlayer(params[1])->m_2fe9;
     }
     return -1;
 }

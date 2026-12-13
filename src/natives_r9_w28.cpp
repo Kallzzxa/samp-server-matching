@@ -21,6 +21,11 @@ struct CObjW28 {
                         CVecW28 *rot);
     void Method0049DA60(unsigned short id, CVecW28 *offset,
                         CVecW28 *rot, unsigned char flag);
+    // Fix4 twin: int flag (orig MOV ECX,[ESP+8] dword
+    // load + PUSH ECX; uchar param pushed the frame
+    // dword from memory, 1 byte shorter).
+    void Method0049DA60I(unsigned short id, CVecW28 *offset,
+                         CVecW28 *rot, int flag);
     void Method0049DFC0(unsigned short id);
     int *Method0049D8C0();
 };
@@ -54,9 +59,22 @@ struct CPlayerPoolW28 {
     void *m_24de4[1000];
     char _pad2[0x30d50 - (0x24de4 + 1000 * 4)];
     int m_30d50;
+    // Fix4: GetSlotState shape with register temp.
+    // The `id < 1000 && m_24de4[id]` return folded the
+    // slot load+test into CMP dword [edi+edx*4+disp],0
+    // (8B); orig MOV EAX,[edi+edx*4+0x24de4] / TEST
+    // EAX,EAX (9B) -- the shared -1 in both broadcast
+    // loops (cf. matched w29 inline slot test).
     __forceinline int IsConnected(unsigned short id)
     {
-        return id < 1000 && m_24de4[id];
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
     }
 };
 
@@ -66,8 +84,9 @@ struct CNetW28 {
     char _pad2[8];
     CObjPoolW28 *m_14;
     // Fix3: orig reloads g into ECX (8b 0d, this=ecx)
-    // before MOV EDI,[ECX+8]; plain g->m_8 gave the
-    // 1-byte-shorter a1 MOV EAX,g form (obj -1).
+    // before MOV EDI,[ECX+8].  Getter was size-neutral
+    // vs plain g->m_8 in CI (205/216 both ways), so the
+    // -1/-2 lay elsewhere (Fix4); kept as orig shape.
     __forceinline CPlayerPoolW28 *GetPlayerPool()
     {
         return m_8;
@@ -173,13 +192,14 @@ int Func00474DA0(void *amx, int *params)
     CObjW28 *obj;
     if ((unsigned short)params[1] < 2000 &&
         (obj = pool->m_f46280[(unsigned short)params[1]])) {
-        // Fix3: register int preload of the flag dword
-        // (orig MOV ECX,[ESP+8] / PUSH EDI / PUSH ECX;
-        // passing L.flag directly pushed from memory,
-        // 1 byte shorter).
+        // Fix4: register int preload via the int-flag
+        // twin (Fix3's uchar-param form was size-neutral
+        // in CI: conversion let VC push the frame dword
+        // from memory, 4B vs orig MOV ECX,[ESP+8] /
+        // PUSH EDI / PUSH ECX, 5B -- DA0's extra -1).
         register int flag = *(int *)&L.flag;
-        obj->Method0049DA60(attachid, (CVecW28 *)L.offset,
-                            (CVecW28 *)L.rot, flag);
+        obj->Method0049DA60I(attachid, (CVecW28 *)L.offset,
+                             (CVecW28 *)L.rot, flag);
         // Fix3: revert Fix2 nested-positive (it merged the
         // playerPool fail into the shared end epilogue and
         // hoisted PUSH EDI to the prologue, obj -7/-3).

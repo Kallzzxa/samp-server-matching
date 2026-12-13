@@ -9,17 +9,20 @@
 // as the unsigned short id argument of the color setters
 // (callees 0x00466e30 / 0x00466e70 movzx the word arg).
 // Fix round 2 inline casts still CSE'd to one movzx
-// (obj 57 vs orig 62).  Fix round 3: the three direct
-// field writers never index with id in the caller --
-// guard via inline GetSlotState(unsigned short) and
-// store via inline pool setter (unsigned short id,
-// unsigned char v), so id is only ever a ushort
-// argument (like the matched color setters' push eax)
-// and VC7.1 keeps it in ax: push/pop esi scratch
-// movzx for the slot test, dl value load, second
-// movzx eax,ax for the m_2000 element.  A flat guard
-// indexing m_pp[id] in the caller (w35 setter dose)
-// widens id to eax once for both indices (-5).
+// (obj 57 vs orig 62).  Fix round 3 (local id +
+// GetSlotState + inline setter) also 57: the local
+// was promoted to one movzx eax / cmp eax,0x800
+// serving both indices (-5 = push/pop esi + second
+// movzx eax,ax).  Fix round 4: w04/w07 proven
+// __forceinline GetSlotState with register slot
+// temp e, and no local id -- inline cast at the
+// guard and as the setter arg.  The register temp
+// claims the transient callee-saved seat (orig
+// push esi / movzx esi,ax / cmp [ecx+esi*4],0 /
+// pop esi, cmp-mem fold at offset 0 since params
+// stays live in edx for the dl value load), id
+// stays in ax across the slot test, and the setter
+// re-movzx'es eax,ax for the m_2000 element.
 // Writer pool struct duplicated so the matched color
 // setters' CPoolW34 is untouched.
 
@@ -59,12 +62,13 @@ struct CPoolW34 {
 struct CPoolW34W {
     void *m_pp[0x800];
     CElemW34 *m_2000[0x800];
-    int GetSlotState(unsigned short id)
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= 0x800) {
             return 0;
         }
-        if (!m_pp[id]) {
+        register void *e = m_pp[id];
+        if (!e) {
             return 0;
         }
         return 1;
@@ -112,11 +116,11 @@ int Func00476260(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotState(id)) {
+    if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    pool->SetShadow(id, (unsigned char)params[2]);
+    pool->SetShadow((unsigned short)params[1],
+                 (unsigned char)params[2]);
     return 1;
 }
 
@@ -127,11 +131,11 @@ int Func004762a0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotState(id)) {
+    if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    pool->SetOutline(id, (unsigned char)params[2]);
+    pool->SetOutline((unsigned short)params[1],
+                 (unsigned char)params[2]);
     return 1;
 }
 
@@ -157,10 +161,10 @@ int Func00476320(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotState(id)) {
+    if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
-    pool->SetFont(id, (unsigned char)params[2]);
+    pool->SetFont((unsigned short)params[1],
+                 (unsigned char)params[2]);
     return 1;
 }

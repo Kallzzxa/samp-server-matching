@@ -56,6 +56,21 @@ struct CVehiclePoolW5 {
             int m_2014[2000]; // occupied flags
         };
     };
+    // Inline slot-state accessor (w27 template): its bound
+    // check is not CSE'd against the getter's, so the
+    // getter re-check survives; register temp seats in the
+    // free EDX here (AX=id, ECX=pool), no push/pop.
+    int GetSlotStateW5(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        register int e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     // Inline getter: orig re-checks id < 2000 (second CMP AX,0x7d0)
     // after the occupied check, then loads m_d4[id].
     int GetVirtualWorldW5(unsigned short id)
@@ -122,23 +137,26 @@ int Func00470F70(void *amx, int *params)
 
 // 0x00470fb0 (PAWN native: GetVehicleVirtualWorld)
 // Orig: id check first, ECX=g->m_c, AX=id kept across the
-// occupied check into the inline getter's re-check
-// (cmp ax,0x7d0 / movzx eax,ax); occupied load uses EDX
-// scratch, no push/pop, and the params pointer is dead
-// after the id load (EAX overwritten by AX). So unlike
-// GetPlayerVirtualWorld above (params live in EDX, esi
-// push/pop around the connected load), the getter here
-// takes the local id, not params[1]: passing params[1]
-// kept params live and cost push/pop esi (obj 59 vs
-// orig 57, CI 49079888636). Getter re-check survives
-// with the local id arg, as orig shows.
+// occupied check (EDX scratch, no push/pop, params dead
+// after the AX load) into the inline getter's re-check
+// (cmp ax,0x7d0 / jae fail / movzx eax,ax), fail at end.
+// Failed shapes: local id guard + getter(params[1]) kept
+// params live, push/pop esi (obj 59, CI 49079888636);
+// local id guard + getter(id) let VC prove id<2000 and
+// delete the re-check+movzx (obj 48 = 57-9, CI
+// 49081239590). Dose: GetSlotState accessor guard +
+// getter, identical inline cast for both -- accessor
+// bound check is not CSE'd vs getter (re-check
+// survives), cast value CSE'd in AX so params dies and
+// no push/pop; positive if puts fail at end.
 int Func00470FB0(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 2000 || !g_004FC438->m_c->m_2014[id]) {
-        return 0;
+    if (g_004FC438->m_c->GetSlotStateW5(
+            (unsigned short)params[1])) {
+        return g_004FC438->m_c->GetVirtualWorldW5(
+            (unsigned short)params[1]);
     }
-    return g_004FC438->m_c->GetVirtualWorldW5(id);
+    return 0;
 }
 
 // 0x00470ff0 (PAWN native: GetPlayerPos)

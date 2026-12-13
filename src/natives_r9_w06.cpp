@@ -58,8 +58,14 @@ int Func004710A0(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayerW6 *player = g_004FC438->m_8->GetPlayer(params[1]);
-    char *shot = player->m_307f;
+    // Fix4: size exact, only player register differed
+    // (obj xor eax / mov eax,[ecx+eax*4+0x25d84] /
+    // lea esi,[eax+0x307f]; orig xor ecx / mov ecx,... /
+    // lea esi,[ecx+0x307f]).  The named player local kept
+    // the GetPlayer return value pinned in eax; inlining
+    // the deref into shot's initializer frees the
+    // allocator to reuse the dead this=ecx for player.
+    char *shot = g_004FC438->m_8->GetPlayer(params[1])->m_307f;
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
@@ -135,22 +141,24 @@ int Func00471330(void *amx, int *params)
 // mov esi,[ecx+eax*4+0x24de4] / test / pop esi / je fail /
 // imul eax,eax,25 / lea eax,[eax+ecx+0x26d24]).  Flat
 // id<1000 && m_24de4[id] hoisted push esi above the jae
-// and duplicated pop esi (obj 76 vs orig 75).  Dose
-// (w07 GetPlayerVersion/gpci, identical orig shape):
-// sequential early-return guard, then register e declared
-// after the guard so push esi sinks past the jae; inline
-// g->m_8 twice so pool CSEs into ecx, id stays ax/eax.
+// and duplicated pop esi (obj 76 vs orig 75).  Sequential
+// early-return guard + register e after the guard flipped
+// to jb over an inline fail block (obj 79, +0xc jb vs
+// orig jae).  Fix4 dose: nested-positive form (lever 2:
+// fail block at end, jae/je forward to it) with register
+// e scoped inside the bound block so push esi sinks past
+// the jae with a single pop; inline g->m_8 twice so pool
+// CSEs into ecx, id stays ax/eax for the imul.
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        register void *e = g_004FC438->m_8->m_24de4[id];
+        if (e) {
+            return Helper0046FCB0(amx, params[2],
+                                  g_004FC438->m_8->m_26d24[id],
+                                  params[3]);
+        }
     }
-    register void *e = g_004FC438->m_8->m_24de4[id];
-    if (!e) {
-        return 0;
-    }
-    return Helper0046FCB0(amx, params[2],
-                          g_004FC438->m_8->m_26d24[id],
-                          params[3]);
+    return 0;
 }

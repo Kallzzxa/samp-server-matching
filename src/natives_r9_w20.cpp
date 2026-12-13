@@ -94,13 +94,30 @@ int Func004732A0(void *amx, int *params)
         if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
             *cell = *(int *)&veh->m_92;
         } else {
-            float angle = (float)atan2(-veh->m_1c, veh->m_20) *
-                          g_004BB33C;
+            // R9 fix4: angle through a reference alias to a
+            // struct member (smallfuncs40 vehicle-sync angle
+            // B19R5 shape: same m_1c/m_20 atan2 + 0/360
+            // normalise). Orig fst angle / fcomp 0 / fld
+            // reload before fnstsw, fadd on the stacked
+            // value jmping to the shared fstp, fcomp 360
+            // consuming the reload, fld reload for fsub.
+            // Plain local angle (fix2 early-return and fix3
+            // if/else alike) stayed obj 241 vs orig 237:
+            // one extra 4-byte x87 fld/fstp in the adjust
+            // block (fnstsw scheduled before the reload,
+            // as direct-field access did in smallfuncs40).
+            struct CAngleW20 {
+                float m_0;
+            };
+            CAngleW20 slot;
+            float &angle = slot.m_0;
+            angle = (float)atan2(-veh->m_1c, veh->m_20) *
+                    g_004BB33C;
             if (angle < g_004B2700)
                 angle += g_004BB338;
             else if (angle >= g_004BB338)
                 angle -= g_004BB338;
-            *cell = *(int *)&angle;
+            *cell = *(int *)&slot.m_0;
         }
         return 1;
     }

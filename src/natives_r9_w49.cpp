@@ -79,33 +79,41 @@ extern char g_sz004BE880[];
 extern char g_sz004BE888[];
 
 // 0x00479f10 FindModelFileNameFromCRC
+// Fix4: nested-positive was obj 91 vs orig 95.  Orig
+// has the g-null fail inline (jne over xor/pop/ret)
+// and the elem-null fail at the end: sequential
+// early-return guards (+4 duplicated fail epilogue).
 int Func00479F10(void *amx, int *params)
 {
     int *cell;
-    if (g_004FC444) {
-        CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
-        if (elem) {
-            Helper00403100(amx, params[2], (int *)&cell);
-            Helper00403250(cell, elem->m_d, 0, 0, params[3]);
-            return 1;
-        }
+    if (!g_004FC444) {
+        return 0;
     }
-    return 0;
+    CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
+    if (!elem) {
+        return 0;
+    }
+    Helper00403100(amx, params[2], (int *)&cell);
+    Helper00403250(cell, elem->m_d, 0, 0, params[3]);
+    return 1;
 }
 
 // 0x00479f70 FindTextureFileNameFromCRC
+// Fix4: same as FindModelFileNameFromCRC above
+// (obj 94 vs orig 98, sequential early returns +4).
 int Func00479F70(void *amx, int *params)
 {
     int *cell;
-    if (g_004FC444) {
-        CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
-        if (elem) {
-            Helper00403100(amx, params[2], (int *)&cell);
-            Helper00403250(cell, elem->m_112, 0, 0, params[3]);
-            return 1;
-        }
+    if (!g_004FC444) {
+        return 0;
     }
-    return 0;
+    CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
+    if (!elem) {
+        return 0;
+    }
+    Helper00403100(amx, params[2], (int *)&cell);
+    Helper00403250(cell, elem->m_112, 0, 0, params[3]);
+    return 1;
 }
 
 // 0x0047a0c0 GetPlayerCustomSkin
@@ -128,7 +136,12 @@ int Func0047A120(void *amx, int *params)
         if (veh) {
             veh->m_a2 = params[2];
             CBitW49 bs;
-            bs.Method0044DF40((unsigned short)params[1]);
+            // Fix4: size-exact but first Write temp seated
+            // in edx (lea eax) vs orig eax (lea ecx).
+            // Named ushort local preloaded before the
+            // by-value Write to pin value=eax/lea=ecx.
+            unsigned short vid = (unsigned short)params[1];
+            bs.Method0044DF40(vid);
             bs.Method0044DF40((unsigned char)params[2]);
             g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                      (unsigned short)params[1], 0xffff, 2);
@@ -139,11 +152,16 @@ int Func0047A120(void *amx, int *params)
 }
 
 // 0x0047a380 SpawnPlayer
+// Fix4: local ushort id was obj 260 vs orig 258.
+// Orig guard is mov ax,[esi+4]/cmp ax (no zero-extend
+// materialisation of a named id) with edx=g inline
+// chain kept for the second pool load; inline casts
+// in the guard, raw params[1] into GetPlayer so its
+// bound re-cmp ax,0x3e8 survives.
 int Func0047A380(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 &&
-        g_004FC438->m_8->m_24de4[id]) {
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CPlayerW49 *player =
             g_004FC438->m_8->GetPlayer(params[1]);
         if (player) {

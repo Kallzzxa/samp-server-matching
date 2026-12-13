@@ -39,6 +39,26 @@ struct CPlayerPoolW16 {
         }
         return 1;
     }
+    // Inline setter (this=ecx) for SetPlayerScore only:
+    // params[1]/params[2] are consumed as arguments
+    // before `this` is needed, so params can sit in
+    // ecx (orig mov ecx,[esp+8]) and be overwritten by
+    // the pool load after the bound jae; id in ax,
+    // score speculated into edx between cmp and jae.
+    // The guard+store form kept params live for the
+    // store index, seating it in eax and costing +5.
+    int SetScore(unsigned short id, int score)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        m_1394[id] = score;
+        return 1;
+    }
 };
 
 struct CVehW16 {
@@ -108,20 +128,14 @@ int Func00472A00(void *amx, int *params)
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
 {
-    // GetSlotState guard (register slot temp = orig
-    // push/pop esi).  Score is a named local read up
-    // front (fix round 3): orig params in ecx, score
-    // speculated into edx between cmp ax,1000 and jae,
-    // pool in ecx; reading params[2] only in the body
-    // kept params in edx and cost +5 (obj 63 vs 58).
-    int score = params[2];
-    if (g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1])) {
-        g_004FC438->m_8->m_1394[(unsigned short)params[1]] =
-            score;
-        return 1;
-    }
-    return 0;
+    // Inline SetScore setter (see struct comment):
+    // both params reads are arguments, params dead
+    // before the pool (this=ecx) load.  Previous
+    // shapes (score local up front; params[2] in the
+    // guard body) both gave obj 63 vs orig 58 with
+    // params seated in eax/edx instead of ecx.
+    return g_004FC438->m_8->SetScore(
+        (unsigned short)params[1], params[2]);
 }
 
 // 0x00472b10 (PAWN native: GetPlayerScore)

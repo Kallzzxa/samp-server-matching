@@ -140,14 +140,20 @@ int Func004796C0(void *amx, int *params)
     // Orig: mov ecx,[params+8] (x) / mov edx,[params+0xc]
     // (y) / store y [esp+4] / mov edx,[g] / store x [esp] /
     // load+store z via ecx / pool ecx / angle edx / model
-    // eax.  With the net local between the y and x stores
-    // (fix2) obj was 61 but flipped: x in edx stored first,
-    // y in ecx.  A named x local preloaded before the y
-    // store extends x's liveness across the g load, so x
-    // takes ecx and y/g/angle share edx in turn, with the
-    // y store emitted before the x store as orig.
+    // eax.  Fix2 (net local between the y and x stores)
+    // and fix3 (named x local preloaded before the y
+    // store) both gave 61 but flipped: x in edx stored
+    // first, y in ecx -- the first-declared/long-lived
+    // temp takes edx, the second takes ecx.  So declare
+    // the y local first and x second, both preloaded:
+    // y should claim edx and x ecx, while the scheduler
+    // still emits the x load before the y load (as it
+    // hoisted it in fix2).  Then the y store must precede
+    // the net load (edx reuse) and the x store follows
+    // it, exactly orig's interleave.
+    int y = params[3];
     int x = params[2];
-    pos.m_4 = params[3];
+    pos.m_4 = y;
     CNetW46 *net = g_004FC438;
     pos.m_0 = x;
     pos.m_8 = params[4];

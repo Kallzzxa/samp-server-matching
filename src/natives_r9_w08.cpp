@@ -65,6 +65,13 @@ struct CNetW8 {
 
 extern CNetW8 *g_004FC438;
 
+// R9 fix4: amx_ctof-shaped inline (cell by value,
+// float by value through x87) for 0x4714c0.
+static inline float CtofW8(int c)
+{
+    return *(float *)&c;
+}
+
 // 0x004714c0 IsPlayerInRangeOfPoint(playerid,
 // Float:range, Float:x, Float:y, Float:z)
 // Orig: pool test, id word in cx, dying m_24de4 temp
@@ -78,34 +85,29 @@ extern CNetW8 *g_004FC438;
 // range*range).
 int Func004714C0(void *amx, int *params)
 {
-    // R9 fix3: register pool/p/id claimants (as in
-    // 0x471550, whose guard is byte-identical in orig:
-    // eax=pool, edx=params, cx=id, dying m_24de4 temp
-    // in esi push/pop, player in eax) plus named float
-    // locals range/x/y/z assigned in that order after
-    // the player test and passed to the 4-arg inline
-    // method.  Fix2 flat && with inline casts and
-    // params-cell args collapsed to obj 87 vs orig 144:
-    // cmp-mem fold in the guard and fsub memory
-    // operands in the float test.  Claimants should
-    // restore the guard shape and keep p in edx; named
-    // float locals should materialise fld range/x/y/z
-    // in order and stay x87-resident through the
-    // inlined dz/dy/dx computation (dz spilled to the
-    // dead params slot), as in orig.  Nested-positive
-    // layout kept so the fail tail stays at the end.
-    register CPlayerPoolW8 *pool =
-        *(CPlayerPoolW8 *volatile *)&g_004FC438->m_8;
-    register int *p = params;
-    register unsigned short id =
-        *(volatile unsigned short *)&p[1];
-    if (pool && id < 1000 && pool->m_24de4[id]) {
-        CPlayerW8 *player = pool->m_25d84[id];
+    // R9 fix4: guard restyled on matched 0x471650
+    // (ushort id local + inline g_004FC438->m_8
+    // derefs, flat &&; fix3 register claimants +
+    // plain float locals still collapsed to obj 88
+    // vs orig 144 -- locals substituted back to the
+    // params cells and the float test folded to
+    // fsub memory operands).  Floats now come from
+    // the by-value CtofW8 inline, so range/x/y/z
+    // are x87-resident values with no memory home
+    // to fold into; passing them to the 4-arg
+    // inline method should materialise fld
+    // range/x/y/z in order, dz first spilled to the
+    // dead params slot, as in orig.  Predicted 144.
+    unsigned short id = (unsigned short)params[1];
+    if (g_004FC438->m_8 && id < 1000 &&
+        g_004FC438->m_8->m_24de4[id]) {
+        CPlayerW8 *player =
+            g_004FC438->m_8->m_25d84[id];
         if (player) {
-            float range = *(float *)&p[2];
-            float x = *(float *)&p[3];
-            float y = *(float *)&p[4];
-            float z = *(float *)&p[5];
+            float range = CtofW8(params[2]);
+            float x = CtofW8(params[3]);
+            float y = CtofW8(params[4]);
+            float z = CtofW8(params[5]);
             if (player->Method004714C0(range, x, y, z)) {
                 return 1;
             }
@@ -135,10 +137,21 @@ int Func00471550(void *amx, int *params)
     // its extra frame slot are the surplus -- pool/
     // id/p claimants alone should seat the dying
     // m_24de4 temp in esi push/pop as in 0x4714c0).
-    register CPlayerPoolW8 *pool =
+    // R9 fix4: all register claimants dropped
+    // (fix2 register player and fix3 split guards
+    // both stayed obj 123 vs orig 121, prefix
+    // identical through the pool-null je at +0x1d;
+    // the +2 surplus sits after it -- a claimant-
+    // induced copy, likely player not seating
+    // straight into ecx).  Plain pool/p/id/player
+    // locals, split guards and c-frame kept;
+    // orig entry is a1 net / eax=pool, which a
+    // plain pool local already gives.  Predicted
+    // 121.
+    CPlayerPoolW8 *pool =
         *(CPlayerPoolW8 *volatile *)&g_004FC438->m_8;
-    register int *p = params;
-    register unsigned short id =
+    int *p = params;
+    unsigned short id =
         *(volatile unsigned short *)&p[1];
     struct {
         volatile int iy;
@@ -152,7 +165,7 @@ int Func00471550(void *amx, int *params)
     // coord loads -- a plain player likely seats in
     // eax with a mov ecx,eax before the call, the
     // exact +2 surplus).
-    register CPlayerW8 *player;
+    CPlayerW8 *player;
     // R9 fix3: m_24de4 test split into its own guard
     // (obj 123 vs orig 121, prefix identical through
     // the pool-null je; sibling 0x4715d0 B18R13: the
@@ -212,35 +225,26 @@ int Func00471650(void *amx, int *params)
 // Method00465B90(vehicleid) on the player.
 int Func004716C0(void *amx, int *params)
 {
-    // R9 fix2: net/pool locals dropped, ids first and
-    // pools inline via g_004FC438 (fix1 net local:
-    // exact size but entry swap persisted -- obj
-    // mov eax,[g] / mov ecx,[eax+8] vs orig mov
-    // edx,[g] / mov eax,params / mov ecx,[edx+8] /
-    // mov edx,[edx+0xc].  Named pool locals claim
-    // the allocator's first seats; inline derefs
-    // CSE into ecx/edx with net dying in edx and
-    // params in eax, as in matched 0x00471650).
-    // R9 fix3: named pool locals (no net local)
-    // declared before the ids (fix2 exact size, first
-    // diff +0xf: obj push esi / mov si,[eax+4] where
-    // orig mov edx,[edx+0xc] / push esi -- the vehicle
-    // pool load was scheduled after the id loads).
-    // Pool locals born first should load ecx=m_8 /
-    // edx=m_0c (net dying in edx, params in eax)
-    // before si/ax id loads, as in orig; fix1's net
-    // local was what seated net in eax.
-    CPlayerPoolW8 *ppool = g_004FC438->m_8;
-    CVehiclePoolW8 *vpool = g_004FC438->m_c;
+    // R9 fix4: back to fix2 shape (ids first, player
+    // pool inline via g_004FC438 -- exact size, entry
+    // edx=net/eax=params/ecx=ppool identical through
+    // +0xf) plus a named vpool local only.  Fix3
+    // named ppool+vpool flipped net into eax (a1 at
+    // +0x0); fix2's sole flaw was the vehicle-pool
+    // load scheduling after push esi/id loads.  A
+    // named vpool born before the condition should
+    // pull mov edx,[edx+0xc] ahead of push esi
+    // while inline ppool keeps ecx.  Predicted 112.
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    if (ppool && vpool &&
+    CVehiclePoolW8 *vpool = g_004FC438->m_c;
+    if (g_004FC438->m_8 && vpool &&
         vehicleid < 2000 &&
         vpool->m_2014[vehicleid] &&
         playerid < 1000 &&
-        ppool->m_24de4[playerid]) {
+        g_004FC438->m_8->m_24de4[playerid]) {
         CPlayerW8 *player =
-            ppool->Method00463D80(playerid);
+            g_004FC438->m_8->Method00463D80(playerid);
         if (player && player->Method00465B90(vehicleid)) {
             return 1;
         }
@@ -254,28 +258,21 @@ int Func004716C0(void *amx, int *params)
 // < 1000, and Method00465BD0(actorid).
 int Func00471730(void *amx, int *params)
 {
-    // R9 fix2: same dose as 0x004716c0 (net/pool
-    // locals dropped, ids first, pools inline via
-    // g_004FC438; fix1 exact size, entry swap:
-    // obj mov eax,[g] vs orig mov edx,[g] / mov
-    // eax,params / mov ecx,[edx+8] / mov
-    // edx,[edx+0x28]).
-    // R9 fix3: same dose as 0x004716c0 (named pool
-    // locals, no net local, declared before the ids;
-    // fix2 exact size, first diff +0xf: obj push esi
-    // where orig mov edx,[edx+0x28] -- actor pool load
-    // scheduled after the id loads).
-    CPlayerPoolW8 *ppool = g_004FC438->m_8;
-    CActorPoolW8 *apool = g_004FC438->m_28;
+    // R9 fix4: same dose as 0x004716c0 (ids first,
+    // player pool inline, named apool local only;
+    // fix3 named pools flipped net into eax, fix2
+    // inline-only scheduled the actor-pool load
+    // after push esi).  Predicted 112.
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    if (ppool && apool &&
+    CActorPoolW8 *apool = g_004FC438->m_28;
+    if (g_004FC438->m_8 && apool &&
         actorid < 1000 &&
         apool->m_fa0[actorid] &&
         playerid < 1000 &&
-        ppool->m_24de4[playerid]) {
+        g_004FC438->m_8->m_24de4[playerid]) {
         CPlayerW8 *player =
-            ppool->Method00463D80(playerid);
+            g_004FC438->m_8->Method00463D80(playerid);
         if (player && player->Method00465BD0(actorid)) {
             return 1;
         }

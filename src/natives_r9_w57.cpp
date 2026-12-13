@@ -38,8 +38,11 @@ struct CObjW57 {
     int m_42;
     char _pad2[0x96 - 0x46];
     unsigned char m_96;
-    float Method0049D910(float x, float y, float z, float w,
-                         float a, float b, float c);
+    // Int args (w58/smallfuncs41 template): orig arg setup
+    // is mov eax,[slot] / push eax per arg; float args let
+    // VC7.1 push dword [slot] directly (-7 over 7 args).
+    float Method0049D910(int x, int y, int z, int w,
+                         int a, int b, int c);
 };
 
 struct CPlayerW57 {
@@ -60,6 +63,35 @@ struct CPlayerPoolW57 {
             return 0;
         }
         void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    CPlayerW57 *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_25d84[id];
+    }
+};
+
+// Duplicate for EditPlayerObject only: register slot temp
+// in GetSlotState, so with an id local the following
+// GetPlayer(id) bound re-check (cmp si,1000 / jae) is not
+// CSEd away (w14/w26/w58 template).  EditObject keeps the
+// plain struct above (matched via params[1] conversions).
+struct CPlayerPoolW57b {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+    CPlayerW57 *m_25d84[1000];
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
         if (!e) {
             return 0;
         }
@@ -141,7 +173,11 @@ int Func0047DE70(void *amx, int *params)
     }
     unsigned short id = (unsigned short)params[1];
     CObjW57 *obj = pool->Get(id);
-    float result = 0;
+    // Dword result slot: orig mov [slot],0 before the obj
+    // je, fstp [slot] after the call, fld [slot] at the
+    // end (slot shared with p2).  A float local lets
+    // VC7.1 use xor+mov or keep 0.0 on the x87 stack.
+    int result = 0;
     if (obj) {
         if (obj->m_96 & 1) {
             obj->m_96 = obj->m_96 & 0xfe;
@@ -175,9 +211,12 @@ int Func0047DE70(void *amx, int *params)
         Write32W57(&bs, *(int *)&p7);
         Write32W57(&bs, *(int *)&p8);
         g_004FC438->Send00493960(g_sz004BE958, &bs, 0xffff, 2);
-        result = obj->Method0049D910(p2, p3, p4, p5, p6, p7, p8);
+        *(float *)&result = obj->Method0049D910(
+            *(int *)&p2, *(int *)&p3, *(int *)&p4,
+            *(int *)&p5, *(int *)&p6, *(int *)&p7,
+            *(int *)&p8);
     }
-    return (int)(result * g_004BE954);
+    return (int)(*(float *)&result * g_004BE954);
 }
 
 // 0x0047e140 (StopObject): only a moving object (flag bit 0)
@@ -236,13 +275,16 @@ int Func0047E390(void *amx, int *params)
 {
     // objPool local first: orig entry loads ecx=m_14
     // (the 0x0046fe30 this) before ebx=m_8.  id local in
-    // si across the call; guard via GetSlotState(id) so
-    // GetPlayer(id) keeps its cmp si,1000 re-check from
-    // the kept register instead of reloading ax from
-    // params[1] (obj was 311 vs orig 307, +4 = ax reload).
+    // si across the call (flat params[1] shape was 311,
+    // +4 = ax reload for the getter call).  Pool view is
+    // the W57b duplicate: plain GetSlotState(id) let
+    // VC7.1 prove id<1000 and delete GetPlayer's cmp
+    // si,1000 / jae re-check (obj 292 vs orig 307); the
+    // register slot temp blocks that CSE.
     CPerPlayerObjPoolW57 *objPool =
         (CPerPlayerObjPoolW57 *)g_004FC438->m_14;
-    CPlayerPoolW57 *pool = g_004FC438->m_8;
+    CPlayerPoolW57b *pool =
+        (CPlayerPoolW57b *)g_004FC438->m_8;
     if (pool) {
         unsigned short id = (unsigned short)params[1];
         if (pool->GetSlotState(id) && objPool) {

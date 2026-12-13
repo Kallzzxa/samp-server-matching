@@ -32,6 +32,23 @@ struct CBitW56 {
 struct CPlayerPoolW56 {
     char _pad[0x24de4];
     void *m_24de4[1000]; // slot state
+    // Fix4: inline slot-state accessor (w52/w53 form,
+    // proven on identical-asm SetPlayerSpecialAction
+    // 0x0047bbe0). The flat early-return || guard
+    // emitted near jumps to a fail block at the end
+    // (+4); the accessor form merges the fail
+    // epilogue inline with short jumps (jae/jne).
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
 };
 
 struct CVehPoolW56 {
@@ -91,25 +108,25 @@ extern CNetW56 *g_004FC438;
 // valid branch, weather byte stored at the low byte
 // of the slot below bs, Send id xor edx / mov dx,
 // [esi+4]; invalid returns 0, valid returns 1.
-// Fix3: flat || early-return guard (identical-asm
-// sibling SetPlayerSpecialAction 0x0047bbe0 shape in
-// w52): orig fail block sits inline before the valid
-// block (jae +0xe to fail, slot test jne +0x18 over
-// it, both short); the nested-positive && form put
-// fail at the end with a near jump (obj 217 vs 213).
+// Fix3: flat || early-return guard still obj 217
+// vs 213 (near jump to fail at end).
+// Fix4: GetSlotState accessor + nested-positive,
+// exactly the matched w52 SetPlayerSpecialAction
+// 0x0047bbe0 shape (asm identical but RPC string):
+// fail epilogue inline before valid block, jae +0xe
+// / jne +0x18 short jumps.
 int Func0047D3B0(void *amx, int *params)
 {
     CPlayerPoolW56 *pool = g_004FC438->m_8;
-    if ((unsigned short)params[1] >= 1000 ||
-        !pool->m_24de4[(unsigned short)params[1]]) {
-        return 0;
+    if (pool->GetSlotState((unsigned short)params[1])) {
+        CBitW56 bs;
+        bs.Write((unsigned char)params[2]);
+        CNetW56 *net = g_004FC438;
+        net->Send00493C10(g_sz004BE93C, &bs,
+                          (unsigned short)params[1], 2);
+        return 1;
     }
-    CBitW56 bs;
-    bs.Write((unsigned char)params[2]);
-    CNetW56 *net = g_004FC438;
-    net->Send00493C10(g_sz004BE93C, &bs,
-                      (unsigned short)params[1], 2);
-    return 1;
+    return 0;
 }
 
 // 0x0047d8a0 (PAWN native: AttachTrailerToVehicle)

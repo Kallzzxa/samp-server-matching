@@ -37,6 +37,21 @@
 // its slot).  Declaration order bs, x, b seats b/x/bs at
 // frame+0/+4/+8 in the 0x11c-frame natives (VC allocates in
 // reverse declaration order; cf. matched 0x00485d00).
+// Fix round 4 (CI 49081239590: obj 496/259/412/429/287 vs
+// orig 495/260/414/426/289): Toggle/Veh/Team orig prologues
+// load net into edx before the SEH pushes (8b15, cf. w52
+// AttachCameraToObject net-local shape) and reload pools
+// through it ([edx+8]/[edx+0xc]); Player loads net into esi
+// after the first cmp ax and keeps pool in ecx through both
+// guards + GetPlayer, freeing esi for the target (target
+// getter reloads g fresh).  Inline g->m_8 gave the 5-byte a1
+// load / dropped pool CSE under register pressure.  Dose:
+// explicit net local at top for those four, guards/getters
+// via net, Send/vehicle/target getters still via g fresh
+// (orig reloads ecx,ds:g / edx,ds:g there).  Skin: scoped
+// skin local so ebx's live range ends before the spawned
+// test (orig single pop ebx before the je, not one per
+// epilogue).
 
 struct CBitW50 {
     char _pad[0x114];
@@ -181,13 +196,16 @@ int Func0047A6B0(void *amx, int *params)
         CPlayerW50 *player =
             pool->GetPlayer(params[1]);
         int r;
-        if (g_004FC444 && params[2] > 20000 &&
-            (r = g_004FC444->Method00497120(params[2])) != -1) {
-            player->m_2fea = r;
-            player->m_2fee = params[2];
-        } else {
-            player->m_2fea = params[2];
-            player->m_2fee = 0;
+        {
+            int skin = params[2];
+            if (g_004FC444 && skin > 20000 &&
+                (r = g_004FC444->Method00497120(skin)) != -1) {
+                player->m_2fea = r;
+                player->m_2fee = skin;
+            } else {
+                player->m_2fea = skin;
+                player->m_2fee = 0;
+            }
         }
         if (player->m_301b) {
             CBitW50 bs;
@@ -217,9 +235,9 @@ int Func0047A6B0(void *amx, int *params)
 // BitStream is constructed.
 int Func0047A8A0(void *amx, int *params)
 {
-    if (g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1])) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CNetW50 *net = g_004FC438;
+    if (net->m_8->GetSlotState((unsigned short)params[1])) {
+        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         player->m_30ad = -1;
         player->m_30ac = 0;
         CBitW50 bs;
@@ -239,11 +257,10 @@ int Func0047A8A0(void *amx, int *params)
 // player is teleported to the vehicle pos, state 9.
 int Func0047A9B0(void *amx, int *params)
 {
-    if (g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1]) &&
-        g_004FC438->m_c->GetSlotState(
-            (unsigned short)params[2])) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CNetW50 *net = g_004FC438;
+    if (net->m_8->GetSlotState((unsigned short)params[1]) &&
+        net->m_c->GetSlotState((unsigned short)params[2])) {
+        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 2;
         CVehicleW50 *veh =
@@ -270,11 +287,10 @@ int Func0047A9B0(void *amx, int *params)
 // teleported to the target pos, state 9.
 int Func0047AB50(void *amx, int *params)
 {
-    if (g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1]) &&
-        g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[2])) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CNetW50 *net = g_004FC438;
+    if (net->m_8->GetSlotState((unsigned short)params[1]) &&
+        net->m_8->GetSlotState((unsigned short)params[2])) {
+        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 1;
         CPlayerW50 *target = g_004FC438->m_8->GetPlayer(params[2]);
@@ -301,10 +317,10 @@ int Func0047AB50(void *amx, int *params)
 // stored, then broadcast to all except 0xffff (0x00493960).
 int Func0047AD00(void *amx, int *params)
 {
-    if (g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1])) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CNetW50 *net = g_004FC438;
+    if (net->m_8 &&
+        net->m_8->GetSlotState((unsigned short)params[1])) {
+        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
         CBitW50 bs;
         int x;

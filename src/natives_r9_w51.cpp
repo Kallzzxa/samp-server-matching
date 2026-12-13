@@ -131,17 +131,29 @@ int Func0047B090(void *amx, int *params)
 }
 
 // 0x0047b180 (PutPlayerInVehicle)
-// Orig fail blocks sit at the end in reverse nesting order
-// (bs-dtor fail, slot-guard fail, pool fail) with near jumps:
-// fully nested-positive guards and a single trailing return 0.
-// The early-return pool check + extra return 0s cost +8.
+// Orig has THREE separate fail epilogues at the end (bs-dtor
+// fail jmp to success pops; slot-guard fail pop edi/esi;
+// pool fail no pops) with near jumps: that is the early-return
+// pool check + inner return 0 + trailing return 0 shape.
+// Fully nested-positive single return merged the epilogues
+// and short-jumped: 446 (-40).  The early-return shape with
+// inline g->m_8/g->m_c guards was 494 (+8): one extra
+// g reload (a1 + mov pool,[eax+off] = 8).  Pool locals keep
+// ecx=m_8 / edx=m_c from the single a1 load through both
+// slot guards (orig: mov ecx,[eax+8] / mov edx,[eax+0xc],
+// vehicle slot via [edx+ecx*4+0x2014]); they die at the bs
+// ctor, getters/Send reload g fresh (orig ebx=g after writes).
 int Func0047B180(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && g_004FC438->m_c) {
+    CPlayerPoolW51 *playerPool = g_004FC438->m_8;
+    CVehiclePoolW51 *vehiclePool = g_004FC438->m_c;
+    if (!playerPool || !vehiclePool) {
+        return 0;
+    }
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        playerPool->m_24de4[(unsigned short)params[1]] &&
         (unsigned short)params[2] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[2]]) {
+        vehiclePool->m_2014[(unsigned short)params[2]]) {
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);
         bs.Method0044DF40((unsigned char)params[3]);
@@ -164,7 +176,7 @@ int Func0047B180(void *amx, int *params)
                                      (unsigned short)params[1], 2);
             return 1;
         }
-    }
+        return 0;
     }
     return 0;
 }

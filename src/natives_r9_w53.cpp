@@ -217,18 +217,26 @@ int Func0047C4D0(void *amx, int *params)
 }
 
 // 0x0047c5d0 SetVehicleParamsForPlayer(vehicleid, playerid,
-// objective, doorslocked) -- fix round 3 (obj 311 vs
-// 310): dropped the net local; it forced a1 g-load
-// plus a mov copy into edx, orig is a single
-// mov edx,ds:g CSEd across both pool loads, which
-// the inline g->m_8 / g->m_c form should give.
-// Player (params[2]) checked
+// objective, doorslocked) -- fix round 4 (obj 310 but
+// prologue layout wrong): inline g->m_8 / g->m_c kept
+// the size yet scheduled the g load after the SEH
+// pushes; orig loads mov edx,ds:g at +6, before
+// push -1, CSEd across both pool loads (ecx=[edx+8]
+// after the fs store, ecx=[edx+0xc] interleaved in
+// the vehicle check).  A player-pool local forces
+// the init into the prologue (as in the matched
+// siblings) while g stays an unnamed CSE temp
+// retained for the inline g->m_c second check, so
+// it should load straight into edx (8b 15) instead
+// of the net local's a1 + mov edx,eax (obj 311,
+// fix round 3).  Player (params[2]) checked
 // first, then vehicle (params[1] < 2000, vehicle pool
 // m_c slot array at +0x2014); writes vehicleid ushort,
 // objective byte, doorslocked byte, sends to playerid.
 int Func0047C5D0(void *amx, int *params)
 {
-    if (g_004FC438->m_8->GetSlotState((unsigned short)params[2]) &&
+    CPlayerPoolW53 *pool = g_004FC438->m_8;
+    if (pool->GetSlotState((unsigned short)params[2]) &&
         g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
         CBitW53 bs;
         bs.WriteW53((unsigned short)params[1]);

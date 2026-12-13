@@ -78,9 +78,13 @@ extern char g_sz004BEAFC[];
 // 0x00480d70 (PAWN native: RemoveBuildingForPlayer)
 int Func00480D70(void *amx, int *params)
 {
-    if (g_004FC438 && g_004FC438->m_8 &&
-        (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    // R9 fix4: guard on a local id (w29/w30 shape);
+    // the flat inline-cast guard let VC7.1 prove the
+    // send id < 1000 and emit a 2-byte-shorter movzx
+    // instead of orig xor eax,eax / mov ax,[esi+4].
+    if (g_004FC438 && g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
         CBitW61 bs;
         // R9 fix3: register model (orig push edi / mov
         // edi,params[2] / pop edi; was folded into the
@@ -97,6 +101,7 @@ int Func00480D70(void *amx, int *params)
         bs.WriteT(radius);
         g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                   (unsigned short)params[1], 2);
+        }
     }
     return 0;
 }
@@ -104,13 +109,18 @@ int Func00480D70(void *amx, int *params)
 // 0x00480ed0 (PAWN native: EditAttachedObject)
 int Func00480ED0(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        // R9 fix3: identical (unsigned short) cast so the
-        // getter re-check (cmp ax,1000/jae/movzx) is not
-        // CSEd away (-10); ushort send id below (-2).
+    // R9 fix4: w29 SelectObject shape -- guard on a
+    // local id but pass params[1] raw (implicit
+    // truncation) to GetPlayer.  The identical inline
+    // cast let VC7.1 prove the getter id<1000
+    // re-check (cmp ax,1000 / jae, exactly the -10)
+    // redundant and drop it; the separate local
+    // breaks that proof, ax held across the slot load.
+    if (g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
         CPlayerW61 *player =
-            g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
+            g_004FC438->m_8->GetPlayer(params[1]);
         if (player && player->Method00484490(params[2])) {
             CBitW61 bs;
             bs.WriteT(params[2]);
@@ -119,14 +129,16 @@ int Func00480ED0(void *amx, int *params)
             player->m_2d41 = 1;
         }
         return 1;
+        }
     }
     return 0;
 }
 
 // 0x00480ff0 (PAWN native: SetActorPos)
-// R9 fix3: mirror matched SetActorFacingAngle exactly
-// (plain params + pp local for highest); register params
-// flipped params/playerPool to edi/ebx (orig ebx/edi).
+// R9 fix4: size exact, only params/playerPool regs
+// swapped (obj edi/ebx, orig ebx/edi).  register on
+// playerPool to flip allocation order (register
+// params flipped the pair the other way in fix3).
 int Func00480FF0(void *amx, int *params)
 {
     int i = 0;
@@ -142,7 +154,7 @@ int Func00480FF0(void *amx, int *params)
         vec.m_4 = *(float *)&params[3];
         vec.m_8 = *(float *)&params[4];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
-        CPlayerPoolW61 *playerPool = g_004FC438->m_8;
+        register CPlayerPoolW61 *playerPool = g_004FC438->m_8;
         if (!playerPool) {
             return 0;
         }

@@ -1,6 +1,16 @@
 // Batch 20 round 9 worker 38: PlayerTextDraw natives
 // (SetOutline / BackgroundColor / Font / SetProportional /
-// SetSelectable).  Guard is nested-positive (push esi/edi
+// SetSelectable).  Fix dose (CI 49081239590: Outline/Font
+// obj 118 vs orig 122, Proportional same size but no
+// push edi): direct field writes let VC CSE one movzx
+// for the m_pp test and m_400 index and drop edi.
+// Store via inline sub setters (ushort td arg only, the
+// matched w35 TextDrawSetProportional shape) so td stays
+// in cx across the m_pp test (movzx esi,cx) and the
+// setter re-movzx-es ecx,cx for m_400; edi allocation
+// restored.  Writer struct duplicated; matched
+// BackgroundColor/SetSelectable keep CSubW38 untouched.
+// Guard is nested-positive (push esi/edi
 // before the g-null je, shared return-0 tail, m_24de4[id]
 // loaded into edi): if (g) { id < 1000 && m_24de4[id] {
 // GetPlayer(params[1]) inlined (second cmp ax,1000 /
@@ -22,6 +32,23 @@ struct CSubW38 {
     CTdW38 *m_400[256];
     void Method004889C0(unsigned short id, int value);
     void Method00488A00(unsigned short id, unsigned char value);
+};
+
+struct CSubW38W {
+    void *m_pp[256];
+    CTdW38 *m_400[256];
+    void SetOutline(unsigned short id, unsigned char v)
+    {
+        m_400[id]->m_1a = v;
+    }
+    void SetFont(unsigned short id, unsigned char v)
+    {
+        m_400[id]->m_1f = v;
+    }
+    void SetProportional(unsigned short id, bool v)
+    {
+        m_400[id]->m_prop = v;
+    }
 };
 
 #pragma pack(push, 1)
@@ -59,11 +86,11 @@ int Func00476C00(void *amx, int *params)
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
-            CSubW38 *sub = player->m_2d4b;
+            CSubW38W *sub = (CSubW38W *)player->m_2d4b;
             if (sub && (unsigned short)params[2] < 256 &&
                 sub->m_pp[(unsigned short)params[2]]) {
-                sub->m_400[(unsigned short)params[2]]->m_1a =
-                    params[3];
+                sub->SetOutline((unsigned short)params[2],
+                                (unsigned char)params[3]);
                 return 1;
             }
         }
@@ -98,11 +125,11 @@ int Func00476D00(void *amx, int *params)
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
-            CSubW38 *sub = player->m_2d4b;
+            CSubW38W *sub = (CSubW38W *)player->m_2d4b;
             if (sub && (unsigned short)params[2] < 256 &&
                 sub->m_pp[(unsigned short)params[2]]) {
-                sub->m_400[(unsigned short)params[2]]->m_1f =
-                    params[3];
+                sub->SetFont((unsigned short)params[2],
+                             (unsigned char)params[3]);
                 return 1;
             }
         }
@@ -118,11 +145,12 @@ int Func00476D80(void *amx, int *params)
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
-            CSubW38 *sub = player->m_2d4b;
+            CSubW38W *sub = (CSubW38W *)player->m_2d4b;
             if (sub && (unsigned short)params[2] < 256 &&
                 sub->m_pp[(unsigned short)params[2]]) {
-                sub->m_400[(unsigned short)params[2]]->m_prop =
-                    (bool)(unsigned char)params[3];
+                sub->SetProportional(
+                    (unsigned short)params[2],
+                    (bool)(unsigned char)params[3]);
                 return 1;
             }
         }

@@ -113,6 +113,9 @@ extern CNetW59 *g_004FC438;
 // of m_96, writes the objectid and sends the RPC.
 int Func0047EDF0(void *amx, int *params)
 {
+    // Fix4: pass playerid local (si) to GetPlayer, not
+    // params[1] -- orig re-cmp si,1000 with no reload of
+    // params[1]; the int arg reload/truncation cost +1.
     // Fix3: orig ecx=net retained for the m_14 load,
     // eax=pool; net/pool locals (inline g accesses
     // reload/re-encode g, obj +1).
@@ -123,7 +126,7 @@ int Func0047EDF0(void *amx, int *params)
     CObjW59 *obj;
     if (playerid < 1000 && pool->m_24de4[playerid] &&
         (objectid = (unsigned short)params[2],
-         obj = net->m_14->GetPlayer(params[1],
+         obj = net->m_14->GetPlayer(playerid,
                                     objectid)) &&
         (obj->m_96 & 1)) {
         obj->m_96 = obj->m_96 & 0xfe;
@@ -156,13 +159,16 @@ int Func0047F7E0(void *amx, int *params)
         CBitW59 bs;
         Write16UW59(&bs, (unsigned short)params[1]);
         Write16UW59(&bs, (unsigned short)params[2]);
-        float f3 = *(float *)&params[3];
+        // Fix4: no f3 local -- orig fld params[3] /
+        // fstp straight into the Write temp, while
+        // params[4..8] are hoisted into locals first;
+        // an f3 local adds a dword copy (+2 total).
         float f4 = *(float *)&params[4];
         float f5 = *(float *)&params[5];
         float f6 = *(float *)&params[6];
         float f7 = *(float *)&params[7];
         float f8 = *(float *)&params[8];
-        WriteFloatW59(&bs, f3);
+        WriteFloatW59(&bs, *(float *)&params[3]);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
         WriteFloatW59(&bs, f6);
@@ -189,7 +195,11 @@ int Func0047F9D0(void *amx, int *params)
     if (player) {
         player->m_301f = (unsigned char)params[2];
         CBitW59 bs;
-        Write8W59(&bs, (unsigned char)params[2]);
+        // Fix4: named level local for the write (orig
+        // reloads al + lea ecx temp; inline cast gave
+        // dl + lea eax, same size, 4 byte diffs).
+        unsigned char level = (unsigned char)params[2];
+        Write8W59(&bs, level);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
@@ -225,7 +235,11 @@ int Func0047FAC0(void *amx, int *params)
         return 0;
     }
     {
-        if (playerid < 1000 && pool->m_24de4[playerid]) {
+        // Fix4: GetSlotState accessor guard -- orig
+        // push/pop ebp around the slot load and reloads
+        // pool via [edx+8] for the store; the inline
+        // slot test CSE'd both away (obj -6).
+        if (pool->GetSlotState(playerid)) {
             net->m_8->m_25d84[playerid]->m_3020 = style;
             CBitW59 bs;
             Write16UW59(&bs, playerid);

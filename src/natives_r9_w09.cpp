@@ -132,7 +132,18 @@ int Func00471980(void *amx, int *params)
 {
     CVehiclePoolW9 *vehiclePool = g_004FC438->m_c;
     CPlayerPoolW9 *playerPool = g_004FC438->m_8;
-    if (vehiclePool && playerPool) {
+    // Fix4: pool guard as explicit early return, not
+    // &&-chained positive (w48 GetActorHealth pattern):
+    // the && form pushed esi in the prologue and merged
+    // the pool-null exit into the veh fail tail, obj -5
+    // (237 vs 242). Orig: both pool je's to a second
+    // return-0 tail after the pop-esi veh tail, push esi
+    // only after the pool tests (between cmp cx,2000 and
+    // its jae).
+    if (!vehiclePool || !playerPool) {
+        return 0;
+    }
+    {
         unsigned short id = (unsigned short)params[1];
         CVehicleW9 *veh = vehiclePool->Get(id);
         if (veh) {

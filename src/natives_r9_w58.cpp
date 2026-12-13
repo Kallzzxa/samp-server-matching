@@ -140,17 +140,19 @@ extern CNetW58 *g_004FC438;
 // 0x0046fe30 (no null check on the second fetch).
 int Func0047E4D0(void *amx, int *params)
 {
-    // Fix3: nested-positive both-pool guard (w51
-    // PutPlayerInVehicle template: a1 eax=g, pool
-    // pointers in edx/ecx, push esi sunk after the pool
-    // tests, pool-fail epilogue separate from the
-    // pop-esi main fail at the end).  The early-return
-    // || form was obj 438 vs orig 439.  Vec filled
-    // before the BitStream ctor (orig slot order
-    // temp/vec/bs, ctor after the vec stores).
-    if (g_004FC438->m_8 && g_004FC438->m_14) {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+    // Fix4: restore fix2 two-stage guard (early pool
+    // return + nested-positive inner; obj was 438 vs
+    // 439, fix3 all-nested merged epilogues obj 415)
+    // with GetSlotState for the slot check: orig
+    // transient push ebx/push edi, movzx edi,ax,
+    // ebx=slot, pop edi/test ebx/pop ebx is the
+    // accessor's register temp dying; direct
+    // id<1000 && slot folded 1B short.
+    if (!g_004FC438->m_8 || !g_004FC438->m_14) {
+        return 0;
+    }
+    if (g_004FC438->m_8->GetSlotState(
+            (unsigned short)params[1]) &&
         g_004FC438->m_14->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
@@ -172,7 +174,6 @@ int Func0047E4D0(void *amx, int *params)
         obj->m_42 = vec.m_8;
         return 1;
     }
-    }
     return 0;
 }
 
@@ -182,14 +183,15 @@ int Func0047E4D0(void *amx, int *params)
 // then receives the vec via 0x0049d8a0.
 int Func0047E690(void *amx, int *params)
 {
-    // Fix3: GetSlotState guard (obj was +2): orig seats
-    // the slot temp in the dying pool register
-    // (movzx edi,ax / mov ecx,[ecx+edi*4+0x24de4] /
-    // test ecx) with edi pushed before the jae; the
-    // direct id<1000 && slot form apparently kept a
-    // transient push/pop pair.  The inlined getter's
-    // cmp ax,1000 / ja re-check stays (orig has it).
-    if (g_004FC438->m_8->GetSlotState(
+    // Fix4: size-exact, prologue wrong (obj push -1 at
+    // +6; orig mov edx,g 8b15 before the SEH pushes,
+    // ecx=[edx+8], edx retained for [edx+0x14]).
+    // Player-pool local forces the init into the
+    // prologue while g stays an unnamed CSE temp for
+    // the inline g->m_14 getter (w53 fix4 template;
+    // net local would give a1+mov edx,eax, +1).
+    CPlayerPoolW58 *pool = g_004FC438->m_8;
+    if (pool->GetSlotState(
             (unsigned short)params[1]) &&
         ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
             ->Method0046FE70((unsigned short)params[1],
@@ -247,8 +249,13 @@ int Func0047E860(void *amx, int *params)
 // return value.
 int Func0047E980(void *amx, int *params)
 {
-    if (g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotState(
+    // Fix4: size-exact, prologue wrong (obj push -1 at
+    // +6; orig mov edx,g before SEH pushes, ecx=[edx+8]
+    // tested, edx retained for [edx+0x14] getter pool).
+    // Pool local dose as in 0x0047e690 above.
+    CPlayerPoolW58 *pool = g_004FC438->m_8;
+    if (pool &&
+        pool->GetSlotState(
             (unsigned short)params[1])) {
         // Fix3: GetSlotState guard; the raw-params[1]
         // pass (fix2) still let VC7 prove id<1000 and
@@ -292,7 +299,15 @@ int Func0047EAB0(void *amx, int *params)
     // inline after the slot test, jne to the body).
     CPlayerPoolW58 *pool = g_004FC438->m_8;
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !pool->m_24de4[id]) {
+    // Fix4: obj 817 vs 823.  Direct id>=1000 guard let
+    // VC7 prove id<1000 and delete the inlined strict
+    // getter's cmp di,0x3e8 / jae re-check (orig has
+    // it after cmp bx,0x7d0).  Negated GetSlotState
+    // accessor is not CSE'd against the getter, so
+    // the re-check survives; orig guard shape (cmp
+    // di/jae fail-inline, movzx edx,di, slot temp in
+    // dying pool reg eax, jne body) is the accessor.
+    if (!pool->GetSlotState(id)) {
         return 0;
     }
     unsigned short oid = (unsigned short)params[2];

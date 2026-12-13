@@ -46,63 +46,79 @@ struct CNetW17 {
 extern CNetW17 *g_004FC438;
 
 // 0x00472cb0 (PAWN native: GetPlayerTargetPlayer)
-// Orig loads pool into ECX between cmp ax,1000 and jae:
-// pool is an unconditional local (scheduler interleaves
-// it into the cmp shadow), not a conditional CSE inside
-// the && chain (which loaded it after the jae).
-// Fix2: obj was 57 vs orig 58 -- direct && array test
-// folds to CMP DWORD PTR [ecx+eax*4+0x24de4],0 (8B);
-// orig materialises entry in EDX + TEST EDX,EDX (9B).
-// Named entry local still folded (57 again); the
-// GetSlotState accessor (register temp, this=ecx) is
-// the w14/w16 matched shape for that load+test.
+// Fix4: pool local + GetSlotState accessor gave obj 62
+// vs orig 58, prefix a1 (g loaded into eax first) vs
+// orig 8b (params first, pool in ecx between cmp ax,
+// 1000 and jae).  The pre-accessor direct shape was
+// 57 = exact except the cmp-mem fold of the entry
+// test.  Dose: w16 GetPlayerMoney seating (unsigned
+// short id local first, then pool local: id in ax/eax,
+// pool in ecx speculated between cmp and jae) plus an
+// in-function register entry temp to materialise
+// mov edx,[ecx+eax*4+0x24de4] / test edx,edx instead
+// of the accessor (whose inlining rescheduled the g
+// load to a1 and reloaded params for the body index).
+// Nested-positive keeps the merged 0xffff fail at end.
 int Func00472CB0(void *amx, int *params)
 {
+    unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        return pool->m_25d84[(unsigned short)params[1]]
-            ->m_3076;
+    if (id < 1000) {
+        register void *e = pool->m_24de4[id];
+        if (e) {
+            return pool->m_25d84[id]->m_3076;
+        }
     }
     return 0xffff;
 }
 
 // 0x00472cf0 (PAWN native: GetPlayerTargetActor)
-// Same pool local + GetSlotState accessor as above.
+// Same dose as GetPlayerTargetPlayer above (obj was
+// 62 vs orig 58, a1 prefix): id local first + pool
+// local + register entry temp, no accessor.
 int Func00472CF0(void *amx, int *params)
 {
+    unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[1])) {
-        return pool->m_25d84[(unsigned short)params[1]]
-            ->m_3078;
+    if (id < 1000) {
+        register void *e = pool->m_24de4[id];
+        if (e) {
+            return pool->m_25d84[id]->m_3078;
+        }
     }
     return 0xffff;
 }
 
 // 0x00472d30 (PAWN native: GetPlayerWeaponData)
-// Orig: slot cmp/jae first, then pool loaded into ECX
-// between cmp ax,1000 and its jae, and slot spilled to
-// a stack home (params arg slot), reloaded into EDI
-// after the first call.  Nested slot-if with pool as a
-// local inside it reproduces that placement/pressure;
-// the flat && chain kept slot in ESI (push esi at +0xb)
-// and loaded pool conditionally after the jae (+3 bytes).
-// Fix2: obj 145 vs orig 146, same CMP-mem fold as above;
-// named entry local still folded, so GetSlotState
-// accessor for MOV EDX,[...]+TEST EDX,EDX (this=ecx).
+// Orig: slot cmp/jae first, slot byte spilled to its
+// stack home (88 44 24 10 at +0xb, reloaded into edi
+// after the first call), pool in ecx between cmp ax,
+// 1000 and jae, entry in edx + test.  The nested
+// slot-if + pool local + direct entry test shape was
+// 145 = exact except the cmp-mem fold; the accessor
+// dose broke allocation (obj 149, push esi at +0xb:
+// slot seated in esi).  Dose: restore that shape and
+// materialise the entry with an in-function register
+// temp under a nested bound check (merged fail at
+// end), keeping inline id casts (CSE proven at 145).
 int Func00472D30(void *amx, int *params)
 {
     unsigned char slot = (unsigned char)params[2];
     if (slot < 13) {
         CPlayerPoolW17 *pool = g_004FC438->m_8;
-        if (pool->GetSlotState((unsigned short)params[1])) {
-            CPlayerW17 *player =
-                pool->m_25d84[(unsigned short)params[1]];
-            int *cell;
-            Helper00403100(amx, params[3], (int *)&cell);
-            *cell = player->m_3068[slot];
-            Helper00403100(amx, params[4], (int *)&cell);
-            *cell = (short)player->m_3034[slot];
-            return 1;
+        if ((unsigned short)params[1] < 1000) {
+            register void *e =
+                pool->m_24de4[(unsigned short)params[1]];
+            if (e) {
+                CPlayerW17 *player =
+                    pool->m_25d84[(unsigned short)params[1]];
+                int *cell;
+                Helper00403100(amx, params[3], (int *)&cell);
+                *cell = player->m_3068[slot];
+                Helper00403100(amx, params[4], (int *)&cell);
+                *cell = (short)player->m_3034[slot];
+                return 1;
+            }
         }
     }
     return 0;

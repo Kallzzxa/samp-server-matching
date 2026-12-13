@@ -39,6 +39,18 @@ struct CPlayerW45 {
     unsigned char m_1d;
     char _pad2[0x2f95 - 0x1e];
     unsigned char m_2f95;
+    // Inline accessor (this=ecx pins player load over the
+    // dying pool, w14 getter dose); if/else returns, not
+    // ternary -- ternary compiled branchless-ish (obj 86
+    // vs orig 88: cmp byte [ecx+0x2f95],1 / je success /
+    // mov eax,-1 / ret / movzx eax,[ecx+0x1d] / shr 6).
+    int GetWeaponStateW45()
+    {
+        if (m_2f95 == 1) {
+            return m_1d >> 6;
+        }
+        return -1;
+    }
     void Method00486130(int idx, CAttachW45 *src);
     void Method00486270(int idx);
 };
@@ -143,7 +155,7 @@ int Func00479080(void *amx, int *params)
             (unsigned short)params[1])) {
         CPlayerW45 *player =
             g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
-        return player->m_2f95 == 1 ? player->m_1d >> 6 : -1;
+        return player->GetWeaponStateW45();
     }
     return 0;
 }
@@ -155,8 +167,18 @@ int Func00479080(void *amx, int *params)
 int Func004790E0(void *amx, int *params)
 {
     int *cell;
-    if (g_004FC438 && g_004FC438->m_c &&
-        g_004FC438->m_c->GetSlotStateW45(
+    // Net/pool as explicit early return, not &&-chained
+    // (w48/w09 dose): the flat && merged the net/pool
+    // exits into the pop-esi fail tail and hoisted the
+    // pushes, obj 217 vs orig 221.  Orig: both je near
+    // to a second return-0 tail (xor/pop ecx/ret, +4)
+    // after the pop-esi tail, push ebx/esi only after
+    // the pool tests (push esi between cmp ax,2000 and
+    // its jae).
+    if (!g_004FC438 || !g_004FC438->m_c) {
+        return 0;
+    }
+    if (g_004FC438->m_c->GetSlotStateW45(
             (unsigned short)params[1])) {
         CVehicleW45 *veh = g_004FC438->m_c->GetVehicle(
             (unsigned short)params[1]);
