@@ -1585,3 +1585,30 @@ pool: 244 by progress; CI mismatch units 237. Native
 yield +1 -> +3, pre-existing pool zero flips again at
 128 workers. Honest ceiling: bytes 80.19%, 100%
 all-C++ still NOT near.
+
+## Batch 20 round 12 (2026-12-13)
+
+48 workers (lowered from 128 per user token-conservation
+instruction) focused on the 131 closest samp-server mismatches
+(66 Pawn natives first, then smallest size/byte diffs, max 3 per
+file, file-exclusive; sqlite3.c excluded -- TU codegen coupling
+regressed sqlite3Update in round 11 fix, so VdbeExec +
+openStatTable stay untouched this round), feedback CI
+49092589926; 132 patches proposed, 131 applied (1 overlap
+skipped), 68 files. CI 49094651590 failed host compile
+(CElem00465EA0 used before definition in smallfuncs10 -- worker
+patched the matched twin 0x465f00 instead of assigned 0x465ea0;
+comment-terminator sequence inside a dose comment in
+smallfuncs13); fixes pushed, CI 49094836793 success with +3
+gains but the twin dose regressed 0x465f00, so that hunk was
+reverted to its matched form. CI 49095125365 success:
+**+3 matched, zero losses** ([MATCH] lines 3758 -> 3761,
+announce 47 / samp-npc 392 unchanged). Gains: natives
+GetPlayerSpecialAction 0x472040 (77B) and MoveObject 0x47de70
+(712B), plus 0x4905e0 (344B). matched.txt union: samp-server
+**3499/3740 (93.56%, bytes 524557/652768 = 80.36%)**, total
+**3938/5243 (75.11%, bytes 64.37%)**. Remaining pool: 241 by
+progress; CI mismatch units 234. Yield at 48 focused workers
+(+3) comparable to 128-worker rounds (+2/+3) -- focused pool
+loses nothing. Honest ceiling: bytes 80.36%, 100% all-C++
+still NOT near; plateau, gains satuan/round.
