@@ -128,7 +128,17 @@ int Func004732A0(void *amx, int *params)
             // one extra 4-byte x87 fld/fstp in the adjust
             // block (fnstsw scheduled before the reload,
             // as direct-field access did in smallfuncs40).
-            float &angle = frame.angle;
+            /* B20R14: drop the reference alias, access
+               frame.angle directly.  The alias (R9 fix4)
+               predates both the frame struct (B20R10)
+               and the shared-tail layout (B20R12); with
+               both in place it is the remaining extra
+               indirection keeping angle off the x87
+               stack (obj 247 vs orig 237).  Direct
+               member access is the smallfuncs40 shape
+               where fnstsw schedules before the fld
+               reload, fadd/fsub on the stacked value
+               sharing one fstp.  No other change. */
             // B20R10F: assignment fused into the first
             // compare (reorder; B20R10 frame struct still
             // obj 241 vs orig 237, jae disp +4).  Separate
@@ -155,12 +165,12 @@ int Func004732A0(void *amx, int *params)
             // B20R11F) predated the frame-struct/shared-
             // tail layout and keep an extra fld/fstp pair
             // in the adjust block.
-            angle = (float)atan2(-veh->m_1c, veh->m_20) *
+            frame.angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
-            if (angle < g_004B2700)
-                angle += g_004BB338;
-            else if (angle >= g_004BB338)
-                angle -= g_004BB338;
+            if (frame.angle < g_004B2700)
+                frame.angle += g_004BB338;
+            else if (frame.angle >= g_004BB338)
+                frame.angle -= g_004BB338;
         }
         *frame.cell = *(int *)&frame.angle;
         return 1;

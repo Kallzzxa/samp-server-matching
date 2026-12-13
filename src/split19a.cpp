@@ -207,11 +207,27 @@ char *Func00468C80(const char *s, const char *sub)
         // push ecx/edx unchanged.
         register char subc =
             (char)Helper00468C60_19((unsigned char)*sub);
-        while ((char)Helper00468C60_19(*p) != subc) {
+        /* B20R14: flat && scan condition (obj 153 vs
+         * orig 152, entry je32 disp +1 at +0xd; prior
+         * axes on this twin base were operand swap,
+         * named/register subc, uchar casts, register
+         * p/q/d and the nc preload -- the scan loop
+         * shape itself stayed while+break+recheck).
+         * Orig scan is one loop head: cl=*p cached,
+         * test cl, helper(*p) cmp al,dl, advance
+         * mov cl,[esi+1] back to the same test. The
+         * break form forces a second *p test (inside
+         * the loop and again after it) that the
+         * scheduler cannot fully merge, plausibly the
+         * excess byte. Flat *p && helper(*p)!=subc
+         * puts the NUL test at the single loop head
+         * orig uses; helper is still never called on
+         * the NUL (short-circuit, and the outer for
+         * already tested the first byte), and the
+         * post-loop return-0 check is unchanged.
+         * Semantics identical. */
+        while (*p && (char)Helper00468C60_19(*p) != subc)
             p++;
-            if (!*p)
-                break;
-        }
         if (!*p)
             return 0;
         register const char *q = sub; // B20R5: register q (register subc R4, obj 153/152; q claimant should seat ecx inner walk, drop excess byte)
@@ -828,22 +844,35 @@ struct CUnk0049B060 : CUnk0049B000 {
         // leaving edx for a and ecx free for the EH
         // reload ahead of the stores. Size unchanged
         // expected. EH risk: none, body-only locals.
-        register int ra = a;
-        register int rb = b;
+        /* B20R14: forceinline Fill helper taking
+         * (t, b, a) (exact size 144; obj loads
+         * ecx=a then eax=b at +0x68.., orig eax=b,
+         * edx=a, EH reload into ecx, then stores
+         * m_2c/m_28/vptr). Prior axes were local
+         * assignment order, aggregate init, register
+         * rb, register ra+rb in both declaration
+         * orders and volatile pointee stores -- all
+         * keep a/b as plain locals the allocator
+         * seats ecx/eax. Routing the pair fill
+         * through an inlined helper makes b the
+         * first value parameter and a the second,
+         * so parameter seating should load b first
+         * into eax (first store m_4) and a into edx
+         * (second store m_0), leaving ecx free for
+         * the EH reload ahead of the stores, as
+         * orig. The t local and m_28 = t copy keep
+         * the orig m_2c/m_28/vptr store order;
+         * semantics identical. */
+        struct CPairFill0049B060 {
+            static __forceinline void Fill(
+                CPair0049B060 &t, int x, int y)
+            {
+                t.m_4 = x;
+                t.m_0 = y;
+            }
+        };
         CPair0049B060 t;
-        /* Dose: volatile pointee stores regressed obj to
-         * 160 vs orig 144 (t materialised in memory, copy
-         * no longer elided into direct m_2c/m_28 stores).
-         * Back to direct t stores (exact-size R5/R11 form)
-         * but with ra declared before rb -- declaration
-         * order was rb-first in every register-claimant
-         * round (R11 loads ecx=a then eax=b; orig loads
-         * eax=b then edx=a, EH reload into ecx, stores
-         * m_2c/m_28/vptr last). Seating ra first should
-         * claim edx for a (its store register) ahead of
-         * the rb load, leaving eax for b and ecx free. */
-        t.m_4 = rb;
-        t.m_0 = ra;
+        CPairFill0049B060::Fill(t, b, a);
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

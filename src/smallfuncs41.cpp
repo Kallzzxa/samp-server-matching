@@ -292,7 +292,7 @@ int Func0047A230(void *amx, int *params)
     if (!pool41->Entry25A41((unsigned short)par[1])) // B20R10F: pool41 guard // B20R4: plain early return (obj +17, goto tail duplicated dtor; orig inline dtor return-0, body fallthrough)
         return 0;
     register int yv41 = par[3]; // B20R11F: register temps, no home slot below fr41 (CI size-exact but frame/bs/params/SEH offsets all +4 vs orig 0x128/bs+0x18; orig y/z/w only in eax/ecx/edx)
-    fr41.x = *(float *)&par[2]; // B20R5: fld/fstp between y/z loads
+    fr41.x = *(volatile float *)&par[2]; /* B20R14: volatile-source float read forces fld dword [esi+8]/fstp x slot after eax=par[3] (obj int-copied x via mov ecx,[esi+8] before the par[3] load; prior axes were volatile dest slot + register temps only, never a volatile source read) */
     register int zv41 = par[4]; // B20R11F: register z temp ecx, no slot
     register int wv41 = par[5]; // B20R11F: register w temp edx, no slot
     fr41.y = yv41; // B20R5: slot stores after loads
@@ -507,8 +507,8 @@ int Func0047B810(void *amx, int *params)
     // push ebx / mov ebx,params). Separate initialized
     // register decls tie the ebx push to the par initializer
     // after the amx load into edx.
-    register void *amxr = amx;
-    register int *par = params;
+    register void *amxr = *(void * volatile *)&amx; /* B20R14: volatile-cast amx read sequenced first (orig mov edx,[ebp+8]); plain initialized decls R12 let the scheduler load params and deref par[1] before amx */
+    register int *par = *(int * volatile *)&params; /* B20R14: volatile-cast params read second, ebx claimant saved between the loads (orig push ebx / mov ebx,[ebp+0xc]); comma sequencing and plain decl order were inert */
     struct Frame41c {
         int len;
         int time;
@@ -575,6 +575,7 @@ int Func0047B970(void *amx, int *params)
         int len;
         volatile int cell;
     } fr41;
+    volatile int gap41; /* B20R14: trailing volatile pad slot below len grows the frame (sub esp 0x20->0x24) and shifts esp-relative lea displacements +4 (orig e8 vs obj ec at +0x5c/+0x67) without moving time/style/cell/len ebp slots; prior axes only rearranged named slots/struct membership, never added the missing dword */
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
     register int *par = params; // Round 5: register par (ebx)
     // Round 7 (b18): flat early-return guard, pool first (orig
@@ -1335,11 +1336,12 @@ int Func004807F5(void *amx, int *params)
         // Round 6 (b18): v/b assignments after strlen (orig
         // loads interleaved between strlen and first Write).
         register int slen = strlen(str); // B19R6: volatile slen took slot +0x44, c byte at +0x5f vs orig bl/+0x58; register slen in ebx
-        *(volatile int *)&v3 = par[5]; // B20R11F: volatile stores sequence orig order v3/v1/v2/addr/b/c (register temps still sorted loads par3/4/5 + v1 store first, byte +0xd9/+0xe8)
-        *(volatile int *)&v1 = par[3]; // B20R11F: v1 store second, edx=par3
-        *(volatile int *)&v2 = par[4]; // B20R11F: v2 store third, eax=par4
-        addr = par[6];
-        b = (unsigned char)par[7];
+        volatile int *parv = par; /* B20R14: volatile params view -- volatile loads stay in source order par[5]/par[3]/par[4]; volatile stores (R11F) still let the scheduler sort the loads par[4]/par[5]/par[3] */
+        *(volatile int *)&v3 = parv[5]; /* B20R14: v3 load first via volatile read */
+        *(volatile int *)&v1 = parv[3]; /* B20R14: v1 load second */
+        *(volatile int *)&v2 = parv[4]; /* B20R14: v2 load third */
+        addr = parv[6]; /* B20R14: addr via volatile view */
+        b = (unsigned char)parv[7]; /* B20R14: b via volatile view */
         c = (unsigned char)slen; // B20R11F: c byte store last (orig mov [ebp+0x58],bl after b store, before Write call)
         bs.Write((char *)(unsigned char *)&c, 8, 1); // B19R7: cast volatile c addr
         bs.Write2(str, (unsigned char)slen);

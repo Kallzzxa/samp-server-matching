@@ -1172,7 +1172,30 @@ void CUnk0045D840::Wrap()
                iteration, reloads skipped only when q
                is unchanged. */
             i = 0;
-            int cnt = e->m_4 + 1;
+            /* B20R14: volatile cnt entry-test local
+               (obj 245 vs orig 251; B20R12 plain cnt
+               guard was inert because VC7.1 proves the
+               guard redundant against the for test
+               i < e->m_4+1 with no call between, merging
+               both into one entry test and dropping the
+               entered-path shape; every claimant/self/
+               tail/pp axis R2-R12 kept 245-249 with no
+               ebx or overshot 262, and volatile was
+               tried only on self, never on cnt).  Orig
+               entry is a distinct test: xor edi,edi /
+               mov edx,[esi+4] / inc edx / test edx,edx /
+               jle skip, lea ebx,[esi+0xd0] only on the
+               entered path, bottom reload per iteration.
+               A volatile cnt cannot merge with the for
+               test: its store plus reload-and-test
+               materialise the separate entry test, sink
+               the pp lea and cap/head reloads to the
+               entered path, and seat pp succeeding head
+               in ebx (push/pop ebx), +6 -> 251.
+               Semantics identical: cnt is still only
+               the initial entry test, bound re-read
+               each iteration. */
+            volatile int cnt = e->m_4 + 1;
             if (cnt > 0) {
                 register void **pp2 = e->m_d0;
                 for (; i < e->m_4 + 1; i++) {
@@ -2158,8 +2181,28 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         // direct was 257 vs orig 254).
         len -= pad; /* B20R10 */
         int outLen = len - 2;
-        *out = outLen;
-        ctx.Method0044E170(src + 1, outLen + pad + 1);
+        /* B20R14: *out store folded into the ctx-call
+           argument evaluation as a comma assignment
+           expression (obj 251 vs orig 254; every prior
+           axis was claimant/register/volatile/type/
+           placement of s/l/d/i/pad/hdr/out aliases --
+           argument evaluation order was never tried).
+           Orig materialises the out pointer in ebp
+           between the two leas (lea eax,[ebp-2] / mov
+           ebp,[esp+0x2c] / lea ecx,[eax+esi+1] / mov
+           [ebp],eax) and reloads the length through
+           [ebp] in both copy arms.  The separate
+           *out statement lets VC7.1 store through a
+           scratch reload of the out slot and drop the
+           ebp=out succession; forcing the store inside
+           the argument list, after outLen is live for
+           the length lea, should seat ebp=out once
+           (+mov ebp,slot) with the store scheduled
+           between the leas as orig, +3 -> 254.
+           Semantics identical: store still completes
+           before the call, length reads outLen. */
+        ctx.Method0044E170(src + 1,
+                           (*out = outLen, outLen + pad + 1));
     }
     // B18R10: no h local, header check inline (orig
     // mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor

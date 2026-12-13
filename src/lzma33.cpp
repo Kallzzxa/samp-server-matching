@@ -372,7 +372,14 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // statement with mp live across the son/cyclicPos
     // loads should seat mp=edx first and son=ecx, and
     // restore the entry diff-slot push, same size).
-    unsigned int mp = matchPos;
+    /* B20R14: register mp copy (obj 232 vs orig 227, prefix
+       +0x2 orig 54 obj 44 = mov edx,[esp+..] vs mov eax,[esp+..]
+       first load; plain mp B20R10F seated in eax, rotating the
+       son/len seats and costing +5 downstream.  Register hint
+       claims edx for mp live across the son store as orig,
+       freeing eax for len->ebx; volatile/diff-order/mp-copy
+       axes differ, this is only the hint on the copy). */
+    register unsigned int mp = matchPos;
     son[cyclicBufferPos] = mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
@@ -785,10 +792,17 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // xor hash2; register crc + hashValue dh-part first
             // so volatile m_24 load pins after dh, before xor.
             unsigned int crcValue = p->m_60[data[0]];
-            unsigned int byte1Value = data[1];
+            /* B20R14: byte1-first split hash2, ^= crc after the
+               hash-base load (obj crc=ebx/hash=edi, hash load
+               emitted before the xor at +0x26; fused crc^byte1
+               births hash2 in crc's seat and lets hash take edi.
+               Byte1-first births hash2 in eax as orig xor eax,edi,
+               freeing edi for crc->mask->pos and ecx for hash;
+               decl-at-use B20R12 / register/volatile axes differ). */
+            unsigned int hash2Value = data[1];
             unsigned int hashValue = (unsigned int)data[2] << 8;
             unsigned int *hash = p->m_24; /* B20R12 decl-at-use */
-            unsigned int hash2Value = crcValue ^ byte1Value;
+            hash2Value ^= crcValue;
             hashValue ^= hash2Value;
             hashValue &= p->m_2c;
             // pos live across the oldPos load (obj mask=ebx
@@ -1060,8 +1074,16 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // to the orig point after hashValue).
             hash3Value =
                 hash2Value ^ ((unsigned int)data[2] << 8);
-            hashValue =
-                hash3Value ^ (p->m_60[data[3]] << 5);
+            /* B20R14: hashValue born from the shifted crc operand,
+               ^= hash3 second (obj 210 vs orig 213, -3 = mov
+               edx,eax hash3 copy + long and edx,0xffff; fused
+               hash3^(crc<<5) births hashValue in eax, coalescing
+               hash3 into it.  Crc-first split births hashValue in
+               ecx as orig shl ecx,5/xor ecx,eax, leaving hash3 in
+               eax to be copied to edx at the hash-base load;
+               register-hash3 B20R12/copy locals/masked calcs differ). */
+            hashValue = p->m_60[data[3]] << 5;
+            hashValue ^= hash3Value;
             // B19R12: hash3Copy taken after hashValue,
             // at the orig copy point (orig xor eax,edi /
             // mov edi,eax hash2 copy / xor eax,edx /
@@ -1409,8 +1431,17 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // the masked-store operands, +3..+5).
             hash3Value =
                 hash2Value ^ ((unsigned int)data[2] << 8);
-            hashValue =
-                hash3Value ^ (p->m_60[data[3]] << 5);
+            /* B20R14: named shifted-crc temp for hashValue
+               (obj 163 vs orig 171, -8 = hash2/hash3 copy movs
+               coalesced + short and + head jmp rel8; fused
+               hash3^(crc<<5) births hashValue in eax absorbing
+               hash3.  A separate crc3 temp live across the xor
+               claims ecx as orig shl ecx,5/xor ecx,eax, leaving
+               hash3 in eax for mov edx,eax and hash2 in edi,
+               long ands, body crosses 127 so head jmp rel32;
+               copy-mutate/masked-calc/byte1-first axes differ). */
+            register unsigned int crc3Value = p->m_60[data[3]] << 5;
+            hashValue = crc3Value ^ hash3Value;
             // B19R12: hash3Copy taken after hashValue,
             // twin of the 48b850 reorder (orig edi=crc->
             // hash2 copy, ebp=mask->oldPos, ebx=pos,

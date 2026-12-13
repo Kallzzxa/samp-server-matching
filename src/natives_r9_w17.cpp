@@ -72,33 +72,31 @@ extern CNetW17 *g_004FC438;
 // Nested-positive keeps the merged 0xffff fail at end.
 int Func00472CB0(void *amx, int *params)
 {
-    // B20R12: size/prefix exact, only player reg EDX
+    // B20R14: size/prefix exact, only player reg EDX
     // vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs 80).
-    // Declaration-order/register player (R11) was
-    // inert.  Fresh axis = drop the named player
-    // local entirely and return straight through
-    // the forceinline GetPlayer temp: an unnamed
-    // getter return value feeding the movzx return
-    // expression should seat in EAX (return-value
-    // register), instead of a named local coalescing
-    // onto entry's dead EDX.  (Named local bound to
-    // GetPlayer in the twin below also took EDX, so
-    // the unnamed direct-return form is the untried
-    // combination.)
+    // Prior axes (named/register player, forceinline
+    // GetPlayer temp, direct array load) all kept the
+    // nested-positive shape and coalesced the player
+    // onto entry's dead EDX.  Fresh axis = control
+    // shape: flat goto-fail with inverted guards, so
+    // the success load is the fallthrough block after
+    // je-fail (fail merged at end as in orig) instead
+    // of a nested branch arm; block/liveness shape,
+    // not the load expression, is the lever for
+    // seating the player temp in EAX (index reg).
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    if (id < 1000) {
-        register void *e = pool->m_24de4[id];
-        if (e) {
-            // B20R13: direct array load instead of
-            // the forceinline GetPlayer return temp
-            // (still EDX, coalescing with entry);
-            // an unnamed direct indexed load feeding
-            // the movzx return may reuse the EAX
-            // index register as in orig.
-            return pool->m_25d84[id]->m_3076;
-        }
+    if (id >= 1000) {
+        goto fail;
     }
+    {
+        register void *e = pool->m_24de4[id];
+        if (!e) {
+            goto fail;
+        }
+        return pool->m_25d84[id]->m_3076;
+    }
+fail:
     return 0xffff;
 }
 
@@ -108,23 +106,23 @@ int Func00472CB0(void *amx, int *params)
 // local + register entry temp, no accessor.
 int Func00472CF0(void *amx, int *params)
 {
+    // B20R14: size/prefix exact, only player reg EDX
+    // vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs 80).
+    // Prior axes (named local bound to forceinline
+    // GetPlayer, assignment-expression return) kept
+    // the nested if(e) return arm and coalesced the
+    // player onto entry's dead EDX.  Fresh axis =
+    // ternary return as the sole entry test: the
+    // result temp of the ?: expression is the int
+    // return value, so the field load feeding it
+    // should seat its player base in EAX (return/
+    // index register) rather than reusing EDX; the
+    // 0xffff arm merges with the outer fail return.
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    // B20R12: size/prefix exact, only player reg EDX
-    // vs orig EAX (+0x26 94 vs 84, +0x2e 82 vs 80).
-    // Named local bound to forceinline GetPlayer
-    // (R11) was inert (coalesced onto entry's dead
-    // EDX).  Fresh axis = assignment-expression
-    // return: player declared uninitialized inside
-    // the branch and assigned within the return
-    // expression itself, so the assignment result
-    // value (not a separately declared local) feeds
-    // the movzx and should seat in EAX.
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
-        if (e) {
-            return pool->GetPlayer(id)->m_3078;
-        }
+        return e ? pool->GetPlayer(id)->m_3078 : 0xffff;
     }
     return 0xffff;
 }
@@ -146,30 +144,25 @@ int Func00472D30(void *amx, int *params)
     unsigned char slot = (unsigned char)params[2];
     if (slot < 13) {
         CPlayerPoolW17 *pool = g_004FC438->m_8;
-        // B20R11: forceinline GetSlotState dose kept
-        // obj 149 vs orig 146, push esi at +0xb (slot
-        // seated in esi, orig spills slot byte 88 44
-        // 24 10).  Revert to the proven 145B nested
-        // shape (slot spill + pool in ecx between cmp
-        // ax,1000 and jae) and materialise the entry
-        // with an in-function register temp (w14/w16
-        // matched template: mov edx,[ecx+eax*4+
-        // 0x24de4] / test edx,edx, +1B over cmp-mem
-        // fold = 146) instead of the accessor.
         if ((unsigned short)params[1] < 1000) {
-            // B20R12: register void* and register int
-            // entry temps both folded to cmp-mem
-            // (obj 145 vs orig 146).  Fresh axis =
-            // volatile read of the entry slot: a
-            // volatile load must materialise the
-            // value in a register (mov edx,[ecx+eax*4+
-            // 0x24de4] / test edx,edx, +1B over the
-            // cmp dword ptr [mem],0 fold) instead of
-            // letting the optimiser fold the test
-            // into memory.  Semantics unchanged (one
-            // read of the slot, same null test).
+            // B20R14: obj 145 vs orig 146; register
+            // void*/int entry temps and a volatile
+            // entry read (R11/R12) all folded to
+            // cmp dword ptr [mem],0.  Fresh axis =
+            // switch on the entry value: a switch
+            // scrutinee must materialise in a
+            // register (mov edx,[ecx+eax*4+0x24de4]
+            // / test edx,edx / je fail, +1B over the
+            // cmp-mem fold = 146), with case 0
+            // breaking to the merged return 0 and
+            // default falling through to the body,
+            // matching orig layout.  Semantics
+            // unchanged (same single entry read).
             void *e = pool->m_24de4[(unsigned short)params[1]];
-            if (e != 0) {
+            switch ((int)e) {
+            case 0:
+                break;
+            default: {
                 CPlayerW17 *player =
                     pool->m_25d84[(unsigned short)params[1]];
                 int *cell;
@@ -178,6 +171,7 @@ int Func00472D30(void *amx, int *params)
                 Helper00403100(amx, params[4], (int *)&cell);
                 *cell = (short)player->m_3034[slot];
                 return 1;
+            }
             }
         }
     }

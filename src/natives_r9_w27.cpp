@@ -180,11 +180,22 @@ int Func00474B40(void *amx, int *params)
         // eax for the later mov edi,[eax+8]. Register-
         // in-arm (B20R11) and volatile-in-arm (B20R12)
         // both let VC fold +0x14 into the displacement.
-        CObjPoolW27 *pool2 = g_004FC438->m_14;
+        /* B20R14: named register net temp for g,
+           reused for both pool loads (obj 218 vs
+           orig 221, need +3 = mov esi,[eax+0x14]).
+           Register/volatile pool2 in the arm and the
+           unconditional plain pool2 all folded +0x14
+           into the indexed disp; a live net local
+           holding g in eax (orig mov eax,g, later
+           mov edi,[eax+8] off the same eax) gives
+           pool2 its own claimant seat esi instead of
+           folding, since eax is occupied by net. */
+        register CNetW27 *net = g_004FC438;
+        CObjPoolW27 *pool2 = net->m_14;
         CObjW27 *obj = (unsigned short)id >= 2000
                            ? 0
                            : pool2->m_f46280[(unsigned short)id];
-        CPlayerPoolW27 *pool = g_004FC438->m_8;
+        CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {
             int highest = pool->m_30d50;
             for (int i = 0; i <= highest; i++) {

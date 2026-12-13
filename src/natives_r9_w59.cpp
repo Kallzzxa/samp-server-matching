@@ -151,7 +151,14 @@ int Func0047EDF0(void *amx, int *params)
          objPool = net->m_14,
          obj = objPool->GetPlayer(playerid2, objectid)) &&
         (obj->m_96 & 1)) {
-        obj->m_96 = obj->m_96 & 0xfe;
+        /* B20R14: volatile byte read for the clear
+           (prior axes: id locals, pool/objPool decl
+           order, deferred objPool load; still obj -1).
+           Plain self-assign folds to a single AND-mem;
+           the volatile load forces mov al,[obj+0x96] /
+           and al,0xfe / mov [obj+0x96],al, +1 byte. */
+        obj->m_96 =
+            *(volatile unsigned char *)&obj->m_96 & 0xfe;
         CBitW59 bs;
         Write16UW59(&bs, objectid);
         g_004FC438->Send00493C10(g_sz004BE95C, &bs,
@@ -191,26 +198,25 @@ int Func0047F7E0(void *amx, int *params)
         // stay after the Write16s where orig hoists them.
         float f4;
         float f5;
-        CBitW59 bs;
-        Write16UW59(&bs, (unsigned short)params[1]);
-        Write16UW59(&bs, (unsigned short)params[2]);
-        // Fix4: no f3 local -- orig fld params[3] /
-        // fstp straight into the Write temp, while
-        // params[4..8] are hoisted into locals first.
-        // B20R11F: int bit-cast stores into the float
-        // slots (orig hoists params[4..8] with int
-        // mov reg,[esi+x] / mov [slot],reg interleaved
-        // into the WriteFloat(params[3]) setup; float
-        // assignments fld/fstp-serialize the hoist and
-        // cost an extra reg copy, obj 483 vs orig 481).
-        *(int *)&f4 = params[4];
-        *(int *)&f5 = params[5];
         float f6;
         float f7;
         float f8;
+        CBitW59 bs;
+        /* B20R14: all five int bit-cast hoists moved
+           before the Write16s (prior axes: f4/f5 decl
+           order, int bit-cast form, named id locals
+           tried and reverted; obj still +2).  Hoisting
+           params[4..8] contiguously right after the
+           ctor lets the allocator interleave the int
+           loads into the Write16 temp setup and drop
+           the extra register copies (-2). */
+        *(int *)&f4 = params[4];
+        *(int *)&f5 = params[5];
         *(int *)&f6 = params[6];
         *(int *)&f7 = params[7];
         *(int *)&f8 = params[8];
+        Write16UW59(&bs, (unsigned short)params[1]);
+        Write16UW59(&bs, (unsigned short)params[2]);
         WriteFloatW59(&bs, *(float *)&params[3]);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
@@ -247,7 +253,14 @@ int Func0047F9D0(void *amx, int *params)
         // by-value temp is then created purely as the
         // Write8 argument, freeing the register rotation
         // toward orig al load and ecx temp lea/push.
-        Write8W59(&bs, (unsigned char)params[2]);
+        /* B20R14: byte-deref alias for the Write8 arg
+           (prior axes: named uchar level local, its
+           assignment placement, dropping it for the
+           inline cast; reg rotation dl/eax/edx vs orig
+           al/ecx/eax remains).  *(unsigned char*)&params[2]
+           loads mov al,[esi+8] directly into the temp
+           instead of a dword load truncated in dl. */
+        Write8W59(&bs, *(unsigned char *)&params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
@@ -275,6 +288,14 @@ int Func0047FAC0(void *amx, int *params)
     CPlayerPoolW59 *pool = net->m_8;
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
+    /* B20R14: bs constructed before the pool/style
+       guards, as in matched twins Func00471210 /
+       Func00472B70 (prior axes: goto layout, inline
+       setter, GetSlotState guard; obj still -6).
+       The fail return-0 path must then run the bs
+       dtor cleanup, restoring the missing ~6 bytes
+       (dtor call + EH state) in orig. */
+    CBitW59 bs;
     // B20R10F: goto layout kept (B20R10 still obj -6:
     // push/pop ebp slot temp + [edx+8] pool reload for
     // the store CSE'd away); dose is the inline setter
@@ -297,7 +318,6 @@ valid:
         // slot test CSE'd both away (obj -6).
         if (pool->GetSlotState(playerid)) {
             net->m_8->SetStyleW59(playerid, style);
-            CBitW59 bs;
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);
             g_004FC438->Send00493A40(

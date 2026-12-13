@@ -1591,26 +1591,33 @@ __declspec(noinline) static void *Func004A974D(
                         : (excFlag = 0, excFlag)) {
             int idx;
             void *unwind;
-            void *tryMap;
+            /* B20R14: typed tryMap array indexing (prior
+               handler axis was only the B21 entry-pointer
+               local; all other recorded axes were prolog
+               scheduling).  Obj is 455 vs orig 452 and the
+               first bad reloc is the Func004A961B call at
+               +0x12d, i.e. ~3 excess bytes before the
+               handler call.  The entry local forces a
+               materialized lea esi,[base+idx*20] plus
+               [esi+4]/[esi+8] derefs each iteration;
+               declaring tryMap as CTryEntry974D* and
+               indexing tryMap[idx] (authentic CRT shape)
+               lets VC7.1 fold the *20 scaling into the
+               scaled-index addressing of the m_4/m_8
+               compares and drop the entry materialization,
+               shrinking the handler toward orig.  Loop,
+               bounds, state update and EH shape unchanged. */
+            CTryEntry974D *tryMap;
             int state;
             unwind = ((CFuncInfo974D *)b)->m_8;
             state = ((CReg36 *)pCatch)->m_8;
-            tryMap = ((CFuncInfo974D *)b)->m_10;
+            tryMap = (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
             idx = 0;
             while ((unsigned int)idx <
                    (unsigned int)((CFuncInfo974D *)b)->m_c) {
-                // B21: entry pointer computed once per
-                // iteration (orig lea esi,[edx+edx*4] /
-                // lea esi,[ebx+esi*4], then [esi+4]/
-                // [esi+8] tests); recomputing the
-                // tryMap+idx*20 address at each test
-                // was same-size, bytes off in handler.
-                CTryEntry974D *entry =
-                    (CTryEntry974D *)((char *)tryMap +
-                                      idx * 20);
-                if (state > entry->m_4) {
-                  if (state <= entry->m_8) {
-                    state = entry->m_4 + 1;
+                if (state > tryMap[idx].m_4) {
+                  if (state <= tryMap[idx].m_8) {
+                    state = tryMap[idx].m_4 + 1;
                     state = ((int *)unwind)[state * 2];
                     break;
                   }

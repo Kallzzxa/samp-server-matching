@@ -1536,9 +1536,19 @@ void CUnk00487730::Wrap()
         register unsigned int z = (unsigned int)m_2ff3.m_8;
         register unsigned int x = (unsigned int)m_2ff3.m_0;
         register unsigned int y = (unsigned int)m_2ff3.m_4;
-        m_84.m_8 = z;
-        m_2cfd.m_8 = z;
-        Method00484290(0);
+        // B20R14: z pair chained inside the call
+        // argument via comma/assignment expression
+        // (orig z pair stores from ECX, then push 0/
+        // mov ecx,esi, x/y pairs; unsigned register
+        // locals + separate z stores B20R12/B20R13
+        // colored z=EAX at +0x4a and hoisted push 0
+        // ahead of the second z store at +0x5b, exact
+        // size -- making the z stores part of arg
+        // evaluation, untried in every local/helper
+        // shape, should seat z in ecx (the arg-setup
+        // register) and force both stores ahead of
+        // the push 0, leaving edx/eax for x/y).
+        Method00484290((m_84.m_8 = m_2cfd.m_8 = (int)z, 0));
         // B20R13: x/y stores source-grouped on unsigned
         // register locals (orig loads z/x/y into
         // ECX/EDX/EAX, z pair, push 0/mov ecx,esi, then
@@ -1921,7 +1931,18 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // and on the current getter-pid/register-uid
     // base, untried since the helper was added, the
     // this setup should seat between the pushes).
-    pool.Method00467860U(id, pid);
+    // B20R14: comma expression referencing pool
+    // inside the first argument at both notify
+    // sites (orig push pid / mov ecx,this / push
+    // id at +0x94 and +0xd1; register pid getter
+    // B20R13 + direct calls still pushed id/uid
+    // ahead of mov ecx, exact size, as did helper
+    // param swaps and every pid form -- a use of
+    // the this object inside first-arg evaluation,
+    // which runs after the pid push and before
+    // the id push, should seat mov ecx,this
+    // between the pushes with no extra code).
+    pool.Method00467860U((&pool, id), pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -1991,7 +2012,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
         (*(CSub00483AA0A *)subA)
-            .Method0046ECA0U((unsigned short)uid,
+            .Method0046ECA0U((subA, (unsigned short)uid),
                              Pid00483AA0()); // B20R12: direct, above
     }
 }
@@ -2828,7 +2849,19 @@ struct CMap00483490 {
     {
         Method00482730(right);
     }
-    __forceinline void EraseInline(register CNode00482A60 *head)
+    // B20R14: typed head parameter + field-form
+    // parent/right loads below (orig mov ecx,
+    // [esi+4]/mov ebp,[ecx+4], right mov edx,
+    // [edi+8]/push edx; byte-offset derefs
+    // B20R12 + register right into fastcall
+    // wrapper B20R13 still colored head=EAX at
+    // +0x68/+0x6b and right=EAX at +0x75/+0x77,
+    // exact size, as did fastcall Parent getter
+    // and every local form -- direct m_parent/
+    // m_right field loads on a typed head param
+    // are the untried load shape and should seat
+    // the transient bases in ecx/edx).
+    __forceinline void EraseInline(register CNodeHead00483490 *head)
     {
         // B20R12: byte-offset derefs for parent/right
         // (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
@@ -2840,8 +2873,7 @@ struct CMap00483490 {
         // explicit (char*)head+4 / (char*)node+8
         // address arithmetic is the untried load shape
         // and should seat the base loads in ecx/edx).
-        CNode00482A60 *root =
-            *(CNode00482A60 **)((char *)head + 4);
+        CNode00482A60 *root = head->m_parent; // B20R14: field form, above
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -2907,7 +2939,7 @@ struct CMap00483490 {
                 // register was only on the volatile
                 // load in B19R14).
                 register CNode00482A60 *right =
-                    *(CNode00482A60 **)((char *)node + 8); // B20R13: register right local into fastcall wrapper (orig mov edx,[edi+8]/push edx/mov ecx,esi; inline byte-offset arg B20R12 still colored right=EAX at +0x75/+0x77, exact size -- named register claimant feeding the edx fastcall slot is untried, register right was only tried with the direct call in B20R4)
+                    node->m_right; // B20R14: field form, above // B20R13: register right local into fastcall wrapper (orig mov edx,[edi+8]/push edx/mov ecx,esi; inline byte-offset arg B20R12 still colored right=EAX at +0x75/+0x77, exact size -- named register claimant feeding the edx fastcall slot is untried, register right was only tried with the direct call in B20R4)
                 Call00482730(right);
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
@@ -2946,8 +2978,8 @@ struct CMap00483490 {
         // colored EAX at +0x68/+0x6b same size --
         // register pointer was untried, register
         // reference in B19R14 colored EAX).
-        EraseInline(*(CNode00482A60 *volatile *)
-                        &m_head); // B20R10: head param, above
+        EraseInline((CNodeHead00483490 *)
+                    *(CNode00482A60 *volatile *)&m_head); // B20R14: typed head, above
         CNode00482A60 *h;
         h = *(CNode00482A60 *volatile *)&m_head;
         h->m_parent = h;
@@ -3498,10 +3530,16 @@ unsigned short CUnk00487E90::Wrap(register char *s, int a, int b,
     // should seat id=esi in the prologue and shrink-
     // wrap idx=ebp past the early return).
     register unsigned short id = 0;
-    while (id < 1024) {
-        if (!m_8400[id]) { // B20R6: member form, above
-            break;
-        }
+    // B20R14: flat && scan condition (orig push
+    // ebx/esi only, id=ESI, ebp/edi pushed after
+    // the scan; while+break scan on register s/id/
+    // idx shape still pushed ebp at +0x1, 209 vs
+    // 208, as did for/do-while scans and every
+    // claimant permutation -- the flat && loop
+    // shape is untried and its single rotated test
+    // should seat id=esi and shrink-wrap ebp past
+    // the early return, dropping the extra byte).
+    while (id < 1024 && m_8400[id]) {
         id++;
     }
     if (id == 1024) {

@@ -1244,8 +1244,18 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // increment on the pointer-typed m_c is untried and
     // should coalesce into node's ESI home with the
     // push interleaving before the store).
-    ++self->m_c;
-    node = (CNode00482F40 *)operator new(0x11b);
+    /* B20R14: increment folded into the operator new
+       argument via comma expression (orig mov
+       esi,[edi+0xc]/inc esi/push 0x11b/mov [edi+0xc],esi,
+       esi then node; bare ++self->m_c statement obj
+       8b 47 0c 40 89 47 0c -- EAX temp, store before the
+       push, diffs +0x8..+0xc at exact size through every
+       nid/node/self/pointer-type dose. Making the
+       increment part of the call-argument evaluation
+       should let the push 0x11b interleave between inc
+       and store and coalesce the temp into node's ESI
+       home). */
+    node = (CNode00482F40 *)operator new((++self->m_c, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1883,8 +1893,17 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     {
         if ((sub = g->m_18) != 0) {
             register unsigned char b4 = p->m_b4;
-            (b4 >= 0x80 ? (CObj00475D30 *)0 : sub->m_pp[b4])
-                ->Helper(w);
+            /* B20R14: named obj local for the ternary result
+               (obj 97 vs 98; prior doses steered w/g/sub/b4
+               claims and branch shape, never materialised
+               the Helper receiver as a named local -- orig
+               tails xor eax/mov ecx,eax and load/mov ecx,eax,
+               so a named obj born in EAX then moved to ECX
+               for this should restore the missing byte and
+               keep w pushed from DX). */
+            CObj00475D30 *obj =
+                (b4 >= 0x80 ? (CObj00475D30 *)0 : sub->m_pp[b4]);
+            obj->Helper(w);
             return 1;
         }
     }
@@ -2089,6 +2108,16 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // hints on all three callee-saved homes change the
     // claim set and should restore the pad; only item
     // was register before).
+    /* B20R14: item declared before result/best/i
+       (obj 102 vs 103, w in AX cmp ax,0xffff 3-byte
+       vs orig dx/cmp dx 4-byte behind 7-byte pad;
+       prior doses moved w/obj/best/i declarations and
+       register hints, item was only moved pre-call or
+       to its assignment after result/best/i -- item
+       first in the post-call claim set should claim
+       ECX early, rotating w to DX and restoring the
+       missing cmp byte/pad). */
+    register CItem00453A50 *item = obj->m_items; /* B19R11: declared here */
     register void *result = 0;
     // B19R14: best as unsigned short (R12 w-before-call
     // inert, obj 102 vs 103, w still in AX: cmp ax,0xffff
@@ -2112,7 +2141,6 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // and restore movzx/signed compare at 103).
     register int best = 0xffff;
     register int i = 0;
-    register CItem00453A50 *item = obj->m_items; /* B19R11: declared here */
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
     // movzx edx,dx, cmp edx,esi; R8 direct field reads and
@@ -3332,7 +3360,18 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // missing byte / ecx=this seating.
         if (i > pos) {
             do {
-                base[i] = self->m_pp[i - 1];
+                /* B20R14: shift source read through base,
+                   not self->m_pp (obj 116 vs 109, prefix
+                   8b vs orig 56 push esi; prior doses
+                   steered node/key/base/pp/pos/i/cur/lim
+                   register claims and loop forms, never
+                   the shift addressing -- orig edi=base
+                   kept for the shift loop, so base[i-1]
+                   should drop the ecx=self reload/lea
+                   on every iteration, trim the excess
+                   bytes and free ECX/self pressure so
+                   node can take ESI). */
+                base[i] = base[i - 1];
             } while (--i > pos);
         }
         self->m_pp[pos] = arg.m_0;

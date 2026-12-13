@@ -101,11 +101,28 @@ int Func00478390(void *amx, int *params)
        shared fail block in the orig position; distinct
        from the earlier sequential early returns (separate
        fail blocks) and from positive nested/else layout. */
-    if (!g_004FC438->m_8 ||
-        !(player = g_004FC438->m_8->GetPlayer(
-              (unsigned short)params[1]))) {
-        return 0;
+    /* B20R14: explicit goto block-order axis (prior:
+       sequential early returns, nested-positive, and the
+       B20R12 negated compound guard -- VC still inverted
+       the player test to je +0x16 over the body, putting
+       the fail block after it, per CI +0x26).  Naming the
+       fail/body labels in source order, with the fail
+       block physically between the player test and the
+       body, should pin that layout: pool je and the
+       inlined GetPlayer id jae both land on the inline
+       xor/ret, and the player test becomes jne +3 over
+       it, as in orig.  Pool local also replaces the
+       repeated g->m_8 deref. */
+    if (!pool) {
+        goto fail;
     }
+    if ((player = pool->GetPlayer(
+             (unsigned short)params[1]))) {
+        goto body;
+    }
+fail:
+    return 0;
+body:
     player->Method00486010(params[2],
                            (unsigned short)params[3]);
     return 1;

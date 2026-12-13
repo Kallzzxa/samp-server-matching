@@ -197,8 +197,30 @@ int Func0047B180(void *amx, int *params)
     // the cmp/test of each guard; bs stays scoped in
     // the block below so no dtor runs on guard failure,
     // matching orig's three fail epilogues.
-    if (!playerPool->GetSlotState((unsigned short)params[1])) {
+    /* B20R14: volatile id reloads in both slot guards
+       (obj 475 vs orig 486, -11).  R12's direct vehicle
+       guard was inert: VC7.1 CSEs the second
+       (unsigned short)params[n] cast into the ax already
+       loaded for the bound cmp, while orig reloads each
+       id word (xor+mov16, +5 each) for the slot index
+       under its register pressure.  A volatile read of
+       params[n] for the slot index defeats that CSE and
+       restores both reloads; player guard also goes
+       direct (bound jae + slot je straight to the pop
+       edi/esi fail epilogue, register entry keeps the
+       orig edi slot load) instead of the GetSlotState
+       helper that shared the single ax load.  Distinct
+       from R10F helper / R11 split / R12 plain-direct
+       axes, none of which forced the reload. */
+    if ((unsigned short)params[1] >= 1000) {
         goto fail;
+    }
+    {
+        register void *entry = playerPool->m_24de4[
+            (unsigned short)*(volatile int *)&params[1]];
+        if (!entry) {
+            goto fail;
+        }
     }
     /* B20R12: direct sequential vehicle guard instead of
        the forceinline GetSlotState helper.  The R11 split
@@ -217,7 +239,8 @@ int Func0047B180(void *amx, int *params)
     if ((unsigned short)params[2] >= 2000) {
         goto fail;
     }
-    if (!vehiclePool->m_2014[(unsigned short)params[2]]) {
+    if (!vehiclePool->m_2014[
+            (unsigned short)*(volatile int *)&params[2]]) {
         goto fail;
     }
     {

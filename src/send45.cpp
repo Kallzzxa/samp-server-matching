@@ -86,7 +86,21 @@ struct CQueue45 {
     }
     CPacket45 *Pop()
     {
-        if (++m_4 == m_c)
+        /* B20R14: split the preincrement out of the
+           wrap test (obj 1586 vs orig 1595, need +9;
+           i/zero-register, volatile-slot, register-hint
+           and decl-order axes all inert or overshot).
+           Member Size()/Pop()/Peek() shapes landed in
+           B19R9/R10 but Pop's internal statement form
+           was never varied: separate m_4++ then compare
+           changes the head inc/cmp/store scheduling at
+           both inline sites (resend + priority), where
+           orig keeps head in EBP with lea+mov array
+           reloads and mov [edi+4],ebx wrap stores --
+           the fused ++m_4 lets obj fold the increment
+           into the compare operand and skip reloads. */
+        m_4++;
+        if (m_4 == m_c)
             m_4 = 0;
         if (m_4 == 0)
             return m_0[m_c - 1];

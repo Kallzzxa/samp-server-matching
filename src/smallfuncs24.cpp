@@ -1759,6 +1759,22 @@ int Func004708E0(void *amx, int *params)
     // the virtual call and sink xor edi,edi to
     // the bound-fail arm as in orig, dropping
     // the fail-tail pop.  Predict 167 -> 166.
+    /* B20R14: CId24 id declared before the check,
+       ahead of name (every prior dose moved name,
+       the element test, or the check shape; id
+       always sat inside the success block, so
+       frame-slot/declaration order never changed:
+       obj 167 vs orig 166, push edi at entry +
+       pop edi fail tail, element colours edi).
+       Orig reads id from [esp+8] for the Import
+       call, i.e. the first local slot; declaring
+       id first (uninitialized, address taken only
+       at the virtual call, semantics identical)
+       reorders slot assignment and the allocator
+       tie-breaks, which may seat the element in
+       ecx and shrink-wrap push edi to the call,
+       dropping the fail-tail pop. 167 -> 166. */
+    CId24 id;
     char *name;
     /* B20R12: two-arg __fastcall element dummy
        (single-ptr PlayerSet24 B20R6 inert: the
@@ -1804,7 +1820,6 @@ int Func004708E0(void *amx, int *params)
     // seat edi late and drop the fail-tail pop,
     // 167 -> 166, keeping the R6 shared-tail
     // layout that gained the other +3).
-    CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
     // B20R4: name declared after the virtual
     // call (pid named B20R3 inert, obj 167 vs

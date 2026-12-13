@@ -109,6 +109,19 @@ int Func00474C20(void *amx, int *params)
     if (!pool) {
         return 0;
     }
+    /* B20R14: named objectid local extracted in
+     * param order before vehicleid and the frame
+     * stores.  Prior axes only touched the broadcast
+     * slot test / accessor shape; params[1] was still
+     * re-read inline at the lookup, letting VC keep
+     * params in a register for one pass and shrink-
+     * wrap the callee-saved pushes.  A ushort local
+     * live across the offset/rot stores forces its
+     * own register + push/pop and the cmp/index off
+     * that register, the orig interleaved-push shape;
+     * obj is -9, consistent with those folded
+     * instructions. */
+    unsigned short objectid = (unsigned short)params[1];
     unsigned short vehicleid = (unsigned short)params[2];
     struct { int rot[3]; int offset[3]; } L;
     L.offset[0] = params[3];
@@ -118,8 +131,8 @@ int Func00474C20(void *amx, int *params)
     L.rot[1] = params[7];
     L.rot[2] = params[8];
     CObjW28 *obj;
-    if ((unsigned short)params[1] < 2000 &&
-        (obj = pool->m_f46280[(unsigned short)params[1]])) {
+    if (objectid < 2000 &&
+        (obj = pool->m_f46280[objectid])) {
         obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
                             (CVecW28 *)L.rot);
         // Fix3: revert Fix2 nested-positive (it merged the
@@ -205,6 +218,18 @@ int Func00474DA0(void *amx, int *params)
     // Declaring attachid after the assignments lets
     // VC shrink-wrap the pushes and re-derive params,
     // folding several of those instructions away.
+    /* B20R14: named objectid local extracted in
+     * param order before attachid and the frame
+     * stores (twin of the 0x474c20 dose).  Prior
+     * axes touched the flag dword and broadcast
+     * slot only; params[1] re-read inline at the
+     * lookup let VC shrink-wrap pushes and keep
+     * params live in one register pass.  A ushort
+     * local live across the stores forces its own
+     * callee-saved register + push/pop interleaved
+     * with the stores, matching the orig push
+     * ebx/esi placement; obj is -9. */
+    unsigned short objectid = (unsigned short)params[1];
     unsigned short attachid = (unsigned short)params[2];
     struct {
         unsigned char flag;
@@ -219,8 +244,8 @@ int Func00474DA0(void *amx, int *params)
     L.rot[2] = params[8];
     L.flag = (unsigned char)params[9];
     CObjW28 *obj;
-    if ((unsigned short)params[1] < 2000 &&
-        (obj = pool->m_f46280[(unsigned short)params[1]])) {
+    if (objectid < 2000 &&
+        (obj = pool->m_f46280[objectid])) {
         // Fix4: register int preload via the int-flag
         // twin (Fix3's uchar-param form was size-neutral
         // in CI: conversion let VC push the frame dword

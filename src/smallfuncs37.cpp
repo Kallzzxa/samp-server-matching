@@ -279,8 +279,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                     Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
                     i = 0;
                 }
-                p++;
-            } while (*p);
+            } while (*++p); /* B20R14: pre-increment in loop-tail test, both walks (obj 343 vs orig 333, printvalue reloc +0xed vs orig +0xea; separate p++/cells++ statements emit inc + reload/test pairs at both loop tails, orig ebp/esi walks inc-and-test the next cell in one form. Merging the increment into the while condition is untried -- prior axes were decl order, slot/register homes for count/state/ch and switch shape) */
             if (i > 0) {
                 buf[i] = 0;
                 Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
@@ -317,8 +316,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                 Helper0049F565_37A(ch);
                 break;
             }
-            cells++;
-        } while (*cells);
+        } while (*++cells); // B20R14: see p walk above
     }
     return count; // B18R8: orig returns count (edi 0) on both paths
 }
@@ -774,7 +772,7 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
 static int Func00405F6037B(int *dst, int *src,
-                           int length, // B20R10: register length
+                           register int length, /* B20R14: register length param in the current shape (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; B20R3 register length predates the branch-split v B20R11 and scoped register nmask B20R12, and B20R10 stripped both hints when cell/mask/keep were still hoisted. With nmask now claiming ebx at its packed-branch birth, a register hint on length should claim ebp at entry as orig instead of length seating ebx pushed first. Mangling unchanged) */ // B20R10: register length
     // + register nmask both stripped (obj 403 vs orig 401,
     // prefix +0x3 push ebx vs orig push ebp/mov ebp,length;
     // register hints claim ebx first callee-saved seat and
@@ -1019,7 +1017,8 @@ struct CUnk004066C0 {
     int m_14;
 };
 
-int Func004066C037B(void *amx, CUnk004066C0 *params)
+int Func004066C037B(register void *amx, /* B20R14: register amx param (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp; orig ebp=amx loaded at entry, ebx=start pushed late in packed branch. Volatile amx B19R5 overshot +5 via slot reloads and plain amx lets an early local claim ebx pushed at entry; a register hint on the amx param itself is untried and should claim ebp as the first callee-saved home, deferring the ebx push to the packed branch. Mangling unchanged) */
+                    CUnk004066C0 *params)
     // B19R6: plain amx (orig ebp=amx arg-slot load at entry;
     // R5 volatile amx preload edx + push ebx, +1 -> +5).
     // Row reported to coordinator.
@@ -2860,7 +2859,7 @@ struct CUnk004519C0 {
     void Method(char *name, int timeout);
 };
 
-void CUnk004519C0::Method(char *nameIn, int timeout)
+void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatile timeout param (obj 377 vs orig 386, -9 after the B20R12 ternary shrink overshot from 390; plain timeout seats a register held across the strcmp loop and both expiry sites, while orig reads the timeout arg slot at each expiry test/add. Volatile param forces slot reloads at the !timeout test and both tick+timeout adds and frees that register, growing toward orig. Top-level volatile is not in the mangling; register name / volatile tick / self slot axes untouched) */
 {
     // B19R3: name register alias (orig ebx=name, arg-slot reload
     // after strcmp loop; param-direct form was +4, prefix

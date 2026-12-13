@@ -854,9 +854,17 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        First reference claimant may take ebp, leaving ebx
        to player; the m_0 load is independent and may sink
        to orig's speculative post-call position. */
+    /* B20R14: bs (the only dtor local) constructed BEFORE
+       the gm/player references, as in matched 494f00/4953a0
+       (pool/player/bs order there); CI now differs at +0x0:
+       orig 64 a1 (mov eax,fs:[0] first) vs obj 6a ff 64 a1
+       (push -1 first) -- SEH prolog scheduling, not the
+       player/gm register pair every prior claimant dose
+       chased. Get() is a pure array load and gm is a bare
+       address bind, so semantics are unchanged. */
+    CBit35 bs(packet->m_10, packet->m_8, 0);
     CGameMode35 &gm = *m_0; // B20R12
     CPlayer35 &player = *pool->Get(packet->m_0);
-    CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
         // B18R14: a zeroed via comma in the first
@@ -1184,8 +1192,16 @@ void Func00497890(CArg00497890 *arg)
        shape with pool in the middle). Claim order
        pool/pidHi/pidLo may map esi/ebx/edi; loads below
        stay lo-then-hi as orig. */
-    unsigned short pidHi;
-    unsigned int pidLo;
+    /* B20R14: register hints on BOTH pid scalars in the
+       current struct-assignment shape (CI +0x27: orig 57
+       push edi / 8b 38 mov edi,[eax] vs obj 8b 30 mov
+       esi,[eax] / 57 push edi -- pidLo still rotates to
+       esi). Prior register-scalar dose B19R9 was in the
+       scalar-load shape without register pool/pidc; here
+       pool+pidc are register and pidLo/pidHi plain, so the
+       long-lived scalars are the unhinted claimants. */
+    register unsigned short pidHi;
+    register unsigned int pidLo;
     // B19R12: pid scalars loaded through a reference to
     // arg->m_8 (orig add eax,8 / mov edi,[eax] / mov
     // bx,[eax+4] before the bs ctor, pool=esi after);
@@ -2192,13 +2208,22 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // ebp frame (push ebp at +0x0), +8.
     register int i;
     register int diff; // B19R12: register diff, see below
-    if (divisor == 0) {
+    /* B20R14: divisor copied into a register local at
+       entry and both early tests read it (obj 241 vs orig
+       243 = -2, exactly a missing push/pop pair; orig
+       divisor=ebx per the divide-loop notes, i=esi,
+       diff=edi). Every prior dose worked on frame/scan/
+       quot shape; no dose hinted divisor itself. The
+       loop arg below still reads the param, which VC
+       should coalesce with div once div claims ebx. */
+    register unsigned int div = divisor;
+    if (div == 0) {
         if (rem) {
-            *rem = divisor;
+            *rem = div;
         }
         return 1;
     }
-    if (divisor == 1) {
+    if (div == 1) {
         if (rem) {
             *rem = 0;
         }
@@ -3127,7 +3152,15 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        declared first without a live range may rotate the
        trio back while the name load still sinks to orig's
        post-memset edi point. */
-    const char *nm; // B21: plain nm declared before idx, bound after memset
+    /* B20R14: nm register-hinted while declared before
+       idx (CI +0x1: orig 56 push esi / 8b f1 mov esi,ecx
+       vs obj 8b d9 mov ebx,ecx / 55 push ebp -- this still
+       claims ebx). Plain nm-first B20R12/B21 and register
+       nm born after memset B20R5 were tried; a register
+       fourth claimant declared first with no live range
+       until post-memset (orig edi point) is the untried
+       combination and may rotate idx/self/e back. */
+    register const char *nm; // B20R14: see above
     register unsigned int idx =
         *(unsigned int *)((char *)this + 0xc1); // B20R10F
     // B20R4: e declared after idx (pointer e first

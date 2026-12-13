@@ -219,8 +219,17 @@ int Func0047A6B0(void *amx, int *params)
         return 0;
     }
     {
+        /* B20R14: volatile params[1] read for GetPlayer
+           only (prior axes: id local / raw-cast guard,
+           skin scoping, pool local).  The plain reload
+           lets VC transfer the guard's id<1000 proof and
+           delete orig GetPlayer re-check block (-10:
+           obj 485 vs orig 495); a volatile load is a
+           distinct value VC cannot prove bounded, so
+           cmp ax,1000/jb/xor/jmp re-check returns while
+           the load itself replaces the existing reload. */
         register CPlayerW50 *player =
-            pool->GetPlayer(params[1]);
+            pool->GetPlayer(*(int volatile *)&params[1]);
         // B20R10F: register skin scoped to the custom
         // block, loaded after GetPlayer (orig mov
         // ecx,ds:custom / test / push ebx / mov
@@ -281,7 +290,16 @@ int Func0047A8A0(void *amx, int *params)
     if ((unsigned short)params[1] < 1000 &&
         (idx = (unsigned short)params[1],
          net->m_8->m_24de4[idx])) {
-        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
+        /* B20R14: volatile params[1] read for GetPlayer
+           only (prior axes: net/pool locals, scoping,
+           R12 int idx comma guard which dropped to
+           obj 251 vs orig 260).  The inline guard proves
+           the plain params[1] cast <1000, so VC deletes
+           orig getter re-check (~-9); the volatile load
+           is unprovable, restoring cmp/jb/xor/jmp while
+           replacing the existing reload byte-for-byte. */
+        CPlayerW50 *player =
+            net->m_8->GetPlayer(*(int volatile *)&params[1]);
         idx = -1;
         player->m_30ad = idx;
         player->m_30ac = 0;
@@ -313,7 +331,17 @@ int Func0047A9B0(void *amx, int *params)
     CPlayerPoolW50 *pool = g_004FC438->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
         CVehiclePoolW50 *vpool = g_004FC438->m_c;
-        if (vpool->GetSlotState((unsigned short)params[2])) {
+        /* B20R14: inline vehicle slot guard with a single
+           dying register entry temp (prior axes: pool/
+           vpool locals, volatile vehicle getter, vid
+           local removal).  Accessor form keeps entry in
+           a caller-saved reg; orig -2 is one push/pop
+           pair around the slot test (cf. Team inline
+           guard), so only e is register, index stays
+           the raw cast to avoid a second pair (+4). */
+        register void *e;
+        if ((unsigned short)params[2] < 2000 &&
+            (e = vpool->m_2014[(unsigned short)params[2]])) {
             CPlayerW50 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             // B20R13: no vid local (R12 vid cost 2: obj
@@ -439,7 +467,17 @@ int Func0047AD00(void *amx, int *params)
             return 0;
         }
     }
-    CPlayerW50 *player = pool->GetPlayer(params[1]);
+    /* B20R14: named register id local declared after
+       the guard, feeding GetPlayer only (prior axes:
+       net/pool scoping, inline dying e/idx guard).
+       Guard idx dies at the test; orig -4 is the id
+       reload (movzx from params) plus its callee-saved
+       push/pop seating before the getter re-check,
+       which the raw params[1] form lets VC fold into
+       the guard's ax.  Distinct id local forces the
+       reload/seating without touching guard shape. */
+    register unsigned short id = (unsigned short)params[1];
+    CPlayerW50 *player = pool->GetPlayer(id);
     player->m_2fe9 = (unsigned char)params[2];
     CBitW50 bs;
     int x;

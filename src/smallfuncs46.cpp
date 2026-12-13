@@ -1928,7 +1928,24 @@ int Func0049E480(unsigned int ip,
        dataCopy=ebx already seated), so it should take
        edi and restore push ebx,ebp,esi,edi. */
     register int lenCopy;
-    lenCopy = len;
+    /* B20R14: volatile read of the len parameter.
+       Every declaration-order/register-copy dose
+       (B19R7/R11/R12/R14, B20R2-R5/R10F/R11F/R12)
+       left lenCopy sharing esi with ipCopy and edi
+       unclaimed (first diff +0x6 orig push edi /
+       mov edi,len vs obj mov esi,len) because the
+       plain copy is rematerialisable from the len
+       parameter slot, so the allocator need not
+       keep it live across the htons call / ipCopy
+       esi load and reloads it for the 'p'-case use.
+       A volatile read cannot be rematerialised or
+       reloaded, so lenCopy must stay live in a
+       callee-saved register across those points;
+       with dataCopy=ebx, ptr=ebp, ipCopy=esi
+       already seated, the remaining home is edi
+       (orig push ebx,ebp,esi,edi / mov edi,len).
+       Semantics identical; mangling unchanged. */
+    lenCopy = *(volatile int *)&len;
     dataCopy = data;
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared

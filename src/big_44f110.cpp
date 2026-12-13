@@ -816,7 +816,19 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * ignores the hint (cluster unchanged) or
          * the early live range materialises a home
          * slot (+8, volatile precedent). */
-        register int messagesInQueue =
+        /* B20R14: register const int (const alone
+           B19R6/R10 and register alone B20R10F/
+           B20R11F each inert, sole cluster +0x380
+           orig mov edi,[esi+0x108] amid staging,
+           obj mov [esp+0x78],ecx first and queue
+           load sunk to its push; the combined
+           storage-class+qualifier IL flags are
+           untried -- B18R14 proved qualifier flags
+           move this cluster's scheduler slot).
+           Value/uses unchanged, size should stay
+           2341; risk flags canonicalize (cluster
+           unchanged) or home slot materialises. */
+        register const int messagesInQueue =
             (&s->splitMessagesWaitingForReassembly)[1]; /* B20R11F: initialized register local (sole cluster +0x380 orig mov edi,[esi+0x108] amid staging, obj sinks load to push; register+uninitialized+last-arg assignment B20R10F/R11 pointer-index form inert). Initializing at declaration right before the call puts the load tree in the pre-call forest with register residency, so it should schedule amid staging stores and hold in edi as orig; last-arg assignment then CSEs to same value. Risk load hoists too early or home slot materialises (+8). */
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"

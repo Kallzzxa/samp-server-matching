@@ -97,14 +97,29 @@ int Func00477C10(void *amx, int *params)
        plus mov+test reg where orig plausibly cmp-mem
        tests m_8400[labelId], accounting for the 4. */
     CPlayerPoolW43 *pool = g_004FC438->m_8;
-    CPlayerW43 *player;
     CSubW43 *sub;
-    unsigned short labelId;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        player = pool->GetPlayer((unsigned short)params[1]);
+        /* B20R14: declaration placement / initialized
+           locals -- player and labelId are born
+           initialized at point of use instead of
+           declared uninitialized up front and assigned
+           later (prior axes: pool local, GetSlotState
+           shape, GetPlayer cast, dropping the register
+           label temp B20R12; declaration placement of
+           player/labelId untried). Obj is +4 vs orig
+           with the first je displacement 0x62 vs orig
+           0x5e; upfront uninitialized locals can force
+           a separate movzx/mov pair homing labelId
+           across the player test, while born-
+           initialized locals let VC7.1 keep labelId
+           zero-extended in its index register from
+           birth, plausibly dropping those 4 bytes. */
+        CPlayerW43 *player =
+            pool->GetPlayer((unsigned short)params[1]);
         if (player) {
-            labelId = (unsigned short)params[2];
+            unsigned short labelId =
+                (unsigned short)params[2];
             if (labelId < 0x400 &&
                 (sub = player->m_2d4f)->m_8400[labelId]) {
                 sub->Method00487F60(labelId);

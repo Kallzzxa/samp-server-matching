@@ -165,10 +165,25 @@ int Func004796C0(void *amx, int *params)
        it pre-store), forcing orig x=ecx / y=edx, g load
        into edx between y store and x store, z load in
        ecx after, pool deref in ecx after the z store. */
+    /* B20R14: direct stores in orig y/x/z order with a
+       volatile x read (prior: plain x/y/z stores 60/61,
+       angle/model locals, initialized net/pool local
+       between stores, comma-assignment aggregate init
+       obj 66/61 -- the init+copy added ~5B).  Dropping
+       the aggregate copy restores the 60-61B direct-store
+       body; explicit y-first order plus net=g between
+       the y and x stores reproduces orig scheduling,
+       and the volatile params[2] load (same mov encoding,
+       no extra bytes) is a sequence point VC7.1 will not
+       hoist the z load or sink the g load across, unlike
+       the plain initialized-net form where z hoisted
+       into edx ahead of the x store.  net stays a plain
+       register local for the pool deref at the call. */
     CNetW46 *net;
-    CVecW46 init = {(net = g_004FC438, params[2]), params[3],
-                    params[4]};
-    pos = init;
+    pos.m_4 = params[3];
+    net = g_004FC438;
+    pos.m_0 = ((volatile int *)params)[2];
+    pos.m_8 = params[4];
     int angle = params[5];
     int model = params[1];
     return net->m_28->Method004645D0(model, &pos, angle);

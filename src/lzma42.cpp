@@ -186,7 +186,19 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
     // Batch 18 R11: register size/numProbs (orig
     // eax=size then eax=numProbs, no frame slots;
     // plain locals spilled, +7 bytes).
-    unsigned int size;
+    /* B20R14: size initialized at declaration, before
+       the dictSize range check (obj 372 vs orig 374,
+       -2, edi/ebp dict/a4 swap behind it; register/
+       const/volatile params and every dict/a4v copy
+       permutation B19-B20R12 inert, cyclic register
+       B20R12 closed to -2.  First-using dictSize in
+       an initializer ahead of the check is the
+       untried placement: it lengthens dictSize's
+       live range from entry, toward orig push
+       edi=dictSize first with ebp=a4; the later
+       size = dictSize >> 1 becomes a dead re-store
+       the compiler drops). */
+    unsigned int size = dictSize >> 1;
     if (dictSize > 0xe0000000) {
         Helper0048AA90_424(p, alloc);
         return 0;
@@ -814,8 +826,19 @@ __declspec(noinline) void Func0048B030(
        while+/Ob2+ptr1-first decls). */
     register unsigned int delta = pos - matchPos;
     while (cutValue-- != 0) {
-        unsigned int *pair;
-        const unsigned char *pb;
+        /* B20R14: register pair/pb (obj 304 vs orig
+           301, frame sub 0x10 vs orig 0xc at +0x2:
+           one local too many claims a frame slot
+           while orig keeps only ptr1/len0/len1 in
+           slots and ptr0 over the matchPos slot.
+           Register delta B20R12 and register len
+           are already present; pair/pb are the
+           remaining plain loop locals and were
+           never hinted -- seating pb/pair in
+           registers should free the fourth slot
+           and drop the frame to sub 0xc). */
+        register unsigned int *pair;
+        register const unsigned char *pb;
         register unsigned int len;
         if (delta >= cyclicBufferSize)
             break;
@@ -1417,11 +1440,24 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     }
     if (len < 3)
         len = 3;
-    count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
-                                        p->m_28, p->m_14, p->m_18,
-                                        p->m_30,
-                                        distances + count, len) -
-                           distances);
+    /* B20R14: named result pointer in its own block
+       (obj 445 vs orig 446, -1; delta2/delta3/matchPos
+       spills B20R10F-R12 already present, hash spills
+       and decl orders exhausted.  The inline
+       call-minus-distances form lets the subtraction
+       fold into the call return sequence; a named
+       result local, as twin 48b210 has, materialises
+       the pointer first and takes the difference as
+       a separate statement, the one-byte-class
+       scheduling change left.  Block scope keeps the
+       goto advance from crossing an initialization). */
+    {
+        unsigned int *result = Func0048AEB0(
+            lenLimit, matchPos, p->m_4, cur, p->m_28,
+            p->m_14, p->m_18, p->m_30,
+            distances + count, len);
+        count = (unsigned int)(result - distances);
+    }
 advance:
     Advance424(p);
     return count;
@@ -1453,8 +1489,21 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     // first rotates slot assignment so lenLimit
     // takes a frame slot and cur reuses the p
     // slot as orig mov [esp+0x24],ecx does).
+    /* B20R14: lenLimit declared uninitialized first,
+       assigned as its own statement (obj 434 vs
+       orig 425, prefix +0x11: lenLimit stored to
+       the p parameter slot [esp+0x18] vs orig frame
+       slot [esp+0x8], cur claiming a frame slot.
+       Every decl-order permutation of the
+       initialized lenLimit B19R12-B20R11F was inert
+       because the initializer copy-propagates into
+       the dead p slot; an uninitialized first
+       declaration claims a frame slot in decl
+       order, letting cur reuse the p slot as orig
+       mov [esp+0x24],ecx does). */
+    unsigned int lenLimit;
     unsigned int hash2Value;
-    unsigned int lenLimit = p->m_10;
+    lenLimit = p->m_10;
     // B20R11F: cur declared after lenLimit (B20R11
     // hash2-first inert: obj 434 vs orig 425, prefix
     // +0x11 lenLimit still stored [esp+0x18] p slot

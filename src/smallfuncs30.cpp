@@ -1674,11 +1674,22 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         register int i = m_8;
         register int found = 0;
         CEntry0044FF40 *entry = m_33c;
-        for (; i > 0; --i) {
-            if (entry->m_0 && entry->m_cb0 == 8) {
-                ++found;
-            }
-            ++entry;
+        /* B20R14: else guard + do-while countdown (guard+
+           do-while was applied only to the out branch in
+           R10; else kept the R10F for-countdown, obj 212
+           vs orig 213).  Orig else is movzx ecx,m_8 / xor
+           ebx / test ecx / jle epilogue, then dec ecx /
+           jnz tail -- exactly an explicit signed pre-test
+           guarding a do-while(--i), whereas the for form
+           can fold its pre-test one byte shorter.  Same
+           iteration count and entry walk; targets +1. */
+        if (i > 0) {
+            do {
+                if (entry->m_0 && entry->m_cb0 == 8) {
+                    ++found;
+                }
+                ++entry;
+            } while (--i);
         }
         *cnt = (unsigned short)found;
         return 0;
@@ -2602,11 +2613,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // edx vtable -- idd claiming a callee-saved reg
         // with the word reusing its low half frees eax
         // as shuttle and drops the ebp seat).
-        register unsigned int idd;
+        /* B20R14: else idd claimant dropped, a6 read
+           directly as the CId30 ctor argument (R12 dropped
+           the named idd in the if branch only and obj stayed
+           176 vs orig 174, prefix +0x7 push ebp vs orig
+           push esi; the else branch still carries the B20R6
+           register idd).  Callee-saved seating is
+           function-wide, so the surviving else register
+           claimant can keep the extra ebp seat in the shared
+           prolog.  The volatile a6 read at the ctor slot
+           still loads esi=a6 after the a11 push as orig,
+           but no named local competes for a callee-saved
+           seat, targeting push/pop ebp removal (-2). */
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30((idd = a6),
+                   CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,

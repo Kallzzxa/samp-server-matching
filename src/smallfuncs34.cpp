@@ -573,8 +573,16 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // should claim ebx for the term and edi for
         // idx, seating prices unsaved in edx and
         // symbol in ecx, +1 push edi to 64.
-        register unsigned int term =
-            (unsigned int)((-bit >> 4) & 0x7f);
+        /* B20R14: signed int term, cast dropped
+           (obj 63 vs orig 64, only push ebx; orig
+           ebx=bit-term via neg/sar/and, edi=prob/idx,
+           push ebx+edi, prices unsaved edx, symbol
+           ecx).  Term was unsigned-with-cast since
+           B20R10F; a signed term mirrors the orig
+           arithmetic-shift sequence in one ebx live
+           range, freeing edi for idx (+1 push edi
+           to 64) and ecx/edx for symbol/prices. */
+        register int term = (-bit >> 4) & 0x7f;
         idx ^= term;
         symbol <<= 1;
         // B19R9: bit reused for the price load (register
@@ -872,8 +880,18 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        sequence at this point, forcing the probs slot
        load into edx ahead of the callee-save pushes
        as orig; pr/prices/a sequence unchanged. */
-    register unsigned int p0 =
-        *(volatile unsigned short *)probs;
+    /* B20R14: p0 declared uninitialized, volatile
+       deref as a separate first assignment (obj
+       pushes ebx,ebp,esi at +0x3 vs orig mov
+       edx,[esp+0xc] probs load before the pushes;
+       initialized-at-declaration p0 in every prior
+       form let the scheduler group callee saves
+       ahead of the load).  A standalone assignment
+       statement sequences the volatile probs read
+       before any save grouping, forcing mov edx,
+       [probs] first as orig. */
+    register unsigned int p0;
+    p0 = *(volatile unsigned short *)probs;
     unsigned short *&pr = probs; /* B21: reference alias, no pr copy claimant */
     register unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
@@ -1466,7 +1484,15 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
             }
         }
     }
-    register unsigned int tail = EU(e, 0x550);
+    /* B20R14: plain tail local, register hint
+       dropped (obj 208 vs orig 209; register tail
+       in current form, register claims shuffled on
+       index/next/nextBack/curOpt/nnBack before, tail
+       never plain).  Dropping the claim lets the
+       allocator reload/store through a caller-saved
+       temp as orig tail sequence, restoring the
+       missing byte toward 209. */
+    unsigned int tail = EU(e, 0x550);
     *out = tail;
     EI(e, 0x1c) = (int)EU(e, 0x54c);
 }
@@ -2130,8 +2156,18 @@ void Func0048F000(float w, float x, float y, float z,
     float wy = w * y;
     *p20 = (xz - wy) + (xz - wy);
     *p02 = (wy + xz) + (wy + xz);
-    float yz = y * z;
-    float wx = w * x;
+    /* B20R14: register yz/wx (obj mov eax,[esp+0x30]
+       m21 load hoisted to +0xa0 into orig fstp st0;
+       register s21/s12/p02 and every p21/p12 shape
+       left the hoist, but the yz/wx product locals
+       themselves were never register-claimed).
+       Claiming x87 live ranges for both products
+       raises stack pressure through the +0xa0 fstp
+       region, removing the free slot the volatile
+       m21 load hoists into so the paired m21/m12
+       loads stay late at +0xb8 as orig. */
+    register float yz = y * z;
+    register float wx = w * x;
     // B19R8: named s21 sum local computed before
     // the p21/p12 pointer locals are declared
     // (double-cast squares B19R7 fixed the square

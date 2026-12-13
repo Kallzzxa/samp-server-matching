@@ -908,19 +908,20 @@ void Func00498340(CRpc44A *arg)
     // obj swapped esi/edi, 4 diff bytes). Non-volatile
     // load stays schedulable after the call as orig;
     // B20R11 volatile-after-call split was inert.)
+    /* B20R14: V57 result parked in dead sender.m_0 and pool
+       reloaded only AFTER the call (orig sub esp,8/call V57/
+       mov edi,[g]/mov ecx,[edi+8]/mov esi,eax; obj hoisted
+       mov edi,[g] above sub esp,8, diffs at +0x188/+0x18e,
+       through decl/hint/identity/volatile/split/pool-reuse/
+       pidTmp/nested/filter-ref axes). Sender is dead after
+       this V57, so its esi home should carry the result into
+       pid while pool takes edi after the call as orig. */
+    sender.m_0 = (unsigned int)g_0051C18C44A->V57(sender);
     pool = (CPlayerPool44A *)g_004FC43844A;
-    int pidTmp = g_0051C18C44A->V57(sender);
     register int pid;
-    /* B20R12: pid assignment nested in the 63D80 argument
-       (orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax; obj
-       swapped esi/edi at exact size through decl/hint/
-       identity/volatile/split/pool-reuse/pidTmp-split axes
-       -- pid born only at argument evaluation, after the
-       pool/m_8 load, may take sender's dead esi while pool
-       keeps its edi home; pidTmp stays in eax until then). */
     player = // B20R5: predeclared at entry, see above
         ((CNet44A *)pool)->m_8->Method00463D80(
-            (unsigned short)(pid = pidTmp));
+            (unsigned short)(pid = (int)sender.m_0));
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
@@ -1449,8 +1450,16 @@ void Func00499090(CRpc44A *arg)
     // inert, truncation-at-birth in the claimant plus
     // guard-helper context is untried -- the narrow
     // born range may seat id in sender's dead ebx)
-    id = (unsigned short)g_0051C18C44A->V57(sender);
-    if (!g_004FC43844A) {
+    /* B20R14: id born by assignment-expression inside the
+       g-null condition, full width (orig mov ebx,eax/je;
+       B20R13 truncation-at-birth emitted movzx ebp,ax at
+       +0x76, and plain statement assignment seated id=ebp/
+       tick-i=ebx through decl/hint/identity/ushort/split/
+       claimant/comma/guard-helper axes). Birth inside the
+       branch condition gives id a distinct live-range start
+       at the je, which may seat it in sender's dead ebx and
+       leave ebp for tick/i. */
+    if ((id = g_0051C18C44A->V57(sender)), !g_004FC43844A) {
         return;
     }
     // B19R9: R8 ushort id inert (same 4 diff bytes,
@@ -2790,8 +2799,15 @@ void CUnk0049DFC044C::Wrap(int playerid)
            value of (count = m_c1) must materialize in eax
            for the comparison, and count is dead after the
            guard so no slot store should survive, +2). */
-        int count;
-        if (i < (count = m_c1)) { // B20R13: assignment as right operand, forces eax load vs cmp-mem fold
+        /* B20R14: volatile byte-offset deref guard (orig mov
+           eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta at
+           728 vs 730; flip/volatile-member/identity/getter/
+           bitfield/comparator/subtraction/assignment-expr all
+           folded to cmp-mem). Volatile alone and offset deref
+           alone were tried, never combined: the volatile
+           access through computed (char*)this+0xc1 cannot be
+           the cmp memory operand, so it should load eax first. */
+        if (i < *(volatile int *)((char *)this + 0xc1)) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -5103,9 +5119,15 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // and ushort/struct-element shapes emitted no
     // cookie -- convertcp CCpInfo char-array-in-struct
     // is the /GS-triggering shape in this file).
+    /* B20R14: padless char[25]-in-struct digits (orig GS
+       cookie [ebp-4] + tail check = -7 delta, frame 0x5c;
+       B20R11F added an int pad after digits, which may defeat
+       VC7.1 /GS buffer detection/reordering -- convertcp's
+       triggering shape is the bare char-array struct).
+       Dropping the pad may emit cookie load/store + check
+       (+7 toward 1028) with digits reordered near cookie. */
     struct {
         char digits[25];
-        int pad;
     } digitsSt;
 #define digits44d (digitsSt.digits) // B20R11F: struct digits
     // B20R11: ld as struct wrapping unsigned short[6]

@@ -135,8 +135,28 @@ int Func00480D70(void *amx, int *params)
         // orig zero-extends into eax first (xor eax,
         // eax / mov ax,[esi+4] / push eax), which the
         // ushort->int conversion forces.
+        /* B20R14: union-aliased zeroed send id
+           (fresh axis; getter guard, nested-positive
+           guard, model-before-bs and plain ushort
+           cast into int Send all tried, still -2).
+           The cast form lets VC7.1 emit a single
+           movzx eax,word ptr [esi+4] (4 bytes) for
+           the ushort->int conversion; orig keeps
+           xor eax,eax / mov ax,[esi+4] (6 bytes),
+           exactly the missing 2.  Zeroing an int
+           local and storing only its low word
+           through a union alias blocks the movzx
+           fold and forces the xor + 16-bit load
+           pair, declared at the send point so the
+           reload stays where orig has it. */
+        union {
+            int i;
+            unsigned short s;
+        } sendId;
+        sendId.i = 0;
+        sendId.s = (unsigned short)params[1];
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                 (unsigned short)params[1], 2);
+                                 sendId.i, 2);
     }
     }
     }
@@ -198,8 +218,25 @@ int Func00480FF0(void *amx, int *params)
     // broadcast loop below.
     register int *par = params;
     CActorW61 *actor;
-    if ((unsigned short)par[1] < 1000 &&
-        (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
+    /* B20R14: split early-return actor guard
+       (fresh axis; register par alias, volatile
+       vec, struct-copy vec and playerPool loop
+       tests all tried, still -2).  The flat &&
+       with assignment-in-condition lets VC7.1
+       share the movzx/cmp proof between the
+       bounds test and the slot index and fold
+       the actor test into the same branch chain;
+       orig keeps the extra reload/test pair
+       (+2).  Splitting into an early return, a
+       standalone slot load and a separate
+       positive actor test breaks that sharing
+       while keeping identical semantics and the
+       existing body/closing brace untouched. */
+    if ((unsigned short)par[1] >= 1000) {
+        return 0;
+    }
+    actor = pool->m_1f40[(unsigned short)par[1]];
+    if (actor) {
         // B20R11F: volatile-field vec (w12 camera
         // getters axis).  Plain CVecW61 was scalarized
         // away (obj -21): VC7.1 forwarded par[2..4]

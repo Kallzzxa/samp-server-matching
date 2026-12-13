@@ -1525,7 +1525,14 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // beside self=ESI; idx byte store still punns the
     // data param slot below).
     int diff; // B20R4: dataR above
-    char *buf;
+    /* B20R14: register buf declared at entry (register
+       self/idx/onStack/fn and dataR aliases all inert
+       same-size, obj data=ebx vs orig edi=data/bl=idx/
+       esi=self+buf; buf is the one untried claimant
+       overlapping fn/onStack -- claiming it early may
+       seat buf=esi and free edi for data, restoring
+       the grouped push esi/push edi at +0x24) */
+    register char *buf;
     CRpc38 rpc;
     // B20R5: bs ctor takes plain data param (register
     // dataR/self order doses B20R2-R4 all inert same
@@ -2047,7 +2054,20 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     u.x = 0;
     *(unsigned short *)&u.x = id->m_4;
     bs.Write((char *)&u.x, 16, 1);
-    u.x = self->Method004538A0(*id, 1); // B20R5: via id, above
+    /* B20R14: named unsigned short temp for the lookup
+       result (obj -7; register-pair/id-placement/
+       union-zero/name-punn doses recorded; the port
+       write already uses a zero+word-store shape but
+       this 16-bit index write still stores the full
+       int result -- a ushort temp zero-extended into
+       u.x mirrors the templated Write<unsigned short>
+       copy and may restore the missing bytes; only
+       the low 16 bits are written, so semantics hold) */
+    {
+        unsigned short sysIdx =
+            (unsigned short)self->Method004538A0(*id, 1);
+        u.x = sysIdx;
+    }
     bs.Write((char *)&u.x, 16, 1);
     u.x = g_004FC470;
     bs.Write((char *)&u.x, 32, 1);
@@ -2388,8 +2408,15 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // a shared arg tail -- asymmetry should break
         // the suffix identity).
         unsigned char eq = id.Equal(&g_004CAC3C); // B20R13: orig Equal call, test al, then ebx/edi field loads, then jz
-        int bsbits = bs.m_0;
-        char *bsdata = bs.m_c;
+        /* B20R14: register bsbits/bsdata (obj -9; eq type,
+           load sequencing, volatile reload/idCopy and
+           arm-asymmetry doses recorded, arms still merge
+           short of orig; orig ebx=bs.m_0/edi=bs.m_c held
+           across GetTime per arm -- explicit register
+           claimants for the pair are untried and may
+           restore the push/load traffic) */
+        register int bsbits = bs.m_0;
+        register char *bsdata = bs.m_c;
         if (eq) {
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
@@ -2754,6 +2781,13 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // stores interleave with the keyObj ctor zeroing;
     // zeroing r at its later use was inert at -33).
     CBig8E r;
+    /* B20R14: random declared with the top locals
+       (obj -1, lea-esp pad short; j register/signedness/
+       bound/operand/indexing and dtor-shape doses all
+       inert -- declaration placement of random is
+       untried and shifts frame-slot assignment, which
+       may restore the missing pad byte) */
+    unsigned int random[5];
     if (remote->m_cb0 != 4)
         return;
     in = *(CBig8E *)(packet + 0x19);
@@ -2780,7 +2814,6 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // (R5 late explicit zeroing hurt -16 -> -33; upstream
     // memset(message)+memcpy(random) shape should restore
     // the R4 size and add the number-local traffic).
-    unsigned int random[5];
     // B19R7: direct dword store per rand call (orig
     // mov [esp+esi+0x18],eax / add esi,4 / cmp/jl;
     // number local + memcpy was -1).

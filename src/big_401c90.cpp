@@ -898,7 +898,26 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
     if (index != AMX_EXEC_CONT) {
         stk -= sizeof(cell);
         *(cell *)(data + stk) = amx->paramcount * sizeof(cell);
-        reset_stk = reset_stk + amx->paramcount * sizeof(cell);
+        /* B20R14: volatile re-read of amx->paramcount at
+           the second of its two entry mentions (obj 5172
+           vs orig 5176, -4; register index/cip, volatile
+           stk-local and hea-field reads, CONT re-stores,
+           hdr reloads and SWITCH tbl split all inert/
+           exhausted).  This site is a genuine CSE pair:
+           paramcount is read twice with no intervening
+           store, so obj loads it once and reuses the
+           register for both products, one 4-byte field
+           load short of orig.  A single-site volatile
+           field read breaks that CSE and forces exactly
+           one extra mov reg,[amx+0x50] in this cold
+           non-CONT entry block, away from the entry
+           allocator cascade zone, landing 5176.
+           Semantics identical (field unchanged between
+           the reads, zeroed just below).  Risk: VC had
+           already reloaded (inert) or the extra mention
+           re-slots amx (cascade). */
+        reset_stk = reset_stk +
+            *(volatile int *)&amx->paramcount * sizeof(cell);
         stk -= sizeof(cell);
         amx->paramcount = 0;
         *(cell *)(data + stk) = 0;

@@ -125,8 +125,26 @@ int Func004710A0(void *amx, int *params)
        reusing its variable forces the player value
        into pool's home: xor ecx / mov ecx,[ecx+eax*4+
        0x25d84] / lea esi,[ecx+0x307f] as orig). */
-    pool = (CPlayerPoolW6 *)(pid >= 1000 ? 0
-                                         : pool->m_25d84[pid]);
+    /* B20R14: control-flow if/else both-arms assignment
+       into pool instead of the B20R13 ternary-select
+       into pool (named p/ternary inside GetPlayer,
+       GetShotW6 this-chain, named pool, manual-inline
+       named player and ternary-into-pool all left the
+       player temp in eax at +0x3e/+0x45/+0x4c vs orig
+       ecx).  A ternary materialises a select phi with
+       the return-register eax preference even when its
+       home is pool; explicit branches assign pool in
+       each arm (xor ecx in the bound arm, mov ecx,
+       [ecx+eax*4+0x25d84] in the load arm, jmp join),
+       so the phi is pool's own ecx home with no select
+       temp to colour eax.  Branch sense kept pid>=1000
+       first so layout stays jb-load/xor-fallthrough
+       equivalent after block placement. */
+    if (pid >= 1000) {
+        pool = 0;
+    } else {
+        pool = (CPlayerPoolW6 *)pool->m_25d84[pid];
+    }
     char *shot = ((CPlayerW6 *)pool)->GetShotW6();
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
@@ -235,12 +253,28 @@ int Func00471370(void *amx, int *params)
     // the shared xor eax tail (jae fail / je fail as in
     // orig) and confines the esi slot temp between the
     // jae and je so push/pop esi shrink-wraps there.
-    CPlayerPoolW6 *pool;
-    void *slot;
     if (id >= 1000) {
         goto fail;
     }
-    pool = g_004FC438->m_8;
+    {
+    /* B20R14: pool/slot declared inside a block entered
+       only after the jae, in the goto-fail form (fresh
+       axis over B20R10 dropped e, B20R10F pool inside
+       the nested bound block, B20R11 sequential
+       returns, B20R11F goto-fail and B20R12 named slot
+       -- in the last two pool/slot were declared at
+       function scope before the jae, so the esi slot
+       temp's save was hoisted into the prologue at
+       +0xc (56 vs orig 73 jae) with a duplicated pop,
+       obj 76 vs orig 75).  Block-scoped declarations
+       whose live ranges begin after the bound branch
+       confine the esi save/restore between jae and je
+       (push esi / mov esi,[ecx+eax*4+0x24de4] / test /
+       pop esi / je fail, single pop) as in orig.  The
+       block also keeps goto fail legal (exiting scope,
+       no skipped initialization). */
+    CPlayerPoolW6 *pool = g_004FC438->m_8;
+    void *slot;
     /* B20R12: named register slot temp in the goto-
        fail form (fresh axis over B20R10 dropped e,
        B20R10F pool local inside bound block, B20R11
@@ -264,6 +298,7 @@ int Func00471370(void *amx, int *params)
     return Helper0046FCB0(amx, params[2],
                           pool->m_26d24[id],
                           params[3]);
+    }
 fail:
     return 0;
 }

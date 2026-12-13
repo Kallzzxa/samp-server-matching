@@ -1842,7 +1842,16 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    subscript: the array base j=eax should seat as SIB
                    base with d=esi/ecx as index, as orig, same size.
                    Terminator store below gets the same form. */
-                (*(char (*)[1])j)[d] = c; // B20R12: pointer-to-array cast, see above
+                /* B20R14: volatile-qualified store lvalue, written
+                   *(volatile char *)((int)j + d) (pointer-to-array cast
+                   B20R12 and every subscript/struct/int/__based form
+                   inert: same 93, SIB [esi+eax]/[ecx+eax] vs orig
+                   [eax+esi]/[eax+ecx]). A volatile deref is a distinct
+                   addressing node the canonicaliser may not reorder:
+                   the first operand j=eax should seat as SIB base with
+                   d=esi/ecx as index, as orig, at identical size (mov
+                   encoding unchanged). Terminator store below same. */
+                *(volatile char *)((int)j + d) = c; // B20R14: volatile store, see above
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1862,7 +1871,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = (int)dst; // B20R10F: empty-arm d load
         }
-        (*(char (*)[1])j)[d] = 0; // B20R12: pointer-to-array cast, see above
+        *(volatile char *)((int)j + d) = 0; // B20R14: volatile store, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -1887,13 +1896,20 @@ __forceinline unsigned int Scan0049B8F0(unsigned int *p, unsigned int n)
 }
 
 // B20R5: trim helper for 0x0049b8f0's na (see call site).
-__forceinline unsigned int Trim0049B8F0(unsigned int *p, unsigned int n)
+/* B20R14: trim helper is __fastcall (decl order, register hints,
+   helper-born counters, block scope and o type all inert: same
+   119, nc=ecx/ia=edx vs orig nc=edx/ia=esi at +0x21/+0x35/
+   +0x3a/+0x3e). __fastcall homes the second parameter n in edx
+   at inline expansion: na, live across the core call, must still
+   coalesce to callee edi, but nc is a volatile-home counter and
+   should follow n into edx, freeing ia for esi and leaving ecx
+   untouched as orig. p coalesces with aa/bb (ebp/ebx) as before. */
+__forceinline unsigned int __fastcall Trim0049B8F0(unsigned int *p, unsigned int n)
 {
     while (n > 0 && p[n - 1] == 0)
         n--;
     return n;
 }
-
 struct CUnk0049B8F0 {
     void Wrap(unsigned int *a, unsigned int *b,
               unsigned int *volatile out);
@@ -2327,7 +2343,16 @@ struct CUnk0049B970 {
     // B20R4: trim as a member __forceinline helper
     // (see nc assignment below; helpers were only
     // ever used for the ic scan, never a trim).
-    __forceinline unsigned int Trim(unsigned int *p,
+    /* B20R14: trim helper is static __fastcall (member thiscall
+       helper, decl order, register hints, signed nc/ia, bb timing
+       and o type all inert: same 119, nc=ecx/ia=edx vs orig
+       nc=edx/ia=esi at +0x21/+0x35/+0x3a/+0x3e). __fastcall homes
+       the second parameter n in edx at inline expansion: na, live
+       across the core call, must still coalesce to callee edi, but
+       nc is a volatile-home counter and should follow n into edx,
+       freeing ia for esi, ecx untouched as orig. Static drops the
+       dead this claimant; p coalesces with aa/bb (ebp/ebx). */
+    static __forceinline unsigned int __fastcall Trim(unsigned int *p,
                                     unsigned int n)
     {
         while (n > 0 && p[n - 1] == 0)

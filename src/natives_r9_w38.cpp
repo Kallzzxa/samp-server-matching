@@ -120,12 +120,20 @@ struct CSubW38P {
        call site still passes (bool)(unsigned char)
        params[3], so the value reaching the field is
        exactly 0/1 as before and semantics are unchanged. */
+    /* B20R14: native bitfield store with un-narrowed
+       value (prior: GetSlotState temp, pack(1), and
+       B20R12 int param -- but that dose kept a manual
+       byte RMW and the call site still passed
+       (unsigned char)params[3], so VC proved
+       v in {0,1} and collapsed the insert, obj 125
+       vs orig 138).  Restoring the plain m_prop = v
+       bitfield assignment and passing the plain
+       (unsigned char)params[3] int (0..255, same
+       nonzero semantics) removes that proof, forcing
+       the generic setne/shl/xor/and/xor insert. */
     void SetProportional(unsigned short id, int v)
     {
-        CTdW38P *e = m_400[id];
-        unsigned char b = *(unsigned char *)e;
-        *(unsigned char *)e = (unsigned char)(
-            b ^ ((b ^ ((v != 0) << 4)) & 0x10));
+        m_400[id]->m_prop = v;
     }
 };
 
@@ -229,7 +237,7 @@ int Func00476D80(void *amx, int *params)
                 sub->GetSlotState((unsigned short)params[2])) {
                 sub->SetProportional(
                     (unsigned short)params[2],
-                    (bool)(unsigned char)params[3]);
+                    (unsigned char)params[3]);
                 return 1;
             }
         }

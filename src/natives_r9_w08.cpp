@@ -137,10 +137,26 @@ int Func004714C0(void *amx, int *params)
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            if (player->Method004714C0(CtofW8(params[2]),
-                                       CtofW8(params[3]),
-                                       CtofW8(params[4]),
-                                       CtofW8(params[5]))) {
+            /* B20R14: volatile float reads as the four
+               arguments instead of CtofW8 ref calls.
+               Prior by-value ctof (obj 92), ref ctof
+               (obj 88) and float-local shapes all
+               substituted through to the params cells
+               and folded the test into fsub memory
+               operands, obj 88 vs orig 144.  A volatile
+               read must materialise as fld [params+8..
+               0x14] in range/x/y/z order and cannot fold
+               into an fsubr memory operand, so the
+               inlined method should keep the four values
+               x87-resident (dz first spilled to the dead
+               params slot, dy/dx via fsubr, squares,
+               fcompp, leftover fstp pops) as in orig.
+               Same values, one read each. */
+            if (player->Method004714C0(
+                    *(volatile float *)&params[2],
+                    *(volatile float *)&params[3],
+                    *(volatile float *)&params[4],
+                    *(volatile float *)&params[5])) {
                 return 1;
             }
         }
@@ -179,10 +195,26 @@ int Func00471550(void *amx, int *params)
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            float x = CtofW8(params[2]);
-            float y = CtofW8(params[3]);
-            float z = CtofW8(params[4]);
-            fDistance = player->Method004840F0(x, y, z);
+            /* B20R14: volatile float reads inline as
+               the three arguments, xyz locals dropped.
+               Obj 115 vs orig 121: named xyz locals let
+               the compiler push their homes / bit-copy
+               the cells, while orig materialises float
+               arg temps (x->[esp+4], y->[esp] over the
+               zero, z bits in edx pushed, y/x reload
+               pushes) -- the shape of ctof float results
+               that cannot fold to push [params+n].  A
+               volatile read must fld each cell, so x/y
+               fstp to arg temps and z pushes from st,
+               restoring the missing ~6 bytes.  Prior
+               axes (volatile frame struct, flat-&&,
+               getters, id local) never touched argument
+               materialisation.  Same values, one read
+               each. */
+            fDistance = player->Method004840F0(
+                *(volatile float *)&params[2],
+                *(volatile float *)&params[3],
+                *(volatile float *)&params[4]);
         }
     }
     return *(int *)&fDistance;
@@ -220,26 +252,24 @@ int Func00471650(void *amx, int *params)
 // Method00465B90(vehicleid) on the player.
 int Func004716C0(void *amx, int *params)
 {
-    /* B20R12: named net local declared FIRST, then
-       ushort id locals, flat chain through net->
-       instead of repeated g_004FC438-> derefs.
-       Prior axes: R9 flat shape with id locals was
-       exact-size 112 but id loads/push esi hoisted
-       before the vpool load; B20R11 raw params[]
-       casts (no id locals) regressed to obj 117
-       with a1 mov eax,[g] at +0x0 vs orig 8b.
-       Birthing net first should pin it in edx via
-       8b 15 (orig entry net edx/params eax/ppool
-       ecx), sink the si/ax id loads below the pool
-       loads, and remove the repeated absolute net
-       reloads that cost the extra 5 bytes. */
+    /* B20R14: pool locals initialised unconditionally
+       BEFORE the ushort id locals, flat chain on the
+       locals (was ids first + assignment-in-condition).
+       CI +0xf: obj 56 66 8b 70 (push esi; mov si,
+       vehicleid) vs orig 8b 52 0c 56 (mov edx,[edx+0xc]
+       vpool; push esi) -- the id initialisers let the
+       esi/si load hoist above the vpool load.  Birthing
+       net/ppool/vpool first should schedule net edx /
+       params eax / ppool ecx / test / vpool edx and
+       sink the si/ax id loads below both pool loads;
+       CSE already held both pools in registers, so
+       size should stay exact. */
+    CNetW8 *net = g_004FC438;
+    CPlayerPoolW8 *ppool = net->m_8;
+    CVehiclePoolW8 *vpool = net->m_c;
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    CPlayerPoolW8 *ppool;
-    CVehiclePoolW8 *vpool;
-    if ((ppool = g_004FC438->m_8) &&
-        (vpool = g_004FC438->m_c) &&
-        vehicleid < 2000 &&
+    if (ppool && vpool && vehicleid < 2000 &&
         vpool->m_2014[vehicleid] &&
         playerid < 1000 &&
         ppool->m_24de4[playerid]) {
@@ -259,24 +289,30 @@ int Func004716C0(void *amx, int *params)
 // < 1000, and Method00465BD0(actorid).
 int Func00471730(void *amx, int *params)
 {
-    /* B20R12: same named-net-first declaration axis
-       as 0x004716c0 (actor pool net+0x28, bound
-       1000): net local born before the ushort id
-       locals, flat chain through net->.  Raw-cast
-       B20R11 gave obj 116 vs orig 112 with a1 net
-       load at +0x0 vs orig 8b; pinning net in a
-       register first should restore the 8b entry,
-       sink id loads below the pool loads, and cut
-       the repeated absolute net reloads. */
+    /* B20R14: pool locals initialised from net BEFORE
+       the ushort id locals, flat chain on the locals
+       (was net local + id initialisers + repeated
+       net-> derefs in the condition).  CI entry: obj
+       8b 4c 24 08 a1 (mov ecx,[esp+8] params; mov eax,
+       [g]) vs orig 8b 15 38 c4 4f (mov edx,[g]) -- the
+       id initialisers touch params immediately after
+       net is born, so the params load jumps first and
+       takes ecx.  Consuming net into ppool/apool
+       locals before params is touched should pin net
+       in edx via 8b 15, params in eax, ppool in ecx,
+       apool reloaded into edx, as in the vehicle twin;
+       CSE already held both pools, so size stays. */
     CNetW8 *net = g_004FC438;
+    CPlayerPoolW8 *ppool = net->m_8;
+    CActorPoolW8 *apool = net->m_28;
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
     CPlayerW8 *player;
-    if (net->m_8 && net->m_28 && actorid < 1000 &&
-        net->m_28->m_fa0[actorid] &&
+    if (ppool && apool && actorid < 1000 &&
+        apool->m_fa0[actorid] &&
         playerid < 1000 &&
-        net->m_8->m_24de4[playerid] &&
-        (player = net->m_8->Method00463D80(playerid)) &&
+        ppool->m_24de4[playerid] &&
+        (player = ppool->Method00463D80(playerid)) &&
         player->Method00465BD0(actorid)) {
         return 1;
     }

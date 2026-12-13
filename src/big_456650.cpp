@@ -614,7 +614,20 @@ void __stdcall ProcessNetworkPacket(
      * should reshuffle slot/pad allocation back
      * toward orig.  EH scopes untouched, funclets
      * 4b0ea6/4b18db/4b1d10 stay credited. */
-    register unsigned int ba;
+    /* B20R14: drop the register hint on the split ba
+     * declaration, keeping the B20R12 split decl/
+     * assignment and sunk systemAddress stores.
+     * Decl+init before the top locals sat at 2986
+     * (-3); moving it below (B20R10F) and the split
+     * form (B20R12) both flipped allocation to 3003
+     * (+14).  The register claimant in the split
+     * position is the untried variable: a plain ba
+     * whose live range starts at the assignment
+     * after bf.flag should let the allocator seat
+     * edi=ba from use density alone without the
+     * hint-driven slot/pad reshuffle.  EH scopes
+     * untouched, funclets stay credited. */
+    unsigned int ba;
     // Round 4: buffer+flag as one struct local. Orig packs
     // buffer[esp+0x18..0x1e]+flag[0x1f] in a single 8-byte
     // slot (frame 0x35c); separate locals gave flag 0x1a/

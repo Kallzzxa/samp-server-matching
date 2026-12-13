@@ -190,11 +190,26 @@ int Func00472AD0(void *amx, int *params)
     // EDX between cmp ax,1000 and jae as in orig;
     // pool load sits in the second operand, after
     // the jae, overwriting ECX.
+    /* B20R14: single register temp on the SCORE,
+       direct slot test with no register entry temp.
+       R12 extracted id+score but also kept register
+       e (two register temps competing, diff blew to
+       32); R13 kept params[2] live into the store,
+       seating params in edx (+0x1 obj 54 vs orig 4c)
+       with jae right after cmp (+0xc obj 73 vs orig
+       8b).  Here params is dead after the two local
+       loads so it seats ecx (mov ecx,[esp+8] /
+       mov ax,[ecx+4]); as in matched GetPlayerMoney
+       below, VC schedules cmp ax,1000 between the id
+       load and the second local's load, speculating
+       register score into edx (orig 8b 51 08 at
+       +0xc) before the jae; pool then overwrites ecx
+       and, with eax=id/ecx=pool/edx=score, the direct
+       slot-test temp is forced to esi. */
     unsigned short id = (unsigned short)params[1];
-    register void *e;
-    if (id < 1000 &&
-        (e = g_004FC438->m_8->m_24de4[id])) {
-        g_004FC438->m_8->m_1394[id] = params[2];
+    register int score = params[2];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        g_004FC438->m_8->m_1394[id] = score;
         return 1;
     }
     return 0;

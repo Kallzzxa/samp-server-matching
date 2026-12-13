@@ -3077,8 +3077,20 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // ecx=[s+0xc]; member-offset loads B20R11
     // scheduled vy second, mov ecx at +0xc, obj +1;
     // subscript form untried).
-    vx40c = ((int *)&s->vec)[0], vz40c = ((int *)&s->vec)[2],
-        vy40c = ((int *)&s->vec)[1];
+    /* B20R14: data-dependency pin chain vx->vz->vy
+       via folded &0 terms, split statements (orig
+       eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then
+       push esi at +0xc; comma loads B20R11F/B20R12
+       let the scheduler issue vy second, mov
+       ecx,[esi+0xc] at +0xc, obj +1; decl order,
+       register/plain mix, subscript and volatile
+       axes all left the loads independent, so the
+       scheduler reordered them -- the &0 terms make
+       vz depend on vx and vy on vz, forcing the
+       orig issue order while folding to nothing). */
+    vx40c = ((int *)&s->vec)[0];
+    vz40c = ((int *)&s->vec)[2] + (vx40c & 0);
+    vy40c = ((int *)&s->vec)[1] + (vz40c & 0);
     ((int *)&vec)[0] = vx40c;
     ((int *)&vec)[2] = vz40c;
     ((int *)&vec)[1] = vy40c;
@@ -3248,8 +3260,19 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // 0x470070 twin B20R11F, never here -- the
     // scaled-index addressing changes the load
     // DAG so vx takes the first ECX seat).
-    vx40c = ((int *)&s->vec)[0], vy40c = ((int *)&s->vec)[1],
-        vz40c = ((int *)&s->vec)[2];
+    /* B20R14: data-dependency pin vy after vx via
+       folded &0 term, split statements (orig
+       mov ecx,[esi+8] at +0x26 then mov edx,[esi+0xc]
+       at +0x29, same size; comma subscript loads
+       B20R12 issued vy first into EDX and vx second
+       into ECX -- registers already correct, only
+       issue order swapped; decl/register/store-order
+       axes never constrained load order, the &0 term
+       makes vy depend on vx so vx issues first into
+       ECX and vy second into EDX, folding away). */
+    vx40c = ((int *)&s->vec)[0];
+    vy40c = ((int *)&s->vec)[1] + (vx40c & 0);
+    vz40c = ((int *)&s->vec)[2];
     // B20R11F: natural vec store order m_0/m_4/m_8
     // with register temps + comma loads kept (orig
     // ecx=[esi+8]/edx=[esi+0xc], vy store first in
@@ -4775,7 +4798,16 @@ int Func004784B0_40d(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    unsigned short id40d = (unsigned short)params[1];
+    /* B20R14: register id40d (orig obj one byte
+       larger, ax retained across both cmp ax,1000
+       with movzx index; register pool/volatile
+       params/register str1 axes were inert or
+       swapped the head pair, register hint on the
+       id itself untried -- pinning id40d raises its
+       allocation priority so it takes a callee-saved
+       seat / word op, adding the missing byte
+       while keeping the word cmp form). */
+    register unsigned short id40d = (unsigned short)params[1];
     if (id40d >= 1000) {
         return 0;
     }
@@ -4951,20 +4983,19 @@ int Func004793F0_40d(void *amx, int *params)
     // register str2/str3 R11 slotted len ebp-8/
     // str1 -0xc/flag -0x10 with xor ebx zero reg,
     // obj +1).
-    struct Frame40d {
-        int p1;
-        int p2;
-        int len;
-        int flag;
-        char *str1;
-        int cell;
-    } frame40d;
-#define cell frame40d.cell
-#define str1 frame40d.str1
-#define len frame40d.len
-#define flag frame40d.flag
-#define p2 frame40d.p2
-#define p1 frame40d.p1
+    /* B20R14: frame struct declared after the
+       volatile guard, inside the body block
+       (orig mov eax,[g]/test eax,eax at +0xb
+       before push ebx/esi/edi, frame 0x18, obj
+       +2 with push ebx at +0xb; guard-form,
+       net-local and str2/str3 placement axes all
+       kept the frame struct ahead of the guard,
+       so callee-saved allocation was live at the
+       test and push ebx hoisted ahead of it --
+       moving the frame declaration past the guard
+       is the untried placement axis, delaying
+       ebx/esi/edi allocation until after the
+       test while slot layout stays pinned). */
     // R9: len/flag declaration positions swapped, flag
     // int with byte stores kept (orig cell ebp-4, str1
     // -8, flag -0xc byte stores, len -0x10, p2 -0x14,
@@ -5071,6 +5102,20 @@ int Func004793F0_40d(void *amx, int *params)
     // guard was only tried with register str2/
     // str3 before the guard B20R3/B20R4).
     if (!*(CNet40d *volatile *)&g_004FC438_40d) goto ret040d; { // B20R11F: inverted volatile guard to shared tail (orig test eax,eax +0xb before push ebx/esi/edi, jz far to return-0 tail; positive nesting hoisted push ebx, obj +1)
+    struct Frame40d {
+        int p1;
+        int p2;
+        int len;
+        int flag;
+        char *str1;
+        int cell;
+    } frame40d;
+#define cell frame40d.cell
+#define str1 frame40d.str1
+#define len frame40d.len
+#define flag frame40d.flag
+#define p2 frame40d.p2
+#define p1 frame40d.p1
     // B19R2: register amx/params aliases after the
     // guard (orig test eax,eax, push ebx/esi/edi, jz,
     // params=ESI, amx=EBX; obj pushed ebx before the

@@ -780,16 +780,17 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // xor eax/mov ax for w; register id took edi
     // and the parameters widened into ebp/ebx,
     // -1 byte).
-    register unsigned short aa; // B20R11: register ushort aa (orig movzx ebp,[a] pushed as ebp; plain int aa +1, register int aa tried in older frames -- ushort width is the fresh axis)
-    // B20R11F: no bb local, parameter b used directly
-    // (orig mov bl,[b] homing, movzx edi,bl, byte store
-    // from bl; bb struct + register ushort aa is +1 byte
-    // at 283 vs 282 -- params-direct was +2 only on the
-    // pre-ushort-aa frame where a re-widened per call).
-    register unsigned char bb; /* B20R12: register uchar bb homed in bl beside register ushort aa, assigned before aa (orig mov bl,[b], movzx ebp,[a], movzx edi,bl, byte store from bl; obj 283 vs 282 -- struct bb + ushort aa was +1 and params-direct is +1, register bb was only tried with int-width aa, so the byte/ushort register pair is the fresh axis) */
+    /* B20R14: bb/aa initialized at declaration, bb declared
+       first (orig mov bl,[b] homing then movzx ebp,[a], movzx
+       edi,bl, byte store from bl; obj 283 vs orig 282 -- the
+       B20R12 register pair was declared aa-first and assigned
+       inside the block, and every earlier bb/aa form also used
+       separate assignment, so declaration-initialization in
+       orig load order is the fresh lever for dropping the
+       extra homing byte). */
+    register unsigned char bb = b;
+    register unsigned short aa = a;
     {
-    bb = b;
-    aa = a;
     // B19R8: separate id locals per callback (orig
     // edx=m_2d53 reloaded for call 2, edi=movzx bl,
     // ebp=a, bl=b; one shared id took edi callee-
@@ -1494,12 +1495,23 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
         // emitted d9 fst/fld reload first, +2 -- alias
         // shape as in natives_r9_w20 angle, untried on
         // this unconditional-stores frame).
-        float &angle = m_2d21;
-        if ((angle = (float)atan2(-local.m_10, local.m_14) *
-                     g422_004BB33C) < g422_004B2700)
-            angle += g422_004BB338;
-        else if (angle >= g422_004BB338)
-            angle -= g422_004BB338;
+        /* B20R14: angle value local, member assignment
+           fused into the first compare, compound member
+           branches (orig d8 fcom -180 at +0x98 before fst
+           m_2d21, jp inline fcom 180, fadd/fsub mem fstp,
+           else fstp st0; obj 595 vs orig 593 with d9 fld/
+           fst first -- B20R11F reference alias and B20R10F
+           direct assignment-in-compare both reloaded, and
+           the B18R3 angle-local form predated the
+           unconditional-stores frame; keeping the product
+           in a named local while the compare assigns the
+           member should hold st0 through both fcoms). */
+        float angle = (float)atan2(-local.m_10, local.m_14) *
+                      g422_004BB33C;
+        if ((m_2d21 = angle) < g422_004B2700)
+            m_2d21 += g422_004BB338;
+        else if (m_2d21 >= g422_004BB338)
+            m_2d21 -= g422_004BB338;
         // B20R3: m_2d09/m_2d0d/Set unconditional after
         // the chain (orig fadd/fsub branches jmp to
         // the stores at +0xd6, else fstp falls into
@@ -2249,8 +2261,16 @@ void CUnk00487A50::Wrap422(volatile float a)
             // frame (orig edi=t, ecx=bits, push edi
             // only; plain t took ebp with extra
             // push/pop and bits took edi, +2).
-            struct { int i; } bits; /* B20R12: struct bits loaded before t, stored after t (orig mov ecx,[m_30a8] at +0xc1, fld m_30a8, push edi, mov [g],ecx, ftol; plain/register/float bits and volatile store-after emitted fld first at +0xc1 and sank the store past push/ftol -- struct wrapper may pin bits in caller-saved ecx across fld/push, forcing the store between push edi and the ftol call) */
-            bits.i = *(int *)&m_30a8;
+            /* B20R14: bits as int/float union loaded through
+               its float view (orig mov ecx,[m_30a8]; fld m_30a8;
+               push edi; mov [g],ecx; ftol; obj 372 vs orig 370 --
+               plain/register/float bits, volatile store and the
+               B20R12 struct bits all emitted fld first and sank
+               the global store past push/ftol; a union alias load
+               is a different type class that may pin the bit copy
+               in caller-saved ecx across the fld/push). */
+            union { int i; float f; } bits;
+            bits.f = m_30a8;
             register int t = (int)m_30a8;
             *(int *)&g422_004FC414 = bits.i;
             // B19R12: plain bits stored after the t
@@ -3447,7 +3467,13 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // gave mov cx/word store, -1 -- alias may
     // restore standalone ushort materialization as
     // in matched 0x486010 while fr keeps the slots).
-    unsigned short w = m_64; // B20R11F: register ushort temp (orig xor ecx/mov cx,[m_64] then dword store to w slot; fr.i=w full int store keeps dword form)
+    /* B20R14: w as a register ushort temp (orig xor ecx/
+       mov cx,[m_64] then dword store to the fr.i slot; obj
+       380 vs orig 382 -- plain w plus fr.i=w shrank the
+       sequence by 2, and register width was only tried on
+       bb2/bb3/tov, never on w itself; a callee-saved home
+       for w should restore the missing push/pop pair). */
+    register unsigned short w = m_64; // B20R11F: register ushort temp (orig xor ecx/mov cx,[m_64] then dword store to w slot; fr.i=w full int store keeps dword form)
     fr.i = w;
     bs.Write423((char *)&fr.i, 16, 1);
     fr.i = m_ae;

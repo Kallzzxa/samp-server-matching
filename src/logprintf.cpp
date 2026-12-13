@@ -340,7 +340,23 @@ double GetElapsedTime()
        the subtraction and setter store, restoring
        orig fxch/fstp prev_time on both tails (+2).
        Perf branch / TU mates untouched. */
-    double result = cur_sec - prev_time.Get();
+    /* B20R14: compound-assignment seeding -- result
+       born as a copy of cur_sec, then result -=
+       prev_time.Get() (prior axes in this ctor-static
+       + getter/setter form: born-as-subtraction,
+       const result, split declaration B20R12, comma/
+       assignment-operand stores, prev copies; the
+       B19R4 result -= predates the ctor static and
+       forceinline getter/setter and merged tails in
+       the scalar-static form). Obj 270 vs orig 272,
+       -2 = one fxch pair missing on a duplicated
+       tail. Seeding result from cur_sec keeps cur_sec
+       a distinct live x87 value under result through
+       the subtraction and the Set(cur_sec) store, so
+       orig fxch/fstp prev_time should emit on both
+       tails (+2). Perf branch untouched. */
+    double result = cur_sec;
+    result -= prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the
     // return (const result B20R3, obj 274 vs orig
     // 272). Sequencing the store with the return

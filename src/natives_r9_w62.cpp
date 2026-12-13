@@ -81,9 +81,33 @@ int Func00481A20(void *amx, int *params)
     if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
         e = g_004FC404[idm1];
     }
-    if (e) {
+    /* B20R14: flatten to the matched-twin CFG of
+     * Func00481990/Func004819E0/Func00481B70 in this
+     * file (!e early-return, then negative-bounds
+     * early empty-call) instead of the nested
+     * if(e)/else-if(log) shape. Prior axes (goto,
+     * id&0, r^r provenance, statement coalesce) all
+     * kept that nested layout and stayed obj -2;
+     * the twin layout swaps which Helper call is
+     * branch-target vs fallthrough and gives the
+     * log branch its own early epilogue position,
+     * the ~2-byte layout delta. r^r and statement
+     * coalesce retained to isolate the CFG axis. */
+    if (!e) {
+        if (g_004FC464) {
+            extern int Helper00491FA0W62(const char *fmt, ...);
+            int r = Helper00491FA0W62(g_sz004BEB90, id);
+            return r ^ r;
+        }
+        return 0;
+    }
+    {
         int idx = params[2];
-        if (idx >= 0 && idx < e->m_4) {
+        if (idx < 0 || idx >= e->m_4) {
+            Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+            return 0;
+        }
+        {
             char *name = e->m_8[idx];
             /* B20R12: statement-form null coalesce
              * instead of ternary argument (obj -2;
@@ -99,18 +123,7 @@ int Func00481A20(void *amx, int *params)
             Helper0046FCB0(amx, params[3], name, params[4]);
             return 1;
         }
-        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
-    } else if (g_004FC464) {
-        // B20R11F: capture log call result (eax) and
-        // return r ^ r -- IR-distinct from final
-        // return 0 so tail merger cannot cross-jump
-        // this epilogue (obj -2); encodes xor eax,eax
-        // as orig duplicated epilogue.
-        extern int Helper00491FA0W62(const char *fmt, ...);
-        int r = Helper00491FA0W62(g_sz004BEB90, id);
-        return r ^ r;
     }
-    return 0;
 }
 
 // 0x00481ac0 (db_get_field)
@@ -142,6 +155,18 @@ int Func00481AC0(void *amx, int *params)
         return 0;
     }
     int idx = params[2];
+    /* B20R14: preload dst/len into named locals
+     * before the bounds branch and pass those to
+     * both Helper calls, instead of reloading
+     * params[3]/params[4] inline in each call's
+     * push sequence. Prior axes (r^r provenance,
+     * negative bounds, register row) never touched
+     * argument provenance; locals live across the
+     * branch can seat in a callee-saved register,
+     * restoring the push/pop pair orig has and
+     * obj lacks (-2). */
+    int dst = params[3];
+    int len = params[4];
     /* B20R12: negative-bounds early form, mirroring
      * matched twin Func00481B70 in this file
      * (idx < 0 || idx >= e->m_4), instead of the
@@ -152,7 +177,7 @@ int Func00481AC0(void *amx, int *params)
      * fallthrough, changing jump layout by the
      * missing ~2 bytes. */
     if (idx < 0 || idx >= e->m_4) {
-        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+        Helper0046FCB0(amx, dst, g_sz004B6404, len);
         return 0;
     }
     {
@@ -164,8 +189,8 @@ int Func00481AC0(void *amx, int *params)
         // push/pop pair (-2).
         register int row = e->m_10 + 1;
         char *v = e->m_8[row * e->m_4 + idx];
-        Helper0046FCB0(amx, params[3],
-                       v ? v : g_sz004B6404, params[4]);
+        Helper0046FCB0(amx, dst,
+                       v ? v : g_sz004B6404, len);
         return 1;
     }
 }

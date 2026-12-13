@@ -182,21 +182,19 @@ int Func00472090(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        /* B20R12: plain float-struct local + plain struct
-           assignment, volatile only on the post-call reads.
-           B20R11 copied through a cast into the volatile-int
-           struct, which cost +2 bytes (obj 207 vs orig 205,
-           jae disp 9e vs 9c at +0x25: an extra lea of
-           &player->m_d). A same-type CVectorW12 copy loads
-           [player+0xd/+0x11/+0x15] directly as orig, while
-           the volatile int reads of &vec.x/y/z still force
-           all three slots to materialize before the first
-           Helper call and reload after each call. */
-        *(volatile int *)&vec.x = *(int *)&player->m_d.x;
-        int **paddr = &addr;
-        *(volatile int *)&vec.y = *(int *)&player->m_d.y;
-        *(volatile int *)&vec.z = *(int *)&player->m_d.z;
-        Helper00403100(amx, params[2], (int *)paddr);
+        /* B20R14: plain same-type struct assignment + direct
+           &addr in the call, no paddr local. B20R11/B20R12
+           volatile-int scalar stores left size exact with only
+           lea ecx,&addr sunk below the vec.y store (+0x64 orig
+           8d 4c .. 08 89 vs obj 89 54 .. 10 8b): the volatile
+           y/z stores act as a scheduling barrier the lea sinks
+           past. Plain struct copy stores are non-volatile, so
+           the scheduler can float lea ecx,&addr up between the
+           vec.x and vec.y stores once ECX frees, as in orig;
+           volatile reads of &vec.x/y/z after each call still
+           force the copy to materialize in the frame. */
+        vec = player->m_d;
+        Helper00403100(amx, params[2], (int *)&addr);
         *addr = *(volatile int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = *(volatile int *)&vec.y;
@@ -221,24 +219,26 @@ int Func00472160(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        /* B20R12: scalar volatile stores + named paddr local
-           defined between the x and y stores. B20R11 struct
-           copy of m_1 (offset 1) made VC7.1 bump the player
-           pointer (mov eax,[esp+..] / inc eax at +0x54) vs
-           orig direct loads mov ecx,[eax+1] / mov edx,[eax+5];
-           scalar int-cast stores restore the disp8 loads.
-           Defining paddr between the x/y stores (not the
-           B20R11-predecessor comma arg, which sank) pins
-           lea ecx,&addr there as orig; paddr is used only
-           for the first call so it dies in ECX. */
+        /* B20R14: plain (non-volatile) scalar stores through
+           int* casts + direct &addr, no paddr local. Prior
+           volatile-field stores (B20R11 struct copy, B20R12
+           scalar) left the identical diff as the camera-pos
+           twin: lea ecx,&addr sunk below the vec.y store
+           (+0x64 orig 8d 4c .. 08 89 vs obj 89 54 .. 10 8b),
+           i.e. volatile stores barrier the lea scheduling.
+           Removing volatile from the stores (reads of vec.x/y/z
+           stay volatile, forcing frame materialization and
+           post-call reloads) lets lea float between the x and
+           y stores as in orig; scalar disp8 loads from
+           player+1/+5/+9 are kept, avoiding the B20R11
+           inc-eax struct-copy shape. */
         int vx = *(int *)&player->m_1.x;
         int vy = *(int *)&player->m_1.y;
         int vz = *(int *)&player->m_1.z;
-        vec.x = vx;
-        int **paddr = &addr;
-        vec.y = vy;
-        vec.z = vz;
-        Helper00403100(amx, params[2], (int *)paddr);
+        *(int *)&vec.x = vx;
+        *(int *)&vec.y = vy;
+        *(int *)&vec.z = vz;
+        Helper00403100(amx, params[2], (int *)&addr);
         *addr = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = vec.y;

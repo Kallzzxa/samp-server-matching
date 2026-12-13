@@ -162,13 +162,26 @@ GetModeFastW14(CPlayerW14 *player)
 
 int Func004724A0(void *amx, int *params)
 {
-    register CPlayerW14 *player;
-    CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
-        player = pool->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            return player->m_0;
+    // B20R14: union-alias lever -- pool and player
+    // share one union slot, so the player load must
+    // overwrite the pool's own ECX seat (orig
+    // 8b 8c 81 / test ecx / movzx eax,[ecx]) instead
+    // of coalescing with the EAX index temp (obj
+    // 84/c0/00).  Prior axes kept pool and player as
+    // distinct locals (named/register-first/const/
+    // condition temp/thiscall/fastcall extractor),
+    // all seating player in EAX; a shared storage
+    // slot is a genuinely different coloring input.
+    union {
+        CPlayerPoolW14 *pool;
+        CPlayerW14 *player;
+    } u;
+    u.pool = g_004FC438->m_8;
+    if (u.pool &&
+        u.pool->GetSlotState((unsigned short)params[1])) {
+        u.player = u.pool->GetPlayer((unsigned short)params[1]);
+        if (u.player) {
+            return u.player->m_0;
         }
     }
     return -1;
@@ -183,16 +196,17 @@ int Func004724F0(void *amx, int *params)
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        // B20R12: const-qualified player local, singly
-        // initialized -- a const pointer cannot be the
-        // reassigned pool local (R11F, still EAX per CI
-        // +0x3c 84 vs 8c) nor the plain named local of
-        // R2/R4; const single-assignment coloring may
-        // claim ECX (orig 8b 8c 81 / test ecx /
-        // movzx ecx,[ecx+0x1e]) instead of reusing the
-        // dying EAX index register.
-        CPlayerW14 * const player = pool->GetPlayer(
-            (unsigned short)params[1]);
+        // B20R14: register+const combined lever --
+        // const single-assignment alone (R12) and
+        // register alone (mode twin, current) were
+        // each inert, still EAX (obj 84/c0/48 vs
+        // orig 8c/c9/49); the combination was never
+        // tried in this function.  Register priority
+        // on an SSA const pointer may claim ECX,
+        // overwriting the dying pool, rather than
+        // reusing the EAX index register.
+        register CPlayerW14 * const player =
+            pool->GetPlayer((unsigned short)params[1]);
         if (player) {
             int idx = player->m_1e;
             f = (float)idx * g_004BE488 + g_004BE484;
@@ -221,12 +235,24 @@ int Func00472560(void *amx, int *params)
     // instead of coalescing with the EAX index.
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    CPlayerW14 *player;
     if (pool &&
-        pool->GetSlotState((unsigned short)params[1]) &&
-        (player = pool->GetPlayer(
-             (unsigned short)params[1]))) {
-        f = player->GetZoomW14();
+        pool->GetSlotState((unsigned short)params[1])) {
+        // B20R14: pool-variable reuse lever -- the
+        // player pointer is stored back into the
+        // pool local itself (cast), so its load
+        // overwrites pool's ECX seat (orig 8b 8c 81 /
+        // test ecx / [ecx+0x1d]) instead of seating
+        // in EAX (obj 84/c0/48).  Prior zoom axes
+        // (declare-first R12, flat && assignment
+        // R13) kept a distinct player local; pool
+        // reuse was only tried on the mode/aspect
+        // twins, never here, and nested-positive
+        // restores the merged-fail layout.
+        pool = (CPlayerPoolW14 *)pool->GetPlayer(
+            (unsigned short)params[1]);
+        if (pool) {
+            f = ((CPlayerW14 *)pool)->GetZoomW14();
+        }
     }
     return *(int *)&f;
 }

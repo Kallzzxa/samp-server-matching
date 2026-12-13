@@ -703,7 +703,16 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // orig xor eax / mov ax,[esi+4] / dword store
     // with direct-write scheduling (lea slot /
     // push / lea bs / SEH / mov slot,eax), +2.
-    fr.x = (unsigned short)*(int *)&params->m_4;
+    /* B20R14: split stores -- zero int union member, then
+       word-store ushort field, at both writes (direct
+       fr.x=(ushort)int-alias B20R12 is movzx, -2/write,
+       obj 207 vs orig 211; helper/standalone-w reached
+       211 but seated lea bs/SEH early). Store-merging
+       zero dword + word store should emit orig xor eax /
+       mov ax,[esi+4] and xor edx / mov dx,[esi+8] with
+       dword stores, direct-Write scheduling kept. */
+    fr.x = 0;
+    fr.w = params->m_4;
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
@@ -715,7 +724,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // register choice ecx vs eax as in orig.
     // B19R12: second write direct, twin of first
     // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
-    fr.x = (unsigned short)*(int *)&params->m_8;  // B20R12
+    fr.x = 0;  // B20R14: split store, see above
+    fr.w = params->m_8;
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
@@ -1369,7 +1379,14 @@ int Func0047D7A0(void *amx,
     // push esi in the prologue while the params
     // load still sinks past the pool test.
     int flag;
-    unsigned short id;
+    /* B20R14: register id with plain flag, both split-declared
+       before bs (register flag+id B20R10 and plain flag+register
+       id after bs B20R11F both shrink-wrapped push esi past
+       lea ecx,bs at +0x1c; this exact claimant combination --
+       plain flag for edi, register id ahead of bs -- is untried
+       and may claim push ebx/push esi in prologue order while
+       the params load still sinks past the pool test). */
+    register unsigned short id;
     CBit0047D7A0 bs;
     // B18R14: named net local feeding pool and both
     // sends (plain flag R13 same size, diff; id
@@ -2875,8 +2892,16 @@ void CUnk0048A230::Wrap(int a1, int model)
         // A reference binding is a fresh claimant
         // form: it may claim edi at the push-edi
         // point and leave esi for slot.
-        CUnk0048A230 &self = *this;
+        /* B20R14: idx computed before the self reference
+           binding (self-before-idx current shape and every
+           self/slot register, alias and decl-order dose
+           inert: this=esi/slot=edi vs orig this=edi/
+           slot=esi at +0x28/+0x2a/+0x4a/+0x4c). Binding
+           self only after the idx eax computation, right
+           before the slot lea, may claim edi at the
+           push-edi point and leave esi for slot. */
         int idx = (unsigned char)(model + 0x18);
+        CUnk0048A230 &self = *this;
         register unsigned char * const slot =
             &self.m_b7[g_table0048A230[idx]];
         // B18R6: named byte c for the slot test

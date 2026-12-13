@@ -182,14 +182,23 @@ int Func0047E4D0(void *amx, int *params)
     // test/je to the single return-0 tail (orig edx=m_8
     // je, ecx=m_14 je, then slot/getter checks), with
     // no early-return blocks to merge.
-    if (!net->m_8 || !net->m_14 ||
-        !net->m_8->GetSlotState((unsigned short)params[1]) ||
-        !net->m_14->Method0046FE70(
+    /* B20R14: positive && guard with body inside (obj
+       415 vs orig 439).  The B20R12 comment described a
+       flat && chain but the code landed as negated-||
+       early return, letting VC7.1 merge the fail
+       epilogues and shrink ~23B vs the old ||+inner-if
+       438.  Matched twins 0x0047e690 / 0x0047e860 /
+       0x0047e980 all use positive && with the body
+       inside and one return-0 tail; each term keeps
+       its own test/je to that tail (orig edx=m_8 je,
+       ecx=m_14 je, then slot/getter checks).  Fresh
+       axis: guard polarity/layout, not net-local
+       (B20R10F) or split early returns (B20R11F). */
+    if (net->m_8 && net->m_14 &&
+        net->m_8->GetSlotState((unsigned short)params[1]) &&
+        net->m_14->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
-        return 0;
-    }
-    {
         CVecW58 vec;
         vec.m_0 = *(float *)&params[3];
         vec.m_4 = *(float *)&params[4];
@@ -383,10 +392,21 @@ int Func0047EAB0(void *amx, int *params)
     // register (orig cmp di twice, no params reload)
     // while the bound proof does not transfer to it.
     unsigned short id2 = (unsigned short)params[1];
+    /* B20R14: result declared and initialized before
+       the getter call (obj 818 vs orig 823, -5).  With
+       the init after the getter, VC7.1 can fold the
+       zero into the obj==0 path (fldz at the multiply)
+       and never store it; initializing before the call
+       forces fldz + fstp dword [result] (2+3=5B, the
+       exact delta) since x87 state cannot survive the
+       getter call.  Fresh axis: prior doses were
+       guard/getter-id (B20R10/B20R11), flag temp
+       (B20R12) and float locals (B20R10F), never
+       result placement. */
+    float result = 0;
     CObjW58 *obj =
         ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
             ->Method0046FE30(id2, oid);
-    float result = 0;
     if (obj) {
         // B20R12: direct member flag test/store (obj 818
         // vs orig 823, -5).  The named unsigned-char flag

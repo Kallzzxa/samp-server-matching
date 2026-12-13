@@ -149,12 +149,21 @@ int Func00472F70(void *amx, int *params)
     unsigned short id = (unsigned short)params[1];
     CPlayerW18 *player = id < 1000
         ? g_004FC438->m_8->m_25d84[id] : 0;
-    if (player) {
-        player->Method00485C20((unsigned char)params[2],
-                               (unsigned char)params[3]);
-        return 1;
+    /* B20R14: preset-null ternary kept, but the final
+       test flipped from positive-if (R12: je +0x16 to
+       fail-at-end, jae +0x2d) to a negative early
+       return.  Prior negative guards had no preset-null
+       local (jb inversion, fail right after cmp); here
+       the bound jae and the player test both target the
+       same return-0, so jump-threading should merge
+       them into the middle block orig shows (jae +0x17,
+       jne +3 over xor eax/ret to the call). */
+    if (!player) {
+        return 0;
     }
-    return 0;
+    player->Method00485C20((unsigned char)params[2],
+                           (unsigned char)params[3]);
+    return 1;
 }
 
 // 0x00473050 (PAWN native: TogglePlayerClock)

@@ -819,14 +819,31 @@ void CUnk00465EA0::Wrap(int id)
             // bound cmp, freeing EAX for movzx eax,si
             // and deleting mov ecx,eax.  Expect
             // 95 -> 93.
+            /* B20R14: orig test order restored (e load
+             * + e test BEFORE the bound cmp) with a
+             * register e.  B20R11F bound-before-load
+             * reached orig size but CI first diff is
+             * +0x28: obj cmp si,1000 (66 81 fe e8) where
+             * orig has mov ecx,[edi+eax*4+0x25d84]
+             * (8b 8c 87 84), i.e. only the order is
+             * wrong now.  Orig-order guards (B20R2) used
+             * a plain e + subscript flag and seated
+             * e=EAX (95); the pointer-deref flag form
+             * below arrived with R11F and was never
+             * combined with orig order, and register
+             * (allocation priority for e's ECX this-home)
+             * was never tried in this function.  Source
+             * order should emit load/test/cmp as orig
+             * while register+pointer flag keep e=ECX,
+             * no mov ecx,eax, size stays 93. */
             if (!m_pp[i]) {
                 continue;
             }
-            if ((unsigned short)id >= 1000) {
+            register CElem00465EA0 *e = m_pp2[i];
+            if (!e) {
                 continue;
             }
-            CElem00465EA0 *e = m_pp2[i];
-            if (!e) {
+            if ((unsigned short)id >= 1000) {
                 continue;
             }
             if (!*(e->m_flag + (unsigned short)id)) {
@@ -1401,6 +1418,27 @@ void __stdcall Func00463F80(int id)
             if ((unsigned short)i < 1000 &&
                 (e = (CElem00463F80 *)
                          pool->m_pp[(unsigned short)i])) {
+                /* B20R14: ushort idx born BEFORE the
+                 * m_pp2 load, so its live range crosses
+                 * e's definition (B20R12 idx temp was
+                 * born after e was already seated:
+                 * obj 95 vs orig 97, e=ECX, movzx
+                 * edx,bx, al flag, no mov; orig ecx=
+                 * m_pp[i], eax=m_pp2[i], cmp bx,0x400,
+                 * movzx ecx,bx, dl=[ecx+eax+0x14dd],
+                 * push ebx, mov ecx,eax, call).  Every
+                 * prior dose defined the index (temp or
+                 * inline cast) after the e load, letting
+                 * e claim ECX as this and pushing the
+                 * movzx to EDX.  An idx already live at
+                 * the load should take ECX for movzx
+                 * ecx,bx first, forcing the e load into
+                 * EAX (its index-overwrite home) and
+                 * materialising mov ecx,eax (+2).
+                 * Bound cmp stays on id (cmp bx,0x400),
+                 * flag temp unchanged.  Expect 95->97. */
+                unsigned short idx =
+                    (unsigned short)id;
                 e = (CElem00463F80 *)
                         pool->m_pp2[(unsigned short)i];
                 if (e && (unsigned short)id < 1024) {
@@ -1434,8 +1472,6 @@ void __stdcall Func00463F80(int id)
                      * and retro-seating e in EAX (its
                      * load home), so the thiscall
                      * emits mov ecx,eax (+2). */
-                    unsigned short idx =
-                        (unsigned short)id;
                     unsigned char flag =
                         e->m_flag[idx];
                     if (flag) {

@@ -862,8 +862,31 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
         // eax=[esi+8] should emit before or byte
         // [esi+2],1, then push edi/push eax/w20 store
         // as orig. Same size expected.
-        Walk0040FDA0(node->Touch0040FDA0(node->m_8), // B20R10F
-                     node->m_w20 = value);
+        /* B20R14: sibling-struct view alias for the
+           flag or, back in-body with inline child.
+           Every Touch-helper form (member/reference/
+           pointer flag, child-param, comma return
+           B20R13) splits the RMW to obj 52 vs orig
+           47; the in-body pointer/reference forms
+           (B18R8/R13) emitted the whole or byte ptr
+           [esi+2],1 at 47 but kept it ahead of mov
+           eax,[esi+8], the unknown alias blocking
+           the child-load hoist.  Accessing the flag
+           through a differently-typed view pointer
+           at the same known offset is untried: the
+           store through the view local should emit
+           whole like the pointer form, while the
+           type-distinct access lets eax=[esi+8] rise
+           ahead of it (orig order), w20 assignment
+           arg sinking after both pushes. */
+        struct CFlagView0040FDA0 {
+            char _pad[2];
+            unsigned char m_b2;
+        };
+        CFlagView0040FDA0 *view =
+            (CFlagView0040FDA0 *)node;
+        view->m_b2 |= 1;
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }

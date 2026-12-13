@@ -1723,14 +1723,26 @@ int Func00470990(void *amx, register int *params)
         // orig 264; orig pid [ebp-0x10], ip [ebp-8]
         // store, len [ebp-4] -- a struct copy should
         // force ip's own home slot and the 0x10 frame).
-        *(CInAddr32 *)&ip = *(CInAddr32 *)&pid.pid.m_0;
         // B18R2: cell in the params arg slot itself via
         // (int *)&params (matched StrParam shape, orig
         // LEA ECX,[EBP+0xc], params ptr live in EDI for
         // the tail params[1] reloads; R1 int cell local
         // took a frame slot).  Combined len/alloca test
         // as in matched 0x00473d50.
-        Helper00403100(amx, params[2], (int *)&params);
+        /* B20R14: ip struct-copy sequenced as a comma
+           expression inside the third call argument
+           (standalone ip store before the call in every
+           prior dose, incl. B18R12 adjacent placement;
+           register sz/str/name/params combos inert at
+           266 vs orig 264, prefix +6 PUSH EBX vs MOV).
+           Orig sinks the ip store between the cell
+           LEA/PUSH and the amx load, i.e. during arg
+           setup; comma sequencing should reproduce
+           that schedule and drop the extra entry MOV. */
+        Helper00403100(amx, params[2],
+                       (*(CInAddr32 *)&ip =
+                            *(CInAddr32 *)&pid.pid.m_0,
+                        (int *)&params));
         Helper004031D0((int)params, &len);
         // B19R6: sz holds len+1 across alloca/StrParam
         // (orig LEA EBX,[EAX+1] pushed at the call, EBX
@@ -2032,12 +2044,20 @@ int Func004717E0(CDef004717E0 *s)
         // local surviving both calls should claim
         // EBX, emitting MOV EBX,EAX, TEST/CMP BX,
         // PUSH EBX and MOVZX EAX,BX as orig.
-        register union { int i; unsigned short s; } gid; // B20R11F: union gid (plain register gid B20R11 inert obj 193 vs orig 195, folded MOV EBX,EAX; distinct union type + s-member tests should block model/gid coalescing, emitting MOV EBX,EAX/TEST BX/CMP BX,0xffff/PUSH EBX)
-        gid.i = model;
-        if (gid.s == 0) {
+        /* B20R14: gid a register unsigned short,
+           returned directly on the getter path (union
+           gid regressed to 189 vs orig 195; plain int
+           gid was 193 with MOV EBX,EAX folded).  Orig
+           TEST BX/CMP BX,0xffff/PUSH EBX/MOVZX EAX,BX
+           is exactly a ushort id local: the narrowing
+           copy should emit MOV BX,AX, word tests, a
+           zero-extended getter push and MOVZX return,
+           +6, with no model=gid.i copy-back. */
+        register unsigned short gid = (unsigned short)model;
+        if (gid == 0) {
             goto done4717e0;
         }
-        if (gid.s == 0xffff) {
+        if (gid == 0xffff) {
             goto done4717e0;
         }
         if (n < 9) {
@@ -2047,9 +2067,9 @@ int Func004717E0(CDef004717E0 *s)
             goto done4717e0;
         }
         obj = ((CPool004717E0 *)g_004FC438->m_c)
-                  ->Get00467470(gid.i);
+                  ->Get00467470(gid);
         obj->Method00489A60();
-        model = gid.i;
+        return gid;
     }
 done4717e0:
     return (unsigned short)model;
@@ -2401,10 +2421,17 @@ int Func00473C80(void *amx, int *params)
     // the tail fields; R1 int cell local missed).
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
-        str = (char *)_alloca(sz = len + 1);
-        if (str)
-            Helper00403350(str, (int)params, 0, sz);
+    /* B20R14: combined len/alloca && condition, the
+       amx_StrParam macro shape used in Func00470990
+       (nested if(len>0)/if(str) here in every prior
+       dose; register/decl-order/n-signedness axes all
+       inert at 196 vs orig 195, prefix +4 PUSH EBX vs
+       MOV).  One short-circuit test sequence should
+       merge the str-null branch into the len branch,
+       -1, and sequence the EBX=len+1 claim with the
+       entry pushes. */
+    if (len > 0 && (str = (char *)_alloca(sz = len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, sz);
     } else {
         str = 0;
     }
@@ -2955,7 +2982,15 @@ int Func00475830(void *amx, register int *params)
     // view inert +7; halved now that volatile-param
     // carries the register-claim steering).
     pool = g_004FC438->m_8;
-    if (pool->m_24de4[id]) { // B19R12: positive guard, see id note
+    /* B20R14: slot pointer in a named local (direct
+       pool->m_24de4[id] test in every prior dose;
+       register oid/id, volatile loads, idx split all
+       inert at 196 vs orig 197).  Orig tests the slot
+       in a register (ECX); a named slot live range
+       should force the load-then-test form instead of
+       a folded cmp against memory, +1. */
+    void *slot = pool->m_24de4[id];
+    if (slot) { // B19R12: positive guard, see id note
     // B18R3: id local passed to Get (orig AX reused for
     // the second CMP AX,1000 after CMP CX,2000; fresh
     // params[1] reload cost +12) and amx alias taken

@@ -303,7 +303,24 @@ int Func00471C40(void *amx, int *params)
         str = g_buf00471C40;
     }
     Helper00495CC0(g_pNetGame, p[1], str);
-    return 1;
+    /* B20R14: amx liveness extended to the return
+       expression (obj 129 vs orig 130 with the SLen
+       aggregate inert: len still shares the dead amx
+       slot [ebp+8], dropping orig's 1B push ecx len
+       slot).  Prior amx?str:str sat in the tail str
+       argument under the direct-params shape and did
+       seat len at [ebp-4] (B20R5, overshoot was solely
+       the v(0) store), but that shape was replaced by
+       the current a/p/addr temps + SLen form, losing
+       the liveness.  Putting the same-arm ternary in
+       the return instead keeps amx nominally live
+       across every call -- so len cannot reuse
+       [ebp+8] and must claim [ebp-4] via push ecx,
+       exactly +1 -- without disturbing the tail
+       argument scheduling (ecx=g_pNetGame, eax=p[1],
+       esi=str) that the str-argument placement touched.
+       Same-arm ternary emitted no test in B20R5. */
+    return amx ? 1 : 1;
 }
 
 // 0x004774c0

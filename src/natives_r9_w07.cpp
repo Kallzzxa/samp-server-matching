@@ -125,7 +125,26 @@ int Func004713C0(void *amx, int *params)
        the bound-fail path.  Inline g->m_8 twice CSEs
        pool into ecx across slot test and lea; local
        id in ax/eax reused for the tail imul. */
-    return id < 1000 && g_004FC438->m_8->m_24de4[id]
+    /* B20R14: split the compound condition -- lone
+       bound guard as an early return, slot test alone
+       in the ternary (flat && ternary, nested-positive,
+       goto-merged, getter and register-e forms all
+       hoisted push esi above the jae, obj 76 vs orig
+       75, +0xc 56 vs 73; sequential early returns for
+       BOTH tests flipped to jb with a duplicated fail,
+       obj 79).  Here only the bound exits early, so
+       its jae can target the single merged return-0
+       shared with the ternary's je, and the slot temp
+       is born strictly after the guard in a separate
+       statement, letting VC shrink-wrap push/pop esi
+       around the load+test past the jae (orig single
+       pop) instead of hoisting it into the prologue.
+       Inline g->m_8 twice CSEs pool into ecx; id in
+       ax/eax reused for the tail imul. */
+    if (id >= 1000) {
+        return 0;
+    }
+    return g_004FC438->m_8->m_24de4[id]
         ? Helper0046FCB0(amx, params[2],
                          g_004FC438->m_8->m_1dc9c[id],
                          params[3])
@@ -161,15 +180,24 @@ int Func00471410(void *amx, int *params)
        both fails to the merged return-0, and named s
        carries the lea result into the Helper tail
        with no params/id reload. */
-    while (id < 1000) {
-        char *s = g_004FC438->m_8->GetGpciW7(id);
-        if (!s) {
-            break;
-        }
-        return Helper0046FCB0(amx, params[2], s,
-                              params[3]);
-    }
-    return 0;
+    /* B20R14: boolean slot accessor + caller-side lea
+       (string getter GetGpciW7 with/without caller
+       guard and the while-loop form all missed, obj
+       76-79 vs orig 75; direct slot test and named
+       register e also hoisted push esi).  GetSlotState
+       is the matched w04 template: its register slot
+       temp lives only inside the accessor, the caller
+       id<1000 guard lets VC delete the accessor bound
+       re-check, and the m_5214 imul/lea stays in the
+       caller tail where id (ax/eax) and pool (ecx,
+       CSEd from the two inline g->m_8) are already
+       seated -- orig order: jae, push esi, slot
+       load/test, pop esi, je merged fail, imul/lea. */
+    return id < 1000 && g_004FC438->m_8->GetSlotState(id)
+        ? Helper0046FCB0(amx, params[2],
+                         g_004FC438->m_8->m_5214[id],
+                         params[3])
+        : 0;
 }
 
 // 0x00471460 (PAWN native: GetPlayerPoolSize)

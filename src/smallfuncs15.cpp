@@ -594,8 +594,19 @@ void Func0046D2A0(register char **out, int *rem,
        materialised first and should claim edx (pad
        coalescing there), leaving ecx for p.  Identity
        assignment, semantics unchanged. */
+    char *p = *out; // plain p born first: ecx seat, as orig mov ecx,[ebx]
+    /* B20R14: volatile prec self-read moved AFTER p
+       is born (B20R12 read-before-p backfired at
+       entry: obj mov ecx,[esp+0x14] first, prec
+       took ecx and push ebx sank; orig push ebx /
+       mov ebx,[esp+8] / mov ecx,[ebx]).  First-born
+       caller-saved claimant takes ecx, so p first
+       seats ecx and the reborn prec value after it
+       should take edx, pad coalescing there --
+       the reverse placement of the R12 dose, not a
+       repeat.  Identity assignment, size unchanged
+       in R12. */
     prec = *(volatile int *)&prec;
-    char *p = *out; // plain p: volatile prec claims edx first, p falls to ecx
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -971,7 +982,20 @@ int Func004715D0(void *amx, int *volatile params)
        B20R11F p-alias dose which only CSE'd params. */
     unsigned short id = (unsigned short)p[1];
     volatile float fDistance = 0.0f;
-    if (pool && pool->GetSlotState(id)) {
+    /* B20R14: slot-state result as a named local e
+       with nested-positive tests (obj 115 vs orig
+       121, 6 short).  Prior axes were bound-cast,
+       p-alias and id-local; the flat && test lets
+       the dying slot-state value be tested in eax
+       and discarded.  Orig keeps it in esi across
+       the test (push esi / mov esi,e / test esi,esi
+       / pop esi / jz) because pool/id/params are
+       all live; a named e local gives the allocator
+       that same claimant and the push/pop pair,
+       and nesting spells orig pool-jz then e-jz. */
+    if (pool) {
+        void *e = pool->GetSlotState(id);
+        if (e) {
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {
@@ -979,6 +1003,7 @@ int Func004715D0(void *amx, int *volatile params)
             float y = *(float *)&p[3];
             float z = *(float *)&p[4];
             fDistance = obj->Wrap(x, y, z);
+        }
         }
     }
     return *(int *)&fDistance;

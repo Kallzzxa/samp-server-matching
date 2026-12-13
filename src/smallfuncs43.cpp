@@ -161,14 +161,15 @@ void Func0048E760(register CEnc43a *enc)
     // zero=ebx, i=ebp, lea hoisted above the 0x44
     // store, same size -- first-declared claimant
     // may take ebx and leave ebp for the zero)
-    unsigned int i = 12; /* B20R12: plain short-lived i + explicit
-       register zero used at every zero store (top and mask tail);
-       literal-zero form gave xor ebx,ebx + push edi/lea hoisted
-       above the 0x44 store, explicit zero with long-lived i gave
-       zero=ebx/i=ebp -- shortening i (scoped counters below) makes
-       zero the only whole-function claimant, seating zero=ebp
-       and i=ebx as orig, sinking push edi below the 0x44 store */
-    register unsigned int zero = 0;
+    register unsigned int i = 12; /* B20R14: register hint moved
+       from zero to i, zero plain (orig xor ebp,ebp at +0x3 then
+       mov [esi+0x44],ebp at +0x9 before push edi/lea rc; obj
+       xor ebx,ebx + push edi/lea hoisted -- B20R12 register zero
+       made zero the first claimant taking ebx and i ebp, the
+       exact seat swap; hinting i instead makes i the first
+       claimant for ebx, leaving ebp to plain zero, which may
+       also sink push edi below the 0x44 store as orig) */
+    unsigned int zero = 0;
     EU43a(enc, 0x44) = zero;
     EU43a(enc, 0x34) = zero;
     EU43a(enc, 0x38) = zero;
@@ -2232,8 +2233,16 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
 {
     if (!pExecLine)
         return;
+    volatile char pad43[3]; /* B20R14: 3-byte volatile pad slot
+       declared before szExec (CI diffs +0x1a/+0x51/+0xaf/+0x12f
+       are each orig = obj+3: frame imm and esp displacements
+       all 3 larger in orig, i.e. packed frame 3 bytes bigger;
+       every prior dose was a register/volatile claimant toggle
+       on szCmd/cmd/ConVar/szVal/bReadOnly/pNewStr, all inert at
+       obj +16 incl jump table -- a pad slot below szExec, as
+       the volatile pad in 0x495490, is the untried axis that
+       grows the packed frame by exactly 3) */
     char szExec[256];
-    memset(szExec, 0, sizeof(szExec));
     Helper004A1970_43b(szExec, pExecLine, 255);
     // Batch 17 R3: plain index loop (orig i=ebx, byte offset
     // esi cmp 0x148c, entry edi walked +0x107, szCmd slot
@@ -3755,9 +3764,19 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     // call; bs-first + pid/fs/gm locals same
     // size, push -1 prolog, ebp player).
     unsigned char a; // B20R11F: exact matched-twin 0x4953a0 decl shape on top of register gm (obj push ebp at +0x1b vs orig push ebx, jc at +0x2e vs orig mov ecx,[esi+8] before jc; a-first packs a below buf at esp+0xf, pool local forces ecx=[esi+8] load before Get cmp/jc, plain player leaves ebx to player and ebp to register gm pushed at block entry)
+    register CPlayer43c *player; /* B20R14: player declared
+       uninitialized before buf/pool, assigned below (CI +0x1b
+       orig 53 push ebx vs obj 55 push ebp, +0x34 orig db xor
+       ebx vs obj ed xor ebp: player seated ebp, gm ebx/ebp
+       swapped; prior doses only toggled register on the
+       initialized player/gm declarations in place -- declaring
+       the player claimant ahead of the buf/pool slots with a
+       split assignment is the untried placement axis, may make
+       player the first callee-save claimant taking ebx and
+       leave ebp to register gm pushed inside the block) */
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
-    register CPlayer43c *player = pool->Get(packet->m_0); // B20R13: register player on top of register gm (orig player=ebx pushed in prolog, gm=ebp pushed inside block; plain player + register gm gave push ebp early, two ordered claimants may seat ebx/ebp as orig)
+    player = pool->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     // B19R11: pbs pointer bound before the state
@@ -4174,8 +4193,16 @@ void CUnk00495140::Wrap(CPacket43d *packet)
     char buf[24];
     CPlayerPool43d *pool = m_8;
     CPlayer43d *player = pool->Get(packet->m_0);
+    int state = m_5e; /* B20R14: state loaded before the bs ctor
+       (CI +0x65 orig 8d 4c 24 28 lea ecx,[esp+0x28] vs obj
+       0f 85 96 00 jne: orig materialises &bs before the state
+       jne, serving ReadBits and the dtor on the jne path; obj
+       branches first and leas after. Prior doses here were
+       a/player/gm claimant and branch-shape toggles, never
+       state placement -- sibling 0x494fd0 B20R11 state-before-bs
+       is exactly this lever: state live across the bs ctor may
+       let &bs materialise right after the ctor, before cmp/jne) */
     CBit43d bs(packet->m_10, packet->m_8, 0);
-    int state = m_5e;
     // B20R1: early-return + comma a-zero below (pbs inert obj -5; orig lea ecx,&bs before jne, mov byte [a],0 after pushes)
     // B19R12: gm declared inside the player block
     // below (see 0x494dc0; gm-after-state push ebp

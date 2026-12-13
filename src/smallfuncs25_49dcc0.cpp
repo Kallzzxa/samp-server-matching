@@ -399,8 +399,19 @@ int CUnk0049DCC0::Wrap(volatile float t)
                tmp3 the first copy too extends that
                edx claimant profile to copy 1, while
                u.tmp keeps copy 2 only.  Same size. */
-            tmp3 = *(int *)&self->m_86;
-            *(int *)&self->m_3a = tmp3;
+            /* B20R14: copy 1 as an assignment-expression
+               store through tmp3, mirroring copy 2's
+               form below (two-statement tmp3 B20R12
+               still colours copy 1 eax +0x3e/+0x44 vs
+               orig edx, copies 2/3 edx; assignment-
+               expression was only tried through u.tmp
+               B20R11F, never through tmp3).  Copy 2's
+               value-of-assignment shape colours edx;
+               giving copy 1 the same shape with the
+               tmp3 claimant should colour it edx too,
+               same size, barriers/retval split kept. */
+            *(int *)&self->m_3a =
+                (tmp3 = *(int *)&self->m_86);
             _ReadWriteBarrier();
             *(int *)&self->m_3e =
                 (u.tmp = *(int *)&self->m_8a);

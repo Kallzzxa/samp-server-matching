@@ -1186,7 +1186,20 @@ void Func00408010(void *a)
     // as orig (+1).  Mangling unchanged.
     CArg00408010 at; // B20R10F: inline setter/getter, see above
     at.set(a); // B20R10F
-    fn(saved, lo2, hi, at.get()); // B20R10F
+    /* B20R14: a reaches the call through a forceinline
+       identity taking at.p by reference (obj 94 vs orig 95;
+       register-temp getter B20R10F, volatile deref/local
+       B20R2/R3 and struct-by-value B20R10 all folded to the
+       4-byte push dword ptr [esp+...]). The reference
+       parameter address-takes at.p, so the return value is
+       a genuine slot dereference that should materialise
+       orig mov ecx,[esp+0x18] / push ecx (+1) instead of
+       folding into the push; reference-identity shape
+       untried here. Mangling unchanged (local types). */
+    struct CId00408010 {
+        static __forceinline void *id(void *&p) { return p; }
+    };
+    fn(saved, lo2, hi, CId00408010::id(at.p)); // B20R14
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1449,12 +1462,24 @@ static void *Func00401B20(short dummy, short dummy2, char *name,
         char *m_4;
     };
     CPair00401B20 *lst = (CPair00401B20 *)list;
-    int i;
-    for (i = 0; lst[i].m_0; i++) {
-        if (i >= count && count != -1)
+    /* B20R14: pointer iteration with count decremented in
+       its parameter slot (index form seated the pair pointer
+       in esi and prefetched mov edx,[esi+8] at the loop tail
+       +0x69, vs orig mov [esp+0xc],eax store-back there --
+       a stack-homed loop variable updated per iteration).
+       Decrementing count (guarded for -1 = until null, and
+       count < -1 rejected up front to keep the old i>=count
+       semantics) materialises that store-back and drops i;
+       no prior dose on this function. */
+    if (count < -1)
+        return 0;
+    for (; lst->m_0; lst++) {
+        if (!count)
             return 0;
-        if (strcmp(name, lst[i].m_0) == 0)
-            return lst[i].m_4;
+        if (strcmp(name, lst->m_0) == 0)
+            return lst->m_4;
+        if (count != -1)
+            count--;
     }
     return 0;
 }
@@ -1761,7 +1786,8 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     void *amxArg = *(void *volatile *)&amxOld;
     bOld = *(CUnk004056E0 *volatile *)&bParam; // B20R10
     result = 0; // B19R11: born after bOld, see above
-    Helper00403100(amxArg, bOld->m_8, // B20R10
+    register int addr = bOld->m_8; /* B20R14: named register temp for m_8 (prior axes loaded m_8 inline in the call arg list via bParam B20R6 / via bOld B20R10, letting the compiler hoist mov eax,[ebp+0xc]/mov edx,[eax+8] ahead of the pushes and seat bOld=esi; a named addr born after both volatile loads forces the deref through the already-seated bOld register with amxArg live across it, aiming at orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8] -- named-temp extraction of this field untried) */
+    Helper00403100(amxArg, addr, // B20R14
                    (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a

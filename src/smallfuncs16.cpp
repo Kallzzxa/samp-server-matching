@@ -1612,7 +1612,18 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // B19R7: for(;;) copy loop, orig bottom test order
     // (js tail on remaining<0, node=node->m_0, jz tail,
     // jg loop head on remaining>0) via breaks.
-    for (;;) {
+    /* B20R14: do-while positive bottom condition
+       (obj 226 vs orig 228, need +2). Every prior
+       form used for(;;)+breaks, whose negative
+       break tests invert orig's jz-tail/jg-head
+       pair; a do-while(node && remaining>0) tail
+       asks for the orig positive jg back-edge and
+       separate node test. Register/volatile/hoist/
+       selection-layout axes all tried; copy-loop
+       condition polarity untried. The remaining<0
+       break stays before node advance, preserving
+       the stored-node semantics. */
+    do {
         // Round 11: register avail/n in the copy loop
         // (orig edx=avail, eax=n via cmp edi,edx / mov
         // eax,edi / jl / mov eax,edx, ecx=n for rep movs;
@@ -1633,9 +1644,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         if (remaining < 0)
             break;
         node = node->m_0;
-        if (!node || remaining <= 0)
-            break;
-    }
+    } while (node && remaining > 0);
     p->m_20 = node;
     p->m_18 = offset + len;
     return 0;

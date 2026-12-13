@@ -129,7 +129,6 @@ int Func00471E30(void *amx, int *params)
     unsigned short id = (unsigned short)params[1];
     if (id < 1000) {
         CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
-        if (player) {
             // B20R11F: switch (B20R11) range-checked
             // (cmp cl,2 / jb +0xd, seat inline before
             // fail, jae disp 0x2f vs orig 0x27).  Orig
@@ -149,12 +148,23 @@ int Func00471E30(void *amx, int *params)
                in natives_r9_w27): state!=2 je seat,
                state!=3 je seat, or eax,-1 fallthrough,
                movzx seat out-of-line -- orig layout. */
-            int ret = -1;
-            if (player->m_2f95 == 2 ||
-                player->m_2f95 == 3) {
-                ret = player->m_3021;
-            }
-            return ret;
+            /* B20R14: flat merged guard -- player and
+               state tests in ONE condition, single
+               success return, outer -1 sole fallthrough
+               (obj 68 vs orig 65, jae disp 0x32 vs orig
+               0x27: ret-local merge adds bytes between
+               bound jae and -1 block).  Short-circuit
+               && / || gives test player / je fail /
+               cmp cl,2 / je seat / cmp cl,3 / je seat /
+               or eax,-1 / ret / movzx seat, orig block
+               order with no merge traffic.  Differs from
+               nested-positive/else/switch/goto/early-
+               return/ret-local doses, all of which kept
+               a separate inner block or merge local. */
+        if (player &&
+            (player->m_2f95 == 2 ||
+             player->m_2f95 == 3)) {
+            return player->m_3021;
         }
     }
     return -1;

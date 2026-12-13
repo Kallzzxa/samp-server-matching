@@ -137,7 +137,15 @@ int Func00479F10(void *amx, int *params)
         // node replaces address-of-local node, aiming
         // to re-seed GetAddr temp coloring ecx-first.
         int *cell[1];
-        register int addr = params[2];
+        /* B20R14: volatile params[2] read -- prior
+           named/register addr locals were inert because
+           VC7.1 rescheduled the plain load into the
+           call-arg sequence (temps edx/eax/ecx). A
+           volatile read pins the load at this statement,
+           before amx/&cell temps exist, aiming to seat
+           it ecx-first as orig (ecx=params[2],edx=amx,
+           eax=&cell); same mov bytes, only order/color. */
+        register int addr = *(volatile int *)&params[2];
         void *a = amx;
         Helper00403100(a, addr, (int *)cell);
         Helper00403250(cell[0], elem->m_d, 0, 0, params[3]);
@@ -181,9 +189,16 @@ int Func00479F70(void *amx, int *params)
         // B20R13: comma-sequence addr load inside arg1
         // so its temp is created before amx load,
         // aiming ecx=params[2], edx=amx, eax=&cell.
-        int addr;
+        /* B20R14: volatile params[2] read into addr
+           declared before cell -- prior plain addr,
+           assignment-expression and comma-sequence axes
+           were inert (VC7.1 rescheduled the load into
+           arg evaluation, temps edx/eax/ecx). Volatile
+           pins the load first, aiming ecx=params[2],
+           edx=amx, eax=&cell as orig; same mov bytes. */
+        register int addr = *(volatile int *)&params[2];
         int cell;
-        Helper00403100((addr = params[2], amx), addr, &cell);
+        Helper00403100(amx, addr, &cell);
         Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -236,8 +251,17 @@ int Func0047A120(void *amx, int *params)
         // B20R13: int-width vid; assignment result is
         // int-typed, aiming to seat zero-extended value
         // in eax (lea ecx temp) as orig, cast folds.
-        unsigned int vid;
-        bs.Method0044DF40((unsigned short)(vid = (unsigned short)params[1]));
+        /* B20R14: volatile reload of params[1] into a
+           plain ushort vid -- obj is 261 vs orig 263
+           (-2) and prior register/assignment/int-width
+           vid axes reused the getter's proven register
+           value (xor/mov short form). A volatile reload
+           forces a fresh mov ax,[params+4] materialising
+           the Write value (aiming eax, lea ecx temp as
+           orig) and adds the missing ~2 bytes. */
+        unsigned short vid =
+            (unsigned short)*(volatile int *)&params[1];
+        bs.Method0044DF40(vid);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1], 0xffff, 2);
@@ -271,8 +295,17 @@ int Func0047A380(void *amx, int *params)
     if ((unsigned short)params[1] < 1000 &&
         (idx = (unsigned short)params[1],
          net->m_8->m_24de4[idx])) {
+        /* B20R14: volatile reload of params[1] for
+           GetPlayer -- obj 249 vs orig 258 (-9): the
+           outer guard proves the bound, so VC7.1
+           eliminates GetPlayer's cmp ax,0x3e8/jae
+           re-check and the index save. A volatile read
+           cannot be value-numbered against the guard,
+           restoring the reload + bound re-cmp (~9
+           bytes) that orig carries; prior axes were
+           register/plain net and comma idx only. */
         CPlayerW49 *player =
-            net->m_8->GetPlayer(params[1]);
+            net->m_8->GetPlayer(*(volatile int *)&params[1]);
         if (player) {
             player->m_2cf5 = 1;
         }
