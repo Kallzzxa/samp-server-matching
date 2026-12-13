@@ -1188,7 +1188,19 @@ void __stdcall ProcessNetworkPacket(
            are pure reads of out (m_0 / m_c), so order
            is semantically identical; mutex/pingCopy/ba
            axes untouched, EH scopes unchanged. */
-        int outBytes = out.GetNumberOfBytesUsed();
+        /* B20R34: outBytes declaration sunk below the
+           V07 loop (obj 2975 vs orig 2989, -14; R33
+           dropping outData flipped allocation -16).
+           Orig caches neither accessor: loop recomputes
+           bytes from out.m_0 and reloads out.m_c every
+           iteration (0x45705f-0x45706e), SendTo2 loads
+           bits/data at its own site (0x457081/0x457088).
+           Loop now calls both getters direct like orig;
+           outBytes is declared only for SendTo2, after
+           the loop. Direct-everything was 2995 on the
+           R28 base, cached-pair 2987, bytes-only-cache
+           across loop 2975 -- this placement is untried.
+           EH scopes unchanged. */
         /* B20R33: drop the outData local entirely; SendTo2
            below reads out.GetData() direct (obj 2991 vs
            orig 2989, +2; R32 loop-direct overshot +4 from
@@ -1213,8 +1225,10 @@ void __stdcall ProcessNetworkPacket(
            SendTo2. GetData is a pure m_c read, so
            semantics identical; EH scopes untouched. */
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(out.GetData(), outBytes,
+            rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
+                                       out.GetNumberOfBytesUsed(),
                                        systemAddress);
+        int outBytes = out.GetNumberOfBytesUsed();
         g_004F6331.SendTo2(rakPeer->m_c18, out.GetData(), outBytes,
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);

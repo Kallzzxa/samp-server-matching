@@ -98,11 +98,27 @@
    (unsigned char) left-arg casts become identity.
    Helper is TU-local; semantics identical for all
    byte values (range test and result unchanged). */
-__declspec(noinline) int Helper00468C60_19(unsigned char c)
+/* R34W30: helper return type char, parameter stays
+   unsigned char (obj 156 vs orig 152, first push esi
+   vs orig ebx). Signature cells tried on the twin
+   base: char(char) B19R10 156, int(char) and
+   int(unsigned char) B20R23/R24 + twin B20R32 156 --
+   char(unsigned char) is the missing cell. Orig
+   args are zero-extended bytes (xor eax/mov al/push
+   eax, cached cl/dl push ecx/edx: unsigned char
+   parameter) and results land in byte registers
+   (mov dl,al scan/peel, mov bl,al inner, cmp al,dl /
+   cmp dl,al / cmp bl,al): exactly the matched twin
+   468d50 evidence that a char return forces the
+   byte move where int return lets the compiler keep
+   full EAX and seat the result elsewhere (ebx not
+   first claimant, push esi first). Call-site (char)
+   casts become identity; semantics identical. */
+__declspec(noinline) char Helper00468C60_19(unsigned char c)
 {
     if (c > 0x60 && c < 0x7b)
         return (char)(c - 0x20);
-    return c;
+    return (char)c;
 }
 
 // B19R4: const char* params (plain q B19R3 inert,
@@ -525,7 +541,38 @@ struct CUnk0049B000 : CExcBase19 {
 // both rounds, but the second base is the suspect
 // for the two lost cleanup funclets -- a non-trivial
 // second base changes the EH scope/funclet set).
-struct CUnk0049B060 : CUnk0049B000 {
+/* R34W30: m_28/m_2c as a second (non-polymorphic)
+   base, forceinline throw() ctor storing m_2c then
+   m_28 (exact size 144; only diff is store order:
+   obj m_2c, vptr imm at +0x77, m_28 at +0x7d vs orig
+   m_2c/m_28/vptr-last). Every member form (plain
+   ints both mem-init orders, split-phase, pair
+   member/local/ctor/copy/union) lets the scheduler
+   interleave the derived vptr store between the two
+   member stores, because vptr is set after the
+   first base and before/among member inits. A
+   second base must be fully constructed before the
+   derived vptr store, so both stores precede it as
+   orig. Second base was only tried pre-size-fix
+   (B18R9: mem-init m_28/m_2c, plain dtors, outlined
+   ctor, 153 with the state -1 store); in the current
+   context (helper throw() R12, nothrow hierarchy,
+   inline-in-class ctor) with a nothrow forceinline
+   second-base ctor no EH state transition should
+   return. Layout unchanged: base 0x28 + pair at
+   0x28/0x2c, total 0x30. EH risk: credited funclet
+   0x4b1ca0 (temp cleanup) state map. */
+struct CMem0049B060 {
+    int m_28;
+    int m_2c;
+    __forceinline CMem0049B060(int a, int b) throw()
+    {
+        m_2c = b;
+        m_28 = a;
+    }
+};
+
+struct CUnk0049B060 : CUnk0049B000, CMem0049B060 {
     // B18R8: throw() removed, B18R6 ctor form
     // restored (B18R7 throw() collapsed the EH
     // frame, 153 -> 101 vs orig 144, and likely
@@ -711,8 +758,9 @@ struct CUnk0049B060 : CUnk0049B000 {
        are the untried post-helper-throw() shape
        (const scalars B18R8 predate the size fix).
        Layout/size unchanged. */
-    int m_28;
-    int m_2c;
+    /* R34W30: plain int members removed; m_28/m_2c
+       now live in the CMem0049B060 second base above
+       at the same offsets 0x28/0x2c. */
     // B19R3: ctor defined inline in the class
     // (noinline outlined definition + throw() pair
     // ctor B19R2 inert, 153 vs orig 144, EH state -1
@@ -752,7 +800,7 @@ struct CUnk0049B060 : CUnk0049B000 {
        unchanged. */
     __declspec(noinline) CUnk0049B060(int a, int b)
         : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
-          m_2c(b), m_28(a)
+          CMem0049B060(a, b)
     {
         // B20R6: aggregate-init local pair (R5 local
         // pair + assignments exact size 144, only

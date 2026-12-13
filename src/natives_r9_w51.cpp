@@ -212,11 +212,18 @@ int Func0047B180(void *amx, int *params)
        at exact size) should give ecx to the first pool
        and edx to the second. Same order/values, bs
        still scoped below so no dtor on either failure. */
-    if (!playerPool) {
-        return 0;
-    }
-    vehiclePool = net->m_c;
-    if (!vehiclePool) {
+    /* B20R34: merged pool guard restored (R33 sequential
+       returns shrank obj 486 -> 478; the merged
+       short-circuit form was exact size, only pool
+       regalloc differed: obj edx/eax vs orig ecx/edx).
+       Regalloc is steered below instead: the player
+       slot guard goes through the inline GetSlotState
+       member, whose this=playerPool seats it in ecx
+       (orig mov ecx,[eax+8] ... mov edi,[ecx+eax*4+
+       0x24de4]), leaving edx for vehiclePool loaded
+       from the still-live eax net (orig mov edx,
+       [eax+0xc]); vehicle guard stays direct. */
+    if (!playerPool || !(vehiclePool = net->m_c)) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
@@ -276,16 +283,19 @@ int Func0047B180(void *amx, int *params)
        register edi entry kept) halves the duplicated fail
        epilogues toward orig while keeping direct cmp/test
        branches; vehicle side folded the same way below. */
-    {
-        register void *entry;
-        /* B20R31: plain cast (asm: mov ax,[esi+4] /
-           cmp ax,1000 / movzx eax,ax - id word loaded
-           once, no volatile reload for the slot index). */
-        if ((unsigned short)params[1] >= 1000 ||
-            !(entry = playerPool->m_24de4[
-                  (unsigned short)params[1]])) {
-            return 0;
-        }
+    /* B20R34: player slot guard via inline member
+       GetSlotState (asm: mov ax,[esi+4] / cmp ax,1000 /
+       jae slot-fail / movzx eax,ax / mov edi,[ecx+eax*4
+       +0x24de4] / test edi,edi / je slot-fail -- bound
+       and slot tests branch straight to the shared
+       pop edi/esi epilogue, entry in edi via the
+       helper's register temp, this=ecx).  Helper use
+       was last tried in the old nested layout (R10F/
+       R11, both pools); player-only in the current
+       exact-size layout is the regalloc lever. */
+    if (!playerPool->GetSlotState(
+            (unsigned short)params[1])) {
+        return 0;
     }
     /* B20R12: direct sequential vehicle guard instead of
        the forceinline GetSlotState helper.  The R11 split

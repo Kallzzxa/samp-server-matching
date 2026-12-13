@@ -198,7 +198,7 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
 // ---- 0x00403e00 (printstring: stack amx, cells, params, max) ----
 
 int Func00403E00(void *amx, int *cells, int *volatile params,
-                  int max) // B19R6: plain max half-dose (R5
+                  volatile int max) /* R34: volatile max (obj 325 vs orig 333, -8 after R33 state-reset/putchar-reload restore; orig loads max from its arg slot in case 0: mov edx,[esp+0x9c]/cmp [count],edx, and amx likewise from arg slot at both call sites, while plain max seats a register and shrinks the case-0 compare. Volatile param forces the arg-slot reload, growing toward orig; top-level volatile on int is not in the mangling. Volatile params+max together overshot in the pre-R33 shape, max alone in current shape untried) */ // B19R6: plain max half-dose (R5
     // volatile params+max overshot +16; max single use)
 {
     // B18R4: reverse decl = orig ascending slots; prec overlays buf.
@@ -869,7 +869,7 @@ static int Func00405F6037B(int *dst, int *src,
     // eax=src/ecx=dst/edx=offset, ebx=~mask pushed late,
     // and matched callers 4063a0/406930 use orig order).
     // Plain dst/src + register length only.
-                           register int offset) /* B20R27: register hint on offset param (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior hints covered length, nmask, cell, keep and dst/src (which flipped the static convention); offset was never hinted. Orig seats offset in edx as the third register arg with length in ebp; hinting offset at its birth should steer the static convention toward that assignment and stop an early local claiming ebx pushed at entry. Mangling unchanged. */
+                           int offset) /* R34: plain offset again in current shape (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp; register offset B20R27 predates slots-struct B20R30, floor4 removal B20R32 and plain keep R33. Orig offset is edx, a caller-saved register arg, never a callee-saved home; a register hint on the param can claim ebx pushed at entry, exactly the symptom. Plain offset should seat edx and let length take ebp, ebx claimed only by nmask late in the packed branch) */ /* B20R27: register hint on offset param (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior hints covered length, nmask, cell, keep and dst/src (which flipped the static convention); offset was never hinted. Orig seats offset in edx as the third register arg with length in ebp; hinting offset at its birth should steer the static convention toward that assignment and stop an early local claiming ebx pushed at entry. Mangling unchanged. */
     // B19R12: upstream amx_StrPack param order (dest,source,
     // len,offs) -- the order the orig compiler saw. R8-R11
     // (src,dst,offset,length) seated offset in eax and src
@@ -1262,7 +1262,7 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
         // shr/push order swapped. Volatile src R6 is new
         // since: its slot reload should now seat lea
         // eax,[edx+ebx*4] after push count as orig)
-        { register int *d = dst; /* B20R21: register-hinted dst
+        { int *d = dst; /* R34: plain d temp in current shape (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp; register d B20R21 predates endAddr restore B20R32 and maxlen hoist R33. Orig d is ecx, caller-saved, loaded from the dst slot at the pack call; a register hint on this short-lived temp can claim a callee-saved seat pushed at entry. Plain d should seat ecx and defer ebx to start in the packed branch, shedding the extra byte) */ /* B20R21: register-hinted dst
            temp born as its own statement before the pack call
            (same size, ndiff 4 at +0x137: orig mov ecx,[esp+14]
            dst-slot load first, obj shr ebx,2/push eax first).
@@ -3155,11 +3155,11 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
         if (strcmp(name, (*cur)->m_0) == 0) {
             /* B20R12: ternary expiry, zero arm first (obj 390 vs orig 386, prefix matches through the strcmp/null/empty checks, first diff is the early-return jump distance +4; B18R10 if/else zero-first shape at both expiry sites duplicates test/store/add sequences -- !timeout ternary keeps zero-first ordering while letting VC7.1 merge each site into a single conditional store, ~2 bytes per site) */
             if (!timeout) {
-                (*cur)->m_4 = 0;
+                vec[i]->m_4 = 0; /* R34: expiry stores via vec[i] as orig (obj 379 vs orig 386, -7 after R33 plain copy; orig reloads vec slot and indexes [edx+edi*4] at both loop expiry sites instead of dereferencing cur ebp. Restoring the indexed form grows both sites toward orig; vec slot already stored at loop birth) */
                 mutex->Unlock();
                 return;
             }
-            (*cur)->m_4 = tick + timeout;
+            vec[i]->m_4 = tick + timeout; /* R34: vec[i] store, see above */
             mutex->Unlock();
             return;
         }

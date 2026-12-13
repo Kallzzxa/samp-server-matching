@@ -607,7 +607,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         }
     } else {
         needWrite0b = true;
-        i = mtuSize - mtuSize;
+        /* B20R34: literal i = 0 (was mtuSize - mtuSize).
+           Orig both needWrite0 arms share ONE tail:
+           mov byte [esp+0x44],1 / xor ebx,ebx at
+           0x45e6e0, reached by fallthrough from the
+           Size()==0 arm and by jump from the
+           currentTime <= m_28 test.  The computed zero
+           in this arm alone blocks that tail sharing,
+           duplicating the store+zero (obj 1610 vs orig
+           1595, first division reloc +0x1df vs orig
+           call +0x1cd).  Literal zero in both arms
+           restores the shared xor ebx,ebx. */
+        i = 0;
     }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend
@@ -684,7 +695,14 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
            the resend loop), making the ebx zero
            profitable at the loop head/backedge.
            i is 0 here, semantics identical. */
-        if (packet->m_28 == i) {
+        /* B20R34: literal 0 test (was == i, B20R17).
+           Orig is the 64-bit or-test: mov edx,[eax+0x28]
+           / or edx,[eax+0x2c] / jnz -- == i forces two
+           cmp-vs-ebx halves instead, extra bytes ahead
+           of the plugin division.  i stays live as the
+           Size() bound and m_34 test above/below, so
+           the ebx zero materialisation is kept. */
+        if (packet->m_28 == 0) {
             m_58.Pop();
             if (packet->m_34 != (void *)i) // cast for host check; cmp ecx,ebx form kept
                 Helper004A1368_45(packet->m_34);
@@ -789,8 +807,11 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                in B19R8 in a different allocation. */
             j = 0;
             if (j < plugins->m_4) {
-                unsigned __int64 timeMs =
-                    (unsigned __int64)currentTime / 1000;
+                /* B20R34: signed __int64 -- orig call
+                   0x4a0d10 is __alldiv, not __aulldiv
+                   (0x4a5380); R28's unsigned cast
+                   relocated the wrong helper. */
+                __int64 timeMs = currentTime / 1000;
                 for (; j < plugins->m_4; j++)
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         (int)timeMs, 1);
@@ -929,8 +950,9 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    stored [esp+0x38], body falls through. */
                 j = 0;
                 if (j < plugins->m_4) {
-                    unsigned __int64 timeMs =
-                        (unsigned __int64)currentTime / 1000;
+                    /* B20R34: signed, orig __alldiv
+                       0x4a0d10 as at the resend site. */
+                    __int64 timeMs = currentTime / 1000;
                     for (; j < plugins->m_4; j++)
                         plugins->m_0[j]->V9(packet, m_6f8, addr,
                                             (int)timeMs, 1);

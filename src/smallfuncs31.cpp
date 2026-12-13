@@ -1358,7 +1358,21 @@ void CUnk0045D840::Wrap()
                    address computation that should seat
                    that lea in ebx.  Semantics identical:
                    same slot address, same walk. */
-                pp = (void **)((char *)e + 0xd0);
+                /* R34: children[i] indexing, pp walk
+                   dropped (obj 249 vs orig 251, need
+                   push/pop ebx +2; R33 pp in for-incr
+                   inert).  Upstream FreePages pushes
+                   ptr->children[i] by reference; orig
+                   lea ebx,[esi+0xd0] / push ebx / add
+                   ebx,4 is VC7.1 strength-reducing that
+                   indexing, with ebx succeeding head.
+                   The explicit pp pointer (every form
+                   R10-R33) lets the allocator merge
+                   head/pp into edi/ebp; indexing makes
+                   the induction address a compiler-
+                   generated claimant alongside i, which
+                   should seat ebx.  Semantics identical:
+                   same slot address pushed per i. */
                 /* B20R21: pp++ moved from loop body into
                    the for increment clause after i++
                    (obj 249 vs orig 251, need push/pop
@@ -1416,8 +1430,8 @@ void CUnk0045D840::Wrap()
                    Semantics identical: same slot pushed
                    once per iteration, pp advances after
                    the call. */
-                for (; i < e->m_4 + 1; i++, pp++) {
-                    q.Method0044E2A0(pp);
+                for (; i < e->m_4 + 1; i++) {
+                    q.Method0044E2A0(&e->m_d0[i]);
                 }
                 cap = q.m_c;
                 head = q.m_4;
@@ -2205,36 +2219,28 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    /* R33: guard split into two ifs in orig order
-       (obj 255 vs orig 254, prefix +0x5 orig push esi
-       obj mov -- src load hoists between the entry
-       pushes).  Every claimant/register/volatile axis
-       R2-R32 kept the combined || guard; orig tests
-       src first (cmp edi,esi / ctx stores / jz fail)
-       and loads len only after that je (mov ebp,
-       [esp+0x24] / cmp ebp,8 / jl / %8 test).  The
-       combined guard lets VC7.1 evaluate src as part
-       of one condition block scheduled ahead of the
-       pushes; separate ifs make the src test its own
-       block after ctx init, so all four pushes should
-       seat before mov edi,src and the redundant
-       condition materialisation (-1) should drop.
-       Semantics identical. */
-    if (!src) {
-        return 0;
-    }
-    if (len < 8 || len % 8 != 0) {
+    /* R34: combined guard restored (R33 split guard
+       regressed obj 255 -> 266: separate return-0
+       tails not merged) plus i reused as the pad
+       count below.  Orig pad lives in esi succeeding
+       the decrypt-loop counter (movzx esi,al) and
+       stays live across the ctx call for the memcpy
+       source offset -- one variable, not a separate
+       pad local competing as a late claimant, which
+       is what hoisted the src load between the entry
+       pushes (+0x5).  Semantics identical. */
+    if (!src || len < 8 || len % 8 != 0) {
         return 0;
     }
     for (; i < len; i += 8) {
         Method004639C0(src + i, src + i + 4);
     }
     unsigned char hdr = dst[0];
-    int pad = dst[1] & 0xf;
-    len -= pad;
+    i = dst[1] & 0xf;
+    len -= i;
     int outLen = len - 2;
     *out = outLen;
-    ctx.Method0044E170(src + 1, outLen + pad + 1);
+    ctx.Method0044E170(src + 1, outLen + i + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
         h = (unsigned char)(h ^ (h << 4));
@@ -2243,10 +2249,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         }
     }
     if (src == dst) {
-        Helper004A0850(dst, src + pad + 2, *out);
+        Helper004A0850(dst, src + i + 2, *out);
         return 1;
     }
-    memcpy(dst, src + pad + 2, *out);
+    memcpy(dst, src + i + 2, *out);
     return 1;
 }
 // ---- 0x004645d0 (pool slot allocation) ----

@@ -1396,6 +1396,19 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        branches. Init-after forces arg reloads + extra
        homing after the walk. Cached-first positive
        selection (R32, orig layout) kept. */
+    /* R34W47: cache m_18 lo as the first statement
+       (CI diff +0x2: orig 8b542408 8b4a18 = mov
+       edx,[esp+8] p; mov ecx,[edx+0x18] m_18, then
+       dest; obj 8b44240c 8b5424.. loads dest first
+       and p second, m_18 later). Every prior form
+       read p->m_18 only inside the selection test,
+       after the remaining/dest2 inits, so VC
+       scheduled the volatile dest2 load ahead of
+       p/m_18. A plain cachedLo local born first
+       (ecx seat, as orig cmp ecx,ebp) asks for the
+       orig entry load order without touching
+       remaining/node/dest2 seats or the walk. */
+    int cachedLo = p->m_18;
     register int remaining = len;
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
@@ -1642,7 +1655,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        semantics (either dword differs). */
     /* B20R31: plain-field split compare (see struct). */
     /* B20R32: cached-first positive selection: orig jnz/jnz/jz to walk at 0x40e1ca, cached load fallthrough 0x40e1c5 then jmp join, walk else falls through to join. */
-    if (p->m_18 == (int)offset &&
+    if (cachedLo == (int)offset &&
         p->m_1c == (int)(offset >> 32) && offset) {
         node = p->m_20;
     } else {

@@ -737,6 +737,7 @@ void CUnk00465EA0::Wrap(int id)
        above the bound cmp into orig order. */
     int highest = m_highest;
     unsigned short i = 0;
+    CElem00465EA0 *e;
     if (highest >= 0) {
         do {
             /* B20R31: orig order is self-skip cmp bx,si,
@@ -770,12 +771,24 @@ void CUnk00465EA0::Wrap(int id)
                index.  Nested-positive form also matches
                orig test order/polarity exactly, unlike
                the continue-guard twin transplant. */
-            if (i != (unsigned short)id && m_pp[i]) {
-                CElem00465EA0 *e = m_pp2[i];
-                if (e && (unsigned short)id < 1000 &&
-                    e->m_flag[(unsigned short)id]) {
-                    e->Helper(id);
-                }
+            /* R34W31: e hoisted (declared below with
+               highest/i) and assigned inside the &&
+               chain (obj 95 vs orig 93, excess
+               mov ecx,eax, e=EAX; orig ecx=m_pp[i] test,
+               ecx=m_pp2[i] test overwriting same ECX,
+               cmp si,0x3e8, movzx eax,si, dl flag, push
+               esi, call, no mov).  Nested-block e born
+               at the load homes in EAX; an assignment
+               expression whose value is the chain test
+               has no block-local home and may overwrite
+               the dead ECX m_pp test register as orig,
+               freeing EAX for the movzx index (-2).
+               Branch order/polarity unchanged. */
+            if (i != (unsigned short)id && m_pp[i] &&
+                (e = m_pp2[i]) &&
+                (unsigned short)id < 1000 &&
+                e->m_flag[(unsigned short)id]) {
+                e->Helper(id);
             }
         } while (++i <= highest);
     }
@@ -1427,7 +1440,21 @@ void __stdcall Func00463F80(int id)
                dummy shapes, not byte-subscript under
                the Get shape; reversed subscript
                (B20R32) was inert and is dropped. */
-            unsigned char *e = (unsigned char *)
+            /* R34W31: typed CElem* const e from Get,
+               flag via member subscript below (obj 95
+               vs orig 97, e=ECX, movzx edx,bx, al flag,
+               no mov; orig eax=m_pp2[i] overwriting
+               dead index, cmp bx,0x400, movzx ecx,bx,
+               dl flag, push ebx, mov ecx,eax, call).
+               Typed-e-from-Get (B20R31) and uchar*-e
+               (B20R33) both seated e in ECX; a const
+               local born once per iteration from the
+               Get return value may keep the return
+               home EAX (no reseat for the thiscall
+               claim), leaving ECX for movzx ecx,bx,
+               DL for the flag byte, and materialising
+               mov ecx,eax (+2). */
+            CElem00463F80 * const e =
                 ((CPool00463F80 *)pool)->Get(
                     (unsigned short)i);
             /* B20R32: reversed flag subscript, index
@@ -1449,8 +1476,8 @@ void __stdcall Func00463F80(int id)
                (R8, inert there where e already sat in
                EAX); never here. */ 
             if (e && (unsigned short)id < 1024 &&
-                e[(unsigned short)id + 0x14dd]) {
-                ((CElem00463F80 *)e)->Helper(id);
+                e->m_flag[(unsigned short)id]) {
+                e->Helper(id);
             }
         } while (++i != 1000);
     }

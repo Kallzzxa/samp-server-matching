@@ -117,8 +117,18 @@ struct RakNetStatistics {
        are bit-identical; the signed member type is a
        fresh IL tie-break input at the load source.
        Field is read only by that one high-branch
-       argument.  Size should stay 2341. */
-    int messagesInInternalOutputQueue;              // 0x108
+       argument.  Size should stay 2341.
+       R34: signed field alone inert (same sole cluster
+       +0x380, obj mov [esp+0x78],ecx first), so add
+       const to the field declaration itself -- const
+       was only ever on locals/conversion trees
+       (B18R14 proved qualifier flags move this exact
+       scheduler slot), never on the member being
+       loaded.  Read-only in this TU, so the load,
+       push and vararg slot stay bit-identical and
+       size should stay 2341; only the load node's
+       IL qualifier flags change. */
+    const int messagesInInternalOutputQueue;        // 0x108
     char _pad10c[4];                                // 0x10c
     double bitsPerSecondOverLastSecond;             // 0x110
     unsigned int connectionStartTime;               // 0x118

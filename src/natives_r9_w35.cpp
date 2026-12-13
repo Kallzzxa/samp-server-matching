@@ -357,7 +357,25 @@ struct CPoolW35V {
        lea eax,[ecx+eax*4+0x2000] slot in eax, element
        reloaded per store -- the inlined member-setter
        shape, this=ecx=pool. */
-    __forceinline void SetPreviewVehCol(unsigned short id,
+    /* B20R34: __fastcall setter (obj exact-size 77,
+       params/index still swapped edx/esi at
+       +0xe/+0x13/+0x1d/+0x20 after B20R33 __fastcall
+       guard; orig mov esi,[esp+0xc] params,
+       ax=word[esi+4], movzx edx,ax index,
+       cmp [ecx+edx*4],0, dx=word[esi+0xc],
+       si=word[esi+8], lea eax,[ecx+eax*4+0x2000]).
+       R33 fastcalled only the guard; the setter --
+       where id is re-read and params stays live for
+       both colour words -- kept thiscall arg order,
+       so the allocator still homes params in edx
+       and the guard index in esi.  Member
+       __fastcall seats this=ecx and id in edx,
+       claiming edx for the id/index exactly as
+       orig and leaving esi for params through the
+       colour loads.  Clone V is VehCol-only,
+       matched siblings untouched; semantics
+       identical. */
+    __forceinline void __fastcall SetPreviewVehCol(unsigned short id,
                                         unsigned short c1,
                                         unsigned short c2)
     {

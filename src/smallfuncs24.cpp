@@ -1822,8 +1822,23 @@ int Func004708E0(void *amx, int *params)
        Combined early return was last tried at the
        B18 base, before the B20R31 guard-return
        GetName form. Predict 167 -> 166. */
+    /* B20R34: pool pointer named and assigned inside
+       the guard's second arm (obj 167 vs orig 166,
+       push edi at +0x10 before orig jae fail-tail:
+       the element test claims edi, so its save sits
+       ahead of the branch and the fail tail pops it;
+       orig edx=pool / ecx=element, push edi only at
+       the virtual call). A named pool local was never
+       tried here (matched pool natives seat it first,
+       but orig loads pool after the bound cmp, so the
+       assignment stays in the second arm to keep the
+       prefix schedule). The pool claimant should take
+       edx as in orig and push the element test into
+       ecx, leaving name the sole edi user born at its
+       lea and dropping the fail-tail pop. -1. */
+    CPool004708E0 *pool;
     if ((unsigned short)params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        !(pool = g_004FC438->m_8)->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     // R5: name declared before id, assigned after the

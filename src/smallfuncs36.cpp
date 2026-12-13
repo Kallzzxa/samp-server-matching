@@ -1655,11 +1655,19 @@ __declspec(noinline) static void *Func004A974D(
             CTryEntry974D *tryMap;
             CUnwindEntry36 *unwind;
             unsigned int idx;
-            unwind =
-                (CUnwindEntry36 *)((CFuncInfo974D *)b)->m_8;
+            /* B20R34: b cast once into register fi
+               (obj 455 vs orig 452, +3, excess before
+               the Func004A961B call). Orig handler
+               loads ecx=b once (mov ecx,[ebp+0x14])
+               and keeps it across the loop for the
+               cmp idx,[ecx+0xc] bound; re-casting the
+               b param at m_8/m_10/m_c lets VC reload
+               ecx from [ebp+0x14] (3B) at the loop
+               head. Same pointer/values/EH shape. */
+            register CFuncInfo974D *fi = (CFuncInfo974D *)b;
+            unwind = (CUnwindEntry36 *)fi->m_8;
             state = ((CReg36 *)pCatch)->m_8;
-            tryMap =
-                (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
+            tryMap = (CTryEntry974D *)fi->m_10;
             /* B20R33: infinite-for with the bound check as
                a break at the body top (R31 exact-shape
                index for-loop + R32 register state both
@@ -1677,8 +1685,7 @@ __declspec(noinline) static void *Func004A974D(
                Bound, compares, state update, EH shape
                and mangling unchanged. */
             for (idx = 0;; idx++) {
-                if (idx >=
-                    (unsigned int)((CFuncInfo974D *)b)->m_c) {
+                if (idx >= (unsigned int)fi->m_c) {
                     break;
                 }
                 if (state > tryMap[idx].m_4 &&

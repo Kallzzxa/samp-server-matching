@@ -738,7 +738,11 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     unsigned char a;
     char buf[18];
     CPlayerPool35 *pool = m_8;
-    CPlayer35 *player = pool->Get(packet->m_0);
+    register CPlayer35 *player = pool->Get(packet->m_0); /* R34:
+       register player + plain gm below (obj push ebp at +0x1b,
+       player=ebp, gm claimed ebx; sibling 494dc0 R33 same swap
+       fixed by register player ahead of plain gm, gm=ebp pushed
+       inside block) */
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -756,7 +760,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                fs=m_4/gm=m_0 loaded after player call, orig
                ecx=[esi+4] test, ebp=[esi] speculative, jz,
                test ebp. Same tests/calls/order. */
-            register CGameMode35 *gm;
+            CGameMode35 *gm; /* R34: plain, see player above */
             player->Method004876A0(buf);
             {
                 CFilterScripts35 *fs = m_4;
@@ -939,8 +943,13 @@ void Func00497890(CArg00497890 *arg)
        matching orig push ebx/esi, add eax,8, push edi,
        mov edi,[eax], mov bx,[eax+4] scheduling. */
     CId35 pid;
-    pid.m_4 = arg->m_8.m_4;
-    pid.m_0 = arg->m_8.m_0;
+    CId35 *src = &arg->m_8; /* R34: src alias forces orig
+       add eax,8 before mov edi,[eax]/mov bx,[eax+4] (obj
+       270 vs orig 273; member-wise arg->m_8 loads folded
+       the +8 into displacements, -3). Hi-first order and
+       seating kept. */
+    pid.m_4 = src->m_4;
+    pid.m_0 = src->m_0;
     CBit35 bs;
     CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
@@ -1780,45 +1789,17 @@ struct CUnk0049B4C0 {
 
 int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
 {
-    /* B20R31: asm-guided clean reconstruction. Orig:
-       sub esp,0x194, push ebx, ebx=divisor param,
-       edx=this, rem reloaded from its param slot at
-       each use (divisor==0 stores ebx, ==1 stores 0);
-       rep movsd tmp=this, rep stosd this=0, carry=0;
-       scan esi=99, eax=&tmp[97], checks [eax+8]/
-       [eax+4]/[eax] (tmp[99]/[98]/[97]), i-=3/eax-=12,
-       jg loop; edi=diff=this-tmp, loop push &carry,
-       ecx=tmp[i], lea edx,[edi+esi*4], lea eax,
-       [esp+edx+0x14] quot, edx=carry, push quot/ebx/
-       ecx/edx. No div wrapper/volatile remp/register
-       self/tmp/quot claimants; frame split kept only
-       to avoid the alignment prologue orig lacks. */
-#pragma pack(push, 1)
-    // B20R10F: frame split into carry + two separate
-    // 200-byte locals tmpA/tmpB (single 404-byte fr with
-    // scalar members B20R10 still emitted push ebp align
-    // frame vs orig sub esp,0x194; every single-aggregate
-    // form carried the alignment demand). No local over
-    // 200 bytes; decl order carry/tmpA/tmpB keeps orig
-    // contiguous carry|tmp layout, accesses via &tmpA.
-    struct { unsigned int carry; } fr; // B20R10F
-    struct {
-        unsigned int m0, m1, m2, m3, m4, m5, m6, m7, m8, m9,
-                     m10, m11, m12, m13, m14, m15, m16, m17, m18, m19,
-                     m20, m21, m22, m23, m24, m25, m26, m27, m28, m29,
-                     m30, m31, m32, m33, m34, m35, m36, m37, m38, m39,
-                     m40, m41, m42, m43, m44, m45, m46, m47, m48, m49;
-    } tmpA; // B20R10F
-    struct {
-        unsigned int m50, m51, m52, m53, m54, m55, m56, m57, m58, m59,
-                     m60, m61, m62, m63, m64, m65, m66, m67, m68, m69,
-                     m70, m71, m72, m73, m74, m75, m76, m77, m78, m79,
-                     m80, m81, m82, m83, m84, m85, m86, m87, m88, m89,
-                     m90, m91, m92, m93, m94, m95, m96, m97, m98, m99;
-    } tmpB; // B20R10F
-#pragma pack(pop)
+    /* R34: natural carry + tmp[100] frame and &m_0[i] quot
+       (obj 235 vs orig 243, -8 = folded diff computation
+       mov edi,edx/lea eax,[esp+0x10]/sub edi,eax; split
+       tmpA/tmpB cast accesses let VC prove quot=this+i*4).
+       Same-typed tmp array vs m_0 may make VC express
+       &m_0[i] via diff=this-tmp + tmp base as orig
+       lea edx,[edi+esi*4]/lea eax,[esp+edx+0x14].
+       Scan/checks/call order unchanged. */
+    unsigned int carry;
+    unsigned int tmp[100];
     register int i;
-    register int diff;
     if (divisor == 0) {
         if (rem) {
             *rem = divisor;
@@ -1831,11 +1812,11 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
         return 0;
     }
-    memcpy(&tmpA, this, sizeof(tmpA) + sizeof(tmpB));
+    memcpy(tmp, this, sizeof(tmp));
     memset(m_0, 0, 400);
-    fr.carry = 0;
+    carry = 0;
     {
-        unsigned int *sp = (unsigned int *)&tmpB + 47;
+        unsigned int *sp = &tmp[97];
         i = 99;
     scan49b4c0:
         if (sp[2] != 0) {
@@ -1856,32 +1837,11 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
     done49b4c0:;
     }
-    if (i >= 0) {
-        /* R33: diff via &tmpB+sizeof(tmpB) (obj 235 vs
-           orig 243; qoff/quot locals B20R32 inert, VC
-           folds &tmpA+(this-&tmpA)+i*4 to this+i*4,
-           losing orig lea edx,[edi+esi*4] / lea eax,
-           [esp+edx+0x14] pair and diff computation).
-           tmpB form breaks the visible algebra; value
-           identical since tmpB follows tmpA. */
-        diff = (int)this - (int)&tmpB + (int)sizeof(tmpB);
-        for (; i >= 0; i--) {
-            /* B20R32: quot materialized via named qoff/quot
-               locals (orig lea edx,[edi+esi*4] then lea
-               eax,[esp+edx+0x14] before carry load/pushes;
-               inline quot expression folds the lea pair,
-               obj 235 vs orig 243). Plain (non-volatile)
-               locals in the clean shape; qoff=diff+i*4 and
-               quot=&tmpA+qoff keep both leas. Same address. */
-            int qoff = diff + i * 4;
-            unsigned int *quot =
-                (unsigned int *)((char *)&tmpA + qoff);
-            Helper0049B1E0(fr.carry, ((unsigned int *)&tmpA)[i],
-                           divisor, quot, &fr.carry);
-        }
+    for (; i >= 0; i--) {
+        Helper0049B1E0(carry, tmp[i], divisor, &m_0[i], &carry);
     }
     if (rem) {
-        *rem = fr.carry;
+        *rem = carry;
     }
     return 0;
 }
@@ -2588,25 +2548,30 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        this=ebx/idx=ebp/e=esi, mov ebx,ecx at +0x1 vs orig
        push esi/mov esi,ecx, idx=ebx). Pointer claimant
        class untried in the clean shape. */
-    register CElemView *e =
-        (CElemView *)((char *)this + idx * 0xd7); /* R33 */
+    register CElemView &e =
+        *(CElemView *)((char *)this + idx * 0xd7); /* R34:
+       register idx + reference e (obj this=ebx/idx=ebp at
+       +0x1, orig idx=ebx/this=esi/e=ebp; register pointer
+       e R33 still rotated, reference e only tried with
+       plain idx in older shape). Reference claimant may
+       seat ebp while register idx takes ebx, this esi. */
     m_e35[idx] = 0;
-    memset(&e->m_0, 0, 0xd7);
+    memset(&e.m_0, 0, 0xd7);
     strcpy((char *)(m_e35[idx] =
                         Helper004A1F7C(1, strlen(name) + 1)),
            name);
-    e->m_1 = a1;
-    e->m_0 = 2;
-    e->m_8a = a3;
-    Helper004A1970(e->m_8b, a4, 0x40);
+    e.m_1 = a1;
+    e.m_0 = 2;
+    e.m_8a = a3;
+    Helper004A1970(e.m_8b, a4, 0x40);
     /* B20R32: tail stores in orig order a6,a5,a9,a7,a8
        (orig [ebp+0x192]=a6, [ebp+0x191]=a5, [ebp+0x19b]=a9,
        [ebp+0x193]=a7, [ebp+0x197]=a8). */
-    e->m_cd = a6;
-    e->m_cc = a5;
-    e->m_d6 = a9;
-    e->m_ce = a7;
-    e->m_d2 = a8;
+    e.m_cd = a6;
+    e.m_cc = a5;
+    e.m_d6 = a9;
+    e.m_ce = a7;
+    e.m_d2 = a8;
     m_c1++;
 }
 

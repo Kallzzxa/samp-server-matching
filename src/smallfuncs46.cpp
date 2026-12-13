@@ -983,7 +983,17 @@ void Func0049CEA0(CPacket46 *packet)
            cmp / xor / cmp against g_004FC470), restoring
            orig slot traffic without changing layout (ints
            already dword slots; ReadBits casts strip it). */
-        volatile int challenge;
+        /* B20R34: plain challenge (obj 1653 vs orig
+           1646, +7, seh-tail reloc crossing; removing
+           the small dtor B20R33 was inert).  Orig
+           zeroes challenge from the esi zero register
+           (mov [esp+0x34],esi before the name memset)
+           and reloads it once for the xor compare
+           (mov ecx,[esp+0x34]); the volatile member
+           B20R16 forces an imm32 zero store and slot
+           traffic orig lacks.  Version stays volatile
+           for orig cmp dword [esp+0x38],0xfde. */
+        int challenge;
         volatile int version;
         /* B20R29: explicit inline destructor for
            small (obj 1620 vs orig 1646, -26; frame
@@ -1178,7 +1188,12 @@ void Func0049CEA0(CPacket46 *packet)
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
     // before the bs pair in round 9, see above).
-    small.authLen = 0; // B20R11F: orig zero stores in arg pushes
+    /* B20R34: orig zeroes modByte (mov byte
+       [esp+0x2b],0) and gpciLen (mov [esp+0x1d],al)
+       interleaved with the version ReadBits pushes;
+       authLen is never pre-zeroed.  The authLen zero
+       store was the wrong slot. */
+    small.modByte = 0;
     small.gpciLen = 0; // B20R11F: orig mov [esp+0x1d],al
     bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
     // Orig read order is version, modByte, nameLen: the byte
@@ -2238,7 +2253,16 @@ int Func0049E480(unsigned int ip,
         memcpy(ptr, frame.language, frame.langLen);
         Helper004B2264_46(sock, buf, frame.total, 0, &g_0051C190_46, 16);
         Helper0049F666_46(buf);
-        break;
+        /* B20R34: return 1, not break (obj 1970 vs
+           orig 1986, -16; volatile password B20R33
+           inert).  Orig 'i' case ends in its own
+           epilogue copy at 0x49e746 (mov eax,1 / pop
+           edi,esi,ebp,ebx / add esp,0x24 / ret), while
+           'c' jumps to the shared 'd' sendto tail;
+           break merges 'i' into the post-switch
+           epilogue with a jump, dropping the copy
+           orig keeps.  'c'/'d' breaks unchanged. */
+        return 1;
     }
 
     case 'c': {

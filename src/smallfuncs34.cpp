@@ -1076,13 +1076,24 @@ static void Func0048C6A0(unsigned int index,
                          unsigned int *out)
 {
     CEnc34 *e = enc;
-    unsigned int next = EU(e, index * 0x30 + 0x54c);
+    /* R34: initial element base local (orig lea
+       eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+
+       0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx/
+       push edi/mov [ecx+0x18],esi/nop loop align;
+       obj 208 vs orig 209). The indexed EU form
+       lets the compiler drop the add eax,ecx base
+       materialisation; a named base local for the
+       two initial loads should restore it (+2,
+       nop align may drop -1, net +1 to 209).
+       Loop body unchanged. */
+    char *base = (char *)EP(e, index * 0x30);
+    unsigned int next = EU(base, 0x54c);
     /* R33: register nextBack in the clean form
        (plain obj 208 vs orig 209; orig ebp=nextBack
        held across loop, push ebx,ebp,esi,edi + nop
        loop-head align). Claiming ebp may restore
        the missing push/align byte. */
-    register unsigned int nextBack = EU(e, index * 0x30 + 0x550);
+    register unsigned int nextBack = EU(base, 0x550);
     EI(e, 0x18) = (int)index;
     for (;;) {
         if (EU(e, index * 0x30 + 0x53c) != 0) {
@@ -1834,7 +1845,17 @@ void Func0048F000(float w, float x, float y, float z,
     // the volatile m21/m12 loads have no fstp slot
     // to hoist into and should pair late as orig.
     // Signature/mangling unchanged.
-    register float s21 = (wx + yz) + (wx + yz); /* B20R27: s21 doubled as (t)+(t) like s12 and every cross sum (2.0f*(wx+yz) in every named-s21 form; obj m21 load hoisted to +0xa0 into orig fstp st0, orig paired m21/m12 loads at +0xb8 after the s21 doubling). The self-add form keeps the sum as an x87 temp duplicated via fld st0/fadd st0,st0 through the +0xa0 region, removing the free fstp slot the volatile m21 load hoists into so paired loads stay late as orig, same size. 2*sum and sum+sum are bit-identical for float. */
+    /* R34: s21 is a SUBTRACTION in orig, not a sum
+       (orig fld y/fmul z = yz, fld w/fmul x = wx,
+       fld st1/fsub st0,st1 = yz-wx, fadd st0,st0,
+       fstp [m21]; every prior round wrote s21 =
+       (wx+yz)+(wx+yz) and chased only the m21-load
+       hoist at +0xa0, so the tail formula itself
+       never matched orig). s12 below is the same
+       yz-wx value in orig (fxch/fsub st0,st1 after
+       the m21 store), written (-wx+yz) there to
+       avoid CSE of the identical expression. */
+    register float s21 = (yz - wx) + (yz - wx);
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -1954,7 +1975,7 @@ void Func0048F000(float w, float x, float y, float z,
     tail[0] = m21;
     tail[1] = m12;
     *tail[0] = s21;
-    register float s12 = (yz - wx) + (yz - wx);
+    register float s12 = (-wx + yz) + (-wx + yz); /* R34: orig fxch/fsub = yz-wx again (see s21 note) */
     *tail[1] = s12;
 }
 
@@ -2317,7 +2338,16 @@ void CUnk0048F600::Method()
                 if (!*slot) {
                     continue;
                 }
-                void *player = slot[0x3e8];
+                /* R34: register player (obj 270 vs
+                   orig 268, dtor reloc +2 late; orig
+                   eax=player2 feeding flag load
+                   [ecx+eax+0x28dd]. Register was
+                   tried on player1/slot/id/flag/count,
+                   player2 itself only ever plain since
+                   B20R18. Claiming eax for player
+                   should drop a reload/mov pair,
+                   -2 toward 268. EH scope unchanged. */
+                register void *player = slot[0x3e8];
                 if (!player) {
                     continue;
                 }
@@ -2512,7 +2542,24 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
     unsigned int symbol = (unsigned char)enc[0x80];
     unsigned short *probs =
         (unsigned short *)(enc + idx * 0x600);
-    return (int)Func0048C070(probs, symbol, prices);
+    /* R34: second call site, as orig caller
+       0x48c780 calls 0x48c070 twice (both times
+       probs=esi lea-computed, symbol=ecx movzx
+       byte, prices=edx lea enc+0x30d34). Single-
+       call anchors in every shape left obj 63 vs
+       orig 64 (prices=edi/bit=ecx/prob-idx=ebx,
+       only push ebx; orig symbol=ecx/prices=edx
+       unsaved/bit=ebx/prob-idx=edi, push ebx+edi).
+       Two orig-shaped call sites may steer the
+       static convention inference to the orig
+       seats, freeing edi for prob/idx (+1 push
+       edi to 64). Anchor is not a matched unit;
+       signature/mangling unchanged. */
+    unsigned int symbol2 = (unsigned char)enc[0x81];
+    unsigned short *probs2 =
+        (unsigned short *)(enc + (idx + 1) * 0x600);
+    return (int)(Func0048C070(probs, symbol, prices) +
+                 Func0048C070(probs2, symbol2, prices));
 }
 
 // B19R8: separate straight-through anchor for

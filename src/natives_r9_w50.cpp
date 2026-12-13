@@ -78,6 +78,30 @@ struct CBitW50 {
     void Reset();                     // 0x0044d9d0
     void Write(char *data, int bits, int flag);  // 0x0044df40
     void Write2(char *data, int len);            // 0x0044dff0
+    /* B20R34: by-value Write overloads (matched w56
+       form).  The int x temp + Write((char *)&x,16,1)
+       form lets VC materialise x=(ushort)params[n] with
+       movzx (4B) instead of orig xor reg,reg / mov
+       reg16,[params+n] / dword store to the temp slot
+       (10B vs 8B, -2 per 16-bit write: Skin delta is
+       exactly -2 with one Write16, spectate deltas
+       include it).  The ushort parameter home forces
+       the xor+mov16 materialisation; uchar home forces
+       mov al,[params+n] + byte store (orig), int home
+       the dword load/store.  SetPlayerTeam below keeps
+       the 3-arg form untouched. */
+    __forceinline void Write(unsigned char v)
+    {
+        Write((char *)&v, 8, 1);
+    }
+    __forceinline void Write(unsigned short v)
+    {
+        Write((char *)&v, 16, 1);
+    }
+    __forceinline void Write(int v)
+    {
+        Write((char *)&v, 32, 1);
+    }
 };
 
 struct CByteW50 {
@@ -245,14 +269,13 @@ int Func0047A6B0(void *amx, int *params)
             }
         }
         if (player->m_301b) {
+            /* B20R34: Write overloads (obj 493 vs orig
+               495; the single Write16 movzx shortfall
+               accounts for the whole -2). */
             CBitW50 bs;
-            int x;
-            x = (unsigned short)params[1];
-            bs.Write((char *)&x, 16, 1);
-            x = player->m_2fea;
-            bs.Write((char *)&x, 32, 1);
-            x = player->m_2fee;
-            bs.Write((char *)&x, 32, 1);
+            bs.Write((unsigned short)params[1]);
+            bs.Write(player->m_2fea);
+            bs.Write(player->m_2fee);
             g_004FC438->Send00493A40(g_sz004BE8BC, &bs,
                                      (unsigned short)params[1], 2);
             g_004FC438->Send00493C10(g_sz004BE8BC, &bs,
@@ -290,15 +313,21 @@ int Func0047A8A0(void *amx, int *params)
        eax via a1 load, -1). */
     register CNetW50 *net = g_004FC438;
     if (net->m_8->GetSlotState((unsigned short)params[1])) {
-        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
+        /* B20R34: volatile m_8 reload for the getter
+           (obj 259 vs orig 260; orig cmp ax,1000 / mov
+           ecx,[edx+8] / jb -- the plain net->m_8 getter
+           lets VC keep a pool copy in the net register
+           instead of reloading through it, net -1).
+           Write(int) overload for the toggle dword. */
+        CPlayerPoolW50 *pool =
+            *(CPlayerPoolW50 *volatile *)&net->m_8;
+        CPlayerW50 *player = pool->GetPlayer(params[1]);
         /* B20R32: register neg claimant (orig or edi,-1 reusing guard idx reg, m_30ad store from edi, edi retained across Write/Send calls for SEH state store mov [esp+0x128],edi before dtor; literal -1 form obj -1). */
         register int neg = -1;
         player->m_30ad = neg;
         player->m_30ac = 0;
         CBitW50 bs;
-        int x;
-        x = params[2];
-        bs.Write((char *)&x, 32, 1);
+        bs.Write(params[2]);
         g_004FC438->Send00493C10(g_sz004BE8C0, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
@@ -348,23 +377,29 @@ int Func0047A9B0(void *amx, int *params)
         if (net->m_c->GetSlotState((unsigned short)params[2])) {
             CPlayerW50 *player =
                 net->m_8->GetPlayer(params[1]);
-            player->m_30ad = (unsigned short)params[2];
+            /* B20R34: volatile m_30ad reload (orig
+               movzx ecx,word [ebx+8] after GetPlayer;
+               plain cast can CSE the vehicle-guard idx
+               still live in ecx) and register fresh-g
+               claimant (orig mov edx,ds:g 8b15 / mov
+               ecx,[edx+0xc]; volatile-only form can seat
+               eax via a1, -1).  Obj 409 vs orig 414. */
+            player->m_30ad =
+                *(volatile unsigned short *)&params[2];
             player->m_30ac = 2;
-            CVehicleW50 *veh =
-                (*(CNetW50 *volatile *)&g_004FC438)
-                    ->m_c->Get(params[2]);
+            register CNetW50 *fresh =
+                *(CNetW50 *volatile *)&g_004FC438;
+            CVehicleW50 *veh = fresh->m_c->Get(params[2]);
             player->Method00486620(veh->m_3c, veh->m_40,
                                    veh->m_44, 1);
             player->Method00483EE0(veh->m_3c, veh->m_40,
                                    veh->m_44);
             player->Method00483630(9);
+            /* B20R34: Write overloads (Write16 xor/mov16
+               + Write8 mov al forms, see CBitW50). */
             CBitW50 bs;
-            int x;
-            CByteW50 b;
-            x = (unsigned short)params[2];
-            bs.Write((char *)&x, 16, 1);
-            b.m_0 = (unsigned char)params[3];
-            bs.Write((char *)&b, 8, 1);
+            bs.Write((unsigned short)params[2]);
+            bs.Write((unsigned char)params[3]);
             g_004FC438->Send00493C10(g_sz004BE8C4, &bs,
                                      (unsigned short)params[1], 2);
             return 1;
@@ -409,9 +444,14 @@ int Func0047AB50(void *amx, int *params)
             player->m_30ad =
                 *(volatile unsigned short *)&params[2];
             player->m_30ac = 1;
+            /* B20R34: register fresh-g claimant (orig
+               mov edx,ds:g 8b15 / mov ecx,[edx+8];
+               volatile-only form can seat eax via a1,
+               -1).  Obj 422 vs orig 426. */
+            register CNetW50 *fresh =
+                *(CNetW50 *volatile *)&g_004FC438;
             CPlayerW50 *target =
-                (*(CNetW50 *volatile *)&g_004FC438)
-                    ->m_8->GetPlayer(params[2]);
+                fresh->m_8->GetPlayer(params[2]);
             player->Method00486620(target->m_2cfd,
                                    target->m_2d01,
                                    target->m_2d05, 1);
@@ -419,13 +459,11 @@ int Func0047AB50(void *amx, int *params)
                                    target->m_2d01,
                                    target->m_2d05);
             player->Method00483630(9);
+            /* B20R34: Write overloads (Write16 xor/mov16
+               + Write8 mov al forms, see CBitW50). */
             CBitW50 bs;
-            int x;
-            CByteW50 b;
-            x = (unsigned short)params[2];
-            bs.Write((char *)&x, 16, 1);
-            b.m_0 = (unsigned char)params[3];
-            bs.Write((char *)&b, 8, 1);
+            bs.Write((unsigned short)params[2]);
+            bs.Write((unsigned char)params[3]);
             g_004FC438->Send00493C10(g_sz004BE8C8, &bs,
                                      (unsigned short)params[1], 2);
             return 1;

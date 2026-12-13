@@ -76,6 +76,19 @@ struct CNet00471C40 {
 // save a byte; volatile reads force the slot reloads,
 // +1). Mangling: volatile ptr-to-int = plain PAH, no
 // units.csv row change.
+// R34: const amx parameter (obj 127 vs orig 130;
+// len shares dead amx slot [ebp+8], dropping orig
+// push ecx len slot + lea esp,[ebp-0x10]/mov
+// esp,ebp epilogue; plain/volatile/array/ctor/
+// functor/derived/block-scope len homes all
+// slot-shared).  A top-level const parameter home
+// is read-only in the symbol table, so the mutable
+// address-taken len cannot coalesce into [ebp+8]
+// and must claim [ebp-4] via push ecx (+3), while
+// cptr still shares the non-const params slot
+// [ebp+0xc] as orig.  Top-level const is dropped
+// from the mangling: ?Func00471C40@@YAHPAXPAH@Z
+// unchanged, no units.csv change.  Twin untouched.
 // B19R9: twin-copy verbatim of matched 0x004774c0 (exact
 // match R8, same TU): plain params (R7 volatile regressed
 // 129 -> 127 vs orig 130), plain str (register str in
@@ -88,7 +101,7 @@ struct CNet00471C40 {
 // the member-call tail; free-function tail + plain str
 // is the untried twin combination. Mangling RAH -> PAH,
 // units.csv row in report.
-int Func00471C40(void *amx, int *params)
+int Func00471C40(void * const amx, int *params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,

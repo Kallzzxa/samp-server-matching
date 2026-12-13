@@ -969,8 +969,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         return lenMain;
     }
 
-    unsigned char matchByte =
-        data[-1 - (int)reps[0]]; /* B20R6 decl-at-use */
+    /* B20R34: head matchByte via bound rep pointer
+       (obj 4545 vs orig 4548, -3, /Ob1).  R32/R33
+       bound repData0 at the main-loop site only;
+       the head site still uses the folded index
+       form data[-1-(int)reps[0]] (B20R6 decl-at-use).
+       Orig 0x48c943-0x48c951: ebx=reps[0] slot,
+       eax=data, sub eax,ebx, cmp lenMain,2
+       interleaved, al=[eax-1], matchByte stored to
+       its byte slot -- an explicit pointer
+       subtraction plus disp8 read, not a folded
+       negative index.  Binding data-reps[0] once
+       and reading repData[-1] is that source shape;
+       expected +1..+3 (sub/disp8 materialisation)
+       bracketing 4548.  Semantics identical. */
+    unsigned char *repData = data - reps[0];
+    unsigned char matchByte = repData[-1];
     if (lenMain < 2 && curByte != matchByte && repMaxLen < 2) {
         *backRes = 0xffffffff;
         return 1;

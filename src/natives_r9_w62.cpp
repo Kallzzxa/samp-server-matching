@@ -91,17 +91,16 @@ static __forceinline CElemW62 *LookupW62A(int id,
 
 int Func00481A20(void *amx, int *params)
 {
-    /* B20R33: if(e) / else-if(log) reconstruction. Orig
-       je on log-disabled goes to the FINAL tail (0x481ab1),
-       not to a tail after the log call, while log-enabled
-       returns through its OWN xor/pop/ret -- the natural
-       source shape is if(e){...} else if(log){log;return 0;}
-       return 0; R32's if(!e){if(log)return}else{...} is the
-       same CFG but still obj -2 (log epilogue cross-jumped
-       into final tail); the else-if chain changes frontend
-       block ordering/ids, which is the remaining lever on
-       the tail merger. e=0 lookup kept (orig prologue is
-       params-first, matching this form at obj -2). */
+    /* B20R34: R33 else-if CFG kept (still obj 147 vs orig
+       149, log epilogue cross-jumped into the final tail).
+       Fresh axis = call-result provenance for the log tail:
+       return the logprintf call result masked with & 0,
+       via a cast that keeps the exact Helper00491FA0
+       symbol. The call cannot fold away, so this return-0
+       block is IR-distinct from the constant final return
+       (id & 0 folded in the frontend and merged); backend
+       still emits add esp,8 / xor eax,eax / pop esi / ret,
+       orig's duplicated epilogue. Predicted +2 = 149. */
     int id = params[1];
     CElemW62 *e = 0;
     int idm1 = id - 1;
@@ -118,8 +117,8 @@ int Func00481A20(void *amx, int *params)
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     } else if (g_004FC464) {
-        Helper00491FA0(g_sz004BEB90, id);
-        return 0;
+        return ((int (*)(const char *, ...))Helper00491FA0)(
+            g_sz004BEB90, id) & 0;
     }
     return 0;
 }
@@ -150,23 +149,22 @@ static __forceinline CElemW62 *LookupW62B(int id,
 
 int Func00481AC0(void *amx, int *params)
 {
-    /* B20R33: ternary forceinline lookup + if(e) /
-       else-if(log) two-return reconstruction. Orig je on
-       log-disabled goes to the FINAL tail (0x481b5e) while
-       log-enabled returns through its OWN xor/pop/ret, and
-       the lookup has no zero-init (jae straight to the log
-       block, test eax,e / jne success) with the count load
-       first (8b 15 <count>). R21 tried the ternary lookup
-       under the old three-return CFG; R32 tried the
-       two-return CFG under if(!e)/else with e=0 lookup;
-       both obj -2 via log-epilogue cross-jump. This dose
-       combines the ternary lookup (count-first prologue,
-       no e=0) with the else-if chain (frontend block
-       ordering lever on the tail merger) -- a combination
-       not previously tried. Twin db_field_name hedges the
-       other lookup form under the same else-if CFG. */
+    /* B20R34: back to the e=0 lookup (R32 baseline obj
+       160, -2 = exactly the cross-jumped log epilogue;
+       R33's ternary form was 161, so un-merging it would
+       overshoot to 163) under the else-if CFG, plus the
+       same call-result provenance as db_field_name: the
+       log branch returns the logprintf result & 0 through
+       a symbol-preserving cast, making its return-0 block
+       IR-distinct from the constant final tail while
+       emitting orig's add esp,8 / xor / pop / ret.
+       Predicted +2 = 162. LookupW62B now unused. */
     int id = params[1];
-    CElemW62 *e = LookupW62B(id, (unsigned int)g_004FC408);
+    CElemW62 *e = 0;
+    int idm1 = id - 1;
+    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
+        e = g_004FC404[idm1];
+    }
     if (e) {
         int idx = params[2];
         if (idx >= 0 && idx < e->m_4) {
@@ -177,8 +175,8 @@ int Func00481AC0(void *amx, int *params)
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     } else if (g_004FC464) {
-        Helper00491FA0(g_sz004BEBC4, id);
-        return 0;
+        return ((int (*)(const char *, ...))Helper00491FA0)(
+            g_sz004BEBC4, id) & 0;
     }
     return 0;
 }

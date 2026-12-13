@@ -680,9 +680,18 @@ void Func00497EF0(CRpc44A *arg)
         // +21, likely frame/disp growth; halving the pad
         // to 8 may keep the distinct lea (+4) without the
         // frame cost. Version/serial keep WriteByte.)
-        struct { char _pad[2]; unsigned char reason; } nr; /* B20R32: pad-2 name reason struct (obj 1097 vs orig 1089, +8; pad-8 caller struct B20R11F/B20R30 baseline, pad-16 B20R5 also overshot, same-helper merged lea was -4). Orig mov byte [esp+0x20],2/lea ecx,[esp+0x20]/jmp push tail: distinct name slot, but a 12-byte pad-8 struct costs frame words; a 4-byte pad-2 struct keeps a distinct lea (reason at +2, can land at orig 0x20) in one word, expected -8 to 1089. */
-        nr.reason = 2;
-        bsOut.Write((char *)&nr.reason, 8, 1);
+        /* R34W15: name site via the now-forceinline WriteByte
+           like version/serial (obj 1095 vs orig 1089, +6;
+           forceinline pair R33 gave -2 from 1097, pad-2 direct
+           Write B20R32 kept its own push tail). Same-helper name
+           was only tried with the plain/outlined helper (merged
+           lea, -4 on that baseline); with all three sites
+           forceinlined the identical suffixes may cross-jump to
+           orig's one push tail (name mov byte [esp+0x20],2 /
+           lea ecx / jmp tail, version/serial slot 0x10) without
+           the pad struct's extra lea/frame cost, expected -6.
+           Max/early keep plain Write. Semantics unchanged. */
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(2);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -971,6 +980,22 @@ void Func00498340(CRpc44A *arg)
        first (coalescing with u.net), leaving pid to
        sender's dead esi (mov esi,eax) and removing the
        4 swapped-reg diff bytes at +0x19a..+0x1a4. */
+    /* R34W15: union claimant u declared FIRST, before
+       filter/pid, and the R33 direct-global derefs reverted
+       to the exact-size u.pp slot-array form (R33 regressed
+       543 -> 547; u.pp form was exact size, diffs only
+       game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
+       pid=edi vs orig game=edi/pid=esi). Decl order was
+       pid-before-u (B20R17) and filter-before-pid/u
+       (B20R18), never u ahead of both: the union claimant
+       claiming a callee-saved seat first in decl order may
+       seat game/filter in pool's dead edi (orig mov
+       edi,[g] / mov ecx,[edi+8]) leaving pid in sender's
+       dead esi (mov esi,eax). Birth/eval order unchanged. */
+    union {
+        CNet44A *net;
+        void **pp;
+    } u;
     register CFilter44A *filter; /* B20R24: register hint on filter itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig game=edi/pid=esi; hints were tried on game/pid/pool and filter was only predeclared plain B20R18, never hinted). Orig game/filter share edi, so hinting the filter claimant may seat it in pool's dead edi and leave pid in sender's dead esi; semantics unchanged. */
     /* B20R23: pid as unsigned int (exact size, diffs only
        game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
@@ -998,7 +1023,7 @@ void Func00498340(CRpc44A *arg)
        u.net may take pool's dead edi (orig mov edi,[g] /
        mov ecx,[edi+8]) leaving pid in sender's dead esi
        (mov esi,eax); semantics unchanged. */
-    /* R33W18: union u removed, see direct-global note below. */
+    /* R34W15: union u declared above filter/pid, see there. */
     /* B20R25: pid assignment and game load comma-merged
        into one expression statement (exact size, diffs only
        game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
@@ -1023,7 +1048,7 @@ void Func00498340(CRpc44A *arg)
        mov ecx,[edi+8]/mov esi,eax), which may seat game in
        pool's dead edi and pid in sender's dead esi; the
        union u is now unused. Order/semantics unchanged. */
-    pid = g_0051C18C44A->V57(sender);
+    pid = g_0051C18C44A->V57(sender), u.net = (CNet44A *)g_004FC43844A; /* R34W15: exact-size u.pp form restored, see decl */
     /* B20R30: filter loaded BEFORE the 63D80 player call
        (exact size, game/pid reg bytes swapped; filter was
        always loaded after player, only its order vs gamemode
@@ -1032,13 +1057,13 @@ void Func00498340(CRpc44A *arg)
        game/filter may seat in pool's dead edi and pid in
        sender's dead esi as orig; gamemode store stays after. */
     player = // B20R5: predeclared at entry, see above
-        g_004FC43844A->m_8->Method00463D80((unsigned short)pid); // R33W18
+        ((CPlayerPool44A *)u.pp[2])->Method00463D80((unsigned short)pid); // R34W15
     /* B20R31: orig order -- gamemode slot store BEFORE player null check, filter loaded AFTER it (orig call 63d80/mov ebx,eax/test ebx/mov eax,[edi]/mov [esp+0x14],eax/jz/mov edi,[edi+4]); B20R30 filter-before-call cost +6 (549 vs 543) by keeping filter live across the call. */
-    f.gamemode = g_004FC43844A->m_0; // R33W18
+    f.gamemode = (CGamemode44A *)u.pp[0]; // R34W15
     if (!player) {
         return;
     }
-    filter = g_004FC43844A->m_4; // R33W18
+    filter = (CFilter44A *)u.pp[1]; // R34W15
     /* B20R20: filter assigned BEFORE gamemode (exact
        size, diffs only game/pid reg bytes +0x19a..
        +0x1a4, obj game=esi/pid=edi vs orig game=edi/
@@ -1730,7 +1755,17 @@ void Func00499090(CRpc44A *arg)
            ushort inlined-param live range is a distinct
            claimant class that may seat id in sender's dead
            ebx and leave ebp for tick/i; semantics same. */
-        __forceinline bool Bad(CPlayerPool44A *&pool, unsigned short id)
+        /* R34W15: Bad pool parameter by VALUE, keeping the
+           ushort id (exact size, diffs only id/tick-i reg
+           bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx
+           vs orig id=ebx/tick-i=ebp; pool-by-ref B20R21 and
+           pool/id both by value with int id B20R12 were inert,
+           pool-by-value + ushort-id combo untried). The pool
+           value-param live range across the 66120 call is a
+           distinct claimant class from the reference alias,
+           which may reseat id in sender's dead ebx and leave
+           ebp for tick/i; order/semantics unchanged. */
+        __forceinline bool Bad(CPlayerPool44A *pool, unsigned short id)
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -3239,7 +3274,18 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    a register operand: mov eax,edi/sub eax,
                    [esi+0xc1]/jge is exactly +2 = whole delta,
                    and i>=0 with a count m_c1 keeps semantics. */
-                if (i - self->m_c1 >= 0) {
+                /* R34W15: direct orig guard form inside the
+                   by-value helper (exact size, diffs only
+                   guard bytes +0x26d/+0x272..+0x274: obj mov
+                   ecx,[esi+0xc1]/neg ecx/jns from the reverse
+                   subtraction with i known 0, orig mov
+                   eax,[esi+0xc1]/cmp eax,edi/jle). Direct
+                   m_c1<=i forms were only tried in the plain/
+                   by-reference contexts where they folded to
+                   cmp-mem; inside the by-value Run the i param
+                   is a distinct live range, so m_c1 may load
+                   into eax for cmp eax,edi. Semantics same. */
+                if (self->m_c1 <= i) {
                     return;
                 }
                 do {

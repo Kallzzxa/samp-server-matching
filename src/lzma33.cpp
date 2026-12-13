@@ -356,7 +356,15 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        inner loop; a register claimant changes frame-slot
        allocation order at entry toward push ecx first, dropping
        the +4 entry rotation. Same slot/value semantics. */
-    register int diff;
+    /* B20R34: volatile diff slot (register diff R33 obj 231
+       vs orig 227, prefix orig 51 push ecx vs obj 8b mov
+       first; orig diff homed in the push-ecx slot, stored
+       once and reloaded from [esp+0x10] every inner-loop
+       iteration.  A volatile local must take that slot at
+       entry (push ecx first) and reload per iteration as
+       orig, dropping the +4 entry rotation; plain/register
+       diff both allocated the slot late.  Same value). */
+    volatile int diff;
     register unsigned int len2;
     son[cyclicBufferPos] = matchPos;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
@@ -852,8 +860,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                for a callee-saved seat; plain oldPos live to the
                helper push should still seat ebx by liveness while
                crc claims edi, dropping the copy, -2. */
-            unsigned int oldPos = hash[hashValue + 0x400];
-            unsigned int pos = p->m_4;
+            /* B20R34: register oldPos+pos pair (plain oldPos R33
+               obj 165 vs orig 163, register oldPos alone R32 obj
+               164; orig ebx=oldPos live to the helper push, edi=
+               crc->mask->pos, ecx=hash, edx=hashValue, no mov
+               ecx,edx copy.  Register pos was never paired with
+               register oldPos in the R32 orig-order context:
+               pos claiming edi at its load should evict the
+               mask/hash rotation that births the copy, -2). */
+            register unsigned int oldPos = hash[hashValue + 0x400];
+            register unsigned int pos = p->m_4;
             hash[hashValue + 0x400] = pos;
             hash2Value &= 0x3ff;
             hash[hash2Value] = pos;
@@ -1159,15 +1175,25 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                absorbing hash3. Split load/shift + plain ^= keeps
                hash3 in eax until the hash-base load evicts it to
                edx, restoring the copy and long and-form. */
+            /* B20R34: upstream hv chain (obj 210 vs orig 213,
+               -3 = mov edx,eax hash3 copy + long and edx,0xffff
+               coalesced; hash3 born directly in edx from the
+               hash2Value^byte2 expression in every prior form).
+               Single hv mutated through the calc, hash2/hash3
+               taken as copies of hv as upstream HASH2/3_CALC:
+               hv born in eax (data[1]^crc), hash3 copy must
+               leave eax while hv feeds xor ecx,eax, restoring
+               mov edx,eax + long and-form, +3). */
             register unsigned int crcValue = p->m_60[data[0]];
-            hash2Value = data[1];
+            unsigned int hv = data[1];
             register unsigned int crc3Value = p->m_60[data[3]];
-            hash2Value ^= crcValue;
-            hash3Value = (int)(hash2Value ^
-                               ((unsigned int)data[2] << 8));
+            hv ^= crcValue;
+            hash2Value = hv;
+            hv ^= (unsigned int)data[2] << 8;
+            hash3Value = (int)hv;
             crc3Value <<= 5;
             hashValue = crc3Value;
-            hashValue ^= (unsigned int)hash3Value;
+            hashValue ^= hv;
             // B19R12: hash3Copy taken after hashValue,
             // at the orig copy point (orig xor eax,edi /
             // mov edi,eax hash2 copy / xor eax,edx /
@@ -1612,16 +1638,29 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                hashValue is crc3 mutated in ecx (not Step return
                absorbing hash3), mask/pos plain field loads at
                their orig points, no mask helper/volatile pos. */
-            hash2Value = data[1];
+            /* B20R34: upstream hv chain, twin of 48b850 (obj
+               163 vs orig 171, -8 = hash2/hash3 copy movs
+               coalesced + short and + head jmp rel8; hash2/
+               hash3 born directly in edi/edx from their xor
+               expressions in every prior form).  Single hv
+               mutated through the calc, hash2/hash3 taken as
+               copies of hv as upstream HASH2/3_CALC: hv born
+               in eax (data[1]^crc), both copies must leave
+               eax while hv feeds xor ecx,eax, restoring mov
+               edi,eax / mov edx,eax + long and-forms; body
+               crosses 127 so head jmp expands rel32, +8). */
+            unsigned int hv = data[1];
             register unsigned int crcValue = p->m_60[data[0]];
             mask = p->m_2c;
             pos = p->m_4;
             register unsigned int crc3Value = p->m_60[data[3]];
-            hash2Value ^= crcValue;
+            hv ^= crcValue;
+            hash2Value = hv;
             crc3Value <<= 5;
-            hash3Value = hash2Value ^ ((unsigned int)data[2] << 8);
+            hv ^= (unsigned int)data[2] << 8;
+            hash3Value = hv;
             hashValue = crc3Value;
-            hashValue ^= hash3Value;
+            hashValue ^= hv;
             // B19R12: hash3Copy taken after hashValue,
             // twin of the 48b850 reorder (orig edi=crc->
             // hash2 copy, ebp=mask->oldPos, ebx=pos,

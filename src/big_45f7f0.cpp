@@ -823,7 +823,24 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 "[warning] client exceeded "
                 "'messageholelimit' (2) %s (%d) Limit: %d",
                 systemAddress.ToString(1),
-                (int)*(volatile short *)&diff,
+                /* B20R34: plain diffv log arg (obj
+                   2616 vs orig 2613, +3; R32/R33
+                   routing ==0/>0x8000 through diffv
+                   was inert).  Remaining volatile
+                   sites are the diffv init reload
+                   and this log arg; orig passes
+                   movsx ecx,ax (0x45fcd5, diff
+                   purely in AX, no slot reload
+                   anywhere).  A volatile log reload
+                   encodes movsx from the diff slot
+                   (~5B) vs movsx ecx,ax (3B) plus
+                   scheduling pad -- the +3 excess.
+                   diffv init volatile kept as the
+                   basin anchor (R29 single-volatile
+                   inert at 2582, R30 multi-site
+                   reached 2616); risk basin
+                   cascade back toward 2582. */
+                (int)diffv,
                 messageHoleLimit);
             *isOfflineMessage = true;
             return true;

@@ -1110,7 +1110,20 @@ struct CUnk00482F40 {
     // before the push, diffs +0x8..+0xc at exact size --
     // a pointer-typed counter should claim ESI, node's
     // home, ++ still adds 1; mangling unchanged).
-    CByte00482F40 *volatile m_c; /* B20R10: volatile pointer */
+    /* R34: plain m_c pointer, volatile dropped in the
+       current direct-this/no-id-local set (exact size,
+       +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov
+       eax,[edi+0xc], inc/store in EAX before push
+       0x11b). Plain m_c was last tried with a live id
+       local (kept in EBX across the calls); with no id
+       local and this used direct, the volatile load/
+       store pair is the remaining barrier pinning the
+       increment temp to EAX -- plain ++m_c should
+       coalesce into node's ESI home with push 0x11b
+       interleaving before the store. Pair/return loads
+       still reload after the calls (return keeps its
+       volatile-deref cast). Semantics identical. */
+    CByte00482F40 *m_c; /* R34: plain pointer */
     // Callee at 0x482a60 is a map insert returning a pair by value:
     // hidden sret pointer is stack arg1, the value pair pointer is
     // stack arg2 (its mangling in smallfuncs22 is
@@ -2218,19 +2231,33 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        add ecx,8/cmp edi,5/jl. Single w widened in place,
        break on sentinel, result assigned before best,
        i initialised before item lea. */
+    /* R34: result/best/i declared+initialised BEFORE
+       the Helper call (exact size, +0x1 orig 54 mov
+       edx,[esp+4]=a vs obj 44 mov eax,[esp+4], dx=b
+       loaded ahead of the pushes; orig edx=a/push
+       ebx,esi,edi/push 1,1/sub esp,8/eax=esp temp/
+       [eax]=edx/dx=b late). The ebx/esi/edi homes
+       (result/best/i) are claimed only after the call
+       in every prior form, so the allocator preloads
+       a/b into eax/dx first; claiming them up front
+       should push ebx/esi/edi ahead of the a load,
+       seating a in EDX with EAX free for the esp temp
+       and b reloaded late. Inits sink behind the null
+       test as orig; semantics identical. */
+    void *result = 0;
+    unsigned short best = 0xffff;
+    int i = 0;
     CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
         return 0;
     }
-    void *result = 0;
     /* R33: best as unsigned short (obj 102 vs 103; w
        seats in AX, cmp ax,0xffff 4-byte form vs orig
        mov dx,[ecx]/cmp dx,0xffff 5-byte -- a ushort
        best was exact-size pre do-while/register-ctor,
        here it should claim the DX/ESI pairing orig
-       shows: mov esi,0xffff, cmp edx,esi, mov esi,edx). */
-    unsigned short best = 0xffff;
-    int i = 0;
+       shows: mov esi,0xffff, cmp edx,esi, mov esi,edx).
+       R34: best/i hoisted above the call, see there. */
     CItem00453A50 *item = obj->m_items;
     /* B20R32: explicit do-while. Orig has no loop-entry
        test: body runs, then inc edi (i) BEFORE add
@@ -3201,7 +3228,21 @@ struct CUnk0040C470 {
 // untried).  Mangling becomes
 // ?Insert0040C470@@YAXHPAUCUnk0040C470@@UCArg0040C470@@@Z
 // (coordinator units.csv row in report).
-void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg);
+/* R34: actual `static` keyword + noinline (obj 110 vs
+   orig 109, prefix +0x4 arg offset 0x10 vs orig 0x8).
+   Every comment below calls this the "static free
+   form" but the keyword was never present: as an
+   extern cdecl function dummy/self occupy stack slots
+   ahead of arg, so arg.m_0 loads from [esp+0x10] and
+   tails reload [esp+0x1c] vs orig [esp+8]/[esp+0x14].
+   VC7.1 register-arg convention applies only to
+   static functions (dummy=EAX, self=ECX, struct arg
+   first stack slot, plain ret -- exactly orig, cf.
+   static Get0048C670/Wrap0041BA90 in this TU).
+   Mangling unchanged (?Insert0040C470@@YAXHPAU...);
+   noinline keeps the body out of Anchor7C470. */
+static __declspec(noinline) void
+Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg);
 
 // Orig: self in ECX, struct arg on the stack, plain ret (caller
 // cleanup) -- static-function register convention, not __fastcall
@@ -3223,7 +3264,8 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg);
 // member cleaned the arg itself, ret 4 = exactly the +2
 // obj delta).  Mangling becomes
 // ?Insert@CUnk0040C470@@QAAXUCArg0040C470@@ZZ (coordinator).
-void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: see decl */
+static __declspec(noinline) void
+Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* R34: static register-arg, see decl */
 {
     // Batch 18 R2: no node local (orig esi=arg.m_0, eax=m_0
     // loaded before ebx=key, arg reloaded from its stack

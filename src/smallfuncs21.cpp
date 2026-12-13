@@ -1082,6 +1082,8 @@ struct CUnk00465320 {
                              int j); // B20R10F: a/c dropped
     static void Inner00465320(int zero, int zero2, int *p,
                               int *q, int j); /* B20R33: zero2 (see body) */
+    void ClearAll00465320(int zero, int i, int *b,
+                          int j); /* B20R34: outer loop helper */
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1478,6 +1480,31 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
     return i - 1;
 }
 
+/* B20R34: outer loop in its own forceinline member
+   (obj 91 vs orig 92, ebp never claimed, pushes
+   ebx/esi/edi only; orig zero=ebx, i=ebp, b=esi,
+   j=edi, pushes ebx/ebp/esi/edi).  Nested boundaries
+   exist for the column (Clear) and row (Inner), but
+   the outer loop itself has always lived directly in
+   Wrap with self/b/i/zero/j as plain locals -- every
+   claimant/order/register dose R22-R33 rearranged
+   those locals or the inner boundaries.  Moving the
+   loop behind a third boundary gives zero/i/b/j
+   parameter homes (declared in orig register order)
+   plus the hidden this home, all live across the
+   inlined Clear/Inner bodies, aiming to claim ebp
+   as the fourth callee-saved seat (push/pop ebp
+   net +1 after pad shrink = 92).  Same iterations,
+   cursor values and stores; sole caller Wrap. */
+__forceinline void CUnk00465320::ClearAll00465320(
+    register int zero, register int i, register int *b,
+    register int j)
+{
+    do {
+        Clear00465320(zero, i, b++, j);
+    } while (--i);
+}
+
 void CUnk00465320::Wrap()
 {
     // Orig: this copied to EAX, outer count EBP, zero EBX,
@@ -1740,9 +1767,9 @@ void CUnk00465320::Wrap()
            +1 after pad shrink = 92) seating zero/i/b/j
            on ebx/ebp/esi/edi.  Same 2000 iterations,
            same cursor values, same stores. */
-        do {
-            self->Clear00465320(zero, i, b++, j);
-        } while (--i);
+        /* B20R34: outer loop via ClearAll00465320
+           forceinline member (see its definition). */
+        self->ClearAll00465320(zero, i, b, j);
     }
 }
 

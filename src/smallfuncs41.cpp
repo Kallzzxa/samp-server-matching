@@ -625,20 +625,24 @@ int Func0047B970(void *amx, int *params)
        ahead of fr41 seat at -0x10/-0x14 above cell/len
        -0x18/-0x1c; dead plain locals coalesce with the
        by-value Write temps as in orig. Same values. */
-    int time; /* R33: time declared before style (asm: params[3]=time->[ebp-0x10] f0, params[4]=style->[ebp-0x14] ec, first Write temp ec=style, second/slen f0=time; CI with style,time decls had obj ec/f0 swapped at +0xb0/+0xb3/+0xde/+0xe5, i.e. first decl seats f0 -- swap back) */
-    int style; // R33: style second decl (see above)
-    /* B20R28: trailing volatile pad member INSIDE fr41
-       (standalone volatile gap41b R27 inert: frame still
-       0x20 vs orig 0x24, cell/len lea ec/e8 vs orig e8/e4;
-       an unused standalone volatile local is still
-       overlapped/eliminated). A pad as the last struct
-       member cannot be overlapped from inside the struct:
-       fr41 grows to 12 bytes with its top anchored below
-       style, so cell/len seat one word lower at e8/e4 and
-       the frame grows to 0x24. Same values/order. */
-    struct Frame41b { /* B20R31: pad member dropped (see params-live change below) */
+    /* R34: single frame struct len/cell/style/time, volatile
+       style/time members, direct member access (no refs).
+       Decl-order swaps of plain time/style (R32 style,time
+       and R33 time,style) both left obj ec/f0 swapped at
+       +0xb0/+0xb3/+0xde/+0xe5 vs orig time f0/style ec:
+       plain locals seat by Write-temp allocation, not decl
+       order. Struct members ascend deterministically:
+       len-0x1c/cell-0x18/style-0x14/time-0x10 as orig.
+       B20R20's struct attempt failed only because by-value
+       temps took the then-dead params slot; since B20R31
+       params stays live in ebx to the send, so temps must
+       coalesce into the dead style/time member slots, and
+       volatile members give orig reload/restore at Writes. */
+    struct Frame41b {
         int len;
         volatile int cell;
+        volatile int style;
+        volatile int time;
     } fr41;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
     /* B20R31: no par copy; params used directly so it stays
@@ -660,8 +664,8 @@ int Func0047B970(void *amx, int *params)
     // Round 12 (b18): time/style loaded/stored in the
     // fallback shadow (orig test esi, eax=time, ecx=style,
     // stores, jnz skip fallback).
-    time = params[3]; /* B20R31: orig eax=[ebx+0xc] store [ebp-0x10], ecx=[ebx+0x10] store [ebp-0x14] in str-fallback shadow */
-    style = params[4];
+    fr41.time = params[3]; /* R34: member stores (orig eax=[ebx+0xc] store [ebp-0x10] f0, ecx=[ebx+0x10] store [ebp-0x14] ec) */
+    fr41.style = params[4];
     if (!str) // B19R2: ternary inert (-1); register unsigned slen route
         str = g_004FC400_A41;
     register int slen = strlen(str); // B19R3: unsigned slen still -1; signed slen (orig edi, test edi)
@@ -669,10 +673,10 @@ int Func0047B970(void *amx, int *params)
     CBitA41 bs;
     // B18R14: revert R13 direct slot Writes (393->381)
     // to by-value temps.
-    Write32A41(&bs, style); // B20R12: by-value temp coalesces plain style slot -0x14
-    Write32A41(&bs, time); // B20R12: by-value temp coalesces plain time slot -0x10
-    time = slen; // B19R11: slen temp into dead time slot (orig lea eax,[ebp-0x10], mov [ebp-0x10],edi)
-    bs.Write((char *)&time, 32, 1); // B20R12: slen via plain time slot
+    Write32A41(&bs, fr41.style); // R34: volatile style member read, temp into style slot -0x14
+    Write32A41(&bs, fr41.time); // R34: volatile time member read, temp into time slot -0x10
+    fr41.time = slen; // R34: slen temp into dead time slot (orig lea eax,[ebp-0x10], mov [ebp-0x10],edi)
+    bs.Write((char *)(int *)&fr41.time, 32, 1); // R34: slen via time member slot
     bs.Write2(str, slen);
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E8_A41, &bs,
@@ -758,9 +762,15 @@ int Func0047D495(void *amx, int *params)
         // Round 11 (b18): direct U16 from params word
         // (orig xor ecx/mov cx,[esi+4], no id16 slot).
         Write16A41(&bs, U16_A41((unsigned short)par[1])); // B20R11: by-value id temp into x slot (orig xor ecx/mov cx, push1/16, lea edx,[ebp+0x58], late store ecx)
-        b = (unsigned char)cell1;
+        /* R34: b and Write2 length from volatile byte reads of
+           the cell1 slot (asm: strlen(str1) stored [ebp+0x50],
+           mov al,byte[ebp+0x50] -> mov byte[ebp+0x60],al at the
+           b Write, movzx edx,byte[ebp+0x50] at Write2; plain
+           (unsigned char)cell1 casts let obj keep the strlen
+           result in a register, obj 774 vs orig 778). */
+        b = *(volatile unsigned char *)&cell1;
         bs.Write((char *)&b, 8, 1);
-        bs.Write2(str1, (unsigned char)cell1);
+        bs.Write2(str1, *(volatile unsigned char *)&cell1);
         b = (unsigned char)len2;
         bs.Write((char *)&b, 8, 1);
         bs.Write2(str2, (unsigned char)len2);
@@ -1230,10 +1240,10 @@ int Func004802D5(void *amx, int *params)
         unsigned int len; /* B20R20: unsigned len (signed len!=0 still cmp/jge 7d at +0x34 vs orig test/jne 75; unsigned test emits jne and may reseat ++len inc esi at +0x38) */
         volatile int v2; // B19R11: volatile v2/v1 for direct slot Writes (orig temp = own slot +0x58/+0x5c; R10 by-value temp params slot)
         volatile int v1; // B19R11: volatile v1
-        unsigned char c;
+        volatile unsigned char c; /* R34: volatile c member (asm: mov byte[ebp+0x60],bl interleaved after lea ecx,bs at the c Write; plain c store schedules before the pushes) */
         char _pad41v[3];
     } fr41;
-    unsigned char &c = fr41.c;
+    volatile unsigned char &c = fr41.c; // R34: volatile ref
     volatile int &v1 = fr41.v1; // B19R11: volatile ref
     volatile int &v2 = fr41.v2; // B19R11: volatile ref
     unsigned int &len = fr41.len; /* B20R20: unsigned len ref */
@@ -1277,17 +1287,12 @@ int Func004802D5(void *amx, int *params)
     bs.Write((char *)(int *)&v3, 32, 1); // B20R5: direct volatile v3 slot +0x50 reload+restore
     // Round 11 (b18): c byte store at its Write (orig
     // mov byte [ebp+0x60],bl interleaved with the pushes).
-    c = (unsigned char)slen;
-    bs.Write((char *)&c, 8, 1);
-    /* B20R17: Write2 length read back from the c byte slot
-       (obj 505 vs orig 506, -1; prior axes were by-value id
-       temp B20R11F, volatile v-slot self-assigns B20R10 and
-       int-id send B20R11, never the Write2 length source).
-       Re-truncating the slen register emits movzx eax,bl
-       (3 bytes); loading the just-stored c slot emits
-       movzx eax,byte [ebp+0x60] (4 bytes), exactly +1,
-       with the identical truncated length value. */
-    bs.Write2(str, c);
+    c = (unsigned char)slen; // R34: volatile c store at Write (orig lea eax,[ebp+0x60]/push/lea ecx,bs/mov byte[ebp+0x60],bl)
+    bs.Write((char *)(unsigned char *)&c, 8, 1);
+    /* R34: Write2 length from slen register (asm movzx ecx,bl
+       at 0x480465, not the c slot; B20R17 c-slot read was a
+       size-compensation byte, now paired with volatile c). */
+    bs.Write2(str, (unsigned char)slen);
     g_004FC438_B41->SendC00493A40(g_004BE990_B41, &bs,
                        U16_A41((unsigned short)par[1]), 2); // B20R11: int id via U16 (orig mov ecx,g first, xor edx/mov dx,[esi+4]; ushort param obj +1)
     return 1;
@@ -1882,8 +1887,13 @@ int Func00481DF0(void *amx, int *params)
        test/store e, jnz body over log block; inline Get41 +
        if(!e) left obj 329 vs orig 331). Volatile m_count load
        cannot hoist above the id load / saved-reg pushes. */
-    if ((unsigned int)(id41 - 1) >=
-        *(volatile unsigned int *)&g_004FC404_C41.m_count)
+    /* R34: m_count into a register claimant (asm: push ebx/esi,
+       mov esi,[0x4fc408], lea eax,[ecx-1], cmp eax,esi, push edi,
+       jnc log; inline volatile compare can emit a memory cmp,
+       obj 330 vs orig 331). */
+    register unsigned int cnt0_41 =
+        *(volatile unsigned int *)&g_004FC404_C41.m_count;
+    if ((unsigned int)(id41 - 1) >= cnt0_41)
         goto log41e;
     e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1];
     if (e)

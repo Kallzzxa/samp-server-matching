@@ -156,29 +156,30 @@ extern CNetW58 *g_004FC438;
 // 0x0046fe30 (no null check on the second fetch).
 int Func0047E4D0(void *amx, int *params)
 {
-    /* B20R33: no locals at all for net/pool/opool.
-       R32 named net local overshot (444 vs orig 439);
-       pool/opool locals measured 438 (unnamed g CSE
-       freed eax for the slot index, losing the
-       transient edi/ebx push/pop). Orig reads as
-       direct g accesses: eax=g (a1) retained,
-       edx=[eax+8] pool test/je, ecx=[eax+0x14] opool
-       test/je (both no-esi-pop tail), esi=params,
-       ax=params[1] word overwrites eax low, cmp/jae,
-       transient push ebx/edi, edi=movzx ax, ebx=slot,
-       pop edi, test ebx, pop ebx, je esi-pop tail,
-       getter push oid-word / push eax (ax=id),
-       this=ecx=opool. Accessing through g_004FC438
-       in both guards should CSE g into eax and keep
-       it live until the ax overwrite, exactly as
-       orig; Send/second getter reload ecx=g after
-       calls, as orig. */
-    if (!g_004FC438->m_8 || !g_004FC438->m_14) {
+    /* B20R34: net local ONLY (untried combination).
+       Measured so far: pool+opool locals 438,
+       net+pool+opool 444, no locals (R33) 438, orig
+       439. Orig: eax=g (a1) retained across both
+       pool tests, edx=[eax+8], ecx=[eax+0x14] (both
+       je no-esi-pop tail), esi=params, ax=params[1]
+       overwrites eax low, cmp ax,1000/jae, transient
+       push ebx/edi, edi=movzx ax, ebx=slot, pop edi,
+       test ebx, pop ebx, je esi-pop tail, getter
+       push oid-word / push eax (ax=id), this=ecx=
+       opool retained. A named net local with pool/
+       opool unnamed should seat net in eax (a1) and
+       keep it live until the ax overwrite without
+       the extra retention pool/opool locals added
+       in R32; Send/second getter still reload
+       ecx=g from memory as orig (net dead by then,
+       accessed via g_004FC438 directly below). */
+    CNetW58 *net = g_004FC438;
+    if (!net->m_8 || !net->m_14) {
         return 0;
     }
-    if (g_004FC438->m_8->GetSlotState(
+    if (net->m_8->GetSlotState(
             (unsigned short)params[1]) &&
-        g_004FC438->m_14->Method0046FE70(
+        net->m_14->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
         CVecW58 vec;
@@ -368,7 +369,21 @@ int Func0047EAB0(void *amx, int *params)
        threshold tests are fld pN / fcomp threshold /
        test ah,5 / jp skip (replace iff pN < thr),
        p7/p8 as plain ifs, not reversed/ternary. */
-    CPlayerPoolW58 *pool = g_004FC438->m_8;
+    /* B20R34: net local first, pool/opool derived
+       from it (untried; R33 pool-only local measured
+       822 vs orig 823). Orig: ecx=g (8b0d) loaded
+       BEFORE the SEH pushes and retained across the
+       slot guard, eax=[ecx+8] pool, then after the
+       guard eax=[ecx+0x14] opool with no g reload;
+       both Sends reload ecx=g from memory. A named
+       net local live until the opool derivation
+       should seat/retain ecx=g exactly that way
+       (pool-only local let VC7.1 pick the 1-byte-
+       shorter a1 eax seating / drop the retention);
+       Sends below stay via g_004FC438 direct so
+       they reload as orig. */
+    CNetW58 *net = g_004FC438;
+    CPlayerPoolW58 *pool = net->m_8;
     unsigned short id = (unsigned short)params[1];
     if (!pool->GetSlotPtr(id)) {
         return 0;
@@ -376,7 +391,7 @@ int Func0047EAB0(void *amx, int *params)
     unsigned short oid = (unsigned short)params[2];
     unsigned short id2 = (unsigned short)params[1];
     CObjW58 *obj =
-        ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+        ((CPerPlayerObjPoolW58Inline *)net->m_14)
             ->Method0046FE30(id2, oid);
     /* B20R33: twin-transplant from matched MoveObject
        0x0047de70 (natives_r9_w57): plain float result

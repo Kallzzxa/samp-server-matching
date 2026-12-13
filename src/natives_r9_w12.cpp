@@ -392,8 +392,16 @@ int Func00472090(void *amx, int *params)
                scratch register for the lea, pushing
                addr/value to ecx/edx as in orig.
                Cycles 1/3 untouched. */
-            int *py = *(int * volatile *)&fr[0];
+            /* R34: pp bound BEFORE py (R33 pp-after-py
+               was inert, pp took third scratch edx).
+               Orig cycle-2 coloring is a +1 rotation
+               (ecx=addr/edx=y/eax=&addr) vs obj
+               eax/ecx/edx: the lea web must be defined
+               first to claim EAX, pushing addr/value
+               to ECX/EDX; scheduler still emits the
+               lea after both loads as in orig. */
             int *pp = &fr[0];
+            int *py = *(int * volatile *)&fr[0];
             *py = *(volatile int *)&fr[2];
             Helper00403100(amx, params[4], pp);
         }
@@ -593,8 +601,12 @@ int Func00472160(void *amx, int *params)
                third scratch register for the lea,
                pushing addr/value to ecx/edx as in
                orig. Cycles 1/3 untouched. */
-            int *py = *(int * volatile *)&fr.addr;
+            /* R34: pp bound BEFORE py, mirroring the
+               camera-pos twin (R33 pp-after-py inert,
+               pp took edx; orig lea=eax with addr/
+               value rotated to ecx/edx). */
             int *pp = (int *)&fr.addr;
+            int *py = *(int * volatile *)&fr.addr;
             *py = *(volatile int *)&fr.vec.y;
             Helper00403100(amx, params[4], pp);
         }

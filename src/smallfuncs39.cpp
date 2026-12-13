@@ -171,6 +171,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     }
     if (m_4) {
         char ipList[10][16];
+        register int zero; /* B20R34: zero declared before memset, assigned after (orig xor EDI right after rep stosd, EDI live to thread pushes; decl+init after memset B20R33 obj re-xored EAX at +0x1e4, +2) */
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
         /* B20R33: explicit register zero declared after the
            memset (asm evidence: orig xor EDI,EDI right after
@@ -184,7 +185,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
            block keeps one claimant live across the calls;
            zero declared at function top was tried and lost,
            post-memset declaration is the untried axis). */
-        register int zero = 0;
+        zero = 0;
         m_7f0 = zero;
         m_7ec = zero;
         m_7e8 = zero;
@@ -734,7 +735,6 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        self=EDI in orig push order; self-after-pkt in
        this combo is the untried axis). */
     register CPacket0045C120 *pkt = packet;
-    register CUnk0045C120 *self = this;
     pkt->m_1c = 1;
     // B19R11: upstream decl order header/dataBytes/
     // maxDataSize/payload/offset/chunk/i/array all
@@ -746,6 +746,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // negPayload local frame 0x20, packet/header
     // swapped, obj +16).
     register int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R12: header declaration moved to its init after pkt assign+store (orig push EBX/mov EBX,packet/push ESI, pkt=EBX header=ESI; header declared first at top currently wins EBX and pkt takes ESI, prologue swapped +0x7; decl-beside-pkt/pkt-first-then-header-decl/self-copy axes tried, header decl at point of init untried) */ // B20R10: see above // B21: reverse decl order below // B20R4: decl above // B20R3: register header beside register pkt (orig packet=EBX/header=ESI; R2 register pkt + plain header colored pkt=ESI, prologue swapped +0x7; plain pkt + register header also swapped)
+    register CUnk0045C120 *self = this; /* B20R34: self born after header init (orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI; self beside pkt B20R33 obj no push EBX at +0x6, +7) */
     // B21: locals declared reverse (orig slots array/this/chunk/
     // payload/offset/dataBytes ebp-4..-0x18; upstream order put
     // dataBytes at ebp-0xc and swapped pkt/header coloring).
@@ -2028,6 +2029,7 @@ void CUnk0045DD40::Wrap()
     // high store delayed past the histogram; R11
     // whole assign stored low before the fld at
     // +0xac, same size).
+    __int64 histEnd; /* B20R34: histEnd scoped out so m_440 store can interleave with zero stores below */
     {
         // B20R10: whole m_438 direct assign + FP trio
         // direct in contiguous context (orig fld g, low
@@ -2080,14 +2082,14 @@ void CUnk0045DD40::Wrap()
            still obj -3. Computing histEnd as a named
            __int64 before m_28 forces the high-half copy
            ECX->EAX and the interleaved m_28 load). */
-        __int64 histEnd = hist + 250000;
+        histEnd = hist + 250000;
         m_28 = m_2e8.m_118;
-        m_440 = histEnd;
     }
     m_2d5 = (bool)zero;
     m_2d4 = (bool)zero;
     m_b8 = zero;
     m_bc = zero;
+    m_440 = histEnd; /* B20R34: m_440 stores here in orig (after m_b8/m_bc, before m_458; push 1000/mov ECX,ESI hoisted ahead of zero stores, call last; m_440 inside block B20R33 obj -3) */
     m_458 = zero;
     m_480 = (bool)zero;
     m_450 = zero;
@@ -3978,7 +3980,7 @@ struct CUnk00466550 {
     int m_2cecc[1000];
     int m_2de6c[1000];
     char _pad2[0x30d4c - (0x2de6c + 1000 * 4)];
-    int m_30d4c;
+    volatile int m_30d4c; /* B20R34: volatile counter forces orig load/dec/store (mov EAX,[EDI+0x30d4c]/dec EAX/store, add ESP/mov ECX interleaved; cnt local B20R33 obj still -5, folded dec-mem) */
     void Method00466080();
     void Method00465C50();
     int Wrap(unsigned short id, int reason);
@@ -4038,10 +4040,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
        load/dec/store sequence; plain m_30d4c-- obj is -5,
        consistent with a folded dec-memory form. A named
        cnt forces the load/dec/store shape). */
-    {
-        int cnt = m_30d4c;
-        m_30d4c = cnt - 1;
-    }
+    m_30d4c--; /* B20R34: volatile member, see decl */
     Method00466080();
     Method00465C50();
     return 1;

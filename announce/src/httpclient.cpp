@@ -294,14 +294,19 @@ bool CHttpClient::Connect(const char *szHost, unsigned short usPort, const char 
 void CHttpClient::SendRequest()
 {
     char szHeader[16384];
-    if (m_bHasBindAddress) {
-        if (!Connect(m_Request.host, (unsigned short)(int)m_Request.port, m_szBindAddress)) {
-            return;
-        }
-    } else {
-        if (!Connect(m_Request.host, (unsigned short)(int)m_Request.port, NULL)) {
-            return;
-        }
+    // B34W41: single Connect call, bind address chosen by
+    // ternary, port passed plainly (obj 289 vs orig 280,
+    // Connect call 4 bytes late). Orig pushes bind-or-0
+    // and the movzx port inside each arm, then jmp to the
+    // shared push-host/call/test/je epilogue -- the
+    // duplicated if/else Connect calls with the redundant
+    // (unsigned short)(int) port cast were not cross-jumped
+    // into that shape. Right-to-left arg evaluation of the
+    // ternary form pushes bind first, then port, then host
+    // as orig. Semantics identical.
+    if (!Connect(m_Request.host, m_Request.port,
+                 m_bHasBindAddress ? m_szBindAddress : NULL)) {
+        return;
     }
 
     switch (m_Request.rtype) {

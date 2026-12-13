@@ -18,12 +18,21 @@ struct CBitW59 {
     ~CBitW59(); // 0x0044d9b0
     void Method0044DF40(char *data, int bits, int flag);
     void Method0044DE90(); // WriteBit(1)
-    // R33: member by-value Write8 (RakNet Write<T> shape:
-    // orig lea ecx,temp / push ecx / lea ecx,bs, value
-    // in al; free helper/direct &local seated dl/eax).
-    __forceinline void Write8(unsigned char v)
+    // R34: by-value overloads named as the 3-arg sink
+    // (matched w55/w51 shape: value in al, lea ecx,temp
+    // / push ecx / lea ecx,bs; the differently-named
+    // Write8 member seated dl/eax in F9D0).
+    __forceinline void Method0044DF40(unsigned char v)
     {
         Method0044DF40((char *)&v, 8, 1);
+    }
+    __forceinline void Method0044DF40(unsigned short v)
+    {
+        Method0044DF40((char *)&v, 16, 1);
+    }
+    __forceinline void Method0044DF40(float v)
+    {
+        Method0044DF40((char *)&v, 32, 1);
     }
 };
 
@@ -207,7 +216,15 @@ int Func0047EDF0(void *amx, int *params)
        objectid/obj declared at orig load points. */
     unsigned short playerid = (unsigned short)params[1];
     CNetW59 *net = g_004FC438;
-    if (net->m_8->GetSlotState(playerid)) {
+    /* R34: eager pool local (ndiff=4 at +0xa, orig
+       edx=params / ecx=[g] before SEH pushes, then
+       eax=[ecx+8] pool; ecx=net retained for [ecx+14]).
+       Prior axes never had the pool as its own claimant
+       in this decl order: the net->pool load chain
+       heads at the g load, anchoring it in the prologue
+       gap while eax=pool lands after SEH as in orig. */
+    CPlayerPoolW59 *pool = net->m_8;
+    if (pool->GetSlotState(playerid)) {
         unsigned short objectid = (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
@@ -336,6 +353,15 @@ int Func0047F7E0(void *amx, int *params)
            all six loads schedule as one block after
            the ctor, dropping the extra lea/reload
            encoding (-1) before the SEH tail. */
+        /* R34: f3 float local joins f4..f8 before bs,
+           all six assigned AFTER the Write16s (orig:
+           fld params[3]/fstp slot + int copies of
+           params[4..8] hoisted as one block after the
+           Write16s, before the float writes; obj +8
+           with f4/f5 pre-Write16, volatile i3 and
+           Write32 params[3]).  Member-overload writes
+           (orig Write16 temp lea ecx, not eax). */
+        float f3;
         float f4;
         float f5;
         float f6;
@@ -350,10 +376,11 @@ int Func0047F7E0(void *amx, int *params)
            ctor lets the allocator interleave the int
            loads into the Write16 temp setup and drop
            the extra register copies (-2). */
+        bs.Method0044DF40((unsigned short)params[1]);
+        bs.Method0044DF40((unsigned short)params[2]);
+        f3 = *(float *)&params[3];
         *(int *)&f4 = params[4];
         *(int *)&f5 = params[5];
-        Write16UW59(&bs, (unsigned short)params[1]);
-        Write16UW59(&bs, (unsigned short)params[2]);
         *(int *)&f6 = params[6];
         *(int *)&f7 = params[7];
         *(int *)&f8 = params[8];
@@ -391,13 +418,12 @@ int Func0047F7E0(void *amx, int *params)
            plus a separate reload for the by-value
            temp (~+7), restoring orig size with bs
            offsets unchanged.  Identical 32 bits. */
-        volatile int i3 = params[3];
-        Write32W59(&bs, i3);
-        WriteFloatW59(&bs, f4);
-        WriteFloatW59(&bs, f5);
-        WriteFloatW59(&bs, f6);
-        WriteFloatW59(&bs, f7);
-        WriteFloatW59(&bs, f8);
+        bs.Method0044DF40(f3);
+        bs.Method0044DF40(f4);
+        bs.Method0044DF40(f5);
+        bs.Method0044DF40(f6);
+        bs.Method0044DF40(f7);
+        bs.Method0044DF40(f8);
         /* B20R27: single shared playerid2 for both Sends,
            playerid assignment-cache local dropped (obj
            482 vs orig 481, +1; prior axes id locals R12,
@@ -466,7 +492,7 @@ int Func0047F9D0(void *amx, int *params)
         /* R33: member Write8 by-value (R32 direct &level
            still seated dl/eax, lea temp+3; orig al/ecx
            member-template shape, diff only here). */
-        bs.Write8((unsigned char)params[2]);
+        bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -497,7 +523,15 @@ int Func0047FAC0(void *amx, int *params)
        [esi+4].  bs lives inside the player branch, so
        fail and missing-player paths run no dtor. */
     CNetW59 *net = g_004FC438;
-    CPlayerPoolW59 *pool = net->m_8;
+    /* R34: no pool local (obj -6; orig reloads
+       eax=[edx+8] before the player-array load and
+       seats the slot in ebp push/pop -- the pool local
+       let VC7.1 CSE the reload away and keep the slot
+       in eax).  Fresh net->m_8 expressions at the null
+       test, GetSlotState and player load mirror orig. */
+    if (!net->m_8) {
+        return 0;
+    }
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
     /* B20R32: orig-asm reconstruction. Asm: pool-null je
@@ -506,9 +540,6 @@ int Func0047FAC0(void *amx, int *params)
        block; valid falls to shared return-1 after dtor.
        Early-return negated-AND form (R31 goto chain
        obj +2, SEH tail shifted) reproduces that layout. */
-    if (!pool) {
-        return 0;
-    }
     if (style != 4 && style != 5 && style != 6 &&
         style != 7 && style != 15 && style != 16) {
         return 0;
@@ -518,11 +549,11 @@ int Func0047FAC0(void *amx, int *params)
        pool reload mov eax,[edx+8] before player load;
        raw slot test reused pool eax, no ebp temp).
        Write8 member form (orig lea ecx,temp/bl). */
-    if (pool->GetSlotState(playerid)) {
+    if (net->m_8->GetSlotState(playerid)) {
         net->m_8->m_25d84[playerid]->m_3020 = style;
         CBitW59 bs;
         Write16UW59(&bs, playerid);
-        bs.Write8(style);
+        bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],
                                  2);

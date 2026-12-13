@@ -1538,7 +1538,7 @@ int Func0046FA70(void *out, char *name)
 // at +0x8 orig PUSH EDI vs obj MOV, 266 vs 264 --
 // a register parameter claimant should seat EDI
 // at entry; register is unmangled, no row change).
-int Func00470990(void *amx, register int *params)
+int Func00470990(void *amx, int *params) /* R34: plain params (register params since B20R4, predates register name/sz/str/id + slot form; obj 270 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV -- register param load hoists ahead of grouped PUSH EBX/ESI/EDI; params live whole function should seat EDI naturally after the pushes). Register unmangled, no row change. */
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str assigned directly
@@ -1672,8 +1672,8 @@ int Func00470990(void *amx, register int *params)
     // vs orig 0x10, pid [ebp-0x10]/ip [ebp-8]/len
     // [ebp-4]; a 12-byte pid wrapper should force
     // the 0x10 frame with ip/len in its tail slots).
-    /* R33: one plain 16-byte frame struct {pid8,ip,len} (separate len/pid/ip locals pack to SUB ESP,0xc, obj 266 vs orig 264, prefix +0x5 orig 0x10 vs obj 0x0c; pack(1)/joint partial structs predate register name/sz/str/id + slot form). Interior fields cannot overlap: pid [ebp-0x10], ip [ebp-8], len [ebp-4] exactly as orig. */
-    struct { struct { CId32 pid; unsigned short _pad; } pid; CInAddr32 ip; int len; } L;
+    /* R34: R33 frame struct reverted (266->270 regression); back to separate len/pid/ip locals, orig pid [ebp-0x10], ip [ebp-8], len [ebp-4]. */
+    int len;
     // B19R3: pid in an 8-byte wrapper (orig SUB ESP,
     // 0x10 frame, pid [ebp-0x10], ip [ebp-8], len
     // [ebp-4]; the 6-byte pack(1) CId32 let the
@@ -1748,11 +1748,13 @@ int Func00470990(void *amx, register int *params)
        claim a seat for the CMP AX,1000/slot index and free
        it for sz/name=EBX, grouping PUSH EBX/ESI/EDI at
        entry and dropping the extra entry MOV, -2. */
+    struct { CId32 pid; unsigned short _pad; } pid;
+    CInAddr32 ip;
     register unsigned short id = (unsigned short)params[1];
     void *slot; /* B20R27: plain (non-register) slot (register slot since B20R21, inert through B20R26 id dose; obj 266 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV). Slot is dead after the guard test, so its register claim is a surplus entry claimant beside name/sz/str/params/id rotating the grouped PUSH EBX/ESI/EDI and forcing the extra entry MOV; a plain slot should stay transient ECX for the orig slot test, dropping 2. Same short-circuit/value. */
     if (id < 1000 &&
         (slot = g_004FC438->m_8->m_24de4[id]) != 0) { /* B20R21: slot pointer in a named local assigned inside the guard (direct m_24de4 test in every prior dose; register name/sz/str/params, frame, ip-comma, sz-hoist and cast axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig tests the slot in ECX; a named slot live range should force load-then-test in ECX instead of a folded memory test, freeing the entry seating so PUSH EBX/ESI/EDI group, -2. Short-circuit order unchanged. */
-    g_004FC438->m_40->GetId(&L.pid.pid, params[1]);
+    g_004FC438->m_40->GetId(&pid.pid, params[1]);
     {
         // B18R12: ip store moved adjacent to the
         // StrParam call (orig MOV [ebp-8],EAX sunk
@@ -1782,10 +1784,10 @@ int Func00470990(void *amx, register int *params)
            setup; comma sequencing should reproduce
            that schedule and drop the extra entry MOV. */
         Helper00403100(amx, params[2],
-                       (*(CInAddr32 *)&L.ip =
-                            *(CInAddr32 *)&L.pid.pid.m_0,
+                       (*(CInAddr32 *)&ip =
+                            *(CInAddr32 *)&pid.pid.m_0,
                         (int *)&params));
-        Helper004031D0((int)params, &L.len);
+        Helper004031D0((int)params, &len);
         // B19R6: sz holds len+1 across alloca/StrParam
         // (orig LEA EBX,[EAX+1] pushed at the call, EBX
         // claimed at entry; plain len+1 expressions
@@ -1801,8 +1803,8 @@ int Func00470990(void *amx, register int *params)
            the entry PUSH ESI/EDI instead of being claimed
            late inside the condition, dropping the extra MOV.
            Semantics identical: len+1 has no side effect. */
-        sz = L.len + 1;
-        if (L.len > 0 && (str = (char *)_alloca(sz)) != 0) {
+        sz = len + 1;
+        if (len > 0 && (str = (char *)_alloca(sz)) != 0) {
             Helper00403350(str, (int)params, 0, sz);
         } else {
             str = 0;
@@ -1823,7 +1825,7 @@ int Func00470990(void *amx, register int *params)
        into the grouped entry pushes, -2. Call order and
        values unchanged. */
     /* B20R31: inet_ntoa inline as Method arg (orig PUSH ESI str, PUSH ECX ip, CALL inet, PUSH EAX, PUSH EBX name) */
-    g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&L.ip), str);
+    g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip), str);
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
@@ -1913,7 +1915,7 @@ static __forceinline int Respawn004717E0(CDef004717E0 *s)
     return -1;
 }
 
-int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plain s in every prior dose; register/plain model/respawn/n/obj/gid permutations all undershoot, now 189 vs orig 195). Orig PUSH EBX/EBP/ESI with s=ESI, model/id=EBX, respawn=EBP; a register parameter claimant for s should seat ESI at entry and rotate model/respawn into EBX/EBP, restoring the missing callee-saved pushes and MOV EBX,EAX, +6. Register is unmangled, no row change. */
+int Func004717E0(CDef004717E0 *s) /* R34: plain s (register s since B20R21, predates pool/gid removal, vec-pad removal and R33 respawn-first decl; obj 196 vs orig 195, prefix +0x4 orig PUSH EBP vs obj PUSH ESI -- register s claims ESI second ahead of respawn=EBP; respawn assigned first should seat EBP second, s=ESI third naturally, model=EBX). Register unmangled, no row change. */ /* B20R21: register s parameter (plain s in every prior dose; register/plain model/respawn/n/obj/gid permutations all undershoot, now 189 vs orig 195). Orig PUSH EBX/EBP/ESI with s=ESI, model/id=EBX, respawn=EBP; a register parameter claimant for s should seat ESI at entry and rotate model/respawn into EBX/EBP, restoring the missing callee-saved pushes and MOV EBX,EAX, +6. Register is unmangled, no row change. */
 {
     // Round 9: model and the created id are the same
     // local (model = Create(model, ...)), extending
@@ -2462,7 +2464,7 @@ int Func00473C80(void *amx, int *params)
     // +4 orig PUSH EBX vs obj MOV; register sz+plain
     // str+register params is the untried combination
     // for grouped PUSH ECX/EBX/ESI/EDI, EBX=len+1).
-    register int sz; /* R33: register sz + str declared before n init below, mirroring orig PUSH ECX/EBX/ESI/EDI grouped before MOV EDI,params (plain sz + n-init-before-str: obj 196 vs orig 195, prefix +0x4 orig PUSH EBX vs obj MOV -- params claims EDI ahead of str). Decl order len/sz/str then count load should group pushes and drop extra MOV. */ /* B20R32: plain sz; orig EBX born at lea ebx,[len+1] after the len test, no entry claimant -- register sz forces entry seating (prefix +0x4 orig PUSH EBX vs obj MOV); sz live across Helper00403350 still takes EBX naturally */ /* B20R27: sz decl-initialized to 0 (uninitialized register sz in current len=0/str=0/unsigned-n form; sz=count and old sz/str=0 forms predate it; obj 197 vs orig 195, prefix +0x4 orig PUSH EBX vs obj MOV). A live-at-entry sz value should claim EBX in the grouped PUSH ECX/EBX/ESI/EDI instead of late at sz=len+1, dropping the extra entry MOV, -2. Init is dead: sz is assigned len+1 before any read. */
+    /* R34: no sz local; len+1 inline at alloca + GetString as in matched twin 0x00473d50 (sz local since B19R4, hoisted B20R18, register R33 inert 196 vs orig 195, prefix +0x4 orig PUSH EBX vs obj MOV). Orig EBX=len+1 born at lea after len test; inline form lets EBX claim there while str/params seat ESI/EDI, grouping PUSH ECX/EBX/ESI/EDI. */
     // B20R3: plain str, register sz kept (R2 no-alias
     // inert 199 vs orig 195, +0x4 orig PUSH EBX vs obj
     // MOV; orig PUSH ECX/EBX/ESI/EDI grouped, EDI=params
@@ -2598,7 +2600,6 @@ int Func00473C80(void *amx, int *params)
        inside the condition, dropping the extra MOV.
        Semantics identical: len+1 has no side effect and
        sz is only read when len>0. */
-    sz = len + 1;
     /* B20R23: dead else branch dropped (else str=0 kept in
        every prior dose, incl. after str decl-init 0 in B20R21;
        register/decl-order/n-signedness/combined-&&/cell-slot/
@@ -2608,8 +2609,8 @@ int Func00473C80(void *amx, int *params)
        dead; removing the else block merges the cold path into
        the fallthrough, dropping the extra branch/store byte
        and letting sz/str/params group PUSH ECX/EBX/ESI/EDI. */
-    if (len > 0 && (str = (char *)_alloca(sz)) != 0) { /* B20R31: else str=0 restored, orig XOR ESI,ESI at 0x473d1c */
-        Helper00403350(str, *(int *)&params, 0, sz);
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) { /* B20R31: else str=0 restored, orig XOR ESI,ESI at 0x473d1c */
+        Helper00403350(str, *(int *)&params, 0, len + 1);
     } else {
         str = 0;
     }
@@ -2743,7 +2744,7 @@ int Func00474240(void *amx, int *params)
 // test, only then PUSH EDI -- a register params
 // claimant should seat ESI at entry and sink the EDI
 // claim past the CMP; register is unmangled).
-int Func004756B0(void *amx, register int *params)
+int Func004756B0(void *amx, int *params) /* R34: plain params (register params since B20R5, predates plain-id/pool-in-guard R33 form; obj 207 vs orig 200, prefix +0x11 orig short JNC vs obj long -- cold sank). Orig PUSH ESI=params, AX=id CMP, PUSH EDI=pool, short JNC/JNZ to adjacent cold; params live whole function should seat ESI naturally without the register-param claim rotating guard layout. Register unmangled, no row change. */
 {
     // B19R2: id full-width int, low-word guard/index
     // (orig MOV AX,[ESI+4]/CMP AX,1000, PUSH EAX id

@@ -606,8 +606,20 @@ void Func0046D2A0(register char **out, int *rem,
        entry and r seated edi it strengthens the
        width->pad chain's claim on edx, leaving ecx
        for p.  Same values/tests. */
-    register char *p = *out;
+    /* B34: r born before p (exact 126, only p=edx/
+       prec=ecx swapped vs orig p=ecx/prec=edx at
+       +0x6/+0x13/+0x17/+0x1c; register width B20R32
+       and register prec B33 both inert in this
+       r-at-top shape).  Orig seats rem=edi (push edi
+       hoisted before the jl) and p=ecx from mov
+       ecx,[ebx]; declaring the rem alias first makes
+       it the first callee-saved claimant and shifts
+       p's birth after it, so p should fall to ecx
+       with prec/pad coalescing in edx.  Load order
+       is still scheduled p-then-s as orig.  Same
+       values/tests. */
     register int *r = rem;
+    register char *p = *out;
     register int n = 0;
     if (!s)
         return;
@@ -916,7 +928,19 @@ int Func004715D0(void *amx, int *volatile params)
        copy is a fresh claimant whose live range (id
        load through coord loads) matches orig edx,
        leaving cx->ecx for id/obj.  Same values. */
-    register int *p = params;
+    /* B34: plain (non-register) p copy (obj 115 vs
+       orig 121 after B33 register copy; no copy was
+       122 with params=ecx vs orig edx).  The register
+       hint over-boosted p, letting coords fold into
+       direct pushes and dropping orig's push/pop esi
+       dying slot temp plus x->[esp+4]/y->[esp] stack
+       homes.  A plain copy is the intermediate
+       claimant: fresh identity seating edx for id/
+       coord loads, but no register priority, so pool
+       eax + id ecx + p edx stay live across the slot
+       test and the slot value needs esi exactly as
+       orig.  Same values. */
+    int *p = params;
     unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
     /* B20R32: slot state tested as pointer, (int)

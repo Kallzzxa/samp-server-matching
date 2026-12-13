@@ -1649,7 +1649,16 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        no zero need be live across the first test, so
        test eax,eax / je with edx zeroed inside the
        out branch as orig, size kept.  Body untouched. */
-    if (!list) goto tail0044FF40;
+    /* B34W29: guard via CGuard helper in goto form
+       (helper R26/R29 was only tried inside nested
+       positive ifs, goto B33 only with the direct
+       !list test; obj still xor edx,edx / cmp eax,edx
+       at +0x6 vs orig test eax,eax / je tail, size
+       213).  The forceinline int helper makes the
+       inlined test a standalone compare on eax in
+       orig's exact two-jumps-to-one-tail CFG, with
+       no shared zero live across it. */
+    if (!CGuard0044FF40::Has(list)) goto tail0044FF40;
     if (m_4 == true) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -3114,10 +3123,21 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            displacing any shuttle to ebp; union with the
            if branch's seats is exactly ebx/esi/edi.
            Else-only claimant placement never tried. */
-        int t5 = *(volatile int *)&a5;
-        return V21(*(volatile int *)&a1, 0, 0,
+        /* B34W29: else-only register self claimant,
+           t5 dropped (else t5 B33 collapsed obj to
+           166 vs orig 174, tails commoned; self was
+           only tried in the if branch, inert at 172
+           alone / 176 with t5).  Orig else seats
+           esi=a6, edx=vtable, eax shuttle, with the
+           ebx/edi pushes unused there; a register
+           self live to the dispatch claims a spare
+           callee-saved seat (+2 over the 172
+           both-inline baseline) without touching
+           the if branch's edi/ebx/esi set. */
+        register CUnk00451910 *self = this;
+        return self->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
-                   t5,
+                   *(volatile int *)&a5,
                    CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,

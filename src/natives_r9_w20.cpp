@@ -413,12 +413,29 @@ int Func004732A0(void *amx, int *params)
                never direct+fused. The value form lets the
                already-stacked reload feed fadd mem directly
                as orig. Semantics identical. */
-            if ((frame.angle = (float)(atan2(-veh->m_1c,
-                    veh->m_20) * g_004BB33C)) <
-                    g_004B2700) {
-                frame.angle = frame.angle + g_004BB338;
-            } else if (frame.angle >= g_004BB338) {
-                frame.angle = frame.angle - g_004BB338;
+            /* B34W41: exact matched-twin angle shape from
+               smallfuncs40 vehicle-sync (0x467860): reference
+               alias to the angle slot, separate assignment
+               with the atan2 result cast to float BEFORE the
+               180/pi multiply, compound adjust. Every prior
+               dose here kept (float)(atan2(...) * g) --
+               cast after the multiply -- in direct-member
+               fused (R32/R33), alias non-compound (R15) or
+               shared-tail forms, all obj 241 vs orig 237
+               with the guard exact (jae disp +4), i.e. one
+               extra 4-byte x87 reload in the body. The twin
+               form is what makes VC7.1 emit fst angle /
+               fcomp 0 / fld reload before fnstsw, fadd on
+               the stacked reload jmping to the single fstp,
+               fcomp 360 consuming the reload, fld reload
+               for fsub. Semantics identical. */
+            float &angle = frame.angle;
+            angle = (float)atan2(-veh->m_1c, veh->m_20) *
+                    g_004BB33C;
+            if (angle < g_004B2700) {
+                angle += g_004BB338;
+            } else if (angle >= g_004BB338) {
+                angle -= g_004BB338;
             }
         }
         *frame.cell = *(int *)&frame.angle;

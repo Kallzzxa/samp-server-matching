@@ -99,7 +99,21 @@ double GetElapsedTime()
         delta.QuadPart = cur.QuadPart - prev_counter.QuadPart;
         prev_counter = cur;
         return (double)delta.QuadPart / (double)perf_freq.QuadPart;
-    }
+    } else {
+    /* R34: fallback wrapped in an else block with a
+       plain scalar static prev_time (obj 264 vs orig
+       272, -8 = merged init/steady x87 tails; ctor-
+       static, getter/setter/Finish call nodes,
+       volatile member/ctor store, comma/assignment
+       sequencing all merged).  Orig duplicates fld/
+       fld st1/fsubrp/fxch/fstp prev_time on both
+       guard paths, guard bit1 shared with
+       prev_counter bit0.  Block scope for the
+       fallback static was never tried: the static
+       declared inside the else block ties its init
+       continuation to that block, so the tail should
+       emit in full on both paths (+8) with the
+       authentic scalar form.  Perf branch untouched. */
 
     // B19R2: fallback inline in GetElapsedTime with a
     // plain function-static prev_time (obj 255 vs orig
@@ -517,7 +531,7 @@ double GetElapsedTime()
        272 while the reference accessors keep both
        fxch/fstp prev_time tails. Same value/order;
        perf branch and TU mates untouched. */
-    static SPrevTime prev_time(cur_sec);
+    static double prev_time = cur_sec;
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline
@@ -614,9 +628,12 @@ double GetElapsedTime()
        temp sequenced after the guard, deleting the
        pre-guard fld (-1 to 272) while volatile t +
        reference accessors keep both tails. */
-    /* R33: see Finish above; result/Set/return
-       replaced by the single tail call. */
-    return prev_time.Finish(cur_sec);
+    /* R34: authentic scalar tail inside the else
+       block (see above); Finish call node dropped. */
+    double result = cur_sec - prev_time;
+    prev_time = cur_sec;
+    return result;
+    }
 #if 0
     double result = cur_sec - prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the

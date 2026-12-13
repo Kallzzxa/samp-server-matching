@@ -479,7 +479,14 @@ struct CBit0047B650 {
         // slot+3, lea/mov disp 0x0f vs orig 0x0c at +0x79/
         // +0x7d, only diff). Struct puts byte at slot base
         // as orig lea edx,[esp+c] / mov [esp+c],cl.
-        struct W0047B650 { unsigned char m_0; char _pad[3]; };
+        /* R34: 8-byte struct temp (R33: frame 0x118 vs orig
+           0x11c, bs/temp/params disp all -4 -- Write8 temp
+           stack-packed into the Write16 temp slot at bs-4,
+           orig byte slot is bs-8). An 8-byte temp cannot
+           share the 4-byte ushort slot; it should span
+           bs-8..bs-1 with the byte at bs-8, frame +4 to
+           orig, no added instructions (only m_0 stored). */
+        struct W0047B650 { unsigned char m_0; char _pad[7]; };
         W0047B650 w;
         w.m_0 = v;
         Write0047B650_0044DF40((char *)&w, 8, 1);
@@ -925,7 +932,11 @@ struct CBit0047B730 {
         // R33: 4-byte struct temp, twin of 47b650 (plain
         // uchar w at slot+3, disp 0x0f vs orig 0x0c at
         // +0x79/+0x7d, only diff; byte at slot base).
-        struct W0047B730 { unsigned char m_0; char _pad[3]; };
+        /* R34: 8-byte struct temp, twin of 47b650 R34
+           (frame 0x118 vs orig 0x11c, all disp -4: byte
+           temp packed into ushort slot bs-4, orig bs-8;
+           8-byte temp spans bs-8..bs-1, frame +4). */
+        struct W0047B730 { unsigned char m_0; char _pad[7]; };
         W0047B730 w;
         w.m_0 = v;
         Write0047B730_0044DF40((char *)&w, 8, 1);
@@ -1762,8 +1773,15 @@ int Func0047D7A0(register void *amx,
        order (orig push ebx/push esi/lea ecx,[esp+c])
        while id load still sinks past the pool test via
        short-circuit comma. Inner block keeps braces. */
-    if (pool &&
-        (id = (unsigned short)p->m_4, pool->Is(id))) {
+    /* R34: nested ifs in current shape (flat && since
+       B20R23; nested was last tried pre-template-pool/
+       id-init/register-flag/register-amx, and every
+       claimant dose since left push esi shrink-wrapped
+       past lea ecx,bs at +0x1c..1f, size exact). Two
+       branch points may claim push ebx/push esi in the
+       prologue as orig; jumps all target same exit. */
+    if (pool)
+    if ((id = (unsigned short)p->m_4, pool->Is(id))) {
         {
         // B18R6: plain int flag, no register keyword
         // (par alias + Check + register flag R5 same
@@ -3358,7 +3376,15 @@ void CUnk0048A230::Wrap(int a1, int model)
            pointer form changes the lea claimant shape
            (orig lea esi,[ecx+edi+b7]) and may claim esi for
            slot, seating self/this in edi as in orig. */
-        register unsigned char &slot =
+        /* R34: volatile slot reference in current shape
+           (volatile slot ref last tried B18R9 cast-this
+           era; register self/slot refs + uchar idx since
+           left this=esi/slot=edi vs orig this=edi/slot=esi
+           at +0x28/+0x2a/+0x4a/+0x4c, size exact). Volatile
+           raises slot claimant priority to claim esi,
+           seating self/this in edi; c load and final
+           store are the same single byte accesses. */
+        register volatile unsigned char &slot =
             ((CElem0048A230 *)self.m_b7 + g_table0048A230[idx])->v;
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs

@@ -230,7 +230,9 @@ int Func00476F10(void *amx, int *params)
     if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
         if (id < 1000) {
-            register void *e = g_004FC438->m_8->m_24de4[id];
+            register CPlayerPoolW39 *pool =
+                g_004FC438->m_8;
+            register void *e = pool->m_24de4[id];
             if (e) {
                 /* B20R32: params touched exactly as orig
                    loads it -- params[1] word once into ax/id
@@ -262,8 +264,24 @@ int Func00476F10(void *amx, int *params)
                    orig, params edx); strengthening
                    that chain's claimant should flip
                    the +1 g-in-edx coloring. */
-                CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
+                /* B20R34: explicit register pool + register
+                   player completing the register sub chain
+                   (obj 177 vs orig 176, +0x1 orig 0d mov
+                   ecx,[g] vs obj 15 mov edx,[g]; R33 register
+                   sub alone still seated params in ecx).
+                   Orig colors the whole g->pool->player->sub
+                   chain ecx with params in edx; pool/player
+                   were unnamed/plain temps, so params was
+                   the strongest named claimant. Naming pool
+                   (base for both m_24de4 and GetPlayer's
+                   m_25d84, as orig ecx) and player register
+                   gives every ecx-chain link an explicit
+                   claimant with sequential live ranges, so
+                   the chain should win ecx and params fall
+                   to edx, dropping the extra reg-move byte.
+                   Same loads/order/semantics. */
+                register CPlayerW39 *player =
+                    pool->GetPlayer(params[1]);
                 register CSubW39 *sub = player->m_2d4b;
                 a = params[3];
                 b = params[4];

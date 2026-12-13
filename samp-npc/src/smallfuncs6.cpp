@@ -722,9 +722,14 @@ void CUnk004061F0::Push(CItem004061F0 item)
         operator delete(m_0);
         m_0 = buf;
     }
-    m_0[m_4].m_0 = item.m_0;
-    m_0[m_4].m_w4 = item.m_w4;
-    m_0[m_4].m_6 = item.m_6;
+    // R34: single dst pointer (twin 0x4523b0 matched form);
+    // orig lea ecx,[eax+eax*4] / lea eax,[edx+ecx*2] once,
+    // then field stores via eax (obj 146 vs orig 130 with
+    // per-field m_0[m_4] indexing).
+    CItem004061F0 *dst = &m_0[m_4];
+    dst->m_0 = item.m_0;
+    dst->m_w4 = item.m_w4;
+    dst->m_6 = item.m_6;
     m_4++;
 }
 

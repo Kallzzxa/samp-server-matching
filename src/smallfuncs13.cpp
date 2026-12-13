@@ -1757,7 +1757,15 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        priority is the untried input to base/index
        selection, aiming to seat j=eax as SIB base with
        d=esi/ecx as index as orig, same size/homes. */
-    struct CJ00496C30 { int v; CJ00496C30 &operator=(CCell00496C30 *p) { v = (int)p; return *this; } CJ00496C30 &operator++(int) { v++; return *this; } operator unsigned int() const { return (unsigned int)v; } } j;
+    /* R34W21: CJ post-inc returns the OLD value (unsigned), stores
+       written as direct subscripts ((char*)d)[j++] / ((char*)d)[j]
+       (helper Put forms B20R20-R33 and every direct node inert at
+       93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
+       A subscript whose index carries the post-increment side
+       effect is a distinct addressing node: j=eax must stay the
+       base operand for the store-then-inc sequence orig encodes,
+       with d=esi/ecx as index, same size/homes. */
+    struct CJ00496C30 { int v; CJ00496C30 &operator=(CCell00496C30 *p) { v = (int)p; return *this; } unsigned int operator++(int) { return (unsigned int)v++; } operator unsigned int() const { return (unsigned int)v; } } j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1978,7 +1986,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                CStore00496C30::Put(d, (char *)(unsigned int)j, c);
+                ((char *)d)[j++] = c; // R34W21: post-inc subscript, see CJ note
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1990,7 +1998,6 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // order should seat j=eax as base with
                 // d=esi/ecx as index, as orig. Terminator
                 // store below gets the same flip.
-                j++;
             }
             if (++i != len) {
                 goto loop00496C30;
@@ -2000,7 +2007,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             u.i = d; // B20R15: member offset, see above
         }
         {
-            CStore00496C30::Put(d, (char *)(unsigned int)j, 0);
+            ((char *)d)[(unsigned int)j] = 0; // R34W21: direct subscript
         }
         return (int)j; // B19R12: written length in eax
     }
@@ -2043,6 +2050,19 @@ __forceinline unsigned int __fastcall Trim0049B8F0(unsigned int *p, unsigned int
 struct CUnk0049B8F0 {
     void Wrap(unsigned int *a, unsigned int *b,
               unsigned int *volatile out);
+    /* R34W21: member Core on the SIMPLE body (member Core B19R6
+       regressed the old complex 119 body to 124 push ecx; current
+       simple body is obj 115 vs orig 119, ecx allocated to nc in
+       earlier same-size forms vs orig ecx untouched, nc=edx,
+       ia=esi). Orig ecx never touched yet never allocated: this
+       forwarded in ecx to the core call. On the 115 body the
+       live-this pressure may reserve ecx (nc->edx, ia->esi,
+       +push/pop esi/edi = 119) instead of homing this on stack.
+       Twin 0x0049b970 gets inline for-loop form instead. */
+    void Core(unsigned int *a, unsigned int *b,
+              unsigned int *out, unsigned int ia,
+              unsigned int na, unsigned int ic,
+              unsigned int nc);
     // B19R7: member Core REVERTED (R6 regressed
     // obj 119 -> 124 vs orig 119, first diff +0
     // push ecx vs orig push ebx: keeping this
@@ -2080,7 +2100,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     unsigned int ic = 0;
     while (ic < nc && b[ic] == 0)
         ic++;
-    Helper0049B720(a, b, out, ia, na, ic, nc);
+    Core(a, b, out, ia, na, ic, nc); // R34W21: member core, see decl
 }
 
 struct CUnk0049B970 {
@@ -2146,17 +2166,36 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        ebx/ebp/esi/edi at entry, xor esi,esi after nc trim).
        Live range spanning both trims should claim callee esi
        (+2); zeroing sinks to first use at the scan. */
-    register unsigned int ia = 0;
-    unsigned int na = 3;
-    while (na > 0 && a[na - 1] == 0)
-        na--;
-    unsigned int nc = Trim(b, 3);
-    while (ia < na && a[ia] == 0)
-        ia++;
-    unsigned int ic = 0;
-    while (ic < nc && b[ic] == 0)
-        ic++;
-    return Helper0049B7C0(a, b, out, ia, na, ic, nc);
+    /* R34W21: all-inline for-loop form, counters declared in
+       orig home order na/ia/nc/ic, aa/bb aliases, o local
+       (simple while/Trim-helper body obj 115 vs orig 119;
+       orig pushes ebx/ebp/esi/edi, a=ebp na=edi nc=edx
+       ia=esi ic=eax, ecx untouched, b loaded only after
+       a-trim, out mov eax,[esp+0x24] mid-push). For-loop
+       trims strength-reduce to orig lea/cmp/dec/test/ja
+       walking form; declaring the four counters up front
+       in home order plus aa/bb/o claimants should claim
+       the four callee homes (+4 push/pop) while bb=b and
+       o=out assignments still schedule after a-trim / at
+       call. Twin 0x0049b8f0 gets member-Core instead. */
+    register unsigned int *aa = a;
+    register unsigned int *bb;
+    register unsigned int na;
+    register unsigned int ia;
+    unsigned int nc;
+    unsigned int ic;
+    register unsigned int *o;
+    for (na = 3; na > 0 && aa[na - 1] == 0; na--)
+        ;
+    bb = b;
+    for (nc = 3; nc > 0 && bb[nc - 1] == 0; nc--)
+        ;
+    for (ia = 0; ia < na && aa[ia] == 0; ia++)
+        ;
+    for (ic = 0; ic < nc && bb[ic] == 0; ic++)
+        ;
+    o = out;
+    return Helper0049B7C0(aa, bb, o, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)

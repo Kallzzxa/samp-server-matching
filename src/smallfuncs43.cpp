@@ -242,22 +242,15 @@ void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor 
     // =IsRepG0 base reaching IsRep/G1/G2 by -0x18/+0x18/
     // +0x30, eax=IsRepLong reaching IsMatch by -0x1e0;
     // flat i*16+j indexing, same size, diff addressing).
-    struct CProbs43a {
-        unsigned short IsMatch[12][16];
-        unsigned short IsRep[12];
-        unsigned short IsRepG0[12];
-        unsigned short IsRepG1[12];
-        unsigned short IsRepG2[12];
-        unsigned short IsRepLong[12][16];
-    } *pr = (CProbs43a *)EP43a(enc, 0x32408);
-    // Batch 18 R7: pointer-walk prob fill (orig eax walks
-    // IsRepLong reaching IsMatch at -0x1e0, ecx walks
-    // IsRepG0 reaching IsRep/G1/G2 by -0x18/+0x18/+0x30;
-    // struct indexing, same size).
     {
-        // B19R10: pG0 declared first (orig lea ecx,IsRepG0 before lea eax,IsRepLong; pLong-first swapped leas, same size)
-        unsigned short *pG0 = pr->IsRepG0;
-        unsigned short *pLong = pr->IsRepLong[0];
+        /* R34: direct EP leas, no pr struct claimant (asm lea
+           ecx,[esi+0x325a0] / lea eax,[esi+0x325e8] / mov ebx,12;
+           obj xor ebx,ebx zero wins ebx, push edi hoisted above
+           [esi+0x44] store). The pr base local coalesced with enc
+           is an extra claimant in colouring; orig materialises
+           both walk pointers straight off enc. Same addresses. */
+        unsigned short *pG0 = (unsigned short *)EP43a(enc, 0x325a0);
+        unsigned short *pLong = (unsigned short *)EP43a(enc, 0x325e8);
         for (i = 12; i != 0; i--) { // R33: i init here (asm mov ebx,12 after leas)
             for (unsigned int j = 16; j != 0; j--) { // B20R6: scoped j, see top
                 pLong[-0xf0] = 0x400;
@@ -3883,7 +3876,14 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     unsigned char a;
     char buf[0x44];
     /* B20R28: pool local dropped, m_8 field form for Get (obj 319 vs orig 314, +5 after register gm R27). Prior axes: pid43 local, 63da0 reload, register player/gm -- pool was always cached in a local claimant used only for this one Get, unlike siblings where it also feeds later checks. Inlining m_8->Get removes that claimant and its slot traffic, trimming toward orig and possibly reseating player/gm. Semantics identical. */
-    register CPlayer43c *player = m_8->Get(packet->m_0);
+    CPlayerPool43c *pool = m_8; /* R34: pool local restored in
+       no-pid43/plain-gm context (asm mov ax,[edi]/cmp ax,3e8/
+       mov esi,ecx/mov ecx,[esi+8]/jc, player=ebx; obj push ebp
+       at +0x1b, jc merged at +0x2e where orig loads pool).
+       Pool was dropped R28 when pid43 existed; sibling
+       0x494fd0 keeps it. The pool claimant may reseat
+       player=ebx/gm=ebp and restore the pool-load order. */
+    register CPlayer43c *player = pool->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
@@ -4488,7 +4488,11 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // B19R9: veh dword load (orig mov edx,
         // [buf]/cmp dx,7d0/push edx to 467470;
         // ushort vehw + separate int load obj +1).
-        unsigned int vehw = *(unsigned int *)buf; /* B20R31: plain vehw (asm mov edx,[buf]/cmp dx,0x7d0/movzx eax,dx/push edx to 467470; struct-ref vehw obj inert -5, id in ebp) */
+        unsigned int vehw; /* R34: vehw loaded inside the player
+           test below (asm test ebx,jz / mov edx,[buf] / cmp
+           dx,7d0; obj 563 vs orig 566). Init-declared vehw let
+           the load hoist above the player test; comma-assign
+           in the condition matches orig check order. */
         // B19R7: m_53d test before m_2014 test
         // (vehw cache inert at obj +1; test-order
         // swap may shorten a jump by the byte).
@@ -4497,7 +4501,9 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // obj +1 to +2; CByte flag slot may cost
         // the other byte).
         CVehicle43d *vehicle; /* B20R31: plain vehicle (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi then mov esi,eax; obj cmp dword mem,0, vehicle=edi) */
-        if (player && (unsigned short)vehw < 2000) {
+        if (player &&
+            (vehw = *(unsigned int *)buf,
+             (unsigned short)vehw < 2000)) {
             vehicle = m_c->m_2014[(unsigned short)vehw];
             if (vehicle && player->m_53d[(unsigned short)vehw]) {
             // Batch 18 R13: register vehicle (orig
@@ -4561,7 +4567,9 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
                     return;
                 }
                 if (m_c->Method004676E0(*(int *)buf) !=
-                    idu.x) { /* R33: int id compare (asm cmp ax,word [esp+0x14] id slot; obj 565 vs orig 566, word compare may drop a widening byte) */
+                    idu.w) { /* R34: word id compare restored
+                    (asm cmp ax,word id slot; R33 int compare
+                    regressed obj 565 to 563) */
                     return;
                 }
                 flag = 0;
@@ -5031,8 +5039,13 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     // homed esp+0x14 after the pass call's push,
     // tok=edi, id=esi homed esp+0x18; ip-first
     // order, obj -1).
+    ip = Import004B2258(packet->m_2); /* R34: ip fetched
+       before pass (asm inet_ntoa call, ip homed slot, then
+       Method00490BA0 pass call, pass=esi/tok=edi strcmp;
+       obj 731 vs orig 739, -8). Pass-first order R18R8
+       misread the homing store after the push; calls cannot
+       reorder, so orig source fetched ip first. */
     pass = g_004FC43C->Method00490BA0(g_sz004BF890);
-    ip = Import004B2258(packet->m_2);
     if (strcmp(tok, pass) == 0) {
         if (m_4) {
             m_4->Method0046BE60(ip, tok, 1);

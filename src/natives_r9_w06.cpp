@@ -129,26 +129,29 @@ struct CShotPoolW6 {
         }
         return 0;
     }
-    /* B20R33: w27 register-temp slot-state form (matched
-       GetVehicleModel): register void *e born after the
-       bound jae homes the slot in esi with push/pop
-       shrink-wrapped around load/test, branch-fused to
-       test esi/je.  Direct volatile-int Is() return
-       hoisted push esi above the jae (obj 76 vs 75,
-       +0xc 56 vs 73).  Sole caller Func00471370. */
-    int IsR(unsigned short i)
-    {
-        if (i >= 1000) {
-            return 0;
-        }
-        register void *e = m_usedp[i];
-        if (!e) {
-            return 0;
-        }
-        return 1;
-    }
 };
 #pragma pack(pop)
+
+/* B20R34: static free helpers with explicit pool arg.
+   Member-call form let VC7 delete the if(pool) test
+   (this assumed non-null: obj +0xb push ebx vs orig
+   test ecx/jne +4/xor eax/pop ecx/ret).  Explicit-arg
+   inlined helpers keep pool in ecx and the test. */
+static int IsShotW6(CShotPoolW6 *pool, unsigned short i)
+{
+    if (i < 1000) {
+        return pool->m_used[i];
+    }
+    return 0;
+}
+static CPlayerW6 *AtShotW6(CShotPoolW6 *pool,
+                            unsigned short i)
+{
+    if (i < 1000) {
+        return pool->m_players[i];
+    }
+    return 0;
+}
 
 // 0x004710a0 GetPlayerLastShotVectors
 int Func004710A0(void *amx, int *params)
@@ -177,8 +180,8 @@ int Func004710A0(void *amx, int *params)
            GetPlayerTeam proven lever) keep ax live but
            break the range proof, restoring cmp ax,1000 at
            0x4710d7. */
-        if (pool->Is((unsigned short)params[1]) &&
-            (shot = pool->At((unsigned short)params[1])
+        if (IsShotW6(pool, (unsigned short)params[1]) &&
+            (shot = AtShotW6(pool, (unsigned short)params[1])
                         ->GetShotW6())) {
             Helper00403100(amx, params[2], (int *)&cell);
             *cell = *(int *)(shot + 3);
@@ -253,18 +256,21 @@ int Func00471330(void *amx, int *params)
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    /* B20R31: asm-guided: single cmp ax,1000 / jae fail
-       BEFORE the pool load (mov ecx,g / mov ecx,[ecx+8]),
-       then movzx eax,ax / push esi / esi=used[id] / test /
-       pop esi / je fail / imul eax,25 / lea name from the
-       same pool ecx.  One Is(id) guard with bound+used
-       inside the helper, reached via g->m_8 directly --
-       no outer bound block, pool local or reference
-       (those hoisted push esi above the jae, obj 76). */
-    if (((CShotPoolW6 *)g_004FC438->m_8)->IsR(id)) {
-        return Helper0046FCB0(amx, params[2],
-            ((CShotPoolW6 *)g_004FC438->m_8)->m_names[id],
-            params[3]);
+    /* B20R34: asm-guided: cmp ax,1000 / jae fail BEFORE
+       the pool load, then mov ecx,g / mov ecx,[ecx+8] /
+       movzx eax,ax / push esi / esi=used[id] / test /
+       pop esi / je fail / imul eax,25 / lea name from
+       pool ecx.  Bound check in the native itself and
+       the used[] register temp inline (no helper):
+       helper forms (Is/IsR) hoisted push esi above the
+       jae (obj 76 vs 75, +0xc 56 vs 73). */
+    if (id < 1000) {
+        CShotPoolW6 *pool = (CShotPoolW6 *)g_004FC438->m_8;
+        register void *e = pool->m_usedp[id];
+        if (e) {
+            return Helper0046FCB0(amx, params[2],
+                pool->m_names[id], params[3]);
+        }
     }
     return 0;
 }

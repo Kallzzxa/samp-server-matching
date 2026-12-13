@@ -19,6 +19,7 @@
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memset)
 #pragma intrinsic(memcmp)
+#pragma intrinsic(strcmp) // R34: 0x00401b20 loop is the strcmp intrinsic expansion
 
 extern "C" void *_alloca(unsigned int size);
 #pragma intrinsic(_alloca)
@@ -1182,7 +1183,7 @@ void Func00408010(void *a)
     // call; named locals live across that call seat
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
-    Helper00407E90(g_004ED530);
+    Helper00407E90((a, g_004ED530)); // R34 comma duplicate-a, see below
     // B19R14: a taken into a short-lived register
     // copy right before the fn call (R12 named
     // lo2/hi: obj 94 vs orig 95, exactly one byte
@@ -1317,23 +1318,20 @@ void Func00408010(void *a)
        value node the scheduler must materialise in a
        register, so the push should be of ecx, +1 over
        the folded form. Mangling unchanged. */
-    /* R33: callback takes one 16-byte struct by value
-       (obj 94 vs orig 95: int-cast a still folds to the
-       4-byte push dword ptr [esp+...]; every scalar
-       a-form folded/overshot). Orig pushes a / hi / lo /
-       saved -- exactly a struct copy of {saved, lo, hi,
-       a} pushed in reverse field order, and building the
-       argument area loads the a field into ecx first
-       (orig mov ecx,[esp+0x18] / push ecx, +1). Local
-       type only, mangling unchanged. */
-    struct CCall00408010 {
-        void *saved;
-        int lo;
-        int hi;
-        void *a;
-    };
-    CCall00408010 call = {saved, lo2, hi, a};
-    ((int (__cdecl *)(CCall00408010))fn)(call);
+    /* R34: struct-by-value callback reverted (R33:
+       obj 106 vs orig 95, +11 -- the aggregate copy
+       materialised a full stack temporary). Direct
+       call restored (the 94 form) plus the comma
+       duplicate-a read in the Helper00407E90 call
+       above: B20R31's comma form never got a clean
+       test (it sat beside the frame-forcing pair
+       aggregate), and reading a there value-numbers
+       it into a register loaded from its slot, so
+       the last-argument push should materialise as
+       orig mov ecx,[esp+0x18] / push ecx, exactly
+       +1 over the folded push dword ptr [esp+...].
+       Mangling unchanged. */
+    fn(saved, lo2, hi, a);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1988,7 +1986,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        (esi, xor scheduled after the pushes as orig),
        bOld second (edi), leaving edx for amxArg once
        eax=&bParam and ecx=addr.  Mangling unchanged. */
-    int amxArg = *(int volatile *)&amxOld; /* B20R24: register hints dropped from BOTH scratch temps amxArg and addr, kept only on result/bOld (obj +0x5 mov eax,[ebp+0xc]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: hinting the short-lived amxArg/addr makes them allocator claimants ahead of the callee-saved pair, so bOld is born into esi and its load hoists first; decl order, class swaps, born placement and amxArg retype all closed, but scratch-temp hints were never dropped). Plain amxArg/addr should take caller-saved edx/ecx as orig, leaving esi=result/edi=bOld. Mangling unchanged. */ /* B20R23: amxArg retyped scalar int (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: pointer amxArg defers behind the bOld load and bOld takes esi; decl order, result/bOld class swaps, hints and born placement B20R20-22 all closed, but amxArg itself was always void*). A scalar-int amxArg changes its allocator class against the pointer result/bOld pair, so it should seat as the early caller-saved edx load (orig) instead of an eax scratch claimant, leaving esi=result/edi=bOld. Cast back at the call; mangling unchanged. */
+    int amxArg = *(int volatile *)&amx; /* R34: volatile read direct from the amx parameter slot, not through the amxOld alias (R33 reference bOld: obj 145 vs orig 143, prefix mov ecx,[ebp+0xc] b-load first vs orig mov edx,[ebp+8] amx first / push esi / push edi / mov edi,[ebp+0xc]; the alias read deferred behind the b load in every prior form). &amx itself reserves the slot against len merging; alias kept declared above. Mangling unchanged. */ /* B20R24: register hints dropped from BOTH scratch temps amxArg and addr, kept only on result/bOld (obj +0x5 mov eax,[ebp+0xc]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: hinting the short-lived amxArg/addr makes them allocator claimants ahead of the callee-saved pair, so bOld is born into esi and its load hoists first; decl order, class swaps, born placement and amxArg retype all closed, but scratch-temp hints were never dropped). Plain amxArg/addr should take caller-saved edx/ecx as orig, leaving esi=result/edi=bOld. Mangling unchanged. */ /* B20R23: amxArg retyped scalar int (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: pointer amxArg defers behind the bOld load and bOld takes esi; decl order, result/bOld class swaps, hints and born placement B20R20-22 all closed, but amxArg itself was always void*). A scalar-int amxArg changes its allocator class against the pointer result/bOld pair, so it should seat as the early caller-saved edx load (orig) instead of an eax scratch claimant, leaving esi=result/edi=bOld. Cast back at the call; mangling unchanged. */
     /* B20R22: result zeroed BETWEEN the amx load
        and the b/addr load (obj +0x5 mov eax,[ebp+8] /
        push esi / mov esi,[ebp+0xc] vs orig mov
@@ -2003,8 +2001,20 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        ecx=addr. Born placement between the two loads
        untried; decl order/class/hints closed. */
     result = 0;
-    CUnk004056E0 &bOld = *bParam;
-    int addr = bOld.m_8;
+    /* R34: bOld back to a pointer taken by volatile
+       slot load (R33 reference bOld: obj 145 vs orig
+       143 -- the reference binding reloads bParam
+       into ecx for the m_8 deref, +2, and seats that
+       load first). Pointer bOld was last CI-compared
+       only inside the pair-struct/struct-parameter
+       forms whose symbol never matched the unit, so
+       pointer bOld + register result + direct
+       volatile amx read is a new combination: orig
+       mov edx,[ebp+8] / push esi / push edi / mov
+       edi,[ebp+0xc] / mov ecx,[edi+8]. Mangling
+       unchanged (local type only). */
+    CUnk004056E0 *bOld = *(CUnk004056E0 *volatile *)&bParam;
+    int addr = bOld->m_8;
     Helper00403100((void *)amxArg, addr, (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
@@ -2029,11 +2039,11 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
             // and else arms, the esi assignment must
             // materialise, +2, epilogue duplicated as
             // orig). Mangling unchanged.
-            result = Helper0049FC99(buf, bOld.m_4);
+            result = Helper0049FC99(buf, bOld->m_4);
         }
     } else {
         result = Helper00405120(
-            bParam, (int *)bOld.m_4, 1); // B20R10F
+            bParam, (int *)bOld->m_4, 1); // B20R10F
     }
     return result; // B20R10F
 }

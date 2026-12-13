@@ -2372,10 +2372,14 @@ void CUnk00487A50::Wrap422(volatile float a)
                the fld read must precede it, while bits in
                caller-saved ecx forces the store ahead of
                the ftol call). */
-            float *gp = &g422_004FC414;
+            /* R34W13: direct global store, no gp pointer
+               (obj 372 vs orig 370 -- materializing gp
+               cost the +2; plain bits in ecx stored
+               after the conversion must land before the
+               ftol call, past fld/push edi). */
             int bits = *(int *)&m_30a8;
             register int t = (int)m_30a8;
-            *(int *)gp = bits;
+            *(int *)&g422_004FC414 = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2995,10 +2999,17 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        scheduler reorders eax-first; vz^=vz / vx^=vx are
        read-modify-writes tied to the vec-load registers
        edx/eax, pinning xor edx ahead of xor eax). */
-    vz ^= vz;
-    vx ^= vx;
-    memset(&m_4c, vx, 12);
-    memset(&m_58, vz, 12);
+    /* R34W13: zero fills derived from the vec registers
+       themselves, z58 (edx) declared before z4c (eax)
+       (orig xor edx,edx before xor eax,eax at +0xac,
+       obj 469 vs 465 -- R33 self-xors were extra on top
+       of the literal memset zeros; vz-vz/vx-vx as the
+       actual fills tie each xor to its register with
+       no extra pair, declaration order pins edx first). */
+    int z58 = vz - vz;
+    int z4c = vx - vx;
+    memset(&m_4c, z4c, 12);
+    memset(&m_58, z58, 12);
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3276,9 +3287,16 @@ void CUnk00489790::Wrap()
        edi/ebx with bl byte zeros and mov al,0xff, -3; a
        byte-typed ff claimant that must survive calls can
        only take ebx/bl, pushing zero to edi). */
-    unsigned char ff = 0xff;
-    m_c6 = -1;
-    m_ca = -1; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
+    /* R34W13: one register neg claimant for c6/ca and
+       the ef byte stores (orig or ebx,-1; xor edi,edi,
+       imm0 byte zeros, bl ef stores, cmp ecx,edi; obj
+       378 vs 381 -- separate ff byte + literal -1 split
+       the claimant, seating zero in ebx/bl; neg live
+       across both calls as dword+byte must take ebx,
+       pushing the literal zero to edi). */
+    register int neg = -1;
+    m_c6 = neg;
+    m_ca = neg; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
     // Batch 17 R2: field-wise copy through locals (original
     // loads eax/ecx/edx once, stores m_3c then m_0; struct
     // assignment took lea + edi and flipped neg/zero regs).
@@ -3330,22 +3348,22 @@ void CUnk00489790::Wrap()
        ebx/bl, pushing zero to edi (imm0 byte zeros,
        cmp ecx,edi), restoring the missing 3 bytes. */
     /* B20R31: literal 0xff ef stores (orig mov [m_ef+n],bl, ebx=-1 materialized at c6/ca). */
-    m_ef[2] = ff; /* B20R32: ef stores from byte ff (orig bl) */
-    m_ef[4] = ff;
-    m_ef[5] = ff;
-    m_ef[3] = ff;
-    m_ef[0] = ff;
-    m_ef[1] = ff;
-    m_ef[6] = ff;
-    m_ef[7] = ff;
-    m_ef[8] = ff;
-    m_ef[9] = ff;
-    m_ef[10] = ff;
-    m_ef[11] = ff;
-    m_ef[12] = ff;
-    m_ef[13] = ff;
-    m_ef[14] = ff;
-    m_ef[15] = ff;
+    m_ef[2] = (unsigned char)neg; /* B20R32: ef stores from byte ff (orig bl) */
+    m_ef[4] = (unsigned char)neg;
+    m_ef[5] = (unsigned char)neg;
+    m_ef[3] = (unsigned char)neg;
+    m_ef[0] = (unsigned char)neg;
+    m_ef[1] = (unsigned char)neg;
+    m_ef[6] = (unsigned char)neg;
+    m_ef[7] = (unsigned char)neg;
+    m_ef[8] = (unsigned char)neg;
+    m_ef[9] = (unsigned char)neg;
+    m_ef[10] = (unsigned char)neg;
+    m_ef[11] = (unsigned char)neg;
+    m_ef[12] = (unsigned char)neg;
+    m_ef[13] = (unsigned char)neg;
+    m_ef[14] = (unsigned char)neg;
+    m_ef[15] = (unsigned char)neg;
     /* B20R31: no volatile reload (orig ef stores then mov eax,[g]; mov ecx,[eax+8]; cmp ecx,edi directly; reload added 3 bytes, obj 384 vs 381). */
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
@@ -3554,7 +3572,10 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
            obj leas 4 low at +0x69/+0x79/+0x90/+0x99 --
            one extra dword in fr shifts b/w/bs up 4
            into the frame top pad, same frame size). */
-        int _dead;
+        /* R34W13: dead dword removed (CI frame sub 0x120
+           vs orig 0x11c, all param offsets +4 -- the R33
+           pad overshot the frame instead of filling it;
+           fr{b}+w+bs alone is the orig layout). */
         unsigned char b;
         char _pad[3];
     } fr;

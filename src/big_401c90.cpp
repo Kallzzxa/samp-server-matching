@@ -801,10 +801,25 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        through one lea, pricing differently from the
        single-use hdat reference; target shed ~8 toward
        5176. Semantics identical: cod unwritten. */
-    cell &hcod = hdr->cod;
-    codesize = (cell)(ucell)(hdr->dat - hcod);
+    /* B20R34: hcod reference removed, R28 entry form
+       restored, codesize split into two statements
+       (obj 5184 vs orig 5176, +8; reference doses
+       R29/R30/R33 all cascaded +12 over the 5172 R28
+       baseline and R32 plain code=/data= was inert on
+       top). Restoring plain hdr derefs + the proven
+       volatile code= reload + volatile data/dat
+       ternary returns to the known 5172; the fresh
+       +4 lever is the codesize split, never tried:
+       orig 0x401cd5 mov esi,[eax+0x10] dat /
+       0x401cd8 mov edx,esi / 0x401cda sub edx,ecx cod
+       -- dat is copied to the codesize register
+       before the subtract, exactly the two-statement
+       form, where the single expression lets obj fold
+       the copy. Predict 5184 -12 +4 +4 = 5176. */
+    codesize = hdr->dat;
+    codesize -= hdr->cod;
     /* B20R32: plain hdr deref for code=, volatile reload dropped (obj 5184 vs orig 5176, +8 after B20R29/R30 hdat reference). Orig caches hdr in eax across the whole entry cluster: 0x401ccf mov eax,[edi] / ecx=[eax+0xc] cod / esi=[eax+0x10] dat / codesize edx / 0x401cde code store / data ternary reuses eax, no hdr slot reload anywhere. The volatile reload here (and at data= below) only became real traffic on top of the hdat reference (+12 cascade); removing both restores orig's cached-eax shape and should shed ~8. */
-    code = amx->base + hcod;
+    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
     /* B20R26: volatile re-read of amx->base at its
        third entry mention, the data-ternary else arm
        (obj 5172 vs orig 5176, -4; R25 flags+data
@@ -836,8 +851,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        cascade that overshot by 8. Semantics
        identical: dat unwritten since codesize. */
     /* B20R32: plain data ternary, volatile re-reads dropped (see code= above). Orig 0x401ce2 mov ecx,[edi+4] amx->data loaded once, cmp ecx,ebx, jz / mov esi,ecx true arm, else esi=dat+eax with dat already in esi and hdr in eax -- no field is reloaded in either arm. */
-    data = (amx->data != 0) ? amx->data
-                            : amx->base + hdr->dat;
+    data = (amx->data != 0) ? *(unsigned char *volatile *)&amx->data
+                            : amx->base + *(volatile cell *)&hdr->dat;
     hea = *(volatile cell *)&amx->hea; /* B20R12: single-site volatile field read for hea (obj 5172 vs orig 5176, -4; register index/cip, volatile stk-local read, CONT re-stores and hdr reloads all inert/exhausted, volatile hea LOCAL is long-standing but the amx->hea field read itself was never made volatile -- orig loads hea into EDX at entry and reuses it for reset_hea, obj likewise caches it; a volatile field read should break that caching/value-numbering and force one extra 4-byte slot reload at reset_hea=hea, landing 5176; risk inert if VC still reuses EDX) */
     stk = amx->stk;
     /* B20R10 (obj 5172 vs orig 5176, -4; register

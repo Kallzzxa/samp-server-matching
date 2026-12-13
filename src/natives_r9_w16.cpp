@@ -158,25 +158,34 @@ int Func00472A00(void *amx, int *params)
 // shrink-wrapped around load+test, store via
 // ecx+eax*4+0x1394, merged xor-eax fail at end.
 // Predicted orig 58 bytes exactly.
-struct CParamsW16 {
-    int m_0;
-    unsigned short m_4;
-    unsigned short m_6;
-    int m_8;
-    __forceinline int SetScore()
-    {
-        unsigned short id = m_4;
-        int score = m_8;
-        if (id >= 1000) {
-            return 0;
-        }
-        if (!g_004FC438->m_8->m_24de4[id]) {
-            return 0;
-        }
-        g_004FC438->m_8->m_1394[id] = score;
-        return 1;
+/* B20R34: __fastcall free helper (register-arg
+   axis; R33 params-as-this still seated params
+   in edx +0x1 obj 54 vs orig 4c, jae right after
+   cmp +0xc obj 73 vs orig 8b -- a this pointer
+   is just another allocator claimant and lost
+   ecx to the pool load).  A __fastcall first
+   argument is register-fixed to ecx, so the
+   inlined body should keep params in ecx for
+   mov ax,[ecx+4] / cmp ax,1000 with the score
+   load speculating into edx between cmp and
+   jae (orig 8b 51 08), pool overwriting ecx
+   only after the jae, slot temp forced to esi
+   (eax=id/ecx=pool/edx=score), merged xor-eax
+   fail.  Body otherwise R32 early returns. */
+static __forceinline int __fastcall
+SetScoreW16(int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    int score = params[2];
+    if (id >= 1000) {
+        return 0;
     }
-};
+    if (!g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    g_004FC438->m_8->m_1394[id] = score;
+    return 1;
+}
 
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
@@ -410,7 +419,7 @@ int Func00472AD0(void *amx, int *params)
        (eax=id/ecx=pool/edx=score), merged xor-eax
        fail at end.  Overlay layout exact: word id
        at +4, dword score at +8. */
-    return ((CParamsW16 *)params)->SetScore();
+    return SetScoreW16(params);
 }
 
 // 0x00472b10 (PAWN native: GetPlayerScore)

@@ -3332,13 +3332,32 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        (B19R14).  Writing the stores m_0/m_8/m_4
        makes the three loads issue in source order
        eax/edx/ecx ahead of id's EDI save. */
-    vec.m_0 = s->vec.m_0;
-    vec.m_8 = s->vec.m_8;
-    vec.m_4 = s->vec.m_4;
+    /* R34: register int temps loaded vx/vz/vy and
+       stored m_0/m_8/m_4 inside the timeout comma
+       slot.  Asm evidence: orig mov eax,[esi+8] /
+       mov edx,[esi+0x10] / mov ecx,[esi+0xc], then
+       push edi, vec stores interleaved with the
+       timeout/m_1c pushes and the global load;
+       obj 325 vs 324, vy load issued second
+       (mov ecx at +0xc).  Temps standalone
+       (B20R2-B20R17) and comma copy without temps
+       (helper/memcpy/struct B20R22-B20R28) were
+       tried separately, never combined: comma
+       sequencing loads the temps in orig axis
+       order inside the rightmost-arg DAG, then
+       stores interleave with the pending pushes. */
+    register int vx40c;
+    register int vz40c;
+    register int vy40c;
     register unsigned short id =
         (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
-        s->m_1c, 0x1d4c0);
+        s->m_1c, (vx40c = *(int *)&s->vec.m_0,
+                  vz40c = *(int *)&s->vec.m_8,
+                  vy40c = *(int *)&s->vec.m_4,
+                  *(int *)&vec.m_0 = vx40c,
+                  *(int *)&vec.m_8 = vz40c,
+                  *(int *)&vec.m_4 = vy40c, 0x1d4c0));
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
@@ -3678,9 +3697,29 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
        the orig m_4/m_0/m_8 store order and the
        rightmost-slot evaluation while loading each
        axis direct from s. */
+    /* R34: register int temps loaded vx/vy and
+       stored m_4/m_0 inside the timeout comma
+       slot.  Asm evidence: orig mov ecx,[esi+8] /
+       mov edx,[esi+0xc], push timeout, eax=
+       [esi+0x1c], store edx to vec.m_4, global
+       load, store ecx to vec.m_0, ecx=[esi+0x10]
+       stored to vec.m_8 interleaved with the
+       m_1c push; obj swaps the load issue order
+       (vy first at +0x26/+0x29) and the m_4/m_0
+       store seats (+0x2e/+0x30).  Manual comma
+       stores m_4/m_0/m_8 (B20R32) load in store
+       order; temps standalone/helper forms never
+       combined with the comma slot.  Comma-
+       sequenced temp loads vx then vy, stores
+       vy then vx, match orig load/store order. */
+    register int vx40c;
+    register int vy40c;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
-        (vec.m_4 = s->vec.m_4, vec.m_0 = s->vec.m_0,
+        (vx40c = *(int *)&s->vec.m_0,
+         vy40c = *(int *)&s->vec.m_4,
+         *(int *)&vec.m_4 = vy40c,
+         *(int *)&vec.m_0 = vx40c,
          vec.m_8 = s->vec.m_8, timeout));
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
@@ -4941,6 +4980,25 @@ int Func00475080_40d(void *amx, int *params)
 /* B20R30: plain params parameter, register amx kept (orig push ebx at +0x9 then mov ebx,amx, params=EDI; obj 584 vs 579, amx mov ahead of ebx save). Register params B20R24 predates the volatile params[1] read, register s, str2 zero-init and buf/host union views B20R26-B20R29; in this combination the params hint may be what pulls both callee-saved loads ahead of the saves, while plain params still seats EDI from its live range (matched string natives in this file use plain params). Dropping only that hint may reseat push ebx before mov ebx,amx, dropping +5. */
 int Func00477ED0_40d(register void *amx, int *params)
 {
+    /* R34: whole body in a local-class forceinline
+       helper instance, register amx on the inner
+       params too.  Asm evidence: orig push ebp /
+       mov ebp,esp / sub esp,0x310 / push ebx /
+       mov ebx,[ebp+8] / push esi / push edi /
+       mov edi,[ebp+0xc]; obj 584 vs 579, amx mov
+       at +0x9 ahead of the ebx save.  Register/
+       alias/volatile/frame/union/str2/s axes
+       B19R2-B20R30 all kept the body in this
+       frame, so callee-saved allocation hoists
+       the amx load ahead of push ebx; a separate
+       inline instance for the whole body (the
+       axis that seated the 0x4793f0 prefix)
+       sequences allocation inside the instance
+       and may seat push ebx/mov ebx,amx as orig,
+       dropping +5.  Semantics identical. */
+    struct Body40d {
+        static __forceinline int Go(register void *amx, int *params)
+        {
     // B18R3: buf declared before host, reverting
     // B18R2 (orig buf ebp-0x310, host ebp-0x110,
     // scalars ebp-4..-0x10 above both).
@@ -5217,6 +5275,9 @@ int Func00477ED0_40d(register void *amx, int *params)
 fail40d:
     Helper40d_00491FA0(g_sz004BE804_40d);
     return 0;
+        }
+    };
+    return Body40d::Go(amx, params);
 }
 
 // ---- 0x00478240 (PAWN native: send 32-byte name string to player) ----
@@ -5918,8 +5979,18 @@ int Func004793F0_40d(register void *amx, register int *params)
            load-then-push shape, +1 to orig size. */
         register int p1v40d = p1;
         register int p2v40d = p2;
+        /* R34: flag through a register temp too.
+           Asm evidence: orig mov eax,[ebp-0xc] /
+           push eax for flag, like p1's mov eax,
+           [ebp-0x18]/push eax and p2's mov edx,
+           [ebp-0x14]/push edx; obj 382 vs 383
+           after the p1/p2 temps (R33), so one
+           tail arg still memory-pushes 1 byte
+           short.  Born-at-call register temp
+           forces the load-then-push shape. */
+        register int flagv40d = flag;
         return g_004FC438_40d->m_38->Method004816D0_40d(
-            p1v40d, p2v40d, str1, str2, 0, flag, amx, str3);
+            p1v40d, p2v40d, str1, str2, 0, flagv40d, amx, str3);
         /* B20R28: dead ret040d label removed
            (orig mov eax,[g]/test eax,eax at
            +0xb before push ebx/esi/edi; obj 385

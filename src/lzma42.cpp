@@ -177,11 +177,21 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
            lea edi,[ecx+eax] -- a named cyclic born
            before the stores and summed after them,
            not total mutated in place). */
-        hashSizeSum += EU424(p, 0x54);
+        /* R34: named hashBytes + flag byte locals
+           (obj 372 vs orig 374; asm ebp=[esi+0x54],
+           dl=[esi+0x1d], eax+=ebp, test dl,dl,
+           stores, ecx=ebx, jz / lea ecx,[ebx+ebx]
+           -- the byte load/test pair and the
+           mov ecx,ebx preset are the missing +2;
+           hashBytes was last judged without the
+           R33 cyclic local, flag never named). */
         {
+            unsigned int hashBytes = EU424(p, 0x54);
+            unsigned char flag = EB424(p, 0x1d);
             unsigned int cyclic = historySize;
-            if (EB424(p, 0x1d))
-                cyclic += historySize;
+            hashSizeSum += hashBytes;
+            if (flag)
+                cyclic = historySize + historySize;
             EU424(p, 0x50) = dictSize;
             EU424(p, 0x58) = hashSizeSum;
             EU424(p, 0x18) = historySize;
@@ -577,7 +587,16 @@ __declspec(noinline) void Func0048B030(
     unsigned int *ptr1;
     unsigned int len0 = 0;
     unsigned int len1 = 0;
-    unsigned int *ptr0 = son + (cyclicBufferPos << 1);
+    /* R34: matchPos copied to a register local and
+       ptr0 aliased onto the dead matchPos parameter
+       slot (obj 304 vs orig 301, frame sub 0x10 vs
+       orig 0xc; asm ptr1/len0/len1 frame slots only,
+       ptr0 stored to [esp+0x24] matchPos slot, ebp=
+       matchPos never stored back -- plain ptr0 took
+       the fourth frame home behind the +3). */
+    unsigned int matchPosReg = matchPos;
+    unsigned int *&ptr0 = *(unsigned int **)&matchPos;
+    ptr0 = son + (cyclicBufferPos << 1);
     ptr1 = ptr0 + 1;
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
@@ -595,7 +614,7 @@ __declspec(noinline) void Func0048B030(
        Plain delta on this shape keeps a fourth home;
        register hint on delta itself untried since
        the R31/R32 loop-shape rewrite). */
-    register unsigned int delta = pos - matchPos;
+    register unsigned int delta = pos - matchPosReg;
     while (cutValue != 0) {
         unsigned int *pair;
         const unsigned char *pb;
@@ -620,18 +639,18 @@ __declspec(noinline) void Func0048B030(
             }
         }
         if (pb[len] < cur[len]) {
-            *ptr0 = matchPos;
+            *ptr0 = matchPosReg;
             ptr0 = pair + 1;
-            matchPos = pair[1];
+            matchPosReg = pair[1];
             len1 = len;
         } else {
-            *ptr1 = matchPos;
+            *ptr1 = matchPosReg;
             ptr1 = pair;
-            matchPos = pair[0];
+            matchPosReg = pair[0];
             len0 = len;
         }
         /* B20R32: tail delta recompute (0x48b12e). */
-        delta = pos - matchPos;
+        delta = pos - matchPosReg;
     }
     }
     *ptr0 = 0;
@@ -1140,7 +1159,12 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     }
     if (count != 0) {
         unsigned char *pp;
-        int negDelta = -(int)delta2;
+        /* R34: volatile negDelta (obj 441 vs orig
+           446; asm neg edx, mov [esp+0x1c],edx slot
+           store, loop head mov ebx,[esp+0x1c] reload
+           per iteration -- plain negDelta hoists the
+           reload out of the loop, -5). */
+        volatile int negDelta = -(int)delta2;
         pp = cur + len;
         while (pp != cur + lenLimit && pp[negDelta] == *pp)
             ++pp;
@@ -1280,7 +1304,27 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         count = (unsigned int)(result - distances);
     }
 advance:
-    Advance424(p);
+    /* R34: spelled advance tail, twin 0x48b3a0 R33
+       form (obj 428 vs orig 425, frame sub 0x14 vs
+       orig 0x10; asm ebp=m_14, ebx=m_0, edx=m_4,
+       ecx=m_8, inc ebp/ebx/edx, eax=edx cmp ecx,
+       stores m_4/m_14/m_0 -- inline Advance424
+       field increments keep the extra home behind
+       the +3, spelled tail never tried here). */
+    {
+        unsigned int cbp = p->m_14;
+        unsigned char *ccur = p->m_0;
+        unsigned int cpos = p->m_4;
+        unsigned int clim = p->m_8;
+        cbp++;
+        ccur++;
+        cpos++;
+        p->m_4 = cpos;
+        p->m_14 = cbp;
+        p->m_0 = ccur;
+        if (cpos == clim)
+            Helper0048AD70_424(p);
+    }
     return count;
 }
 

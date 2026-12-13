@@ -598,7 +598,20 @@ bool CRakPeer::RunUpdateCycle()
      * both-top and 4750 both-scoped shapes and
      * should restore roughly half the cascade,
      * toward 4780.  EH scopes unchanged. */
-    unsigned int numberOfBitsUsed;
+    /* B20R34: volatile numberOfBitsUsed (obj 4767 vs
+       orig 4780, -13; R33 volatile ushort lastPing
+       gave +15 from 4752). Volatile was tried on ping
+       (+49), lastPing, i, socket, pingShort, never on
+       numberOfBitsUsed: written once from bs.m_0 in the
+       Huffman path, read four times ((n+7)>>3 twice,
+       >0 test, Decode arg), and orig keeps it slot-
+       resident ([esp+0x34] at 0x58edb/0x58f87, reload
+       at 0x58f11). Volatile forces the slot store plus
+       a reload at each read instead of register/CSE
+       residence, targeting roughly +13 without moving
+       any declaration seat or EH scope. Semantics
+       identical; address never taken. */
+    volatile unsigned int numberOfBitsUsed;
     int bits, bytes;
     char *data;
     int error;

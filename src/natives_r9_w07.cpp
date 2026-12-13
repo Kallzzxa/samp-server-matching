@@ -318,66 +318,20 @@ int Func004713C0(void *amx, int *params)
        past the bound jae and shrink-wrap push/pop esi
        around the slot load+test as in orig. Same
        offsets, values and semantics. */
-#pragma pack(push,1)
-    struct PP29 {
-        char a[0x1dc9c];
-        char names[0x3e8][25];
-        char b[0x24de4 - (0x1dc9c + 0x3e8 * 25)];
-        int used[0x3e8];
-        bool Is(unsigned short i) { if (i >= 0x3e8) return false; return used[i] != 0; }
-    };
-#pragma pack(pop)
-    /* B20R31: asm-guided: orig jae fail is at +0xc,
-       BEFORE mov ecx,g_004FC438 / mov ecx,[ecx+8] and
-       push esi / mov esi,[ecx+eax*4+0x24de4] / test /
-       pop esi / je fail, so the bound test is sequenced
-       before the pool pointer is evaluated at all; the
-       R29 pp decl-init ahead of Is() lets VC hoist the
-       pool load above the jae (obj 76, +0xc 8b vs 73).
-       Seat pp decl-init inside a positive bound block
-       (single trailing return 0 = merged jae/je fail):
-       jae emits first, pool load and the int Is() slot
-       test (esi, since eax=id for imul 0x19, ecx=pool
-       for lea names, edx=params) follow inside, with
-       the accessor re-check eliminated by the guard.
-       R26 nested-positive ran only with void* IsW7 on
-       the shared struct, never PP29 int-Is + pp
-       decl-init inside the block. Same semantics. */
-    /* B20R32: single-exit result variable (R31 pp
-       decl-init inside bound block still hoists push
-       esi above jae, obj 76 vs orig 75, +0xc 56 vs
-       73; every early-return/ternary/goto/loop/
-       accessor form duplicated the pop). Orig: jae
-       fail before pool load, push esi only around
-       mov esi,[ecx+eax*4+0x24de4]/test/pop esi, je
-       to the single trailing xor eax,eax/ret, Helper
-       result returned in eax. The flipped twin
-       GetPlayerTargetPlayer needed exactly this
-       single-exit r (born with fail value, sole
-       return) to fix its layout; r=0 folds into the
-       merged fail xor, Helper assignment keeps eax
-       as r's home, and with no early return inside
-       the guards the esi slot temp's live range is
-       strictly inside the bound block so push/pop
-       shrink-wraps past the jae. Same semantics. */
-    /* B20R33: revert single-exit r (R32 obj 77, push
-       esi hoisted to +0x0) to the flat template shape
-       (pp decl-init, if (pp->Is(id)) return Helper,
-       return 0) and make Is bool-returning under
-       pack(1), exactly the flipped natives_tmpl twins
-       (R28/R29/R31 flat forms all used int/void* Is
-       without pack). Orig: jae fail before pool load,
-       push esi around slot load/test/pop, je merged
-       fail; eax=id (imul 0x19), ecx=pp (lea names),
-       edx=params live across the test, so the slot
-       temp is esi. A bool Is result is a pure test
-       value with no int result to materialise, so
-       VC can sink the pp load past the jae and
-       shrink-wrap push/pop esi past it. */
-    PP29 *pp = (PP29 *)g_004FC438->m_8;
-    if (pp->Is(id)) {
-        return Helper0046FCB0(amx, params[2],
-                              pp->names[id], params[3]);
+    /* B20R34: clone the matched gpci twin (0x471410,
+       identical orig shape: jae before pool load, push
+       esi slot load/test pop esi, je merged fail, imul/
+       lea, Helper tail) verbatim, swapping only the
+       string array m_5214 -> m_1dc9c. R33 PP29 bool-Is
+       flat form regressed to obj 81 vs orig 75; the
+       gpci GetSlotState + named s local shape is
+       CI-proven matched on the twin and was never run
+       verbatim here (early GetSlotState-alone obj 81
+       lacked the s local / twin layout). */
+    if (g_004FC438->m_8->GetSlotState(id)) {
+        char *s = g_004FC438->m_8->m_1dc9c[id];
+        return Helper0046FCB0(amx, params[2], s,
+                              params[3]);
     }
     return 0;
 }

@@ -201,7 +201,14 @@ int Func00480D70(void *amx, int *params)
            above the je while its load sinks below
            it, as in the matched EditAttachedObject
            sibling. Getter/model/vec/send kept. */
-        int *par = params;
+        /* B20R34: register par (fresh axis; plain par
+           R31/R33, pool local R32 all inert -- obj je
+           before push esi, size exact). Explicit
+           register claimant for params should force
+           the esi save to hoist between the m_8 test
+           and its je (orig 56 0f 84) while the load
+           itself sinks below the branch. */
+        register int *par = params;
         CPlayerPoolW61 *pool = g_004FC438->m_8;
         if (pool) {
             if (pool->GetSlotStateW61(par[1])) {
@@ -301,6 +308,14 @@ int Func00480ED0(void *amx, int *params)
 // SetActorFacingAngle twin).
 int Func00480FF0(void *amx, int *params)
 {
+    /* B20R34: register par alias for every params
+       read (fresh in this exact shape; register
+       par was only tried in the accumulated R16
+       shape, getter demotion R33 still swapped).
+       Explicit register claimant born first should
+       take ebx ahead of playerPool (edi), matching
+       orig push ebx at +0x42. */
+    register int *par = params;
     /* B20R25: exact matched SetActorFacingAngle twin
        shape (params direct, inline ushort casts in
        guard/WriteT/loop, plain playerPool, pp/highest
@@ -335,8 +350,8 @@ int Func00480FF0(void *amx, int *params)
         return 0;
     }
     CActorW61 *actor;
-    if ((unsigned short)params[1] < 1000 &&
-        (actor = pool->m_1f40[(unsigned short)params[1]]) != 0) {
+    if ((unsigned short)par[1] < 1000 &&
+        (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
         /* B20R29: vec built field-by-field into an
            uninitialized CVecW61 instead of one struct
            copy (layout/access-path axis; plain copy in
@@ -350,9 +365,9 @@ int Func00480FF0(void *amx, int *params)
            read, the loop and pp/highest placement stay
            exactly as the matched twin. */
         CVecW61 vec;
-        vec.m_0 = *(float *)&params[2];
-        vec.m_4 = *(float *)&params[3];
-        vec.m_8 = *(float *)&params[4];
+        vec.m_0 = *(float *)&par[2];
+        vec.m_4 = *(float *)&par[3];
+        vec.m_8 = *(float *)&par[4];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,
@@ -386,7 +401,7 @@ int Func00480FF0(void *amx, int *params)
            highest restores the twin loop shape.
            Semantics identical. */
         CBitW61 bs;
-        bs.WriteT((unsigned short)params[1]);
+        bs.WriteT((unsigned short)par[1]);
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
@@ -416,8 +431,8 @@ int Func00480FF0(void *amx, int *params)
                 CPlayerW61 *player =
                     playerPool->m_25d84[(unsigned short)i];
                 if (player &&
-                    (unsigned short)params[1] < 1000 &&
-                    player->m_28dd[(unsigned short)params[1]]) {
+                    (unsigned short)par[1] < 1000 &&
+                    player->m_28dd[(unsigned short)par[1]]) {
                     g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
                 }
             }

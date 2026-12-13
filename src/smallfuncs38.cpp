@@ -1533,11 +1533,17 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     if (!diff)
         return 0;
     diff = (diff + 7) >> 3;
-    unsigned char onStack = 0;
+    /* B20R34: idx reused as the onStack flag (obj same
+       size, data seated ebx at +0x24 vs orig edi, idx/
+       onStack in bl; separate onStack let data coalesce
+       into ebx ahead of idx's birth -- one byte variable
+       with the extra xor/mov/test uses should claim bl
+       first and push data to edi, fn reusing edi). */
+    idx = 0;
     char *buf;
     if (diff < 0x100000) {
         buf = (char *)_alloca(diff);
-        onStack = 1;
+        idx = 1;
     } else {
         buf = (char *)Helper004A12F1(diff);
     }
@@ -1545,7 +1551,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
         return 0;
     rpc.m_0 = buf;
     fn->m_4(&rpc);
-    if (!onStack && buf)
+    if (!idx && buf)
         Helper004A1368(buf);
     return 1;
 }
@@ -1892,7 +1898,12 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     CId38 *id = &remote->m_1;
     u.x = id->m_0;
     bs.Write((char *)&u.x, 32, 1);
-    u.x = id->m_4;
+    /* B20R34: named unsigned short port local (orig
+       xor eax,eax / mov ax,[edi+5] / mov [u],eax; direct
+       u.x = id->m_4 emits movzx, -2 of the -3 shortfall
+       in the bsbits-first shape). */
+    unsigned short port = id->m_4;
+    u.x = port;
     bs.Write((char *)&u.x, 16, 1);
     u.x = Method004538A0(*id, 1);
     bs.Write((char *)&u.x, 16, 1);
@@ -1910,13 +1921,14 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     u.c = len;
     bs2.Write((char *)&u.c, 8, 1);
     bs2.Write2(name, len);
-    /* B20R33: bsdata claimed before bsbits (R32 swap
-       regressed -3 -> -10; orig mov ecx,[bs2.m_0] /
-       mov ebx,[bs2.m_c] / mov [name slot],ecx, bsdata
-       in ebx across GetTime, bsbits spilled to the
-       dead name slot and reloaded for Send). */
-    char *bsdata = bs2.m_c;
+    /* B20R34: bsbits claimed before bsdata restored
+       (R33 bsdata-first regressed -3 -> -10; orig
+       mov ecx,[bs2.m_c] / mov ebx,[bs2.m_0] /
+       mov [name slot],ecx -- bsbits in ebx across
+       GetTime, bsdata spilled to the dead name slot
+       and reloaded for Send). */
     int bsbits = bs2.m_0;
+    char *bsdata = bs2.m_c;
     Method00453AC0(bsdata, bsbits, 0, 8, 0, *id, 0, 0,
                    (unsigned int)Helper0044E910());
     remote->m_8ac = flag;
@@ -2276,7 +2288,15 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
         }
-        return; /* B20R15: explicit return ending the broadcast arm (obj 358 vs orig 367, -9 = one lea ecx,[bs] + call ~CBit38 dtor tail; the V12 arms already each carry their own dtor tail via explicit returns B19R14, but the broadcast arm falls through and shares the function-end dtor. Prior axes were eq type, load sequencing/register claimants, volatile reload and arm asymmetry; a broadcast-arm return is untried and should duplicate the dtor tail) */
+        /* B20R34: explicit bs dtor before the broadcast
+           return (obj -9 across eq/register/volatile/
+           asymmetry doses, plain returns cross-jump to
+           one shared dtor tail; -9 is exactly lea ecx,
+           [bs] + call ~CBit38 -- an explicit dtor call
+           is not merged into the shared tail and the
+           automatic cleanup still follows). */
+        bs.~CBit38();
+        return;
     } else {
         // B19R12: volatile id copy in the eq arm (R11
         // plain idCopy + return still cross-jumped into
@@ -2477,15 +2497,21 @@ void *CRak38::Method00457CA0()
        obj seated this=ebx, +1 byte. Orig loop heads are
        test eax,eax/jbe on m_4 with inc/cmp/jc tail --
        the VC7.1 for(i=0;i<size;i++) unsigned shape). */
+    /* B20R34: drain p declared at the top (obj -2;
+       orig push ecx dummy slot first for p at
+       [esp+0x10], then ebx/ebp/esi/edi -- p declared
+       inside the drain loop may seat the slot/push
+       order differently and lose 2 bytes). */
     void *packet;
     void *node;
+    void *p;
     unsigned int i;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
 drain:
     node = m_dd0.Head();
     while (node) {
-        void *p = *(void **)node;
+        p = *(void **)node;
         m_dd0.Next();
         node = m_dd0.Head();
         m_de8.Push(&p);

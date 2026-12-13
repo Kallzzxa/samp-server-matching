@@ -1993,9 +1993,19 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         static __forceinline unsigned short Call(
             unsigned short v) { return v; }
     };
+    /* R34: fastcall helpers with this first (orig push
+       pid/mov ecx,this/push id at +0x94/+0xd1; obj pushes
+       id ahead of mov ecx, exact size; pid-first fastcall
+       B20R15, assignment pid R33 and every arg form were
+       inert).  This-first fastcall seats pool/sub in ecx
+       and pid in edx as register claimants, so the pid
+       load/push (xor ecx/mov cx,pid at site 1) must
+       precede mov ecx,this, and the stack id push --
+       sequenced after both register claimants -- should
+       follow it.  Same callees/args. */
     struct Notify1_00483AA0 {
         static __forceinline void __fastcall Call(
-            unsigned short pid, CPool00483AA0 *pool, int id)
+            CPool00483AA0 *pool, unsigned short pid, int id)
         {
             pool->Method00467860U(id, pid);
         }
@@ -2003,7 +2013,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     struct Notify2_00483AA0 {
         static __forceinline int __fastcall Call(
             CSub00483AA0A *sub, unsigned short pid,
-            unsigned short id)
+            unsigned short id) /* R34: this-first, above */
         {
             return sub->Method0046ECA0U(id, pid);
         }
@@ -2084,7 +2094,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        evaluation sequences pid, then this, then id,
        exactly orig's push/mov/push order at both
        sites.  Same callees and stack layout. */
-    pool.Method00467860U(id, pid = m_2d53); // R33: above
+    Notify1_00483AA0::Call(&pool, pid = m_2d53, id); // R34: above
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2153,8 +2163,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // -- reference-form this was only tried with
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
-        subA->Method0046ECA0U((unsigned short)uid,
-                              pid = m_2d53); // R33: above
+        Notify2_00483AA0::Call(subA, pid = m_2d53,
+                               (unsigned short)uid); // R34
     }
 }
 
@@ -3247,7 +3257,14 @@ struct CMap00483490 {
         // ecx,[eax] / push eax / push ecx / lea eax,sret;
         // begin-first field loads in R12 were 232 vs 231).
         CNode00482A60 *end = *(CNode00482A60 *volatile *)&m_head;
-        CNode00482A60 *begin = end->m_left;
+        /* R34: const-pointer begin (orig mov ecx,[eax] /
+           push eax / push ecx / lea eax,sret at +0xaa;
+           obj push eax / mov eax,[eax] / push eax, exact
+           size -- plain begin colors eax and end pushes
+           first).  A const pure-value claimant for begin
+           was untried here and should seat its load in
+           ecx ahead of both pushes.  Same end/erase. */
+        CNode00482A60 *const begin = end->m_left;
         // Batch 18 R14: named erase result (orig mov
         // eax,m_head / mov ecx,[eax] / push eax / push ecx
         // / lea eax,sret, state -1 before the call, EH
@@ -3670,11 +3687,19 @@ struct CUnk00487E90 {
     unsigned short Wrap(char *s, int a, int b, int c, int d, int e,
                         unsigned short f, unsigned short g,
                         unsigned char h);
-    unsigned short AddAt00487E90(unsigned short id, char *s,
-                                 int a, int b, int c, int d,
-                                 int e, unsigned short f,
-                                 unsigned short g,
-                                 unsigned char h);
+    /* R34: static __fastcall tail helper, self/id in
+       ecx/edx (orig push ebx/esi only, ebp/edi pushed
+       after scan; obj 209 vs 208 pushes ebp at +0x1;
+       member forceinline helper R33 and every claimant
+       form inert).  Fastcall register claimants reseat
+       id/widened-id/buf allocation, which should
+       shrink-wrap ebp/edi past the early return (-1).
+       Internal helper only; Wrap symbol unchanged. */
+    static unsigned short __fastcall AddAt00487E90(
+        CUnk00487E90 *self, unsigned short id, char *s,
+        int a, int b, int c, int d, int e,
+        unsigned short f, unsigned short g,
+        unsigned char h);
 };
 #pragma pack(pop)
 
@@ -3712,10 +3737,11 @@ struct CUnk00487E90 {
    boundary born inside the id!=1024 branch should
    shrink-wrap ebp/edi past the scan (-1).  Sole
    caller: Wrap below. */
-__forceinline unsigned short CUnk00487E90::AddAt00487E90(
-    unsigned short id, char *s, int a, int b, int c, int d,
-    int e, unsigned short f, unsigned short g,
-    unsigned char h)
+__forceinline unsigned short __fastcall
+CUnk00487E90::AddAt00487E90(
+    CUnk00487E90 *self, unsigned short id, char *s,
+    int a, int b, int c, int d, int e,
+    unsigned short f, unsigned short g, unsigned char h)
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -3825,7 +3851,7 @@ __forceinline unsigned short CUnk00487E90::AddAt00487E90(
        and gives elem/idx a fresh claimant birth
        after the calloc, which should seat id=esi
        and sink ebp past the scan (-1). */
-    CElem00487E90 &elem = m_elem[id]; /* B20R32: above */
+    CElem00487E90 &elem = self->m_elem[id]; /* R34: self */
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -3875,8 +3901,8 @@ __forceinline unsigned short CUnk00487E90::AddAt00487E90(
     elem.m_19 = -1;
     elem.m_1d = f;
     elem.m_1f = g;
-    m_8400[id] = 1; /* B20R32: widened-id temp reused, above */
-    Method00487CE0(id); // B20R6: member form, above
+    self->m_8400[id] = 1; /* R34: self */
+    self->Method00487CE0(id); // R34: self
     return id;
 }
 
@@ -4016,7 +4042,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     if (id == 1024) {
         return 0xffff; /* B20R31: orig or ax,0xffff / pop ebx / ret 0x24, plain -1 return */
     }
-    return AddAt00487E90(id, s, a, b, c, d, e, f, g, h);
+    return AddAt00487E90(this, id, s, a, b, c, d, e, f, g, h); // R34
 }
 
 // 0x00488f20 (add gangzone-like slot)
@@ -4297,7 +4323,15 @@ __declspec(noinline) void CUnk00492E90::Method00492DA0()
 // with a plain split str the forced slot reload at the
 // assignment should claim edi there and drop the extra
 // push/pop pair).  Top-level volatile unmangled.
-CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
+/* R34: plain s on the R33 member-array base (orig
+   push ebx/esi/mov edx,ecx, edi pushed only after the
+   clear loop; obj 200 vs 197 pushes edi at +0x2).
+   Volatile s was kept from older loop shapes; on the
+   member-array base its forced slot reload makes s an
+   entry claimant seating edi in the prologue.  Plain
+   s should first claim edi at the str local after
+   the loop.  Top-level volatile is unmangled. */
+CUnk00492E90::CUnk00492E90(char *s, int a, int c,
                            unsigned char d,
                            int e, int f)
 {

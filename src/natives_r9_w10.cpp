@@ -310,13 +310,26 @@ int Func00471E30(void *amx, int *params)
                seat load out-of-line after it -- orig
                order.  No-default switch fell through
                to the outer -1 placed last. */
-            switch (player->m_2f95) {
-            case 2:
-            case 3:
-                return player->m_3021;
-            default:
-                return -1;
-            }
+            /* B20R34: negated ternary, -1 as the THEN
+               arm (obj 65, jae/je disps +8, cmp cl,3
+               jne vs orig je; switch+default R33 still
+               laid seat fallthrough, merged -1 last).
+               Every prior ternary/if form put the seat
+               return in the then/fallthrough position.
+               Here (state!=2 && state!=3) ? -1 : seat:
+               short-circuit && makes each equality a
+               je FORWARD over the then-arm to the else
+               arm, so -1 is the fallthrough after
+               cmp cl,2/je seat(+9)/cmp cl,3/je
+               seat(+4) and the seat load is out-of-line
+               after or eax,-1/ret -- orig block order,
+               with the outer -1 cross-jumping into the
+               then-arm (bound jae/player je target it).
+               Same checks, same returns. */
+            return (player->m_2f95 != 2 &&
+                    player->m_2f95 != 3)
+                       ? -1
+                       : player->m_3021;
         }
     }
     return -1;

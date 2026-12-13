@@ -49,7 +49,21 @@ struct CPlayerW8 {
         float dz = m_2d05 - z;
         float dy = m_2d01 - y;
         float dx = m_2cfd - x;
-        return range * range >= dx * dx + dy * dy + dz * dz;
+        /* B20R34: named sum local + flipped polarity
+           (obj 130 vs orig 144).  Orig preloads
+           range/x/y/z x87-resident, dz spilled, dy/dx
+           resident, squares summed dx+dy+dz, range
+           squared last off the resident copy, fcompp
+           range^2 vs sum, four leftover fstp pops.
+           The bare return expression lets the
+           scheduler fold ref loads into fsub memory
+           operands; a named fSum born before the
+           range square is a separate live value that
+           should keep range/x/y resident under it
+           and restore the preload + leftover pops.
+           Same values/order. */
+        float fSum = dx * dx + dy * dy + dz * dz;
+        return fSum <= range * range;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -301,7 +315,14 @@ int Func00471550(void *amx, int *params)
        x->[esp+4], y->[esp] over the zero, z pushed
        + stored to the dead params slot and y/x
        reload pushes orig has.  Same values/order. */
-    int *volatile p = params;
+    /* B20R34: register plain params copy, volatile
+       alias dropped (obj 130 vs orig 121, frame 12
+       vs 8).  The matched twin 0x004715d0 reaches
+       121 with exactly register int *p = params +
+       pointer slot test + pool/id/fDistance birth;
+       the volatile alias here forced extra homes.
+       Mirror the twin verbatim.  Same values. */
+    register int *p = params;
     CPlayerPoolW8 *pool = g_004FC438->m_8;
     unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
@@ -502,8 +523,21 @@ int Func004716C0(void *amx, int *params)
        getters/named slot temps; with direct array
        accesses and dying slot temps it is untried.
        Same short-circuit order/values. */
-    CPlayerPoolW8 *ppool = g_004FC438->m_8;
-    CVehiclePoolW8 *vpool = g_004FC438->m_c;
+    /* B20R34: named net local feeding both pool
+       locals (size now 112, entry a1 mov eax,[g] /
+       mov ecx,[eax+8] vs orig 8b 15 mov edx,[g] /
+       mov eax,params / mov ecx,[edx+8] / test ecx /
+       mov edx,[edx+0xc]).  Without a net identity
+       the global load claims eax; a named net whose
+       last use is the vpool load should die into
+       edx (reused by vpool), ppool ecx, params eax
+       for the si/ax id loads.  Net local was only
+       tried with repeated derefs, never feeding
+       pool locals in the flat direct shape.
+       Same values/test order. */
+    CNetW8 *net = g_004FC438;
+    CPlayerPoolW8 *ppool = net->m_8;
+    CVehiclePoolW8 *vpool = net->m_c;
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
     if (ppool && vpool && vehicleid < 2000 &&
@@ -609,8 +643,19 @@ int Func00471730(void *amx, int *params)
        net's last use the apool load, so net
        should die into edx (reused by apool),
        ppool ecx, params eax.  Same order/values. */
-    CPlayerPoolW8 *ppool = g_004FC438->m_8;
+    /* B20R34: actor pool local declared BEFORE
+       player pool local in the flat direct shape
+       (size now 112, entry a1 mov eax,[g] vs orig
+       8b 15 mov edx,[g] / params eax / ppool ecx /
+       apool edx=[edx+0x28]).  Apool-first was only
+       tried with ids-inside-guard + getters (R25);
+       here net's last use becomes the m_8 load, so
+       net should die into edx (reused by apool)
+       while eax stays free for params/ids and
+       ppool takes ecx, tested first as in orig.
+       Same values/test order. */
     CActorPoolW8 *apool = g_004FC438->m_28;
+    CPlayerPoolW8 *ppool = g_004FC438->m_8;
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
     if (ppool && apool && actorid < 1000 &&

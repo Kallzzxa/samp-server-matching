@@ -17,6 +17,13 @@ struct CBitW49 {
     {
         Method0044DF40((char *)&var, sizeof(T) * 8, 1);
     }
+    /* B20R34: plain forceinline overload (matched
+       w53 twin shape) instead of template
+       instantiation for the ushort Write. */
+    __forceinline void WriteW49(unsigned short v)
+    {
+        Method0044DF40((char *)&v, 16, 1);
+    }
 };
 
 #pragma pack(push, 1)
@@ -268,9 +275,17 @@ int Func00479F10(void *amx, int *params)
            only claimant with two uses, aiming to
            seat it ecx first and leave edx/eax for
            amx/&cell.  Semantics identical. */
+        /* B20R34: volatile-sequenced loads. Orig
+           loads addr=ecx, amx=edx, &cell=eax in that
+           order; obj RTL arg temps rotate edx/eax/
+           ecx despite addr/a/pc claimants (R32/R33).
+           Two volatile loads in separate statements
+           must keep source order (w12 evidence),
+           pinning addr first, amx second, lea last. */
         int cell;
-        int addr = params[2];
-        Helper00403100(amx, addr, &cell);
+        int addr = *(volatile int *)&params[2];
+        void *a = *(void * volatile *)&amx;
+        Helper00403100(a, addr, &cell);
         addr = cell;
         Helper00403250((int *)addr, elem->m_d, 0, 0, params[3]);
         return 1;
@@ -338,9 +353,13 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
        separate a/pc claimants.  Reusing addr for
        the dest reload makes it the two-use
        claimant, aiming to seat it ecx. */
+    /* B20R34: same volatile-sequenced addr/amx
+       loads as twin Func00479F10 (orig ecx/edx/
+       eax, obj rotated edx/eax/ecx). */
     int cell;
-    int addr = params[2];
-    Helper00403100(amx, addr, &cell);
+    int addr = *(volatile int *)&params[2];
+    void *a = *(void * volatile *)&amx;
+    Helper00403100(a, addr, &cell);
     addr = cell;
     Helper00403250((int *)addr, elem->m_112, 0, 0, params[3]);
     return 1;
@@ -376,11 +395,6 @@ int Func0047A0C0(void *amx, int *params)
    conventionally seated in eax, so routing the ushort
    through VidOfW49 makes the inlined result the Write
    var source in eax and frees ecx for the temp lea. */
-static __forceinline unsigned short VidOfW49(int *params)
-{
-    return (unsigned short)params[1];
-}
-
 // 0x0047a120 LinkVehicleToInterior
 // Fix4: size-exact but first Write temp seated in edx
 // (lea eax) vs orig eax (lea ecx); named vid local
@@ -422,7 +436,11 @@ int Func0047A120(void *amx, int *params)
     if (veh) {
         veh->m_a2 = params[2];
         CBitW49 bs;
-        bs.Method0044DF40<unsigned short>(VidOfW49(params));
+        /* B20R34: forceinline overload + direct
+           cast (matched w53 twin); template
+           instantiation + VidOfW49 return (R16)
+           still seated value in edx vs orig eax. */
+        bs.WriteW49((unsigned short)params[1]);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1],
@@ -465,12 +483,21 @@ int Func0047A380(void *amx, int *params)
        and slot are four simultaneous values as in
        orig, instead of coalescing net/pool into one
        claimant that frees eax/ecx.  Semantics same. */
+    /* B20R34: named id live across both getters.
+       Orig preserves ax for the GetPlayer re-cmp,
+       so the slot index goes to push edi/movzx
+       edi,ax/pop edi and pool reloads [edx+8]
+       (obj 252 vs 258: fresh casts let obj
+       movzx eax,ax, keep pool, reload ax). An id
+       local used by GetSlot AND GetPlayer makes
+       ax live across the slot load, forcing the
+       edi index temp; Send keeps fresh cast. */
     CNetW49 *net = g_004FC438;
     CPlayerPoolW49 *pool = net->m_8;
-    void *slot = pool->GetSlotW49((unsigned short)params[1]);
+    unsigned short id = (unsigned short)params[1];
+    void *slot = pool->GetSlotW49(id);
     if (slot) {
-        CPlayerW49 *player =
-            net->m_8->GetPlayer((unsigned short)params[1]);
+        CPlayerW49 *player = net->m_8->GetPlayer(id);
         if (player) {
             player->m_2cf5 = 1;
         }

@@ -1434,24 +1434,27 @@ extern void Helper0041FE90(char *buf, char **end, int base, int value);
 
 int Wrap0041FFC0(int *cells, int *out)
 {
-    struct {
-        char *m_end;
-        int m_result;
-        char m_buf[12];
-    } local;
-    local.m_result = Helper0041FC40(cells, out);
-    if (!local.m_result && (unsigned int)*cells <= 0xffffff) {
+    // R34: plain locals instead of the layout struct (obj
+    // lea ecx,&end / lea edx,buf; orig lea eax,&end / lea
+    // ecx,buf). Declaration order buf/result/end mirrors
+    // orig slots under VC7.1 reverse allocation (buf
+    // highest 12 bytes, result, end lowest; sub esp,0x14).
+    char buf[12];
+    int result;
+    char *end;
+    result = Helper0041FC40(cells, out);
+    if (!result && (unsigned int)*cells <= 0xffffff) {
         int total = 0;
         int i = *out;
         while (i > 0) {
-            Helper0041FE90(local.m_buf, &local.m_end, 10, *cells);
-            total += local.m_end - local.m_buf;
+            Helper0041FE90(buf, &end, 10, *cells);
+            total += end - buf;
             cells++;
             i--;
         }
         *out = total;
     }
-    return local.m_result;
+    return result;
 }
 
 // 0x0041b330

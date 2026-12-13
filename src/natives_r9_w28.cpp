@@ -437,6 +437,16 @@ int Func00474DA0(void *amx, int *params)
        sub esp in the prologue before the params
        mov as orig and drop the extra reload
        traffic (-3). */
+    /* B20R34: plain attachid declared before L,
+       exact matched-twin 0x474c20 shape (vehicleid
+       plain ushort before its frame struct; obj
+       217 vs orig 218, -1). Register attachid amid
+       the rot stores (R32) and plain amid (R31
+       shape) were both inert; the twin's pre-frame
+       plain declaration reseats the si claimant and
+       its interleaved push ebx/esi for the +1.
+       Same truncated params[2] value. */
+    unsigned short attachid = (unsigned short)params[2];
     struct {
         unsigned char flag;
         int rot[3];
@@ -526,7 +536,7 @@ int Func00474DA0(void *amx, int *params)
        beside objectid/flagv locals orig lacks) should
        seat it callee-saved with the interleaved push
        for the missing +1. Same truncated value. */
-    register unsigned short attachid = (unsigned short)params[2];
+    /* B20R34: attachid now declared before L (above). */
     L.rot[2] = params[8];
     L.flag = (unsigned char)params[9];
     /* B20R23: plain obj local, register hint dropped
