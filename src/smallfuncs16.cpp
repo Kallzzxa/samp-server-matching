@@ -389,7 +389,17 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     int n = (inner->m_28 - inner->m_24) / stride;
     err = 0;
     if (n > 0) {
-        volatile int count = n;
+        // B19R4: count plain again, err-first register
+        // declaration kept (B19R3 volatile count
+        // regressed 145->164 vs orig 143, prefix
+        // sub esp vs orig push ecx: the volatile home
+        // slot + per-iteration reload/store traffic is
+        // the +19; err-first alone was never isolated).
+        // Plain count homes in the push-ecx slot after
+        // the jle and dec/stores at the loop bottom as
+        // orig; err-first may still flip err/reg to
+        // ebp/ebx.  Predict -19 to ~145, possibly 143.
+        int count = n;
         reg = list;
         do {
             if (!*(int *)p) {
@@ -656,7 +666,19 @@ extern int Helper004016B0(void *amx, int index, char *out);
 // obj 169 vs orig 178, epilogues cross-jumped shared --
 // a volatile param cannot share one store tail).
 // Mangling PAH->RAH.  Predict +9 toward orig.
-int Func00401710(void *amx, char *name, int *volatile out)
+// B19R4: name ALSO a top-level volatile pointer param
+// (B19R3 upstream while form inert obj 169 vs orig
+// 178; orig reloads name from its arg slot into esi
+// every iteration mov esi,[esp+0x48] after the
+// 0x4016b0 call and amx mov eax,[esp+0x38] -- params
+// live in their slots, only hi/lo/mid take ebx/ebp/
+// edi, and the lea ebx,[ebx] pad + duplicated
+// epilogues are the missing 9).  A plain name can
+// claim a callee-saved seat and share the epilogue;
+// volatile name forces the slot reload and frees
+// the seat order.  Mangling PAD->RAD (coordinator
+// row).  Predict +9 toward orig 178.
+int Func00401710(void *amx, char *volatile name, int *volatile out)
 {
     // Orig: hi in ebx, lo in ebp materialized as mov ebp,0
     // after dec ebx (flags preserved for js).  R6 separate
@@ -906,12 +928,20 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
             // mov edi,[esp+0x2c] and reads sizes[i] twice
             // through edi).  Volatile pointee keeps both
             // movzx loads.  Predict -4 toward orig 187.
-            register volatile unsigned short *sz = sizes;
-            total -= sz[i];
+            // B19R4: direct sizes[i] restored (B19R3 sz
+            // local overshot downward 191->176 vs orig
+            // 187: caching sizes in a register dropped
+            // the per-iteration mov edi,[esp+0x2c] reload,
+            // the ptr home/reload around rep movs and
+            // the lea pad -- the whole missing 11; the
+            // B19R2 direct form at 191 was only +4 over).
+            // Dose halved at the tail below instead:
+            // s/count tail reads plain.  Predict ~187.
+            total -= sizes[i];
             ptr -= 2;
             ptr[0] = (char)(total >> 8);
             ptr[1] = (char)total;
-            memcpy(base + total, srcs[i], sz[i]);
+            memcpy(base + total, srcs[i], sizes[i]);
         } while (--i >= 0);
     }
     // Batch 18 R3: tail reads the count parameter slot
@@ -935,10 +965,17 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
         // esi=start; R10 count-only volatile reload was
         // obj 176 vs orig 187, s kept live in a register
         // across the loop).  Predict +4 toward orig.
+        // B19R4: s/count tail reads plain (dose trim
+        // for the B19R2 direct-sizes overshoot 191 vs
+        // orig 187; orig tail reload block edi=b /
+        // ecx=s / ebx=count / esi=start arises
+        // naturally when s/count are not live in regs
+        // across the loop, the volatile cast reads
+        // forced extra slot traffic on top).  b/start
+        // volatile-local reads kept.  Predict -4.
         register int b2 = b;
-        register CUnk0040CF30 *s2 =
-            *(CUnk0040CF30 *volatile *)&s;
-        register int count2 = *(volatile int *)&count;
+        register CUnk0040CF30 *s2 = s;
+        register int count2 = count;
         register int start2 = start;
         base[b2 + 3] = (char)(count2 >> 8);
         base[b2 + 5] = (char)(total >> 8);
@@ -1148,7 +1185,14 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // hoisted plain rem/plain n it still costs +3 --
     // a plain local homes/reloads in that slot).
     // Predict -3 toward orig 228.
-    int remaining = len;
+    // B19R4: register remaining restored in the
+    // hoisted-rem form below (plain remaining was
+    // only isolated pre-hoist / with the unsigned
+    // helper at obj 231; orig edi=remaining homed
+    // [esp+0x10] around the rep-movs, node=ebx --
+    // register hint may flip the seats and drop the
+    // lea esp pads).  Predict -3 toward orig 228.
+    register int remaining = len;
     // Batch 18 R3: dest2 aliases dest's own slot (orig
     // dest homed/updated in [esp+0x1c] = dest slot,
     // len reloaded at tail for offset+len; R2 aliasing
@@ -1188,7 +1232,17 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // The % intrinsic is not tail-duplicated into the
     // cached-node branch (explicit call was).  Predict
     // seats flip and -3 toward orig 228.
-    int rem;
+    // B19R4: signed % hoisted ABOVE the node
+    // selection (B19R3 signed % at the join regressed
+    // 231->245 vs orig 228: the intrinsic tail-
+    // duplicated into both node branches after all;
+    // B19R2/B18R13 hoisted form was 231 with only the
+    // unsigned-helper reloc wrong).  Hoist + signed
+    // intrinsic is the untried combination: single
+    // __allrem call site, correct relocation.
+    // Predict -14 back to ~231, register remaining
+    // above for the last -3.
+    int rem = (int)(offset % 0x3fc);
     if (p->m_18 == offset && offset) {
         node = p->m_20;
         goto have_node;
@@ -1210,8 +1264,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
             node = node->m_0;
         }
     }
-have_node:
-    rem = (int)(offset % 0x3fc);
+have_node:;
     // Round 4: explicit goto loop with the orig bottom
     // test order (js tail on remaining<0, node=node->m_0,
     // jz tail, jg loop head on remaining>0).
@@ -1398,12 +1451,26 @@ __int64 Func0040D280(double d)
     // lim>d = test ah,0x41/jne proceed over the min block,
     // lim<d = test ah,0x5/jnp back to it (NaN proceeds).
     // Predict -1 toward orig 80.
-    if ((double)*(__int64 *)lim > d)
-        return (__int64)hi << 32;
+    // B19R4: explicit goto layout, shared min block
+    // written BETWEEN the compares (B19R3 direct ifs
+    // size-exact 80 but first branch inverted at
+    // +0x1f: obj je +0x1d to a min block sunk at the
+    // end, orig jne +6 over xor eax,eax/add esp,8/ret
+    // in the middle, second test ah,5/jnp back to
+    // it).  Goto layout was only tried with return 0
+    // (obj 81, xor edx forced); combined with the
+    // hi<<32 return the middle block is just xor
+    // eax,eax with edx=hi already materialised.
+    // Predict same size 80, branch/layout bytes flip.
+    if (!((double)*(__int64 *)lim > d))
+        goto second;
+min_ret:
+    return (__int64)hi << 32;
+second:
     lim[0] = 0xffffffff;
     lim[1] = 0x7fffffff;
     if ((double)*(__int64 *)lim < d)
-        return (__int64)hi << 32;
+        goto min_ret;
     return (__int64)d;
 }
 
@@ -1658,7 +1725,22 @@ int Func00404C60(void *amx, int *params)
             }
         }
     }
-    return Helper00404BE0(s2, *(volatile int *)&fr.code, buf,
+    // B19R4: twin-arm send with identical suffixes
+    // (B19R3 nested-if/register s2 inert obj 380 vs
+    // orig 386; the missing 6 = xor esi,esi entry +
+    // xor esi,esi/jmp clear block -- plain s2=0 on
+    // the len2<=0/alloca-fail paths is proven and
+    // folded, and every goto-clear form folded too).
+    // Spelling the null arm as its own identical
+    // return expression (cross-jump lever, cf.
+    // 0x40e7c0) forces the compiler to materialise
+    // s2=0 in esi on that arm before suffix-merging
+    // into the shared send tail, recreating the
+    // clear block.  Predict +6 toward orig 386.
+    if (s2)
+        return Helper00404BE0(s2, *(volatile int *)&fr.code,
+                              buf, strlen(buf) + 1) > 0;
+    return Helper00404BE0(0, *(volatile int *)&fr.code, buf,
                           strlen(buf) + 1) > 0;
 }
 

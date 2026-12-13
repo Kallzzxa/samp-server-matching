@@ -40,6 +40,19 @@
 // 0x20000) and reloads it for the version log arg.
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
+    // B19R4: named exports local live across the
+    // whole function (obj 343 vs orig 360; R3 volatile
+    // hModule reloads inert at 343, zero register
+    // ebx kept for the else-arm NULL stores where
+    // orig stores imm NULLs with no ebx push and
+    // pushes ecx/ebp/esi/edi instead).  m_pPluginData
+    // is only consumed at the Load call near the
+    // tail; naming it up front keeps a this-derived
+    // pointer live across every GetProcAddress,
+    // raising callee-saved pressure so the ctor zero
+    // dies in ecx as in orig and the three NULL
+    // stores go imm (+3 each), targeting the -17.
+    register void **exports = m_pPluginData;
     PluginData_s *pPluginData = new PluginData_s;
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
@@ -90,7 +103,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->ProcessTick = NULL;
         }
 
-        if (pPluginData->Load(m_pPluginData)) {
+        if (pPluginData->Load(exports)) {
             m_Plugins.push_back(pPluginData);
             return TRUE;
         }

@@ -72,6 +72,16 @@ __declspec(noinline) char Helper00468C60_19(char c)
     return c;
 }
 
+// B19R4: const char* params (plain q B19R3 inert,
+// 172 vs orig 152, first diff push ecx vs orig push
+// ebx -- a homed local). Matched twin 468d50 takes
+// const char* params and preserves ecx/edx across
+// the visible helper; constness here was never
+// tried in any form. Const s/sub/q also removes
+// store-aliasing claimants on c/d, which should
+// seat ebx=bl result / ebp=sub / esi=s / edi=s-sub
+// with no frame slot. Mangling row in report:
+// ?Func00468C80@@YAPADPBD0@Z
 // B18R13: plain params again in the do-while shape
 // (orig esi=s / ebp=sub / edi=s-sub / cl=c / dl=first
 // / bl=result, ecx/edx preserved across the visible
@@ -79,7 +89,7 @@ __declspec(noinline) char Helper00468C60_19(char c)
 // was 172 vs orig 152 -- register params were added
 // B18R11 in the goto shape and never dropped since;
 // plain params + do-while inner is untried).
-char *Func00468C80(char *s, char *sub)
+char *Func00468C80(const char *s, const char *sub)
 {
     // B18R1: orig block shape exactly -- first computed
     // once per outer iteration into DL and preserved
@@ -153,7 +163,7 @@ char *Func00468C80(char *s, char *sub)
     // the homed slot / collapsing ecx preservation
     // across the visible helper calls. Plain q lets
     // the allocator seat ecx=q at the recheck as orig.
-    char *q;
+    const char *q;
     if (!c)
         return 0;
 outer00468C80:
@@ -206,7 +216,7 @@ check00468C80:
         d = q[1];
         q++;
         if (!d)
-            return s;
+            return (char *)s;
     } while ((char)Helper00468C60_19(
                  (unsigned char)q[s - sub]) ==
              (char)Helper00468C60_19(d));
@@ -270,6 +280,10 @@ struct CAlloc004910C0 {
         return (CObj004910C0 *)operator new(
             (unsigned int)n * sizeof(CObj004910C0));
     }
+    __forceinline void deallocate(CObj004910C0 *p, int)
+    {
+        operator delete(p);
+    }
 };
 struct CTree004910C0 {
     CAlloc004910C0 m_alloc;
@@ -280,9 +294,26 @@ struct CTree004910C0 {
 CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
                                   int d, int e)
 {
+    // B19R4: upstream _Buynode try/catch form (shaped
+    // allocator + bare placement B19R3 regressed
+    // 110 -> 54 vs orig 114: no EH frame at all).
+    // Orig funclet at 0x491132 is operator delete +
+    // _CxxThrowException(0,0) rethrow -- an explicit
+    // catch(...) { deallocate; throw; }, not the
+    // plain new-expression cleanup (delete only).
+    // _TRY_BEGIN/_CATCH_ALL around the placement
+    // construction restores the ebp EH frame, esp
+    // save, alloc/result temps, state 0 -> byte 1
+    // before the null test; this/m_alloc live into
+    // the catch for deallocate, seating the orig
+    // ebx/edi saves beside esi=p. Predict 54 -> 114.
     CObj004910C0 *p = m_alloc.allocate(1);
-    if (p)
+    try {
         new (p) CObj004910C0(a, b, c, d, e);
+    } catch (...) {
+        m_alloc.deallocate(p, 1);
+        throw;
+    }
     return p;
 }
 #pragma optimize("y", on)
@@ -323,7 +354,14 @@ struct CStrExc19 {
         m_buf[0] = 0;
         AssignStr(s, len);
     }
-    ~CStrExc19()
+    // B19R4: nothrow temp-string dtor (see pair ctor
+    // below; outlined derived ctor + throw() pair
+    // B19R3 record form still 153 vs orig 144, EH
+    // state -1 store survives). Orig omits the reset
+    // after the temp free: every post-base op is
+    // provably nothrow. Declaring the temp dtor
+    // throw() completes that proof.
+    ~CStrExc19() throw()
     {
         if (m_18 >= 16) {
             Helper004A1368(*(void **)m_buf);
@@ -401,7 +439,16 @@ struct CUnk0049B060 : CUnk0049B000 {
         // init provably non-throwing.  Not the
         // B18R7 throw() on the derived ctor itself
         // (collapsed the frame to 101).
-        CPair0049B060(int a, int b) throw()
+        // B19R4: __forceinline pair ctor too, so the
+        // member init is not EH-tracked as a separate
+        // construction step after the temp scope ends
+        // (plain inline throw() pair B19R2/R3 inert at
+        // 153). With the nothrow temp dtor above, the
+        // state -1 reset (8 bytes + 1 = whole gap)
+        // should be dead; m_2c/m_28 stores + vptr last
+        // as orig. EH funclet risk: state set changes
+        // only if reset actually drops.
+        __forceinline CPair0049B060(int a, int b) throw()
         {
             m_4 = b;
             m_0 = a;

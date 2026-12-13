@@ -248,7 +248,12 @@ struct CUnk004061F0 {
 // member callee obj 62 vs 61 with p at [esp+0x10] -- free
 // form + member callee is untried).  Mangling becomes
 // ?Wrap004061F0@@YAHHRAUCArg004061F0@@@Z (coordinator).
-int Wrap004061F0(int a, CArg004061F0 *volatile p)
+// B19R4: volatile a with register m4 (orig ecx=p,
+// edx=p->m_4, lea/push &p, eax=a reloaded after the
+// lea; plain a loaded first into EAX, obj 62 vs 61,
+// first diff +0x2 -- volatile scalar param is not
+// mangled, no units.csv change).
+int Wrap004061F0(volatile int a, CArg004061F0 *volatile p)
 {
     // Round 9: R8 thiscall was wrong -- orig ends in plain ret
     // and reads p from the second stack slot ([esp+0xc] after
@@ -1119,7 +1124,13 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // B18R14: revert R13 -- volatile pair array again
     // (field-assign form obj 145 vs 140; volatile pair +
     // by-value temp was 137).
-    volatile CPair00482F40 pair[2];
+    // B19R4: named result local, pair array dropped
+    // (orig sub esp,0x10 frame, lea/push &result low
+    // slot before zero stores, lea/push &value high
+    // slot, id/node stores, m_c reload; pair array +
+    // named value obj 137 vs 140 -- three pair slots
+    // vs orig two, named result+value is untried).
+    CPair00482F40 result;
     node->m_10f = cc;
     node->m_113 = 0;
     node->m_10b = 0;
@@ -1162,7 +1173,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // missing 3 bytes are in the value-slot stores --
     // a named value local forces the slot materialise).
     CPair00482F40 value(id, node);
-    Helper((CPair00482F40 *)&pair[1], value);
+    Helper(&result, value);
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
@@ -1489,7 +1500,12 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // jnc/ecx=global; g init-declared here loaded the
     // global first, obj starts mov not push esi, 100
     // vs 98 -- deferred g assignment untried).
-    CGlobal00475D30 *g;
+    // B19R4: g init-declared before w (orig dx=w, cmp
+    // dx,1000, ecx=global; register w with deferred g
+    // still took CX, obj 100 vs 98, first diff +0x7 --
+    // g claiming ECX first should push w to DX; g-first
+    // was only tried with plain w).
+    CGlobal00475D30 *g = g_p00475D30;
     // B19R3: register w (orig dx=w, cmp dx,1000, ecx=
     // global, push edx at Helper; plain w took CX,
     // obj 100 vs 98, first diff +0x7 mov cx vs mov dx --
@@ -1566,7 +1582,7 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // Explicit w<1000 guard first so the global load
     // lands after cmp dx,1000/jnc as orig (GetPlayer's
     // own check then folds away).
-    if (w < 1000 && (g = g_p00475D30)->GetPlayer(w) &&
+    if (w < 1000 && g->GetPlayer(w) &&
         (sub = g->m_18) != 0) {
         goto success;
     }
@@ -1661,6 +1677,12 @@ void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
     // 1 byte short without the pad).
     void *result = 0;
     int best = 0xffff;
+    // B19R4: i declared/initialised before item (orig
+    // xor ebx/mov esi,0xffff/xor edi/lea ecx,items then
+    // 7-byte align pad at loop head; item-before-i obj
+    // 102 vs 103, pad 1 short -- decl order mirroring
+    // orig xor edi ahead of lea ecx is untried).
+    int i = 0;
     register CItem00453A50 *item = obj->m_items; /* B18R16: register item */
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
@@ -1686,7 +1708,6 @@ void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
     // ecx,items behind 7-byte align pad at loop head;
     // i init in for-init obj 102 vs 103, pad 1 short --
     // separate xor edi before lea should restore pad).
-    int i = 0;
     for (; i < 5; i++, item++) {
         // B18R13: w declared inside the loop with volatile
         // a/b and no aa (orig dx=item->m_w0, cmp dx,0xffff,
@@ -2012,7 +2033,14 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // straight to sret, obj 89 vs 103, volatile result
     // inert -- memcpy into the NRVO slot should emit
     // the lea/load/store copy verbatim).
-    CIter004909D0 result;
+    // B19R4: result as one-element array filled by
+    // memcpy, result[0] returned (orig lea eax,&local/
+    // mov edx,[eax]/mov eax,sret/pop edi/mov [eax],edx
+    // on both paths; named result + memcpy + register
+    // src obj 101 vs 103 -- returning an array element
+    // cannot NRVO, forcing the full copy sequence;
+    // array form was only tried with assignment).
+    CIter004909D0 result[1];
     if (node != (CStr004909D0 *)m_4) {
         int cnt = node->m_20;
         const char *str = node->m_24 >= 0x10
@@ -2025,14 +2053,14 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
             // direct memcpy obj 101 vs 103 -- register
             // src should materialise the lea &local).
             register const volatile void *src = &it;
-            memcpy(&result, (const void *)src, sizeof(result));
-            return result;
+            memcpy(&result[0], (const void *)src, sizeof(result[0]));
+            return result[0];
         }
     }
     volatile CIter004909D0 e(m_4);
     register const volatile void *src2 = &e;
-    memcpy(&result, (const void *)src2, sizeof(result));
-    return result;
+    memcpy(&result[0], (const void *)src2, sizeof(result[0]));
+    return result[0];
 }
 
 // 0x00409750
@@ -2621,7 +2649,11 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
         // eax,edx/jle skip, 6-byte align pad, body, dec
         // eax/cmp eax,edx/jg; for-loop shift obj 114 vs
         // 109 in the guarded-do-while search form).
-        int i = m_0;
+        // B19R4: register i (orig eax=m_0 kept into cmp
+        // eax,edx and the shift loop behind the 6-byte
+        // align pad; plain i obj 108 vs 109, register
+        // base/pp/pos doses all inert at 108).
+        register int i = m_0;
         if (i > pos) {
             do {
                 // B18R14: revert R13 base[i-1] load (obj 110);
@@ -2727,13 +2759,21 @@ void CUnk0044EAF0::Clear()
         // put elem in ECX tail 1 and base in EDX tail 2,
         // same size -- field form lets elem overwrite the
         // base register EAX as orig; tail 3 unchanged).
+        // B19R4: per-tail register elem (orig eax=base,
+        // eax=[eax+ecx*4-4], push eax in both tails;
+        // field-form delete put elem in ECX tail 1 and
+        // base in EDX tail 2, same size -- plain per-tail
+        // elem and hoisted register elem both rotated,
+        // per-tail register elem is untried).
         if (next == cap) {
             m_4 = 0;
-            operator delete(m_0[cap - 1]);
+            register void *elem1 = m_0[cap - 1];
+            operator delete(elem1);
             continue;
         }
         if (next == 0) {
-            operator delete(m_0[cap - 1]);
+            register void *elem2 = m_0[cap - 1];
+            operator delete(elem2);
             continue;
         }
         void *elem = m_0[next - 1];
@@ -2978,9 +3018,14 @@ void CUnk0044DC30::Reserve(int bits)
         // the && form computed cur/need ahead of the test,
         // obj 131 vs 132).
         if (capacity > 0) {
-            int cur = (m_4 - 1) & ~7;
-            int need = (capacity - 1) & ~7;
-            if (cur < need) {
+            // B19R4: upstream RakNet compare shape
+            // ((m_4-1)>>3) < ((capacity-1)>>3) with no
+            // cur/need locals (orig dec edx/lea eax,
+            // [ebp-1]/and ~7 both/cmp edx,eax/jge;
+            // cur/need locals in every dose obj 131
+            // vs 132 -- the >>3 form strength-reduces
+            // to the and/cmp but schedules differently).
+            if (((m_4 - 1) >> 3) < ((capacity - 1) >> 3)) {
             // Round 8: m_c loaded into a named local before
             // the doubling (orig ecx=m_c ahead of add
             // ebp,ebp, cmp ecx,esi, ecx pushed for realloc;
@@ -3380,16 +3425,20 @@ static __declspec(noinline) int Func00416450(register void *pName,
     // register params obj 36 vs 38 inert, all-register
     // locals predate register params -- single register
     // i in this combination should claim EDI).
-    register int i;
-    void *zName;
     void *db2 = db;
-    zName = Helper00416430(pName, 0, db2);
+    void *zName = Helper00416430(pName, 0, db2);
     // Round 7: FindDbName dummy returns void * so i needs
     // no int-to-pointer conversion (orig push edi,
     // mov edi,eax after the DbFree pushes, mov eax,edi;
     // the cast form left i in a reused register, obj 36
     // vs 38, push/pop edi missing).
-    i = Helper0040EF20(db2, (char *)zName);
+    // B19R4: register i declared at its assignment,
+    // after db2/zName (orig push ebx/esi/edi, ebx=db,
+    // esi=zName, edi=i across DbFree, mov eax,edi;
+    // register i declared first obj 36 vs 38 inert --
+    // third-declared register local should claim EDI
+    // as the third callee-saved home).
+    register int i = Helper0040EF20(db2, (char *)zName);
     Helper00408130_7b(db2, zName);
     // Round 9: __assume keeps db2/zName live across DbFree
     // (orig push ebx/esi/edi, ebx=db, esi=zName, edi=i,
@@ -3692,13 +3741,17 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     // falls into or eax,-1/ret, stores jmp back, xor
     // return-0 last; if/else-if/else merged return -1
     // to the end, same size, jmp at +0x1c vs orig or).
-    if (result != -1) {
-        goto test;
+    // B19R4: twin identical return -1 suffixes for
+    // cross-jump merge (orig jnz to test block, branch
+    // 1 falls into or eax,-1/ret inline, stores jmp
+    // back to it, xor return-0 last; goto-fail layout
+    // inverted to je-to-sunk-block, same size, first
+    // diff +0xd -- identical suffix merge is the
+    // confirmed R3 lever, untried here under /Os).
+    if (result == -1) {
+        Helper004A5FAD(Import004A6AFC());
+        return -1;
     }
-    Helper004A5FAD(Import004A6AFC());
-fail:
-    return -1;
-test:
     // Batch 18 R2: unsigned-char casts (orig test al,1 and
     // test byte ptr [esp+8],2; int tests emitted dword
     // forms under optimize("s")).
@@ -3738,7 +3791,7 @@ test:
     *p = 13;
     p = Helper004A5FA4();
     *p = 5;
-    goto fail;
+    return -1;
     }
     return 0;
 }

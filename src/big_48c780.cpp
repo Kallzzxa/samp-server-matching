@@ -530,8 +530,15 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * risk: already slot traffic (inert like
      * numPairs) or freed register tightens the
      * initial rep loop (repMatchPrice lesson). */
-    volatile unsigned int repMaxIndex;
-    volatile unsigned int repMaxLen;
+    /* B19R4: repMaxIndex/repMaxLen back to plain
+     * (R3 volatile dose regressed 4539 -> 4523 vs
+     * orig 4548, the repMatchPrice lesson again:
+     * freed register tightened the initial rep
+     * loop).  Plain restores the 4539 form; the
+     * new +9 lever is the ascending optimum-init
+     * loop below. */
+    unsigned int repMaxIndex;
+    unsigned int repMaxLen;
     /* Batch 18 round 8 (obj 4503 vs orig 4548, -45,
      * /Ob1): alias-pointer EXTEND_OPTIMUM kept (+8 in
      * round 7).  Fresh lever for the remaining gap:
@@ -795,7 +802,17 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     p->optimum[0].Backs[1] = reps[1];
     p->optimum[0].Backs[2] = reps[2];
     p->optimum[0].Backs[3] = reps[3];
-    for (i = optimumEndIndex; i >= 2; i--)
+    /* B19R4: ascending optimum-init loop, upstream
+     * GetOptimum shape (descending form was in the
+     * 4539 base; upstream writes for (i = 2; i <=
+     * optimumEndIndex; i++).  Ascending needs the
+     * bound compare + lea per iteration where the
+     * descending form strength-reduces to a dec-
+     * count pointer walk, expected +3..+12 toward
+     * 4548; risk inert if VC derives count+pointer
+     * either way, then the volatile family is
+     * closed at 4539 and a structural +9 remains). */
+    for (i = 2; i <= optimumEndIndex; i++)
         p->optimum[i].Price = kInfinityPrice;
 
     // initial rep match prices

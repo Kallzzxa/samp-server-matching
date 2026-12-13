@@ -414,14 +414,17 @@ struct CBit44AWriteByte {
     // 1094/+5 -- dose response is a step, 4 may land
     // the byte in a distinct slot without the extra
     // lea/frame cost).
+    // B19R4: pad 4 also inert at 1094 (+5); drop the
+    // padded CByte temp for a bare unsigned char temp
+    // (cf. early-reject reason, Batch 18 R7: bare uchar
+    // took a dead slot, CByte took its own/shared one).
+    // Orig name byte is in dead slot esp+0x20 with lea
+    // ecx into the shared push tail; a 1-byte temp may
+    // land there without the pad's lea/frame cost.
     void WriteByteName(unsigned char v)
     {
-        struct {
-            char _pad[4];
-            CByte44A b;
-        } t;
-        t.b.m_0 = v;
-        ((CBit44A *)this)->Write((char *)&t.b, 8, 1);
+        unsigned char b = v;
+        ((CBit44A *)this)->Write((char *)&b, 8, 1);
     }
 };
 
@@ -677,11 +680,18 @@ void Func00498340(CRpc44A *arg)
     // pair swapped esi/edi, the only 4 diff bytes).
     // Pid live across the pool reassignment cannot take
     // edi, should fall to sender's dead esi.
+    // B19R4: R3 pool-reuse inert (same 4 diff bytes,
+    // game=esi/pid=edi). Nest both assignments in the
+    // 63D80 call expression: evaluation order is
+    // unspecified, so the compiler may run V57 first
+    // and load game into pool's dead edi afterwards
+    // (orig call V57 / mov edi,[g] / mov ecx,[edi+8] /
+    // mov esi,eax), instead of pid-first statement
+    // order pinning pid to edi.
     int pid;
-    pid = g_0051C18C44A->V57(sender);
-    pool = (CPlayerPool44A *)g_004FC43844A;
     CPlayer44A *player =
-        ((CNet44A *)pool)->m_8->Method00463D80(pid);
+        ((CNet44A *)(pool = (CPlayerPool44A *)g_004FC43844A))
+            ->m_8->Method00463D80(pid = g_0051C18C44A->V57(sender));
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
@@ -938,7 +948,12 @@ void Func00498EA0(CRpc44A *arg)
     // Batch 18 R14: direct m_5e test (orig ecx=[g] /
     // eax=[ecx+0x5e] / cmp eax,1; the named state local
     // kept eax live into the sender reload).
-    if (g_004FC43844A->m_5e != 1) {
+    // B19R4: R3 sender-copy fixed the head; first diff
+    // is now here (obj cmp dword [ecx+0x5e],1 mem form
+    // vs orig mov eax,[ecx+0x5e] / cmp eax,1, +2).
+    // Volatile read forces the load into eax without a
+    // named local keeping eax live past the cmp.
+    if (*(volatile int *)&g_004FC43844A->m_5e != 1) {
         return;
     }
     // Batch 18 R4: id born by initializer at the V57
@@ -1106,8 +1121,12 @@ void Func00499090(CRpc44A *arg)
     // Store the tick in i itself -- orig i reuses
     // tick's ebp in the loop, so one variable for both
     // pins tick to i's ebp home and frees ebx for id.
-    int i;
-    int id = g_0051C18C44A->V57(sw.sender);
+    // B19R4: R3 tick-in-i inert (obj id=ebp/tick=ebx
+    // still). Register hints on i/id to steer the
+    // callee-saved picks (orig id reuses sender's dead
+    // ebx, tick/i take ebp); no size change expected.
+    register int i;
+    register int id = g_0051C18C44A->V57(sw.sender);
     if (!g_004FC43844A) {
         return;
     }
@@ -2275,7 +2294,11 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // mem form). Flip the comparison so m_c1 is the
     // left operand and must load to eax; bottom
     // while(i != m_c1) already reloads as orig.
-    if (m_c1 > i) {
+    // B19R4: R3 flip inert (728, -2; still cmp-mem).
+    // Volatile guard read forces mov eax,[esi+0xc1] /
+    // cmp eax,edi (+2 = the whole delta); bottom test
+    // stays plain as orig.
+    if (*(volatile int *)&m_c1 > i) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -3964,9 +3987,17 @@ extern int __fastcall Helper004A2AB644D(char **out, int code, void *loc,
 // orig tim is reloaded per use (format pick, m_b0,
 // m_ac x2, AM/PM strings) while tm fields are read
 // once into st. Mangling: tm PCU->PAU, tim PAU->PCU.
-int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
-                    char **outParam, unsigned int *countParam,
-                    volatile CTimInfo44D *tim)
+// B19R4: R3 volatile tim pointee inert (1110, -29).
+// Orig reloads the params themselves from their slots
+// at every use (loc [ebp+8] x4 COPYCHAR sites, tm
+// [ebp+0x10] ebx, tim [ebp+0x1c]); pointee-volatile
+// does not force that. Top-level volatile pointer
+// params for loc/tm/tim instead (PAU->RAU each),
+// tim pointee back to plain.
+int Func004A2D1C44D(CWinLoc44D *volatile loc, int type,
+                    CTm44D *volatile tm, char **outParam,
+                    unsigned int *countParam,
+                    CTimInfo44D *volatile tim)
 {
     // Batch 17 R4: orig format pick is a switch (sub/dec test
     // chain, cases 0/1/default) keeping esi=0 for the st zero
@@ -4209,8 +4240,8 @@ manual:
             break;
         }
         if (code) {
-            if (!Helper004A2AB644D(out, code, loc, tm,
-                               (CTimInfo44D *)tim, fl.flag))
+            if (!Helper004A2AB644D(out, code, (CWinLoc44D *)loc,
+                               (CTm44D *)tm, tim, fl.flag))
                 return 0;
             fv.format = nv.next;
             continue;
@@ -4291,7 +4322,12 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // and c zeroed before the whitespace scan so c is
     // born early. Remaining +9: GS cookie + jump
     // table after function end (orig), digits slot.
-    int state = 0;
+    // B19R4: R3 slot-struct savedPd inert (1021, -7).
+    // Orig state lives in eax across the dispatch loop
+    // (cmp eax,0xb / jmp table, push imm/pop eax state
+    // transitions); register hint on state to pin that
+    // home instead of a slot reload per iteration.
+    register int state = 0;
     char c = 0;
     // Batch 17 R8: orig frame 0x5c, digits at ebp-0x30;
     // obj frame 0x58, digits ebp-0x20, p=esi vs orig

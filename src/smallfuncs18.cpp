@@ -336,6 +336,9 @@ int Func00436170(void *a, const char *b, int c,
     // R10; with d homed by type the scheduler
     // loads e/c/b ahead of the esi load itself,
     // dropping the trio's extra mov).
+    // B19R4: caller unchanged; dummy-side volatile
+    // rc in Helper00436060 (see there) to seat
+    // ppStmt in esi (obj edi, exact size 38).
     return Helper00436060(a, b, c, 0, 0, d, e);
 }
 
@@ -523,6 +526,11 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // second.  First-declared claimant took esi in
     // both R1/R2 forms, so rc-first should seat
     // rc=esi and db2=edi as in orig.
+    // B19R4: R3 rc-first was inert (exact size 41,
+    // same db/rc swap, +0x3 f1 vs orig f9).  Caller
+    // form unchanged; lever is dummy-side: register
+    // pz / plain z in Helper0041DB50 (see there) so
+    // pz seats edi and rc/db2 mirror to esi/edi.
     int rc;
     register void *db2 = db;
     // B18R14: register pzErrMsg copy declared
@@ -913,10 +921,35 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // Helper0040EF20 dummy below (volatile n + late
     // db use so db seats ebx there and the caller
     // copy mov edx,ebx drops, 118 -> 116 hoped).
+    // B19R4: exact upstream sqlite3_wal_checkpoint
+    // goto form with separate rc (EF20 dummy doses
+    // R1-R3 all hurt: 118 -> 119 -> 119 -> 120 vs
+    // orig 116, prefix push esi vs orig push ebx /
+    // mov ebx,[esp+8]).  Upstream: iDb preset, enter,
+    // if zDb { iDb = FindDbName; if iDb<0 { Error(db,
+    // 1, fmt, zDb); rc = 1; goto end; } } rc =
+    // Checkpoint(db, iDb); Error(db, rc, 0); end: rc =
+    // ApiExit(db, rc); leave; return rc.  The two
+    // Error calls suffix-merge (cross-jump lever
+    // confirmed R3 at 40e7c0): error arm push edi /
+    // mov esi,1 / push fmt / push esi / jmp shared
+    // mov eax,ebx / call / add esp,c, checkpoint arm
+    // push esi / call / mov esi,eax / push 0 / push
+    // esi into the same tail, iDb/rc coalesced in
+    // esi, ebx=db, edi=str.  EF20 dummy also gets
+    // the upstream zName null check + register db
+    // back (see there).
     register int iDb = 10;
+    int rc;
     Helper00407E50(obj->m_44);
-    if (str && *str)
+    if (str && *str) {
         iDb = Helper0040EF20(obj, str);
+        if (iDb < 0) {
+            Helper0042F990C(obj, rc = 1, g_sz004B8920,
+                            str);
+            goto end;
+        }
+    }
     // B18R7: iDb assignment expressions in both arms
     // (obj 118 vs orig 116; orig error arm push edi
     // str / mov esi,1 / push fmt / push esi, checkpoint
@@ -927,9 +960,7 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // argument setup; assignment-as-argument lets
     // the esi store schedule inside the push sequence
     // of each arm, as in orig).
-    if (iDb < 0) {
-        Helper0042F990C(obj, iDb = 1, g_sz004B8920, str);
-    } else {
+    {
         // B18R3: nested checkpoint call inside the error
         // call's argument (obj 118 vs orig 116; orig push
         // esi / call 4251b0 / mov esi,eax / push 0 / push
@@ -951,12 +982,13 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         // pushed directly, and the clone keeps the
         // matched-caller cascade of the shared dummy
         // untouched).
-        Helper0042F990C(obj, iDb = Helper004251B0(obj, iDb),
-                        0);
+        rc = Helper004251B0(obj, iDb);
+        Helper0042F990C(obj, rc, 0);
     }
-    iDb = Helper004340C0(obj, iDb);
+end:
+    rc = Helper004340C0(obj, rc);
     Helper00407E90(obj->m_44);
-    return iDb;
+    return rc;
 }
 
 // 0x00423080
@@ -1361,7 +1393,16 @@ static __declspec(noinline) int Helper00436060(void *db,
     // vs orig edi=rc / esi=ppStmt).  Boosting the
     // other claimant, rc, should seat rc=edi first
     // and leave ppStmt=esi at the call site.
-    register int rc = 0;
+    // B19R4: register rc was inert too (exact size
+    // 38, ppStmt still edi, +0xc 57 vs orig 56).
+    // Both register doses inert, so remove rc as a
+    // claimant entirely: volatile rc homes it in a
+    // frame slot in this dummy, leaving ppStmt the
+    // sole callee-saved claimant, which seats esi
+    // (first claimant) at the 436170 call site as
+    // in orig (push esi / mov esi,[esp+14]).
+    // Caller form unchanged.  Only caller is 436170.
+    volatile int rc = 0;
     // B19R2: register ppStmt dropped (R1 volatile
     // db2 landed exact size 38 at 436170 with only
     // ppStmt seated edi vs orig esi; with db2 homed
@@ -1392,7 +1433,7 @@ static __declspec(noinline) int Helper00436060(void *db,
         rc++;
     return rc;
 }
-static __declspec(noinline) void Helper0041DB50(void *pz,
+static __declspec(noinline) void Helper0041DB50(register void *pz,
                                                 void *db,
                                                 const char *fmt, ...)
 {
@@ -1427,11 +1468,25 @@ static __declspec(noinline) void Helper0041DB50(void *pz,
     // and z a higher callee-saved register; the
     // register pz form seated pz first and forced
     // caller copies at 432960 (obj 35 vs orig 41).
+    // B19R4: register pz, plain z (swap of the B19R1
+    // register z).  Dose response at 432960: exact
+    // size 41 in R1-R3 with only db/rc seats swapped
+    // (obj esi=db / edi=rc, pz loaded into esi after
+    // mov eax,esi; orig edi=db / esi=rc, mov edi,
+    // [esp+14] pz).  That means this dummy currently
+    // seats pz in esi (register z claimed edi first),
+    // and db must vacate esi via mov eax,esi before
+    // the pz load, leaving rc in edi.  Boosting pz
+    // to claim edi in the dummy (orig
+    // edi=pz, esi=db copy, ebx=z) forces the caller
+    // mirror: rc cannot be edi (pz overwrites it),
+    // so rc=esi and db=edi, overwritten by pz after
+    // mov eax,edi, exactly orig.  Only caller 432960.
     void *volatile db2 = db;
     va_list ap;
     va_start(ap, fmt);
     Helper00408130((void *)fmt, (void *)ap);
-    register void *z = (void *)Helper0042FC30(db2);
+    void *z = (void *)Helper0042FC30(db2);
     Helper00408130(db2, *(void **)pz);
     *(void **)pz = z;
     va_end(ap);
@@ -1931,7 +1986,7 @@ static __declspec(noinline) void Helper0040AC90(void *p0)
     p[0x1a] = 1;
 }
 
-static __declspec(noinline) int Helper0040EF20(void *db,
+static __declspec(noinline) int Helper0040EF20(register void *db,
                                                char *volatile s)
 {
     // sqlite3FindDbName upstream. Orig: ebx=db, zName on the
@@ -1975,11 +2030,21 @@ static __declspec(noinline) int Helper0040EF20(void *db,
     // and the grouped-push prologue should interleave
     // as orig (push ebx / mov ebx,[esp+8] / mov
     // eax,[ebx+44] / push esi / push edi).
+    // B19R4: register db restored + upstream
+    // pDb->zName null check (R3 plain-db upstream
+    // loop gave obj 120 vs orig 116 at 4374a0;
+    // the null check is the one upstream element
+    // the R3 body lacked, and register db was in
+    // the 118 form).  Claimants i/pDb/db with s
+    // homed volatile; db should seat ebx at the
+    // caller (orig push ebx / mov ebx,[esp+8],
+    // push edi / call EF20, ebx=db throughout).
+    // Only caller is 4374a0.
     int i;
     char *pDb;
     for (i = 0, pDb = *(char **)((char *)db + 8);
          i < ((int *)db)[1]; i++, pDb += 16) {
-        if (!strcmp(*(char **)pDb, s))
+        if (*(char **)pDb && !strcmp(*(char **)pDb, s))
             return i;
     }
     return -1;

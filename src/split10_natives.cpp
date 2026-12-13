@@ -53,7 +53,22 @@ struct CNet00471C40 {
 // it should evaluate first into edx and rotate the arg
 // registers to orig (ecx=params[2], eax=&params),
 // dropping the mov ebx,eax.  Mangling PAX -> RAX.
-int Func00471C40(void *volatile amx, int *params)
+// B19R4: plain amx again (volatile amx inert: obj
+// entry still params->eax / params[2]->edx / lea
+// ecx,&params / mov ebx,eax / mov eax,amx, obj 132
+// vs orig 130 = the extra mov ebx,eax).  Named temps
+// declared in orig load order (a=amx, p=params,
+// addr=p[2]) as separate statements, plus a cptr
+// local for the GetAddr out-pointer (orig lea
+// eax,[ebp+0xc]: cptr shares the dead params slot,
+// then mov ecx,[ebp+0xc] / mov edx,[ebp+0xc] reload
+// it for StrLen/GetString) and the matched-twin
+// nested if/else str shape (identical str=g_buf
+// arms cross-jump to the single fail mov esi,buf).
+// Separate statements should seat edx=a / ebx=p /
+// ecx=addr / eax=&cptr in orig order and drop the
+// mov ebx,eax.  Mangling RAX -> PAX (coordinator row).
+int Func00471C40(void *amx, int *params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,
@@ -146,21 +161,25 @@ int Func00471C40(void *volatile amx, int *params)
     // else was 132, p copy + goto never tried).  The
     // copy is the ebx home orig reads params[2]/[1]
     // from and should fix the entry push scheduling.
-    int *p = params;
-    register char *str;
+    char *str;
     int len;
-    Helper00403100(amx, p[2], (int *)&params);
-    Helper004031D0((int)params, &len);
+    void *a = amx;
+    register int *p = params;
+    int addr = p[2];
+    int *cptr;
+    Helper00403100(a, addr, (int *)&cptr);
+    Helper004031D0((int)cptr, &len);
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);
         if (str) {
-            Helper00403350(str, (int)params, 0, n);
-            goto done;
+            Helper00403350(str, (int)cptr, 0, n);
+        } else {
+            str = g_buf00471C40;
         }
+    } else {
+        str = g_buf00471C40;
     }
-    str = g_buf00471C40;
-done:
     Helper00495CC0(g_pNetGame, p[1], str);
     return 1;
 }
@@ -180,7 +199,17 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 // edx,[ebp+8]), which the direct volatile parameter
 // gives; the plain copy coalesced to eax.  Mangling
 // PAX -> RAX.
-int Func004774C0(void *volatile amx, int *params)
+// B19R4: plain amx again (volatile inert, same size
+// 135, entry rotation unchanged) + the same named
+// temps in orig load order (a=amx, p=params,
+// addr=p[1]), cptr local sharing the params slot,
+// and the matched-twin nested if/else str shape
+// (identical str=0 arms cross-jump to the single
+// xor esi,esi fail label; register str=0 up front
+// put the xor at entry in obj).  Tail still reads
+// amx directly for the orig [ebp+8] reload.
+// Mangling RAX -> PAX (coordinator row).
+int Func004774C0(void *amx, int *params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,
@@ -224,7 +253,8 @@ int Func004774C0(void *volatile amx, int *params)
     // eax,[ebp+0xc], tail edx=[ebp+8] reload).  Naming
     // the amx copy first should seat edx=amx ahead of
     // the ebx=params load in orig order.
-    register int *p = params;
+    // B19R4: p declaration moved below with the temps
+    // (a before p, orig load order).
     // R7: register str (orig ebx=params, edi=n,
     // esi=str, [ebx+0xc] pushed before the console
     // call, [ebx+8] after, add esp,0x10; plain str
@@ -267,16 +297,24 @@ int Func004774C0(void *volatile amx, int *params)
     // len-first also same size).  Declaration order
     // under the register-p pressure may fix the
     // push scheduling at entry.
-    register char *str = 0;
+    char *str;
     int len;
-    Helper00403100(amx, p[1], (int *)&params);
-    Helper004031D0((int)params, &len);
+    void *a = amx;
+    register int *p = params;
+    int addr = p[1];
+    int *cptr;
+    Helper00403100(a, addr, (int *)&cptr);
+    Helper004031D0((int)cptr, &len);
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);
         if (str) {
-            Helper00403350(str, (int)params, 0, n);
+            Helper00403350(str, (int)cptr, 0, n);
+        } else {
+            str = 0;
         }
+    } else {
+        str = 0;
     }
     return Helper0046FCB0(
         amx, p[2],

@@ -1117,8 +1117,28 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // rotation of the sibling AMX list functions
     // (404150/404910/404df0 trio). Body unchanged;
     // coordinator: add /Ob1 to this row (report).
-    while (*p->NextPtr() && *p->NextPtr() != node) {
-        p = *p->NextPtr();
+    // B19R4: mixed condition -- first test through
+    // the field, second through a pp local advanced
+    // in the body (/Ob1 R3 inert obj 60 vs orig 67;
+    // combined && NextPtr R2 inert 60; pp-only,
+    // volatile, ref, goto forms 59-63). Orig entry
+    // lea EAX,[ECX+0xc] / cmp [EAX],0, body mov
+    // EAX,[EAX] / cmp EAX,EDX, bottom mov ECX,EAX /
+    // mov ESI,[ECX+0xc] prefetch test / lea
+    // EAX,[ECX+0xc] / jnz body, then cmp [ECX+0xc],
+    // EDX: the bottom ESI load is the field first
+    // test of the next iteration while EAX holds
+    // pp=&p->m_c for the body's *pp reload, and the
+    // entry lea is pp's initialisation. Keeping the
+    // two tests as distinct expressions (field vs
+    // *pp) should stop the CSE that collapsed every
+    // single-expression form to mov ECX,[ECX+0xc].
+    {
+        CNode00407D30 *volatile *pp = &p->m_c;
+        while (p->m_c && *pp != node) {
+            p = *pp;
+            pp = &p->m_c;
+        }
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -1929,8 +1949,21 @@ void CUnk0046A580::PushBack(const int &value)
     // per arm and value loads into EDX. (Post-inc
     // alone was B18 obj 76, but never with the
     // inline Size()<Capacity() condition.)
+    // B19R4: end local inside the fast arm only
+    // (no-end post-inc R3 obj 75 vs orig 77; end
+    // before the branch R1/R2 obj 76 but claimed
+    // EDI push/pop; end-after with Size()/Capacity()
+    // methods B18R12 obj 74). Orig fast EAX=[ECX+8]
+    // / EDX=value / [EAX]=EDX / EAX+=4 / [ECX+8]=EAX,
+    // slow EDX=value / EAX=[ECX+8] / push EDX/1/EAX:
+    // an arm-local end materialises in EAX in the
+    // fast arm (value in EDX) without a callee-saved
+    // claim across the condition, and the slow arm
+    // rematerialises m_8 in EAX from the field (+2).
     if ((unsigned int)Size() < (unsigned int)Capacity()) {
-        *m_8++ = value;
+        int *end = m_8;
+        *end = value;
+        m_8 = end + 1;
     } else {
         Helper(m_8, 1, &value);
     }

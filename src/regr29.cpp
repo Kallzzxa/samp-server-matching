@@ -300,7 +300,14 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // and movzx reload push (+1 over dword reload)
         // nets -2, landing orig size with the dead
         // materialisations and sendrec readback kept.
-        volatile unsigned char sendlen = 0x10;
+        // B19R4: sendlen back to volatile int
+        // (dose response: R3 sendflags uchar
+        // overshot 128 -> 125 vs orig 126, -3 for
+        // the byte store; sendlen dword store +3
+        // over byte store but dword reload push
+        // -2 vs movzx+push, net +1 -> orig size,
+        // sendflags uchar + sendrec readback kept).
+        volatile int sendlen = 0x10;
         // B19R3: sendflags narrowed to volatile
         // unsigned char (write-only dead
         // materialisation, literal 0 at the send).

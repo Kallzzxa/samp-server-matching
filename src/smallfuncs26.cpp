@@ -386,7 +386,18 @@ extern "C" int _ms_p5_test_fdiv(void)
     // read should force the fstp store + fld
     // reload of x while the plain-cast LHS still
     // takes the fsubr memory operand.
-    s.z = *(double *)&s.x - s.y * (s.x / s.y);
+    // B19R4: volatile dose moved from the quotient
+    // x read to the LHS x read (R3 volatile quotient
+    // read on the struct overshot 64 -> 65 vs orig
+    // 64; R2 both-plain-cast was same-size with fst
+    // [ebp-0x10] keeping x in st0 then fld y/fdivr).
+    // A volatile LHS cannot be forwarded in st0
+    // across the division, so x must fstp to its
+    // slot after the constant store and reload as
+    // the fsubr memory operand, while the plain
+    // quotient reads keep fld x / fdiv y / fmul y
+    // at R2's exact size.
+    s.z = s.x - s.y * (*(double *)&s.x / s.y);
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -932,9 +943,25 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
         // named limit is the shape that
         // materialises ecx=3 for both the cmp
         // and the rep count subtraction (+2).
+        // B19R4: guarded do-while restored, named
+        // limit in the guard only, literal 3 in
+        // the loop test (dose: B19R1 guarded
+        // do-while obj 112 vs orig 114, R2 limit
+        // in both tests inert at 112, R3 for-form
+        // + limit back to 117; orig push 3 / pop
+        // ecx / inc ebx / cmp ebx,ecx / jge / lea
+        // edi,[eax+ebx*4] / sub ecx,ebx / xor eax
+        // / rep stosd).  Mixing the named limit
+        // (guard) with the literal (test) forces
+        // ecx=3 to materialise once for the guard
+        // cmp and stay live for the rep count
+        // subtraction, +2 over the folded 112 form
+        // without the for-form's +5 rotation cost.
         int limit = 3;
-        for (i++; i < limit; i++) {
-            m[i] = 0;
+        if (++i < limit) {
+            do {
+                m[i] = 0;
+            } while (++i < 3);
         }
     }
     return carry;

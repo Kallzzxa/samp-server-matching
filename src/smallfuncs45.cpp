@@ -142,7 +142,21 @@ static int Func00411CD0(const char *zMod,
     // rc forces a 7-byte imm32 store at every rc = 0/1
     // site.  Plain rc should shrink those arms toward
     // orig and pull the default block earlier.
-    int rc = 1;
+    // B19R4: volatile rc restored.  Dose response:
+    // plain rc undershot 1753 vs orig 1757 (R2) and
+    // two volatile-cast rc stores (R3, 'l'/unixepoch)
+    // were size-inert (still 1753) -- the shrinkage
+    // is reload elimination at the arm exits, which
+    // only a volatile rc prevents (orig imm32 store
+    // + mov eax,[esp+8] reload + duplicated epilogue
+    // per arm).  Volatile rc was size-exact; the
+    // remaining +0x1d default-late layout is attacked
+    // in the 's' arm below (upstream single rc = 0
+    // after the month/year/day chain instead of
+    // per-arm rc = 0 stores, so the shared store/
+    // reload/epilogue suffix cross-jumps as in orig
+    // month/day mov [esp+8],eax exits).
+    volatile int rc = 1;
     // B18R13: register n (size already = orig;
     // R11/R12 z-removals inert).  Orig homes n in
     // a register in both arms that use it: esi in
@@ -232,7 +246,7 @@ static int Func00411CD0(const char *zMod,
             // imm32 store shape at exactly the two
             // sites dosed, +2 each, landing orig size
             // without re-volatilising every rc site.
-            *(volatile int *)&rc = 0;
+            rc = 0;
         }
         break;
     }
@@ -246,7 +260,7 @@ static int Func00411CD0(const char *zMod,
             // with the 'l' arm site this is the +4
             // dose for the B19R2 plain-rc undershoot
             // (obj 1753 vs orig 1757).
-            *(volatile int *)&rc = 0;
+            rc = 0;
         } else if (strcmp(zBuf, "utc") == 0) {
             __int64 c1;
             Helper004076B0_45(p);
@@ -294,17 +308,25 @@ static int Func00411CD0(const char *zMod,
         p->m_20 = 0.0;
         p->m_2b = 0;
         p->m_2a = 0;
+        // B19R4: upstream single rc = 0 after the
+        // chain (per-arm rc = 0 with volatile rc
+        // duplicated the imm32 store + reload at
+        // each arm; orig month/day exits store the
+        // zero register mov [esp+8],eax and year
+        // stores imm32 at the push-shifted slot,
+        // the suffix-merged form of one shared
+        // rc = 0).  Year computeYMD call kept
+        // (orig push ebx / call 4078c0 in year arm).
         if (strcmp(zBuf + 9, "month") == 0) {
             p->m_10 = 1;
-            rc = 0;
         } else if (strcmp(zBuf + 9, "year") == 0) {
             Helper004078C0_45(p);
             p->m_c = 1;
             p->m_10 = 1;
-            rc = 0;
-        } else if (strcmp(zBuf + 9, "day") == 0) {
-            rc = 0;
+        } else if (strcmp(zBuf + 9, "day") != 0) {
+            break;
         }
+        rc = 0;
         break;
     }
     case '+':
@@ -505,7 +527,7 @@ static int Helper00414E70_45(int p2, int p1, int op, void *v);
 static int Helper00414E50_45(int p1, int op, void *v);
 static int Helper00414E90_45(void *v);           // MakeLabel (eax=v)
 static char *Helper00418920_45(void *db, const char *fmt, ...);
-static void Helper00415110_45(int b, int a, char *z, void *v);
+static void Helper00415110_45(int a, int b, char *z, void *v); // B19R4: (a,b) order = EAX/ECX
 // B18R13: ExprCode dummy parameter order
 // (pExpr,target,p).  Orig call site: pExpr in
 // eax (mov eax,[eax+edx+4] column default),
@@ -622,7 +644,20 @@ __declspec(noinline) void Func004402E0(
                   // freeing the claimant seat the cache
                   // held.  Mangling: overrideError H ->
                   // HC, row reported to coordinator.
-                  int isUpdate, volatile int overrideError,
+                  // B19R4: volatile overrideError
+                  // REVERTED (regressed obj 1652 ->
+                  // 1668 vs orig 1636; top-level
+                  // volatile int is not mangled, plain
+                  // H, so no units row either way).
+                  // Fresh lever is dummy-side below:
+                  // AddOp3/AddOp2/AddOp1/ChangeP4
+                  // dummies consume v before the opaque
+                  // call so v is dead early and takes
+                  // eax (AddOp3, orig mov eax,ebx) /
+                  // stack (others, orig push ebx)
+                  // instead of a callee-saved claimant
+                  // seat that shuffles every call site.
+                  int isUpdate, int overrideError,
                   int ignoreDest, int *pbMayReplace)
 {
     int i;
@@ -791,7 +826,7 @@ __declspec(noinline) void Func004402E0(
         Helper00414E70_45(regRowid, regIdx + i, 15, v);
         Helper00414DD0_45(v, 30, regIdx, pIdx->m_4 + 1,
                           aRegIdx[iCur]);
-        Helper00415110_45(0, -1, Helper004169F0_45(pIdx, v), v);
+        Helper00415110_45(-1, 0, Helper004169F0_45(pIdx, v), v);
         Helper0040EB30_45(pParse, regIdx, pIdx->m_4 + 1);
         onError = pIdx->m_18;
         if (onError == 0) {
@@ -873,7 +908,7 @@ __declspec(noinline) void Func004402E0(
 // reloc; the calling anchor stays as the second reference.
 typedef void (*Func004402E0Ptr45)(CParse45 *, CTable45 *,
                                   int, int, int *, int, int,
-                                  volatile int, int, int *);
+                                  int, int, int *);
 Func004402E0Ptr45 g_Anchor45bTable[1] = { &Func004402E0 };
 
 void *Anchor45b(CParse45 *p, CTable45 *t, int *a, int *b)
@@ -1014,23 +1049,33 @@ static __declspec(noinline) int Helper00414DD0_45(void *v, int op,
                                                   int a, int b,
                                                   int c)
 {
-    int x = op + a + b + c;
-    Helper004078C0_45((CDate45 *)v);
-    return x + *(int *)v;
+    // B19R4: v consumed before the opaque call
+    // (orig AddOp3 v=EAX, op/a/b/c stack pushes;
+    // v live across the call made it a callee-
+    // saved claimant in the dummy, shuffling all
+    // four 4402e0 call sites, obj 1652 vs 1636
+    // on the reverted-volatile base).
+    int x = op + a + b + c + *(int *)v;
+    Helper004078C0_45((CDate45 *)&x);
+    return x;
 }
 static __declspec(noinline) int Helper00414E70_45(int p2, int p1,
                                                   int op, void *v)
 {
-    int x = op + p1 + p2;
-    Helper004078C0_45((CDate45 *)v);
-    return x + *(int *)v;
+    // B19R4: v consumed early (orig AddOp2
+    // p2=EAX/p1=ECX/op=EDX, v stack push ebx).
+    int x = op + p1 + p2 + *(int *)v;
+    Helper004078C0_45((CDate45 *)&x);
+    return x;
 }
 static __declspec(noinline) int Helper00414E50_45(int p1, int op,
                                                   void *v)
 {
-    int x = op + p1;
-    Helper004078C0_45((CDate45 *)v);
-    return x + *(int *)v;
+    // B19R4: v consumed early (orig AddOp1
+    // p1=EAX/op=ECX, v stack push ebx).
+    int x = op + p1 + *(int *)v;
+    Helper004078C0_45((CDate45 *)&x);
+    return x;
 }
 static __declspec(noinline) int Helper00414E90_45(void *v)
 {
@@ -1045,12 +1090,17 @@ static __declspec(noinline) char *Helper00418920_45(void *db,
     Helper004078C0_45((CDate45 *)db);
     return (char *)db + fmt[0];
 }
-static __declspec(noinline) void Helper00415110_45(int b, int a,
+static __declspec(noinline) void Helper00415110_45(int a, int b,
                                                    char *z, void *v)
 {
+    // B19R4: v stored through before the opaque
+    // call, dead after (orig ChangeP4 a=EAX/
+    // b=ECX/z=EDX, v stack push ebx; v live
+    // across the call claimed a callee-saved
+    // seat in the dummy).
     int x = a + b + z[0];
-    Helper004078C0_45((CDate45 *)v);
     *(int *)v = x;
+    Helper004078C0_45((CDate45 *)&x);
 }
 static __declspec(noinline) int Helper00415DC0_45(void *pExpr,
                                                   int target,

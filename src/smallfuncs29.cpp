@@ -206,8 +206,12 @@ __declspec(noinline) static void Func00401240(int len,
     // Round 4: register value/shift/c (orig value=ESI,
     // shift=ECX for SHL CL, c=BL zeroed via XOR EBX each
     // outer iteration; plain locals same-size mismatch).
-    register int value;
-    register int shift;
+    // B19R4: value/shift declarations moved inside the
+    // do loop below (R3 early-return guard still obj
+    // push EBX/push EBP/xor EBP at +6, orig push EBP/
+    // xor EBP/xor EDX with EBX/ESI saved only past the
+    // len guard -- register decls above the guard may
+    // be what hoists the EBX/ESI saves to entry).
     // Round 12: volatile tail reverted (R11 obj 222 vs
     // orig 214, +8; plain tail was same-size 214, orig
     // tail slot [ESP+4]/[ESP+0xc] load-store around the
@@ -234,6 +238,8 @@ __declspec(noinline) static void Func00401240(int len,
         // keyword may force the entry save; BL allocation
         // should survive as the only callee-saved byte).
         char c;
+        register int value;
+        register int shift;
         value = 0;
         shift = 0;
         // B18R14: explicit c zero third (orig xor ESI /
@@ -369,7 +375,13 @@ int Func00401320(CAmx29 *amx, char *hdr)
         int hea = *(int *)hdr;
         // Batch 18 R2: cod + hdr operand order (orig
         // lea EDI,[ECX+ESI], cod base / hdr index).
-        register char *buf = cod + hdr;
+        // B19R4: buf plain (R3 scoped register buf still
+        // obj 223 vs orig 222; register keyword may add
+        // the extra EDI save/move byte -- plain buf is
+        // only the EDI argument to 0x401240, expect
+        // lea EDI,[ECX+ESI] with orig's single push EDI
+        // before the hdr[8]&4 je, -1 byte).
+        char *buf = cod + hdr;
         Func00401240(hea - cod, buf, dat - cod);
     }
     amx->m_0 = hdr;
@@ -539,7 +551,11 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
     // stayed live across the memset; volatile forces the
     // home slot + store/reload around REP as in orig and
     // frees EBX for the BL/BH pad copies).
-    volatile int count;
+    // B19R4: count plain again (R3 volatile count
+    // hurt: 195 -> 197 vs orig 182, entry still mov
+    // not orig push ECX count slot) combined with
+    // plain pad below.
+    int count;
     register int w = widthp;
     register char *buf = bufp;
     // Batch 18 R3: neg/i register too, declared after
@@ -614,7 +630,11 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
         // copies for memset; signed register char pad
         // obj 193 vs orig 182, push EBX first vs orig
         // push ECX count slot).
-        register unsigned char pad;
+        // B19R4: pad plain (register pad may be pinning
+        // EBX/w live across the memset REP; orig pad=AL
+        // with BL/BH copies made by the memset expansion
+        // itself, no dedicated pad register).
+        unsigned char pad;
         if (w < 0) {
             pad = '0';
             w = -w;
@@ -1093,7 +1113,12 @@ int Func00405770(void *amx, void *nodep)
             *(volatile int *)&n = Func00405340(size,
                              (short)pack, (short)pack,
                              (char *)node->m_4, buf);
-            Func00403250((char *)cell, buf, node->m_10, 0, size);
+            // B19R4: pack local restored for the 0x403250
+            // push (R3 field reload exploded obj to 201
+            // vs orig 185 from the 182 (short)pack base;
+            // revert that dose, keep dummy1=(short)pack
+            // and the volatile n store).
+            Func00403250((char *)cell, buf, pack, 0, size);
             return n;
         }
         return Helper00404EF0(cell, (void *)node->m_4, size, 1);
@@ -1256,7 +1281,13 @@ int Func004062F0(void *amx, void *nodep)
         // fold the field load into the lea addressing
         // and skip the ECX home; two-step should restore
         // the mov+lea pair and part of the missing 8).
-        int addr = len * 4 + 3;
+        // B19R4: addr from a volatile len-slot re-read
+        // (R3 two-step addr + volatile cap moved obj
+        // 160 -> 165 vs orig 168; orig reloads the len
+        // slot after the clamp store before the lea --
+        // the extra mov EAX,[len slot] is ~3 bytes,
+        // exactly the remaining delta).
+        int addr = *(volatile int *)&len * 4 + 3;
         addr += *(volatile int *)&node->m_4;
         if (!Func004061C0(amx2, addr))
             goto unpack;
@@ -1388,7 +1419,14 @@ int Func00406850(void *amx, void *nodep)
             // to i base; &((char*)count)[i] makes count
             // the pointer base and i the index, expect
             // lea EAX,[EDI+ESI] as orig, same size).
-            int idx = (int)&((char *)count)[i];
+            // B19R4: two-step idx (R3 pointer-subscript
+            // inert, only diffs are the two ModRM bytes
+            // +0x73/+0xa2 orig 0x37 obj 0x3e = lea base
+            // EDI(count) vs ESI(i); idx=count then
+            // idx+=i makes count the initial value the
+            // lea is built from, expect [EDI+ESI]).
+            int idx = count;
+            idx += i;
             // B18R14: R13 volatile cell read reverted
             // (same-size -> obj 220 vs orig 214; plain
             // cell restored for the source 0x406170 call).
@@ -1430,7 +1468,12 @@ int Func00406850(void *amx, void *nodep)
         // B19R3: pointer-subscript index (see packed
         // loop; orig lea ECX,[EDI+ESI] count base at
         // +0xa2 before shl ECX,2 strength reduction).
-        cell[i] = cell[(int)&((char *)count)[i]];
+        // B19R4: two-step idx2, same dose as packed loop.
+        {
+            int idx2 = count;
+            idx2 += i;
+            cell[i] = cell[idx2];
+        }
     } while (cell[i]);
     return 1;
 }
@@ -1522,7 +1565,13 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // entry, d slot stored/reloaded, a=EDX/b=EAX
     // promoted -- struct temp should reserve the 0x10
     // frame while fields promote).
-    struct CEnc29 { int a, b, c, d; } v;
+    // B19R4: a/b as short fields (R3 no-t still obj
+    // 243 vs orig 242, sub ESP,0x14 vs orig 0x10 at
+    // +2 -- one extra frame slot beyond the a/b/c/d
+    // homes; short a/b shrinks v to 12 bytes so v +
+    // that slot = orig 0x10 frame, a/b still promote
+    // to EDX/EAX as their values fit).
+    struct CEnc29 { short a, b; int c, d; } v;
     // Round 5: c plain with d/c declaration order
     // (orig push EBP / mov EBP,[c home slot] at loop
     // entry, c=EBP, d in its own slot [esp+0x1c];
@@ -1639,11 +1688,19 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     // quote=DL -- the combination register-str-first +
     // ch-before-quote is untried, expect str=EDI,
     // src=ESI, next=EBP, quote=CL, ch=DL, i=EAX).
+    // B19R4: quote declared before ch again (R3
+    // register-str-first + ch-before-quote still obj
+    // test ESI,ESI / movsx EAX,DL at +1/+8, orig test
+    // EDI,EDI / movsx EAX,CL; Batch 18 register str
+    // with quote-first seated str=EDI, so ch-first
+    // declaration is the dose that moved str to ESI --
+    // revert it, keep register-str-first + buf83
+    // anchor, expect str=EDI and quote=CL).
     register char *str = strp;
     register char *next;
     register char *src;
-    register char ch;
     register char quote;
+    register char ch;
     register int i;
     if (!str)
         return -1;
@@ -1817,9 +1874,21 @@ extern "C" int anchor29(void *p)
         int width30 = r4;
         int prec30 = r3;
         char fill30 = (char)r2;
-        r += Func00403D30(&state30, &sign30, &width30, &prec30,
-                          (char)r2, &fill30);
-        r += state30 + width30 + prec30 + sign30 + fill30;
+        // B19R4: pointer-variable anchor args (R3 lea-of-
+        // plain-locals anchor inert: obj mov ECX,[ESP+4]
+        // state from stack at +1, orig mov EDX,[ECX] /
+        // cmp EDX,3 state=ECX; orig caller holds the
+        // pointers themselves in ECX/EBX/EDI/ESI, so pass
+        // live pointer variables used after the call
+        // instead of lea at the call site).
+        int *statep30 = &state30;
+        char *signp30 = &sign30;
+        int *widthp30 = &width30;
+        int *precp30 = &prec30;
+        char *fillp30 = &fill30;
+        r += Func00403D30(statep30, signp30, widthp30, precp30,
+                          (char)r2, fillp30);
+        r += *statep30 + *widthp30 + *precp30 + *signp30 + *fillp30;
     }
     return r;
 }

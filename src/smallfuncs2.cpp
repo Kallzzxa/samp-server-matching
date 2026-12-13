@@ -416,47 +416,24 @@ int CUnk0045C8F0::Pop()
     // member (see pragma comment above Pop).
     if (!m_count)
         return Fail004A12F1(0x154);
-    return m_p[--m_count];
-    {
-        int result = m_p[m_count - 1];
-        // B18R13: self-RMW spelling m_count = m_count - 1
-        // under the retained optimize("s",on) (explicit
-        // count-1 store R12 31/32, upstream --m_count
-        // R11 30/32, m_count-- forms pre-s-on dec eax +
-        // store 33/32).  Spelled as a read-modify-write
-        // of the member itself with result occupying
-        // eax, favor-size should pick orig dec dword
-        // [ecx+8] after mov eax,[edx+eax*4-4].
-        // B18R14: trailing prefix decrement --m_count
-        // under the retained optimize("s",on) (self-RMW
-        // spelling R13 31/32, explicit count-1 store
-        // R12 31/32, upstream subscript --m_count R11
-        // 30/32).  With result occupying eax, favor-size
-        // should pick orig dec dword [ecx+8] after mov
-        // eax,[edx+eax*4-4] for the trailing decrement.
-        ((unsigned int *)this)[2]--;
-        return result;
-    }
-    // B18R4: decrement comma-sequenced in the return
-    // expression (cast-this RMW R3 still dec eax + store,
-    // 33/32).  With result already in eax and this in ecx
-    // at the return, the count decrement has no register
-    // to fold into and should emit orig dec dword [ecx+8]
-    // after mov eax,[edx+eax*4-4].
-    // B18R5: pointer-arithmetic deref + plain trailing
-    // decrement (comma R4, cast-this R3, subscript forms
-    // R2/R9 all dec eax + store, 33/32).  The scaled
-    // subscript ties count to the result register; a
-    // deref of m_p+m_count-1 frees eax for the result
-    // load so m_count-- emits orig dec dword [ecx+8].
-    // B18R8: plain member (volatile member R7 regressed
-    // 33 -> 36/32) + explicit m_count = count - 1 store
-    // after the result load (m_count-- forms all dec
-    // eax + store, 33/32).  With result occupying eax,
-    // the count-1 store has no register to fold into
-    // and should emit orig dec dword [ecx+8].
+    // B19R4: explicit result load, then the decrement
+    // scoped volatile through a cast-this subscript
+    // (B19R3 upstream m_p[--m_count] s-off/non-volatile
+    // was size-exact 32 but dec eax + mov [ecx+8],eax
+    // BEFORE the load at +0x15, orig mov edx,[ecx+4] /
+    // mov eax,[edx+eax*4-4] / dec dword [ecx+8]).
+    // Volatile was only tried as a whole member (guard
+    // + load reload traffic, 36) or non-volatile
+    // cast-this (dec eax + store, 33/31/30); scoping
+    // volatile to the trailing RMW alone keeps the
+    // plain eax count/test and edx m_p load, blocks
+    // the decrement hoisting above the result load,
+    // and a volatile RMW emits the in-memory dec.
+    // Predict same size 32, tail bytes flip to orig.
+    int result = m_p[m_count - 1];
+    ((volatile unsigned int *)this)[2]--;
+    return result;
 }
-
 #pragma optimize("", on)
 
 // 0x0046a890

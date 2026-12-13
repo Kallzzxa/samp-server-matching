@@ -806,10 +806,17 @@ void *Func0040AE90(void *p_)
     // =p early and drops the mov ecx,esi.  Naming prev
     // before p=cur and storing cur->m_c after *pp=next
     // forces the ecx copy and the delayed store.
+    // B19R4: register hint on prev (R3 named temps
+    // reached exact size 96; only diff +0x33 order:
+    // orig mov EDX,[EAX+8] / mov ECX,ESI (prev=p) /
+    // lea EDI,[EAX+8] (nextp), obj lea EDI before
+    // mov ECX,ESI). The hint should seat prev in
+    // ECX at its definition, ahead of the nextp lea,
+    // restoring orig instruction order at same size.
     while (*pp) {
         CNode0040AE30 *cur = *pp;
         CNode0040AE30 *next = cur->m_8;
-        CNode0040AE30 *prev = p;
+        register CNode0040AE30 *prev = p;
         CNode0040AE30 **nextp = &cur->m_8;
         p = cur;
         *pp = next;

@@ -460,14 +460,26 @@ extern CSocketB5 g_004F6331;
 // seat data in ebx across Handle/the id checks
 // without the per-access reload volatile alone
 // causes.  Mangling PBD -> RBD, row in report.
-void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
+void __stdcall ProcessNetworkPacket(
+                                    volatile unsigned int binaryAddress,
                                     unsigned short port,
-                                    const char *volatile data,
+                                    const char *data,
                                     int length, CRakB5 *rakPeer)
 {
+    // B19R4: R3 volatile data +1 (2996 -> 2997 vs
+    // orig 2989) reverted to plain data (row RBD ->
+    // PBD); volatile moved to binaryAddress with a
+    // register alias ba used at every site below.
+    // Orig edi=binaryAddress from the prologue,
+    // cookie xor / throttle / SendTo sites read edi
+    // or disp8 systemAddress; obj reloads the param
+    // disp32. One volatile read into ba pins the
+    // seating (register hint alone R2 inert).
+    // Top-level volatile unsigned int not mangled.
+    register unsigned int ba = binaryAddress;
     register const char *dataPtr = data;
     CIdB5 systemAddress;
-    systemAddress.m_0 = binaryAddress;
+    systemAddress.m_0 = ba;
     systemAddress.m_4 = port;
     // Round 4: buffer+flag as one struct local. Orig packs
     // buffer[esp+0x18..0x1e]+flag[0x1f] in a single 8-byte
@@ -513,7 +525,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
         g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                          binaryAddress, port);
+                          ba, port);
         return;
     }
 
@@ -610,16 +622,16 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             *(unsigned short *)(dataPtr + 1);
         if (Func00491E30()) {
             if ((unsigned short)(g_004CAC38 ^ cookie) !=
-                (unsigned short)(binaryAddress ^ g_004FC474)) {
+                (unsigned short)(ba ^ g_004FC474)) {
                 if (Func00491E40())
                     logprintf("[connection] %s requests "
                               "connection cookie.",
                               systemAddress.ToString(1));
                 buffer[0] = 0x1a;
                 *(unsigned short *)(buffer + 1) =
-                    (unsigned short)(binaryAddress ^ g_004FC474);
+                    (unsigned short)(ba ^ g_004FC474);
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
-                                  binaryAddress, port);
+                                  ba, port);
                 return;
             }
         }
@@ -648,7 +660,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             // 0x456d1a, edi also cmp g_004ED724 at
             // 0x456d4f), g_004ED724 store (mov
             // ecx,[esp+0x10] 0x456e0c) -- because edi
-            // (binaryAddress) is clobbered by minTime
+            // (ba) is clobbered by minTime
             // on this path. Parameter form reloads
             // disp32 [esp+0x37c] (+3/site). All-field
             // form (R2, +83) and SendTo-only field
@@ -660,11 +672,11 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             // any edi-cache already present).
             // Round 10: R9 throttle field loads REVERTED
             // (obj 3118 vs orig 2989, +122 over R8 2996):
-            // binaryAddress parameter restored at all
+            // ba parameter restored at all
             // four sites (g_004ED718, Method004507C0,
             // g_004ED724 cmp/store). Fresh -7 lever at
             // the found flag above.
-            g_004ED718 = binaryAddress;
+            g_004ED718 = ba;
             return;
         }
         g_004ED718 = 0;
@@ -677,17 +689,17 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                                  binaryAddress, port);
+                                  ba, port);
             }
         } else {
-            if (rakPeer->Method004507C0(binaryAddress) > 0x1e) {
+            if (rakPeer->Method004507C0(ba) > 0x1e) {
                 logprintf("Blocking %s due to a 'server full' "
                           "attack (1)",
                           rakPeer->V46(systemAddress));
                 rakPeer->V25(rakPeer->V46(systemAddress), 0x1d4c0);
                 return;
             }
-            if (binaryAddress == (unsigned int)g_004ED724 &&
+            if (ba == (unsigned int)g_004ED724 &&
                 (unsigned int)(Func0044E910() - g_004ED720) <
                     0x7530) {
                 int maxConn = rakPeer->V16() - 1;
@@ -702,7 +714,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             }
             if (!remote) {
                 if (rakPeer->Method00455C60(systemAddress, 6)) {
-                    g_004ED724 = binaryAddress;
+                    g_004ED724 = ba;
                     g_004ED720 = Func0044E910();
                     CPacketB5 *packet = Alloc0044FD50(1);
                     packet->m_10[0] = 0x18;
@@ -721,7 +733,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             }
             buffer[1] = 0;
             g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                              binaryAddress, port);
+                              ba, port);
             return;
         }
     }

@@ -321,11 +321,23 @@ void *Func00409340(unsigned short *volatile s)
     // the first defined value; all three register
     // claimants declared ahead of str is the untried
     // escalation).
+    // B19R4: str alias born AFTER the GetACP call
+    // (dose response: R3 cp declared before str
+    // inert, same size, str still EBX -- obj push
+    // EBX / mov EBX,[ESP+8] vs orig push EBX/EBP /
+    // mov EBP,[ESP+0xc], len=EBX, cp=ESI, buf=EDI;
+    // every declaration-order dose R1-R3 inert
+    // because the first defined value claims EBX).
+    // Shortening str's live range so cp is defined
+    // first should seat len=EBX at its defining
+    // call and str in the next seat EBP, with the
+    // volatile read hoisted into the prolog
+    // interleave.  Mangling unchanged (RAG).
     register int len;
     register void *buf;
     register int cp;
-    unsigned short *str = s;
     cp = Import004B205C() == 0;
+    unsigned short *str = s;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {

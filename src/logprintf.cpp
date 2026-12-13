@@ -122,8 +122,21 @@ double GetElapsedTime()
     // as observable accesses on both paths, blocking
     // the tail merge so init and steady tails emit
     // in full as orig).
-    static volatile double prev_time = cur_sec;
-    double result = cur_sec - prev_time;
+    // B19R4: volatile prev_time REVERTED (R3 hurt
+    // 264 -> 262 vs orig 272). Plain static restored;
+    // result seeded from cur_sec and decremented in
+    // place instead of born as the subtraction: orig
+    // init tail fld st0/fld st1/fsubrp/fxch/fstp
+    // prev_time vs steady fld prev_time/fld st1/
+    // fsubrp/fxch/fstp prev_time, duplicated in
+    // full, cur kept on the x87 stack for the store.
+    // result = cur_sec - prev_time as one expression
+    // merged the tails (-8); result -= prev_time
+    // makes cur a live stack value across the
+    // subtraction on both paths.
+    static double prev_time = cur_sec;
+    double result = cur_sec;
+    result -= prev_time;
     prev_time = cur_sec;
     return result;
 }

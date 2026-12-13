@@ -202,7 +202,20 @@ static __forceinline int Tail00404150(int *col, int delta)
 // cleanups; void form obj 90 vs orig 93, cleanups batched
 // into add ESP,8 despite variadic callees + volatile col).
 // Symbol: ?Func00404150@@YAXHPAH@Z -> ?Func00404150@@YAHHPAH@Z.
-static int Func00404150(int ch, int &col)
+// B19R4: __declspec(noinline) on the static function
+// itself (reference col R3 inert obj 90 vs orig 93;
+// comma/volatile/named-temp/forceinline-tail forms
+// all 90, cleanups batched add ESP,8 per case).
+// Orig per case putchar / mov EAX,[ESI] / add ESP,4
+// / inc-or-dec EAX / push stream / mov [ESI],EAX /
+// fflush / pop ECX. With a single anchor call site
+// the compiler can specialise/clone this static
+// body (col known to point at a plain local),
+// enabling the cleanup deferral; noinline should
+// force standalone codegen with each call cleaned
+// at its site (+1 per case, +3 total). Mangling
+// unchanged (YAHHAAH).
+static __declspec(noinline) int Func00404150(int ch, int &col)
 {
     // B18R4: putchar/fflush declared variadic (obj 90
     // vs orig 93; orig add esp,4 after putchar, col
@@ -287,7 +300,18 @@ static int Func00404150(int ch, int &col)
 #pragma intrinsic(strlen)
 int Func00404910(void *volatile amx, void *nodep)
 {
-    CParams29 *node = (CParams29 *)nodep;
+    // B19R4: register node (len-comma R3 obj 221 vs
+    // orig 231; variadic free casts R2 also 221).
+    // Orig push EBX/EBP/ESI/EDI with EBP=node held
+    // across every call (mov ECX,[EBP+8] setup,
+    // [EBP+4]/[EBP+0xc] at the 404530/4044d0 sites,
+    // [EBP+0x10] empty-name arm), EBX=found,
+    // ESI=old, EDI=name, plus the 6-byte lea EBX,
+    // [EBX] loop-alignment pad before the strlen
+    // loop. A register node declared first should
+    // claim EBP in orig push order and shift the
+    // strlen loop head onto its alignment pad.
+    register CParams29 *node = (CParams29 *)nodep;
     // Round 9: cell uninitialised, separate len = 0 local
     // (R8 obj &cell = push-ECX slot, len stored into that
     // same slot, 213 vs orig 231; orig &cell reuses the
@@ -363,9 +387,14 @@ int Func00404910(void *volatile amx, void *nodep)
     // B18R5: register locals in orig allocation order
     // (same-size diff; orig ebx=found, edi=name,
     // esi=old, ebp=node, push ebx/ebp/esi/edi).
+    // B19R4: register declaration order found/old/
+    // name (orig push EBX=found, ESI=old, EDI=name
+    // allocation order; found/name/old order was
+    // B18R5, before the volatile amx / len-comma
+    // doses changed the frame).
     register CNode29 *found;
-    register char *name;
     register int old;
+    register char *name;
     Helper00403100((len = 0, (void *)amx), node->m_8, (int **)&cell);
     name = Dummy004047D0((int)cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
@@ -433,7 +462,18 @@ int Func00404DF0(void *amx, void *nodep)
     // cell=[ebp-0x10], node reloaded from [ebp+0xc]
     // at the tail after edi is reused for size/colon,
     // amx in esi reused for buf).
-    CParams29 *node = (CParams29 *)nodep;
+    // B19R4: register node + register amx alias
+    // (buf seeded from amx R3 size-inert obj 212 vs
+    // orig 216; variadic casts R2 inert 212). Orig
+    // ESI=amx then buf=ESI (xor ESI,ESI nobuf tail),
+    // EDI=node then size/colon=EDI, add ESP,0x10
+    // after getstring / add ESP,8 after strchr:
+    // explicit register homes for node (EDI) and
+    // amx (ESI, tied to buf) should reproduce the
+    // orig allocation and the separate cleanups
+    // that follow from it (+4).
+    register CParams29 *node = (CParams29 *)nodep;
+    register void *amxr = amx;
     // Round 7: volatile cell2/len/cell too (orig slots
     // cell2=[EBP-4] reloaded for 0x4031d0 and getstring,
     // len=[EBP-0xc] loaded for the test, cell=[EBP-0x10]
@@ -457,9 +497,9 @@ int Func00404DF0(void *amx, void *nodep)
     // seeding buf with amx ties it to ESI so size
     // and colon take EDI and the tail call needs
     // no buf move.
-    register char *buf = (char *)amx;
-    Helper00403100(amx, node->m_4, (int **)&cell);
-    Helper00403100(amx, node->m_c, (int **)&cell2);
+    register char *buf = (char *)amxr;
+    Helper00403100(amxr, node->m_4, (int **)&cell);
+    Helper00403100(amxr, node->m_c, (int **)&cell2);
     Helper004031D0((int)cell2, (int *)&len);
     // Round 5: buf assigned by ternary first, then tested
     // (orig len<=0 / alloca-null both fall to xor esi,esi at

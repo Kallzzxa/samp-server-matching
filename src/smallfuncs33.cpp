@@ -562,12 +562,17 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // +0x69). Distinct fr slots force orig layout
     // y below x below bs; int x from ushort field
     // gives xor/mov ax/dword store.
-    struct {
-        CByte0047B650 y;
-        int x;
-    } fr;
-    fr.x = (unsigned short)params->m_4;
-    bs.Write0047B650_0044DF40((char *)&fr.x, 16, 1);
+    // B19R4: standalone ushort w + CByte y (int-cell
+    // casts R3 inert, obj 207 vs orig 211: fr.x int
+    // assignment is movzx eax,word [esi+4] (4) vs
+    // orig xor eax / mov ax,[esi+4] (6), -2/write).
+    // A standalone ushort local whose address is
+    // written emits xor/mov ax/dword store, as in
+    // matched 486270/486390; w declared (and live)
+    // before y keeps orig slot order bs/w/y.
+    unsigned short w = (unsigned short)params->m_4;
+    CByte0047B650 y;
+    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
     // diff; both-free and both-member forms diff).
@@ -576,8 +581,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // 1/16/lea eax,slot/push eax/lea ecx,bs/mov
     // slot,edx: mixed forms may split the slot-lea
     // register choice ecx vs eax as in orig.
-    fr.x = (unsigned short)params->m_8;
-    bs.Write0047B650_0044DF40((char *)&fr.x, 16, 1);
+    w = (unsigned short)params->m_8;
+    bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -599,8 +604,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // slot, store byte sinks past the pushes); the
     // earlier member-assign diff (R4) was inside a
     // combined x/y struct, not standalone.
-    fr.y.m_0 = params->m_c;
-    bs.Write0047B650_0044DF40((char *)&fr.y, 8, 1);
+    y.m_0 = params->m_c;
+    bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -716,14 +721,16 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     CBit0047B730 bs;
     // B19R2: frame struct twin of 47b650 (CByte y
     // slot-reused w temp there; distinct y/x slots).
-    struct {
-        CByte0047B730 y;
-        int x;
-    } fr;
-    fr.x = (unsigned short)params->m_8;
-    bs.Write0047B730_0044DF40((char *)&fr.x, 16, 1);
-    fr.x = (unsigned short)params->m_c;
-    bs.Write0047B730_0044DF40((char *)&fr.x, 16, 1);
+    // B19R4: standalone ushort w + CByte y, twin of
+    // 47b650 (int-cell casts R3 inert, obj 209 vs
+    // orig 213: fr.x movzx -2/write; standalone
+    // ushort w address-taken gives xor eax/mov ax/
+    // dword store as matched 486270, +2/write).
+    unsigned short w = (unsigned short)params->m_8;
+    CByte0047B730 y;
+    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
+    w = (unsigned short)params->m_c;
+    bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -743,8 +750,8 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // B19R1: standalone CByte y, twin of 47b650
     // (plain uchar y at slot+3, orig byte at slot+0;
     // see 47b650 B19R1).
-    fr.y.m_0 = params->m_10;
-    bs.Write0047B730_0044DF40((char *)&fr.y, 8, 1);
+    y.m_0 = params->m_10;
+    bs.Write0047B730_0044DF40((char *)&y, 8, 1);
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -930,7 +937,15 @@ struct CParams0047D7A0 {
 // samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXRAUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
 int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
 {
-    register CParams0047D7A0 *par = params;
+    // B19R4: alias declared uninitialized, assigned
+    // inside if(pool) below (R3 same size, first
+    // diff +0x1d: obj mov esi,[esp+0x134] ahead of
+    // the bs lea/call -- the entry initializer
+    // hoisted the params load; push ebx/esi order
+    // was fixed). Assigning after the pool test
+    // puts mov esi,[esp+0x134] at orig position,
+    // register claim keeps the prologue order.
+    register CParams0047D7A0 *par;
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
     // par alias same size, scheduling diff).
@@ -992,6 +1007,7 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
     // the Write pushes, test edi / pop edi right
     // after: register may shrink-wrap edi there.
     if (pool) {
+        par = params;
         unsigned short id = (unsigned short)par->m_4;
         if (pool->Check(id)) {
         // B18R6: plain int flag, no register keyword
@@ -1199,12 +1215,13 @@ struct CByte00485DB0 {
 
 struct CNet00485DB0 {
     int Method004933A0();
-    // B19R3: Send id dummy int (R2 obj 240 vs orig
-    // 242): (ushort)m_2d53 to a ushort argument was
-    // movzx ecx,word [esi+2d53] (7) vs orig xor ecx
-    // / mov cx,[esi+2d53] (9); int argument gives
-    // xor/mov cx, +2.
-    void Send00493D40(CBit00485DB0 *bs, int id,
+    // B19R4: Send id dummy back to ushort (int dummy
+    // R3 regressed 240->238 vs orig 242: (ushort)
+    // m_2d53 to an int argument is movzx ecx,word
+    // [esi+2d53] (7), to a ushort argument xor ecx /
+    // mov cx,[esi+2d53] (9) as orig -- opposite of
+    // the R3 prediction).
+    void Send00493D40(CBit00485DB0 *bs, unsigned short id,
                       unsigned char type);
 };
 
@@ -1310,12 +1327,17 @@ void CUnk00485DB0::Wrap(char *p)
         // w: frame -4, bs disp -4, lea reg diff).
         // Distinct fr slots restore frame/layout;
         // fr.x=(ushort)m_2d53 dword-stores edx.
-        struct {
-            CByte00485DB0 y;
-            int x;
-        } fr;
-        fr.y.m_0 = 0xce;
-        bs.Write((char *)&fr.y, 8, 1);
+        // B19R4: standalone ushort w declared before
+        // CByte y, assigned after the byte write
+        // (frame struct fr.x int assignment was
+        // movzx edx,word [esi+2d53] -2 vs orig xor
+        // edx / mov dx; standalone ushort w address-
+        // taken gives xor/mov dx/dword store as
+        // matched 486270, slot order bs/w/y kept).
+        unsigned short w;
+        CByte00485DB0 y;
+        y.m_0 = 0xce;
+        bs.Write((char *)&y, 8, 1);
         // B18R14: named ushort id for the Write16
         // only, Send still reloads m_2d53 (member
         // Write8 R13 same size, diff; reversed
@@ -1327,8 +1349,8 @@ void CUnk00485DB0::Wrap(char *p)
         // the Send: one id local bound after the
         // byte write materialises edx there, while
         // the Send reloads the field fresh into ecx.
-        fr.x = (unsigned short)m_2d53;
-        bs.Write((char *)&fr.x, 16, 1);
+        w = (unsigned short)m_2d53;
+        bs.Write((char *)&w, 16, 1);
         bs.Write2(pp, 0x28);
         g_p00485DB0_004FC438->Send00493D40(
             &bs, (unsigned short)m_2d53, 0);
@@ -1767,17 +1789,19 @@ struct CUnk0048966F {
     char _pad[0x64];
     unsigned short m_64;
 };
-// B19R3: volatile pool param + register alias
-// (all loop forms obj 95 vs orig 96, R2 chain
-// inert). Volatile param + register alias forces
-// the orig edx pool home and may restore the
-// 2-byte mov edi,edi loop-head alignment pad
-// (+1 net). COORDINATOR row:
-// samp-server,0x0048966f,?Func0048966F@@YIHPAUCUnk0048966F@@RAUCPool0048966F@@@Z,src/smallfuncs33.cpp,
+// B19R4: volatile pool param + register alias
+// REVERTED (R3 overshot 95->105 vs orig 96, first
+// diff +0: obj push ecx for the alias home).
+// Plain pool param restored; lever is register on
+// BOTH highest and i together (each alone inert
+// at 95) to claim edi/esi at entry and shift the
+// loop head onto the aligned offset carrying the
+// orig 2-byte mov edi,edi pad (+1 net).
+// COORDINATOR row:
+// samp-server,0x0048966f,?Func0048966F@@YIHPAUCUnk0048966F@@PAUCPool0048966F@@@Z,src/smallfuncs33.cpp,
 int __fastcall Func0048966F(CUnk0048966F *self,
-                            CPool0048966F *volatile pool)
+                            CPool0048966F *pool)
 {
-    register CPool0048966F *p = pool;
     // B18R4: guarded do-while (for form R3 obj 95 vs
     // orig 96). Orig edi=highest / xor esi / test edi
     // / jl exit / mov edi,edi alignment pad / head cmp
@@ -1795,7 +1819,7 @@ int __fastcall Func0048966F(CUnk0048966F *self,
     // highest may claim edi at entry and shift the
     // loop head to the aligned offset that restores
     // the missing byte of pad.
-    int highest = p->m_highest;
+    register int highest = pool->m_highest;
     // B18R10: unsigned short i (named present + nested
     // test R9 obj 95 vs orig 96; all loop forms 95).
     // Orig xor esi / cmp si,3e8 head / movzx eax,si
@@ -1818,7 +1842,7 @@ int __fastcall Func0048966F(CUnk0048966F *self,
     // head pad, cmp si,3e8 head: register on i may
     // claim esi at entry and shift the loop head to
     // the aligned offset that restores the 2-byte pad.
-    int i = 0;
+    register int i = 0;
     CElem0048966F *e;
     // B18R7: plain while(i<=highest) with i++ at the
     // body end (for(;;)+bottom break R6, do-while
@@ -1873,8 +1897,8 @@ int __fastcall Func0048966F(CUnk0048966F *self,
             // ebx, mov edi,edi head pad -- chain form
             // may shift allocation/head alignment +1.
             if ((unsigned short)i < 1000 &&
-                p->m_pp[(unsigned short)i] &&
-                (e = p->m_pp2[(unsigned short)i]) != 0) {
+                pool->m_pp[(unsigned short)i] &&
+                (e = pool->m_pp2[(unsigned short)i]) != 0) {
                 // B18R5: direct field compare, no id local
                 // (id local + do-while R4 obj 95 vs orig
                 // 96). Orig mov bx,[eax+3022] / cmp bx,
@@ -1899,13 +1923,15 @@ struct CBit0048A230 {
     void Method0044DF40(char *data, int bits, int flag);
 };
 struct CNet0048A230 {
-    // B19R3: Send id dummy int (obj 260 vs orig
-    // 261): (ushort)m_64 to a ushort argument was
-    // movzx ecx,word [edi+64] (4) vs orig xor ecx /
-    // mov cx,[edi+64] (6); int argument +2, paired
-    // with the v.x dword store below (-1).
+    // B19R4: Send id dummy back to ushort (int dummy
+    // + v.x R3 regressed 260->253 vs orig 261:
+    // (ushort)m_64 to an int argument is movzx ecx,
+    // word [edi+64] (4) vs orig xor ecx / mov cx
+    // (6); ushort argument gives xor/mov cx, as at
+    // 485db0 R4).
     void Send00493B20(const char *rpc, CBit0048A230 *bs,
-                      int id, int a, unsigned char type);
+                      unsigned short id, int a,
+                      unsigned char type);
 };
 extern CNet0048A230 *g_pNetGame0048A230;       // 0x004fc438
 extern unsigned char g_table0048A230[];        // 0x004befa0
@@ -2042,20 +2068,21 @@ void CUnk0048A230::Wrap(int a1, int model)
             // {ushort w; int x;} forces one slot with
             // typed stores instead of a cast pun.
             CBit0048A230 bs;
-            union {
-                unsigned short w;
-                int x;
-            } v;
-            // B19R3: v.x dword store (v.w word store
-            // was mov [slot],ax, 5 bytes, vs orig mov
-            // [slot],eax, 4): int member from the
-            // (ushort) cast gives xor eax / mov ax,
-            // [edi+64] / mov [slot],eax as orig, -1,
-            // netting +1 with the int Send dummy.
-            v.x = (unsigned short)m_64;
-            bs.Method0044DF40((char *)&v.x, 16, 1);
-            v.x = model;
-            bs.Method0044DF40((char *)&v.x, 16, 1);
+            // B19R4: standalone ushort w + *(int*)&w
+            // pun for the model write, matched
+            // 486270/486390 shape (union v.w member
+            // store was movzx eax,word [edi+64] + word
+            // store, -1 vs orig xor eax / mov ax /
+            // dword store; v.x int assignment R3 was
+            // movzx + dword store, -2, and regressed
+            // with the int Send dummy). Standalone w
+            // address-taken gives xor/mov ax/dword
+            // store; pun keeps the same slot for the
+            // full-ebx model store.
+            unsigned short w = (unsigned short)m_64;
+            bs.Method0044DF40((char *)&w, 16, 1);
+            *(int *)&w = model;
+            bs.Method0044DF40((char *)&w, 16, 1);
             // B18R12: named a local just before the
             // Send. Orig mov eax,[esp+134] (a1) BEFORE
             // xor ecx/mov cx,[edi+64] / push 2 / push

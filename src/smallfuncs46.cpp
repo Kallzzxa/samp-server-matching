@@ -302,12 +302,21 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         // test dl,dl.  Assignment arms joining with
         // ratio in ST(0) is the shape that gives fdivp
         // and the fld-zero arm.
+        // B19R4: compute arm first, zero arm in else
+        // (R3 zero-first + plain limit regressed obj
+        // 1734 -> 1730 vs orig 1746; orig test edi,edi
+        // / jz to the out-of-line fld 0.0f arm, compute
+        // fallthrough fdivp st(1),st / jmp join, test
+        // dl,dl / fst ratio slot at the join -- the
+        // compute-first if/else layout, not zero-first.
+        // Plain limit kept: orig fld m_478 / fcomp
+        // limit slot compare direction).
         float ratio;
-        if (m_458 + m_45c == 0)
-            ratio = 0.0f;
-        else
+        if (m_458 + m_45c != 0)
             ratio = (float)m_458 /
                     ((float)m_458 + (float)m_45c);
+        else
+            ratio = 0.0f;
         if (!now) {
             if (ratio > 0.02f) {
                 m_468 = m_470;
@@ -705,9 +714,20 @@ void Func0049CEA0(CPacket46 *packet)
     // at the ReadBits sites strip volatile for the
     // unsigned char* convention).
     unsigned char modByte, authLen = 0, gpciLen = 0;
-    CBsPair46 bs(data, dataLen / 8);
-    CBit46s &bsIn = bs.in;
-    CBit46s &bsOut = bs.out;
+    // B19R4: bsIn/bsOut as separate declarations (R3
+    // plain packet/dataLen-first/plain length bytes
+    // regressed obj 1581 -> 1573 vs orig 1646; obj EH
+    // state stores are dword mov [esp+0x764],1 where
+    // orig has byte mov [esp+0x764],1 and frame
+    // offsets sit ~0x10-0x18 off orig bsIn esp+0x64 /
+    // bsOut esp+0x170 / name esp+0x2a8).  Separate
+    // declarations were only tried before the round-9
+    // small-locals-first layout filled the small
+    // region; with that layout they may now allocate
+    // adjacently in declaration order with orig EH
+    // byte-state stores.  EH funclet risk noted.
+    CBit46s bsIn(data, dataLen / 8, 0);
+    CBit46s bsOut;
     char name[0x100];
     char gpci[0x100];
     char auth[0x100];
@@ -1249,7 +1269,18 @@ extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 // base with the other hints still on); ip/len then
 // compete for esi/edi in use-weight order.  Param
 // renamed data_ (mangling unchanged).
-int Func0049E480(unsigned int ip,
+// B19R4: register ip hint restored + players/i back
+// to case-local scope below (R3 register data copy +
+// ip hint dropped + function-scope players/i
+// regressed frame 0x20/4 pushes -> 0x1c/3 pushes,
+// obj sub esp,0x1c vs orig 0x24, same size; R2 homes
+// were len=esi/data=edi/ip=ebx/ptr=ebp vs orig
+// data=ebx/ip=esi/len=edi/ptr=ebp).  Keeping the
+// register data copy (untried at the R2 frame base
+// with ip/len hints on) while undoing the two
+// frame-shrinking changes should restore the fourth
+// saved register and rotate data toward ebx.
+int Func0049E480(register unsigned int ip,
                  unsigned short port,
                  char *data_, register int len,
                  int sock)
@@ -1344,8 +1375,8 @@ int Func0049E480(unsigned int ip,
     // declarations should reserve the extra slot
     // orig has while still homing si/ebx in the
     // 'c'/'d' loops).
-    unsigned short players;
-    int i;
+    // B19R4: players/i case-local again (function
+    // scope shrank frame 0x20 -> 0x1c, see above).
     if (len <= 4)
         return 0;
     if (*(int *)data != 0x504d4153)  // "SAMP"
@@ -1447,7 +1478,8 @@ int Func0049E480(unsigned int ip,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        players = (unsigned short)pool->Count46();
+        unsigned short players =
+            (unsigned short)pool->Count46(); // B19R4: case-local
         if (players > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x1d + 0xd);
@@ -1460,7 +1492,7 @@ int Func0049E480(unsigned int ip,
         // loops -- xor ebx / inc ebx / cmp
         // ebx,1000 -- a plain int competes for a
         // frame slot).
-        for (i = 0; i < 1000; i++) {
+        for (int i = 0; i < 1000; i++) { // B19R4: case-local
             pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;
@@ -1497,7 +1529,8 @@ int Func0049E480(unsigned int ip,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        players = (unsigned short)pool->Count46();
+        unsigned short players =
+            (unsigned short)pool->Count46(); // B19R4: case-local
         if (players > 100)
             return 1;
         buf = (char *)Helper0049F654_46(players * 0x22 + 0xd);
@@ -1510,7 +1543,7 @@ int Func0049E480(unsigned int ip,
         // loops -- xor ebx / inc ebx / cmp
         // ebx,1000 -- a plain int competes for a
         // frame slot).
-        for (i = 0; i < 1000; i++) {
+        for (int i = 0; i < 1000; i++) { // B19R4: case-local
             pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;

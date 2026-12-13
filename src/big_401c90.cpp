@@ -617,6 +617,14 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     // mov ebx,[eax+0xc]).  Volatile-pointer reloads at
     // those two sites (below) force the slot home +
     // reloads for ~+8 without entry reload traffic.
+    // B19R4: LCTRL-only dose INERT (obj stayed 5168
+    // vs orig 5176; obj already reloads hdr there).
+    // Escalate by two entry derefs: volatile hdr
+    // reloads at the code= and data= assignments
+    // below, where obj caches hdr in eax.  Full
+    // volatile hdr cost +48 over ~11 deref sites
+    // (~+4/site), so two entry reloads predict ~+8
+    // toward 5176; LCTRL sites kept.
     AMX_HEADER *hdr;
     cell operand;
     register unsigned char *data;
@@ -638,9 +646,10 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         return AMX_ERR_INIT;
 
     hdr = (AMX_HEADER *)amx->base;
-    code = amx->base + hdr->cod;
+    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod; /* B19R4 */
     codesize = hdr->dat - hdr->cod;
-    data = (unsigned char *)(ucell)hdr->dat;
+    data = (unsigned char *)(ucell)
+        (*(AMX_HEADER *volatile *)&hdr)->dat; /* B19R4 */
     if (amx->data != 0)
         data = amx->data;
     else

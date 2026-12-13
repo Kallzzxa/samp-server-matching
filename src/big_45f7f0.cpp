@@ -404,7 +404,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     {
     packet = DeserializePacket(&bs, time);
     if (!packet)
-        return *(volatile bool *)&hasAcks;
+        return hasAcks;
 
     for (;;) {
         // R5: restore the R2 unconditional-local form (obj 2612
@@ -452,12 +452,21 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // half-dose volatile, one site). If obj already
         // reloads, inert at 2611; if it keeps hasAcks in a
         // register, +2 toward orig 2613.
+        // B19R4: hasAcks volatile read REVERTED (inert,
+        // obj stayed 2611 vs orig 2613).  Half-dose
+        // volatile pluginTime: full volatile pluginTime
+        // overshot 2611 -> 2627, but orig reloads it per
+        // plugin-loop iteration (mov eax,[esp+0x30] at
+        // 0x45fc32); a volatile read at the OnReceive
+        // argument only forces that reload without
+        // volatile-store traffic.  Predict +2 toward
+        // 2613 if obj hoists it, inert if it reloads.
         int pluginTime = (int)(time / 1000);
         for (unsigned int i = 0;
              i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
                 packet, m_6fc, systemAddress,
-                pluginTime, 0);
+                *(volatile int *)&pluginTime, 0);
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||

@@ -229,9 +229,23 @@ void Func0046D320(register char **out, int *rem,
         // [eax+edi],0 / jz done / inc eax / cmp eax,ecx /
         // jl; the while-&& rotation scheduled the entry
         // tests / alignment pad differently, same size).
-        for (; n < prec; n++) {
-            if (!s[n])
-                break;
+        // B19R4: nested if (prec > 0) + do-while scan.
+        // R3 register-s form is same size but obj merges
+        // the two prec tests (test ecx / jl strlen /
+        // jle done / lea esp,[esp] pad at +0x1a); orig
+        // tests prec twice (test ecx / jl strlen, then
+        // test ecx / jle done, mov edi,edi pad, loop
+        // cmp byte [eax+edi],0 / jz / inc eax / cmp
+        // eax,ecx / jl).  A separate prec>0 guard is
+        // the shape that keeps both tests, and the
+        // do-while bottom cmp/jl is orig's loop tail
+        // with no entry cmp of its own.
+        if (prec > 0) {
+            do {
+                if (!s[n])
+                    break;
+                n++;
+            } while (n < prec);
         }
     } else {
         while (s[n++]) {

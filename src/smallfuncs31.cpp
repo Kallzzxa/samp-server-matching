@@ -999,6 +999,16 @@ void CUnk0045D840::Wrap()
     // base, and e claiming esi by hint should cascade
     // i into the edi push/pop pair, the remaining +2).
     register CElem0045D840 *e;
+    // B19R4: register i declared at function top,
+    // zeroed inside the guard (R3 register e alone
+    // back to 249 vs orig 251; i zeroed before the
+    // guard regressed to 245 in B18R15/B19R2, i
+    // born inside the guard never claims edi.
+    // Declared-but-uninitialised at top, i is a
+    // claimant from entry -- orig push edi at
+    // entry, xor edi,edi after the edx count load
+    // -- while the zeroing stays in orig place).
+    register int i;
     CQueue0045D840 q;
     q.Method0044E2A0(m_10);
     unsigned int cap = q.m_c;
@@ -1039,7 +1049,7 @@ void CUnk0045D840::Wrap()
             // EBX,[ESI+0xd0] only inside -- i claims
             // EDI push/pop, the remaining +2).
             if (e->m_4 + 1 > 0) {
-                register int i = 0;
+                i = 0;
                 register void **pp = e->m_d0;
                 do {
                     // B18R12: pp incremented after the
@@ -1760,7 +1770,15 @@ struct CUnk00463C60 {
                        int *out);
 };
 
-unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
+// B19R4: register src parameter used directly, s
+// alias dropped (R3 register i+s inert, 255 vs
+// orig 254, prefix +0x5 orig push esi obj mov --
+// s load hoists above push esi/edi. Twin lever
+// from 0x46d320 R3: register parameter seated
+// the entry pushes before the load. Mangling
+// unchanged).
+unsigned char CUnk00463C60::Wrap(register unsigned char *src,
+                                 int len,
                                  unsigned char *dst, int *out)
 {
     // R9: register src alias + register i, pad back to
@@ -1792,7 +1810,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // the edi load: sub esp,0xc / push ebx/ebp/esi/
     // edi / mov edi,[esp+0x20] / xor esi,esi).
     register int i = 0;
-    register unsigned char *s = src;
     // B18R5: i plain, only s register (orig edi=src /
     // esi=i-then-pad / ebp=len / ebx=this-then-dst;
     // B18R4 register i + early returns was 255 vs orig
@@ -1821,7 +1838,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // B18R13: REVERT B18R12 split null check (255 ->
     // 266 vs orig 254, regression): combined condition
     // restored, B18R11 form.
-    if (!s || len < 8 || len % 8 != 0) {
+    if (!src || len < 8 || len % 8 != 0) {
         // B19R1: explicit unsigned char return casts
         // (obj 255 vs orig 254, entry mov scheduled
         // before push esi; orig mov al,1 in both copy
@@ -1831,7 +1848,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         return (unsigned char)0;
     }
     for (; i < len; i += 8) {
-        Method004639C0(&s[i], &s[i + 4]);
+        Method004639C0(&src[i], &src[i + 4]);
     }
     // B18R11: named dst alias taken after the decrypt
     // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]
@@ -1867,7 +1884,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         len -= i;
         int outLen = len - 2;
         *out = outLen;
-        ctx.Method0044E170(s + 1, outLen + i + 1);
+        ctx.Method0044E170(src + 1, outLen + i + 1);
     }
     // B18R10: no h local, header check inline (orig
     // mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor
@@ -1878,11 +1895,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                          (unsigned char)ctx.m_8) != hdr) {
         return 0;
     }
-    if (s == d) {
-        Helper004A0850(d, s + i + 2, *out);
+    if (src == d) {
+        Helper004A0850(d, src + i + 2, *out);
         return (unsigned char)1;
     }
-    memcpy(d, s + i + 2, *out);
+    memcpy(d, src + i + 2, *out);
     return (unsigned char)1;
 }
 

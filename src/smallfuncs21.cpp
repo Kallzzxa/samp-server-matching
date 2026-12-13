@@ -239,6 +239,24 @@ __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, bool *found)
     return lo;
 }
 
+// B19R4: shaped dummy Get body for the 0x4538a0
+// caller below (obj 165 vs orig 161 in every
+// sub-object form R9-R14+B19R1-R3: member/ref/
+// pointer/register/base/forceinline-member/cast
+// all recomputed lea ecx,[esi+0x340] for Get, +4
+// over orig add esi,0x340 once / mov ecx,esi for
+// both calls.  Get was declaration-only; a real
+// noinline body mirroring the callee steers caller
+// register allocation per the shaped-dummy lever,
+// and this is dead on the flag branch once the
+// sub-object address exists.  New symbol
+// ?Get@CUnk00452300@@QAEPAUCElem00452300@@H@Z is
+// not in units.csv; Wrap 0x452300 above untouched).
+__declspec(noinline) CElem00452300 *CUnk00452300::Get(int idx)
+{
+    return &m_0[idx];
+}
+
 // 0x004538a0 (ID lookup: binary search or linear scan)
 #pragma pack(push, 1)
 struct CElem004538A0 {
@@ -357,6 +375,9 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // must seat it in a callee-saved register,
         // destroying this (dead on this branch, scan
         // branches before it) exactly as orig.
+        // B19R4: cast form kept (still 165 vs orig
+        // 161); shaped dummy Get body added above
+        // Wrap -- see comment there.
         int idx = ((CUnk00452300 *)((char *)this + 0x340))
             ->Wrap(&id, (bool *)&flag);
         if (!flag)
@@ -572,6 +593,13 @@ struct CUnk0045C3D0 {
                         volatile int v, volatile int unused);
 };
 
+// B19R4: scale computed in a forceinline helper
+// (see store in Wrap below).
+static __forceinline char (*Scale0045C3D0(int n))[8]
+{
+    return (char (*)[8])&((__int64 *)0)[n];
+}
+
 CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
                                   int size, volatile int v,
                                   volatile int unused)
@@ -670,7 +698,16 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // __int64 element scaling is the remaining
     // address-computation shape VC7.1 may strength-
     // reduce to the scaled lea with zero disp).
-    o->m_30 = (char (*)[8])&((__int64 *)0)[size];
+    // B19R4: same __int64-element address computed
+    // inside a forceinline helper returning the
+    // pointer-to-array (obj 151 vs orig 153; every
+    // in-place expression form R6-R14+B19R1-R3
+    // strength-reduced to mov+shl, -2 vs orig lea
+    // ecx,[esi*8+0].  Across the inline boundary the
+    // value is a returned pointer, not a multiply
+    // the caller can strength-reduce, so the scaled
+    // lea with zero displacement should survive).
+    o->m_30 = Scale0045C3D0(size);
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -980,7 +1017,21 @@ CUnk00463450::CUnk00463450()
     // risk flagged: R9 assignment-this was suspect
     // for two lost EH funclets, but that form kept
     // the comma val store; this drops it).
-    (val = new CObj00463450)
+    // B19R4: split allocation + placement new (same
+    // size, frame 0x10 vs orig 0xc, pair displaced
+    // +4 in every form R6-R14+B19R1-R3: the
+    // new-expression keeps a fourth slot -- raw-alloc
+    // temp or zero home -- below the pair.  Orig
+    // stores the raw allocation straight into the
+    // val slot, ctor on eax.  Explicit operator new
+    // assigned to val plus placement new on val is
+    // that shape with no new-expression temp; if
+    // frame drops to 0xc the temp was the slot, if
+    // not, the zero local's home is.  EH risk:
+    // placement form may drop the delete-on-throw
+    // trylevel shape; funclets to watch in CI).
+    val = (CObj00463450 *)operator new(sizeof(CObj00463450));
+    (new (val) CObj00463450)
     // B18R11: val store as comma in the Method
     // argument, obj local kept (same-size diff;
     // orig push g_obj / mov ecx,eax / trylevel=0 /
@@ -1098,6 +1149,7 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
+    void Clear00465320(int i, int j);
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1109,6 +1161,35 @@ struct CUnk00465320 {
 // jmp over the outer pad, inner edi=1000 / lea
 // edx,[esi-0xf46280], dec/jnz bottoms, pads at
 // both heads).
+// B19R4: loop nest in a forceinline member taking
+// both counters as parameters (obj 73 vs orig 92;
+// indexed/volatile/chained/user-defined-assignment/
+// stride-walk forms R1-R14+B19R1-R3 all flattened
+// to a 73-byte contiguous walk with no counters,
+// zero register or alignment pads.  Parameter
+// counters have homes the allocator must honour
+// across the inline boundary -- i live across the
+// inner loop, j decremented in place and reset --
+// seating ebp=2000/edi=1000 dec/jnz countdowns and
+// the ebx zero as in orig instead of flattening.
+// Risk: if forceinline does not inline, Wrap
+// collapses to a call and this symbol is emitted).
+__forceinline void CUnk00465320::Clear00465320(int i, int j)
+{
+    for (; i < 2000; i++) {
+        m_a[i] = 0;
+        m_b[i] = 0;
+        m_c[i] = 0;
+        int *p = &m_w[0][i];
+        do {
+            p[0] = 0;
+            p[2002000] = 0;
+            p += 2000;
+        } while (--j);
+        j = 1000;
+    }
+}
+
 void CUnk00465320::Wrap()
 {
     // Orig: this copied to EAX, outer count EBP, zero EBX,
@@ -1259,18 +1340,8 @@ void CUnk00465320::Wrap()
     // keeps edi as a dec/jnz counter instead of an
     // end-pointer compare, and p's stride walk cannot
     // interchange into the contiguous form).
-    for (unsigned int i = 0; i < 2000; i++) {
-        m_a[i] = 0;
-        m_b[i] = 0;
-        m_c[i] = 0;
-        int *p = &m_w[0][i];
-        int j = 1000;
-        do {
-            p[0] = 0;
-            p[2002000] = 0;
-            p += 2000;
-        } while (--j);
-    }
+    // B19R4: see Clear00465320 above.
+    Clear00465320(0, 1000);
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

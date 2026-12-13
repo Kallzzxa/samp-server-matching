@@ -1425,10 +1425,17 @@ extern "C" void _ReadWriteBarrier(void);
 // read claiming ebx first (orig mov ebx,ecx / mov
 // edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],
 // ebx).  Mangling unchanged (register is not mangled).
+// B19R4: register hints on pExcept/pCatch dropped
+// (B19R2 inert) together with the volatile-result
+// revert and barrier drop below -- the three inert
+// layers were never removed in combination; the
+// hints/barrier may be what lets the scheduler
+// hoist mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead
+// of mov ebx,ecx. Mangling unchanged.
 __declspec(noinline) static void *Func004A974D(
     void *volatile est, void *dummyEdx,
-    register CExcept36 *pExcept,
-    register void *pCatch, int a, void *b, void *c, int d)
+    CExcept36 *pExcept,
+    void *pCatch, int a, void *b, void *c, int d)
 {
     (void)dummyEdx;
     // B18R12: register est alias claimed before every
@@ -1494,26 +1501,17 @@ __declspec(noinline) static void *Func004A974D(
     // slot order).  The initializer sequences the est
     // read at the declaration point, before flag/saved
     // Catch, so mov ebx,ecx precedes the param loads.
-    // B19R3: volatile result local, register hint
-    // dropped (register param hints B19R2 inert,
-    // same size 452, first diff +0xd: obj mov edi,
-    // [ebp+0xc] / mov esi,[ebp+8] ahead of mov
-    // ebx,ecx).  Orig result is slot-resident
-    // ([ebp-0x20] stored after the param loads,
-    // re-read in the finally funclet); a volatile
-    // local forces that slot store to sequence at
-    // the declaration, before the pCatch/pExcept
-    // loads are scheduled.  Mangling unchanged.
-    void * volatile result = est;
-    // B18R9: compiler barrier after the result claim
-    // (slot-order decls R7, initializer R8, comma R4,
-    // volatile params R3 all same-size with edi/esi
-    // param loads scheduled ahead of mov ebx,ecx).
-    // The barrier forbids hoisting the pCatch/pExcept
-    // param loads above the est read, so orig order
-    // mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8]
-    // should emit.  No code emitted; mangling unchanged.
-    _ReadWriteBarrier();
+    // B19R4: volatile result REVERTED to register
+    // result (volatile R3 overshot 452->454 vs orig
+    // 452) and the _ReadWriteBarrier dropped with
+    // it (barrier inert since B18R9 in every form;
+    // volatile slot store + barrier sequenced an
+    // extra reload). Register result + no barrier +
+    // no param register hints is the untested
+    // combination for orig mov ebx,ecx before mov
+    // edi,[ebp+0xc] / mov esi,[ebp+8]. EH shape
+    // unchanged; mangling unchanged.
+    register void *result = est;
     flag = 0;
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
@@ -1523,8 +1521,7 @@ __declspec(noinline) static void *Func004A974D(
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            result = Helper004A16EF(pCatch, b, (void *)result,
-                                    c, d);
+            result = Helper004A16EF(pCatch, b, result, c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&
@@ -1578,7 +1575,7 @@ __declspec(noinline) static void *Func004A974D(
             Helper004A96E9(pExcept, Helper004A17F2());
         }
     }
-    return (void *)result;
+    return result;
 }
 #pragma optimize("a", on)
 

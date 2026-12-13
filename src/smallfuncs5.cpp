@@ -616,7 +616,18 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // B19R3: reference flag + w20 as second call
         // argument (the B18R12 same-size form), replacing
         // the B19R2 comma-member flag (52/47).
+        // B19R4: flag reference bound first, then named
+        // child, then the or (R3 same size, or byte
+        // [esi+2],1 still ahead of mov eax,[esi+8] at
+        // +0x10; named child ahead of the reference
+        // split the RMW to 52 pre-register-params).
+        // Binding flag=[esi+2] before the child load
+        // keeps the reference address known-offset
+        // while the named child pins eax=[esi+8] ahead
+        // of the memory-or (orig order), register
+        // params keeping esi/edi seated.
         unsigned char &flag = node->m_b2;
+        CNode0040FDA0 *child = node->m_8;
         flag |= 1;
         // B18R12: w20 store as the second call
         // argument, reference flag kept (same-size
@@ -628,7 +639,7 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // with the reference flag the memory-or
         // holds and the argument-side store sinks
         // after both pushes as in orig).
-        Walk0040FDA0(node->m_8, node->m_w20 = value);
+        Walk0040FDA0(child, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -1690,25 +1701,23 @@ tail:
     // Volatile reads pin b-load before a-load;
     // rb=table[cb] pins b-table before a-table;
     // register ca/cb claim eax/edx over ecx.
+    // B19R4: b parameter itself reused as cb/rb holder
+    // under the R2/R3 volatile ordering (R3 same size,
+    // order fixed but registers rotated: cb=eax,
+    // ca=ecx, rb=edx, ra=eax; orig cb=edx, ca=eax,
+    // rb=edx, ra=eax).  Plain b-reuse (B19) was inert
+    // only because plain loads reordered a-first;
+    // volatile loads pin b-load/ca-load/rb/ra order,
+    // and destroying b in place seats cb/rb in edx
+    // (b's fastcall home), freeing eax for ca/ra.
     register int ca;
-    register int cb;
-    cb = *(volatile const unsigned char *)b;
+    b = (const unsigned char *)(int)
+        *(volatile const unsigned char *)b;
     ca = *(volatile const unsigned char *)a;
-    {
-        // B19R3: volatile table reads in the tail only
-        // (same size; obj diffs +0x39/+0x40/+0x46: obj
-        // computes a-table into eax first, then b-table
-        // into ecx, sub eax,ecx -- the plain rb statement
-        // was reordered after the return's a-side lookup.
-        // Orig b-table first into edx, a-table into eax,
-        // sub eax,edx.  Volatile reads cannot reorder
-        // against each other, pinning rb=table[cb] (edx,
-        // reusing cb) ahead of table[ca] (eax).  Cast is
-        // scoped here so the matched 0x4084a0 TU-mate's
-        // plain table reads are untouched).
-        int rb = ((volatile unsigned char *)g_table00408450)[cb];
-        return ((volatile unsigned char *)g_table00408450)[ca] - rb;
-    }
+    b = (const unsigned char *)(int)
+        ((volatile unsigned char *)g_table00408450)[(int)b];
+    return ((volatile unsigned char *)g_table00408450)[ca]
+        - (int)b;
 }
 
 // 0x004084a0
@@ -2231,6 +2240,13 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 // edi at entry instead of a test copy; i+1<count is
 // the strength-reduced esi form directly (esi=i+1),
 // dropping the count-1 adjustment byte.
+// B19R4: i+1<count REVERTED to i<count-1, register p
+// kept (R3 pair regressed 67 -> 69, push esi first;
+// pre-R3 plain p + i<count-1 was 67 with a mov eax
+// test copy).  Isolating register p: it should seat
+// p in edi at entry (orig push edi/mov edi,[esp+8]/
+// test edi) and drop the test-copy byte toward 66,
+// while the count-1 form restores the R2 loop shape.
 void Free00410150(register int *p)
 {
     // B19R2: natural source form (B19 init-in-decl
@@ -2249,7 +2265,7 @@ void Free00410150(register int *p)
     }
     {
         int count = p[-1];
-        for (int i = 0; i + 1 < count; i++) {
+        for (int i = 0; i < count - 1; i++) {
             if (p[i]) {
                 Helper004080D0((void *)p[i]);
             }

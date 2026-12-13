@@ -388,8 +388,16 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // mov ebx,[esp+8], width reloaded in EDX, rem in EDI; obj kept
 // width in EBX and reloaded out at the end). R8 dropping the
 // register params was inert (128 both rounds).
-void Func0046D2A0(char **volatile out, int *volatile rem,
-                  const int *s, int width)
+// B19R4: twin-copy entry shape from narrow 0x46d320
+// (its R3 register-param form matched orig entry,
+// first diff pushed to +0x1a; wide R3 o+r still
+// ebx=s at +0x4, push ebp early). Register out/s
+// params used directly (no o alias), register p/n,
+// r born after the scan as in the twin. Mangling
+// unchanged (register does not mangle).
+void Func0046D2A0(register char **volatile out,
+                  int *volatile rem,
+                  register const int *s, int width)
 {
     // B18R3: volatile rem param pins rem to its stack
     // slot (B18R2 plain rem, obj 128 vs orig 126). Orig
@@ -427,7 +435,7 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // register r was only tried beside register p,
     // B18R12, and in the p/r/i accumulation that
     // coloured ebx=rem -- o+r pair is untried).
-    register char **o = out;
+    register char *p = *out;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -441,13 +449,11 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // vs orig 126, B18R9 plain form was same size --
     // register p alone, with r kept, was never tried:
     // B18R6 combined it with dropping r, 144).
-    char *p = *o;
     // B18R12: register r (orig edi=rem loaded at the
     // clamp after the count, *edi through clamp/pad;
     // B18R11 register p + plain r was same size 126,
     // byte diffs -- r is the unseated claimant).
-    register int *r;
-    int n = 0;
+    register int n = 0;
     // B18R10: register s alias used throughout (orig
     // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
     // counter, width reloaded from its slot; B18R9
@@ -476,7 +482,7 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         }
         n--;
     }
-    r = rem;
+    register int *r = rem;
     // B18R8: named rem-value local (orig mov edi,
     // [esp+0x14] / mov edx,[edi] / cmp eax,edx /
     // mov eax,edx if above / sub edx,eax / mov
@@ -525,7 +531,7 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         width--;
         *p++ = ' ';
     }
-    *o = p;
+    *out = p;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -829,7 +835,19 @@ int Func004715D0(void *amx, int *volatile params)
     // test; B18R11 register obj + inline Get was 119
     // vs orig 121 -- exactly the push/pop esi pair,
     // e inside Get took a caller-saved seat).
-    if (pool && id < 2000) {
+    // B19R4: early-return guards with identical
+    // return suffixes (R3 volatile pool/id loads
+    // inert, 119 vs orig 121 -- exactly push/pop
+    // esi around dying e; nested-if form lets e
+    // reuse a caller-saved seat. Separate guards
+    // keep eax=pool/ecx=id/edx=params live at the
+    // m_2014 load so e takes esi; identical
+    // return tails should suffix-merge to the
+    // single orig fail tail).
+    if (!pool || id >= 2000) {
+        return *(int *)&rr;
+    }
+    {
         // B19R2: plain load again (B19 volatile load
         // inert, 119 vs orig 121 -- still a memory
         // test / caller-saved seat).
@@ -841,8 +859,13 @@ int Func004715D0(void *amx, int *volatile params)
         // with && was 119 vs orig 121 -- exactly the
         // push/pop esi pair, the && merged the e
         // temporary into a caller-saved seat).
-        if (e) {
-        if ((obj = pool->m_3f54[id])) {
+        if (!e) {
+            return *(int *)&rr;
+        }
+        if (!(obj = pool->m_3f54[id])) {
+            return *(int *)&rr;
+        }
+        {
         // B18R4: volatile x/y homed in the frame slots
         // (orig x->[esp+4], y->[esp] over the rr zero,
         // z in edx pushed + stored to the params slot,
@@ -868,7 +891,6 @@ int Func004715D0(void *amx, int *volatile params)
         // float reload).
         float z = *(float *)&p[4];
         rr = obj->Wrap(x, y, z);
-        }
         }
     }
     return *(int *)&rr;
@@ -1163,36 +1185,21 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
         }
         nil = x->m_nil;
     }
-    // B19R3: volatile p/e return locals with the
-    // trivial dtor kept (dose response: R2 dtor
-    // removal undershot 113 -> 81 vs orig 104, the
-    // lea+load return copies elided entirely; with
-    // the user dtor they overshot via the SEH frame.
-    // Volatile locals must home in their slots --
-    // p in the key slot, e in the push-ecx slot --
-    // and the volatile copy-ctor overload forces
-    // the lea+load copy to *retptr in both tails,
-    // no SEH. Condition reads cast volatile away
-    // so the compare keeps p in a register).
-    volatile CIter004827F0 p(y);
-    // B19R2: two named return locals, e constructed
-    // only in its branch, no user dtor (R1 ternary
-    // temporaries overshot 83 -> 113 vs orig 104;
-    // Ret() by-value 113/114; volatile/direct p
-    // elided 83. Orig: eax=head / cmp edx,eax / p
-    // homed in the key slot / je+ jc to the e block
-    // with the p lea+load copy fallthrough first, e
-    // homed in the push-ecx slot in its block, lea+
-    // load copy to *retptr in both -- exactly two
-    // named locals returned from separate branches
-    // with a trivial dtor, no SEH).
-    if (((CIter004827F0 &)p).m_node == self->m_4 ||
-        (unsigned int)*k <
-            (unsigned int)((CIter004827F0 &)p).m_node->m_key) {
-        volatile CIter004827F0 e(self->m_4);
-        return e;
-    }
-    return p;
+    // B19R4: Dinkumware find shape -- plain p plus
+    // ternary return (R3 volatile p/e undershot
+    // 81 -> 97 vs orig 104; R1 ternary overshot
+    // 113 but that was WITH the user dtor/SEH,
+    // removed in R2. Orig p homed in key slot
+    // before the je/jc tests, e homed in push-ecx
+    // slot in its block, lea+load copy to *retptr
+    // in both tails -- the ternary temporaries of
+    // a find() built on lower_bound, trivial dtor).
+    CIter004827F0 p(y);
+    return (p.m_node == self->m_4 ||
+            (unsigned int)*k <
+                (unsigned int)p.m_node->m_key)
+               ? CIter004827F0(self->m_4)
+               : p;
 }
 
 // 0x004841a0 (token class switch)

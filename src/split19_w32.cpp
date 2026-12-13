@@ -132,9 +132,21 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // range to start after the sentinel store should
     // let the CSE'd m_c load stay in caller-saved ecx
     // instead of claiming a callee-saved seat).
+    // B19R4: i loaded before the sentinel store
+    // and arr binding (store-first B19R3 inert,
+    // obj 77 vs orig 71, obj opens mov eax,[edx+c]
+    // at +0x1 vs orig mov ecx,[edx+c]: arr claims
+    // eax first and is then spilled callee-saved).
+    // Loading i=p->m_4 first claims eax for i, so
+    // the m_c load that follows should seat arr
+    // in ecx as orig (ecx=arr / edx=p / eax=i,
+    // esi shrink-wrapped in loop 2 only), dropping
+    // the callee-saved arr push/pop/mov (-6).
+    // Scheduler may still reorder the loads to
+    // orig ecx-first order once seats are fixed.
+    i = p->m_4;
     p->m_c[0] = 1000000;
     int *arr = p->m_c;
-    i = p->m_4;
     if (i >= 5) {
         do {
             arr[i] = 5;

@@ -714,11 +714,27 @@ void CUnk00465EA0::Wrap(int id)
                     // claims EAX for the movzx id and
                     // leaves ECX for e as flag base +
                     // this, deleting the mov (-2).
-                    if ((unsigned short)id < 1000 &&
-                        *(unsigned char *)(
-                            (unsigned short)id +
-                            (char *)e + 0x155)) {
-                        e->Helper(id);
+                    // B19R4: bound and flag as separate
+                    // nested ifs, flag via the member
+                    // subscript (R3 index-first raw
+                    // address inert, obj 95 vs orig 93,
+                    // e in EAX + mov ecx,eax; orig e in
+                    // ECX, movzx eax,si, dl=[eax+ecx+
+                    // 0x155], push esi, call no mov).
+                    // The subscript base is e itself
+                    // and the split guards sequence
+                    // cmp/movzx after the e load, which
+                    // should seat e in ECX as flag base
+                    // + this and delete the mov (-2);
+                    // member subscript in the caller
+                    // under nested p-first guards is
+                    // the untried combination (member
+                    // CallIfFlag/GetFlag and raw forms
+                    // were all 95).
+                    if ((unsigned short)id < 1000) {
+                        if (e->m_flag[(unsigned short)id]) {
+                            e->Helper(id);
+                        }
                     }
                 }
             }
@@ -1120,11 +1136,24 @@ void __stdcall Func00463F80(int id)
                         (unsigned short)i];
                 if (e) {
                     CElem00463F80 *e2 = e;
+                    // B19R4: flag test through the
+                    // volatile-param static dummy,
+                    // keeping the R3 e2 self copy for
+                    // the call (R3 self copy + inline
+                    // flag inert, obj 95 vs orig 97, e
+                    // in ECX; B19 volatile dummy with
+                    // e as direct receiver also 95;
+                    // variadic dummy + self copy was
+                    // 96 with a push-0 tail).  The
+                    // static register-arg dummy seats
+                    // arg1=e in EAX and arg2=id in
+                    // ECX (movzx ecx,bx, dl=[ecx+eax+
+                    // 0x14dd]) while e2, born before
+                    // the test, materialises the
+                    // mov ecx,eax (+2) for the call.
                     if ((unsigned short)id < 1024 &&
-                        *(unsigned char *)(
-                            (char *)e +
-                            (unsigned short)id +
-                            0x14dd)) {
+                        Flag00463F80(
+                            e, (unsigned short)id)) {
                         e2->Helper(id);
                     }
                 }
@@ -1688,9 +1717,27 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         void *pe = *(void **)((char *)pool + a2 * 4 +
                               0x24de4);
         if (pe) {
+        // B19R4: word store split out of Set with
+        // the explicit (a1+0x7d)*0x21 address, int
+        // stores through e after it (R3 exact
+        // sibling shape still obj 130 vs orig 133;
+        // orig lea edi,[eax+0x7d] / imul edi,0x21 /
+        // mov [edi+ecx],dx with eax=movzx a1 and
+        // ecx=this retained, then int stores
+        // through eax=this+a1*0x21).  The sibling's
+        // Set folds the word into [e+0x101f] form;
+        // here the word offset 0x101d = 0x7d*0x21
+        // exactly, so the explicit product is the
+        // lea/imul pair (+3) the folded Set lacks.
+        // The explicit form was only tried with
+        // the pre-sibling adornments (obj 136).
+        *(unsigned short *)((char *)this +
+                            (a1 + 0x7d) * 0x21) = a2;
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + a1 * 0x21);
-        e->Set(a2, a3, a4, a5);
+        e->m_8 = a3;
+        e->m_c = a4;
+        e->m_10 = a5;
         Helper00463FF0(a1);
         return 1;
         }

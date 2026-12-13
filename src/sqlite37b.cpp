@@ -198,10 +198,25 @@ struct CUnk0040DA70 {
 // Body accesses are out. form; anchor passes
 // *(CUnk0040DA70 *)p. COORDINATOR units.csv:
 // samp-server,0x0040da70,?Func0040DA70_37C@@YAHIPBEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
+// B19R4: buf by reference as well as out (R3
+// out-by-reference still obj 508 vs orig 484, type
+// stack-seated in ebp; every pointer-param form in
+// B18/B19 was 508).  Two reference parameters are a
+// different parameter-kind mix for the static-
+// convention seating inference: both reference
+// values must live in registers (orig ecx=buf /
+// esi=out across every case exit), which should
+// seat type in eax (orig mov ebx,eax once) instead
+// of stack-seating it in ebp with push/pop case
+// exits (-24).  Body reads through a plain alias
+// b = &buf; anchor passes *(const unsigned char *)p.
+// COORDINATOR units.csv:
+// samp-server,0x0040da70,?Func0040DA70_37C@@YAHABEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
 static int Func0040DA70_37C(unsigned int type,
-                            const unsigned char *buf,
+                            const unsigned char &bufRef,
                             CUnk0040DA70 &out)
 {
+    const unsigned char *buf = &bufRef;
     // Batch 18 R3: R2 register aliases inert (508/484).
     // Drop register from the buf alias only: orig buf
     // stays in caller-saved ECX (never preserved), so a
@@ -488,7 +503,7 @@ int Anchor37F4_37B(void *p, int i)
            // out esi.  Mangling unchanged; 419820 anchor
            // untouched.
            Func0040DA70_37C((unsigned int)token,
-                            (const unsigned char *)p,
+                            *(const unsigned char *)p,
                             *(CUnk0040DA70 *)p) +
            Dummy00410A30_37B((const char *)p, &token) +
            Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +

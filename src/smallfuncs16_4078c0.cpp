@@ -144,14 +144,24 @@ void Func004078C0(register CUnk004078C0 *p)
     // add, forcing duplicated year/m_28 pairs +
     // epilogues (orig 0x4079c1/0x4079d0) at roughly
     // half the both-arm dose. Predict 281 -> ~287.
+    // B19R4: volatile c read REVERTED (R3 overshot
+    // 281 -> 293, orig 287: duplication forced but
+    // the le-only reload costs +6 over orig's shared
+    // c reload).  Cheaper asymmetric trigger: gt arm
+    // plain m_8/m_28 stores, le arm volatile stores,
+    // c plain both arms, barriers dropped.  The tail
+    // merger cannot fold plain+volatile store pairs
+    // into one post-branch pair (that would add a
+    // volatile access on the gt path or drop one on
+    // the le path), so the year/m_28 pairs +
+    // epilogues duplicate (orig 0x4079c1/0x4079d0)
+    // with no extra reload.  Predict 293 -> ~287.
     if (month > 2) {
-        _ReadWriteBarrier();
-        *(volatile int *)&p->m_8 = c - 4716;
-        *(volatile unsigned char *)&p->m_28 = 1;
+        p->m_8 = c - 4716;
+        p->m_28 = 1;
         return;
     }
-    _ReadWriteBarrier();
-    *(volatile int *)&p->m_8 = *(volatile int *)&c - 4715;
+    *(volatile int *)&p->m_8 = c - 4715;
     *(volatile unsigned char *)&p->m_28 = 1;
 }
 

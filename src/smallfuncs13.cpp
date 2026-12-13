@@ -358,18 +358,10 @@ struct CArg004845A0 {
 
 struct CUnk004845A0 {
     void Wrap2(char *data, int bits, int a);
-    // B19R3: address helper over f's own slot (see
-    // Wrap below); replaces the R2 Write16 value
-    // helper, whose by-value v temp still cost +4.
-    static __forceinline int *Addr(float &f, int v)
-    {
-        *(int *)&f = v;
-        return (int *)&f;
-    }
-    void Wrap(float f);
+    void Wrap(volatile float f);
 };
 
-void CUnk004845A0::Wrap(float f)
+void CUnk004845A0::Wrap(volatile float f)
 {
     // B18R2: clamp f itself (its address is never taken,
     // so it stays in st0 through fadd/fmul/ftol) and put
@@ -542,12 +534,28 @@ void CUnk004845A0::Wrap(float f)
     // allocator to home (+4 in every prior form);
     // same MagAddr shape being tried for the
     // sibling magnitude writes in smallfuncs22.
-    if (f < g_004BEF1C) {
-        f = g_004BEF1C;
-    } else if (f > g_004BE484) {
-        f = g_004BE484;
+    // B19R4: volatile f param + clamp on a plain
+    // copy c, scaled int stored through &f as the
+    // Wrap2 argument itself (R3 Addr helper inert
+    // obj 96 vs orig 92; every named-v/union/ref
+    // form homed the slot to the frame, +4). Orig
+    // fld [esp+4] / clamp in st0 / fadd / fmul /
+    // ftol / push 1 / push 16 / mov [esp+0x10],eax
+    // / lea that slot / push it, no frame slot: a
+    // volatile parameter's home IS its param slot,
+    // so &f names [esp+0x10] with nothing to home,
+    // while c carries the clamp in st0 untouched by
+    // volatile stores. Top-level volatile float is
+    // not mangled (row stays QAEXM).
+    float c = f;
+    if (c < g_004BEF1C) {
+        c = g_004BEF1C;
+    } else if (c > g_004BE484) {
+        c = g_004BE484;
     }
-    Wrap2((char *)Addr(f, (int)((f + g_004BE484) * g_004BEF18)), 16, 1);
+    Wrap2((char *)&(*(int *)&f =
+                     (int)((c + g_004BE484) * g_004BEF18)),
+          16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -1563,10 +1571,20 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // to both exits, which should stop the
     // epilogue merge and restore the duplicated
     // tail / loop pad the void form lost.
+    // B19R4: len declared before i/j (R3 chained
+    // j = i = 0 inert, obj 90 vs orig 93; i/j-before-
+    // len dates from B18R13, pre-return-j). Orig sub
+    // eax,edx / mov edx,0 (5B flags-preserving) / mov
+    // edi,eax / mov eax,edx / je empty on the strlen
+    // sub flags: len born first claims edi at entry
+    // allocation, i/j after it take edx/eax, and the
+    // chained zero should then materialise as the
+    // mov edx,0 + mov eax,edx pair (+3) instead of
+    // xor + re-test.
     char *s = src;
+    int len = strlen(s);
     int i;
     int j;
-    int len = strlen(s);
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1646,9 +1664,23 @@ __forceinline unsigned int Scan0049B8F0(unsigned int *p, unsigned int n)
     return i;
 }
 
-void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
-                            unsigned int *volatile out)
+struct CUnk0049B8F0 {
+    void Wrap(unsigned int *a, unsigned int *b,
+              unsigned int *volatile out);
+};
+
+void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
+                        unsigned int *volatile out)
 {
+    // B19R4: member function (R3 block-scoped nc
+    // inert: nc in ecx vs orig edx, ic in edx vs
+    // orig eax, ecx never touched in orig). Callers
+    // 0x49b9f0/0x49bc40 declare these helpers as
+    // members; this in ecx reserved-but-unused is
+    // exactly why orig seats nc=edx / ic=eax and
+    // never uses ecx. Body unchanged. Row:
+    // ?Func0049B8F0@@YGXPAI0RAI@Z ->
+    // ?Wrap@CUnk0049B8F0@@QAEXPAI0RAI@Z.
     // B18: volatile out (units row -> PAI0RAI). Obj 117
     // vs orig 119: orig loads out with mov eax,[esp+24]
     // then push eax between the ic and na pushes; a
@@ -1867,9 +1899,20 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     }
 }
 
-int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
-                           unsigned int *volatile out)
+struct CUnk0049B970 {
+    int Wrap(unsigned int *a, unsigned int *b,
+             unsigned int *volatile out);
+};
+
+int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
+                       unsigned int *volatile out)
 {
+    // B19R4: member function, same ecx=this
+    // hypothesis as twin 0x0049b8f0 above (R3
+    // block-scoped nc inert, nc ecx vs orig edx,
+    // ic edx vs orig eax). Body unchanged. Row:
+    // ?Func0049B970@@YGHPAI0RAI@Z ->
+    // ?Wrap@CUnk0049B970@@QAEHPAI0RAI@Z.
     // B18: volatile out, same -2 push-slot vs mov+push
     // hypothesis as twin 0x0049b8f0 (units row -> PAI0RAI).
     // Twin A/B against 0x0049b8f0: struct-cast aliases

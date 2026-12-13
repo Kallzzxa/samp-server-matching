@@ -344,7 +344,15 @@ static __declspec(noinline) void Helper0040A180C(void *sub, void *pgno,
     // holds esi=pPage/edi=alloc beside ebx=sub).
     // Dummy is sole-caller (0x0040b480); mangling
     // unchanged.
-    int x = *(int *)&pgno;
+    // B19R4: x/y derived from sub, not pgno (B19R3
+    // pgno-derived x/y: obj 34 vs orig 31, +3 = a
+    // cached in edi for seed+pgno). Values sourced
+    // from sub still live across both calls and seat
+    // esi/edi ahead of sub=ebx in the allocation the
+    // caller mirrors, but pgno stays a plain stack
+    // argument so a never leaves ecx. Dummy is
+    // sole-caller (0x0040b480); mangling unchanged.
+    int x = ((int *)sub)[0];
     int y = x + 1;
     if (!((void **)sub)[0x28 / 4])
         ((void **)sub)[0x28 / 4] = Helper004047D0();
@@ -523,7 +531,16 @@ static __declspec(noinline) void Helper0040A180B(void *sub,
     // create stack-passed (orig push 0) instead of
     // the eax register seat. Dummy is sole-caller
     // (0x0040b8c0); mangling unchanged.
-    int x = *(int *)&pgno;
+    // B19R4: x derived from sub, not pgno (B19R3
+    // pgno-derived x + &create helper: obj 42 vs orig
+    // 39, +3 = extra callee-saved seat in caller).
+    // x sourced from sub plus eCreate still seat
+    // esi/edi ahead of sub=ebx, and &create below
+    // keeps create stack-passed (orig push 0), but
+    // pgno is no longer read in the dummy so a stays
+    // in ecx for seed+pgno. Dummy is sole-caller
+    // (0x0040b8c0); mangling unchanged.
+    int x = ((int *)sub)[0];
     int eCreate = *(int *)&create;
     if (!((void **)sub)[0x28 / 4] && eCreate)
         ((void **)sub)[0x28 / 4] = Helper004047D0();
@@ -833,7 +850,14 @@ void Func00408010(void *a)
     // fn=esi first and saved=edi, call through the
     // cast still call esi. Mangling unchanged.
     void *saved;
-    int fn = (int)g_004ED540;
+    // B19R4: register hint on fn in the swapped-class
+    // context (B19R3 fn int / saved void* inert: same
+    // size, fn=edi/saved=esi vs orig fn=esi/saved=edi;
+    // register fn was R9-era, pointer-typed fn). The
+    // hint should seat fn in the first callee-saved
+    // register allocated (esi, pushed/tested first in
+    // orig) and saved in edi. Mangling unchanged.
+    register int fn = (int)g_004ED540;
     // B18R13: saved declared between fn and v, assigned
     // after the call as before (B18R12 lo conversion
     // inert: same size, bytes differ). Orig seats
@@ -986,7 +1010,17 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // reading prev at the Helper004044B0 call is the
     // plain mov ecx,[esp+0x10] slot reload, without
     // the volatile double-home. Mangling unchanged.
-    void *prev[1] = {(void *)out}; /* B18R15: ref alias -10, reverted */
+    // B19R4: prev as a plain scalar local seeded with
+    // out, address-taken only at the read below
+    // (B19R3 register amxOld dropped inert: obj 106
+    // vs orig 102, obj push ebx vs orig push ecx /
+    // mov edx,[esp+8]; array prev + volatile read
+    // dates from B18R13). A scalar address-taken local
+    // homes by orig push ecx seed without the array
+    // form's extra seat, and *(void*volatile*)&prev
+    // is the mov ecx,[esp+0x10] read-back. Mangling
+    // unchanged.
+    void *prev = out;
     // B19R3: register hint dropped from amxOld
     // (B19R2 str hint dropped inert: obj 106 vs orig
     // 102, +0x1 obj push ebx vs orig mov edx,[esp+8]
@@ -1034,7 +1068,7 @@ static int Func00404A00(short dummy, COut00404A00 *out,
                           bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        Helper004044B0(node, *(void *volatile *)prev, cell);
+        Helper004044B0(node, *(void *volatile *)&prev, cell);
     }
     Helper0049F666(str);
     return result;
@@ -1248,7 +1282,15 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // seeding b first lets b merge into that slot with
     // no store-back of edi. Mangling unchanged.
     CUnk004056E0 *b = bParam;
-    CUnk004056E0 *bOld = b; /* B19R3: plain, see result above */
+    // B19R4: register hint on bOld as well as result
+    // (B19R3 result-only hint: obj 144 vs orig 143,
+    // +0x8 obj mov vs orig push edi; both hints were
+    // B18R4 in the volatile-b context, obj 141).
+    // Hinting both in declaration order should seat
+    // esi=result / edi=bOld with orig push esi /
+    // push edi / mov edi,[ebp+0xc] order, dropping
+    // the extra byte. Mangling unchanged.
+    register CUnk004056E0 *bOld = b;
     Helper00403100(amxOld, bOld->m_8, (int *)&b);
     Helper004031D0(b, &len.m_0);
     // B18R7: asymmetric early returns restored with a
@@ -1421,8 +1463,15 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // orig ecx/edx load pair before both stores
         // (the R10 observation, now in the head-fixed
         // context). Mangling unchanged.
-        int lo = local.m_0;
-        int hi = local.m_4;
+        // B19R4: register hints on lo/hi (B19R3 plain
+        // named lo/hi: same size, obj loads eax=hi /
+        // ecx=lo vs orig ecx=lo / edx=hi at
+        // +0x7f..+0x85). Hints in declaration order
+        // should seat the first caller-saved pair
+        // ecx=lo / edx=hi before both [esi+ebx]
+        // stores, as in orig. Mangling unchanged.
+        register int lo = local.m_0;
+        register int hi = local.m_4;
         *(int *)(buf + n) = lo;
         *(int *)(buf + n + 4) = hi;
         n += 8;
@@ -1676,7 +1725,17 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // that point, freeing edx for orig mov edx,8
         // among the pushes. Mangling unchanged.
         int *aIn = a38;
-        Helper0040BAA0(bOld, aIn, 8, flag, a38);
+        // B19R4: size through a named local sz declared
+        // after flag/aIn (B19R3 aIn alias inert: same
+        // size, +0x3e obj mov edx,ebx / mov eax,ebp vs
+        // orig mov edx,8 -- ecx arg copy prepared in
+        // edx while ecx holds the setz flag temp). A
+        // named sz materialises mov edx,8 as its own
+        // value among the pushes, freeing the ecx copy
+        // to seat as orig mov ecx,ebx after mov
+        // esi,ecx. Mangling unchanged.
+        int sz = 8;
+        Helper0040BAA0(bOld, aIn, sz, flag, a38);
         Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
         if (a38[0] == (int)Helper00408F80(&bOld->m_8[2]) &&
             a38[1] == (int)Helper00408F80(&bOld->m_8[3])) {

@@ -504,7 +504,12 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // JNC, main MOV AX,[best]); best pre-initialized
     // with a single return-best (R8) sank/duplicated
     // the epilogue at the end (+23).
-    if (oid < 2000 && m_2014[oid] && pool) {
+    // B19R4: guard tests the low word only (orig
+    // MOV AX,[esp+0x18]/CMP AX,2000/JAE, then MOVZX
+    // EBX,AX for the indexes; plain int oid guard
+    // folded the extension away, -2).  Indexes keep
+    // full-width oid=EBX.
+    if ((unsigned short)oid < 2000 && m_2014[oid] && pool) {
         // B18R13: R12 oid local reverted (239->243);
         // count loaded first in main, i zeroed and the
         // bestdist imm store after it (orig MOV EAX,
@@ -821,7 +826,12 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
     // propagates untidied.
     try {
         NEWPTR32 = (char *)AllocFirst00469A80(newcap + 1);
-    } catch (CBadAlloc32 &) {
+    // B19R4: catch by const reference (every spec
+    // combination left +3 = dword handler state
+    // store vs orig byte C6 45 FC 02; const-ref catch
+    // is the untried handler-shape lever, expected to
+    // flip the state=2 store to the byte form, -3).
+    } catch (const CBadAlloc32 &) {
         // B18R5: retry allocate sized from newcap after
         // the assignment (orig handler MOV EAX,newsize /
         // MOV [newcap],EAX / INC EAX / PUSH EAX keeps
@@ -1114,12 +1124,17 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // per element, so each register claim (and its
     // push) is sequenced with its own volatile load
     // instead of all claims grouping up front.
-    register int f1;
-    f1 = ((volatile int *)f)[1];
-    register int f2;
-    f2 = ((volatile int *)f)[2];
-    register int f0;
-    f0 = ((volatile int *)f)[0];
+    // B19R4: volatile dose halved -- only the middle
+    // read stays volatile, f1/f0 plain register
+    // decl-init interleaved (all-volatile grouped
+    // PUSH EBP/EDI before the loads at +0x1b; plain
+    // register form interleaved PUSH/load per element
+    // as orig but rescheduled f[2] first, so the one
+    // volatile f[2] read should pin load order
+    // f[1]/f[2]/f[0] while lazy pushes interleave).
+    register int f1 = f[1];
+    register int f2 = ((volatile int *)f)[2];
+    register int f0 = f[0];
     struct { int ret; int e0; int idx; } L;
     // B18R14: store order e0, ret=1, e2, e1 (orig
     // e0 store, lookup pushes with ret=1 sunk between
@@ -1257,7 +1272,13 @@ int Func00470990(void *amx, int *params)
     // register str/name (orig str=ESI, name=EBX,
     // params=EDI, all pushes before MOV EDI,params;
     // plain decls left +2 with prefix diff at +6).
-    unsigned int ip;
+    // B19R4: ip volatile (orig SUB ESP,0x10, pid
+    // [ebp-0x10], ip [ebp-8], len [ebp-4]; plain ip
+    // let the frame pack to 0xc by overlapping pid's
+    // tail with a later slot, +2 with prefix diff at
+    // the SUB imm).  A volatile ip home cannot be
+    // overlapped, forcing the full 0x10 frame.
+    volatile unsigned int ip;
     int len;
     // B19R3: pid in an 8-byte wrapper (orig SUB ESP,
     // 0x10 frame, pid [ebp-0x10], ip [ebp-8], len
@@ -1442,9 +1463,14 @@ int Func004717E0(CDef004717E0 *s)
     // MOV EDI,EAX, vec[0] store after, SAR EDI,2 sunk
     // to the call; one-step n = s->m_0 / 4 folded the
     // numerator copy away, -2).
-    n = s->m_0;
+    // B19R4: numerator in a plain temp, n assigned
+    // the quotient (orig EAX=s->m_0/CDQ/AND/ADD/MOV
+    // EDI,EAX with SAR EDI,2 sunk to the call; n
+    // itself as numerator folded the MOV EDI,EAX
+    // copy away, -2 in every vec-store arrangement).
+    int t = s->m_0;
     vec.v0 = s->m_8;
-    n /= 4;
+    n = t / 4;
     // B19R3: vec.v2/v1 stores moved into the call
     // arguments as comma expressions (orig stores
     // interleaved with the arg pushes: PUSH respawn /
@@ -1647,6 +1673,14 @@ int Func00473C80(void *amx, int *params)
     // before MOV EDI,params, so str=ESI must be
     // claimed at entry, not from the alloca).
     register char *str;
+    // B19R4: register sz for len+1, used at both the
+    // alloca and the StrParam size (orig PUSH EBX
+    // grouped at entry, EBX=len+1 temp pushed at the
+    // call; plain len+1 expressions claimed EBX only
+    // at the alloca, +1 with prefix diff at +4 orig
+    // PUSH EBX vs obj MOV).  Register sz should claim
+    // EBX at entry like register str claimed ESI.
+    register int sz;
     // B18R6: no n local -- count read as unsigned
     // params[0] in both tests and log args (orig
     // MOV EAX,[EDI]/CMP EAX,0x10 JNC/CMP EAX,0x410
@@ -1695,8 +1729,8 @@ int Func00473C80(void *amx, int *params)
     int len;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len + 1);
+    if (len > 0 && (str = (char *)_alloca(sz = len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, sz);
     } else {
         str = 0;
     }
@@ -1843,7 +1877,16 @@ int Func004756B0(void *amx, int *params)
     // first then oid; oid=0+single-return claimed EDI
     // before the guard, +2) with R14 dist-in-arg.
     int oid = 0;
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+    // B19R4: pool assigned in the second guard operand
+    // (orig MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/JAE,
+    // EDI=pool loaded only after the id test; the
+    // direct g->m_8 chain claimed/pushed EDI before
+    // the CMP, +4 with prefix diff at +0xc orig
+    // CMP vs obj PUSH EDI).  Sequencing the pool
+    // claim after the id test should sink PUSH EDI
+    // to orig's slot.
+    CPlayerPool32 *pool;
+    if (id < 1000 && (pool = g_004FC438->m_8)->m_24de4[id]) {
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec
@@ -2006,8 +2049,18 @@ int Func00475830(void *amx, int *params)
     if ((unsigned short)id >= 1000) {
         goto cold475830;
     }
-    if (!g_004FC438->m_8->m_24de4[(unsigned short)id]) {
-        goto cold475830;
+    // B19R4: pool in an explicit local assigned only
+    // after the id test (orig PUSH EBX=params first,
+    // CMP AX,1000, PUSH ESI, JAE, ESI=pool; the
+    // direct g->m_8 chain hoisted the pool claim
+    // ahead of params, PUSH ESI first at +0, +7).
+    // Sequencing the pool load past the id test
+    // should restore EBX-first push order.
+    {
+        CPlayerPool32 *pool = g_004FC438->m_8;
+        if (!pool->m_24de4[(unsigned short)id]) {
+            goto cold475830;
+        }
     }
     // B18R3: id local passed to Get (orig AX reused for
     // the second CMP AX,1000 after CMP CX,2000; fresh

@@ -580,6 +580,16 @@ bool CRakPeer::RunUpdateCycle()
     // (orig 4780); one site of the -16 two-site dose
     // targets ~-8, and the local no longer lives
     // across the recv/buffered loops.
+    // B19R4: requested-only dose was INERT (obj back
+    // to 4789 vs orig 4780; single-use local there
+    // rematerialised from this).  Dose moved to the
+    // recv site only: socket local declared before
+    // the drain loop, live across the Recv calls, so
+    // it must take a callee-saved register or slot
+    // and the loop-head push [ebp+0xc18] disp32
+    // becomes a register/slot push; requested Send
+    // back to member load.  If the -16 two-site dose
+    // was mostly the recv site, expect ~-8..-16.
     // Round 14 fresh -9 lever (B18R14; R13 manual
     // queue expansion inert, obj 4789 vs orig 4780,
     // kept; channel 0 fidelity kept): whole-function
@@ -599,9 +609,10 @@ bool CRakPeer::RunUpdateCycle()
 
     // Drain the socket; each successful receive is dispatched into
     // the reliability layers by the socket layer helper.
+    int socket = m_c18; // B19R4: see dose note above
     do {
         int error;
-        result = g_004F6331.Recv(m_c18, this, &error);
+        result = g_004F6331.Recv(socket, this, &error);
         if (result == -1) {
             if (error == 10054)                // WSAECONNRESET
                 result = 0;
@@ -670,7 +681,6 @@ bool CRakPeer::RunUpdateCycle()
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
     CRequestedConnection *first;
-    int socket = m_c18; // B19R3: see dose note above
     register CRequestedConnection *req = first = m_3c4.Next();
     while (req) {
         if (time == 0) {
@@ -685,7 +695,7 @@ bool CRakPeer::RunUpdateCycle()
                 req->m_c++;
                 req->m_8 = currentTimeMS + 1000;
                 buf[0] = 0x18;
-                g_004F6331.Send(socket, buf, 3, req->m_0.m_0,
+                g_004F6331.Send(m_c18, buf, 3, req->m_0.m_0,
                                 req->m_0.m_4);
             } else {
                 if (req->m_10) {

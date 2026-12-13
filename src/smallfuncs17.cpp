@@ -358,7 +358,37 @@ int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
     // db (B19R1, +2 to equal size); its lowering is the
     // orig layout exactly: flag arm jg ok / jl fail /
     // ja ok, fail, else arm jl fail / jg ok / jbe fail.
-    if ((flag ? db->m_1e0 : s->m_c8) > 0) {
+    // B19R4: word tests restored (B19R3 ternary obj=81
+    // vs orig=88, -7 again: the i64 select lowering
+    // merges the hi/lo tests and drops the pz edi
+    // save), but dispatched through a switch with the
+    // default (flag) arm first in source and case 0
+    // (else arm) after the fail block. Switch arms lay
+    // out in source order, so the entry should stay
+    // test edx / mov eax,[ecx] / jz else-arm instead
+    // of the if/goto form inverting to jnz + else
+    // fall-through (B19R2, same size, wrong layout).
+    switch (flag) {
+    default:
+        if (db->m_1e4 > 0)
+            goto ok41ff10;
+        if (db->m_1e4 < 0)
+            goto fail41ff10;
+        if (db->m_1e0lo > 0)
+            goto ok41ff10;
+    fail41ff10:
+        return 0;
+    case 0:
+        if (s->m_cc < 0)
+            goto fail41ff10;
+        if (s->m_cc > 0)
+            goto ok41ff10;
+        if (s->m_c8lo <= 0)
+            goto fail41ff10;
+        break;
+    }
+    ok41ff10:
+    {
         // B18R6: pz seated in a local before the stores
         // (B18R5 inline pz obj=83 vs orig=88 push edi /
         // push fmt / lea edi,[ecx+0x5c] / stores / call).
@@ -512,9 +542,25 @@ int Func00412450(CUnk00412450 *node, int flag)
         // Both loads source-ordered before the branch
         // should seat flag then head in eax with the
         // single g load reused in both arms.
-        int f = flag;
-        CUnk00412450 *head = g_004ED468;
-        if (f || !head)
+        // B19R4: flag parameter tested directly before
+        // any head load, head assigned in both the flag
+        // arm and the fall-through (B19R3 f/head locals:
+        // same size, flag in ecx -- mov ecx,[flag slot]
+        // / test ecx -- because head claimed eax first;
+        // orig mov eax,[flag] / test eax / mov eax,[g]
+        // / jnz push / test eax / jz push). With no f
+        // local, the flag slot load should seat eax and
+        // die at the test, the merged head load reusing
+        // eax for both arms; unlike B19R2's per-arm
+        // head reloads (+2) the two assignments merge
+        // into the single orig load between the tests.
+        CUnk00412450 *head;
+        if (flag) {
+            head = g_004ED468;
+            goto push12450;
+        }
+        head = g_004ED468;
+        if (!head)
             goto push12450;
         {
             // R9: store through an int-array member (R8 char*
@@ -980,7 +1026,18 @@ struct CUnk004170E0 {
     void *m_18;
 };
 
-__int64 Func004170E0(int a, void *b)
+// B19R4: register a parameter, aa copy dropped
+// below (B19R3 plain masks + register aa volatile
+// read: obj=127 vs orig=129; orig push ebx / push
+// ebp / mov ebp,[a slot] / push edi in the recursive
+// arm, ebp=a, edi=lo, ebx=hi, esi=s). Every aa-copy
+// form (entry/arm-scoped/split-decl/volatile) left a
+// reloaded from its slot with no push/pop ebp; the
+// hint on the parameter itself should claim ebp
+// with its push/pop, the missing 2 bytes. Register
+// is not mangled, so no units.csv row change; the
+// extern declaration above is unaffected.
+__int64 Func004170E0(register int a, void *b)
 {
     // B18R11: register s (obj=127 vs orig=129 push esi /
     // mov esi,[esp+0xc] / test esi, s held in esi across
@@ -1075,16 +1132,17 @@ __int64 Func004170E0(int a, void *b)
     // orig push ebx / push ebp / mov ebp,[a] /
     // push edi). The observable load should pin
     // aa seating in ebp with push/pop.
-    register int aa = *(volatile int *)&a;
+    // B19R4: a used directly (register parameter
+    // above); no aa copy local.
     {
         CMask004170E0 r;
-        r.q = Func004170E0(aa, s->m_c);
+        r.q = Func004170E0(a, s->m_c);
         maskLo = r.lo;
         maskHi = r.hi;
     }
     {
         CMask004170E0 r;
-        r.q = Func004170E0(aa, s->m_8);
+        r.q = Func004170E0(a, s->m_8);
         maskLo |= r.lo;
         maskHi |= r.hi;
     }
@@ -1101,7 +1159,7 @@ __int64 Func004170E0(int a, void *b)
     // interleaved between them.
     if (s->m_3 & 8) {
         CMask004170E0 r, ret;
-        r.q = Helper00410700(s->m_10, aa);
+        r.q = Helper00410700(s->m_10, a);
         maskLo |= r.lo;
         maskHi |= r.hi;
         ret.lo = maskLo;
@@ -1110,7 +1168,7 @@ __int64 Func004170E0(int a, void *b)
     }
     {
         CMask004170E0 r, ret;
-        r.q = Func00417170(aa, (CUnk00417170 *)s->m_10);
+        r.q = Func00417170(a, (CUnk00417170 *)s->m_10);
         maskLo |= r.lo;
         maskHi |= r.hi;
         ret.lo = maskLo;
@@ -1144,7 +1202,14 @@ CUnk004123C0 *Func004123C0(char *name)
     // lock and leave edi for node, instead of node
     // claiming the first callee-saved seat.
     void *lock;
-    register CUnk004123C0 *node;
+    // B19R4: node plain again (register node since
+    // B18R12: same size, head load sinks straight into
+    // edi -- mov edi,[g]; orig mov eax,[g] / add esp,8
+    // / test eax / mov edi,eax / je). Without the hint
+    // the head value should materialise in eax for the
+    // test and only then seat edi for the loop walk,
+    // lock keeping ebx as the first-declared local.
+    CUnk004123C0 *node;
     // B18R5: no rc local (same size, wrong layout; orig
     // call / test eax / jz / xor eax / ret with no rc
     // register seated before push ebx/edi).
@@ -1180,8 +1245,13 @@ CUnk004123C0 *Func004123C0(char *name)
         // / je). The observable load should materialise
         // in eax for the test, node (edi) seated from
         // it, instead of sinking into edi.
-        int head = *(volatile int *)&g_004ED468;
-        node = (CUnk004123C0 *)head;
+        // B19R4: plain typed head (B19R3 volatile int
+        // head inert, same size, mov edi,[g] direct;
+        // orig mov eax,[g] / add esp,8 / test eax / mov
+        // edi,eax / je). Paired with plain node above,
+        // the unhinted head should load/test in eax.
+        CUnk004123C0 *head = (CUnk004123C0 *)g_004ED468;
+        node = head;
         if (head != 0) {
             // B18R6: do-while with break (B18R4/R5 goto loop
             // same size, wrong layout; orig test ebp,name at
@@ -1278,14 +1348,24 @@ void Func00415510(CUnk00415510 *s, int idx, void *val, void *cbp)
     // edi=nAux). Four competing hints seated ss
     // first; plain locals let the allocator seat
     // idx/s/sub by live range in orig order.
-    CSub00415510 *sub;
+    // B19R4: register sub/ss restored (B19R3 plain
+    // sub/ss + register nAux: obj=176 vs orig=171,
+    // prefix push ebp vs orig push ebx / mov
+    // ebx,[idx] / test ebx / push ebp,esi,edi / jl;
+    // ebx=idx, ebp=s, esi=sub, edi=nAux). The
+    // register sub (B18R10) + register ss seated
+    // after the idx test (B18R12) set was obj=174
+    // before the B19R1/B19R2 idx-hint regressions;
+    // restoring it should reclaim esi/ebp directly
+    // and drop the plain-local reloads.
+    register CSub00415510 *sub;
     // B18R12: register ss copy seated after the idx
     // test (obj=174 vs orig=171; orig ebx=idx / test /
     // push ebp,esi,edi / jl failed / mov ebp,[s] /
     // mov esi,[ebp+4], ebp=s through the slot stores).
     // Seating ss there should claim ebp at the orig
     // point instead of reloading s per use.
-    CUnk00415510 *ss;
+    register CUnk00415510 *ss;
     // B19R1: register idx copy seated first (obj=176 vs
     // orig=171, prefix push ebp vs orig push ebx / mov
     // ebx,[idx] / test ebx / push ebp,esi,edi / jl).
@@ -1432,7 +1512,15 @@ struct CRes0041D1B0 {
 };
 
 // B18R14: register node parameter (obj=177 vs
-int Func0041D1B0(void *a, register CNode0041D1B0 *node)
+// B19R4: register a parameter (B19R3 db-first +
+// register node: obj=177 vs orig=178; orig mov
+// eax,[a slot] / push ebx / mov ebx,[eax] / push ebp
+// / mov ebp,[node slot], ebp=node, ebx=db, esi=rc,
+// edi=zMod, a reloaded into edi per ErrorMsg). The
+// hint on a itself should claim a callee-saved seat
+// at entry (the missing push/pop byte) without the
+// nn-copy excess (B19R1 +5) or volatile reloads.
+int Func0041D1B0(register void *a, register CNode0041D1B0 *node)
 {
     // orig=178; orig push ebx / mov ebx,[a] / push ebp /
     // mov ebp,[node slot] / test byte ptr [ebp+0x22],0x10,
@@ -1624,7 +1712,17 @@ void Func0041B890(CUnk0041B890 *p)
     // orig esi=pElem in both loops, edi=temp1.m_8 held
     // across loop 1). The hint should seat esi for the
     // loop walk instead of reloading pElem per pass.
-    register CNode0041B890 *pElem;
+    // B19R4: pElem plain again (register pElem since
+    // B18R12, with memcpy copies and guarded
+    // do-whiles: obj=207 vs orig=198, prefix diff at
+    // +0x12 push edi; the R7 reference-alias form was
+    // obj=202, closest dose). Reverting the three
+    // post-R7 excesses together -- plain pElem here,
+    // struct-assignment temp copies and upstream for
+    // loops below -- should move back toward 202/198:
+    // orig edi=temp1.m_8 / esi=temp2.m_8 are the copy
+    // loads themselves, esi walked in both loops.
+    CNode0041B890 *pElem;
     // B18R8: field-by-field temp copies (B18R7 struct
     // assignment + one pElem obj=207 vs orig=198; orig
     // lea eax,[ebp+4] loads ecx/edx/edi/eax stored to
@@ -1655,8 +1753,14 @@ void Func0041B890(CUnk0041B890 *p)
     // B18R13). The alias should seat ebp=p through
     // both copies/loops and drop p reloads.
     CUnk0041B890 &pp = *p;
-    memcpy(&temp1, &pp.m_4, sizeof(temp1));
-    memcpy(&temp2, &pp.m_24, sizeof(temp2));
+    // B19R4: struct-assignment copies (memcpy since
+    // B18R11 obj=207 vs orig=198 lea eax,[ebp+4] loads
+    // ecx/edx/edi/eax to the temp1 slots, lea
+    // eax,[ebp+0x24] likewise temp2, HashInit reusing
+    // the second lea in eax). The upstream Hash temp
+    // assignment is the R7-era form (obj=202).
+    temp1 = pp.m_4;
+    temp2 = pp.m_24;
     // B18R9: both loop heads seated in register locals
     // right after the copies, pHead2 first (B18R8
     // field copies + one pElem obj=207 vs orig=198;
@@ -1691,12 +1795,13 @@ void Func0041B890(CUnk0041B890 *p)
     // copies and B18R12 register pElem; with those, the
     // bottom-test form should drop the for form's
     // top re-test/jump excess in both loops.
-    pElem = temp2.m_8;
-    if (pElem) {
-        do {
-            Helper00416C30(0, pElem->m_8);
-            pElem = pElem->m_0;
-        } while (pElem);
+    // B19R4: upstream for loop (guarded do-while
+    // since B18R13 obj=207 vs orig=198 test esi / jz
+    // done / body / mov esi,[esi] / test esi / jnz
+    // body, edi reloaded from the temp1 slot only if
+    // loop 1 ran). The for form is the R7-era shape.
+    for (pElem = temp2.m_8; pElem; pElem = pElem->m_0) {
+        Helper00416C30(0, pElem->m_8);
     }
     Helper00408FF0(&temp2);
     {
@@ -1705,12 +1810,11 @@ void Func0041B890(CUnk0041B890 *p)
         // eax,[ebp+4] / call HashInit / test edi / mov
         // esi,edi / jz done).
         Helper00408FE0(&pp.m_4);
-        pElem = temp1.m_8;
-        if (pElem) {
-            do {
-                Func0041ACA0((CUnk0041ACA0 *)pElem->m_8);
-                pElem = pElem->m_0;
-            } while (pElem);
+        // B19R4: upstream for loop, as loop 1 above
+        // (orig lea eax,[ebp+4] / call HashInit / test
+        // edi / mov esi,edi / jz done / body).
+        for (pElem = temp1.m_8; pElem; pElem = pElem->m_0) {
+            Func0041ACA0((CUnk0041ACA0 *)pElem->m_8);
         }
     }
     Helper00408FF0(&temp1);
@@ -1802,7 +1906,16 @@ int Func00416FC0(register CUnk00416FC0 *volatile s, int val, int flag)
     // needs its disp8 byte, ebx=pOld, esi=db). Hinting
     // the parameter should claim ebp at entry and ss
     // coalesces into it, instead of ss taking ebx.
-    CElem00416FC0 *pOld;
+    // B19R4: register pOld as well as ss, pOld
+    // declared first (B19R3 register volatile s param
+    // + register ss, plain pOld: obj=200 vs orig=201,
+    // the missing byte is the disp8 on mov ecx,[ebp]
+    // with ebp=s, ebx=pOld, esi=db). Both hints with
+    // pOld first were last tried at B18R10 with a plain
+    // ss copy (no volatile s slot read); here pOld
+    // should claim ebx first and ss ebp, restoring
+    // the disp8 byte.
+    register CElem00416FC0 *pOld;
     register CUnk00416FC0 *ss = s;
     CElem00416FC0 *pTerm;
     int idx;

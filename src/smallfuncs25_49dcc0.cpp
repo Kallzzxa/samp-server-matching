@@ -16,6 +16,8 @@
 // samp-server,0x0049dcc0,?Wrap@CUnk0049DCC0@@QAEHM@Z,src/smallfuncs25_49dcc0.cpp,
 
 extern "C" double sqrt(double v);
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
 
 // 0x0049dcc0 (interpolate toward target)
 #pragma pack(1)
@@ -66,8 +68,11 @@ float CUnk0049DCC0::Method0049D8D0()
 // the known-zero retval). Volatile t forces the
 // orig stack-home fld/fstp t accesses and may
 // seat register retval in esi across the Method
-// call (+3, tail mov eax,esi). COORDINATOR row:
-// samp-server,0x0049dcc0,?Wrap@CUnk0049DCC0@@QAEHVM@Z,src/smallfuncs25_49dcc0.cpp,
+// call (+3, tail mov eax,esi). Top-level volatile
+// float is not mangled (plain M), no row change.
+// B19R4: R3 volatile t inert (obj 163 vs orig
+// 166).  Compiler barrier right after the retval
+// init (see below), volatile t kept.
 int CUnk0049DCC0::Wrap(volatile float t)
 {
     // Orig: flag in DL, retval in ESI (push esi / xor esi),
@@ -126,6 +131,17 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // known-1 path still emits mov eax,1 between the
     // third copy load and store as in orig.
     register int retval = 0;
+    // B19R4: barrier pinning the retval init ahead
+    // of the flag branch (orig mov dl,[ecx+0x96] /
+    // push esi / xor esi,esi / test dl,1; obj 163
+    // vs orig 166 = exactly push esi + xor esi,esi
+    // missing, known-zero retval rematerialized at
+    // the tail in every source form R2-R3).  The
+    // barrier makes retval a value live across a
+    // scheduling fence before the Method call, so
+    // it should take the callee-saved ESI home
+    // instead of rematerializing.  Predict +3.
+    _ReadWriteBarrier();
     if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();
