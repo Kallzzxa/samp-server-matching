@@ -2137,17 +2137,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
     o = out;
-    /* B20R37: core call is a MEMBER call (free Helper stdcall
-       forms inert at 119: obj nc=ecx/ia=edx vs orig nc=edx/
-       ia=esi at +0x21/+0x35/+0x3a/+0x3e, ecx never touched in
-       orig). Orig ecx untouched across both trims/scans and
-       the 7-arg call cleans its own stack (no add esp): this
-       sits in ecx the whole body and is forwarded to the
-       member core, reserving ecx so nc takes edx and ia the
-       callee home esi. Member Core was only tried on the old
-       complex body (B19R6, 124 push ecx), never on this
-       simple for-loop body. */
-    Core(aa, bb, o, ia, na, ic, nc);
+    Helper0049B720(aa, bb, o, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
@@ -2256,22 +2246,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
     o = out;
-    /* B20R37: core call is a MEMBER call via a local clone
-       struct (free Helper stdcall forms inert at 119: obj
-       nc=ecx/ia=edx vs orig nc=edx/ia=esi at +0x21/+0x35/
-       +0x3a/+0x3e, ecx never touched in orig). Orig ecx
-       untouched across both trims/scans and the 7-arg call
-       cleans its own stack (no add esp): this sits in ecx
-       the whole body and is forwarded to the member core,
-       reserving ecx so nc takes edx and ia callee esi.
-       Local clone avoids touching the shared struct decl. */
-    struct CCore0049B970 {
-        int Core(unsigned int *a, unsigned int *b,
-                 unsigned int *out, unsigned int ia,
-                 unsigned int na, unsigned int ic,
-                 unsigned int nc);
-    };
-    return ((CCore0049B970 *)this)->Core(aa, bb, o, ia, na, ic, nc);
+    return Helper0049B7C0(aa, bb, o, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)

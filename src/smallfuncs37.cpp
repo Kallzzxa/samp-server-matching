@@ -966,10 +966,10 @@ static int Func00405F6037B(int *dst, int *src,
                storage removes that claimant, so length seats ebp
                at entry and ebx is claimed only by nmask late in
                the branch as orig. Semantics identical. */
-            /* B20R37: cell alias eliminated, dst used directly below (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Orig edi is dst at entry (mov edi,ecx) and the same edi walks as the packed cell pointer (lea edx,[edi+...], stores [edx-4]); there is no second pointer claimant. The register reference alias is an extra callee-saved claimant seated ebx pushed at entry; mutating the dst param itself (dead after this branch, both exits return) removes it so length seats ebp and ebx is claimed only by nmask late in the branch. Semantics identical. */
+            register int *&cell = dst;
             shift = rem * 8;
             int nmask /* B20R35: plain nmask in current shape (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length; register nmask predates slots-struct B20R30, floor4 removal B20R32, plain keep R33 and plain offset R34). Orig ebx=~mask pushed late at 0x405fec inside packed-unaligned branch, ebp=length/esi=src/edi=dst at entry; a register hint claims ebx with an entry save. Plain nmask live across the call-free loop should still seat ebx but shrink-wrap its push into the branch, dropping the extra push/pop pair. Semantics identical. */ = ~(int)(0xffffffffu >> shift); /* B20R28: nmask born before keep, keep birth-initialised, nmask at branch scope (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior axes hinted length/nmask/cell/keep/offset and scoped cell/keep/v, but keep was always declared uninitialised ahead of an inner-scoped nmask and assigned only after offset=~nmask, making keep the earlier allocator claimant in the packed branch. Birthing nmask first and initialising keep from it at declaration seats nmask as the branch's first callee-saved claim (orig ebx=~mask pushed late, length ebp at entry) and drops the separate keep assignment, shedding the extra push/pop pair. Semantics identical: same nmask/keep/offset values. */
-            int keep = *dst & nmask; /* B20R37: dst direct, cell alias gone */ /* R33: plain keep (obj 403 vs orig 401, push ebx vs push ebp at +0x3; orig keep=eax caller-saved through packed loop, ebx=~mask pushed late, ebp=length. register keep forces a callee-saved claim pushed at entry; plain keep can stay eax since loop has no calls) */
+            int keep = *cell & nmask; /* R33: plain keep (obj 403 vs orig 401, push ebx vs push ebp at +0x3; orig keep=eax caller-saved through packed loop, ebx=~mask pushed late, ebp=length. register keep forces a callee-saved claim pushed at entry; plain keep can stay eax since loop has no calls) */
             offset = ~nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
@@ -988,8 +988,8 @@ static int Func00405F6037B(int *dst, int *src,
                    length/nmask and scoping cell/mask/keep. */
                 rem = (int)(((unsigned int)(length - 1) >> 2) + 1); // B20R13: orig dec/shr/inc count form
                 do { /* B20R23: packed-loop stores/loads before pointer increments (obj 407 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior axes were register length/nmask, scoping cell/keep/v, and mask placement (local B20R21 / offset param B20R22); the loop body statement order was never changed. Incrementing cell/src first forces cell[-1]/src[-1] disp8 addressing and keeps both pre-increment values live, inflating the loop and the allocator pressure behind the entry ebx push; storing via *cell and reading keep from *src before the increments drops both displacements. Semantics identical: keep still derives from the same src cell just consumed. */
-                    *dst = keep | ((*src >> shift) & offset); /* B20R37: dst direct */ /* B20R26: packed-loop store merged, length scratch eliminated (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length). Prior axes were register hints on length/nmask/cell/keep, scoping cell/keep/v, mask placement and the B20R23 loop statement reorder; length has always been reused as the loop scratch, keeping it live (and a callee-saved claimant pushed at entry) through the packed loop even though its real value is dead once rem is computed. Storing the merged expression directly ends length's live range before the loop, so ebx is claimed only by nmask late in the packed branch as orig and the extra push/pop pair drops. Semantics identical: length is not read after the loop. */
-                    dst++; /* B20R37: dst direct */
+                    *cell = keep | ((*src >> shift) & offset); /* B20R26: packed-loop store merged, length scratch eliminated (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length). Prior axes were register hints on length/nmask/cell/keep, scoping cell/keep/v, mask placement and the B20R23 loop statement reorder; length has always been reused as the loop scratch, keeping it live (and a callee-saved claimant pushed at entry) through the packed loop even though its real value is dead once rem is computed. Storing the merged expression directly ends length's live range before the loop, so ebx is claimed only by nmask late in the packed branch as orig and the extra push/pop pair drops. Semantics identical: length is not read after the loop. */
+                    cell++;
                     keep = (*src << shift2) & nmask;
                     src++;
                 } while (--rem); // B18R9: orig dec slot/jnz
@@ -1137,25 +1137,14 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
 #define count cnt.count
 #define len cnt.len
     /* B20R12: plain src, volatile dst kept (obj 394 vs orig 386, pack reloc +0x149 vs orig +0x145; B20R6 volatile src predates the lenReg/direct-call/ternary-tail combination and forces a slot reload at every src use incl. the align loop and both packed tests, while orig keeps src in edx for lea eax,[edx+ebx*4] and only reloads dst from its slot into ecx -- dropping volatile src alone should shed the extra reloads without losing the dst-slot load) */
-    /* B20R37: src/dst as members of one slot struct, src first
-       (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp).
-       Orig frame is sub esp,8 with exactly two pointer slots:
-       &src = lea eax,[esp+0xc] (lower slot) and &dst =
-       lea edx,[esp+0x1c] at the second GetAddr (upper slot), and
-       both are reloaded from their slots at every use (mov
-       ecx,[esp+0xc] src at the packed test, mov edx,[esp+0xc]
-       src / mov ecx,[esp+0x14] dst at the pack call, slot reloads
-       inside the align loop) -- neither ever takes a callee-saved
-       home; amx=ebp/params=esi/edi=done at entry and ebx=start is
-       pushed only inside the packed branch. Plain src is promoted
-       to ebx pushed at entry (the +1 byte); volatile src (B20R12,
-       removed) overshot in an older shape. Struct members keep
-       the orig slot homes/layout (src below dst) without volatile
-       reload forcing, deferring the ebx push to the packed branch.
-       Semantics identical. */
-    struct { int *src; int *volatile dst; } ptrs37B;
-#define src ptrs37B.src
-#define dst ptrs37B.dst
+    int *src;
+    // B20R2: volatile dst (R14 named d copy inert: same
+    // size, +0x137 obj shr ebx,2/push src-offset first vs
+    // orig mov ecx,[esp+0x14] dst-slot load first; a
+    // volatile dst must reload from its slot at the call,
+    // seating that load ahead of the shr). Mangling
+    // unchanged (local only).
+    int *volatile dst;
     // B19R3: start/done scoped to packed branch, shared result
     // (orig ebx=start pushed late in packed branch, edi=done;
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
@@ -1296,8 +1285,6 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // vs orig +0x145)
     return result ? Helper004030F037B(amx, result) : count; // B20R11F: ternary tail (obj +8, pack reloc +0x149 vs orig +0x145; B20R11 shared if-tail still not cross-jump-merged, orig single test eax/jz count tail after pop ebx/jmp; ternary forces one merged tail expression)
 }
-#undef src
-#undef dst
 #undef count
 #undef len
 // ---- 0x00406930 (464 bytes): strins native. params[1] = dest,
@@ -3048,7 +3035,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     register CElem37E **cur; /* B20R23: register hint on cur (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F) and i (B20R22), plus decl-order and self/tick slot-struct forms; cur itself was never hinted. Orig keeps cur in ebp through the strcmp loop while mutex/vec/self/tick take the four frame slots, so hinting cur should claim that callee-saved seat, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
     CMutex37E *volatile mutex; /* B20R26: volatile mutex pointer (obj 376 vs orig 386, -10 after B20R25 vec elimination). Prior axes were register hints on name/i/cur/count, decl-order permutations, self/tick slot-struct forms, volatile timeout/tick and vec elimination; mutex itself was never made volatile. Orig keeps mutex in a frame slot ([esp+14]) and reloads it at the Lock/Unlock sites while ebx=name, edi=i, ebp=cur and esi=count take the callee-saved seats; plain mutex instead seats a callee-saved register across the strcmp loop, shrinking the frame and the four lock/unlock setups. Volatile forces the slot home and per-site reloads, growing back toward orig and freeing that register for count. Semantics identical: the pointer value never changes. */ // B19R10: mutex decl before vec
     CElem37E **vec;   // (orig vec slot [esp+10] below
-    unsigned int count; /* B20R37: plain count (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10 at +0x2: one extra slot). Orig count lives in edx, a caller-saved register (mov edx,[eax+0x3b0], cmp edi,edx in the strcmp loop, which contains no calls), while ebx=name/ebp=this-mutex-cur/edi=i/esi=strcmp-temp take the four callee-saved seats and vec/mutex/tick/self the four frame slots. Four register hints (name/i/cur/count) plus this make five callee-saved claimants for four registers, spilling one to the extra frame dword; plain count seats edx as orig and should restore sub 0x10. Register count B20R24 predates volatile mutex, vec restoration and copy elimination. Semantics identical. */ /* B20R24: register hint on count (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F), i (B20R22) and cur (B20R23), plus decl-order and self/tick slot-struct forms; count was never hinted. Orig frame holds exactly vec/mutex/self/tick in its four slots, so count must live in the remaining callee-saved register (esi) across the strcmp loop; hinting count should claim it, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
+    register unsigned int count; /* B20R24: register hint on count (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F), i (B20R22) and cur (B20R23), plus decl-order and self/tick slot-struct forms; count was never hinted. Orig frame holds exactly vec/mutex/self/tick in its four slots, so count must live in the remaining callee-saved register (esi) across the strcmp loop; hinting count should claim it, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
     /* B20R16: slot declared before tick (prior decl
        -order axes permuted i/cur/mutex/vec/count and
        B20R14 made timeout volatile; tick-vs-slot
