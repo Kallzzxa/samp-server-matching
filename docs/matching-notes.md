@@ -2373,3 +2373,21 @@ compile failures): **+0 matched, zero losses** ([MATCH]
 total **3984/5243 (75.99%, bytes 65.30%)**. Remaining:
 195. Zero-gain round; plateau, satuan/round at best;
 100% all-C++ not near, link step not done.
+
+## Batch 20 round 53 (2026-12-14)
+
+Orig-asm-guided reconstruction (round 31 method), pool
+rotated further after round 52 +0 (skip 100 closest),
+45 workers over 103 samp-server mismatches (25 Pawn
+natives; sqlite3.c excluded), feedback CI 49150584323;
+144 dose patches proposed, 133 applied over 44 files
+(11 skipped: cap/non-unique). CI 49152294539 failed
+compile (natives_r9_w49, smallfuncs31/41/43/46); those
+doses dropped. CI 49152482742 success: **+0 matched,
+zero losses** ([MATCH] 3808 -> 3808 unique addr+symbol;
+announce 47 / samp-npc 392 unchanged). matched.txt
+unchanged: samp-server **3545/3740 (94.79%, bytes
+532512/652768 = 81.58%)**, total **3984/5243 (75.99%,
+bytes 65.30%)**. Remaining: 195. Second consecutive
+zero-gain round; plateau, satuan/round at best; 100%
+all-C++ not near, link step not done.
