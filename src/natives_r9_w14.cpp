@@ -311,7 +311,19 @@ int Func004724A0(void *amx, int *params)
     CPlayerW14 *player =
         pool->At((unsigned short)params[1]);
     if (player) {
-        return player->m_0;
+        /* B20R28: fastcall extractor paired with the
+           template Is()/At() pool, ushort id and early
+           returns -- GetModeFastW14 was only tried
+           pre-template (R12, through GetPlayer with
+           inline-cast id and nested guard) and has sat
+           unused since R25 adopted the template pool
+           with a direct m_0 read. Size is exact, only
+           the player seat differs (obj 84/c0/00 vs orig
+           8c/c9/01); the fastcall first-arg home is ECX,
+           so under the template colouring the At() load
+           may land in the dying pool's ECX seat instead
+           of coalescing with the EAX index temp. */
+        return GetModeFastW14(player);
     }
     return -1;
 }
@@ -376,6 +388,20 @@ struct CPlayerPoolTmplW14Aspect {
 
 int Func004724F0(void *amx, int *params)
 {
+    /* B20R28: player declared first, uninitialized,
+       before f/pool/id -- declaration order was the
+       zoom twin's R12 lever, never tried on aspect
+       (axes here: condition-declared player, thiscall
+       accessor, register+const, fastcall extractor,
+       template Is()/At(), ushort id, R27 pool reuse,
+       all inert, obj 84/c0/48 vs orig 8c/c9/49 at
+       exact size). First-declared colouring gives the
+       player its register home before the pool/index
+       temps exist, so the At() load may claim the
+       dying pool's ECX seat; pool reuse dropped,
+       split-source id, merged f and fastcall
+       extractor unchanged. */
+    CPlayerW14 *player;
     float f = 0.0f;
     CPlayerPoolTmplW14Aspect *pool =
         (CPlayerPoolTmplW14Aspect *)g_004FC438->m_8;
@@ -409,10 +435,9 @@ int Func004724F0(void *amx, int *params)
            mov ecx,[ecx+eax*4+disp] / test ecx shape, at
            zero byte cost. Split-source id, merged f
            return and fastcall extractor unchanged. */
-        pool = (CPlayerPoolTmplW14Aspect *)
-            pool->At((unsigned short)params[1]);
-        if (pool) {
-            f = GetAspectFastW14((CPlayerW14 *)pool);
+        player = pool->At((unsigned short)params[1]);
+        if (player) {
+            f = GetAspectFastW14(player);
         }
     }
     return *(int *)&f;
@@ -600,7 +625,21 @@ int Func00472560(void *amx, int *params)
         CPlayerW14 &player =
             *pool->At((unsigned short)params[1]);
         if (&player) {
-            f = GetZoomFastW14(&player);
+            /* B20R28: thiscall accessor GetZoomW14()
+               paired with the template Is()/At() pool,
+               ushort split-source id and the R27
+               reference-alias player -- the thiscall
+               form was only tried pre-template through
+               GetPlayer (its ECX this-seat erased by
+               inlining then), and every template-era
+               zoom dose kept the fastcall extractor.
+               Size is exact, only the seat differs (obj
+               84/c0/48 vs orig 8c/c9/49); under template
+               colouring the thiscall this home may pin
+               the At() load into the dying pool's ECX
+               seat. Accessor body is identical to the
+               fastcall extractor's. */
+            f = player.GetZoomW14();
         }
     }
     return *(int *)&f;

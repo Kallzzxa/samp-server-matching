@@ -289,13 +289,21 @@ int Func004713C0(void *amx, int *params)
        run with direct slot test / register-e accessor,
        never with IsW7 + pp assignment statement; pp
        seats in ecx for the m_1dc9c lea, id ax/eax imul. */
-    CPlayerPoolW7 *pp;
-    if (id < 0x3e8) {
-        pp = g_004FC438->m_8;
-        if (pp->IsW7(id)) {
-            return Helper0046FCB0(amx, params[2],
-                                  pp->m_1dc9c[id], params[3]);
-        }
+    /* B20R28: exact natives_tmpl twin shape with the
+       R27 void*-returning IsW7: pp decl-init, flat
+       if (pp->IsW7(id)), no caller bound guard. R23 ran
+       this flat shape only with int-return IsW7, R27
+       void* only inside R26 nested-positive caller
+       guard (obj 76 vs orig 75, push esi hoisted above
+       jae at +0xc). The flipped twins prove VC sinks
+       the pp load past the accessor jae in this shape;
+       pointer result keeps slot a transient test value
+       so push/pop esi shrink-wraps past jae, pp in ecx
+       for m_1dc9c lea, id ax/eax for imul. */
+    CPlayerPoolW7 *pp = g_004FC438->m_8;
+    if (pp->IsW7(id)) {
+        return Helper0046FCB0(amx, params[2],
+                              pp->m_1dc9c[id], params[3]);
     }
     return 0;
 }

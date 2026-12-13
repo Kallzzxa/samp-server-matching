@@ -262,6 +262,19 @@ __forceinline int Seat00471E30(PP00471E30 *pp,
 int Func00471E30(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
+    /* B20R28: bound check before materialising pp.
+       Obj loads the pool (mov ecx,[g] at +0xc,
+       mov ecx,[ecx+8] at +0x12) where orig already
+       has jae +0x27 to the merged -1; every prior
+       dose kept pp as a helper argument evaluated
+       before Is()'s bound test.  Testing id in the
+       native first (matched GetPlayerColor prefix
+       order) puts jae before the pool load; Is()'s
+       re-check is known-true on this path and
+       should fold away.  Same checks/returns. */
+    if (id >= 1000) {
+        return -1;
+    }
     PP00471E30 *pp = (PP00471E30 *)g_004FC438->m_8;
     return Seat00471E30(pp, id);
 }

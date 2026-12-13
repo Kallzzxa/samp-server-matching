@@ -528,7 +528,24 @@ double GetElapsedTime()
        prev_time), deleting the pre-guard fld (-1 to
        272) while volatile t + reference accessors keep
        both tails duplicated.  Same values/order. */
-    register double result = cur_sec - prev_time.Get();
+    /* B20R28: plain (non-register) result born as
+       the subtraction (obj 273 vs orig 272, guard jne
+       at +0xd8 orig 75 displaced by obj dd fld; the
+       register hint on result dates from B20R15's
+       compound-seed form and was kept through the
+       B20R22/R23 reference getter/setter, B20R25
+       reference ctor, B20R26 register cur_sec and
+       B20R27 born-as-subtraction -- plain result was
+       only ever tried pre-reference-accessors, when
+       tails merged).  Two register FP locals make
+       VC7.1 reserve x87 slots for both cur_sec and
+       result, hoisting an fld cur_sec reload above
+       the static-init guard; dropping the result
+       hint lets result coalesce with the subtraction
+       temp sequenced after the guard, deleting the
+       pre-guard fld (-1 to 272) while volatile t +
+       reference accessors keep both tails. */
+    double result = cur_sec - prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the
     // return (const result B20R3, obj 274 vs orig
     // 272). Sequencing the store with the return

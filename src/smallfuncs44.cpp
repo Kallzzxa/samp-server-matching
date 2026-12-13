@@ -978,7 +978,7 @@ void Func00498340(CRpc44A *arg)
        params, so semantics are unchanged, but its live
        range weighting may yield pool's dead edi to
        game/filter and take sender's dead esi as orig. */
-    unsigned int pid;
+    long pid; /* B20R28: pid as long (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig game=edi/pid=esi; pid was int/unsigned int B20R23/ushort-split, never signed long). Long is a distinct allocator type class; pid is truncated in place to ushort below and only feeds ushort/int params, so semantics unchanged, but its live-range weighting may yield pool's dead edi to game/filter and take sender's dead esi as orig. */
     /* B20R27: game claimant as a single-member struct
        wrapper instead of the pp/net union (exact size,
        diffs only game/pid reg bytes +0x19a..+0x1a4, obj
@@ -1569,8 +1569,8 @@ void Func00499090(CRpc44A *arg)
        path from the full-width id, which may seat the
        union in sender's dead ebx and leave ebp for
        tick/i; values and short-circuit order unchanged. */
-    union {
-        int id;
+    union { /* B20R28: union id member as long (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; id was int/ushort/union-int B20R17, long was only tried on highest B20R26 and i B20R23). Long is a distinct allocator type class for the id live range overlaying id16; values are int-range and convert back at the Bad() int param, so semantics unchanged, but id may reseat in sender's dead ebx leaving ebp for tick/i. */
+        long id;
         unsigned short id16;
     } u44;
     u44.id = sender.m_4;
@@ -2791,7 +2791,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
            relative to x/bs and the coalesced helper temps,
            fixing both offset signs; b never read, frame
            size and semantics unchanged. */
-        unsigned short b[2];
+        struct { int pad; } b; /* B20R28: frame pad word as nested single-int struct, still declared first (exact size, diffs only slot offsets +0x17/+0x22/+0x3b/+0x3f obj +4 high vs orig x esp+8/b esp+0xc/bs esp+0x10; b was int scalar between/after bs B20R24/B20R25, ushort[2] after bs B20R26 and first B20R27). A nested aggregate member is a distinct VC7.1 frame-layout class from scalar/array words, so the same 4-byte pad may be placed at orig's b esp+0xc relative to x/bs/helper temps, dropping the early slots one word; b never read, frame size/semantics unchanged. */
         // Batch 18 R5: union w over x, ushort member
         // written directly (orig xor reg/mov reg16/dword
         // slot store x3; helper param widened movzx, -6).
@@ -5684,7 +5684,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
             for (;;) {
                 if (Helper0049F7F544D((unsigned char)c)) {
                     if (ndigits < 25) {
-                        ndigits++;
+                        ndigits += 1; /* B20R28: compound += 1 on unsigned ndigits in case-4 fraction loop (obj 1027 vs orig 1028, -1; compound ndigits += was tried in case-3 loop B20R26 and -= in trim B20R24, exp10 compound B20R21/B20R27, all inert, but this fraction-loop increment was never respelled). add dword [slot],1 encodes one byte longer than inc dword [slot] if not normalised here, exactly the missing byte; semantics identical. */
                         *pd++ = (char)(c - '0');
                         /* B20R27: compound -= 1 on int exp10
                            in the case-4 fraction loop (obj

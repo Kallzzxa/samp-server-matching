@@ -1640,9 +1640,23 @@ void CUnk00465320::Wrap()
         // stores via b displacements in the helper
         // (register a/c hints B20R4/B20R5 inert in
         // the q form; see Clear00465320 above).
+        /* B20R28: b post-increment folded into
+           the Clear call argument (obj 91 vs orig
+           92, ebp never claimed; every prior axis
+           rearranged claimants/order/register
+           hints around a separate b++ statement
+           at the loop bottom).  Tying the cursor
+           increment to the call makes b live
+           across the whole inlined column body
+           with its update sequenced after the
+           last in-Clear b use, as orig add esi,4
+           before dec ebp/jnz -- aiming to claim
+           the fourth callee-saved seat (push/pop
+           ebp net +1 after pad shrink = 92) and
+           seat zero/i/b/j on ebx/ebp/esi/edi.
+           Same cursor values passed, same loop. */
         do {
-            i = self->Clear00465320(zero, i, b, j);
-            b++;
+            i = self->Clear00465320(zero, i, b++, j);
         } while (i);
     }
 }

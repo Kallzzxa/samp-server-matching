@@ -257,7 +257,23 @@ int Func0047E4D0(void *amx, int *params)
        retention), worth the missing ~8B.  params[3..5]
        read has no side effect; call/write order and
        values unchanged. */
-    CVecW58 vec = *(CVecW58 *)&params[3];
+    /* B20R28: three scalar float locals instead of
+       the struct-copy vec (obj 431 vs orig 439, -8).
+       Prior axes were guard shape/type, pool/opool
+       order, volatile vec/members, struct-copy vs
+       field-wise vec, vec hoisting, ushort id/oid
+       locals and opool retention -- the position was
+       always one CVecW58 object, so VC7.1 folds its
+       12B copy into the Write/store loads.  Separate
+       p3/p4/p5 float locals (the shape proven in
+       0x0047eab0) each need their own slot preserved
+       across the slot test, getter, BitStream ctor,
+       Writes and Send, forcing the spill/reload
+       sequence worth the missing ~8B.  Same values,
+       read point and call/write/store order. */
+    float p3 = *(float *)&params[3];
+    float p4 = *(float *)&params[4];
+    float p5 = *(float *)&params[5];
     bool ok = pool->GetSlotState((unsigned short)params[1]) &&
         opool->Method0046FE70(
             (unsigned short)params[1],
@@ -282,9 +298,9 @@ int Func0047E4D0(void *amx, int *params)
         unsigned short oid = (unsigned short)params[2];
         CBitW58 bs;
         WriteW58(&bs, oid);
-        WriteW58(&bs, vec.m_0);
-        WriteW58(&bs, vec.m_4);
-        WriteW58(&bs, vec.m_8);
+        WriteW58(&bs, p3);
+        WriteW58(&bs, p4);
+        WriteW58(&bs, p5);
         g_004FC438->Send00493C10(g_sz004BE950, &bs,
                                  (unsigned short)params[1], 2);
         /* B20R26: second getter through the retained
@@ -303,9 +319,9 @@ int Func0047E4D0(void *amx, int *params)
            read at entry; call/order unchanged. */
         CObjW58 *obj = opool->Method0046FE30(
             (unsigned short)params[1], oid);
-        obj->m_3a = vec.m_0;
-        obj->m_3e = vec.m_4;
-        obj->m_42 = vec.m_8;
+        obj->m_3a = p3;
+        obj->m_3e = p4;
+        obj->m_42 = p5;
         return 1;
     }
     return 0;
@@ -462,7 +478,21 @@ int Func0047EAB0(void *amx, int *params)
     // +0).  Guard shape unchanged (fail epilogue
     // inline after the slot test, jne to the body).
     CPlayerPoolW58 *pool = g_004FC438->m_8;
-    unsigned short id = (unsigned short)params[1];
+    /* B20R28: guard id local as int, not unsigned
+       short (obj 824 vs orig 823, +1).  Prior axes
+       were guard/getter-id forms, result/net/opool
+       placement, flag-clear spellings, float locals,
+       comparison/ternary forms, oid timing and which
+       id local feeds the Sends -- the guard id local's
+       type was never varied.  Since R27 both Sends
+       take id2, id is used only by GetSlotPtr, whose
+       unsigned short parameter truncates it: a plain
+       dword load of params[1] (mov reg,[params+4],
+       3B) replaces the movzx word load (4B), worth
+       exactly the extra byte, while the inlined
+       cmp di,1000 / movzx index sequence is
+       unchanged.  Same truncated value at the call. */
+    int id = params[1];
     // B20R10: obj 808 vs 823 (direct guard was 817,
     // -6 = getter cmp di,0x3e8/jae re-check deleted;
     // GetSlotState register-temp shape cost 9 more).

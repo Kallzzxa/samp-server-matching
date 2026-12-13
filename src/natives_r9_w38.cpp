@@ -350,7 +350,8 @@ int Func00476D80(void *amx, int *params)
            another callee-saved register and forcing the
            full generic SETNE/SHL/XOR/AND/XOR tail (+8).
            params[2] is only read; semantics unchanged. */
-        register unsigned short td =
+        /* B20R28: volatile td slot (see sub note). */
+        volatile unsigned short td =
             (unsigned short)params[2];
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW38 *player =
@@ -374,7 +375,19 @@ int Func00476D80(void *amx, int *params)
                and the setter call, the +5-class slot
                traffic, while td/prop keep their
                R24/R26 shapes. Semantics identical. */
-            CSubW38P * volatile sub =
+            /* B20R28: R27 volatile sub overshot obj
+               133 -> 157 vs orig 138 (+24, seh-tail
+               crossing), so sub returns to a plain
+               register pointer (the 133 shape) and the
+               missing +5 is sought from a fresh axis:
+               td was a register ushort (R24, 130->133)
+               and never a forced slot. A volatile
+               ushort td forces a slot store before the
+               guard plus reloads at GetSlotState and
+               the setter call (+5 class), while prop
+               keeps its R26 volatile-uchar shape.
+               params[2] read once; semantics same. */
+            CSubW38P *sub =
                 (CSubW38P *)player->m_2d4b;
             if (sub &&
                 sub->GetSlotState(td)) {

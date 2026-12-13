@@ -1714,7 +1714,16 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     struct CStore00496C30 {
         char c;
         __forceinline void PutM(int off, char ch)
-        { off[(char *)this] = ch; }
+        { /* B20R28: member store as ((char*)this)[off] (member
+           helper with off[(char*)this] B20R26 inert at 93, SIB
+           [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; static
+           base[off] B20R20 and off[base] B20R22 also inert, but
+           neither had j in the implicit this slot). Here this=j
+           is the subscripted pointer operand itself, not the
+           subscript value: the object pointer should seat as SIB
+           base (eax) with off=d (esi/ecx) as index, as orig,
+           same size/homes. Outer Put and call sites unchanged. */
+            ((char *)this)[off] = ch; }
         static __forceinline void __fastcall Put(char *base, int off, char c)
         { ((CStore00496C30 *)base)->PutM(off, c); }
     };
@@ -2289,7 +2298,18 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        zeroing (+2), toward 119 with nc=edx/ia=esi as orig.
        Value identical: ia is 0 here. */
     ic = ia;
-    na = Trim0049B8F0(aa, 4);
+    /* B20R28: na born as 4 and fed to Trim as the local, not
+       the literal 4 (ushort ia B20R26 overshot 115 -> 123 vs
+       orig 119, prefix +0x8 orig bf mov edi,4 vs obj 33 xor).
+       Orig births na in edi and trims it in place; a literal
+       fastcall argument births n in edx and returns it to na.
+       na = 4 makes na a live claimant before the trim so the
+       helper parameter coalesces with na's callee home edi
+       (mov edi,4 at entry, dec edi in loop), aiming to drop
+       the return-copy/widening slack back toward 119 with
+       ia=esi/nc=edx. Value identical: Trim(aa, 4). */
+    na = 4;
+    na = Trim0049B8F0(aa, na);
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
     // (direct volatile out pass in R8 was obj 117
@@ -2884,7 +2904,19 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        toward 119 with nc=edx/ia=esi/ic=eax as orig. Value
        identical: ic is 0 here. */
     ia = ic;
-    nc = Trim(bb, 3);
+    /* B20R28: nc born as 3 and fed to Trim as the local, not
+       the literal 3 (o-in-na-comma B20R26 inert, obj 115 vs
+       orig 119, ia/nc in volatile homes vs orig ia=esi/
+       nc=edx). Orig births nc in edx and trims it in place;
+       a literal fastcall argument births n in edx only as a
+       parameter copy returned to nc. nc = 3 makes nc a live
+       claimant before the trim so the helper parameter
+       coalesces with nc itself (mov edx,3, dec edx), freeing
+       ia for callee esi and restoring the missing push/pop
+       and birth mov (+4 toward 119). Twin A feeds na instead.
+       Value identical: Trim(bb, 3). */
+    nc = 3;
+    nc = Trim(bb, nc);
     // B20R5: ia via the member Scan helper (B20R4
     // trim-helper nc still nc=ecx/ia xor edx class diff
     // vs orig nc=edx/ia=esi; member helpers were used

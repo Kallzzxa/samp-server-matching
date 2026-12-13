@@ -329,7 +329,22 @@ int Func00472090(void *amx, int *params)
         Helper00403100(amx, params[2], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.x;
         Helper00403100(amx, params[3], (int *)&fr.addr);
-        *fr.addr = *(volatile int *)&fr.vec.y;
+        /* B20R28: split ONLY the vy store through a named
+           temp. R27 field swap fixed the copy region; the
+           remaining diffs (+0x7e/+0x82 displacements 14/18
+           exchanged, +0x88 orig 08 obj 01 = mov [eax],ecx
+           vs mov [ecx],eax) are load-order/register coloring
+           in the second component cycle: orig loads the
+           value first into ECX and addr into EAX, obj
+           evaluates *fr.addr first (ECX) and the value
+           second (EAX). A named temp live across the addr
+           load forces value-first evaluation/coloring for
+           vy only, leaving the matching vx/vz expression
+           stores and all slot layout untouched. */
+        {
+            int vy = *(volatile int *)&fr.vec.y;
+            *fr.addr = vy;
+        }
         Helper00403100(amx, params[4], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.z;
         return 1;
@@ -475,7 +490,22 @@ int Func00472160(void *amx, int *params)
         Helper00403100(amx, params[2], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.x;
         Helper00403100(amx, params[3], (int *)&fr.addr);
-        *fr.addr = *(volatile int *)&fr.vec.y;
+        /* B20R28: split ONLY the vy store through a named
+           temp. R27 field swap fixed the copy region; the
+           remaining diffs (+0x7e/+0x82 displacements 14/18
+           exchanged, +0x88 orig 08 obj 01 = mov [eax],ecx
+           vs mov [ecx],eax) are load-order/register coloring
+           in the second component cycle: orig loads the
+           value first into ECX and addr into EAX, obj
+           evaluates *fr.addr first (ECX) and the value
+           second (EAX). A named temp live across the addr
+           load forces value-first evaluation/coloring for
+           vy only, leaving the matching vx/vz expression
+           stores and all slot layout untouched. */
+        {
+            int vy = *(volatile int *)&fr.vec.y;
+            *fr.addr = vy;
+        }
         Helper00403100(amx, params[4], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.z;
         return 1;

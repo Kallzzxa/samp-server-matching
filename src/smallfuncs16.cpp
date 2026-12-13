@@ -1786,7 +1786,17 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            update on the break path is unobservable.
            Same values, same exit condition. */
         remaining -= avail;
-        if (remaining < 0)
+        /* B20R28: break test as remaining <= -1
+           (obj 227 vs orig 228, need +1; B20R27
+           moving dest2 past the test overshot
+           229->227).  Every prior form tested
+           remaining < 0, which VC folds into
+           test/js on the sub flags; <= -1 asks
+           for an explicit cmp edi,-1 (3 bytes vs
+           2-byte test), exactly the missing byte,
+           without touching seats, volatile
+           traffic, or tail order.  Same exit. */
+        if (remaining <= -1)
             break;
         dest2 += n;
         node = node->m_0;

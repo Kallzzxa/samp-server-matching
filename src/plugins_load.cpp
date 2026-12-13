@@ -148,8 +148,27 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        identical. */
     register PluginData_s *pPluginData = new PluginData_s();
     pFirst = pPluginData;
-    pFirst->hModule = LoadLibraryA(path);
-    if (!pFirst->hModule) {
+    /* B20R28: named register hModule local for the
+       LoadLibraryA result, stored then tested through
+       the local (obj 348 vs orig 360, -12 = imm NULL
+       stores with the ebx xor-zero register gone).
+       Every prior claimant was a data/function pointer
+       alias (path/ppData/pFirst/pEarly/pData/pfn) or a
+       load/supports test local; the hModule value was
+       always stored and re-read through the member, so
+       its test reloaded [esi] and kept a zero use alive
+       for cmp against ebx. A register local born at
+       the LoadLibraryA call and live across the store,
+       test and early delete contests the callee-saved
+       seat during the phase right after ctor zeroing,
+       removes that member-reload zero use, and should
+       let the ctor zero die in ecx as orig so the
+       three NULL stores go imm mov [esi+0x18],0
+       (+4 each). Same value stored/tested; semantics
+       identical. */
+    register HMODULE hModule = LoadLibraryA(path);
+    pFirst->hModule = hModule;
+    if (!hModule) {
         delete pFirst;
         return FALSE;
     }

@@ -181,7 +181,7 @@ void Func0048E760(register CEnc43a *enc)
        and zero second (ebp); mov ebx,12 can sink
        below the zero stores since i is unused until
        the fill loop. Signed i R17 kept. */
-    unsigned int zero = 0; /* B20R15: register zero AND register i together (B20R12 register-zero alone seated zero=ebx/i=ebp, B20R14 register-i alone left plain zero in ebx with push edi/lea hoisted above the 0x44 store, CI +0x3 db vs orig ed, +0x9 57 vs orig 89; dual hints in decl order i-then-zero may make i the first claimant for ebx and zero second for ebp, sinking push edi below mov [esi+0x44],ebp) */
+    /* B20R28: dead outer zero decl dropped (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi/lea hoisted). Prior axes worked on i/zero43/spec claimants, but the scoped zero43 (R21) left this outer zero as a dead declaration still sitting in decl order ahead of zero43; removing the dead claimant entirely may reseat i=ebx/zero43=ebp and sink push edi below the 0x44 store. zero was unused, semantics identical. */
     { /* B20R21: scoped short-lived zero43 for the five stores
        (orig xor ebp,ebp +0x3, mov ebx,12, mov [esi+0x44],ebp
        +0x9 before push edi/lea rc; obj xor ebx,ebx, i seated
@@ -3869,7 +3869,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
        push -1 and seat player=ebx/gm=ebp as orig. */
     unsigned char a;
     char buf[0x44];
-    CPlayerPool43c *pool = m_8;
+    /* B20R28: pool local dropped, m_8 field form for Get (obj 319 vs orig 314, +5 after register gm R27). Prior axes: pid43 local, 63da0 reload, register player/gm -- pool was always cached in a local claimant used only for this one Get, unlike siblings where it also feeds later checks. Inlining m_8->Get removes that claimant and its slot traffic, trimming toward orig and possibly reseating player/gm. Semantics identical. */
     unsigned short pid43 = packet->m_0; /* B20R25: named ushort pid43 local feeding Get and the three script/pool checks below (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed, +0x3b orig 9c vs obj ac, +0x65 orig 8d vs obj 0f: player/gm seat swap persists). Prior axes: plain/register packet, sibling decl shape, state after bs, plain gm, register player as sole early claimant -- all kept packet->m_0 reloaded per call, so no ushort claimant ever competed in colouring. The template-shaped ushort id local is the proven lever (natives_tmpl flips); orig xor edx/mov dx widening at the 63da0 call suggests exactly such a ushort local, whose claimant may reseat player=ebx/gm=ebp. pid43 is packet->m_0 unchanged, semantics identical. */
     /* B20R24: register player in the state-after-bs /
        plain-gm context (CI +0x1b orig 53 push ebx vs obj
@@ -3883,7 +3883,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
        claimant, so it should take ebx (pushed in prologue
        as orig) and leave ebp for plain gm pushed inside
        the block. */
-    register CPlayer43c *player = pool->Get(pid43);
+    register CPlayer43c *player = m_8->Get(pid43);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
@@ -4310,7 +4310,8 @@ void CUnk00495140::Wrap(CPacket43d *packet)
     unsigned char a; // B20R11: plain a + plain player below, exact matched-twin 0x4953a0 decl shape (volatile a/register player inert obj -5 frame +4 player=ebp; orig a packed below buf at esp+0xf, player=ebx, gm=ebp pushed at block entry, lea ecx,&bs before jne -- twin shape in nested-if context may restore ebx/ebp push-pop and lea hoist, adding missing bytes)
     char buf[24];
     CPlayerPool43d *pool = m_8;
-    CPlayer43d *player = pool->Get(packet->m_0);
+    unsigned short pid43 = packet->m_0; /* B20R28: named ushort pid43 local feeding Get and script checks, 63da0/kick keep packet reloads (obj 309 vs orig 317, -8). Prior axes here: a/player/gm claimants, state placement, positive-if, nested-if/goto, m_8 reload -- packet->m_0 was always reloaded per call, no ushort claimant competed. Template-shaped ushort id local is the proven lever and changed sibling 0x494dc0/0x494fd0 seating in R25/R27; pid43 competing against player/gm may restore lea ecx,&bs hoist and ebx/ebp push-pop pair (+8). pid43==packet->m_0, semantics identical. */
+    CPlayer43d *player = pool->Get(pid43);
     int state = m_5e; /* B20R14: state loaded before the bs ctor
        (CI +0x65 orig 8d 4c 24 28 lea ecx,[esp+0x28] vs obj
        0f 85 96 00 jne: orig materialises &bs before the state
@@ -4344,8 +4345,8 @@ void CUnk00495140::Wrap(CPacket43d *packet)
                     gm = m_0;
                     if (fs) {
                         if (gm) {
-                            if (fs->Method0046BF30(packet->m_0)) {
-                                if (gm->Method0046EB60(packet->m_0))
+                            if (fs->Method0046BF30(pid43)) {
+                                if (gm->Method0046EB60(pid43))
                                     goto done95140;
                             }
                             if (m_8->Method00463DA0(packet->m_0)) // B20R12: m_8 field reload as siblings in this file (pool local kept live past Get, obj -5; orig mov ecx,[esi+8] reload for 63da0, dropping pool claimant may restore player=ebx/gm=ebp seats and lea ecx,&bs hoist before jne)
@@ -4476,7 +4477,7 @@ void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet 
         // +0x25d84]; m_8 field form edx reload,
         // player=ebp, obj +1)
         CPlayerPool43d *pool = m_8;
-        CPlayer43d *player = pool->Get(idu.w);
+        register CPlayer43d *player = pool->Get(idu.w); /* B20R28: register player in register-packet/plain-vehw context (obj 561 vs orig 566, -5; register packet R27 and register vehicle R26 both inert). Register player was only tried in old volatile-pad/overshoot contexts (Batch18 R14, dropped B19R9), never alongside register packet+vehicle claimants. Orig player=ebx kept across bs/dest/script calls with packet=ebp/vehicle=esi/this=edi; an explicit player claimant should force the ebx save/restore and reseat the others, restoring missing ~5 bytes. Semantics identical. */
         CBit43d bs(packet->m_10, packet->m_8, 0);
         a = 0;
         bs.ReadBits((char *)&a, 8, 1);

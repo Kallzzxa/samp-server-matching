@@ -2061,10 +2061,24 @@ int Func004708E0(void *amx, int *params)
            and materialise xor edi,edi + jmp; the
            recheck is provably redundant so semantics
            and the lea are unchanged. Predict +4. */
-        if (pid2 < 0x3e8) {
-            name = ((Pool24 *)g_004FC438->m_8)->At(pid2);
-        } else {
+        /* B20R28: inverted bound arm, xor fallthrough
+           (obj 162 vs orig 166, -4; positive if/else
+           R24/R27 folds to a select). Orig layout is
+           cmp ax,0x3e8 / jc lea edi / xor edi,edi /
+           jmp over lea: the bound-FAIL arm is the
+           fallthrough and the lea is the taken arm.
+           Spelling the fail arm as the then-block
+           (pid2 >= 0x3e8) puts xor edi,edi in the
+           fallthrough slot with the At() lea in the
+           else arm reached by the jc, exactly orig's
+           block order; inverted-arm form was never
+           tried (goto/ternary/default-init/positive
+           if-else all keep lea first). Semantics
+           identical. Predict +4 (xor+jmp materialise). */
+        if (pid2 >= 0x3e8) {
             name = 0;
+        } else {
+            name = ((Pool24 *)g_004FC438->m_8)->At(pid2);
         }
     }
     // R10: Import result in a named ip local before the

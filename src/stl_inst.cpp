@@ -294,8 +294,18 @@ void *StlBuynodeEarlyAnchor(void *expose,
    explicit instantiations below restore default
    optimize state, so matched COMDATs keep proven
    flags. Bounded risk: _Buynode stays 136. */
+/* B20R28: first operator[] anchor at inline_depth(3),
+   optimize-s kept from R27 (obj 136 vs orig 114, catch
+   in-body at +0x72). Depths tried for first route:
+   natural, 0, 1, 2 -- depth 3 is the untried cell and
+   matches the full chain operator[] -> insert wrapper
+   -> _Insert -> _Buynode, so _Buynode is first odr-used
+   three levels deep as in a console caller where all
+   wrappers inline; that context may outline the catch
+   as Catch@00491132. Anchor not a unit; later anchors
+   still emit matched COMDATs, risk bounded to 136. */
 #pragma optimize("s", on)
-#pragma inline_depth(2)
+#pragma inline_depth(3)
 void StlBuynodeFirstAnchor(CMapStrStl &m,
                            const std::string &k)
 {

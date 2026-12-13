@@ -936,9 +936,20 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
     }
     cip = (cell *)(code + (cell)cip);
 
-    if (stk > amx->stp)
+    /* B20R28: volatile reads of amx->stp and amx->hlw
+       at the entry stack/heap checks (obj 5172 vs orig
+       5176, -4). stp/hlw are the only entry fields never
+       dosed (flags/data/base/hea/paramcount/hdr fields
+       all tried; R27 hdr->dat inert back at 5172). Obj
+       folds both as memory operands of the cmps
+       (cmp reg,[amx+off]); volatile forces a separate
+       field load before each cmp, ~+2 per site, pair
+       pricing at the missing +4 in this cold entry
+       block away from the allocator cascade zone.
+       Semantics identical: neither field written here. */
+    if (stk > *(volatile cell *)&amx->stp)
         return AMX_ERR_STACKLOW;
-    if (hea < amx->hlw)
+    if (hea < *(volatile cell *)&amx->hlw)
         return AMX_ERR_HEAPLOW;
 
     if (index != AMX_EXEC_CONT) {

@@ -624,10 +624,19 @@ int Func0047B970(void *amx, int *params)
        by-value Write temps as in orig. Same values. */
     volatile int time; /* B20R26: volatile time beside volatile style in shrunk-fr41 layout (frame obj 0x20 vs orig 0x24, cell/len lea obj ec/e8 vs orig e8/e4: fr41 still overlaps dead plain time slot). Volatile time cannot be overlapped, fr41 seats 4 lower, frame 0x24, and Write32 time read gives orig reload/restore of -0x10 like style -0x14. Prior: single-volatile style R24, volatile both only with gap/full fr41 R17 -- both-volatile beside shrunk fr41 never tried) */
     volatile int style; /* B20R24: single volatile style, time stays plain (frame obj 0x20 vs orig 0x24 at +0x1a; cell/len lea obj ec/e8 vs orig e8/e4: fr41 overlaps the dead plain style slot). A volatile style slot cannot be overlapped, so fr41 seats 4 lower (cell e8/len e4) and frame grows to 0x24; plain time still coalesces with its by-value Write temp at f0, volatile style read gives orig reload/restore at its Write. Prior: volatile time+style together R17 with gap/full fr41, plain both R22 -- single-volatile beside shrunk fr41 never tried) */
-    volatile int gap41b; /* B20R27: volatile gap word declared BETWEEN style and shrunk fr41 (both-volatile R26 still frame 0x20, cell/len lea ec/e8 vs orig e8/e4: fr41 overlaps a dead word above it). Prior gap words R15/R16 sat below fr41 and only grew the frame under the overlap; a gap in this declaration slot seats at ec, pushing fr41 cell/len to e8/e4 and frame to 0x24, leaving time/style slots and all code unchanged. Unused volatile word emits no code) */
+    /* B20R28: trailing volatile pad member INSIDE fr41
+       (standalone volatile gap41b R27 inert: frame still
+       0x20 vs orig 0x24, cell/len lea ec/e8 vs orig e8/e4;
+       an unused standalone volatile local is still
+       overlapped/eliminated). A pad as the last struct
+       member cannot be overlapped from inside the struct:
+       fr41 grows to 12 bytes with its top anchored below
+       style, so cell/len seat one word lower at e8/e4 and
+       the frame grows to 0x24. Same values/order. */
     struct Frame41b {
         int len;
         volatile int cell;
+        volatile int pad41;
     } fr41;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8; // B19R3: pool loaded/tested before par (orig ecx=pool, then ebx=params), obj -1
     register int *par = params; // Round 5: register par (ebx)
@@ -1763,12 +1772,8 @@ int Func00481C60(void *amx, int *params)
     // B19R3: register par/id kept par in ecx (orig edx);
     // matched sibling 0x482330 shape: plain params, id and
     // idm1 locals, inline bounds on idm1.
-    register int id41 = params[1]; /* B20R26: plain params id (sibling shape) + register m_count claimant below; R24 volatile params seated eax and let global m_count load hoist ahead of pushes (obj 8b45/8b48/8b15 vs orig 8b55/8b4a/53/56) */
-    register unsigned int mcnt41; /* B20R27: m_count load sequenced as assignment inside the bounds condition (R26 initialized register temp still hoisted mov edx,[global+4] ahead of params/id load and the ebx/esi pushes, obj +0x7=15/+0xd=8b vs orig 55/56). Assigning in the condition evaluates lea eax,[ecx-1] first with edx=params/ecx=id live, so the m_count load seats after push ebx/esi in esi as orig. Prior: initialized register/plain mcnt, volatile params -- condition-assignment sequencing never tried) */
-    if ((unsigned int)(id41 - 1) < (mcnt41 = g_004FC404_C41.m_count))
-        e = (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1];
-    else
-        e = 0;
+    register int id41 = params[1]; /* B20R26: plain params id (sibling shape) */
+    e = (CElemC41 *)g_004FC404_C41.Get41(id41); /* B20R28: forceinline Get41 getter exactly as siblings 0x481df0/0x481f40 (manual bounds with plain/register/condition-assigned mcnt41 R26/R27 still hoists the global m_count load ahead of the ebx/esi pushes, obj +0x7=15/+0xd=8b vs orig 55/56). The getter shape seats edx=params, ecx=id, push ebx/esi, esi=m_count, lea eax,[ecx-1] in the siblings; the manual mcnt claimant is what lets the load float up. Same bounds/entry semantics. */
     if (!e) { // B20R11F: inline log+return, jnz body over log tail
         if (g_004FC464_C41)
             Helper00491FA0(g_sz004BEC30_C41, id41);
@@ -1894,7 +1899,7 @@ found41:
             return 0;
         if (i >= cnt41)
             return 0;
-        char *value = arr[(e->m_10 + 1) * cnt41 + i];
+        register char *value = arr[(e->m_10 + 1) * cnt41 + i]; /* B20R28: register value claimant (obj 329 vs orig 331, -2 = one missing push/pop pair; register cnt41 R27 inert, plain value seats eax test/push). A register value live across the null test into the atoi call can claim a callee-saved reg, adding the push/pop pair orig has. Prior: register cnt41, separate/compound bounds -- register value never tried. Same values/order. */
         // Round 11 (b18): separate null test (orig test eax/
         // jz shared return-0 tail, then push/call atoi).
         if (!value)
@@ -2001,11 +2006,9 @@ int Func00482190(void *amx, int *params)
        load land at the push-amx point, after the callee-
        saved pushes, leaving edx free for p1 as in orig.
        Same values and side-effect order. */
-    int **cellpp41 = &params; /* B20R26: pre-materialized &params pointer temp before p1 load (obj mov eax,[ebp+0xc]/mov eax,[eax+4] at +0xa/+0xd vs orig mov ecx,[ebp+0xc]/mov edx,[ecx+4], push ebx/esi/edi at +0xf/+0x10: eax is free in obj so params/p1 seat eax; orig eax is reserved for lea &params/db-zero xor). Materializing &params first reserves eax for the lea across the p1 load, seating ecx=params/edx=p1 and letting callee-saved pushes shrinkwrap after. Prior: plain/register/inline/struct-shaped p1, db=0 comma, volatile amx -- explicit &params temp never tried) */
-    struct Par41d { int m_0; int m_4; }; /* B20R24: struct-shaped params view (template/pool-access shape proven R23) */
-    int p1; /* B20R27: p1 load moved into the call as assignment expression (statement load R24/R26 still seated eax=params/eax=p1 at +0xa/+0xd and preloaded amx into edx before pushes, obj 45/40/8b/55 vs orig 4d/51/53/56). Right-to-left arg evaluation materializes &params in eax first, reserving it across the p1 load so params seats ecx and p1 edx, with push ebx/esi/edi shrinkwrapped after; amx then loads into eax at its push. Prior: statement plain/register/inline/struct p1, &params temp alone -- assignment-expression p1 in the call never tried) */
-    Helper00403100(amx, (db = 0, p1 = ((Par41d *)params)->m_4), (int *)cellpp41); /* B20R27: assignment-expression p1, db=0 comma kept */
-    Helper004031D0((int)params, &len);
+    int cell41; /* B20R28: explicit plain cell local (prior axes all reused &params as the cell slot via cellpp41 temp R26 / assignment-expression p1 R27 / struct params view R24, and obj still shrinkwraps push ebx/esi/edi ahead of the params/p1 load at +0xc vs orig 8b 51 04 53). With a real cell local the lea &cell41 reserves eax for the third argument during right-to-left arg evaluation, so params seats ecx and params[1] edx before the pushes, and the dead params home slot is free for cell41 to coalesce into as in orig. db=0 comma in arg1 kept so the zero store interleaves at the amx push. Same values/order. */
+    Helper00403100((db = 0, amx), params[1], &cell41); /* B20R28: explicit cell */
+    Helper004031D0(cell41, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;
     register int len1 = len + 1; // B19R6: len+1 in esi (orig lea esi,[eax+1]), str in edi
@@ -2013,7 +2016,7 @@ int Func00482190(void *amx, int *params)
     str = (char *)_alloca(len1);
     if (!str)
         return 0;
-    Helper00403350(str, (int)params, 0, len1);
+    Helper00403350(str, cell41, 0, len1); /* B20R28: cell41 */
     if (str == g_sz004B6404_C41) {
         return 0;
     }

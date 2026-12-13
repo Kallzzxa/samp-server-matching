@@ -3237,9 +3237,23 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        field loads/stores interleave with the
        pending pushes as orig. */
     /* B20R27: register id (orig vec loads eax/edx/ecx then push edi, obj 326 vs 324 with push edi at +0x8 ahead of loads). Copy shape/placement, register s and dead-temp axes B20R2-B20R26 never hinted id itself, whose EDI save hoists ahead of the loads; pinning id raises its callee-saved priority so push edi seats after the vec loads, dropping +2. */
+    /* B20R28: struct-assignment vec copy folded
+       into the m_1c argument instead of the
+       timeout slot (orig vec loads eax/edx/ecx
+       then push edi; obj 326 vs 324, push edi
+       at +0x8 ahead of the loads).  Copy
+       placement was only ever the rightmost
+       timeout slot (comma/helper/memcpy/struct
+       axes B20R22-B20R27), evaluated first, so
+       id's EDI save hoists ahead of the loads.
+       RTL evaluation of the m_1c slot runs
+       after the timeout constant is pushed,
+       delaying the copy loads in the argument
+       DAG so push edi seats after them as
+       orig, dropping +2.  Copy shape kept. */
     register int id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
-        (vec = s->vec, 0x1d4c0));
+        s->m_4, (int)&vec, s->m_14, s->m_18,
+        (vec = s->vec, s->m_1c), 0x1d4c0);
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
@@ -3520,11 +3534,25 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
        shape/helper/store order unchanged;
        semantics identical (copy does not touch
        s, m_18 load just moves ahead of it). */
+    /* B20R28: vec copy folded into the m_4
+       argument instead of m_14 (orig mov
+       ecx,[esi+8] at +0x26, mov edx,[esi+0xc]
+       at +0x29, lea/store disps 4 higher; obj
+       swaps the load seats, disps -4, same
+       size).  Copy placement walked m_1c ->
+       m_18 -> m_14 in B20R24/B20R25 and disps
+       stayed -4: the leftmost m_4 slot is
+       evaluated last under RTL argument
+       evaluation, after timeout/m_1c/m_18/
+       m_14 and the &vec lea are all pushed,
+       putting exactly one more push ahead of
+       the vec stores (+4 disps) and reseating
+       the ecx/edx load pair.  Copy shape/
+       helper/store order unchanged. */
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec,
         (CCopy40d::Go(vec, s->vec),
-         *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_14),
-        s->m_18, s->m_1c, timeout);
+         *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_4),
+        (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
     if ((unsigned short)id && (unsigned short)id != 0xffff &&
@@ -4933,7 +4961,26 @@ int Func00477ED0_40d(register void *amx, register int *params)
     } else {
         frame40d.str1 = 0;
     }
-    register char *str2;
+    /* B20R28: register str2 zero-initialized
+       at declaration (orig push ebx at +0x9
+       then mov ebx,amx, params=EDI, str2=EDI
+       after params dies; obj 584 vs 579 with
+       the amx mov at +0x9 ahead of the ebx
+       save).  str2 has been declared
+       uninitialized in every form since
+       B19R11 (register/plain/placement axes
+       B19R2-B20R27 varied amx/params/s and
+       alias shapes, never str2's
+       initialization); born-initialized, its
+       live range starts at the declaration
+       point between the two fetches, entering
+       callee-saved allocation with a defined
+       first value that may reseat the
+       ebx/esi/edi saves so push ebx seats
+       before mov ebx,amx, dropping +5.  The
+       zero is overwritten on both arms below
+       before any use; semantics identical. */
+    register char *str2 = 0;
     Helper40d_00403100(amx, params[2], &frame40d.cell2);
     Helper40d_004031D0(frame40d.cell2, &frame40d.len2);
     if (frame40d.len2 > 0) {
@@ -5655,7 +5702,23 @@ int Func004793F0_40d(register void *amx, register int *params)
             (!str3 || (len = strlen(str3)) == 0) ? 1 : 0;
         return g_004FC438_40d->m_38->Method004816D0_40d(
             p1, p2, str1, str2, 0, flag, amx, str3);
-    ret040d: // B20R11F: shared return-0 tail
+        /* B20R28: dead ret040d label removed
+           (orig mov eax,[g]/test eax,eax at
+           +0xb before push ebx/esi/edi; obj 385
+           vs 383, push ebx at +0xb).  Since the
+           explicit early-return guard B20R23
+           nothing branches to ret040d, yet the
+           labelled return-0 block stays a
+           separate basic block that cannot
+           cross-jump/merge with the guard and
+           str1-null return-0 tails, keeping
+           callee-saved allocation live across
+           the guard test.  Guard/body/helper/
+           register axes B19R4-B20R27 never
+           removed the dead label; dropping it
+           lets the three return-0 tails merge
+           and may sink pushes below the test,
+           dropping +2.  Semantics identical. */
         return 0;
         }
     };

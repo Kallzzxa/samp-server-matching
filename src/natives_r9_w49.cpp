@@ -205,10 +205,25 @@ int Func00479F10(void *amx, int *params)
            both claimants, aiming to seat the reload
            in eax and free ecx for the name lea.
            Semantics identical (same storage/bits). */
-        int cell[1];
-        Helper00403100(amx, params[2], cell);
+        /* B20R28: pointer-to-pointer dest claimant
+           (size exact, colouring rotation orig lea
+           ecx name / lea eax &cell / push eax vs obj
+           lea edx / lea ecx / push ecx).  Prior axes
+           typed the out-slot int, int*, union alias
+           and int[1] array (R25-R27), so &cell was
+           always an address-of-local evaluated for
+           GetAddr after the name lea in push order.
+           A named int** pdest materialised from
+           &dest is a distinct claimant whose value
+           is exactly the lea eax orig carries, and
+           name is seated before it, aiming to rotate
+           name to ecx and pdest/push to eax.
+           Semantics identical (same storage/bits). */
         char *name = elem->m_d;
-        Helper00403250((int *)cell[0], name, 0, 0, params[3]);
+        int *dest;
+        int **pdest = &dest;
+        Helper00403100(amx, params[2], (int *)pdest);
+        Helper00403250(dest, name, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -313,9 +328,22 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
        materialised for this call, aiming to rotate
        its lea to ecx and the dest reload to eax.
        Semantics identical. */
-    char *name;
-    Helper00403250((name = elem->m_112, dest = (int *)cell),
-                   name, 0, 0, len);
+    /* B20R28: array-reference name claimant (size
+       exact, same colouring rotation as twin: orig
+       lea ecx name / lea eax &cell / push eax, obj
+       lea edx / lea ecx / push ecx).  Prior axes
+       reshaped helper signature/order (R21-R23),
+       named dest (R24), plain len (R25),
+       assignment-expression dest (R26) and comma
+       name assignment (R27); name was always a
+       char* value.  Binding name as a reference
+       to the member array makes it an address
+       claimant rather than a pointer value, a
+       different IR shape for the lea, aiming to
+       rotate it to ecx with the cell lea/push in
+       eax.  Semantics identical. */
+    char (&name)[0x105] = elem->m_112;
+    Helper00403250(dest, name, 0, 0, len);
     return 1;
 }
 
@@ -396,8 +424,24 @@ int Func0047A120(void *amx, int *params)
        spill/seat adjustment for exactly the missing
        byte without touching Write/Send shapes.
        Semantics identical. */
-    int interior = params[2];
-    if (vid < 2000 && (veh = pool->m_3f54[vid])) {
+    /* B20R28: interior assigned via comma inside
+       the guard (prefix diff at +0x6: orig 6a ff
+       68 db SEH pushes first, obj 8b 4c 24 08
+       params load hoisted ahead of them by the
+       R27 preload).  Prior axes declared interior
+       inside the block (R21, obj 262) or preloaded
+       it before the guard (R27, size restored but
+       params load scheduled before the SEH
+       prologue).  Declaring interior uninitialised
+       before the guard keeps its claimant seat,
+       while the comma assignment after the slot
+       test defers the params[2] load past the SEH
+       pushes and guard, aiming to restore the
+       orig prefix at the same size.  Semantics
+       identical (interior only used in block). */
+    int interior;
+    if (vid < 2000 && (veh = pool->m_3f54[vid]) &&
+        (interior = params[2], true)) {
         /* B20R21: named interior local (obj 261 vs
            orig 263).  Every prior axis reshaped vid/
            guard/bs placement; params[2] was always
@@ -589,7 +633,21 @@ int Func0047A380(void *amx, int *params)
        cast or GetPlayer re-check. */
     if ((unsigned short)params[1] < 1000 &&
         (idx = (unsigned short)params[1],
-         pool->m_24de4[idx])) {
+         /* B20R28: guard slot load via net chain,
+            pool claimant dead (obj 260 vs orig 258,
+            prefix +0x6 orig 8b mov edx,[g] vs obj
+            6a SEH push first).  Prior axes added the
+            pool claimant beside net (R25) to force
+            the g chain early, then dropped idx's
+            register hint (R26) and seated net first
+            (R27), but pool was never removed from
+            this skeleton.  Loading the slot through
+            net->m_8 (orig loads [edx+8] twice: guard
+            and GetPlayer) makes pool dead so its
+            extra g-chain load is eliminated, aiming
+            for -2 and mov edx,[g] ahead of the SEH
+            pushes.  Semantics identical. */
+         net->m_8->m_24de4[idx])) {
         /* B20R14: volatile reload of params[1] for
            GetPlayer -- obj 249 vs orig 258 (-9): the
            outer guard proves the bound, so VC7.1

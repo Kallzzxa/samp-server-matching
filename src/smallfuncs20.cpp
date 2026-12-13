@@ -1280,7 +1280,8 @@ void Func00408010(void *a)
        the push, exactly +1, with no new local,
        home or frame. Mangling unchanged (call-
        site cast only). */
-    ((int (__cdecl *)(void *, int, int, ...))fn)(saved, lo2, hi, a);
+    register void *aArg = *(void *volatile *)&a; /* B20R28: named register copy seeded by a volatile slot deref, variadic cast dropped (obj 94 vs orig 95: a folds to 4-byte push dword ptr [esp+...] instead of orig mov ecx,[esp+0x18]/push ecx; plain register copy B19R14, volatile deref at the call B20R2 and volatile local B20R3 each folded alone, variadic cast R27 inert). The combination is untried: a non-volatile named copy whose only definition is a volatile read of a's slot cannot be value-numbered back to the parameter slot, so passing aArg should materialise the mov ecx reload and push ecx, exactly +1, with no home or frame. Mangling unchanged. */
+    fn(saved, lo2, hi, aArg);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1821,7 +1822,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     struct CPair004056E0 {
         char *resultF;
         CUnk004056E0 *bOldF;
-    } pair = {0, 0};
+    } pair = {0, bParam}; /* B20R28: bOld seeded in the pair aggregate init (R27 {0,0}: +0x5 obj mov eax,[ebp+0xc]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc] -- bOld still seats esi, result edi, amx load deferred; pair field/alias order, class swaps, hints, born placement of the later loads all closed, but bOld was always born at the addr assignment below, after result). Seeding bOld as the second aggregate field births result first (esi) and bOld second (edi) at declaration, ahead of the amxArg/addr volatile loads, so the amx edx load should lead before push esi/push edi and mov edi,[ebp+0xc] follow as orig; the later volatile reassignment of the same value is unchanged. Mangling unchanged. */
     char *&result = pair.resultF;
     CUnk004056E0 *&bOld = pair.bOldF;
     // B18R8: len inside a struct local (B18R7 plain

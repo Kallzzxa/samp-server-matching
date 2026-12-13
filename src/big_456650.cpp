@@ -1071,10 +1071,28 @@ void __stdcall ProcessNetworkPacket(
            disp32 re-lea (~-6).  Lock/Unlock order and
            EH scopes unchanged; pingCopy split kept. */
         /* B20R27: register hint on the mutex pointer seated above the ping Writes (obj 2995 vs orig 2989, +6; R26 placement alone inert, register reference at the Lock site R21 and plain pointer R23 both left Unlock re-lea-ing rakPeer+0x34c disp32). Register pointer + early placement combination untried: hint claims a callee-saved register (orig lea esi once, mov ecx,esi at Lock/Unlock) across both Writes, removing the disp32 re-lea (~-6). EH scopes untouched. */
-        register CMutexB5 *mutex = &rakPeer->m_34c;
         buffer[0] = 0x27;
         out.Write(buffer, 8, 1);
         pingCopy = pingTime;
+        /* B20R28: register mutex pointer declared
+           BETWEEN the two ping Writes, after the
+           pingCopy assignment (obj 2995 vs orig
+           2989, +6). Prior mutex axes: member-direct
+           R17, reference R20, register reference at
+           Lock R21, plain pointer at Lock R23, plain
+           pointer above Writes R26, register pointer
+           above Writes R27 -- the last two inert,
+           Unlock still re-lea-ing rakPeer+0x34c
+           disp32. A register pointer whose live range
+           starts after the first Write (orig lea esi
+           sits at 0x456fff, right at the Lock site,
+           not above the Writes) and spans only
+           Lock/Write2/Unlock was never tried; the
+           shorter range should seat esi once with
+           mov ecx,esi at both calls, removing the
+           disp32 re-lea (~-6). EH scopes untouched,
+           funclets stay credited. */
+        register CMutexB5 *mutex = &rakPeer->m_34c;
         /* B20R24: drop the pingCopy temp, Write reads
            pingTime directly (obj 2995 vs orig 2989, +6;
            mutex seating axes B20R17/R20/R21/R23 all left

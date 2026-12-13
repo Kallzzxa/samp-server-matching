@@ -332,6 +332,24 @@ int Func00471C40(void *amx, int *params)
         }
     };
     SLenGet00471C40 lg;
+    /* B20R28: bind int &len = lg.l HERE, before the
+       a/p/addr temps kill amx (obj 129 vs orig 130,
+       -1 = orig push ecx len slot; lg declared first
+       B20R27 still slot-shared dead amx [ebp+8]
+       because lg.l was first address-taken inside
+       operator() after GetAddr, when amx/a were
+       dead -- same for every len home B19R10-B20R27).
+       Binding the reference at the top address-takes
+       lg.l while amx is still live for a = amx below,
+       so lg's live range overlaps amx's and cannot
+       reuse [ebp+8]: lg claims its own [ebp-4] slot
+       (push ecx at entry, lea eax,[ebp-4] for &len),
+       exactly +1 -> 130.  StrLen now called directly
+       with &len (== &lg.l); functor call after
+       GetAddr dropped, semantics identical.  Early
+       reference binding never tried (B20R25 bound
+       len after GetAddr).  Twin untouched. */
+    int &len = lg.l;
     char *str;
     /* B20R12: actually instantiate the SLen aggregate
        for len under the current a/p/addr temps +
@@ -420,7 +438,7 @@ int Func00471C40(void *amx, int *params)
        by-value member temp (136) and by-ref temp
        copied to int (136); named-object + reference
        alias never tried. */
-    int &len = lg((int)params);
+    Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);

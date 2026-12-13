@@ -634,6 +634,24 @@ struct CBig46 {
     // big/frame-top stay put while name/gpci/auth/big
     // land on orig offsets 0x2a8/0x3b0/0x4b8/0x5c0.
     char _pad[0x1a0];
+    /* B20R28: explicit inline destructor for big
+       (obj 1620 vs orig 1646, -26, after the
+       CFrame46s dtor B20R27 grew 1597 -> 1620).
+       CBig46 is a plain pad aggregate, so big
+       contributes no EH state/funclet traffic of
+       its own; orig's big object sits in the EH
+       frame between frame and the s1/s2/s temps
+       with its own state transitions on the goto
+       done/reject edges.  A user-defined inline
+       ~CBig46 makes big itself a destructible EH
+       object (the same shape B20R27 proved on
+       frame, +23, now on the other large local),
+       restoring that traffic toward the -26 gap
+       without moving any member offset.  Only
+       Func0049CEA0 uses this type. */
+    __forceinline ~CBig46()
+    {
+    }
     unsigned char Method0049CD80(char *data, int len,
                                  unsigned char *a,
                                  unsigned char *b); // 0x0049cd80
@@ -2163,9 +2181,23 @@ int Func0049E480(unsigned int ip,
        it non-rematerialisable, so the ip-slot clobber
        is the redundant one.  Semantics identical;
        mangling unchanged. */
-    *(volatile __int64 *)&data =
-        ((__int64)(unsigned int)ipCopy << 32) |
-        (unsigned int)lenCopy;
+    /* B20R28: byte-width volatile clobber of the
+       len slot only (obj 2002 vs orig 1986, +16).
+       The qword clobber above costs a shift/or/
+       qword-store sequence (~16 bytes, the whole
+       overshoot); the two dword clobbers before it
+       (B20R25/B20R26) likewise each added a load+
+       store pair.  A single volatile byte store
+       into the len parameter slot still destroys
+       lenCopy's rematerialisation source (volatile
+       alias clobber) so lenCopy must keep its
+       callee-saved home, at a fraction of the
+       bytes: one byte store from lenCopy's low
+       byte.  data/len params are never read again
+       (all uses go through dataCopy/lenCopy), so
+       semantics identical; mangling unchanged. */
+    *(volatile unsigned char *)&len =
+        (unsigned char)lenCopy;
     /* B20R23: register sockCopy, all later sock uses
        through it via the macro below (obj same size,
        first diff +0x6 orig push edi/mov edi,len vs obj

@@ -302,9 +302,25 @@ int Func00476F10(void *amx, int *params)
         if (net->m_8->GetSlotState(
                 (unsigned short)params[1])) {
             {
-                CPlayerW39 *player =
-                    net->m_8->GetPlayer(params[1]);
-                CSubW39 *sub = player->m_2d4b;
+                /* B20R28: player local eliminated, sub
+                   loaded straight off the GetPlayer
+                   result (obj 177 vs orig 176, +0x1 orig
+                   0d mov ecx,[g] vs obj 15 mov edx,[g]).
+                   Claimant eliminations tried so far
+                   removed p (R25) and id (R27) but kept
+                   the named player local in every dose;
+                   it is one more register claimant whose
+                   live range overlaps sub/a-d setup.
+                   Chaining GetPlayer(params[1])->m_2d4b
+                   leaves sub the sole named claimant in
+                   this block, reshuffling the ecx/edx
+                   seating of net/params toward orig and
+                   dropping the extra reg-move byte. Same
+                   loads/semantics (GetPlayer result is
+                   non-null on this guarded path, exactly
+                   as the player deref already assumed). */
+                CSubW39 *sub =
+                    net->m_8->GetPlayer(params[1])->m_2d4b;
                 a = params[3];
                 b = params[4];
                 c = params[5];

@@ -1004,7 +1004,26 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                staging forest and may schedule amid the
                staging stores held in edi as orig.  Same
                value/multiset, size should stay 2341. */
-            __forceinline unsigned int QueueCountValue() const
+            /* B20R28: volatile-qualified source read.
+               Every prior volatile dose qualified the
+               destination local (B19R12/Batch20 pre-kbits,
+               B20R15 pre-call), which forced a home-slot
+               store+reload (+8 to 2349) and never pinned
+               the load; plain/register/enum/overlay/getter
+               forms let the [esi+0x108] load sink to its
+               push (sole cluster +0x380 orig mov
+               edi,[esi+0x108] amid staging vs obj mov
+               [esp+0x78],ecx first).  Qualifying the
+               getter const volatile makes the member read
+               itself a volatile load sequenced at the
+               assignment statement ahead of the call,
+               while the destination stays a plain register
+               enum local, so no slot store/reload is
+               expected and size should stay 2341; the
+               observable load cannot sink into the call
+               staging to its push and should schedule amid
+               the staging stores held in edi as orig. */
+            __forceinline unsigned int QueueCountValue() const volatile
             {
                 return messagesInInternalOutputQueue;
             }

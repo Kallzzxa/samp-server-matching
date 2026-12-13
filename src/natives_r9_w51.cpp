@@ -188,7 +188,20 @@ int Func0047B180(void *amx, int *params)
     CNetW51 *net = g_004FC438;
     CPlayerPoolW51 *playerPool = net->m_8;
     CVehiclePoolW51 *vehiclePool = net->m_c;
-    if (!playerPool || !vehiclePool) {
+    /* B20R28: split pool guard into two separate early
+       returns (obj 480 vs orig 486, -6; R27 success-guard
+       split shrank 485->480). Splits/merges were tried on
+       slot guards (R11/R15/R16) and success guard (R21/R27)
+       but the entry pool guard always stayed one flat ||.
+       Orig has a distinct no-pops pool-fail epilogue apart
+       from slot-fail pop edi/esi; two separate tests let VC
+       emit duplicated pool-fail returns/jumps toward orig,
+       aiming at the +6. Same order, same values, bs still
+       scoped below so no dtor on either failure. */
+    if (!playerPool) {
+        return 0;
+    }
+    if (!vehiclePool) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16

@@ -210,7 +210,17 @@ int Func0047EDF0(void *amx, int *params)
        free (net is dereferenced for pool already). */
     CObjPoolW59 *objPool = netRef.m_14;
     unsigned short playerid = (unsigned short)params[1];
-    unsigned short objectid;
+    /* B20R28: objectid initialized at declaration
+       (size equal, ndiff=4 at +0xa; prior axes net
+       register/volatile/coupling/eager objPool/
+       reference/pool register -- objectid always
+       uninitialized until the guard comma).  Its
+       params[2] truncated load is a new prologue
+       claimant born before the SEH pushes, reshuffling
+       push scheduling so mov ecx,[g] interleaves into
+       the SEH gap as in orig; guard comma reassigns
+       the identical value and CSEs. */
+    unsigned short objectid = (unsigned short)params[2];
     CObjW59 *obj;
     // B20R11: separate local id for the getter (inline
     // casts at both accessors overshot obj +2 with
@@ -444,7 +454,13 @@ int Func0047F7E0(void *amx, int *params)
            most of the 8 bytes R23 oversaved without
            reverting to two fresh-cast reloads (+1 config).
            Same truncated value, send order unchanged. */
-        unsigned short playerid2 = (unsigned short)params[2];
+        /* B20R28: playerid2 widened to int (obj 482 vs
+           orig 481, +1; prior id locals always ushort).
+           Full mov load of params[2] is one byte shorter
+           than movzx word load; both Sends take ushort
+           so implicit truncation at each call preserves
+           the exact sent value. */
+        int playerid2 = params[2];
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
                                  playerid2, 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
@@ -544,7 +560,15 @@ int Func0047F9D0(void *amx, int *params)
            the folded plain form) without volatile's
            repeated reloads.  Same byte stored/written,
            bs stays inside the branch. */
-        register int level = params[2];
+        /* B20R28: volatile int level (obj 220 vs orig
+           230, -10; prior level forms plain/union/
+           volatile byte/register int -- never volatile
+           widened int).  Volatile forces the params[2]
+           stack store plus separate reloads at the
+           m_301f store and Write8 temp instead of
+           register byte extracts, restoring ~10 bytes
+           with bs inside the branch. Same byte. */
+        volatile int level = params[2];
         /* B20R27: duplicate playerid2 claimant for the
            Send only (obj 220 vs orig 230, -10; prior axes
            pool/register-player/playerid locals, bs
@@ -625,7 +649,15 @@ int Func0047FAC0(void *amx, int *params)
        disappears, pulling the SEH tail back to
        orig.  Same pool value read at each use. */
     CPlayerPoolW59 *pool = net->m_8;
-    unsigned short playerid = (unsigned short)params[1];
+    /* B20R28: playerid widened to int (obj 335 vs
+       orig 333, +2; prior axes bs placement/style
+       tests/guard cast/claimant count -- playerid
+       always ushort).  Full mov load replaces movzx
+       word load (-1) and int pushes at setter/Write16/
+       Sends avoid a movzx re-extension (-1); every
+       consumer takes ushort, so implicit truncation
+       preserves the exact value. */
+    int playerid = params[1];
     unsigned char style = (unsigned char)params[2];
     // B20R10F: goto layout kept (B20R10 still obj -6:
     // push/pop ebp slot temp + [edx+8] pool reload for

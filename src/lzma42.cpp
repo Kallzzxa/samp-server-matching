@@ -102,7 +102,19 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
    callee-saved claim behind the +2.  Top-level register
    is unmangled, row unchanged. */
 int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
-                 unsigned int a3, register unsigned int a4,
+                 /* B20R28: register a3 parameter (obj 376 vs
+                    orig 374, +2 extra push/pop, prefix push
+                    ebp vs orig push edi=dictSize).  Hints were
+                    tried on p/dictSize/a4/alloc and every local,
+                    but a3/a5 are the only unhinted parameters;
+                    a3 is first-used in the pool accumulation
+                    and the m_40 store, so raising its allocator
+                    priority at that first use rotates the
+                    callee-saved claims around dictSize/a4 toward
+                    orig edi=dictSize/ebp=a4, dropping the extra
+                    claim behind the +2.  Top-level register is
+                    unmangled, row unchanged. */
+                 register unsigned int a3, register unsigned int a4,
                  unsigned int a5, register CAlloc424 *alloc)
 {
     // Round 2: dictSize parameter used directly (edi from
@@ -1039,7 +1051,22 @@ __declspec(noinline) void Func0048B030(
        cyclicBufferSize live ranges at the loop head, toward
        orig three frame slots with ptr0 reusing the matchPos
        parameter slot). */
-    while (cutValue-- != 0 && delta < cyclicBufferSize) {
+    /* B20R28: delta recomputed inside the while
+       condition (obj 304 vs orig 301, frame sub 0x10 vs
+       orig 0xc at +0x2: one local too many claims a
+       fourth frame slot).  Register/plain hints on every
+       local and parameter, decl order and the folded
+       bound B20R22 are exhausted, but delta has always
+       been born before the loop and recomputed at the
+       tail.  Assigning delta in the head test (after
+       cutValue--, so decrement/exit unchanged; matchPos
+       is unchanged since the tail recompute, same value)
+       makes the tail store dead and shortens delta's
+       live range across the iteration boundary, toward
+       orig three frame slots with ptr0 reusing the
+       matchPos parameter slot. */
+    while (cutValue-- != 0 &&
+           (delta = pos - matchPos) < cyclicBufferSize) {
         /* B20R14: register pair/pb (obj 304 vs orig
            301, frame sub 0x10 vs orig 0xc at +0x2:
            one local too many claims a frame slot
@@ -1515,7 +1542,21 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            cross-jump.  Reversing this tail's store
            sequence differentiates the suffix so both
            tails emit, +20 toward 396). */
-        p->m_4 = ++cpos;
+        /* B20R28: volatile m_4 store in this second tail
+           only (obj 376 vs orig 396, -20 = one advance
+           tail cross-jumped).  Decl/store order reversal,
+           volatile clim load, fused stores, cmp swap,
+           diff-zero compare and register ccur/cbp
+           B20R20-R27 all differentiated statement shape or
+           load, yet the suffix canonicalised identical to
+           tail1 and merged.  A volatile store is a barrier
+           the cross-jumper cannot canonicalise away: this
+           tail's store sequence must emit in place and is
+           not byte-identical to tail1's plain stores, so
+           both advance tails emit, +20 toward 396.  The
+           store itself is the same mov orig has; first
+           tail keeps plain stores. */
+        *(volatile unsigned int *)&p->m_4 = ++cpos;
         p->m_0 = ++ccur;
         p->m_14 = ++cbp;
         /* B20R21: clim == cpos compare-operand swap in
@@ -1885,8 +1926,16 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
             goto advance;
         }
     }
-    if (len < 3)
-        len = 3;
+    /* B20R28: len clamp as ternary select (obj 445 vs
+       orig 446, -1; register hints on cur/hashValue/
+       hash2/hash3/pos/count/len/pp/negDelta/result,
+       delta spills, loop/result shapes all inert, but
+       the clamp has only ever been if-assign.  A select
+       births len's clamped value as a cmov/branch-merge
+       at the Spec-call argument instead of a conditional
+       store, a one-byte-class codegen change at the tail
+       away from the ICE-prone head declarations). */
+    len = len < 3 ? 3 : len;
     /* B20R14: named result pointer in its own block
        (obj 445 vs orig 446, -1; delta2/delta3/matchPos
        spills B20R10F-R12 already present, hash spills

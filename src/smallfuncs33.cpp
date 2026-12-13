@@ -820,9 +820,16 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        the inlined Write16 temp should pack into dead
        (orig w slot, bs-4) and yr seats below it (bs-8),
        frame/bs disp unchanged. */
-    volatile CByte0047B650 yr;
+    /* B20R28: yr as volatile union {CByte y; int x} claimant
+       (plain/volatile CByte yr, frame members, dead claimants
+       and const-ref Write16 R27 all left temp packed into yr,
+       disp -4 at +0x39/+0x4d/+0x60/+0x69). A union home is not
+       a plain 4-byte slot candidate for stack packing, so the
+       Write16 temp should seat in the hole above yr at orig
+       w disp; yr size/offset and byte store unchanged. */
+    volatile union CFrame0047B650 { CByte0047B650 y; int x; } yr;
     (void)&yr;
-    yr.m_0 = params->m_c;
+    yr.y.m_0 = params->m_c;
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -892,8 +899,15 @@ struct CBit0047B730 {
            aggregate gets own home at orig w disp bs-4, while ushort
            member store with int alias + escaped &u.w should keep
            xor eax/mov ax + dword store, restoring 213. */
-        union CTemp0047B730 { unsigned short w; int x; } u;
+        /* B20R28: struct temp {ushort w; ushort pad} with split
+           stores w=v, pad=0 (union temp R27 obj 211 vs orig 213,
+           word store -1/write; plain w exact size but packed
+           into yr). Store-merging w+pad=0 should emit orig
+           xor eax/mov ax + dword store (+2 back to 213), and
+           struct temp home may seat at orig w disp above yr. */
+        struct CTemp0047B730 { unsigned short w; unsigned short pad; } u;
         u.w = v;
+        u.pad = 0;
         Write0047B730_0044DF40((char *)&u.w, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
@@ -1608,7 +1622,13 @@ int Func0047D7A0(void *amx,
     // the fresh combination) may claim push ebx /
     // push esi in the prologue while the params
     // load still sinks past the pool test.
-    int flag;
+    int flag = 0;  /* B20R28: flag initialized at declaration
+       (id=0 R26, register/plain flag, claimant orders all left
+       push esi shrink-wrapped past lea ecx,bs at +0x1c..1f;
+       flag itself was always uninitialized split-declared).
+       Initialized flag claimant starts live range before bs,
+       may claim callee-saved saves in prologue order; zero
+       store dead (flag assigned in branch before read). */
     /* B20R14: register id with plain flag, both split-declared
        before bs (register flag+id B20R10 and plain flag+register
        id after bs B20R11F both shrink-wrapped push esi past
@@ -3251,7 +3271,12 @@ void CUnk0048A230::Wrap(int a1, int model)
            the push-edi point, which may claim edi for self and
            leave esi for the slot reference as in orig. */
         register CUnk0048A230 &self = *this;
-        register int idx = (unsigned char)(m + 0x18);
+        /* B20R28: plain idx, register dropped (register idx in
+           every dose since B18R14; plain c R27 inert, esi/edi
+           swap +0x28/+0x2a/+0x4a/+0x4c). Lowering idx claimant
+           priority in current register self/slot-reference shape
+           may recolor this=edi/slot=esi as orig, size exact. */
+        int idx = (unsigned char)(m + 0x18);
         /* B20R23: slot as reference bound from self
            reference (slot pointer/register/const forms
            and self pointer/reference aliases all inert:

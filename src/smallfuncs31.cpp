@@ -1165,11 +1165,23 @@ void CUnk0045D840::Wrap()
            Semantics identical, incl. cap==1. */
         if (++head == cap)
             head = 0;
-        q.m_4 = head;
+        /* B20R28: q.m_4 = head store moved after the e
+           load (obj 247 vs orig 251, need +4).  Prior axes
+           varied claimant order/hints, self/tail/cnt/pp/
+           size forms and pop arm order (R27 upstream pop
+           order dropped 249 -> 247), but the head store
+           always sat before the e selection, letting head
+           die at the store and merge out of ebx.  Keeping
+           head live through both e-load arms as the store
+           source afterwards should seat head (then pp) in
+           ebx as orig (push/pop ebx plus store scheduling
+           +4 -> 251).  Semantics identical: q.m_0 read and
+           q.m_4 write are distinct fields. */
         if (head == 0)
             e = (CElem0045D840 *)q.m_0[cap - 1];
         else
             e = (CElem0045D840 *)q.m_0[head - 1];
+        q.m_4 = head;
         if (!e->m_0) {
             // B20R11F: inner push loop as for over
             // e->m_4+1, cnt guard and volatile cast
@@ -2287,7 +2299,16 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        materialisation (+3 -> 254).  The later
        o = out assignment is kept, a no-op reload.
        Semantics identical: o == out throughout. */
-    int *o = out;
+    /* B20R28: register o born before the decrypt
+       loop (obj 251 vs orig 254, need +3).  Register o
+       was tried only born after the loop (R17/R20, 251)
+       and plain o only pre-loop (R27, inert 251); the
+       register+pre-loop cell is untried.  A register
+       claimant live across the Method004639C0 calls
+       alongside src/len/i/this/d should claim ebp
+       succeeding len, materialising orig mov
+       ebp,[esp+0x2c] (+3 -> 254).  o == out throughout. */
+    register int *o = out;
     for (; i < len; i += 8) {
         this->Method004639C0(&src[i], &src[i + 4]);
     }

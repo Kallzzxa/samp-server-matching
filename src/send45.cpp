@@ -742,13 +742,27 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         // guard; orig single test/jbe with edi=j
         // zeroed before the hoisted division, obj
         // double-tested (cmp ebx,eax/je + test/jbe).
+        /* B20R28: unsigned 64-bit division at both V9
+           sites (obj 1610 vs orig 1595; prefix exact to
+           +0x1d2 where obj relocates __alldiv but orig
+           bytes imply no such call -- orig division is
+           __aulldiv, per B19R8 note: j zeroed and pushed
+           as the __aulldiv high word). currentTime is
+           signed __int64, so /1000 emits __alldiv;
+           upstream time is unsigned. Casting to
+           unsigned __int64 at both plugin loops switches
+           both relocs to __aulldiv with identical push
+           sequence; signedness of the division was never
+           varied (prior axes: volatile size R27 overshot
+           1572->1610, plugin base/loop form, i/zero).
+           Same quotient for all realistic times. */
         {
             CAddr45 addr;
             addr.m_0 = addrIp;
             addr.m_4 = (unsigned short)addrPort;
             for (j = 0; j < plugins->m_4; j++)
                 plugins->m_0[j]->V9(packet, m_6f8, addr,
-                                    (int)(currentTime / 1000), 1);
+                                    (int)((unsigned __int64)currentTime / 1000), 1);
         }
         m_374++;
         m_378 += packet->m_30;
@@ -860,7 +874,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 j = 0;
                 while (j < plugins->m_4) {
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
-                                        (int)(currentTime / 1000), 1);
+                                        (int)((unsigned __int64)currentTime / 1000), 1);
                     j++;
                 }
             }

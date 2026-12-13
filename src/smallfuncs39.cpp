@@ -311,8 +311,15 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     // xor EDI before test EAX; i inside the if obj same).
     // B19R7: upstream plugin for-loop reusing top i
     // (orig test/jbe skip, inc/cmp/jc tail, i=EDI).
-    for (unsigned int pi = 0; pi < (unsigned int)m_3bc; pi++) /* B20R16: separate plugin-loop counter pi instead of reusing top i (orig zero=EDI push edi at +0x1e4, obj re-xors edi 33 vs 57 and all early jump displacements +2; i is EBX in the new[] loop but EDI in this plugin loop, so one i variable colored EDI function-wide evicts zero from EDI in the m_4 block -- every prior dose changed zero's type/uses/claimants, never split i's live range; pi's range starts after zero dies so it can take EDI then, leaving zero=EDI through the thread pushes) */
-        m_3b8[pi]->V02(this);
+    /* B20R28: plugin loop extracted into a __forceinline helper taking only self (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). R27 extracted the new[] init loop (i/off) but pi remained a main-pass claimant; pi is EDI in orig's plugin loop, so its claimant can still evict zero=EDI in the m_4 block during coloring. Inside the helper pi colors locally after zero dies, leaving zero=EDI through the thread pushes. Loop form/order unchanged. */
+    struct Plugins00459B40 {
+        static __forceinline void Run(CUnk00459B40 *self)
+        {
+            for (unsigned int pi = 0; pi < (unsigned int)self->m_3bc; pi++)
+                self->m_3b8[pi]->V02(self);
+        }
+    };
+    Plugins00459B40::Run(this);
     return true;
 }
 
@@ -1561,13 +1568,13 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     /* B20R24: m_28 zero as direct assignment-expression RHS (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior doses kept the zero in a named local (incl. R17 assignment-expression derivation into that local), a comma sequence (R18), volatile stores (R20/R22/R23) or a forceinline store helper (R21-R23) -- in every form the xor was a free node the scheduler floated above the independent m_30 store. Here the m_28 store value (packet->m_30 = bits) - bits data-depends on the m_30 store itself, so its xor eax,eax cannot schedule above mov [packet+0x30],esi; no zero local/helper/volatile remains. Same values/order; m_1c literal 0 reuses EAX. */
     /* B20R25: m_28 zero store inside a __forceinline helper whose dummy argument is the m_30 store itself (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above the m_30 store). Prior forceinline helpers (R21-R23) took packet/bits and did the stores in the body, and R24 used an assignment-expression RHS; in both shapes the xor remained a free node in one statement list. Here argument evaluation (packet->m_30 = bits) must complete before the inlined helper body materialises its zero, giving the scheduler an inline-boundary sequence point between mov [packet+0x30],esi and xor eax,eax. Same values/order; m_1c literal 0 reuses EAX. */
     struct Store0045D290 {
-        /* B20R27: helper parameter order swapped -- dummy FIRST, packet LAST (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). R25 helper had packet first/dummy last; VC7.1 evaluates/defines inlined parameters right-to-left, so packet (last) is now defined first and the m_30-store dummy argument is evaluated after it, sequencing the argument store immediately before the inlined body materialises xor eax,eax for m_28. Same values/order; m_1c literal 0 reuses EAX. */
-        static __forceinline void Run(int dummy, CPacket0045D290 *p)
+        /* B20R28: helper returns the zero instead of storing it (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Every prior helper (R21-R23,R25,R27) was void and stored m_28 inside the body, leaving xor a free node in the inlined statement list. A returned value must materialise in EAX as the call result sequenced after argument evaluation (packet->m_30 = bits) and before the caller m_28 store, pinning xor eax,eax between the two stores. Same values/order; m_1c literal 0 reuses EAX. */
+        static __forceinline int Run(int dummy)
         {
-            p->m_28 = dummy - dummy;
+            return dummy - dummy;
         }
     };
-    Store0045D290::Run(packet->m_30 = bits, packet);
+    packet->m_28 = Store0045D290::Run(packet->m_30 = bits);
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
@@ -3255,10 +3262,11 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        form/type/casts unchanged. */
     struct Scan00463E20 {
         /* B20R27: signed short scan index (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Every prior dose used int i with ushort casts or unsigned short i; orig tail is cmp bx,0x400/jl (signed, 7c) with inc ebx full and movzx eax,bx index -- exactly a signed short i indexed through an unsigned short cast, never tried. The signed-short claimant class should also seat i=EBX and slots=EBP (mov ebp,ecx/cmp [ebp+eax*4]). i range 0..1024 fits short; loop form/order unchanged. */
-        static __forceinline int Run(int *slots, register short i)
+        /* B20R28: slots parameter as void* (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Prior helper doses passed self class* (R20-R22) or int* slots (R23-R27); a void* parameter is a different claimant class in the inlined helper and the int* cast at the index keeps cmp [EBP+EAX*4] addressing, so i should seat EBX and slots EBP. Signed-short i (R27) and loop form unchanged; m_0 converts implicitly. */
+        static __forceinline int Run(void *slots, register short i)
         {
             do {
-                if (!slots[(unsigned short)i])
+                if (!((int *)slots)[(unsigned short)i])
                     break;
                 i++;
             } while (i < 1024);
@@ -4300,7 +4308,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // assigned after ctor (orig frame 0x120, r slot
     // below bs, copy slot below that; late decls
     // frame 0x11c, no r slot, obj -18).
-    CObjPool00466550 *pool;
+    register CObjPool00466550 *pool; /* B20R28: register hint on pool (obj 477 vs orig 478, -1). Prior axes varied idx/zero/r/idCopy/rVal coloring, entry comma, decrement and loop form, but pool was always plain despite orig pool=EBP loaded late after SendAll. A register claimant declared before bs should seat pool in EBP on the late load and restore the one folded byte in push/copy grouping. Declaration point/order unchanged. */
     CBit00466550 bs; // B19R11: idCopy declared above
     m_25d84[idx] = (CPlayer00466550 *)zero;
     m_2cecc[idx] = zero;

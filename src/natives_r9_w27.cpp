@@ -301,10 +301,20 @@ int Func00474B40(void *amx, int *params)
         struct CObjPoolAtW27 : CObjPoolW27 {
             __forceinline CObjW27 *At(unsigned short i)
             {
-                if (i >= 2000) {
-                    return 0;
-                }
-                return m_f46280[i];
+                /* B20R28: ternary form inside At() (obj 218
+                   vs orig 221, need +3 = folded
+                   mov esi,[eax+0x14]). At() was only tried
+                   as if-return (R22/R23/R25/R26, all folded
+                   +0x14 into the indexed displacement);
+                   the conditional-expression form makes VC
+                   materialise both arms' values around the
+                   cmp cx,2000/jb, so the this pointer must
+                   take its own seat (esi; eax=net, ecx=id,
+                   edx=index, ebp=obj occupied) ahead of
+                   mov ebp,[esi+edx*4+0xf46280], with the
+                   zero arm giving xor ebp,ebp as orig.
+                   Semantics identical. */
+                return i >= 2000 ? 0 : m_f46280[i];
             }
         };
         /* B20R23: named plain pool2 local assigned

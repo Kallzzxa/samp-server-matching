@@ -252,8 +252,20 @@ int Func00477C10(void *amx, int *params)
             pool->GetPlayer((unsigned short)params[1]);
         if (player) {
             unsigned short labelId = (unsigned short)params[2];
-            if (CLabelSlotW43::GetSlotState(sub = player->m_2d4f,
-                                            labelId)) {
+            /* B20R28: split the sub assignment out of the
+               helper argument (obj 112 vs orig 111, je disp
+               0x5f vs 0x5e, prefix otherwise matching; prior
+               axes varied guard shape, ushort locals, decl
+               order, register sub, labelId placement and
+               helper inline kind, never assign-in-argument
+               vs split statement). Evaluating sub=player->
+               m_2d4f as its own statement lets VC seat sub
+               in its callee-saved register before the inline
+               slot test instead of preserving the assignment
+               result across argument setup, plausibly the
+               1-byte excess. Same value/order/call. */
+            sub = player->m_2d4f;
+            if (CLabelSlotW43::GetSlotState(sub, labelId)) {
                 sub->Method00487F60(labelId);
                 return 1;
             }

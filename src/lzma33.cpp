@@ -342,6 +342,18 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        as orig and eax stays free for len. mp is read
        only at that store; semantics identical. */
     volatile unsigned int &mp = matchPos;
+    /* B20R28: named register len claimant born before the entry
+       store (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44 =
+       first load edx vs eax; mp copy/reference/decl-order/
+       signedness/pointer-arithmetic/sonBase/index-temp/helper-
+       order/pool-At/signed-delta axes B20R10F-B20R27 all seat
+       matchPos in eax, rotating len off eax->ebx for +5). Len
+       itself never had a named claimant inside this body: a
+       register lenLocal live across the whole loop claims ebx
+       (orig ebx=len) at entry, so the volatile mp load seats
+       in the remaining edx and son in ecx, dropping the +5
+       rotation. All len reads/writes below use lenLocal. */
+    register unsigned int lenLocal = len;
     volatile int diff;
     register unsigned int len2;
     // B19R11: volatile cur parameter + register alias
@@ -546,7 +558,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             unsigned int cyclicPos = cyclicBufferPos - delta +
                 (cyclicBufferPos < delta ? cyclicBufferSize : 0);
             matchPos = son[cyclicPos];
-            if (pb[len] == cur[len] && pb[0] == cur[0]) {
+            if (pb[lenLocal] == cur[lenLocal] && pb[0] == cur[0]) {
                 {
                     diff = (int)(pb - cur);
                     // B18R7: inner compare through a
@@ -563,7 +575,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                         pc++;
                     }
                 }
-                if (len < len2) {
+                if (lenLocal < len2) {
                     // B18R12: dist writes through a plain
                     // copy, one volatile read + one
                     // volatile store-back (orig edi=
@@ -601,7 +613,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     // orig 227).
                         *distances++ = delta - 1; /* B20R5 */
                     }
-                    len = len2;
+                    lenLocal = len2;
                     if (len2 == lenLimit) {
                         return distances;
                     }
@@ -975,6 +987,25 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                live across both stores should claim the ecx freed by data,
                pushing crc to edi and dropping the copy, -2. */
             register unsigned int *hash = p->m_24;
+            /* B20R28: hashPool claimant born at the hash load,
+               live across both xors and the mask (obj 165 vs orig
+               163, +2 mov ecx,edx copy, crc=ebx/hash=edi vs orig
+               crc->mask->pos=edi, hash=ecx, hashValue=edx). Pool
+               At() B20R27 was born at the store block, too late to
+               claim ecx during the xor chain; decl/register/
+               volatile/byte1-first/Step/signed-pair/index axes
+               likewise never held the pool this-claimant across
+               the chain. Early hashPool should claim ecx as orig,
+               pushing crc to edi and dropping the copy, -2. */
+            struct CHashPool0048B7A0 {
+                unsigned int slots[1];
+                __forceinline unsigned int &At(unsigned int index)
+                {
+                    return slots[index];
+                }
+            };
+            register CHashPool0048B7A0 *hashPool =
+                (CHashPool0048B7A0 *)hash;
             /* B20R25: hash2 via value-returning forceinline Step
                helper, hashValue xor as its own statement (obj 165 vs
                orig 163, +2 mov ecx,edx copy, crc=ebx/hash=edi vs orig
@@ -1036,15 +1067,6 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                live to each store, so hashValue stays edx, crc/mask/
                pos take edi and the copy drops, -2. Proven pool lever
                from natives_tmpl, untried for these stores; same slots. */
-            struct CHashPool0048B7A0 {
-                unsigned int slots[1];
-                __forceinline unsigned int &At(unsigned int index)
-                {
-                    return slots[index];
-                }
-            };
-            register CHashPool0048B7A0 *hashPool =
-                (CHashPool0048B7A0 *)hash;
             register unsigned int oldPos =
                 hashPool->At((unsigned int)hashValue + 0x400);
             hashPool->At((unsigned int)hashValue + 0x400) = pos;
@@ -1221,7 +1243,16 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                B18R13 tried, register hash3 alone never.  Hinting just the
                value orig copies to edx should materialize the copy at the
                hash-base load and the long and-form at its store, +3). */
-            register unsigned int hash3Value;
+            /* B20R28: signed register hash3Value (obj 210 vs orig
+               213, -3 = mov edx,eax hash3 copy + long and edx,0xffff
+               coalesced into eax). Register/Step-born/byte1-first/
+               copy-placement/union-masked-copy axes all kept hash3
+               itself unsigned (signedness only on the masked temp
+               B20R23); a signed claimant cannot coalesce with the
+               unsigned hash2/hashValue xor chain in eax, so hash3
+               materialises via mov edx,eax with the long and-form
+               at its masked store, +3. Bit pattern/slots identical. */
+            register int hash3Value;
             /* B20R25: register hashValue alone (obj 210 vs orig 213,
                -3 = mov edx,eax hash3 copy + long and edx,0xffff
                coalesced into eax).  Register hash3 B20R12, register
@@ -1836,7 +1867,25 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                forces mov edx,eax, long ands, body crosses 127 so head
                jmp expands rel32, +8). */
             register unsigned int crcValue = p->m_60[data[0]];
-            mask = p->m_2c;
+            /* B20R28: mask via value-returning forceinline helper
+               (obj 164 vs orig 171, -7 = hash2/hash3 copy movs
+               coalesced + short and + head jmp rel8). Mask was
+               always a plain/volatile field load here (volatile
+               member B20R22, register mask, decl-order axes inert);
+               a return value is born in eax, which at this point
+               holds byte1/hash2Value, evicting it into the mov
+               edi,eax hash2 copy as orig (ebp=mask after), and
+               hash3 in eax then forces mov edx,eax at the hash-
+               base load with long and-forms; body crosses 127 so
+               head jmp expands rel32, +7. Same volatile read. */
+            struct CHashMask0048B930 {
+                static __forceinline unsigned int
+                Mask(CUnk0048B930 *mf)
+                {
+                    return mf->m_2c;
+                }
+            };
+            mask = CHashMask0048B930::Mask(p);
             /* B20R26: volatile read for pos (obj 164 vs orig 171,
                -7 = hash2/hash3 copy movs coalesced + short and +
                head jmp rel8).  Pos was always a plain field read

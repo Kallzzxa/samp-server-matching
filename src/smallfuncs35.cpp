@@ -1056,12 +1056,18 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                     // 63da0 block, eb60 nonzero jumps to
                     // the end); the || compound was
                     // same-size, bytes off.
-                    if (fs.Method0046BF30(packet->m_0)) {
-                        if (gm.Method0046EB60(packet->m_0)) { // B19R14
+                    /* B20R28: tail id loads routed through pkt,
+                       extending its live range to the end (pkt
+                       died at the bs ctor; orig holds packet
+                       in edi for the m_0 reloads). A claimant
+                       live across every call changes entry
+                       allocation/SEH-prolog scheduling. */
+                    if (fs.Method0046BF30(((CPacket35 *)pkt)->m_0)) {
+                        if (gm.Method0046EB60(((CPacket35 *)pkt)->m_0)) { // B19R14
                             goto done495280;
                         }
                     }
-                    if (m_8->Method00463DA0(packet->m_0)) {
+                    if (m_8->Method00463DA0(((CPacket35 *)pkt)->m_0)) {
                         player.m_2d55 = 0; // B20R11F
                     }
                 done495280:;
@@ -1476,6 +1482,15 @@ void Func00497890(CArg00497890 *arg)
        global as orig does at its call sites.
        Predict 276 -> 273. Same receiver value. */
     CRak35 *&rak = g_0051C18C_35;
+    /* B20R28: idu/id declared (unassigned) BEFORE the bs
+       (EH) construction, assigned after it as now (obj
+       272 vs orig 273; pool/pid/rak claimants all sit
+       pre-bs, idu/id were the only post-bs claimants).
+       Declaration order ahead of the EH object changes
+       allocation pressure without a live range across
+       the ctor. */
+    unsigned short idu;
+    int id;
     CBit35 bs;
     // R8: id assigned inside the condition (orig cmp
     // ax,0x3e8/jnc straight off the V57 return, movzx
@@ -1493,9 +1508,7 @@ void Func00497890(CArg00497890 *arg)
     // return, then movzx eax,ax once for indexing);
     // int id with cast bound (R8) emitted movzx
     // before the cmp, same-size.
-    unsigned short idu;
-    int id; /* B20R20: plain id, obj -1 vs orig; register
-               hint was for the older pool-after-bs shape */
+    /* B20R20: plain id (declared pre-bs B20R28) */
     // R10: nested tests (orig cmp ax,0x3e8/jnc, then each
     // pool array tested with its own jz to the epilogue);
     // the && compound was same-size, bytes off.
@@ -2481,11 +2494,16 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        value live across every Helper call should take
        the callee-saved ebx home orig pushes (+2).
        Same divisor value at every use. */
-#pragma pack(push, 1)
-    struct { unsigned int v; } divw;
-#pragma pack(pop)
-    divw.v = *(volatile unsigned int *)&divisor;
-    register unsigned int &div = divw.v;
+    /* B20R28: div as a register reference bound directly
+       to the divisor param, dropping the pack(1) divw
+       wrapper local (obj 248 vs orig 243, prefix orig
+       81 sub esp vs obj 55 push ebp: an ebp/alignment
+       frame returned). Prior div forms were copy/
+       volatile copy/reference-to-wrapper-member; the
+       extra 4-byte wrapper slot is a frame claimant
+       orig lacks. Reference-to-param keeps the same
+       claimant class with no local slot. */
+    register unsigned int &div = divisor;
     /* B20R17: remp claimed at entry and used by both early
        tests (obj 241 vs orig 243 = one missing push/pop pair;
        B20R16 declared register remp only before the divide loop,
@@ -3511,7 +3529,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        load is independent and may sink to orig's
        post-memset point; the later nm = name self-assign
        is eliminated. */
-    register const char *nm; /* B21: bound after memset */
+    /* B20R28: nm as a volatile pointer local (obj 251 vs
+       orig 257 = -6; prior volatile axes were the count
+       loads and old, nm was only register/plain/bound-
+       early). Volatile nm must spill/reload around the
+       strlen/strcpy reads, restoring ~6 bytes and slot
+       pressure that may rotate idx/self/e back. */
+    const char *volatile nm; /* B21: bound after memset */
     /* B20R16: volatile count load. Every prior axis was
        claimant declaration/register/type/order (self/e/nm
        permutations, int/pointer/reference, signed/unsigned,

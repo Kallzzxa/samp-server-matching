@@ -653,7 +653,8 @@ bool CRakPeer::RunUpdateCycle()
        or touching EH scopes. All lastPing uses are
        unchanged (anonymous union, C++03); its address
        is never taken. */
-    union { unsigned int lastPing; unsigned int lastPingAlias; };
+    /* B20R28: volatile lastPing union member (obj 4768 vs orig 4780, -12; B20R27 pingShort snapshot overshot 4800->4768). Volatile was tried on ping/i/socket and union-member claim on lastPing B20R24, but never volatile on lastPing itself: it is written once in the pong handler then read twice (lastPing<=0, lastPing*3), so volatile forces a frame-slot store plus reload at each read instead of register/CSE residence, targeting roughly +12 without moving any declaration seat or EH scope. Semantics identical; address never taken. */
+    union { volatile unsigned int lastPing; unsigned int lastPingAlias; };
     /* B20R23: volatile i (obj 4750 vs orig 4780, -30;
        every ping/lastPing/i declaration permutation
        landed on the 4750 cascade, B20R12/18/20/21/22,

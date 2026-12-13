@@ -148,13 +148,24 @@ int Func004710A0(void *amx, int *params)
        return-0 tail, restoring the missing bytes without
        touching the matched prologue pool loads.
        Semantics identical. */
-    if (pool->Is(id)) {
-    CPlayerW6 *player = pool->At(id);
-    // B20R20: explicit player null check (orig
-    // if(pPlayer)) before deriving shot pointer.
-    if (player) {
-    char *shot = player->GetShotW6();
-    if (shot) {
+    /* B20R28: flat && assignment chain with uninitialized
+       player/shot locals (fresh axis over B20R27 nested-
+       positive Is()/player/shot blocks, obj 244 vs orig
+       257, -13, and all earlier guard/volatile/helper
+       forms).  Nested blocks let VC7 merge the three fail
+       branches into one short-jump tail and coalesce the
+       player/shot temps away; a single && chain forces a
+       separate test/je-to-tail per operand and materialises
+       both assignment temps (player tested, then shot
+       derived and tested, shot live across the six calls),
+       restoring branch/temp bytes toward orig.  Short-
+       circuit keeps semantics identical: At() only runs
+       when Is() passes, GetShotW6() only when player is
+       non-null. */
+    CPlayerW6 *player;
+    char *shot;
+    if (pool->Is(id) && (player = pool->At(id)) &&
+        (shot = player->GetShotW6())) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
         Helper00403100(amx, params[3], (int *)&cell);
@@ -168,8 +179,6 @@ int Func004710A0(void *amx, int *params)
         Helper00403100(amx, params[7], (int *)&cell);
         *cell = *(int *)(shot + 0x17);
         return 1;
-    }
-    }
     }
     return 0;
 }
@@ -305,18 +314,26 @@ int Func00471370(void *amx, int *params)
        confined between jae and the slot je, so push/pop
        esi should shrink-wrap there as in orig and the
        duplicated pop (+1) drops.  Semantics identical. */
-    do {
-        if (id >= 1000) {
-            break;
-        }
+    /* B20R28: slot declared in the if-condition itself
+       inside nested-positive bound (fresh axis over
+       B20R27 do-while/break with separate named slot,
+       obj 76 vs orig 75, push esi hoisted to +0xc vs
+       orig jae 73; earlier nested-positive forms also
+       declared/tested the slot in separate statements).
+       A condition-declaration scopes the slot temp's
+       live range strictly to the inner if, giving VC7
+       no frame-level local to save esi for in the
+       prologue: push/pop esi should shrink-wrap around
+       the slot load+test between the jae and the slot
+       je, dropping the duplicated pop (+1).  Semantics
+       identical. */
+    if (id < 1000) {
         CPlayerPoolW6 *pool = g_004FC438->m_8;
-        void *slot = pool->m_24de4[id];
-        if (!slot) {
-            break;
+        if (void *slot = pool->m_24de4[id]) {
+            return Helper0046FCB0(amx, params[2],
+                                   pool->m_26d24[id],
+                                   params[3]);
         }
-        return Helper0046FCB0(amx, params[2],
-                               pool->m_26d24[id],
-                               params[3]);
-    } while (0);
+    }
     return 0;
 }

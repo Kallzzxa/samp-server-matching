@@ -145,7 +145,23 @@ int Func00474C20(void *amx, int *params)
        orig's movzx traffic -- reseating both claimants
        for the missing +6. Loop/cast axes R16-R23 and
        volatile slot R12 untouched. */
-    register int objectid = (unsigned short)params[1];
+    /* B20R28: split id types -- objectid back to
+       register unsigned short, vehicleid stays
+       register int (size now equal, byte diff only:
+       +0x6 orig 48 vs obj 50 = pool ModRM ecx vs
+       edx, +0x19 orig 66 8b vs obj 0f b7 = 16-bit
+       mov vs movzx at the objectid load). Prior id
+       axes were both-ushort (R14/R15) or both-int
+       (R24) in smaller-obj contexts; the split was
+       never tried. A 16-bit objectid seat makes the
+       extraction the orig 66 8b form at identical
+       length (4B), frees ecx so pool can seat there
+       instead of edx, and Get() takes ushort so no
+       conversion is added or lost downstream --
+       size-neutral reseat aimed at the prefix bytes
+       only. Vehicleid int conversion at the method
+       call and all loop axes untouched. */
+    register unsigned short objectid = (unsigned short)params[1];
     struct { int rot[3]; int offset[3]; } L;
     L.offset[0] = params[3];
     L.offset[1] = params[4];
@@ -510,7 +526,22 @@ int Func00474DA0(void *amx, int *params)
        pushes/sub and trimming the 3 excess bytes;
        semantics identical (null on out-of-range or
        empty slot). */
-    if ((obj = pool->Get(objectid))) {
+    /* B20R28: split the lookup assignment from the
+       condition (obj 216 vs orig 218, -2). Prior
+       axes changed the lookup shape to Get() (R18),
+       dropped obj's register hint (R23) and varied
+       id/flag/loop claimants, but the assignment-in-
+       condition form was never split; twin CF0 uses
+       the split form (obj = GetPlayer(...); if
+       (obj)). Assignment-in-condition lets VC test
+       Get()'s eax return in place and fold obj's
+       seat into it; a separate assignment statement
+       materialises obj as a named local that must
+       be seated and tested, restoring the missing
+       test/reseat traffic (+2). Semantics identical:
+       same Get() call, same null test, same block. */
+    obj = pool->Get(objectid);
+    if (obj) {
         // Fix4: register int preload via the int-flag
         // twin (Fix3's uchar-param form was size-neutral
         // in CI: conversion let VC push the frame dword

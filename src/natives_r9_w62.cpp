@@ -118,7 +118,20 @@ int Func00481A20(void *amx, int *params)
        orig prologue at identical size. Prior axes made
        only the count (R24) and id (R25) loads volatile,
        never the params-pointer load. Same value. */
-    int *p = *(int *volatile *)&params;
+    /* B20R28: reference alias for params instead of a
+       named pointer local -- obj loads params into eax
+       and id into eax (8b442408/8b4004) with push esi
+       deferred, vs orig params edx, count ecx, push esi,
+       id esi (8b542408/8b0d../56/8b7204): the p local
+       itself is the callee-saved claimant occupying esi
+       across the calls, starving id of it. A reference
+       alias has no storage/home, so params is reloaded
+       into edx for the volatile id load and esi is free
+       for the log-live id, while volatile cnt/id still
+       pin count-before-id. Prior axes added/volatile-
+       pinned p (R23/R26) and register-hinted id (R27),
+       never removed p's storage via aliasing. */
+    int *&p = params;
     /* B20R24: volatile count read -- R23 named p/cnt/id
        in orig order but the scheduler still emitted the
        id load + push esi before the count load (CI +0x5:
@@ -278,7 +291,22 @@ int Func00481AC0(void *amx, int *params)
     int id;
     unsigned int cnt = *(volatile unsigned int *)&g_004FC408;
     id = *(volatile int *)&params[1];
-    CElemW62 *e = LookupW62B(id, cnt);
+    /* B20R28: named idm1 local with inline ternary
+       lookup (matched twin Func00481B70 shape) instead
+       of passing id to the forceinline helper, which
+       recomputes id-1 inside. CI: obj a1 <count>
+       (cnt in eax) then mov edx,[esp+8], vs orig
+       8b15 <count> 56 8b.. (cnt in edx, push esi,
+       then params/id): cnt claimed eax as the compare
+       operand. A named idm1 live for both compare and
+       pool index claims eax/ecx for id-1, pushing cnt
+       to edx and log-live id to esi as orig, at equal
+       size. Prior axes (volatile cnt/id R26, uninit id
+       declaration R27, helper arg cnt) never precomputed
+       id-1 into a named local here. Same semantics. */
+    int idm1 = id - 1;
+    CElemW62 *e = (unsigned int)idm1 < cnt
+        ? g_004FC404[idm1] : (CElemW62 *)0;
     /* B20R22: idx declaration placement -- plain int idx
        declared AFTER the !e early-return (matched twin
        Func00481B70 shape) instead of between lookup and

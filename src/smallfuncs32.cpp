@@ -1625,7 +1625,7 @@ int Func00470990(void *amx, register int *params)
        should seat EBX at entry, str=ESI, params=EDI,
        dropping the extra entry MOV (-2). Same values. */
     register char *name; /* B20R20: no zero-init (name=0 since B20R18 inert 266 vs orig 264, prefix +6 PUSH EBX vs MOV; orig name born at GetName, the dead zero-init forces the extra entry MOV/XOR -- uninitialized register claimant should group PUSH EBX/ESI/EDI and drop 2) */
-    register int sz = 0; /* B20R22: sz decl-initialized to 0
+    register int sz = params[0]; /* B20R28: sz decl-initialized from params[0] (sz=0 B20R22 and uninitialized sz inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV; sz=count form only tried in Func00473C80). A real entry load makes sz a live EBX claimant at entry beside name/str/params, grouping PUSH EBX/ESI/EDI and dropping extra entry MOV, -2. Init dead: sz=len+1 before any read. */ /* B20R22: sz decl-initialized to 0
        (uninitialized register sz in every prior dose; register
        name/sz/str/params, name-first, name zero-init removal,
        slot local, ip-comma, sz-hoist and cast axes inert 266 vs
@@ -2183,8 +2183,7 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
         if (!s->m_24) {
             goto done4717e0;
         }
-        obj = ((CPool004717E0 *)g_004FC438->m_c)
-                  ->Get00467470(model);
+        obj = pool->Get00467470(model); /* B20R28: reuse pool local at getter instead of reloading g->m_c chain (direct chain in every prior dose; plain pool B20R27 still 197 vs orig 195, prefix +0x9 orig frame 0x20 vs obj 0x1c). Pool now lives across Create call, forcing its 4-byte frame home (SUB ESP,0x20 as orig) and dropping the g/m_c reload chain bytes, net -2. Same pool object/receiver. */
         obj->Method00489A60();
         return gid;
     }
@@ -2588,7 +2587,7 @@ int Func00473C80(void *amx, int *params)
        the fallthrough, dropping the extra branch/store byte
        and letting sz/str/params group PUSH ECX/EBX/ESI/EDI. */
     if (len > 0 && (str = (char *)_alloca(sz)) != 0) {
-        Helper00403350(str, (int)params, 0, sz);
+        Helper00403350(str, *(int *)&params, 0, sz); /* B20R28: cell read via params-slot deref at StrParam call (value cast (int)params here in every prior dose; slot deref only tried at Helper004031D0 B20R16; obj 197 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Decoupling cell from EDI=params live range at this second use should let sz/str/params seat EBX/ESI/EDI grouped and drop extra entry MOV, -2. Same cell value. */
     }
     /* B20R15: m_3c receiver in a named register temp
        sequenced before the return (direct chain in
@@ -3242,7 +3241,7 @@ int Func00475830(void *amx, register int *params)
         // EAX after it, vec=ESI reusing pool -- plain
         // vec folded that copy, register claim +1).
         register void *amx2 = amx; /* B20R24: amx2 born BEFORE the vec call, live across it (amx2 decl after the vec call in every prior dose; register params/pool/obj/oid/id/vec/amx2, slot local, volatile loads, idx splits and v2 temp inert 196 vs orig 197). Orig PUSH EDI before the vec call with EDI=amx after it; an amx2 live range crossing the call should force that callee-saved PUSH EDI (1B) instead of folding amx into a post-call slot reload, +1 exact. Same value/order of reads. */
-        register int *vec = obj->Method0049D8C0();
+        int *vec = obj->Method0049D8C0(); /* B20R28: plain vec in register-slot/Get/amx2-before form (register vec since B20R10 inert 196 vs orig 197 through slot/Get/amx2 doses). Vec lives across three cell calls so it must take a callee-saved seat anyway; dropping the register claimant lets it reuse pool's dead ESI seat at the vec call (orig MOV ESI,EAX, PUSH EDI for amx) instead of folding that copy, +1. Same value/reads. */
         // B18R5: no amx2 alias (orig MOV EDI,[amx slot]
         // after the vec call, cell reuses that slot;
         // the alias copy was +1).

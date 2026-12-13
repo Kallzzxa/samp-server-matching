@@ -825,27 +825,36 @@ void Func0046D2A0(register char **out, int *rem,
     // caller-saved seat edx and leaving ecx for p.
     // Same load/sub/test/dec shape, no extra insn.
     register int pad = width - n; // B20R10: separate pad again
+    /* B20R28: q alias for BOTH copy and pad loops
+       plus the final store, p itself dying at q=p
+       (exact size 126, only p=edx/prec=ecx swapped
+       vs orig p=ecx/prec=edx; B20R20 q covered only
+       the pad loop+store while p kept the copy
+       loop, splitting p into two ranges, obj 136).
+       With both loops on q, p's scan-phase range
+       carries only its birth and the q copy, so
+       its allocator weight falls below the
+       prec/pad chain: p should seat ecx, prec/pad
+       edx, and q coalesce into p's ecx seat for
+       the loops as orig.  Copy should coalesce,
+       no new instruction expected. */
+    char *q = p;
     if (n != 0) {
         register int i = n;
         do
-            *p++ = (char)*s++;
+            *q++ = (char)*s++;
         while (--i);
     }
-    /* B20R20: q alias dropped, p used directly in
-       the pad loop and final store (q split p into
-       two live ranges, obj 136 vs orig 126 and the
-       entry push ebx lost; the single p range was
-       exact size 126). */
     if (pad > 0) {
         do {
             if (!*r)
                 break;
             (*r)--;
             pad--;
-            *p++ = ' ';
+            *q++ = ' ';
         } while (pad > 0);
     }
-    *out = p;
+    *out = q;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -1108,30 +1117,28 @@ int Func004715D0(void *amx, int *volatile params)
     unsigned short id = (unsigned short)params[1];
     CPool004715D0 *pool = g_004FC438->m_c;
     float fDistance = 0.0f;
-    /* B20R27: named int coord temps x/y born BEFORE
-       the pool/slot test, z left inline (B20R26
-       template shape shrank obj 98 vs orig 121: the
-       slot value seated in a caller-saved register
-       and the coord dword stack stores/reload pushes
-       vanished).  Orig keeps x->[esp+4], y->[esp]
-       over the fDistance zero with z in edx pushed,
-       and the dying slot value in esi (push/pop)
-       because pool/id/params/coords are all live at
-       the slot test.  Address-taken int x/y force
-       the two stack slots and their reload pushes,
-       and their live ranges across the test should
-       push the slot value into esi, restoring the
-       missing ~23 bytes; scheduler may sink the
-       params loads to orig order.  Same values. */
-    int x = params[2];
-    int y = params[3];
     if (pool && (int)pool->GetSlotState(id)) {
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {
-            fDistance = obj->Wrap(*(float *)&x,
-                                  *(float *)&y,
-                                  *(float *)&params[4]);
+            /* B20R28: float coord locals x/y/z born
+               INSIDE the obj branch (B20R27 int x/y
+               before the test only reached obj 105
+               vs orig 121).  Orig loads coords only
+               after the obj test: x->[esp+4],
+               y->[esp] over the fDistance zero, z
+               pushed, then y/x reload pushes -- the
+               stack store+reload-push pattern of
+               named float locals passed by value,
+               not int temps (which push straight
+               from a register/memory).  Three float
+               locals should restore the missing
+               ~16 bytes of stores/reload pushes and
+               the fstp/reload tail.  Same values. */
+            float x = *(float *)&params[2];
+            float y = *(float *)&params[3];
+            float z = *(float *)&params[4];
+            fDistance = obj->Wrap(x, y, z);
         }
     }
     return *(int *)&fDistance;

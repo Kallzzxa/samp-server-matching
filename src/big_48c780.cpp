@@ -802,7 +802,20 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * declaration is removed; #define p enc below
      * is unchanged. */
     /* B20R27: back bind declared before enc (obj 4561 vs orig 4548, +13). R20/R24 unified each claimant separately but the declaration order of the two register binds was never varied; orig homes backRes in EDI before the early-exit branch (0x48c78e) with enc in EBP. Declaring back first reseats push order/claimant priority, aiming to drop reload traffic toward the +13. */
-    register unsigned int *back = backRes;
+    /* B20R28: plain back bind, register hint dropped
+       (obj 4561 vs orig 4548, +13; back-before-enc
+       decl order R27 inert). The unified macro
+       claimant R24 was only ever tried WITH the
+       register hint; hint-dropping was only tried
+       on the early-exit-only back0 copy (R20).
+       A plain single claimant still gives backRes
+       one home (orig EDI, never reloaded) but
+       without the hard claimant forcing push
+       order/allocation priority against enc (EBP)
+       and data (ESI), which is the +13 reload/
+       push traffic the unification added over the
+       4545 base. Semantics identical. */
+    unsigned int *back = backRes;
     register CLzmaEnc *enc = p;
     /* B20R24: single register backRes claimant for
        the whole function via macro rename, mirroring

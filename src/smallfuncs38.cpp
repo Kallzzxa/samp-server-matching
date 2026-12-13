@@ -1616,7 +1616,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     CBit38 bs(data, lenR = len, idx);
     rpc.m_e = self;
     rpc.m_8 = idR;
-    bs.IgnoreBits(8);
+    /* B20R28: the unconditional IgnoreBits(8) and the conditional IgnoreBits(0x28) merged into one call with a ternary bit count (obj 407 vs orig 404, +3; register/alias/order claimants and first-cache width/signedness B20R2-B20R27 recorded, but the two-call IgnoreBits sequence itself was never reshaped -- one call site with cmp/select trims the second call setup/branch traffic; total bits skipped identical: 0x30 for '(' packets, 8 otherwise) */
     /* B20R27: '(' test narrowed to a byte compare
        (obj 406 vs orig 404, +2; the int first cache
        B20R26 kept the +2 the byte caches B20R24/B20R25
@@ -1628,8 +1628,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        the wider dword cmp, trimming the +2 while the
        dword first still claims ebx across the ctor;
        '(' is positive, semantics identical) */
-    if ((unsigned char)first == '(')
-        bs.IgnoreBits(0x28);
+    bs.IgnoreBits((unsigned char)first == '(' ? 0x30 : 8);
     bs.Read((unsigned short *)&len, 8, 1);
     // B19R4: idx local restored with the byte store into
     // the data slot (orig BL=idx, cmp bl,0xff, push dword
@@ -1893,23 +1892,25 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                 m_3c4.m_18[(unsigned char)data[j]]++;
             m_3c4.m_420 += bytes;
         }
+        /* B20R28: named remote pointer local per send-loop iteration (obj 805 vs orig 772, +33; register/frame-struct/indices-punn/idx2 and broadcast-scan do-while doses B19R6-B20R27 recorded, but every send/tail access still recomputes m_33c[indices[i]] with its index reload and 0xcb8-stride multiply across the Send calls -- one remote local formed once per iteration, as in the matched twins' remote locals, should drop that repeated addressing traffic; same remote system, same fields) */
+        CRemote38 *remote = &m_33c[(indices)[i]];
         if (m_3c4.m_41c) {
             CBit38 bs(bytes);
             ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
             m_3c4.m_428 += (bs.m_0 + 7) >> 3;
-            m_33c[(indices)[i]].m_10.Send(bs.m_c, bs.m_0, prio, rel,
+            remote->m_10.Send(bs.m_c, bs.m_0, prio, rel,
                               *(int *)&channel, 1, m_c0c, time);
         } else {
             bool useData =
                 (unsigned char)a && flag == false && i + 1 == count;
-            m_33c[(indices)[i]].m_10.Send(data, bits, prio, rel,
+            remote->m_10.Send(data, bits, prio, rel,
                               *(int *)&channel, useData == false,
                               m_c0c, time);
             if (useData)
                 flag = true;
         }
         if (rel == 8 || rel == 9 || rel == 10) {
-            m_33c[(indices)[i]].m_780 =
+            remote->m_780 =
                 Helper004A0D10((int)time, (int)(time >> 32), 1000, 0);
         }
     }
@@ -2232,7 +2233,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        the remaining argument evaluation may restore
        the missing store/reload traffic; same value,
        same widening to __int64) */
-    unsigned int now = Helper0044E910();
+    __int64 now = Helper0044E910(); /* B20R28: now cached as __int64 instead of unsigned int (obj 566 vs orig 570, -4; register/id/sysIdx/idx/len doses, key-copy granularity/memcpy/flag-merge/m_cb0-order, name re-read and the unsigned-int now cache B20R14-B20R27 oscillate -4/+3, but the cache width itself was never varied -- widening at the cache point forces the sign/zero-extension pair and 8-byte store/reload of now across the remaining argument evaluation instead of a single dword push pair, restoring missing traffic; same time value passed) */
     self->Method00453AC0(*(char **)&name, bs2bits, 0, 8, 0, *id, 0, 0,
                    now);
     /* B20R24: flag store merged into the condition
@@ -2902,7 +2903,8 @@ drain:
             queue->Push(&p);
         }
     }
-    if (!queue->Size())
+    /* B20R28: Size()==0 compare form (obj 361 vs orig 362, -1; register/queue/list claimants, Head shape, nested guard, switch dispatch, do-while reshapes, named plugin temps and packet/pkt merge B20R2-B20R27 recorded, but the drain-exit emptiness test always stayed !Size() -- cmp eax,0 is one byte wider than test eax,eax and is exactly the missing byte; same branch) */
+    if (queue->Size() == 0)
         return 0;
     /* B20R27: packet/pkt merged into one assignment
        expression (obj 361 vs orig 362, -1; register

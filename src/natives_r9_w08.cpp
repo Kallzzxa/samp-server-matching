@@ -121,7 +121,18 @@ struct CPlayerW8 {
            keeps it x87-resident to the fcompp) instead
            of anonymous range*range folding into the
            comparison, aiming +14. Same arithmetic. */
-        float rangeSq = range * range;
+        /* B20R28: volatile rangeSq home (obj 130 vs
+           orig 144). Named plain rangeSq B20R27 was
+           inert; volatile squares were only tried as
+           the full five-temp set under volatile args
+           (B20R17, overshoot). A single volatile
+           rangeSq with plain args + volatile member
+           reads forces fstp/fld materialisation of
+           range*range around the dz/dy/dx sequence
+           (orig flds range first, keeps it resident
+           to the fcompp) instead of folding into the
+           comparison, aiming +14. Same arithmetic. */
+        volatile float rangeSq = range * range;
         float dz = *(volatile float *)&m_2d05 - z;
         float dy = *(volatile float *)&m_2d01 - y;
         float dx = *(volatile float *)&m_2cfd - x;
@@ -500,7 +511,22 @@ int Func00471550(void *amx, int *params)
                y's volatile reload, aiming +4 to 121.
                Same value, one read. */
             volatile float z = *(float *)&params[4];
-            fDistance = player->Method004840F0(x, y, z);
+            /* B20R28: call result bound to a named
+               float temp, then assigned to fDistance
+               (obj 120 vs orig 121). Every prior dose
+               assigned the call straight into
+               fDistance, letting VC fstp the x87
+               result directly into its home; orig
+               fstps the result to the dead params
+               slot and reloads eax, with the fail
+               tail loading [esp]. A separate result
+               identity forces that extra fstp/fld
+               materialisation (+1) while xyz
+               volatility/register axes stay as-is.
+               Same value/order. */
+            float result =
+                player->Method004840F0(x, y, z);
+            fDistance = result;
         }
     }
     struct FtocW8Local {
@@ -703,13 +729,30 @@ int Func004716C0(void *amx, int *params)
            Same order/semantics. */
         register void *vehicleSlot =
             vpool->GetSlotState(vehicleid);
-        if (vehicleSlot &&
-            ppool->GetSlotState(playerid)) {
-            CPlayerW8 *player =
-                ppool->Method00463D80(playerid);
-            if (player &&
-                player->Method00465B90(vehicleid)) {
-                return 1;
+        /* B20R28: mirror the actor twin's current
+           downstream shape -- nested if(vehicleSlot)
+           with named register playerSlot via explicit
+           bounds + direct array ternary (obj 114 vs
+           orig 112, entry a1 vs orig 8b). Vehicle
+           kept the single && getter test since
+           B20R16 through every entry dose; the actor
+           twin with the nested playerSlot shape
+           reports size-only (entry matches) at 111.
+           The nested named-temp shape changes slot
+           liveness/scheduling for the whole guard,
+           aiming -2 and params-in-eax entry. Same
+           order/semantics (null when out of range). */
+        if (vehicleSlot) {
+            register void *playerSlot =
+                playerid < 1000 ?
+                    ppool->m_24de4[playerid] : 0;
+            if (playerSlot) {
+                CPlayerW8 *player =
+                    ppool->Method00463D80(playerid);
+                if (player &&
+                    player->Method00465B90(vehicleid)) {
+                    return 1;
+                }
             }
         }
     }
@@ -900,7 +943,20 @@ int Func00471730(void *amx, int *params)
                player split, getters, named/register
                slot temp, pool locals, GetPlayer arg
                source; method arg source untried. */
-            if (player &&
+            /* B20R28: actorSlot re-check restored in
+               the final condition, after the
+               GetPlayer call (obj 111 vs orig 112).
+               Named/register actorSlot temps
+               B20R18/R20 were inert because the slot
+               dies at its test, so VC homes it
+               caller-saved and drops orig's push/pop
+               dying-temp pair. Re-testing it here
+               keeps it live across Method00463D80,
+               forcing the callee-saved seat (+1)
+               while the value is already known
+               non-null. Getter re-check restoration
+               untried here. Same semantics. */
+            if (player && actorSlot &&
                 player->Method00465BD0(actorid)) {
                 return 1;
             }

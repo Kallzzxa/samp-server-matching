@@ -774,7 +774,23 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // fill) instead of caching in ax/ecx. Named short
         // local restored exactly as pre-R4; nested-scope
         // packet/extracted (R3) kept.
-        short diff = (short)(packet->m_0 - m_434);
+        /* B20R28: volatile diff slot (obj 2582 vs orig
+           2613, -31 basin since the B21 i/acked scoping
+           cascade; R21-R27 decl-placement restorations
+           all inert, so the cascade is not recovered by
+           slot claims alone). diff was never given a
+           forced slot: a plain short lets VC keep it in
+           ax/ecx across the hole test, log arg, ==0,
+           >0x8000 and GetCircular indices, shrinking
+           every use site. A volatile short forces a
+           slot store plus a reload at each of those
+           uses -- the same forced-reload class that
+           moved +16/+17/+32 at pluginTime/limits/time
+           in the old basin, here targeting the +31
+           deficit. Value never changes; semantics
+           identical, EH scopes untouched. */
+        volatile short diff =
+            (short)(packet->m_0 - m_434);
         if (diff > messageHoleLimit ||
             diff < -messageHoleLimit) {
             Func00491FA0(

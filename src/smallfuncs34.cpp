@@ -471,7 +471,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
        its hint frees the allocator to seat idx in
        edi (+1 push edi to 64), bit in ebx, prices
        unsaved in edx and symbol in ecx. */
-    unsigned int price; /* B18R15: split price init */
+    unsigned int price = 0; /* B20R28: price initialized at declaration, split init merged (obj 66 vs orig 64, prefix xor eax vs orig push ebx; split price=0 statement present since B18R15 in every seating, merged init only in pre-B18R15 shapes). Declaring price=0 as one statement groups xor eax,eax with the callee-save pushes as orig push ebx / xor eax / or ecx,0x100. */
     // B18R14: symbol parameter mutated in place with
     // register price declared first (orig push ebx /
     // xor eax,eax / or ecx,0x100 / push edi / lea
@@ -499,7 +499,6 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     // Expected: loop rotation to the orig do-while
     // shape without the increment-clause duplication,
     // 66 -> 64.
-    price = 0; /* B19R10: do-while, see above */
     symbol |= 0x100;
     // B20R5: alias pr declared after price=0/symbol|=0x100
     // (obj 63 vs orig 64; orig push ebx/xor eax/or ecx,0x100/
@@ -592,7 +591,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            in edi; claiming it should seat symIdx/idx in edi (+1 push
            edi to 64), bit=ebx, prices unsaved edx, symbol ecx.
            Same index value. */
-        unsigned short symIdx = (unsigned short)(symbol >> 8); /* B20R27: plain ushort symIdx, register hint dropped (register ushort B20R26 hurt 63->66 vs orig 64, prefix xor eax vs orig push ebx; plain/register unsigned-int symIdx B20R22/B20R23 inert at 63, but a plain word local was never tried). The register claim on a word local forces the extra movzx/copy pair and prologue regrouping behind the +3; plain symIdx should fold into the pr subscript addressing, dropping back toward 64 with idx taking edi/push edi as orig. Same index value. */ /* B20R26: ushort symIdx local (obj 63 vs orig 64, only push ebx; register/type shuffles on idx/bit/term/add/price/pr and named register symIdx B20R22/B20R23 all inert, symIdx itself was always unsigned int). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 with push ebx+edi; a word-typed index local (the proven ushort-id shape) changes symIdx's home/width claim so idx should take edi (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Symbol is a byte |0x100 shifted while <0x10000, so symIdx<=0xff and the cast is lossless. */ /* B20R22: named symIdx live range for the prob subscript (register/type/decl-order/volatile-read shuffles on idx/bit/term/add/price/pr all inert at obj 63 vs orig 64, only push ebx; symbol>>8 was always inline in the subscript). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 -- one edi range from index through prob to idx. Naming that pre-load index gives the allocator the edi claimant orig shows, expected +1 push edi to 64, bit=ebx, prices unsaved edx, symbol ecx. Same index value. */
+        unsigned int symIdx = symbol >> 8; /* B20R28: symIdx back to unsigned int (plain ushort B20R27 hurt 63->66 vs orig 64 with xor-eax prefix; register ushort B20R26 also 66, word width forces extra movzx/copy). Reverting the hurt width plus merged price init above should restore push ebx prefix and drop toward 64. */ /* B20R27: plain ushort symIdx, register hint dropped (register ushort B20R26 hurt 63->66 vs orig 64, prefix xor eax vs orig push ebx; plain/register unsigned-int symIdx B20R22/B20R23 inert at 63, but a plain word local was never tried). The register claim on a word local forces the extra movzx/copy pair and prologue regrouping behind the +3; plain symIdx should fold into the pr subscript addressing, dropping back toward 64 with idx taking edi/push edi as orig. Same index value. */ /* B20R26: ushort symIdx local (obj 63 vs orig 64, only push ebx; register/type shuffles on idx/bit/term/add/price/pr and named register symIdx B20R22/B20R23 all inert, symIdx itself was always unsigned int). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 with push ebx+edi; a word-typed index local (the proven ushort-id shape) changes symIdx's home/width claim so idx should take edi (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Symbol is a byte |0x100 shifted while <0x10000, so symIdx<=0xff and the cast is lossless. */ /* B20R22: named symIdx live range for the prob subscript (register/type/decl-order/volatile-read shuffles on idx/bit/term/add/price/pr all inert at obj 63 vs orig 64, only push ebx; symbol>>8 was always inline in the subscript). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 -- one edi range from index through prob to idx. Naming that pre-load index gives the allocator the edi claimant orig shows, expected +1 push edi to 64, bit=ebx, prices unsaved edx, symbol ecx. Same index value. */
         idx = *(volatile unsigned short *)&pr[symIdx]; /* B20R21: volatile prob read (register/type/decl-order shuffles on idx/bit/term/add/price all inert at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/bit=ecx/prob-idx=ebx; orig movzx edi,word [esi+edi*2] / shr edi,4, push ebx+edi, symbol=ecx/prices=edx unsaved/bit=ebx). A volatile load cannot coalesce into the ebx bit-term sequence, so its result claims the edi prob/idx live range orig shows, seating bit=ebx, prices unsaved in edx and symbol in ecx, +1 push edi to 64. Same prob value, read once. */
         idx >>= 4;
         // B21R1: two-step register idx (obj 63 vs orig
@@ -1110,7 +1109,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // and should hoist the probs load ahead of
     // the pushes as orig).
     unsigned int bpart = prices[(p1 ^ 0x7f0) >> 4]; /* B20R10F */
-    unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
+    register unsigned int t = prices[(p0 ^ 0x7f0) >> 4]; /* B20R28: register t (obj 263 vs orig 261, first call reloc +0x71 vs orig implies prologue +2; t plain in every named-t form since B19R8, hints shuffled on probs/p1/p1c/i/c/base3 but never t). Orig eax=t held across both bpart/c adds (ecx+=eax, ebp+=eax); claiming that live range should drop the t spill/reload copy behind the +2 toward 261. Same value. */
     b = bpart + t; /* B20R10F */
     unsigned int c = prices[p1c >> 4] + t; /* B20R11F plain c/i */
     register unsigned int i; /* B20R24: register i alone, c stays plain (c/i both plain since B20R11F, register c/i only in pre-volatile-prologue B18 shapes; obj 263 vs orig 261, orig ebx=i held across all three loops/calls, ebp=c). Claiming ebx for i at its declaration in the current volatile-slot prologue layout should drop the i spill/reload pair behind the +2 toward 261 without reviving the register-c claimant. Same loop semantics. */
@@ -2334,8 +2333,19 @@ void Func0048F000(float w, float x, float y, float z,
     *p01 = (xy - wz) + (xy - wz);
     float xz = x * z;
     float wy = w * y;
+    /* B20R28: named register s02 computed before the
+       m20 store (obj mov eax,[esp+0x30] m21 load hoisted
+       to +0xa0 into orig fstp st0; s21/s12 got named
+       register sums B19R8/B20R12 but the m02 cross sum
+       was always inline in its store). A named s02 x87
+       live range spanning the m20/m02 stores raises
+       stack pressure through the +0xa0 fstp region,
+       removing the free slot the volatile m21 load
+       hoists into so paired m21/m12 loads stay late at
+       +0xb8 as orig, same size. */
+    register float s02 = (wy + xz) + (wy + xz);
     *p20 = (xz - wy) + (xz - wy);
-    *p02 = (wy + xz) + (wy + xz);
+    *p02 = s02;
     /* B20R14: register yz/wx (obj mov eax,[esp+0x30]
        m21 load hoisted to +0xa0 into orig fstp st0;
        register s21/s12/p02 and every p21/p12 shape
@@ -2852,9 +2862,16 @@ void CUnk0048F600::Method()
                    spilling it (+6).  Plain player should
                    stay in eax, seat count in ebx and
                    shrink frame toward 268. */
-                if (!(*slot && player)) { /* B20R27: negated-conjunction slot/player guard (obj 270 vs orig 268; separate early-continue tests in every form until merged flat-|| B20R25 inert, id/flag got nested/flat forms B20R23/B20R24 but slot/player never the De Morgan form). One negated && test changes the two conditional jumps to the loop tail into test/je + test/jne fall-through layout, expected -2 toward 268; short-circuit order and Send condition identical, EH scope unchanged. */
-                    continue;
-                }
+                /* B20R28: nested-positive slot/player guard
+                   (obj 270 vs orig 268; slot/player were separate
+                   continues, merged flat B20R25, negated && B20R27,
+                   all inert, while id/flag got nested-positive
+                   B20R23). Nesting id/flag/Send inside
+                   if (*slot && player) removes the continue jump
+                   to the loop tail, expected -2 toward 268;
+                   short-circuit order and Send condition
+                   identical, EH scope unchanged. */
+                if (*slot && player) {
                 // B18R5: unsigned short id local (orig
                 // mov cx,m_d5 / cmp cx,1000 / movzx
                 // ecx,cx / mov dl,[ecx+eax+0x28dd];
@@ -2919,6 +2936,7 @@ void CUnk0048F600::Method()
                    form B19R8, register flag B19R9 onward
                    in every later shape). */
                     g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);
+                }
                 }
             } while (++i <= count);
         }

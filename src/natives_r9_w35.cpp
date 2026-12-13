@@ -482,10 +482,26 @@ int Func004764B0(void *amx, int *params)
            local and nested pool shape unchanged. */
         register int *p;
         if (pool->GetSlotState((unsigned short)(p = params)[1])) {
-            unsigned short c1 = (unsigned short)p[2];
-            unsigned short c2 = (unsigned short)p[3];
+            /* B20R28: interleave the colour reads with
+               the stores -- slot lea first, c1 read +
+               store, then c2 read from p, store (obj
+               exact-size, params/index swapped edx/esi
+               at +0xe/+0x13/+0x1d/+0x20 through B20R27;
+               c1/c2 were only ever read together before
+               the slot lea, so p dies before the stores
+               and the slot, sole long-lived pointer,
+               claims callee-saved esi while p takes
+               scratch edx).  Reading c2 after the first
+               store keeps register p live across that
+               store alongside slot; two simultaneously
+               live pointers force the earlier-declared
+               register p into esi and the slot lea into
+               the remaining scratch edx, as in orig.
+               Same values/order of stores. */
             CElemW35 **slot = &pool->m_2000[(unsigned short)p[1]];
+            unsigned short c1 = (unsigned short)p[2];
             (*slot)->m_3b = c1;
+            unsigned short c2 = (unsigned short)p[3];
             (*slot)->m_3d = c2;
             return 1;
         }

@@ -559,7 +559,20 @@ struct CElem00465EA0 {
         }
         Helper(id);
     }
-    bool GetFlag(int id)
+    /* B20R28: GetFlag returns unsigned char, not
+       bool (obj 95 vs orig 93, prefix +0x10 jump
+       0x48 vs orig 0x46, excess mov ecx,eax with
+       e=EAX; orig ecx=m_pp2[i], cmp si,0x3e8,
+       movzx eax,si, dl=[eax+ecx+0x155], push esi,
+       call, no mov).  GetFlag was only ever bool
+       here; bool normalisation in the member test
+       may pull e into EAX.  Byte return tests the
+       flag byte directly (test dl,dl), leaving e
+       seated in ECX as GetFlag+Helper this and
+       uid in EAX as index, deleting mov ecx,eax
+       (-2).  Sole caller tests !GetFlag(uid),
+       semantics identical. */
+    unsigned char GetFlag(int id)
     {
         // R9: int id param + plain subscript (orig e in
         // ECX as base, cmp si,0x3e8, eax=movzx id, dl=
@@ -1856,9 +1869,21 @@ void __stdcall Func00463F80(int id)
                            mov ecx,eax (+2).  Declaration
                            placement of the copy, not
                            dummy/guard/idx-type axes. */
-                        CElem00463F80 *self =
-                            u.p;
-                        self->Helper(id);
+                        /* B20R28: int self-copy after
+                           flag test (obj 96 vs orig 97;
+                           orig eax=m_pp2[i], movzx
+                           ecx,bx, dl flag, push ebx,
+                           mov ecx,eax, call).  B20R21
+                           typed CElem* self-copy kept
+                           this-identity so allocator
+                           homed e in ECX and deleted
+                           mov; int copy has no thiscall
+                           claim, cast at call should
+                           materialise mov ecx,eax while
+                           idx/flag keep ECX/DL. */
+                        int self = u.e;
+                        ((CElem00463F80 *)self)
+                            ->Helper(id);
                     }
                 }
             }

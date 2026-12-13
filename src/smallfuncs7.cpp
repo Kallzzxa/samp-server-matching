@@ -1214,7 +1214,16 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // claims edi first, leaving esi for the ++m_c/node
     // value as orig). Mangling unchanged.
     register CNode00482F40 *node; /* B20R11fix: node declared before self */
-    register CUnk00482F40 *self = this;
+    /* B20R28: plain self alias, register hint dropped (exact
+       size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov
+       eax,[edi+0xc], inc/store in EAX before push 0x11b).
+       Register self was added in B20R2 pre pointer-m_c and
+       split cnt load/inc; its EDI claim may be the pressure
+       rotating cnt to EAX while node waits for ESI. Plain
+       self should still home in EDI naturally (live to the
+       Helper call/return), freeing the allocator to seat
+       cnt/node in ESI with push interleaving before store. */
+    CUnk00482F40 *self = this;
     // B20R3: increment as a bare statement, node
     // init-declared from operator new (R2 self alias +
     // node=(++m_c) reuse: same size, +0x8 obj 47 vs
@@ -2073,7 +2082,16 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
            pool base in a second register (EDI, push/pop)
            instead of folding into g's register, restoring
            the missing bytes. Semantics identical. */
-        register void *player = pool->m_pp[(int)w];
+        /* B20R28: slot-address pool load (obj 91 vs orig 98, -7;
+           orig push edi/edi=pool/movzx eax,dx/player load/pop edi).
+           Prior axes steered register claims, branch/tail shape and
+           the index cast, never materialising the slot address: a
+           named void** slot born from &pool->m_pp[(int)w] needs the
+           pool base plus widened index in separate registers (lea
+           into EDI, push/pop) instead of folding into g's register,
+           restoring missing bytes; player load/test unchanged. */
+        register void **slot = &pool->m_pp[(int)w];
+        register void *player = *slot;
         if (!player) {
             return 0;
         }
@@ -2482,7 +2500,17 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
            and w in DX for cmp dx,0xffff, restoring
            the pad/cmp bytes toward 103. Semantics
            identical. */
-        register int wi = w;
+        /* B20R28: wi as register unsigned short (obj 100 vs
+           orig 103, -3; orig mov dx,[ecx]/cmp dx,0xffff
+           4-byte form/movzx edx,dx/cmp edx,esi behind the
+           7-byte align pad). wi stayed int since introduction
+           (only register hint added R25); a ushort wi born
+           from w is a distinct DX claimant whose widening
+           for wi<best should materialise movzx edx,dx and
+           keep cmp dx,0xffff form, restoring pad/cmp bytes
+           toward 103. Semantics identical: w!=0xffff here
+           and best starts 0xffff, values compare as before. */
+        register unsigned short wi = w;
         if (wi < best) {
             /* B20R12: best assigned before result
                (orig dx=w/cmp dx,0xffff 4-byte form
@@ -3690,7 +3718,17 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
             // shift head; either register alone obj 108
             // vs 109, both together untried).
             register CNode0040C470 **pp = base;
-            register int lim; /* B20R11F: loop-bottom m_0 reload local, see below */
+            /* B20R28: plain lim, register hint dropped (obj 110
+               vs orig 109, prefix +0x4 arg offset 0x10 vs orig
+               0x8 -- extra callee-saved pushes before arg load;
+               orig push esi/esi=[esp+8]/test, rest sunk behind
+               guards). Register lim dates from B20R11F, pre
+               volatile m_b9/signed key/split node load/plain
+               node; the volatile reload assignment below still
+               forces ebp=[ecx] at the loop bottom, while plain
+               lim removes one claim pulling pushes ahead of
+               the guard, trimming the extra byte. */
+            int lim;
             /* B20R15: cur declared outside the search
                loop, assigned inside it (obj 110 vs 109,
                prefix arg offset +0x10 vs orig +0x8;

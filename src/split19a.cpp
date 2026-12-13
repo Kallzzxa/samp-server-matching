@@ -292,8 +292,20 @@ char *Func00468C80(register const char *p,
            plain/unsigned) changes claimant birth order
            vs p/sub/q/d and may drop the long-standing
            excess byte. Semantics identical. */
-        char subc;
-        subc = (char)Helper00468C60_19((unsigned char)*sub);
+        /* B20R28: copy-initialised subc again, result
+           cast dropped (R27 split declaration collapsed
+           obj 153 -> 126 vs orig 152: the uninitialised
+           declaration let VC7.1 merge/elide scan work;
+           copy-init was the 153 base). Fresh lever on
+           that base: implicit int->char conversion
+           instead of the explicit (char) cast on the
+           helper result -- the cast was present in
+           every twin-base dose and can force a byte
+           truncation/extension after the call, the
+           long-standing excess byte; implicit
+           conversion lets subc birth directly in DL
+           for cmp al,dl as orig. Semantics identical. */
+        char subc = Helper00468C60_19((unsigned char)*sub);
         /* B20R14: flat && scan condition (obj 153 vs
          * orig 152, entry je32 disp +1 at +0xd; prior
          * axes on this twin base were operand swap,
@@ -1186,8 +1198,24 @@ struct CUnk0049B060 : CUnk0049B000 {
            ecx to the EH reload as orig. Volatile read
            (vs volatile stores R-era) never tried;
            semantics identical, b is a plain parameter. */
-        (void)*(volatile int *)&b;
-        m_28 = CLocalPair0049B060::Make(b, a);
+        /* B20R28: named sret-destination pointer dst
+           (R27 volatile read of b regressed exact 144
+           -> 148, seh-tail +0x69 orig 44 obj 4c: the
+           volatile load was emitted, not reused as
+           Make's y; dropping it restores the exact-size
+           base). Fresh lever on that base: dst=&m_28
+           live across the Make arg loads is an explicit
+           claimant for the hidden sret pointer, which
+           has the ecx home preference -- occupying ecx
+           while y=b (first store m_4) loads into eax
+           and x=a (m_0) into edx, leaving ecx to the
+           EH reload ahead of stores m_2c/m_28/vptr as
+           orig. Prior levers named values (register
+           ra/rb, Pass, Fill/Make params, volatile
+           read/stores) but never the destination
+           pointer itself. Semantics identical. */
+        CPair0049B060 *dst = &m_28;
+        *dst = CLocalPair0049B060::Make(b, a);
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

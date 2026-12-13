@@ -1855,7 +1855,18 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        test should become test eax,eax / je tail as orig,
        size kept.  Value stored and returned are both 0,
        semantics identical. */
-    return *count = 0;
+    /* B20R28: volatile tail store (guard split/positive/
+       nested/bool-cast/helper shapes R18-R27 and off
+       seeding/register R22/R25 all still hoist xor edx,edx
+       / cmp eax,edx at +0x6 vs orig test eax,eax / je;
+       the tail zero itself was only merged R23, never made
+       volatile).  The hoisted xor is the tail zero pulled
+       above the guard for reuse in the m_33c compare; a
+       volatile store cannot be scheduled/CSEd against the
+       guard, so the zero materialises in the tail as orig
+       (xor edx there, -2 prefix / +2 tail, size kept) and
+       the guard test becomes test eax,eax / je. */
+    return *(volatile unsigned short *)count = 0;
 }
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
@@ -2850,7 +2861,19 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            ebp (-2 -> 174) and restoring push esi.
            Plain-vs-register was tried on idd/f0/f3,
            never on this mid-sequence arg temp. */
-        int t5 = *(volatile int *)&a5;
+        /* B20R28: t5 uninitialised here, assigned at its
+           argument slot below (self+t5 claimants obj 176
+           vs orig 174, prefix +0x7 push ebp vs orig push
+           esi; plain/register hints on self and t5 R26/R27
+           inert, t5 always initialised before the call so
+           it stays live across every tail push and the id
+           build, seating the extra ebp shuttle).  Assigning
+           t5 in the right-to-left argument sequence loads
+           a5 at its own slot exactly as orig's late shuttle
+           push, shortening t5's live range to nothing while
+           plain self keeps the esi vtable seat: ebp push/pop
+           drops (-2 -> 174), push esi restored. */
+        int t5;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -2870,7 +2893,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    (a2 = (void *)arg->m_0, (int)a2),
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
-                   t5,
+                   (t5 = *(volatile int *)&a5),
                    CId30(a6,
                          *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,

@@ -322,7 +322,6 @@ int Func00472AD0(void *amx, int *params)
         }
     };
     CPoolIsW16 *pool;
-    unsigned short id = (unsigned short)params[1];
     int score = params[2];
     /* B20R24: bound split out of Is() into a flat &&
        first operand, pool load sequenced in the second
@@ -403,10 +402,24 @@ int Func00472AD0(void *amx, int *params)
        pool placements were initialized-before-guard
        R23, born-inside R18/R22, declared-after-id/
        score R25/R26. Same semantics. */
-    if (id < 1000) {
+    /* B20R28: drop the id local, inline
+       (unsigned short)params[1] casts in guard/Is/
+       store (R23-R27 ushort id local + Is() kept
+       params=edx/id=cx, +0x1 obj 54 vs orig 4c,
+       cmp cx,1000 81 f9 vs orig cmp ax,1000 3d e8;
+       inline casts were only tried pre-Is with
+       direct slot test R10 and no score local).
+       Params must stay live as the base for the
+       guard/Is/store id reloads, seating it in
+       ecx (orig mov ecx,[esp+8] / mov ax,[ecx+4]
+       / cmp ax,1000) with score speculating into
+       edx between cmp and jae, pool overwriting
+       ecx after the jae; matched GetPlayerScore
+       below uses exactly these inline casts. */
+    if ((unsigned short)params[1] < 1000) {
         pool = (CPoolIsW16 *)g_004FC438->m_8;
-        if (pool->Is(id)) {
-            ((CPlayerPoolW16 *)pool)->m_1394[id] = score;
+        if (pool->Is((unsigned short)params[1])) {
+            ((CPlayerPoolW16 *)pool)->m_1394[(unsigned short)params[1]] = score;
             return 1;
         }
     }

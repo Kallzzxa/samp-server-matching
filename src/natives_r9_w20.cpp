@@ -356,10 +356,25 @@ int Func004732A0(void *amx, int *params)
             float &angle = frame.angle;
             angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
+            /* B20R28: non-compound adjust in the current
+               layout (obj 241 vs orig 237, prefix exact
+               through the jae opcode at +0x22, disp byte
+               at +0x24 differs -- excess is in this body,
+               not the guard; R27 register veh fixed the
+               guard). Compound +=/-= through the reference
+               alias loads the 360 const first (fld const/
+               fadd st1, +2 per arm = +4, B20R11F note);
+               angle = angle +/- 360 is the smallfuncs40
+               fadd/fsub mem form on the stacked value.
+               Non-compound was only tried pre-frame/
+               shared-tail (R11F) or with shared tail
+               (R15, obj 247); never with early-return
+               zero arm (R20) + plain ushort id (R26) +
+               register veh (R27). Semantics identical. */
             if (angle < g_004B2700)
-                angle += g_004BB338;
+                angle = angle + g_004BB338;
             else if (angle >= g_004BB338)
-                angle -= g_004BB338;
+                angle = angle - g_004BB338;
         }
         *frame.cell = *(int *)&frame.angle;
         return 1;

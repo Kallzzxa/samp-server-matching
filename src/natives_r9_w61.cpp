@@ -202,10 +202,25 @@ int Func00480D70(void *amx, int *params)
                    value in eax instead of the stack
                    round-trip the bare ushort push cost
                    at R17, targeting exactly 345. */
+                /* B20R28: ushort send-helper twin
+                   SendU00493C10 with bare sendId (fresh
+                   axis; every prior dose called the int
+                   Send00493C10 with plain cast, int
+                   sendId, bare ushort sendId R17, or
+                   explicit (int) widening R26, all obj
+                   343/346 vs orig 345). The matched
+                   EditAttachedObject below sends via
+                   SendU; passing the ushort at its
+                   declared width removes the widening
+                   conversion VC7.1 materialises for the
+                   int parameter, targeting the last
+                   byte and realigning the SEH dtor tail.
+                   Same target function, semantics
+                   identical. */
                 unsigned short sendId =
                     (unsigned short)params[1];
-                g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                         (int)sendId, 2);
+                g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
+                                          sendId, 2);
             }
         }
     }
@@ -288,23 +303,27 @@ int Func00480FF0(void *amx, int *params)
         if (!playerPool) {
             return 0;
         }
-        /* B20R27: pp/highest declared BEFORE the bs
-           EH scope (placement axis; register i R25 and
-           register highest-after-writes R26 both obj
-           484 vs orig 486). Highest live across the bs
-           ctor and all WriteT calls must take a
-           callee-saved register, adding its push/pop
-           pair (+2, exactly the deficit) and reseating
-           params/playerPool toward orig ebx/edi.
-           Semantics identical: pp/highest values are
-           unchanged by the writes. */
-        CPlayerPoolW61 *pp = g_004FC438->m_8;
-        register int highest = pp->m_30d50;
+        /* B20R28: pp/highest back AFTER the bs writes
+           (matched twin placement; before-bs R27
+           shrank obj 484->473, -13 vs orig 486, as
+           VC7.1 folded the early pp load into
+           playerPool) plus register pp as the fresh
+           claimant (register i R25 / register highest
+           R26 both 484, register playerPool R21,
+           register pp never tried). Register pp born
+           after the writes should claim a callee-saved
+           register for its push/pop pair (+2, exactly
+           the R26 deficit) and reseat params/
+           playerPool toward orig ebx/edi, while plain
+           highest restores the twin loop shape.
+           Semantics identical. */
         CBitW61 bs;
         bs.WriteT((unsigned short)params[1]);
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
+        register CPlayerPoolW61 *pp = g_004FC438->m_8;
+        int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             if ((unsigned short)i < 1000 &&
                 playerPool->m_24de4[(unsigned short)i] &&

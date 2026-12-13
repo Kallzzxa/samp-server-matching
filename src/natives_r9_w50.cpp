@@ -498,8 +498,17 @@ int Func0047A8A0(void *amx, int *params)
            reload encoding. A literal -1 store (or/inc
            encoding in orig) lets idx die at m_24de4 test,
            shedding the extra byte; semantics identical. */
-        player->m_30ad = -1;
+        /* B20R28: store spectate type 0 before id -1
+           (obj 261 vs orig 260, need -1). Prior axes:
+           guard polarity, volatile reads, plain/register
+           net/idx/player, pool local, literal -1 -- the
+           two field stores were always id-then-type.
+           Zeroing m_30ac first leaves a zeroed register
+           VC can dec to -1 for m_30ad, shedding the
+           extra byte of the separate -1 materialisation;
+           semantics identical. */
         player->m_30ac = 0;
+        player->m_30ad = -1;
         CBitW50 bs;
         int x;
         x = params[2];
@@ -649,7 +658,18 @@ int Func0047A9B0(void *amx, int *params)
             // B20R13: no vid local (R12 vid cost 2: obj
             // 412 to 410); orig reloads params[2] at the
             // m_30ad store, the Get cmp and the Write.
-            player->m_30ad = (unsigned short)params[2];
+            /* B20R28: register vid claimant born before
+               the Method calls and consumed at the
+               16-bit Write (obj 412 vs orig 414, need
+               +2 = one push/pop pair). The old R12 vid
+               died at the m_30ad store; extending it
+               across three Method calls plus bs
+               construction (cf. AB50 tid R27) forces a
+               callee-saved seat, while x=vid replaces
+               the params[2] reload. Semantics same. */
+            register unsigned short vid =
+                (unsigned short)params[2];
+            player->m_30ad = vid;
             player->m_30ac = 2;
             register CVehicleW50 *veh =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_c->Get(params[2]);
@@ -687,7 +707,7 @@ int Func0047A9B0(void *amx, int *params)
                 (unsigned short)params[1];
             register unsigned char mode =
                 (unsigned char)params[3];
-            x = (unsigned short)params[2];
+            x = vid;
             bs.Write((char *)&x, 16, 1);
             b.m_0 = mode;
             bs.Write((char *)&b, 8, 1);
@@ -759,7 +779,16 @@ int Func0047AB50(void *amx, int *params)
            the duplicate tails while keeping the
            dying e/idx register temps. */
         register void *e;
-        register unsigned short idx;
+        /* B20R28: plain (non-register) idx (obj 428 vs
+           orig 426, need -2). Idx has been a register
+           claimant since R12 through every net/pool/
+           player/target/mode/tid change, yet it dies
+           at the m_24de4 guard test before any call,
+           so its hint only forces the callee-saved
+           push/pop seat. Plain idx can stay in the
+           caller-saved guard temp (e keeps its claim),
+           shedding exactly that pair; semantics same. */
+        unsigned short idx;
         if ((unsigned short)params[2] < 1000 &&
             (e = pool->m_24de4[idx =
                  (unsigned short)params[2]])) {
@@ -1035,7 +1064,17 @@ int Func0047AD00(void *amx, int *params)
        register/stack byte across the 16-bit Write
        without moving frame seats, aiming at orig's
        +4 over baseline instead of the int explosion. */
-    x = (unsigned short)params[1];
+    /* B20R28: consume the union-alias id temp at the
+       16-bit Write instead of reloading params[1]
+       (obj 291 vs orig 289, need -2). Prior axes: id
+       type/hint/feed forms, volatile-m_8 getter,
+       register player, team temps -- id always died
+       at GetPlayer and x always reloaded params[1]
+       (xor+mov16). Feeding x from the already-
+       materialised ushort id replaces that reload
+       with a plain move, shedding 2 bytes; id holds
+       exactly (unsigned short)params[1]. */
+    x = id;
     bs.Write((char *)&x, 16, 1);
     b.m_0 = (unsigned char)params[2];
     bs.Write((char *)&b, 8, 1);

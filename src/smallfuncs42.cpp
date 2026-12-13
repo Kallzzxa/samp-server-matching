@@ -663,7 +663,7 @@ void CUnk004851D0::Wrap()
                 // locals hoisted the byte load/test and
                 // reloaded ecx, +5 inert R1 register
                 // gangHighest).
-                float gdist;
+                /* B20R28: gdist aliased over the dead vw slot, no float local (obj 1184 vs orig 1180, +4, esp+0x30 vs orig esp+0x2c at +0x65; register net B20R27 and pick-cast B20R25/player-alias B20R26 did not shrink the frame, so a later materialized slot remains -- gdist is a plain float local live beside thr in the gang loop, a 4-byte slot candidate; vw is dead after the gang vw compare above, so storing the distance through *(float *)&vw reuses its slot and drops the frame by 4, restoring esp+0x2c; same value/compare). */
                 struct { unsigned char b; } gstreamed; // B20R5: struct byte (orig mov al,[m_28dd+edi] between fnstsw/test ah, shared test al; scalar gstreamed setne/cl-coalesced, +5 inert B20R1/B20R3)
                 // B19R8: int gstreamed (orig mov al,
                 // [m_28dd+edi] after fnstsw, shared
@@ -680,11 +680,11 @@ void CUnk004851D0::Wrap()
                 // the comma (orig streamed byte load
                 // ahead of the dist compare; B20R3
                 // dist-first assignment inert).
-                if ((gdist = gang->Method0048F2C0(m_2cfd,
+                if ((*(float *)&vw = gang->Method0048F2C0(m_2cfd,
                                                   m_2d01),
                      gstreamed.b =
                          m_28dd[(unsigned short)gangI],
-                     gdist <= thr)) {
+                     *(float *)&vw <= thr)) {
                     if (!gstreamed.b)
                         Method00483DF0(gangI);
                 } else if (gstreamed.b) {
@@ -824,7 +824,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        homing then movzx ebp,[a] may be scheduled from the
        second-declared bb while aa takes ebp directly, dropping
        the extra homing byte). */
-    register int aa = a; /* B20R27: int aa (obj 283 vs orig 282, +1; every prior aa form was ushort -- plain/register/decl-init in both orders -- while callbacks take int and orig movzx ebp,[a] once, as matched twin 0x485eb0 int aa=a; ushort aa may force an extra widening/homing byte at a callback or the w=aa write, int aa drops it). */
+    int aa = a; /* B20R28: plain int aa, no register hint (obj 276 vs orig 282, -6 after B20R27 register int aa overshot from 283; ushort aa in every form was 283 and register int aa is 276, while matched twin 0x485eb0 uses plain int aa = a -- dropping the register hint should restore the orig movzx ebp,[a] homing seat and the missing 6 bytes). */ /* B20R27: int aa (obj 283 vs orig 282, +1; every prior aa form was ushort -- plain/register/decl-init in both orders -- while callbacks take int and orig movzx ebp,[a] once, as matched twin 0x485eb0 int aa=a; ushort aa may force an extra widening/homing byte at a callback or the w=aa write, int aa drops it). */
     register unsigned char bb = b;
     {
     // B19R8: separate id locals per callback (orig
@@ -2954,8 +2954,9 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        Same values, same memset order/sizes. */
     register int zb7;
     /* B20R27: vz/vx zeroed inside memset args, no pre-assignments (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax; B20R25/R26 pre-zeroing vz then vx with m_58 memset first still let scheduler zero eax first -- assignment-in-argument anchors each xor at its memset in m_58-first order, forcing edx zero before eax). */
-    memset(&m_58, vz = 0, 12);
-    memset(&m_4c, vx = 0, 12);
+    /* B20R28: both zero assignments comma-sequenced inside the first memset argument (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax; B20R27 assignment-in-each-argument still let the scheduler zero eax first, and B20R25/R26 pre-zeroing statements likewise -- comma-sequencing vz=0 before vx=0 within the m_58 argument anchors xor edx ahead of xor eax before the m_58 stores, with m_4c then reusing the already-zeroed vx; same memsets/values). */
+    memset(&m_58, (vz = 0, vx = 0, vz), 12);
+    memset(&m_4c, vx, 12);
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3219,7 +3220,7 @@ void CUnk00489790::Wrap()
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
     register union { int i; unsigned char c; } zero = { 0 }; /* B20R26: both neg/zero initialized at declaration, before vec loads (obj 378 vs orig 381, neg/zero flipped; prior forms assigned one/both after loads or one before/one after, never both decl-initialized -- early joint live range may seat neg ebx/bl, zero edi, restoring 3) */ /* B20R24: register-union pair declared zero-first, neg-second (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg; the symmetric register-union pair B20R21/B20R23 was only ever declared neg-first and the allocator gave ebx to the second-declared zero -- swapping declaration order should give ebx/bl to neg for the ef stores and edi to zero for imm0 byte zeros/cmp ecx,edi, restoring 3 bytes; zero-first was tried only on plain/non-register frames). */ /* B20R21: register union neg (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg, byte zeros from bl, mov al,0xff; register was tried on plain int neg and union type on plain neg, never register+union together -- the register claimant with a live byte view should take byte-addressable ebx/bl for the ef stores, pushing zero to edi for imm0 byte zeros and cmp ecx,edi, restoring 3 bytes). */
-    register union { int i; unsigned char c; } neg = { -1 }; /* B20R23:
+    register union { int i; signed char c; } neg = { -1 }; /* B20R28: signed-char byte view for neg (obj 378 vs orig 381, -3, neg/zero flipped ebx=zero/edi=neg; every decl/register/union/order/assignment dose kept neg.c unsigned char -- a signed byte view is the untried signedness axis: neg is the only signed-byte claimant for the sixteen ef stores and should take ebx/bl, pushing zero to edi for imm0 byte zeros/cmp ecx,edi; ef stores still write 0xff). */ /* B20R23:
        register union zero matching register union neg
        (obj 378 vs orig 381, neg/zero flipped ebx=zero/
        edi=neg; register was tried on plain int zero

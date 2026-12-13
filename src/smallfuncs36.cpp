@@ -1658,9 +1658,24 @@ __declspec(noinline) static void *Func004A974D(
                loads, dropping the redundant
                [ebp+b] reload bytes toward orig 452.
                Same reads, loop, state update, EH. */
-            CFuncInfo974D *fi = (CFuncInfo974D *)b;
+            /* B20R28: drop the named fi local entirely,
+               back to ((CFuncInfo974D *)b) casts at the
+               four use sites, under the B20R27 match-
+               path m_8 load (obj 456 vs orig 452, +4).
+               Naming fi (B20R25) grew obj 453 -> 455 and
+               extending it to tryEnd/call (B20R26) grew
+               it to 458/459: fi stays live across the
+               whole tryMap loop and the 961B call,
+               costing a callee-saved register / spill
+               bytes, while b's stack slot reloads only
+               at sites outside the loop (tryMap init,
+               tryEnd, match-path m_8, call arg).  Fi
+               removal was never combined with the R27
+               shortened unwind live range; together
+               they should drop the +4 toward 452.
+               Same reads, loop, state update, EH. */
             state = ((CReg36 *)pCatch)->m_8;
-            tryMap = (CTryEntry974D *)fi->m_10;
+            tryMap = (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
             /* B20R20: pointer iteration to an end pointer
                instead of idx indexing (obj 454 vs orig
                452, excess before Func004A961B call).
@@ -1685,7 +1700,7 @@ __declspec(noinline) static void *Func004A974D(
                unwind indexing only; extending fi's live
                range to its last uses was never tried.
                Same pointer value, loop, state, EH. */
-            tryEnd = tryMap + fi->m_c;
+            tryEnd = tryMap + ((CFuncInfo974D *)b)->m_c;
             while (tryMap < tryEnd) {
                 /* B20R17: flat && condition instead of
                    nested ifs (prior handler axis only
@@ -1774,14 +1789,14 @@ __declspec(noinline) static void *Func004A974D(
                        loop, state update and EH shape;
                        unwind decl now unused. */
                     CUnwind974D *uw =
-                        (CUnwind974D *)fi->m_8 +
+                        (CUnwind974D *)((CFuncInfo974D *)b)->m_8 +
                         tryMap->m_4 + 1;
                     state = uw->m_0;
                     break;
                 }
                 tryMap++;
             }
-            Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)fi,
+            Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
                          state);
             result = 0;
         }
