@@ -2341,3 +2341,19 @@ native SpawnPlayer 0x0047a380 (258B). samp-server
 total **3983/5243 (75.97%, bytes 65.25%)**. Remaining:
 196. Plateau, satuan/round; 100% all-C++ not near, link
 step not done.
+
+## Batch 20 round 51 (2026-12-14)
+
+Orig-asm-guided reconstruction (round 31 method), pool
+kept on the rotated tier that yielded round 50, 45 workers
+over 104 samp-server mismatches (25 Pawn natives;
+sqlite3.c excluded), feedback CI 49147563298; 161 dose
+patches proposed, 150 applied over 45 files (11 over
+per-addr cap). CI 49148602408 failed compile
+(smallfuncs13/21/33/46); those doses dropped. CI
+49148896953 success: **+1 matched, zero losses** — native
+PlayerSpectateVehicle 0x0047a9b0 (414B). samp-server
+**3545/3740 (94.79%, bytes 532512/652768 = 81.58%)**,
+total **3984/5243 (75.99%, bytes 65.30%)**. Remaining:
+195. Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
