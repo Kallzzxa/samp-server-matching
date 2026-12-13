@@ -208,7 +208,7 @@ void Func0048E760(register CEnc43a *enc)
            vs the signed loop counter i, which may finally
            seat i=ebx first and zero43=ebp, sinking push
            edi below the 0x44 store. Values identical. */
-        int zero43 = 0;
+        unsigned short zero43 = 0; /* B20R26: ushort-width zero43 (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero still wins ebx, i takes ebp). Prior axes: register hints on i/zero/spec in every combo, decl order, signed i, init placement, scoped short-lived zero43, signed int zero43 -- zero43 was always a full-width int/uint claimant competing at i's weight. A ushort zero43 (stores widen the known 0 to the same dword xor/store) is a narrower, lower-priority claimant, which may finally seat signed i=ebx first and zero43=ebp, sinking push edi below the 0x44 store. Value identical. */
         EI43a(enc, 0x44) = zero43;
         EI43a(enc, 0x34) = zero43;
         EI43a(enc, 0x38) = zero43;
@@ -3925,7 +3925,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
                             if (gm->Method0046EB60(pid43))
                                 goto done94dc0;
                         }
-                        if (m_8->Method00463DA0(pid43))
+                        if (m_8->Method00463DA0(packet->m_0)) /* B20R26: packet field reload restored at the 63da0 check only (obj 310 vs orig 314, -4 after pid43 local landed). Prior axes: plain/register packet, sibling decl shape, state after bs, plain gm, register player, named ushort pid43 feeding every check -- pid43 CSE'd all four uses into one register push. Orig evidence in this file: xor edx/mov dx widening at the 63da0 call, i.e. that one arg reloads packet->m_0 from memory while the script checks use the local. Restoring just that reload re-emits the xor/mov-dx/push widening sequence (+4) without disturbing pid43's seat for Get/script calls. packet->m_0 == pid43, semantics identical. */
                             player->m_2d55 = 0;
                     done94dc0:;
                     }
@@ -3967,8 +3967,8 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x3f);
         if (player) {
-            if (*(unsigned short *)buf != 0xffff &&
-                *(unsigned short *)buf <= 2000) {
+            unsigned short veh43 = *(unsigned short *)buf; /* B20R26: named ushort veh43 local cached once for both bounds tests (obj 350 vs orig 358, -8). Prior axes: a-first/plain player twin decl shape, state before bs, positive-if, separate a-zero, nested-if/goto script check -- all kept the buf word loaded twice inline in the condition. Orig evidence in this file (B19R9): veh word loaded once, cmp ffff/7d0, i.e. a ushort local claimant existed; adding veh43 competes in colouring against player/gm and may restore the missing lea ecx,&bs hoist, ebx/ebp push-pop pair and kick widening bytes. buf is unmodified between the tests, semantics identical. */
+            if (veh43 != 0xffff && veh43 <= 2000) {
                 if (Helper0048EDC0(buf + 0x24) &&
                     Helper0048ED50(buf + 0x18)) {
                     CGameMode43c *gm; // B19R12: gm decl at block entry (see above)
@@ -4495,7 +4495,7 @@ void CUnk00495490::Wrap(CPacket43d *packet)
         // plain flag above (R7 order swap moved
         // obj +1 to +2; CByte flag slot may cost
         // the other byte).
-        CVehicle43d *vehicle; // B20R12: vehicle bound as separate statement in nested-if (bound-in-test obj +15, unbound obj -5; orig mov esi,m_2014[veh]/test esi,esi then vehicle=Method00467470 result in esi -- separate bind may restore esi claimant/push without bound-in-test excess)
+        register CVehicle43d *vehicle; /* B20R26: register vehicle in the current plain-vehw/nested-if context (obj 561 vs orig 566, -5). Prior axes: bound-in-test, unbound, separate bind B20R12, volatile/plain vehw, pool/id/flag shapes -- register vehicle was only tried in the old volatile-vehw context (B20R4 note on the bind below) when obj was overshooting, never with plain vehw + separate bind. Orig vehicle=esi kept across dest stores and script calls, so an explicit claimant should force the esi save/restore pair and reseat player/packet around it, restoring the missing ~5 bytes. Semantics identical. */ // B20R12: vehicle bound as separate statement in nested-if (bound-in-test obj +15, unbound obj -5; orig mov esi,m_2014[veh]/test esi,esi then vehicle=Method00467470 result in esi -- separate bind may restore esi claimant/push without bound-in-test excess)
         if (player && (unsigned short)vehw < 2000) {
             vehicle = m_c->m_2014[(unsigned short)vehw];
             if (vehicle && player->m_53d[(unsigned short)vehw]) {

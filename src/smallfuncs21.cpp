@@ -1580,8 +1580,21 @@ void CUnk00465320::Wrap()
            should force the eax copy (+2, pad -1 = 92)
            and seat zero/i/b/j on ebx/ebp/esi/edi.
            Same object, same stores/counts. */
+        /* B20R26: zero born LAST in Wrap, after
+           self/b/i (obj 91 vs orig 92).  Birth-order
+           axes so far: self first R22, c-before-a in
+           Clear R23, b-before-i here R24, register
+           Inner params R25 -- zero has stayed the
+           second claimant since R22 and ebp is still
+           never claimed (pushes ebx/esi/edi only;
+           orig zero=ebx, i=ebp, b=esi, j=edi, pushes
+           ebx/ebp/esi/edi).  Birthing b and i before
+           zero lets the cursor/counter claim their
+           callee-saved seats (esi/ebp) ahead of the
+           zero, which then falls to ebx, with
+           push/pop ebp net +1 after pad shrink = 92.
+           Same values, same loop. */
         register CUnk00465320 *self = this;
-        register int zero = 0;
         /* B20R24: Wrap local birth order -- cursor b
            declared before counter i (obj 91 vs orig
            92).  Declaration order proved to be the
@@ -1599,6 +1612,7 @@ void CUnk00465320::Wrap()
            shrink = 92.  Same values, same loop. */
         register int *b = self->m_b;
         register int i = 2000;
+        register int zero = 0;
         // B21: w cursor dropped, p derived from b
         // in the helper (see Clear00465320 above);
         // B20R2 register w was inert at obj 91.

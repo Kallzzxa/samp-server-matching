@@ -175,6 +175,23 @@ int Func00476E90(void *amx, int *params)
 // 0x00476f10 (PAWN native: PlayerTextDrawSetPreviewRot)
 int Func00476F10(void *amx, int *params)
 {
+    /* B20R26: net declared FIRST in the function,
+       above the volatile a-d frame locals (obj 177
+       vs orig 176, +0x1 orig 0d mov ecx,[g] vs obj
+       15 mov edx,[g]). Every prior claimant dose
+       (named net R21, volatile g read R22, plain/
+       dropped p R24/R25) kept net declared after
+       the a-d declarations, so net was never the
+       function's first declared local. Declaration
+       order is the allocator's claim order: making
+       register net literally first should seat it
+       in ecx as orig, params falling to edx, and
+       drop the extra reg-move byte. a-d are stack
+       frame locals, so their slots are unaffected
+       by a register local moving above them. Same
+       loads/semantics. */
+    register CNetW39 *net =
+        *(CNetW39 * volatile *)&g_004FC438;
     volatile int a;
     volatile int b;
     volatile int c;
@@ -202,8 +219,6 @@ int Func00476F10(void *amx, int *params)
        dropping the extra reg-move byte. Prior
        volatile axis was only the a-d frame locals,
        never the g load. One read, same semantics. */
-    register CNetW39 *net =
-        *(CNetW39 * volatile *)&g_004FC438;
     if (net) {
         /* B20R17: pool declared/loaded BEFORE id --
            prior axes (flat guard, volatile a-d top,

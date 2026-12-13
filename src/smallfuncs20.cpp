@@ -1249,15 +1249,23 @@ void Func00408010(void *a)
        and volatile local/deref forms changed the
        function signature or homed a copy; volatile
        only on the inline wrapper reference untried. */
-    struct CCall00408010 {
-        __forceinline static int go(
-            void *volatile &p, int (__cdecl *f)(void *, int, int, void *),
-            void *s, int l, int h)
-        {
-            return f(s, l, h, p);
-        }
-    };
-    CCall00408010::go(a, fn, saved, lo2, hi);
+    /* B20R26: CCall volatile-reference wrapper
+       dropped, fn called directly with a last
+       (obj 97 vs orig 95, prefix +0x0 obj push ebp
+       vs orig push esi: binding a to void*volatile&
+       takes a's address, which forces an ebp frame
+       -- push ebp/mov ebp,esp/pop ebp -- costing
+       exactly the +2 and pushing ebp ahead of esi;
+       the wrapper never produced orig mov
+       ecx,[esp+0x18]/push ecx reload in any form
+       B20R20-22, still folding at 94 in the old
+       shape). Direct a was B20R16 only beside the
+       register __int64 v; beside the single lo2/hi
+       split (B20R25) with register fn/saved it
+       should drop the frame, seat fn=esi first
+       (orig push esi) and land at 95. Mangling
+       unchanged (local wrapper only). */
+    fn(saved, lo2, hi, a);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1767,12 +1775,26 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        and the field-born order should let the amx
        edx load lead before push esi/push edi as
        orig.  Mangling unchanged (local types only). */
+    /* B20R26: pair fields AND aliases reversed,
+       result first / bOld second (B20R25 bOld-first
+       pair: +0x5 obj mov eax,[ebp+0xc]/push esi/mov
+       esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/
+       push edi/mov edi,[ebp+0xc] -- here the FIRST
+       pair field took esi, not edi as in 0x00408010,
+       so bOld-first seats bOld=esi/result=edi).
+       Reversing the pair should seat result=esi
+       (first field) and bOld=edi (second), letting
+       the amx edx load lead before push esi/push
+       edi as orig. Scalar declaration order both
+       ways, class swaps and hints were closed, but
+       reversed pair-field order is untried.
+       Mangling unchanged (local types only). */
     struct CPair004056E0 {
-        CUnk004056E0 *bOldF;
         char *resultF;
+        CUnk004056E0 *bOldF;
     } pair;
-    CUnk004056E0 *&bOld = pair.bOldF;
     char *&result = pair.resultF;
+    CUnk004056E0 *&bOld = pair.bOldF;
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge

@@ -991,7 +991,25 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                           (unsigned int *)EP(p, 0x30d34))
                  : GetLiteralPrice(curByte, litProbs,
                                    (unsigned int *)EP(p, 0x30d34))) +
-            GetPrice(p, EW(p, 0x32408 + ((state << 4) + posState) * 2));
+            GetPrice(p, EW(p, 0x32408 + ((state << 4) +
+                /* B20R26: single volatile read of posState
+                   at the post-literal-call IsMatch index
+                   (obj 4545 vs orig 4548, -3, /Ob1).  Full
+                   volatile posState regressed -75 (B18R9,
+                   freed-register tightening) and state
+                   got a single volatile read in B20R25
+                   (inert), but posState was never half-
+                   dosed.  Orig stores posState in slot
+                   [esp+0x1c] and reloads it after the
+                   literal call for exactly this index;
+                   obj can CSE the just-computed register
+                   value across the call.  One volatile
+                   read forces the slot home + reload
+                   here only (litPrice/newLen read-half
+                   precedent: +16/+6), expected +3..+6
+                   bracketing 4548; all other posState
+                   mentions stay plain. */
+                *(volatile unsigned int *)&posState) * 2));
     }
     p->optimum[1].Price = price;
     p->optimum[1].BackPrev = 0xffffffff;

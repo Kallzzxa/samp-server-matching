@@ -2020,15 +2020,28 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        seat between push pid and push id/uid; the
        constant fn local should fold to the direct
        reloc-masked call, keeping exact size. */
+    /* B20R26: const-pointer this parameter in the
+       mid-parameter notify helpers (orig push pid/
+       mov ecx,this/push id at +0x94 and +0xd1; obj
+       pushes id/uid ahead of mov ecx, exact size).
+       Plain/fastcall/member-pointer helpers, comma/
+       assignment/identity args, register pid and
+       register/const this temps at the call sites
+       were all inert; a const-pointer pure-value
+       claimant for the helper's this parameter was
+       never tried (const this was only a call-site
+       local in B20R20), so right-to-left evaluation
+       of the (id,this,pid) call should seat mov
+       ecx,pool/subA between the pushes.  Same
+       callees, same stack layout. */
     struct Notify1Mid_00483AA0 {
-        static __forceinline void Call(int id, CPool00483AA0 *pool, unsigned short pid)
+        static __forceinline void Call(int id, CPool00483AA0 *const pool, unsigned short pid)
         { pool->Method00467860U(id, pid); }
     };
     struct Notify2Mid_00483AA0 {
-        static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, unsigned short pid)
+        static __forceinline int Call(unsigned short id, CSub00483AA0A *const sub, unsigned short pid)
         { return sub->Method0046ECA0U(id, pid); }
     };
-    /* B20R20: const-pointer this local + direct call
        at both notify sites (orig push pid/mov ecx,this/
        push id at +0x94/+0xd1; obj pushes ebx/edi ahead
        of mov ecx, exact size, 4 bytes differ).  Helper/
@@ -3063,8 +3076,22 @@ struct CMap00483490 {
            byte-offset, fastcall getters colored EAX; an
            int* index load is a new claimant type and
            should seat the transients in ecx/edx. */
-        root = (CNode00482A60 *)((int *)head)[1];
-        node = root;
+        /* B20R26: chained assignment node=root=parent
+           load (orig mov ecx,[esi+4]/mov ebp,[ecx+4],
+           right mov edx,[edi+8]/push edx; obj colors
+           both transients EAX at +0x68/+0x75, exact
+           size).  Template EraseInline B20R22, const
+           head B20R24, int-index loads B20R20 and every
+           claimant/load-shape permutation were inert;
+           merging the root load and node=root into one
+           chained-assignment expression was never tried
+           here, so node and root are born in a single
+           expression node instead of two statements,
+           changing claimant ordering at the head load's
+           birth and cascading the head transient to ecx
+           and the right load to edx.  Same load, same
+           node=root value before the isnil guard. */
+        node = root = (CNode00482A60 *)((int *)head)[1];
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -3821,7 +3848,20 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // B20R3 still pushed ebp at +0x1, 209 vs 208 --
     // dropping the named live range on the current
     // self-ref/late-idx shape is untried).
-    char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
+    /* B20R26: buf split declaration/assignment
+       (obj 209 vs orig 208, ebp pushed at +0x1 vs
+       orig push ebx/esi with ebp/edi shrink-wrapped
+       past the scan).  Split decl/assign was tried
+       for idx B20R24 and id/str forms, but never for
+       buf, the edi claimant born at the calloc after
+       the early return; separating its declaration
+       from the calloc assignment moves its claimant
+       birth to the assignment point, which should
+       seat id=esi in the prologue and sink the ebp
+       push past the scan (-1).  Same calloc, same
+       elem.m_0 store and copy below. */
+    char *buf;
+    buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for
@@ -4231,7 +4271,19 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        the str assignment after the loop.  Prior axes
        were all str/dest claimant forms and volatile s;
        i initialization form/order was never changed. */
-    int i = 12;
+    /* B20R26: unsigned counter i (obj 199 vs orig
+       197, +0x34 orig push edi/mov edi,s vs obj mov,
+       an ebp push/pop pair seated instead).  Every
+       str/dest claimant form, volatile/plain s,
+       identity-call birth and i/zero declaration
+       order were inert, but i's signedness was never
+       changed: an unsigned claimant for the esi
+       countdown changes its type class in the
+       allocator, which should reseat the loop
+       claimants so str claims edi at the loop exit
+       and the extra ebp pair drops (-2).  Countdown
+       12..1 with --i != 0 is unchanged. */
+    unsigned int i = 12;
     unsigned char zero = 0;
     // Batch 19 R1: do-while countdown (orig esi=12, pad,
     // body, dec esi / jnz back with no entry test, edi

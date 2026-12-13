@@ -326,7 +326,17 @@ int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
            allocator priority as a4 dies at the m_20 store,
            competing for ebp and freeing dictSize toward
            orig edi seat, toward the missing push/pop +2. */
-        register unsigned int hashSizeSum;
+        /* B20R26: plain hashSizeSum (obj 376 vs orig 374,
+           +2 extra push/pop, prefix push ebp vs orig push
+           edi=dictSize). Register hashSizeSum dates from
+           B20R17 on the -2 frame; since then plain pool/
+           hashBytes/cyclic drops and register p/a4/alloc
+           changed callee-saved claims. hashSizeSum has no
+           call between birth and total lea, orig eax
+           caller-saved; dropping its hint lets it stay
+           caller-saved instead of claiming extra seat
+           behind +2, freeing edi/ebp for dictSize/a4. */
+        unsigned int hashSizeSum;
         if (numHashBytes == 2) {
             hashSizeSum = 0xffff;
         } else {
@@ -1045,7 +1055,16 @@ __declspec(noinline) void Func0048B030(
            allocator need not reserve the fourth
            slot and ptr0 can reuse the matchPos
            parameter slot as orig). */
-        register unsigned int *pair = son + ((cyclicBufferPos - delta +
+        /* B20R26: plain pair alone (obj 304 vs orig 301,
+           frame sub 0x10 vs orig 0xc at +0x2). Register
+           pair/pb together dates from B20R14; pb alone
+           dropped B20R25, delta/len1 plain and bound
+           folded into while since. Pair is born/dies in
+           one iteration, so dropping only its hint lets
+           it stay caller-saved without competing for a
+           callee-saved seat, freeing fourth slot so ptr0
+           reuses matchPos parameter slot as orig. */
+        unsigned int *pair = son + ((cyclicBufferPos - delta +
                        (cyclicBufferPos < delta ? cyclicBufferSize
                                                 : 0))
                       << 1);
@@ -1137,7 +1156,17 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     unsigned int matchPos; /* B20R4 plain */
     unsigned int delta2;
     unsigned int pos;
-    unsigned int count;
+    /* B20R26: register count (obj 376 vs orig 396, -20
+       one advance tail cross-jumped). Register len
+       B20R22 and tail decl/store/cmp/volatile/fused
+       differentiations all left suffixes merging, but
+       count itself was never hinted. Orig homes count
+       in ebp at SkipMatches exit (literal 2 return)
+       vs result/len in edi at GetMatches exit; raising
+       count priority against len/result should home
+       the two exits apart, differentiating suffixes
+       so both advance tails emit, +20 toward 396. */
+    register unsigned int count;
     /* B20R22: register len (obj 376 vs orig 396, -20 = one
        advance tail cross-jumped).  Decl/store order reversal,
        cmp-operand swap, MovePos form and len/result reuse
@@ -1501,7 +1530,15 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // also p slot as in 48b210 where orig does
     // reuse p slot; cur-first declaration should
     // claim p slot for cur, lenLimit frame slot).
-    unsigned char *cur;
+    /* B20R26: register cur (obj 445 vs orig 446, -1;
+       register hash2/hash3/pos/count/len/pp/negDelta/
+       result and delta spills are present, but cur --
+       live from m_0 load through hash, len loop and
+       Spec call, orig ecx=cur -- was never hinted.
+       Raising its priority against hash2/hash3/pos at
+       the head is the one-byte-class scheduling change
+       left, declaration order untouched). */
+    register unsigned char *cur;
     unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
     /* B20R25: register hash2Value (obj 445 vs orig 446,

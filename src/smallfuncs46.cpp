@@ -1347,6 +1347,29 @@ void Func0049CEA0(CPacket46 *packet)
             g_0051C18C_46->CloseConnection46(addr2);
             goto done;
         }
+        /* B20R26: s scope exits before the failed
+           branch (obj 1618 vs orig 1646, -28).  Orig
+           materialises failed in bl after AddPlayer
+           (mov ebx,eax / neg / sbb bl,bl / inc bl,
+           B18R3) and tests bl AFTER the ~CStr46 call,
+           i.e. s destructs before the close/remote/
+           OnPlayerConnect branch; the current shape
+           keeps s (and authStr into it) alive across
+           that whole branch until the goto, so the
+           destructor/EH-state traffic sits on the
+           goto edge and failed need not home in a
+           callee-saved byte across a destructor.
+           Declaring register bool failed outside and
+           closing the s block right after AddPlayer
+           (authStr is dead once AddPlayer returns,
+           as orig's own dtor placement proves) forces
+           the bl home across ~CStr46 and the orig
+           dtor-before-test order.  Prior axes were
+           volatile authStr/remote (B20R25), bool
+           failed in-scope (B18R3) and s1/s2 scope
+           shapes (B18R6/R10), never s-scope exit
+           before the branch.  Semantics identical. */
+        register bool failed;
         {
             CStr46 s = big.Method0049B860(0x10);
             /* B20R25: volatile pointer locals authStr
@@ -1374,9 +1397,10 @@ void Func0049CEA0(CPacket46 *packet)
             // the ~CStr46 call -- a materialized bool
             // (result == 0) live across the destructor,
             // not an int ok tested in eax).
-            bool failed = pool->AddPlayer46(playerId, name, // B20R5
+            failed = pool->AddPlayer46(playerId, name, // B20R5
                                             authStr, gpci,
                                             0) == 0;
+        }
             if (failed) {
                 g_0051C18C_46->CloseConnection46(small.addr);
             } else {
@@ -1388,7 +1412,6 @@ void Func0049CEA0(CPacket46 *packet)
                 }
             }
             goto done;
-        }
 
 reject:
         bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile
@@ -2105,6 +2128,27 @@ int Func0049E480(unsigned int ip,
        to edi, restoring push ebx,ebp,esi,edi / mov
        edi,len.  Semantics/mangling unchanged. */
     ipCopy = *(volatile unsigned int *)&ip;
+    /* B20R26: volatile clobber of the dead ip
+       parameter slot (first diff +0x2 frame 0x28 vs
+       orig 0x24, +0x6 orig push edi/mov edi,len vs
+       obj mov esi,len, edi unclaimed).  B20R25
+       clobbered the len slot and B20R22 made the ip
+       read volatile, but the ip slot itself stays
+       intact, so ipCopy is still rematerialisable
+       from it in the 'r'/'x' arms and lenCopy can
+       share esi with it, reloading ip where orig
+       keeps ip=esi across the switch (BAD RCON arm
+       uses ip after the len checks).  ip is never
+       read again (every use goes through ipCopy),
+       so overwriting its slot is semantics-identical,
+       cannot be dead-store-eliminated, and destroys
+       the rematerialisation source: ipCopy must take
+       a true callee-saved home (esi) while lenCopy
+       is live across the throttle calls, forcing
+       lenCopy to the remaining home, edi (orig push
+       ebx,ebp,esi,edi / mov edi,len).  Store traffic
+       should be offset by dropped ip reloads. */
+    *(volatile unsigned int *)&ip = (unsigned int)lenCopy;
     /* B20R25: volatile clobber of the dead len
        parameter slot (first diff +0x6 orig push edi /
        mov edi,len vs obj mov esi,len, edi unclaimed).

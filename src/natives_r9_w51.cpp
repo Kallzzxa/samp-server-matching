@@ -340,11 +340,22 @@ int Func0047B180(void *amx, int *params)
            at the two uses, dropping the push/pop +
            register-move the hint forces, aiming at
            exactly the +4. Same truncation, same uses. */
-        unsigned short seatid =
-            (unsigned short)params[3];
+        /* B20R26: seatid live range shortened + Send
+           receiver reverted (obj 495 vs orig 486, +9;
+           R25 net->Send demonstrably hurt 490 -> 495,
+           so the fresh g reload below is restored).
+           seatid was born before the BitStream and held
+           in a stack slot across both Writes and the
+           getters (R22-R24 varied only its register
+           hint/width, never its birth point).  Writing
+           the seat byte direct from params[3] (matched
+           SetPlayerInterior sibling shape) and declaring
+           seatid only at the zero test drops the slot
+           store/byte-extract, targeting the remaining
+           +4.  params is unchanged, values identical. */
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);
-        bs.Method0044DF40((unsigned char)seatid);
+        bs.Method0044DF40((unsigned char)params[3]);
         register int vehicleid =
             (unsigned short)params[2];
         CNetW51 *net = g_004FC438;
@@ -369,6 +380,8 @@ int Func0047B180(void *amx, int *params)
         }
         player->Method00483AA0(
             (unsigned short)vehicleid, 0);
+        unsigned short seatid =
+            (unsigned short)params[3];
         if ((unsigned short)seatid == 0) {
             vehicle->m_6a = (unsigned short)params[1];
         }
@@ -389,7 +402,7 @@ int Func0047B180(void *amx, int *params)
            net->Send drops the mov ecx,[g] reload (6B)
            for a register move (2B), aiming at exactly
            the +4. Same receiver value, same arguments. */
-        net->Send00493C10(g_sz004BE8DC, &bs,
+        g_004FC438->Send00493C10(g_sz004BE8DC, &bs,
                           (unsigned short)params[1], 2);
         return 1;
     }

@@ -192,7 +192,26 @@ int Func004732A0(void *amx, int *params)
        guard excess) and no narrowing at any boundary.
        Semantics identical: same low 16 bits, bound,
        index; params untouched before the pool check. */
-    unsigned int id = *(unsigned short *)&params[1];
+    /* B20R26: true unsigned short id loaded by plain
+       truncation of params[1], bound compared plainly
+       with no cast (obj 238 vs orig 237, prefix diff
+       +0x19: orig 66, obj 0f).  Byte accounting: orig
+       at +0x19 is 66 8b 41 04 (mov ax,[ecx+4]) then
+       cmp ax,2000, push esi, jae, movzx eax,ax for the
+       slot lea = 11 bytes; current form is movzx
+       eax,word (0f), movzx eax,ax for the bound cast,
+       cmp eax,2000 = 12 bytes, exactly the +1 excess.
+       Prior ushort forms never combined all three:
+       R16/R18 had At(unsigned short)+Is(), R23 kept
+       the bound cast, R24/R25 forced the memory movzx
+       via pointer deref.  A plain ushort local whose
+       only pre-index use is the cmp lets VC7.1 load
+       ax directly and cmp ax,2000 as orig, with the
+       single movzx eax,ax deferred to the At(unsigned
+       int) promotion after the jae.  Semantics
+       identical: same low 16 bits, bound and index;
+       params untouched before the pool check. */
+    unsigned short id = params[1];
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in
        the guard).  Is(id) tests m_3f54[id] != 0 and the
@@ -207,7 +226,7 @@ int Func004732A0(void *amx, int *params)
        At()-only inside the current layout was never
        tried.  Semantics identical: bound check first,
        then veh non-null. */
-    if ((unsigned short)id < 2000 && (veh = pool->At(id))) {
+    if (id < 2000 && (veh = pool->At(id))) {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on

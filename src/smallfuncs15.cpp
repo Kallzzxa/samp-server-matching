@@ -533,8 +533,24 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
    that seat, so the prec/pad chain should claim edx
    and p fall to ecx.  Same values, same tests,
    semantics identical. */
+/* B20R26: p passed as the scan helper's FIRST
+   __fastcall parameter (exact size 126, only
+   p=edx/prec=ecx swapped vs orig p=ecx/prec=edx
+   at +0x6/+0x13/+0x17/+0x1c).  Birth order,
+   register hints, pr/pad copies, volatile prec
+   reads, arg-order swap, do-while spelling, lim
+   copy, __forceinline, __fastcall (s,prec) and
+   double-prec by reference were all inert: they
+   only ever boosted prec, never seated p.  This
+   dose seats p directly: __fastcall binds the
+   first parameter to ecx in the inlinee model,
+   so p (passed by value, unused in the body --
+   it is live across the scan for the copy/pad
+   loops) should claim ecx, leaving edx for the
+   prec/pad chain.  s stays esi by live range.
+   Body, tests and semantics unchanged. */
 static __forceinline int __fastcall ScanImpl0046D2A0(
-    register const int *s, const int &prec,
+    char *p, register const int *s, const int &prec,
     const int &prec2)
 {
     /* B20R16: helper-local register lim copy of prec,
@@ -560,7 +576,7 @@ static __forceinline int __fastcall ScanImpl0046D2A0(
     }
     return n;
 }
-#define Scan0046D2A0(prec_, s_) ScanImpl0046D2A0(s_, prec_, prec_)
+#define Scan0046D2A0(prec_, s_) ScanImpl0046D2A0(p, s_, prec_, prec_)
 
 void Func0046D2A0(register char **out, int *rem,
                   register const int *s, int width, // B20R10: plain width again, see Scan note
@@ -1052,72 +1068,35 @@ int Func00470B30(void *amx, int *params)
 // id>=2000 folds into GetSlotState's.
 int Func004715D0(void *amx, int *volatile params)
 {
-    /* B20R16: register e declared FIRST, uninitialized,
-       assigned inside the test (obj 115 vs orig 121).
-       Prior axes: p-alias (B20R11F), ushort id local
-       (B20R12), named e initialized inside the pool
-       block (B20R14), register hint on that in-block
-       e (B20R15) -- VC still tested e in eax and
-       discarded it.  An uninitialized register e
-       declared ahead of pool/p/id/fDistance is the
-       first claimant with the longest nominal live
-       range, and assignment-in-condition births the
-       value at the test; together they should claim
-       esi and restore orig push esi / mov esi,e /
-       test esi,esi / pop esi / jz (+6). */
-    register void *e;
-    /* B20R23: pool born from a volatile read of the
-       netgame slot (obj 115 vs orig 121, e tested in a
-       caller-saved seat / folded and discarded, missing
-       orig push esi / mov esi,e / test esi,esi / pop
-       esi / jz).  Decl-order, register-e, p-alias,
-       ushort/volatile id, flat-&&, comma and fetch-both
-       axes were all inert or overshot because the plain
-       g_004FC438->m_c load is recomputable: the compiler
-       frees pool's seat for the e test and reloads pool
-       for the GetObject load.  A volatile read cannot be
-       reloaded, so pool stays live in eax across the e
-       test while params holds edx (coords still to load)
-       and id holds cx (object load still to come) --
-       e then needs the fourth seat, callee-saved esi,
-       restoring orig push/pop.  Same value read once,
-       semantics identical. */
-    /* B20R24: netgame local kept live across the e
-       test, object fetched through a second volatile
-       net->m_c read (obj 115 vs orig 121, missing
-       orig push esi / mov esi,e / test esi,esi /
-       pop esi / jz).  Decl-order, register-e, p-alias,
-       ushort/volatile id, volatile pool, flat-&&,
-       comma and fetch-both axes were inert because
-       only pool/params/id were live at the e test, so
-       e fit a caller-saved seat and pool was freed/
-       reloaded.  Here net must survive the e test for
-       the second m_c fetch (volatile, cannot CSE
-       against pool), making four values live across
-       the test (pool, params, id, net) -- e then
-       needs the next seat, callee-saved esi, restoring
-       orig push/pop around the test.  Pool test and
-       semantics unchanged: net is non-null whenever
-       pool is, and the second fetch reads the same
-       pool pointer. */
-    CNetGame004FC438 *net = g_004FC438;
-    CPool004715D0 *pool =
-        net ? *(CPool004715D0 *volatile *)&net->m_c : 0;
-    int *p = params;
-    unsigned short id = *(volatile unsigned short *)&p[1];
-    volatile float fDistance = 0.0f;
-    if (pool) {
-        e = pool->GetSlotState(id);
-        if (e) {
-            CPool004715D0::CObj004715D0 *obj =
-                (*(CPool004715D0 *volatile *)&net->m_c)
-                    ->GetObject(id);
-            if (obj) {
-                float x = *(float *)&p[2];
-                float y = *(float *)&p[3];
-                float z = *(float *)&p[4];
-                fDistance = obj->Wrap(x, y, z);
-            }
+    /* B20R26: template-shaped pool access as in the
+       natives_tmpl.cpp GetPlayerTargetPlayer/Actor
+       flips (pack/Is/At/ushort-id), adapted here:
+       ushort id born first, plain pool local, slot
+       state tested as int (the tmpl Is() returns int
+       used[i], not a pointer), plain fDistance, no
+       net/e/p/volatile scaffolding.  Current obj is
+       131 vs orig 121 with push esi at +0x3 (orig
+       mov eax,[g_004FC438]): the register-e + net +
+       volatile m_c re-read doses (B20R16/R23/R24)
+       overshot and hoisted the esi push to entry.
+       In tmpl shape pool/id/params are the three
+       live values at the slot test, so the int slot
+       value needs the fourth seat esi exactly as
+       orig push esi / mov esi,[eax+ecx*4+0x2014] /
+       test esi,esi / pop esi, with no extra loads.
+       Prior plain shape tested a void* e (115, e in
+       eax, pool reloaded); int-typed Is test plus
+       id-first birth order is the untried axis. */
+    unsigned short id = (unsigned short)params[1];
+    CPool004715D0 *pool = g_004FC438->m_c;
+    float fDistance = 0.0f;
+    if (pool && (int)pool->GetSlotState(id)) {
+        CPool004715D0::CObj004715D0 *obj =
+            pool->GetObject(id);
+        if (obj) {
+            fDistance = obj->Wrap(*(float *)&params[2],
+                                  *(float *)&params[3],
+                                  *(float *)&params[4]);
         }
     }
     return *(int *)&fDistance;

@@ -179,9 +179,22 @@ int Func00480D70(void *amx, int *params)
                 bs.WriteT(y);
                 bs.WriteT(z);
                 bs.WriteT(radius);
-                int sendId = (unsigned short)params[1];
+                /* B20R26: ushort sendId local with an
+                   explicit (int) widening cast at the
+                   Send call (fresh micro-axis; int
+                   sendId / plain cast obj 343, bare
+                   ushort sendId R17 obj 346, orig 345).
+                   The ushort local forces orig xor
+                   eax,eax / mov ax,[esi+4] materialisation
+                   (+3 over movzx), while the explicit
+                   widening cast lets VC7.1 keep that
+                   value in eax instead of the stack
+                   round-trip the bare ushort push cost
+                   at R17, targeting exactly 345. */
+                unsigned short sendId =
+                    (unsigned short)params[1];
                 g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                         sendId, 2);
+                                         (int)sendId, 2);
             }
         }
     }
@@ -239,7 +252,18 @@ int Func00480FF0(void *amx, int *params)
        params/playerPool toward orig ebx/edi while
        the twin shape restores the missing 45 bytes.
        Semantics identical. */
-    register int i = 0;
+    /* B20R26: register claimant moved from i to
+       highest (fresh axis; register i R25 obj 484
+       vs orig 486 -- it shrank the size-exact twin
+       shape by 2, register par/playerPool tried
+       earlier, register highest never). Plain int i
+       restores the twin's 486-byte frame/loop shape,
+       while register highest, born after the bs
+       writes and live across the whole loop and its
+       Send calls, is the claimant that should reseat
+       params/playerPool toward orig ebx/edi without
+       register i's -2 shrink. Semantics identical. */
+    int i = 0;
     CActorPoolW61 *pool = g_004FC438->m_28;
     if (!pool) {
         return 0;
@@ -259,7 +283,7 @@ int Func00480FF0(void *amx, int *params)
         bs.WriteT(vec.m_4);
         bs.WriteT(vec.m_8);
         CPlayerPoolW61 *pp = g_004FC438->m_8;
-        int highest = pp->m_30d50;
+        register int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             if ((unsigned short)i < 1000 &&
                 playerPool->m_24de4[(unsigned short)i] &&

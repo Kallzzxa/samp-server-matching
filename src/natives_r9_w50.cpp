@@ -408,9 +408,24 @@ int Func0047A8A0(void *amx, int *params)
        bound check passes, and one shared fail jump
        should shed the duplicate jump byte while the
        volatile-m_8 getter re-check stays. */
-    if ((unsigned short)params[1] >= 1000 ||
-        !(idx = (unsigned short)params[1],
-          pool->m_24de4[idx])) {
+    /* B20R26: separate early-return guards with idx
+       assigned BEFORE the bound check (obj 269 vs
+       orig 260, +9; the R25 merged || comma guard
+       inflated the function and crosses the SEH tail).
+       Prior separate-guard forms (R17/R24) always
+       assigned idx only after the bound test, leaving
+       the jae where orig pushes edi/movzx edi,ax for
+       the slot index (R24 diff note). Assigning the
+       register ushort idx first seats it ahead of the
+       bound jump as orig, and splitting the merged
+       condition restores the R24 matched size while
+       keeping plain net (R22) and the volatile-m_8
+       getter re-check. Semantics identical. */
+    idx = (unsigned short)params[1];
+    if (idx >= 1000) {
+        return 0;
+    }
+    if (!pool->m_24de4[idx]) {
         return 0;
     }
     {
@@ -581,7 +596,19 @@ int Func0047A9B0(void *amx, int *params)
        esi=[edx+0xc] early) makes vpool the first pool
        claimant and shifts e/player seats toward orig
        ebx/edi, same size. Semantics identical. */
-    register CVehiclePoolW50 *vpool = net->m_c;
+    /* B20R26: plain (non-register) vpool. Size matches;
+       orig push/inc ebx at +0x24/+0x2e and push edi at
+       +0x35 vs obj push/inc ebp and a mov. Every other
+       early local is already plain (net R21, pool, e
+       R25), leaving register vpool (added R20, kept
+       through R21-R25) as the sole early callee-saved
+       claimant: it takes ebx, pushing orig's -1 temp
+       into ebp. Vpool dies at the vehicle slot guard
+       with no intervening call, so plain vpool can
+       stay in caller-saved esi (orig esi=[edx+0xc]),
+       freeing ebx for the -1 temp and edi for the
+       next claimant, same size. Semantics identical. */
+    CVehiclePoolW50 *vpool = net->m_c;
     CPlayerPoolW50 *pool = net->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
         /* B20R14: inline vehicle slot guard with a single
@@ -719,7 +746,22 @@ int Func0047AB50(void *amx, int *params)
            Register player should add exactly that pair
            (cf. register-player lever in siblings). */
         register CPlayerW50 *player = pool->GetPlayer(params[1]);
-        player->m_30ad = (unsigned short)params[2];
+        /* B20R26: named register target-id temp live
+           across the Method calls to the 16-bit Write
+           (obj 424 vs orig 426, need +2 = one push/pop
+           pair). Prior axes: register hints on net/
+           pool/e/idx/player/target/mode (all inert),
+           guard polarity, volatile target getter --
+           params[2] was always reloaded raw at the
+           m_30ad store and again for x. A tid claimant
+           born here and consumed after three Method
+           calls plus the Write must seat callee-saved
+           with its push/pop pair (cf. vid local adding
+           +2 in the SpectateVehicle sibling, R12/R13),
+           replacing both reloads. Semantics identical. */
+        register unsigned short tid =
+            (unsigned short)params[2];
+        player->m_30ad = tid;
         player->m_30ac = 1;
         /* B20R22: register hint on target (obj 424 vs
            orig 426, need +2 = one push/pop pair).
@@ -882,7 +924,21 @@ int Func0047AD00(void *amx, int *params)
        claimant should add its callee-saved push/pop
        seat plus the getter-result reload shuffle
        without touching guard/id/team shapes. */
-    register CPlayerW50 *player = pool->GetPlayer(id);
+    /* B20R26: volatile read of the m_8 pool field for
+       GetPlayer (obj 285 vs orig 289, need +4). Prior
+       axes: every id form (plain/volatile/widened/
+       union-alias R14-R18/R24, inert at 285), team
+       temps (R20-R23, exploding), register player
+       (R25) -- the getter always went through the
+       pool local, letting VC CSE the guard's pool
+       value and drop orig's pool reload before the
+       getter re-check. A volatile field read cannot
+       CSE with the guard load, forcing the reload
+       pair back (cf. Toggle R18 / Skin R17 volatile-
+       m_8 lever in this file, untried here).
+       Semantics identical. */
+    register CPlayerW50 *player =
+        (*(CPlayerPoolW50 *volatile *)&net->m_8)->GetPlayer(id);
     /* B20R20: named register team temp feeding both
        the m_2fe9 store and the later b.m_0 write
        (obj 285 vs orig 289, need +4; prior axes

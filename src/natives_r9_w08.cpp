@@ -97,9 +97,20 @@ struct CPlayerW8 {
            dx still folds, aiming +14 toward 144.
            dz+dy-only member volatility with plain
            args untried. Same values/order. */
+        /* B20R26: volatile member read on dx as well,
+           all three diffs volatile with plain args
+           (obj 130 vs orig 144). All-volatile members
+           were only tried stacked under volatile args
+           B20R18-23 (172); plain args were only paired
+           with dz-only B20R24 / dz+dy B20R25 (both 130,
+           dy dose inert). Plain dx still folds into an
+           fsub memory operand against the resident x
+           temp; forcing its fld materialises the last
+           diff sequence orig keeps x87-resident via
+           fsubr, aiming +14. Same values/order. */
         float dz = *(volatile float *)&m_2d05 - z;
         float dy = *(volatile float *)&m_2d01 - y;
-        float dx = m_2cfd - x;
+        float dx = *(volatile float *)&m_2cfd - x;
         /* B20R17: volatile square/sum/range temps
            (obj 102 vs orig 144; plain named squares
            B20R16 still folded into fsub/fmul memory
@@ -395,7 +406,18 @@ int Func00471550(void *amx, int *params)
                per axis (~-21 total) while keeping the
                volatile homes/reload pushes orig
                shows. Same values, one read each. */
-            volatile float x = *(float *)&params[2];
+            /* B20R26: volatile cell read into volatile x
+               (obj 120 vs orig 121). Volatility sat on
+               x/z homes with plain reads, and on y's read
+               into a plain local B20R25 (+1 there); a
+               volatile read feeding a volatile home was
+               never tried on any axis. It forbids folding
+               the x init into a bit-copy push of the cell,
+               forcing the fld/fstp home orig shows at
+               [esp+4] plus its reload, aiming +1. Same
+               value, one read. */
+            volatile float x =
+                *(volatile float *)&params[2];
             /* B20R23: y plain, only x stays volatile
                (obj 122 vs orig 121, prefix a1 vs orig
                83 sub esp,8). B20R18 made z plain
@@ -578,9 +600,21 @@ int Func004716C0(void *amx, int *params)
        the pool tests, as in orig. Volatile was tried
        on the params cell B20R22, never on the global
        net read. Same values/test order. */
+    /* B20R26: vehicle pool local born BEFORE player
+       pool local (entry obj a1 mov eax,[g] / 8b 48 08
+       vs orig 8b 15 mov edx,[g] / 8b 44 24 08 params
+       in eax). Pool birth order never varied here
+       (ppool-first through nested guard B20R15, ids
+       inside/first B20R21-24, volatile net B20R25 all
+       inert on entry); the actor twin's apool-first
+       swap B20R25 was never mirrored. Birthing vpool
+       first makes net's last use the m_8 load for
+       ppool (ecx, tested first as in orig), so net
+       can die into the edx seat reused by vpool while
+       eax stays free for params/ids. Same test order. */
     CNetW8 *net = *(CNetW8 *volatile *)&g_004FC438;
-    register CPlayerPoolW8 *ppool = net->m_8;
     register CVehiclePoolW8 *vpool = net->m_c;
+    register CPlayerPoolW8 *ppool = net->m_8;
     if (ppool && vpool) {
         unsigned short vehicleid =
             (unsigned short)params[1];
@@ -762,8 +796,21 @@ int Func00471730(void *amx, int *params)
            temp (B20R15-20). Same order/semantics. */
         register void *actorSlot =
             apool->GetSlotState(actorid);
-        if (actorSlot &&
-            ppool->GetSlotState(playerid)) {
+        /* B20R26: player slot bound to its own named
+           register temp in a nested if (obj 111 vs
+           orig 112). Only the actor slot ever got a
+           named/register identity B20R18/R20; the
+           player slot stayed an anonymous && operand
+           through nested guard, getters, pool locals
+           and arg re-reads B20R15-25, so its test
+           folds into the branch and drops a byte. A
+           named playerSlot identity forces its own
+           test/branch shape (+1) while keeping
+           actor-then-player order. Same semantics. */
+        if (actorSlot) {
+            register void *playerSlot =
+                ppool->GetSlotState(playerid);
+            if (playerSlot) {
             /* B20R22: GetPlayer argument re-read from
                params[2] instead of the playerid local
                (obj 111 vs orig 112). Every prior dose
@@ -799,6 +846,7 @@ int Func00471730(void *amx, int *params)
             if (player &&
                 player->Method00465BD0(actorid)) {
                 return 1;
+            }
             }
         }
     }

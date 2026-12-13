@@ -818,9 +818,35 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 CAddr45 addr;
                 addr.m_0 = addrIp;
                 addr.m_4 = (unsigned short)addrPort;
-                for (j = 0; j < plugins->m_4; j++)
+                /* B20R26: priority plugin loop spelled
+                   j=0 + while + tail j++ (obj 1572 vs
+                   orig 1595, need +23; prior axes: i/zero
+                   provenance, Size/Pop/Peek shape,
+                   volatile/register locals incl. B20R25
+                   volatile plugin base inert, size-sum
+                   split B20R21, priority outer loop
+                   while-form B20R20 -- the inner plugin
+                   loop form was never varied). Orig
+                   zeroes edi (j) inside the m_318 adc
+                   (mov edi,0/adc ecx,edi) and seats j
+                   in edi across the V9 dispatch; the
+                   for-form lets VC schedule the j=0
+                   init and tail increment on the loop
+                   edges it prefers, rematerialising the
+                   zero instead. Moving the increment
+                   to an explicit tail statement (the
+                   B20R20 outer-loop lever applied to
+                   the inner loop) changes the zero
+                   materialisation point and j seating
+                   at this dispatch, adding reload/
+                   register-pressure bytes toward orig.
+                   Same iterations, same V9 calls. */
+                j = 0;
+                while (j < plugins->m_4) {
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         (int)(currentTime / 1000), 1);
+                    j++;
+                }
             }
             if (needWrite0b) {
                 bitStream->Write0();

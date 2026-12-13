@@ -1671,7 +1671,22 @@ __declspec(noinline) static void *Func004A974D(
                iteration folds that into a single add and
                plain [reg+4]/[reg+8] derefs.  Bounds,
                compares, state update, EH unchanged. */
-            tryEnd = tryMap + ((CFuncInfo974D *)b)->m_c;
+            /* B20R26: reuse the named fi local at the
+               two remaining b reload sites (obj 458 vs
+               orig 452 after R25 named fi; R25 only
+               converted the m_8/m_10 loads, leaving
+               tryEnd and the Func004A961B argument
+               re-casting and reloading b from its stack
+               slot).  fi->m_c here and (CFuncInfo36 *)fi
+               at the call below let VC7.1 keep pFuncInfo
+               in one register across the handler as orig
+               does, dropping the [ebp+b] reload + deref
+               bytes (~3 here, ~2 at the push) toward
+               452.  Prior handler axes reshaped tryMap/
+               unwind indexing only; extending fi's live
+               range to its last uses was never tried.
+               Same pointer value, loop, state, EH. */
+            tryEnd = tryMap + fi->m_c;
             while (tryMap < tryEnd) {
                 /* B20R17: flat && condition instead of
                    nested ifs (prior handler axis only
@@ -1751,7 +1766,7 @@ __declspec(noinline) static void *Func004A974D(
                 }
                 tryMap++;
             }
-            Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
+            Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)fi,
                          state);
             result = 0;
         }

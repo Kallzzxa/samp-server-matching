@@ -453,9 +453,27 @@ int Func004764B0(void *amx, int *params)
            local, forcing the slot index/lea into edx
            and the colour words into dx/si as in orig,
            at B20R23's exact size. */
+        /* B20R26: named slot-pointer local replaces the
+           inline setter (obj exact-size 77 but params/index
+           still swapped edx/esi: +0xe/+0x13 orig esi vs obj
+           edx, +0x1d/+0x20 orig edx vs obj esi; B20R25's
+           assignment-in-guard did not claim esi for p, and
+           every setter form leaves the lea'd m_2000 slot as
+           an anonymous temporary coloured after p).  Naming
+           the slot (CElemW35 **slot = &pool->m_2000[id]) --
+           never tried; B20R21 named the element pointer and
+           overshot -10 by deleting the lea+reloads, while a
+           slot pointer keeps lea edx,[ecx+eax*4+0x2000] and
+           the per-store element reload exactly as orig --
+           gives the slot local first claim on edx for the
+           lea, forcing p (live across both colour loads)
+           into esi.  Guard, implicit colour conversion and
+           nested pool shape unchanged; semantics identical. */
         register int *p;
         if (pool->GetSlotState((unsigned short)(p = params)[1])) {
-            pool->SetPreviewVehCol((unsigned short)p[1], p[2], p[3]);
+            CElemW35 **slot = &pool->m_2000[(unsigned short)p[1]];
+            (*slot)->m_3b = p[2];
+            (*slot)->m_3d = p[3];
             return 1;
         }
     }

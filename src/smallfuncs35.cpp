@@ -952,8 +952,19 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        vs orig mov eax,fs:[0] at +0x0, same size); pointer
        fetch stays pre-bs as in matched twins. */
     CPlayer35 &player = *playerPtr;
-    int state = m_5e;
+    /* B20R26: gm reference bound BEFORE the state load
+       (CI +0x0 orig 64 a1 mov eax,fs:[0] vs obj 6a ff
+       push -1: SEH prolog scheduling, same size). Prior
+       axes moved bs/state/player/gm across the bs ctor
+       and hinted self/pool/pkt/playerPtr, but in the
+       current post-bs shape gm always bound after the
+       state load. Binding the gm reference claimant
+       first changes entry allocation/scheduling pressure
+       at the EH boundary without touching player=ebx/
+       gm=ebp reference order vs player or any semantics
+       (bare address bind, state load independent). */
     CGameMode35 &gm = *m_0; // B20R12
+    int state = m_5e;
     if (state == 1) {
         // B18R14: a zeroed via comma in the first
         // ReadBits argument, evaluated last (orig push
@@ -1434,7 +1445,16 @@ void Func00497890(CArg00497890 *arg)
        allocation pressure that rotates the trio and
        plausibly restoring the missing byte. Same
        global pointer value, same V57 receiver. */
-    register CRak35 *rak = g_0051C18C_35;
+    /* B20R26: rak as a PLAIN local (obj 276 vs orig 273
+       = +3; register rak B20R24 overshot from 272 by
+       +4, i.e. its callee-saved push/pop plus load,
+       while the pre-rak shape was -1). A plain rak
+       keeps the fourth-claimant pressure across the bs
+       ctor that B20R24 introduced but without forcing
+       the extra callee-saved home, plausibly netting
+       +1 over the 272 shape instead of +4. Same global
+       pointer value, same V57 receiver. */
+    CRak35 *rak = g_0051C18C_35;
     CBit35 bs;
     // R8: id assigned inside the condition (orig cmp
     // ax,0x3e8/jnc straight off the V57 return, movzx
@@ -2395,7 +2415,18 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // sp=eax, no ebp); plain locals took slots and an
     // ebp frame (push ebp at +0x0), +8.
     register int i;
-    register int diff; // B19R12: register diff, see below
+    /* B20R26: diff as register UNSIGNED int (obj 241 vs
+       orig 243 = one missing push/pop pair, orig
+       divisor=ebx beside i=esi/diff=edi). Every prior
+       claimant (div copy/volatile/reference, remp, self
+       pointer, tmp pointer) was rematerialisable and
+       never claimed ebx; diff's signedness was never
+       varied. Unsigned claimant class for the edi
+       claimant may rotate allocation so div takes the
+       third callee-saved home (+2). Bits unchanged:
+       diff assignments and qoff arithmetic wrap the
+       same, qoff converts back to int. */
+    register unsigned int diff; // B19R12: register diff, see below
     /* B20R14: divisor copied into a register local at
        entry and both early tests read it (obj 241 vs orig
        243 = -2, exactly a missing push/pop pair; orig
@@ -3557,7 +3588,15 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        (~+6) and adding slot pressure that may rotate
        the trio back. Same pointer value, cast back
        for the free call as before. */
-    register volatile int old = (int)self->m_e35[idx];
+    /* B20R26: old as a PLAIN int local (obj 273 vs orig
+       257 = +16; register volatile old B20R24 overshot
+       from 251 by +22, register int old B20R23 was -6).
+       Plain int is the untried middle storage class:
+       a slot spill/reload for the test and free call
+       (~+6 over register int) without volatile forcing
+       disp32 reloads at every access. Same pointer
+       value, cast back for the free call as before. */
+    int old = (int)self->m_e35[idx];
     if (old) {
         Helper0049F666((void *)old);
     }

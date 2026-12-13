@@ -360,11 +360,36 @@ int Func00472AD0(void *amx, int *params)
        assignment axes were score-first-operand R16 and
        pool-inside-guard without Is() R18; an assignment-
        operand pool local with Is() was never tried. */
+    /* B20R26: nested-positive guard with a volatile
+       read of g_004FC438 for the pool assignment
+       inside the guard (R23 pre-loaded pool local +
+       Is() fixed the coloring -- params ecx, id ax,
+       cmp ax,1000, score edx speculated -- but the
+       pool load speculated above the jae; R24/R25
+       flat-&& assignment operand lost the coloring
+       back to params edx / id cx, +0x1 obj 54 vs
+       orig 4c, cmp cx,1000 81 f9 vs orig cmp
+       ax,1000 3d e8).  Nested-positive keeps the
+       merged xor-eax fail at the end as orig, and
+       the volatile g read is an observable access
+       the scheduler cannot speculate above the jae,
+       so the pool load emits after the jae
+       overwriting ecx, while the pre-declared pool
+       local + Is() this-claimant keeps the R23
+       coloring.  Volatile-read / nested-positive
+       with Is() was never tried; prior volatile
+       axes in this file: none.  Same semantics:
+       Is() only reached with id < 1000, same pool
+       pointer, same store. */
     CPoolIsW16 *pool;
-    if (id < 1000 &&
-        (pool = (CPoolIsW16 *)g_004FC438->m_8)->Is(id)) {
-        ((CPlayerPoolW16 *)pool)->m_1394[id] = score;
-        return 1;
+    if (id < 1000) {
+        pool = (CPoolIsW16 *)(*(CNetW16 * volatile *)
+                                  &g_004FC438)
+                   ->m_8;
+        if (pool->Is(id)) {
+            ((CPlayerPoolW16 *)pool)->m_1394[id] = score;
+            return 1;
+        }
     }
     return 0;
 }

@@ -339,9 +339,29 @@ int Func00474B40(void *amx, int *params)
            ecx=id, edx=index, ebp=obj occupied) and
            materialise mov esi,[eax+0x14] ahead of
            mov ebp,[esi+edx*4+0xf46280], as orig. */
-        register CObjPoolW27 *pool2 = net->m_14;
-        obj = ((CObjPoolAtW27 *)pool2)
-                  ->At((unsigned short)id);
+        /* B20R26: union alias for pool2 (obj 218 vs
+           orig 221, need +3 = folded mov esi,[eax+0x14]).
+           Every prior form stored the pool pointer in a
+           plain/register/volatile pointer local and then
+           consumed that same typed local (direct index
+           R11/R12/R18/R20, At() this R22/R23/R25, ushort
+           id R24), letting VC7.1 see through the local
+           and fold +0x14 into [eax+edx*4+0xf46294].
+           Routing the value through a union store as
+           CObjPoolW27* and a load as the derived
+           CObjPoolAtW27* breaks that see-through: the
+           union slot must be materialised from
+           mov esi,[eax+0x14] before At() can use it as
+           this (eax=net, ecx=id, edx=index, ebp=obj
+           occupied, so esi is the free seat, as orig).
+           Layout/semantics identical; At bounds check
+           unchanged. */
+        union {
+            CObjPoolW27 *p;
+            CObjPoolAtW27 *a;
+        } pool2;
+        pool2.p = net->m_14;
+        obj = pool2.a->At((unsigned short)id);
         CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {
             int highest = pool->m_30d50;

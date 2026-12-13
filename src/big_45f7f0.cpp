@@ -395,6 +395,21 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
        never overlap, so semantics are unchanged;
        bs/ackRanges EH scopes untouched. */
     unsigned int i;
+    /* B20R26: ackedHistogramCounter restored as a top
+       scalar after i (obj 2582 vs orig 2613, -31).
+       B21 scoped i into for-inits AND ackedHistogram-
+       Counter to its use site, cascading 2614 -> 2582;
+       R21 channel order, R22 per-range hoist, R24
+       shared-i and R25 per-range struct-slot were all
+       inert, so the one B21 half never restored is
+       ackedHistogramCounter's top-scalar slot claim
+       (its pre-B21/upstream position).  Declaring it
+       here and dropping the struct alias in the ack
+       loop targets the +31 allocation cascade back.
+       It is overwritten before every read in the seq
+       loop, so semantics are unchanged; bs/ackRanges
+       EH scopes untouched. */
+    unsigned int ackedHistogramCounter;
     // B19R12: channel hoisted to a top local (obj
     // 2610 vs orig 2613, frame 0x15c vs orig 0x154;
     // R11 frame-struct hasAcks/packet packing inert
@@ -578,26 +593,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 *isOfflineMessage = true;
                 return true;
             }
-            /* B20R25: struct-slot claim for
-               ackedHistogramCounter at its current
-               per-range scope (obj 2582 vs orig 2613,
-               -31).  Prior axes only moved the plain
-               declaration (top pre-B21 ~2610-2614,
-               per-iteration B21 cascaded -32, per-range
-               B20R22 inert, shared-i B20R24 inert at
-               2582), so the remaining B21 half is this
-               local's slot claim.  Wrapping it in a
-               one-member struct with a reference alias
-               (frame-struct shape already used for
-               packet/hasAcks above) forces a distinct
-               home slot at ack-loop entry without a
-               top-scalar declaration, targeting the
-               allocation cascade back toward 2613.
-               Same value, order and use sites. */
-            struct AckedSlot { unsigned int value; };
-            AckedSlot ackedSlot;
-            unsigned int &ackedHistogramCounter =
-                ackedSlot.value;
+
             for (unsigned short seq = ackRanges.At(i)->m_0;
                  seq >= ackRanges.At(i)->m_0 &&
                  seq <= ackRanges.At(i)->m_2;

@@ -360,7 +360,31 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
              * pPluginData itself was inert in the old
              * TU; an alias born inside the else arm,
              * after the Supports call, is untried. */
-            register PluginData_s *pData = pPluginData;
+            /* B20R26: volatile-qualify the pData
+               pointee (obj 348 vs orig 360, -12 =
+               imm NULL stores with ebx xor-zero
+               gone). Prior volatile axes were
+               isolated: volatile NULL stores alone
+               (B19R9, before any claimant), volatile
+               flag tests alone (B19R8), then ALL
+               volatile stripped (B20R10F) and plain
+               typed stores kept through every
+               claimant round since (path/ppData/
+               pFirst/pEarly/pfn/register pPluginData
+               all inert, ebx stays seated). A
+               volatile pointee was never tried: it
+               makes the AmxLoad/ProcessTick flag
+               tests memory tests (orig test dword
+               [esi+4],0x10000/0x20000), the hModule
+               reads reload per GetProcAddress (orig
+               shape), and the three NULL stores
+               volatile stores that cannot be CSEd
+               through the ebx zero register -- with
+               ebx now contested by the pre-new
+               claimants, the zero should die in ecx
+               and the stores go imm mov [esi+0x18],0
+               (+4 each). Same values/semantics. */
+            register volatile PluginData_s *pData = pPluginData;
             /* B20R19: plain typed NULL stores in the
                else arms, now that the pEarly (R17,
                +6) and path (R18) register claimants

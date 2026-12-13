@@ -178,10 +178,24 @@ int Func00479F10(void *amx, int *params)
            claimant, aiming to rotate name to ecx and
            the cell reload/push to eax.  Semantics
            identical (dest is exactly cell's bits). */
-        union { int cell; int *dest; } u;
-        Helper00403100(amx, params[2], &u.cell);
+        /* B20R26: cell storage typed int* directly
+           (size exact, colouring rotation orig lea
+           ecx name / mov eax cell / push eax vs obj
+           lea edx / mov ecx / push ecx).  Prior axes
+           seated dest/name as separate claimants in
+           both orders (R23/R24) and aliased dest onto
+           an int cell via union (R25), so the reload
+           was always an int-typed load later cast to
+           pointer.  Declaring the GetAddr out-slot
+           itself int* (cast only on &cell) makes the
+           reload a pointer-typed value matching the
+           Helper00403250 parameter, aiming to seat it
+           in eax (push eax) and free ecx for the name
+           lea.  Semantics identical (same bits). */
+        int *cell;
+        Helper00403100(amx, params[2], (int *)&cell);
         char *name = elem->m_d;
-        Helper00403250(u.dest, name, 0, 0, params[3]);
+        Helper00403250(cell, name, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -259,7 +273,19 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
        to ecx while dest keeps eax.  Semantics
        identical. */
     int len = params[3];
-    Helper00403250(dest, elem->m_112, 0, 0, len);
+    /* B20R26: assignment-expression dest argument
+       (size exact, same colouring rotation as twin:
+       orig lea ecx name / mov eax cell / push eax,
+       obj lea edx / mov ecx / push ecx).  Prior axes
+       reshaped helper signature/order (R21-R23),
+       named dest (R24) and plain len claimant (R25);
+       dest was always a plain local read at the call.
+       Passing (dest = (int *)cell) as the argument
+       makes the assignment result the value source,
+       which VC7.1 conventionally materialises in eax,
+       aiming for push eax with the inline name lea
+       falling to ecx.  Semantics identical. */
+    Helper00403250((dest = (int *)cell), elem->m_112, 0, 0, len);
     return 1;
 }
 
@@ -365,6 +391,18 @@ int Func0047A120(void *amx, int *params)
            without touching guard/Write colouring.
            Semantics identical. */
         volatile unsigned short sendId = VidOfW49(params);
+        /* B20R26: interiorByte materialised before bs
+           construction (obj 262 vs orig 263, need +1).
+           Prior axes: interior/rpc/sendId preloads
+           (R21/R23/R24) and the named byte local seated
+           between the Writes (R25); the byte conversion
+           was never live across the bs ctor and first
+           Write call.  Computing it here keeps it live
+           across both, forcing a spill/seat for the
+           second Write while interior itself can die
+           after the store, aiming for exactly the
+           missing byte.  Semantics identical. */
+        unsigned char interiorByte = (unsigned char)interior;
         CBitW49 bs;
         // B20R11F: size-exact, first Write temp still
         // edx (xor edx/mov dx, lea eax) vs orig eax
@@ -412,7 +450,6 @@ int Func0047A120(void *amx, int *params)
            the missing byte without touching guard,
            first Write or Send colouring.  Semantics
            identical. */
-        unsigned char interiorByte = (unsigned char)interior;
         bs.Method0044DF40(interiorByte);
         /* B20R22: Send id via VidOfW49 helper return
            (obj 260 vs orig 263, need +3).  The helper
@@ -459,7 +496,22 @@ int Func0047A380(void *amx, int *params)
        which may reseat the index/net pair and change the
        guard/index encoding by the missing byte; load and
        guard order in code are unchanged. */
-    register int idx;
+    /* B20R26: plain (non-register) idx claimant
+       (obj 260 vs orig 258, need -2; prefix +0x6
+       orig 8b mov edx,[g] vs obj 6a push -1, SEH
+       pushes scheduled before the g load).  Prior
+       axes varied net plain/register (R11), idx
+       declaration order/width (R15/R16) and added
+       the pool claimant (R25), but idx kept its
+       register hint in every skeleton since R16,
+       forcing an early callee-saved seat claim that
+       can pull the SEH prologue ahead of the g
+       chain.  A plain idx lets the allocator seat
+       the index only where the guard needs it,
+       aiming to restore mov edx,[g] before the SEH
+       pushes and drop the extra seat bytes.
+       Semantics identical. */
+    int idx;
     CNetW49 *net = g_004FC438;
     /* B20R25: pool claimant added beside net
        (early-order diff: orig mov edx,[g] at +0x6

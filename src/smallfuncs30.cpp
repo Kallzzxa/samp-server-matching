@@ -1546,7 +1546,25 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        zero register live across it, so edx is zeroed
        inside the out branch as orig (-2 prefix, +2
        there, size kept).  Semantics identical. */
-    if ((bool)m_33c && m_4 != true) {
+    /* B20R26: forceinline helper for the m_33c test
+       (guard split/positive/bool-cast R18/R20/R21/R24,
+       off=index/register-off R22/R25 and merged tail
+       R23 all still hoist xor edx,edx / cmp eax,edx at
+       +0x6 vs orig 85 c0 test eax,eax / je tail; the
+       test was always spelled inline in the guard).
+       Routing the pointer test through a __forceinline
+       static helper returning p != 0 makes the inlined
+       body a standalone compare-and-branch on the loaded
+       eax with no shared zero live across it, so edx is
+       zeroed inside the out branch as orig; m_4 test,
+       body and tail untouched, size kept. */
+    struct CGuard0044FF40 {
+        __forceinline static bool Has(CEntry0044FF40 *p)
+        {
+            return p != 0;
+        }
+    };
+    if (CGuard0044FF40::Has(m_33c) && m_4 != true) {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
     // upstream mirror obj 227 vs orig 213: count ptr
@@ -2787,7 +2805,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            the ebp displacement and extra byte t1 caused,
            while a1 returns to its volatile read at its
            own slot.  Else branch unchanged. */
-        register int t5 = *(volatile int *)&a5;
+        /* B20R26: plain t5, register hint dropped
+           (self+t5 claimants obj 176 vs orig 174,
+           prefix +0x7 push ebp vs orig push esi;
+           self R21 and t12 R22 inert alone at 172,
+           t1 R23 175, t5-with-self+t12 R24 175,
+           dropping t12 R25 still 176 -- the pair of
+           register claimants seats the ebp shuttle).
+           A plain t5 keeps the same live range across
+           the tail pushes/id build and the same final
+           push, but without register-hint claimant
+           weight it should yield the callee-saved seat
+           to the edi shuttle/vtable, dropping push/pop
+           ebp (-2 -> 174) and restoring push esi.
+           Plain-vs-register was tried on idd/f0/f3,
+           never on this mid-sequence arg temp. */
+        int t5 = *(volatile int *)&a5;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at

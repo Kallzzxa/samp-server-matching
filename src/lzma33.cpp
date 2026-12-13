@@ -451,25 +451,26 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        [ecx+eax*4]=edx), freeing the len eax->ebx path and
        dropping the +5 rotation.  Parameter order of the helper
        was never permuted; same store/value. */
-    struct CEntryStore0048ADC0 {
-        static __forceinline void Store(unsigned int *son,
-                                        unsigned int value,
-                                        unsigned int index)
+    /* B20R26: entry store through a pool-shaped At() reference
+       (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44 = first load
+       edx vs eax; mp copy/reference/decl-order/signedness/pointer-
+       arithmetic/sonBase/index-temp/helper-parameter-order axes
+       B20R10F-B20R25 all seat the matchPos load in eax, rotating
+       len off eax->ebx for +5).  A member At() returning a slot
+       reference makes son the this-claimant (orig ecx=son) and the
+       slot address a named reference live to the store, so the
+       volatile mp value seats in the remaining edx (orig
+       edx=matchPos) and eax stays free for len->ebx, dropping the
+       +5 rotation.  Pool/At shape is the proven natives_tmpl lever,
+       untried for this store; same slot/value. */
+    struct CEntryPool0048ADC0 {
+        unsigned int slots[1];
+        __forceinline unsigned int &At(unsigned int index)
         {
-            son[index] = value;
+            return slots[index];
         }
     };
-    /* B20R24: entry-store helper called with the raw son/cyclicBufferPos
-       parameters and the sonBase/cycPosEntry register temps removed
-       (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44 = first load
-       edx vs eax).  Those temps (B20R21/B20R22) are extra claimants
-       seated before the helper call and can pre-claim eax/ecx, forcing
-       the volatile mp load into eax and rotating len off eax->ebx for
-       +5; the helper itself (B20R23) was only ever fed through them.
-       Direct arguments let the helper's value/son/index parameter
-       order seat edx=matchPos, ecx=son, eax=cyclicBufferPos as orig,
-       dropping the rotation.  Same store/value. */
-    CEntryStore0048ADC0::Store(son, mp, cyclicBufferPos);
+    ((CEntryPool0048ADC0 *)son)->At(cyclicBufferPos) = mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -912,8 +913,18 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                outranked hashValue/hash for seats. HashValue as the
                earlier claimant should take edx, hash2 eax, leaving
                crc edi and hash the freed ecx, dropping the copy. */
-            unsigned int hashValue;
-            unsigned int hash2Value;
+            /* B20R26: signed hashValue/hash2Value pair (obj 165 vs
+               orig 163, +2 mov ecx,edx hashValue copy, crc=ebx/hash=edi
+               vs orig crc->mask->pos=edi, hash=ecx, hashValue=edx).
+               Signedness of the hash pair itself was never varied here
+               (decl-at-use/byte1-first/register pos+oldPos+hash/volatile
+               data+mask+pos/Step-born hash2/index forms all unsigned):
+               signed claimants cannot coalesce with the unsigned crc/
+               mask chain, so hashValue keeps its own edx home, hash
+               falls to the freed ecx and crc to edi, dropping the
+               copy, -2. Values/masked slots identical. */
+            int hashValue;
+            int hash2Value;
             hash2Value = data[1];
             hashValue = (unsigned int)data[2] << 8;
             /* B20R17: register pos born before the hash
@@ -1473,9 +1484,19 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                store-block pressure (hash/pos/oldPos live) cannot
                coalesce into eax, materialising mov edi,eax + long
                and edi,0x3ff, +3. Same masked slot/value. */
-            register unsigned int hash2Copy = hash2Value;
-            hash2Copy &= 0x3ff;
-            hash[hash2Copy] = pos;
+            /* B20R26: union-aliased hash2 copy (obj 210 vs orig 213,
+               -3 = one copy mov + long and-form coalesced into eax).
+               Register hash2Copy born at its store B20R22 and signed
+               hash3Masked B20R23 both inert; a union alias written
+               unsigned, masked through the signed member and read back
+               unsigned (only tried in the 48b930 sibling) cannot
+               coalesce with the xor chain, so the copy materialises
+               in edi with the long and edi,0x3ff form, +3. Same
+               masked slot/value. */
+            union { unsigned int u; int s; } hash2CopyU;
+            hash2CopyU.u = hash2Value;
+            hash2CopyU.s &= 0x3ff;
+            hash[hash2CopyU.u] = pos;
             // B18R11: helper pos argument reloaded from
             // the field (orig ebx=pos for the hash
             // stores, then ecx=m_4 reloaded and pushed;
@@ -1764,7 +1785,22 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                jmp expands rel32, +8). */
             register unsigned int crcValue = p->m_60[data[0]];
             mask = p->m_2c;
-            pos = p->m_4;
+            /* B20R26: volatile read for pos (obj 164 vs orig 171,
+               -7 = hash2/hash3 copy movs coalesced + short and +
+               head jmp rel8).  Pos was always a plain field read
+               here (volatile pos only in the 48b7a0 sibling;
+               masked/unmasked calcs, copies, byte1-first, crc/
+               byte2/crc3 temps, Step helper, register hash/
+               hashValue, union copies, son temps, volatile mask
+               member and volatile data all inert), free to sink
+               below the volatile m_24 hash-base load so hash2/
+               hash3 are born directly in edi/edx.  A volatile pos
+               read pins ebx=pos live across the whole xor chain
+               as orig, adding the pressure that forces mov
+               edi,eax / mov edx,eax copies and long and-forms;
+               body crosses 127 so head jmp expands rel32, +7.
+               Same value; semantics identical. */
+            pos = *(volatile unsigned int *)&p->m_4;
             hash2Value ^= crcValue;
             // B19R8: hash base loaded between hash2 and
             // hash3, as 48b850 (orig mov edi,eax hash2

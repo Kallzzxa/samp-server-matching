@@ -294,7 +294,25 @@ int Func00472090(void *amx, int *params)
            changes its slot base and copy scheduling
            without touching the R23 struct-copy shape. */
         FrameW12 fr;
-        fr.vec = player->m_d;
+        /* B20R26: plain scalar int stores into the
+           aggregate fields, in x/y/z source order.
+           R24 struct copy inside fr (and R22 volatile
+           scalar aggregate) seats the z component in
+           callee-saved ESI (obj store 89 74 24 1c)
+           where orig loads x/y/z straight into
+           ECX/EDX/EAX (8b 48 .. 8b 50 .. 8b 40 ..),
+           reusing the dead player register for z.
+           R15 plain scalar stores were only tried on
+           a separate top-of-function vec local (frame
+           displacements swapped); scalar stores into
+           the consecutive in-block aggregate keep
+           R23/R24 slot layout while the x/y/z store
+           order lets z load last into EAX, dropping
+           the ESI temp (and its push/pop) entirely.
+           Volatile-cast reads below unchanged. */
+        *(int *)&fr.vec.x = *(int *)&player->m_d.x;
+        *(int *)&fr.vec.y = *(int *)&player->m_d.y;
+        *(int *)&fr.vec.z = *(int *)&player->m_d.z;
         Helper00403100(amx, params[2], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.x;
         Helper00403100(amx, params[3], (int *)&fr.addr);
@@ -409,7 +427,25 @@ int Func00472160(void *amx, int *params)
            slot base and the copy scheduling without
            touching store/read shapes. */
         FrameW12 fr;
-        fr.vec = player->m_1;
+        /* B20R26: plain scalar int stores into the
+           aggregate fields, in x/y/z source order.
+           R24 struct copy inside fr (and R22 volatile
+           scalar aggregate) seats the z component in
+           callee-saved ESI (obj store 89 74 24 1c)
+           where orig loads x/y/z straight into
+           ECX/EDX/EAX (8b 48 .. 8b 50 .. 8b 40 ..),
+           reusing the dead player register for z.
+           R15 plain scalar stores were only tried on
+           a separate top-of-function vec local (frame
+           displacements swapped); scalar stores into
+           the consecutive in-block aggregate keep
+           R23/R24 slot layout while the x/y/z store
+           order lets z load last into EAX, dropping
+           the ESI temp (and its push/pop) entirely.
+           Volatile-cast reads below unchanged. */
+        *(int *)&fr.vec.x = *(int *)&player->m_1.x;
+        *(int *)&fr.vec.y = *(int *)&player->m_1.y;
+        *(int *)&fr.vec.z = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&fr.addr);
         *fr.addr = *(volatile int *)&fr.vec.x;
         Helper00403100(amx, params[3], (int *)&fr.addr);

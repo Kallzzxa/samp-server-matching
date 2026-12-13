@@ -98,14 +98,22 @@ extern CNetW6 *g_004FC438;
 int Func004710A0(void *amx, int *params)
 {
     int *cell;
-    if (!g_004FC438) {
-        return 0;
-    }
+    /* B20R26: drop both null guards, keep B20R25 volatile
+       re-read (fresh axis: B20R23 added the pNetGame guard
+       and B20R25 kept it while adding the re-read, landing
+       obj 264 vs orig 257 with test eax,eax at +0x6 where
+       orig has 8b -- the mov ecx,[eax+8] pool load right
+       after mov eax,g_004FC438).  Matched twins in this
+       file (GetPlayerHealth etc.) dereference g->m_8
+       directly with no guard, so orig almost certainly
+       does too; removing the two test/je guard pairs
+       (~7 bytes) should land on 257 and restore the
+       push ecx / mov eax,g / mov ecx,[eax+8] prologue,
+       with the volatile re-read supplying the second
+       pool load B20R25 identified.  Semantics identical
+       under the same non-null assumption as the twins. */
     CPlayerPoolW6 *pool =
         *(CPlayerPoolW6 *volatile *)&g_004FC438->m_8;
-    if (!pool) {
-        return 0;
-    }
     /* B20R25: volatile pool re-read + id declaration moved
        after it (fresh axis over B20R18 template helpers,
        B20R20 At re-check, B20R21 positive helpers, B20R22
@@ -272,14 +280,37 @@ int Func00471370(void *amx, int *params)
         static int NameCall(void *amx, int *params,
                             unsigned short i)
         {
-            if (i < 1000) {
-                CPlayerPoolW6 *pool = g_004FC438->m_8;
-                if (pool->m_24de4[i]) {
-                    return Helper0046FCB0(amx, params[2],
-                                           pool->m_26d24[i],
-                                           params[3]);
+            /* B20R26: do-while(0)/break fail form with a
+               plain named slot local (fresh axis over
+               B20R21 nested-positive, B20R11 goto-fail,
+               B20R10 unnamed slot temp and register-e
+               forms, all of which hoisted push esi above
+               the jae: obj 76 vs orig 75, +0xc 56 vs 73).
+               Orig loads the slot into esi, tests it and
+               pops esi before the je -- a named slot
+               whose live range ends at the test -- and
+               both guards branch forward to one shared
+               tail.  break gives that single forward
+               fail target without a goto label or an
+               early-return block for the compiler to
+               invert into jb-over-inline-fail, and the
+               named slot (not register, not unnamed
+               temp) should let push/pop esi shrink-wrap
+               between jae and je, dropping the duplicated
+               pop (+1).  Semantics identical. */
+            do {
+                if (i >= 1000) {
+                    break;
                 }
-            }
+                CPlayerPoolW6 *pool = g_004FC438->m_8;
+                void *slot = pool->m_24de4[i];
+                if (!slot) {
+                    break;
+                }
+                return Helper0046FCB0(amx, params[2],
+                                       pool->m_26d24[i],
+                                       params[3]);
+            } while (0);
             return 0;
         }
     };

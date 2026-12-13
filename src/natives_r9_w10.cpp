@@ -215,7 +215,26 @@ struct PP00471E30 {
 __forceinline int Seat00471E30(PP00471E30 *pp,
                                unsigned short id)
 {
-    return pp->Seat(id);
+    /* B20R26: whole body literally in the FREE
+       __forceinline helper.  B20R25's free helper
+       only delegated to the Seat() member, so the
+       inliner tree still rooted in the member body
+       (B20R24) and VC kept seat fallthrough with
+       merged -1 last (jae/je disps +8, state-3 jne
+       vs orig je).  Here bound+slot (At), player
+       test, state test and both returns live in
+       the free helper itself -- no member body in
+       the tree, pool/id as plain stack-arg copies.
+       That is the untried boundary: aim is -1 as
+       fallthrough after cmp cl,2/je seat(+9)/
+       cmp cl,3/je seat(+4), seat load out-of-line
+       after or eax,-1/ret, orig block order.
+       Same checks, same returns. */
+    P00471E30 *p = pp->At(id);
+    if (p && (p->state == 2 || p->state == 3)) {
+        return p->seat;
+    }
+    return -1;
 }
 
 int Func00471E30(void *amx, int *params)

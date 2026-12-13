@@ -273,8 +273,14 @@ char *Func00468C80(register const char *p,
            pre-register-p) lets the allocator seat
            subc in DL naturally as orig first, while
            p/d/q keep their hints. Semantics same. */
-        char subc =
-            (char)Helper00468C60_19((unsigned char)*sub);
+        /* B20R26: unsigned char subc (see scan hunk
+           below; subc type stayed signed char in every
+           twin-base dose). Orig keeps first in DL and
+           compares bytes cmp al,dl; a signed char local
+           can force a sign-extension of the helper
+           result, the long-standing excess byte. */
+        unsigned char subc =
+            (unsigned char)Helper00468C60_19((unsigned char)*sub);
         /* B20R14: flat && scan condition (obj 153 vs
          * orig 152, entry je32 disp +1 at +0xd; prior
          * axes on this twin base were operand swap,
@@ -1124,9 +1130,25 @@ struct CUnk0049B060 : CUnk0049B000 {
            ecx to the EH reload ahead of the stores
            as orig. CPair stays POD; semantics and
            size unchanged. */
+        /* B20R26: Make second parameter by const
+           reference (exact size; obj mov ecx,a then
+           mov eax,b at +0x68, orig mov eax,b / mov
+           edx,a, EH reload ecx, stores m_2c/m_28/vptr;
+           R25 sret Make(b,a) inert like every prior
+           load-order lever). A by-value x lets the
+           scheduler pre-load a into ecx before b; a
+           const int& x is a memory deref that may
+           alias the t.m_4 store through the sret
+           destination, so the a load cannot hoist
+           ahead of the b store -- b births in eax
+           for m_4, then a loads into edx for m_0,
+           leaving ecx to the EH reload as orig.
+           Reference parameters were never tried in
+           any Fill/Make/Pass form. Size/semantics
+           unchanged (inlined, x binds a). */
         struct CLocalPair0049B060 : CPair0049B060 {
             __forceinline static CUnk0049B060::CPair0049B060
-            Make(int y, int x)
+            Make(int y, const int &x)
             {
                 CUnk0049B060::CPair0049B060 t;
                 t.m_4 = y;

@@ -331,6 +331,22 @@ int Func00471C40(void *amx, int *params)
        twin statement form, amx?str:str tail) kept. */
     struct SLenGet00471C40 {
         int l;
+        /* B20R26: empty user-defined ctor on the named
+           functor object (obj 129 vs orig 130, -1 =
+           orig's 1B push ecx len slot).  The named lg
+           (B20R25) still slot-shares the dead amx slot
+           [ebp+8] because it is a trivially-constructed
+           aggregate whose first use is after GetAddr.
+           A user ctor node is sequenced at the lg
+           declaration like a real call (the mechanism
+           that seated SLen at [ebp-4] under B20R5,
+           minus its v(0) store), so lg must claim its
+           own frame slot: push ecx at entry, lea
+           eax,[ebp-4] for &l, exactly +1.  Empty body
+           emits no store; prior functor shapes (scalar
+           local, by-value/by-ref temporary, named
+           trivial object) never had a ctor node. */
+        SLenGet00471C40() {}
         /* B20R24: return-by-reference functor -- the
            stateful member-storage temp (B20R22) finally
            homed len in frame storage but overshot obj

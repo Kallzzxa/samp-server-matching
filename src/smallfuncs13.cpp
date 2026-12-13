@@ -1701,9 +1701,22 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        operand when the store address is formed, aiming to
        seat j=eax as SIB base with d=esi/ecx as index as orig,
        same size/homes. Body and call sites unchanged. */
+    /* B20R26: store via a member helper PutM on the j-derived
+       object (static helper B20R20, off[base] body B20R22 and
+       __fastcall helper B20R23 all inert at 93, SIB [esi+eax]/
+       [ecx+eax] vs orig [eax+esi]/[eax+ecx]; every direct
+       addressing node also inert). No prior dose put j in the
+       implicit this slot: PutM's this=j is the ecx claimant at
+       the inline-expansion boundary and the object pointer of
+       the off[(char*)this] store, aiming to seat j=eax as SIB
+       base with d=esi/ecx as index as orig, same size/homes.
+       Outer Put signature and both call sites unchanged. */
     struct CStore00496C30 {
+        char c;
+        __forceinline void PutM(int off, char ch)
+        { off[(char *)this] = ch; }
         static __forceinline void __fastcall Put(char *base, int off, char c)
-        { off[base] = c; }
+        { ((CStore00496C30 *)base)->PutM(off, c); }
     };
     /* B20R16: register hint on j (every addressing-node
        form inert at same size 93: subscript both orders,
@@ -2164,7 +2177,18 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // nc asks for nc's edx home directly and leaves ia to
     // take the remaining callee home esi. Twin B gets decl
     // order instead, so the levers are separable.
-    register unsigned int ia; // B20R11F: register ia, see below
+    /* B20R26: ia is an unsigned short local (decl order,
+       register hints, helper-born na/nc, __fastcall Trim,
+       o comma-birth, bb/ia/ic early birth and copy-born ic
+       B20R23 all inert/regressed: obj 115 vs orig 119, ia in
+       a volatile home, nc=ecx vs orig ia=esi/nc=edx; signed
+       counters were tried on the twin, a ushort counter never
+       was). ia counts at most 4 limbs, so semantics are
+       identical; the narrower type is a new allocator input
+       that should claim the callee esi home orig seats ia in
+       (xor esi,esi / cmp [ebp+esi*4],0 / inc esi), restoring
+       the missing push/pop and freeing edx for nc. */
+    register unsigned short ia; // B20R26: ushort ia, see above
     // B19R12: named ic/o restored (R7 arg-expression
     // ic/out dropped ebp push/pop, obj 117 vs orig 119
     // through R11; R11 full register-hint set inert at
@@ -2961,9 +2985,22 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        ecx is blocked for nc, which must take edx, ia the
        callee esi, and o the eax freed by the ic push.
        self dies in the ia comma, after o is born. */
+    /* B20R26: o born in the na argument comma, self read
+       alone in the ia comma (o in the ia comma B20R15, self
+       alias at entry B20R17, register ic B20R22 and copy-born
+       ia B20R23 left obj 115 vs orig 119, o claiming a callee
+       home and ia/nc in volatile homes vs orig ia=esi/
+       nc=edx/o=eax). Right-to-left evaluation reaches na
+       immediately after the ic push frees eax -- exactly
+       where orig reads out (mov eax,[esp+0x24] between the
+       ic and na pushes, held in eax across the na/ia
+       pushes): birthing o there, one slot earlier than the
+       ia comma, should seat o in eax for its single push,
+       freeing esi for ia and edx for nc. Twin A already
+       carries the na comma but without the self claimant. */
     return Helper0049B7C0(aa, bb, (unsigned int *)o, /* B20R17: self declared at entry, see above */
-                          (o = (unsigned int)out, (void)self, ia),
-                          na, ic, nc); // B20R16
+                          ((void)self, ia),
+                          (o = (unsigned int)out, na), ic, nc); // B20R26
     }
 }
 

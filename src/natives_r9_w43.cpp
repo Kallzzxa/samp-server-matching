@@ -218,16 +218,34 @@ int Func00477C10(void *amx, int *params)
        the orig prefix. Hint only, semantics same. */
     register CSubW43 *sub;
     CPlayerPoolW43 *pool = g_004FC438->m_8;
-    unsigned short labelId = (unsigned short)params[2];
+    /* B20R26: labelId declaration deferred inside the
+       player guard (CI diff at +0xa: orig 56 74 5e =
+       push esi / je +0x5e right after the pool test,
+       obj 8b 44 24 08 = params load scheduled before
+       that je).  Prior axes varied which id is a
+       ushort local (B20R21-23), decl order of
+       labelId vs pool (B20R24) and a register hint on
+       sub (B20R25), but labelId was always born-init
+       unconditionally at function scope, so its
+       params[2] load must be hoisted above the pool
+       branch.  Declaring it only after pool/slot/
+       player all pass makes every params load
+       conditional on the pool test, sinking them
+       below the je and letting the callee-saved push
+       for sub sit where orig has it.  Same values,
+       guard order and calls; only the load point of
+       params[2] moves (no side effect). */
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW43 *player =
             pool->GetPlayer((unsigned short)params[1]);
-        if (player &&
-            CLabelSlotW43::GetSlotState(sub = player->m_2d4f,
-                                        labelId)) {
-            sub->Method00487F60(labelId);
-            return 1;
+        if (player) {
+            unsigned short labelId = (unsigned short)params[2];
+            if (CLabelSlotW43::GetSlotState(sub = player->m_2d4f,
+                                            labelId)) {
+                sub->Method00487F60(labelId);
+                return 1;
+            }
         }
     }
     return 0;

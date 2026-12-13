@@ -274,7 +274,21 @@ int Func0047E4D0(void *amx, int *params)
         WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004BE950, &bs,
                                  (unsigned short)params[1], 2);
-        CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
+        /* B20R26: second getter through the retained
+           opool local instead of reloading g_004FC438
+           ->m_14 (obj 434 vs orig 439, -5).  Prior axes
+           were guard shape/order, pool/opool declaration
+           order, volatile vec/members, struct-copy vec,
+           ushort id/oid locals and int/bool guard temps
+           -- opool was always dead after the guard, so
+           VC7.1 freed its register before the body.
+           Keeping opool live across the BitStream ctor,
+           Writes and Send forces a callee-saved
+           retention (push/pop plus spill/reload around
+           the calls), worth the missing ~5B, and drops
+           the absolute g reload.  Same pool pointer
+           read at entry; call/order unchanged. */
+        CObjW58 *obj = opool->Method0046FE30(
             (unsigned short)params[1], oid);
         obj->m_3a = vec.m_0;
         obj->m_3e = vec.m_4;
@@ -498,9 +512,23 @@ int Func0047EAB0(void *amx, int *params)
        Declared after the guard/result so the
        prologue and fldz/fstp placement stay put. */
     CNetW58 *net = g_004FC438;
-    CObjW58 *obj =
-        ((CPerPlayerObjPoolW58Inline *)net->m_14)
-            ->Method0046FE30(id2, oid);
+    /* B20R26: split the inline-cast getter base into a
+       named opool local (obj 824 vs orig 823, +1).
+       Prior axes were guard/getter-id forms, result
+       and net placement, flag-clear spellings, float
+       locals, comparison/ternary forms, oid timing
+       and which id local feeds the second Send -- the
+       getter base was always an inline cast expression
+       on net->m_14.  A named opool statement (the
+       matched 0x0047e690 shape) seats the m_14 load in
+       its own register assignment before the getter's
+       id/oid cmp sequence, dropping the extra
+       cast-expression temp move worth the +1, while
+       net stays retained for both Sends.  Same pool
+       pointer, call and order. */
+    CPerPlayerObjPoolW58Inline *opool =
+        (CPerPlayerObjPoolW58Inline *)net->m_14;
+    CObjW58 *obj = opool->Method0046FE30(id2, oid);
     if (obj) {
         // B20R12: direct member flag test/store (obj 818
         // vs orig 823, -5).  The named unsigned-char flag

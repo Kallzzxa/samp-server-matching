@@ -1276,7 +1276,25 @@ void CUnk0045D840::Wrap()
                    plain/volatile variant of head, pp2,
                    cap, e, i, tail, self and cnt, but
                    never reviving the entry-order pp. */
-                pp = e->m_d0;
+                /* B20R26: pp computed by explicit byte
+                   offset, (void **)((char *)e + 0xd0),
+                   instead of array-member decay e->m_d0
+                   (obj 249 vs orig 251, need push/pop
+                   ebx +2).  Prior pp axes varied hint,
+                   lifetime (pp2 vs revived entry pp),
+                   increment placement (body / for-clause
+                   / call argument) and every claimant
+                   order, but the pp source expression
+                   was always e->m_d0 decay, which VC7.1
+                   can fold into the merged head/pp
+                   allocation.  Orig materialises lea
+                   ebx,[esi+0xd0] on the entered path
+                   with ebx succeeding head; the explicit
+                   char* offset arithmetic is a distinct
+                   address computation that should seat
+                   that lea in ebx.  Semantics identical:
+                   same slot address, same walk. */
+                pp = (void **)((char *)e + 0xd0);
                 /* B20R21: pp++ moved from loop body into
                    the for increment clause after i++
                    (obj 249 vs orig 251, need push/pop
@@ -2350,7 +2368,26 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        the callee-saved ebp home naturally, restoring
        the missing materialisation (+3 -> 254).
        Semantics identical: same pointer, same reads. */
-    int *o;
+    /* B20R26: o initialised at declaration,
+       int *o = out, instead of declared
+       uninitialised and assigned inside the
+       block below (obj 251 vs orig 254, need
+       +3).  Prior o cells varied hint (register/
+       plain/volatile), scope (block/function),
+       lifetime to the arms and volatile pointee
+       reads, but o was always born uninitialised
+       with its first assignment after the decrypt
+       loop, so VC7.1 could keep it as a scratch
+       reload of the out slot and drop orig mov
+       ebp,[esp+0x2c] ebp=len->out succession.
+       An o initialised here is live across the
+       guard and the Method004639C0 decrypt-loop
+       calls, forcing a callee-saved home and its
+       materialisation (+3 -> 254); the later
+       o = out assignment is kept and is a no-op
+       reload of the same value.  Semantics
+       identical: o == out throughout. */
+    int *o = out;
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /

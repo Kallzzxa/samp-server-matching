@@ -1056,6 +1056,21 @@ void __stdcall ProcessNetworkPacket(
            EH scopes untouched. */
         unsigned int pingCopy;
         CBitB5 out;
+        /* B20R26: mutex pointer declared here, above
+           the ping Writes, instead of at the Lock site
+           (obj 2995 vs orig 2989, +6).  Prior mutex
+           axes varied its TYPE at the Lock site
+           (member-direct B20R17, reference B20R20,
+           register reference B20R21, plain pointer
+           B20R23) and all left Unlock re-lea-ing
+           rakPeer+0x34c disp32; declaration PLACEMENT
+           was never varied.  A live range spanning
+           both Writes makes mutex a callee-saved
+           claimant seated once (orig lea esi once,
+           mov ecx,esi at Lock/Unlock), removing the
+           disp32 re-lea (~-6).  Lock/Unlock order and
+           EH scopes unchanged; pingCopy split kept. */
+        CMutexB5 *mutex = &rakPeer->m_34c;
         buffer[0] = 0x27;
         out.Write(buffer, 8, 1);
         pingCopy = pingTime;
@@ -1122,7 +1137,6 @@ void __stdcall ProcessNetworkPacket(
            base without the B20R18 cookie field-push
            dose now in place.  EH scopes untouched,
            funclets stay credited. */
-        CMutexB5 *mutex = &rakPeer->m_34c;
         mutex->Lock();
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());

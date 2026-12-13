@@ -309,8 +309,30 @@ int Func00476D80(void *amx, int *params)
            missing slot traffic (+5 class) while td
            stays the register claimant from B20R24.
            params[3] read once; nonzero semantics same. */
-        volatile bool prop =
-            (bool)(unsigned char)params[3];
+        /* B20R26: volatile unsigned char prop slot
+           (obj 135 vs orig 138, need +3; prior axes:
+           pack(1) element, bool/int setter param,
+           manual RMW, (bool)v/(v!=0), xor/and/xor
+           expr, widened unit, B20R21-23 bool-temp
+           placement, B20R24 register td 130->133,
+           B20R25 volatile bool prop 133->135). The
+           volatile bool still carries bool
+           normalisation: its slot store can be the
+           setne result and its reload feeds the bool
+           setter param with no further conversion,
+           partly collapsing orig's generic SETNE/
+           SHL/XOR/AND/XOR insert. A volatile
+           unsigned char (the send45 reliable-slot
+           shape) stores the raw params[3] byte and
+           forces a fresh byte reload plus the
+           nonzero-to-bool conversion at the setter
+           call after GetSlotState, denying that
+           seating and adding the missing +3 class
+           traffic while td stays register claimant.
+           Nonzero semantics identical: any nonzero
+           byte converts to true at the call. */
+        volatile unsigned char prop =
+            (unsigned char)params[3];
         /* B20R24: named td slot local materialised with
            prop before the guard (obj 130 vs orig 138).
            Prior axes all worked on the value/insert side:

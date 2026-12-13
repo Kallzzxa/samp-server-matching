@@ -707,7 +707,34 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // Sent kbits keeps the full local product as
         // the control.  Same instruction multiset,
         // size should stay 2341.
-        const double kbitsPerSecondReceived =
+        /* B20R26: register storage class on the
+           received-kbits FP local only.  Every prior
+           dose varied the queue local itself (plain/
+           const/volatile/register/signed/long/enum,
+           split assignment, union/overlay/getter
+           read, forest position, comma/helper
+           sequencing) or, in B20R25, the operand
+           order of its competing received-kbits
+           fmul; register was only ever applied to
+           the integer queue local, never to an FP
+           local in this forest.  Qualifier flags on
+           the FP conversion/kbits trees are proven
+           scheduler tie-break input at exactly this
+           slot (B18R14 const conversions moved the
+           first diff to +0x386, B19R1/B19R2 const
+           kbits/elapsed/inst followed), so the
+           storage-class flag on the one FP tree
+           whose fmul 0.001 competes with the queue
+           load/staging store at +0x380 (orig mov
+           edi,[esi+0x108] first, obj mov
+           [esp+0x78],ecx first, load sunk to its
+           push) is a fresh tie-break input there.
+           Value, constness and instruction multiset
+           unchanged (x87 stack value either way),
+           size should stay 2341; risk the hint is
+           canonicalized (cluster unchanged) or the
+           FP local materialises a home slot. */
+        register const double kbitsPerSecondReceived =
             receivedBits * inverseElapsedTime;
         /* B20R3: messagesInQueue plain again and
          * interposed BETWEEN the kbits locals (the

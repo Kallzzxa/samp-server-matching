@@ -584,7 +584,8 @@ bool CRakPeer::RunUpdateCycle()
      * order is the proven 24-30 byte cascade lever
      * here, targeting +30 toward 4780.  EH scopes
      * unchanged, semantics identical. */
-    unsigned int ping;
+    /* B20R26: volatile ping (obj 4751 vs orig 4780, -29; union-member lastPing B20R24 and volatile i B20R23 each added only +1, and every ping/lastPing/i seat permutation landed on the 4750 cascade or 4785 both-top). Volatile was tried on i and the socket local, never on ping: ping is written once in the pong handler then read five times (ping<lastPing*3, ping<1200, three (unsigned short)ping fills), so a volatile ping must store to and reload from its frame slot at each read instead of riding a register/CSE, adding a few bytes per site toward the missing +29 without moving any declaration or EH scope. Semantics identical. */
+    volatile unsigned int ping;
     /* B20R12: ping hoisted back to the top block,
      * lastPing stays scoped in the pong handler
      * (B20R10F scoping both overshot 4785 -> 4750

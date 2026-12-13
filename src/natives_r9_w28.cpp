@@ -244,7 +244,25 @@ int Func00474C20(void *amx, int *params)
            parameter (orig movzx shape) should add
            the intermediate ~7B and reseat the
            prologue push. Bound/index plain. */
-        for (int i = 0; i <= playerPool->m_30d50; i++) {
+        /* B20R26: highest cached in a plain int but
+           refreshed in the for-increment comma
+           expression (obj 216 vs orig 206, +10, prefix
+           +0x6 orig 48 vs obj 50). R25's re-read at
+           every test overshot the 197 cached form by
+           +19 -- memory cmp plus reload reseat at the
+           loop head. Prior forms were purely cached
+           (register/plain R23) or purely re-read (R25);
+           refreshing only in the increment (untried
+           placement) keeps the plain register cmp at
+           the test, adds a single reload after each
+           broadcast call (same bound semantics as the
+           re-read), and reseats i/highest claimants
+           for an intermediate size between 197 and
+           216, aiming 206. Cast/counter/volatile-slot
+           axes untouched. */
+        int highest = playerPool->m_30d50;
+        for (int i = 0; i <= highest;
+             i++, highest = playerPool->m_30d50) {
             /* B20R12: volatile slot-pointer read.
              * Prior axes changed the accessor shape
              * (int 1/0 return, register temp, plain
@@ -518,8 +536,25 @@ int Func00474DA0(void *amx, int *params)
            after each broadcast call (the call may
            clobber the field, so it cannot hoist)
            for the missing +2 and reseats i. */
-        for (register int i = 0;
-             i <= playerPool->m_30d50; i++) {
+        /* B20R26: plain int highest cached before the
+           loop, register hint dropped, re-read-every-
+           test (R25) removed (obj 221 vs orig 218, +3,
+           prefix +0x6 orig 48 vs obj 50). R25's re-read
+           overshot from the 216 cached-register form
+           by +5: the memory cmp/reload at every test
+           plus reseat cost more than the missing +2.
+           Prior cached forms here were register highest
+           only (plain highest was tried on twin C20
+           R23, never here); a plain cached highest
+           restores the register cmp at the loop head
+           (trimming R25's reload traffic) while its
+           lower allocation priority reseats i/obj and
+           the prologue pushes vs the register form,
+           aiming the intermediate +2 over 216. Id/flag
+           claimants, Get() and ushort slot index
+           untouched. */
+        int highest = playerPool->m_30d50;
+        for (register int i = 0; i <= highest; i++) {
             /* B20R12: volatile slot-pointer read (twin
              * of the 0x474c20 dose; the volatile axis
              * here was only tried on the flag dword

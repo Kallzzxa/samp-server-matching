@@ -397,7 +397,24 @@ double GetElapsedTime()
        result, restoring orig duplicated
        fld/fsubrp/fxch/fstp prev_time tail bytes.
        Perf branch / TU mates untouched. */
-    double cur_sec = cur_raw * 0.001;
+    /* B20R26: register hint on cur_sec (obj 273 vs orig
+       272, guard jne at +0xd8 orig 75 displaced by obj dd
+       fld: cur_sec is spilled to a frame home and reloaded
+       with an fld sequenced before the static-init guard
+       test, while orig keeps cur on the x87 stack from
+       the fmul through the guard).  Prior axes: const
+       cur_sec (scalar-static form, dropped B20R16),
+       register result B20R15, reference ctor/getter/setter
+       B20R22/R23/R25, volatile t -- a storage-class hint
+       on cur_sec itself was never tried.  register asks
+       VC7.1 to keep cur_sec x87-resident as a distinct
+       value through the guard, result seed and Set store,
+       deleting the pre-guard fld reload (-1 to 272) and
+       restoring orig jne at +0xd8; the reference ctor arg
+       materialises its copy only on the init path after
+       the jne.  Same values/order; perf branch and TU
+       mates untouched. */
+    register double cur_sec = cur_raw * 0.001;
     /* B20R21: identity functor call node as the
        static ctor argument (obj 264 vs orig 272,
        -8 = merged init/steady x87 tails after the

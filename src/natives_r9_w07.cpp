@@ -272,10 +272,29 @@ int Func004713C0(void *amx, int *params)
        ecx across the slot test and m_1dc9c lea with
        id in ax/eax for the imul; esi push/pop can
        shrink-wrap around load+test past the jae. */
+    /* B20R26: nested-positive statement split through
+       plain-inline IsW7 (obj 76 vs orig 75, +0xc push
+       esi 56 vs orig jae 73; R25 assignment-inside-&&
+       still hoists push esi, R23 pp decl-init loads
+       pool before jae, and every flat-&&/ternary/goto/
+       loop/GetSlotState form duplicated the pop).
+       The bound if owns a block whose first statement
+       seats pp and whose inner if runs IsW7, so the
+       jae to the merged return-0 is emitted before any
+       pool/slot traffic and the esi slot temp is born
+       strictly inside the block, letting VC shrink-wrap
+       push/pop esi around load+test past the jae (orig
+       single pop before je).  Nested-positive was only
+       run with direct slot test / register-e accessor,
+       never with IsW7 + pp assignment statement; pp
+       seats in ecx for the m_1dc9c lea, id ax/eax imul. */
     CPlayerPoolW7 *pp;
-    if (id < 0x3e8 && (pp = g_004FC438->m_8)->IsW7(id)) {
-        return Helper0046FCB0(amx, params[2],
-                              pp->m_1dc9c[id], params[3]);
+    if (id < 0x3e8) {
+        pp = g_004FC438->m_8;
+        if (pp->IsW7(id)) {
+            return Helper0046FCB0(amx, params[2],
+                                  pp->m_1dc9c[id], params[3]);
+        }
     }
     return 0;
 }

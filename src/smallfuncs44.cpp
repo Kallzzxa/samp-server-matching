@@ -712,7 +712,15 @@ void Func00498340(CRpc44A *arg)
     // decl/hint/identity/volatile doses inert). Early
     // declaration may seat ebx first, freeing edi/esi
     // order for game/pid. Assignment below unchanged.
-    CPlayer44A *player;
+    /* B20R26: register hint on player itself (exact size,
+       diffs only game/pid reg bytes +0x19a..+0x1a4, obj
+       game=esi/pid=edi vs orig game=edi/pid=esi; hints were
+       tried on game/pid/pool/filter and player was only
+       predeclared plain B20R5, never hinted). Orig player
+       is the ebx third pick; hinting that claimant may seat
+       ebx first in allocator priority, freeing the edi/esi
+       order for game/filter vs pid; semantics unchanged. */
+    register CPlayer44A *player;
     // Batch 17 R4: orig loads arg->m_4 into edx before the
     // m_0 test completes (named length local, as in 0x498ea0).
     // Batch 18 R14: data stored to the union slot before
@@ -1585,7 +1593,18 @@ void Func00499090(CRpc44A *arg)
     // highest born in-condition may seat ebp and
     // leave sender's dead ebx for id). Order kept:
     // tick call, then id cmp, then pool test.
-    int highest;
+    /* B20R26: highest (the tick carrier) as long (exact
+       size, diffs only id/tick-i reg bytes +0x77/+0x85/
+       +0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/
+       tick-i=ebp; i was respelled long B20R23/unsigned
+       B20R25 and id union/ushort/split, but highest/tick
+       itself was always plain int). Long is a distinct
+       allocator type class for the tick live range that
+       coalesces with loop i: values are int-range tick/
+       m_30d50, the m_4274 store truncates back to int and
+       comparisons keep signed semantics, but the range may
+       reseat into ebp leaving sender's dead ebx for id. */
+    long highest;
     // B20R11F: 66120 test folded into the comma guard's
     // || chain (orig id=ebx/tick-i=ebp, obj swapped at
     // exact size, diffs only mov/cmp reg bytes at
@@ -2767,7 +2786,19 @@ void CUnk0049DFC044C::Wrap(int playerid)
            x esp+8/b esp+0xc/bs esp+0x10 layout; b is never
            read, semantics unchanged. */
         CBit44C bs;
-        int b;
+        /* B20R26: frame pad word b as unsigned short b[2]
+           instead of int b (exact size, diffs only slot
+           offsets +0x17/+0x3f obj +4 high and +0x124/+0x12d
+           obj -4 low; b was removed, restored between x/bs
+           B20R24 and moved after bs B20R25, always as a
+           plain int scalar). An array member is a distinct
+           frame-layout class in VC7.1 (buffer/array slot
+           ordering vs scalar/EH-object slots), so the same
+           4-byte word may be placed at orig's b esp+0xc
+           position relative to x/bs and the coalesced
+           helper temps, fixing both offset signs; b is
+           never read, semantics and frame size unchanged. */
+        unsigned short b[2];
         // Batch 18 R7: member WriteShort (orig xor reg/
         // mov reg16/dword store at x for all three
         // ushort writes; union-w word store was -5).
@@ -5568,7 +5599,20 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
             for (;;) {
                 if (Helper0049F7F544D((unsigned char)c)) {
                     if (ndigits < 25) {
-                        ndigits++;
+                        /* B20R26: compound += 1 on unsigned
+                           ndigits in the case-3 digit loop
+                           (obj 1027 vs orig 1028, -1; compound
+                           -= ndigits in the trim loop B20R24,
+                           += byte/int slots B20R18/B20R21,
+                           prefix ++exp10 B20R22 and load-add-
+                           store respellings all inert, but the
+                           ndigits increment in this hot loop
+                           was never respelled). add dword
+                           [slot],1 encodes one byte longer
+                           than inc dword [slot] if not
+                           normalised here, exactly the missing
+                           byte; semantics identical. */
+                        ndigits += 1;
                         *pd++ = (char)(c - '0');
                     } else {
                         exp10++;

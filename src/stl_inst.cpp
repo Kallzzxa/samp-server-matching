@@ -265,7 +265,22 @@ void *StlBuynodeEarlyAnchor(void *expose,
    the later anchors stay as proven emitters for
    the matched insert/erase/_Lbound COMDATs.
    Anchor never called. */
-#pragma inline_depth(1)
+/* B20R26: first operator[] anchor at inline_depth(2)
+   (obj 136 vs orig 114, catch in-body at +0x72 instead
+   of outlined Catch@00491132). Prior depths for the
+   first map<string> odr-use: natural (R6/R22), 0
+   (R10/R21) and 1 (R23/R24, sole route after R25) --
+   all inert. Depth 2 is the untried cell: operator[]
+   and the in-class insert wrapper both inline into
+   this anchor, so _Insert/_Buynode are first odr-used
+   from two levels deep, matching a console register-
+   by-name caller where the small wrappers inline but
+   _Insert stays a COMDAT; that deeper instantiation
+   context may outline the catch as the orig funclet.
+   Anchor is not a unit and later anchors still emit
+   the matched insert/erase/_Lbound COMDATs, so risk
+   is bounded to _Buynode staying 136. */
+#pragma inline_depth(2)
 void StlBuynodeFirstAnchor(CMapStrStl &m,
                            const std::string &k)
 {

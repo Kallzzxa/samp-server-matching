@@ -3223,9 +3223,22 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        in this TU) is a single block-copy node whose
        expansion loads in orig axis order and stores
        interleaved with pushes, untried here. */
+    /* B20R26: struct assignment vec=s->vec in the
+       comma timeout slot (orig eax=[esi+8]/edx=
+       [esi+0x10]/ecx=[esi+0xc] loads then push
+       esi; obj 326 vs 324, push edi at +0x8).
+       Intrinsic memcpy B20R23 (+ register s
+       B20R24, dead-temp removal B20R25) expands
+       as a block-copy node that hoists id's EDI
+       save ahead of the loads; struct assignment
+       was only tried as a standalone statement
+       (B19R2/B19R11), never sequenced inside
+       the call argument DAG, where its three
+       field loads/stores interleave with the
+       pending pushes as orig. */
     int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
-        (memcpy(&vec, &s->vec, 12), 0x1d4c0));
+        (vec = s->vec, 0x1d4c0));
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
@@ -3367,9 +3380,18 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // edx=[s+0xc], vec m_4/m_0 stores, ecx=
     // [s+0x10] vec m_8; vy/vz/vx declaration
     // B21 swapped push/dec seats at +0x26).
-    register int vx40c;
-    register int vy40c;
-    register int vz40c;
+    /* B20R26: dead outer register temps vx40c/
+       vy40c/vz40c removed (orig dec esi at +0x26
+       then push esi at +0x29, vec store disps
+       esp+0x1c/+0x18; obj swaps dec/push, disps
+       -4, same size).  Since the helper doses
+       B20R18-B20R25 the copy lives in CCopy40d
+       and these outer temps are declared but
+       never used, yet their register hints still
+       enter allocation/scheduling priority and
+       can swap the dec/push pair (the twin
+       0x470070 dead-temp axis B20R25, never
+       applied here); copy shape/placement kept. */
     // B20R10F: volatile vx load pins first load
     // (orig ecx=[s+8]/edx=[s+0xc], vec stores
     // esp+0x14/0x10 after push; plain loads
@@ -4884,11 +4906,20 @@ int Func00477ED0_40d(register void *amx, register int *params)
     // to ebp+0xc; plain cell local B18R4 got its own
     // slot, p/cast form was +16).
     int &cell = *(int *)&params;
-    // B21: params used directly, volatile alias
-    // dropped (orig edi=params, lea eax,[ebp+0xc]
-    // cell slot; volatile params40d loaded params[1]
-    // before the lea and seated edi late, obj +6).
-    Helper40d_00403100(amx, params[1], &cell);
+    /* B20R26: params[1] read through a volatile
+       cast at first use (orig push ebx at +0x9
+       then mov ebx,amx, params=EDI; obj 584 vs
+       579, amx mov at +0x9 ahead of ebx save).
+       Register amx+params params B20R23/B20R24
+       and alias removal B20R25 left the plain
+       params[1] load free to hoist with the
+       amx load ahead of the save; a volatile
+       read is sequenced at its statement point
+       (volatile params alias B20R5/B21 was a
+       whole-alias axis, never a single volatile
+       element read), pinning entry scheduling
+       so push ebx seats first. */
+    Helper40d_00403100(amx, *(volatile int *)&params[1], &cell);
     Helper40d_004031D0(cell, &frame40d.len);
     if (frame40d.len > 0) {
         frame40d.str1 = (char *)_alloca(frame40d.len + 1);
@@ -5304,7 +5335,19 @@ int Func004784B0_40d(register void *amx, int *params)
    0x4784b0).  Pinning amx from entry raises
    its callee-saved priority so push ebx/mov
    ebx,amx seats after test eax,eax. */
-int Func004793F0_40d(register void *amx, int *params)
+/* B20R26: register params parameter alongside
+   register amx (orig mov eax,[g]/test eax,eax
+   at +0xb before push ebx/esi/edi, amx=EBX
+   params=ESI; obj 385 vs 383, push ebx at
+   +0xb).  Register amx param B20R25 alone and
+   every guard/body/Is()/frame axis before it
+   left params a plain parameter, so its ESI
+   load/save scheduling hoists push ebx ahead
+   of the test; pinning both params from entry
+   (the pair axis used at 0x477ed0 B20R24)
+   raises both callee-saved priorities together
+   so the pushes seat after test eax,eax. */
+int Func004793F0_40d(register void *amx, register int *params)
 {
     // R5: declaration in reverse orig slot order (cell
     // ebp-4, str1 -8, flag -0xc, len -0x10, p2 -0x14,

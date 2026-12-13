@@ -1348,8 +1348,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        ESI home like the presumed original counter
        variable, letting push 0x11b interleave between
        inc esi and the m_c store. Semantics identical. */
-    register CByte00482F40 *cnt = self->m_c;
-    ++cnt;
+    /* B20R26: cnt assigned the pre-incremented member directly (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc], inc/store in EAX before push 0x11b; R21-R25 split load/++cnt/comma-store in char*/node/exact types all took EAX, and nid=++m_c was only tried pre pointer-m_c/self-alias with int nid). cnt born from ++self->m_c and live to the comma store should coalesce the increment temp into node's ESI home with push interleaving before the store. Semantics identical (redundant same-value store kept). */
+    register CByte00482F40 *cnt = ++self->m_c;
     node = (CNode00482F40 *)operator new(
         (self->m_c = cnt, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
@@ -2048,7 +2048,8 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
            movzx eax,dx index), rotating w/global/sub/b4
            to DX/ECX/EAX/CL and unmerging the tails
            for the missing bytes. Semantics identical. */
-        register void *player = pool->m_pp[w];
+        /* B20R26: pointer-arithmetic slot deref instead of subscript (obj 91 vs orig 98, -7; orig push edi/edi=pool/movzx eax,dx/player load/pop edi -- subscript form folds pool into g's register and drops edi save/movzx through R21/R25 direct-pool/player doses; *(pool->m_pp + w) is a distinct addressing expression never tried here, forcing pool base materialisation in EDI with movzx index, rotating w/global/sub/b4 to DX/ECX/EAX/CL). */
+        register void *player = *(pool->m_pp + w);
         if (!player) {
             return 0;
         }
@@ -2309,7 +2310,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        first in the post-call claim set should claim
        ECX early, rotating w to DX and restoring the
        missing cmp byte/pad). */
-    register CItem00453A50 *item = obj->m_items; /* B19R11: declared here */
+    CItem00453A50 *item = obj->m_items; /* B20R26: plain item, register hint dropped, item-first position kept (obj 100 vs orig 103, -3; orig lea ecx,items, dx=w/cmp dx,0xffff behind 7-byte align pad, esi=best/edi=i/ebx=result; register item-first R14 plus register w/obj/result/best/i/wi claim set leaves pad/cmp short -- item's orig home is caller-saved ECX, so its register hint is the remaining over-claim; dropping it in the item-first slot is untried and may reseat w to DX and restore pad bytes) */
     register void *result = 0;
     // B19R14: best as unsigned short (R12 w-before-call
     // inert, obj 102 vs 103, w still in AX: cmp ax,0xffff
@@ -3377,7 +3378,7 @@ struct CNode0040C470 {
        pushes shrink-wrap behind it as orig, trimming
        the extra align byte.  Read once, semantics
        identical; struct used only by this function. */
-    volatile unsigned char m_b9;
+    unsigned char m_b9; /* B20R26: plain m_b9 again in current split-load shape (obj 110 vs orig 109, prefix +0x4 arg offset 0x10 vs orig 0x8 extra pushes before arg load; volatile m_b9 R21 was a scheduling barrier and stayed inert through R23/R25 split node load -- removing the barrier now may let VC7.1 shrink-wrap callee-saved pushes behind the guard as orig, trimming the align byte; plain field was only tried pre split-load/flat-guard combination) */
 };
 
 struct CArg0040C470 {

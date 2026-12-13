@@ -356,7 +356,7 @@ void CUnk004851D0::Wrap()
     // (orig pool base reloaded from its frame slot per
     // iteration; the hoisted copy kept a second pointer
     // live across the loop, +14 bytes).
-    CPlayerPool421 *&pool = playerPool;
+    /* B20R26: playerPool used directly, no reference alias (obj 1184 vs orig 1180, +4, esp+0x30 vs orig esp+0x2c at +0x65 -- a materialized reference-alias slot is exactly 4 frame bytes; B20R22/B20R24/B20R25 chased the pick slot while this alias from B18R14 may be the extra slot; direct use was last tried B18R9 in a different frame). */
     for (int i = 0; i <= highest; i++) {
         // Batch 18 R9: playerPool used directly, no
         // per-iteration pool alias copy (orig pool base
@@ -366,10 +366,10 @@ void CUnk004851D0::Wrap()
         if (i == m_2d53)
             continue;
         CUnk004851D0 *player =
-            (CUnk004851D0 *)pool->Get((unsigned short)i);
+            (CUnk004851D0 *)playerPool->Get((unsigned short)i);
         struct { unsigned short s; } piv; // B20R11: struct piv for GetVW, mirroring vehicle iv (orig cmp di,0x3e8 re-check before GetVW load at 0x485374; plain cast CSE-eliminates second bound check, obj -6)
         piv.s = (unsigned short)i;
-        int playerVW = pool->GetVW(piv.s);
+        int playerVW = playerPool->GetVW(piv.s);
         if (player && player->m_2f95 && player->m_2f95 != 9 &&
             vw == playerVW) {
             float dist;
@@ -817,8 +817,15 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        separate assignment, so declaration-initialization in
        orig load order is the fresh lever for dropping the
        extra homing byte). */
-    register unsigned char bb = b;
+    /* B20R26: aa declared+initialized before bb (obj 283 vs
+       orig 282, +1; B20R14 initialized bb-first and B20R12
+       declared aa-first but assigned inside the block -- aa-first
+       declaration-initialization is untried; orig mov bl,[b]
+       homing then movzx ebp,[a] may be scheduled from the
+       second-declared bb while aa takes ebp directly, dropping
+       the extra homing byte). */
     register unsigned short aa = a;
+    register unsigned char bb = b;
     {
     // B19R8: separate id locals per callback (orig
     // edx=m_2d53 reloaded for call 2, edi=movzx bl,
@@ -2948,8 +2955,14 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     register int zb7;
     vz = 0;
     vx = 0;
-    memset(&m_4c, vx, 12);
+    /* B20R26: m_58 memset before m_4c (obj 469 vs orig 465,
+       +4, +0xac orig xor edx,edx before xor eax,eax with m_58
+       stores from edx and m_4c from eax; B20R25 zeroed vz/vx
+       in that order but kept m_4c memset first, so scheduler
+       still zeroed eax first -- swapping the disjoint memset
+       order makes the edx zero the first demanded value). */
     memset(&m_58, vz, 12);
+    memset(&m_4c, vx, 12);
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3212,8 +3225,8 @@ void CUnk00489790::Wrap()
     // pair still flipped to ebx=zero/edi=neg with
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
-    register union { int i; unsigned char c; } zero; /* B20R24: register-union pair declared zero-first, neg-second (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg; the symmetric register-union pair B20R21/B20R23 was only ever declared neg-first and the allocator gave ebx to the second-declared zero -- swapping declaration order should give ebx/bl to neg for the ef stores and edi to zero for imm0 byte zeros/cmp ecx,edi, restoring 3 bytes; zero-first was tried only on plain/non-register frames). */ /* B20R21: register union neg (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg, byte zeros from bl, mov al,0xff; register was tried on plain int neg and union type on plain neg, never register+union together -- the register claimant with a live byte view should take byte-addressable ebx/bl for the ef stores, pushing zero to edi for imm0 byte zeros and cmp ecx,edi, restoring 3 bytes). */
-    register union { int i; unsigned char c; } neg; /* B20R23:
+    register union { int i; unsigned char c; } zero = { 0 }; /* B20R26: both neg/zero initialized at declaration, before vec loads (obj 378 vs orig 381, neg/zero flipped; prior forms assigned one/both after loads or one before/one after, never both decl-initialized -- early joint live range may seat neg ebx/bl, zero edi, restoring 3) */ /* B20R24: register-union pair declared zero-first, neg-second (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg; the symmetric register-union pair B20R21/B20R23 was only ever declared neg-first and the allocator gave ebx to the second-declared zero -- swapping declaration order should give ebx/bl to neg for the ef stores and edi to zero for imm0 byte zeros/cmp ecx,edi, restoring 3 bytes; zero-first was tried only on plain/non-register frames). */ /* B20R21: register union neg (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg, byte zeros from bl, mov al,0xff; register was tried on plain int neg and union type on plain neg, never register+union together -- the register claimant with a live byte view should take byte-addressable ebx/bl for the ef stores, pushing zero to edi for imm0 byte zeros and cmp ecx,edi, restoring 3 bytes). */
+    register union { int i; unsigned char c; } neg = { -1 }; /* B20R23:
        register union zero matching register union neg
        (obj 378 vs orig 381, neg/zero flipped ebx=zero/
        edi=neg; register was tried on plain int zero

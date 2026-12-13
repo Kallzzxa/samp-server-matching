@@ -1582,26 +1582,41 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        that layout and loses the lea ecx pad/homing
        bytes.  Register/volatile/hoist axes all
        tried; else-vs-fallthrough layout untried). */
-    if (p->m_18 == offset && offset) {
-        node = p->m_20;
-        break;
-    }
-    {
-        // Batch 18 round 9: register __int64 pos (orig pos
-        // lives only in eax/ecx through the walk -- add
-        // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,
-        // no home slot; the plain pos local homed and
-        // reloaded around the loop, obj 245 vs orig 228).
-        // Predict -17 toward orig.
-        register __int64 pos = 0;
-        node = p->m_4;
-        while (node) {
-            pos += 0x3fc;
-            if (pos > offset) { // B19R10: R8 form restored
-                break;
-            }
-            node = node->m_0;
+    /* B20R26: De Morgan selection polarity -- walk
+       as the then-branch, cached node in else.
+       Obj 229 vs orig 228 and the __allrem reloc
+       sits at +0x64 vs orig join call +0x5d, so
+       the selection/walk prefix is ~7 bytes long.
+       Every prior form tested the cached case
+       positive (if/else, goto, flattened if+break
+       in the for(;;) block B20R12), making the
+       cached arm the fallthrough; orig has the
+       cached branch jmp to the join with the walk
+       falling through.  Negating to
+       m_18 != offset || !offset puts the walk in
+       the fallthrough then-arm and the cached
+       load in the else arm that jmps to the join,
+       dropping the inner break/jmp bytes before
+       the modulo.  Register/volatile/hoist/loop
+       axes untouched; semantics identical. */
+    if (p->m_18 != offset || !offset) {
+    // Batch 18 round 9: register __int64 pos (orig pos
+    // lives only in eax/ecx through the walk -- add
+    // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,
+    // no home slot; the plain pos local homed and
+    // reloaded around the loop, obj 245 vs orig 228).
+    // Predict -17 toward orig.
+    register __int64 pos = 0;
+    node = p->m_4;
+    while (node) {
+        pos += 0x3fc;
+        if (pos > offset) { // B19R10: R8 form restored
+            break;
         }
+        node = node->m_0;
+    }
+    } else {
+        node = p->m_20;
     }
     break;
     }

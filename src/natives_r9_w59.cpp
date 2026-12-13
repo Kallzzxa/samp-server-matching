@@ -172,7 +172,19 @@ int Func0047EDF0(void *amx, int *params)
        read of g, same values, no size change. */
     CNetW59 &netRef = *g_004FC438;
     CNetW59 *net = &netRef;
-    CPlayerPoolW59 *pool = netRef.m_8;
+    /* B20R26: register hint on pool, not net (size
+       equal, ndiff=4 at +0xa: orig mov ecx,[g] before
+       the SEH pushes, obj sinks it after; prior axes
+       were net register hint R20, volatile g R21,
+       assignment coupling R23, eager objPool R24 and
+       reference binding R25 -- pool's claimant never
+       hinted).  Pool is the eax value born from
+       [ecx+8] and live into GetSlotState; claiming its
+       seat at birth reshuffles the prologue push order
+       and makes the ecx=net load the head of a claimed
+       chain the scheduler places in the SEH gap, as in
+       orig.  Same loads/values, no size change. */
+    register CPlayerPoolW59 *pool = netRef.m_8;
     /* B20R24: eager objPool initialization at declaration
        (size equal, ndiff=4 at +0xa: orig mov ecx,[g]
        interleaved into the SEH setup, obj sinks it after
@@ -382,7 +394,17 @@ int Func0047F7E0(void *amx, int *params)
            for the Write32 temp restore ~7 bytes with
            no bs-offset change.  Identical 32 bits
            written, order unchanged. */
-        int i3 = params[3];
+        /* B20R26: volatile i3 slot (obj 474 vs orig
+           481, -7; plain late i3 R25 was inert, prior
+           axes id locals/getters/guard shapes/float
+           hoists/Write32 form/assignment cache --
+           volatile never tried in this function).  A
+           volatile int cannot fold into the Write32
+           temp: it forces the params[3] stack store
+           plus a separate reload for the by-value
+           temp (~+7), restoring orig size with bs
+           offsets unchanged.  Identical 32 bits. */
+        volatile int i3 = params[3];
         Write32W59(&bs, i3);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
@@ -492,26 +514,23 @@ int Func0047F9D0(void *amx, int *params)
        Func0047FC10's bs-inside shape.  Same byte stored
        and written, return 1 iff player. */
     if (player) {
+        /* B20R26: register int level declared before
+           bs (obj 240 vs orig 230, +10: volatile byte
+           R25 overshot +16 from the 224 plain/union
+           form, which itself was -6; prior axes bs
+           placement/single-exit/early-return and
+           plain/cast/union/volatile level forms -- a
+           register claimant for level never tried).
+           Level live across the bs ctor must claim a
+           callee-saved seat (push/pop + full int load
+           + byte extracts at both consumers, ~+6 over
+           the folded plain form) without volatile's
+           repeated reloads.  Same byte stored/written,
+           bs stays inside the branch. */
+        register int level = params[2];
         CBitW59 bs;
-        union { int cell; unsigned char byte; } level;
-        level.cell = params[2];
-        /* B20R25: volatile byte copy of the level
-           (obj 224 vs orig 230, -6; prior axes were
-           pool/register/playerid locals, bs placement
-           R18/R20, single-exit R21, early return R23
-           and plain/cast/byte-deref/union level forms
-           R24 -- the union folded with no size gain,
-           volatile level never tried here).  A
-           volatile local cannot fold into the params
-           load: it forces a stack-slot byte store and
-           separate byte reloads for the m_301f store
-           and the Write8 temp, restoring the missing
-           ~6 bytes while bs stays inside the branch
-           (no fail-path cleanup, as orig).  Same byte
-           stored and written. */
-        volatile unsigned char levelByte = level.byte;
-        player->m_301f = levelByte;
-        Write8W59(&bs, levelByte);
+        player->m_301f = (unsigned char)level;
+        Write8W59(&bs, (unsigned char)level);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  playerid, 2);
         return 1;
@@ -549,6 +568,17 @@ int Func0047FAC0(void *amx, int *params)
        claimant reshuffle is the single extra byte before
        the SEH tail.  Guard order, values and the fail
        path dtor cleanup are unchanged. */
+    /* B20R26: claimant-count reduction (obj 344 vs
+       orig 333, +11, SEH tail shifted; bs-first R24
+       and pool-reference R25 each overshot +5, prior
+       axes goto layout/inline setter/style tests/
+       guard cast/Sends local).  Restoring pool as a
+       plain pointer local undoes R25's reload seat,
+       and dropping the duplicate playerid2 claimant
+       (setter takes the already-live playerid) removes
+       its truncated load + callee-saved seat; together
+       ~-11, pulling the SEH tail back to orig.  Guard
+       cast, bs-first order and values unchanged. */
     CBitW59 bs;
     CNetW59 *net = g_004FC438;
     /* B20R25: pool as reference alias of net->m_8
@@ -565,10 +595,9 @@ int Func0047FAC0(void *amx, int *params)
        the push/pop + cached-load seat (~6 bytes)
        disappears, pulling the SEH tail back to
        orig.  Same pool value read at each use. */
-    CPlayerPoolW59 *&pool = net->m_8;
+    CPlayerPoolW59 *pool = net->m_8;
     unsigned short playerid = (unsigned short)params[1];
     unsigned char style = (unsigned char)params[2];
-    unsigned short playerid2 = (unsigned short)params[1];
     // B20R10F: goto layout kept (B20R10 still obj -6:
     // push/pop ebp slot temp + [edx+8] pool reload for
     // the store CSE'd away); dose is the inline setter
@@ -625,7 +654,7 @@ valid:
                setter breaks that value numbering, restoring
                orig [edx+8] pool reload + slot index recompute
                for m_25d84[id]->m_3020. Sends keep playerid. */
-            net->m_8->SetStyleW59(playerid2,
+            net->m_8->SetStyleW59(playerid,
                                   style);
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);

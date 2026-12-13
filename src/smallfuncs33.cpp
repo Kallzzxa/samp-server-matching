@@ -457,7 +457,17 @@ struct CBit0047B650 {
     // Write16U(bs,v) same size, scheduling diff).
     __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
+        /* B20R26: Write16 temp retyped int (every frame/
+           volatile/dead-claimant/decl-order dose B19R2-B20R25
+           left the ushort temp stack-packed into yr's 4-byte
+           slot, disp -4 at +0x39/+0x4d/+0x60/+0x69, hole at
+           bs-4; the temp's own type/size class was never
+           changed). A 4-byte int temp cannot pack into the
+           smaller-class remainder of yr's slot, so it should
+           claim the orig w slot at bs-4 with yr at bs-8.
+           v arrives zero-extended (xor eax/mov ax,[esi+4]),
+           so int w=v keeps the orig dword store and size. */
+        int w = v;
         Write0047B650_0044DF40((char *)&w, 16, 1);
     }
 };
@@ -880,8 +890,18 @@ struct CBit0047B730 {
     // w-address push: ecx is this, set up last.
     __forceinline void Write16(unsigned short v)
     {
-        unsigned short w = v;
-        Write0047B730_0044DF40((char *)&w, 16, 1);
+        /* B20R26: Write16 temp as a 4-byte struct aggregate
+           (twin of 47b650; every frame/volatile/dead-claimant/
+           decl-order dose B19R2-B20R25 left the ushort temp
+           stack-packed into yr's slot, disp -4 at +0x39/
+           +0x4d/+0x60/+0x69; temp type never changed). An
+           aggregate temp gets its own home like yr/bs rather
+           than packing into yr, seating it at orig w disp
+           bs-4 with yr at bs-8; t.x=v with zero-extended v
+           keeps xor eax/mov ax + dword store, size exact. */
+        struct CTemp0047B730 { int x; } t;
+        t.x = v;
+        Write0047B730_0044DF40((char *)&t, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
     // (named id before Send R10 obj 211 vs orig
@@ -1603,7 +1623,17 @@ int Func0047D7A0(void *amx,
        plain flag for edi, register id ahead of bs -- is untried
        and may claim push ebx/push esi in prologue order while
        the params load still sinks past the pool test). */
-    register unsigned short id;
+    /* B20R26: id initialized at declaration (uninitialized
+       register id in every dose since B20R10/B20R14, with
+       pool/flag/pr/p/bs claimant, register, reference,
+       copy-init, flat-&& and template-pool axes all leaving
+       push esi shrink-wrapped past lea ecx,bs at +0x1c..1f).
+       An initialized claimant starts its live range before
+       bs, which may claim the callee-saved saves in prologue
+       order (orig push ebx/push esi/lea ecx,[esp+c]); the
+       zero store is dead (id assigned in the guard comma
+       before any read) and should be eliminated, size exact. */
+    register unsigned short id = 0;
     /* B20R22: reference alias bound before bs, pointer p derived
        from it (register pointer p B20R20 + copy-init bs B20R21:
        same size, only +0x1c..1f lea ecx,[esp+8]/push esi vs orig
@@ -3272,7 +3302,17 @@ void CUnk0048A230::Wrap(int a1, int model)
         // (push esi +0x4a); the later self copy then
         // claims edi (push edi +0x28, mov edi,ecx).
         register unsigned char c = slot;  // B20R4: slot ptr above
-        if (c && c - 1 == idx) {
+        /* B20R26: c test split into nested ifs (flat &&
+           in every dose; guard polarity/nested-positive was
+           tried on the range test B20R11F/B20R21, never on
+           the c test, and every self/slot register, alias,
+           reference, const and decl-order dose left the
+           esi/edi swap at +0x28/+0x2a/+0x4a/+0x4c). Nested
+           branches keep slot/self live across two branch
+           points instead of one combined condition, which
+           may recolor this=edi/slot=esi as in orig; both
+           tests still jump to the same exit, size exact. */
+        if (c) if (c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).
             // Orig both writes use the SAME slot (lea

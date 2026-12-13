@@ -1602,7 +1602,17 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        may claim bl/ebx and seat data in edi behind the
        grouped pushes; same byte tested below) */
     /* B20R25: first cached as plain signed char, cast dropped (obj 406 vs orig 404, +2 after B20R24's unsigned-char cache; every prior claimant axis was register/alias/order, never the signedness of this byte home -- an unsigned char local promotes via movzx at the '(' compare, while a signed char mirrors data[0]'s own type and can stay a byte cmp, dropping the extra widening bytes; '(' is positive so semantics identical) */
-    char first = data[0];
+    /* B20R26: first widened to int (obj 406 vs orig 404,
+       +2; unsigned-char cache B20R24 and signed-char
+       B20R25 both left +2, and every register-claimant
+       axis B20R2-B20R23 was inert with data seated in
+       ebx vs orig edi/bl -- a byte home loses the ebx
+       claim to the full-width data pointer, while a
+       dword first live across the bs ctor must own all
+       of ebx, seating data in edi, and first is dead
+       after the '(' test so idx reuses bl as orig;
+       '(' is positive, semantics identical) */
+    int first = data[0];
     CBit38 bs(data, lenR = len, idx);
     rpc.m_e = self;
     rpc.m_8 = idR;
@@ -2149,7 +2159,17 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // remoteR inert 565 vs orig 570, -5; volatile name
     // may pin an extra home store -- plain name should
     // free the seating toward orig this=EBP/remote=EDI).
-    char *name = g_004E4838[(unsigned char)idx];
+    /* B20R26: name index re-read from remoteR->m_cb4
+       instead of the idx local (obj 566 vs orig 570,
+       -4; register/id/sysIdx/idx-width/len-split and
+       key-copy granularity/memcpy/flag-merge/m_cb0-order
+       doses B20R14-B20R25 oscillate -4/+3, but the name
+       lookup always indexed by the cached idx -- the
+       stored byte at m_cb4 was never re-read, and a
+       movzx reload at disp32 0xcb4 vs movzx from the
+       byte register is exactly the missing traffic;
+       m_cb4 still holds idx, semantics identical) */
+    char *name = g_004E4838[remoteR->m_cb4];
     // B19R3: unsigned char len (orig inc al / mov bl,al /
     // movzx edx,bl for Write2; R2 int len was wrong route).
     /* B20R15: len split into truncate-then-increment
@@ -2871,8 +2891,19 @@ drain:
     i = 0;
     if (i < self->m_3b8.m_4) {
         do {
-            pluginResult =
-                ((CPlugin38 **)self->m_3b8.m_0)[i]->V04(self, packet);
+            /* B20R26: named plugin temp in the second loop,
+               mirroring the first loop's B20R22 named temp
+               (obj 361 vs orig 362, -1; register/queue/list
+               claimants, Head shape, nested guard, switch
+               dispatch and both do-while reshapes recorded,
+               but the second loop still calls through the
+               fully inline member-array expression after
+               B20R20 inlining -- a named plugin pointer here
+               is the untried symmetry and may restore the
+               missing load/call byte; same plugin, same call) */
+            CPlugin38 *plugin =
+                ((CPlugin38 **)self->m_3b8.m_0)[i];
+            pluginResult = plugin->V04(self, packet);
             switch (pluginResult) {
             case 0:
                 self->V15(packet);
@@ -3104,7 +3135,20 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     *(int *)(buf + 9) = pay8;
     *(int *)(buf + 13) = pay12;
     /* B20R22: res payload copy as struct assignment (obj 1020 vs orig 1024, -4; guard layouts, declaration placement, j bound/operand/register and dtor-shape doses recorded, payload copy shape never reshaped -- a 32-byte struct assignment at the unaligned buf+0x15 may expand to a different load/store schedule than memcpy intrinsic and restore the missing bytes; same 32 bytes copied) */
-    *(CBig8E *)(buf + 0x15) = res;
+    /* B20R26: res payload copy split into two 16-byte
+       half-struct copies (obj 1022 vs orig 1024, -2;
+       guard layouts, declaration placement, j-loop
+       shape and in/r/keyObj memcpy-memset shapes
+       B20R20-B20R25 recorded, res copy only ever tried
+       as memcpy vs whole 32-byte struct assignment
+       B20R22 -- half-width granularity at the unaligned
+       buf+0x15 is the untried middle and may restore
+       the missing load/store bytes; same 32 bytes) */
+    {
+        struct CHalf8 { unsigned int m[4]; };
+        ((CHalf8 *)(buf + 0x15))[0] = ((CHalf8 *)&res)[0];
+        ((CHalf8 *)(buf + 0x15))[1] = ((CHalf8 *)&res)[1];
+    }
     Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
                    (unsigned int)Helper0044E910());
 }

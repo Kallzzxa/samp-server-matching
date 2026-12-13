@@ -105,7 +105,20 @@ int Func00481A20(void *amx, int *params)
        the pool count or named the params pointer, so
        the scheduler kept the id load ahead of the
        count load. Same instruction count, reordered. */
-    int *p = params;
+    /* B20R26: volatile params-pointer load -- R24/R25
+       pinned count-before-id, but CI now shows obj
+       8b 0d <count> 8b 54 24 08 (count load first, then
+       mov edx,[esp+8]) vs orig 8b 54 24 08 8b 0d <count>
+       (params load first, count into ecx second, id
+       third): the plain p=params load sank below the
+       volatile count read. Making the params-pointer
+       load itself volatile gives three observable
+       accesses in source order (p, cnt, id) that the
+       scheduler must emit in that order, restoring the
+       orig prologue at identical size. Prior axes made
+       only the count (R24) and id (R25) loads volatile,
+       never the params-pointer load. Same value. */
+    int *p = *(int *volatile *)&params;
     /* B20R24: volatile count read -- R23 named p/cnt/id
        in orig order but the scheduler still emitted the
        id load + push esi before the count load (CI +0x5:
@@ -215,16 +228,32 @@ int Func00481A20(void *amx, int *params)
    condition loads g_004FC408 first; idx still lives across
    the logprintf call, retaining the callee-saved push/pop
    that keeps the size at orig. */
-static __forceinline CElemW62 *LookupW62B(int id)
+static __forceinline CElemW62 *LookupW62B(int id,
+                                          unsigned int cnt)
 {
-    return (unsigned int)(id - 1) < (unsigned int)g_004FC408
+    return (unsigned int)(id - 1) < cnt
         ? g_004FC404[id - 1] : (CElemW62 *)0;
 }
 
 int Func00481AC0(void *amx, int *params)
 {
-    int id = params[1];
-    CElemW62 *e = LookupW62B(id);
+    /* B20R26: volatile count-then-id preload order --
+       obj is 163 vs orig 162 and starts 8b 54 24 08
+       (mov edx,[esp+8], params first) vs orig 8b 15
+       <count> (mov edx,[g_004FC408], count first into
+       edx). Preloading cnt via a volatile read before
+       a volatile id load pins count-before-params/id
+       as observable accesses, freeing edx for the count
+       exactly as orig and changing the register
+       allocation that currently costs the extra byte.
+       Prior volatile axes here touched idx (R24), the
+       field re-read (R23) and len (R25), never the pool
+       count or id loads; the helper now takes cnt like
+       the sibling db_field_name LookupW62A. Same values,
+       no writes between, semantics identical. */
+    unsigned int cnt = *(volatile unsigned int *)&g_004FC408;
+    int id = *(volatile int *)&params[1];
+    CElemW62 *e = LookupW62B(id, cnt);
     /* B20R22: idx declaration placement -- plain int idx
        declared AFTER the !e early-return (matched twin
        Func00481B70 shape) instead of between lookup and

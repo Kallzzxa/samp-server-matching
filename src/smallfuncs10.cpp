@@ -1007,9 +1007,31 @@ void CUnk00465EA0::Wrap(int id)
                temp flag is the proven lever in
                sibling doses; uid/e/guard shape and
                test order unchanged. */
-            register unsigned char flag =
-                *(e->m_flag + uid);
-            if (!flag) {
+            /* B20R26: flag via member GetFlag(uid),
+               pre-widened argument (obj 95 vs orig
+               93, excess mov ecx,eax, e=EAX, movzx
+               uid in ECX; orig ecx=m_pp2[i] test,
+               cmp si,0x3e8, movzx eax,si, dl=
+               [eax+ecx+0x155], push esi, call, no
+               mov).  GetFlag was only tried as
+               GetFlag(id) (B20R10), forcing the
+               movzx from si inside the member where
+               it competed with e's this-seat; every
+               dose since uid was introduced tested
+               the flag byte inline in the caller
+               (subscript/pointer-deref/register
+               temp), leaving e free to home in EAX.
+               Passing the already-widened register
+               int uid makes e the this of two
+               consecutive member uses (GetFlag then
+               Helper) with uid needing no re-widen,
+               so e should seat in ECX as flag base
+               + Helper this, uid in EAX as index,
+               deleting mov ecx,eax (-2).  uid==
+               (ushort)id and the bound guard above
+               already passed, so GetFlag(uid) is
+               the identical flag test. */
+            if (!e->GetFlag(uid)) {
                 continue;
             }
             e->Helper(id);
@@ -1709,7 +1731,27 @@ void __stdcall Func00463F80(int id)
                     (unsigned short)id;
                 u.e = (int)((CPoolX00463F80 *)pool)->At(
                         (unsigned short)i);
-                if (u.e && (unsigned short)id < 1024) {
+                /* B20R26: bound compares the register
+                   int idx itself, unifying bound+flag
+                   on one claimant (obj 95 vs orig 97,
+                   e=ECX, movzx edx,bx, al flag, no mov;
+                   orig eax=m_pp2[i], cmp bx,0x400,
+                   movzx ecx,bx, dl=[ecx+eax+0x14dd],
+                   push ebx, mov ecx,eax, call).  Every
+                   prior dose split the two uses: bound
+                   always cast id inline (cmp bx) while
+                   idx served only as flag index, so idx
+                   was a late, weak claimant re-widened
+                   into EDX and e kept ECX as this.
+                   Sharing idx across bound and flag
+                   (never tried here; the twin split
+                   them in B20R18) makes idx live and
+                   needed at the cmp, claiming ECX for
+                   movzx ecx,bx first, leaving e in EAX
+                   as flag base so the thiscall emits
+                   mov ecx,eax (+2).  idx==(ushort)id,
+                   so idx<1024 is the identical test. */
+                if (u.e && idx < 1024) {
                     // B20R11F: flag address e-first
                     // ((int)e + idx; B20R10F idx-first
                     // obj 95 vs orig 97, e=ECX, movzx

@@ -291,8 +291,19 @@ int Func004724A0(void *amx, int *params)
        may claim the dying pool's ECX seat at zero
        byte cost; &player test and m_0 read keep
        semantics and instruction count. */
-    int id = params[1];
-    if (!pool->Is((unsigned short)id)) {
+    /* B20R26: unsigned short id local paired with the
+       template Is()/At() pool -- obj is orig+3 with the
+       je displacement at +0xb also +3 (39 vs orig 36),
+       i.e. one extra 3-byte insn after the pool test:
+       the R25 int id forces movzx eax,ax to truncate
+       for Is(), exactly the +3 the aspect twin shed in
+       R25 by switching int->ushort (now size-exact).
+       Ushort id on mode (R16) predates the template
+       pool and fed a combined guard; here split-source
+       At((unsigned short)params[1]) keeps the bound
+       re-check unprovable, so only the movzx drops. */
+    unsigned short id = (unsigned short)params[1];
+    if (!pool->Is(id)) {
         return -1;
     }
     CPlayerW14 *player =
@@ -381,11 +392,26 @@ int Func004724F0(void *amx, int *params)
        axis, expected -3 to orig 100. */
     unsigned short id;
     if (pool && (id = (unsigned short)params[1], pool->Is(id))) {
-        CPlayerW14 *player =
+        /* B20R26: void-typed player local, cast only at
+           the extractor call -- size is exact and only
+           the seat differs (obj 84/c0/48 vs orig
+           8c/c9/49, player coalescing with the EAX
+           index). Prior aspect seat axes kept a
+           CPlayerW14* home (condition-declared,
+           thiscall accessor, register+const, fastcall
+           extractor arg, template Is()/At()); a void*
+           live range is coloured as an opaque handle
+           rather than the typed pointer the index temp
+           feeds, which may claim the dying pool's ECX
+           seat at zero byte cost. Template pool,
+           ushort/split-source id, merged f return and
+           fastcall extractor unchanged. */
+        void *player =
             pool->At((unsigned short)params[1]);
         if (player) {
-            f = GetAspectFastW14(player);
+            f = GetAspectFastW14((CPlayerW14 *)player);
         }
+    }
     }
     return *(int *)&f;
 }
@@ -510,58 +536,74 @@ int Func00472560(void *amx, int *params)
        (named id was tried on the mode twin, never
        on zoom). */
     unsigned short id;
-    if (pool && (id = (unsigned short)params[1], pool->Is(id))) {
-        /* B20R18: split-source id (obj 103 vs orig 111, -8).
-           R17 named id fed BOTH GetSlotState and GetPlayer, so
-           VC7.1 proved id<1000 from the slot test and deleted
-           GetPlayer's bound re-check (re-cmp ax,0x3e8/jae/
-           movzx, ~8 bytes, as orig emits).  Re-reading
-           params[1] inline for GetPlayer makes that bound
-           unprovable, restoring the re-check, while named id
-           stays live through the slot test as the EAX claimant
-           for the ECX player seat.  Split-source was the mode
-           twin's R17 lever, never tried on zoom; guard shape,
-           null-init player and fastcall extractor unchanged. */
-        /* B20R23: register const player local -- size
-           is already exact and only the player seat
-           differs (obj 84/c0/48 vs orig 8c/c9/49,
-           player coalescing with the dying EAX index
-           temp). Every prior zoom axis changed shape
-           (decl order, flat &&, pool reuse, null-init,
-           fastcall extractor, named/split id, ternary,
-           template Is()/At(), inner decl-init) but none
-           gave the player local an explicit register/
-           const allocation priority (register+const was
-           only tried on the aspect twin, pre-template).
-           VC7.1 honours register as a colouring priority
-           hint, which may claim the dying pool's ECX
-           seat for the At() load at zero byte cost;
-           template pool, split-source id, merged f
-           return and fastcall extractor unchanged. */
-        /* B20R24: union-aliased player -- size is
-           already exact and only the seat differs
-           (obj 84/c0/48 vs orig 8c/c9/49). Prior zoom
-           axes used a plain/register-const/null-init
-           pointer local, pool reuse, flat &&, ternary,
-           fastcall extractor and template Is()/At(),
-           all coalescing with the EAX index temp; a
-           union alias was only tried on the mode twin
-           pre-template. Testing the int member while
-           reading through the pointer member gives
-           the load a second, differently-typed live
-           range that may colour into the dying pool's
-           ECX seat at zero byte cost. Template pool,
-           split-source id, merged f return and
-           fastcall extractor unchanged. */
-        union {
-            CPlayerW14 *p;
-            int i;
-        } player;
-        player.p = pool->At((unsigned short)params[1]);
-        if (player.i) {
-            f = GetZoomFastW14(player.p);
-        }
+    /* B20R26: early-return guard inversion -- size is
+       exact and only the player seat differs (obj
+       84/c0/48 vs orig 8c/c9/49). Prior zoom guard
+       shapes were nested-positive, flat && assignment
+       and ternary, all keeping the At() load inside a
+       positive block whose merged fail tail follows;
+       early returns (only tried on the mode twin, R15)
+       put the At() load in the fall-through block with
+       pool dead and both fail epilogues cross-jumped
+       to xor eax,eax/ret (return 0 == *(int *)&f with
+       f still 0.0f), a different block/liveness shape
+       that may colour the player into pool's ECX seat.
+       Template pool, ushort/split-source id, union
+       player and fastcall extractor unchanged. */
+    if (!pool || (id = (unsigned short)params[1], !pool->Is(id))) {
+        return 0;
     }
+    /* B20R18: split-source id (obj 103 vs orig 111, -8).
+       R17 named id fed BOTH GetSlotState and GetPlayer, so
+       VC7.1 proved id<1000 from the slot test and deleted
+       GetPlayer's bound re-check (re-cmp ax,0x3e8/jae/
+       movzx, ~8 bytes, as orig emits).  Re-reading
+       params[1] inline for GetPlayer makes that bound
+       unprovable, restoring the re-check, while named id
+       stays live through the slot test as the EAX claimant
+       for the ECX player seat.  Split-source was the mode
+       twin's R17 lever, never tried on zoom; guard shape,
+       null-init player and fastcall extractor unchanged. */
+    /* B20R23: register const player local -- size
+       is already exact and only the player seat
+       differs (obj 84/c0/48 vs orig 8c/c9/49,
+       player coalescing with the dying EAX index
+       temp). Every prior zoom axis changed shape
+       (decl order, flat &&, pool reuse, null-init,
+       fastcall extractor, named/split id, ternary,
+       template Is()/At(), inner decl-init) but none
+       gave the player local an explicit register/
+       const allocation priority (register+const was
+       only tried on the aspect twin, pre-template).
+       VC7.1 honours register as a colouring priority
+       hint, which may claim the dying pool's ECX
+       seat for the At() load at zero byte cost;
+       template pool, split-source id, merged f
+       return and fastcall extractor unchanged. */
+    /* B20R24: union-aliased player -- size is
+       already exact and only the seat differs
+       (obj 84/c0/48 vs orig 8c/c9/49). Prior zoom
+       axes used a plain/register-const/null-init
+       pointer local, pool reuse, flat &&, ternary,
+       fastcall extractor and template Is()/At(),
+       all coalescing with the EAX index temp; a
+       union alias was only tried on the mode twin
+       pre-template. Testing the int member while
+       reading through the pointer member gives
+       the load a second, differently-typed live
+       range that may colour into the dying pool's
+       ECX seat at zero byte cost. Template pool,
+       split-source id, merged f return and
+       fastcall extractor unchanged. */
+    union {
+        CPlayerW14 *p;
+        int i;
+    } player;
+    player.p = pool->At((unsigned short)params[1]);
+    if (!player.i) {
+        return 0;
+    }
+    f = GetZoomFastW14(player.p);
     return *(int *)&f;
 }
 

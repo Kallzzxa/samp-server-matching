@@ -1725,9 +1725,21 @@ int Func00470990(void *amx, register int *params)
     // (unsigned short)p[1] reads should CSE to AX for
     // guard+index with no &p[1] register, cold block
     // sinks to the end (+8 jumps, -2 seating = +6).
-    register void *slot; /* B20R24: register slot claimant (plain slot since B20R21; register name/sz/str/params, name-first, zero-init flips, ip-comma, sz-hoist, cast and ipstr axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Slot is dead after the guard test, so a register slot can claim EBX at entry for the guard and then free it for sz/name reuse exactly as orig EBX=len+1/name, grouping PUSH EBX/ESI/EDI and dropping the late-claim MOV, -2. */
-    if ((unsigned short)params[1] < 1000 &&
-        (slot = g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) != 0) { /* B20R21: slot pointer in a named local assigned inside the guard (direct m_24de4 test in every prior dose; register name/sz/str/params, frame, ip-comma, sz-hoist and cast axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig tests the slot in ECX; a named slot live range should force load-then-test in ECX instead of a folded memory test, freeing the entry seating so PUSH EBX/ESI/EDI group, -2. Short-circuit order unchanged. */
+    /* B20R26: guard-only register unsigned short id local
+       (repeated (unsigned short)params[1] casts in the guard
+       in every prior dose; register name/sz/str/params/slot,
+       name-first, zero-init flips, ip-comma, sz-hoist, cast
+       and ipstr axes inert 266 vs orig 264, prefix +6 orig
+       PUSH EBX vs obj MOV). The template-shaped natives that
+       flipped use a ushort id local; id is dead after the
+       guard (tail params[1] reloads unchanged), so it can
+       claim a seat for the CMP AX,1000/slot index and free
+       it for sz/name=EBX, grouping PUSH EBX/ESI/EDI at
+       entry and dropping the extra entry MOV, -2. */
+    register unsigned short id = (unsigned short)params[1];
+    register void *slot;
+    if (id < 1000 &&
+        (slot = g_004FC438->m_8->m_24de4[id]) != 0) { /* B20R21: slot pointer in a named local assigned inside the guard (direct m_24de4 test in every prior dose; register name/sz/str/params, frame, ip-comma, sz-hoist and cast axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig tests the slot in ECX; a named slot live range should force load-then-test in ECX instead of a folded memory test, freeing the entry seating so PUSH EBX/ESI/EDI group, -2. Short-circuit order unchanged. */
     g_004FC438->m_40->GetId(&pid.pid, params[1]);
     {
         // B18R12: ip store moved adjacent to the
@@ -2147,7 +2159,18 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
            TEST/CMP BX, PUSH EBX and MOVZX return with no
            separate seat, dropping push/pop and restoring
            ebp second. */
-        register unsigned short gid = (unsigned short)model; /* B20R20: register gid retry in plain-n/plain-obj form (plain gid + plain n/obj undershoots 189 vs orig 195; register gid was only tried with register n/obj overshooting 198 -- now its callee-saved claim + MOV BX,AX narrowing copy + word tests/PUSH EBX/MOVZX return should restore orig +6) */
+        /* B20R26: plain (non-register) unsigned short gid in
+           the register-s/register-pool/helper form (register
+           gid B20R20 predates pool+helper; plain gid B20R16
+           predates register s/pool/helper; now 197 vs orig
+           195, prefix +0x9 orig frame 0x20 vs obj 0x1c). A
+           plain gid live across the getter/method calls
+           should take the missing 4-byte frame slot (SUB
+           ESP,0x20 as orig) instead of a callee-saved claim
+           rotating the pushes, dropping its save/restore
+           bytes, -2, while model keeps BX for TEST/CMP BX,
+           PUSH EBX and the MOVZX return. Same value/tests. */
+        unsigned short gid = (unsigned short)model; /* B20R20: register gid retry in plain-n/plain-obj form (plain gid + plain n/obj undershoots 189 vs orig 195; register gid was only tried with register n/obj overshooting 198 -- now its callee-saved claim + MOV BX,AX narrowing copy + word tests/PUSH EBX/MOVZX return should restore orig +6) */
         if (gid == 0) {
             goto done4717e0;
         }
@@ -2575,8 +2598,18 @@ int Func00473C80(void *amx, int *params)
        the params fields; a named receiver live range
        should force that load order and drop the extra
        entry MOV, -1. */
-    CSub00473C80 *sub = g_004FC438->m_3c;
-    return sub->Method00482FD0(str, params[2], params[3], params, amx);
+    /* B20R26: direct g->m_3c receiver chain in the return,
+       named sub temp dropped (sub temp B20R15 was inert at
+       196 vs orig 195 before str=0 B20R21 and len=0 B20R24
+       overshot to 197, prefix +4 orig PUSH EBX vs obj MOV).
+       Orig loads g/m_3c into ECX before the params fields
+       with no separate receiver live range; removing the
+       temp copy should drop exactly the 2-byte overshoot
+       and let sz/str/params group PUSH ECX/EBX/ESI/EDI.
+       Same receiver, arguments and evaluation values. */
+    return g_004FC438->m_3c->Method00482FD0(str, params[2],
+                                            params[3], params,
+                                            amx);
 }
 
 // 0x00473ff0 (PAWN native: hash two strings, store result)
@@ -3190,23 +3223,19 @@ int Func00475830(void *amx, register int *params)
     // MOV AX,[EBX+4] would be +4 against the long-
     // jump gains, net still toward orig 197).
     if (oid < 2000) if (((volatile unsigned short *)params)[2] < 1000) {
-    unsigned int idx = id; /* B20R22: idx born as bare id, +1001 split
-       into its own compound statement below (fused id+1001 decl-init
-       in every prior dose; unsigned idx B20R18, compound split at the
-       multiply B20R16 and explicit oid extension B20R21 all inert
-       196 vs orig 197). A separate idx+=1001 step keeps idx live as
-       its own lea/add instead of folding into the id extension,
-       restoring orig MOVZX ECX,CX byte, +1. Value unchanged. */
-    idx += 1001;
-    idx *= 2000; /* B20R16: compound split of the idx algebra
-       (obj 196 vs orig 197; named idx B20R12 as one fused
-       idx=idx*2000+oid statement, register obj/vec/amx2,
-       slot local and volatile loads all inert).  Two
-       compound statements keep idx live across the multiply
-       and the oid add separately, restoring the folded
-       lea/mov byte without touching guard/register claims. */
-    idx += (unsigned int)oid; /* B20R21: explicit unsigned extension of oid in the idx add (bare oid add in every prior dose; unsigned idx B20R18 and compound split B20R16 inert 196 vs orig 197). Orig MOVZX ECX,CX zero-extends oid into the index; the explicit cast should keep that extension as its own instruction instead of folding it into the lea/add, restoring the missing byte. Value unchanged. */
-    obj = (CObj00475830 *)g_004FC438->m_14->m_pp[idx];
+    /* B20R26: template-shaped pool access via the existing
+       __forceinline CPerPlayerObjPool32::Get(id, oid) helper
+       (manual split idx algebra B20R16/B20R21/B20R22 and
+       register/plain vec, amx2, slot, volatile-load axes all
+       inert 196 vs orig 197). The Is()/At()-style helper
+       boundary flipped GetPlayerTargetPlayer/Actor; here
+       Get's oid/id re-checks are already proven by the
+       enclosing guards so they CSE away, but its fused
+       (id+1001)*2000+oid index expression is a distinct
+       live-range shape from the split idx steps and should
+       restore orig's folded MOVZX ECX,CX byte, +1. Same
+       m_14 read point, index value and obj result. */
+    obj = (CObj00475830 *)g_004FC438->m_14->Get(id, oid);
     if (obj) {
         // B20R10: register vec (obj 196 vs orig 197;
         // orig PUSH EDI before the vec call, MOV ESI,
