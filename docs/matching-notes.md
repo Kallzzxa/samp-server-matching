@@ -2128,3 +2128,19 @@ union: samp-server **3532/3740 (94.44%, bytes
 530316/652768 = 81.24%)**, total **3971/5243 (75.74%,
 bytes 65.04%)**. Remaining: 208. Plateau otherwise
 unchanged; 100% all-C++ not near.
+
+## Batch 20 round 39 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 117 closest samp-server mismatches
+(44 Pawn natives first; sqlite3.c excluded), feedback CI
+49130828257; 163 dose patches proposed, 162 applied over
+52 files (1 old_text not found). CI 49132024500 success
+first try (no compile drops): **+0 matched, zero losses**
+([MATCH] set identical to round 38 at 3795 unique
+addr+symbol; announce 47 / samp-npc 392 unchanged).
+matched.txt union unchanged: samp-server **3532/3740
+(94.44%, bytes 530316/652768 = 81.24%)**, total
+**3971/5243 (75.74%, bytes 65.04%)**. Remaining: 208.
+Zero-gain round after +3; plateau otherwise unchanged;
+100% all-C++ not near.
