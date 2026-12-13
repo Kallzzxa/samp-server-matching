@@ -185,7 +185,23 @@ int Func0047B180(void *amx, int *params)
        then come off eax as orig mov ecx,[eax+8] /
        mov edx,[eax+0xc].  Entry net temp untried (the
        later net local below is a separate dose). */
-    CNetW51 *net = g_004FC438;
+    /* B20R37: register entry net local (obj 470 vs orig
+       486 after R36 vehicle helper, reverted below;
+       R35 form was exact size, only pool regalloc
+       differed: obj playerPool=edx / vehiclePool=eax
+       vs orig ecx/edx). Asm: mov eax,[g] / mov ecx,
+       [eax+8] / test ecx / je pool-fail / mov edx,
+       [eax+0xc] / test edx -- net stays live in eax
+       through BOTH pool loads, eax first reused by
+       movzx eax,ax for the player slot index. Obj
+       coalesces vehiclePool into the dying eax net,
+       pushing playerPool to edx. Register hints were
+       tried on both pools (R35, inert) but never on
+       net itself: giving net allocation priority in
+       declaration order (net, playerPool, vehiclePool)
+       should seat them eax/ecx/edx as orig and keep
+       net distinct from both pools. Same load/order. */
+    register CNetW51 *net = g_004FC438;
     /* B20R35: register pool locals (obj exact size 486,
        only 4 regalloc bytes differ: obj playerPool=edx /
        vehiclePool=eax vs orig ecx/edx at +0x1b/+0x24/
@@ -332,25 +348,19 @@ int Func0047B180(void *amx, int *params)
        movzx ecx,ax / mov eax,[edx+ecx*4+0x2014] /
        test eax / je 0x47b336 - same slot-fail epilogue
        as the player guard, id loaded once). */
-    /* B20R36: vehicle slot guard via inline member
-       GetSlotState too (obj exact size 486, only pool
-       regalloc bytes differ: obj playerPool=edx /
-       vehiclePool=eax vs orig ecx/edx). Asm: mov
-       ecx,[eax+8] / test ecx / mov edx,[eax+0xc] /
-       test edx, player slot [ecx+eax*4+0x24de4],
-       vehicle movzx ecx,ax / mov eax,[edx+ecx*4+
-       0x2014] -- both pools are this-pointers of
-       their slot checks, ecx claimed by the first
-       (player) this and edx left for the second.
-       R34/R35 player-only helper + register pool
-       hints left playerPool in edx and vehiclePool
-       coalesced into the dying eax net; giving the
-       vehicle guard the same this= form (its helper
-       entry temp is plain, orig entry in eax) is
-       the untried symmetric lever. Same bound/slot
-       tests, same fail epilogue. */
-    if (!vehiclePool->GetSlotState(
-            (unsigned short)params[2])) {
+    /* B20R37: direct vehicle slot guard restored
+       (R36 GetSlotState helper shrank obj 486 -> 470;
+       R35 direct form was exact size). Asm: mov ax,
+       [esi+8] / cmp ax,2000 / jae slot-fail / movzx
+       ecx,ax / mov eax,[edx+ecx*4+0x2014] / test eax
+       / je slot-fail -- bound and slot tests branch
+       straight to the shared pop edi/esi epilogue,
+       id loaded once, entry in eax, vehiclePool base
+       in edx. The merged || direct form is that
+       shape; regalloc lever is the register net
+       local above, not this guard. */
+    if ((unsigned short)params[2] >= 2000 ||
+        !vehiclePool->m_2014[(unsigned short)params[2]]) {
         return 0;
     }
     {

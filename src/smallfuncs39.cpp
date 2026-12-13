@@ -202,8 +202,15 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
             m_234 = Import00459B40_004B2278(host);
         if (m_5 == false) {
             unsigned int ProcessPacketsThreadID = (unsigned int)zero; /* B20R36: threadID initialized from named zero (asm evidence: orig xor EDI after rep stosd, EDI live through cmp host,EDI, push EDI flags/security and mov [esp+0x24],EDI zeroing threadID after pushes; literal-0 init R35 obj xor EAX,EAX at +0x1e4 instead of push EDI, +2 jump disps. Tying the threadID store to the zero claimant keeps EDI as the zero register) */
+            /* B20R37: flags arg literal 0, named zero kept
+               elsewhere (asm evidence: orig push EDI flags at
+               +0x1e4 and push EDI security, EDI=xor zero after
+               rep stosd live through cmp host,EDI; obj xor
+               reg,reg at +0x1e4 +2 jump disps = int zero to
+               unsigned flags conversion breaks CSE with the
+               EDI zero claimant, literal 0 CSEs to push EDI) */
             m_374 = Helper00459B40_004A1EF1((void *)zero, 0x200000,
-                                            Thread00459B40, this, zero,
+                                            Thread00459B40, this, 0,
                                             &ProcessPacketsThreadID);
             if (m_374 == (void *)zero) {
                 V09(zero, zero);
@@ -379,14 +386,26 @@ struct CBit0045BE90 {
     // copy local (orig copy dword in packet param slot,
     // bs=EDI held; volatile copy forced bs reload from
     // its slot at every call, obj +13).
-    void WriteVal(unsigned short v) { Write((char *)&v, 16, 1); }
+    /* B20R37: widen ushort copy through U16 helper into
+       int local (asm evidence: orig xor EAX,EAX/mov
+       AX,[ESI+0x12], xor EDX,EDX/mov DX,[ESI+0x14] and
+       xor EDX,EDX/mov DX,[ESI+0x30] copy setups, 6B each;
+       plain ushort param copy obj movzx 5B each, part of
+       obj 279 vs orig 288. U16_0045BE90 helper above is
+       the batch17 xor+mov16 widening shape, unused) */
+    void WriteVal(unsigned short v)
+    {
+        int x = U16_0045BE90(v);
+        Write((char *)&x, 16, 1);
+    }
     void WriteCompressedVal(int v)
     {
         WriteCompressed((char *)&v, 32, 1);
     }
     void WriteCompressedVal(unsigned short v)
     {
-        WriteCompressed((char *)&v, 16, 1);
+        int x = U16_0045BE90(v);
+        WriteCompressed((char *)&x, 16, 1);
     }
 };
 
@@ -471,11 +490,15 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, const CPacket0045BE90 *packet)
         bs->Write((char *)&packet->m_10, 5, 1);
         bs->WriteVal(packet->m_12);
     }
-    /* B20R36: hasSplit via inline bool-returning helper (asm evidence: orig mov EDX,[ESI+0x1c]/test EDX,EDX/seta AL/test AL,AL/jz materializes the bool in AL then tests it, the shape of an inlined bool return; plain bool decl-init R35 folds to direct test/jbe, obj 279 vs 288 -9) */
-    struct SplitCheck0045BE90 {
-        static bool F(unsigned int v) { return v > 0; }
-    };
-    bool hasSplit = SplitCheck0045BE90::F(packet->m_1c);
+    /* B20R37: hasSplit declared apart, assigned by plain
+       statement (asm evidence: orig mov EDX,[ESI+0x1c]/
+       test EDX,EDX/seta AL/test AL,AL/jz materializes
+       bool in AL then tests it; decl-init plain R35 and
+       inline-helper R36 both fold to test/jbe, obj -9.
+       Split decl/assign is the untried materialization
+       shape) */
+    bool hasSplit;
+    hasSplit = packet->m_1c > 0;
     if (hasSplit) {
         bs->Write1();
         bs->WriteVal(packet->m_14);
@@ -739,9 +762,16 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        self=EDI in orig push order; self-after-pkt in
        this combo is the untried axis). */
     /* B20R36: pkt/header/self all declared uninitialized up front in orig push order, assignments in orig order (asm evidence: push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI from call result; decl-init pkt plain R35 still colored pkt=ESI/header=EBX, obj push ESI at +0x7. Separate declaration claimant order pkt,header,self with pkt assigned by plain statement instead of param-copy initializer is the untried axis). */
-    CPacket0045C120 *pkt;
-    int header;
-    CUnk0045C120 *self;
+    /* B20R37: pkt/header/self all register in orig push
+       order (asm evidence: push EBX/mov EBX,packet/push
+       ESI/push EDI/mov EDI,this, header=ESI call result;
+       plain decls R36 colored pkt=ESI/header=EBX push ESI
+       at +0x7, register pkt alone R9 also ESI. Register
+       hints on all three make allocation follow decl
+       order pkt=EBX/header=ESI/self=EDI) */
+    register CPacket0045C120 *pkt;
+    register int header;
+    register CUnk0045C120 *self;
     pkt = packet;
     pkt->m_1c = 1;
     header = (Method0045B1F0(pkt) + 7) >> 3;
@@ -2051,12 +2081,16 @@ void CUnk0045DD40::Wrap()
            aligns. Volatile FP source untried here.) */
         m_460 = *(volatile double *)&g_004BB058_0045DD40;
         m_468 = g_004B26F0_0045DD40;
-        *((int *)&m_438 + 1) = ((int *)&t438)[1]; // B20R10F: high half after FP trio
-        // B20R5: histogram from t438, m_438 high store
-        // delayed past it (orig fld/fstp m_460/m_468,
-        // EDI reload low + EDX high adc chain, high
-        // store at +0xf5 after m_448; split stores
-        // together R4 stored high before fld m_460).
+        /* B20R37: hist low half reloaded volatile from
+           m_438 member, high store delayed past hist calc
+           (asm evidence: orig mov EDI,[ESI+0x438] 6B reload,
+           add EAX,EDI/adc ECX,EDX, add 500000/adc ECX,EBX,
+           then mov [ESI+0x43c],EDX high store; obj -3 =
+           3B slot reload of spilled t438 low. Volatile
+           member read forces the 6B member reload, high
+           half stays EDX from t438) */
+        __int64 hist = t438;
+        *(int *)&hist = *(volatile int *)&m_438;
         /* B20R16: named __int64 hist temp feeding both
            stores (orig at +0x103: 89 8e 4c 04 = mov
            [esi+0x44c],ecx, high half stored straight
@@ -2069,7 +2103,8 @@ void CUnk0045DD40::Wrap()
            were t438 split halves, pingProd and
            volatile FP/ping reads, never a named
            histogram result temp). */
-        __int64 hist = m_438 + 500000 + pingProd;
+        hist += 500000 + pingProd;
+        *((int *)&m_438 + 1) = ((int *)&t438)[1];
         m_448 = hist;
         /* B20R33: named histEnd computed before the m_28
            copy (asm evidence: orig mov [ESI+0x448],EAX /

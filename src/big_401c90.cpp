@@ -703,7 +703,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        field is written between the paired reads.
        Risk: one site already reloads (inert half,
        5172) or entry allocation cascades. */
-    if ((*(volatile int *)&amx->flags & AMX_FLAG_RELOC) == 0)
+    /* B20R37: plain flags read (obj 5184 vs orig 5176, +8 after B20R36 CONT hea re-store, which orig has at 0x401d68 and stays). Orig loads flags once: 0x401cad mov eax,[edi+0x28] / test ah,0x10 / 0x401cc0 test ah,ah -- both bit tests on the single loaded register, no second field load. The B20R25 volatile re-read here is anti-orig extra traffic (flags+data pair measured +4); dropping it sheds ~4 toward 5176. */
+    if ((amx->flags & AMX_FLAG_RELOC) == 0)
         return AMX_ERR_INIT;
 
     hdr = (AMX_HEADER *)amx->base;
@@ -819,7 +820,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
     codesize = hdr->dat;
     codesize -= hdr->cod;
     /* B20R32: plain hdr deref for code=, volatile reload dropped (obj 5184 vs orig 5176, +8 after B20R29/R30 hdat reference). Orig caches hdr in eax across the whole entry cluster: 0x401ccf mov eax,[edi] / ecx=[eax+0xc] cod / esi=[eax+0x10] dat / codesize edx / 0x401cde code store / data ternary reuses eax, no hdr slot reload anywhere. The volatile reload here (and at data= below) only became real traffic on top of the hdat reference (+12 cascade); removing both restores orig's cached-eax shape and should shed ~8. */
-    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
+    /* B20R37: plain hdr deref for code= (second -4 half; see flags note above). Orig caches hdr in eax across entry: 0x401ccf mov eax,[edi] / 0x401cd1 mov ecx,[eax+0xc] cod / dat esi / codesize edx / 0x401cde code store reusing ecx -- no hdr slot reload. The volatile hdr reload (proven +4, B19R6) is anti-orig; dropping it plus the flags re-read sheds the +8 excess while keeping B20R36's orig-faithful CONT hea store. Risk: entry allocation cascade interaction (then 5172/5180, revert one half). */
+    code = amx->base + hdr->cod;
     /* B20R26: volatile re-read of amx->base at its
        third entry mention, the data-ternary else arm
        (obj 5172 vs orig 5176, -4; R25 flags+data

@@ -104,12 +104,9 @@ int Func00481A20(void *amx, int *params)
        which folded and still merged. Plain void log call
        restored; the log return now sits in the nested
        invalid scope, distinct from the final return. */
+    /* B20R37: orig loads params->edx, count->ecx, push esi, id->esi, lea eax,[esi-1], cmp eax,ecx (reg,reg), jae invalid, e=[table+eax*4] in ecx, test ecx/jne valid: count preloaded in a register and no e=0 slot, i.e. count passed as an argument to the forceinline lookup helper (already defined above, currently unused), combined with the R36 nested invalid shape. R21 used the helper with the old CFG + hoisted idx; R36 kept nested shape but reverted to e=0 conditional assign, whose cmp-with-memory lookup is 2B shorter (obj 147 vs orig 149). */
     int id = params[1];
-    CElemW62 *e = 0;
-    int idm1 = id - 1;
-    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
-        e = g_004FC404[idm1];
-    }
+    CElemW62 *e = LookupW62A(id, (unsigned int)g_004FC408);
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEB90, id);
@@ -165,12 +162,9 @@ int Func00481AC0(void *amx, int *params)
        { valid } puts the log return in the invalid scope
        with no-log falling through to the final return,
        matching orig block order. Plain void log call. */
+    /* B20R37: orig loads count->edx first, push esi, params->esi, id->ecx, lea eax,[ecx-1], cmp eax,edx (reg,reg), jae invalid, e=[table+eax*4] in eax, test eax/jne valid: count preloaded in a register, params callee-saved (valid body needs edi for (m_10+1)*m_4+idx and params[3]/[4] after it), no e=0 slot. Same forceinline-helper lookup (defined above, unused) + R36 nested shape; R21 helper had old CFG, R36 nested reverted to e=0 assign (obj 160 vs orig 162). */
     int id = params[1];
-    CElemW62 *e = 0;
-    int idm1 = id - 1;
-    if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
-        e = g_004FC404[idm1];
-    }
+    CElemW62 *e = LookupW62B(id, (unsigned int)g_004FC408);
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEBC4, id);

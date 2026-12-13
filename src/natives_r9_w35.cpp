@@ -616,9 +616,24 @@ int Func004764B0(void *amx, register int *params) /* B20R32: register param clai
                forcing params into esi to share it and the
                guard index into scratch edx, with loads in
                orig order c2 then c1 after the slot test. */
+            /* B20R37: register c1 DECLARED first but
+               ASSIGNED after c2's load (obj exact-size
+               77, params/index swapped edx/esi at
+               +0xe/+0x13/+0x1d/+0x20 through R36; orig
+               esi=params, ax=word[esi+4], movzx edx,ax
+               index, cmp [ecx+edx*4],0, dx=word[esi+0xc]
+               c2, si=word[esi+8] c1 sharing esi's low
+               word). R36 declared/read c2 first, so the
+               allocator coloured params/index before
+               c1's register claim existed; splitting
+               declaration from assignment gives c1 the
+               first register claim (si) while keeping
+               orig load order c2-then-c1, forcing
+               params into esi to share it and the guard
+               index into scratch edx. */
+            register unsigned short c1;
             unsigned short c2 = (unsigned short)params[3];
-            register unsigned short c1 =
-                (unsigned short)params[2];
+            c1 = (unsigned short)params[2];
             pool->SetPreviewVehCol((unsigned short)params[1],
                                    c1, c2);
             return 1;

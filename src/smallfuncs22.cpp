@@ -1543,9 +1543,22 @@ void CUnk00487730::Wrap()
            form -- reference claimants defer each load
            to its first store use, z first, and should
            seat z=ecx/x=edx/y=eax by use order). */
-        int &z = m_2ff3.m_8;
-        int &x = m_2ff3.m_0;
-        int &y = m_2ff3.m_4;
+        /* B20R37: plain int locals z/x/y decl-init,
+           reference locals dropped (orig loads
+           2ffb/2ff3/2ff7 into ECX/EDX/EAX, z pair,
+           push 0/mov ecx,esi, x/y dest-grouped;
+           reference locals B20R15/B20R30 ballooned
+           obj to 186 vs orig 166, +0xd jne disp).
+           Plain decl-init locals were the exact-size
+           shape; restoring them should drop the +20
+           address materialisation, and dest-grouped
+           x/y stores below (orig 84/88/2cfd/2d01)
+           on plain locals is the untried combo --
+           dest-grouped was only tried on register/
+           unsigned locals, source-grouped on plain. */
+        int z = m_2ff3.m_8;
+        int x = m_2ff3.m_0;
+        int y = m_2ff3.m_4;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1571,9 +1584,11 @@ void CUnk00487730::Wrap()
         // source-grouped was only tried in helper-param
         // shape B20R5, first-use x-then-y should seat
         // x=edx/y=eax while scheduler reorders stores).
+        /* B20R37: x/y dest-grouped as orig
+           (84/88/2cfd/2d01), see locals above. */
         m_84.m_0 = x;
-        m_2cfd.m_0 = x;
         m_84.m_4 = y;
+        m_2cfd.m_0 = x;
         m_2cfd.m_4 = y;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
@@ -1942,7 +1957,17 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        evaluated first right-to-left, should pin the
        xor/mov16 load and its push ahead of mov ecx,this,
        with push id/uid after.  Same callees/args. */
-    unsigned short pid; // R33: assigned in the call below
+    /* B20R37: register pid (orig site1 xor ecx/mov
+       cx,pid/push ecx/mov ecx,ebp/push ebx, site2 movzx
+       eax,pid/push eax/mov ecx,ebx/push edi; obj pushes
+       ebx/edi ahead of mov ecx at +0x94/+0xd1, exact
+       size).  Plain pid on the current fastcall-helper +
+       IdWrap base has no claimant; register pid was only
+       tried on older direct-call bases (B19R14/B20R13).
+       A register claimant born at the assignment in the
+       arg should pin pid's load/push ahead of mov
+       ecx,this at both sites. */
+    register unsigned short pid; // R33: assigned in the call below
     // B20R12: direct dummy calls, swapped-param
     // helpers dropped at both sites (orig push pid /
     // mov ecx,pool / push id at +0x94, push pid / mov
@@ -3323,8 +3348,16 @@ struct CMap00483490 {
         // inert at 229 vs 231 -- pinning both stores
         // should restore the two full ebx stores in
         // place instead of a merged/hoisted form).
-        *(CNode00482A60 *volatile *)&m_head = 0;
-        *(volatile int *)&m_size = 0;
+        /* B20R37: both volatile zero stores as one comma
+           expression (orig pop edi, then mov [esi+4],ebx /
+           mov [esi+8],ebx, then pop esi; obj interleaves
+           pop edi between the two stores, exact size, diff
+           only +0xd2..+0xd5).  Separate statements let the
+           scheduler split the pair around the pop; one
+           sequenced expression should keep both stores
+           together after pop edi.  Same stores/order. */
+        (*(CNode00482A60 *volatile *)&m_head = 0,
+         *(volatile int *)&m_size = 0);
     }
 };
 
@@ -3714,7 +3747,16 @@ struct CUnk00487E90 {
        id/widened-id/buf allocation, which should
        shrink-wrap ebp/edi past the early return (-1).
        Internal helper only; Wrap symbol unchanged. */
-    static unsigned short __fastcall AddAt00487E90(
+    /* B20R37: void tail helper, id returned by Wrap
+       below (orig mov ax,si after pop edi/ebp, before
+       pop esi/ebx -- the return value is materialised
+       in the caller from its esi id, not returned
+       through the post-scan body; obj 211 vs orig 208,
+       ebp pushed at +0x1).  Returning id through the
+       helper adds a return-value live range across the
+       whole body; void helper + caller return id should
+       drop those bytes and seat id=esi/ebp shrink-wrap. */
+    static void __fastcall AddAt00487E90(
         CUnk00487E90 *self, unsigned short id, char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
@@ -3756,7 +3798,7 @@ struct CUnk00487E90 {
    boundary born inside the id!=1024 branch should
    shrink-wrap ebp/edi past the scan (-1).  Sole
    caller: Wrap below. */
-__forceinline unsigned short __fastcall
+__forceinline void __fastcall
 CUnk00487E90::AddAt00487E90(
     CUnk00487E90 *self, unsigned short id, char *s,
     int a, int b, int c, int d, int e,
@@ -3922,7 +3964,7 @@ CUnk00487E90::AddAt00487E90(
     elem.m_1f = g;
     self->m_8400[id] = 1; /* R34: self */
     self->Method00487CE0(id); // R34: self
-    return id;
+    /* B20R37: no return value, Wrap returns id. */
 }
 
 unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
@@ -4066,7 +4108,8 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        the orig jne-to-body boundary so ebp/edi sink past the scan
        (-1).  Same scan/helper/return values. */
     if (id != 1024) {
-        return AddAt00487E90(this, id, s, a, b, c, d, e, f, g, h);
+        AddAt00487E90(this, id, s, a, b, c, d, e, f, g, h);
+        return id; /* B20R37: caller-side return, above */
     }
     return 0xffff;
 }

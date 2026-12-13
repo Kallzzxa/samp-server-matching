@@ -166,59 +166,19 @@ int Func00480D70(void *amx, int *params)
        of the ushort local's widen-on-push, targeting
        the last byte. Getter, model-first and float
        order kept. Semantics identical. */
-    if (g_004FC438) {
-        /* B20R31: par alias born between the two guard
-           levels (asm: test eax,[g+8] / push esi / je
-           pop-esi / mov esi,params -- the esi save sits
-           BETWEEN the m_8 test and its branch, so a
-           params claimant is live before that branch
-           while its load sinks below it; current nested
-           form sinks push past the je, obj je-to-end).
-           Getter reads par[1]; rest unchanged. */
-        /* B20R32: named pool local born between the
-           guard levels instead of the inert par alias
-           (asm: mov eax,[g+8] / test eax / push esi /
-           je pop-esi-tail / mov esi,params -- the esi
-           save is hoisted between the m_8 test and its
-           branch while the params load sinks below it;
-           obj sinks push esi below the je, je-to-
-           epilogue). A pool variable whose scope starts
-           before that branch is the claimant shape that
-           hoists the callee-saved save in the matched
-           EditAttachedObject sibling; pool itself stays
-           in scratch eax (single slot use), params
-           keeps esi. Getter/send/vec shapes kept. */
-        /* B20R33: par alias born BEFORE the pool
-           load/test, used for every params read
-           inside (asm: mov eax,[g+8] / test eax /
-           push esi / je pop-esi / mov esi,params --
-           only diff is obj je before push esi, je
-           straight to epilogue; size exact). Par
-           born between the levels (R31) and pool
-           local (R32) were inert; a params claimant
-           whose scope starts before the pool test
-           is the shape that hoists the esi save
-           above the je while its load sinks below
-           it, as in the matched EditAttachedObject
-           sibling. Getter/model/vec/send kept. */
-        /* B20R34: register par (fresh axis; plain par
-           R31/R33, pool local R32 all inert -- obj je
-           before push esi, size exact). Explicit
-           register claimant for params should force
-           the esi save to hoist between the m_8 test
-           and its je (orig 56 0f 84) while the load
-           itself sinks below the branch. */
-        register int *par = params;
-        CPlayerPoolW61 *pool = g_004FC438->m_8;
-        /* B20R35: pool+slot as one && chain (fresh;
-           separate nested ifs R25-R34 all sink push
-           esi below the m_8 je). Orig: test eax,eax /
-           push esi / je pop-esi-tail / mov esi,params
-           -- params claimant is live across the pool
-           branch because the slot operand of the same
-           chain reads par[1]; one chain should hoist
-           the esi save between test and je. */
-        if (pool && pool->GetSlotStateW61(par[1])) {
+    /* B20R37: one flat && chain, single exit (asm:
+       g test je epilogue-no-pop, pool test / push esi /
+       je pop-esi tail, id jae and slot je to that SAME
+       pop-esi tail 0x480eb1 -- all three guard failures
+       share one tail, so the esi save hoists between the
+       pool test and its je; nested/return-inside shapes
+       R25-R36 gave pool-null a distinct no-pop exit and
+       VC7.1 sank push esi below the je, size exact).
+       Pool assigned in-chain, par read in third operand. */
+    register int *par = params;
+    CPlayerPoolW61 *pool;
+    if (g_004FC438 && (pool = g_004FC438->m_8) &&
+        pool->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -276,19 +236,6 @@ int Func00480D70(void *amx, int *params)
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
         }
-        /* B20R36: return inside the outer if(g)
-           block, mirroring the matched
-           EditAttachedObject sibling shape (return
-           inside its outer pool block; asm there:
-           test ecx / push esi / push edi / je).
-           Orig here: test eax,[g+8] / push esi /
-           je pop-esi-tail, but obj sinks push esi
-           below the je, size exact. A distinct
-           outer-block exit makes the params
-           claimant live at block entry, hoisting
-           the esi save between test and je. */
-        return 0;
-    }
     return 0;
 }
 
@@ -333,7 +280,11 @@ int Func00480FF0(void *amx, int *params)
        Explicit register claimant born first should
        take ebx ahead of playerPool (edi), matching
        orig push ebx at +0x42. */
-    register int *par = params;
+    /* B20R37: plain par first claimant + twin restore
+       below (asm save order esi=i, ebx=params,
+       edi=playerPool, ebp=highest; obj 465 vs orig 486
+       after R36 dropped playerPool local). */
+    int *par = params;
     /* B20R25: exact matched SetActorFacingAngle twin
        shape (params direct, inline ushort casts in
        guard/WriteT/loop, plain playerPool, pp/highest
@@ -382,10 +333,15 @@ int Func00480FF0(void *amx, int *params)
            orig keeps (+2), while every later vec field
            read, the loop and pp/highest placement stay
            exactly as the matched twin. */
-        CVecW61 vec;
-        vec.m_0 = *(float *)&par[2];
-        vec.m_4 = *(float *)&par[3];
-        vec.m_8 = *(float *)&par[4];
+        /* B20R37: playerPool declared before vec/Method
+           (asm push edi 0x48106b ahead of Method call
+           0x48107d, edi loaded [g+8] after it 0x481087)
+           and vec as one struct copy (asm x/y stored to
+           contiguous stack slots 0x481060/64, z pushed
+           from register copy, WriteT reloads vec fields
+           by displacement; field stores R29 shrank twin). */
+        CPlayerPoolW61 *playerPool;
+        CVecW61 vec = *(CVecW61 *)&par[2];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,
@@ -413,7 +369,12 @@ int Func00480FF0(void *amx, int *params)
            twin position, reseating params to ebx
            and pool to edi; CSE keeps the checked
            m_8 load in edi across the bs scope. */
-        if (!g_004FC438->m_8) {
+        /* B20R37: playerPool local restored (asm edi=
+           [g+8] 0x481087, cmp edi,esi/jne 0x48108a, loop
+           base edi; R36 direct-check+pp-loop folded it,
+           obj 465 vs orig 486). */
+        playerPool = g_004FC438->m_8;
+        if (!playerPool) {
             return 0;
         }
         /* B20R28: pp/highest back AFTER the bs writes
@@ -464,11 +425,12 @@ int Func00480FF0(void *amx, int *params)
                twice (cmp cx,1000 at 0x481155 and byte
                index) with playerPool in edi -- the twin
                flat shape is what seats params in ebx. */
+            /* B20R37: loop on playerPool (edi), pp only highest */
             if ((unsigned short)i < 1000 &&
-                pp->m_24de4[(unsigned short)i] &&
-                pp->m_25d84[(unsigned short)i] &&
+                playerPool->m_24de4[(unsigned short)i] &&
+                playerPool->m_25d84[(unsigned short)i] &&
                 (unsigned short)par[1] < 1000 &&
-                pp->m_25d84[(unsigned short)i]
+                playerPool->m_25d84[(unsigned short)i]
                     ->m_28dd[(unsigned short)par[1]]) {
                 g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }

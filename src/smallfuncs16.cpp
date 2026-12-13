@@ -1420,7 +1420,27 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        dest; cachedLo stays a plain local so the cmp
        ecx,ebp still uses the register, no reload. */
     int cachedLo = *(volatile int *)&p->m_18;
-    register int remaining; /* B20R36: assigned after dest2 below */
+    /* B20R37: plain remaining, register hint dropped.
+       Orig prologue: mov ecx,[edx+0x18] cachedLo,
+       mov eax,[esp+0xc] dest, push ebx/ebp,
+       mov ebp,[esp+0x1c] offset-lo, cmp ecx,ebp,
+       push esi, mov esi,offset-hi, push edi,
+       mov edi,[esp+0x20] len, dest homed [esp+0x1c],
+       remaining homed in push-ecx slot [esp+0x10] --
+       remaining is edi homed around rep movs, never
+       ebp-seated. CI obj instead loads cachedLo into
+       eax / dest into ecx (+0x6/+0x9), ebp from disp
+       0x18 = len (+0x11), and pushes esi before the
+       cmp (+0x12): the register remaining claimant
+       (declared first) takes ebp, evicting offset-lo
+       and delaying the cmp past push esi. Plain
+       remaining was tried in older duplicated-call
+       combos, never with volatile cachedLo read +
+       volatile dest2 + remaining assigned after dest2
+       (R35/R36); dropping the hint should home
+       remaining in [esp+0x10] with edi reloads as
+       orig and free ebp for offset-lo/cmp order. */
+    int remaining; /* B20R36: assigned after dest2 below */
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov

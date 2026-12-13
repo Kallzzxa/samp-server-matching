@@ -560,7 +560,7 @@ static __inline int Scan0046D2A0(const int *s, int prec)
 /* B20R32: register width (see body note). */
 void Func0046D2A0(register char **out, int *rem,
                   register const int *s,
-                  register int width, register int prec)
+                  int width, int prec)
 {
     /* B33: register prec (obj exact 126, only
        p=edx/prec=ecx swapped vs orig p=ecx/prec=edx;
@@ -619,6 +619,23 @@ void Func0046D2A0(register char **out, int *rem,
        is still scheduled p-then-s as orig.  Same
        values/tests. */
     register int *r = rem;
+    /* B20R37: register prec copy pr born BEFORE p,
+       width/prec params plain (exact 126, only
+       p=edx/prec=ecx swapped vs orig p=ecx/prec=edx
+       at +0x6/+0x13/+0x17/+0x1c; register width
+       B20R32 / register prec B33 / plain p B20R35
+       all inert, pr copies only tried in old
+       pr-after-p shapes with register params).
+       Orig: mov ecx,[ebx] p seats ecx, mov edx,
+       [esp+0x1c] prec seats edx and pad coalesces
+       there (mov edx,width / sub edx,eax).  A pr
+       claimant born ahead of p claims the first
+       caller-saved seat edx for the prec->pad
+       chain, leaving ecx for p; dropping the
+       register hints on width/prec removes the
+       competing param claimants that kept p in
+       edx.  Same values/tests. */
+    register int pr = prec;
     /* B20R35: p plain, register hint dropped (exact
        size 126, only p=edx/prec=ecx swapped vs orig
        p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
@@ -636,8 +653,8 @@ void Func0046D2A0(register char **out, int *rem,
     register int n = 0;
     if (!s)
         return;
-    if (prec >= 0) {
-        n = Scan0046D2A0(s, prec);
+    if (pr >= 0) {
+        n = Scan0046D2A0(s, pr);
     } else {
         while (s[n++]) {
         }
@@ -971,9 +988,30 @@ int Func004715D0(void *amx, int *volatile params)
        the orig store+reload-push sequence while the
        loads still happen only after the obj test.
        Same values/order. */
-    float x;
-    float y;
-    float z;
+    /* B20R37: coord locals x/y/z as INT bit homes
+       (obj 115 vs orig 121, float homes B20R35).
+       Orig coord traffic is pure dword bit copy:
+       mov eax,[edx+8] / mov [esp+4],eax (x home),
+       mov eax,[edx+0xc] / mov [esp],eax (y home over
+       the fDistance zero), mov edx,[edx+0x10] (z)
+       pushed + spilled mov [esp+0x14],edx to the
+       dead params slot, then y/x dword reload
+       pushes, call, fstp result to params slot;
+       plus push/pop esi for the dying slot temp.
+       Float locals passed by value fold into direct
+       pushes from the params cells (push dword ptr
+       [edx+..]) losing the store/reload/spill bytes.
+       Int locals whose address is taken by the
+       *(float*)& casts in the call cannot fold:
+       they must materialise in the [esp]/[esp+4]
+       homes with dword stores and reload pushes,
+       and the extra live homes should push the
+       dying slot temp into esi as orig.  B20R27 int
+       x/y was a different shape (born before the
+       test, no z, no cast call).  Same bit values. */
+    int x;
+    int y;
+    int z;
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /
@@ -1004,10 +1042,12 @@ int Func004715D0(void *amx, int *volatile params)
                locals should restore the missing
                ~16 bytes of stores/reload pushes and
                the fstp/reload tail.  Same values. */
-            x = *(float *)&p[2];
-            y = *(float *)&p[3];
-            z = *(float *)&p[4];
-            fDistance = obj->Wrap(x, y, z);
+            x = p[2];
+            y = p[3];
+            z = p[4];
+            fDistance = obj->Wrap(*(float *)&x,
+                                  *(float *)&y,
+                                  *(float *)&z);
         }
     }
     return *(int *)&fDistance;

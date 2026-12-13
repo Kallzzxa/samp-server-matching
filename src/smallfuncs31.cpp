@@ -1144,94 +1144,29 @@ void CUnk0045D840::Wrap()
        saved succession so head/pp seat ebx. */
     CUnk0045D840 *self = this;
     q.Method0044E2A0(self->m_10);
-    cap = q.m_c;
-    head = q.m_4;
-    for (;;) {
-        tail = q.m_8; // B20R10F: hoisted plain tail, see decl
-        /* B20R24: revert R23 adjustment-form size
-           (obj 247 vs orig 251; adjustment lost 2
-           from the 249 manual-arm base) to the
-           if/else arm form matching orig arm order
-           (head cmp / ja cap-arm / sub / jmp test /
-           cap-arm sub+add), with register size
-           assigned in both arms, PLUS the fresh
-           axis: merged head increment store
-           q.m_4 = ++head.  Prior doses always kept
-           head++ and q.m_4 = head as separate
-           statements while varying claimant order/
-           hints, self/tail/cnt/pp forms and size
-           shape; the merged form makes head the
-           direct store source in one expression,
-           which should seat head (then pp) in ebx
-           as orig (push/pop ebx +2 over the 249
-           base -> 251).  Semantics identical. */
-        /* B20R32: plain size (obj 249 vs orig 251,
-           missing push/pop ebx).  Orig size is an
-           eax scratch only: mov eax,ecx / sub
-           eax,ebx / jmp test, cap arm mov eax,ebp /
-           sub eax,ebx / add eax,ecx, test eax,eax /
-           jz exit -- never a callee-saved home,
-           while ebx=head then pp, ebp=cap, esi=e,
-           edi=i.  The register hint on size is a
-           leftover of the B20R24 merged-store dose
-           (paired with q.m_4 = ++head, superseded
-           by the B20R27/B20R31 pop order); plain
-           size in the current register-head /
-           orig-store-order context is untried and
-           should stop size competing for a
-           callee-saved seat, letting head/pp
-           succession take ebx (push/pop +2 -> 251).
-           Semantics identical. */
-        unsigned int size;
-        if (head <= tail) {
-            size = tail - head;
-        } else {
-            size = cap - head + tail;
-        }
-        if (!size) {
-            break;
-        }
-        /* B20R27: pop arms restructured to upstream
-           Pop() order (obj 249 vs orig 251, need
-           push/pop ebx +2).  Prior axes varied claimant
-           order/hints, self/tail/cnt/pp forms, size
-           shape and the merged q.m_4 = ++head store
-           (R24), but the pop itself always kept the
-           fused three-arm form with the e load
-           duplicated in the cap and zero arms and the
-           q.m_4 store split across arms; the upstream
-           Size/Pop verbatim dose (B19R9) changed the
-           whole loop structure at once, never just the
-           pop order inside the current fused body.
-           Orig arms are Pop's: ++head==cap wraps head
-           to 0 first, then head==0 selects the last
-           slot.  This order makes head a single
-           loop-carried value stored once, which should
-           seat head (then pp) in ebx as orig.
-           Semantics identical, incl. cap==1. */
-        /* B20R31: asm-faithful Pop store order (obj same
-           size 251, head seated edi/tail eax vs orig
-           ebx/ecx at +0x45..+0x4f). Orig: inc ebx /
-           cmp ebx,ebp(cap) / mov [q.m_4],ebx / jnz
-           head==0 test; cap arm loads e=m_0[cap-1]
-           FIRST, then xor ebx,ebx / mov [q.m_4],ebx.
-           Current source zeroed head before the e load
-           and stored q.m_4 only after it, a different
-           dataflow for head. Restore orig order: store
-           incremented head, cap arm loads e then zeroes
-           and re-stores, else head==0/head-1 arms.
-           Semantics identical final state. */
-        ++head;
-        q.m_4 = head;
-        if (head == cap) {
-            e = (CElem0045D840 *)*(q.m_0 + (cap - 1));
-            head = 0;
-            q.m_4 = head;
-        } else if (head == 0) {
-            e = (CElem0045D840 *)*(q.m_0 + (cap - 1));
-        } else {
-            e = (CElem0045D840 *)*(q.m_0 + (head - 1));
-        }
+    /* B20R37: upstream while(q.Size())/e=q.Pop() loop
+       in the current claimant context (obj 249 vs
+       orig 251, missing push/pop ebx; fused manual
+       head/cap/tail/size arms every claimant form
+       R24-R36 inert at 249).  Orig is exactly the
+       inlined upstream loop: cap/head loaded once
+       before entry (mov ebp,[q.m_c] / mov ebx,
+       [q.m_4]), tail reloaded at loop top (mov
+       ecx,[q.m_8] / cmp ebx,ecx / ja cap-arm),
+       pop inc ebx / cmp ebp / store / wrap arm
+       e=m_0[cap-1] then xor ebx,ebx store, and
+       cap/head reloaded after the inner pushes
+       (mov ebp,[q.m_c] / mov ebx,[q.m_4]) before
+       Release -- Size()/Pop() field re-reads the
+       fused locals cannot reproduce, which merges
+       head/pp out of ebx.  B19R9 upstream verbatim
+       (246) lacked register e/i, the volatile cnt
+       guard, plain self after q and children[i]
+       indexing now present; combining should seat
+       ebx=head/pp (+2 -> 251).  Semantics identical:
+       same Size arms, same Pop order incl. cap==1. */
+    while (q.Size()) {
+        e = (CElem0045D840 *)q.Pop();
         if (!e->m_0) {
             // B20R11F: inner push loop as for over
             // e->m_4+1, cnt guard and volatile cast
@@ -1446,8 +1381,10 @@ void CUnk0045D840::Wrap()
                 for (; i < e->m_4 + 1; i++) {
                     q.Method0044E2A0(&e->m_d0[i]);
                 }
-                cap = q.m_c;
-                head = q.m_4;
+                /* B20R37: cap/head reloads dropped --
+                   Size() re-reads q.m_4/q.m_c at the
+                   loop top as orig mov ebp,[q.m_c] /
+                   mov ebx,[q.m_4] after the pushes. */
             }
         }
         self->Method0045C910(e); /* B19R12: via self alias */
@@ -2282,7 +2219,18 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         self->Method004639C0(src + i, src + i + 4);
     }
     unsigned char hdr = dst[0];
-    i = dst[1] & 0xf;
+    /* B20R37: pad extraction at byte width (obj 255 vs
+       orig 254, prefix +0x5 orig push esi obj mov --
+       every claimant/guard/self axis R31-R36 inert).
+       Orig pad is mov al,[ebx+1] / and al,0xf /
+       movzx esi,al: the AND is on AL, then zero-
+       extended into i's esi home.  Plain dst[1]&0xf
+       promotes to int, letting VC7.1 widen first
+       (movzx + and eax,0xf, +1 byte and a load
+       schedulable between the entry pushes).  The
+       unsigned char cast forces the orig byte AND
+       + movzx shape.  Semantics identical. */
+    i = (unsigned char)(dst[1] & 0xf);
     len -= i;
     int outLen = len - 2;
     *out = outLen;

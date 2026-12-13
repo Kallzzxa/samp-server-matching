@@ -140,8 +140,19 @@ extern CNetW59 *g_004FC438;
 // object Get (oid<2000 re-check, id<1000 re-check, index
 // (id+1001)*2000+oid); only a moving object clears bit 0
 // of m_96, writes the objectid and sends the RPC.
-int Func0047EDF0(void *amx, int *params)
+int Func0047EDF0(void *amx, register int *params)
 {
+    /* B20R37: register hint on params.  Asm prologue:
+       mov eax,fs:0 / mov edx,[esp+8] params / mov
+       ecx,[g] net / SEH pushes / mov eax,[ecx+8] pool.
+       Obj sinks ecx=[g] past the SEH pushes (CI +0xa).
+       Prior axes: net register/volatile/ref/coupling,
+       pool decl order, params-derived locals first --
+       never a register hint on the params parameter
+       itself, the first claimant (edx) in orig.  Making
+       params the explicit register claimant heads the
+       load chain so ecx=[g] follows in the SEH gap.
+       Mangling unchanged, same values/checks. */
     // Fix4: pass playerid local (si) to GetPlayer, not
     // params[1] -- orig re-cmp si,1000 with no reload of
     // params[1]; the int arg reload/truncation cost +1.
@@ -402,9 +413,24 @@ int Func0047F7E0(void *amx, int *params)
            by-value temp: its stack slot plus a separate
            temp slot restore the 0x130 frame.  Identical
            bits written, order unchanged. */
-        volatile float f3;
+        /* B20R37: volatile f3 reverted (obj 489 vs orig
+           481, +8: volatile forced fld/fstp reload for
+           the write temp); plain f3 plus a volatile pad
+           slot declared between f5 and f6.  Asm slot map
+           (esp after push esi): temp/f3 +4, f6 +8, f7
+           +0xc, f8 +0x10, UNUSED +0x14, f4 +0x18, f5
+           +0x1c, bs +0x20, frame sub esp,0x130.  Orig
+           has a seventh dword slot below bs that no
+           instruction touches -- a dead local home slot
+           between the f6..f8 group and f4/f5.  A volatile
+           pad declared at that group boundary allocates
+           the slot (frame 0x130, bs +0x20) with no code,
+           while plain f3 again folds into the temp slot
+           (fld params[3]/fstp [esp+4], lea temp=&slot). */
+        float f3;
         float f4;
         float f5;
+        volatile float pad37;
         float f6;
         float f7;
         float f8;
@@ -551,8 +577,19 @@ int Func0047F9D0(void *amx, int *params)
            orig=46 obj=56, +0x65 orig=4c obj=44); a named
            temp local addressed directly mirrors the
            orig lea ecx,temp / al store shape. */
-        v = (unsigned char)params[2];
-        bs.Method0044DF40((char *)&v, 8, 1);
+        /* B20R37: v assignment coupled into the sink
+           call argument.  Asm: mov al,[esi+8] / push 1 /
+           push 8 / lea ecx,temp / push ecx / lea ecx,bs /
+           mov [temp],al -- value in al, temp ptr in ecx,
+           load interleaved with call setup.  Obj seats
+           dl/eax (CI +0x5e/+0x65) with the separate
+           assignment statement (member by-value R33 and
+           v-before-bs R36 also dl/eax).  Coupling the
+           assignment into &(v=...) makes the byte load
+           part of the call-argument evaluation, mirroring
+           orig al/ecx seating.  Same byte written. */
+        bs.Method0044DF40(
+            (char *)&(v = (unsigned char)params[2]), 8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -610,7 +647,19 @@ int Func0047FAC0(void *amx, int *params)
        Loading bl/di first and jumping over a single
        return-0 block mirrors orig layout exactly. */
     unsigned char style = (unsigned char)params[2];
-    unsigned short playerid = (unsigned short)params[1];
+    /* B20R37: playerid widened to unsigned int (value
+       still truncated via the ushort cast).  Asm: mov
+       di,[esi+4], cmp di,0x3e8, movzx ecx,di for the
+       slot index, and Write16 temp stored as a full
+       dword mov [temp],edi.  Obj is +2 (335 vs 333):
+       the ushort local forces the movzx ecx,di index
+       copy and a word temp store; an int local loads
+       movzx edi,word (same length), indexes with a
+       2-byte mov ecx,edi and stores the Write16 temp
+       as dword edi exactly as orig (-2).  GetSlotState/
+       Write16UW59 still take ushort (implicit trunc.),
+       cmp di shape preserved via the getter param. */
+    unsigned int playerid = (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
                  style == 16)) {

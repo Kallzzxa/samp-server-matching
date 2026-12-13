@@ -220,13 +220,38 @@ int Func00474B40(void *amx, int *params)
            extra claimants. With eax=g, ecx=id, edx=index,
            ebp=obj, edi=ppool, esi is the only seat for
            pool2, materialising mov esi,[eax+0x14]. */
-        CObjW27 *obj;
-        if ((unsigned short)id < 2000) {
-            CObjPoolW27 *pool2 = g_004FC438->m_14;
-            obj = pool2->m_f46280[(unsigned short)id];
-        } else {
-            obj = 0;
-        }
+        /* B20R37: obj via inline net-view GetObj (obj 218
+           vs orig 221, missing 3B mov esi,[eax+0x14]).
+           Orig: cmp cx,2000 / mov eax,g / jb load /
+           xor ebp / jmp / load: mov esi,[eax+0x14] /
+           movzx edx,cx / mov ebp,[esi+edx*4+0xf46280];
+           test ebp / mov edi,[eax+8]. The g load sits
+           between the bounds cmp and the jb, g stays in
+           eax for the ppool load, and pool2 seats in esi
+           (later reused as loop i). The plain pool2 local
+           (R34) folds pool2 into the ebp load base and
+           rematerialises g for ppool, -3B; prior At()
+           forms were pool-side helpers (pool2 loaded
+           before the cmp) stacked with ushort id / extra
+           claimants. A net-side inline getter puts the
+           bounds check inside the callee so this=g loads
+           after cmp cx,2000 exactly as orig, with m_14
+           dereferenced off the live eax, seating pool2
+           in esi instead of folding. Local view struct
+           only; shared CNetW27 untouched. */
+        struct CNetObjViewW27 {
+            char _pad[0x14];
+            CObjPoolW27 *m_14;
+            CObjW27 *GetObj(unsigned short oid)
+            {
+                if (oid >= 2000) {
+                    return 0;
+                }
+                return m_14->m_f46280[oid];
+            }
+        };
+        CObjW27 *obj = ((CNetObjViewW27 *)g_004FC438)
+                            ->GetObj((unsigned short)id);
         CPlayerPoolW27 *ppool = g_004FC438->m_8;
         if (obj && ppool) {
             int highest = ppool->m_30d50;

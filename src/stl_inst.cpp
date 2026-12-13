@@ -350,7 +350,10 @@ void *StlBuynodeEarlyAnchor(void *expose,
 struct StlConsoleLike
 {
     CMapStrStl m;
-    void Register(const char *k);
+    /* B20R37: Register takes the value pointer too,
+       mirroring the orig console TU caller shape
+       (see definition below). */
+    void Register(const char *k, ConsoleVariable_s *v);
 };
 /* B20R31: Register defined OUT-OF-LINE (obj 136 vs
    orig 114, catch in-body at +0x72; orig _Buynode
@@ -366,7 +369,8 @@ struct StlConsoleLike
    is the untried instantiation context; pragmas
    and position unchanged, anchor not a unit,
    matched COMDATs keep their routes. */
-void StlConsoleLike::Register(const char *k)
+void StlConsoleLike::Register(const char *k,
+                              ConsoleVariable_s *v)
 {
     /* B20R33: local std::string copy in the first
        odr-use caller (obj 136 vs orig 114, catch
@@ -402,9 +406,25 @@ void StlConsoleLike::Register(const char *k)
        tried here. Anchor not a unit; later anchors
        keep emitting matched COMDATs, risk bounded
        to _Buynode staying 136. */
-    std::string key(k);
-    ConsoleVariable_s *&slot = m[key];
-    slot = 0;
+    /* B20R37: first odr-use via insert of a pair
+       temporary built from const char* + value
+       pointer, exactly the orig console TU shape
+       m_mapConsoleVariables.insert(pair<const
+       string,ConsoleVariable_s*>(szVarName,ConVar))
+       (obj 136 vs orig 114, catch in-body at +0x72
+       instead of outlined Catch@00491132). Every
+       prior first route used operator[] (R21-R35,
+       incl. local string key from const char*) or
+       insert(value_type&) with an already-built
+       pair; constructing the value_type temporary
+       (string from char*, pair copy into _Insert/
+       _Buynode's by-value node ctor arg) in this
+       caller is the untried instantiation context
+       and may outline the catch as orig. Anchor
+       not a unit; later anchors keep emitting the
+       matched COMDATs, risk bounded to 136. */
+    m.insert(std::pair<const std::string,
+                       ConsoleVariable_s *>(k, v));
 }
 #pragma auto_inline(on)
 #pragma optimize("", on)

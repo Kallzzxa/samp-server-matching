@@ -369,8 +369,17 @@ int Func0047A8A0(void *amx, int *params)
             *(CPlayerPoolW50 *volatile *)&net->m_8;
         /* B20R36: neg-form getter (orig cmp ax,1000 /
            mov ecx,[edx+8] / jb / xor eax / jmp / movzx). */
+        /* B20R37: getter takes raw params[1], not pid
+           (asm evidence: orig re-checks cmp ax,1000 /
+           mov ecx,[edx+8] / jb / xor eax / jmp / movzx
+           eax,ax / load at 0x47a8ed; passing the pid
+           local let VC prove pid<1000 from the guard
+           branch and delete that whole block, obj
+           249 vs orig 260.  Raw params truncation is
+           not range-tracked, cf. R31 form; pid stays
+           only as the guard/seating word). */
         CPlayerW50 *player =
-            ((CPlayerPoolW50Neg *)pool)->GetPlayer(pid);
+            ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
         /* B20R32: register neg claimant (orig or edi,-1 reusing guard idx reg, m_30ad store from edi, edi retained across Write/Send calls for SEH state store mov [esp+0x128],edi before dtor; literal -1 form obj -1). */
         register int neg = -1;
         player->m_30ad = neg;
@@ -433,9 +442,15 @@ int Func0047A9B0(void *amx, int *params)
         if (net->m_c->GetSlotState((unsigned short)params[2])) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                mov edx,[edx+8] / jb / xor edi / jmp). */
+            /* B20R37: getter raw params[1] not pid
+               (asm evidence: orig re-check cmp ax,1000 /
+               mov edx,[edx+8] / jb / xor edi / jmp /
+               movzx / load at 0x47aa22; pid local let VC
+               prove the bound and delete it, obj 398 vs
+               orig 414). */
             CPlayerW50 *player =
                 ((CPlayerPoolW50Neg *)net->m_8)
-                    ->GetPlayer(pid);
+                    ->GetPlayer(params[1]);
             /* B20R34: volatile m_30ad reload (orig
                movzx ecx,word [ebx+8] after GetPlayer;
                plain cast can CSE the vehicle-guard idx
@@ -518,8 +533,14 @@ int Func0047AB50(void *amx, int *params)
         if (pool->GetSlotState((unsigned short)params[2])) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                jb / xor edi / jmp / movzx, pool ecx kept). */
+            /* B20R37: getter raw params[1] not pid
+               (asm evidence: orig re-check cmp ax,1000 /
+               jb / xor edi / jmp / movzx / load via kept
+               pool ecx at 0x47abbf; pid local let VC
+               prove the bound and delete it, obj 412 vs
+               orig 426). */
             CPlayerW50 *player =
-                ((CPlayerPoolW50Neg *)pool)->GetPlayer(pid);
+                ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
             player->m_30ad =
                 *(volatile unsigned short *)&params[2];
             player->m_30ac = 1;
@@ -609,12 +630,23 @@ int Func0047AD00(void *amx, int *params)
        for m_2fe9 and again for b.m_0; bs,x,b seats b/x/bs
        low-to-high; Write16 x=xor/mov dx params[1] reload,
        Send mov ecx,ds:g first, push 0xffff broadcast. */
-    CNetW50 *net = g_004FC438;
+    /* B20R37: register net + neg-form getter (asm
+       evidence: orig mov edx,ds:g 8b15 before SEH,
+       pool ecx=[edx+8] kept through guard dying temps
+       push ebx/push edi/pop edi/test ebx/pop ebx and
+       getter cmp ax,1000/jb/xor eax/jmp/movzx/load at
+       0x47ad58; plain net seats eax via a1 (-1) and
+       frees edx for the guard temps, dropping the
+       push/pop pairs (-4) = obj 284 vs orig 289.
+       Register net kept live via net->m_8 getter
+       restores edx pressure; neg clone lays jb/xor). */
+    register CNetW50 *net = g_004FC438;
     CPlayerPoolW50 *pool = net->m_8;
     if (pool &&
         ((CPlayerPoolW50Team *)pool)->GetSlotState(
             (unsigned short)params[1])) {
-        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
+        CPlayerW50 *player =
+            ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
         CBitW50 bs;
         int x;

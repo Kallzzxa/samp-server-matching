@@ -42,9 +42,31 @@ struct CPlayerW8 {
        locals in that birth order give dz the
        spill home while dy/dx stay resident.
        Same values/summation order. */
-    __forceinline int Method004714C0(const float &range,
-                       const float &x, const float &y,
-                       const float &z)
+    /* B20R37: by-value float parameters again, now
+       paired with the R36 caller shape (range/x/y/z
+       locals declared at function top, assigned from
+       the params cells inside the player branch).
+       Orig flds range/x/y/z in that order from the
+       cells [edx+8..0x14] and keeps range/x/y
+       x87-resident under dz (spilled to the dead
+       params slot), dy (fsubr mem) and dx (fld+fsub
+       st(2)), squares dx+dy+dz, range squared last
+       off the resident copy, fcompp, four leftover
+       fstp pops -- the materialisation of inlined
+       by-value parameter temps evaluated
+       left-to-right.  By-value was only tried with
+       ctof cell expressions at the call site (R9,
+       substituted through and folded); const-ref
+       params (R33) with locals-at-top caller (R36)
+       still obj 130 vs orig 144, the ref loads
+       folding into fsub operands.  By-value params
+       fed from named locals is the untried pairing:
+       the locals cannot substitute into the method,
+       so the four argument values should preload
+       resident in declaration order.  Same values. */
+    __forceinline int Method004714C0(float range,
+                       float x, float y,
+                       float z)
     {
         float dz = m_2d05 - z;
         float dy = m_2d01 - y;
@@ -381,7 +403,29 @@ int Func00471550(void *amx, int *params)
        pool is untried here (R33 volatile alias,
        R34 register-first).  Same values/order. */
     CPlayerPoolW8 *pool = g_004FC438->m_8;
-    int *p = params;
+    /* B20R37: plain p copy fed by a single volatile
+       read of the params variable itself.  Orig is
+       byte-identical in shape to the matched twin
+       0x004715d0 (121 bytes: sub esp,8 / pool eax
+       test / edx=params / cx=id / [esp]=0 / cmp
+       cx,1000 / push esi dying slot temp / player
+       ecx / x->[esp+4], y->[esp] over the zero, z
+       in edx pushed + stored to dead params slot,
+       y/x reload pushes, call, fstp result to
+       params slot), and the twin reaches it with a
+       top-level volatile params (row RAH) read once
+       into plain p plus coord locals declared at
+       top.  This row is PAH, so params cannot be
+       volatile; the R36 exact transplant (plain p,
+       coords at top) stayed obj 115 vs orig 121,
+       p substituting through to params and coords
+       folding into direct pushes.  A volatile read
+       of params once gives p the same fresh,
+       non-substitutable identity the twin's volatile
+       parameter read gives it, without the repeated
+       volatile p reads of the R33 volatile alias
+       (obj 130, frame 12).  Same values/order. */
+    int *p = *(int *volatile *)&params;
     unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
     /* B20R36: coord locals x/y/z declared at top
@@ -649,14 +693,37 @@ int Func004716C0(void *amx, int *params)
        register pools/slot temp, split decl, volatile
        reads, pool-order swaps, nested/flat guards).
        Same values/test order. */
-    register unsigned short vehicleid;
-    register unsigned short playerid;
-    CNetW8 *net = g_004FC438;
-    CPlayerPoolW8 *ppool = net->m_8;
-    CVehiclePoolW8 *vpool = net->m_c;
-    vehicleid = (unsigned short)params[1];
-    playerid = (unsigned short)params[2];
-    if (ppool && vpool && vehicleid < 2000 &&
+    /* B20R37: both ids born first (initialised),
+       pool locals declared uninitialised and
+       ASSIGNED inside the && chain in orig test
+       order (ppool, then vpool).  Orig entry: mov
+       edx,[g] / mov eax,[esp+8] params / mov
+       ecx,[edx+8] ppool / test ecx / mov
+       edx,[edx+0xc] vpool / push esi / mov
+       si,[eax+4] / mov ax,[eax+8] / push edi / je /
+       test edx -- net seats edx (reused by vpool),
+       params eax, ppool ecx, vehicleid esi,
+       playerid ax.  Ids-first with repeated derefs
+       (R31) already matched the entry seats through
+       test ecx but push esi/si/ax scheduled BEFORE
+       the vpool load (CI +0xf obj 56 vs orig
+       8b 52 0c) because the repeated m_c deref load
+       could sink to its test; pool locals born
+       before the ids (R33-R36, incl. split/register
+       id declarations) let net claim eax (a1 entry,
+       obj size 112).  Sequencing the pool loads as
+       assignments in the chain anchors the vpool
+       load ahead of the id-load block while ids-
+       first keeps params claiming eax and net edx.
+       Pool assignment-in-chain untried (R32 assigned
+       the ids in the chain, not the pools).
+       Same short-circuit order/values. */
+    unsigned short vehicleid = (unsigned short)params[1];
+    unsigned short playerid = (unsigned short)params[2];
+    CPlayerPoolW8 *ppool;
+    CVehiclePoolW8 *vpool;
+    if ((ppool = g_004FC438->m_8) &&
+        (vpool = g_004FC438->m_c) && vehicleid < 2000 &&
         vpool->m_2014[vehicleid] && playerid < 1000 &&
         ppool->m_24de4[playerid]) {
         CPlayerW8 *player =
@@ -801,13 +868,36 @@ int Func00471730(void *amx, int *params)
        before net allocation, split assignments keep
        si/ax loads below the apool load.  Register
        id locals untried here.  Same values/order. */
-    register unsigned short actorid;
-    register unsigned short playerid;
-    CActorPoolW8 *apool = g_004FC438->m_28;
-    CPlayerPoolW8 *ppool = g_004FC438->m_8;
-    actorid = (unsigned short)params[1];
-    playerid = (unsigned short)params[2];
-    if (ppool && apool && actorid < 1000 &&
+    /* B20R37: both ids born first (initialised),
+       pool locals declared uninitialised and
+       ASSIGNED inside the && chain in orig test
+       order (ppool, then apool) -- vehicle twin
+       dose.  Orig entry: mov edx,[g] / mov
+       eax,[esp+8] params / mov ecx,[edx+8] ppool /
+       test ecx / mov edx,[edx+0x28] apool / push
+       esi / mov si,[eax+4] / mov ax,[eax+8] / push
+       edi / je / test edx -- net seats edx (reused
+       by apool, 8b 15 encoding), params eax, ppool
+       ecx, actorid esi, playerid ax.  Obj 111 vs
+       orig 112 is exactly the a1 5-byte mov eax,[g]
+       vs 8b 15 6-byte mov edx,[g] entry.  Ids-first
+       repeated derefs (R31) matched the entry seats
+       through test ecx but push esi/si/ax scheduled
+       before the apool load (CI +0xf obj 56 vs orig
+       8b 52 28); pool locals before ids (R33-R36,
+       incl. split/register id declarations) let net
+       claim eax.  Pool assignments sequenced in the
+       chain anchor the apool load ahead of the
+       id-load block while ids-first keeps params in
+       eax and net in edx.  Pool assignment-in-chain
+       untried (R32 assigned the ids in the chain).
+       Same short-circuit order/values. */
+    unsigned short actorid = (unsigned short)params[1];
+    unsigned short playerid = (unsigned short)params[2];
+    CPlayerPoolW8 *ppool;
+    CActorPoolW8 *apool;
+    if ((ppool = g_004FC438->m_8) &&
+        (apool = g_004FC438->m_28) && actorid < 1000 &&
         apool->m_fa0[actorid] && playerid < 1000 &&
         ppool->m_24de4[playerid]) {
         CPlayerW8 *player =

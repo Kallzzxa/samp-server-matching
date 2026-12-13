@@ -508,6 +508,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     unsigned int bit;
     unsigned int prob;
     unsigned int add;
+    unsigned int term; /* B20R37: split term local (see below) */
     do {
         /* B20R32: named plain bit/prob locals in orig
            evaluation order (orig ebx=(symbol>>7)&1
@@ -530,8 +531,20 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            may claim edi for prob/idx (+1 push). */
         bit = (symbol >> 7) & 1;
         prob = pr[symbol >> 8];
-        add = prices[(prob >> 4) ^
-            (unsigned int)((-(int)bit >> 4) & 0x7f)];
+        /* B20R37: term as its own local, assigned
+           after the prob load (orig ebx=bit, edi=
+           symbol>>8, movzx edi,word [esi+edi*2],
+           neg ebx/sar ebx,4/and ebx,0x7f, shr edi,4,
+           xor edi,ebx, mov ebx,[edx+edi*4]; obj 63
+           vs orig 64, only push ebx). The fused add
+           expression lets the allocator merge the
+           term into the prob/idx claimant in ebx;
+           a separate term live range mirrors orig
+           ebx=term held while edi=prob/idx, expected
+           to free edi (+1 push edi to 64), prices
+           unsaved edx, symbol ecx. Same index math. */
+        term = (unsigned int)((-(int)bit >> 4) & 0x7f);
+        add = prices[(prob >> 4) ^ term];
         symbol <<= 1;
         price += add;
     } while (symbol < 0x10000);
@@ -1086,14 +1099,20 @@ static void Func0048C6A0(unsigned int index,
        two initial loads should restore it (+2,
        nop align may drop -1, net +1 to 209).
        Loop body unchanged. */
-    char *base = (char *)EP(e, index * 0x30);
-    unsigned int next = EU(base, 0x54c);
-    /* R33: register nextBack in the clean form
-       (plain obj 208 vs orig 209; orig ebp=nextBack
-       held across loop, push ebx,ebp,esi,edi + nop
-       loop-head align). Claiming ebp may restore
-       the missing push/align byte. */
-    register unsigned int nextBack = EU(base, 0x550);
+    /* B20R37: initial loads through a COpt34 element
+       pointer (orig lea eax,[esi+esi*2]/shl eax,4/
+       mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/
+       add eax,ecx/push edi/mov [ecx+0x18],esi/nop;
+       obj 208 vs orig 209, char* base local inert).
+       COpt34 at enc+0x53c+index*0x30 with m_10/m_14
+       at +0x10/+0x14 is exactly the 0x54c/0x550 pair;
+       a struct-element pointer forces the add eax,ecx
+       base materialisation orig keeps after the two
+       indexed loads (+2, nop align may drop -1, net
+       +1 to 209). Loop body unchanged. */
+    COpt34 *opt = (COpt34 *)EP(e, index * 0x30 + 0x53c);
+    unsigned int next = opt->m_10;
+    register unsigned int nextBack = opt->m_14;
     EI(e, 0x18) = (int)index;
     for (;;) {
         if (EU(e, index * 0x30 + 0x53c) != 0) {
@@ -1855,7 +1874,13 @@ void Func0048F000(float w, float x, float y, float z,
        yz-wx value in orig (fxch/fsub st0,st1 after
        the m21 store), written (-wx+yz) there to
        avoid CSE of the identical expression. */
-    register float s21 = (yz - wx) + (yz - wx);
+    /* B20R37: s21 is wx+yz in orig, not yz-wx
+       (orig fld y/fmul z=yz, fld w/fmul x=wx,
+       fld st0=wx dup, fadd st0,st2=wx+yz, fadd
+       st0,st0 doubling, mov ecx,m21/mov edx,m12,
+       fstp [ecx]=m21; obj 203 vs orig 205 with
+       s21/s12 formulas swapped vs orig). */
+    register float s21 = (wx + yz) + (wx + yz);
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -1995,7 +2020,13 @@ void Func0048F000(float w, float x, float y, float z,
        s21's doubled subtraction, blocks the CSE
        and restores fadd/fadd-doubling/fstp,
        +6 to 205. Same retained products. */
-    register float s12 = (wx + yz) * 2.0f;
+    /* B20R37: s12 is yz-wx in orig (after fstp
+       [m21]: fxch so st0=yz, fsub st0,st1=yz-wx,
+       fadd st0,st0, fstp [edx]=m12). The *2.0f
+       form differs from s21's (t)+(t) so no CSE
+       merge; true orig formulas restore the
+       fld-dup/fadd and fxch/fsub shapes, +2 to 205. */
+    register float s12 = (yz - wx) * 2.0f;
     *tail[1] = s12;
 }
 
@@ -2367,7 +2398,19 @@ void CUnk0048F600::Method()
                 if (!*(void **)EP(pool, 0x24de4 + idx * 4)) {
                     continue;
                 }
-                register void *player = *(void **)EP(
+                /* B20R37: plain player, register hint
+                   dropped (orig mov eax,[edi+eax*4+
+                   0x25d84]/test eax,jz inc, player in
+                   caller-saved eax feeding mov dl,
+                   [ecx+eax+0x28dd]; obj 273 vs orig
+                   268, dtor reloc 5 late). Register
+                   player arrived with the B20R36 idx
+                   form; plain player was only tried in
+                   the slot form (B20R18). The claim
+                   competes with count=ebx/id/flag
+                   claimants behind the +5; eax needs
+                   no claim. EH scope unchanged. */
+                void *player = *(void **)EP(
                     pool, 0x25d84 + idx * 4);
                 if (!player) {
                     continue;

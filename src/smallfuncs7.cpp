@@ -1074,11 +1074,21 @@ struct CPair00482F40 {
     // m_4 store ahead of push edx, same size, diffs at
     // +0x71.. -- written-order body assigns should keep
     // both stores after the push).
-    CPair00482F40(int a, CNode00482F40 *b)
-    {
-        m_0 = a;
-        m_4 = b;
-    }
+    /* B20R37: Dinkumware pair ctor shape, const-ref
+       params + member-init list. Orig lea/push &value,
+       zero stores, eax=m_c, lea/push &result (sret),
+       mov ecx,edi, then value stores [esp+0x10]=eax /
+       [esp+0x14]=esi right before the call; body-assign
+       by-value ctor (current) hoists the m_0 store ahead
+       of push edx (CI +0x71 orig 52 vs obj 89). The real
+       value_type pair ctor takes const _Ty1&/const _Ty2&
+       and init-lists first/second; that construction
+       form is untried here (init-list was only tried
+       with by-value params, body-assign only by value)
+       and should schedule both stores after the sret
+       push as orig. */
+    CPair00482F40(const int &a, CNode00482F40 *const &b)
+        : m_0(a), m_4(b) {}
 };
 
 extern void Helper004A1970(char *dst, const char *src, int size);
@@ -2270,7 +2280,21 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     void *result = 0;
     unsigned short best = 0xffff;
     int i = 0;
-    CId00453A50 id = {a, b}; /* B20R36: aggregate init, see CId decl */
+    /* B20R37: sequential field assigns into named id.
+       Orig mov edx,[esp+4]=a/push ebx,esi,edi/push 1,1/
+       sub esp,8/mov eax,esp temp/mov [eax],edx/mov
+       dx,b reloaded late/mov [eax+4],dx: the two stores
+       are separated by the b reload, i.e. two written
+       assignments in order. Aggregate init (R36) is one
+       init expression and preloads a into EAX and b
+       into DX ahead of the pushes (diffs +0x1/+0x4..+0x6).
+       PlayerID has no ctor in the RakNet tree, only
+       operator=, so field assigns are the faithful form;
+       the named local still coalesces into the by-value
+       arg temp at esp. */
+    CId00453A50 id;
+    id.m_0 = a;
+    id.m_w4 = b;
     CObj00453A50 *obj = Helper(id, 1, 1);
     if (!obj) {
         return 0;
@@ -3467,21 +3491,19 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* R34: static r
         // restore the pad byte; the lea can still sink
         // behind the m_0 test as orig).
         /* B20R30: plain base, register hint dropped (obj 110 vs orig 109, prefix +0x4 arg offset 0x10 vs orig 0x8 -- extra callee-saved pushes before arg load; orig push esi only, rest sunk behind guards). Plain-node (R27) and plain-lim (R28) drops were tried, base stayed register since B19 through every claim set; its hint may pull push edi ahead of the guard. Plain base live across search+shift should still home in EDI naturally, letting pushes shrink-wrap behind guard and trimming extra byte. */
-        CNode0040C470 **base; /* B20R10: assigned in guard */
-        // B19R3: register pos (orig xor edx=pos, edi=base,
-        // esi=pp cursor, 6-byte align pad at shift head;
-        // register base+pp obj 108 vs 109 inert -- register
-        // pos is the third steering dose for the pad).
-        // B20R10F: plain pos, register hint dropped
-        // (orig xor edx=pos/edi=base/esi=pp/ebp=cur/
-        // ebx=key/eax=m_0 behind the 6-byte shift-head
-        // align pad; B20R10 single plain i + base-in-
-        // guard obj 108 vs 109, pad 1 short -- pos is
-        // the only register-hinted local whose orig
-        // home is caller-saved EDX, and dropping the
-        // hint in this shape should complete the claim
-        // set and restore the full pad).
-        int pos = 0; /* B20R10F */
+        /* B20R37: pos declared before base. Orig load
+           order after guards: eax=[ecx]=m_0, push ebx,
+           ebx=[esi+4]=key, push ebp, xor edx=pos, test
+           eax, push edi, jle append, lea edi=base inside
+           the guard -- base/EDI is claimed last, after
+           pos/EDX. Current decl order i/key/base/pos
+           claims base before pos, pulling push edi ahead
+           of the arg load (obj 110 vs 109, prefix 8b vs
+           orig 56 push esi). Declaring pos before base
+           matches the orig claim order; base still
+           assigned inside the guard, semantics identical. */
+        int pos = 0;
+        CNode0040C470 **base;
         // Round 6: guarded do-while search with the insert
         // block written after the append tail via goto (orig
         // eax=n/test/jle append, edx=pos/esi=pp cursor,

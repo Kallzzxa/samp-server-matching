@@ -160,7 +160,15 @@ int Func00479F10(void *amx, int *params)
        orig ecx=params[2]/edx=amx/eax=&cell.  Declare
        cell before elem (first local claimant) so its
        claimant is seeded first, aiming &cell to eax. */
-    int cellTop;
+    /* B20R37: asm evidence: orig GetAddr args
+       ecx=params[2]/edx=amx/eax=&cell, dest reload
+       mov ecx,[cell] push ecx for SetString; obj
+       rotated edx/eax/ecx with int cellTop (R36).
+       Dest typed int* declared first (before elem)
+       and passed directly to SetString with no cast
+       reload claimant: &dest is the eax lea orig
+       carries and dest reload seats ecx. */
+    int *destTop;
     register CElemW49 *elem =
         g_004FC444->Method00496EE0(params[1]);
     if (elem) {
@@ -298,8 +306,8 @@ int Func00479F10(void *amx, int *params)
            are extra live claimants.  Drop them: plain
            cell, direct amx/params[2] args, dest reload
            inline, len params[3] direct. */
-        Helper00403100(amx, params[2], &cellTop);
-        Helper00403250((int *)cellTop, elem->m_d, 0, 0, params[3]);
+        Helper00403100(amx, params[2], (int *)&destTop);
+        Helper00403250(destTop, elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -399,9 +407,17 @@ int Func00479F70(void *amx, int *params)
            edx/eax/ecx.  Register addr claimant alone
            (plain cell/elem shape otherwise) seats the
            first-loaded arg in ecx. */
+        /* B20R37: asm evidence: orig loads
+           ecx=params[2] first, edx=amx second,
+           eax=&cell last; obj rotated edx/eax/ecx
+           with register addr alone (R36). Plain
+           addr then amx locals materialised in orig
+           load order (no &cell claimant, R32 had
+           pc too) seat ecx/edx, leaving eax for lea. */
         int cell;
-        register int addr = params[2];
-        Helper00403100(amx, addr, &cell);
+        int addr = params[2];
+        void *a = amx;
+        Helper00403100(a, addr, &cell);
         Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -486,7 +502,14 @@ int Func0047A120(void *amx, int *params)
            (4 bytes) = obj 261 vs orig 263.  Unsigned
            short vid forces xor+mov ax load. */
         unsigned short vid = (unsigned short)params[1];
-        bs.Method0044DF40((char *)&vid, 16, 1);
+        /* B20R37: asm evidence: orig xor eax/mov ax,
+           [esi+4] value in eax, lea ecx temp, dword
+           store mov [temp],eax -- a by-value template
+           var slot, not &vid direct (obj value edx,
+           lea eax temp with direct (char*)&vid R36).
+           Template instantiation copies vid into its
+           own var slot, seating value eax/lea ecx. */
+        bs.Method0044DF40(vid);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1],
@@ -545,11 +568,19 @@ int Func0047A380(void *amx, int *params)
        252 vs 258 reloads g instead of keeping net.
        Volatile net load cannot be re-derived from g,
        forcing edx=net liveness. */
+    /* B20R37: asm evidence: orig edx=g kept live,
+       ecx=[edx+8] pool overwritten by slot load
+       mov ecx,[ecx+edi*4+0x24de4] (push edi/movzx
+       edi,ax/pop edi index, ax preserved for the
+       GetPlayer re-cmp), pool reloaded mov
+       ecx,[edx+8]; obj 252 vs 258 keeps pool and
+       indexes in eax. No pool local and direct
+       m_24de4 slot access via net->m_8 both times
+       makes net/pool/index/slot four simultaneous
+       values with ax live, forcing edi + reload. */
     CNetW49 *net = *(CNetW49 * volatile *)&g_004FC438;
-    CPlayerPoolW49 *pool = net->m_8;
     unsigned short id = (unsigned short)params[1];
-    void *slot = pool->GetSlotW49(id);
-    if (slot) {
+    if (id < 1000 && net->m_8->m_24de4[id]) {
         /* B20R35: asm evidence: orig re-cmps ax,1000
            (cmp ax,0x3e8/jae) before the m_25d84 load
            even though ax is the same id proven by the

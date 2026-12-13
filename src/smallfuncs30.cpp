@@ -1633,7 +1633,21 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        zeroed inside the out branch as orig), and the
        else entry=list below drops its reload.  Helper
        struct left unused; body/seating untouched. */
-    CEntry0044FF40 *list = m_33c;
+    /* B20R37: list copy as plain int, not pointer
+       (every guard spelling R18-R36 kept the guard
+       operand a pointer -- member, named pointer
+       copy, bool cast, helper, switch -- and VC7.1
+       materialises the shared zero in edx for the
+       pointer compare, xor edx,edx / cmp eax,edx at
+       +0x6 vs orig test eax,eax / je tail).  Orig
+       loads eax=[ecx+0x33c], tests eax in place and
+       carries eax into the else walk as entry base.
+       An int operand's !list test lowers as test
+       eax,eax with no zero register live across the
+       guard, edx zeroed inside the out branch as
+       orig; else entry cast below restores pointer.
+       Semantics identical. */
+    int list = (int)m_33c;
     /* B33W28: goto shared tail (every guard spelling
        R18-R32 -- split early-return, positive combined,
        nested positive, bool-cast, forceinline helper,
@@ -1673,10 +1687,14 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        zero register live across it, so edx is zeroed
        inside the out branch as orig.  m_4 guard,
        body and tail untouched, size kept. */
-    switch ((int)list) {
-    case 0:
-        goto tail0044FF40;
-    }
+    /* B20R37: switch guard reverted to plain goto
+       tests (R36 switch regressed obj 213 -> 226 vs
+       orig 213 and prefix +0x6 still xor edx,edx vs
+       orig 85 c0 test eax,eax / je tail; orig CFG is
+       two negative tests to one shared tail: test
+       eax,eax / je tail, cmp byte [ecx+4],1 / je
+       tail).  Goto form was the 213 baseline. */
+    if (!list) goto tail0044FF40;
     if (m_4 == true) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -1930,7 +1948,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         /* B20R32: else entry from the guard list copy
            (orig else loop walks eax, the guard load,
            by 0xcb8 with no [ecx+0x33c] reload). */
-        CEntry0044FF40 *entry = list;
+        CEntry0044FF40 *entry = (CEntry0044FF40 *)list;
         /* B20R14: else guard + do-while countdown (guard+
            do-while was applied only to the out branch in
            R10; else kept the R10F for-countdown, obj 212
@@ -3100,7 +3118,28 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            directly (as the else branch already does)
            drops push/pop ebp (-2 -> 174) restoring
            push esi, vtable still loaded for the call. */
-        return self->V21(*(volatile int *)&a1,
+        /* B20R37: explicit vtable local live across the
+           argument pushes, dispatch through vt[21] (obj
+           172 vs orig 174, -2 = one missing callee-saved
+           seat; claimants tried: f0/f3/idd/shuttle/self/
+           t12/t1/t5/arg, volatile a6/a7 splits -- the
+           vtable itself was always loaded late by the
+           virtual-call lowering).  Orig if branch: edi
+           shuttle pushes a12..a8, ebx=a6/bx=a7 word,
+           esi=[ecx] vtable loaded before the id build
+           and held across the a5..a1 pushes, call
+           [esi+0x54].  A named vt local declared here
+           is live across the whole right-to-left
+           argument sequence, so it must claim that esi
+           seat (+2 push/pop -> 174) and the call goes
+           through [vt+0x54] exactly as orig.  Else
+           branch untouched (edx vtable there). */
+        typedef unsigned char (__thiscall *Fn00451910)(
+            CUnk00451910 *, int, int, int, int, int, int,
+            CId30, int, int, int, int, int);
+        register void **vt = *(void ***)self;
+        return ((Fn00451910)vt[21])(self,
+                   *(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
                    *(volatile int *)&a3,

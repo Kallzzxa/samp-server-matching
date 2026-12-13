@@ -1851,10 +1851,20 @@ int Func004708E0(void *amx, int *params)
        CSE so the index/element claimant is born in
        ecx as in orig, name stays sole edi user born
        at its lea, dropping entry push + fail pop. */
-    if ((unsigned short)params[1] >= 1000 ||
-        !(pool = g_004FC438->m_8)->m_24de4[*(unsigned short *)&params[1]]) {
-        return 0;
-    }
+    /* B20R37: nested-positive guard (obj 167 vs orig
+       166, push edi at entry +0x10 + pop edi fail tail;
+       orig 0x4708f0 jae / 0x47090a je both jump to the
+       fail tail at 0x47097f AFTER the success ret, push
+       edi shrink-wrapped to the virtual call 0x470914,
+       fail tail pops esi only). Combined early-return
+       makes the fail epilogue a second return the edi
+       save must dominate; wrapping success in the
+       positive arm (name now an arg temp born after the
+       call, unlike the B18 named-name nested form)
+       mirrors orig jump-to-tail layout and should sink
+       push edi past both checks, dropping fail pop. */
+    if ((unsigned short)params[1] < 1000 &&
+        (pool = g_004FC438->m_8)->m_24de4[*(unsigned short *)&params[1]]) {
     // R5: name declared before id, assigned after the
     // virtual call (orig push edi at the call, name in
     // EDI; name declared at assignment obj 163/166).
@@ -2081,6 +2091,8 @@ int Func004708E0(void *amx, int *params)
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);
     return 1;
+    }
+    return 0;
 }
 
 // 0x00475c10

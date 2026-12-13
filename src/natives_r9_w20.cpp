@@ -272,10 +272,33 @@ int Func004732A0(void *amx, int *params)
         // 237 -- angle must be a member of the frame
         // that also holds the address-taken cell, as
         // pkt.m_12 is in smallfuncs40).
+        /* B20R37: pack(1) frame struct (obj 241 vs orig
+           237, jae disp +4: guard exact, excess in body).
+           Orig angle block is byte-identical in shape to
+           the matched twin 0x467860 (fst angle / fcomp 0 /
+           fld reload before fnstsw / fadd mem on reload /
+           fcomp 360 consuming reload / fld reload fsub),
+           except the fadd arm jmps to the single shared
+           fstp [esp+4]. The twin's angle is pkt.m_12, a
+           member of a #pragma pack(1) packet struct, so
+           VC7.1 treats every angle access as unaligned
+           member access; here FrameW20 (B20R10) is a plain
+           unpacked struct, and every dose since (alias
+           R15/R35, direct R31-R33, compound/non-compound,
+           fused/separate assign, cast before/after) kept
+           that unpacked frame and stayed 241 -- one extra
+           4-byte x87 reload in the adjust. Packing the
+           local frame clone (angle still +0, cell still
+           +4, frame still 8 bytes as orig sub esp,8)
+           gives the alias the same packed-member access
+           shape as the twin without touching shared
+           structs. Semantics identical. */
+#pragma pack(push, 1)
         struct FrameW20 {
             float angle;
             int *cell;
         } frame;
+#pragma pack(pop)
         Helper00403100(amx, p[2], (int *)&frame.cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares

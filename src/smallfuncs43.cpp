@@ -182,6 +182,7 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
        below the zero stores since i is unused until
        the fill loop. Signed i R17 kept. */
     /* B20R28: dead outer zero decl dropped (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi/lea hoisted). Prior axes worked on i/zero43/spec claimants, but the scoped zero43 (R21) left this outer zero as a dead declaration still sitting in decl order ahead of zero43; removing the dead claimant entirely may reseat i=ebx/zero43=ebp and sink push edi below the 0x44 store. zero was unused, semantics identical. */
+    i = 12; /* B20R37: i born before the literal-zero stores in register-enc/register-i context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, mov ebx,12 after prob leas; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted). i-before-zero was tried R18 with a named zero43 claimant and dropped R33 for for-init; with literal-0 CSE (R31) plus register i (R35) and register enc (R36), birthing i first may claim ebx and leave ebp to the zero CSE, mov ebx,12 sinking to the fill loop since i is unused until then; for-init reassigns 12, semantics identical. */
     { /* B20R21: scoped short-lived zero43 for the five stores
        (orig xor ebp,ebp +0x3, mov ebx,12, mov [esi+0x44],ebp
        +0x9 before push edi/lea rc; obj xor ebx,ebx, i seated
@@ -3884,8 +3885,8 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
        0x494fd0 keeps it. The pool claimant may reseat
        player=ebx/gm=ebp and restore the pool-load order. */
     CPlayer43c *player = pool->Get(packet->m_0); /* B20R35: plain player in pool-restored/plain-gm/no-pid43 context (asm push ebx/esi/edi, player=ebx xor ebx,ebx arm, gm=ebp pushed inside block; obj push ebp at +0x1b player=ebp). Register player was added when gm/state/pid claimants differed; matched sibling shape uses plain player, dropping the hint may seat player=ebx first and plain gm=ebp. */
-    int state = m_5e; /* B20R36: state before bs in pool-restored/plain-player/plain-gm/no-pid43 context (asm player=ebx xor ebx,ebx null arm, gm=ebp pushed inside block, lea ecx,&bs before jne at +0x65; obj push ebp at +0x1b player=ebp/gm=ebx, jne before lea). State-after-bs R21 fixed SEH prologue when register claimants were present; matched sibling 0x494fd0 keeps state live across the bs ctor. That cross-ctor claimant may reseat player=ebx/gm=ebp and hoist lea ecx,&bs above jne. */
     CBit43c bs(packet->m_10, packet->m_8, 0);
+    int state = m_5e; /* B20R37: state loaded after bs ctor in pool-restored/plain-player/plain-gm/no-pid43 context (asm mov eax,fs:[0] SEH load first at +0x0, player=ebx, gm=ebp pushed inside block, lea ecx,&bs before jne; obj push -1 first after R36 state-before-bs). State-after-bs fixed the SEH prologue R21 in an older claimant context; R34 pool restore + R35 plain player changed seating since, so the cross-ctor state claimant is now the one flipping prologue scheduling. Semantics identical. */
     /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
        6a ff ahead of it, same size). Prior axes: register/plain
@@ -4431,8 +4432,8 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // store, player=ebx packet=ebp; zero+word
         // store movzx bx, frame -8, obj +1)
         /* B20R36: pool born after id below (asm mov eax,[edi+8] pool before push ebx/ebp, packet=ebp, xor ecx/mov cx,[ebp]/cmp cx,0x3e8, player=ebx; obj 571 vs orig 566, +5, pool-before-id R35 overshot from 563). Keeping the pool claimant for Get but birthing it after the id widening trims the cross-widening claimant traffic toward orig while retaining Get seating. */ /* B20R35: pool loaded before id (asm mov eax,[edi+8] pool, push ebx/ebp, mov ebp,packet, xor ecx/mov cx,[ebp]/cmp cx,3e8/mov [id],ecx/jc, player=ebx from [eax+ecx*4+0x25d84]; obj 565 vs orig 566, m_8 loaded at Get after id). Pool claimant in eax across the id widening mirrors orig load order and may restore the missing byte/seating. */
+        CPlayerPool43d *pool = m_8; /* B20R37: pool loaded before id widening, restoring R35 order (asm mov eax,[edi+8] pool before push ebx/ebp, packet=ebp, xor ecx/mov cx,[ebp]/cmp cx,0x3e8, player=ebx; obj 571 vs orig 566 with pool-after-id R36, pool-before-id was 565). Orig load order is pool first; R36 overshot +5, revert to the -1 base and pair with register vehicle below. */
         idu.x = U16_43d(packet->m_0);
-        CPlayerPool43d *pool = m_8;
         // Batch 18 R12: id as reference alias of the
         // union slot (orig id dword slot esp+0x10 cmp
         // cx,0x3e8; int copy id, obj +1).
@@ -4503,7 +4504,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // plain flag above (R7 order swap moved
         // obj +1 to +2; CByte flag slot may cost
         // the other byte).
-        CVehicle43d *vehicle; /* B20R31: plain vehicle (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi then mov esi,eax; obj cmp dword mem,0, vehicle=edi) */
+        register CVehicle43d *vehicle; /* B20R37: register vehicle on pool-before-id base (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi, then mov esi,eax from Method00467470, kept across dest stores/script calls; pool-before-id obj 565 vs orig 566, -1). Register vehicle was inert at 561 (R26) and plain was +1 in older context; on the -1 base the esi claimant may restore the missing byte. */ /* B20R31: plain vehicle (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi then mov esi,eax; obj cmp dword mem,0, vehicle=edi) */
         if (player &&
             (vehw = *(unsigned int *)buf,
              (unsigned short)vehw < 2000)) {
@@ -5056,8 +5057,9 @@ void CUnk00496450::Wrap(CPacket43d *packet)
         if (m_0) {
             m_0->Method0046EAB0(ip, tok, 1);
         }
-        m_8->m_2cecc[tmp] = 1;
-        Helper00491FA0(g_sz004BFFD8, *(volatile int *)&tmp, m_8->Method00465C30(id)); /* B20R36: volatile tmp reload at success printf (asm mov edi,[esp+0x14] tmp slot, mov esi,[esp+0x18] id slot, m_2cecc[edi]=1, push esi name call, push eax, push edi tmp; obj 735 vs orig 739, -4). Twin of R35 fail-branch ip slot reload which gained +4; forcing the tmp slot reload here restores the missing mov/push pair. Value identical. */
+        int tmp43 = tmp; /* B20R37: named tmp copy feeding m_2cecc store and success printf, volatile reload dropped (asm mov edi,[esp+0x14] tmp slot, mov esi,[esp+0x18] id slot, m_2cecc[edi]=1, push esi name call, push eax, push edi; obj 744 vs orig 739 after R36 volatile tmp overshot from 735). Plain tmp CSE'd into esi (735), volatile forced excess slot traffic (744); a named copy claimant live across the name call should seat edi and emit the slot load/push pair (+4) without volatile excess. Value identical. */
+        m_8->m_2cecc[tmp43] = 1;
+        Helper00491FA0(g_sz004BFFD8, tmp43, m_8->Method00465C30(id));
         Helper00495AE0(this, id, -1, g_sz004BFFB4);
     } else {
         if (m_4) {

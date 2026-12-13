@@ -1701,12 +1701,28 @@ __declspec(noinline) static void *Func004A974D(
                reloads state from [ebp-0x28] (+3) at the
                merge. Header-condition form has the single
                jae exit orig shows. Same values/EH shape. */
+            /* B20R37: explicit entry/tryLow temps (obj 455
+               vs orig 452; register state/idx and for-header
+               R32-R36 inert). Orig handler loop body
+               0x4a984c-0x4a9861: lea esi,[edx+edx*4] /
+               mov ebx,[ebp-0x2c] / lea esi,[ebx+esi*4]
+               (entry pointer in esi) / mov ebx,[esi+4]
+               (m_4 loaded ONCE into ebx) / cmp eax,ebx jle
+               inc / cmp eax,[esi+8] jg inc / lea eax,
+               [ebx+1] (same ebx reused, no m_4 reload) /
+               mov [ebp-0x28],eax. Source tryMap[idx].m_4
+               in both the condition and the assignment
+               lets VC7.1 reload m_4 (+3) instead of keeping
+               it in ebx across the m_8 check. Block-scoped
+               entry/tryLow temps mirror esi/ebx exactly
+               with no frame slot. Same values/EH shape. */
             for (idx = 0;
                  idx < (unsigned int)((CFuncInfo974D *)b)->m_c;
                  idx++) {
-                if (state > tryMap[idx].m_4 &&
-                    state <= tryMap[idx].m_8) {
-                    state = tryMap[idx].m_4 + 1;
+                CTryEntry974D *entry = &tryMap[idx];
+                int tryLow = entry->m_4;
+                if (state > tryLow && state <= entry->m_8) {
+                    state = tryLow + 1;
                     state = unwind[state].m_0;
                     break;
                 }

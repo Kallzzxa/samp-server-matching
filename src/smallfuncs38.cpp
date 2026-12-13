@@ -1508,11 +1508,18 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     register unsigned char idx;
     struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
     register CRpcFn38 *fn;
-    CBit38 bs(data, len, 0);
+    /* B20R37: explicit register p declared after idx/fn
+       (orig push ebx/esi/edi, mov edi,[data], push edi
+       to bs ctor, cmp byte [edi],0x28, fn later mov
+       edi,eax; param data direct seated ebx ahead of
+       idx -- a declared register local after idx should
+       claim edi while idx keeps bl). */
+    register char *p = data;
+    CBit38 bs(p, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (data[0] == '(') /* B20R36: direct data, cmp byte [edi],0x28 */
+    if (p[0] == '(') /* B20R37: cmp byte [edi],0x28 via p */
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1640,14 +1647,20 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
        return; separate locals let VC seat i in a
        slot and cache the others). */
     struct {
-        unsigned int bytes;
         unsigned int idx;
         unsigned int count;
         char _pad[3];
         bool flag;
     } f;
     register unsigned int i;
-    f.bytes = (bits + 7) >> 3;
+    /* B20R37: bytes is a plain register local declared
+       after f (orig ebx=(bits+7)>>3 cached across the
+       main loop: push ebx bs ctor/Encode, test/cmp ebx
+       huffman bound, add [m_420],ebx, slot [ebp-0x1c]
+       below idx/count/flag reloaded only after the
+       else-arm Send clobbers ebx; struct-member f.bytes
+       reloads its slot at each use, obj +9). */
+    register unsigned int bytes = (bits + 7) >> 3;
     f.flag = false;
     f.count = 0;
     if (!broadcast) {
@@ -1679,13 +1692,13 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     }
     for (i = 0; i < f.count; i++) {
         if (m_c10) {
-            for (unsigned int j = 0; j < f.bytes; j++)
+            for (unsigned int j = 0; j < bytes; j++)
                 m_3c4.m_18[(unsigned char)data[j]]++;
-            m_3c4.m_420 += f.bytes;
+            m_3c4.m_420 += bytes;
         }
         if (m_3c4.m_41c) {
-            CBit38 bs(f.bytes);
-            ((CHuff38 *)m_3c4.m_41c)->Encode(data, f.bytes, &bs);
+            CBit38 bs(bytes);
+            ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
             /* B20R36: bsbits named local (orig mov
                eax,[bs.m_0] held across m_428 update
                and pushed as Send bits, bs.m_c loaded
@@ -1931,13 +1944,21 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        byte writes keep the union scratch slot). */
     bs.Write((char *)&u.c, 8, 1);
     CId38 *id = &remote->m_1;
-    int addr = id->m_0;
+    /* B20R37: volatile int scratch locals (orig every
+       int Write goes through the one scratch slot:
+       mov ecx,[edi+1]/mov [scratch],ecx addr, xor eax/
+       mov ax,[edi+5]/mov [scratch],eax port, mov
+       [scratch],eax sysIdx, mov ecx,[g_004FC470]/mov
+       [scratch],ecx global, lea scratch pushed each
+       time; plain named locals let VC substitute the
+       source address/value and skip slot stores, -10). */
+    volatile int addr = id->m_0;
     bs.Write((char *)&addr, 32, 1);
-    int port = id->m_4;
+    volatile int port = id->m_4;
     bs.Write((char *)&port, 16, 1);
-    int sysIdx = Method004538A0(*id, 1);
+    volatile int sysIdx = Method004538A0(*id, 1);
     bs.Write((char *)&sysIdx, 16, 1);
-    int global = g_004FC470;
+    volatile int global = g_004FC470;
     bs.Write((char *)&global, 32, 1);
     /* B20R35: int idx (obj -10; orig full signed
        mod sequence and ebx,0x800000ff/jns/dec/or/
@@ -2555,15 +2576,26 @@ void *CRak38::Method00457CA0()
     void *packet;
     void *node;
     unsigned int i;
+    /* B20R37: explicit queue/list pointer locals
+       (orig lea ebp,[esi+0xde8] once after first plugin
+       loop, lea ebx,[esi+0xdd0] at drain head and on
+       every goto-drain re-entry, mov ecx,ebx Head/Next,
+       mov ecx,ebp Push, all queue fields [ebp+N];
+       member addressing recomputes disp32 [esi+0xde8+N]
+       at every access, obj +30). */
+    CQueue38 *queue;
+    CList38 *list;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
+    queue = &m_de8;
 drain:
-    node = m_dd0.Head();
+    list = &m_dd0;
+    node = list->Head();
     while (node) {
         p = *(void **)node;
-        m_dd0.Next();
-        node = m_dd0.Head();
-        m_de8.Push(&p);
+        list->Next();
+        node = list->Head();
+        queue->Push(&p);
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the
@@ -2577,13 +2609,13 @@ drain:
        exactly the mov eax,ecx materialization the
        inlined Size() return test optimizes away). */
     unsigned int size;
-    if (m_de8.m_4 <= m_de8.m_8)
-        size = m_de8.m_8 - m_de8.m_4;
+    if (queue->m_4 <= queue->m_8)
+        size = queue->m_8 - queue->m_4;
     else
-        size = m_de8.m_c - m_de8.m_4 + m_de8.m_8;
+        size = queue->m_c - queue->m_4 + queue->m_8;
     if (!size)
         return 0;
-    packet = m_de8.Pop();
+    packet = queue->Pop();
     CPacket38 *pkt = (CPacket38 *)packet;
     if ((unsigned int)pkt->m_8 >= 5 && pkt->m_10[0] == 0x28)
         Method00455DC0(pkt->m_10 + 1, pkt->m_2);

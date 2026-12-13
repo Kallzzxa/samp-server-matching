@@ -1425,22 +1425,39 @@ void Func0049CEA0(CPacket46 *packet)
                in their own scope exits (obj 1653 vs
                orig 1646, +7); goto on every arm forces
                the single shared join orig has. */
-            if (small.out == 0) {
+            /* B20R37: goto-fail sequential s1/s2 in one
+               inner block, reason/s/failed inside the
+               same auth block.  Orig arms: out!=0 and
+               s2<=1 join at 0x49d2f3 (mov ebx,[esp+0x30]
+               alive-flag reload, then reason=1), s1>0x28
+               joins at 0x49d2f7 (reason=1, ebx=1 already),
+               s2>1 stores reason=0 and jumps to the one
+               alive-flag cleanup (test bl,2 / ~s2 at
+               esp+0x28c, test bl,1 / ~s1 at esp+0x3c);
+               EH states s1=2, s2=3 sequential in one
+               block, s state byte 3 at 0x49d37f.  The
+               nested if/else form destructs s1/s2 in
+               per-arm scope exits, sets reason=1 for
+               out!=0 outside any cleanup join, and puts
+               s in a separate block (state 2).  Goto
+               authFail from before the inner block
+               reproduces orig's alive-flag join on the
+               out!=0 arm; semantics identical. */
+            if (small.out != 0)
+                goto authFail;
+            {
                 CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 <= 0x28) {
-                    CStr46 s2 = big.Method0049B860(0x10);
-                    if (s2.m_14 > 1)
-                        small.reason = 0;
-                    else
-                        small.reason = 1;
-                    goto authDone;
-                }
-                small.reason = 1;
+                if (s1.m_14 > 0x28)
+                    goto authFail;
+                CStr46 s2 = big.Method0049B860(0x10);
+                if (s2.m_14 <= 1)
+                    goto authFail;
+                small.reason = 0;
                 goto authDone;
             }
+        authFail:
             small.reason = 1;
         authDone:;
-        }
         if (small.reason != 0) {
             /* B20R22: closeAddr copy eliminated, addr2
                passed directly (obj 1666 vs orig 1646, +20
@@ -1530,6 +1547,7 @@ void Func0049CEA0(CPacket46 *packet)
                 }
             }
             goto done;
+        }
 
 reject:
         bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile
@@ -1978,7 +1996,17 @@ int Func0049E480(unsigned int ip,
     // ebx,ebp,esi,edi / mov edi,len / cmp edi,4),
     // restoring the fourth saved register without
     // a frame slot.  Mangling unchanged.
-    char *buf;
+    /* B20R37: register buf.  Orig homes buf in edi
+       in the 'c'/'d' cases (mov edi,ebp after the
+       malloc, edi reloaded from the buf slot after
+       Score/GetPing, sendto/free through edi at the
+       shared tail), sharing edi with len (entry) and
+       maxPlayers ('i'), both dead where buf lives.
+       A plain buf competes for a frame slot beside
+       pool/playersI and leaves edi to maxPlayers
+       alone; the hint is the claimant for the edi
+       home and its prolog/epilogue save. */
+    register char *buf;
     // B18R12: register ptr (size already = orig;
     // R11 register gameLen inert).  Orig homes ptr
     // in ebp through the 'c'/'d' loops (mov
@@ -2002,7 +2030,15 @@ int Func0049E480(unsigned int ip,
     // loops only (mov ecx,[esp+0x44] before Score);
     // re-reading the global at each loop top adds
     // that load/store traffic only where orig has it.
-    CPool46b *pool;
+    /* B20R37: register pool.  Orig homes pool in esi
+       in the 'i' case (mov esi,[ecx+8], Count/
+       NpcCount through esi, no pool slot store) and
+       in the 'c'/'d' loops (esi reloaded from the
+       pool slot after Score/GetPing), sharing esi
+       with ip/players/name, each dead where pool
+       lives.  A plain pool owns a frame slot in
+       every case; the hint claims the esi home. */
+    register CPool46b *pool;
     // Round 7: 'i'-case locals at function scope.  Obj
     // frame is 0x18 vs orig 0x24 and data/len home in
     // EDI/EBX swapped vs orig EBX=data / EDI=len; the

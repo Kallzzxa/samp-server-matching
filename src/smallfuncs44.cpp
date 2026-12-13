@@ -619,7 +619,22 @@ void Func00497EF0(CRpc44A *arg)
            identical suffixes may cross-jump to that shape
            without the plain site's separate push tail,
            expected -6. Early keeps plain Write. */
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(4);
+        /* B20R37: max site back to plain Write with an explicit
+           CByte temp, now that early/version/serial/name are
+           all forceinline WriteByte (obj 1095 vs orig 1089,
+           +6). Orig max is the one distinct site: push 1/8/
+           lea eax,[esp+0x18]/mov byte [esp+0x18],4/push eax/
+           jmp lea ecx,bsOut+Write call, sharing only the call,
+           while version/serial/name lea ecx into one push
+           tail and early has its own Write. Plain max was
+           only tried before early/name became WriteByte;
+           restoring orig's exact max shape on this baseline
+           may cross-jump just the call and remove the +6. */
+        {
+            CByte44A reason;
+            reason.m_0 = 4;
+            bsOut.Write((char *)&reason, 8, 1);
+        }
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
         // Batch 18 R14: revert R13 plain Write (1085 ->
         // 1106 regression) back to member WriteByte,
@@ -1073,7 +1088,20 @@ void Func00498340(CRpc44A *arg)
     if (!player) {
         return;
     }
-    filter = (CFilter44A *)u.pp[1]; // R34W15
+    /* B20R37: filter loaded back into u.net itself before
+       aliasing to filter (exact size, diffs only game/pid reg
+       bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig
+       game=edi/pid=esi). Orig mov edi,[edi+4]: filter
+       coalesces into game's own register, game/filter one
+       live range in pool's dead edi, pid in sender's dead esi
+       (mov esi,eax). Self-assigning u.net extends the game
+       claimant through the filter birth on the current
+       union/register-filter/long-pid baseline (filter-into-
+       game alone was tried on the pre-union baseline), which
+       may seat game/filter in edi and pid in esi; the extra
+       copy should fold to the single mov edi,[edi+4]. */
+    u.net = (CNet44A *)u.pp[1];
+    filter = (CFilter44A *)u.net;
     /* B20R20: filter assigned BEFORE gamemode (exact
        size, diffs only game/pid reg bytes +0x19a..
        +0x1a4, obj game=esi/pid=edi vs orig game=edi/
@@ -1775,7 +1803,7 @@ void Func00499090(CRpc44A *arg)
            distinct claimant class from the reference alias,
            which may reseat id in sender's dead ebx and leave
            ebp for tick/i; order/semantics unchanged. */
-        __forceinline bool Bad(CPlayerPool44A *pool, unsigned int id) /* B20R36: Bad id parameter as unsigned int (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort, never unsigned int). Orig cmp bx,1000/movzx edi,bx with push ebx full for 66120: unsigned-int inlined-param live range is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */
+        __forceinline bool Bad(CPlayerPool44A *pool, long id) /* B20R37: Bad id parameter as long, matching u44.id's long member (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort/unsigned int, never long, and u44.id itself became long B20R28 after those). Orig mov ebx,eax/cmp bx,1000/movzx edi,bx/push ebx with tick-i in ebp: a long inlined-param live range identical in type to its argument is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */ /* B20R36: Bad id parameter as unsigned int (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort, never unsigned int). Orig cmp bx,1000/movzx edi,bx with push ebx full for 66120: unsigned-int inlined-param live range is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -3220,7 +3248,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                claimant is a live range no prior dose had;
                m_c1 through this may materialise in eax for
                cmp eax,edi (+2 = whole delta). */
-            __forceinline void Run(int i, CBit44C &bs)
+            __forceinline void Run(long i, CBit44C &bs) /* B20R37: Run i parameter as long (obj 728 vs orig 730, guard cmp-mem/member-pointer vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom inc edi/cmp edi,eax/jne; Run i was int by-ref/by-value, never long). A long inlined-param live range is a distinct claimant/type class from the int count member, so the guard comparison may materialise m_c1 in eax for cmp eax,edi (+2 = whole delta) instead of folding to cmp-mem; i converts back at Wrap0049DD70's int param, semantics unchanged. */
             {
                 /* B20R16: register count born from a
                    volatile source read inside the R15

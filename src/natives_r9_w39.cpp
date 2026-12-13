@@ -205,10 +205,8 @@ int Func00476F10(void *amx, int *params)
        never combined with the R27/R28 claimant
        eliminations and the volatile a-d frame.
        Same loads/semantics. */
-    volatile int a;
-    volatile int b;
-    volatile int c;
-    volatile int d;
+    /* B20R37: a-d declared inside if(e) below,
+       after sub (see there); top decls removed. */
     /* B20R31: orig-asm reconstruction -- restore the
        matched Show/E90 guard shape in this file.
        Orig: g in ecx, params edx, ax=params[1] word,
@@ -318,10 +316,27 @@ int Func00476F10(void *amx, int *params)
                 register CPlayerW39 *player =
                     pool->GetPlayer(p[1]);
                 register CSubW39 *sub = player->m_2d4b;
-                a = p[3];
-                b = p[4];
-                c = p[5];
-                d = p[6];
+                /* B20R37: a-d declared here, after sub
+                   load/test and before the sub-null je
+                   (asm 0x476f5b-0x476f7f stores p[3..6]
+                   to frame between test ecx,ecx and
+                   je; td load only after the je).
+                   Prior doses kept volatile a-d at
+                   function top (R10, pre-R31 guard
+                   shape; retained through R31-R36),
+                   making them the first declared
+                   locals ahead of net/p/id/pool/e/
+                   player/sub. Orig declaration order
+                   puts the whole ecx chain and params
+                   first; a-d are the only stack locals
+                   so their frame slots are unchanged.
+                   Expected net seats ecx, p edx,
+                   dropping the +1 (obj 177 vs orig
+                   176, prefix 15 vs 0d). */
+                volatile int a = p[3];
+                volatile int b = p[4];
+                volatile int c = p[5];
+                volatile int d = p[6];
                 if (sub) {
                     unsigned short td =
                         (unsigned short)p[2];

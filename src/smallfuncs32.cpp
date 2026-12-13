@@ -1742,7 +1742,7 @@ int Func00470990(void *amx, int *params) /* R34: plain params (register params s
        entry and dropping the extra entry MOV, -2. */
     struct { CId32 pid; int _pad; } pid; /* B20R35: int pad widens pid wrapper so frame cannot pack to 0xc; orig SUB ESP,0x10, pid [ebp-0x10], ip [ebp-8], len [ebp-4] distinct slots */
     CInAddr32 ip;
-    register unsigned short id = (unsigned short)params[1];
+    unsigned short id = (unsigned short)params[1]; /* B20R37: plain id; orig grouped PUSH EBX/ESI/EDI then MOV EDI,params/MOV AX,[EDI+4]/CMP AX,1000, id transient in AX and dead after guard (tail reloads params[1]) -- register id decl-init hoists its load ahead of pushes (obj266 prefix+6 MOV vs PUSH EBX) */
     void *slot; /* B20R27: plain (non-register) slot (register slot since B20R21, inert through B20R26 id dose; obj 266 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV). Slot is dead after the guard test, so its register claim is a surplus entry claimant beside name/sz/str/params/id rotating the grouped PUSH EBX/ESI/EDI and forcing the extra entry MOV; a plain slot should stay transient ECX for the orig slot test, dropping 2. Same short-circuit/value. */
     if (id < 1000 &&
         (slot = g_004FC438->m_8->m_24de4[id]) != 0) { /* B20R21: slot pointer in a named local assigned inside the guard (direct m_24de4 test in every prior dose; register name/sz/str/params, frame, ip-comma, sz-hoist and cast axes inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig tests the slot in ECX; a named slot live range should force load-then-test in ECX instead of a folded memory test, freeing the entry seating so PUSH EBX/ESI/EDI group, -2. Short-circuit order unchanged. */
@@ -1975,7 +1975,7 @@ int Func004717E0(CDef004717E0 *s) /* R34: plain s (register s since B20R21, pred
        naturally at that late point, letting model/
        respawn/s seat ebx/ebp/esi in orig push order
        and dropping the extra save bytes. */
-    int n;
+    /* B20R37: n declared at its division below, after the model switch */
     /* B20R15: plain (non-register) obj temp. The
        register obj claim (B20R10F, added before the
        ushort gid) now overshoots: obj 198 vs orig
@@ -2112,7 +2112,7 @@ int Func004717E0(CDef004717E0 *s) /* R34: plain s (register s since B20R21, pred
     // EDI,EAX with SAR EDI,2 sunk to the call; n
     // itself as numerator folded the MOV EDI,EAX
     // copy away, -2 in every vec-store arrangement).
-    n = t / 4; // B19R10: division before v0 store, see above
+    int n = t / 4; /* B20R37: n born here, orig PUSH EDI/MOV EDI,EAX/SAR EDI,2 sunk to call */ // B19R10: division before v0 store, see above
     vec.v0 = s->m_8;
     // B19R3: vec.v2/v1 stores moved into the call
     // arguments as comma expressions (orig stores
@@ -2423,7 +2423,8 @@ int Func00473C80(void *amx, int *params)
     // slot claim sequenced after the sz load and EBX
     // was claimed late).  Decl order len/sz/str
     // mirrors orig push order.
-    int len; /* B20R31: len uninitialized, orig PUSH ECX slot */ /* B20R24: len decl-initialized to 0 (uninitialized len in every prior dose; R23 else-drop overshot 196->194 vs orig 195). Orig allocs the single len local with PUSH ECX; a zero-initialized frame local should emit PUSH 0 (2B) for that slot instead, restoring exactly the missing byte while sz/str/params keep EBX/ESI/EDI. Init is dead: Helper004031D0 writes len before any read. */
+    char *str; /* B20R37: plain str declared before len, matched-twin 0x473d50 shape; orig PUSH ECX len slot then grouped PUSH EBX/ESI/EDI, str=ESI born at alloca/XOR else, register str claim hoisted an entry MOV (+1, prefix +4) */
+    int len;
     // B19R10: sz/str decl-initialized to 0 and count
     // read separately below (R9 p alias claimed EBX,
     // sz fell to EDI, count in ECX, obj 199 vs orig
@@ -2485,7 +2486,7 @@ int Func00473C80(void *amx, int *params)
     // named n should drop the params[0] reload and
     // sequence the EBX claim into the entry pushes).
     /* B20R36: no n local; orig MOV EDI,params/MOV EAX,[EDI] count transient, PUSH ECX/EBX/ESI/EDI grouped before it */
-    register char *str; /* B20R31: str uninitialized, orig XOR ESI,ESI only in else branch */ /* B20R21: str decl-initialized to 0 (uninitialized register str in current plain-params/unsigned-n form inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; sz/str=0 in B19R10 predates plain params, register sz and unsigned n and carried a count temp). A live-at-entry str value should claim ESI in the grouped PUSH ECX/EBX/ESI/EDI at entry instead of at the alloca, dropping the extra entry MOV; both branches below reassign str, so the init is semantically dead. */
+    /* B20R37: str declaration moved above len (see there) */
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
     // amx claimed EBX, sz fell to EDI, final call
@@ -2896,8 +2897,13 @@ int Func004756B0(void *amx, int *params) /* R34: plain params (register params s
     // placed cold adjacent at 4676e0 and comma-assign
     // keeps PUSH EDI/pool load after CMP AX,1000).
     /* B20R36: two separate early returns; orig CMP AX,1000/PUSH EDI/short JNC cold, slot EDX test/short JNZ main, cold XOR EAX epilogue adjacent -- combined || sinks cold to end (long JNC +0x11, obj207 vs200) */
-    if (id >= 1000) { return 0; }
-    if (!g_004FC438->m_8->m_24de4[id]) { return 0; } {
+    /* B20R37: nested positive guard, goto main over adjacent cold return; orig CMP AX,1000/PUSH EDI/short JNC cold, pool EDI, slot EDX test/short JNZ main, cold XOR EAX epilogue between guard and main -- two early returns invert first test to JC over inline cold (+7, prefix +0x10) */
+    if (id < 1000) {
+        if (g_004FC438->m_8->m_24de4[id]) goto main4756b0;
+    }
+    return 0;
+main4756b0:
+    {
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec

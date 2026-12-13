@@ -249,7 +249,7 @@ zero241g:
     str2 = 0;
 done241g:; // B20R11F: done label
     if (str1r && str2 && // B20R6: guard tests reloaded str1r nested positive guard
-        (obj = pool->Get0046FE10(U16_A41((unsigned short)par[1])))) { // B19R11: obj in guard
+        (obj = (*(CPool28A41 *volatile *)&pool)->Get0046FE10((unsigned short)par[1]))) { /* B20R37: volatile pool reload + direct ushort arg (asm 4799cc mov ecx,[ebp-0x10] pool slot reload at Get, 4799cf xor eax / mov ax,word[esi+4] / push eax; plain pool member can cache in a register and U16_A41 int return converts via movzx, obj 346 vs orig 351) */
         obj->Method0048F710(str1r, str2, par[4], par[5] != 0, // B20R6: push ebx str1r // B20R5: direct bool arg exprs, no locals (orig right-to-left eval: p9 push, b8/b7 setnz dl/cl, b6/b5 setnz, p4)
                             par[6] != 0, par[7] != 0, par[8] != 0, par[9]); // B20R5: bool exprs
         return 1;
@@ -661,8 +661,8 @@ int Func0047B970(void *amx, int *params)
         g_004FC438_A41->m_8->EntryA41((unsigned short)params[1])) {
     Helper00403100(amx, params[2], (int *)&fr41.cell);
     Helper004031D0(fr41.cell, (int *)&fr41.len);
-    register char *str; // B19R4: signed slen still -1; register str (orig esi home)
-    register int len1; // B19R9: len1=len+1 in && (orig edi), plain len test load eax feeds lea edi,[eax+1]
+    char *str; /* B20R37: plain str/len1, register keyword dropped (CI frame 0x128 vs orig 0x124, cell/len lea ebp-0x1c/-0x20 vs orig -0x18/-0x1c, all other bytes equal: one extra slot above fr41. Asm has no slot for str/len1 -- esi=str, edi=len+1/strlen only, [ebp-0x10] is time. Register locals get a home slot in this EH frame pushing fr41 down 4; plain locals live across calls still enregister esi/edi) */
+    int len1; // B19R9: len1=len+1 in && (orig edi), plain len test load eax feeds lea edi,[eax+1]
     if (fr41.len > 0 && (str = (char *)_alloca(len1 = fr41.len + 1)) != 0) { // B19R9: len1 form
         Helper00403350(str, fr41.cell, 0, len1); // B19R9: push edi len1
     } else {
@@ -796,19 +796,20 @@ int Func0047D495(void *amx, int *params)
         bs.Write((char *)&b, 8, 1);
         bs.Write2(str2, (unsigned char)len2);
         Write32A41(&bs, len1a); // B20R11: by-value len1a temp into x slot (orig eax=[ebp+0x44], push1/20, lea ecx,[ebp+0x58], late store eax)
-        if (b5)
+        /* B20R37: volatile byte reads of b5-b8 (asm 47d68a/47d6a3/47d6bc/47d6d5 mov al,byte[ebp+0x57/0x5f/0x5e/0x5d] / test al,al before each Write1/Write0; plain bool ifs let obj test the slot byte in memory, ~1 byte shorter each, obj 774 vs orig 778) */
+        if (*(volatile unsigned char *)&b5)
             bs.Write1();
         else
             bs.Write0();
-        if (b6)
+        if (*(volatile unsigned char *)&b6)
             bs.Write1();
         else
             bs.Write0();
-        if (b7)
+        if (*(volatile unsigned char *)&b7)
             bs.Write1();
         else
             bs.Write0();
-        if (b8)
+        if (*(volatile unsigned char *)&b8)
             bs.Write1();
         else
             bs.Write0();
@@ -1901,9 +1902,9 @@ int Func00481DF0(void *amx, int *params)
         int len;
         CElemC41 *e;
         volatile int count; // B19R11: volatile count (orig slot reload cmp, edx=p; R10 count edx, p spilled, frame +4)
-        char *str;
+        volatile char *str; /* B20R37: volatile str member (asm 481eb0 mov ebx,[ebp-4] reload at strcmp loop back-edge every iteration after the first; plain str lets obj keep str in ebx across the inline strcmp loop, obj 330 vs orig 331) */
     } fr41;
-    char *&str = fr41.str;
+    volatile char *&str = fr41.str; // B20R37: volatile ref
     volatile int &count = fr41.count; // B19R11: volatile ref
     CElemC41 *&e = fr41.e;
     int &len = fr41.len;
@@ -1965,7 +1966,7 @@ body41e:;
         register char **p; // B19R10: register p (no slot, frame -4)
         i = 0; // B19R12: explicit i=0 at loop (orig xor edi after count load)
         for (p = arr; i < count; i++, p++) { // B19R12: i pre-zeroed
-            if (!strcmp(str, *p))
+            if (!strcmp((char *)str, *p)) // B20R37: volatile str read per iteration (orig mov ebx,[ebp-4] back-edge reload)
                 goto found41;
         }
     }

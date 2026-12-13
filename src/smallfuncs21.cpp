@@ -1082,7 +1082,23 @@ struct CUnk00465320 {
                              int j, CUnk00465320 *self); /* B20R36: self for i-indexed p */
     static void Inner00465320(int zero, int zero2, int *p,
                               int *q, int j); /* B20R33: zero2 (see body) */
-    void ClearAll00465320(int zero, int i,
+    /* B20R37: ClearAll static like Clear/Inner R30
+       (obj 91 vs orig 92, ebp never claimed). Orig has
+       exactly one this value: mov eax,ecx then lea
+       esi,[eax+0xf46280], dead afterwards; seats are
+       zero=ebx,i=ebp,b=esi,j=edi. ClearAll added R34
+       as non-static and R35 gave it an explicit self
+       param, so its inline boundary carries TWO this
+       homes (hidden + self) -- an extra claimant no
+       prior dose removed (R30 static-ized only
+       Clear/Inner, before ClearAll existed). Static
+       removes the hidden home, leaving the single
+       self that derives b, aiming to free the fourth
+       callee-saved seat for i=ebp (push/pop ebp net
+       +1 after pad shrink = 92). Call site unchanged
+       (static member callable via self->), definition
+       unchanged, same stores/counts. */
+    static void ClearAll00465320(int zero, int i,
                           CUnk00465320 *self,
                           int j); /* B20R35: self param */
 };

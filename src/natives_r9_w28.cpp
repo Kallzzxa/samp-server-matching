@@ -556,7 +556,25 @@ int Func00474DA0(void *amx, int *params)
     /* B20R36: attachid born here (see above). */
     int attachid = (unsigned short)params[2]; /* B20R36: orig mov si,[eax+8] here, between rot[1]/rot[2] stores */
     L.rot[2] = params[8];
-    L.flag = (unsigned char)params[9];
+    /* B20R37: late flagv/objectid locals in orig load
+       order (obj 217 vs orig 218, -1). Orig after the
+       rot[2] store: mov dl,[eax+0x24] (flag byte),
+       mov ax,[eax+4] (objectid), cmp ax,0x7d0, THEN
+       mov [esp+8],dl flag store, jae fail, movzx
+       eax,ax slot index. Source stored L.flag straight
+       from params[9] and re-read params[1] inside
+       Get(), so VC could fold the bound test to a
+       dword movzx/cmp and shrink-wrap the flag store.
+       Extracting flagv then objectid as named locals
+       and storing L.flag after both extractions (flagv
+       before rot was R21/R24, objectid upfront was
+       R14; this late pair in orig order is untried)
+       forces the byte/word loads + 16-bit cmp ax
+       before the flag store, the missing +1. Same
+       truncated values, same Get() lookup below. */
+    unsigned char flagv = (unsigned char)params[9];
+    unsigned short objectid = (unsigned short)params[1];
+    L.flag = flagv;
     /* B20R23: plain obj local, register hint dropped
        (obj 216 vs orig 218, -2). R18's Get() dose
        claimed obj materialises as a plain call result
@@ -608,7 +626,7 @@ int Func00474DA0(void *amx, int *params)
        be seated and tested, restoring the missing
        test/reseat traffic (+2). Semantics identical:
        same Get() call, same null test, same block. */
-    if ((obj = pool->Get((unsigned short)params[1]))) { /* B20R31 late ax re-read; B20R33 in-condition */
+    if ((obj = pool->Get(objectid))) { /* B20R37: orig cmp ax,0x7d0 / movzx eax,ax on the late objectid local */
         // Fix4: register int preload via the int-flag
         // twin (Fix3's uchar-param form was size-neutral
         // in CI: conversion let VC push the frame dword

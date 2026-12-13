@@ -455,7 +455,9 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     // cur[len2+diff] indexing B18R5-R6
                     // was 224 vs orig 227).
                     const unsigned char *pc = cur + 1;
-                    for (len2 = 1; len2 != lenLimit; len2++) {
+                    /* B20R37: lenLimit cached once for inner loop, asm mov eax,[lenLimit] once / cmp eax,esi / cmp esi,eax per iteration, no reload (obj 231 vs orig 227) */
+                    unsigned int lenLimitLocal = lenLimit;
+                    for (len2 = 1; len2 != lenLimitLocal; len2++) {
                         if (pc[diff] != *pc) {
                             break;
                         }
@@ -855,8 +857,10 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             unsigned int hashValue = (unsigned int)data[2] << 8;
             unsigned int *hash = p->m_24;
             hash2Value ^= crcValue;
+            /* B20R37: explicit mask local at orig load point, asm eax^=edi / mov edi,[esi+0x2c] / xor edx,eax / and edx,edi (obj 165 vs orig 163) */
+            unsigned int mask = p->m_2c;
             hashValue ^= hash2Value;
-            hashValue &= p->m_2c;
+            hashValue &= mask;
             /* B20R33: plain oldPos in R32 context (obj 165 vs orig 163,
                +2 mov ecx,edx copy, crc/mask=ebx hash=edi pos=edx vs
                orig crc->mask->pos=edi hash=ecx hashValue=edx
@@ -1196,10 +1200,11 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             hv ^= crcValue;
             hash2Value = hv;
             hv ^= byte2Value;
-            hash3Value = (int)hv;
             crc3Value <<= 5;
             hashValue = crc3Value;
             hashValue ^= hv;
+            /* B20R37: hash3 copy after hashValue xor, asm xor eax,edx / shl ecx,5 / xor ecx,eax / mov edx,eax (obj 212 vs orig 213) */
+            hash3Value = (int)hv;
             // B19R12: hash3Copy taken after hashValue,
             // at the orig copy point (orig xor eax,edi /
             // mov edi,eax hash2 copy / xor eax,edx /
@@ -1741,7 +1746,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                the 48b850 sibling, never here. */
             /* B20R32: plain hash load, asm eax=m_24 after
                mov edx,eax copy; no helper return. */
-            register unsigned int *hash = p->m_24;
+            /* B20R37: plain hash local in hv context, asm mov edx,eax / mov eax,[esi+0x24] hash base in eax for all stores (obj 176 vs orig 171) */
+            unsigned int *hash = p->m_24;
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
             // hash stores into son[cyc], ebx=pos;

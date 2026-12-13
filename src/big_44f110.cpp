@@ -150,7 +150,28 @@ struct RakNetStatistics {
        push and vararg slot stay bit-identical and
        size should stay 2341; only the load node's
        IL qualifier flags change. */
-    const int messagesInInternalOutputQueue;        // 0x108
+    /* B20R37: volatile on the queue field declaration
+       itself (const volatile int).  Asm evidence: sole
+       cluster +0x380 -- orig mov edi,[esi+0x108] (queue
+       load, held in edi to push edi at +0x3d3) BEFORE
+       mov [esp+0x78],ecx (spill of reliableMessage-
+       DataBitsResent low, loaded [esi+0x90] at +0x33c)
+       and the received-kbits fmul 0.001 at +0x38a; obj
+       emits the spill store first, queue load one slot
+       late.  Volatile was dosed on the queue LOCAL
+       (B19R12/B20R15, home slot +8) and on a getter
+       (B20R28, +8), and the field itself got signed
+       (R33) and const (R34), but never volatile: with
+       the B20R31 inline-argument form there is no
+       local to materialise, so the single load's IL
+       node gains the volatile flag -- qualifier flags
+       are proven scheduler tie-break input at exactly
+       this slot (B18R14) -- while load, push and
+       vararg slot stay bit-identical.  Field has this
+       one read in the TU; size should stay 2341.
+       Risk: flag canonicalizes (cluster unchanged) or
+       the sequenced load pins too late/early. */
+    const volatile int messagesInInternalOutputQueue; // 0x108
     char _pad10c[4];                                // 0x10c
     double bitsPerSecondOverLastSecond;             // 0x110
     unsigned int connectionStartTime;               // 0x118

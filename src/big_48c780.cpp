@@ -864,7 +864,12 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         cur = EU(p, 0x1c);
         unsigned int len = p->optimum[cur].PosPrev - cur;
         *backRes = p->optimum[cur].BackPrev;
-        EU(p, 0x1c) = p->optimum[cur].PosPrev;
+        /* B20R37: volatile reload of PosPrev (asm
+           0x48c7a5 mov eax,[edx+0x18] for len, then
+           0x48c7af mov edx,[edx+0x18] reloads it
+           after the *backRes store instead of
+           reusing the first load). */
+        EU(p, 0x1c) = *(volatile unsigned int *)&p->optimum[cur].PosPrev;
         return len;
     }
     /* B20R21: pre-#define mentions use enc, not
@@ -1482,24 +1487,29 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         repMatchPrice =
             matchPrice + GetPrice1(p, EW(p, 0x32588 + state * 2));
 
-        /* B20R35: short-rep cluster via optCur[1] base
-           (obj 4545 vs orig 4548, -3, /Ob1). R30 dosed
-           the literal cluster to optCur[1]; its short-rep
-           twin still recomputes optimum[cur+1] per
-           mention. Orig 0x48d03c-0x48d087 uses the EBX
-           optCur base throughout: cmp [ebx+0x57c],cur,
-           test [ebx+0x580], cmp eax,[ebx+0x564] ja,
-           stores [ebx+0x564/0x57c/0x580/0x56c]. */
+        /* B20R37: short-rep cluster back to index
+           form, correctly braced (obj 4481 vs orig
+           4548). Asm 0x48d03c-0x48d087 accesses are
+           disp32 off EBX=p+cur*0x30 (cmp [ebx+0x57c],
+           test [ebx+0x580], cmp/stores
+           [ebx+0x564/0x57c/0x580/0x56c]): VC derives
+           that base only while optimum[cur+1] is
+           written in index form; naming optCur[1]
+           materialises the true optimum pointer and
+           every access drops disp32->disp8 (R35
+           shrank 4545->4481). Index form restores
+           the disp32 traffic; literal cluster above
+           keeps optCur[1] as in the 4545 form. */
         if (matchByte == curByte &&
-            !(optCur[1].PosPrev < cur &&
-              optCur[1].BackPrev == 0)) {
+            !(p->optimum[cur + 1].PosPrev < cur &&
+              p->optimum[cur + 1].BackPrev == 0)) {
             unsigned int price2 =
                 repMatchPrice + GetShortRepPrice(state, p, posState);
-            if (price2 <= optCur[1].Price) {
-                optCur[1].Price = price2;
-                optCur[1].PosPrev = cur;
-                optCur[1].BackPrev = 0;
-                optCur[1].Prev1IsChar = 0;
+            if (price2 <= p->optimum[cur + 1].Price) {
+                p->optimum[cur + 1].Price = price2;
+                p->optimum[cur + 1].PosPrev = cur;
+                p->optimum[cur + 1].BackPrev = 0;
+                p->optimum[cur + 1].Prev1IsChar = 0;
                 newLen = 1;
             }
         }

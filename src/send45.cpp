@@ -93,8 +93,16 @@ struct CQueue45 {
            head/tail register seating toward orig
            cmp eax,ebx resend test and ebx zero.
            Algebra and semantics unchanged. */
-        if (m_8 < m_4)
-            return m_c - (m_4 - m_8);
+        /* B20R37: orig Size inline CFG/algebra at both
+           sites (resend 0x45e6e7: edx=head, ecx=tail,
+           cmp edx,ecx / ja wrapped, plain tail-head;
+           wrapped eax=cap / sub eax,head / add eax,tail;
+           priority 0x45e970 identical). Prior form
+           tested m_8<m_4 (cmp tail,head/jb) and computed
+           m_c-(m_4-m_8); mirror head>tail test and
+           cap-head+tail evaluation order. */
+        if (m_4 > m_8)
+            return m_c - m_4 + m_8;
         return m_8 - m_4;
     }
     CPacket45 *Pop()

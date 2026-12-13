@@ -79,14 +79,24 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         delete pPluginData;
         return FALSE;
     }
-    FARPROC (WINAPI *pfnGetProcAddress)(HMODULE, LPCSTR) =
-        GetProcAddress;
+    /* B20R37: orig edi GPA pointer has no stack home
+       (push edi / mov edi,[0x4b20ac] / call edi x5) and
+       the only frame slot is the pushed-ecx home of
+       pPluginData (mov [esp+0xc],esi before LoadLibrary,
+       lea eax,[esp+0xc] for push_back). The named
+       pfnGetProcAddress local (B20R35) can claim its own
+       home slot, widening the frame beyond orig's single
+       slot; direct GetProcAddress calls still let VC
+       hoist the IAT pointer into edi (seen in the 353B
+       shape) with no local to home. Keep assignment-in-
+       condition (test eax / mov [esi],eax / jnz), memset
+       imm0 else stores and duplicated Load-fail cleanup. */
     pPluginData->Load =
-        (Load_t)pfnGetProcAddress(pPluginData->hModule, "Load");
+        (Load_t)GetProcAddress(pPluginData->hModule, "Load");
     pPluginData->Unload =
-        (Unload_t)pfnGetProcAddress(pPluginData->hModule, "Unload");
+        (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
     pPluginData->Supports =
-        (Supports_t)pfnGetProcAddress(pPluginData->hModule, "Supports");
+        (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
     if (pPluginData->Load && pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
         if ((int)(pPluginData->dwSupportFlags &
@@ -97,8 +107,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         } else {
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {
-                pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(pPluginData->hModule, "AmxLoad"); /* B20R35: call edi */
-                pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(pPluginData->hModule, "AmxUnload"); /* B20R35: call edi */
+                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad"); /* B20R35: call edi */
+                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload"); /* B20R35: call edi */
             } else {
                 /* B20R36: memset-expansion imm0 stores
                    (orig mov [esi+0x18],0 / mov [esi+0x1c],0
@@ -117,7 +127,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             }
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
-                pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(pPluginData->hModule, "ProcessTick"); /* B20R35: call edi */
+                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick"); /* B20R35: call edi */
             } else {
                 memset(&pPluginData->ProcessTick, 0,
                        sizeof(pPluginData->ProcessTick));

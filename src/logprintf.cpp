@@ -165,7 +165,8 @@ double GetElapsedTime()
        (orig mov cl,[guard] at +0xc5). Plain cur_sec
        was only tried without the else block / with
        ctor-static forms. Perf branch untouched. */
-    double cur_sec = (double)timeGetTime() * 0.001;
+    /* B20R37: raw conversion split from the multiply (see prev_time below). */
+    double cur_raw = (double)timeGetTime();
     // B19R3: volatile prev_time (obj 264 vs orig 272;
     // orig guard bit1 shared with prev_counter, init
     // tail fld st0/fld st1/fsubrp/fxch/fstp prev_time
@@ -547,7 +548,9 @@ double GetElapsedTime()
        272 while the reference accessors keep both
        fxch/fstp prev_time tails. Same value/order;
        perf branch and TU mates untouched. */
-    static double prev_time = cur_sec;
+    /* B20R37: static declared between fild and fmul; init expr is the multiply itself, cur_sec recomputed from cur_raw after the declaration. */
+    static double prev_time = cur_raw * 0.001;
+    double cur_sec = cur_raw * 0.001;
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

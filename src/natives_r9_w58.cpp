@@ -423,11 +423,25 @@ int Func0047EAB0(void *amx, int *params)
     if (!pool->GetSlotPtr(id)) {
         return 0;
     }
+    /* B20R37: named opool local declared BEFORE oid
+       (untried; R36 pool-first/net-second = 822 vs
+       orig 823). Orig order after the slot guard:
+       eax=[ecx+0x14] opool FIRST, then push ebx /
+       bx=params[2] word, cmp bx,2000, push esi, jae,
+       cmp di,1000, index, esi=[eax+ecx*4] -- opool
+       seated in dying eax and retained across the
+       oid/id bound checks while net=ecx dies. The
+       inline ((Inline *)net->m_14)->Method(id2,oid)
+       form lets VC7.1 defer/seat that load in the
+       1-byte-shorter form; a named opool local whose
+       initializer precedes the oid load forces the
+       [ecx+0x14] load and eax retention in orig
+       order. Semantics unchanged. */
+    CPerPlayerObjPoolW58Inline *opool =
+        (CPerPlayerObjPoolW58Inline *)net->m_14;
     unsigned short oid = (unsigned short)params[2];
     unsigned short id2 = (unsigned short)params[1];
-    CObjW58 *obj =
-        ((CPerPlayerObjPoolW58Inline *)net->m_14)
-            ->Method0046FE30(id2, oid);
+    CObjW58 *obj = opool->Method0046FE30(id2, oid);
     /* B20R33: twin-transplant from matched MoveObject
        0x0047de70 (natives_r9_w57): plain float result
        (R32 union was size-neutral, still 818 vs orig

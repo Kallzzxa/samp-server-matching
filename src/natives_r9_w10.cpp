@@ -162,6 +162,27 @@ struct P00471E30 {
     unsigned char state;
     char y[0x3021 - 0x2f96];
     unsigned char seat;
+    /* B20R37: player-member Seat() tail (this=eax).
+       Orig: mov cl,[eax+0x2f95]; cmp cl,2; je seat(+9);
+       cmp cl,3; je seat(+4); or eax,-1; ret; seat:
+       movzx eax,[eax+0x3021]; ret.  Prior boundaries
+       were pool-member Seat(i)/At/Is, free helper
+       (pool,id) and in-body shapes (||, else, ternary,
+       switch, goto, empty-then R36); all laid seat
+       fallthrough, merged -1 last (jae/je +8, cmp cl,3
+       jne).  A member on the player itself is the
+       untried inliner boundary: this is already eax
+       from the slot load, state/seat are this-relative
+       exactly as orig, and the member's -1 return is
+       its fallthrough after cmp/je seat, seat load
+       out-of-line -- orig block order. */
+    int Seat()
+    {
+        if (state == 2 || state == 3) {
+            return seat;
+        }
+        return -1;
+    }
 };
 struct PP00471E30 {
     char a[0x25d84];
@@ -340,20 +361,11 @@ int Func00471E30(void *amx, int *params)
                order; outer -1 cross-jumps into the
                inner or eax,-1/ret. State byte CSEs
                into cl across both cmps (no calls). */
-            /* B20R36: empty then-branch. Orig: cmp cl,2/
-               je seat(+9), cmp cl,3/je seat(+4), or eax,-1/
-               ret, seat: movzx eax,[eax+0x3021]/ret. Goto
-               form R35 still laid seat fallthrough (jae/je
-               disps +8, cmp cl,3 jne). An empty then arm
-               makes the || short-circuit jump forward over
-               the else -1 return to the seat return placed
-               after it -- exactly orig block order, both
-               cmps je forward, -1 fallthrough. */
-            if (player->m_2f95 == 2 || player->m_2f95 == 3) {
-            } else {
-                return -1;
-            }
-            return player->m_3021;
+            /* B20R37: see P00471E30::Seat above; outer
+               bound/player guards keep the matched
+               prefix (id in ax, jae/je to merged -1)
+               and cross-jump into the member -1. */
+            return ((P00471E30 *)player)->Seat();
         }
     }
     return -1;

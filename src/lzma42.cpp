@@ -207,9 +207,22 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                history and history+history summed
                with hashSizeSum, not an if-assign
                local born after the stores). */
-            total = (flag ? historySize + historySize
-                          : historySize) +
-                    hashSizeSum;
+            /* B20R37: named cyclic local with ternary
+               init, summed after (obj 376 vs orig 374,
+               prefix push ebp vs orig push edi; asm
+               test dl,dl before the stores, then mov
+               ecx,ebx preset, jz, lea ecx,[ebx+ebx],
+               lea edi,[ecx+eax] -- a select into its
+               own ecx home, then total.  The R36 inline
+               ternary in the total expression regressed
+               372 -> 376, claiming an extra callee-saved
+               seat; R35 if-assign local was 370). */
+            {
+                unsigned int cyclic =
+                    flag ? historySize + historySize
+                         : historySize;
+                total = cyclic + hashSizeSum;
+            }
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
@@ -661,11 +674,22 @@ __declspec(noinline) void Func0048B030(
                mov ebx,[esp+0x18] len1 reload in the
                decide branches, the missing 8 bytes.
                Index loop keeps len0/len1 seated). */
+            /* B20R37: len-counter walking loop, no end
+               pointer (obj 304 vs orig 301, frame sub
+               0x10 vs orig 0xc; asm eax=len counter:
+               mov esi,[lenLimit], inc eax, cmp eax,esi,
+               je done, lea esi,[eax+edx] pp=cur+len,
+               edx=pb-cur, loop mov bl,[edx+esi] /
+               cmp bl,[esi] / inc eax / inc esi /
+               cmp eax,[lenLimit] -- len and pp advance
+               in parallel, no end=cur+lenLimit home and
+               no len=pp-cur derivation at the exit). */
             const unsigned char *pp = cur + len;
-            const unsigned char *end = cur + lenLimit;
-            while (++pp != end && pp[pb - cur] == *pp)
-                ;
-            len = (unsigned int)(pp - cur);
+            while (++len != lenLimit) {
+                ++pp;
+                if (pp[pb - cur] != *pp)
+                    break;
+            }
             if (len == lenLimit) {
                 *ptr0 = pair[0];
                 *ptr1 = pair[1];
@@ -1247,11 +1271,21 @@ advance:
         cbp++;
         ccur++;
         cpos++;
-        p->m_4 = cpos;
-        p->m_14 = cbp;
-        p->m_0 = ccur;
-        if (cpos == clim)
-            Helper0048AD70_424(p);
+        /* B20R37: posCheck copy for the limit compare
+           (obj 444 vs orig 446, -2; asm inc edx /
+           mov eax,edx / cmp eax,ecx before the
+           m_4/m_14/m_0 stores -- the incremented pos
+           is copied to eax for the compare while edx
+           still feeds the m_4 store, a separate
+           compare value, not cmp edx,ecx direct). */
+        {
+            unsigned int posCheck = cpos;
+            p->m_4 = cpos;
+            p->m_14 = cbp;
+            p->m_0 = ccur;
+            if (posCheck == clim)
+                Helper0048AD70_424(p);
+        }
     }
     return count;
 }
@@ -1316,17 +1350,28 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     len = 0;
     count = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+        /* B20R37: literal 2 stores + len/count before
+           delta2=delta3, twin 0x48b3a0 R35/R36 form
+           (obj 426 vs orig 425, frame sub 0x14 vs
+           0x10; asm here is byte-identical to twin:
+           mov eax,2 / lea ecx,[edx-1] / mov [ebp],eax
+           / mov [ebp+4],ecx / mov edi,eax, then delta3
+           branch mov edx,[esp+0x10] reload, store,
+           mov eax,3, add edi,2 -- delta2 materialises
+           last from the slot, not len copied into
+           distances[0]/count nor delta2 assigned
+           before len/count). */
         len = 2;
-        distances[0] = len;
+        distances[0] = 2;
         distances[1] = delta2 - 1;
-        count = len;
+        count = 2;
     }
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
-        delta2 = delta3;
         len = 3;
         count += 2;
+        delta2 = delta3;
     }
     if (count != 0) {
         unsigned char *pp;
@@ -1337,7 +1382,17 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
            loop head mov ebx,[esp+0x1c] reload per
            iteration -- plain negDelta keeps its own
            extra frame home behind the +1). */
-        volatile int negDelta = -(int)delta2;
+        /* B20R37: negDelta aliased onto the dead
+           hash2Value slot (obj frame sub 0x14 vs orig
+           0x10, prefix +2; asm neg edx, mov
+           [esp+0x1c],edx -- that slot is hash2Value's
+           home from 0x48b5c1, dead after the hash
+           stores -- and loop head mov ebx,[esp+0x1c]
+           reload.  Volatile negDelta as its own local
+           took a fifth frame home; the reference
+           forces reuse of the hash2 slot). */
+        volatile int &negDelta = *(volatile int *)&hash2Value;
+        negDelta = -(int)delta2;
         pp = cur + len;
         while (pp != cur + lenLimit && pp[negDelta] == *pp)
             ++pp;

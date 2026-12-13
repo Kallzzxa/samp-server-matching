@@ -260,26 +260,31 @@ int Func00471330(void *amx, int *params)
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    /* B20R36: asm cmp ax,1000 / jae fail at +0xc BEFORE
-       pool load and push esi; push esi only around
-       esi=used[id] / test esi / pop esi / je fail.
-       Positive nested if(id<1000) let VC hoist push
-       esi above the jae and pop it on both tails
-       (obj 76 vs 75, +0xc 56 vs 73).  Early-return
-       guards (proven R35 pool-guard shape) make the
-       bound-fail return precede any esi save, so the
-       save shrink-wraps inside; volatile int m_used
-       load (as in IsShotW6, esi there too) forces
-       the load into a register for the test instead
-       of a memory cmp. */
+    CShotPoolW6 *pool;
+    int e;
+    /* B20R37: asm cmp ax,1000 / jae +0x3a to the shared
+       xor eax,ret tail at end, pool load after, push
+       esi / esi=used[id] / test esi / pop esi / je to
+       same tail, then imul 25 / lea names[id], load
+       params[3] then params[2], push size/name/amx
+       reload/addr/amx.  R36 early returns inverted
+       bound check to jb success with inline fail
+       (obj 79 vs 75, +0xc 72 vs orig 73).  Goto to a
+       single forward fail label preserves jae/je
+       polarity and shared tail; pool/e declared
+       uninitialised so goto crosses no init and esi
+       save shrink-wraps around the volatile used
+       load only. */
     if (id >= 1000) {
-        return 0;
+        goto fail;
     }
-    CShotPoolW6 *pool = (CShotPoolW6 *)g_004FC438->m_8;
-    int e = pool->m_used[id];
+    pool = (CShotPoolW6 *)g_004FC438->m_8;
+    e = pool->m_used[id];
     if (!e) {
-        return 0;
+        goto fail;
     }
     return Helper0046FCB0(amx, params[2],
         pool->m_names[id], params[3]);
+fail:
+    return 0;
 }

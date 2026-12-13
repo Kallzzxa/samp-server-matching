@@ -208,14 +208,30 @@ char *Func00468C80(const char *s, register const char *sub)
        p and assigning it in the condition should
        claim ebx first and drop the excess shuffle.
        Loop shape/semantics unchanged. */
-    register char r;
+    /* B20R37: restore orig peel + named scan first
+       (obj 137 vs orig 152; R36 do-while dropped the
+       peel compare at 468cbf-468cd9: helper(*p) in DL
+       vs re-called helper(*sub), ecx=q=sub set between
+       push/call, single add esp,8, jnz advance -- that
+       is the rotated first test of a classic inner
+       while(helper(p[q-sub])==helper(*q)){q++;if(!*q)
+       return p;}, whose body preloads dl=q[1]/inc
+       ecx/test je found then bl=helper(p[q-sub]) vs
+       push edx helper(*q)). Scan orig computes
+       helper(*sub) once into DL at 468c92 before the
+       scan loop (push ecx helper(*p), cmp al,dl), so
+       name it first; inner condition still re-calls
+       both helpers as orig. Drop named r: peel result
+       is DL, inner BL only because DL holds q[1]
+       preload -- unnamed results reproduce that split.
+       Semantics identical. */
     register const char *p = s;
     if (!*p)
         return 0;
     for (;;) {
-        while ((char)Helper00468C60_19(*p) !=
-               (char)Helper00468C60_19(
-                   (unsigned char)*sub)) {
+        char first = (char)Helper00468C60_19(
+            (unsigned char)*sub);
+        while ((char)Helper00468C60_19(*p) != first) {
             p++;
             if (!*p)
                 break;
@@ -223,28 +239,13 @@ char *Func00468C80(const char *s, register const char *sub)
         if (!*p)
             return 0;
         const char *q = sub;
-        /* B20R36: inner loop in orig rotation (obj 156
-           vs orig 152, push esi first vs orig ebx).
-           Orig inner at 468ce0 preloads dl=q[1], inc
-           ecx, tests dl (je found) BEFORE comparing
-           helper(p[q-sub]) in bl vs helper(*q) pushed
-           from edx -- q is pre-incremented and the
-           end test precedes the compare, relying on
-           the peel compare for q==sub. Current while
-           compares first, then q++/test, so the
-           compiler must rotate it and seats p/esi
-           ahead of the bl result. Writing the orig
-           rotation directly (do { ++q; if(!*q) return
-           p; r=helper(p[q-sub]); } while(r==helper(*q)))
-           should claim ebx for r first and drop the
-           rotation shuffle. Semantics identical. */
-        do {
-            ++q;
+        while ((char)Helper00468C60_19(
+                   (unsigned char)p[q - sub]) ==
+               (char)Helper00468C60_19(*q)) {
+            q++;
             if (!*q)
                 return (char *)p;
-            r = (char)Helper00468C60_19(
-                (unsigned char)p[q - sub]);
-        } while (r == (char)Helper00468C60_19(*q));
+        }
         p++;
         if (!*p)
             return 0;

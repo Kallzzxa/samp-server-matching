@@ -2377,9 +2377,8 @@ void CUnk00487A50::Wrap422(volatile float a)
                cost the +2; plain bits in ecx stored
                after the conversion must land before the
                ftol call, past fld/push edi). */
-            register int t; /* B20R35: t declared before bits, assigned after its load */
-            int bits = *(int *)&m_30a8;
-            (t = (int)m_30a8, *(int *)&g422_004FC414 = bits); /* B20R36: comma-sequenced conversion then bits store (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj 372 vs orig 370 -- separate statements hoisted the store before the fld or sank it past the call; the comma sequence point pins the fld/push-edi setup ahead of the ecx bits store, which must still land before the ftol call since ecx is caller-saved) */
+            register int t; /* B20R37: comma float global store, no bits local (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj 372 vs orig 370 -- the bits local is an extra claimant whose load/store pair costs the +2; a float-to-float store in the comma's second operand is the same ecx bit copy with no named local, and the sequence point keeps it after the fld/push-edi setup yet before the ftol call) */
+            (t = (int)m_30a8, g422_004FC414 = m_30a8);
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2963,9 +2962,19 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // all before the m_3c stores; y/x/z order took
     // callee-saved copies, +4 bytes).
     { /* B20R36: vec locals scoped to the m_3c copy (orig eax/ecx/edx m_86 loads, m_3c stores, then xor edx,edx; xor eax,eax; m_4c eax stores; xor ecx,ecx; m_58 edx stores; obj 469 vs orig 465, obj xor eax first at +0xac -- unscoped register vec/derived-zero claimants reseat the memset zeros; ending their scope before the memsets frees eax/edx/ecx for the literal memset zeros as in twin 0x489790) */
-    register int vx = *(int *)&m_86.x;
-    register int vy = *(int *)&m_86.y;
-    register int vz = *(int *)&m_86.z;
+    /* B20R37: plain vec locals inside the m_3c scope
+       (orig eax=[m_86.x]; ecx=[m_86.y]; edx=[m_86.z];
+       m_3c stores; xor edx,edx; xor eax,eax; lea
+       ecx,[m_4c] eax stores; xor ecx,ecx; lea
+       eax,[m_58] edx stores; obj 469 vs orig 465,
+       obj xor eax first at +0xac -- scoped register
+       vx/vy/vz still claim eax/ecx/edx ahead of the
+       memset zeros and reseat their scheduling;
+       plain locals dead at scope exit let the three
+       memset zeros take edx/eax/ecx in orig order) */
+    int vx = *(int *)&m_86.x;
+    int vy = *(int *)&m_86.y;
+    int vz = *(int *)&m_86.z;
     *(int *)&m_3c.x = vx;
     *(int *)&m_3c.y = vy;
     *(int *)&m_3c.z = vz;
@@ -3277,9 +3286,18 @@ void CUnk00489790::Wrap()
        materializes -1 first into ebx/bl for ef stores and 0
        into edi for dword stores/cmp ecx,edi; explicit union
        neg/zero locals flipped the pair, obj xor at +0x58). */
-    register int vy = *(int *)&m_86.y;
-    register int vx = *(int *)&m_86.x;
-    register int vz = *(int *)&m_86.z;
+    /* B20R37: plain vec locals on the struct-neg frame
+       (orig ecx=[m_86.y]; eax=[m_86.x]; edx=[m_86.z];
+       or ebx,-1; xor edi,edi; imm0 byte zeros; ef
+       stores from bl; cmp ecx,edi; obj 378 vs orig 381
+       -- register vy/vx/vz are three extra callee-saved
+       claimants ahead of neg/zero in allocator order,
+       seating zero in ebx/bl and neg in edi with mov
+       al,0xff; plain vec locals live only to the m_3c/
+       m_0 stores, freeing ebx for the byte-used neg) */
+    int vy = *(int *)&m_86.y;
+    int vx = *(int *)&m_86.x;
+    int vz = *(int *)&m_86.z;
     /* B20R32: ef fill value as a byte local live across
        the two 0x4933a0 calls (orig or ebx,-1; xor edi,edi;
        c6/ca from ebx, imm0 byte zeros, ef stores from bl,
@@ -3498,10 +3516,21 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // late between the m_aa/m_ae stores, ebp=tov;
     // register bb3 took ebx early, swapped the
     // dword stores and pushed ebx, -6).
-    register unsigned char bb2 = a4;
-    unsigned char bb3 = a5;
+    register unsigned char bb2;
+    unsigned char bb3;
+    /* B20R37: arg loads/stores interleaved in orig order
+       (orig eax=[a3]; dl=[a4]; push ebp/esi; ecx=[a2];
+       mov [m_aa],eax; al=[a5]; mov [m_ae],ecx; lea
+       ecx,[bs]; mov [m_b2],dl; mov [m_b3],al; obj 384
+       vs orig 382 -- bb2/bb3 initialized before both
+       dword stores loads a4/a5 as a pair ahead of
+       a3/a2, the register-arg order mismatch; declaring
+       bb2/bb3 uninitialized and assigning each between
+       the dword stores mirrors the orig load order) */
     m_aa = a3;
+    bb2 = a4;
     m_ae = a2;
+    bb3 = a5;
     // B19R6: byte member stores before the v/w/bs
     // declarations (orig dl=a4/al=a5 loaded up
     // front, lea ecx,[bs], byte stores, ctor;

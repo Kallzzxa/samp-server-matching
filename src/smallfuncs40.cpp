@@ -3376,11 +3376,21 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
                      local may alias s, so the next axis
                      load cannot hoist above it, pinning
                      vx,vz,vy issue order. */
-                  *(int *)&vec.m_0 = vx40c,
+                  *(volatile int *)&vec.m_0 = vx40c,
                   vz40c = *(volatile int *)&s->vec.m_8,
-                  *(int *)&vec.m_8 = vz40c,
+                  *(volatile int *)&vec.m_8 = vz40c,
                   vy40c = *(volatile int *)&s->vec.m_4,
-                  *(int *)&vec.m_4 = vy40c, 0x1d4c0));
+                  /* B20R37: vec stores volatile too
+                     (orig loads eax=[esi+8]/edx=
+                     [esi+0x10]/ecx=[esi+0xc] in that
+                     order; obj issues vy second,
+                     mov ecx,[esi+0xc] at +0xc, +1).
+                     Volatile loads with plain stores
+                     B20R35/B20R36 still let vy hoist
+                     above the plain vec stores;
+                     volatile load/store pairs must
+                     sequence vx,vz,vy exactly. */
+                  *(volatile int *)&vec.m_4 = vy40c, 0x1d4c0));
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
@@ -3420,9 +3430,17 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
     // esi/edi, size=EBX, timeout=EAX, id=EDI; vec
     // declared after timeout B18R11 was +2).
     CVec40c vec;
-    // B18R13: int id (orig id=EDI full, movzx at
-    // return; ushort id forced movzx on assignment).
-    int id;
+    /* B20R37: register int id (orig id=EDI full,
+       movzx eax,di at return, arg loads m_1c at
+       +0x2e then m_14/m_18; obj loads m_18 at
+       +0x2e and diverges +0x34, same size). id
+       stayed a plain int through every copy/
+       comma/volatile dose B20R2-B20R36 while s
+       got register at B20R27; pinning the EDI
+       result from declaration raises its
+       callee-saved priority in the arg-load
+       scheduling pool so m_1c seats first. */
+    register int id;
     // B19R6: timeout declared before size, assignments
     // in orig load order (orig push esi after the
     // ecx=m_8/edx=m_c vec loads at +0x26/+0x29 swapped
@@ -5262,7 +5280,16 @@ int Func00477ED0_40d(register void *amx, register int *params)
        before mov ebx,amx, dropping +5.  The
        zero is overwritten on both arms below
        before any use; semantics identical. */
-    register char *str2 = 0;
+    /* B20R37: str2 zero-init at declaration
+       dropped (orig xor edi,edi only in the
+       len2<=0/alloca-fail arm at 0x477f86, no
+       zeroing before the params[2] fetch while
+       edi still holds params; obj 584 vs 579,
+       mov at +0x9 ahead of push ebx). The =0
+       init B20R28 predates body helper R34 +
+       register params B20R35/B20R36; both arms
+       below assign str2 before any use. */
+    register char *str2;
     Helper40d_00403100(amx, params[2], &frame40d.cell2);
     Helper40d_004031D0(frame40d.cell2, &frame40d.len2);
     if (frame40d.len2 > 0) {
@@ -5998,7 +6025,17 @@ int Func004793F0_40d(register void *amx, register int *params)
         } else {
             str3 = 0;
         }
-        if (!str1) {
+        /* B20R37: str1 register temp born at the
+           null check, not at the tail call (orig
+           mov edx,[ebp-8] / test edx,edx / jnz,
+           edx kept across strlen/flag and pushed
+           after push ebx at the tail call; obj
+           382 vs 383, one tail arg memory-pushes
+           1 byte short). Born-at-call temp B20R36
+           still memory-pushes; a temp live from
+           the check forces load-then-push edx. */
+        register char *str1v40d = str1;
+        if (!str1v40d) {
             return 0;
         }
         // B18R6: short-circuit flag test (orig test str3
@@ -6071,7 +6108,8 @@ int Func004793F0_40d(register void *amx, register int *params)
            R33-B20R35, one tail arg still 1 byte
            short).  Born-at-call register temp forces
            the load-then-push shape, +1. */
-        register char *str1v40d = str1;
+        /* B20R37: str1v40d declaration moved up
+           to the str1 null check (see there). */
         return g_004FC438_40d->m_38->Method004816D0_40d(
             p1v40d, p2v40d, str1v40d, str2, 0, flagv40d, amxv40d, str3);
         /* B20R28: dead ret040d label removed
