@@ -862,7 +862,30 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            instruction multiset unchanged, size should stay
            2341. Risk: c2 canonicalizes declarator grouping
            (cluster unchanged). */
-        const double elapsedSeconds = (double)elapsedTime,
+        /* B20R46: register on the elapsedSeconds/instKbits
+           multi-declarator declaration only. Asm evidence:
+           sole cluster +0x380 -- orig mov edi,[esi+0x108]
+           (queue load) BEFORE mov [esp+0x78],ecx
+           (reliableMessageDataBitsResent low spill), then
+           received-kbits fmul 0.001 at +0x38a; obj emits
+           spill first, queue load one slot late (B20R45
+           register on sentBits inert, same cluster). These
+           two locals are the FP trees immediately after
+           the cluster in orig: elapsedSeconds fstp
+           [esp+8] at +0x3c0, instKbits fld [esi+0x110] /
+           fmul 0.001 / fstp [esp] at +0x3c4..+0x3d0, then
+           push edi (queue). Register was dosed on
+           receivedBits (B20R44), sentBits (B20R45), both
+           kbits locals (B20R26/B20R41) and
+           inverseElapsedTime (B20R42), all inert, and
+           const+statement-merge on this pair (B19R2/
+           B20R30), but never register on this declaration,
+           whose two trees close the tail-argument staging
+           the queue load is held across. Storage-class
+           flags are proven scheduler tie-break input at
+           this slot (B18R14). Value/multiset unchanged,
+           size should stay 2341. Risk: hint canonicalizes. */
+        register const double elapsedSeconds = (double)elapsedTime,
             instKbits = s->bitsPerSecondOverLastSecond * 0.001;
         // B19R1: const kbits locals too (same size,
         // first diff moved +0x2d8 -> +0x386 under the

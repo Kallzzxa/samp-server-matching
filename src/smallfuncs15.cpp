@@ -116,12 +116,24 @@ struct CPool004715D0 {
     // cmp cx,2000 / jnc / movzx ecx,cx keeps id in cx
     // through the test, leaving edx for params.  A
     // 16-bit bound spells the orig comparison width).
-    void *GetSlotState(unsigned short id)
+    /* B20R46: matched-template helper shape (natives_r9_w03/w04
+       GetSlotState): int 0/1 result with register void *e INSIDE
+       the helper, not caller-side (B20R45 caller e inert, obj
+       116 vs orig 121).  Orig push esi / mov esi,[eax+ecx*4+
+       0x2014] / test esi,esi / pop esi / jz fail is exactly the
+       helper-local register temp dying while pool=eax/params=
+       edx/id=ecx stay live; returning the pointer itself lets
+       it die in a caller-saved seat and fold push/pop. */
+    int GetSlotState(unsigned short id)
     {
         if (id >= (unsigned short)2000) { // B20R10F
             return 0;
         }
-        return m_2014[id];
+        register void *e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
     }
     CObj004715D0 *GetObject(unsigned short id)
     {
@@ -731,7 +743,7 @@ void Func0046D2A0(register char **out, int *rem,
        esi,s; s parameter mutated directly in copy loop
        add esi,4 as in pre-R43 exact-size shape. */
     char *p = *out;
-    register int n = 0;
+    int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;
     if (prec >= 0) {
@@ -1213,9 +1225,7 @@ int Func004715D0(void *amx, int *volatile params)
        saved seat and fold those bytes; a register local
        e spelled as its own statement should claim esi
        exactly as orig.  Same checks/order/values. */
-    if (pool) {
-        register void *e = pool->GetSlotState(id);
-        if (e) {
+    if (pool && pool->GetSlotState(id)) { /* B20R46: helper-local e, see GetSlotState note */
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {
@@ -1240,7 +1250,6 @@ int Func004715D0(void *amx, int *volatile params)
                 obj->Wrap(*(float *)(int *)&x,
                           *(float *)(int *)&y,
                           *(float *)(int *)&z);
-        }
         }
     }
     return *(int *)&fDistance; /* B20R41: bit-cast return, orig fstp+mov eax reload / fail mov eax,[esp] */

@@ -1102,10 +1102,32 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             // the 2611 shape. Fresh +2 lever is the
             // scalar declaration order at the top;
             // pluginTime plain local kept.
-            channel = packet->m_10; // B19R12: top local
+            /* B20R46: two-identity channel (obj 2614
+               vs orig 2613, +1; R45 diffv reference
+               alias inert, R44 operand swap inert).
+               Orig keeps channel in TWO homes: mov
+               bl,al (0x45ff6d, callee-saved byte held
+               across the Push call, movzx eax,bl at
+               0x45ff91 for the m_254 inc and the
+               expected lea) AND a byte store to the
+               top slot mov [esp+0x40],bl (0x45ff7e)
+               whose dword is reloaded mov
+               ecx,[esp+0x3c] (0x45ff8d) as the
+               GetOrderingHeap argument.  The single
+               channel identity lets VC pick one home
+               and reload the byte after Push for the
+               inc/expected addressing.  A scoped
+               channelByte copy used for the inc and
+               expected pointer, with channel still
+               assigned for the slot/GetOrderingHeap
+               read, mirrors the orig bl+slot shape;
+               both hold packet->m_10, never written
+               after, semantics identical. */
+            unsigned char channelByte = packet->m_10;
+            channel = channelByte; // B19R12: top local
             m_3bc++;
             m_c.Push(&packet);
-            m_254[channel]++;
+            m_254[channelByte]++;
             // B20R10: explicit expected-index pointer
             // (obj 2610 vs orig 2613, frame 0x15c vs
             // orig 0x154).  Orig incs the indexed word
@@ -1130,7 +1152,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             // below 2610 while bytes move to orig --
             // judge by diff, not size alone); frame
             // must not grow (pointer is register-only).
-            unsigned short *expected = &m_254[channel];
+            unsigned short *expected = &m_254[channelByte]; /* B20R46: bl-home index, see above */
             {
                 /* B20R15: single-volatile isolation. The R11/R11F
                  * volatile pair (channel dword reload here +

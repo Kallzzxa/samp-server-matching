@@ -308,7 +308,10 @@ int Func004714C0(void *amx, int *params)
     register float z;
     CPlayerPoolW8 *pool = g_004FC438->m_8;
     unsigned short id = (unsigned short)params[1];
-    if (pool && pool->GetSlotState(id)) {
+    /* B20R46: explicit register slot-state temp e in nested ifs (obj 138 vs orig 144). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load. The && inline test lets it die in a caller-saved seat folding those bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
+    if (pool) {
+        register void *e = pool->GetSlotState(id);
+        if (e) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
             /* B20R14: volatile float reads as the four
@@ -345,6 +348,7 @@ int Func004714C0(void *amx, int *params)
             if (player->Method004714C0(range, x, y, z)) {
                 return 1;
             }
+        }
         }
     }
     return 0;
@@ -598,7 +602,10 @@ int Func00471550(void *amx, int *params)
     volatile int x;
     volatile int y;
     volatile int z;
-    if (pool && pool->GetSlotState(id)) {
+    /* B20R46: explicit register slot-state temp e in nested ifs (obj 116 vs orig 121; volatile z read R45 inert). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load into ecx. The && inline test lets it die in a caller-saved seat folding the 5 deficit bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
+    if (pool) {
+        register void *e = pool->GetSlotState(id);
+        if (e) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
             x = p[2];
@@ -610,6 +617,7 @@ int Func00471550(void *amx, int *params)
                     *(float *)(int *)&x,
                     *(float *)(int *)&y,
                     *(float *)(int *)&z);
+        }
         }
     }
     return *(int *)&fDistance; /* B20R42: bit-cast return, orig fstp+mov eax reload / fail mov eax,[esp] */

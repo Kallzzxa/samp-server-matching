@@ -159,6 +159,22 @@ struct CNetW39Rot {
     CPlayerPoolW39 *m_8;
     __forceinline int Impl(int *params)
     {
+        /* B20R46: null test moved inside Impl as a
+           this-check. R45 tested g in the wrapper, so
+           the compiler loaded g into edx for the test
+           (obj 183, +0x1 obj 15) and only then moved
+           it to ecx for the this call. Orig loads
+           ecx=g first, test ecx, je fail, and loads
+           edx=params only after that je -- exactly a
+           this-null check at the head of the inlined
+           method, with params the sole explicit arg
+           falling to edx and the pool/player/sub
+           chain reusing ecx ([ecx+8], m_24de4 and
+           m_25d84 bases, sub test ecx, this=ecx for
+           the 0x46fd60 call). Same loads/semantics. */
+        if (!this) {
+            return 0;
+        }
         unsigned short id = (unsigned short)params[1];
         if (id < 1000) {
             register void *e = m_8->m_24de4[id];
@@ -318,10 +334,11 @@ int Func00476F10(void *amx, int *params)
        this-pointer coloring instead of another
        named-local claimant. Same loads/order/
        semantics; shared structs untouched. */
-    if (g_004FC438) {
-        return ((CNetW39Rot *)g_004FC438)->Impl(params);
-    }
-    return 0;
+    /* B20R46: unconditional call; the g-null test
+       is the this-check inside Impl (see there), so
+       no wrapper-side load of g into edx precedes
+       the ecx this load. */
+    return ((CNetW39Rot *)g_004FC438)->Impl(params);
 }
 
 // 0x00476fc0 (PAWN native: PlayerTextDrawSetPreviewVehCol)

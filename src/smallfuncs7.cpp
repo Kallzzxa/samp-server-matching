@@ -1452,7 +1452,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        while store order stays as orig. */
     int aa = a;
     int bb = b;
-    int cc = c;
+    register int cc = c; /* B20R46: register cc only. Orig loads eax=a/ecx=b/edx=c together before stores m_107/m_ff/m_103, m_10f=edx after cleanup; R45 value-before-m_10f sank cc load past m_107 store (CI +0x32 orig 8b mov edx,c vs obj 89 store m_107). Register cc claims EDX at its written load point, pinning c load with a/b before stores while value construction still ties cleanup ahead of m_10f. */
     node->m_107 = bb;
     node->m_ff = aa;
     node->m_103 = aa;
@@ -2330,8 +2330,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        claimed ebx/esi/edi but left EAX unclaimed;
        obj/item/w hoists were only tried pre-sequential-
        assign. Semantics identical. */
-    register int aa = a; /* B20R45: register aa local for a. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; assign-in-condition R44 inert (obj eax=a, dx=b early). A named register aa born as first statement is the EDX claimant orig shows, distinct from bare register param a; b still read only at ctor. */
-    register CObj00453A50 *obj; /* B20R40: register obj claim, see below */
+    register CObj00453A50 *obj; /* B20R46: obj declared before aa. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; aa-before-obj R45 inert (obj eax=a, dx=b early, +0x1/+0x4..+0x6). EAX is obj/id-temp home; claiming obj before aa is born reserves EAX first so aa seats in EDX and b reloads late into DX. */
+    register int aa = a; /* B20R46: see obj above */
     /* B20R44: assignment-in-condition. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late, call, test eax,eax/jnz -- EAX is both id-temp pointer and Helper return tested in place. Separate assign+test through R43 inert (obj eax=a, dx=b early, diffs +0x1/+0x4..+0x6); folding the assignment into the null test ties obj's home to the EAX return/test, reserving EAX so a seats in EDX and b reloads late into DX. */
     if (!(obj = Helper(CId00453A50(b, aa), 1, 1))) { /* B20R45: aa, see above */
         return 0;
@@ -3451,7 +3451,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain
        arg first and shrink-wrap the rest behind the
        guard, trimming the extra byte. Semantics same. */
     /* B20R42: plain node, register hint dropped in current claim set (obj 110 vs orig 109, prefix orig 56 push esi vs obj 8b mov: arg loaded into caller-saved reg before any push; orig push esi/mov esi,[esp+8]/test, ebx/ebp/edi pushes sunk behind guards). Register node since R38 through register-self R39 and shared-tail R41 inert; plain node last tried pre pos-before-base/cur-reuse/shared-tail. Dropping the hint may let node home in ESI naturally and shrink-wrap remaining pushes behind guard, trimming extra byte. */
-    CNode0040C470 *node;
+    register CNode0040C470 *node; /* B20R46: register node in volatile-arg/assign-in-guard set. Orig 56 push esi, 8b742408 mov esi,[esp+8]=arg.m_0, test esi, guard byte, ebx/ebp/edi pushes sunk behind guards; R45 volatile arg + assign-in-guard with plain node inert (obj 110 vs 109, prefix 8b arg in caller-saved before any push). Register node was last tried pre-volatile-arg (R38-R42); now the volatile load in the guard test plus register claim should seat node in ESI first and shrink-wrap remaining pushes, trimming extra byte. */
     /* B20R18: flat || guard, one shared early return
        (obj 110 vs orig 109, prefix +0x4 arg offset
        0x10 vs orig 0x8 -- obj pushes two extra

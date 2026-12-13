@@ -1553,8 +1553,23 @@ static __forceinline void Init974D(void *est, void *volatile &result,
         Helper004A165A((void *)&frameBuf, pExcept->m_18);
 }
 
+/* B20R46: drop register hint on est. Orig prolog
+   0x4a974d: mov ebx,ecx / mov edi,[ebp+0xc] /
+   mov esi,[ebp+8] / mov [ebp-0x20],ebx / and
+   dword [ebp-0x48],0; obj still rotates edi/esi
+   loads ahead of mov ebx,ecx (+0xd). The register
+   hint was added in B19R10 under the volatile-flag
+   + barrier layers, both since removed (B20R43
+   plain flag fixed the and/cmp encodings, B20R45
+   two-step state restored exact size); hint +
+   plain-flag + initializer-locals combination was
+   never compiled. Authentic CRT param carries no
+   register hint: plain volatile est read by the
+   result initializer should claim ebx at entry
+   before the pCatch/pExcept stack loads. Mangling
+   unchanged (register not mangled, RAX kept). */
 __declspec(noinline) static void *Func004A974D(
-    register void *volatile est, void *dummyEdx,
+    void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
     void *pCatch, int a, void *b, void *c, int d)
 {

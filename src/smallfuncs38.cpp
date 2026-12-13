@@ -1532,8 +1532,17 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        buf/fn register decls plus idx=0 init at the top
        claim ranges ahead of data, idx alone with its
        first def at the call should leave data to edi). */
+    /* B20R46: register idx+buf pair, fn plain (orig
+       push ebx/esi/edi, mov edi,[data], idx/bl born from
+       Method00460AC0 al and reused xor bl,bl as onStack,
+       buf reusing esi after this dies, fn mov edi,eax
+       reusing data's edi; idx-only B20R45 and full trio
+       B20R44 both seated data in ebx at +0x24 -- buf
+       register pre-colors the esi chain without fn's
+       declaration competing for edi, leaving data/fn
+       to coalesce in edi). */
     register unsigned char idx;
-    char *buf;
+    register char *buf;
     CRpcFn38 *fn;
     CBit38 bs(data, len, 0);
     rpc.m_8 = id;
@@ -1652,15 +1661,17 @@ struct CHuff38 {
    dose untested; file-scope clone fixes that.) */
 struct CReliability38B {
     char _pad[0x730];
-    /* B20R44: a is unsigned char, not bool (orig
-       else-arm test bl,bl / setz cl / push ecx with
-       no xor ecx,ecx zero-extend -- only the low
-       byte of the pushed dword is set, as for a
-       byte param; bool clone B20R41 may still
-       zero-extend the bool dword, obj +3 in loop
-       body). */
+    /* B20R46: a is bool again, paired with the
+       unsigned char useData from B20R45 (orig else-arm
+       test bl,bl / setz cl / push ecx, upper ecx left
+       as the channel dword -- only a bool arg lets
+       !useData materialize as setz cl with no movzx
+       ecx,cl zero-extend, which is exactly the +3 in
+       the loop body; bool+bool B20R41, uchar+bool
+       B20R44 and uchar+uchar B20R45 all stayed +3,
+       bool param with byte useData is untried). */
     void Send(char *data, int bits, int prio, int rel,
-              int channel, unsigned char a, int b,
+              int channel, bool a, int b,
               __int64 time);                    // 0x0045d290 /* B20R42: channel int, see calls */
 };
 unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
@@ -2061,16 +2072,18 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        movzx while int idx keeps the signed %256
        sequence and ebx home). */
     f.name = g_004E4838[(unsigned char)idx];
-    unsigned char len = (unsigned char)strlen(f.name);
-    /* B20R45: len++ deferred past the 0xc Write (orig
-       inc al / mov bl,al = 4 bytes, len in bl across
-       both byte Writes and movzx edx,bl for Write2;
-       obj -1 consistent with inc eax / mov bl,al when
-       the increment precedes any call -- incrementing
-       after the Write forces the byte-register inc). */
+    /* B20R46: register len incremented right after
+       strlen (orig sub eax,ecx / inc al / push 1 /
+       mov bl,al, len in bl across both byte Writes
+       and movzx edx,bl for Write2; plain len and the
+       deferred len++ B20R45 both obj -1 = inc eax
+       instead of inc al -- a register byte len should
+       keep the increment byte-width in al/bl and the
+       orig order before the 0xc Write). */
+    register unsigned char len = (unsigned char)strlen(f.name);
+    len++;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
-    len++;
     f.c = len;
     bs2.Write((char *)&f.c, 8, 1);
     bs2.Write2(f.name, len);
@@ -2701,17 +2714,19 @@ drain:
        site, obj -12 = one Head call+test+jump -- a goto
        loop keeps the initial test and bottom test as
        separate blocks VC cannot rotate together). */
-    node = list->Head();
-    if (!node)
-        goto sized;
-drain_body:
-    p = *(void **)node;
-    list->Next();
-    node = list->Head();
-    queue->Push(&p);
-    if (node)
-        goto drain_body;
-sized:;
+    /* B20R46: single-site while with Head in the
+       condition (orig two Head sites: initial mov
+       ecx,ebx/call/test edi,jz skip, body p=*node,
+       Next, second Head scheduled before lea/push &p
+       for Push, mov edi,eax/test edi,jnz body -- that
+       is VC loop rotation duplicating one source Head
+       call; every two-site source shape B20R39-R45
+       merged back to one site, obj -12). */
+    while ((node = list->Head()) != 0) {
+        p = *(void **)node;
+        list->Next();
+        queue->Push(&p);
+    }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the
        wrap arm, then test eax,eax -- while the direct

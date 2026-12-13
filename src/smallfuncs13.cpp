@@ -1916,7 +1916,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         /* B20R40: d loaded via union char* member (signed j B20R39 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats subscript i; every form kept d pointer-derived from dst, so VC7.1 canonicalised d as base. Routing dst through union storage (u.cp=dst; d=u.i in both arms, next patches) breaks pointer provenance: d becomes a plain int and subscript j should seat as base, dst index esi/ecx, same size/homes. */
         /* B20R45: union provenance dropped (B20R40 inert for SIB, and with o-pointer stores B20R41-R44 obj 94 push esi first vs orig push ebx; orig has no frame/local storage -- dst loaded straight from arg slot mov esi,[esp+0x10] non-empty / mov ecx,[esp+0xc] empty). Direct int cast in both arms below removes the union claimant. */
         if (i != len) {
-            d = (int)dst; char *o = (char *)d; /* B20R45: direct dst load, orig mov esi,[esp+0x10] inside branch; o born inside arm per B20R44 */
+            d = (int)dst; /* B20R46: o claimant dropped (R41-R45 o-pointer obj 94, push esi first vs orig push ebx s=ebx/push edi/push esi inside branch); direct dst load orig mov esi,[esp+0x10] */
             char c;
         loop00496C30:
             c = s[i];
@@ -2017,7 +2017,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                *o++ = c; /* B20R43: sole induction increment (orig single inc eax in loop; *o++ plus j++ in R42 obj 94 vs orig 93, jz offset +1) -- written length derived from o-d at exit below */
+                ((char *)d)[j++] = c; /* B20R46: plain-int j post-inc inside subscript (R34 post-inc subscript was CJ class -> frame/97; plain signed j B20R39 with separate j++ inert SIB [esi+eax]). Orig mov [eax+esi],cl/inc eax: store-then-inc on j=eax as base, d=esi index */
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -2034,8 +2034,8 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 goto loop00496C30;
             }
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            *o = 0;
-            return (int)(o - (char *)d);
+            ((char *)d)[j] = 0; /* B20R46: terminator orig mov [eax+esi],0, return j=eax */
+            return (int)j;
         } else {
             d = (int)dst; /* B20R45: direct dst load, orig mov ecx,[esp+0xc] empty path */
             ((char *)d)[j] = 0;

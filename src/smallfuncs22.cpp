@@ -1488,9 +1488,17 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
        the inlined switch + variable-index store
        defeats it.  Dummy only; real 484290 matched
        in smallfuncs5. */
-    Overlay00487730 &o = *(Overlay00487730 *)this;
-    o.m_3075 = (unsigned char)a;
-    o.m_a2 &= 0xc0;
+    /* B20R46: direct member stores via m_a2/m_3075
+       fields added B20R45, overlay reference dropped
+       (orig call 484290, push 8, call 483630 with no
+       mov ecx,esi reload; obj 168 vs orig 166, +0xd
+       disp 95 vs 93, the +2 reload).  The overlay
+       reference store form B20R42/B20R43 never
+       conveyed ECX preservation; direct member
+       stores in the same-TU dummy are the shape
+       known-callee tracking works on. */
+    m_3075 = (unsigned char)a;
+    m_a2 &= 0xc0;
 }
 
 void CUnk00487730::Wrap()
@@ -2301,7 +2309,29 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        sequence, seating push pid ahead of mov
        ecx,this with push id/uid after. */
     pid = m_2d53;
-    pool.Method00467860U(id, pid);
+    /* B20R46: id through a member identity call on
+       the notify object itself at both sites (orig
+       xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push
+       ebx at +0x94, movzx eax,pid/push eax/mov
+       ecx,ebx/push edi at +0xd1; obj pushes ebx/edi
+       ahead of mov ecx, exact size).  Static identity
+       B20R17 had no this claimant; a member identity
+       in the first-arg node, evaluated after pid
+       right-to-left, seats mov ecx,this before the
+       id/uid push and after the pid push.  Local
+       clone structs only, same callees/args. */
+    struct NotifyPool00483AA0 {
+        __forceinline int Id(int v) { return v; }
+        void Method00467860U(int id, unsigned short pid);
+    };
+    struct NotifySub00483AA0 {
+        __forceinline unsigned short Id(unsigned short v)
+        { return v; }
+        int Method0046ECA0U(unsigned short id,
+                            unsigned short pid);
+    };
+    ((NotifyPool00483AA0 *)&pool)->Method00467860U(
+        ((NotifyPool00483AA0 *)&pool)->Id(id), pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2404,8 +2434,10 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
            forces a stack home since esi/edi/ebp/ebx
            are taken; reloading the field as orig
            lets pid die at site 1 and drops the frame. */
-        subA->Method0046ECA0U((unsigned short)uid,
-                              m_2d53);
+        ((NotifySub00483AA0 *)subA)->Method0046ECA0U(
+            ((NotifySub00483AA0 *)subA)->Id(
+                (unsigned short)uid),
+            m_2d53); /* B20R46: member identity, above */
     }
 }
 
@@ -4170,7 +4202,18 @@ CUnk00487E90::AddAt00487E90(
        the calloc gives exactly one movzx into ebp
        shared by elem offset and flag store. */
     int idx = (unsigned short)id;
-    CElem00487E90 &elem = m_elem[idx];
+    /* B20R46: elem as split-declared pointer,
+       assigned after the calloc (orig push ebx/esi
+       only, ebp/edi shrink-wrapped past scan, movzx
+       ebp,si after calloc, ecx=ebp*0x21+this, stores
+       via ecx; obj 213 vs orig 208, ebp pushed at
+       +0x1, single named idx B20R45 inert at 213).
+       Split decl/assign was tried for buf/idx/str/id
+       but never elem; pointer elem claimant born at
+       the assignment should seat idx=ebp there and
+       sink ebp/edi past the -1 return. */
+    CElem00487E90 *elem;
+    elem = &m_elem[idx];
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -4184,12 +4227,12 @@ CUnk00487E90::AddAt00487E90(
     // with no reload; store-then-strcpy(buf,s) in R7
     // regressed to 221, copy-then-store in R6 was 214,
     // assignment-expression dest in R5 was 221).
-    elem.m_0 = buf;
-    strcpy(elem.m_0, s); // B20R4: direct s, above
-    elem.m_4 = a;
-    elem.m_8 = b;
-    elem.m_c = c;
-    elem.m_10 = d;
+    elem->m_0 = buf; /* B20R46: pointer elem, above */
+    strcpy(elem->m_0, s); // B20R4: direct s, above
+    elem->m_4 = a;
+    elem->m_8 = b;
+    elem->m_c = c;
+    elem->m_10 = d;
     // Batch 18 R13: h loaded into a named local before
     // the e store (orig load h into AL, store e, load f
     // into DX, store h; R12 f/g locals alone stayed
@@ -4215,11 +4258,11 @@ CUnk00487E90::AddAt00487E90(
     // saved regs, direct param stores let it interleave
     // h/f/g loads as orig: load h, store e, load f,
     // store h, load g, store -1, store f/g).
-    elem.m_14 = e;
-    elem.m_18 = h;
-    elem.m_19 = -1;
-    elem.m_1d = f;
-    elem.m_1f = g;
+    elem->m_14 = e; /* B20R46: pointer elem, above */
+    elem->m_18 = h;
+    elem->m_19 = -1;
+    elem->m_1d = f;
+    elem->m_1f = g;
     m_8400[idx] = 1; /* B20R45: shared idx, see elem above */
     Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */

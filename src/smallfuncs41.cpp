@@ -574,8 +574,7 @@ int Func0047B810(void *amx, register int *params) /* B20R44: register params cla
     /* B20R30: GameTextForPlayer twin Write shape (obj +5: three explicit params-slot stores + lea params each; by-value Write32 temps store late into dead slot as in 0x47b970, slen via dead time slot like twin time=slen) */
     Write32A41(&bs, style);
     Write32A41(&bs, time);
-    time = slen;
-    bs.Write((char *)&time, 32, 1);
+    Write32A41(&bs, (int)slen); /* B20R46: by-value slen temp (asm 47b8f5 push1/0x20, lea ecx,[ebp+0xc] dead params slot, push ecx, lea ecx,bs, mov [ebp+0xc],edi late store, call -- slen temp coalesces params slot, NOT time slot [ebp-0x10] as twin 0x47b970; R30 time=slen+direct Write gave lea ebp-0x10 and volatile store pinned before pushes, obj +1 through R45 ++len. By-value temp as style/time Writes above) */
     bs.Write2(str, slen);
     ((CNetA41u *)g_004FC438_A41)
         ->SendAll00493960(g_sz004BE8E8_A41, &bs, 0xffff, 3);
@@ -704,8 +703,8 @@ int Func0047B970(void *amx, int *params)
        0x124 with fr41 shifted -4, i.e. one extra slot
        above fr41; the separate register slen is the only
        local orig has no slot/register distinction for). */
-    int len1 = strlen(str); // B20R45: late len1 decl (see extraction note above)
-    if (len1) {
+    int len1; /* B20R46: strlen assigned in the test condition (asm 47ba37 sub eax,edx / 47ba39 mov edi,eax / 47ba3b jz far -- branch reuses strlen sub flags, no test edi,edi; separate decl-init + if(len1) R45 lets obj emit test edi,edi +2, obj +1 net. Assignment-in-condition ties test to the intrinsic result as cnt41 bounds form R39) */
+    if ((len1 = strlen(str)) != 0) { // B20R46: jz on sub flags
     CBitA41 bs;
     // B18R14: revert R13 direct slot Writes (393->381)
     // to by-value temps.
@@ -1466,8 +1465,7 @@ int Func004807F5(void *amx, int *params)
     // (obj -18); goto shared return-0 tail (orig near je/jae).
     register int *par = params; // B19R10: nested positive guard below (R9 goto tail still duplicated jne/xor/jmp at entry test, obj -18)
     if (g_004FC438_B41 && g_004FC438_B41->m_8 &&
-        (unsigned short)par[1] < 1000 &&
-        g_004FC438_B41->m_8->m_24de4[(unsigned short)par[1]]) { // B19R10: orig je/jae far to return-0 tail after body
+        g_004FC438_B41->m_8->EntryB41((unsigned short)par[1])) { /* B20R46: inline EntryB41 ushort-param guard (asm 48082e mov cx,word[esi+4] / cmp cx,0x3e8 / jae far / movzx ecx,cx / mov edx,[eax+ecx*4+0x24de4] / test edx / je far -- single word-width id read via ushort parameter; direct (ushort)par[1]<1000 && m_24de4[(ushort)par[1]] lets obj movzx eax,word + cmp eax,1000 dword form, obj 492 vs orig 497. EntryB41 is the proven B19R12 inline bound+entry shape used by siblings) */
     // Round 4: decl in orig slot order (b +0x60, len +0x5c, c
     // +0x58, addr +0x54 reused as v4, v3 +0x50, v2 +0x4c, v1
     // +0x48), plain len, bs declared after the locals.
@@ -2015,15 +2013,23 @@ body41e:;
     {
         arr = e->m_8; // B19R9: plain e read (ecx CSE, after guard as orig 481ea6)
         register char **p; // B19R10: register p (no slot, frame -4)
-        register int cntL41; /* B20R44: register cntL41 claimant (asm 481ee4 mov eax,[ebp-8] count reload, inc edi, add edx,4, cmp edi,eax, jl back-edge; plain cntL41 R42/R43 obj 330 vs orig 331, plain local coalesces into count slot giving cmp edi,[ebp-8] memory form 1 byte shorter and no eax reload. Register claimant forces the volatile count read to materialise in eax for cmp edi,eax) */
+        /* B20R46: no cntL41 local, count identity-load in the
+           while condition (asm 481ee4 mov eax,[ebp-8] count,
+           inc edi, add edx,4, cmp edi,eax, jl -- eax load is
+           independent of the increments and cmp is reg/reg;
+           cntL41 plain R42/R43, register R44 and IntA41
+           assignment R45 all inert obj 330 vs orig 331 because
+           the named local coalesces into the count slot giving
+           cmp edi,[ebp-8]. With no local to coalesce, the
+           IntA41 parameter binding must materialise eax for
+           the cmp, load schedulable before inc/add) */
         p = arr;
         do { // B20R42: unconditional first strcmp (orig jmp 481eb3)
             if (!strcmp((char *)str, *p)) // B20R37: volatile str read per iteration (orig mov ebx,[ebp-4] back-edge reload)
                 goto found41;
-            cntL41 = IntA41(count); /* B20R45: identity-helper count load (asm 481ee4 mov eax,[ebp-8], inc edi, add edx,4, cmp edi,eax, jl -- count materialises in eax for the cmp; plain cntL41 R42/R43 and register cntL41 R44 both inert obj 330 vs orig 331, hint ignored and cntL41 coalesces into the count slot giving cmp edi,[ebp-8] memory form. IntA41 parameter binding forces the register load, proven mechanism at 0x4798d0 R39/R40) */
             i++;
             p++;
-        } while (i < cntL41); // B20R43: cmp edi,eax/jl on preloaded count
+        } while (i < IntA41(count)); // B20R46: cmp edi,eax on identity-loaded count
     }
     return 0;
     // Round 6 (b18): found block after the return-0 tail

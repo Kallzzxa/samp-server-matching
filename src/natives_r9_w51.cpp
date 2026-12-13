@@ -295,8 +295,23 @@ int Func0047B180(void *amx, int *params)
        (guard + vehicle slot), so the m_c temp cannot
        coalesce into eax and takes edx. Load/test
        order and values unchanged. */
+    /* B20R46: playerPool initialized from g FIRST, net
+       second (R45 register playerPool used in slot
+       guard inert, same 4 bytes obj playerPool=edx /
+       vehiclePool=eax vs orig ecx/edx; every prior
+       dose declared net=g before the pool local).
+       Asm: mov eax,[g] / mov ecx,[eax+8] / test ecx /
+       je pool-fail / mov edx,[eax+0xc] / test edx --
+       pool is the first destination claim (ecx), the
+       unnamed g temp takes eax (a1 form) and stays
+       live for the m_c load, vehiclePool third (edx).
+       Pool=g->m_8 forces that claim order (cf. w50
+       pool-first template); net=g then CSEs onto the
+       retained eax g temp for the direct m_c guard/
+       slot uses, so vehiclePool cannot coalesce into
+       eax. Same loads/tests/order/values. */
+    register CPlayerPoolW51 *playerPool = g_004FC438->m_8;
     CNetW51 *net = g_004FC438;
-    register CPlayerPoolW51 *playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /

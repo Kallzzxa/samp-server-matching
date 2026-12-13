@@ -886,35 +886,35 @@ void CUnk00465EA0::Wrap(int id)
                the guard sequence can overwrite the dead
                ECX m_pp test register, freeing EAX for
                movzx eax,si (-2). */
-            if (i == (unsigned short)id) {
-                continue;
+            /* B20R46: nested-positive shape transplanted
+               from 0x00463f80's current body (const e,
+               unsigned idx born inside bound branch,
+               late self-copy for the call), replacing
+               continue guards + member CallIfFlag (obj
+               95 vs orig 93, excess mov ecx,eax, e=EAX;
+               orig cmp bx,si self-skip, ecx=m_pp[i]
+               test, ecx=m_pp2[i] test overwriting same
+               ECX, cmp si,0x3e8, movzx eax,si, dl=
+               [eax+ecx+0x155], push esi, call, no mov).
+               That exact nested const-e+idx+late-copy
+               form seats e=ECX with no mov in
+               0x00463f80's obj -- this function's orig
+               seat -- while guards (B20R40), member
+               CallIfFlag (B20R41/44/45) and plain
+               nested loads (B20R33, no const/idx/late
+               copy) all left e=EAX here.  Test order/
+               polarity unchanged: self-skip, m_pp,
+               e2 load/test, bound, flag, call. */
+            if (i != (unsigned short)id && m_pp[i]) {
+                CElem00465EA0 * const e2 = m_pp2[i];
+                if (e2 && (unsigned short)id < 1000) {
+                    unsigned idx = (unsigned short)id;
+                    if (e2->m_flag[idx]) {
+                        CElem00465EA0 *e3 = e2;
+                        e3->Helper(id);
+                    }
+                }
             }
-            if (!m_pp[i]) {
-                continue;
-            }
-            CElem00465EA0 *e2 = m_pp2[i];
-            if (!e2) {
-                continue;
-            }
-            /* B20R41: bound+flag+call via member
-               CallIfFlag under the B20R40 continue
-               guards (obj 95 vs orig 93, excess
-               mov ecx,eax, e=EAX; orig ecx=m_pp[i]
-               test, ecx=m_pp2[i] test overwriting
-               same ECX, cmp si,0x3e8, movzx eax,si,
-               dl=[eax+ecx+0x155], push esi, call,
-               no mov).  CallIfFlag was only tried
-               early (R6, nested && + pid alias);
-               direct flag subscript in guards lets
-               e take the EAX load home.  The member
-               gives e2 the ECX this-claim for both
-               the flag base and Helper, with the
-               (ushort)id movzx index in EAX inside
-               the member, deleting mov ecx,eax
-               (-2).  Test order unchanged:
-               self-skip, m_pp, e2 load/test, then
-               bound/flag/call inside CallIfFlag. */
-            e2->CallIfFlag(id);
         } while (++i <= highest);
     }
 }
@@ -1160,6 +1160,14 @@ struct CElem00463F80 {
     }
     void Helper(int id);
     void Helper2(int id);
+    /* B20R46: flag+call in one member, bound left in
+       caller (see Func00463F80). */
+    void CallIfFlag(int id)
+    {
+        if (m_flag[(unsigned short)id]) {
+            Helper(id);
+        }
+    }
 };
 
 struct CPool00463F80 {
@@ -1711,10 +1719,23 @@ void __stdcall Func00463F80(int id)
                        takes ECX, flag byte DL, and the
                        late copy emits push ebx /
                        mov ecx,eax (+2). */
-                    if (e->m_flag[idx]) {
-                        CElem00463F80 *e2 = e;
-                        e2->Helper(id);
-                    }
+                    /* B20R46: member CallIfFlag (flag+
+                       Helper, bound already tested above)
+                       instead of inline flag + late e2
+                       copy (obj 95 vs orig 97, e=ECX, no
+                       mov; orig eax=m_pp2[i] test, cmp
+                       bx,0x400, movzx ecx,bx, dl=[ecx+
+                       eax+0x14dd], push ebx, mov ecx,eax,
+                       call).  This exact member shape in
+                       0x00465ea0's obj seats e=EAX with
+                       excess mov ecx,eax -- precisely
+                       this function's orig pattern -- yet
+                       a member flag+call was never tried
+                       here (only GetFlag member, static
+                       dummies, inline flag).  Transplant
+                       should materialise mov ecx,eax
+                       (+2 to 97). */
+                    e->CallIfFlag(id);
                 }
             }
         } while (++i != 1000);

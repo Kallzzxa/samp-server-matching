@@ -87,6 +87,27 @@ struct CNetW61 {
     {
         return m_8;
     }
+    /* B20R46: CNet-level connected getter, used only
+       by Func00480D70 (asm: g test je no-pop epilogue
+       0x480d90-92, pool load/test, push esi BETWEEN
+       test and je 0x480d98-9e to shared pop-esi tail,
+       id cmp/movzx/slot test inside; pool-level getter
+       behind explicit pool local/flat/nested/early-return
+       guards R37-R45 all sank push esi below the je,
+       sole diff +0x2d..0x30). Moving the pool test
+       inside an inline on CNet makes it the first
+       condition of the inlined call, as in matched
+       EditAttachedObject (test ecx/push esi/push edi/je
+       0x480ef3-f7), so the params claimant save hoists
+       between test and je. Matched siblings never call
+       it, codegen untouched. */
+    __forceinline void *IsConnectedW61(unsigned short id)
+    {
+        if (!m_8) {
+            return 0;
+        }
+        return m_8->GetSlotStateW61(id);
+    }
 };
 
 extern CNetW61 *g_004FC438;
@@ -217,13 +238,11 @@ int Func00480D70(void *amx, int *params)
        fall through to the same final return as the body,
        so the esi save must dominate the pool branch;
        par/pool/body unchanged.) */
-    if (!g_004FC438) {
-        return 0;
-    }
-    {
-        register int *par = params;
-        CPlayerPoolW61 *pool = g_004FC438->m_8;
-        if (pool && pool->GetSlotStateW61(par[1])) {
+    /* B20R46: guard via CNet IsConnectedW61 inline
+       (see getter above); register par born before the
+       guard, body reads unchanged. */
+    register int *par = params;
+    if (g_004FC438 && g_004FC438->IsConnectedW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -289,7 +308,6 @@ int Func00480D70(void *amx, int *params)
                     (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
-        }
     }
     return 0;
 }
@@ -501,7 +519,19 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            R26 included). Early claimant region mirrors the
            ebp save placement and should restore the missing
            push/pop pair (+2 over the 484 copy shape). */
-        /* B20R45: plain highest restored after writes (see below) */
+        /* B20R46: register highest declared BEFORE bs,
+           assigned after the writes, combined with the
+           B20R45 register-par parameter and pp reload
+           (asm: push ebp 0x4810a8 immediately before bs
+           ctor lea/call, ebp assigned only 0x48112b after
+           all WriteT calls, cmp esi,ebp in loop; obj 484
+           vs orig 486 = one missing callee-saved push/pop
+           pair). Register-highest-before-bs R43 was tried
+           only with plain par and no pp; plain highest
+           R45 keeps the deficit. Early register claimant
+           region mirrors the ebp save placement ahead of
+           the ctor while assignment stays after writes. */
+        register int highest;
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec.m_0);
@@ -528,9 +558,9 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            callee-saved regs in every prior dose). Direct
            load frees the claimant slot so highest keeps
            ebp push/pop (+2); vec/bs/loop unchanged.) */
-        /* B20R45: pp reload + plain highest, matched twin shape (asm mov eax,g / mov eax,[eax+8] / mov ebp,[eax+0x30d50] 0x481123-2b, reload in scratch eax) */
+        /* B20R46: pp reload in scratch, assign register highest declared before bs (asm 0x481123-2b) */
         CPlayerPoolW61 *pp = g_004FC438->m_8;
-        int highest = pp->m_30d50;
+        highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]

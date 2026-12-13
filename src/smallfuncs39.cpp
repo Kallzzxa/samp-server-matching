@@ -179,6 +179,16 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         }
         m_340.Method00462EF0();
     }
+    /* B20R46: register unsigned zero declared before the
+       m_4 block and reused as the plugin-loop counter
+       (asm evidence: orig xor EDI,EDI after rep stosd for
+       zero, EDI live to push EDI flags at +0x1e4, then
+       xor EDI,EDI again as plugin counter cmp EDI,m_3bc
+       jc -- same callee-saved claimant reused; obj xor
+       reg,reg at +0x1e4 with separate zero/pluginIndex
+       claimants R41-R45. Merging them removes the EDI
+       competitor) */
+    register unsigned int zero;
     if (m_4) {
         char ipList[10][16];
         /* B20R42: literal 0 everywhere, named zero dropped
@@ -204,8 +214,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
            conflicting with zero's live range; register zero
            assigned at the orig xor point, with i block-local
            and separate pluginIndex, is the untried combo) */
-        register int zero;
-        memset(m_3dc, 0, sizeof(unsigned int) * 256);
+        memset(m_3dc, 0, sizeof(unsigned int) * 256); /* B20R46: zero decl moved above m_4 block, see there */
         zero = 0;
         m_7f0 = zero;
         m_7ec = zero;
@@ -245,10 +254,10 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
        (EBX) and plugin loop (EDI) conflicts with zero's EDI
        live range across the m_5 branch. A fresh index born
        after zero dies removes that conflict) */
-    unsigned int pluginIndex;
-    for (pluginIndex = 0; pluginIndex < (unsigned int)m_3bc;
-         pluginIndex++)
-        m_3b8[pluginIndex]->V02(this);
+    /* B20R46: zero reused as plugin counter (orig xor
+       EDI,EDI plugin counter, same EDI as zero) */
+    for (zero = 0; zero < (unsigned int)m_3bc; zero++)
+        m_3b8[zero]->V02(this);
     return true;
 }
 
@@ -820,8 +829,15 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     int payload;
     int maxDataSize;
     int dataBytes;
-    register int header;
+    /* B20R46: pkt claimant declared before header within
+       the R45 slot-locals-first context (asm evidence:
+       orig push EBX/mov EBX,packet at +0x6, push ESI/
+       push EDI/mov EDI,ECX, header=ESI from call; obj
+       push ESI at +0x7 = header-first decl R43/R45
+       colored header=EBX/pkt=ESI. Pkt-first was only
+       tried without slot locals declared first) */
     register CPacket0045C120 *pkt;
+    register int header;
     pkt = packet;
     pkt->m_1c = 1;
     header = (Method0045B1F0(pkt) + 7) >> 3;
@@ -2137,9 +2153,16 @@ void CUnk0045DD40::Wrap()
            and combined hist+=500000+pingProd R43, which
            CSEs the reload and merges the two adcs.
            Separate adds + member low reload restore both) */
-        __int64 hist = (t438 & ~(__int64)0xffffffff) |
-                       (unsigned int)*(volatile int *)&m_438;
-        hist += pingProd;
+        /* B20R46: hist = pingProd + m_438 member, then
+           += 500000 (asm evidence: orig EAX=pingProd imul,
+           mov EDI,[ESI+0x438] low reload, xor ECX,ECX,
+           add EAX,EDI/adc ECX,EDX high from t438, then
+           add EAX,0x7a120/adc ECX,EBX; obj 411 vs orig
+           405 with and/or volatile-low construction R45.
+           Reading m_438 member with pingProd in EAX
+           clobbering t438 low forces the natural member
+           reload, high stays EDX) */
+        __int64 hist = pingProd + m_438;
         hist += 500000;
         m_448 = hist;
         /* B20R33: named histEnd computed before the m_28
@@ -3727,7 +3750,12 @@ void CUnk00465560::Wrap(float dt)
         register int j = 0;
         register int n = 2000;
         do {
-            if (!flag[-2002000] && flag[0]) {
+            /* B20R46: nested split of second-loop condition
+               (asm evidence: orig mov EAX,[ESI-0x7a3140]/
+               test EAX,EAX/jnz tail and cmp [ESI],0/jz tail
+               as two separate tests, like the inner-loop
+               split B20R11F; combined && obj -1) */
+            if (!flag[-2002000]) if (flag[0]) {
                 if (((CObj00465560 *)flag[2000])->Method0049DCC0(dt) & 1) {
                     g_net00465560->m_4->Method0046B930(j);
                     if (g_net00465560->m_0) {

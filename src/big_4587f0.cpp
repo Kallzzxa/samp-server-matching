@@ -1264,7 +1264,7 @@ bool CRakPeer::RunUpdateCycle()
                residence for the fills while keeping
                the volatile dose at the other sites,
                targeting roughly -26. */
-            int bitSize = bits;
+            volatile int bitSize = bits; /* B20R46: volatile bitSize snapshot (obj 4754 vs orig 4780, -26; R45 plain 0x1e fill overshot down from 4790, R44 volatile else-calc +36, R43 volatile origBytes +16). Volatile was tried on bits/ping/lastPing/i/socket/numberOfBitsUsed/pingShort, never on the bitSize snapshot itself. Orig keeps bits slot-resident (mov [esp+0x4c],esi at both Receive sites 0x458e88/0x4590d0, reload mov esi,[esp+0x4c] at Huffman exit 0x458fd5) with fills mov [eax+0xc],esi; a volatile snapshot must claim a frame slot, store once at loop head and reload at each of the three packet->m_c fills instead of riding a register copy, adding a few bytes per fill toward +26 without moving any declaration seat or EH scope. bitSize==bits, unmodified in loop; semantics identical. */
             if (m_7dc) {
                 // Huffman decompression.
                 CBitStream bs(1492);

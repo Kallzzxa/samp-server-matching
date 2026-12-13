@@ -1164,7 +1164,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         unsigned int len;
         if (repLen < 2)
             continue;
-        price = repMatchPrice + GetRepPrice(i, p, state, posState);
+        /* B20R46: single volatile read of repMatchPrice
+           after the GetRepPrice call (obj 4545 vs orig
+           4548, -3; R45 pairIndex hoist inert, R44
+           repMaxLen read inert). Asm 0x48cb36 call
+           GetRepPrice, then 0x48cb3b mov edx,[esp+0x44]
+           reloads repMatchPrice from its slot and
+           0x48cb53 add edi,edx -- call first, slot
+           reload after. Full volatile repMatchPrice
+           regressed -16 (B18R13/R14); a single
+           post-call volatile read at this initial-rep
+           site only forces that slot home + reload
+           without the full-volatile cascade (litPrice/
+           newLen read-half precedent). Main-loop
+           priceRep site stays plain. */
+        price = GetRepPrice(i, p, state, posState) +
+                *(volatile unsigned int *)&repMatchPrice;
         for (len = repLen; len >= 2; len--) {
             unsigned int price2 =
                 price + EU(p, 0x376b4 + (posState * 0x110 + len) * 4);

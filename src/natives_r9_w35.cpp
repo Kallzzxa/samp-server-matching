@@ -642,7 +642,26 @@ int Func004764B0(void *amx, register int *params) /* B20R41: register param isol
             /* B20R42: register c2 local, c1 stays anonymous setter arg (orig dx=word[esi+0xc] c2 loaded FIRST into dx -- the same edx that held movzx edx,ax slot index -- then si=word[esi+8] c1, esi=params throughout; obj exact-size 77, params/index swapped edx/esi at +0xe/+0x13/+0x1d/+0x20 through R41 register-param isolation). Register c1 (si claim, R36/R37), plain c1/c2 (R27), colours-before-guard (R35) and anonymous args (R40/R41) all inert; a register claim on c2/dx -- the contested index register -- was never tried. Materialising c2 first in orig load order claims dx for the colour word while params stays live for the c1 load, forcing params into callee-saved esi and the guard index into scratch edx, mirroring orig register reuse dx=index then c2. */
             /* B20R43: bind colour refs directly to params words, register c2 local dropped (inert R42) */
             /* B20R45: volatile colour reads (R44 pointer guard inert, diffs identical +0xe/+0x13/+0x1d/+0x20 params edx/index esi; orig esi=params, movzx edx,ax index, dx=word[esi+0xc] c2 loaded BEFORE si=word[esi+8] c1). Plain/register/const-ref colour forms all let the scheduler load c1 into si first and c2 into dx last, clobbering params-in-edx only after its final use. Volatile word reads cannot be reordered, so right-to-left arg evaluation must materialise c2 in dx while params is still live for the c1 read: params cannot sit in edx, takes callee-saved esi (shared with si once c1 loads), and the guard index falls to scratch edx. Same word loads/stores/values. */
-            pool->SetPreviewVehCol((unsigned short)params[1], (unsigned short)*(volatile unsigned short *)&params[2], (unsigned short)*(volatile unsigned short *)&params[3]);
+            /* B20R46: sequenced volatile colour locals, c2 read
+               first then c1, as separate statements (R45 volatile
+               reads as anonymous setter args inert, diffs identical
+               +0xe/+0x13/+0x1d/+0x20 params edx/index esi; orig
+               esi=params, movzx edx,ax index, cmp [ecx+edx*4],0,
+               then dx=word[esi+0xc] c2 loaded BEFORE si=word[esi+8]
+               c1). Anonymous arg evaluation let VC load c1 into si
+               first and c2 into dx last, clobbering params-in-edx
+               only after its final use. Named locals with volatile
+               reads in statement order cannot be reordered: c2
+               materialises (dx) while params is still live for the
+               c1 read and the id re-read, so params cannot sit in
+               edx and takes callee-saved esi (shared with si once
+               c1 loads), leaving scratch edx for the guard index.
+               Plain named colours (R27) and register c2 (R42) were
+               reorderable; sequenced volatile locals untried.
+               Same word loads/stores/values. */
+            unsigned short c2 = *(volatile unsigned short *)&params[3];
+            unsigned short c1 = *(volatile unsigned short *)&params[2];
+            pool->SetPreviewVehCol((unsigned short)params[1], c1, c2);
             return 1;
         }
     }

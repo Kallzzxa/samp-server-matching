@@ -1625,7 +1625,7 @@ int Func00470990(void *amx, int *params) /* R34: plain params (register params s
        should seat EBX at entry, str=ESI, params=EDI,
        dropping the extra entry MOV (-2). Same values. */
     register char *name; /* B20R45: register name + plain sz swap in current manual-tail/plain-str/no-id form (plain name R39, register sz R40, plain str R44 all inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped, EBX=len+1 at alloca then name=EBX born at tail GetName surviving inet_ntoa, ESI=str, EDI=params; register name first claimant seats EBX at entry, plain sz reuses EBX disjointly at LEA, grouping pushes, -2. */
-    int sz;
+    /* B20R46: no sz local; len+1 inline at alloca+GetString (register name/plain sz R45 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig EBX=len+1 born at LEA after TEST/JLE len, then name=EBX at tail; a named sz hoisted before the test is an extra claimant rotating entry seats. Inline len+1 lets EBX claim at LEA and name reuse it disjointly, grouping PUSH EBX/ESI/EDI, -2. */
     char *str; /* B20R44: plain str in current manual-GetName/no-id/register-sz form (manual tail R43 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped, ESI=str born only at alloca/XOR ESI else, EBX=len+1 then name, EDI=params; register str surplus entry claimant, plain str live across tail calls should claim ESI naturally, grouping pushes, -2. */
     // B19R9: register params alias p claimed third,
     // name plain (R8 params stayed a transient EDX,
@@ -1794,9 +1794,8 @@ int Func00470990(void *amx, int *params) /* R34: plain params (register params s
            the entry PUSH ESI/EDI instead of being claimed
            late inside the condition, dropping the extra MOV.
            Semantics identical: len+1 has no side effect. */
-        sz = len + 1;
-        if (len > 0 && (str = (char *)_alloca(sz)) != 0) {
-            Helper00403350(str, (int)params, 0, sz);
+        if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) { /* B20R46: inline len+1, see decl note */
+            Helper00403350(str, (int)params, 0, len + 1);
         } else {
             str = 0;
         }
@@ -2115,7 +2114,7 @@ int Func004717E0(CDef004717E0 *s) /* B20R42: plain s in gid form (register s sin
     // EDI,EAX with SAR EDI,2 sunk to the call; n
     // itself as numerator folded the MOV EDI,EAX
     // copy away, -2 in every vec-store arrangement).
-    register int n = t / 4; /* B20R39: register n at its late division (plain late n since B20R37, obj 189 vs orig 195). Orig PUSH EDI late just before CDQ/AND/ADD/MOV EDI,EAX, SAR EDI,2 sunk to Create call, n=EDI live across Create for CMP EDI,9; register n here (register n was only tried as top decl B19R2) should restore PUSH/POP EDI and the MOV EDI,EAX copy, + toward 195. */ // B19R10: division before v0 store, see above
+    int n = t / 4; /* B20R46: plain n in gid/model-first form (register n since R39, model-before-respawn R45 inert 198 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig PUSH EDI late just before division, n=EDI only from there; register n is a surplus early claimant rotating s ahead of respawn. Plain n live across Create should seat EDI late naturally, restoring PUSH EBX/EBP/ESI order, -3. */ /* B20R39: register n at its late division (plain late n since B20R37, obj 189 vs orig 195). Orig PUSH EDI late just before CDQ/AND/ADD/MOV EDI,EAX, SAR EDI,2 sunk to Create call, n=EDI live across Create for CMP EDI,9; register n here (register n was only tried as top decl B19R2) should restore PUSH/POP EDI and the MOV EDI,EAX copy, + toward 195. */ // B19R10: division before v0 store, see above
     vec.v0 = s->m_8; /* B20R40: vec stores plain before Create, comma-arg stores dropped (comma form since B19R3, register s R38/register n R39 inert 189 vs orig 195). Orig stores v0=[ESP+0x10], v2 and v1 as explicit ESP stores interleaved with pushes, SAR EDI,2 after PUSH EBX; comma stores may fold into pushes (-6), plain v0/v2/v1 assigns in orig store order should restore explicit stores. */
     vec.v2 = s->m_10;
     vec.v1 = vc;
@@ -2414,7 +2413,7 @@ int Func00473C80(void *amx, int *params)
     // was claimed late).  Decl order len/sz/str
     // mirrors orig push order.
     int len; /* B20R39: len declared before str in the current n-local/no-sz form (str-before-len since B20R37, n local added B20R38, obj 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX (len slot) first, then grouped PUSH EBX/ESI/EDI, MOV EDI,params, EAX=[EDI] count; decl order len/str/n mirrors that push order so EBX=len+1 and ESI=str seat after the len slot, dropping the extra entry MOV, -1. */
-    register int sz; /* B20R45: register sz + plain str swap in current no-n/struct-tail form (plain sz + register str R44 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped, EBX=len+1 LEA after len test pushed at GetString, ESI=str from alloca/XOR else; sz is the EBX claimant declared second, str plain live across tail call should seat ESI naturally, grouping pushes, -1. */
+    /* B20R46: no sz local; len+1 inline at alloca+GetString (register sz R45/plain sz R44 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig EBX=len+1 born at LEA after TEST/JLE len, pushed at GetString -- no entry claimant; inline form (as matched twin 473d50) lets EBX claim at the LEA while str/params seat ESI/EDI, grouping PUSH ECX/EBX/ESI/EDI, -1. */
     char *str;
     // B19R10: sz/str decl-initialized to 0 and count
     // read separately below (R9 p alias claimed EBX,
@@ -2597,9 +2596,8 @@ int Func00473C80(void *amx, int *params)
        dead; removing the else block merges the cold path into
        the fallthrough, dropping the extra branch/store byte
        and letting sz/str/params group PUSH ECX/EBX/ESI/EDI. */
-    sz = len + 1; /* B20R42: assignment to early-declared register sz above */
-    if (len > 0 && (str = (char *)_alloca(sz)) != 0) {
-        Helper00403350(str, *(int *)&params, 0, sz);
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) { /* B20R46: inline len+1, see decl note */
+        Helper00403350(str, *(int *)&params, 0, len + 1);
     } else {
         str = 0;
     }
@@ -2892,11 +2890,11 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     /* B20R36: two separate early returns; orig CMP AX,1000/PUSH EDI/short JNC cold, slot EDX test/short JNZ main, cold XOR EAX epilogue adjacent -- combined || sinks cold to end (long JNC +0x11, obj207 vs200) */
     /* B20R37: nested positive guard, goto main over adjacent cold return; orig CMP AX,1000/PUSH EDI/short JNC cold, pool EDI, slot EDX test/short JNZ main, cold XOR EAX epilogue between guard and main -- two early returns invert first test to JC over inline cold (+7, prefix +0x10) */
     CPlayerPool32 *pool; /* B20R45: plain pool in register-params form (plain pool R39 was plain-params, register pool R40/R43 + register params inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig PUSH ESI/MOV ESI,params/MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC cold, EDI=pool only after CMP, slot EDX/short JNZ main, EDI reused for oid; register pool is surplus entry claimant sinking cold, plain pool born after CMP should seat EDI there keeping cold adjacent, -7. */
-    if ((id = (unsigned short)params[1]) >= 1000) goto cold4756b0; /* B20R41: see id decl above */
-    if ((pool = g_004FC438->m_8)->m_24de4[id]) goto main4756b0;
-cold4756b0:
-    return 0;
-main4756b0:
+    /* B20R46: combined || early-return guard, main inline (goto cold/main since B18R5, plain pool R45 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig CMP AX,1000/PUSH EDI/short JNC cold, EDI=pool, slot EDX/short JNZ main, cold XOR EAX epilogue adjacent between guard and main, ECX=g live into MOV ECX,[ECX+0x14]. One short-circuit early return should place the cold epilogue right after the guard with short jumps, -7. */
+    if ((id = (unsigned short)params[1]) >= 1000 ||
+        !(pool = g_004FC438->m_8)->m_24de4[id]) {
+        return 0;
+    }
     {
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields

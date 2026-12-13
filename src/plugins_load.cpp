@@ -211,23 +211,35 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            regs. Drop both forcing devices here only;
            version-log volatile reload, hModule temps,
            pfnSupports and goto cleanup retained. */
+        /* B20R46: complete R45 single-temp reuse for the
+           remaining GPA calls (obj 341 vs orig 360). Orig
+           has one frame slot (pushed-ecx home of
+           pPluginData) and reloads hModule from [esi]
+           into a fresh register per call: mov edx,[esi]
+           (AmxLoad), mov eax,[esi] (AmxUnload), mov
+           ecx,[esi] (ProcessTick), each before push name /
+           push reg / call edi. The three distinct branch
+           temps left by R41/R45 can each claim a home
+           slot / extend live ranges across the flag
+           branches; assigning the one reused hGpaModule
+           temp mirrors orig's single-slot reload shape. */
         if (pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
-            HMODULE hAmxLoadModule =
+            hGpaModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxLoadModule, "AmxLoad");
-            HMODULE hAmxUnloadModule =
+            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hGpaModule, "AmxLoad");
+            hGpaModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hGpaModule, "AmxUnload");
         } else {
             pPluginData->AmxLoad = NULL;
             pPluginData->AmxUnload = NULL;
         }
         if (pPluginData->dwSupportFlags &
             SUPPORTS_PROCESS_TICK) {
-            HMODULE hTickModule =
+            hGpaModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(hTickModule, "ProcessTick");
+            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(hGpaModule, "ProcessTick");
         } else {
             pPluginData->ProcessTick = NULL;
         }

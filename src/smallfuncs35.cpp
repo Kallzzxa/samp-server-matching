@@ -802,8 +802,17 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        if(state==1) is the untried combination: &bs live
        across the branch into both ReadBits and the
        merge-point dtor. */
-    /* B20R45: bsr bound above, before the state load. */
-    if (state == 1) {
+    /* B20R46: asm evidence: orig lea ecx,[esp+0x24] (&bs)
+       at +0x65 before jnz state at +0x69, ecx reused as
+       ReadBits this and as dtor this on the jnz edge
+       (jnz target skips merge lea); bsr reference bound
+       before state load (R45) still jnz at +0x65. Switch
+       dispatch on state is the untried control shape:
+       case entry makes &bs live into both the case body
+       (ReadBits) and the default dtor edge, hoisting lea
+       ahead of the cmp/jnz as orig. */
+    switch (state) {
+    case 1:
         a = 0;
         bsr.ReadBits((char *)&a, 8, state);
         bsr.Read(buf, 0x12);
@@ -1071,10 +1080,17 @@ void Func00497890(CArg00497890 *arg)
        first claimant, add folded). Declaring bs first,
        then cursor/pid, then pool changes claimant order
        while pid loads still hoist above the ctor call. */
+    /* B20R46: asm evidence: orig mov eax,[esp+0x124] arg,
+       add eax,8, edi=[eax] lo, bx=[eax+4] hi before bs
+       ctor, esi=pool after ctor, pair reused V57/V32.
+       Cursor+bs-first (R45) obj 298 vs orig 273 reloads.
+       Src pointer &arg->m_8 forces the +8 address
+       computation in eax, pid struct copy before bs
+       (R35 claimant order lo=edi/hi=bx), plain pool
+       declared after bs assigned before V57 for esi. */
+    CId35 *src = &arg->m_8;
+    CId35 pid = *src;
     CBit35 bs;
-    char *p = (char *)arg;
-    p += 8;
-    CId35 pid = *(CId35 *)p;
     CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
@@ -2036,8 +2052,17 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                to this+i*4 (obj 235 vs 243). Pointer-arithmetic
                quot m_0+i against tmp.m_0[i] load is the form
                strength reduction anchors at the tmp base. */
+            /* B20R46: asm evidence: orig loop entry
+               mov edi,edx/lea eax,[esp+0x10]/sub edi,eax
+               byte-diff in edi, quot lea eax,[esp+edx+0x14]
+               edx=edi+i*4; m_0+i quot (R45) folded, obj
+               235 vs 243. Named quot local computed as
+               &tmp.m_0[i]+(m_0-tmp.m_0) is a distinct
+               claimant: LICM hoists the invariant diff
+               to edi at loop entry, quot anchored at tmp. */
+            unsigned int *quot = &tmp.m_0[i] + (m_0 - tmp.m_0);
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           m_0 + i, &carry);
+                           quot, &carry);
             i--;
         } while (i >= 0);
     }
@@ -2816,11 +2841,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     m_c5[idx].m_0 = 2;
     m_c5[idx].m_8a = a3;
     Helper004A1970(m_c5[idx].m_8b, a4, 0x40);
+    /* B20R46: asm evidence: orig after strncpy loads
+       al=a6, dl=a5, ecx=a7, stores m_cd, loads al=a9,
+       stores m_cc, loads edx=a8, stores m_d6/m_ce/m_d2:
+       a7 load precedes a9 load. Obj swapped al/dl for
+       a6/a5 and loaded a9 before a7 (m_d6 assignment
+       third in source). Moving m_d6=a9 last matches
+       orig load order a6/a5/a7/a8/a9 so a6 takes al. */
     m_c5[idx].m_cd = a6;
     m_c5[idx].m_cc = a5;
-    m_c5[idx].m_d6 = a9;
     m_c5[idx].m_ce = a7;
     m_c5[idx].m_d2 = a8;
+    m_c5[idx].m_d6 = a9;
     m_c1++;
 }
 

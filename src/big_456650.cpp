@@ -934,7 +934,8 @@ void __stdcall ProcessNetworkPacket(
             if (ba == (unsigned int)g_004ED724 &&
                 (unsigned int)(Func0044E910() - g_004ED720) <
                     0x7530) {
-                int maxConn = rakPeer->V16() - 1;
+                /* B20R46: register hint on maxConn (obj 2991 vs orig 2989, +2; R39-R45 lengthBits/throttle/pending/first/node/mutex/out-pair hints and found statement-order all inert). Orig seats maxConn in callee-saved edi across the Method00450780 call with no spill slot: 0x456d75 movzx edi,ax, 0x456d7a dec edi, call, 0x456d83 cmp eax,edi. Source leaves maxConn plain -- an unhinted cross-call claimant never dosed (mode has no intervening call). Hinting it mirrors orig seating and targets the 2B pad excess; semantics/EH unchanged. */
+                register int maxConn = rakPeer->V16() - 1;
                 if (rakPeer->Method00450780() == maxConn) {
                     logprintf("Blocking %s due to a 'server full' "
                               "attack (2)",

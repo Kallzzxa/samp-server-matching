@@ -179,10 +179,24 @@ int Func00481A20(void *amx, int *params)
                orig, leaving only the amx stack reload
                after the pushes, so the ternary can stay
                in push position (branch-push, +2). */
-            register int len = p[4];
-            register int dst = p[3];
-            Helper0046FCB0(amx, dst,
-                           name ? name : g_sz004B6404, len);
+            /* B20R46: if/else duplicate calls instead of
+               ternary. Orig test eax; mov ecx,[edx+10];
+               mov edx,[edx+c]; push ecx; je push-empty;
+               push eax; jmp; push empty; mov eax,amx;
+               push edx; push eax; call is the cross-jumped
+               merge of two identical calls differing only
+               in the string arg (common len/dst load+push
+               prefix hoisted, branch-push differing arg,
+               common dst/amx/call suffix), +2 over the
+               materialized ternary (jne/mov eax,empty)
+               that R43-R45 preload/register axes never
+               changed (obj 147 vs orig 149). Inline
+               p[3]/p[4] in both arms so the prefix loads
+               hoist exactly as orig. */
+            if (name)
+                Helper0046FCB0(amx, p[3], name, p[4]);
+            else
+                Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);
             return 1;
         }
         Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);
@@ -318,8 +332,23 @@ int Func00481AC0(void *amx, int *params)
                position. */
             register int dst = p[3];
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
-            Helper0046FCB0(amx, dst,
-                           v ? v : g_sz004B6404, p[4]);
+            /* B20R46: if/else duplicate calls instead of
+               ternary, same axis as db_field_name. Orig
+               test eax; mov ecx,[esi+10]; pop edi; push
+               ecx; je push-empty; push eax; jmp; push
+               empty; mov eax,amx; push edx; push eax;
+               call is the cross-jumped merge of two
+               identical calls differing only in the
+               string arg; the ternary materializes
+               (jne/mov eax,empty, -2) under every prior
+               preload/register axis. Register dst kept
+               (orig mov edx,[esi+c] before cell deref),
+               len inline p[4] in both arms so its load
+               hoists between test and push ecx. */
+            if (v)
+                Helper0046FCB0(amx, dst, v, p[4]);
+            else
+                Helper0046FCB0(amx, dst, g_sz004B6404, p[4]);
             return 1;
         }
         Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);

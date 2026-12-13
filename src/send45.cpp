@@ -1115,7 +1115,26 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    cmp count,edi(0) / jbe skip -- zero
                    test on count; j< spelling kept
                    through R33-R36 overshoot). */
-                if (plugins->m_4) {
+                /* B20R46: priority guard only spelled
+                   j < plugins->m_4 (obj 1593 vs orig
+                   1595; R45 delete-test operand flip
+                   inert at same size). Orig guards
+                   differ per site: resend 0x45e7c4 mov
+                   eax,[ebx+4] / xor edi,edi / test
+                   eax,eax / jbe -- plain count test,
+                   kept as-is; priority 0x45ea8e mov
+                   ecx,[esp+0x5c] / cmp [ecx+4],edi /
+                   jbe, comparing count against j=0
+                   already materialised in EDI by the
+                   m_318 adc (mov edi,0 / adc ecx,edi
+                   0x45ea84). R41 changed BOTH guards
+                   to count-test together; priority-
+                   only j< spelling was never tried in
+                   the current near-exact allocation
+                   and makes j the live bound operand
+                   orig compares against. j is 0 here,
+                   semantics identical. */
+                if (j < plugins->m_4) {
                     /* B20R34: signed, orig __alldiv
                        0x4a0d10 as at the resend site. */
                     __int64 timeMs = currentTime / 1000;

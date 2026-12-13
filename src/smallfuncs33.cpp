@@ -665,9 +665,15 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        cannot share y's slot and seats bs-4 filling the hole,
        frame unchanged; alias keeps xor eax/mov ax/dword
        store and lea slot scheduling at both writes. */
-    struct CW0047B650 { unsigned short m_0; char _pad[2]; };
-    volatile CW0047B650 wv;
-    unsigned short &w = (unsigned short &)wv.m_0;
+    /* B20R46: volatile plain ushort w home (R45 volatile
+       struct home: obj 209/211 vs orig 211/213, -1/write --
+       member alias lost orig xor eax/mov ax,[esi+4]/dword
+       store). A volatile ushort home is still never reused
+       by stack packing (w cannot share y at bs-8, seats bs-4
+       as orig), while the plain ushort alias lvalue should
+       restore xor/mov ax/dword store as standalone w did. */
+    volatile unsigned short wv;
+    unsigned short &w = (unsigned short &)wv;
     CBit0047B650 bs;
     /* B20R44: volatile y home (R43 assign-before: byte load
        mov al,[esi+c] hoisted to +0x2c ahead of orig xor eax/
@@ -1173,9 +1179,15 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        / y bs-8 distinct). Volatile w home cannot be reused
        by packing, seats bs-4; alias keeps xor/mov ax/dword
        store scheduling. */
-    struct CW0047B730 { unsigned short m_0; char _pad[2]; };
-    volatile CW0047B730 wv;
-    unsigned short &w = (unsigned short &)wv.m_0;
+    /* B20R46: volatile plain ushort w home (R45 volatile
+       struct home: obj 209/211 vs orig 211/213, -1/write --
+       member alias lost orig xor eax/mov ax,[esi+4]/dword
+       store). A volatile ushort home is still never reused
+       by stack packing (w cannot share y at bs-8, seats bs-4
+       as orig), while the plain ushort alias lvalue should
+       restore xor/mov ax/dword store as standalone w did. */
+    volatile unsigned short wv;
+    unsigned short &w = (unsigned short &)wv;
     CBit0047B730 bs;
     /* B20R44: volatile y home, twin of 47b650 (R43 assign-
        before hoisted mov al,[esi+0x10] to +0x2c ahead of orig
@@ -1785,6 +1797,14 @@ int Func0047D7A0(void *amx,
        born before the bs ctor may claim the esi save in the
        prologue while its load still sinks past the pool test;
        reference-before-bs untried in plain body. */
+    /* B20R46: pool claimant declared before bs, assigned
+       after the ctor below (R45 nested guards inert: push esi
+       shrink-wrapped past lea ecx,bs at +0x1c; orig push ebx/
+       push esi/lea ecx,[esp+0xc]/ctor, then eax=global/ebx=
+       pool, esi=params only after pool je). Pool born before
+       bs mirrors prologue save order ebx,esi while the pool
+       load still sinks past the ctor as orig. */
+    register CPool0047D7A0 *pool;
     const CParams0047D7A0 &p = *params;
     CBit0047D7A0 bs;
     /* B20R44: register pool claimant (R43 register params +
@@ -1793,7 +1813,7 @@ int Func0047D7A0(void *amx,
        then ctor, pool=ebx, params load after pool je). Register
        hint on pool (ebx) alongside register params (esi) may
        claim both callee-saved saves in prologue order. */
-    register CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
+    pool = g_p0047D7A0_004FC438->m_8;  /* B20R46: assign after bs ctor, decl above */
     /* B20R42: goto-exit guard (nested/flat-&&/reference/
        copy/register claimant doses all left push esi
        shrink-wrapped past lea ecx,bs at +0x1c; orig push
@@ -3153,7 +3173,14 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            claimant allocated before slot may recolor
            this=edi, slot=esi; idx-bound forms were only
            tried in the pre-R37 claimant-zoo shape. */
-        unsigned char idx = (unsigned char)(m + 0x18);
+        /* B20R46: int idx claimant (R45 register slot-at-top
+           inert: this=esi/slot=edi swapped +0x28/+0x4a; orig
+           push edi/mov edi,ecx between bx compares, push esi/
+           lea esi,[ecx+edi+0xb7]). Orig idx is full-width eax:
+           mov al,bl/add al,0x18/movzx eax,al, table index eax,
+           cmp edx,eax -- an int idx claimant (vs uchar) changes
+           allocation priority and may recolor this=edi/slot=esi. */
+        int idx = (unsigned char)(m + 0x18);
         /* B20R39: slot as a plain reference (named pointer R37/
            R38: this=esi/slot=edi swapped at +0x28/+0x2a/+0x4a/
            +0x4c; orig push edi/mov edi,ecx between the bx

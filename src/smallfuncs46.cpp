@@ -1561,7 +1561,19 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                this arm only, as orig; block-local form was
                last tried inline pre-auth (B20R10F), never
                in the post-auth arm position R40 created. */
-            volatile unsigned char reason2;
+            /* B20R46: reason2 aliases small.reason.
+               Orig name arm lea eax,[esp+0x18] and
+               mov byte [esp+0x18],2 under two pushes
+               = base esp+0x10, the small.reason slot
+               itself, with its own WriteBits setup
+               jumping to the shared lea bsOut tail;
+               the separate volatile local (B20R42,
+               obj 1622->1633 vs orig 1646) owns a
+               second slot orig lacks.  A volatile
+               reference keeps the imm store + lea/
+               push setup in this arm on the orig
+               slot. */
+            volatile unsigned char &reason2 = small.reason;
             reason2 = 2;
             bsOut.WriteBits46((char *)&reason2, 8, 1);
         }
@@ -2112,28 +2124,34 @@ int Func0049E480(unsigned int ip,
        only, semantics/mangling unchanged. */
 #pragma pack(push, 1)
     struct CFrame46 {
+        /* B20R46: frame members are the orig
+           reserved slots esp+0x10..0x2c (langLen
+           0x10, playersI 0x18, hostname 0x1c,
+           gamemode 0x20, language 0x24, total
+           0x28, password byte in a reserved slot);
+           hostLen orig reuses the ip param slot
+           (mov [esp+0x38],eax) and gameLen homes
+           in ebp (mov ebp,eax/cmp ebp,0x1e), so
+           neither reserves a frame slot.  Obj frame
+           0x2c vs orig 0x24 with only ebx saved:
+           hostLen/gameLen as struct members plus
+           separate playersI/password slots reserve
+           two slots too many. */
+        int langLen;
+        int playersI;
         char *hostname;
         char *gamemode;
         char *language;
-        int hostLen;
-        int gameLen; // B19R11: back in struct (R5 base)
-        int langLen;
-        int total;   // B20R6: was plain local below
-        // B20R10: password back to a plain local
-        // below (R6 both-in-struct: obj frame 0x28
-        // vs orig 0x24, first diff +0x2, len still
-        // esi/edi unclaimed; pre-R6 both-plain frame
-        // was 0x20).  Orig total owns its slot
-        // (esp+0x28) but password is a byte in the
-        // dead len-parameter slot (setnz [esp+0x44],
-        // reload [esp+0x48] after the malloc push):
-        // total-in-struct + plain password is the
-        // split that should land the frame on 0x24
-        // exactly, with password slot-sharing as
-        // orig instead of reserving a struct slot.
+        int total;
+        int password;
     };
 #pragma pack(pop)
     CFrame46 frame;
+    int hostLen; /* B20R46: orig ip-slot reuse (above) */
+    register int gameLen; /* B20R46: orig ebp home */
+    int &playersI = frame.playersI;
+    volatile bool &password =
+        *(volatile bool *)&frame.password;
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2225,7 +2243,7 @@ int Func0049E480(unsigned int ip,
        register straight to the store and drop the
        slot store/reload pair.  Volatile forces
        both; single write/read site. */
-    volatile bool password;
+    /* B20R46: password aliases frame slot (above) */
 #define lenCopy len
 #define dataCopy data
 #define ipCopy ip
@@ -2296,13 +2314,13 @@ int Func0049E480(unsigned int ip,
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
         frame.hostname = g_004FC43C_46->GetString46("hostname");
-        frame.hostLen = (int)strlen(frame.hostname);
-        if ((unsigned int)frame.hostLen > 50)
-            frame.hostLen = 50;
+        hostLen = (int)strlen(frame.hostname);
+        if ((unsigned int)hostLen > 50)
+            hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        frame.gameLen = (int)strlen(frame.gamemode);
-        if ((unsigned int)frame.gameLen > 30)
-            frame.gameLen = 30;
+        gameLen = (int)strlen(frame.gamemode);
+        if ((unsigned int)gameLen > 30)
+            gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");
         frame.langLen = (int)strlen(frame.language);
         if ((unsigned int)frame.langLen > 30)

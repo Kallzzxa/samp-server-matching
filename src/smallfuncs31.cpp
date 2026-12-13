@@ -1001,8 +1001,22 @@ struct CQueue0045D840 {
            a separate return. Semantics identical. */
         register unsigned int head = ++m_4;
         if (head == m_c) {
+            /* B20R46: wrap element loaded into a named
+               result BEFORE the head store (obj 246 vs
+               orig 251; R45 direct return after the
+               store inert, cross-jumping merged the
+               wrap/head==0 loads). Orig order is load
+               mov esi,[eax+ebp*4-4] / xor ebx,ebx / mov
+               [q.m_4],ebx / jmp use, while head==0 arm
+               is the same 5-byte load with no store --
+               exactly the 5 missing bytes. A result
+               born before m_4=0 keeps the load on the
+               wrap continuation ahead of the store, so
+               it cannot merge with the head==0 load.
+               Semantics identical. */
+            void *result = m_0[m_c - 1];
             m_4 = 0;
-            return m_0[m_c - 1];
+            return result;
         }
         if (head == 0)
             return m_0[m_c - 1];
@@ -2059,9 +2073,29 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        the separate o alias is folded into l's succession.
        l is assigned only after the src-null guard, as
        orig loads len after the jz. Semantics identical. */
+    /* B20R46: successions unfolded into distinct
+       register values (obj 250 vs orig 254; R44 folded
+       d=this->dst / l=len->out and R45 register hdr
+       both inert, ebx never seated). Orig ebx holds
+       two distinct source values in succession (mov
+       ebx,ecx this for the loop calls, then mov
+       ebx,[esp+0x28] dst), ebp likewise (mov ebp,
+       [esp+0x24] len, then mov ebp,[esp+0x2c] out),
+       esi=i->pad, edi=src: four values live across
+       the loop calls (self/s/l/i) and five across
+       the ctx call (d/o/i/s/hdr, hdr stack-spilled
+       mov [esp+0x20],al). Folding each succession
+       into one twice-assigned variable lets the
+       allocator reload it from its param slot and
+       drop ebx; distinct self/d and l/o claimants
+       mirror the orig live ranges and should seat
+       push ebx + pop ebx in three tails (+4).
+       Semantics identical. */
     CLocal00463B50 ctx;
-    register unsigned char *d = (unsigned char *)this;
+    register CUnk00463C60 *self = this;
+    register unsigned char *d;
     register int l;
+    register int *o;
     register int i = 0;
     register unsigned char *s = src;
     ctx.m_8 = i;
@@ -2079,7 +2113,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         goto fail;
     }
     for (; i < l; i += 8) {
-        ((CUnk00463C60 *)d)->Method004639C0(s + i, s + i + 4);
+        self->Method004639C0(s + i, s + i + 4);
     }
     d = dst;
     /* B20R45: register hdr as fifth claimant (obj 250
@@ -2100,8 +2134,8 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     i = (unsigned char)(d[1] & 0xf);
     l -= i;
     int outLen = l - 2;
-    l = (int)out;
-    *(int *)l = outLen;
+    o = out;
+    *o = outLen;
     ctx.Method0044E170(s + 1, outLen + i + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
@@ -2111,10 +2145,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         }
     }
     if (s == d) {
-        Helper004A0850(d, s + i + 2, *(int *)l);
+        Helper004A0850(d, s + i + 2, *o);
         return 1;
     }
-    memcpy(d, s + i + 2, *(int *)l);
+    memcpy(d, s + i + 2, *o);
     return 1;
 fail:
     return 0;

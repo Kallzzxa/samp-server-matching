@@ -1743,8 +1743,9 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        zero register live across it, so edx is zeroed
        inside the out branch as orig.  m_4 guard,
        body and tail untouched, size kept. */
-    if (!m_33c) goto tail0044FF40; /* B20R43: direct member test */
-    if (m_4 == true) goto tail0044FF40;
+    /* B20R46: explicit equality guards (negation/bool-true spelling R43-R45 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig cmp byte [ecx+4],1/je is an integer equality, and m_33c dword ==0 equality test need not share a materialised zero). */
+    if (m_33c == 0) goto tail0044FF40;
+    if (m_4 == 1) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
     // used for the loop bound and the final store (R8
@@ -3249,12 +3250,13 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            and should claim the missing callee-saved
            seat (+2 push/pop -> 174). */
         /* B20R45: plain t3, register hint dropped (register t3 R44 overshot obj 172->176, prefix push ebp vs orig push esi; baseline one callee-saved seat short). Orig pushes a3 via edi shuttle after in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. Plain t3 loaded before call stays live across tail pushes+id build to late a3 slot at lower claimant priority, aiming claim missing seat without displacing shuttle to ebp. */
-        int t3 = *(volatile int *)&a3;
+        /* B20R46: plain t4 instead of t3 (plain/register t3 R44/R45 overshot 172->176, push ebp vs orig push esi; t1/t5/t12 tried, t4 never). Orig pushes a4 via edi shuttle one push before a3, after id build; t4 live across tail pushes+id build but dies one slot earlier than t3, aiming intermediate claimant weight for missing seat without ebp displacement. */
+        int t4 = *(volatile int *)&a4;
         return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
-                   t3,
-                   *(volatile int *)&a4,
+                   *(volatile int *)&a3,
+                   t4,
                    *(volatile int *)&a5,
                    CId30(idd = *(volatile unsigned int *)&a6,
                          idw),

@@ -679,12 +679,20 @@ __declspec(noinline) void Func0048B030(
        the matchPos parameter slot only at 0x48b05f --
        reading matchPos after the ptr0 alias store would
        read ptr0 back). */
+    /* B20R46: ptr1tmp born before the matchPos read
+       (R45 regressed obj 308 -> 311, prefix +0xf orig
+       8d obj 55; asm lea eax ptr0, lea edx,[eax+4]
+       ptr1, push ebp, mov ebp,matchPos -- ptr1 is
+       computed before matchPos is loaded, but R45
+       spelled ptr1 = ptr0tmp + 1 after matchPosReg,
+       so the lea sinks behind push ebp). */
     {
         unsigned int *ptr0tmp =
             &((Pair424 *)son)[cyclicBufferPos].a;
+        unsigned int *ptr1tmp = ptr0tmp + 1;
         matchPosReg = matchPos;
         ptr0 = ptr0tmp;
-        ptr1 = ptr0tmp + 1;
+        ptr1 = ptr1tmp;
     }
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
@@ -985,7 +993,18 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
             // 392; literal seed + named end is the
             // untried combination, +4 toward 396.
             /* B20R40: negDelta/pp/end in asm birth order (R39 volatile negDelta alone inert obj376; asm neg ecx/mov [esp+0x14],ecx negDelta slot first, mov ecx,[esp+0x1c] lenLimit, lea edi,[eax+2] pp, lea ebp,[eax+ecx] end -- end declared first homes ebp before pp/edi; mirror birth order pp before end). */
-            volatile int negDelta = -(int)delta2;
+            /* B20R46: negDelta aliased onto the dead
+               hashValue slot, twin form (R45 volatile
+               matchPos inert obj378 vs orig396; asm
+               hashValue ebp stored [esp+0x14] at
+               0x48b260, neg ecx / mov [esp+0x14],ecx
+               negDelta reuses that same slot, loop
+               reload mov ecx,[esp+0x14] -- own volatile
+               negDelta local takes a separate home and
+               hashValue never gets its slot store). */
+            volatile int &negDelta =
+                *(volatile int *)&hashValue;
+            negDelta = -(int)delta2;
             unsigned char *pp = cur + 2;
             unsigned char *end = cur + lenLimit;
             while (pp != end && pp[negDelta] == *pp)
@@ -1300,10 +1319,15 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            edi,eax -- one eax=2 feeds len, the
            dist[0] store and count=edi, not
            len copied into both). */
+        /* B20R46: count copied from len (R45 moved
+           obj 444 -> 443 vs orig 446, continue; asm
+           mov eax,2 / mov [ebp],eax / mov edi,eax --
+           count is a copy of the eax=2 len value, not
+           a second literal 2 materialisation). */
         len = 2;
         dist[0] = 2;
         dist[1] = delta2 - 1;
-        count = 2;
+        count = len;
     }
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
@@ -1459,26 +1483,23 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     hash2Value = hashValue & 0x3ff;
     pos = q->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
-    /* B20R45: mask/crc3 temps + hash3Value born after
-       delta2, twin 0x48b3a0 form (obj 419 vs orig 425;
-       R44 dist copy inert. Asm mov edx,[esi+0x2c] mask,
-       shl ecx,5 crc3, xor ecx,eax, and ecx,edx, mov
-       ebx,eax unmasked hashValue held across delta2
-       sub, and ebx,0xffff only after it -- direct
-       ^= crc3 / &= m_2c folds to and-mem and early
-       hash3 mask drops the ebx home, -6). */
-    unsigned int hashValue2;
-    {
-        unsigned int mask = q->m_2c;
-        unsigned int crc3 = q->m_60[cur[3]] << 5;
-        hashValue2 = hashValue;
-        hashValue = (hashValue ^ crc3) & mask;
-    }
+    /* B20R46: direct hash finalisation, hash3Value
+       copy born before it and masked after delta2
+       (R45 mask/crc3 temps + hashValue2 regressed
+       obj 419 -> 443 vs orig 425, prefix +0x3; asm
+       mov ebx,eax unmasked hashValue copy, and
+       ebx,0xffff only after sub edx delta2 -- the
+       copy home is hash3Value itself, no extra
+       hashValue2 local or mask/crc3 temps, which
+       inflated this frame unlike twin 0x48b3a0). */
+    hash3Value = hashValue;
+    hashValue ^= q->m_60[cur[3]] << 5;
+    hashValue &= q->m_2c;
     unsigned int *dist;
     {
         unsigned int *hash = q->m_24;
         delta2 = pos - hash[hash2Value];
-        hash3Value = hashValue2 & 0xffff;
+        hash3Value &= 0xffff;
         delta3 = pos - hash[0x400 + hash3Value];
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];

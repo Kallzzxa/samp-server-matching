@@ -296,8 +296,22 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        the taken branch as current source has it;
        hoisting the q declaration above the peel if
        mirrors that schedule. Semantics identical. */
-    /* B20R42: ca moved into inner loop as char
-       initializer (see below); no top claimant. */
+    /* B20R46: ca declared before p at function top
+       (obj 155 vs orig 152, push esi vs orig ebx).
+       Orig pushes ebx,ebp,esi,edi: bl=inner helper
+       result (mov bl,al 468cf4, cmp bl,al 468cfe) is
+       the first callee-saved claimant, ahead of
+       esi=p. Current ca is declared inside the
+       outer loop block, after p (B20R45 moved it
+       ahead of q only), so p claims esi first and
+       ca's ebx claim comes late with excess shuffle.
+       Declaring ca ahead of p on the current
+       do-while/unnamed-first base (R43-R45; ca-ahead-
+       of-p was only tried on pre-peel/explicit-peel
+       named-first bases B20R35/B20R38) should seat
+       ebx=ca first, restoring orig push order.
+       Semantics identical. */
+    char ca;
     const char *p = s;
     if (!*p)
         return 0;
@@ -346,7 +360,6 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                Declaring ca ahead of q also makes it the
                first local claimant for ebx/bl (orig push
                ebx first). Semantics identical. */
-            char ca;
             const char *q = sub;
             if ((char)Helper00468C60_19((unsigned char)*p) ==
                 (char)Helper00468C60_19((unsigned char)*sub)) {

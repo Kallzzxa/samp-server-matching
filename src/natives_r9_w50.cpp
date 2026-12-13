@@ -515,14 +515,17 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
     CNetW50 *net = g_004FC438;
     unsigned short pid = (unsigned short)params[1];
     if (pool->GetSlotState(pid)) {
-        /* B20R45: volatile m_c field read for vehicle
-           guard (asm mov cx,[ebx+8] / cmp cx,2000 /
-           mov esi,[edx+0xc] / jae at +0x4e; CI first
-           diff +0x57 obj jae directly, vpool load sunk
-           past branch. Volatile read executes on both
-           paths, pinning it in cmp/jae gap). */
-        if ((*(CVehiclePoolW50 *volatile *)&net->m_c)
-                ->GetSlotState((unsigned short)params[2])) {
+        /* B20R46: eager vpool local + vguard word
+           (asm mov cx,[ebx+8] / cmp cx,2000 / mov
+           esi,[edx+0xc] / jae; R45 volatile m_c read
+           sank the prologue g load past the SEH pushes,
+           first diff +0x6 obj 6a ff vs orig 8b 15. Word
+           load first claims cx, eager vpool=net->m_c
+           assignment cannot sink past jae, scheduler
+           fills cmp/jae gap with mov esi,[edx+0xc]). */
+        unsigned short vguard = (unsigned short)params[2];
+        CVehiclePoolW50 *vpool0 = net->m_c;
+        if (vpool0->GetSlotState(vguard)) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                mov edx,[edx+8] / jb / xor edi / jmp). */
             /* B20R37: getter raw params[1] not pid
@@ -725,7 +728,16 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                ecx forces unnamed g temp into edx, cf.
                sibling R44 vpool form; prior tpool forms
                were uninit/register-fresh). */
-            CPlayerPoolW50 *tpool = g_004FC438->m_8;
+            /* B20R46: register tpool claimant, plain
+               g->m_8 init (asm mov ax,[ebx+8]/cmp ax,1000/
+               mov edx,ds:g 8b15/mov ecx,[edx+8]/jb, target
+               esi; R45 plain tpool inert obj -1 = fresh g
+               a1 eax seat. Register tpool claims ecx as
+               getter this before tid eax materialises,
+               forcing unnamed g temp into edx; prior
+               register-tpool form was paired with
+               register-fresh volatile g, never plain). */
+            register CPlayerPoolW50 *tpool = g_004FC438->m_8;
             register CPlayerW50 *target =
                 ((CPlayerPoolW50Neg *)tpool)->GetPlayer(tid);
             player->Method00486620(target->m_2cfd,
@@ -861,8 +873,17 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
        g temp edx, net=g CSEs onto retained edx kept
        live by getter net->m_8, cf. sibling R44
        template that fixed A8A0/A9B0 seating). */
-    CPlayerPoolW50 *pool = g_004FC438->m_8;
-    CNetW50 *net = g_004FC438;
+    /* B20R46: register net first, pool=net->m_8
+       (asm mov edx,ds:g 8b15 before SEH / mov
+       ecx,[edx+8] pool-null test / push esi / je /
+       ax guard / dying push ebx/push edi clone temps;
+       R45 pool=g->m_8 + plain net overshot obj 290 vs
+       orig 289, dtor shifted +1 at seh-tail. Register
+       net claims edx first, pool ecx from [edx+8],
+       net kept live by getter net->m_8 CSE'd to
+       retained ecx; no second g expression). */
+    register CNetW50 *net = g_004FC438;
+    CPlayerPoolW50 *pool = net->m_8;
     unsigned short pid = (unsigned short)params[1];
     if (pool &&
         ((CPlayerPoolW50Team *)pool)->GetSlotState(pid)) {

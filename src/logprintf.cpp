@@ -776,9 +776,24 @@ double GetElapsedTime()
        store needs the fxch on both tails (+2) instead
        of coalescing with a named result. Same values;
        perf branch untouched. */
+    /* B20R46: restore R44 prev-copy + named result +
+       comma store (R45 store-before-return-subtraction
+       regressed 270 -> 266, tails re-merged), with the
+       store through a volatile cast. Orig emits
+       fxch/fstp prev_time under the result on BOTH
+       tails (init +0xe6, steady +0x104) even though
+       on the init path prev_time was just initialised
+       to cur, making the plain store value-redundant
+       there -- VC coalesces that tail and drops one
+       fxch (-2 at 270). A volatile store is observable
+       and cannot be coalesced/elided on the init path,
+       so cur must be fxch'ed to the top and fstp'ed
+       under the live result on both tails (+2), with
+       no ctor/setter call node (those overshot
+       273/274). Same values/order. */
     double prev = prev_time;
-    prev_time = cur_sec;
-    return cur_sec - prev;
+    double result = cur_sec - prev;
+    return (*(volatile double *)&prev_time = cur_sec, result);
     }
 #if 0
     double result = cur_sec - prev_time.Get();

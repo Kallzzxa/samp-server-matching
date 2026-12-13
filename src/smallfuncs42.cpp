@@ -897,11 +897,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        p0/frame dose; plain w = m_2d53 should materialize the
        xor/mov-ax dword store and drop the extra byte). */
     bs.Write((char *)&w, 16, 1);
-    w = aa; /* B20R21: plain ushort assignment for second write (obj 276 vs orig 282, -6; B20R20 *(int *)&w = aa stored ebp direct and overshot short -- plain w = aa should materialize xor eax/mov ax,aa dword slot store as orig/matched 0x486010 shape, restoring ~6 bytes; prior forms were *(int *)&a reload and *(int *)&w = aa, never plain ushort assignment). B20R20: second write from the register aa
-       (obj 283 vs orig 282; every prior dose varied bb/aa
-       declaration/register/init form but the write always
-       reloaded *(int *)&a from the parameter slot -- storing
-       the already-widened ebp aa drops that reload byte). */
+    *(int *)&w = *(int *)&a; /* B20R46: second write reloads the parameter slot as a dword (orig mov edx,dword ptr [a slot]; mov [w slot],edx after the first Write -- ebp aa is only the callback home, never the write source; obj 276 vs orig 282 on the volatile-ushort-read aa frame, and the pre-B20R20 reload form sat +7 over the w=aa form, so restoring the orig dword reload on this frame should close most of the -6; same 16 bits written). */
     bs.Write((char *)&w, 16, 1);
     *(char *)&fr.v = (char)bb; // B19R10: byte via v
     bs.Write((char *)&fr.v, 8, 1);
@@ -3251,6 +3247,7 @@ struct CUnk00489790 {
 
 void CUnk00489790::Wrap()
 {
+    unsigned char negb = 0xff; /* B20R46: separate byte claimant for the ef stores, declared first (orig push ebx first, or ebx,-1 after the vec loads, xor edi,edi, c6/ca from ebx, ef stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 with literal -1/0xff B20R45 inert and union/struct neg locals flipping ebx=zero/edi=neg -- a standalone unsigned char live from entry to the ef stores must take a byte-addressable callee-saved home bl/ebx, coalescing with the -1 dword stores and pushing literal zero to edi; same 0xff bytes). */
     memset(m_c, 0, 0x40);
     memset(&m_4c, 0, 12);
     memset(&m_58, 0, 12);
@@ -3428,22 +3425,22 @@ void CUnk00489790::Wrap()
        ebx/bl, pushing zero to edi (imm0 byte zeros,
        cmp ecx,edi), restoring the missing 3 bytes. */
     /* B20R31: literal 0xff ef stores (orig mov [m_ef+n],bl, ebx=-1 materialized at c6/ca). */
-    m_ef[2] = 0xff; /* B20R44: ef[2] back in orig f1-first sequence */
-    m_ef[4] = 0xff;
-    m_ef[5] = 0xff;
-    m_ef[3] = 0xff;
-    m_ef[0] = 0xff;
-    m_ef[1] = 0xff;
-    m_ef[6] = 0xff;
-    m_ef[7] = 0xff;
-    m_ef[8] = 0xff;
-    m_ef[9] = 0xff;
-    m_ef[10] = 0xff;
-    m_ef[11] = 0xff;
-    m_ef[12] = 0xff;
-    m_ef[13] = 0xff;
-    m_ef[14] = 0xff;
-    m_ef[15] = 0xff;
+    m_ef[2] = negb; /* B20R46: ef stores from negb (orig mov [m_ef+n],bl). B20R44: ef[2] back in orig f1-first sequence */
+    m_ef[4] = negb;
+    m_ef[5] = negb;
+    m_ef[3] = negb;
+    m_ef[0] = negb;
+    m_ef[1] = negb;
+    m_ef[6] = negb;
+    m_ef[7] = negb;
+    m_ef[8] = negb;
+    m_ef[9] = negb;
+    m_ef[10] = negb;
+    m_ef[11] = negb;
+    m_ef[12] = negb;
+    m_ef[13] = negb;
+    m_ef[14] = negb;
+    m_ef[15] = negb;
     /* B20R31: no volatile reload (orig ef stores then mov eax,[g]; mov ecx,[eax+8]; cmp ecx,edi directly; reload added 3 bytes, obj 384 vs 381). */
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
@@ -3795,8 +3792,8 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        saved inside branch, p4 caller-saved ecx load first) */
     int tov = to;
     if ((unsigned short)tov != 0xffff) {
-        register CSubA423 *p0;
-        register CSubB423 *p4;
+        register CSubA423 *p0; /* B20R46: register p0 only, plain p4 (orig mov ecx,[eax+4] caller-saved p4, push ebx / mov ebx,[eax] p0 tested in ebx, push edi only for movzx edi,bp at the calls; obj 384 vs orig 382 with dtor reloc +2 -- register p4 B20R45 is an extra callee-saved claimant costing the extra push/pop pair, plain p4 stays in ecx as orig while register p0 keeps ebx; same pointers/tests/calls). */
+        CSubB423 *p4;
         p4 = g423_004FC438->m_4;
         p0 = g423_004FC438->m_0;
         if (p0 && p4) {
@@ -4354,8 +4351,8 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         CWrap424 *second = g_004FC438_424->m_4;
         if (!first || !second)
             return;
-        if (!(first->Wrap((unsigned short)idv.i, m_64, aa.i, bb.i) &&
-              second->Wrap((unsigned short)idv.i, m_64, aa.i, bb.i)))
+        if (!(first->Wrap(idv.s, m_64, aa.i, bb.i) && /* B20R46: ushort view idv.s at both calls too (orig cmp bp,0xffff before esi/edi pushes, movzx eax,bp at both callbacks, push ebp at send; obj 373 vs orig 379 rotated ebx=b/ebp=a/edi=id -- B20R30 made idv.s live only at the compare while both calls still cast (unsigned short)idv.i, so the 16-bit view was dead across the callback block; reading idv.s at the calls makes idv the 16-bit claimant through the whole block, seating id in ebp and aa/bb in ebx/edi; same ushort argument). */
+              second->Wrap(idv.s, m_64, aa.i, bb.i)))
             return;
     }
     {

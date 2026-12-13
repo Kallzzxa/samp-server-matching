@@ -156,7 +156,18 @@ int Func00479F10(void *amx, int *params)
        addr skeleton: &dest is exact int* for
        GetAddr, reload is int cast to int* for
        SetString, changing both claimants' types. */
-    int destTop;
+    /* B20R46: asm evidence: orig push ecx dest slot
+       first, lea eax,&dest, dest reload mov ecx,
+       [slot] push ecx; obj rotated addr=edx/amx=
+       eax/&dest=ecx (struct-field pv R45 inert,
+       same 4 bytes). Dest as struct-member box:
+       &box.dest is a member-address lea claimant
+       and box.dest a member reload, distinct IR
+       from plain int/int*/union/array/pdest dest
+       claimants (R25-R28,R38,R44), aiming &dest
+       to eax and addr/amx to ecx/edx. Same slot. */
+    struct DestBoxW49F { int *dest; };
+    DestBoxW49F box;
     if (!g_004FC444) {
         return 0;
     }
@@ -383,8 +394,8 @@ int Func00479F10(void *amx, int *params)
             int m_c;
         };
         register PViewW49F *pv = (PViewW49F *)p;
-        Helper00403100(amx, pv->m_8, &destTop);
-        Helper00403250((int *)destTop, elem->m_d, 0, 0, pv->m_c);
+        Helper00403100(amx, pv->m_8, (int *)&box.dest);
+        Helper00403250(box.dest, elem->m_d, 0, 0, pv->m_c);
         return 1;
     }
     return 0;
@@ -484,7 +495,13 @@ int Func00479F70(void *amx, int *params)
        slot typed plain int on destTop-first+
        register p/elem skeleton (int* since R38),
        &dest exact int*, reload cast to int*. */
-    int destTop;
+    /* B20R46: exact twin of Func00479F10: orig
+       lea eax,&dest, reload mov ecx,[slot]; obj
+       rotated addr=edx/amx=eax/&dest=ecx (pv R45
+       inert). Struct-member dest box claimant
+       (member lea + member reload), same slot. */
+    struct DestBoxW49T { int *dest; };
+    DestBoxW49T box;
     if (!g_004FC444) {
         return 0;
     }
@@ -532,8 +549,8 @@ int Func00479F70(void *amx, int *params)
             int m_c;
         };
         register PViewW49T *pv = (PViewW49T *)p;
-        Helper00403100(amx, pv->m_8, &destTop);
-        Helper00403250((int *)destTop, elem->m_112, 0, 0, pv->m_c);
+        Helper00403100(amx, pv->m_8, (int *)&box.dest);
+        Helper00403250(box.dest, elem->m_112, 0, 0, pv->m_c);
         return 1;
     }
     return 0;
@@ -683,7 +700,17 @@ int Func0047A120(void *amx, int *params)
            + pv, never combined): template var slot is
            the temp, word load is sole value claimant
            for eax, &var lea falls to ecx. */
-        bs.Method0044DF40(((PViewW49 *)p)->m_4);
+        /* B20R46: asm evidence: orig xor eax/mov
+           ax,[esi+4] value eax, lea ecx temp,
+           push ecx, lea ecx bs, mov [temp],eax;
+           obj value edx/lea eax temp (template
+           +word-field R45 inert, same 4 bytes;
+           forceinline WriteW49 R34 used dword
+           cast). Combination never tried:
+           forceinline overload parameter slot is
+           the temp, word-field load is sole value
+           claimant for eax, &v lea falls to ecx. */
+        bs.WriteW49(((PViewW49 *)p)->m_4);
         bs.Method0044DF40((unsigned char)p[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)p[1],
@@ -752,66 +779,30 @@ int Func0047A380(void *amx, int *params)
        m_24de4 slot access via net->m_8 both times
        makes net/pool/index/slot four simultaneous
        values with ax live, forcing edi + reload. */
-    CNetW49 *net = *(CNetW49 * volatile *)&g_004FC438;
-    /* B20R39: asm evidence: orig esi=params, edx=g
-       live, ecx pool overwritten by slot load (push
-       edi/movzx edi,ax/pop edi), pool reload
-       mov ecx,[edx+8] is 3 bytes; R38 volatile pool
-       reload overshot obj 260 vs orig 258 (+5 over
-       255). Plain pool local + register params
-       claimant (never tried) aims natural reload
-       without volatile overshoot. */
+    /* B20R46: asm evidence: orig edx=g live, ecx=
+       [edx+8] pool overwritten by slot load (push
+       edi/movzx edi,ax/pop edi), re-cmp ax,1000,
+       pool reload mov ecx,[edx+8] (3 bytes) for
+       GetPlayer; obj 244 vs orig 258 (same-id
+       R45 collapsed bound/slot/reload, -14).
+       Restore GetSlotW49 guard + fresh-cast
+       GetPlayer (255 shape) and make m_8 a
+       volatile member via local net view: each
+       net->m_8 materialises, forcing the second
+       mov ecx,[edx+8] reload without the stack
+       store/reload volatile-assignment caused
+       (R43/R44 +5 overshoot). Semantics same. */
+    struct NetViewW49 {
+        char _pad[8];
+        CPlayerPoolW49 * volatile m_8;
+    };
+    NetViewW49 *net =
+        *(NetViewW49 * volatile *)&g_004FC438;
     register int *p = params;
     unsigned short id = (unsigned short)p[1];
-    /* B20R40: asm evidence: orig ecx=[edx+8] pool
-       is overwritten by slot load mov ecx,[ecx+
-       edi*4+0x24de4], then pool reloads mov ecx,
-       [edx+8] (3 bytes = obj 255 vs orig 258)
-       for GetPlayer, edx=net live throughout.
-       Pool local born before the guard for the
-       slot check, GetPlayer via fresh net->m_8
-       deref: two pool claimants, net must stay
-       live for the reload. Volatile reload (R38)
-       overshot +5; this is the plain form. */
-    /* B20R42: asm evidence: orig ecx=[edx+8] pool is
-       overwritten by slot load mov ecx,[ecx+edi*4+
-       0x24de4], then pool reloads mov ecx,[edx+8]
-       (3 bytes = obj 255 vs orig 258), edx=net live;
-       pool local (R40) and net-arg helper (R41) both
-       inert, CSE keeps one pool claimant. No pool
-       local at all on the current register-p/id/
-       volatile-net skeleton: pool materialises off
-       net for the slot check (clobbered) and again
-       for GetPlayer, forcing the reload. */
-    /* B20R43: asm evidence: orig ecx=[edx+8] pool
-       overwritten by slot load, pool reloads mov
-       ecx,[edx+8] (3 bytes = obj 255 vs orig 258)
-       for GetPlayer, edx=net live; plain pool
-       (R40) and no-pool (R42) both CSE-inert.
-       Explicit volatile pool reload reassignment
-       between slot check and GetPlayer forces the
-       [net+8] load orig carries. */
-    /* B20R44: asm evidence: orig pool=ecx
-       overwritten by slot load, reload mov
-       ecx,[edx+8] (3 bytes) for GetPlayer; obj
-       260 vs orig 258 with R43 volatile reload
-       through plain pool local (+5 over 255:
-       reload plus stack store/reload of pool).
-       Register pool claimant seats pool in ecx
-       directly so volatile reload is the single
-       mov ecx,[edx+8] orig carries. */
-    /* B20R45: asm evidence: orig ax=id preserved
-       across slot load (push edi/movzx edi,ax/pop edi
-       index, slot overwrites pool ecx, re-cmp ax,1000,
-       pool reload mov ecx,[edx+8]); obj 260 vs 258
-       with register pool + volatile reload (R44
-       inert). Same id local into GetPlayer (fresh
-       cast p[1] let ax die) makes ax live across the
-       slot load, forcing edi index + pool clobber +
-       natural [net+8] reload; plain pool, no volatile. */
-    CPlayerPoolW49 *pool = net->m_8;
-    if (id < 1000 && pool->m_24de4[id]) {
-        CPlayerW49 *player = net->m_8->GetPlayer(id);
+    if (net->m_8->GetSlotW49(id)) {
+        CPlayerW49 *player =
+            net->m_8->GetPlayer((unsigned short)p[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

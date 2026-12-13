@@ -1217,7 +1217,7 @@ void Func00408010(void *a)
             int (__cdecl *f)(void *, __int64, void *),
             void *saved, __int64 v)
         {
-            f(saved, v, this); /* B20R43: __int64 pair push, see above. */
+            ((int (__cdecl *)(void *, ...))f)(saved, v, this); /* B20R46: variadic cast inside the __thiscall go (B20R43 __int64 v: obj 93 vs orig 95). Orig mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi materialises a in ecx (the this register) before the hi/lo/saved pushes; the plain typed call folds a to the 4-byte push dword ptr [esp+..] and lets the hi half recompute. Variadic trailing-argument handling was only tried on the direct call (B20R27, split lo/hi context, 94), never inside go beside the __int64 pair: default-arg promotion should materialise this=a in ecx and push it (+1) and keep the ebp hi half live for the variadic pair push (+1). Mangling unchanged (call-site cast only). */
         }
     };
     Helper00407E90(g_004ED530);
@@ -2092,7 +2092,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        result is first callee-saved claimant (esi, xor
        after pushes as orig), bOld second (edi), freeing
        edx for amxArg. Mangling unchanged. */
-    CUnk004056E0 *bOld = bParam;
+    CUnk004056E0 *bOld = (CUnk004056E0 *)(int)bParam; /* B20R46: bOld born through a scalar-int cast (B20R43 cell temp: obj 145 vs orig 143, prefix +0x5 obj 45 mov eax,[ebp+0xc] b-load first vs orig 55 mov edx,[ebp+8] amx first, push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]). The plain pointer copy seats bOld=esi via mov eax,[ebp+0xc]/mov esi,eax (+2 over orig direct mov edi,[ebp+0xc]) and hoists ahead of the amx edx load; routing the copy through int changes its allocator class against register char* result (int-bOld class swap was only tried as a volatile slot load, B19R12, never as a plain cast copy beside the cell temp), so result should claim esi, bOld edi loaded direct, freeing edx for amxOld at the call. Mangling unchanged (local cast only). */
     Helper00403100(amxOld, bOld->m_8, (int *)&bParam); /* B20R42: alias read at call site, see above. */
     Helper004031D0(bParam, &len.m_0);
     if (!len.m_0)

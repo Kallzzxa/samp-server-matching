@@ -140,11 +140,27 @@ int Func00474B40(void *amx, int *params)
     // Pool local (orig MOV EAX,g / MOV ECX,[EAX+0x14],
     // ECX held as this through to the call; the CSE
     // form loaded the pool into EAX instead).
+    /* B20R46: dist is the first member of frame
+       struct L, not a separate local (obj 218 vs
+       orig 221). Orig frame 0x1c is one contiguous
+       block: dist/id at [esp+0], rot at +4, pos at
+       +0x10, and orig stores dist home AFTER pushing
+       it (push edx / mov [esp+0x10],edx) even though
+       dist is dead after the call -- a separate int
+       local's home store is dead and VC DSEs it
+       (-4B, the persistent shortfall through every
+       pool2 dose R11-R45). As a member of L, whose
+       pos/rot addresses escape into the create call,
+       the dist store must materialise in the frame
+       while the value forwards in edx for the push,
+       exactly the orig push-then-store order. Layout
+       unchanged: dist bottom, rot, pos top; id still
+       coalesces into the dist slot after the call. */
     struct {
+        int dist;
         int rot[3];
         int pos[3];
     } L;
-    int dist;
     /* B20R24: ushort id local (obj 218 vs orig 221,
        need +3). Every prior axis seated/folded the
        pool2 load (register/volatile/plain/comma pool2
@@ -236,9 +252,9 @@ int Func00474B40(void *amx, int *params)
         L.rot[0] = params[5];
         L.rot[1] = params[6];
         L.rot[2] = params[7];
-        dist = params[8];
+        L.dist = params[8];
         id = pool->Method00465380(params[1], (void *)L.pos,
-                                  (void *)L.rot, dist);
+                                  (void *)L.rot, L.dist);
     }
     if ((unsigned short)id != 0xffff) {
         /* B20R34: plain orig shape, dose stack reverted

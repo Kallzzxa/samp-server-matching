@@ -358,8 +358,48 @@ int Func004732A0(void *amx, int *params)
            on the x87 stack for fst/fcomp with the single
            fld reload feeding fadd/fcomp-360 as orig.
            Semantics identical. */
-        int *cell;
-        float angle;
+        /* B20R46: pack(1) frame struct {float angle;
+           int *cell} with reference aliases for both
+           slots (obj 241 vs orig 237, jae disp be vs
+           c2: guard exact, +4 excess in body; R45
+           polarity inert like R44 direct slot and R42
+           register p). Orig frame is sub esp,8 with
+           angle at [esp+4] below cell at [esp+8] after
+           push esi, lea ecx,[esp+8] for the GetAddr
+           out arg, and the adjust is fst [esp+4] /
+           fcomp 0 / fld [esp+4] reload / fnstsw /
+           test ah,5 / jp, fadd mem on the reload
+           jmping to the single shared fstp [esp+4],
+           fcomp 360 consuming the reload, fld/fsub/
+           shared fstp -- byte-for-byte the sequence
+           the matched twin 0x467860 emits for a
+           reference alias to a pack(1) struct member
+           (ang40a = frame40a.pkt.m_12, separate
+           cast-before-multiply assignment, compound
+           adjust). That exact destination shape was
+           never assembled here: alias doses R34/R35
+           used the unpacked frame, R37 packed the
+           frame but R38 then fused the assignment
+           non-compound, and R39 dropped to plain
+           locals -- all before the register-p (R42),
+           direct-slot (R44) and twin-polarity (R45)
+           guard layout now in place, under which the
+           plain-local angle (R39-R45) stays 241, one
+           extra 4-byte x87 reload in the adjust.
+           Member order angle-then-cell keeps angle
+           in the lower slot and cell above it as
+           orig; aliases keep every later use (call
+           out arg, adjust, int-bit stores) textually
+           unchanged. Semantics identical. */
+#pragma pack(push, 1)
+        struct Frame004732A0 {
+            float angle;
+            int *cell;
+        };
+#pragma pack(pop)
+        Frame004732A0 frame;
+        float &angle = frame.angle;
+        int *&cell = frame.cell;
         Helper00403100(amx, p[2], (int *)&cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares

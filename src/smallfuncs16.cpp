@@ -1630,7 +1630,19 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        before remaining (orig ebp/esi=offset claimed
        before edi=remaining; CI ebp=len, push esi
        before cmp, cachedLo/dest seats swapped). */
-    register __int64 off = offset;
+    /* B20R46: offset split into register offLo/offHi
+       born before remaining (R45 whole register
+       __int64 off inert: CI +0x6/+0x9 cachedLo/dest
+       seats swapped eax/ecx, +0x11 ebp disp 0x18=len,
+       +0x12 push esi before cmp; orig ecx=cachedLo,
+       eax=dest, ebp=offset-lo cmp ecx,ebp, then push
+       esi=offset-hi, edi=len). Whole-__int64 copy
+       coalesces with the param and claims no seats,
+       so remaining takes ebp. Two register int
+       claimants mirror orig ebp/esi dword seats and
+       push remaining to edi, last pushed. */
+    register int offLo = (int)offset;
+    register int offHi = (int)(offset >> 32);
     int remaining = len;
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
@@ -1769,15 +1781,16 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        selection branches, __allrem reloc at +0x73 vs
        orig join call +0x66) and selection loads through
        pp (orig edx=p, [edx+0x1c]/[edx+0x20]/[edx+0x4]). */
-    if (cachedLo == (int)off &&
-        pp->m_1c == (int)(off >> 32) && off) {
+    if (cachedLo == offLo && /* B20R46: split compare */
+        pp->m_1c == offHi && (offLo | offHi)) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;
     node = pp->m_4;
     while (node) {
         pos += 0x3fc;
-        if (pos > off) {
+        if (pos > (((__int64)offHi << 32) | /* B20R46 */
+                   (unsigned int)offLo)) {
             break;
         }
         node = node->m_0;

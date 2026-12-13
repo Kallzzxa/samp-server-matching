@@ -896,10 +896,11 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
         // reloads here (then -4 is not a reload at all)
         // or cascade +12 like the second entry reload
         // (then drop this half, keep code= only).
-        if ((*(AMX_HEADER *volatile *)&hdr)->cip < 0)
+        cip = (cell *)(ucell)hdr->cip; /* B20R46: load cip once, plain hdr (R45 code+hdr->cip overshot 5172->5188; orig 0x401d27 mov ebp,[eax+0x1c] with hdr cached in eax, 0x401d2a test ebp,ebp) */
+        if ((cell)cip < 0)
             return AMX_ERR_INDEX;
         /* B20R45: MAIN branch adds code itself and jumps past the shared add (obj 5172 vs orig 5176, -4; volatile index R44 inert). Orig duplicates the code-slot load per path: MAIN 0x401d3b mov eax,[esp+0x2c] / jmp 0x401da6 add ebp,eax, while CONT/publics load code again at 0x401da2 before the same add. Source has one joined cip=code+cip after the branch, so VC emits a single code load -- exactly one 4-byte mov short. Computing cip=code+hdr->cip here and goto-ing past the shared add mirrors orig's duplicated load; semantics identical. Risk: VC cross-jumps the two adds/loads back into one (inert). */
-        cip = (cell *)(code + hdr->cip);
+        cip = (cell *)(code + (cell)cip); /* B20R46: add code to the already-loaded cip (orig 0x401d3b mov eax,[esp+0x2c] code slot / jmp 0x401da6 add ebp,eax), keeping R45 duplicated code load without re-reading hdr->cip */
         goto cip_ready;
     } else if (index == AMX_EXEC_CONT) {
         frm = amx->frm;

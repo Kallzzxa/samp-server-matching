@@ -262,17 +262,19 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
            [esi+0x44] store). The pr base local coalesced with enc
            is an extra claimant in colouring; orig materialises
            both walk pointers straight off enc. Same addresses. */
+        register unsigned int probInit; /* B20R46: explicit 0x400 claimant (asm mov edi,0x400 after leas/mov ebx,12, edi feeds all inner+G0 word stores then edi reused for spec; obj zero CSE wins ebx, i=ebp, push edi hoisted). Tail-chain R45 inert; 0x400 was always a literal, so edi claimant was compiler-chosen. A named register probInit born at the fill mirrors orig edi live range and may reseat i=ebx/zero=ebp. Same values. */
         unsigned short *pG0 = (unsigned short *)EP43a(enc, 0x325a0);
         unsigned short *pLong = (unsigned short *)EP43a(enc, 0x325e8);
+        probInit = 0x400;
         for (i = 12; i != 0; i--) { // R33: i init here (asm mov ebx,12 after leas)
             for (register unsigned int j = 16; j != 0; j--) { /* B20R43: register j (asm j=edx mov edx,16/dec edx/jnz inner fill, i=ebx mov ebx,12, zero=ebp xor at +0x3, [esi+0x44]=ebp before push edi; obj zero CSE wins ebx, i=ebp, push edi hoisted). Register spec R42 inert; j was always plain scoped. A register claimant on the inner counter raises the fill nest allocator weight and may seat i=ebx/zero=ebp. */
-                pLong[-0xf0] = 0x400;
-                *pLong++ = 0x400;
+                pLong[-0xf0] = probInit;
+                *pLong++ = probInit;
             }
-            pG0[-12] = 0x400;
-            pG0[0] = 0x400;
-            pG0[12] = 0x400;
-            pG0[24] = 0x400;
+            pG0[-12] = probInit;
+            pG0[0] = probInit;
+            pG0[12] = probInit;
+            pG0[24] = probInit;
             pG0++;
         }
     }
@@ -3941,7 +3943,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
             // lative/jz, xor edx/mov dx at 63da0 -- 0x495280
             // nested form mirrors those branches)
             {
-                CFilterScripts43c *fs = m_4; /* B20R43: gm bound before player call above, fs loaded after it (asm mov ecx,[esi+4] after call) */
+                register CFilterScripts43c *fs = m_4; /* B20R46: register fs (asm fs=ecx mov ecx,[esi+4]/test ecx/mov ebp,[esi] speculative gm load/jz, player=ebx, gm=ebp push ebp inside block; obj push ebp prologue, player=ebp/gm=ebx). Plain pool R45 inert; fs was always a plain late claimant. A register fs claimant born after the player call adds a late colouring claimant mirroring orig ecx fs and may reseat player=ebx/gm=ebp. Not mangled. */ /* B20R43: gm bound before player call above, fs loaded after it (asm mov ecx,[esi+4] after call) */
                 if (fs) {
                     if (gm) {
                         if (fs->Method0046BF30(packet->m_0)) {
@@ -4629,7 +4631,9 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
             // Batch 17 R6: fs/gm field form, no locals (orig
             // this=edi, packet=ebp, player=ebx, id slot
             // esp+0x10 xor ecx/mov cx).
-            if (m_4 && m_0 &&
+            CScript43d *fs = m_4; /* B20R46: fs/gm locals (asm mov ecx,[edi+4]/test ecx/mov edi,[edi] gm overwrites this/jz fs/test edi gm, fs=ecx and gm=edi this-args at script calls; obj 571 vs orig 566). Register vehw R45 inert; field form m_4/m_0 dates to Batch17R6, long before current claimant context. Named fs/gm claimants mirror orig ecx/edi seats and speculative gm load, may trim +5 spill/reload excess. Same values/order. */
+            CScript43d *gm = m_0;
+            if (fs && gm &&
                 // Batch 18 R5: plain buf word/byte args
                 // (orig movzx edx,word [buf]/movzx byte
                 // buf+2; redundant double casts, obj +1).
@@ -4645,14 +4649,14 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
                 // Batch 18 R10: byte casts only, word
                 // plain (orig movzx word/byte both
                 // calls; word-only casts, obj +1).
-                m_4->Method0046C6D0(
+                fs->Method0046C6D0(
                     *(unsigned short *)buf,
                     packet->m_0, (unsigned char)buf[2], vehicle,
                                    (char *)buf + 0x1b, (char *)buf + 0x27) &&
                 // Batch 18 R7: casts on the second script
                 // call only (orig movzx word/byte args at
                 // both calls; first-call casts, obj +1).
-                m_0->Method0046F1C0(
+                gm->Method0046F1C0(
                     *(unsigned short *)buf,
                     packet->m_0, (unsigned char)buf[2], vehicle,
                                    (char *)buf + 0x1b, (char *)buf + 0x27)) {
@@ -5249,7 +5253,7 @@ void CUnk00496CE0::Wrap(int id)
     // signed i, obj -2).
     // Batch 18 R14: register i (orig i=edi,
     // elem=esi, this=ebx; plain i, obj -2).
-    register unsigned int i;
+    register int i; /* B20R46: signed i in if-do/ternary-Get context (asm three cmps: head cmp eax,edi/je, bounds cmp edi,eax/jc unsigned in Get, tail inc edi/cmp edi,eax/jnz; obj 503 vs orig 505, one cmp merged). Ternary Get R45 inert; signed i was only tried in old for/while rotations. Signed head/tail vs unsigned Get bounds are not equivalent for negative m_109, forcing the separate bounds cmp pair (+2). Get(i) converts to unsigned param, x=i unchanged. */
     // Batch 18 R2: elem declared at top (orig elem=esi,
     // i=edi, this=ebx; decl-at-use inside the loop).
     // Batch 17 R6: i != m_109 + explicit bounds ternary
@@ -5403,7 +5407,7 @@ void CUnk00496CE0::Wrap(int id)
                 g_004FC438->Send00493C10(g_sz004C006C, &bs, pid, 2); // B20R10F: Send ushort pid, see above
             }
             bs.Reset();
-        } while (++i != (unsigned int)m_109); /* B20R43: do-while tail (asm inc edi/cmp edi,m_109 reload/jnz bounds) */
+        } while (++i != m_109); /* B20R46: signed tail cmp, see i decl (asm inc edi/cmp edi,eax/jnz to unsigned bounds cmp) */ /* B20R43: do-while tail (asm inc edi/cmp edi,m_109 reload/jnz bounds) */
     }
 }
 
