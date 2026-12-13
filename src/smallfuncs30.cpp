@@ -1673,7 +1673,14 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        no shared zero is materialised ahead of the
        m_33c test: test eax,eax / je tail as orig,
        off loaded from volatile found in-branch. */
-    register int off;
+    /* B20R42: no hoisted off local; entry indexed by
+       index below (register off R41 inert, still xor
+       edx/cmp eax,edx at +0x6 vs orig test eax,eax).
+       Orig reloads eax=[ecx+0x33c] each iteration and
+       adds edx, edx += 0xcb8 at the tail: exactly the
+       strength-reduced form of &m_33c[index], whose
+       induction offset is zeroed inside the loop
+       entry, not live across the guard. */
     register unsigned int list = (unsigned int)m_33c;
     /* B33W28: goto shared tail (every guard spelling
        R18-R32 -- split early-return, positive combined,
@@ -1906,10 +1913,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                orig xor edx,edx (+2) against the -2 prefix
                (xor+cmp -> test), size kept at 213.
                Semantics identical (found==0 here). */
-            off = found; /* B20R41: assign hoisted register off */
             do {
-                CEntry0044FF40 *entry =
-                    (CEntry0044FF40 *)((char *)m_33c + off);
+                CEntry0044FF40 *entry = &m_33c[index];
                 /* B20R16: nested-positive entry tests
                    in the out branch (obj 212 vs orig
                    213; R15 nested only the else branch,
@@ -1944,7 +1949,6 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                         ++out;
                     }
                 }
-                off += 0xcb8;
             } while (++index < m_8);
         }
         *cnt = (unsigned short)cached;
@@ -3129,7 +3133,16 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            ctor slot loads at exactly that late point
            and should claim the missing seat (+2
            push/pop -> 174).  Else branch untouched. */
-        register unsigned short idw;
+        /* B20R42: idw loaded before the call, live
+           across every tail push (idw assigned at ctor
+           slot R40/R41 inert, obj 172 vs orig 174).
+           Orig holds ebx=a6/bx=a7-word, esi=vtable and
+           edi=shuttle: three callee-saved seats; a
+           pre-loaded idw claimant spanning the whole
+           argument sequence should claim the missing
+           seat (+2 push/pop). */
+        register unsigned short idw =
+            *(volatile unsigned short *)&a7;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -3194,7 +3207,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(idd = *(volatile unsigned int *)&a6,
-                         idw = *(volatile unsigned short *)&a7),
+                         idw),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,

@@ -161,9 +161,9 @@ struct CPlayerW8 {
            a stack home, while the bare sum
            expression stays resident.  Same values,
            summation order and polarity. */
-        float fRangeSq = range * range;
-        return fRangeSq >= dx * dx + dy * dy +
-               dz * dz;
+        /* B20R42: register float fSum, fRangeSq dropped (obj 154 vs orig 144, +0x8 obj 8b params load vs orig 85 test eax). Orig squares dx/dy/dz summed resident first, range squared LAST fld st(4)/fmul st(5), fcompp, four leftover fstp pops, no frame. Plain named fSum/fRangeSq claimed a frame home (+12 over bare 142); register fSum must stay x87-resident as orig sum, keeping range resident under it for the last square + extra pop, no frame store/reload. Same values/order/polarity. */
+        register float fSum = dx * dx + dy * dy + dz * dz;
+        return range * range >= fSum;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -486,7 +486,8 @@ int Func00471550(void *amx, int *params)
        volatile p reads of the R33 volatile alias
        (obj 130, frame 12).  Same values/order. */
     int *p = *(int *volatile *)&params;
-    unsigned short id = (unsigned short)p[1];
+    /* B20R42: register id, mirroring twin 0x004715d0 R41 (obj 114 vs orig 121; int fDistance R41 regressed 116->114, reversed below). Orig id is ecx-chain: mov cx,[edx+4]/cmp cx,1000/movzx ecx,cx, ecx reused player load/this, edx params for coord loads. Register id gives that chain priority claim. Same value. */
+    register unsigned short id = (unsigned short)p[1];
     /* B20R41: fDistance as INT home, mirroring
        twin 0x004715d0 B20R40 (obj 116 vs orig
        121; volatile int coord homes moved
@@ -499,7 +500,7 @@ int Func00471550(void *amx, int *params)
        home written via *(float*)&fDistance must
        materialise dword zero, fstp store and eax
        reload exactly as orig/twin.  Same bits. */
-    int fDistance = 0;
+    float fDistance = 0.0f; /* B20R42: float home restored, int home R41 regressed 116->114 (same as twin); orig fstp result to dword slot + mov eax reload is *(int*)&fDistance return, fail tail mov eax,[esp] zero home */
     /* B20R36: coord locals x/y/z declared at top
        (uninitialised, assigned inside the player
        branch), exact transplant of the matched
@@ -573,14 +574,14 @@ int Func00471550(void *amx, int *params)
             x = p[2];
             y = p[3];
             z = p[4];
-            *(float *)&fDistance =
+            fDistance = /* B20R42: plain float assignment, see float-home note above */
                 player->Method004840F0(
                     *(float *)(int *)&x,
                     *(float *)(int *)&y,
                     *(float *)(int *)&z);
         }
     }
-    return fDistance;
+    return *(int *)&fDistance; /* B20R42: bit-cast return, orig fstp+mov eax reload / fail mov eax,[esp] */
 }
 
 // 0x00471650 IsPlayerStreamedIn(playerid, forplayerid)

@@ -558,8 +558,22 @@ static __inline int Scan0046D2A0(const int *s, int prec)
 }
 
 /* B20R32: register width (see body note). */
+/* B20R42: s plain parameter, register hint dropped
+   (R41 split-p regressed exact 126 -> 136 with prefix
+   mismatch at +0x0, reverted below; before that exact
+   size 126 only p=edx/prec=ecx swapped vs orig
+   p=ecx/prec=edx).  Orig seats out=ebx, p=ecx (mov
+   ecx,[ebx] through both loops), s=esi, rem=edi,
+   prec/pad=edx chain.  Register s was only dropped in
+   the old pre-reconstruction shape (128 both ways);
+   in the current r-at-top/pad=prec shape its priority
+   claim may reorder the caller-saved claimant queue
+   that seats p in edx ahead of prec.  Plain s should
+   still take esi on live range (scan+copy), leaving
+   ecx for p and edx for prec/pad.  Mangling unchanged
+   (register does not mangle), same values/tests. */
 void Func0046D2A0(register char **out, int *rem,
-                  register const int *s,
+                  const int *s,
                   int width, int prec)
 {
     /* B33: register prec (obj exact 126, only
@@ -713,40 +727,28 @@ void Func0046D2A0(register char **out, int *rem,
     }
     *r -= n;
     pad = width - n;
-    /* B20R41: split p into p (copy loop) and q=p
-       (pad loop + final store).  Exact size 126,
-       only p=edx/prec=ecx swapped vs orig p=ecx/
-       prec=edx at +0x6/+0x13/+0x17/+0x1c; register
-       width/prec, plain p, pr/pad copies, pad=prec
-       at birth, r plain all inert -- birth order
-       and hints do not move the seat, p wins edx
-       on live-range weight (both loops + store)
-       over prec (scan only).  Orig mov ecx,[ebx]
-       p holds ecx through mov [ecx],al copy and
-       mov [ecx],0x20 pad, prec/pad share edx (mov
-       edx,prec scan cmp eax,edx, mov edx,width /
-       sub edx,eax pad).  Halving p's weight with a
-       q alias born after the copy loop should let the
-       prec->pad chain claim edx, p/q coalescing
-       in ecx with no new instruction (q=p copy
-       folds).  Same values/tests. */
+    /* B20R42: split-p/q reverted (R41 obj 136 vs orig
+       126, prefix mismatch +0x0 orig=53 obj=8b; single
+       p was exact 126).  Orig p is one ecx value through
+       mov [ecx],al copy, mov [ecx],0x20 pad and mov
+       [ebx],ecx final store, so restore single p for
+       copy+pad+store; new axis is plain s above. */
     if (n != 0) {
         register int i = n;
         do
             *p++ = (char)*s++;
         while (--i);
     }
-    char *q = p; /* B20R41: q born after copy loop, pad/final store via q (split-p note above) */
     if (pad > 0) {
         do {
             if (!*r)
                 break;
             (*r)--;
             pad--;
-            *q++ = ' '; /* B20R41: pad loop writes via q, see split note at p */
+            *p++ = ' ';
         } while (pad > 0);
     }
-    *out = q;
+    *out = p;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -1015,7 +1017,19 @@ int Func004715D0(void *amx, int *volatile params)
        and overshoot 123 vs 121; pool-first spells
        the orig load order, params then seats edx
        and id stays in cx through the bound test. */
-    CPool004715D0 *pool = g_004FC438->m_c;
+    /* B20R42: register pool, continuing R41 register-id
+       direction (114 -> 116 vs orig 121).  Orig seats are
+       pool=eax (mov eax,[g_004FC438] / mov eax,[eax+0xc] /
+       test eax,eax, live through both slot/obj loads),
+       params=edx (coord loads), id=cx->ecx chain (cmp
+       cx,2000 / movzx ecx,cx, obj load/test, Wrap this).
+       Register id alone left pool a plain claimant; with
+       pool also register the three live values claim
+       eax/edx/ecx in orig order, so the dying slot value
+       needs push esi / mov esi,[eax+ecx*4+0x2014] / test /
+       pop esi and coords take the [esp+4]/[esp] homes +
+       z spill to the params slot as orig.  Same values. */
+    register CPool004715D0 *pool = g_004FC438->m_c;
     /* B33: register copy of params born between pool
        and id (obj 122 vs orig 121, params=ecx vs orig
        edx at +0xe).  The volatile parameter itself

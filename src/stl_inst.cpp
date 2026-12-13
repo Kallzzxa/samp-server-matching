@@ -388,11 +388,15 @@ StlConsoleLike::~StlConsoleLike()
 /* B20R40: List defined before Find, mirroring orig console TU order (PrintVariableList begin/end iteration precedes FindVariable/AddVariable in console.cpp): iterator begin/end/operator++ chain is first substantive map odr-use after ctor/dtor clear, before find/insert/_Buynode -- sequence never tried R6-R39 (all reached find/insert/operator[] first). Anchor not a unit; later anchors keep emitting matched COMDATs, risk bounded to _Buynode staying 136. */
 int StlConsoleLike::List()
 {
+    /* B20R42: List mirrors orig PrintVariableList shape (obj _Buynode 136 vs orig 114, catch in-body at +0x72 instead of outlined Catch@00491132; R40 added simplified List before Find, R41 inert). Orig console TU first substantive map odr-use after ctor/dtor is PrintVariableList with char szVal[1024] stack buffer, ConVar=itor->second local, szVal[0]=0 per iteration and itor->first.c_str() key access -- the simplified R40 loop (count only, no buffer, no c_str) is an instantiation context the orig TU never had. Restoring buffer/ConVar/c_str shape makes this first route orig-faithful; anchor is not a unit, matched COMDATs keep later routes, risk bounded to _Buynode staying 136. */
+    char szVal[1024];
     int n = 0;
     CMapStrStl::iterator itor;
     for (itor = m.begin(); itor != m.end(); itor++) {
-        if (itor->second) {
-            n++;
+        ConsoleVariable_s *ConVar = itor->second;
+        szVal[0] = '\0';
+        if (ConVar) {
+            n += (int)itor->first.c_str()[0] + szVal[0];
         }
     }
     return n;

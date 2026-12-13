@@ -1736,8 +1736,16 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
             SAVE_STATE();
             operand = amx->callback(amx, pri, &pri,
                                     (cell *)(data + stk));
-            if (operand == 0)
-                break;
+            /* B20R42: SYSREQ_PRI nested form (obj 5172 vs orig
+               5176, -4; R41 SYSREQ_C nested inert). Orig PRI
+               0x402af2 test eax,eax / store operand / jz dispatch
+               (0 first), 0x402afe cmp eax,0xc / jnz error tail,
+               sleep tail 0x402b26 mov eax,0xc constant. This site
+               was still flat with return operand below; nesting
+               under operand!=0 plus constant return mirrors orig
+               at the one SYSREQ site whose sleep tail is
+               unmerged/distinct, unlike C. Semantics identical. */
+            if (operand != 0) {
             if (operand == AMX_ERR_SLEEP) {
                 /* Orig keeps this sleep tail inline (0x402b07)
                  * with store order pri, reset_stk, alt,
@@ -1749,7 +1757,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                 amx->reset_stk = reset_stk;
                 amx->alt = alt;
                 amx->reset_hea = reset_hea;
-                return operand;
+                return AMX_ERR_SLEEP;
             }
             /* Orig variable-error tail for this site
              * (0x402e2c) likewise stores stk before hea,
@@ -1757,6 +1765,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
             amx->stk = reset_stk;
             amx->hea = reset_hea;
             return operand;
+            }
             break;
         case OP_SYSREQ_C:
             operand = *cip++;

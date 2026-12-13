@@ -942,7 +942,7 @@ struct CQueue0045D840 {
        whose orig reads are cached/scratch) forces
        the store/reload shape and ebx=head/pp
        succession. Layout/mangling unchanged. */
-    volatile unsigned int m_4;
+    unsigned int m_4; /* B20R42: volatile m_4 reverted (R41 regressed 246 -> 244 vs orig 251) */
     unsigned int m_8;
     unsigned int m_c;
     CQueue0045D840();
@@ -1145,7 +1145,19 @@ void CUnk0045D840::Wrap()
        merge into edi, while a plain post-q self should
        take the orig stack slot, freeing the callee-
        saved succession so head/pp seat ebx. */
-    CUnk0045D840 *self = this;
+    /* B20R42: register self in current upstream+pp
+       context (obj 244, volatile revert restores 246
+       base; register self after q was only tried in
+       the fused context at 249, plain self after q
+       B20R17 in upstream context). Orig mov esi,ecx /
+       mov [esp+0x10],esi before q ctor, esi then
+       reused for e, Release ecx reloaded from the
+       self slot, ebx=head then pp walk. A register
+       self born after q should claim the esi
+       succession explicitly, forcing head/pp into
+       ebx (push/pop ebx) instead of merging into
+       edi/ebp. Semantics identical. */
+    register CUnk0045D840 *self = this;
     q.Method0044E2A0(self->m_10);
     /* B20R37: upstream while(q.Size())/e=q.Pop() loop
        in the current claimant context (obj 249 vs
@@ -2142,7 +2154,18 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        below, should seat ebx (+4 -> 254).
        Semantics identical. */
     d = dst; /* B20R40: ebx succession this->dst */
-    unsigned char hdr = d[0];
+    /* B20R42: register hdr claimant (obj 250 vs orig 254
+       = push ebx + pop ebx in three tails missing; R41
+       register out alias inert, aliases tried src/len/i/
+       self/dst/out all reloadable from param slots or
+       this). Orig hdr is read mov al,[ebx] before the
+       ctx call and compared cmp cl,[esp+0x20] after it:
+       a computed byte live across the call with no param
+       home, like i in esi. Naming hdr register makes it
+       the fourth callee-saved claimant (src/i/len-out/
+       hdr) and should seat ebx push/pop (+4 -> 254).
+       Semantics identical. */
+    register unsigned char hdr = d[0];
     i = (unsigned char)(d[1] & 0xf);
     len -= i;
     int outLen = len - 2;

@@ -111,12 +111,25 @@ int Func00481A20(void *amx, int *params)
     int id = params[1];
     CElemW62 *e = ((CVecW62A *)&g_004FC404)->GetW62A(id);
     int *p = params;
+    /* B20R42: early-return !e arm with an explicit
+       return 0 on both the log and no-log paths, valid
+       body un-nested (no else). Orig je (log disabled)
+       jumps to the final xor/pop/ret at 0x481ab1 while
+       the log call falls through to its own duplicated
+       xor/pop/ret at 0x481a59 and the empty-string call
+       falls through to the final tail: three return-0
+       tails in source, merger pairing the je target
+       with the final fallthrough and leaving the log
+       fallthrough duplicated (+2 over the if/else form,
+       whose log tail cross-jumped into a 2B jmp). */
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEB90, id);
             return 0;
         }
-    } else {
+        return 0;
+    }
+    {
         int idx = p[2];
         if (idx >= 0 && idx < e->m_4) {
             char *name = e->m_8[idx];
@@ -172,12 +185,24 @@ int Func00481AC0(void *amx, int *params)
        CI (dropped compile-failing), so untested axis. */
     int id = params[1];
     CElemW62 *e = ((CVecW62B *)&g_004FC404)->GetW62B(id);
+    /* B20R42: same early-return !e arm as db_field_name
+       above: explicit return 0 on both log and no-log
+       paths, valid body un-nested. Orig je (log
+       disabled) jumps to the final xor/pop/ret at
+       0x481b5e, the log call falls through to its own
+       duplicated xor/pop/ret at 0x481af9, and the
+       empty-string call falls
+       through to the final tail; three source tails
+       should stop the log tail cross-jumping into a
+       2B jmp (+2 to orig size). */
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEBC4, id);
             return 0;
         }
-    } else {
+        return 0;
+    }
+    {
         int idx = params[2];
         if (idx >= 0 && idx < e->m_4) {
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];

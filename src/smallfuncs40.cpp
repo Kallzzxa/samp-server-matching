@@ -3000,7 +3000,8 @@ struct CObjArg40c {
    raises its callee-saved priority so the
    esi save/load pair seats after the vec loads
    and drops the extra bytes. */
-unsigned short Func00470070(void *amx, register CObjArg40c *s)
+/* B20R42: plain outer s parameter. Asm: orig vec loads eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi at +0x11; obj 326 vs 324 push edi at +0x8 (R41 plain inner s inert). Outer s kept register since R24 through body-helper shape; dropping outer hint (mangling unchanged) may sink EDI save below vec loads. */
+unsigned short Func00470070(void *amx, CObjArg40c *s)
 {
     /* R33: whole body in a local-class forceinline
        helper instance (orig sub esp,0xc / push esi /
@@ -3736,8 +3737,9 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
     register int m1c40c;
     register int vy40c;
     /* B20R41: volatile m_14 arg load. Asm: orig mov eax,[esi+0x14]/push eax load-then-push after edx=m_18 push; obj 395 vs 396 one short (R40 plain m_18 inert/coalesced). Volatile m_14 (m_1c/m_18 volatile tried, m_14 never) cannot coalesce into memory push, forcing +1. */
+    /* B20R42: volatile m_4 arg load. Asm: orig mov eax,[esi+4]/push eax load-then-push as last arg load before call; obj 395 vs 396 one short (R41 volatile m_14 inert). m_4 is the only plain arg load left (m_14/m_1c volatile, m_18 plain R40); volatile cannot coalesce into shorter memory push, forcing +1. */
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec, *(volatile int *)&s->m_14,
+        *(volatile int *)&s->m_4, (int)&vec, *(volatile int *)&s->m_14,
         /* B20R38: m_18 arg load volatile too (orig
            mov eax,[esi+0x1c] first after push
            timeout, vec.m_4 store, global load,
@@ -5694,13 +5696,17 @@ int Func004784B0_40d(void *amx, int *params)
                duplicated fallback arm merge, which may
                restore the orig branch/store layout and
                the missing byte; semantics identical. */
-            register char *str2 = g_004FC400_40d;
+            /* B20R42: nested str2 fetch, fallback at join. Asm: orig len<=0/alloca-null both jump to mov esi,0x4fc400 at fallback join after fetch; obj 304 vs 303 (R41 ternary second-get inert). Pre-stored str2+tmp (added when obj was -1, before second-get restored) materialises fallback early; nested shape in current body untried, may drop +1. */
+            register char *str2;
             if (len > 0) {
-                char *tmp40d = (char *)_alloca(len + 1);
-                if (tmp40d) {
-                    str2 = tmp40d;
+                str2 = (char *)_alloca(len + 1);
+                if (str2) {
                     Helper40d_00403350(str2, cell, 0, len + 1);
+                } else {
+                    str2 = g_004FC400_40d;
                 }
+            } else {
+                str2 = g_004FC400_40d;
             }
             // B21: direct != 0 return, bool local
             // dropped (orig neg/sbb/neg tail; bool
@@ -6000,16 +6006,10 @@ int Func004793F0_40d(register void *amx, register int *params)
         *(unsigned char *)&flag = 0;
         Helper40d_00403100(amx, params[3], &cell);
         Helper40d_004031D0(cell, &len);
-        if (len > 0) {
-            str1 = (char *)_alloca(len + 1);
-            if (str1) {
-                Helper40d_00403350(str1, cell, 0, len + 1);
-            } else {
-                str1 = 0;
-            }
-        } else {
-            str1 = 0;
-        }
+        /* B20R42: single ternary str1 fetch. Asm: orig guard test eax,eax at +0xb, str1 zero is mov [ebp-8],0 immediate at fallback join, no zero register; obj push ebx/xor ebx,ebx/cmp eax,ebx at head (R41 str2 ternary inert) -- str1's two str1=0 arms let allocator materialise zero EBX early and coalesce guard. One ternary zero arm (alloca-null stays null) matches orig. */
+        str1 = len > 0 ? (char *)_alloca(len + 1) : 0;
+        if (str1)
+            Helper40d_00403350(str1, cell, 0, len + 1);
         /* B20R20: register str2 at fetch, pairing
            register str3 below (orig test eax,eax at
            +0xb before push ebx/esi/edi, str2=EBX

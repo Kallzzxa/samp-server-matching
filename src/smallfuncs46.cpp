@@ -1546,8 +1546,25 @@ void Func0049CEA0(CPacket46 *packet)
         }
 
 reject2: /* B20R40: orig 0x49d422 name arm */
-        small.reason = 2;
-        bsOut.WriteBits46((char *)&small.reason, 8, 1);
+        {
+            /* B20R42: block-local volatile reason2 in the
+               moved arm. Orig name arm emits its own
+               WriteBits setup (push 1/push 8/lea eax,
+               [reason slot]/mov byte [slot],2/push eax/
+               jmp shared lea bsOut+call at 0x49d447),
+               duplicating ~16 bytes the 4/1/3 arms share;
+               small.reason=2 + a full duplicate WriteBits
+               call cross-jumps/merges into the shared
+               reject setup, losing that traffic (obj 1622
+               vs orig 1646). A volatile block-local byte
+               forces the imm store + lea/push setup in
+               this arm only, as orig; block-local form was
+               last tried inline pre-auth (B20R10F), never
+               in the post-auth arm position R40 created. */
+            volatile unsigned char reason2;
+            reason2 = 2;
+            bsOut.WriteBits46((char *)&reason2, 8, 1);
+        }
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
         small.reason = 1;
@@ -2011,7 +2028,7 @@ int Func0049E480(unsigned int ip,
        pool/playersI and leaves edi to maxPlayers
        alone; the hint is the claimant for the edi
        home and its prolog/epilogue save. */
-    char *volatile buf; /* B20R39: orig buf slot store/reloads (see below) */
+    register char *buf; /* B20R42: orig buf homes in edi in c/d (mov edi,ebp, slot store [esp+0x38]=edi, edi reloaded from slot only after Score/GetPing, sendto/free through edi) and in eax/ecx in i with one slot store/reload pair; volatile buf forces a slot reload at every ptr/memcpy/sendto/free use orig lacks and drops the edi claim (obj frame 0x2c, only ebx saved, vs orig sub esp,0x24/push ebx,ebp,esi,edi). Register buf was R37 pre-cdTail-move; with cdTail inside the switch (R40) it is the untried combination. */
     // B18R12: register ptr (size already = orig;
     // R11 register gameLen inert).  Orig homes ptr
     // in ebp through the 'c'/'d' loops (mov

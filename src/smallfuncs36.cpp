@@ -1777,8 +1777,23 @@ __declspec(noinline) static void *Func004A974D(
                     continue;
                 if (state > tryMap[idx].m_8)
                     continue;
-                state = tryMap[idx].m_4 + 1;
-                state = unwind[state].m_0;
+                /* B20R42: single direct assignment (R38-R41
+                   direct-index/nested-if/continue-guard forms
+                   all inert, obj 455 vs orig 452, +3 before
+                   the 961B call). Orig match path 0x4a9861:
+                   lea eax,[ebx+1] / mov [ebp-0x28],eax /
+                   mov edx,[ebp-0x30] / mov eax,[edx+eax*8] /
+                   mov [ebp-0x28],eax / push eax -- the first
+                   slot store is the m_4+1 index temp homed
+                   in the (now dead) state slot, not a source
+                   assignment to state; the two-step source
+                   form keeps state live as a named value
+                   across the unwind load, so VC7.1 reloads
+                   it at the break merge (+3). Direct form
+                   state=unwind[m_4+1].m_0 mirrors the single
+                   final value with eax live to push eax.
+                   Same values/EH shape/mangling. */
+                state = unwind[tryMap[idx].m_4 + 1].m_0;
                 break;
             }
             Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,

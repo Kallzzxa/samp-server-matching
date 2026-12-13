@@ -217,10 +217,23 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 memset(&pPluginData->ProcessTick, 0,
                        sizeof(pPluginData->ProcessTick));
             }
-            if (pPluginData->Load(m_pPluginData)) {
-                m_Plugins.push_back(pPluginData);
-                return TRUE;
+            /* B20R42: orig Load test polarity: push ebp /
+               call [esi+8] / test al,al / jnz success(+5),
+               Load-fail entry is the fallthrough (mov
+               edx,[esi] / push edx / jmp shared
+               FreeLibrary), success push_back block
+               out-of-line after it. Positive if laid
+               success fallthrough and merged the cleanup
+               entry (obj 341 vs orig 360). Negative guard
+               mirrors orig jnz-to-success; duplicated
+               cleanup below stays the fallthrough. */
+            if (!pPluginData->Load(m_pPluginData)) {
+                FreeLibrary(pPluginData->hModule);
+                delete pPluginData;
+                return FALSE;
             }
+            m_Plugins.push_back(pPluginData);
+            return TRUE;
             /* B20R36: Load-fail has its own cleanup block
                in orig (test al,al / jnz success /
                mov edx,[esi] / push edx / jmp shared
@@ -231,9 +244,6 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                entry and loses 5 bytes; a duplicated
                cleanup here tail-merges from the
                FreeLibrary call onward as in orig. */
-            FreeLibrary(pPluginData->hModule);
-            delete pPluginData;
-            return FALSE;
         }
     } else {
         logprintf("  Plugin does not conform to architecture.");

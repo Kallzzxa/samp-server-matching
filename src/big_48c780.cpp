@@ -709,7 +709,16 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     volatile unsigned int optimumEndIndex; /* B20R4 numFastBytes loop-local below */
     unsigned int cur;
     unsigned int i;
-    unsigned char *data;
+    /* B20R42: register hint on data (obj 4545 vs orig
+     * 4548, -3; R41 end-temp inert). Asm: data homed
+     * in ESI from 0x48c824 (mov esi,eax / dec esi),
+     * push esi staggered at 0x48c7c3, live across
+     * calls all main loop; obj keeps data in EAX
+     * (R6 head diff). Register hints were only ever
+     * tried on enc/back binds, never on data itself.
+     * Seating data callee-saved should restore the
+     * staggered push + reseat backRes, expected +3. */
+    register unsigned char *data;
     /* B20R6 (obj 4545 vs orig 4548, -3, /Ob1; frame
      * sub 0x64 vs orig 0x6c): three head-cluster
      * doses, all upstream SDK shape.  The diff's

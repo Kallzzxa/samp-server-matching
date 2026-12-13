@@ -1533,7 +1533,9 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // the by-value return (see Helper decl above; named
     // value + explicit out rotated the lea/store order).
     /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
-    CPair00482F40 result = Helper(CPair00482F40(node, (int)m_c)); /* B20R41: reversed ctor args, see CPair decl */
+    /* B20R42: named value local ctor-init, then Helper(value). Orig lea ecx,[esp+8]/push ecx (&value low slot), zero stores, mov eax,[edi+0xc], lea edx,[esp+0x14]/push edx (&result sret), mov ecx,edi, mov [esp+0x10],eax (value.m_0), mov [esp+0x14],esi (value.m_4), call. Temp-in-call through R37-R41 (init-list/body/mixed/forceinline/reversed) hoists m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89). A named value constructed as its own statement before the call is a distinct construction boundary; its slot is the low frame slot as orig and both stores should schedule after the sret push. */
+    CPair00482F40 value(node, (int)m_c);
+    CPair00482F40 result = Helper(value);
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
@@ -2127,7 +2129,8 @@ struct CId00453A50 {
        in the current exact-size claim set. */
     /* B20R39: mixed ctor, m_0 init-list + m_w4 body assign (see Wrap). */
     /* B20R41: ctor params reversed (y,x), call site CId(b,a). Orig loads a first (mov edx,[esp+4]) before push ebx/esi/edi/push 1,1, and b late (mov dx,[esp+0x24]) after mov eax,esp/mov [eax],edx; mixed ctor with (x,y) params (R39/R40 register obj inert) preloads a into EAX and b into DX ahead of the pushes (CI +0x1 orig 54 vs obj 44, +0x4 orig 53 vs obj 66). VC evaluates ctor args right-to-left, so declaring (y,x) makes a the last arg evaluated first, seating it in EDX, while the m_w4 body-assign phase loads b late into DX. */
-    CId00453A50(unsigned short y, int x) : m_0(x) { m_w4 = y; }
+    /* B20R42: __forceinline ctor (R41 reversed params inert, same CI +0x1 orig 54 vs obj 44, +0x4 orig 53 vs obj 66: obj preloads eax=a/dx=b ahead of pushes; orig mov edx,[esp+4]=a, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,b late, mov [eax+4],dx). Forceinline was never tried on CId; it re-colors the inlined ctor arg evaluation against the Helper call setup, which may seat a in EDX and delay the b reload past the pushes. */
+    __forceinline CId00453A50(unsigned short y, int x) : m_0(x) { m_w4 = y; }
     // Round 6: no user dtor on the id temp (orig sub esp,8 /
     // eax=esp temp stores / call with no EH or cleanup;
     // the empty dtor kept obj 1 short of the align pad).
@@ -3441,7 +3444,8 @@ Insert0040C470(int dummy, register CUnk0040C470 *self, CArg0040C470 arg) /* B20R
        register hint should restore push esi/mov esi,
        arg first and shrink-wrap the rest behind the
        guard, trimming the extra byte. Semantics same. */
-    register CNode0040C470 *node;
+    /* B20R42: plain node, register hint dropped in current claim set (obj 110 vs orig 109, prefix orig 56 push esi vs obj 8b mov: arg loaded into caller-saved reg before any push; orig push esi/mov esi,[esp+8]/test, ebx/ebp/edi pushes sunk behind guards). Register node since R38 through register-self R39 and shared-tail R41 inert; plain node last tried pre pos-before-base/cur-reuse/shared-tail. Dropping the hint may let node home in ESI naturally and shrink-wrap remaining pushes behind guard, trimming extra byte. */
+    CNode0040C470 *node;
     /* B20R18: flat || guard, one shared early return
        (obj 110 vs orig 109, prefix +0x4 arg offset
        0x10 vs orig 0x8 -- obj pushes two extra

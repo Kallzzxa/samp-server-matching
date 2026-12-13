@@ -1507,20 +1507,14 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        m_e and id word stores after the bs lea). */
     struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
     CRpcFn38 *fn; /* B20R41: fn plain, see p below (R40 dose dropped untested in file revert) */
-    /* B20R37: explicit register p declared after idx/fn
-       (orig push ebx/esi/edi, mov edi,[data], push edi
-       to bs ctor, cmp byte [edi],0x28, fn later mov
-       edi,eax; param data direct seated ebx ahead of
-       idx -- a declared register local after idx should
-       claim edi while idx keeps bl). */
-    char *p = data; /* B20R41: p plain (register p took ebx in B20R37/R39; orig data=edi cmp byte [edi],0x28, idx=bl) */
-    /* B20R39: idx declared last, after p (orig push
-       ebx/esi/edi, mov edi,[data], idx/onStack in bl,
-       fn reusing edi; p declared last in B20R37 took
-       ebx ahead of idx -- last-declared register local
-       claims ebx first, so idx last should seat bl
-       and push p/fn to edi, this staying esi). */
-    register unsigned char idx;
+    /* B20R42: idx born first, dead-initialized before p
+       (orig push ebx/esi/edi, mov edi,[data], cmp byte
+       [edi],0x28, idx/onStack in bl, fn reusing edi; plain
+       p B20R41 still took ebx at +0x24 -- first-born byte
+       variable should claim bl and push p to edi; the
+       zero init is dead, overwritten by mov bl,al). */
+    register unsigned char idx = 0;
+    char *p = data;
     CBit38 bs(p, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
@@ -1639,8 +1633,8 @@ struct CHuff38 {
 struct CReliability38B {
     char _pad[0x730];
     void Send(char *data, int bits, int prio, int rel,
-              unsigned char channel, bool a, int b,
-              __int64 time);                    // 0x0045d290
+              int channel, bool a, int b,
+              __int64 time);                    // 0x0045d290 /* B20R42: channel int, see calls */
 };
 unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                      int rel, char channel, CId38 id,
@@ -1732,7 +1726,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             int bsbits = bs.m_0;
             m_3c4.m_428 += (bsbits + 7) >> 3;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
-                bs.m_c, bsbits, prio, rel, *(unsigned char *)&channel, true,
+                bs.m_c, bsbits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */, true,
                 m_c0c, time); /* B20R41: clone Send, see above */
         } else {
             /* B20R36: explicit if/else useData (orig
@@ -1745,7 +1739,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             else
                 useData = false;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
-                data, bits, prio, rel, *(unsigned char *)&channel,
+                data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
                 !useData, m_c0c, time); /* B20R41: clone Send, bool !useData setz cl/push ecx */
             if (useData)
                 f.flag = true;
@@ -1966,7 +1960,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        address/value and skips slot stores -- one
        reused x whose address escapes each Write
        should keep every load/store pair). */
-    int x;
+    volatile int x; /* B20R42: shared volatile scratch (orig every int Write loads value then stores to the one scratch slot S+0x14 and lea/pushes it: addr mov ecx,[edi+1]/mov [slot],ecx, port xor eax/mov ax,[edi+5]/mov [slot],eax, global mov ecx,[g]/mov [slot],ecx; shared plain x B20R39 let VC substitute source address/value and skip slot stores, obj -11; volatile separate locals B20R37 -10, volatile shared untried) */
     u.c = 0x22;
     /* B20R36: int Write args are named int locals, not
        union punn stores (orig addr mov ecx,[edi+1]
@@ -2648,14 +2642,20 @@ drain:
        Push(&p) lea/push, mov edi,eax, test edi/jnz;
        for-loop Head increment B20R39 went -12 -> -16.
        R40 dose dropped untested in file revert.) */
+    /* B20R42: while drain, Head at body end (orig two
+       Head sites: initial call/test edi/jz skip, body
+       p=*node, Next, second Head scheduled before
+       Push(&p) lea/push with mov edi,eax, test edi/jnz
+       body; for-loop increment B20R39 -16, do-while
+       inside if B20R41 -12 -- while(node) with the
+       re-Head as last body statement is the remaining
+       loop shape that keeps both Head sites). */
     node = list->Head();
-    if (node) {
-        do {
-            p = *(void **)node;
-            list->Next();
-            node = list->Head();
-            queue->Push(&p);
-        } while (node);
+    while (node) {
+        p = *(void **)node;
+        list->Next();
+        node = list->Head();
+        queue->Push(&p);
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the

@@ -656,7 +656,16 @@ __declspec(noinline) void Func0048B030(
     /* B20R41: register copies of cyclicBufferPos/son (obj 308 vs orig 301, prefix +0x4 orig 4c obj 44; asm mov ecx,[esp+0x24] cyclicBufferPos first, mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is the scaled index in ecx, son the base in eax. Expression-order doses R38/R39/R40 all inert at 44: allocator seats cyclic in eax regardless of operand order; register hints on the two entry values themselves untried). */
     register unsigned int cyclicReg = cyclicBufferPos;
     register unsigned int *sonReg = son;
-    ptr0 = (unsigned int *)(cyclicReg * 8 + (char *)sonReg);
+    /* B20R42: index-plus-base pointer form (obj 308
+       vs orig 301, prefix +0x4 orig 4c obj 44; R41
+       register copies inert. Asm mov ecx,[esp+0x24]
+       cyclicBufferPos first, mov eax,[esp+0x20] son,
+       lea eax,[eax+ecx*8] -- cyclic is the scaled
+       index in ecx, son the base in eax; the
+       char-pointer byte-offset form canonicalises
+       son-first into eax, uint index*2 + base
+       mirrors the lea operand roles). */
+    ptr0 = cyclicReg * 2 + sonReg;
     ptr1 = ptr0 + 1;
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
@@ -782,8 +791,20 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
        vs result/len in edi at GetMatches exit; raising
        count priority against len/result should home
        the two exits apart, differentiating suffixes
-       so both advance tails emit, +20 toward 396. */
-    register unsigned int count;
+       emit, +20 toward 396. */
+    /* B20R42: plain count again (obj 378 vs orig
+       396; R41 field-increment tail1 moved 376->378,
+       tails still merge. Asm count homes ebp at the
+       SkipMatches exit (xor ebp,ebp, mov ebp,2,
+       literal return 2) while len/result home edi
+       (mov edi,2, push edi len, edi=result-dist) --
+       register count R26 was dosed before the field
+       tail and now competes with register len/result
+       for the edi/ebp seats, homing both exits alike
+       so the advance tails cross-jump; dropping the
+       count hint lets count seat ebp and len/result
+       edi as orig, differentiating the suffixes). */
+    unsigned int count;
     /* B20R22: register len (obj 376 vs orig 396, -20 = one
        advance tail cross-jumped).  Decl/store order reversal,
        cmp-operand swap, MovePos form and len/result reuse
@@ -1186,9 +1207,18 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     hash2Value = hashValue & 0x3ff;
     pos = p->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
-    hash3Value = hashValue & 0xffff;
-    hashValue ^= p->m_60[cur[3]] << 5;
-    hashValue &= p->m_2c;
+    /* B20R42: explicit mask/crc3 temps in asm birth
+       order (obj 444 vs orig 446, R41 lenLimitReg
+       inert; asm mov edx,[esi+0x2c] mask, shl ecx,5
+       crc3, xor ecx,eax, and ecx,edx -- mask and the
+       shifted crc3 are separate register values;
+       direct &= p->m_2c folds to and-mem, -2). */
+    {
+        unsigned int mask = p->m_2c;
+        unsigned int crc3 = p->m_60[cur[3]] << 5;
+        hash3Value = hashValue & 0xffff;
+        hashValue = (hashValue ^ crc3) & mask;
+    }
     {
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
@@ -1327,7 +1357,17 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
     unsigned int hashValue;
     unsigned int hash2Value;
     unsigned int hash3Value;
-    unsigned int matchPos;
+    /* B20R42: volatile matchPos (obj 419 vs orig
+       425; R41 cur-alias moved 426->419, overshoot
+       -6. Asm matchPos is slot-homed only: store
+       [esp+0x18] at 0x48b5e4, reload ecx,[esp+0x18]
+       for the son store at 0x48b694 and reload for
+       the adc0 matchPos push at 0x48b6c7 -- never
+       kept in a register across the count block.
+       Plain matchPos on the new cur-alias frame
+       stays register-resident and the slot
+       store/reload traffic vanishes). */
+    volatile unsigned int matchPos;
     unsigned int delta2;
     unsigned int pos;
     unsigned int delta3;

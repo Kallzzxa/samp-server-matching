@@ -236,10 +236,28 @@ int Func0047B180(void *amx, int *params)
        caller-saved edx instead of coalescing into
        the dying eax net and pushing playerPool to
        edx. Decl order and load/test order unchanged. */
-    register CPlayerPoolW51 *playerPool;
-    CVehiclePoolW51 *vehiclePool;
+    /* B20R42: no pool locals at all; pools accessed
+       direct through net in the guards below (R41
+       player-only register hint inert, same 4 bytes
+       obj playerPool=edx/vehiclePool=eax vs orig
+       ecx/edx; every prior dose kept named pool
+       locals and varied hints/decl order). Asm:
+       mov eax,[g] / mov ecx,[eax+8] / test ecx /
+       je pool-fail / mov edx,[eax+0xc] / test edx,
+       then slot loads [ecx+eax*4+0x24de4] and
+       [edx+ecx*4+0x2014] -- playerPool sits in ecx,
+       the thiscall this register for the inline
+       GetSlotState, and vehiclePool in edx while
+       net stays in eax. With named locals net dies
+       at the m_c load, so vehiclePool coalesces
+       into eax and playerPool is pushed to edx.
+       Direct net->m_8/net->m_c expressions keep
+       net live through both slot guards (CSE of
+       the two member loads, no calls/stores between
+       guard and slot checks), so m_c cannot take
+       eax and m_8 flows into this=ecx. Same load/
+       test order and values. */
     CNetW51 *net = g_004FC438;
-    playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /
@@ -276,7 +294,7 @@ int Func0047B180(void *amx, int *params)
        0x24de4]), leaving edx for vehiclePool loaded
        from the still-live eax net (orig mov edx,
        [eax+0xc]); vehicle guard stays direct. */
-    if (!playerPool || !(vehiclePool = net->m_c)) {
+    if (!net->m_8 || !net->m_c) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
@@ -346,7 +364,7 @@ int Func0047B180(void *amx, int *params)
        was last tried in the old nested layout (R10F/
        R11, both pools); player-only in the current
        exact-size layout is the regalloc lever. */
-    if (!playerPool->GetSlotState(
+    if (!net->m_8->GetSlotState(
             (unsigned short)params[1])) {
         return 0;
     }
@@ -381,7 +399,7 @@ int Func0047B180(void *amx, int *params)
        shape; regalloc lever is the register net
        local above, not this guard. */
     if ((unsigned short)params[2] >= 2000 ||
-        !vehiclePool->m_2014[(unsigned short)params[2]]) {
+        !net->m_c->m_2014[(unsigned short)params[2]]) {
         return 0;
     }
     {

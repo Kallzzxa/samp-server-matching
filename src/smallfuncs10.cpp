@@ -737,7 +737,21 @@ void CUnk00465EA0::Wrap(int id)
        above the bound cmp into orig order. */
     int highest = m_highest;
     unsigned short i = 0;
-    CElem00465EA0 *e;
+    /* B20R42: dead hoisted e decl removed (obj 95
+       vs orig 93, excess mov ecx,eax, e2=EAX; orig
+       ecx=m_pp[i] test, ecx=m_pp2[i] test
+       overwriting same ECX, cmp si,0x3e8, movzx
+       eax,si, dl=[eax+ecx+0x155], push esi, call,
+       no mov).  The unused hoisted e from B20R20
+       still sits in the decl list ahead of the
+       loop while the real element is e2 born at
+       the m_pp2 load; orig has a single element
+       value.  Removing the dead claimant changes
+       allocator variable numbering/coloring so
+       e2's load may overwrite the dead ECX m_pp
+       test register as orig, freeing EAX for
+       movzx eax,si and deleting mov ecx,eax (-2).
+       Semantics identical: e was never used. */
     if (highest >= 0) {
         do {
             /* B20R31: orig order is self-skip cmp bx,si,
@@ -1588,7 +1602,21 @@ void __stdcall Func00463F80(int id)
                mov ecx,eax (+2) in the twin. */
             if ((unsigned short)i < 1000 &&
                 pool->m_pp[(unsigned short)i]) {
-                CElem00463F80 *e =
+                /* B20R42: const e under the twin+idx
+                   shape (obj 95 vs orig 97, e=ECX, no
+                   mov; orig eax=m_pp2[i] overwriting
+                   dead index, cmp bx,0x400, movzx
+                   ecx,bx, dl=[ecx+eax+0x14dd], push
+                   ebx, mov ecx,eax, call).  Const e
+                   was only tried under the Get shape
+                   (R34W31, inert); under the current
+                   direct-load twin shape a const local
+                   born once from the m_pp2 load may
+                   keep its EAX load home instead of
+                   reseating to ECX for the thiscall
+                   claim, leaving ECX for movzx ecx,bx
+                   and materialising mov ecx,eax (+2). */
+                CElem00463F80 * const e =
                     (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
                 /* B20R41: bound split into its own
                    if, plain unsigned idx born INSIDE

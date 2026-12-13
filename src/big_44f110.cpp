@@ -534,7 +534,18 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            and instruction multiset unchanged, size
            should stay 2341; risk flag canonicalizes
            (cluster unchanged). */
-        const double inverseElapsedTime = 1.0 / elapsedTime;
+        /* B20R42: register on inverseElapsedTime (const
+           alone B20R27 inert, same sole cluster +0x380:
+           orig mov edi,[esi+0x108] queue load before mov
+           [esp+0x78],ecx reliableData spill / received
+           fmul 0.001, obj spill first; register dosed on
+           kbitsReceived B20R26 and kbitsSent B20R41, both
+           inert, never on this local whose value is the
+           ST1 operand of both kbits fmul trees bracketing
+           the swap). Storage-class flags are proven
+           tie-break input at this slot (B18R14). Value and
+           multiset unchanged, size should stay 2341. */
+        register const double inverseElapsedTime = 1.0 / elapsedTime;
         // B19R11: messagesInQueue declared here, after
         // the GetTime call but before every FP local
         // (wall, one new idea).  Dose/response: at the

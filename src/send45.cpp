@@ -909,8 +909,27 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        [esp+0x54] / bx=word[esp+0x58]
                        stored into the by-value slot,
                        no extra slot traffic. */
-                    CAddr45 addr = { addrIp,
-                                     (unsigned short)addrPort };
+                    /* B20R42: addr as 6-byte copy from
+                       &addrIp (obj 1610 vs orig 1595,
+                       __alldiv reloc +0x1e3 vs orig call
+                       +0x1cd; R41 count-test guard +
+                       plain aggregate reads left the
+                       loop-invariant aggregate init
+                       hoisted ahead of the division,
+                       R36 volatile reads overshot).
+                       Orig body: ebx=[esp+0x54] addrIp /
+                       bx=word[esp+0x58] addrPort low /
+                       sub esp,8 / [eax]=ebx / [eax+4]=bx
+                       -- a 6-byte struct copy out of the
+                       adjacent addrIp/addrPort param
+                       slots, built per iteration with
+                       nothing addr-related before the
+                       __alldiv. memcpy(&addr,&addrIp,6)
+                       spells exactly that copy and is
+                       not hoisted as an aggregate init
+                       is. Same field values. */
+                    CAddr45 addr;
+                    memcpy(&addr, &addrIp, sizeof(addr));
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         (int)timeMs, 1);
                 }
@@ -1087,8 +1106,17 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                            priority body likewise plain
                            ebx=[esp+0x54] / bx=word
                            [esp+0x58] param-slot reads. */
-                        CAddr45 addr = { addrIp,
-                                         (unsigned short)addrPort };
+                        /* B20R42: addr as 6-byte copy
+                           from &addrIp, as resend site:
+                           orig priority body ebx=
+                           [esp+0x54] / bx=word[esp+0x58]
+                           into the by-value slot per
+                           iteration, nothing addr-related
+                           before its __alldiv; aggregate
+                           init hoists. Same values. */
+                        CAddr45 addr;
+                        memcpy(&addr, &addrIp,
+                               sizeof(addr));
                         plugins->m_0[j]->V9(packet, m_6f8,
                                             addr,
                                             (int)timeMs, 1);

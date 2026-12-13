@@ -1719,8 +1719,27 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        semantics (either dword differs). */
     /* B20R31: plain-field split compare (see struct). */
     /* B20R32: cached-first positive selection: orig jnz/jnz/jz to walk at 0x40e1ca, cached load fallthrough 0x40e1c5 then jmp join, walk else falls through to join. */
-    if (cachedLo == (int)offset &&
-        p->m_1c == (int)(offset >> 32) && offset) {
+    /* B20R42: offset lo/hi read through volatile
+       casts at the selection compares. CI diff
+       +0x4..+0x7: orig 08 8b 4a 18 (mov edx,[esp+8]
+       p; mov ecx,[edx+0x18] cachedLo, dest next,
+       offset-lo into ebp only after push ebx/ebp,
+       cmp ecx,ebp, offset-hi into esi after push
+       esi), obj 18 53 55 56 = mov edx,[esp+0x18]
+       (offset-hi hoisted to the very first load,
+       ahead of the volatile cachedLo/dest reads
+       R35/R41) then push ebx/ebp/esi upfront.
+       The plain (int)offset / (offset>>32) param
+       loads are freely hoistable; volatile dword
+       reads of the offset slot cannot move ahead
+       of the earlier volatile cachedLo read and
+       dest2 store, pinning the lo load to the
+       cmp ecx,ebp point and the hi load to the
+       m_1c compare as orig. Volatile was tried on
+       m_18/dest/dest2/rem/remaining/avail, never
+       on the offset param reads. Same compares. */
+    if (cachedLo == *(volatile int *)&offset &&
+        p->m_1c == *(volatile int *)((char *)&offset + 4) && offset) {
         node = p->m_20;
     } else {
     register __int64 pos = 0;

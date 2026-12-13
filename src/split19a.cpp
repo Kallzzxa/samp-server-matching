@@ -296,7 +296,8 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        the taken branch as current source has it;
        hoisting the q declaration above the peel if
        mirrors that schedule. Semantics identical. */
-    register int ca;
+    /* B20R42: ca moved into inner loop as char
+       initializer (see below); no top claimant. */
     const char *p = s;
     if (!*p)
         return 0;
@@ -317,9 +318,22 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                 for (;;) {
                     if (!*++q)
                         return (char *)p;
-                    if ((char)(ca = (char)Helper00468C60_19(
-                             (unsigned char)p[q - sub])) !=
-                        (char)Helper00468C60_19(*q))
+                    /* B20R42: char ca initializer as its own
+                       statement, exact matched-twin 468d50
+                       idiom (char ca = helper(*a); if (ca !=
+                       helper(*b++))). Orig inner: push edx
+                       (*q arg) then mov bl,al then call, cmp
+                       bl,al -- the deferred byte store of a
+                       named char local, ebx/bl first push.
+                       Prior explicit-peel doses kept ca a
+                       top-declared char/register/register-int
+                       assigned inside the condition (R38-R41,
+                       all 156 push esi); an int ca can force
+                       a dword mov ebx,eax plus byte compare
+                       shuffle. Semantics identical. */
+                    char ca = (char)Helper00468C60_19(
+                        (unsigned char)p[q - sub]);
+                    if (ca != (char)Helper00468C60_19(*q))
                         break;
                 }
             }

@@ -504,7 +504,20 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     // (obj 63 vs orig 64; orig push ebx/xor eax/or ecx,0x100/
     // push edi/lea ebx,[ebx] align). Delaying the probs copy
     // past the or may restore prologue order + align pad.
-    unsigned short *pr = probs; /* B20R25: plain pr alias, register hint dropped (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Register hints were shuffled on symbol/probs/prices/idx/bit/symIdx/add/price and dropped from price/add/m4-style locals, but pr itself was register in every alias form since B19R11. The register claim on pr seats the probs copy in a callee-saved home competing with prices=edi; a plain alias lets probs stay in its inferred esi seat while freeing edi for symIdx/idx (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Same pointer value. */
+    /* B20R42: pr alias dropped, probs parameter used direct
+       (orig esi=probs held unsaved across loop, ecx=symbol,
+       edx=prices unsaved, ebx=bit/term/addend, edi=idx/prob,
+       push ebx+edi; obj 63 vs orig 64 only push ebx,
+       prices=edi/bit=ecx/prob-idx=ebx, prob ushort B20R39 and
+       idx local B20R40 and anchor inline B20R41 all inert).
+       Alias pr has been present in every form since B19R11 and
+       is an extra claimant seating prices in edi; direct use of
+       the register-hinted volatile probs parameter (hint B20R24)
+       should keep esi=probs with no copy claimant, freeing edi
+       for add/prob (+1 push edi to 64), prices unsaved edx,
+       symbol ecx. Direct volatile probs was only tried without
+       the register hint/ushort prob/idx local (B20R2, obj 67
+       reloads). Same value/order. */ /* B20R25: plain pr alias, register hint dropped (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Register hints were shuffled on symbol/probs/prices/idx/bit/symIdx/add/price and dropped from price/add/m4-style locals, but pr itself was register in every alias form since B19R11. The register claim on pr seats the probs copy in a callee-saved home competing with prices=edi; a plain alias lets probs stay in its inferred esi seat while freeing edi for symIdx/idx (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Same pointer value. */
     unsigned int bit;
     unsigned short prob; /* B20R39: prob as unsigned short matching orig movzx edi,word ptr [esi+edi*2] access width (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Prob was unsigned int in every form; a word local materialises via movzx into its own register as orig edi, freeing the idx claimant from ebx and expected +1 push edi to 64, prices unsaved edx, symbol ecx. Same value (prob>>4 unchanged). */
     unsigned int add;
@@ -532,7 +545,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
         bit = (symbol >> 7) & 1;
         /* B20R40: explicit idx local (add storage, declared above loop) mirroring orig edi live range (mov edi,ecx/shr edi,8/movzx edi,word [esi+edi*2]/shr edi,4/xor edi,ebx/mov ebx,[edx+edi*4]; obj 63 vs orig 64, only push ebx, prob-idx fused in ebx, prices=edi). Fused pr[symbol>>8] and prices[(prob>>4)^term] give one claimant; a named idx assigned between bit and prob, reused for the prices index, mirrors the single edi claimant across prob load and index xor, expected to free edi (+1 push edi to 64), prices unsaved edx, symbol ecx. Same math/order. */
         add = symbol >> 8;
-        prob = pr[add];
+        prob = probs[add];
         /* B20R37: term as its own local, assigned
            after the prob load (orig ebx=bit, edi=
            symbol>>8, movzx edi,word [esi+edi*2],
@@ -1136,6 +1149,19 @@ static void Func0048C6A0(unsigned int index,
        shape is a do-while on the mutated index,
        whose rotation should restore the nop align
        (+1 to 209). Same body/order/semantics. */
+    /* B20R42: tail oldNext/nn/nnBack declared before the loop,
+       assigned in the tail (orig nop align loop head, tail
+       mov edi,edx oldNext/test edi,edi early, edx=nn/
+       ebp=nnBack indexed loads, slot stores, mov esi,edi
+       last, jnz; obj 208 vs orig 209 missing align nop,
+       do-while form B20R41 inert). In-block tail decls in
+       every clean form give short live ranges; function-scope
+       decls mirror orig edi/ebp tail homes across iterations
+       and may restore loop-head alignment (+1 to 209).
+       Same loads/stores/order. */
+    unsigned int oldNext;
+    unsigned int nn;
+    unsigned int nnBack;
     do {
         if (EU(e, index * 0x30 + 0x53c) != 0) {
             EU(e, next * 0x30 + 0x54c) = next - 1;
@@ -1150,9 +1176,9 @@ static void Func0048C6A0(unsigned int index,
             }
         }
         {
-            unsigned int oldNext = next;
-            unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
-            unsigned int nnBack =
+            oldNext = next;
+            nn = EU(e, oldNext * 0x30 + 0x54c);
+            nnBack =
                 EU(e, oldNext * 0x30 + 0x550);
             EU(e, oldNext * 0x30 + 0x54c) = index;
             EU(e, oldNext * 0x30 + 0x550) = nextBack;
@@ -1916,7 +1942,17 @@ void Func0048F000(float w, float x, float y, float z,
        st0,st0 doubling, mov ecx,m21/mov edx,m12,
        fstp [ecx]=m21; obj 203 vs orig 205 with
        s21/s12 formulas swapped vs orig). */
-    register float s21 = (wx + yz) + (wx + yz);
+    /* B20R42: s21 compound self-add (orig fld st0 wx dup /
+       fadd st2 yz / fadd st0,st0 doubling, only then paired
+       mov ecx,m21/mov edx,m12 at +0xb8; obj hoists mov ecx,
+       [esp+0x30] into the +0xb2 fld st0 slot, volatile yz/wx
+       reads B20R41 inert). (wx+yz)+(wx+yz) lets the scheduler
+       fill the dup slot with the independent m21 load; s21+=s21
+       mutates the loaded x87 temp itself (fadd st0,st0 as orig)
+       sequenced before the m21 store, expected to keep paired
+       loads late. Same value/order. */
+    register float s21 = wx + yz;
+    s21 += s21;
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -2131,7 +2167,15 @@ void CUnk0048F600::Method()
         void *m_a[1000];
         void *m_b[1000];
     };
-    register CPool34 *pool =
+    /* B20R42: plain pool, register hint dropped in the
+       CPool34 struct-view layout (orig edi=pool across loop,
+       esi=i, ebx=count, ebp=this, frame 0x118; obj 273 vs
+       orig 268, struct view B20R41 inert). Register pool has
+       been present since B18R8 through every claimant shape;
+       dropping its claim lets allocator seat pool/count
+       without the competing register demand behind +5/frame
+       growth, expected toward 268. EH scope unchanged. */
+    CPool34 *pool =
         (CPool34 *)(*(void **)EP(g_004FC438, 8));
     register int i = 0;
     // B19R1: guard compared against i (orig xor

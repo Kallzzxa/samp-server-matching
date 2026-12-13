@@ -162,6 +162,8 @@ struct P00471E30 {
     unsigned char state;
     char y[0x3021 - 0x2f96];
     unsigned char seat;
+    /* B20R42: GetState() accessor (see Func00471E30). */
+    unsigned char GetState() { return state; }
     /* B20R37: player-member Seat() tail (this=eax).
        Orig: mov cl,[eax+0x2f95]; cmp cl,2; je seat(+9);
        cmp cl,3; je seat(+4); or eax,-1; ret; seat:
@@ -301,7 +303,19 @@ __forceinline int Seat00471E30(PP00471E30 *pp,
    should keep the R40 source block order (fail
    fallthrough after cmp/je seat, seat out-of-line)
    instead of speed-favouring branch inversion. */
-#pragma optimize("s", on)
+/* B20R42: optimize("s") dropped -- R41 CI diff
+   +0xf orig=15 obj=0d / +0x14 orig=0f obj=8b shows
+   /Os reseated the pool load mov edx,[g]/movzx ecx,ax
+   to mov ecx,[g]/mov ecx,[ecx+8], breaking the matched
+   prefix, and seat still fallthrough (jae disp +8).
+   New axis: state read through a GetState() accessor
+   called twice (orig mov cl,[eax+0x2f95] once, cmp cl,2
+   /je seat, cmp cl,3/je seat, fail fallthrough): two
+   inline accessor calls in the goto tests change the
+   inliner tree at the state load (untried boundary;
+   player-member Seat() R37 and direct member reads in
+   every goto/nested/else shape laid seat fallthrough
+   with merged -1 last). CSE should keep single cl. */
 int Func00471E30(void *amx, int *params)
 {
     /* B20R31: orig asm func_00471e30.s: mov eax,[esp+8];
@@ -343,8 +357,8 @@ int Func00471E30(void *amx, int *params)
     if (id >= 1000) goto fail00471E30;
     player = g_004FC438->m_8->m_25d84[id];
     if (!player) goto fail00471E30;
-    if (((P00471E30 *)player)->state == 2) goto seat00471E30;
-    if (((P00471E30 *)player)->state == 3) goto seat00471E30;
+    if (((P00471E30 *)player)->GetState() == 2) goto seat00471E30;
+    if (((P00471E30 *)player)->GetState() == 3) goto seat00471E30;
 fail00471E30:
     return -1;
 seat00471E30:

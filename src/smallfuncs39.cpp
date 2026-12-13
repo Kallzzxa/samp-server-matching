@@ -171,53 +171,43 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     }
     if (m_4) {
         char ipList[10][16];
-        void *zero; /* B20R40: plain void* zero, register hint dropped (asm evidence: orig xor EDI,EDI right after rep stosd where EDI was memset dest, EDI live through descending stores/cmp EBX,EDI/push EDI flags+security/mov threadID,EDI; obj +0x1e4 xor reg,reg +2 jump disps = register void* zero R39 still re-xored at flags push. Plain int zero and register int/void* all tried; plain void* lets allocator CSE literal zero into free EDI memset-dest claimant without a forced register claimant, type still matches host/security/flags/m_374 uses) */ /* B20R38: register void* zero (asm evidence: orig xor EDI,EDI right after rep stosd where EDI was memset dest pointer, EDI live through descending stores/cmp EBX,EDI host/push EDI flags+security/mov threadID slot,EDI/cmp EAX,EDI/push EDI V09/mov m_374,EDI; int zero plain R35-R37 and register int R33/R34 both obj xor reg,reg at +0x1e4 +2; pointer type matches host/security/m_374 uses and memset-dest claimant, untried) B20R35: plain zero, register hint dropped (orig xor EDI right after rep stosd, EDI live through descending stores/cmp host,edi/push EDI thread args/cmp EAX,EDI; register zero R33/R34 obj re-xored EAX at +0x1e4 +2 -- register hint forces EDI claimant conflicting with memset dest/plugin-loop i, plain zero lets allocator CSE literal 0 into free EDI) */
+        /* B20R42: literal 0 everywhere, named zero dropped
+           (asm evidence: orig xor EDI,EDI right after rep
+           stosd, EDI live through descending stores/cmp
+           EBX,EDI/push EDI flags+security/mov threadID,EDI/
+           cmp EAX,EDI/push EDI V09/mov m_374,EDI, no zero
+           slot -- CSE of literal 0 into memset-dest EDI.
+           Named zero plain/register int/void* R33-R41 all
+           obj xor reg,reg at +0x1e4 +2 jump disps; literal
+           form R31 failed only with shared init/plugin i,
+           now pluginIndex is separate R41, so literal-zero
+           plus separate index is the untried combination) */
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
-        /* B20R33: explicit register zero declared after the
-           memset (asm evidence: orig xor EDI,EDI right after
-           rep stosd, descending EDI stores m_7f0..m_7e4, EDI
-           still live at cmp EBX,EDI, push EDI/push EDI/
-           mov [esp+0x24],EDI, cmp EAX,EDI, push EDI/push EDI
-           and mov m_374,EDI; chained literal assignment
-           B20R32 still re-xored EDI at +0x1e4, shifting the
-           three false-exit jumps +2. A named zero born at
-           the xor point and used for every zero use in the
-           block keeps one claimant live across the calls;
-           zero declared at function top was tried and lost,
-           post-memset declaration is the untried axis). */
-        zero = 0;
-        m_7f0 = (int)zero;
-        m_7ec = (int)zero;
-        m_7e8 = (int)zero;
-        m_7e4 = (int)zero;
+        m_7f0 = 0;
+        m_7ec = 0;
+        m_7e8 = 0;
+        m_7e4 = 0;
         m_364 = 0;
         m_4 = 0;
         m_c14 = a3;
         Method00452200();
         g_00459B40_004F6331.Method00462D10(ipList[0]);
         m_238 = port;
-        if (host == (const char *)zero || host[0] == 0)
+        if (host == 0 || host[0] == 0)
             m_234 = Import00459B40_004B2278(ipList[0]);
         else
             m_234 = Import00459B40_004B2278(host);
         if (m_5 == false) {
-            unsigned int ProcessPacketsThreadID = (unsigned int)zero; /* B20R36: threadID initialized from named zero (asm evidence: orig xor EDI after rep stosd, EDI live through cmp host,EDI, push EDI flags/security and mov [esp+0x24],EDI zeroing threadID after pushes; literal-0 init R35 obj xor EAX,EAX at +0x1e4 instead of push EDI, +2 jump disps. Tying the threadID store to the zero claimant keeps EDI as the zero register) */
-            /* B20R37: flags arg literal 0, named zero kept
-               elsewhere (asm evidence: orig push EDI flags at
-               +0x1e4 and push EDI security, EDI=xor zero after
-               rep stosd live through cmp host,EDI; obj xor
-               reg,reg at +0x1e4 +2 jump disps = int zero to
-               unsigned flags conversion breaks CSE with the
-               EDI zero claimant, literal 0 CSEs to push EDI) */
-            m_374 = Helper00459B40_004A1EF1(zero, 0x200000,
-                                            Thread00459B40, this, zero, /* B20R39: flags=zero void* (orig push EDI flags + push EDI security, one EDI claimant; literal 0 R37/R38 obj xor at +0x1e4) */
+            unsigned int ProcessPacketsThreadID = 0;
+            m_374 = Helper00459B40_004A1EF1(0, 0x200000,
+                                            Thread00459B40, this, 0,
                                             &ProcessPacketsThreadID);
-            if (m_374 == zero) {
-                V09((int)zero, (int)zero);
+            if (m_374 == 0) {
+                V09(0, 0);
                 return false;
             }
             Import00459B40_004B2060(m_374);
-            m_374 = zero;
+            m_374 = 0;
             while (m_5 == false)
                 Helper00459B40_0045AE30(10);
         }
@@ -799,7 +789,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        pkt stayed live across the encrypt call competing for
        EBX with maxDataSize) */
     pkt->m_1c = 1;
-    int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R40: header born here */
+    register int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R42: register header, pkt+header register with this direct (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX with register pkt + plain header + this direct R41. All-register R37 included a self claimant rotating allocation; register pkt+header only, in orig push order, this direct is untried) */
     // B21: locals declared reverse (orig slots array/this/chunk/
     // payload/offset/dataBytes ebp-4..-0x18; upstream order put
     // dataBytes at ebp-0xc and swapped pkt/header coloring).
@@ -2082,7 +2072,6 @@ void CUnk0045DD40::Wrap()
     // high store delayed past the histogram; R11
     // whole assign stored low before the fld at
     // +0xac, same size).
-    __int64 histEnd; /* B20R41: plain histEnd + hist from m_438 member below (asm evidence: orig no frame, push EBX first, hist EAX:ECX/histEnd EDX:EAX, low reload mov EDI,[ESI+0x438]; obj 410 vs 405 frame sub esp with register histEnd R40 / register hist R39. Plain pairs let allocator reuse EAX:ECX/EDX:EAX without spilling t128/pingProd) */
     {
         // B20R10: whole m_438 direct assign + FP trio
         // direct in contiguous context (orig fld g, low
@@ -2138,14 +2127,14 @@ void CUnk0045DD40::Wrap()
            still obj -3. Computing histEnd as a named
            __int64 before m_28 forces the high-half copy
            ECX->EAX and the interleaved m_28 load). */
-        histEnd = hist + 250000;
+        register __int64 histEnd = hist + 250000; /* B20R42: register histEnd born at assignment inside block (asm evidence: orig no frame, histEnd EDX:EAX born mov EDX,EAX/mov EAX,ECX after m_448 stores, live across zero stores to m_440 EDX/EAX stores; plain histEnd R41 obj 394 vs 405, register histEnd declared at top R40 obj 410 frame sub esp because claimant born before t438/pingProd. Born-at-assignment register claimant, stores below in same scope, untried) */
         m_28 = m_2e8.m_118;
-    }
-    m_2d5 = (bool)zero;
+        m_2d5 = (bool)zero;
     m_2d4 = (bool)zero;
     m_b8 = zero;
     m_bc = zero;
     m_440 = histEnd; /* B20R34: m_440 stores here in orig (after m_b8/m_bc, before m_458; push 1000/mov ECX,ESI hoisted ahead of zero stores, call last; m_440 inside block B20R33 obj -3) */
+    }
     m_458 = zero;
     m_480 = (bool)zero;
     m_450 = zero;
@@ -3664,15 +3653,18 @@ void CUnk00465560::Wrap(float dt)
                 // B19R10: j declared before used, assigned
                 // after (orig xor ESI j before lea EBP
                 // used, countdown store after lea).
-                int j;
-                /* B20R41: register used (asm evidence: orig
-                   used=EBP lea EBP,[EBX+0x7a1200], push EBP
-                   inside highest guard, add EBP,4/iter, j=ESI;
-                   obj -1 with plain used/j and slot-order decls
-                   R40 inert. Register hint gives used the EBP
-                   callee-saved claimant orig shows) */
-                register int *used = self->m_7a1200;
+                /* B20R42: register j assigned before used
+                   (asm evidence: orig xor ESI,ESI j at
+                   +0x59 before lea EBP,[EBX+0x7a1200] used,
+                   j=ESI inc ESI/push ESI in inner loop,
+                   used=EBP, idx=EDI, self=EBX -- all four
+                   callee-saved claimed; obj -1 with plain j
+                   declared before register used and j=0
+                   after used init R41. Register j born
+                   before used mirrors orig xor/lea order) */
+                register int j;
                 j = 0;
+                register int *used = self->m_7a1200;
                 volatile int countdown = 2000; // B21: countdown after lea used/xor j (orig lea EBP used, countdown imm store after; countdown-first obj -1)
                 do {
                     if (*used) if (self->m_0[idx * 2000 + j]) { // B20R11F: nested split of inner && (orig cmp [EBP],0 jz tail, cmp [EBX+ECX*4],0 jz tail as separate tests; combined && obj -2)

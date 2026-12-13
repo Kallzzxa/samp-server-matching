@@ -1269,7 +1269,7 @@ bool CRakPeer::RunUpdateCycle()
                 // Huffman decompression.
                 CBitStream bs(1492);
                 bs.Reset();
-                int origBytes = (bits + 7) >> 3;
+                int origBytes = (bitSize + 7) >> 3; /* B20R42: plain snapshot, orig lea eax,[esi+7] no slot reload */
                 bs.Method0044E070(data, origBytes);
                 /* B20R35: plain nbits snapshot, volatile
                    numberOfBitsUsed kept (obj 4792 vs orig
@@ -1327,7 +1327,7 @@ bool CRakPeer::RunUpdateCycle()
                     bytes = 0;
                 }
             } else {
-                bytes = (bits + 7) >> 3;
+                bytes = (bitSize + 7) >> 3; /* B20R42: plain snapshot, orig lea ebx,[esi+7] no slot reload */
             }
 
             // B19R8: upstream dispatch shape -- no

@@ -771,7 +771,17 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        bsp (lea rematerialized at uses). Plain bs member
        calls (matched sibling 4953a0 form) let scheduler
        hoist the dtor lea ahead of jnz. */
-    if (state == 1) {
+    /* B20R42: asm evidence: orig lea ecx,[esp+0x24]
+       (&bs) before jnz state, ecx reused as ReadBits
+       this and dtor this on the jne path; plain nested
+       if (R41) and named bsp (pre-R41) both emit jnz
+       at +0x65 with lea rematerialized. Early-exit
+       goto form makes the dtor the direct jnz target
+       with &bs live on both edges. */
+    if (state != 1) {
+        goto done495280;
+    }
+    {
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
@@ -809,6 +819,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             }
         }
     }
+done495280:;
 }
 
 // 0x004953a0 (packet handler: byte + 54-byte block, validated)
@@ -1007,9 +1018,15 @@ void Func00497890(CArg00497890 *arg)
        load order via &arg->m_8 src pointer (add
        eax,8), pid temp rebuilt from lo/hi for the
        by-value V57/V32 copies. */
-    unsigned short hi;
+    /* B20R42: asm evidence: orig push ebx/esi, add
+       eax,8, push edi, mov edi,[eax] lo, mov bx,
+       [eax+4] hi, esi=pool after bs ctor; obj mov
+       esi,[eax+8] at +0x24 (lo took esi, add folded
+       after). Register lo/hi claim edi/ebx ahead of
+       plain pool (esi), load order unchanged. */
+    register unsigned short hi;
     CPlayerPool35 *pool;
-    unsigned int lo;
+    register unsigned int lo;
     /* B20R41: asm evidence: orig mov eax,[esp+0x124] /
        add eax,8 / mov edi,[eax] / mov bx,[eax+4]; obj
        270 vs orig 273 = folded add eax,8 via src pointer
@@ -1889,7 +1906,14 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        object same type as this (untried combo with
        natural quot below) so VC strength-reduces
        &m_0[i] against tmp base into the edi diff. */
-    CBig0049B4C0 tmp;
+    /* B20R42: asm evidence: orig mov edi,edx (this)/
+       lea eax,[esp+0x10] (&tmp)/sub edi,eax diff,
+       quot lea eax,[esp+edx+0x14]; explicit/integer
+       diff forms folded (obj 235 vs 243, exactly the
+       8-byte diff). Tmp as same type as this with
+       natural quot=&m_0[i] lets VC strength-reduce
+       &m_0[i] against tmp.m_0[i] base into edi diff. */
+    CUnk0049B4C0 tmp;
     register int i;
     if (divisor == 0) {
         if (rem) {
@@ -1946,13 +1970,9 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
            diff forms folded to this+i. Integer-cast diff
            blocks pointer-algebra folding so diff is
            computed and held in edi, quot anchored at tmp. */
-        int diff = (int)(unsigned int)this -
-                   (int)(unsigned int)&tmp;
         do {
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           (unsigned int *)((unsigned int)
-                               &tmp.m_0[i] + diff),
-                           &carry);
+                           &m_0[i], &carry);
             i--;
         } while (i >= 0);
     }
@@ -2695,10 +2715,20 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            while((*d++=*s++)!=0) strcpy idiom with d/s
            initialised at declaration after the store so
            the copy block schedules after call cleanup. */
+        /* B20R42: asm evidence: orig add esp,8, store
+           calloc result, mov ecx,edi, mov edi,edi pad,
+           dl copy loop; while-idiom (R41) still hoisted
+           mov ecx,edi before add esp,8 (+0x72). Explicit
+           do-while with named char temp is not the
+           recognised strcpy idiom, so src cursor init
+           schedules after the store as orig. */
         char *d = dst;
         const char *s = name;
-        while ((*d++ = *s++) != 0) {
-        }
+        char c;
+        do {
+            c = *s++;
+            *d++ = c;
+        } while (c != 0);
     }
     m_c5[idx].m_1 = a1;
     m_c5[idx].m_0 = 2;

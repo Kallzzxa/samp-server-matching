@@ -207,8 +207,26 @@ int Func00480D70(void *amx, int *params)
        Guard/getter/model/vec/send shapes unchanged.) */
     /* B20R41: outer g-only nest, inner pool+slot flat, no pool local (asm: g test je no-pop epilogue 0x480d92, then pool load/test, push esi BETWEEN test and je 0x480d9b-9e to pop-esi tail -- exactly matched EditAttachedObject's inner-condition hoist test/push esi/push edi/je 0x480ef3-f7; flat && R37/R39/R40 and nested pool-local R38 all sank push esi below je, sole diff +0x2d..0x30. Params direct/getter/body unchanged.) */
     if (g_004FC438) {
+        /* B20R42: register par alias born INSIDE the
+           outer g nest, before the inner pool test
+           (asm: g test je no-pop epilogue 0x480d92,
+           pool load/test, push esi BETWEEN test and
+           je 0x480d9b-9e to pop-esi tail, mov
+           esi,params only after the je 0x480da4;
+           outer-nest params-direct R41 and flat/nested
+           shapes R37-R40 all sank push esi below the
+           pool je, sole diff +0x2d..0x30, and register
+           par was only tried born at function top
+           pre-guard). A claimant whose region starts
+           after the g test but before the pool test
+           forces the esi save to dominate the pool
+           branch while its assignment still sinks
+           below the je, exactly orig; getter/body/
+           send unchanged, body params reads coalesce
+           onto esi. */
+        register int *par = params;
         if (g_004FC438->m_8 &&
-            g_004FC438->m_8->GetSlotStateW61(params[1])) {
+            g_004FC438->m_8->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -390,12 +408,29 @@ int Func00480FF0(void *amx, int *par)
            store/reload pattern orig keeps, +2).
            WriteT reads below stay float-typed via
            the same reinterpret casts. */
-        struct CVecIntW61 { int m_0; int m_4; int m_8; };
-        /* B20R41: int vec built field-by-field, not struct copy (asm: x stored [esp+0xc] 0x481060, y stored [esp+0x10] 0x481067, z loaded eax/pushed/stored late [esp+0x1c] 0x481064-73, x/y reloaded for call 0x48106f-7c -- three explicit dword field stores materialising the contiguous vec slot frame 0x124=bs+vec+EH; field-by-field was only tried with float vec R29, int vec only as struct copy R39/R40, both obj 484 vs orig 486). */
-        CVecIntW61 vec;
-        vec.m_0 = par[2];
-        vec.m_4 = par[3];
-        vec.m_8 = par[4];
+        /* B20R42: int vec via inline ctor construction
+           (asm: x stored [esp+0xc] 0x481060, y stored
+           [esp+0x10] 0x481067, z loaded eax, pushed
+           from register copy and stored late
+           [esp+0x1c] 0x481064-73, x/y reloaded for
+           Method call 0x48106f-7c, WriteT reloads vec
+           slots -- a real contiguous vec local whose
+           fields are stored once at construction;
+           int struct copy R39/R40 obj 484 and int
+           field-by-field R41 obj 480 vs orig 486, so
+           field stores moved AWAY and copy is -2.
+           Ctor construction, never tried here, makes
+           VC7.1 materialise the vec slot and the
+           three dword stores as one construction
+           region instead of coalescing copy/field
+           stores into temps, targeting +2 over copy.
+           Method/WriteT reads unchanged.) */
+        struct CVecIntW61 {
+            int m_0; int m_4; int m_8;
+            CVecIntW61(int x, int y, int z)
+                : m_0(x), m_4(y), m_8(z) {}
+        };
+        CVecIntW61 vec(par[2], par[3], par[4]);
         /* B20R40: int fields passed direct, matching
            orig dword push order z/y/x 0x48106e-7c */
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);

@@ -2412,7 +2412,15 @@ void CUnk00487A50::Wrap422(volatile float a)
                with the bit copy in caller-saved ecx forcing it
                ahead of the call) */
             register int t = (int)m_30a8;
-            *(int *)&g422_004FC414 = *(int *)&m_30a8;
+            /* B20R42: volatile int-view global store after the
+               conversion (orig mov ecx,[m_30a8]; fld m_30a8;
+               push edi; mov [g],ecx; call ftol; obj fld/push/
+               call first at +0xc1 -- R41 plain store after t
+               sank past the ftol call; a volatile store cannot
+               sink past the call and its bit-copy load must
+               issue ahead of fld/push-edi, landing the store
+               between push edi and the call) */
+            *(volatile int *)&g422_004FC414 = *(int *)&m_30a8;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2995,86 +3003,25 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // eax=[m_86.x], ecx=[m_86.y], edx=[m_86.z] loads
     // all before the m_3c stores; y/x/z order took
     // callee-saved copies, +4 bytes).
-    { /* B20R36: vec locals scoped to the m_3c copy (orig eax/ecx/edx m_86 loads, m_3c stores, then xor edx,edx; xor eax,eax; m_4c eax stores; xor ecx,ecx; m_58 edx stores; obj 469 vs orig 465, obj xor eax first at +0xac -- unscoped register vec/derived-zero claimants reseat the memset zeros; ending their scope before the memsets frees eax/edx/ecx for the literal memset zeros as in twin 0x489790) */
-    /* B20R37: plain vec locals inside the m_3c scope
-       (orig eax=[m_86.x]; ecx=[m_86.y]; edx=[m_86.z];
-       m_3c stores; xor edx,edx; xor eax,eax; lea
-       ecx,[m_4c] eax stores; xor ecx,ecx; lea
-       eax,[m_58] edx stores; obj 469 vs orig 465,
-       obj xor eax first at +0xac -- scoped register
-       vx/vy/vz still claim eax/ecx/edx ahead of the
-       memset zeros and reseat their scheduling;
-       plain locals dead at scope exit let the three
-       memset zeros take edx/eax/ecx in orig order) */
-    /* B20R39: vec locals declared vz,vy,vx but assigned
-       vx,vy,vz (orig eax=[m_86.x]; ecx=[m_86.y];
-       edx=[m_86.z]; m_3c stores; xor edx,edx; xor eax,eax;
-       lea ecx,[m_4c] eax stores; xor ecx,ecx; lea
-       eax,[m_58] edx stores; obj 469 vs orig 465, xor eax
-       first at +0xac -- decl+init in x/y/z order seats the
-       memset-zero claimants eax-first; declaring vz first
-       gives the edx claimant allocator priority for the
-       first xor while assignment order keeps the orig
-       eax/ecx/edx load sequence and m_3c stores) */
-    /* B20R41: vec copy through an int array local
-       (orig eax=[m_86.x]; ecx=[m_86.y]; edx=[m_86.z];
-       m_3c stores; xor edx,edx; xor eax,eax; lea
-       ecx,[m_4c] eax stores; xor ecx,ecx; lea
-       eax,[m_58] edx stores; obj 469 vs orig 465,
-       xor eax first at +0xac -- named vz/vy/vx locals
-       in every decl/assign order seat the memset-zero
-       claimants eax-first; an array local is one
-       allocator claimant, freeing edx for the first
-       memset zero as in twin 0x489790) */
-    int v[3];
-    v[0] = *(int *)&m_86.x;
-    v[1] = *(int *)&m_86.y;
-    v[2] = *(int *)&m_86.z;
-    *(int *)&m_3c.x = v[0];
-    *(int *)&m_3c.y = v[1];
-    *(int *)&m_3c.z = v[2];
-    }
-    /* B20R25: dead vec locals reused as the memset zero regs
-       (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before
-       xor eax,eax, m_58 stores from edx, m_4c from eax; every
-       fresh z58/z4c local form -- plain/register/pointer/struct
-       and all declaration/assignment orders B20R1-R24 -- let the
-       scheduler zero eax first and rematerialize a zero).  vx/vz
-       already sit in eax/edx from the m_86 loads and are dead
-       after the m_3c stores, so extending their scope and
-       zeroing vz before vx pins xor edx ahead of xor eax in
-       already-allocated registers with no new claimant for the
-       allocator to reseat; zb7 keeps the ecx zero for m_b7/m_ce.
-       Same values, same memset order/sizes. */
-    /* B20R31: natural memset order m_4c,m_58,m_b7 with literal
-       zero (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax
-       stores; lea eax,[m_58] edx stores; xor ecx,ecx lea
-       edx,[m_b7] ecx stores -- m_4c memset is first, its eax
-       zero and the m_58 edx zero both hoisted; chained m_58
-       stores first emitted mov [esi+0x60] at +0xab). */
-    /* B20R32: dead vec registers reused as memset zeros,
-       vz zeroed before vx (orig xor edx,edx; xor eax,eax;
-       lea ecx,[m_4c] eax stores; xor ecx,ecx; lea
-       eax,[m_58] edx stores -- obj xor eax first at
-       +0xac; vx/vz sit in eax/edx from the m_86 loads and
-       are dead after m_3c stores, zeroing vz first pins
-       xor edx ahead of xor eax, memset values/sizes same). */
-    /* R33W17: self-xor zeroing (orig xor edx,edx before
-       xor eax,eax at +0xac, obj 469 vs 465 -- plain vz=0;
-       vx=0 assignments are independent constants the
-       scheduler reorders eax-first; vz^=vz / vx^=vx are
-       read-modify-writes tied to the vec-load registers
-       edx/eax, pinning xor edx ahead of xor eax). */
-    /* R34W13: zero fills derived from the vec registers
-       themselves, z58 (edx) declared before z4c (eax)
-       (orig xor edx,edx before xor eax,eax at +0xac,
-       obj 469 vs 465 -- R33 self-xors were extra on top
-       of the literal memset zeros; vz-vz/vx-vx as the
-       actual fills tie each xor to its register with
-       no extra pair, declaration order pins edx first). */
-    /* B20R38: m_58 memset before m_4c memset (orig xor edx,edx; xor eax,eax; lea ecx,[m_4c] eax stores; xor ecx,ecx; lea eax,[m_58] edx stores; lea edx,[m_b7] ecx stores; obj 469 vs orig 465, xor eax first at +0xac -- m_4c-first source order zeroes eax first and rematerializes a zero; issuing the m_58 fill first makes its edx zero the first claimant while scheduler still emits m_4c stores first) */
-    memset(&m_58, 0, 12);
+    /* B20R42: plain unscoped vx/vy/vz locals, natural
+       memset order m_4c/m_58/m_b7 (orig eax=[m_86.x];
+       ecx=[m_86.y]; edx=[m_86.z]; m_3c stores; xor
+       edx,edx; xor eax,eax; lea ecx,[m_4c] eax stores;
+       xor ecx,ecx; lea eax,[m_58] edx stores; lea
+       edx,[m_b7] ecx stores; obj 469 vs orig 465, xor
+       eax first at +0xac -- R41 array local inert, no
+       dead vec registers for scheduler to zero edx-first;
+       plain locals dead after m_3c stores leave vz/vx
+       in edx/eax, and natural memset order lets edx
+       zero hoist ahead of eax as in orig) */
+    int vx = *(int *)&m_86.x;
+    int vy = *(int *)&m_86.y;
+    int vz = *(int *)&m_86.z;
+    *(int *)&m_3c.x = vx;
+    *(int *)&m_3c.y = vy;
+    *(int *)&m_3c.z = vz;
     memset(&m_4c, 0, 12);
+    memset(&m_58, 0, 12);
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3373,9 +3320,17 @@ void CUnk00489790::Wrap()
     int vx;
     int vy;
     int vz;
-    vy = *(volatile int *)&m_86.y; /* B20R40: volatile y load (orig mov ecx,[m_86.y]; mov eax,[m_86.x]; mov edx,[m_86.z]; or ebx,-1; xor edi,edi; obj 383 vs orig 381, loads [m_86.x] first at +0x48 -- R39 decl/assign order inert, scheduler sorts plain loads by offset; a volatile first load is a memory barrier the plain x/z loads cannot cross, pinning y/x/z order and the eax/ecx/edx homes) */
-    vx = *(int *)&m_86.x;
-    vz = *(int *)&m_86.z;
+    /* B20R42: all three vec loads volatile, y/x/z order
+       (orig mov ecx,[m_86.y]; mov eax,[m_86.x]; mov
+       edx,[m_86.z]; or ebx,-1; xor edi,edi; obj 383 vs
+       orig 381, eax/[m_86.x] first at +0x47 -- R41 neg-first
+       plus volatile-y only still let plain x load jump
+       ahead; volatile accesses keep order among
+       themselves, pinning y/x/z loads and ecx/eax/edx
+       homes with neg struct first for ebx/bl) */
+    vy = *(volatile int *)&m_86.y;
+    vx = *(volatile int *)&m_86.x;
+    vz = *(volatile int *)&m_86.z;
     /* B20R32: ef fill value as a byte local live across
        the two 0x4933a0 calls (orig or ebx,-1; xor edi,edi;
        c6/ca from ebx, imm0 byte zeros, ef stores from bl,
@@ -3794,8 +3749,15 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // calls, push ebp at send; ushort tov added
     // movzx ecx,bp at the send, int tov shortened
     // the compare to cmp bp,-1, both +2/-1).
-    int tov; /* B20R40: plain int tov (orig mov ebp,[to] late; cmp bp,0xffff; movzx edi,bp; push ebp at send; obj 384 vs orig 382, dtor reloc 2 late -- R39 p0/p4 decl order inert; struct tov is an extra allocator claimant costing a push/pop pair, plain int tov was never tried vs register/union/ushort/struct forms and should seat ebp directly) */
-    tov = to;
+    /* B20R42: tov initialized at declaration (orig mov
+       ebp,[to] after the five writes; cmp bp,0xffff;
+       movzx edi,bp; push ebp at send; obj 384 vs orig
+       382, dtor reloc 2 late -- R40 plain tov separate
+       assignment and R41 p0/p4 decl order inert, extra
+       push/pop pair somewhere; declaration-init makes
+       tov a single ebp claimant born at its load with
+       no separate assignment claimant) */
+    int tov = to;
     if ((unsigned short)tov != 0xffff) {
         // Batch 17 R5: plain p4 again (R4 volatile was part
         // of the +4 frame inflation).

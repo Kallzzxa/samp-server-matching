@@ -901,7 +901,7 @@ static int Func00405F6037B(int *dst, int *src,
     // ebp=length loaded first, esi=src, edi=dst. Declaring
     // the other locals ahead changes the allocator claim
     // order so len should seat ebp). Mangling unchanged.
-    struct { volatile int rem; volatile int shift; volatile int shift2; } slots37B; /* B20R40: volatile rem/shift/shift2 members (obj 403 vs orig 401, prefix +0x3 obj 53 push ebx vs orig 55 push ebp/mov ebp,length; R39 plain cell inert). Orig reloads all three slots every packed-loop iteration (mov ecx,[esp+0x14] shift, mov ecx,[esp+0x18] shift2, dec/mov [esp+0x10] count) with ebp=length/esi=src/edi=mask/ebx=~mask pushed late at 00405fec; plain members let one cache in a callee-saved seat pushed at entry. Volatile members force the orig slot reloads and free that seat; volatile shift pair was only tried stacked with volatile length/rem in B19R4 era. Semantics identical. */ /* B20R30: rem/shift/shift2 as struct fields like the matched twins' ls struct in 0x4063a0/0x406930, instead of an int[3] array (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp: one extra callee-saved push/pop). Prior axes hinted length/nmask/cell/keep/offset, scoped cell/keep/v and reordered the packed loop, but the slot container shape was never changed. An array local is an addressable aggregate claimant born before the branch split; the twin struct-slot form seats the three slots without that claimant, letting length take ebp at entry and ebx be claimed only by nmask late in the packed branch. Semantics identical. */
+    struct { int rem; int shift; int shift2; } slots37B; /* B20R42: plain slots again -- R40 volatile members grew obj 403->408 (+5, CI 49134286779), reverting that harmful axis; orig slot reloads in packed loop come from plain struct members as in matched twins */ /* B20R40: volatile rem/shift/shift2 members (obj 403 vs orig 401, prefix +0x3 obj 53 push ebx vs orig 55 push ebp/mov ebp,length; R39 plain cell inert). Orig reloads all three slots every packed-loop iteration (mov ecx,[esp+0x14] shift, mov ecx,[esp+0x18] shift2, dec/mov [esp+0x10] count) with ebp=length/esi=src/edi=mask/ebx=~mask pushed late at 00405fec; plain members let one cache in a callee-saved seat pushed at entry. Volatile members force the orig slot reloads and free that seat; volatile shift pair was only tried stacked with volatile length/rem in B19R4 era. Semantics identical. */ /* B20R30: rem/shift/shift2 as struct fields like the matched twins' ls struct in 0x4063a0/0x406930, instead of an int[3] array (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp: one extra callee-saved push/pop). Prior axes hinted length/nmask/cell/keep/offset, scoped cell/keep/v and reordered the packed loop, but the slot container shape was never changed. An array local is an addressable aggregate claimant born before the branch split; the twin struct-slot form seats the three slots without that claimant, letting length take ebp at entry and ebx be claimed only by nmask late in the packed branch. Semantics identical. */
 #define rem slots37B.rem
 #define shift slots37B.shift
 #define shift2 slots37B.shift2
@@ -941,17 +941,18 @@ static int Func00405F6037B(int *dst, int *src,
     if ((unsigned int)*src > 0xffffff) {
         rem = offset & 3;
         if (rem == 0) { /* B20R32: floor4 local eliminated, pad only (obj 403 vs orig 401, prefix push ebx vs orig push ebp). Orig aligned arm keeps everything in eax/edi: memcpy size ((len+3)>>2)<<2 pushed, edi=dst+offset, then eax=(len>>2)<<2, edi+=eax, cmp ebp,eax, pad in eax, rep stos memset -- no floor/pad locals at all. Two branch locals are extra allocator claimants behind the entry ebx push; inlining floor4 (CSE'd in eax) and keeping only pad removes one. Semantics identical. */
-            int pad;
             Helper004A085037B(
                 (char *)dst + offset, src,
                 (int)(((unsigned int)(length + 3) >> 2) * 4));
-            if (length == (int)(((unsigned int)length >> 2) * 4))
-                pad = 4;
-            else
-                pad = (int)(((unsigned int)length >> 2) * 4) - length + 4;
-            if (pad > 0)
+            /* B20R42: pad local eliminated, ternary inline (obj 408/403-after-revert vs orig 401, prefix push ebx vs orig push ebp). Orig aligned arm: eax=(len>>2)<<2, cmp ebp,eax, pad=4 or eax-ebp+4 in eax only, test eax/jle, rep stos -- no pad slot/register home; the named pad local is a live-across-memcpy claimant behind the entry ebx push. Inline ternary CSEs in eax as orig. Semantics identical: pure expression. */
+            if ((length == (int)(((unsigned int)length >> 2) * 4)
+                     ? 4
+                     : (int)(((unsigned int)length >> 2) * 4) - length + 4) > 0)
                 memset((char *)dst + offset +
-                       (int)(((unsigned int)length >> 2) * 4), 0, pad);
+                       (int)(((unsigned int)length >> 2) * 4), 0,
+                       length == (int)(((unsigned int)length >> 2) * 4)
+                           ? 4
+                           : (int)(((unsigned int)length >> 2) * 4) - length + 4);
             return 0;
         }
         { // B20R10F: branch-scoped cell/mask/nmask/keep
@@ -1257,19 +1258,9 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
         // shr/push order swapped. Volatile src R6 is new
         // since: its slot reload should now seat lea
         // eax,[edx+ebx*4] after push count as orig)
-        { int *d = dst; /* R34: plain d temp in current shape (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp; register d B20R21 predates endAddr restore B20R32 and maxlen hoist R33. Orig d is ecx, caller-saved, loaded from the dst slot at the pack call; a register hint on this short-lived temp can claim a callee-saved seat pushed at entry. Plain d should seat ecx and defer ebx to start in the packed branch, shedding the extra byte) */ /* B20R21: register-hinted dst
-           temp born as its own statement before the pack call
-           (same size, ndiff 4 at +0x137: orig mov ecx,[esp+14]
-           dst-slot load first, obj shr ebx,2/push eax first).
-           Plain named d (B19R14) and four plain temps (B20R3/4)
-           were scheduled after the shr; volatile dst (B20R2)
-           and &src[index] form (B20R20) inert. A register hint
-           on the short-lived temp is untried: it should claim
-           ecx (the dst register arg) at its birth statement,
-           seating the slot load ahead of the shr/push as orig
-           with no extra bytes. */
-          result = Func00405F6037B(d, &src[(unsigned int)start >> 2],
-                                   count, done); }
+        /* B20R42: dst passed directly, d temp dropped (obj 388 vs orig 386, pack reloc +0x146 vs orig +0x145). Orig pack setup: mov eax,count / mov ecx,[dst slot] / push eax / shr ebx,2 / lea eax,[src+ebx*4] / mov edx,done / call -- dst loaded straight from its frame slot into ecx register arg; dst is now a volatile ptrs-struct member (R40) so direct use forces that slot load, and the plain d temp (R34) is an extra claimant costing the byte ahead of the call. Direct dst last tried B20R10 in pre-ptrs shape. Semantics identical. */
+        result = Func00405F6037B(dst, &src[(unsigned int)start >> 2],
+                                 count, done);
     } else {
         result = Helper0040610037B(src + params->m_c, count, dst);
     }
@@ -2999,12 +2990,12 @@ struct CUnk004519C0 {
     void Method(char *name, int timeout);
 };
 
-void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatile timeout param (obj 377 vs orig 386, -9 after the B20R12 ternary shrink overshot from 390; plain timeout seats a register held across the strcmp loop and both expiry sites, while orig reads the timeout arg slot at each expiry test/add. Volatile param forces slot reloads at the !timeout test and both tick+timeout adds and frees that register, growing toward orig. Top-level volatile is not in the mangling; register name / volatile tick / self slot axes untouched) */
+void CUnk004519C0::Method(register char *name, volatile int timeout) /* B20R42: name is the register param itself, copy local dropped below (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10). Orig ebx=name loaded from its arg slot after the tick call (mov ebx,[esp+0x24] at 004519d2) and reloaded from that arg slot after the strcmp loop clobbers ebx (00451a7d); frame holds only vec/mutex/tick/self. The separate register name copy beside nameIn param is the fifth slot claimant. Param name not in mangling. Semantics identical: name never assigned. */ /* B20R14: volatile timeout param (obj 377 vs orig 386, -9 after the B20R12 ternary shrink overshot from 390; plain timeout seats a register held across the strcmp loop and both expiry sites, while orig reads the timeout arg slot at each expiry test/add. Volatile param forces slot reloads at the !timeout test and both tick+timeout adds and frees that register, growing toward orig. Top-level volatile is not in the mangling; register name / volatile tick / self slot axes untouched) */
 {
     // B19R3: name register alias (orig ebx=name, arg-slot reload
     // after strcmp loop; param-direct form was +4, prefix
     // mov ecx,10 where orig has mov edi,global/mov esi,ebx)
-    register char *name; // B20R10F: register name (obj 390
+    /* B20R42: register name copy local removed, see signature */
     // vs orig 386, prefix +0x1a mov ecx,10 vs orig mov
     // edi,0x4baa98/mov esi,ebx/mov ecx,10/xor eax/repe
     // cmpsb; B20R10 unknown-size decl + literal 10 still
@@ -3078,7 +3069,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     // edi=global/esi=ebx/ecx=10/repe cmpsb -- name=nameIn
     // before tick seats ebx early and rotates the memcmp
     // setup). Mangling unchanged.
-    name = nameIn;
+    /* B20R42: name=nameIn copy removed, param is name */
     // B19R6: uchar casts force repe cmpsb ecx=10 (orig bf
     // global/8bf3/b90a/f3a6; char* memcmp chose cmpsw ecx=5
     // with 66 prefix, +4) + direct global, no hoisted alias

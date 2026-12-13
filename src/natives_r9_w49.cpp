@@ -343,14 +343,18 @@ int Func00479F10(void *amx, int *params)
            claimants are seeded addr-first when it
            inlines, aiming addr=ecx, amx=edx,
            &dest=eax. Semantics identical. */
-        struct GAW49 {
-            static __forceinline void Call(int addr, void *a,
-                                           int **pd)
-            {
-                Helper00403100(a, addr, (int *)pd);
-            }
-        };
-        GAW49::Call(p[2], amx, &destTop);
+        /* B20R42: asm evidence: orig loads GetAddr args
+           ecx=[edi+8] addr first, edx=amx, lea eax=&dest,
+           push eax/ecx/edx; obj rotated addr=edx/amx=eax/
+           &dest=ecx (R41 helper inert, same 4 bytes).
+           Sequenced plain temps declared in orig load
+           order addr/a/pd on the current destTop-first +
+           register p/elem skeleton (R32 load-order temps
+           predated that skeleton, R40 reverse order inert). */
+        int addr = p[2];
+        void *a = amx;
+        int **pd = &destTop;
+        Helper00403100(a, addr, (int *)pd);
         Helper00403250(destTop, elem->m_d, 0, 0, p[3]);
         return 1;
     }
@@ -602,14 +606,17 @@ int Func0047A120(void *amx, int *params)
            (eax), bs/this second (ecx), and the
            helper's by-value v slot is the Write
            temp orig stores eax into. Same bits. */
-        struct WV49 {
-            static __forceinline void Call(unsigned short v,
-                                           CBitW49 *b)
-            {
-                b->Method0044DF40((char *)&v, 16, 1);
-            }
-        };
-        WV49::Call(((PViewW49 *)p)->m_4, &bs);
+        /* B20R42: asm evidence: orig xor eax/mov
+           ax,[esi+4] value seated eax, lea ecx temp,
+           push ecx, lea ecx bs, mov [temp],eax; obj
+           value edx/lea eax temp (R41 value-first
+           helper inert, same 4 bytes). Named ushort
+           vid local (slot below bs, as orig temp)
+           passed by address directly: the word load
+           is the only value claimant for eax and
+           &vid the only lea claimant for ecx. */
+        unsigned short vid = ((PViewW49 *)p)->m_4;
+        bs.Method0044DF40((char *)&vid, 16, 1);
         bs.Method0044DF40((unsigned char)p[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)p[1],
@@ -699,47 +706,19 @@ int Func0047A380(void *amx, int *params)
        deref: two pool claimants, net must stay
        live for the reload. Volatile reload (R38)
        overshot +5; this is the plain form. */
-    CPlayerPoolW49 *pool = net->m_8;
-    if (id < 1000 && pool->m_24de4[id]) {
-        /* B20R35: asm evidence: orig re-cmps ax,1000
-           (cmp ax,0x3e8/jae) before the m_25d84 load
-           even though ax is the same id proven by the
-           slot check, with pool reloaded mov ecx,[edx+8]
-           and index push edi/movzx edi,ax/pop edi; obj
-           243 vs 258 eliminated the re-cmp by bound
-           propagation through the named id.  Fresh cast
-           for GetPlayer (id still live for slot/Send
-           shape) breaks bound propagation while VC CSEs
-           the cast onto ax, restoring re-cmp + edi
-           index + pool reload. */
-        /* B20R38: asm evidence: orig pool reload
-           mov ecx,[edx+8] (3 bytes) before the
-           m_25d84 load, edx=net kept live, ecx
-           clobbered by slot load; obj 255 vs orig
-           258 = exactly that reload CSEd away.
-           Volatile pool reload from net forces
-           mov ecx,[edx+8] for GetPlayer. */
-        /* B20R41: asm evidence: orig ecx pool is
-           overwritten by slot load mov ecx,[ecx+
-           edi*4+0x24de4], then pool reloads mov
-           ecx,[edx+8] (3 bytes = obj 255 vs orig
-           258) with edx=net live; R40 pool local +
-           fresh net->m_8 deref inert (CSE). Route
-           GetPlayer through a local forceinline
-           helper taking net as a distinct argument
-           claimant: inside, n->m_8 must materialise
-           as mov ecx,[edx+8] off the argument
-           register instead of reusing pool ecx.
-           Semantics identical. */
-        struct GPW49 {
-            static __forceinline CPlayerW49 *Call(
-                CNetW49 *n, unsigned short pid)
-            {
-                return n->m_8->GetPlayer(pid);
-            }
-        };
+    /* B20R42: asm evidence: orig ecx=[edx+8] pool is
+       overwritten by slot load mov ecx,[ecx+edi*4+
+       0x24de4], then pool reloads mov ecx,[edx+8]
+       (3 bytes = obj 255 vs orig 258), edx=net live;
+       pool local (R40) and net-arg helper (R41) both
+       inert, CSE keeps one pool claimant. No pool
+       local at all on the current register-p/id/
+       volatile-net skeleton: pool materialises off
+       net for the slot check (clobbered) and again
+       for GetPlayer, forcing the reload. */
+    if (id < 1000 && net->m_8->m_24de4[id]) {
         CPlayerW49 *player =
-            GPW49::Call(net, (unsigned short)p[1]);
+            net->m_8->GetPlayer((unsigned short)p[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

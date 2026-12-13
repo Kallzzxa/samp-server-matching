@@ -524,7 +524,7 @@ struct CByte0047B650 {
        8-byte width was only tried as yr reference (R29) and
        Write8 temp (R34/R39), never as named y with named w
        both declared before bs. */
-    char _pad[7];
+    char _pad[3];  /* B20R42: y back to 4-byte, see decl move below */
 };
 struct CNet0047B650 {
     void SendAll0047B650_00493960(const char *rpc, CBit0047B650 *bs,
@@ -651,9 +651,15 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        declaring both 4-byte temps before bs mirrors that
        claim order (cf. matched v-before-bs byte temp in
        natives_r9_w59), assignments stay at orig points. */
-    CByte0047B650 y;
+    /* B20R42: w before bs, y AFTER bs (y8/w/bs R41: frame
+       +4, w below y; y4/w/bs R40: w packs into y at bs-8).
+       Orig slots low->high y(bs-8)/w(bs-4)/bs, frame 0x11c.
+       Non-EH locals seat reverse-decl below bs, so y declared
+       last should take bs-8 and w bs-4 with exact frame;
+       named-y-after-bs + named-w-before-bs untried. */
     unsigned short w;
     CBit0047B650 bs;
+    CByte0047B650 y;
     // B18R13: direct params-> field access, par ref
     // dropped, mixed free/member writes kept (par ref
     // + mixed R12 same size, diff; par ref R11, net
@@ -1012,7 +1018,7 @@ struct CByte0047B730 {
        byte at bs-8; named w dead before y assigned should
        pack into y's upper half at bs-4. Width untried as
        named y + named w before bs. */
-    char _pad[7];
+    char _pad[3];  /* B20R42: y back to 4-byte, twin of 47b650 */
 };
 struct CNet0047B730 {
     void Send0047B730_00493C10(const char *rpc, CBit0047B730 *bs,
@@ -1125,9 +1131,14 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        R39: frame 0x120 vs orig 0x11c, bs disp +4, w disp
        -4). Orig slots y(bs-8)/w(bs-4)/bs; declaring both
        4-byte temps before bs mirrors claim order. */
-    CByte0047B730 y;
+    /* B20R42: w before bs, y AFTER bs, twin of 47b650
+       (y8/w/bs R41 frame +4 w below y; y4/w/bs R40 w packs
+       into y bs-8). Orig y bs-8/w bs-4/bs frame 0x11c;
+       reverse-decl seating should put last-declared y at
+       bs-8, w at bs-4, exact frame. */
     unsigned short w;
     CBit0047B730 bs;
+    CByte0047B730 y;
     // B19R2: frame struct twin of 47b650 (CByte y
     // slot-reused w temp there; distinct y/x slots).
     // B19R4: standalone ushort w + CByte y, twin of
@@ -1714,7 +1725,18 @@ int Func0047D7A0(void *amx,
     const CParams0047D7A0 &p = *params;
     CBit0047D7A0 bs;
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
-    if (pool && pool->Is(p.m_4)) {  /* B20R41: p reference */
+    /* B20R42: goto-exit guard (nested/flat-&&/reference/
+       copy/register claimant doses all left push esi
+       shrink-wrapped past lea ecx,bs at +0x1c; orig push
+       ebx/push esi/lea ecx,[esp+c], pool je to single
+       epilogue, params load only after pool je). A goto
+       to the single return makes the exit a forward jump
+       to the shared bs-dtor epilogue exactly as orig je
+       47d86a, changing shrink-wrap context; semantics
+       identical. */
+    if (!pool || !pool->Is(p.m_4))
+        goto done;
+    {
         int flag = p.m_8;
         bs.Write16(p.m_4);
         if (flag || pool->At(p.m_4)) {  /* B20R41: p reference */
@@ -1726,6 +1748,7 @@ int Func0047D7A0(void *amx,
             g_sz0047D7A0_004BE944, &bs,
             (unsigned short)p.m_4, 2);
     }
+done:
     return 1;
 }
 
@@ -3063,7 +3086,16 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            this=edi, slot=esi. */
         unsigned char *slot = &m_b7[g_table0048A230[idx]];
         unsigned char c = *slot;
-        if (c && c - 1 == idx) {
+        /* B20R42: nested c tests (flat && in plain R37-R41
+           body: this=esi/slot=edi swapped +0x28/+0x4a; orig
+           push edi/mov edi,ecx between bx compares, push
+           esi/lea esi,[ecx+edi+b7], mov cl,[esi]/test cl,cl
+           jz exit, movzx edx,cl/dec/cmp edx,eax jnz exit --
+           two separate exit branches). Nested ifs mirror the
+           two orig branches and may recolor this=edi/slot=esi;
+           flat-&& was the only c-test shape in plain body. */
+        if (c) {
+        if (c - 1 == idx) {
             CBit0048A230 bs;
             unsigned short w = m_64;
             bs.Method0044DF40((char *)&w, 16, 1);
@@ -3073,6 +3105,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
             g_pNetGame0048A230->Send00493B20(
                 g_sz0048A230, &bs, m_64, a, 2);
             *slot = 0;  /* B20R41: pointer slot, see above */
+        }
         }
     }
 }

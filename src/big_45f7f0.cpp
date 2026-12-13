@@ -1256,8 +1256,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                                    excess without touching slots,
                                    EH scopes or the extracted
                                    identity. */
-                                indexFound = true;
+                                /* B20R42: orig order inc-then-flag
+                                   (obj 2614 vs orig 2613, +1; R41
+                                   unsigned expiry product inert).
+                                   Orig drain tail 0x460007 inc word
+                                   [ebp] then 0x46000b mov bl,1 --
+                                   expected-word increment BEFORE
+                                   indexFound=true. R18 swapped to
+                                   flag-first hoping to seat bl in
+                                   the Push shadow; it was inert
+                                   then, but R31/R38/R39/R40 have
+                                   since reshaped the drain head/
+                                   exits, so restoring orig order
+                                   now targets the +1 pad/schedule
+                                   byte. Semantics identical. */
                                 (*expected)++; // B20R10
+                                indexFound = true;
                             } else {
                                 heap->Advance(0);
                             }

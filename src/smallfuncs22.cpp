@@ -1440,12 +1440,31 @@ Find00487730(unsigned char c)
 }
 __declspec(noinline) void CUnk00487730::Method00484290(int a)
 {
+    /* B20R42: member-field stores through a local
+       overlay struct instead of byte-pointer casts
+       (orig Wrap: call 484290, push 8, call 483630
+       with no mov ecx,esi reload -- same-TU callee
+       preserves ECX; obj 168 vs orig 166, +0xd jne
+       disp 95 vs 93, the +2 reload, unchanged by
+       forceinline Find B20R41).  Known-callee ECX
+       tracking in this repo works for member-store
+       bodies (smallfuncs.cpp Init); computed
+       byte-pointer writes may defeat it.  Same
+       offsets 0xa2/0x3068/0x3075, same values. */
+    struct Overlay00487730 {
+        char _pad[0xa2];
+        unsigned char m_a2;
+        char _pad2[0x3068 - 0xa3];
+        unsigned char m_3068[0xd];
+        unsigned char m_3075;
+    };
+    Overlay00487730 &o = *(Overlay00487730 *)this;
     int r = Find00487730((unsigned char)a);
     if (r == -1) {
-        ((unsigned char *)this)[0xa2] &= 0xc0;
+        o.m_a2 &= 0xc0;
     } else {
-        ((unsigned char *)this)[r + 0x3068] = (unsigned char)a;
-        ((unsigned char *)this)[0x3075] = (unsigned char)a;
+        o.m_3068[r] = (unsigned char)a;
+        o.m_3075 = (unsigned char)a;
     }
 }
 
@@ -1951,9 +1970,17 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
            frame alloc for the volatile thr local).
            Writing thr through *(float*)&flag reuses
            exactly that slot, dropping the frame. */
-        float &thr = *(float *)&flag;
-        thr = g_f004EBCFC * g_f004EBCFC;
-        if (!(obj->Method004899A0(m_2cfd, m_2d01) <= thr)) {
+        /* B20R42: direct flag-slot alias, thr reference
+           local dropped (orig fstp [esp+0x20] after the
+           two arg pushes = flag slot, fcomp [esp+0x18]
+           after the call, no frame; obj 228 vs orig
+           224, prefix push ecx frame alloc).  The
+           reference local B20R41 materialises &flag in
+           a frame slot; direct *(float*)&flag at both
+           uses should reuse the param slot exactly. */
+        *(float *)&flag = g_f004EBCFC * g_f004EBCFC;
+        if (!(obj->Method004899A0(m_2cfd, m_2d01) <=
+              *(float *)&flag)) {
             return;
         }
     }
@@ -3896,11 +3923,18 @@ struct CUnk00487E90 {
        this/id live ranges across the scan; member form
        was only tried returning id (R33, 209), void
        member + plain id below is untried. */
+    /* B20R42: id moved to last helper param (orig
+       push ebx/esi only, ebp/edi shrink-wrapped past
+       scan; obj 209 vs 208 pushes ebp at +0x1 on the
+       id-first member-helper base).  Helper claimant
+       order was never permuted; id born last among
+       the inlined params should seat id=esi in the
+       prologue and sink ebp/edi past the -1 return. */
     void AddAt00487E90(
-        unsigned short id, char *s,
+        char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h);
+        unsigned char h, unsigned short id);
 };
 #pragma pack(pop)
 
@@ -3940,9 +3974,10 @@ struct CUnk00487E90 {
    caller: Wrap below. */
 __forceinline void
 CUnk00487E90::AddAt00487E90(
-    unsigned short id, char *s,
+    char *s,
     int a, int b, int c, int d, int e,
-    unsigned short f, unsigned short g, unsigned char h)
+    unsigned short f, unsigned short g, unsigned char h,
+    unsigned short id) /* B20R42: id last, see decl */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -4286,7 +4321,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     if (id == 1024) {
         return 0xffff;
     }
-    AddAt00487E90(id, s, a, b, c, d, e, f, g, h);
+    AddAt00487E90(s, a, b, c, d, e, f, g, h, id); /* B20R42 */
     return id;
 }
 

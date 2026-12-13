@@ -335,9 +335,34 @@ int Func00476F10(void *amx, int *params)
                    the chain should win ecx and params fall
                    to edx, dropping the extra reg-move byte.
                    Same loads/order/semantics. */
-                CPlayerW39 *player =
+                /* B20R42: register player + register sub
+                   completing the ecx chain now that p is
+                   plain (obj 177 vs orig 176, +0x1 orig
+                   0d mov ecx,[g] vs obj 15 mov edx,[g];
+                   R41 p-plain inert, R40 pool+p register
+                   inert). Orig colors every link ecx:
+                   g load, pool [ecx+8], m_24de4 base,
+                   GetPlayer m_25d84 base, player ecx,
+                   sub=[ecx+0x2d4b], test ecx, m_pp base
+                   and this=ecx at the call; params/p
+                   stays edx (ax word, a-d stores, dx
+                   word, push edx). Source gives register
+                   only to pool; player/sub are plain, so
+                   the chain's tail links have no claim
+                   and p still wins ecx. R34 tried
+                   register pool+player while p also held
+                   register (equal priority, p's uses
+                   won); with R41's plain p that pairing
+                   is untried. Register player+sub makes
+                   pool/player/sub the sole register
+                   claimants with sequential live ranges
+                   along orig's ecx chain, so the chain
+                   should seat ecx and p fall to edx,
+                   dropping the extra reg-move byte.
+                   Same loads/order/semantics. */
+                register CPlayerW39 *player =
                     pool->GetPlayer(p[1]);
-                CSubW39 *sub = player->m_2d4b;
+                register CSubW39 *sub = player->m_2d4b;
                 /* B20R37: a-d declared here, after sub
                    load/test and before the sub-null je
                    (asm 0x476f5b-0x476f7f stores p[3..6]

@@ -640,8 +640,9 @@ int Func004764B0(void *amx, register int *params) /* B20R41: register param isol
                orig load order c2-then-c1, forcing
                params into esi to share it and the guard
                index into scratch edx. */
-            /* B20R40: direct setter args via word alias, no c1/c2 locals (orig dx=word[esi+0xc], si=word[esi+8] as anonymous right-to-left args; register c1 R36/R37 + sp R38 inert). */
-            pool->SetPreviewVehCol((unsigned short)params[1], (unsigned short)params[2], (unsigned short)params[3]); /* B20R41 */
+            /* B20R42: register c2 local, c1 stays anonymous setter arg (orig dx=word[esi+0xc] c2 loaded FIRST into dx -- the same edx that held movzx edx,ax slot index -- then si=word[esi+8] c1, esi=params throughout; obj exact-size 77, params/index swapped edx/esi at +0xe/+0x13/+0x1d/+0x20 through R41 register-param isolation). Register c1 (si claim, R36/R37), plain c1/c2 (R27), colours-before-guard (R35) and anonymous args (R40/R41) all inert; a register claim on c2/dx -- the contested index register -- was never tried. Materialising c2 first in orig load order claims dx for the colour word while params stays live for the c1 load, forcing params into callee-saved esi and the guard index into scratch edx, mirroring orig register reuse dx=index then c2. */
+            register unsigned short c2 = (unsigned short)params[3];
+            pool->SetPreviewVehCol((unsigned short)params[1], (unsigned short)params[2], c2);
             return 1;
         }
     }

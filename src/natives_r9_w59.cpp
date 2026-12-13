@@ -295,8 +295,20 @@ int Func0047EDF0(void *amx, register int *params)
             register unsigned int mf = obj->m_96;
             if (mf & 1) {
                 obj->m_96 = (unsigned char)(mf & 0xfe);
+                /* B20R42: explicit dword wtemp declared
+                   BEFORE bs, direct sink. Asm: bs lea
+                   ecx,[esp+0xc], push 1/push 0x10, lea
+                   eax,temp (esp+8, below bs), push eax,
+                   lea ecx,bs, mov [temp],edi -- full dword
+                   store of di local (upper zero from movzx
+                   edi,si). Helper ushort temp is word store
+                   + movzx reload (+2, obj 294 vs orig 292);
+                   named dword temp below bs mirrors slot
+                   order and dword store. Same 16 bits. */
+                unsigned int wtemp;
                 CBitW59 bs;
-                Write16UW59(&bs, objectid);
+                bs.Method0044DF40(
+                    (char *)&(wtemp = objectid), 16, 1);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -496,7 +508,6 @@ int Func0047F7E0(void *amx, int *params)
            unnamed temp folds into f3 slot and volatile pad37
            allocated nothing. A named used dword temp forces
            the seventh slot + orig temp shape. Same bits. */
-        unsigned int wtemp;
         float f3;
         float f4;
         float f5;
@@ -518,12 +529,17 @@ int Func0047F7E0(void *amx, int *params)
            lea ecx,temp/push/lea ecx,bs/mov [temp],eax, then
            xor edx/mov dx,[esi+8] same temp slot. Coupled
            assignment into &(wtemp=...) mirrors that order. */
-        bs.Method0044DF40(
-            (char *)&(wtemp = (unsigned short)params[1]),
-            16, 1);
-        bs.Method0044DF40(
-            (char *)&(wtemp = (unsigned short)params[2]),
-            16, 1);
+        /* B20R42: member by-value Write16s, wtemp dropped.
+           Asm: xor eax,eax/mov ax,[esi+4]/lea ecx,temp/
+           push ecx/lea ecx,bs/mov [temp],eax, then xor edx/
+           mov dx,[esi+8] same temp -- by-value ushort temp
+           materialization (zeroed dword + word load).
+           Direct wtemp=(ushort) assignment folds to movzx
+           eax,word (2 bytes shorter each, obj 477 vs orig
+           481 = -4 exactly); member overload temp slot
+           replaces wtemp slot, frame unchanged. Same bits. */
+        bs.Method0044DF40((unsigned short)params[1]);
+        bs.Method0044DF40((unsigned short)params[2]);
         f3 = *(float *)&params[3];
         *(int *)&f4 = params[4];
         *(int *)&f5 = params[5];
@@ -637,7 +653,16 @@ int Func0047F9D0(void *amx, register int *params)
        fail returns 0 with no cleanup.  No net/level/
        playerid/playerid2 locals exist in orig. */
     CPlayerPoolW59 *pool = g_004FC438->m_8;
-    CPlayerW59 *player =
+    /* B20R42: register hint on player. Asm: eax=player
+       slot load, cl=byte params[2] store [eax+0x301f],
+       then Write8 reloads al=byte params[2], lea ecx,temp,
+       push ecx, lea ecx,bs, mov [temp],al. Obj seats dl/eax
+       (CI +0x5e/+0x65/+0x68/+0x79) under helper/member/
+       direct/v-local/register-params axes; player never an
+       explicit claimant. Register player seats eax as orig,
+       so the dead player's al is the Write8 value seat and
+       temp ptr takes ecx. Same checks/values. */
+    register CPlayerW59 *player =
         pool->GetPlayer((unsigned short)params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
@@ -800,6 +825,15 @@ valid:
        Write8 member form (orig lea ecx,temp/bl). */
     if (pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
         net->m_8->m_25d84[playerid]->m_3020 = style;
+        /* B20R42: wtemp declared BEFORE bs (R41 declared
+           it after bs, obj still 335 vs orig 333). Asm slot
+           map: Write8 temp esp+0xc, Write16 temp esp+0x10,
+           bs esp+0x14 -- both temps below bs, lea eax,temp,
+           mov [temp],edi. Declaring wtemp first mirrors
+           orig slot/claim order so the dword temp seats
+           below bs instead of forcing an extra slot/lea
+           encoding. Same bits/checks. */
+        unsigned int wtemp;
         CBitW59 bs;
         /* B20R38: Write16 via member by-value overload.
            Asm: push 1, push 0x10, lea eax,temp, push eax,

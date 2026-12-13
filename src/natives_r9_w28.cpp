@@ -646,9 +646,27 @@ int Func00474DA0(void *amx, int *params)
         // frame dword from memory (4B) in Fix3/Fix4;
         // orig MOV ECX,[ESP+8] / PUSH EDI / PUSH ECX
         // (5B) is DA0's extra -1.
-        register int flag = *(volatile int *)&L.flag;
+        /* B20R42: volatile flag dword passed directly as
+           the last argument, named register flag local
+           dropped (obj 217 vs orig 218, -1). Orig at the
+           call: mov ecx,[esp+8] (flag dword) / push edi /
+           push ecx / lea edx,rot / push edx / lea
+           eax,offset / push eax / push esi -- the flag
+           value is loaded into ecx and pushed from the
+           register (5B), first-evaluated as the rightmost
+           argument. Every prior flag axis kept a named
+           preload local (register int flag, volatile read
+           B20R10/Fix4), which lets VC coalesce the preload
+           with the argument push into push dword ptr
+           [esp+8] (4B) -- exactly the missing byte.
+           Passing the volatile deref inline as the
+           argument forces right-to-left evaluation to
+           materialise it in ecx before the rot/offset lea
+           pushes, as orig. Same dword value read from the
+           same frame slot; attachid/offset/rot unchanged. */
         obj->Method0049DA60I(attachid, (CVecW28 *)L.offset,
-                             (CVecW28 *)L.rot, flag);
+                             (CVecW28 *)L.rot,
+                             *(volatile int *)&L.flag);
         // Fix3: revert Fix2 nested-positive (it merged the
         // playerPool fail into the shared end epilogue and
         // hoisted PUSH EDI to the prologue, obj -7/-3).

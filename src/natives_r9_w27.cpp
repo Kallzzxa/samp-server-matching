@@ -313,36 +313,35 @@ int Func00474B40(void *amx, int *params)
            R36 scoped pool; now combined with R31 int
            id (dword home, cx casts) and R38 pool-side
            At(). Semantics identical. */
-        /* B20R41: ppool assigned after the obj null
-           check (obj 218 vs orig 221, missing 3B
-           mov esi,[eax+0x14]; R40 net local inert).
-           Orig: cmp cx,2000 / mov eax,g / jb load /
-           xor ebp,ebp / jmp / load: mov esi,[eax+0x14]
-           / movzx edx,cx / mov ebp,[esi+edx*4+0xf46280]
-           / test ebp,ebp / mov edi,[eax+0x8] / je ret0 /
-           test edi,edi / je ret0. The m_8 deref off the
-           same eax=g sits between test ebp and its je,
-           so net is live across the obj check and eax
-           stays occupied, forcing pool2 into esi. In
-           R40 ppool=net->m_8 immediately followed the
-           obj load, killing net before the check and
-           freeing eax for the folded pool2 load. Two
-           early returns with ppool declared after the
-           obj check keep net live across it; the m_8
-           load can still schedule above the je as in
-           orig. Semantics identical. */
+        /* B20R42: combined guard restored + declaration
+           order obj/ppool/highest before pool2 (obj 210
+           vs orig 221; R41 two early returns shrank obj
+           218->210, wrong direction, reverted). Orig
+           seats: ebp=obj, edi=ppool ([eax+8] after test
+           ebp), ebx=highest, esi=pool2 then loop i,
+           eax=g live across obj load for both derefs,
+           ecx=id, edx=movzx index; mov esi,[eax+0x14]
+           materialises because every other seat is
+           claimed. Declaring obj/ppool/highest (orig
+           ebp/edi/ebx claimants) before net/pool2 gives
+           them regalloc priority in that order, leaving
+           esi for pool2 instead of folding the m_14
+           deref into the ebp load base; assignments
+           stay in orig order (pool2, obj, ppool) and
+           the single combined null guard restores the
+           je-to-ret0 block shape. Semantics identical. */
+        CObjW27 *obj;
+        CPlayerPoolW27 *ppool;
+        int highest;
         CNetW27 *net = g_004FC438;
         CObjPoolViewW27 *pool2 =
             (CObjPoolViewW27 *)net->m_14;
-        CObjW27 *obj = pool2->GetAt((unsigned short)id);
-        if (!obj) {
+        obj = pool2->GetAt((unsigned short)id);
+        ppool = net->m_8;
+        if (!obj || !ppool) {
             return 0;
         }
-        CPlayerPoolW27 *ppool = net->m_8;
-        if (!ppool) {
-            return 0;
-        }
-        int highest = ppool->m_30d50;
+        highest = ppool->m_30d50;
         for (int i = 0; i <= highest; i++) {
             if (ppool->GetSlotState((unsigned short)i)) {
                 obj->Method0049DFC0(i);

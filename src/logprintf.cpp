@@ -717,10 +717,23 @@ double GetElapsedTime()
        of a mutated copy, so neither tail can coalesce
        result with cur_sec or see prev_time == cur_sec on
        the init path; both fxch should emit (+2). */
+    /* B20R42: prev_time store comma-sequenced in the
+       return, combined with compound cur_sec + compound
+       result (R41 compound/compound with separate store
+       inert obj 270 vs orig 272, -2 = one fxch; comma
+       store B19R5/B20R4 predates else block, split raw
+       and compound forms, when tails merged/spilled).
+       Orig keeps cur under result for fxch/fstp
+       prev_time on BOTH tails: init fld st0/fld st1/
+       fsubrp/fxch/fstp prev_time, steady fld prev_time/
+       fld st1/fsubrp/fxch/fstp prev_time. Sequencing the
+       store inside the return ties it to the result
+       value live on the x87 stack, so cur_sec cannot
+       coalesce away on either tail and the missing
+       fxch should emit (+2). Perf branch untouched. */
     double result = cur_sec;
     result -= prev_time;
-    prev_time = cur_sec;
-    return result;
+    return (prev_time = cur_sec, result);
     }
 #if 0
     double result = cur_sec - prev_time.Get();

@@ -246,7 +246,29 @@ int Func004732A0(void *amx, int *params)
        orig; declared after the pool null check so
        params memory is still untouched before it.
        Semantics identical. */
-    int *p = params;
+    /* B20R42: register hint on the params pointer p
+       (obj 241 vs orig 237, prefix diff +0x24 is the
+       jae displacement be vs c2: guard byte-exact,
+       +4 excess in the body; R38 fused alias, R39
+       plain locals, R40 cast-free and R41 compound
+       adjust all inert at 241, every angle form
+       exhausted). Orig homes params in EDX across
+       the whole guard: mov edx,[esp+0x10] at
+       0x4732b5, mov ax,[edx+4] for the id, and after
+       the veh test the first amx_GetAddr arg load is
+       mov edx,[edx+8] (p[2]) reusing that same EDX,
+       before mov eax,[esp+0x10] (amx) and lea
+       ecx,[esp+8] (&cell), pushes ecx/edx/eax. The
+       named p local (B20R36) carried no register
+       hint -- the hint was only ever put on veh
+       (B20R27) -- so VC7.1 may home p in its stack
+       slot and reload it for p[2] in the call setup,
+       one extra 4-byte mov, exactly the excess.
+       register p speaks to that EDX homing across
+       the guard into the arg loads, mirroring the
+       register-veh seating in ESI. Semantics
+       identical. */
+    register int *p = params;
     unsigned short id = p[1];
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in

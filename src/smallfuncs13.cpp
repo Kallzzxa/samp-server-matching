@@ -2035,10 +2035,19 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 goto loop00496C30;
             }
         } else {
-            u.cp = dst; d = u.i; o = (char *)d; // B20R41: out-pointer, empty arm
+            u.cp = dst; d = u.i; /* B20R42: no o in empty arm */
         }
         {
-            *o = 0; // B20R41: terminator through out-pointer
+            /* B20R42: terminator via ((char *)d)[j] subscript, o
+               only in loop arm (out-pointer in both arms B20R41
+               regressed obj 93->91 vs orig 93: shared *o terminator
+               merged the duplicated empty epilogue orig keeps --
+               mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0 -- and the
+               7-byte loop pad). Loop store stays *o++ (orig
+               [eax+esi] base=j addressing); subscript terminator
+               at the join should re-duplicate into both arms,
+               restoring 93 while keeping the loop-store form. */
+            ((char *)d)[j] = 0;
         }
         return (int)j; // B19R12: written length in eax
     }
@@ -2140,30 +2149,25 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        nc=edx trim, then ia=esi scan; declaring counters in
        that order (na/nc/ia/ic) should claim edx for nc before
        ia, freeing esi as ia's callee home. */
-    unsigned int nc;
+    /* B20R42: restore R35 twin decl/o form (ia register before nc,
+       o register declared early, assigned late: that form proved
+       ia=esi/size 119 on twin; late oo B20R39 displaced ia to edx,
+       explicit walk B20R41 emitted lea eax,[ebx+0xc] BEFORE mov
+       ecx,4 vs orig mov edx,4 / lea eax,[ebx+0xc] at +0x21) plus
+       explicit nc walk with nc=4 assigned BEFORE p=bb+3, matching
+       orig birth order mov edx,4 then lea; na back to inline
+       for-loop trim (orig mov edi,4/lea eax,[ebp+0xc] walk). */
     register unsigned int ia;
+    unsigned int nc;
     unsigned int ic;
-    /* B20R38: no o local; volatile out passed directly (orig: out
-       reloaded mov eax,[esp+0x24] mid-push, no callee home for it;
-       obj register o claimed esi, displacing ia to edx and nc to
-       ecx vs orig ia=esi/nc=edx/ecx untouched). Dropping o frees
-       esi for ia (live across ic scan to call) and edx for nc. */
-    /* B20R40: na trim via same __fastcall Trim helper as nc (late oo B20R39 inert: obj nc=ecx/ia=edx vs orig nc=edx/ia=esi, ecx untouched, size 119). Orig both trims identical shape (mov edi,4 / lea eax,[ebp+0xc] and mov edx,4 / lea eax,[ebx+0xc], dec/test/ja walking); source asymmetry (na inline for, nc helper) is the untried input: symmetric helper births should seat first counter na in callee edi and second nc in fastcall-n home edx, freeing esi for ia. */
-    na = Trim0049B8F0(aa, 4);
+    register unsigned int *o;
+    for (na = 4; na > 0 && aa[na - 1] == 0; na--)
+        ;
     bb = b;
-    /* B20R41: nc trim as explicit counter+pointer walk (symmetric
-       fastcall Trim B20R40 inert: obj nc=ecx/ia=edx vs orig
-       nc=edx/ia=esi, ecx untouched, size 119). Orig nc trim is
-       literally mov edx,4 / lea eax,[ebx+0xc] / cmp [eax],0 jne /
-       dec edx / sub eax,4 / test edx / ja: a counter in edx beside
-       a walking pointer in eax. Writing that walk explicitly (p
-       claimant for eax, nc counter beside it) is untried -- every
-       prior nc form was a for-loop or helper the compiler
-       strength-reduced, seating nc in ecx. Explicit p should push
-       nc to edx and free esi for ia. */
     {
-        unsigned int *p = bb + 3;
+        unsigned int *p;
         nc = 4;
+        p = bb + 3;
     trim0049B8F0:
         if (*p == 0) {
             nc--;
@@ -2176,16 +2180,8 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    /* B20R39: late-born oo copy of out, assigned after both scans
-       (dropping o B20R38 regressed obj 119->117 vs orig 119, one
-       callee push/pop short; early register o claimed esi and
-       displaced ia/nc). Orig loads out mid-push mov eax,[esp+0x24]
-       after pushing nc/ic and holds it in eax across push edi/esi:
-       a short-lived oo born here should take eax, while ia (live
-       across the ic scan) claims callee esi (+push/pop = 119) and
-       nc stays edx, ecx untouched. */
-    register unsigned int *oo = out;
-    Helper0049B720(aa, bb, oo, ia, na, ic, nc);
+    o = out;
+    Helper0049B720(aa, bb, o, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
@@ -2286,40 +2282,29 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        raises its allocation priority for edx while unhinted
        ia falls to callee esi. Twin 0x0049b8f0 A/B decl order. */
     /* B20R40: register hint on all counters ia/nc/ic (late oo B20R39 inert: obj nc=ecx/ia=edx vs orig nc=edx/ia=esi, ecx untouched, size 119; hints were only ever on nc alone B20R36 or ia alone). Orig homes na=edi/nc=edx/ia=esi/ic=eax: raising ia+ic priority alongside nc should claim callee esi for ia (live across ic scan to call push) before late oo can, pushing nc to edx and ic to eax. Twin 0x0049b8f0 gets symmetric-trim axis instead. */
+    /* B20R42: member Core kept but on restored R35 decl/o form
+       (member Core B20R41 on register-all+late-oo body regressed
+       obj 124, push ecx at +0x0 vs orig push ebx, ecx untouched:
+       allocator saved this and homed nc in ecx). R35 form proved
+       ia=esi/na=edi/ic=eax/size 119 with only nc=ecx wrong;
+       plain nc/ic + early-declared o assigned late removes the
+       register-all/late-oo pressure that displaced ia to edx
+       (B20R39/R40), so live this in ecx for Core should now
+       reserve ecx, seating nc=edx as orig mov edx,3/dec edx. */
     register unsigned int ia;
-    register unsigned int nc;
-    register unsigned int ic;
-    /* B20R38: no o local; volatile out passed directly (orig: out
-       reloaded mov eax,[esp+0x24] mid-push, no callee home for it;
-       obj register o claimed esi, displacing ia to edx and nc to
-       ecx vs orig ia=esi/nc=edx/ecx untouched). Dropping o frees
-       esi for ia (live across ic scan to call) and edx for nc. */
+    unsigned int nc;
+    unsigned int ic;
+    register unsigned int *o;
     for (na = 3; na > 0 && aa[na - 1] == 0; na--)
         ;
     bb = b;
-    /* B20R35: nc trim via static __fastcall Trim (R34 for-loop
-       body obj 119 = orig size, only nc register wrong: obj
-       mov ecx,3/dec ecx/test ecx vs orig mov edx,3/dec edx/
-       test edx at +0x21/+0x35/+0x3a, ecx untouched in orig).
-       __fastcall homes second parameter n in edx at inline
-       expansion, so the trim counter is born in edx and nc
-       should follow it, freeing ecx; na/ia/ic homes already
-       match (edi/esi/eax) and are unchanged. */
     nc = Trim(bb, 3);
     for (ia = 0; ia < na && aa[ia] == 0; ia++)
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
-    /* B20R39: late-born oo copy of out, assigned after both scans
-       (dropping o B20R38 regressed obj 119->117 vs orig 119, one
-       callee push/pop short; early register o claimed esi and
-       displaced ia/nc). Orig loads out mid-push mov eax,[esp+0x24]
-       after pushing nc/ic and holds it in eax across push edi/esi:
-       a short-lived oo born here should take eax, while ia (live
-       across the ic scan) claims callee esi (+push/pop = 119) and
-       nc stays edx, ecx untouched. Twin of 0x0049b8f0. */
-    register unsigned int *oo = out;
-    return Core(aa, bb, oo, ia, na, ic, nc); // B20R41: this in ecx forwarded, see Core decl
+    o = out;
+    return Core(aa, bb, o, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)
