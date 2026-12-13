@@ -2031,28 +2031,12 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        order, so push id should seat after mov
        ecx,this at both sites.  Same callees/args. */
     /* B20R28: pid by const reference, id by value in both mid helpers (orig push pid/mov ecx,this/push id at +0x94 and +0xd1; obj pushes id/uid ahead of mov ecx, exact size). Reference-id B20R27 and by-value pid in every helper form were inert; deferring the pid load to a deref inside the inlined helper, evaluated first right-to-left, should pin push pid ahead of mov ecx,this, with id push after. Same callees/args. */
-    /* B20R29: notify mid-helpers as member templates
-       (orig push pid/mov ecx,this/push id at +0x94 and
-       +0xd1; obj pushes id/uid ahead of mov ecx, exact
-       size).  Plain/static/fastcall/member-pointer
-       helpers, reference id/pid, comma/assignment/
-       identity args and register/const this-temps were
-       all inert; a template instantiation is a fresh
-       inlining/IR shape (the lever that flipped the
-       target natives) and should reseat mov ecx,this
-       between the pushes.  Same callees, same args. */
     struct Notify1Mid_00483AA0 {
-        template <typename TId, typename TPool,
-                  typename TPid>
-        static __forceinline void Call(TId id, TPool *pool,
-                                       const TPid &pid)
+        static __forceinline void Call(int id, CPool00483AA0 *pool, const unsigned short &pid)
         { pool->Method00467860U(id, pid); }
     };
     struct Notify2Mid_00483AA0 {
-        template <typename TId, typename TSub,
-                  typename TPid>
-        static __forceinline int Call(TId id, TSub *sub,
-                                      const TPid &pid)
+        static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, const unsigned short &pid)
         { return sub->Method0046ECA0U(id, pid); }
     };
     /* B20R20: const-pointer this local + direct call
@@ -3102,31 +3086,7 @@ struct CMap00483490 {
            right load to edx.  Same load, same value. */
         /* B20R28: head reference alias inside EraseInline (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right mov edx,[edi+8]/push edx; obj colors both transients EAX, exact size). Head reference/register/const/split forms were tried in ClearInline, never as an alias born inside the template at the parent load; the reference claimant should seat head in ecx and cascade right to edx. */
         THead &headRef = *head;
-        /* B20R29: reference-returning parent/right
-           accessors (orig mov ecx,[esi+4]/mov ebp,[ecx+4],
-           right mov edx,[edi+8]/push edx; obj colors both
-           transients EAX, exact size).  By-value getters,
-           fastcall wrappers, field/index/byte-offset loads
-           and every claimant form were inert; Dinkumware
-           _Root()/_Right() return _Nodeptr& -- an lvalue
-           accessor makes the head/node base an address
-           claimant, which should seat head in ecx and the
-           right load in edx.  Same fields, same call. */
-        struct ParentRef00483490 {
-            static __forceinline CNode00482A60 *&Call(
-                THead &h)
-            {
-                return *(CNode00482A60 **)((char *)&h + 4);
-            }
-        };
-        struct RightRef00483490 {
-            static __forceinline CNode00482A60 *&Call(
-                CNode00482A60 *n)
-            {
-                return n->m_right;
-            }
-        };
-        node = root = ParentRef00483490::Call(headRef);
+        node = root = (CNode00482A60 *)((int *)&headRef)[1];
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -3190,7 +3150,7 @@ struct CMap00483490 {
                 // -- register+split+plain is untried,
                 // register was only on the volatile
                 // load in B19R14).
-                Call00482730(RightRef00483490::Call(node)); // B20R29: ref accessor, above
+                Call00482730((CNode00482A60 *)((int *)node)[2]); // B20R20: int-index, above
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
                 // operator delete at all three 483490 sites
@@ -3820,16 +3780,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // shape is untried and its single rotated test
     // should seat id=esi and shrink-wrap ebp past
     // the early return, dropping the extra byte).
-    /* B20R29: pointer-add scan access (obj 209 vs orig
-       208, ebp pushed at +0x1 vs orig push ebx/esi with
-       ebp/edi shrink-wrapped past the scan).  Subscript
-       m_8400[id] was kept through every scan form and
-       claimant permutation; *(m_8400 + id) is the raw
-       base+offset access path, a fresh claimant shape
-       for id/this that should seat id=esi in the
-       prologue and sink the ebp push past the early
-       return (-1).  Same test, same increment. */
-    while (id < 1024 && *(m_8400 + id)) {
+    while (id < 1024 && m_8400[id]) {
         id++;
     }
     /* B20R15: nested-positive body instead of early
@@ -4310,25 +4261,7 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        ahead of i/zero/str, which should leave edi
        for str at the loop exit and drop the extra
        pair (-2).  Same pointers, same loop. */
-    /* B20R29: cloned sub-struct array walk (obj 199 vs
-       orig 197, +0xa prefix diff, ebp push/pop pair
-       seated instead of orig push edi/mov edi,s after
-       the loop).  Raw q byte-pointer arithmetic with
-       q[-0x20]/q[0] stores was kept through every
-       str/dest/i/zero claimant dose; the loop is an
-       array of 12 stride-0x40 sub-objects (bytes at
-       +0/+0x20 from base this+0x21), and array-of-
-       struct access is a fresh layout claimant shape
-       that should leave edi for str at loop exit and
-       drop the extra pair (-2).  Same offsets/stores. */
-    struct CSub00492E90 {
-        unsigned char m_0;
-        char _pad[0x20 - 1];
-        unsigned char m_20;
-        char _pad2[0x40 - 0x21];
-    };
-    CSub00492E90 *q =
-        (CSub00492E90 *)((char *)this + 0x21);
+    unsigned char *q = (unsigned char *)this + 0x41;
     int *r = m_1305;
     /* B20R17: i decl-initialized before zero (obj 199
        vs orig 197, +0x34 orig push edi/mov edi,s vs obj
@@ -4349,10 +4282,10 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // pushed only after the loop for str; the for-form
     // pushed edi ahead of the loop setup, 199 vs 197).
     do {
-        q->m_0 = zero;
-        q->m_20 = zero;
+        q[-0x20] = zero;
+        q[0] = zero;
         *r = 1;
-        q++;
+        q += 0x40;
         r++;
     } while (--i != 0);
     // Round 9: str local declared after the clear loop

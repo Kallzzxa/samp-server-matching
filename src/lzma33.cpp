@@ -353,15 +353,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        (orig ebx=len) at entry, so the volatile mp load seats
        in the remaining edx and son in ecx, dropping the +5
        rotation. All len reads/writes below use lenLocal. */
-    /* B20R29: len as reference alias to the parameter instead of
-       the B20R28 register copy (obj 233 vs orig 227, prefix +0x2
-       orig 54 obj 4c = first load edx vs ecx; the copy claimant
-       itself took a seat and rotated mp/son). A reference claimant
-       materialises no copy at entry: len writes go to the parameter
-       home the allocator already owns (orig ebx=len), so the
-       volatile mp load seats edx and son ecx as orig, dropping the
-       rotation. Reference-alias axis untried for len; same values. */
-    unsigned int &lenLocal = len;
+    register unsigned int lenLocal = len;
     volatile int diff;
     register unsigned int len2;
     // B19R11: volatile cur parameter + register alias
@@ -1075,27 +1067,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                live to each store, so hashValue stays edx, crc/mask/
                pos take edi and the copy drops, -2. Proven pool lever
                from natives_tmpl, untried for these stores; same slots. */
-            /* B20R29: hash tables as sub-array struct view (obj 165
-               vs orig 163, +2 mov ecx,edx hashValue copy, crc=ebx/
-               hash=edi vs orig crc->mask->pos=edi, hash=ecx,
-               hashValue=edx). Pool At(index+0x400) B20R27/R28 keeps
-               an index-add claimant live to each store; modelling
-               the real layout -- hash2 table then main table at
-               +0x400 entries -- makes each access base+index*4+disp
-               with the struct pointer as sole base claimant (orig
-               ecx=hash base), so hashValue stays edx, crc/mask/pos
-               take edi and the copy drops, -2. Same slots/values. */
-            struct CHashTables0048B7A0 {
-                unsigned int hash2[0x400];
-                unsigned int main[1];
-            };
-            register CHashTables0048B7A0 *tables =
-                (CHashTables0048B7A0 *)hash;
             register unsigned int oldPos =
-                tables->main[(unsigned int)hashValue];
-            tables->main[(unsigned int)hashValue] = pos;
+                hashPool->At((unsigned int)hashValue + 0x400);
+            hashPool->At((unsigned int)hashValue + 0x400) = pos;
+            // B20R5: hash2 mask statement at its orig
+            // point between the stores (orig and
+            // eax,0x3ff after the main store, before
+            // the hash2 store; mask in the index
+            // expression was the emulation form).
             hash2Value &= 0x3ff;
-            tables->hash2[(unsigned int)hash2Value] = pos;
+            hashPool->At((unsigned int)hash2Value) = pos;
                 Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
@@ -1511,24 +1492,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                     return mf->m_24;
                 }
             };
-            /* B20R29: hash base as pool struct with operator[]
-               reference (obj 210 vs orig 213, -3 = mov edx,eax hash3
-               copy + long and edx,0xffff coalesced into eax). Plain
-               pointer indexing was used in every prior dose here
-               (pool At only in 48b7a0/48adc0 siblings): the pool
-               this-claimant plus slot references live to each store
-               claim eax for the base as orig, evicting hash3Value
-               into mov edx,eax with the long and-form, +3. Same
-               slots/values, all hash[...] sites unchanged. */
-            struct CHashPool0048B850 {
-                unsigned int slots[1];
-                __forceinline unsigned int &operator[](unsigned int i)
-                {
-                    return slots[i];
-                }
-            };
-            register CHashPool0048B850 *hash =
-                (CHashPool0048B850 *)CHashBase0048B850::Base(p);
+            register unsigned int *hash =
+                CHashBase0048B850::Base(p);
             hashValue &= mask;
             register unsigned int oldPos =
                 hash[hashValue + 0x10400];
@@ -2091,25 +2056,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                     return mf->m_24;
                 }
             };
-            /* B20R29: hash base as pool struct with operator[]
-               reference (obj 164 vs orig 171, -7 = hash2/hash3 copy
-               movs coalesced + short and + head jmp rel8). Plain
-               pointer indexing in every prior dose here (pool At
-               only in 48b7a0/48adc0 siblings): pool this-claimant
-               plus slot references live across all three stores
-               claim eax for the base as orig, forcing mov edi,eax /
-               mov edx,eax copies and long and-forms; body crosses
-               127 so head jmp expands rel32, +7. Same slots/values,
-               all hash[...] sites unchanged. */
-            struct CHashPool0048B930 {
-                unsigned int slots[1];
-                __forceinline unsigned int &operator[](unsigned int i)
-                {
-                    return slots[i];
-                }
-            };
-            register CHashPool0048B930 *hash =
-                (CHashPool0048B930 *)CHashBase0048B930::Base(p);
+            register unsigned int *hash =
+                CHashBase0048B930::Base(p);
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
             // hash stores into son[cyc], ebx=pos;
