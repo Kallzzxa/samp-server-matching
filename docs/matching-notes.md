@@ -1719,3 +1719,24 @@ Remaining pool: 237 by progress. Yield at 48 focused workers
 stays satuan/round at best (+3 -> +2 -> +1 -> +0 -> +1 -> +0);
 honest ceiling unchanged: bytes 80.45%, 100% all-C++ still NOT
 near, plateau phase.
+
+## Relayed zip adoption (2026-12-13, CI 49103310799)
+
+Adopted exactly: new `src/natives_tmpl.cpp` + two units.csv rows
+(0x472cb0 GetPlayerTargetPlayer, 0x472cf0 GetPlayerTargetActor,
+template-shaped pool access) + `/G7` flag on 0x40fda0
+(smallfuncs5.cpp). CI success: **+2 matched, zero losses**
+([MATCH] 3765 -> 3767; both natives exact 58B). 0x40fda0 stayed
+mismatch with byte-identical diff to pre-/G7 CI (orig 8b 46 08 80
+vs obj 80 4e 02 01 at +0x10) — /G7 alone inert here, no /G7 sweep
+justified yet. matched.txt union: samp-server **3505/3740
+(93.72%, bytes 525293/652768 = 80.47%)**, total **3944/5243
+(75.22%, bytes 64.45%)**, 235 remain. Experiments: CI now logs
+c2.dll identity — size=1867776,
+sha256=BCD28F39B1798B07989C30A1DF471CF87FC20E3802D130901A08F83800E6B81E,
+version=13.10.3077 (VS.NET 2003 Disc 1 tree); comparison vs
+SP1/Toolkit 2003 c2.dll still needs those trees' hashes (not in
+repo/CI). LTCG /GL hypothesis already tested negative earlier
+(tools/ltcg_probe.py in CI: register-arg = static free /O2, /GL
+not needed) — not re-run as new evidence. Honest ceiling
+unchanged: plateau, gains satuan/round, 100% all-C++ not near.
