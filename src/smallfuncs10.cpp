@@ -525,38 +525,13 @@ void CUnk00465F00::Wrap(int id)
     unsigned short i = 0;
     if (highest >= 0) {
         do {
-            /* B20R12: typed-e reuse in continue-guard
-             * form with the bound AFTER the e test
-             * (B20R11F bound-before-load is same size
-             * but byte mismatch at +0x28: obj cmp
-             * si,0x3e8 where orig has mov ecx,[edi+
-             * eax*4+0x25d84], the m_pp2 load into ECX;
-             * orig order is ecx=m_pp[i] test, ecx=
-             * m_pp2[i] test, cmp si,0x3e8, movzx
-             * eax,si, dl=[eax+ecx+0x155], push esi,
-             * call, no mov).  Typed reuse was only
-             * tried nested-positive (R6) and in the
-             * && chain with the Flag dummy (R12),
-             * both obj 95; guard form with orig test
-             * order was only tried with a fresh e
-             * born at the second load (R2/R10).  One
-             * typed e carrying both loads in guard
-             * form should keep the first load's ECX
-             * home for the m_pp2 load (orig +0x28),
-             * freeing EAX for movzx eax,si and
-             * deleting mov ecx,eax. */
-            CElem00465F00 *e =
-                (CElem00465F00 *)m_pp[i];
-            if (!e) {
-                continue;
-            }
-            e = m_pp2[i];
-            if (!e) {
+            if (!m_pp[i]) {
                 continue;
             }
             if ((unsigned short)id >= 1000) {
                 continue;
             }
+            CElem00465F00 *e = m_pp2[i];
             if (!e->m_flag[(unsigned short)id]) {
                 continue;
             }
