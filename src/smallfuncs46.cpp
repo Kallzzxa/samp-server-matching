@@ -1546,20 +1546,8 @@ void Func0049CEA0(CPacket46 *packet)
         }
 
 reject2: /* B20R40: orig 0x49d422 name arm */
-        /* B20R41: reason=2 store inside the WriteBits
-           argument evaluation.  Orig name arm keeps its
-           own setup (push 1 / push 8 / lea eax,reason /
-           mov byte [reason],2 / push eax / jmp shared
-           bsOut lea+call at 0x49d447) with the store
-           interleaved between lea and push; a plain
-           store before the call lets VC merge this
-           setup into the shared reject WriteBits
-           (obj 1622 vs orig 1646).  The comma form
-           evaluates the store while building the first
-           argument, after the 1/8 pushes, so the setup
-           cannot cross-jump merge.  Semantics same. */
-        bsOut.WriteBits46((small.reason = 2,
-                           (char *)&small.reason), 8, 1);
+        small.reason = 2;
+        bsOut.WriteBits46((char *)&small.reason, 8, 1);
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
         small.reason = 1;
@@ -2110,23 +2098,8 @@ int Func0049E480(unsigned int ip,
         char *hostname;
         char *gamemode;
         char *language;
-        /* B20R41: hostLen/gameLen out of the frame
-           struct (obj frame 0x2c vs orig 0x24, no
-           callee-saved pushes).  Orig neither owns a
-           frame slot: hostLen lives in the dead ip
-           parameter slot (mov [esp+0x38],eax after the
-           hostname strlen, reloads [esp+0x38] for the
-           total/store/memcpy), gameLen lives in ebp
-           (mov ebp,eax / cmp ebp,0x1e / mov ebp,0x1e,
-           ebp through total and the gamemode store/
-           memcpy).  Struct members cannot slot-share
-           or register-home, so the 7-member struct
-           over-reserves exactly the two extra slots;
-           plain hostLen can share a dead slot and
-           register gameLen claims ebp.  Remaining
-           members hostname/gamemode/language/langLen/
-           total are the orig slot owners
-           (esp+0x1c/0x20/0x24/0x10/0x28). */
+        int hostLen;
+        int gameLen; // B19R11: back in struct (R5 base)
         int langLen;
         int total;   // B20R6: was plain local below
         // B20R10: password back to a plain local
@@ -2144,8 +2117,6 @@ int Func0049E480(unsigned int ip,
     };
 #pragma pack(pop)
     CFrame46 frame;
-    int hostLen;          /* B20R41: see struct note */
-    register int gameLen; /* B20R41: orig ebp home */
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2308,13 +2279,13 @@ int Func0049E480(unsigned int ip,
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
         frame.hostname = g_004FC43C_46->GetString46("hostname");
-        hostLen = (int)strlen(frame.hostname);
-        if ((unsigned int)hostLen > 50)
-            hostLen = 50;
+        frame.hostLen = (int)strlen(frame.hostname);
+        if ((unsigned int)frame.hostLen > 50)
+            frame.hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        gameLen = (int)strlen(frame.gamemode);
-        if ((unsigned int)gameLen > 30)
-            gameLen = 30;
+        frame.gameLen = (int)strlen(frame.gamemode);
+        if ((unsigned int)frame.gameLen > 30)
+            frame.gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");
         frame.langLen = (int)strlen(frame.language);
         if ((unsigned int)frame.langLen > 30)
