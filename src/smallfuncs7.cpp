@@ -1040,13 +1040,22 @@ CUnk00450990::CUnk00450990()
 #pragma pack(push, 1)
 struct CNode00482F40 {
     char _pad[0xff];
-    int m_ff;
-    int m_103;
-    int m_107;
-    int m_10b;
-    int m_10f;
-    int m_113;
-    int m_117;
+    // B19R11: volatile node fields (orig store order
+    // m_107/m_ff/m_103, xor/add-esp, m_10f, lea/push
+    // &value, m_113/m_10b/m_117, eax=m_c, lea/push
+    // &result; R10 plain fields sank m_107 and m_10f
+    // past the zero stores and both lea/push pairs,
+    // obj 141 vs 140 -- volatile stores cannot be
+    // reordered against each other, so the written
+    // order below should hold with only the non-store
+    // ops interleaving as orig).
+    volatile int m_ff;
+    volatile int m_103;
+    volatile int m_107;
+    volatile int m_10b;
+    volatile int m_10f;
+    volatile int m_113;
+    volatile int m_117;
 };
 #pragma pack(pop)
 
@@ -1084,7 +1093,16 @@ struct CUnk00482F40 {
     // final reload, and plain m_c lets the pair id
     // rematerialise from m_c as orig instead of keeping
     // nid live in a second callee-saved register).
-    int m_c;
+    // B19R11: volatile m_c restored (R10 plain m_c +
+    // id=nid kept nid live across both calls in EBX:
+    // push ebx, ecx=++m_c, mov ebx,ecx, obj 141 vs
+    // 140; orig esi=++m_c reused for node, id and the
+    // return both reloaded from m_c -- volatile m_c
+    // forces those reloads and lets nid die at the
+    // store, freeing ESI for the increment and node;
+    // expected -4 for push/pop/mov ebx, +3 for the
+    // eax=m_c reload = 140).
+    volatile int m_c;
     // Callee at 0x482a60 is a map insert returning a pair by value:
     // hidden sret pointer is stack arg1, the value pair pointer is
     // stack arg2 (its mangling in smallfuncs22 is
@@ -1244,7 +1262,10 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // slot, zero stores, eax=m_c, lea/push &result high
     // slot, ecx=this, value stores right before the call;
     // temp from m_c directly obj 137 vs 140).
-    int id = nid; /* B19R10: see nid above */
+    // B19R11: id reloaded from volatile m_c, nid dead
+    // after its store above (see m_c decl; R10 id=nid
+    // was the EBX claim, obj 141 vs 140).
+    int id = m_c;
     // B19R3: named value local passed by value (orig
     // lea/push &value, ecx=this, id/node stores into the
     // value slot right before the call, m_c reload after;
@@ -1700,20 +1721,27 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // steering form, here it should seat w in DX and
     // rotate global/sub/b to ECX/EAX/CL, unmerging
     // the duplicated tails for the missing 6 bytes).
-    register unsigned short w = p->m_w8;
-    if (!g_p00475D30->GetPlayer(w)) {
-        return 0;
-    }
-    CSub00475D30 *sub = g_p00475D30->m_18;
-    if (!sub) {
-        return 0;
-    }
-    if (p->m_b4 >= 0x80) {
-        ((CObj00475D30 *)0)->Helper(w);
+    // B19R11: matched-sibling shape instead of the
+    // 0x475cc0 twin (R10 register w inert: obj 92,
+    // w in AX, global EDX, sub ECX, dl=m_b4, push eax
+    // hoisted over both tails; the matched siblings
+    // 0x476560/0x477420/0x477220 in this TU all use a
+    // single && chain with direct field reads and no
+    // w/sub locals, and all seat w in DX with
+    // ecx=global -- direct p->m_w8 reads at GetPlayer
+    // and both Helper tails should claim DX the same
+    // way, restoring cmp dx 5-byte form, eax=sub,
+    // cl=m_b4 and the duplicated push edx tails for
+    // the missing 6 bytes).
+    if (g_p00475D30->GetPlayer(p->m_w8) && g_p00475D30->m_18) {
+        if (p->m_b4 >= 0x80) {
+            ((CObj00475D30 *)0)->Helper(p->m_w8);
+        } else {
+            g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
+        }
         return 1;
     }
-    sub->m_pp[p->m_b4]->Helper(w);
-    return 1;
+    return 0;
 }
 
 // 0x00453a50
@@ -1738,7 +1766,14 @@ struct CId00453A50 {
 #pragma pack(pop)
 
 struct CItem00453A50 {
-    unsigned short m_w0;
+    // B19R11: volatile m_w0 (orig mov dx,[ecx] /
+    // cmp dx,0xffff 4-byte form behind the 7-byte
+    // align pad; R10 obj 102 vs 103 with the pad
+    // present but w in AX, cmp ax,0xffff 3-byte form
+    // = the missing byte, through every decl/register
+    // dose -- a volatile field load is a distinct
+    // claim and should seat w in DX as orig).
+    volatile unsigned short m_w0;
     char _pad[2];
     void *m_4;
 };
@@ -1816,7 +1851,17 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // order after the call obj 102 vs 103, pad 1 short
     // -- a pre-call item declaration changes the loop
     // register claim set and should restore the pad).
-    register CItem00453A50 *item;
+    // B19R11: item declared at its assignment below,
+    // not before the call (R10 obj eax=a, dx=b loaded
+    // up front, esi=esp id temp, w in AX, 102 vs 103;
+    // orig edx=a, eax=esp temp, dx=b reloaded after
+    // the pushes, w in DX -- the pre-call register
+    // item local is the remaining ESI claim ahead of
+    // the call, and removing it should rotate
+    // temp/a/b/w to eax/edx/dx/dx; the align pad it
+    // was added for in R5 is present in R10 obj and
+    // may now be held by the dummy Helper + register
+    // w combination).
     // B19R10: plain b again, volatile-deref read reverted
     // (orig mov edx,[esp+4]=a first, push ebx/esi/edi,
     // push 1/1, sub esp,8, mov eax,esp temp, [eax]=edx,
@@ -1855,7 +1900,7 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // 102 vs 103, pad 1 short -- decl order mirroring
     // orig xor edi ahead of lea ecx is untried).
     register int i = 0; /* B19R6: register i, see above */
-    item = obj->m_items; /* B19R5: assigned here, declared above */
+    register CItem00453A50 *item = obj->m_items; /* B19R11: declared here */
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
     // movzx edx,dx, cmp edx,esi; R8 direct field reads and
@@ -2303,9 +2348,24 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     register CArg004909D0 *pp = p;
     CStr004909D0 *node = self->Helper(pp);
     CIter004909D0 it(node);
+    // B19R11: cnt/str register locals assigned in orig
+    // load order inside the || right operand via comma
+    // (R10 c_str shape inert, same size: obj cmp
+    // [eax+0x24],0x10 / jb / ecx=str / eax=size /
+    // push eax / push ecx / ecx=m_14, tails copy via
+    // ECX; orig ecx=size loaded before the jb, eax=str,
+    // push ecx / push eax / eax=m_14, tails copy via
+    // EDX -- forcing the size load ahead of the c_str
+    // branch should seat cnt in ECX and str in EAX,
+    // cascading m_14 to EAX and the tail copy to EDX;
+    // named cnt/str locals were only tried in the
+    // pre-twin form, not as comma assignments keeping
+    // the short-circuit).
+    register unsigned int cnt;
+    register const char *str;
     return (node == (CStr004909D0 *)self->m_4 ||
-            pp->Helper2(0, pp->m_14, node->m_str.c_str(),
-                        node->m_str.m_14) < 0)
+            (cnt = node->m_str.m_14, str = node->m_str.c_str(),
+             pp->Helper2(0, pp->m_14, str, cnt) < 0))
                ? CIter004909D0(self->m_4)
                : it; /* B19R10: c_str shape above */
 }
@@ -2809,6 +2869,20 @@ struct CArg0040C470 {
     // (coordinator units.csv row in report)).
     CArg0040C470() {}
     CArg0040C470(const CArg0040C470 &o) : m_0(o.m_0) {}
+    // B19R11: user dtor as well as copy ctor (R10
+    // copy ctor alone still gave thiscall ret 4,
+    // node in EAX, key EDI, n ESI, base EBX, obj 114
+    // vs 109; orig ecx=this, arg in first stack slot,
+    // plain ret, esi=node, ebx=key, eax=n, edi=base,
+    // and the sole caller at 0x40d746 pushes the node
+    // pointer, mov ecx,list, call, pop ecx cleanup --
+    // a UDT arg with a non-trivial dtor is destroyed
+    // by the caller in VC7.1, which should flip the
+    // callee to caller cleanup/plain ret without
+    // EH-tracking the empty dtor, rotating node/key/
+    // n/base to esi/ebx/eax/edi; mangling unchanged
+    // ?Insert@CUnk0040C470@@QAEXUCArg0040C470@@@Z).
+    ~CArg0040C470() {}
 };
 
 struct CUnk0040C470 {
@@ -4063,6 +4137,19 @@ struct CArg004A6AFB {
     // fail form (orig call/mov [eax],13, call/mov [eax],5,
     // jmp back to the middle or eax,-1; two pointer locals
     // rotated the block merge at the same size).
+// B19R11: upstream identification -- this is CRT
+// __access (config/lib_matched.csv: 0x004a6afb, 70
+// bytes, candidates __access;__waccess, libcmt.lib,
+// byte-identical masked relocs; the import at
+// 0x4b2090 is GetFileAttributesA per
+// config/imports.csv, so the narrow __access, not
+// __waccess, and the caller at 0x405ac2 passes
+// a char path buffer).  Report an adoption row
+// samp-server,0x004a6afb,__access,lib:libcmt.lib,
+// replacing the smallfuncs7 row; the hand shape
+// below (same size, dosmaperr block sunk to the
+// end, je at +0xd vs orig jne +0x11) is kept only
+// as fallback and is not edited this round.
 // B19R9: negated outer if, fail arm written after it
 // in orig block order (orig cmp eax,-1/jne test block,
 // fallthrough dosmaperr + or eax,-1/ret inline, stores

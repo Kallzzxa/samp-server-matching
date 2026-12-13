@@ -416,7 +416,23 @@ extern "C" int __crtCompareStringA(volatile int locale,
     int alloc2;
     int result;
     int alloc1;
-    char *converted2;
+    // B19R11: volatile converted2 (obj 895 vs orig
+    // 900; R10 register hints on converted1/ansiCp/
+    // useCp inert, frame still 0x44 vs orig 0x40,
+    // ansiCp still slotted).  Orig keeps converted2
+    // in its frame slot at every ANSI site (zero
+    // store [ebp-0x38] at arm entry, mov slot,eax
+    // after ___convertcp, mov eax,slot / mov
+    // [src2],eax, push slot at the free) while
+    // converted1 rides edi; obj instead caches
+    // converted2 in esi (mov esi,eax, mov
+    // [src2],esi, push esi) and slots ansiCp.
+    // Volatile converted1 overshot +11 (B19R1) but
+    // converted2 has fewer sites, all ANSI-arm:
+    // pinning it should add ~+4..+6 of slot
+    // store/reload/push traffic toward 900 and
+    // free esi for ansiCp/result as in orig.
+    char *volatile converted2;
     unsigned short *pw1;
 
     if (g_0051C6CCCB == zero) {
@@ -589,9 +605,20 @@ extern "C" int __crtCompareStringA(volatile int locale,
                 // deref per iteration without the second
                 // deref of the no-alias form: expected
                 // +3..+5 from 895 toward 900.
-                unsigned char c2 = (unsigned char)src2[0];
+                // B19R11: c2 load moved AFTER the p[1]
+                // terminator test (R7-R10 c2-first:
+                // obj mov ecx,[src2] / mov cl,[ecx]
+                // ahead of mov dl,[eax+1] / test dl;
+                // orig walk2, like walk1, loads/tests
+                // dl first, then dereferences src2
+                // once: mov dl,[eax+1] / test dl / je /
+                // mov ecx,[src2] / mov cl,[ecx] / cmp
+                // cl,[eax] / cmp cl,dl).  Same
+                // instruction multiset, size-neutral
+                // reorder toward orig byte order.
                 if (p[1] == 0)
                     return 1;
+                unsigned char c2 = (unsigned char)src2[0];
                 if (c2 >= p[0] && c2 <= p[1])
                     return two;
                 p += two;

@@ -996,17 +996,66 @@ void CUnk0045D840::Wrap()
     // for alloc and esi for e, with head succeeding
     // into ebx at the loop top.  EH scope unchanged
     // (q only; pp/e/i are POD).
-    CQueue0045D840 q;
+    // B19R11: REVERT upstream Size/Pop route (R9 246,
+    // R10 pp-walk 244 vs orig 251 -- each upstream
+    // dose lost bytes; the R8 fused size/pop in Wrap
+    // was 249, closest) and restore that fused body
+    // verbatim, with ONE new lever: claimant
+    // declaration order.  R8 declared e/i/pp before q
+    // and cap/head after Push (push order in orig is
+    // ebx=head/pp, ebp=cap, esi=e, edi=i, and no ebx
+    // seated).  Here head/pp/cap/e/i are all declared
+    // uninitialised BEFORE q, in orig push order, so
+    // all four callee-saved claimants are known at
+    // entry in that order; cap/head are assigned
+    // after Push as orig mov ebp,alloc / mov ebx,head.
+    // Predict revert +5 to 249 base, claimant order
+    // seats ebx push/pop +2 -> 251.  EH scope
+    // unchanged (q only; claimants are POD, declared
+    // before q but constructed after it in codegen
+    // terms -- no ctor/dtor scope change).
+    register unsigned int head;
+    register void **pp;
+    register unsigned int cap;
     register CElem0045D840 *e;
     register int i;
+    CQueue0045D840 q;
     q.Method0044E2A0(m_10);
-    while (q.Size()) {
-        e = (CElem0045D840 *)q.Pop();
+    cap = q.m_c;
+    head = q.m_4;
+    for (;;) {
+        unsigned int tail = q.m_8;
+        unsigned int size;
+        if (head > tail) {
+            size = cap - head + tail;
+        } else {
+            size = tail - head;
+        }
+        if (!size) {
+            break;
+        }
+        head++;
+        q.m_4 = head;
+        if (head == cap) {
+            e = (CElem0045D840 *)q.m_0[cap - 1];
+            q.m_4 = 0;
+            head = 0;
+        } else if (head == 0) {
+            e = (CElem0045D840 *)q.m_0[cap - 1];
+        } else {
+            e = (CElem0045D840 *)q.m_0[head - 1];
+        }
         if (!e->m_0) {
-            register void **pp = e->m_d0;
-            for (i = 0; i < e->m_4 + 1; i++) {
-                q.Method0044E2A0(pp);
-                pp++;
+            int cnt = e->m_4 + 1;
+            if (cnt > 0) {
+                i = 0;
+                pp = e->m_d0;
+                do {
+                    q.Method0044E2A0(pp);
+                    pp++;
+                } while (++i < *(volatile int *)&e->m_4 + 1);
+                cap = q.m_c;
+                head = q.m_4;
             }
         }
         Method0045C910(e);
@@ -1796,11 +1845,25 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // order with all four pushes before the src
     // load.  Pad below also narrows to unsigned
     // char (see there).
+    // B19R11: twin-mirror plain locals, all register
+    // hints dropped (R10 frame-first + s/i/l order +
+    // uchar pad overshot 255 -> 253 vs orig 254; the
+    // matched encrypt twin 0x00463b50 in this TU uses
+    // plain ctx/pad/i/hdr locals with no register
+    // hints and seats its homes itself).  Every
+    // claimant permutation/hint dose R2-R10 either
+    // kept the ebp=src rotation or now undershoots;
+    // plain s/i/l/d/pad/o in the R10 declaration
+    // order lets the allocator seat edi=src / esi=i
+    // then pad / ebp=len then out / ebx=this then dst
+    // as in the twin, and a materialised reload is
+    // the +1 back to 254.  Volatile src kept (inert
+    // R9, unmangled); types/order unchanged.
     CLocal00463B50 ctx;
     unsigned char hdr;
-    register unsigned char *s = src;
-    register int i = 0;
-    register int l;
+    unsigned char *s = src;
+    int i = 0;
+    int l;
     // B18R9: ctx.m_8 seeded from i (orig xor esi,esi /
     // cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi --
     // the i zero register is the store source; B18R8
@@ -1836,7 +1899,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // copy arms; B18R10 inline h check was 255 vs
     // orig 254 -- dst itself is the unseated claimant
     // reloaded per use).
-    register unsigned char *d = dst; /* B18R15: register dst alias (ebx) */
+    unsigned char *d = dst;
     hdr = d[0];
     // B19R9: pad as its own register local, i dead
     // after the decrypt loop (obj xor ecx,ecx / mov
@@ -1853,7 +1916,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // i's dead home, -2, with l-=pad / lea outLen
     // and the ebp=out arm reloads netting -1 to 254
     // if the rotation above seats).
-    register unsigned char pad = (unsigned char)(d[1] & 0xf);
+    unsigned char pad = (unsigned char)(d[1] & 0xf);
     // B18R14: pad narrowed through unsigned char
     // (orig mov al,[ebx+1] / and al,0xf / movzx
     // esi,al; B18R13 combined-check form was 255
@@ -1874,7 +1937,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // excess); a named register alias mirroring the
     // d=dst alias above should seat ebp=out once and
     // shorten the copy-arm reloads (-1 -> 254).
-    register int *o = out;
+    int *o = out;
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /

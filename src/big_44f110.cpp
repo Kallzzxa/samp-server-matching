@@ -391,6 +391,23 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
+        // B19R11: messagesInQueue declared here, after
+        // the GetTime call but before every FP local
+        // (wall, one new idea).  Dose/response: at the
+        // branch head (R9, live across GetTime) it
+        // materialised a slot, +8 to 2349; between
+        // instKbits and the kbits locals (R6 const /
+        // R10 plain) its load sinks to the push at
+        // +0x3cd, sole diff vs orig mov edi,[esi+0x108]
+        // hoisted to +0x380 amid the staging copies.
+        // This intermediate forest position -- after
+        // the call, so no slot for call-crossing, but
+        // ahead of the received/sent/inst/kbits trees
+        // -- should raise the load's scheduling
+        // priority into the staging cluster as in
+        // orig, size staying 2341.
+        unsigned int messagesInQueue =
+            s->messagesInInternalOutputQueue;
         // Batch 18 round 3: /G7 verdict + inst-KBits hoist.
         // /G7 (on this row since round 1, confounded with the
         // round-1 base pointers and round-2 packetloss hoist)
@@ -627,8 +644,12 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // the branch head (see there).
         // B19R10: back at this R6/R8 position, plain
         // (non-const) -- see branch-head note above.
-        unsigned int messagesInQueue =
-            s->messagesInInternalOutputQueue;
+        // B19R11: declaration moved up to just after
+        // inverseElapsedTime (see there; R10 plain at
+        // this position kept same size 2341 with the
+        // sole diff now the load placement: orig mov
+        // edi,[esi+0x108] at +0x380 amid the staging
+        // copies, obj sinks it to +0x3cd at its push).
         // B19R8: received local stops at bits*inverse;
         // the final * 0.001 moves to the call argument
         // below (R7 helper inert, same +0x386 swap:

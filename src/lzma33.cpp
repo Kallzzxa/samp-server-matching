@@ -105,18 +105,29 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // Field-access k/k2 is the one upstream form not yet
     // judged: cached pos should take ebx, k ecx, the k2
     // copy edx with the avail original in esi).
+    // B19R11: comparison operand order flipped to orig
+    // branch forms (R10 field-access k/k2 seated every
+    // register exactly, same size, only 4 diff bytes:
+    // orig cmp edx,ecx/jae, cmp edx,edi/ja to the sub
+    // block placed after the test/1 block, cmp edx,ecx/
+    // jae; obj cmp ecx,edx/jbe, cmp edx,edi/jbe to the
+    // test block, cmp ecx,edx/jbe.  diff<k, k2<=m_44
+    // with the sub in the else, and k2<k should emit
+    // the orig cmp/jae, cmp/ja layout at same size).
     unsigned int k = (unsigned int)-1 - p->m_4;
-    if (k > p->m_18 - p->m_14) {
+    if (p->m_18 - p->m_14 < k) {
         k = p->m_18 - p->m_14;
     }
     {
         unsigned int k2 = p->m_c - p->m_4;
-        if (k2 > p->m_44) {
+        if (k2 <= p->m_44) {
+            if (k2 != 0) {
+                k2 = 1;
+            }
+        } else {
             k2 -= p->m_44;
-        } else if (k2 != 0) {
-            k2 = 1;
         }
-        if (k > k2) {
+        if (k2 < k) {
             k = k2;
         }
         k2 = p->m_c - p->m_4;
@@ -169,7 +180,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // plain pos R8 obj 221 vs orig 227 with len=ebp/cur=edi
     // rotation.  Twin 48aeb0 volatile-pos dose; scalar
     // volatile leaves mangling unchanged).
-    volatile unsigned int pos, unsigned char *cur, unsigned int *son,
+    volatile unsigned int pos, unsigned char *volatile cur, unsigned int *son,
     volatile unsigned int cyclicBufferPos,
     volatile unsigned int cyclicBufferSize,
     // B19R4: volatile cutValue parameter (orig dec/
@@ -239,7 +250,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // plain pos R8 obj 221 vs orig 227 with len=ebp/cur=edi
     // rotation.  Twin 48aeb0 volatile-pos dose; scalar
     // volatile leaves mangling unchanged).
-    volatile unsigned int pos, unsigned char *cur, unsigned int *son,
+    volatile unsigned int pos, unsigned char *volatile cur, unsigned int *son,
     volatile unsigned int cyclicBufferPos,
     volatile unsigned int cyclicBufferSize,
     volatile unsigned int cutValue,
@@ -261,6 +272,17 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // diff stayed in ecx, len2=eax, no frame slot, -17).
     register unsigned int len2;
     int diff;
+    // B19R11: volatile cur parameter + register alias
+    // (orig len=eax->ebx, cur=ebp loaded from its stack
+    // slot, delta=ecx, edi=distances, push ecx diff slot;
+    // R9/R10 obj 210 vs orig 227 with cur=edi incoming
+    // register, len=ebp from stack, delta=edx, diff in
+    // ecx -- anchor-side steering (helper-return len R5,
+    // computed cur R10) inert.  Volatile-param lever:
+    // cur must arrive in its stack slot, the register
+    // alias loads it once toward ebp, freeing edi for
+    // distances and the eax convention seat for len).
+    register unsigned char *curR = cur;
     // B18R6: upstream while (cutValue-- != 0) loop
     // with the son store before delta is computed
     // (orig initial test cutValue / jz exit, dec at
@@ -319,20 +341,20 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             // son / eax=[eax+edi*4] store matchPos slot;
             // pair pointer arithmetic B18R5-R14 obj 221
             // vs orig 227).
-            unsigned char *pb = cur - delta;
+            unsigned char *pb = curR - delta;
             unsigned int cyclicPos = cyclicBufferPos - delta +
                 (cyclicBufferPos < delta ? cyclicBufferSize : 0);
             matchPos = son[cyclicPos];
-            if (pb[len] == cur[len] && pb[0] == cur[0]) {
+            if (pb[len] == curR[len] && pb[0] == curR[0]) {
                 {
-                    diff = (int)(pb - cur);
+                    diff = (int)(pb - curR);
                     // B18R7: inner compare through a
                     // walking pointer (orig lea edi,
                     // [ebp+1] / mov dl,[diff+edi] /
                     // cmp dl,[edi] / inc esi / inc edi;
                     // cur[len2+diff] indexing B18R5-R6
                     // was 224 vs orig 227).
-                    unsigned char *pc = cur + 1;
+                    unsigned char *pc = curR + 1;
                     for (len2 = 1; len2 != lenLimit; len2++) {
                         if (pc[diff] != *pc) {
                             break;
@@ -513,7 +535,10 @@ struct CUnk0048B7A0 {
     unsigned int m_14;
     unsigned int m_18;
     char _pad2[8];
-    unsigned int *m_24;
+    // B19R11: volatile hash-base member (see hash
+    // local below; pins the single m_24 load at its
+    // source point, struct-local, mangling AAU same).
+    unsigned int *volatile m_24;
     unsigned int *m_28;
     unsigned int m_2c;
     unsigned int m_30;
@@ -608,14 +633,28 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             register unsigned char *data = p->m_0;
             unsigned int hash2Value =
                 p->m_60[data[0]] ^ data[1];
+            // B19R11: hash local read from the volatile
+            // member right after hash2, stores through it
+            // (orig ecx=hash base loaded before the xor,
+            // edi=crc->mask->pos, edx=hashValue, ebx=
+            // oldPos, count in its stack slot; R10 field
+            // base at the stores reloads m_24 per store
+            // + lea slot, freed a callee-saved seat so
+            // count took ebx, obj 178 vs orig 163; R9
+            // plain hash local after hashValue took edi,
+            // mask ebx, mov ecx,edx copy, obj 165.  The
+            // volatile read pins the load early while
+            // data/crc seats are live, aiming ecx=hash
+            // and restoring count to its slot, -15).
+            unsigned int *hash = p->m_24;
             unsigned int hashValue =
                 ((unsigned int)data[2] << 8) ^ hash2Value;
             hashValue &= p->m_2c;
             register unsigned int oldPos =
-                p->m_24[hashValue + 0x400];
+                hash[hashValue + 0x400];
             register unsigned int pos = p->m_4;
-            p->m_24[hashValue + 0x400] = pos;
-            p->m_24[hash2Value & 0x3ff] = pos;
+            hash[hashValue + 0x400] = pos;
+            hash[hash2Value & 0x3ff] = pos;
                 Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
@@ -671,7 +710,10 @@ struct CUnk0048B850 {
     unsigned int m_14;
     unsigned int m_18;
     char _pad2[8];
-    unsigned int *m_24;
+    // B19R11: volatile hash-base member (see hash
+    // local below; pins the single m_24 load at its
+    // source point, struct-local, mangling AAU same).
+    unsigned int *volatile m_24;
     unsigned int *m_28;
     unsigned int m_2c;
     unsigned int m_30;
@@ -832,6 +874,20 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             register unsigned int hash3Copy = hash3Value;
             hashValue =
                 (p->m_60[data[3]] << 5) ^ hash3Value;
+            // B19R11: hash local read from the volatile
+            // member between hashValue and the mask and,
+            // stores through it below (orig mov edi,eax
+            // hash2 copy / mov edx,eax hash3 copy / eax=
+            // hash base / and ecx,ebx, count stack slot;
+            // R9 plain hash local at this point was
+            // hoisted into edi at the hash2-copy point,
+            // both copies coalesced, obj 208 vs orig
+            // 213; R10 field base reloads per store +
+            // lea, count took ebp, exact size rotated.
+            // Volatile read cannot hoist, so eax is the
+            // free seat at the orig point and both copy
+            // movs + count slot should return).
+            unsigned int *hash = p->m_24;
             // B19R10: no hash local, m_24 field base at the
             // stores, copies masked in place (orig mov
             // edi,eax hash2 copy / mov edx,eax hash3 copy /
@@ -845,17 +901,17 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // and-forms, +5).
             hashValue &= mask;
             register unsigned int oldPos =
-                p->m_24[hashValue + 0x10400];
+                hash[hashValue + 0x10400];
             // B18R10: register pos (orig ebx=mask, then
             // ebx=pos held across the three hash stores
             // and pushed to the helper, ebp=oldPos;
             // plain pos B18R5-R9 obj 203 vs orig 213).
             register unsigned int pos = p->m_4;
-            p->m_24[hashValue + 0x10400] = pos;
+            hash[hashValue + 0x10400] = pos;
             hash3Copy &= 0xffff;
-            p->m_24[hash3Copy + 0x400] = pos;
+            hash[hash3Copy + 0x400] = pos;
             hash2Copy &= 0x3ff;
-            p->m_24[hash2Copy] = pos;
+            hash[hash2Copy] = pos;
             // B18R11: helper pos argument reloaded from
             // the field (orig ebx=pos for the hash
             // stores, then ecx=m_4 reloaded and pushed;
@@ -915,7 +971,10 @@ struct CUnk0048B930 {
     unsigned int m_14;
     unsigned int m_18;
     char _pad2[8];
-    unsigned int *m_24;
+    // B19R11: volatile hash-base member (see hash
+    // local below; pins the single m_24 load at its
+    // source point, struct-local, mangling AAU same).
+    unsigned int *volatile m_24;
     unsigned int *m_28;
     unsigned int m_2c;
     unsigned int m_30;
@@ -1076,6 +1135,18 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             register unsigned int hash3Copy = hash3Value;
             hashValue =
                 (p->m_60[data[3]] << 5) ^ hash3Value;
+            // B19R11: hash local read from the volatile
+            // member between hashValue and the mask and,
+            // stores through it below (orig esi=p, ebp=
+            // mask->oldPos, ebx=pos, edi=hash2 copy,
+            // edx=hash3 copy, eax=hash base; R10 field
+            // base reloads per store + lea, ebp seat
+            // lost, obj 167 vs orig 171 -- but p=esi and
+            // both mov eax,esi tails held via the AD70
+            // clobber.  Volatile read pins eax=hash at
+            // the orig point as in 48b850, restoring
+            // ebp=mask->oldPos pressure, +4).
+            unsigned int *hash = p->m_24;
             // B19R10: no hash local, m_24 field base at the
             // stores, copies masked in place (orig mov
             // edi,eax hash2 copy / mov edx,eax hash3 copy /
@@ -1094,12 +1165,12 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // plain oldPos B18R5-R6 was 159 vs
             // orig 171).
             register unsigned int oldPos =
-                p->m_24[hashValue + 0x10400];
-            p->m_24[hashValue + 0x10400] = pos;
+                hash[hashValue + 0x10400];
+            hash[hashValue + 0x10400] = pos;
             hash3Copy &= 0xffff;
-            p->m_24[hash3Copy + 0x400] = pos;
+            hash[hash3Copy + 0x400] = pos;
             hash2Copy &= 0x3ff;
-            p->m_24[hash2Copy] = pos;
+            hash[hash2Copy] = pos;
             p->m_28[p->m_14] = oldPos;
             {
                 // B18R2: all four loads first, incs, cmp,

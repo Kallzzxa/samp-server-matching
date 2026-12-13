@@ -1358,8 +1358,12 @@ struct CTryEntry974D {
 
 // B19R9: frame-struct temp for Func004A974D result
 // (see R9 note at the declaration).
+// B19R11: ctor added (see R11 note at the
+// declaration); trivial/no dtor, so no EH cleanup
+// state should be introduced.
 struct CResult974D {
     void *m_0;
+    CResult974D(void *p) : m_0(p) {}
 };
 
 // Batch 18 R3: volatile-est form judged same-size,
@@ -1527,8 +1531,27 @@ __declspec(noinline) static void *Func004A974D(
     // EH shape and mangling unchanged; risk slot
     // reseat for the aggregate (then revert to
     // the R8 scalar form, still 452).
-    CResult974D result;
-    result.m_0 = est;
+    // B19R11: result ctor-initialized from est
+    // (R10 register hint on est inert: exact size
+    // 452, first diff +0xd, obj mov edi,[ebp+0xc] /
+    // mov esi,[ebp+8] ahead of mov ebx,ecx; R9
+    // struct member store, R8 decl-first, barrier,
+    // volatile params/result, comma chain, slot-
+    // order decls, optimize a/w-off all inert).
+    // A member assignment is a free IR node the
+    // scheduler sinks below the param loads; a
+    // constructor call node is sequenced at the
+    // declaration like a real call, so the inlined
+    // est read should claim ebx (mov ebx,ecx)
+    // before mov edi,[ebp+0xc] / mov esi,[ebp+8] /
+    // mov [ebp-0x20],ebx as in orig.  Ctor is
+    // trivial with no dtor: no EH state/cleanup
+    // expected, size should stay 452; risk VC
+    // still sinks the inlined store (inert, then
+    // this prolog rotation is a scheduling wall)
+    // or the ctor introduces an EH state byte
+    // change in the scope table -- flag for CI.
+    CResult974D result(est);
     char frameBuf[8];
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi

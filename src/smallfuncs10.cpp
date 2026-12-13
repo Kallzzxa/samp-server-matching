@@ -665,7 +665,6 @@ void CUnk00465EA0::Wrap(int id)
     unsigned short i = 0;
     if (highest >= 0) {
         do {
-            CElem00465EA0 *e;
             // B19R9: single && chain with the e
             // assignment inside the condition, test
             // order exactly orig (cmp bx,si self-skip,
@@ -685,9 +684,24 @@ void CUnk00465EA0::Wrap(int id)
             // B19R10: bound+flag via the volatile-e
             // Flag00465EA0(id, e) dummy above instead
             // of the inline subscript (see dummy).
-            if (i != (unsigned short)id && m_pp[i] &&
-                (e = m_pp2[i]) && Flag00465EA0(id, e)) {
-                e->Helper(id);
+            // B19R11: ONE variable p reused for both
+            // pool loads (R10 obj 95 vs orig 93: ecx=
+            // m_pp[i] test, eax=m_pp2[i], movzx ecx,si,
+            // dl=[ecx+eax+0x155], push esi, mov ecx,eax;
+            // orig ecx=m_pp[i], ecx=m_pp2[i] overwriting
+            // it, movzx eax,si, dl=[eax+ecx+0x155], push
+            // esi, call, no mov).  The separate e local
+            // claimed EAX (the dead i index) and pushed
+            // the movzx id into ECX; reusing p gives the
+            // second load p's existing ECX home, freeing
+            // EAX for the movzx index and deleting
+            // mov ecx,eax.  Flag dummy unchanged.
+            // Expect 95 -> 93.
+            void *p;
+            if (i != (unsigned short)id &&
+                (p = m_pp[i]) && (p = m_pp2[i]) &&
+                Flag00465EA0(id, (CElem00465EA0 *)p)) {
+                ((CElem00465EA0 *)p)->Helper(id);
             }
         } while (++i <= highest);
     }
@@ -995,11 +1009,18 @@ struct CPool00463F80 {
 // The volatile-param lever pins the static register-arg
 // convention (arg1=e EAX, arg2=id ECX); dropping the
 // tail removes the push 0 that displaced the movzx.
+// B19R11: dummy parameter order swapped to (id, e)
+// with the bound moved inside, mirroring 0x00465ea0's
+// R10 dummy verbatim in shape (see caller): that form
+// seated e=EAX, movzx ecx,id, dl=[ecx+eax+off], push,
+// mov ecx,eax -- exactly this function's orig pattern,
+// while this function's R10 (e, id) form seated e=ECX
+// with movzx edx,id / al=flag / no mov (obj 95/97).
 static __forceinline bool Flag00463F80(
-    volatile CElem00463F80 *e, unsigned short id)
+    int id, volatile CElem00463F80 *e)
 {
-    return *(unsigned char *)((char *)(CElem00463F80 *)e +
-                              id + 0x14dd);
+    return (unsigned short)id < 1024 &&
+           ((CElem00463F80 *)e)->m_flag[(unsigned short)id];
 }
 
 // B19R6: shaped call dummy instead of the R5 identity
@@ -1159,17 +1180,28 @@ void __stdcall Func00463F80(int id)
             // 0x14dd]), materialising push ebx /
             // mov ecx,eax for the thiscall (+2).
             // Expect 95 -> 97.
+            // B19R11: cross-transplant of 0x00465ea0's
+            // R10 shape (named e assigned in the chain,
+            // Flag(id, e) volatile-second dummy with
+            // bound inside, e->Helper).  R10 here obj
+            // 95 vs orig 97: ecx=m_pp[i], ecx=m_pp2[i],
+            // cmp bx,0x400, movzx edx,bx, al=[edx+ecx+
+            // 0x14dd], push ebx, call, no mov.  The
+            // 465ea0 R10 obj was the mirror image
+            // (ecx=m_pp, eax=m_pp2, movzx ecx,id, dl=
+            // [ecx+eax+off], push, mov ecx,eax, call),
+            // which is exactly this function's orig
+            // pattern; the named-e + (id, e) dummy
+            // combination was never tried here (R1
+            // volatile dummy had (e, id) order, R9/R10
+            // no named e).  Expect 95 -> 97.
+            CElem00463F80 *e;
             if ((unsigned short)i < 1000 &&
                 pool->m_pp[(unsigned short)i] &&
-                pool->m_pp2[(unsigned short)i] &&
-                (unsigned short)id < 1024 &&
-                Flag00463F80(
-                    (CElem00463F80 *)pool->m_pp2[
-                        (unsigned short)i],
-                    (unsigned short)id)) {
-                ((CElem00463F80 *)pool->m_pp2[
-                     (unsigned short)i])
-                    ->Helper(id);
+                (e = (CElem00463F80 *)pool->m_pp2[
+                     (unsigned short)i]) &&
+                Flag00463F80(id, e)) {
+                e->Helper(id);
             }
         } while (++i != 1000);
     }

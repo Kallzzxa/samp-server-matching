@@ -484,8 +484,21 @@ void Func0046D2A0(register char **out, int *rem,
     // leaving ecx for p; the nested pr>0 do-while
     // scan below spells both orig tests at source
     // level.  Mangling unchanged.
-    register int pr;
-    char *p = *out;
+    // B19R11: pad declared FIRST (uninitialised),
+    // register p, pr alias dropped, prec direct
+    // (R10 pr-first inert: exact size 126, obj
+    // p=edx/prec+pad=ecx vs orig p=ecx/prec+pad=
+    // edx, tests merged).  Prec and pad already
+    // coalesce into one seat in both; making pad
+    // itself the first-declared claimant should
+    // claim edx for the prec/pad chain and leave
+    // ecx for p, where the pr copy (born after
+    // the null test) never outranked p.  Twin
+    // 0x46d320 matched R10 with register p +
+    // n-uninitialised/n=0-in-arms (below), which
+    // also fixes the merged prec test here.
+    register int pad;
+    register char *p = *out;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
     // the named r copy restored, r assigned only after
@@ -503,7 +516,13 @@ void Func0046D2A0(register char **out, int *rem,
     // clamp after the count, *edi through clamp/pad;
     // B18R11 register p + plain r was same size 126,
     // byte diffs -- r is the unseated claimant).
-    register int n = 0;
+    // B19R11: n uninitialised here, n=0 inside
+    // both arms (twin 0x46d320 R10 winning shape;
+    // n=0 at top let the compiler merge the
+    // while-entry n<prec test into the prec<0
+    // flags -- obj test/jl/jle + lea pad vs orig
+    // test/jl/test/jle/nop).
+    register int n;
     // B18R10: register s alias used throughout (orig
     // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
     // counter, width reloaded from its slot; B18R9
@@ -541,16 +560,15 @@ void Func0046D2A0(register char **out, int *rem,
     // Two explicit source tests cannot fold into
     // one flag test as freely, and the do-while
     // break form is the orig loop body verbatim.
-    pr = prec;
-    if (pr >= 0) {
-        if (pr > 0) {
-            do {
-                if (!s[n])
-                    break;
-                n++;
-            } while (n < pr);
-        }
+    // B19R11: twin R10 scan verbatim (while-&&,
+    // n=0 in arms; R10 nested pr tests still
+    // merged into one test/jl/jle).
+    if (prec >= 0) {
+        n = 0;
+        while (n < prec && s[n])
+            n++;
     } else {
+        n = 0;
         while (s[n++]) {
         }
         n--;
@@ -561,7 +579,7 @@ void Func0046D2A0(register char **out, int *rem,
         n = *r;
     }
     *r -= n;
-    register int pad = width - n;
+    pad = width - n; // B19R11: pad declared at top
     if (n != 0) {
         register int i = n;
         do
@@ -901,7 +919,23 @@ int Func004715D0(void *amx, int *volatile params)
     // deref).  Volatile kept for the separate fail
     // tail; declaration position should schedule
     // the zero store at the orig point.
-    volatile float rr = 0;
+    // B19R11: rr as a frame-struct member, volatile
+    // dropped (R10 obj 116 vs orig 121: volatile rr
+    // homed in the dead params slot [esp+0x10] --
+    // the same slot as the Wrap result -- so the
+    // success/fail tails merged into one mov eax,
+    // [esp+0x10] and z pushed via store+reload;
+    // orig rr zero at frame slot [esp] (later
+    // overwritten by y), result fstp to the params
+    // slot, separate fail tail mov eax,[esp]).  An
+    // aggregate member homes in the frame, not a
+    // reused param slot, targeting [esp] shared
+    // with iy; the success path returns a separate
+    // res temp (below) homed in the params slot.
+    struct {
+        float f;
+    } rr;
+    rr.f = 0;
     // B18R11: register obj claimant + plain float z
     // below (orig eax=pool / ecx=id / edx=params live
     // at the m_2014 load, dying e in esi push/pop,
@@ -932,7 +966,7 @@ int Func004715D0(void *amx, int *volatile params)
     // return tails should suffix-merge to the
     // single orig fail tail).
     if (!pool || id >= 2000) {
-        return *(volatile int *)&rr; /* B19R9 volatile load */
+        return *(int *)&rr.f; /* B19R11 frame-struct rr */
     }
     {
         // B19R2: plain load again (B19 volatile load
@@ -947,10 +981,10 @@ int Func004715D0(void *amx, int *volatile params)
         // push/pop esi pair, the && merged the e
         // temporary into a caller-saved seat).
         if (!et.p) {
-            return *(volatile int *)&rr; /* B19R9 volatile load */
+            return *(int *)&rr.f; /* B19R11 frame-struct rr */
         }
         if (!(obj = pool->m_3f54[id])) {
-            return *(volatile int *)&rr; /* B19R9 volatile load */
+            return *(int *)&rr.f; /* B19R11 frame-struct rr */
         }
         {
         // B18R4: volatile x/y homed in the frame slots
@@ -1047,12 +1081,26 @@ int Func004715D0(void *amx, int *volatile params)
         volatile int ix = p[2];
         volatile int iy = p[3];
         volatile int iz = p[4];
-        rr = obj->Wrap(*(float *)&ix, *(float *)&iy,
-                       *(float *)&iz);
-        return *(volatile int *)&rr; /* B19R9 volatile load */
+        // B19R11: separate res temp seeded with z,
+        // assigned the Wrap result (orig z in edx,
+        // mov eax,edx / push eax, x reload eax,
+        // mov [params slot],edx -- a z store into
+        // the result slot interleaved in the push
+        // sequence -- y reload/push, x push, call,
+        // fstp result to that same params slot,
+        // mov eax from it; R10 rr=result slot gave
+        // store+reload z push and merged tails).
+        // Seeding res with z spells that store;
+        // res should home in the dead params slot
+        // while rr.f stays at [esp] for the fail
+        // tail.  Expected 116 -> 121.
+        float res = *(float *)&iz;
+        res = obj->Wrap(*(float *)&ix, *(float *)&iy,
+                        *(float *)&iz);
+        return *(int *)&res;
         }
     }
-    return *(volatile int *)&rr; /* B19R9 volatile load */
+    return *(int *)&rr.f; /* B19R11 frame-struct rr */
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)

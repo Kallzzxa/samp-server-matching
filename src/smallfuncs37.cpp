@@ -211,7 +211,13 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // B19R9: half-dose -- count struct slot only, state plain
     // (address-taken state slots anyway; R8 pair overshot
     // +16 -> -13 with an ebp frame orig does not have)
-    struct { int count; } cs;
+    // B19R11: volatile count slot (R10 obj +12 = duplicated
+    // return epilogue: no-params path returns edi=0, format
+    // path returns count slot; orig single epilogue loads
+    // count slot [esp+14] on both paths). Volatile forces
+    // slot store/load so both paths share the epilogue;
+    // expected -12 size, slot offsets still shifted -4.
+    struct { volatile int count; } cs;
 #define count cs.count
     int state;
     count = 0;
@@ -2747,7 +2753,15 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // memcmp forms all chose repe cmpsw ecx=5; orig mov
     // edi,global/mov esi,ebx/mov ecx,10/repe cmpsb is the
     // strncmp shape). Expected prefix fix and -1..-4.
-    if (!strncmp(name, g_sz004BAA98, sizeof(CExempt37E)))
+    // B19R11: R10 strncmp became a plain call (push 10/global/
+    // name, obj -8, this in edi not ebp). Orig exempt string
+    // at 0x4baa98 is "127.0.0.1" (9+NUL=10, read from orig
+    // .rdata); memcmp against the literal (not the align(1)
+    // extern array, whose known size/alignment let R6-R9
+    // choose cmpsw ecx=5) should emit repe cmpsb ecx=10 with
+    // edi=string/esi=name and seat this in ebp. Expected
+    // +8 size toward orig 386 and orig prefix shape.
+    if (!memcmp(name, "127.0.0.1", sizeof(CExempt37E)))
         return;
     if (!name || !*name)
         return;

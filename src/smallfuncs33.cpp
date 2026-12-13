@@ -501,11 +501,25 @@ extern char g0047B650_004BE8E4[];
 // xor eax / mov ax,[esi+4]). Ushort field -> int
 // argument materialises xor/mov ax (47b730 Send
 // evidence), rest identical. Expected +4 -> 211.
-static __forceinline void Write16U0047B650(int v,
+// B19R11: helper v ushort again, but through a
+// standalone ushort local w dword-copied into the
+// slot (R10 int v + ushort fields inert obj 207
+// vs orig 211: movzx eax,word [esi+4] / movzx edx,
+// word [esi+8] vs orig xor eax / mov ax,[esi+4] /
+// xor edx / mov dx,[esi+8]; R9 *slot=v ushort also
+// movzx; R8 fr.w member assign word store -1/write;
+// standalone w address-taken in matched 486270
+// gives xor/mov ax/dword store but stack-packs
+// into y's slot here). Local w init should keep
+// the xor/mov-ax materialisation, *(int*)&w copy
+// forces the dword slot store, frame struct keeps
+// y/w/bs slots distinct. Expected +4 -> 211.
+static __forceinline void Write16U0047B650(unsigned short v,
                                            CBit0047B650 *bs,
                                            int *slot)
 {
-    *slot = v;
+    unsigned short w = v;  // B19R11: see above
+    *slot = *(int *)&w;    // B19R11: dword copy
     bs->Write0047B650_0044DF40((char *)slot, 16, 1);
 }
 
@@ -724,11 +738,18 @@ extern char g0047B730_004BE8E4[];
 // 47b650 B19R10 (R9 movzx x2, obj 209 vs orig
 // 213; xor/mov ax expected, +4 -> 213). Send
 // passes m_4 field directly, matched 486270 form.
-static __forceinline void Write16U0047B730(int v,
+// B19R11: standalone ushort local w dword-copied
+// into the slot, twin of 47b650 B19R11 (R10 int v
+// + ushort fields inert obj 209 vs orig 213: movzx
+// x2 at the writes vs orig xor/mov ax + xor/mov
+// dx; Send xor eax/mov ax,[esi+4] already exact).
+// Expected +4 -> 213.
+static __forceinline void Write16U0047B730(unsigned short v,
                                            CBit0047B730 *bs,
                                            int *slot)
 {
-    *slot = v;
+    unsigned short w = v;  // B19R11: see above
+    *slot = *(int *)&w;    // B19R11: dword copy
     bs->Write0047B730_0044DF40((char *)slot, 16, 1);
 }
 
@@ -1067,7 +1088,20 @@ struct CParams0047D7A0 {
 // sink to after the pool test, as in orig.
 // COORDINATOR row:
 // samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXRAUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
-int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
+// B19R11: plain params param, par alias dropped,
+// direct params-> uses below (R10 volatile params
+// + register par uninit before bs, assigned inside
+// if(pool): same size 250, only diff +0x1c..1f --
+// push esi shrink-wrapped into the branch, lea
+// ecx,[esp+8] vs orig push ebx / push esi / lea
+// ecx,[esp+c]; R8 volatile+no-alias obj 284 from
+// volatile reloads, plain+no-alias untried). The
+// param itself should claim esi (save in prologue
+// as in orig) while its stack-home load sinks to
+// the first use inside if(pool), orig mov esi,
+// [esp+134] after the pool je. COORDINATOR row:
+// samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXPAUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
+int Func0047D7A0(void *amx, CParams0047D7A0 *params)  // B19R11
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -1093,7 +1127,7 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
     // register pool; pool+par both declared before
     // bs should keep push ebx/push esi prologue
     // while the load sinks inside the branch.
-    register CParams0047D7A0 *par;
+    // B19R11: par alias dropped (see signature note).
     CBit0047D7A0 bs;
     // B18R14: named net local feeding pool and both
     // sends (plain flag R13 same size, diff; id
@@ -1160,8 +1194,7 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
     // the Write pushes, test edi / pop edi right
     // after: register may shrink-wrap edi there.
     if (pool) {
-        par = params;  // B19R10: load sinks inside
-        unsigned short id = (unsigned short)par->m_4;  // B19R9
+        unsigned short id = (unsigned short)params->m_4;  // B19R9
         if (pool->Check(id)) {
         // B18R6: plain int flag, no register keyword
         // (par alias + Check + register flag R5 same
@@ -1180,7 +1213,7 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
         // right after the write: a plain local may
         // shrink-wrap edi to that region instead of
         // the register keyword pinning its allocation.
-        int flag = par->m_8;  // B19R9
+        int flag = params->m_8;  // B19R9
         Write16U0047D7A0(id, &bs);
         // B19R1: both Send id dummies int (ushort id
         // dummies obj 245 vs orig 250). Orig xor ecx /
@@ -1190,14 +1223,14 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
         // for a ushort argument -- +2 per send, 245->249
         // expected, remaining -1 elsewhere.
         if (flag ||
-            pool->m_2de6c[(unsigned short)par->m_4]) {  // B19R9
+            pool->m_2de6c[(unsigned short)params->m_4]) {  // B19R9
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)par->m_4, 2);  // B19R9
+                (unsigned short)params->m_4, 2);  // B19R9
         }
         g_p0047D7A0_004FC438->Send00493C10(
             g_sz0047D7A0_004BE944, &bs,
-            (unsigned short)par->m_4, 2);  // B19R9
+            (unsigned short)params->m_4, 2);  // B19R9
         }
     }
     return 1;
@@ -1406,11 +1439,20 @@ extern CNet00485DB0 *g_p00485DB0_004FC438;
 // send also eax vs orig ecx). Ushort field ->
 // int v gives xor/mov dx, freeing ecx for the
 // Send xor ecx/mov cx. Expected +2 -> 242.
-static __forceinline void Write16U00485DB0(int v,
+// B19R11: standalone ushort local w dword-copied
+// into the slot, twin of 47b650 B19R11 (R10 int v
+// + ushort field inert obj 240 vs orig 242: movzx
+// ecx,word [esi+2d53] + early slot store vs orig
+// xor edx / mov dx,[esi+2d53] / store sinking past
+// the pushes; Send xor eax vs orig xor ecx should
+// free up once edx takes the write). Expected
+// +2 -> 242.
+static __forceinline void Write16U00485DB0(unsigned short v,
                                            CBit00485DB0 *bs,
                                            int *slot)
 {
-    *slot = v;
+    unsigned short w = v;  // B19R11: see above
+    *slot = *(int *)&w;    // B19R11: dword copy
     bs->Write((char *)slot, 16, 1);
 }
 
@@ -2290,7 +2332,17 @@ void CUnk0048A230::Wrap(int a1, int model)
         // the slot test: register may pin eax as idx
         // across the table load and restore the
         // missing byte.
-        register int idx = (unsigned char)(model + 0x18);
+        // B19R11: idx declaration moved below slot
+        // (R10 self-after-slot inert: this=esi/slot=
+        // edi vs orig this=edi/slot=esi, +0x28/+0x2a/
+        // +0x4a/+0x4c; every self/slot register and
+        // decl-order dose R5-R10 inert). Slot declared
+        // first in the branch should take allocation
+        // priority for esi, seating this in edi; idx
+        // expression inlined into the slot address,
+        // idx local bound after for the c test (CSE
+        // should keep one movzx eax,al). Expected
+        // same size 261, esi/edi swapped to orig.
         // B18R7: slot as a byte reference (register
         // p + named c R6 obj 260 vs orig 261). Orig
         // push esi / lea esi,[ecx+edi+b7] / mov cl,
@@ -2335,8 +2387,10 @@ void CUnk0048A230::Wrap(int a1, int model)
         // slot in esi and this in edi naturally.
         // B19R6: assignment to the top-declared
         // register slot (see above).
-        register unsigned char *slot =  // B19R9: see above
-            &((unsigned char *)this)[0xb7 + g_table0048A230[idx]];
+        register unsigned char *slot =  // B19R11: before idx
+            &((unsigned char *)this)
+                [0xb7 + g_table0048A230[(unsigned char)(model + 0x18)]];
+        register int idx = (unsigned char)(model + 0x18);  // B19R11
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov

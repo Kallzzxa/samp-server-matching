@@ -1618,10 +1618,22 @@ __forceinline char *NameAt24(CPool004708E0 *pool,
 // entry push edi + fail-tail pop edi).  Routing the
 // load through an inline dummy return should seat
 // it in ecx/eax and leave edi for name only.
-__forceinline void *PlayerAt24(CPool004708E0 *pool,
-                               unsigned short id)
+// B19R11: dummy returns bool, not the element
+// pointer (R9 pointer dummy + R10 nested Import
+// both inert obj 167 vs orig 166, prefix +0x10
+// orig 0f obj 57 push edi -- the returned element
+// value is still a caller claimant and seats edi
+// at entry).  With only the null test crossing the
+// dummy boundary, the element load/test stays
+// inside the inline body (ecx seat, eax=g retained
+// for the m_40 load) and name is the sole edi
+// claimant, born at its lea after the virtual
+// call as in orig (push edi only there).  Predict
+// entry push/pop edi pair drops, 167 -> 166.
+__forceinline bool PlayerAt24(CPool004708E0 *pool,
+                              unsigned short id)
 {
-    return pool->m_24de4[id];
+    return pool->m_24de4[id] != 0;
 }
 
 // 0x004708e0
@@ -1667,7 +1679,7 @@ int Func004708E0(void *amx, int *params)
     // name and NameAt24 arm.)
     if (*(unsigned short *)&params[1] >= 1000 ||
         !PlayerAt24(g_004FC438->m_8,
-                    *(unsigned short *)&params[1])) { /* B19R9 */
+                    *(unsigned short *)&params[1])) { /* B19R11: bool dummy, see above */
         goto fail;
     }
     {

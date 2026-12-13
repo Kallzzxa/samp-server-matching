@@ -263,9 +263,34 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // [ecx+0x3a],edx x3, mov eax,1 between
             // third load and store; struct copy
             // addressed through eax/ecx+0x3a).
-            *(int *)&self->m_3a = *(int *)&self->m_86;
-            *(int *)&self->m_3e = *(int *)&self->m_8a;
-            *(int *)&self->m_42 = *(int *)&self->m_8e;
+            // B19R11: barriers + single tmp + retval=1
+            // split into the third copy (R10 obj = orig
+            // 166 and retval finally seats esi -- push
+            // esi / xor esi,esi / mov eax,esi tail all
+            // match -- but the copy arm is rescheduled:
+            // obj mov eax,[ecx+0x86] / fstp / and dl,0xfe
+            // / mov [ecx+0x3a],eax / mov eax,[ecx+0x8e] /
+            // mov [ecx+0x96],dl / mov edx,[ecx+0x8a] /
+            // mov [ecx+0x42],eax / mov [ecx+0x3e],edx /
+            // mov eax,1 vs orig and dl,0xfe / fstp / mov
+            // [ecx+0x96],dl / three edx load/store pairs
+            // in order, mov eax,1 between the third load
+            // and store).  _ReadWriteBarrier (declared
+            // above, unused since R4) pins the flag store
+            // and each copy pair in source order; one
+            // tmp variable for all three copies should
+            // colour to edx, the register dl just freed;
+            // retval=1 between the third load and store
+            // reserves eax for the 1 exactly where orig
+            // materialises it.  Same size expected.
+            _ReadWriteBarrier();
+            int tmp = *(int *)&self->m_86;
+            *(int *)&self->m_3a = tmp;
+            _ReadWriteBarrier();
+            tmp = *(int *)&self->m_8a;
+            *(int *)&self->m_3e = tmp;
+            _ReadWriteBarrier();
+            tmp = *(int *)&self->m_8e;
             // B19R7: literal early return 1 (orig mov
             // eax,1 between the third copy load and
             // store, pop esi / ret 4; retval esi stays
@@ -275,7 +300,8 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // compiler should clone the known-1
             // epilogue as orig mov eax,1 between the
             // third copy load and store + pop esi.
-            retval = 1;
+            retval = 1; // B19R11: split into third copy
+            *(int *)&self->m_42 = tmp;
         } else {
             // B18R11: explicit retval=0 in the else arm
             // with the R10 retval=1 single-return form

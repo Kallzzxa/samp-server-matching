@@ -1453,7 +1453,22 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // should block duplication and seat offset
     // ebp/esi through the walk.  Predict -5 to 228.
     char *dest2 = dest; // B19R8: see dest note above
-    int rem = (int)(offset % 0x3fc); // B19R8: hoisted, single __allrem site
+    // B19R11: rem modulo moved from hoisted-entry to the
+    // join after node selection (orig selection first --
+    // edx=p, ecx=p->m_18, ebp/esi=offset, edi=remaining
+    // homed, node=ebx -- then ONE __allrem call at the
+    // join +0x5d, rem=esi, lea ecx,[ecx] pad; R10 hoisted
+    // form obj 224 vs orig 228: modulo call at entry,
+    // node=eax, remaining=ebx, offset ebp/edi, mov
+    // edi,edi pad). Join modulo tail-duplicated in R3
+    // (goto form) and was paired with volatile dest in
+    // R7; with the current combo (register node +
+    // register remaining + plain dest2/avail + for(;;)
+    // copy loop) it is untried -- rem not live through
+    // the walk should free esi for offset-hi and seat
+    // node=ebx/remaining=edi. Predict +4 to 228 if the
+    // call stays single-site; +14 duplication is the
+    // known failure mode.
     // B19R10: R9 offLo/offHi register locals REVERTED
     // (obj 224 -> 265 vs orig 228: sar sign-extend +
     // extra frame slots + duplicated walk joins).
@@ -1478,6 +1493,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
             node = node->m_0;
         }
     }
+    int rem = (int)(offset % 0x3fc); // B19R11: join modulo, orig single __allrem site
     // B19R7: for(;;) copy loop, orig bottom test order
     // (js tail on remaining<0, node=node->m_0, jz tail,
     // jg loop head on remaining>0) via breaks.

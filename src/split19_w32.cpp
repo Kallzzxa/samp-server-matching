@@ -14,10 +14,8 @@
 // CSVROWS
 // samp-server,0x0040f100,?Fill@CUnk0040F100@@QAIXPAU1@@Z,src/split19_w32.cpp,
 
-// B19R10: _ReadWriteBarrier declaration for the
-// loop-2 head below (declaration only).
-extern "C" void _ReadWriteBarrier(void);
-#pragma intrinsic(_ReadWriteBarrier)
+// B19R11: _ReadWriteBarrier declaration removed
+// (R10 barrier inert, reverted below).
 
 // 0x0040f100
 struct CUnk0040F100 {
@@ -195,7 +193,7 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // recompute at the head as orig.  Predict -6
     // toward orig 71.
     if (i >= 1) {
-    loop2:;
+        do { // B19R11: guarded do-while (see below)
             // B18R10: named v for 11-i (member fastcall +
             // guarded do-while R9 obj 77 vs orig 71; arr
             // took a callee-saved reg). Orig ecx=arr /
@@ -267,11 +265,29 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             // no code.  Predict -6 toward orig 71;
             // if inert, loop-2 IV reduction is a wall
             // (next would be i type change).
-            _ReadWriteBarrier();
-            register int v = 11 - i;
-            arr[i] = v;
-        if (--i >= 1)
-            goto loop2;
+            // B19R11: barrier+v+goto REVERTED (R10
+            // barrier inert, obj still 77 vs orig 71,
+            // same peeled mov esi,11/sub esi,eax +
+            // eb03 jmp/8d4900 lea pad + inc esi).
+            // New shape: post-decrement inside the
+            // store statement, arr[i--] = 11 - i, in
+            // a plain guarded do-while.  Every prior
+            // form had i updated in the loop
+            // condition/increment, a clean induction
+            // variable the optimizer strength-reduces
+            // 11-i into inc esi; tying i's update to
+            // the store address expression should
+            // block that recognition (and the peel),
+            // forcing orig per-iteration mov esi,11 /
+            // sub esi,eax / mov [ecx+eax*4],esi /
+            // dec eax / cmp eax,1 / jge head.
+            // Predict -6 toward orig 71.  Risk: VC7
+            // evaluates the i-- before the RHS
+            // (dec before sub, value/bytes off) or
+            // still IV-reduces (inert 77, then this
+            // is a wall; next would be i type change).
+            arr[i--] = 11 - i;
+        } while (i >= 1);
     }
     // B19R6: tail store through arr again (orig
     // c7 04 81 .. [ecx+eax*4]=1 reuses ecx=arr, no

@@ -496,8 +496,24 @@ extern CSocketB5 g_004F6331;
 // toward orig.  Top-level const scalar unmangled,
 // no units.csv change; EH scopes untouched, funclets
 // 4b0ea6/4b18db/4b1d10 should stay credited.
+// B19R11: volatile binaryAddress restored on the
+// R9/R10 const base (R10 dropping volatile for
+// const was size-inert obj 2986 vs orig 2989, frame
+// stayed 0x360 vs orig 0x35c, but ba lost its edi
+// seating: obj mov eax,[esp+0x370] early, edi taken
+// by length<<3 in the first V08 loop, vs orig mov
+// edi,[esp+0x37c] in the prologue + mov eax,edi).
+// Volatile ba was the R4 gain at the old 2996 base
+// (2997 -> 2995) and has never been combined with
+// const port/length/data; one volatile read into
+// the register ba alias should re-seat edi=ba
+// (+2 prologue) and flip the ba sites to edi/disp8
+// form, ~+3 toward orig.  Top-level volatile
+// scalar unmangled, no units.csv change; EH scopes
+// untouched, funclets 4b0ea6/4b18db/4b1d10 should
+// stay credited.
 void __stdcall ProcessNetworkPacket(
-                                    const unsigned int binaryAddress,
+                                    const volatile unsigned int binaryAddress,
                                     const unsigned short port,
                                     const char *data,
                                     const int length, CRakB5 *rakPeer)

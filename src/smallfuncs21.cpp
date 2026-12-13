@@ -1060,7 +1060,8 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
-    int Clear00465320(int zero, int i, int *b, int j, int *w); // B19R10: see helper below
+    int Clear00465320(int zero, int i, int *b, int j, int *w,
+                      int *q); // B19R11: see helper below
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1179,9 +1180,28 @@ struct CUnk00465320 {
 // [esi-0x7a5080] = b[-2004000] (m_b int offset
 // 4004000, m_c 2000000) -- a real byte error under
 // any coloring.
+// B19R11: second inner cursor q walking m_v alongside
+// p over m_w, both advanced in the inner loop and
+// threaded from Wrap (R10 declaration-order dose inert
+// at 73 vs orig 92; obj seats zero=esi, outer=edi,
+// cursor=ecx mutated, inner=edx, pushes esi/edi only,
+// 1-byte pad; orig zero=ebx, outer=ebp, cursor=esi,
+// inner=edi, this copied to eax, pushes ebx/ebp/esi/
+// edi, jmp over 12-byte pad).  Every prior dose added
+// live values across the OUTER loop (second outer
+// cursor R7, threaded counters R8-R10) and IV analysis
+// folded them into the b walk.  q is live across the
+// INNER loop with its own stride walk; if IV folds
+// q == p + 2002000 into the orig [edx+0x7a3140]
+// displacement only after allocation pressure claims
+// the callee-saved set ebx/ebp/esi/edi, the coloring
+// and aligned pads flip (+19); if q folds before
+// allocation, inert at 73 (coloring wall); if q is
+// retained as a register, an extra add q,0x1f40
+// appears that orig lacks -- report as wall either way.
 __forceinline int CUnk00465320::Clear00465320(int zero, int i,
                                               int *b, int j,
-                                              int *w)
+                                              int *w, int *q)
 {
     b[-2000] = zero;
     b[0] = zero;
@@ -1189,8 +1209,9 @@ __forceinline int CUnk00465320::Clear00465320(int zero, int i,
     int *p = w;
     do {
         p[0] = zero;
-        p[2002000] = zero;
+        q[0] = zero;
         p += 2000;
+        q += 2000;
     } while (--j);
     return i - 1;
 }
@@ -1349,16 +1370,18 @@ void CUnk00465320::Wrap()
     // B19R6: outer countdown over the m_b cursor,
     // column body in the forceinline helper above.
     {
-        // B19R10: declaration order zero,i,b,w
-        // (orig register order, see helper above).
+        // B19R11: q = &m_v[0][0] threaded alongside w
+        // (see helper above).
         register int zero = 0;
         register int i = 2000;
         register int *b = m_b;
         int *w = &m_w[0][0];
+        int *q = &m_v[0][0];
         do {
-            i = Clear00465320(zero, i, b, 1000, w);
+            i = Clear00465320(zero, i, b, 1000, w, q);
             b++;
             w++;
+            q++;
         } while (i);
     }
 }

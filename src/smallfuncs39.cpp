@@ -219,15 +219,13 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // B18R10: zero declared after memset (orig xor
         // eax/rep stosd, then xor edi for zero; zero
         // before memset colored zero ahead of it).
-        // B19R9: plain zero, register dose dropped
-        // (orig zero=EDI live to CreateThread pushes;
-        // register zero rematerialized xor EDI at
-        // +0x1e4, return block +2, same size).
-        int zero = 0;
-        m_7f0 = zero;
-        m_7ec = zero;
-        m_7e8 = zero;
-        m_7e4 = zero;
+        // B19R11: no zero variable, upstream chained
+        // literal-0 stores (orig zero=EDI CSE'd from
+        // the 0 stores through host cmp to the thread
+        // pushes, no re-xor at +0x1e4; zero-var and
+        // register-zero both rematerialized xor EDI
+        // there, +2 compensated by nop vs lea pad).
+        m_7f0 = m_7ec = m_7e8 = m_7e4 = 0;
         // B18R2: byte stores literal 0 (orig imm8 stores;
         // B18 zero-sourced bytes forced mov [..],dil).
         m_364 = 0;
@@ -242,7 +240,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         // B19R6: host compared against zero reg (orig cmp EBX,EDI
         // keeps zero=EDI live to the thread pushes; plain truthiness
         // re-xored EDI at +0x1e4, shifting return block +2).
-        if (hostCopy != (const char *)zero && *hostCopy)
+        if (hostCopy != 0 && *hostCopy) // B19R11: literal 0, see above
             m_234 = Import00459B40_004B2278(hostCopy);
         else
             m_234 = Import00459B40_004B2278(buf);
@@ -507,8 +505,16 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, const CPacket0045BE90 *packet)
     // (orig this=EBX, packet=ESI, bs=EDI, start=EBP,
     // rel byte in bs slot, copy in packet slot; self
     // copy colored this=EDI, bs reloaded, obj +13).
+    // B19R11: bool hasSplit declared at top, msg
+    // local loaded before start (orig packet=ESI
+    // rel AL, this=EBX, CX=m_0, then EDI=bs/EBP=
+    // start, seta AL/test AL for hasSplit; rel/
+    // start-first colored bs=ESI/packet=EDI and
+    // uchar hasSplit optimized to test/jbe, -9).
+    bool hasSplit;
     int start;
     unsigned char rel = (unsigned char)packet->m_c;
+    unsigned short msg = packet->m_0;
     // B18R10: rel byte direct into dead bs slot, no
     // rel local (orig AL store to bs slot, copy dword
     // in packet slot; rel pointer local obj +13).
@@ -524,16 +530,14 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, const CPacket0045BE90 *packet)
     // (orig AL=rel, copy store, rel byte store to bs
     // slot, then Write; store-after kept rel live
     // across the call in BL, self=EDI, obj +11).
-    bs->WriteVal(packet->m_0);
+    bs->WriteVal(msg); // B19R11: msg local, see above
     bs->Write((char *)&rel, m_420, 1); // B19R10: rel by address
     if (packet->m_c == 7 || packet->m_c == 10 ||
         packet->m_c == 9) {
         bs->Write((char *)&packet->m_10, 5, 1);
         bs->WriteVal(packet->m_12);
     }
-    // B19R10: unsigned char hasSplit (orig seta AL/test
-    // AL; bool optimized to test/jbe direct).
-    unsigned char hasSplit = packet->m_1c > 0;
+    hasSplit = packet->m_1c > 0; // B19R11: bool, decl at top
     if (hasSplit) {
         bs->Write1();
         bs->WriteVal(packet->m_14);
@@ -572,7 +576,7 @@ struct CBit0045BFB0 {
     int m_4;
     int m_8;
     char *m_c;
-    unsigned char Read(char *data, int bits, int flag);
+    bool Read(char *data, int bits, int flag); // B19R11: upstream bool return (orig test AL,AL for ok; uchar ok gave xor EBX/cmp AL,BL zero-compare, +14)
     unsigned char ReadCompressed(unsigned short *data, int bits, int flag);
     unsigned char ReadBit(unsigned char *data); // matched unit 0x44d840 PAE
     unsigned char ReadAligned(char *data, int bytes);
@@ -613,7 +617,7 @@ CPacket0045BFB0 *CUnk0045BFB0::Wrap(CBit0045BFB0 *bs, __int64 time)
     // length word in the frame slot, AL tested direct
     // except reliability where AL survives the <6 cmp;
     // R7 upstream plain locals obj +28).
-    unsigned char ok;
+    bool ok; // B19R11: upstream bool bitStreamSucceeded
     CPacket0045BFB0 *packet;
     CQueue0045BFB0 *queue;
     // B19R9: plain reliability/bit locals, aliases
@@ -780,17 +784,29 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // push EBX/mov EBX,packet/push ESI/EDI, header=ESI;
     // register pkt colored ESI, header EBX, obj +4).
     packet->m_1c = 1;
+    // B19R11: upstream decl order header/dataBytes/
+    // maxDataSize/payload/offset/chunk/i/array all
+    // up front, no negPayload local (orig frame
+    // sub 0x1c, packet=EBX/header=ESI, slots array/
+    // this/chunk/payload/offset/remaining/negPayload
+    // ebp-4..-0x1c with negPayload compiler-made
+    // from dataBytes-=payload; scattered decls +
+    // negPayload local frame 0x20, packet/header
+    // swapped, obj +16).
     int header = (Method0045B1F0(packet) + 7) >> 3;
     int dataBytes = (packet->m_30 + 7) >> 3;
     int maxDataSize;
     int payload;
+    int offset;
+    int chunk;
+    int i;
+    CPacket0045C120 **array;
     maxDataSize = mtu - 0x1c;
     if (m_484.Method00463810())
         maxDataSize -= 8;
     payload = maxDataSize - header;
     packet->m_1c = (dataBytes - 1) / payload + 1;
     m_394 += packet->m_1c;
-    CPacket0045C120 **array;
     // Batch 17 r7: onStack as unsigned char (orig byte
     // store/test al in the mtu param slot byte; r6 bool
     // with volatile packet reloads, +58).
@@ -811,16 +827,12 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
         array = (CPacket0045C120 **)Helper0045C120_004A12F1(
             packet->m_1c * 4);
     }
-    int i;
-    // B18R9: guarded do-while copy loop (orig test
-    // count/jle skip, inc/cmp/jl tail, this reloaded
-    // from its slot per iteration; for form obj +16).
-    i = 0;
-    if (packet->m_1c > 0) {
-        do {
-            array[i] = m_728.Pop();
-            *array[i] = *packet;
-        } while (++i < packet->m_1c);
+    // B19R11: upstream for copy loop (orig test
+    // count/jle skip, inc/cmp/jl tail; guarded
+    // do-while jmp/nop layout differed).
+    for (i = 0; i < packet->m_1c; i++) {
+        array[i] = m_728.Pop();
+        *array[i] = *packet;
     }
     // B18R12: remaining declared before offset (orig
     // remaining/offset in adjacent ebp slots, offset
@@ -830,8 +842,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // ebp-0x18, negPayload ebp-0x1c, remaining +=
     // negPayload at tail; separate remaining + direct
     // subtract left dataBytes in ebp-0x1c).
-    int negPayload = -payload;
-    int offset = 0;
+    offset = 0; // B19R11: decl at top, no negPayload local
     // B19R5: negPayload/chunk function-scope slots (orig
     // remaining/chunk/offset/negPayload in ebp slots,
     // remaining += -payload at the tail).
@@ -841,7 +852,6 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // B19R4: no negPayload local (orig frame sub
     // 0x1c, packet=EBX/header=ESI; extra slot widened
     // frame to 0x20 and rotated packet/header).
-    int chunk;
     // B18R6: do-while split loop (orig no entry test,
     // inc i / cmp i,count / jc at tail; for entry test
     // duplicated the bound check, +35).
@@ -863,7 +873,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
         if (i != 0)
             array[i]->m_0 = m_b4++;
         offset += payload;
-        dataBytes += negPayload; // B19R10: see above
+        dataBytes -= payload; // B19R11: compiler negPayload slot
     } while ((unsigned int)++i < (unsigned int)packet->m_1c);
     m_2dc++;
     // B18R3: array pointer iterated in push loop (orig
@@ -874,14 +884,16 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
         // counter (orig i=ESI xor, test count/jle skip,
         // ap=EBX add 4; for form obj +16).
         CPacket0045C120 **ap = array;
-        int j = 0;
+        // B19R11: i reused as push counter (orig
+        // i=ESI xor at push loop; separate j slot).
+        i = 0;
         if (packet->m_1c > 0) {
             do {
                 CQueue0045C120 *queue =
                     (CQueue0045C120 *)((char *)this + 0x68 +
                                        packet->m_8 * 0x10);
                 queue->Push(ap++);
-            } while (++j < packet->m_1c);
+            } while (++i < packet->m_1c);
         }
     }
     Helper0045C120_004A1368(packet->m_34);
@@ -1437,8 +1449,14 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     // B19R10: packetCopy init-at-decl before creationTime
     // (orig packetCopy slot store between creationTime
     // low/high stores; assign-after stored high first).
-    CPacket0045D290 *packetCopy = packet;
+    CPacket0045D290 *packetCopy;
     packet->m_20 = time; // B19R7: __int64 creationTime store
+    // B19R11: packetCopy assigned after creationTime,
+    // before the copy test (orig low store, mov AL
+    // copy/test, packetCopy slot store, high store;
+    // init-at-decl stored the slot before the low
+    // store, same size scheduling swap).
+    packetCopy = packet;
     if (copy) { // B18R3 param-direct test (orig AL from copy slot)
         packet->m_34 = (char *)Helper004A12F1_0045D290(bytes);
         memcpy(packet->m_34, data, bytes);
@@ -2131,20 +2149,28 @@ void CUnk0045DD40::Wrap()
     // xor ECX sign-extension, fld/fstp m_460/m_468
     // before the add; deadline/t440 locals stored
     // m_438 both halves first, cdq, obj same size.
+    // B19R11: FP trio contiguous before the
+    // histogram, dead/cheater/ploss/ack/lastAck
+    // after it (orig fld/fstp m_470/m_460/m_468
+    // interleaved ahead of the histogram add,
+    // byte/dword zero stores after; R10 order
+    // interleaved dead/lastAck/low/high before
+    // the histogram and obj sank the fld trio
+    // behind the integer chain, same size).
     m_438 = Helper0044E970_0045DD40();
     m_470 = g_004BB058_0045DD40;
-    m_2d5 = (bool)zero;
-    m_2d4 = (bool)zero;
-    m_458 = zero;
     m_460 = g_004BB058_0045DD40;
     m_468 = g_004B26F0_0045DD40;
     m_448 = m_438 + 500000 + m_2d8 * 2000;
     m_440 = m_448 + 250000;
-    m_28 = m_2e8.m_118;
+    m_2d5 = (bool)zero;
+    m_2d4 = (bool)zero;
     m_b8 = zero;
     m_bc = zero;
+    m_458 = zero;
     m_480 = (bool)zero;
     m_450 = zero;
+    m_28 = m_2e8.m_118;
     m_2c = zero;
     m_434 = (unsigned short)zero;
     m_436 = true;
@@ -2457,12 +2483,16 @@ void CUnk0045ECC0::Wrap(CPkt0045ECC0 *pkt, __int64 time)
     // idx colored idx=EDI, this=EBP, key=EBX, sub 8,
     // obj +19).
     unsigned int idx;
-    CUnk0045ECC0 *self = this;
-    CMap0045ECC0 *map = &self->m_a8;
+    // B19R11: no self copy, e declared at top (orig
+    // frame sub 0xc, this=EDI spilled, key=EBP,
+    // map=ESI, idx=EBX, e slot esp+0x14; self local
+    // colored this=EBP/key=EBX/idx=EDI, sub 8, +19).
+    CElem0045ECC0 *e;
+    CMap0045ECC0 *map = &m_a8;
     int *key = &pkt->m_14;
     idx = map->Search(key, (unsigned char *)&found);
     if (!found) {
-        CElem0045ECC0 *e = (CElem0045ECC0 *)
+        e = (CElem0045ECC0 *)
             Helper004A12F1_45ECC0(sizeof(CElem0045ECC0));
         if (e)
             e->m_8.Ctor0045D790();
@@ -2472,12 +2502,12 @@ void CUnk0045ECC0::Wrap(CPkt0045ECC0 *pkt, __int64 time)
     }
     (*map->At(idx))->m_8.Method0045C580(&pkt->m_18, &pkt);
     (*map->At(idx))->m_0 = time;
-    unsigned int notify = (unsigned int)self->m_30; // B19R10: via self
+    unsigned int notify = (unsigned int)m_30; // B19R11: this direct
     if (notify && !(*(*map->At(idx))->m_8.At(0))->m_18 &&
         (*map->At(idx))->m_8.Size() !=
             (*(*map->At(idx))->m_8.At(0))->m_1c &&
         (*map->At(idx))->m_8.Size() % notify == 0) {
-        CPkt0045ECC0 *np = self->m_728.Method0045BD60(); // B19R10
+        CPkt0045ECC0 *np = m_728.Method0045BD60(); // B19R11: this direct
         unsigned int length = 1 + 4 * 2 + 4 +
             (unsigned int)(((unsigned int)(*(*map->At(idx))->m_8.At(0))->m_30 + 7) >> 3);
         np->m_34 = (char *)Helper004A12F1_45ECC0(length);
@@ -2492,7 +2522,7 @@ void CUnk0045ECC0::Wrap(CPkt0045ECC0 *pkt, __int64 time)
         memcpy(np->m_34 + 9, &temp, 4);
         memcpy(np->m_34 + 0xd, (*(*map->At(idx))->m_8.At(0))->m_34,
                (int)(((unsigned int)(*(*map->At(idx))->m_8.At(0))->m_30 + 7) >> 3));
-        self->m_c.Method0044E2A0(&np); // B19R10
+        m_c.Method0044E2A0(&np); // B19R11: this direct
     }
 }
 
@@ -2576,21 +2606,34 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, __int64 time)
         // byteProgress=0 (orig push EBP/mov ECX,EBX Size
         // setup, np slot, m_30, byteProgress stores;
         // byteProgress-first stored before the push).
-        np->m_30 = 0;
-        byteProgress = 0;
+        // B19R11: chained zero stores (orig push EBP/
+        // mov ECX,EBX At setup, np slot, m_30 store,
+        // byteProgress store; separate stores put
+        // m_30 before the push, same size).
+        byteProgress = np->m_30 = 0;
         for (j = 0; j < (*map->At(i))->m_8.Size(); j++) {
             np->m_30 += (*(*map->At(i))->m_8.At(j))->m_30;
             byteProgress +=
                 ((*(*map->At(i))->m_8.At(j))->m_30 + 7) >> 3;
         }
         np->m_34 = (char *)Helper004A12F1_45EEE0(byteProgress);
+        // B19R11: j zeroed before byteProgress, loop
+        // test in for-head (orig push EBP/mov ECX,EBX
+        // before the m_34 store, byteProgress/j zero
+        // stores after the push; for-init j put the
+        // m_34 store before the push, same size).
+        j = 0;
         byteProgress = 0;
-        for (j = 0; j < (*map->At(i))->m_8.Size(); j++) {
+        for (; j < (*map->At(i))->m_8.Size(); j++) {
             // B19R10: inline dst, no local (orig EDI=
             // np->m_34 loaded after the At/Size calls,
             // add EDI,EDX byteProgress; dst local loaded
             // both before the calls).
-            memcpy(np->m_34 + byteProgress,
+            // B19R11: dst base local (orig EDI=np->m_34
+            // load before EDX=byteProgress; inline
+            // expression loaded byteProgress first).
+            char *dst = np->m_34;
+            memcpy(dst + byteProgress,
                    (*(*map->At(i))->m_8.At(j))->m_34,
                    ((*(*map->At(i))->m_8.At(j))->m_30 + 7) >> 3);
             byteProgress +=
@@ -3019,12 +3062,16 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
     // obj -6).
     // B19R10: register self+i (orig i=EBX, this=EBP;
     // register i alone colored i=EBP, this=EBX).
-    register CUnk00463E20 *self = this;
-    register int i = 0;
-    do {
-        if (!self->m_0[(unsigned short)i])
+    // B19R11: for+break loop, register i, no self
+    // copy (orig push EBX/mov EBP,this/xor EBX,
+    // movzx EAX,BX cmp m_0[EAX] je found, inc EBX
+    // cmp BX,0x400 jb; do-while+self spilled i to
+    // a push-ecx frame, obj +19).
+    register int i;
+    for (i = 0; (unsigned short)i < 1024; i++) {
+        if (!m_0[(unsigned short)i])
             break;
-    } while ((unsigned short)++i < 1024);
+    }
     if ((unsigned short)i == 1024) {
         return (unsigned short)-1;
     }
@@ -3041,7 +3088,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
     // m_1d via (i+0x7d)*0x21 index form; R7 char* base
     // +19).
     CElemBase00463E20 *elem =
-        (CElemBase00463E20 *)((char *)self + idx * sizeof(CElem00463E20)); // B19R10: via self
+        (CElemBase00463E20 *)((char *)this + idx * sizeof(CElem00463E20)); // B19R11: this direct
     elem->m_1000.m_0 = dst;
     strcpy(dst, name);
     elem->m_1000.m_4 = color;
@@ -3055,9 +3102,9 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
     // load (orig lea (i+0x7d)*0x21 for m_1d, imm store
     // m_0[i]=1 ahead of pool load; B18 pool-first
     // swapped both).
-    self->m_1000[idx].m_1d = (unsigned short)-1; // B19R10: via self
+    m_1000[idx].m_1d = (unsigned short)-1; // B19R11: this direct
     elem->m_1000.m_1f = (unsigned short)-1;
-    self->m_0[idx] = 1; // B19R10: via self
+    m_0[idx] = 1; // B19R11: this direct
     CPool00463E20 *pool = g_net00463E20->m_8;
     if (pool) {
         // B18R10: int j, ushort cast only for bound
@@ -3069,7 +3116,11 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
         // B18R14: highest aliases the los param slot
         // (orig highest stored to los slot, j=EBP,
         // i=EBX; plain local obj -12).
-        int highest; // B19R6: plain highest local, los-alias dose removed (obj +13)
+        // B19R11: highest aliases the dead los param
+        // slot again in for-loop context (orig
+        // highest stored to los slot, j=EBP, i=EBX;
+        // plain highest local obj +13 in R6 context).
+        int &highest = *(int *)&los;
         int j = 0;
         highest = pool->m_30d50;
         if (highest >= 0) {
@@ -3239,7 +3290,6 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     // checks (orig push EBX mid-body at m_1a load;
     // late e decl obj +3).
     CElem004646A0 *e;
-    unsigned int idx; // B19R8: orig ESI=movzx CX held
     // B19R6: bs declared before s (orig bs frame below s slot,
     // shared dtor block; s-first obj +5).
     CBit004646A0 bs;
@@ -3284,16 +3334,24 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     // shared bs-dtor block, movzx ESI,CX, test m_fa0,
     // jne body, dtor block, jmp epilogue; separate
     // returns duplicated the dtor, obj +44).
-    if (id >= 1000 || !m_fa0[id])
+    // B19R11: separate early returns, no idx local,
+    // id indexed direct (orig cmp CX,0x3e8/jae short
+    // to one shared bs-dtor block at +0x50, movzx
+    // ESI,CX, test m_fa0, jne body over the dtor
+    // block; combined || + idx jumped long to the
+    // tail dtor, obj +5; separate returns with idx
+    // assigned between them duplicated the dtor).
+    if (id >= 1000)
         return;
-    idx = id;
+    if (!m_fa0[id])
+        return;
     // B18R12: body unblocked, e function-scope (orig
     // one duplicated dtor block shared by both checks,
     // push EBX mid-body; blocked e obj +3).
     // B18R14: e declared apart, assigned after the
     // checks (orig EAX=m_1f40[id] after the m_fa0
     // test; init-at-decl obj +3).
-    e = m_1f40[idx]; // B19R8: via idx
+    e = m_1f40[id]; // B19R11: id direct
     s.m_0 = id;
     s.m_2 = e->m_1;
     s.m_6 = e->m_5;
@@ -3319,8 +3377,8 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     // B19R5: index reload for second access (orig
     // EDX=m_1f40[id] reload, ECX=EDX, lea EAX,[ECX+0x22];
     // e2 local in combined-check context).
-    if (m_1f40[idx]->m_21) {
-        m_1f40[idx]->Method0048F420(to, m_1f40[idx]->m_22);
+    if (m_1f40[id]->m_21) {
+        m_1f40[id]->Method0048F420(to, m_1f40[id]->m_22);
     }
 }
 
@@ -3489,8 +3547,11 @@ void CUnk00465560::Wrap(float dt)
     // B19R10: pool declared before highest (orig slots
     // i/pool/highest ascending; highest-first swapped
     // the pool/highest slots at the outer tail).
-    CPool00465560 *pool = g_net00465560->m_8;
+    // B19R11: highest declared before pool (orig
+    // pool slot esp+0xc, highest esp+0x18; R10
+    // pool-first swapped the two slots, obj -1).
     int highest;
+    CPool00465560 *pool = g_net00465560->m_8;
     if (!pool) {
         return;
     }
@@ -3712,7 +3773,12 @@ int CUnk004661C0::Wrap(unsigned short id, char *name, char *pass,
     // for Method00465BF0/WriteVal/SendAll; ushort id
     // indexing obj -24).
     unsigned int idx = id;
-    char *row = (char *)this + idx * 25;
+    // B19R11: row base via the m_26d24 array
+    // expression, row2 via this+idx*25 (orig twin
+    // imul ECX/EDX row bases, ECX stored to the EH
+    // temp slot; identical row/row2 expressions
+    // CSE'd into one imul + slot reload, obj -23).
+    char *row = m_26d24[idx] - 0x26d24;
     // B18R9: second row base for serial memset (orig
     // EBX/ECX twin this+id*25 bases, ECX stored to EH
     // temp slot, serial memset unrolled dword stores
@@ -3957,13 +4023,19 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // B19R5: plain r, volatile dose reverted (orig
     // r=EBP movzx stored to esp+0x1c slot; volatile
     // r in current context obj +12).
-    int r; // B19R6: see zero below
+    // B19R11: zero declared before r, idCopy
+    // declared here too (orig zero=EBX pushed
+    // first, r=EBP with a home slot under bs,
+    // frame 0x120; r-first + late idCopy colored
+    // zero=EBP/r=EBX, no r slot, frame 0x11c, -18).
+    register int zero = 0;
+    int r;
+    int idCopy;
     // B18R7: unused x/b/i locals dropped (orig frame
     // 0x120, bs below the r slot, copy slot below bs,
     // obj -4).
     // B18R14: register hint on zero (orig zero=EBX
     // xor after the m_24de4 load; plain zero obj -32).
-    register int zero = 0; // B19R10: register zero in combined-check context (orig zero=EBX pushed first, r=EBP; plain zero=EBP, r=EBX, frame 0x11c, obj -18)
     r = (unsigned char)reason;
     g_net00466550->m_4->Method0046AE90(idx, (unsigned char)r);
     if (g_net00466550->m_0) {
@@ -3984,8 +4056,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // below bs, copy slot below that; late decls
     // frame 0x11c, no r slot, obj -18).
     CObjPool00466550 *pool;
-    int idCopy;
-    CBit00466550 bs;
+    CBit00466550 bs; // B19R11: idCopy declared above
     m_25d84[idx] = (CPlayer00466550 *)zero;
     m_2cecc[idx] = zero;
     m_23e44[idx] = zero;

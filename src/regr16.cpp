@@ -219,7 +219,11 @@ void *Func004092D0(char *volatile s)
 // passing s directly to the first conversion call and
 // aliasing only for the second).  Mangling RAG->PAG.
 struct CUnk00409340 { // B19R10: by-value wrapper, see below
-    unsigned short *p;
+    // B19R11: volatile member (see Func00409340): the
+    // alias read of s.p at entry is a volatile read and
+    // cannot sink across the GetACP call.  Mangling
+    // unchanged (struct name only).
+    unsigned short *volatile p;
 };
 
 void *Func00409340(CUnk00409340 s) // B19R10: see below
@@ -414,16 +418,32 @@ void *Func00409340(CUnk00409340 s) // B19R10: see below
     // dword arg). Mangling AAPAG ->
     // UCUnk00409340@@ (best guess in report); anchor
     // type below updated to match.
+    // B19R11: R10 seats were all correct (len=EBX,
+    // s.p=EBP, cp=ESI, buf=EDI, same size, rest of the
+    // body byte-identical) but the s.p load sank past
+    // push esi/edi + the GetACP call (obj 53 55 56 57
+    // ff15.. 8b6c2414 vs orig 53 55 8b6c240c 56 57
+    // ff15..).  Force the load at entry with an alias
+    // local whose initializer is a VOLATILE read (p is
+    // now unsigned short *volatile): the read cannot
+    // be deferred across the call, so it must schedule
+    // in the prolog interleave.  The by-value struct
+    // parameter home (R10) is what seated len=EBX /
+    // str=EBP; the alias is only the scheduling lever,
+    // declared after the register len so len keeps
+    // seat priority.  Same size/ops expected; mangling
+    // unchanged.
     register unsigned int len;
     char *buf;
     int cp;
+    unsigned short *str = s.p;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, s.p, -1, 0, 0, 0, 0);
+    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = (char *)Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, s.p, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }

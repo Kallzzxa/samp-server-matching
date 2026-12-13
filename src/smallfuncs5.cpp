@@ -501,10 +501,27 @@ extern "C" void _ReadWriteBarrier(void);
 // in-body reference alias to interleave around.
 // Predict 52 -> 47, orig order; risk __forceinline
 // not honoured under TU /Ob0 (real call, revert).
-static __forceinline void Touch0040FDA0(CNode0040FDA0 *node)
+// B19R11: R10 still obj 52 (mov dl,[esi+2] /
+// mov eax,[esi+8] / or dl,1 / push edi /
+// mov [esi+2],dl -- the caller-side named child
+// still interleaves the helper's RMW).  New
+// shape: the helper RETURNS the child, so the
+// named child load and the reference or are
+// both inside the one inline instance, sequenced
+// load-then-or with the loaded value live in
+// eax across the or as the return value; the
+// caller has no child local and no flag alias.
+// Orig: mov eax,[esi+8] / or byte ptr [esi+2],1 /
+// push edi / push eax / mov [esi+20],di / call.
+// Predict 52 -> 47 in orig order; risk the w20
+// argument-side store re-schedules, or
+// __forceinline not honoured (real call, revert).
+static __forceinline CNode0040FDA0 *Touch0040FDA0(CNode0040FDA0 *node)
 {
+    CNode0040FDA0 *child = node->m_8;
     unsigned char &flag = node->m_b2;
     flag |= 1;
+    return child;
 }
 
 // B19R3: register params on the R8/R12 reference-flag
@@ -759,9 +776,10 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // the flag reference inside the helper (see
         // Touch0040FDA0 above; R9 member-or Touch
         // obj 52 vs orig 47 split RMW).
-        CNode0040FDA0 *child = node->m_8;
-        Touch0040FDA0(node);
-        Walk0040FDA0(child, node->m_w20 = value);
+        // B19R11: Touch returns the child (see
+        // helper above; R10 caller-side named child
+        // still split the RMW to 52).
+        Walk0040FDA0(Touch0040FDA0(node), node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }

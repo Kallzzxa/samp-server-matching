@@ -1707,11 +1707,39 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // if (i != len) makes the non-empty arm the
     // fallthrough je skips, empty epilogue after it.
     // Mangling unchanged (volatile dst kept).
-    if (i != len) {
-        char *d = dst;
-        char c;
-    loop00496C30:
-        c = s[i];
+    // B19R11: d as a plain int copy of dst, assigned
+    // in BOTH arms, with ONE shared terminator store
+    // + return after the if/else (R10 *(j + d) dose
+    // inert for addressing and empty fold kept: obj
+    // 94 vs orig 93, loop mov [esi+eax],cl / mov
+    // [esi+eax],0 vs orig [eax+esi], empty mov
+    // eax,[esp+0xc] / mov [eax],0 / xor eax,eax vs
+    // orig mov ecx,[esp+0xc] / pop edi / mov
+    // [eax+ecx],0). Two coupled causes: (1) with d a
+    // char* the compiler canonicalises the pointer
+    // as SIB base whatever the operand order; with
+    // d an int, *(char *)(j + d) has two integer
+    // operands and j (first) should stay base eax
+    // with d as index esi/ecx, as orig. (2) The
+    // explicit empty store let the compiler prove
+    // j == 0 there and fold it; orig's empty block
+    // is a tail-duplication of a general terminator
+    // (j kept in eax as base), i.e. one shared
+    // *(char *)(j + d) = 0 / return j at the join,
+    // where j is not provably 0, duplicated by the
+    // compiler into the empty arm with d reloaded
+    // into ecx and no esi push. Assigning d from
+    // the volatile dst in each arm (not before the
+    // test) keeps the esi load inside the non-empty
+    // arm and gives the empty arm its own ecx load.
+    // Mangling unchanged (volatile dst kept).
+    {
+        int d;
+        if (i != len) {
+            d = (int)dst;
+            char c;
+        loop00496C30:
+            c = s[i];
         // B19R10: stores written *(j + d) / *(j + dst),
         // j incremented as its own statement (R9 plain
         // d copy fixed the homes s=ebx/len=edi/dst=esi
@@ -1731,18 +1759,19 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // restoring mov ecx,dst / mov [eax+ecx],0 and
         // dropping the xor (-1, to 93). Mangling
         // unchanged.
-        if (c >= '-' && c <= 'z') {
-            *(j + d) = c;
-            j++;
+            if (c >= '-' && c <= 'z') {
+                *(char *)(j + d) = c; // B19R11: int d, see above
+                j++;
+            }
+            if (++i != len) {
+                goto loop00496C30;
+            }
+        } else {
+            d = (int)dst; // B19R11: empty arm's own load, see above
         }
-        if (++i != len) {
-            goto loop00496C30;
-        }
-        *(j + d) = 0;
+        *(char *)(j + d) = 0; // B19R11: shared terminator, see above
         return j;
     }
-    *(j + dst) = 0;
-    return j;
 }
 #pragma optimize("t", on)
 
@@ -1858,7 +1887,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // at declaration should steer nc to the
     // volatile edx home and keep ic out of it
     // for the late xor eax,eax.
-    unsigned int *aa;
+    register unsigned int *aa; // B19R11: see B19R11 note at bb below
     aa = a;
     // B19R5: all four counters declared uninit in
     // orig materialisation order na, nc, ia, ic
@@ -1898,7 +1927,23 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // Register hints on na/ia kept from R8/R9 so
     // declaration order is the only change. Twin
     // 0x0049b970 gets the same permutation.
-    unsigned int *bb;
+    // B19R11: register hints completed to all four
+    // orig callee-saved claimants aa/bb/na/ia (R10
+    // declaration permutation inert: obj 117 vs
+    // orig 119, aa=ebx/na=esi/bb=edi/ia=edx/nc=ecx/
+    // ic=eax, 3 callee homes, vs orig aa=ebp/bb=ebx/
+    // na=edi/ia=esi/nc=edx/ic=eax, 4 callee homes
+    // +2 push/pop; hints on na/ia alone R8-R10 and
+    // on aa alone on the twin were inert, but the
+    // full set in orig home order is untested).
+    // Asking for exactly the four values orig homes
+    // in callee-saved registers, nc/ic unhinted for
+    // the volatile edx/eax, should seat ebp/ebx/
+    // edi/esi in declaration order and restore the
+    // ebp push/pop (+2 to 119). Twin A/B: 0x0049b970
+    // instead gets bb assigned at entry (live-range
+    // extension), so the two levers are separable.
+    register unsigned int *bb; // B19R11: full callee set, see above
     register unsigned int na;
     register unsigned int ia;
     unsigned int nc;
@@ -2270,6 +2315,27 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // initial values separates that birth from
     // the trim rotation's scheduling.
     // (B19R10: na declaration moved above; see note.)
+    // B19R11: bb assigned at entry, BEFORE the
+    // a-trim (R10 declaration permutation inert:
+    // obj 117 vs orig 119, aa=ebx/na=esi/bb=edi/
+    // ia=edx/nc=ecx/ic=eax, 3 callee homes, vs orig
+    // aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/ic=eax, 4
+    // callee homes +2 push/pop; bb declared up
+    // front but assigned after the a-trim since
+    // B18R8/R19R9, so its live range starts only
+    // there and the allocator seats it third).
+    // Naming bb = b at entry makes bb live across
+    // the a-trim loop, the longest live range
+    // after aa, which should claim ebx at entry
+    // allocation and rotate aa->ebp, na->edi,
+    // ia->esi, freeing edx for nc (+2 push/pop to
+    // 119); b's stack-slot load itself is
+    // independent of the trim's reads, so the
+    // scheduler can still sink mov ebx,[esp+0x18]
+    // to orig's post-trim position. Twin A/B:
+    // 0x0049b8f0 instead completes the register-
+    // hint set, so the levers are separable.
+    bb = b;
     for (; na > 0 && aa[na - 1] == 0; na--)
         ;
     // B18R8: plain bb alias born after the a-trim
@@ -2283,7 +2349,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // in the pre-for-loop shape; a plain pointer
     // alias used for the b-trim, ic scan and the
     // call is the untested form.
-    bb = b; // B19R9: declared up front, see above
+    // (B19R11: bb = b moved to entry, before the
+    // a-trim; see B19R11 note there.)
     {
     nc = 3; // B19R9: declared up front, see above
     for (; nc > 0 && bb[nc - 1] == 0; nc--)

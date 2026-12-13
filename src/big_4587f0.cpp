@@ -741,7 +741,24 @@ bool CRakPeer::RunUpdateCycle()
 
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
-    CRequestedConnection *first;
+    // B19R11: upstream declaration/assignment shape
+    // verbatim -- RequestedConnectionStruct *rcsFirst,
+    // *rcs; bool condition1, condition2; rcsFirst =
+    // ReadLock(); rcs = rcsFirst; (R10 callerData-
+    // AllocationUsed uchar inert, obj still 4783 vs
+    // orig 4780, frame 0x91c vs 0x914 = one extra
+    // slot).  Ours declared first alone, then
+    // condition1/2, then register req initialised by
+    // the chained req = first = Next(): the register
+    // hint + chained init can claim a home/slot for
+    // req/first upstream never makes (orig first is
+    // slot-only [esp+0x3c], req=edi, queue=esi).
+    // Declaring both pointers together before the
+    // bools and splitting the assignments mirrors
+    // the upstream slot-claim order exactly; expect
+    // frame toward 0x914 and -3.  EH scopes
+    // unchanged; no units.csv change.
+    CRequestedConnection *first, *req;
     // B19R7: upstream condition1/condition2 declared
     // at requested-loop scope, assigned (not
     // initialised) in the loop (obj 4789 vs orig
@@ -755,7 +772,8 @@ bool CRakPeer::RunUpdateCycle()
     // compete for the same homes.  Branch structure
     // unchanged (send fallthrough, as orig).
     bool condition1, condition2;
-    register CRequestedConnection *req = first = m_3c4.Next();
+    first = m_3c4.Next(); // B19R11: upstream split assignment
+    req = first;          // B19R11: no register hint / chain
     while (req) {
         if (time == 0) {
             time = Helper0044E970();

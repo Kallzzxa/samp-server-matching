@@ -704,7 +704,7 @@ samp-server,0x004036a0,?Wrap004036A0@@YAHHH@Z,src/smallfuncs6.cpp,
 samp-server,0x00403840,?Wrap00403840@@YAXPAH0@Z,src/smallfuncs6.cpp,
 samp-server,0x00407010,?Wrap00407010@@YAHHPAUCArg00407100@@@Z,src/smallfuncs6.cpp,
 samp-server,0x00407100,?Wrap00407100@@YAHHPAUCArg00407100@@@Z,src/smallfuncs6.cpp,
-samp-server,0x00407d30,?Remove00407D30@@YIXHPAUCNode00407D30@@@Z,src/smallfuncs6.cpp,
+samp-server,0x00407d30,_vfsUnlink,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00409670,?Wrap00409670@@YAHPAUCUnk00409670@@@Z,src/smallfuncs6.cpp,
 samp-server,0x0040a000,?Free0040A000@@YAXPAUCUnk0040A000@@@Z,src/smallfuncs6.cpp,
 samp-server,0x0040a700,?Wrap0040A700@@YAXXZ,src/smallfuncs6.cpp,
@@ -889,7 +889,7 @@ samp-server,0x00477220,?Wrap00477220@@YAHHPAUCArg00477220@@@Z,src/smallfuncs7.cp
 samp-server,0x00477370,?Wrap00477370@@YAHHPAUCArg00477370@@@Z,src/smallfuncs7.cpp,
 samp-server,0x00483630,?Wrap@CUnk00483630@@QAEXE@Z,src/smallfuncs7.cpp,
 samp-server,0x004890f0,?Wrap@CUnk004890F0@@QAEHHHH@Z,src/smallfuncs7.cpp,
-samp-server,0x004a6afb,?Wrap004A6AFB@@YAHHE@Z,src/smallfuncs7.cpp,
+samp-server,0x004a6afb,__access,lib:libcmt.lib,
 samp-npc,0x0040da50,?Wrap@CUnk0040DA50@@QAEXH@Z,samp-npc/src/smallfuncs6.cpp,
 samp-npc,0x00402bb0,?Wrap@CUnk00402BB0@@QAEXHHHH@Z,samp-npc/src/smallfuncs6.cpp,
 samp-npc,0x00402fd0,?GetId@CUnk00402FD0@@QAEPAUCId00402FD0@@PAU2@@Z,samp-npc/src/smallfuncs6.cpp,
@@ -1662,10 +1662,10 @@ samp-server,0x004128e0,?Func004128E0@@YAHHH@Z,src/smallfuncs17.cpp,/Ob1
 samp-server,0x00415bd0,?Func00415BD0@@YAXHHH@Z,src/smallfuncs17.cpp,
 samp-server,0x004189f0,?Func004189F0@@YAHHHHH@Z,src/smallfuncs17.cpp,
 samp-server,0x004125b0,?Func004125B0@@YAPAXH@Z,src/smallfuncs17.cpp,
-samp-server,0x0041ff10,?Func0041FF10@@YIHPAUCUnk0041FF10@@H@Z,src/smallfuncs17.cpp,/Ob1
+samp-server,0x0041ff10,_sqlite3VdbeCheckFk,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00418970,?Func00418970@@YAHHH@Z,src/smallfuncs17.cpp,
 samp-server,0x00418a40,?Func00418A40@@YAHHHH@Z,src/smallfuncs17.cpp,
-samp-server,0x00412450,?Func00412450@@YAHPAUCUnk00412450@@H@Z,src/smallfuncs17.cpp,/Ob1
+samp-server,0x00412450,_sqlite3_vfs_register,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0041a910,?Func0041A910@@YAHPAXPAUCUnk0041A910@@@Z,src/smallfuncs17.cpp,
 samp-server,0x004154a0,?Func004154A0@@YAPAXPAUCUnk004154A0@@H@Z,src/smallfuncs17.cpp,
 samp-server,0x00417170,?Func00417170@@YA_JHPAUCUnk00417170@@@Z,src/smallfuncs17.cpp,
@@ -1676,12 +1676,12 @@ samp-server,0x004158d0,?Func004158D0@@YAXPAX0@Z,src/smallfuncs17.cpp,
 samp-server,0x0041d930,?Func0041D930@@YAXXZ,src/smallfuncs17.cpp,
 samp-server,0x00416f40,?Func00416F40@@YAXPAUCUnk00416F40@@@Z,src/smallfuncs17.cpp,/Ob1
 samp-server,0x00419210,?Func00419210@@YAHPAUCUnk00419210@@@Z,src/smallfuncs17.cpp,/Ob1
-samp-server,0x004170e0,?Func004170E0@@YA_JHPAX@Z,src/smallfuncs17.cpp,/Ob1
-samp-server,0x004123c0,?Func004123C0@@YAPAUCUnk004123C0@@RAD@Z,src/smallfuncs17.cpp,/Ob1
-samp-server,0x00415510,?Func00415510@@YAXPAUCUnk00415510@@HPAX1@Z,src/smallfuncs17.cpp,/Ob1
-samp-server,0x0041d1b0,?Func0041D1B0@@YAHPAXPAUCNode0041D1B0@@@Z,src/smallfuncs17.cpp,/Ob1
-samp-server,0x0041b890,?Func0041B890@@YAXPAUCUnk0041B890@@@Z,src/smallfuncs17.cpp,/Ob1
-samp-server,0x00416fc0,?Func00416FC0@@YAHPAUCUnk00416FC0@@HH@Z,src/smallfuncs17.cpp,/Ob1
+samp-server,0x004170e0,_exprTableUsage,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x004123c0,_sqlite3_vfs_find,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00415510,_sqlite3_set_auxdata,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x0041d1b0,_sqlite3VtabCallConnect,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x0041b890,_sqlite3SchemaFree,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00416fc0,_whereClauseInsert,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00418e10,?Func00418E10@@YAHPAUCUnk00418E10@@HPAX1@Z,src/smallfuncs17.cpp,
 samp-server,0x0041a470,?Func0041A470@@YAPAUCUnk0041A470@@PAXPAU1@0@Z,src/smallfuncs17.cpp,/Ob1
 samp-server,0x00415950,?Func00415950@@YAPAUCUnk00415950@@RAXPAX1@Z,src/smallfuncs17.cpp,/Ob1
@@ -3007,7 +3007,7 @@ samp-server,0x00443d60,_sqlite3Select,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00444b30,_sqlite3BeginTrigger,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00444ee0,_updateVirtualTable,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00445140,_sqlite3VtabBeginParse,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00445210,_sqlite3_blob_open,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00445210,_sqlite3_blob_open,src/sqlite/sqlite3.c,/Ob1 /G5
 samp-server,0x00445760,_sqlite3AlterBeginAddColumn,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00445930,_sqlite3Analyze,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00445a10,_sqlite3CreateIndex,src/sqlite/sqlite3.c,/Ob1
@@ -3017,7 +3017,7 @@ samp-server,0x00446430,_sqlite3AddPrimaryKey,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x004465f0,_sqlite3EndTable,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00446950,_sqlite3ViewGetColumnNames,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00446aa0,_sqlite3Insert,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004494f0,_sqlite3Update,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x004494f0,_sqlite3Update,src/sqlite/sqlite3.c,/Ob1 /G5
 samp-server,0x0044a160,_sqlite3AlterRenameTable,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044a4d0,_sqlite3CreateView,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044a640,_codeTriggerProgram,src/sqlite/sqlite3.c,/Ob1
@@ -3096,7 +3096,7 @@ samp-server,0x004103a0,?Inc004103A0@@YAXPAUCUnk004103A0@@@Z,src/smallfuncs30.cpp
 samp-server,0x00414fb0,_freeP4,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00415e40,?Func00415E40@@YAHPAUCUnk00415E40@@@Z,src/smallfuncs30.cpp,
 samp-server,0x004177f0,_yy_destructor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420800,_openStatTable,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00420800,_openStatTable,src/sqlite/sqlite3.c,/Ob1 /G5
 samp-server,0x0044da70,?ReadBits@CUnk0044DA70@@QAEEPAEHE@Z,src/smallfuncs30.cpp,
 samp-server,0x0044db30,?ReadCompressed@CUnk0044DB30@@QAEEPAEHE@Z,src/smallfuncs30.cpp,
 samp-server,0x0044dd20,?WriteBits@CUnk0044DD20@@QAEXPAU1@H@Z,src/smallfuncs30.cpp,
@@ -3214,7 +3214,7 @@ samp-server,0x00479fe0,?Func00479FE0@@YAHPAXPAH@Z,src/smallfuncs33.cpp,
 samp-server,0x0047b650,?Func0047B650@@YAHPAXPAUCParams0047B650@@@Z,src/smallfuncs33.cpp,
 samp-server,0x0047b730,?Func0047B730@@YAHPAXPAUCParams0047B730@@@Z,src/smallfuncs33.cpp,
 samp-server,0x0047c710,?Func0047C710@@YAHPAXPAH@Z,src/smallfuncs33.cpp,
-samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXRAUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
+samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXPAUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
 samp-server,0x0047f5d0,?Func0047F5D0@@YAHPAXPAH@Z,src/smallfuncs33.cpp,
 samp-server,0x0047f6d0,?Func0047F6D0@@YAHPAXPAH@Z,src/smallfuncs33.cpp,
 samp-server,0x004849f0,??0CUnk004849F0@@QAE@XZ,src/smallfuncs33.cpp,
@@ -3239,7 +3239,7 @@ samp-server,0x0048ac50,?Func0048AC50@@YAPAUCUnk0048AC50@@AAU1@@Z,src/lzma33.cpp,
 samp-server,0x0048aca0,?Func0048ACA0@@YAXPAUCUnk0048ACA0@@H@Z,src/smallfuncs33.cpp,
 samp-server,0x0048ad40,?Func0048AD40@@YAXPAUCUnk0048AD40@@@Z,src/smallfuncs33.cpp,
 samp-server,0x0048ad70,?Func0048AD70@@YAXPAUCUnk0048AD70@@@Z,src/smallfuncs33.cpp,
-samp-server,0x0048adc0,?Func0048ADC0@@YAPAIIIIIPAEPAIIIIRAI@Z,src/lzma33.cpp,/Ob1
+samp-server,0x0048adc0,?Func0048ADC0@@YAPAIIIIIRAEPAIIIIRAI@Z,src/lzma33.cpp,/Ob1
 samp-server,0x0048b160,?Func0048B160@@YAXPAUCUnk0048B160@@@Z,src/smallfuncs33.cpp,
 samp-server,0x0048b180,?Func0048B180@@YAHPAUCUnk0048B180@@PAI@Z,src/smallfuncs33.cpp,
 samp-server,0x0048b7a0,?Func0048B7A0@@YAXAAUCUnk0048B7A0@@I@Z,src/lzma33.cpp,/Ob1
@@ -3253,12 +3253,12 @@ samp-server,0x0048bda0,?Func0048BDA0@@YAXPAUCRange34@@@Z,src/smallfuncs34.cpp,/O
 samp-server,0x0048bdd0,?Func0048BDD0@@YAXPAUCRange34@@@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048be10,?Func0048BE10@@YAXPAUCRange34@@@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048beb0,?Func0048BEB0@@YAXPAUCRange34@@@Z,src/smallfuncs34.cpp,/Ob1
-samp-server,0x0048bed0,?Func0048BED0@@YAXIIPAUCRange34@@@Z,src/smallfuncs34.cpp,/Ob1
+samp-server,0x0048bed0,?Func0048BED0@@YAXPAUCRange34@@II@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048bf20,?Func0048BF20@@YAXPAUCRange34@@PAGI@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048bf80,?Func0048BF80@@YAXIPAUCRange34@@PAG@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048bfc0,?Func0048BFC0@@YAXAAUCRange34@@AAGII@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048c020,?Func0048C020@@YAXPAI@Z,src/smallfuncs34.cpp,/Ob1
-samp-server,0x0048c070,?Func0048C070@@YAIAAGIPAI@Z,src/smallfuncs34.cpp,/Ob1
+samp-server,0x0048c070,?Func0048C070@@YAIPAGIPAI@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048c0b0,?Func0048C0B0@@YAIIIPAGPAI@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048c110,?Func0048C110@@YAXIPAUCRange34@@PAGI@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048c150,?Func0048C150@@YAXHPAUCRange34@@PAGI@Z,src/smallfuncs34.cpp,/Ob1
@@ -3273,7 +3273,7 @@ samp-server,0x0048c4d0,?Func0048C4D0@@YAXPAUCCountAlloc34@@I@Z,src/smallfuncs34.
 samp-server,0x0048c4f0,?Func0048C4F0@@YAIPAUCEnc34@@PAI@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048c570,?Func0048C570@@YAIIPAUCEnc34@@I@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048c5b0,?Func0048C5B0@@YAIIPAUCEnc34@@II@Z,src/smallfuncs34.cpp,/Ob1
-samp-server,0x0048c6a0,?Func0048C6A0@@YAXIPAUCEnc34@@PAI@Z,src/smallfuncs34.cpp,/Ob1
+samp-server,0x0048c6a0,?Func0048C6A0@@YAXIRAUCEnc34@@PAI@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048dc50,?Func0048DC50@@YAXAAUCEnc34@@I@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048dd50,?Func0048DD50@@YAXPAUCEnc34@@I@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048dd90,?Func0048DD90@@YAXPAUCEnc34@@@Z,src/smallfuncs34.cpp,/Ob1
@@ -3381,24 +3381,24 @@ samp-server,0x004afe51,?Func004AFE51@@YAXPAXH@Z,src/smallfuncs36.cpp,
 samp-server,0x00403aa0,?Func00403AA0@@YAHHDDPAXH@Z,src/smallfuncs37.cpp,
 samp-server,0x00403e00,?Func00403E00@@YAHPAXPAHRAHH@Z,src/smallfuncs37.cpp,
 samp-server,0x00404200,_n_getvalue,src/amx/amxcons.c,/O2 /Ob0 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32
-samp-server,0x00404ef0,?Func00404EF0@@YAHPAHPAXIH@Z,src/smallfuncs37.cpp,
+samp-server,0x00404ef0,_fgets_cell,src/amx/amxfile.c,/O2 /Ob0 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32
 samp-server,0x00405120,?Func00405120@@YAHPAHPAXH@Z,src/smallfuncs37.cpp,
 samp-server,0x004053d0,?Func004053D037B@@YAPADPAD0I@Z,src/smallfuncs37.cpp,
-samp-server,0x00405f60,?Func00405F6037B@@YAHPAH0HH@Z,src/smallfuncs37.cpp,
+samp-server,0x00405f60,_amx_StrPack,src/amx/amxstring.c,/O2 /Ob0 /DNDEBUG /DAMX_ANSIONLY /DWIN32 /DPAWN_CELL_SIZE=32
 samp-server,0x004063a0,_n_strcat,src/amx/amxstring.c,/O2 /Ob0 /DNDEBUG /DAMX_ANSIONLY /DWIN32 /DPAWN_CELL_SIZE=32
-samp-server,0x004066c0,?Func004066C037B@@YAHPAXPAUCUnk004066C0@@@Z,src/smallfuncs37.cpp,
+samp-server,0x004066c0,_n_strmid,src/amx/amxstring.c,/O2 /Ob0 /DNDEBUG /DAMX_ANSIONLY /DWIN32 /DPAWN_CELL_SIZE=32
 samp-server,0x00406930,_n_strins,src/amx/amxstring.c,/O2 /Ob0 /DNDEBUG /DAMX_ANSIONLY /DWIN32 /DPAWN_CELL_SIZE=32
 samp-server,0x0040da70,_sqlite3VdbeSerialGet,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00410a30,_sqlite3GetToken,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x004110c0,?Func004110C0_37C@@YAHPBD@Z,src/smallfuncs37.cpp,/Ob1
 samp-server,0x00419820,?Func00419820_37C@@YAPADPAUCUnk00419820@@PADH@Z,src/sqlite37b.cpp,
-samp-server,0x0041c290,?Func0041C290_37C@@YAXPAUCUnk0041C290@@PAUCSelect37C@@PAXHPAUCDest37C@@@Z,src/smallfuncs37.cpp,/Ob1
-samp-server,0x0041c8b0,?Func0041C8B0_37D@@YAHHPAUCParse37D@@PAUCSelect37D@@PAUCDest37D@@2HPAXHH@Z,src/smallfuncs37.cpp,/Ob1
-samp-server,0x00421f10,?Func00421F10_37D@@YAXPAUCParse37D@@PAUCSelect37D@@PAUCExprList37D@@HH2HPAUCDest37D@@HH@Z,src/smallfuncs37.cpp,/Ob1
+samp-server,0x0041c290,_generateSortTail,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x0041c8b0,_generateOutputSubroutine,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00421f10,_selectInnerLoop,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00422ea0,?Func00422EA0_37D@@YAHHZZ,src/smallfuncs37.cpp,
-samp-server,0x00424790,?Func00424790_37D@@YAHPAUCWalker37D@@PAUCExpr37D@@@Z,src/smallfuncs37.cpp,/Ob1
-samp-server,0x00434ef0,?Func00434EF0_37D@@YAXPAUCParse37D@@PAUCExpr37D@@HH@Z,src/smallfuncs37.cpp,/Ob1
-samp-server,0x004351c0,?Func004351C0_37E@@YAXPAUCParse37E@@PAUCExpr37E@@HH@Z,src/smallfuncs37.cpp,/Ob1
+samp-server,0x00424790,_resolveExprStep,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00434ef0,_sqlite3ExprIfTrue,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x004351c0,_sqlite3ExprIfFalse,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044e430,?FreeMemory@HuffmanEncodingTree@DataStructures@RakNet@@QAEXXZ,src/raknet/Source/DS_HuffmanEncodingTree.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0044e700,?GenerateFromFrequencyTable@HuffmanEncodingTree@DataStructures@RakNet@@QAEXQAI@Z,src/raknet/Source/DS_HuffmanEncodingTree.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0044fae0,?Method@CUnk0044FAE0@@QAEXPAU1@@Z,src/smallfuncs37.cpp,
@@ -3480,7 +3480,7 @@ samp-server,0x0046ab70,?LoadGamemode@CUnk0046A9D0@@QAEEPADPAX@Z,src/smallfuncs40
 samp-server,0x0046c6d0,?Wrap@CUnk0046C6D0@@QAEHHHHHPAUCVec3_40b@@0@Z,src/smallfuncs40.cpp,
 samp-server,0x0046c8a0,?Method@CUnk0046C8A0@@QAEHHHHPAUCArg40c@@@Z,src/smallfuncs40.cpp,
 samp-server,0x0046d3a0,?Func0046D3A0@@YAXPADHNHHH@Z,src/smallfuncs40.cpp,
-samp-server,0x0046d680,?Func0046D680@@YAHRADHPAHPAXRAH1@Z,src/smallfuncs40.cpp,
+samp-server,0x0046d680,?Func0046D680@@YAHPADHPAHPAXRAHPAH@Z,src/smallfuncs40.cpp,
 samp-server,0x0046f310,?Method@CUnk0046F310@@QAEHHHHPAUCArg40c@@@Z,src/smallfuncs40.cpp,
 samp-server,0x0046f910,?Method@CUnk0046F910@@QAEEPBD@Z,src/smallfuncs40.cpp,
 samp-server,0x00470070,?Func00470070@@YAGPAXPAUCObjArg40c@@@Z,src/smallfuncs40.cpp,
@@ -3553,12 +3553,12 @@ samp-server,0x00489e00,?Wrap@CUnk00489E00@@QAEXHHHEE@Z,src/smallfuncs42.cpp,
 samp-server,0x00489fc0,?Wrap@CUnk00489FC0@@QAE_NHH@Z,src/smallfuncs42.cpp,
 samp-server,0x0048a340,?Wrap@CUnk0048A340@@QAEXHE@Z,src/smallfuncs42.cpp,
 samp-server,0x0048a4c0,?Method0048A4C0@CUnk0048A4C0@@QAEXHHH@Z,src/smallfuncs42.cpp,
-samp-server,0x0048aad0,?Func0048AAD0@@YAHPAUCUnk0048AAD0@@IIIIPAUCAlloc424@@@Z,src/smallfuncs42.cpp,
-samp-server,0x0048aeb0,?Func0048AEB0@@YAPAIIIIPBEPAIIIIRAII@Z,src/smallfuncs42.cpp,
-samp-server,0x0048b030,?Func0048B030@@YAXIIIPBEPAIIII@Z,src/smallfuncs42.cpp,
-samp-server,0x0048b210,?Func0048B210@@YAIPAUCMf424@@PAI@Z,src/smallfuncs42.cpp,
-samp-server,0x0048b3a0,?Func0048B3A0@@YAIPAUCMf424@@PAI@Z,src/smallfuncs42.cpp,
-samp-server,0x0048b560,?Func0048B560@@YAIPAUCMf424@@PAI@Z,src/smallfuncs42.cpp,
+samp-server,0x0048aad0,?Func0048AAD0@@YAHPAUCUnk0048AAD0@@IIIIPAUCAlloc424@@@Z,src/lzma42.cpp,/Ob1
+samp-server,0x0048aeb0,?Func0048AEB0@@YAPAIIIIPBEPAIIIIRAII@Z,src/lzma42.cpp,/Ob1
+samp-server,0x0048b030,?Func0048B030@@YAXIIIPBEPAIIII@Z,src/lzma42.cpp,/Ob1
+samp-server,0x0048b210,?Func0048B210@@YAIPAUCMf424@@PAI@Z,src/lzma42.cpp,/Ob1
+samp-server,0x0048b3a0,?Func0048B3A0@@YAIPAUCMf424@@PAI@Z,src/lzma42.cpp,/Ob1
+samp-server,0x0048b560,?Func0048B560@@YAIPAUCMf424@@PAI@Z,src/lzma42.cpp,/Ob1
 samp-server,0x0048ba90,?Func0048BA90@@YAXPAUCProps424@@@Z,src/smallfuncs42.cpp,
 samp-server,0x0048d950,?Func0048D950@@YAIAAUCEnc43a@@AAI@Z,src/smallfuncs43.cpp,
 samp-server,0x0048dde0,?Func0048DDE0@@YAXPAUCEnc43a@@@Z,src/smallfuncs43.cpp,
@@ -3634,7 +3634,7 @@ samp-server,0x004868a0,?BroadcastSync@CUnk004868A0@@QAEXXZ,src/smallfuncs46.cpp,
 samp-server,0x0049e480,?Func0049E480@@YAHIGPADHH@Z,src/smallfuncs46.cpp,
 samp-server,0x00417bf0,_sqlite3VXPrintf,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00437710,_sqlite3ExprCodeTarget,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043b030,_sqlite3VdbeExec,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x0043b030,_sqlite3VdbeExec,src/sqlite/sqlite3.c,/Ob1 /G5
 samp-server,0x00447960,_sqlite3Pragma,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044b600,_yy_reduce,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x004b0afb,__strlwr,src/smallfuncs47.cpp,

@@ -221,7 +221,20 @@ void Func0046D320(register char **out, int *rem,
     // block that merge and force the second test,
     // with the common xor eax,eax hoisting ahead of
     // the null test as orig).
-    register int n;
+    // B19R11: n=0 at top again + explicit nested
+    // if (prec > 0) scan guard below (R10 n-in-arms:
+    // same size, xor eax,eax scheduled after the null
+    // test and prec load, second prec test still
+    // merged into the jl flags, lea esp,[esp] pad vs
+    // orig xor eax before test edi,edi, then test
+    // ecx,ecx/jl strlen, test ecx,ecx/jle done, mov
+    // edi,edi pad). The nested prec>0 is a distinct
+    // source test the compiler cannot merge into the
+    // prec>=0 flags even with n known 0, and n=0 here
+    // should seat xor eax ahead of the null test;
+    // +2 xor shift +2 second test -2 pad = same size,
+    // loop head stays 16-aligned.
+    register int n = 0;
     // B19R7: upstream Dinkumware %s null substitution
     // (if(s) wrap R6 inert at 136 vs orig 125, first
     // diff +0x11 orig=0x68 push imm32 / obj=0x71).
@@ -304,11 +317,10 @@ void Func0046D320(register char **out, int *rem,
     // and for-loop scan; with the while-&& scan and
     // the null early-return above it is untried.
     if (prec >= 0) {
-        n = 0; // B19R10: see n declaration above
-        while (n < prec && s[n])
-            n++;
+        if (prec > 0) // B19R11: explicit second test, see above
+            while (n < prec && s[n])
+                n++;
     } else {
-        n = 0; // B19R10: see n declaration above
         while (s[n++]) {
         }
         n--;

@@ -326,8 +326,42 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // sharing without union codegen. Expected frame
     // 0x15c -> 0x158 and slot/pad reshuffle toward
     // orig; risk register-allocation cascade.
-    CPacket0045F7F0 *packet;
-    int &acksLimit = *(int *)&packet;
+    // B19R11: frame-struct temp packing hasAcks
+    // directly below packet (obj 2610 vs orig 2613,
+    // frame 0x15c vs orig 0x154; R10 for(;;) revert
+    // restored ~2610, decl-order/slot levers inert).
+    // Orig slot map: hasAcks byte [esp+0x13] = top
+    // byte of the dword immediately below packet/
+    // acksLimit [esp+0x14], time [0x18], ackRanges
+    // [0x20], hole [0x2c], pluginTime/extracted
+    // [0x30], timeMs [0x34], messages [0x38],
+    // channel [0x3c], zero [0x40], expiry [0x48],
+    // bs [0x50].  Obj has packet [0x10] and hasAcks
+    // in its own dword [0x17] -- the two slots are
+    // swapped/widened vs orig, so ~21 packet-slot
+    // references encode the wrong disp8.  A struct
+    // { char pad[3]; bool hasAcks; packet* } forces
+    // hasAcks at packet-1 exactly as orig wherever
+    // the struct lands; reference aliases keep all
+    // use sites unchanged.  Anonymous unions (R9,
+    // 2627) forced sharing of two dwords; this only
+    // packs a bool under a pointer, no union
+    // codegen.  Expected: packet/hasAcks slots
+    // become orig-exact (0x14/0x13 if the struct
+    // lands at 0x10), size ~2610-2613 (disp8 lengths
+    // unchanged; any size move is pad reshuffle).
+    // Struct has no ctor/dtor, bs/ackRanges EH
+    // scopes untouched.  Risk: VC7 homes the
+    // reference aliases in slots (frame grows) --
+    // then revert to plain packet/hasAcks.
+    struct {
+        char _pad[3];
+        bool hasAcks;
+        CPacket0045F7F0 *packet;
+    } frame;
+    CPacket0045F7F0 *&packet = frame.packet;
+    bool &hasAcks = frame.hasAcks;
+    int &acksLimit = *(int *)&frame.packet;
     // B19R6: upstream top locals, used in place of
     // the scoped found/count/i/ping below. Orig
     // count countdown is dec dword [esp+0x14] (the
@@ -354,7 +388,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // bs/ackRanges EH scopes untouched.
     unsigned int i;
     unsigned int ackedHistogramCounter;
-    bool hasAcks = false;
+    hasAcks = false; // B19R11: frame member (above)
     messageHoleLimit = Func00491DE0();
     messagesLimit = Func00491DF0();
     acksLimit = Func00491E00();

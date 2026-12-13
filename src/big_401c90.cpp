@@ -700,7 +700,27 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     // reload on this order is the next dose.  LCTRL
     // volatile reloads kept (inert, orig-shaped).
     codesize = (cell)(ucell)(hdr->dat - hdr->cod);
-    code = amx->base + hdr->cod;
+    /* B19R11: upstream order (R10) was size-inert
+     * (obj still 5168 vs orig 5176, -8), so escalate
+     * with the R10-named next dose on this order:
+     * the code= volatile hdr reload, proven +4 alone
+     * on the old order (R6: 5168->5172), plus a
+     * second +4 reload far from the entry cascade
+     * zone -- the publics-branch hdr reload below
+     * (orig 0x401d91 mov eax,[esp+0x38] before
+     * add ebp,[eax+0x20]; obj caches hdr in eax
+     * through the natives/publics/defsize derefs).
+     * A second ENTRY reload cascaded +12 (R7/R8),
+     * but the publics branch is a separate cold
+     * block after the index dispatch, so its reload
+     * should price as a plain +4 mov, landing
+     * 5168+4+4=5176.  Risk: publics reload inert
+     * (obj already reloads there, like LCTRL) ->
+     * 5172, then the remaining +4 is a MAIN-branch
+     * hdr->cip reload; or the pair cascades like
+     * the entry pair -> 5184, then drop the
+     * publics half.  LCTRL reloads kept. */
+    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
     /* B19R7: dose from R6 CI size -- code=-only reload
      * cost +4 (5168->5172, orig 5176, delta 4 left).
      * Add ONE more entry reload of the same shape at
@@ -750,8 +770,12 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         if (index < 0 ||
             index >= (hdr->natives - hdr->publics) / hdr->defsize)
             return AMX_ERR_INDEX;
-        cip = (cell *)(ucell)*(cell *)(amx->base + hdr->publics +
-                                       index * hdr->defsize);
+        /* B19R11: publics-branch volatile hdr reload,
+         * second +4 half of the dose above (orig
+         * reloads hdr from its slot here). */
+        cip = (cell *)(ucell)*(cell *)(
+            amx->base + (*(AMX_HEADER *volatile *)&hdr)->publics +
+            index * hdr->defsize);
     }
     cip = (cell *)(code + (cell)cip);
 

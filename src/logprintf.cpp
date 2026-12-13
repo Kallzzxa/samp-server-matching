@@ -212,7 +212,32 @@ double GetElapsedTime()
     // operand, so the fxch/fstp form should replace
     // the spill on both duplicated tails (-4 to 272).
     // Perf branch untouched.
-    return prev_time - (prev_time = cur_sec);
+    // B19R11: named prev copy, result born as
+    // cur_sec - prev, prev_time store after (R10
+    // assignment-as-operand collapsed obj 276 ->
+    // 240 vs orig 272: tails merged to fstp/fld
+    // prev_time, prefix identical to +0xd9; R7 prev
+    // copy with store sequenced BEFORE the
+    // subtraction overshot to 280, R8/R9 no-copy
+    // forms 276 with fstp [esp]/fld [esp] spill
+    // around the store).  Orig init tail fld st0 /
+    // fld st1 / fsubrp / fxch / fstp prev_time vs
+    // steady fld prev_time / fld st1 / fsubrp /
+    // fxch / fstp prev_time, cur kept under the
+    // result.  The prev copy is the R7 duplication
+    // keeper (init prev == cur_sec known vs steady
+    // load); moving the store after the subtraction
+    // (R8 order) should drop R7's extra fxch/fsub
+    // pair (-8 from 280) while the copy separates
+    // the prev load from the store target so cur
+    // stays under the result for fxch/fstp instead
+    // of the R8/R9 spill.  Perf branch untouched;
+    // TU mates logprintf/flogprintf/LoadLogFile
+    // matched, no shared locals, low risk.
+    double prev = prev_time;
+    double result = cur_sec - prev;
+    prev_time = cur_sec;
+    return result;
 }
 
 // 0x00492380

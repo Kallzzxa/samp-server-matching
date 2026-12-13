@@ -160,7 +160,20 @@ __declspec(noinline) static void Func0048BEB0(CRange34 *rc)
 }
 
 // 0x0048bed0
-__declspec(noinline) static void Func0048BED0(unsigned int count, unsigned int value, CRange34 *rc)
+// B19R11: upstream parameter order (rc, value,
+// count) for the dc50 call below (count-helper
+// B19R10 inert, obj same size still mov ebx,
+// 0x3ffffff first at +0x82 vs orig mov eax,0x1a /
+// mov ebx,0x3ffffff; every named/literal/derived/
+// order/struct/wrapper/helper form emitted ebx
+// first).  With count as the last argument,
+// right-to-left argument evaluation should
+// materialize eax=0x1a before ebx=0x3ffffff as
+// orig.  Body unchanged; mangling becomes
+// ?Func0048BED0@@YAXPAUCRange34@@II@Z.  Risk:
+// this matched unit's own register seating
+// (count/value/rc) may reseat -- CI decides.
+__declspec(noinline) static void Func0048BED0(CRange34 *rc, unsigned int value, unsigned int count)
 {
     do {
         rc->m_0 >>= 1;
@@ -368,10 +381,26 @@ static void Func0048C020(unsigned int *prices)
 // bit reuse it is the new combination, expected to
 // drop the entry cmp/jae and restore the orig
 // prologue/align/seating.  Mangling/anchor unchanged.
-static unsigned int Func0048C070(register unsigned short &probsRef,
+// B19R11: probs as top-level volatile pointer
+// parameter with a register alias (do-while
+// B19R10 obj 63 vs orig 64 opening xor eax /
+// or edx,0x100 / push ebx, symbol=edx,
+// probs=edi, prices=esi, only push ebx; orig
+// push ebx / xor eax / or ecx,0x100 / push edi,
+// symbol=ecx, probs=esi, prices=edx, prob/idx
+// =edi).  Brief volatile-param lever: the alias
+// copy claims the esi home for probs at entry,
+// seating symbol in ecx and prices unsaved in
+// edx by elimination and prob in edi (push edi,
+// +1 to 64).  Mangling best guess
+// ?Func0048C070@@YAIPAGIPAI@Z (first-param
+// volatile pointer plain PAG, PAH precedent;
+// RAG alternative); anchor34c call updated.
+static unsigned int Func0048C070(unsigned short * volatile probs,
                                  unsigned int symbol,
                                  unsigned int *prices)
 {
+    register unsigned short *pr = probs; /* B19R11 */
     // B18R11: symbol mutated before price is declared
     // (orig push ebx / xor eax,eax / or ecx,0x100 /
     // push edi / lea ebx,[ebx] alignment; price-first
@@ -446,7 +475,7 @@ static unsigned int Func0048C070(register unsigned short &probsRef,
         // for-header + plain prices + anchor34c form
         // at 64 it is the new combination.  Mangling
         // unchanged, anchor call unchanged.
-        register unsigned int prob = (&probsRef)[symbol >> 8];
+        register unsigned int prob = pr[symbol >> 8]; /* B19R11 */
         unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
@@ -648,8 +677,24 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // restore push edi at the p1 copy, 263 -> 261.
     // Signature/mangling unchanged, matched caller
     // Func0048C430 untouched.
-    register unsigned short *pr = probs;
-    unsigned int p0 = pr[0];
+    // B19R11: pr alias dropped, p0/p1 loaded
+    // directly from the volatile probs parameter
+    // (register p1 B19R10 inert, obj 263 vs orig
+    // 261: mov ecx,[probs] / push ebx,ebp,esi /
+    // movzx eax,[ecx] / movzx edx,[ecx+2] both
+    // prob loads first, a in edx stored late,
+    // push edi after the b/c adds; orig mov
+    // edx,[probs] before the pushes, eax=p0 /
+    // ecx=p0>>4 / eax=a stored / ecx=p1 / push
+    // edi / mov edi,ecx).  The alias made the p1
+    // load non-volatile, so it hoisted before the
+    // volatile a store; a direct volatile probs
+    // slot read must sequence after that store,
+    // restoring the orig prologue order, probs
+    // in edx and push edi at the p1 copy, -2
+    // toward 261.  Signature/mangling unchanged,
+    // matched caller Func0048C430 untouched.
+    unsigned int p0 = probs[0];
     register unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
     // b in the upper local slot, a below it, frame 8),
@@ -689,7 +734,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // and place push edi at the copy as orig, -2
     // toward 261.  Signature/mangling unchanged,
     // matched caller Func0048C430 untouched.
-    register unsigned int p1 = pr[1];
+    register unsigned int p1 = probs[1]; /* B19R11 */
     // B18R9: p1c copy local dropped, c computed from
     // p1 directly (orig edi=p1 copy made by the
     // allocator, ecx=p1^0x7f0 / eax=p0^0x7f0 / ebp=c;
@@ -976,17 +1021,36 @@ struct COpt34 {
 // the loop), dropping push/pop ecx and the copy,
 // -3 toward 209.  Mangling unchanged, anchor call
 // unchanged.
+// B19R11: enc as top-level volatile pointer
+// parameter with a register alias e used
+// throughout the body (fastcall anchor34d
+// B19R10 inert, obj 212 vs orig 209 opening
+// push ecx spill slot: index=edx, enc=esi,
+// next=eax, nextBack spilled to [esp+0xc],
+// xor ebx,ebx zero register; orig push
+// ebx,ebp,esi / mov esi,eax, enc=ecx unsaved,
+// next=edx, nextBack=ebp, imm-0 stores).
+// Brief volatile-param lever: the alias copy
+// claims caller-saved ecx for enc at entry
+// (no calls in the loop), seating index in
+// esi, next in edx and nextBack in ebp by
+// elimination, dropping the push/pop ecx
+// spill pair and zero register, -3 toward
+// 209.  Mangling ?Func0048C6A0@@YAXIRAUCEnc34@@PAI@Z
+// (RAU volatile ptr-to-struct, second param);
+// anchor34d call unchanged in shape.
 static void Func0048C6A0(register unsigned int index,
-                         CEnc34 *enc,
+                         CEnc34 * volatile enc,
                          unsigned int *out)
 {
+    register CEnc34 *e = enc; /* B19R11 */
     // B19R1: no enc alias local at all, enc used
     // directly (orig enc=ECX unsaved, pushes
     // ebx,ebp,esi,edi; obj 212 vs orig 209 pushed
     // ecx first through B18R14 -- the register alias
     // is the suspected ecx save).
     // B18R6: all accesses indexed off enc as
-    // EU(enc, idx * 0x30 + disp) (orig lea eax,
+    // EU(e, idx * 0x30 + disp) (orig lea eax,
     // [esi+esi*2] / shl eax,4 / mov edx,[eax+ecx+
     // 0x54c], edi=cur*0x30+enc with [edi+0x53c]
     // price, eax=next*0x30+enc with next-1 stores
@@ -1014,7 +1078,7 @@ static void Func0048C6A0(register unsigned int index,
     // 0x550] / add eax,ecx; indexed EU form B18R6-R10
     // obj 208-212 vs orig 209, R10 oldNext overshot
     // and is reverted below).
-    char *opt0 = (char *)enc + index * 0x30;
+    char *opt0 = (char *)e + index * 0x30;
     // B18R14: register next (orig edx=next held across
     // the loop, esi=cur / ebp=nextBack / ecx=enc;
     // plain next B18R6-R13 obj 208-212 vs orig 209).
@@ -1022,7 +1086,7 @@ static void Func0048C6A0(register unsigned int index,
         *(unsigned int *)(opt0 + 0x54c);
     register unsigned int nextBack =
         *(unsigned int *)(opt0 + 0x550);
-    EI(enc, 0x18) = (int)index;
+    EI(e, 0x18) = (int)index;
     // B18R13: loop condition on oldNext (orig edi=
     // next / test edi,edi before the tail loads,
     // jnz at the end; break-if at the tail
@@ -1037,21 +1101,21 @@ static void Func0048C6A0(register unsigned int index,
         // base; reference enc B18R8 inert, obj 208 vs
         // orig 209.  Partial form only -- all-opt
         // array form B18R5 shrank to 176).
-        char *curOpt = (char *)enc + index * 0x30;
+        char *curOpt = (char *)e + index * 0x30;
         if (*(unsigned int *)(curOpt + 0x53c) != 0) {
-            EU(enc, next * 0x30 + 0x54c) = next - 1;
-            EU(enc, next * 0x30 + 0x550) = 0xffffffff;
-            EU(enc, next * 0x30 + 0x53c) = 0;
+            EU(e, next * 0x30 + 0x54c) = next - 1;
+            EU(e, next * 0x30 + 0x550) = 0xffffffff;
+            EU(e, next * 0x30 + 0x53c) = 0;
             // B18R7: m_4 test through the shifted
             // (cur*3+0x54)<<4 offset (orig lea ebx,
             // [esi+esi*2+0x54] / shl ebx,4 / cmp
             // [ebx+ecx],0; indexed cur*0x30+0x540 form
             // B18R6 was 208 vs orig 209).
-            if (EU(enc, (index * 3 + 0x54) << 4) != 0) {
-                EU(enc, next * 0x30 + 0x50c) = 0;
-                EU(enc, next * 0x30 + 0x51c) =
+            if (EU(e, (index * 3 + 0x54) << 4) != 0) {
+                EU(e, next * 0x30 + 0x50c) = 0;
+                EU(e, next * 0x30 + 0x51c) =
                     *(unsigned int *)(curOpt + 0x544);
-                EU(enc, next * 0x30 + 0x520) =
+                EU(e, next * 0x30 + 0x520) =
                     *(unsigned int *)(curOpt + 0x548);
             }
         }
@@ -1088,7 +1152,7 @@ static void Func0048C6A0(register unsigned int index,
             // anchor34d below (call moved out of the
             // combined anchor34 sum, c070/c4f0
             // precedent): the anchor34 call sourced
-            // index from EU(enc,0x18) inside a sum
+            // index from EU(e,0x18) inside a sum
             // expression, skewing the static
             // convention to enc=edx/next=ecx; a
             // straight-through caller should seat
@@ -1097,10 +1161,10 @@ static void Func0048C6A0(register unsigned int index,
             // push/pop ecx spill pair, -3 toward
             // 209.  Signature/mangling unchanged.
             register unsigned int oldNext = next;
-            unsigned int nn = EU(enc, oldNext * 0x30 + 0x54c);
-            unsigned int nnBack = EU(enc, oldNext * 0x30 + 0x550);
-            EU(enc, oldNext * 0x30 + 0x54c) = index;
-            EU(enc, oldNext * 0x30 + 0x550) = nextBack;
+            unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
+            unsigned int nnBack = EU(e, oldNext * 0x30 + 0x550);
+            EU(e, oldNext * 0x30 + 0x54c) = index;
+            EU(e, oldNext * 0x30 + 0x550) = nextBack;
             index = oldNext;
             next = nn;
             nextBack = nnBack;
@@ -1109,49 +1173,8 @@ static void Func0048C6A0(register unsigned int index,
             }
         }
     }
-    *out = EU(enc, 0x550);
-    EI(enc, 0x1c) = (int)EU(enc, 0x54c);
-}
-
-// B19R8: forceinline wrapper for the BED0 call
-// below (frame-struct temp B19R7 inert, obj same
-// size 173 still mov ebx,0x3ffffff first at +0x82
-// vs orig mov eax,0x1a / mov ebx,0x3ffffff; every
-// named/literal/derived/declaration-order/struct
-// form emitted the ebx load first -- the scheduler
-// materializes the callee-saved value argument
-// before the caller-saved count).  Routing through
-// a shaped inline wrapper (upstream
-// RangeEnc_EncodeSymbol-style helper) makes count
-// a wrapper parameter copy sequenced before value
-// at the inline point, expected to emit the eax
-// load first as orig.  Callee Func0048BED0
-// (matched) untouched, wrapper static+forceinline
-// single-use so not emitted standalone.
-// B19R9: value literal moved inside the wrapper,
-// only count is a wrapper parameter (two-parameter
-// wrapper B19R8 inert, obj same size still mov ebx,
-// 0x3ffffff first at +0x82 vs orig mov eax,0x1a /
-// mov ebx,0x3ffffff).  Count now materializes in
-// eax at the wrapper call-argument setup, before the
-// inlined body loads the value literal into ebx,
-// restoring the orig load order.  Callee
-// Func0048BED0 (matched) untouched.
-// B19R10: count through a value-returning shaped
-// helper, wrapper dropped (count-parameter wrapper
-// B19R9 inert, obj same size still mov ebx,0x3ffffff
-// first at +0x82 vs orig mov eax,0x1a / mov ebx,
-// 0x3ffffff; every named/literal/derived/order/
-// struct/wrapper form emitted ebx first).  A helper
-// return value materializes in eax as the first
-// call argument's value, sequenced before the value
-// literal loads into ebx at argument setup, expected
-// to restore orig load order at same size.  Callee
-// Func0048BED0 (matched) untouched, helper static+
-// forceinline single-use so not emitted standalone.
-static __forceinline unsigned int Count34()
-{
-    return 0x1a;
+    *out = EU(e, 0x550);
+    EI(e, 0x1c) = (int)EU(e, 0x54c);
 }
 
 // 0x0048dc50 (write end marker)
@@ -1288,7 +1311,7 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
         // unchanged.
         // B19R8: through the EncSym34 wrapper
         // above (see its note).
-        Func0048BED0(Count34(), 0x3ffffff, rc); /* B19R10 */
+        Func0048BED0(rc, 0x3ffffff, 0x1a); /* B19R11: see BED0 note */
     }
     // B18R6: enc parameter mutated to the probs base
     // for the last call (orig add ebp,0x32a4c / push
@@ -1821,8 +1844,22 @@ void Func0048F000(float w, float x, float y, float z,
     // the loads after the s21 computation as orig.
     // Same size expected, signature unchanged.
     float s21 = (wx + yz) + (wx + yz);
-    *m21 = s21; /* B19R10: direct volatile deref, see above */
-    *m12 = (yz - wx) + (yz - wx);
+    // B19R11: register p21/p12 locals declared
+    // after s21, stores through the locals (direct
+    // volatile deref B19R10 hurt the hoist back to
+    // +0x80: obj mov ecx,[m21] there vs orig fstp
+    // st0, m12 load late after the m21 fstp; the
+    // locals form with volatile m21 alone B19R9
+    // had the hoist at +0xa0, closer to orig paired
+    // mov ecx,m21 / mov edx,m12 at +0xb8).  Paired
+    // register locals plus both volatile slot reads
+    // (B19R10 dose kept) should sequence together
+    // after the s21 computation as orig, same size
+    // 205.  Signature/mangling unchanged.
+    register float *p21 = m21;
+    register float *p12 = m12;
+    *p21 = s21;
+    *p12 = (yz - wx) + (yz - wx);
 }
 
 // ---- SA-MP member with EH frame ----
@@ -1937,12 +1974,27 @@ void CUnk0048F600::Method()
         // or word stores totalling +2 toward 268.
         // EH scope (CBit34 bs) unchanged, x trivial
         // (no dtor/funclet).
+        // B19R11: x as signed-bitfield struct,
+        // lo assigned before hi (plain ushort
+        // hi-first fields B19R10 overshot 266 ->
+        // 282 vs orig 268: frame 0x11c, count
+        // spilled, x word stores; the unsigned-
+        // bitfield form B19R9 was 266 with frame/
+        // guard matching but movzx ecx,word [m_d5]
+        // two bytes shorter than orig xor ecx,ecx
+        // / mov cx,[m_d5] / mov [x],ecx).  Signed
+        // bitfield stores should scalarize to the
+        // orig xor+mov cx full-dword store (+2
+        // from the 266 form) while keeping the
+        // bitfield frame/count seating.  EH scope
+        // (CBit34 bs) unchanged, x trivial (no
+        // dtor/funclet).
         struct {
-            unsigned short lo;
-            unsigned short hi;
+            int lo : 16;
+            int hi : 16;
         } x;
-        x.hi = 0;
         x.lo = m_d5;
+        x.hi = 0;
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
             // B18R11: count declared at its load point
@@ -2184,7 +2236,7 @@ extern "C" int anchor34b(void *p)
 extern "C" int anchor34c(unsigned short *probs, unsigned int symbol,
                          unsigned int *prices)
 {
-    return (int)Func0048C070(*probs, symbol, prices);
+    return (int)Func0048C070(probs, symbol, prices); /* B19R11 */
 }
 
 // B19R8: separate straight-through anchor for

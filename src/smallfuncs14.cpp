@@ -855,6 +855,23 @@ int Func0040E530(register CUnk0040E530 *p, int v)
         // B18: params used directly, no pp/vv locals (orig
         // mov ecx,ebx / mov edx,esi fastcall setup; locals
         // emitted the 2-byte swap edx first at +0x12/+0x14).
+        // B19R11: rc claimant born (uninitialized)
+        // BEFORE r, assigned in the odd arm below
+        // (R10 odd-inside/even-fallthrough obj 76 vs
+        // orig 74: r=EBP pushed in prologue, rc=EDI
+        // pushed in odd arm, xor eax sunk to a separate
+        // null epilogue vs orig xor eax,eax / test esi
+        // / je epilogue, r=EDI mov edi,eax before the
+        // parity test, rc=EBP pushed inside the odd
+        // arm). Claimant birth order rc,r may seat
+        // rc=EBP first and r=EDI second as orig;
+        // rc-at-top was only tried in the old r=0 /
+        // early-even-return shapes (B18R12/R13), never
+        // with r born inside from the helper result
+        // and live past the odd arm. Matching the
+        // orig allocation may also let xor hoist
+        // ahead of the null test (-2).
+        register int rc;
         register int r = Helper0040E500(v, p);
         // B19R10: parity arm inverted -- odd arm inside
         // the if, even arm falls through to return r
@@ -910,8 +927,7 @@ int Func0040E530(register CUnk0040E530 *p, int v)
             // function top, R13 plain rc at top, R4/R8
             // decl-init/comma forms seated ebp push/store
             // differently, same size).
-            register int rc;
-            rc = Func0040E530(p->m_c, v);
+            rc = Func0040E530(p->m_c, v); // B19R11: rc born above
             return Func0040E530(p->m_8, v) + r + rc;
         }
         return r; // B19R10: even fallthrough, see above
@@ -2167,10 +2183,25 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // allocator call as the copy's EDI seat should
         // materialise mov edi,eax first, with the
         // Push-by-ref slot store sequenced after it).
-        register CPacket0045C490 *dst =
-            (CPacket0045C490 *)m_728.Method0045BD60();
-        void *pool = dst;
-        *dst = *(CPacket0045C490 *)data;
+        // B19R11: pool assignment inside the struct-copy
+        // LHS, no dst claimant (register dst + pool=dst
+        // before the copy R10, struct-assign through
+        // plain pool R9, register dst + memcpy R8 and
+        // plain pool + memcpy R7 all obj mov [esp+0x20],
+        // eax ahead of mov edi,eax at +0x52 vs orig mov
+        // esi,data / mov edi,eax / mov [esp+0x20],eax /
+        // mov ecx,0x10 / lea eax,[esp+0x20] / rep movsd /
+        // push eax). The copy's LHS address computation
+        // is the EDI seat and the pool store is its
+        // side effect, so the seat should materialise
+        // first and the slot store second, as orig;
+        // every prior form sequenced the pool store as
+        // a separate statement before the copy setup,
+        // letting the scheduler hoist it ahead of EDI.
+        void *pool;
+        *(CPacket0045C490 *)(pool =
+            m_728.Method0045BD60()) =
+            *(CPacket0045C490 *)data;
         m_58.Method0044E2A0(&pool);
     } else {
         m_58.Method0044E2A0(&data);

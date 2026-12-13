@@ -364,3 +364,7 @@
 004910aa  8b e5                    MOV ESP,EBP
 004910ac  5d                       POP EBP
 004910ad  c2 04 00                 RET 0x4
+; COMDAT tail: 16 bytes (jump table, 4 entries) from original .text
+; immediately after the inventory range; verified B19R11
+; (next function starts 0x4910c0).
+004910b0  1a 0e 49 00 7d 0e 49 00 c7 0e 49 00 1a 0f 49 00 

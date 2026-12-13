@@ -1484,8 +1484,22 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // reloaded per iteration, duplicated epilogues from
     // the single tail.  Mangling: const+plain count =
     // QBEEPAUCId30@@PAG@Z, coordinator row in report.
-    int found, index;
-    found = 0;
+    // B19R11: found/index top declarations dropped;
+    // seating-order declarations after the guard below
+    // (R10 volatile vfound + walking store obj 229 vs
+    // orig 213, +2 vs R9: vfound did go slot-only, but
+    // allocator seated edi=out base, ebp=walking cursor,
+    // esi=index, count left in its param slot and
+    // reloaded per iteration, vfound zero stored as an
+    // 8-byte immediate, else found=edx / const 8=esi.
+    // Orig seats ebp=count, esi=out cursor, edi=index,
+    // ebx scratch/zero, else ebx=found, edx=8.  Declaring
+    // cnt, then an out copy, then index -- orig seating
+    // order -- after the guard, a register zero feeding
+    // the volatile vfound init (xor ebx / mov slot,ebx
+    // instead of the immediate store), and a register
+    // else-found should flip the coloring to orig and
+    // remove the count reloads + base/cursor pair, -16).
     if (m_33c == 0 || m_4 == true) {
         *count = 0;
         return 0;
@@ -1505,6 +1519,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // point should seat ebp=count and free ebx, removing
     // the per-iteration reload + store copy, -14).
     register unsigned short *cnt = count;
+    register CId30 *o = out;
+    int index;
     // B19R10: branch-local found -- volatile in the out
     // branch, plain in the else branch -- plus walking
     // *out store (R9 register cnt inert, obj 227 vs orig
@@ -1527,20 +1543,22 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // store copy and the inc-eax id addressing; per-
     // branch final stores mirror orig's duplicated
     // epilogues (pop edi/esi, mov [ebp],bx, pop ebp/ebx).
-    if (out) {
-        volatile int vfound;
-        for (vfound = 0, index = 0; index < m_8; ++index) {
+    if (o) {
+        register int zero = 0;
+        volatile int vfound = zero;
+        for (index = 0; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
                 if (vfound < *cnt) {
-                    *out = m_33c[index].m_id;
+                    *o = m_33c[index].m_id;
                 }
-                ++out;
+                ++o;
                 ++vfound;
             }
         }
         *cnt = (unsigned short)vfound;
         return 0;
     } else {
+        register int found;
         for (found = 0, index = 0; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
                 ++found;
@@ -2079,16 +2097,20 @@ struct CUnk00451910 {
     virtual unsigned char V21(int a1, int a2, int a3, int a4, int a5,
                               int a6, CId30 id, int a8, int a9, int a10,
                               int a11, int a12);
-    // B19R10: a5/a7 top-level volatile params (scalar
-    // volatile is unmangled; see body comment).
+    // B19R11: a6/a7 top-level volatile params (scalar
+    // volatile is unmangled; see body comment).  R10 had
+    // volatile a5/a7 with id=(a5,a7) -- push-offset
+    // re-derivation: ebx=[esp+0x28] after the a12/a11
+    // pushes is a6, bx=[esp+0x44] after the id sub is
+    // a7, sixth arg a5 pushed after the id.
     unsigned char Method(int a1, void *a2, int a3, int a4,
-                         volatile int a5, unsigned int a6,
+                         int a5, volatile unsigned int a6,
                          volatile int a7, int a8, int a9, int a10,
                          int a11, int a12);
 };
 
 unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
-                                   volatile int a5, unsigned int a6,
+                                   int a5, volatile unsigned int a6,
                                    volatile int a7, int a8, int a9,
                                    int a10, int a11, int a12)
 {
@@ -2269,10 +2291,27 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // temporary at its argument slot interleaves the
         // build between the tail pushes and a5..a1 pushes
         // with edi as shuttle, edx/eax = a2 fields.
-        return V21(*(volatile int *)&a1, ((CArg00451910 *)a2)->m_c,
-                   ((CArg00451910 *)a2)->m_0,
-                   *(volatile int *)&a3, *(volatile int *)&a4, a5,
-                   CId30((unsigned int)a5, (unsigned short)a7),
+        // B19R11: mapping corrected to id=(a6,(ushort)a7),
+        // sixth arg a5 (see declaration comment; R10
+        // id=(a5,a7) obj 172 vs orig 174, a5 homed esi,
+        // a7 dword loaded early into edx, ebx tail shuttle,
+        // edx head shuttle, edi=vtable).  Volatile a6
+        // should claim ebx (if) / esi (else) as orig, a5
+        // back to a plain volatile-read push via the
+        // shuttle, a7 read as volatile ushort so the word
+        // load stays 16-bit and late (bx/si at the id
+        // build, +1/branch vs R10 dword load = the -2).
+        // Register f0/f3 locals occupy edx/eax with the
+        // a2 fields (orig edx=[a2], eax=[a2+0xc] live
+        // across the id build), forcing edi as the push
+        // shuttle and esi=vtable; f0/f3 locals alone
+        // predated the volatile reads (B18 obj 170).
+        register int f0 = ((CArg00451910 *)a2)->m_0;
+        register int f3 = ((CArg00451910 *)a2)->m_c;
+        return V21(*(volatile int *)&a1, f3, f0,
+                   *(volatile int *)&a3, *(volatile int *)&a4,
+                   *(volatile int *)&a5,
+                   CId30(a6, *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -2323,9 +2362,14 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // loaded after the a11 push, sub esp,8 id via
         // eax=esp, si=a7 word late, then eax pushes
         // a5/a4/a3, push 0/0/a1; see if-branch comment).
+        // B19R11: id=(a6,(ushort)a7), sixth arg a5 here
+        // too (orig eax shuttle, esi=a6 after the a11
+        // push, edx=vtable, si=a7 word late; R10 obj
+        // edi shuttle, ebx=vtable, edx=a5, eax=a7 early).
         return V21(*(volatile int *)&a1, 0, 0,
-                   *(volatile int *)&a3, *(volatile int *)&a4, a5,
-                   CId30((unsigned int)a5, (unsigned short)a7),
+                   *(volatile int *)&a3, *(volatile int *)&a4,
+                   *(volatile int *)&a5,
+                   CId30(a6, *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);

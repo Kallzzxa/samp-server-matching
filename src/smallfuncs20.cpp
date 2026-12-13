@@ -1052,8 +1052,24 @@ void Func00408010(void *a)
     // seat key in the equal-class context: fn first
     // should take esi (push/test first in orig),
     // saved edi. Mangling unchanged.
-    register int fn = *(volatile int *)&g_004ED540;
-    register int saved;
+    // B19R11: fn/saved back to their real types (fn
+    // function pointer, saved void*; R10 both-int +
+    // dummy volatile store: obj 93 vs orig 95, fn=edi /
+    // saved=esi swapped and the ebp hi half lost --
+    // cdq recomputed at the fn call, no push/pop ebp).
+    // The pointer-typed form was 95 with the ebx/ebp
+    // cdq pair in every pre-R8 context, but the saved
+    // load hoisted ahead of the Helper00407390 call;
+    // R10's dummy volatile store to g_004ED544 now
+    // makes that call opaque for the global, so saved
+    // is born after it (orig mov edi,[g_004ED544] /
+    // cdq / mov ebx,eax) and fn, born first, should
+    // seat esi with saved edi. Mangling unchanged.
+    register int (__cdecl *fn)(void *, int, int, void *) =
+        (int (__cdecl *)(void *, int, int, void *)) *
+        (volatile int (__cdecl **)(void *, int, int, void *)) &
+        g_004ED540;
+    register void *saved;
     // B18R13: saved declared between fn and v, assigned
     // after the call as before (B18R12 lo conversion
     // inert: same size, bytes differ). Orig seats
@@ -1085,7 +1101,7 @@ void Func00408010(void *a)
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
     int lo = Helper00407390(0);
-    saved = *(volatile int *)&g_004ED544; // B19R8: int saved
+    saved = (void *)*(volatile void **)&g_004ED544; // B19R11
     v = lo;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
@@ -1097,12 +1113,10 @@ void Func00408010(void *a)
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    ((int (__cdecl *)(void *, __int64, void *))fn)((void *)saved,
-                                                         v, a);
+    ((int (__cdecl *)(void *, __int64, void *))fn)(saved, v, a);
     Helper00407E50(g_004ED530);
-    g_004ED544 = (void *)saved;
-    g_004ED540 =
-        (int (__cdecl *)(void *, int, int, void *))fn;
+    g_004ED544 = saved; // B19R11: real types, casts dropped
+    g_004ED540 = fn;
 }
 
 // 0x00404a00 (ecx=out, amx + object on stack, plain ret: static
@@ -1526,7 +1540,17 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // and plain bOld then takes edi with orig push
     // esi / push edi / mov edi,[ebp+0xc] order,
     // dropping the extra byte. Mangling unchanged.
-    register int result = 0;
+    // B19R11: result declared uninitialized, zeroed
+    // after bOld is loaded below (R10 result=0 before
+    // bOld: same size, bOld=esi/result=edi swapped vs
+    // orig mov edx,[ebp+8] / push esi / push edi / mov
+    // edi,[ebp+0xc] / mov ecx,[edi+8] / lea eax,[ebp+0xc]
+    // / pushes / xor esi,esi -- result is born LAST in
+    // orig, after the call args are pushed). Born-order
+    // is the remaining seat key: bOld born first should
+    // take edi, the late result esi, and the arg setup
+    // should follow orig order. Mangling unchanged.
+    register int result;
     register CUnk004056E0 *bOld; // B19R10: after result
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
@@ -1592,6 +1616,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // push edi / mov edi,[ebp+0xc] order, dropping
     // the extra byte. Mangling unchanged.
     bOld = bParam; // B19R8: late assignment, see above
+    result = 0; // B19R11: born after bOld, see above
     Helper00403100(amxArg, bOld->m_8, (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a

@@ -200,7 +200,23 @@ int Func00471C40(void *amx, int *params)
     // after GetAddr, so declaration order is the
     // lever: len first should claim [ebp-4] with
     // push ecx before mov edx,amx (+3 to 130).
-    int len;
+    // B19R11: volatile len, single read into n
+    // (R10 len-before-str inert, obj 127 vs orig
+    // 130; R9 diagnosis: len shares the dead amx
+    // slot [ebp+8], dropping orig push ecx len
+    // slot and the exit mov ebp,esp with lea
+    // esp,[ebp-0x10]).  A volatile len must claim
+    // its own [ebp-4] slot (push ecx at entry,
+    // lea eax,[ebp-4] for &len, mov eax,[ebp-4]
+    // reload after StrLen -- all orig shapes) and
+    // restores the -0x10 frame + mov ebp,esp
+    // epilogue: +1 +2 = +3 to 130.  Single read
+    // (n = len, test n, ++n) avoids a second
+    // volatile load orig does not have; n should
+    // seat in edi as lea edi,[eax+1].  Twin
+    // 0x004774c0 below untouched.  No mangling /
+    // units.csv change (local only).
+    volatile int len;
     char *str;
     void *a = amx;
     register int *p = params;
@@ -217,9 +233,10 @@ int Func00471C40(void *amx, int *params)
     // B19R9: cptr + nested if/else, twin 0x004774c0 shape
     // (see header comment); fallback arms cross-jump.
     Helper00403100(a, addr, (int *)&cptr);
-    Helper004031D0((int)cptr, &len);
-    if (len > 0) {
-        int n = len + 1;
+    Helper004031D0((int)cptr, (int *)&len); // B19R11: volatile len slot
+    int n = len;                            // B19R11: single volatile read
+    if (n > 0) {
+        ++n; // B19R11: lea edi,[eax+1] shape
         str = (char *)_alloca(n);
         if (str) {
             Helper00403350(str, (int)cptr, 0, n);

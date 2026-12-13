@@ -248,7 +248,6 @@ int Func00401320(CAmx29 *amx, char *hdrp)
 {
     CAmx00401320 *a = (CAmx00401320 *)amx;
     CHdr00401320 *hdr = (CHdr00401320 *)hdrp;
-    unsigned char *data;
     if ((a->flags & 0x8000) != 0)
         return 0x16;
     if (hdr->magic != 0xf1e0)
@@ -271,8 +270,19 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         Func00401240(hdr->cod + (char *)hdr, hdr->size - hdr->cod,
                      hdr->hea - hdr->cod);
     a->base = hdr;
-    data = (unsigned char *)hdr + hdr->dat;
-    *(int *)(data + (hdr->stp - hdr->dat - 4)) = 0;
+    // B19R11: sentinel store via char-array struct member
+    // with stp as the base register (R10 same-size, single
+    // byte diff at +0x89: obj c7 44 06 fc mov [esi+eax-4],0
+    // vs orig c7 44 30 fc mov [eax+esi-4],0 -- hdr=esi base /
+    // stp=eax index canonicalised from data+(stp-dat-4);
+    // orig stp=eax base / hdr=esi index / disp -4). The
+    // struct-member form pinned the base in Func004039B0
+    // (B18R3); data local dropped (folded away already).
+    // Expect the one SIB byte to flip, size unchanged.
+    {
+        struct CArr00401320 { char c[1]; };
+        *(int *)&((CArr00401320 *)hdr->stp)->c[(int)hdr - 4] = 0;
+    }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;
     a->hea = a->hlw;
@@ -575,9 +585,33 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
 // this order predicts (c/fill stack, state ECX, sign EBX,
 // width EDI, prec ESI). Mangling changes, row in report;
 // anchor30 args reordered to match.
+// B19R11: parameter positions swapped in both pairs
+// (c, state, sign, fill, prec, width) + upstream
+// formatstate if/else-if/break body below. Dose history:
+// R10 obj seats by position state=ECX, fill=EBX,
+// sign=EBP-from-stack, width=ESI, prec=EDI, obj 208
+// (184 code + pad + 16 table) vs orig 204; orig seats
+// state=ECX, sign=EBX, fill=EBP-from-stack, width=EDI,
+// prec=ESI. Swapping fill<->sign and width<->prec
+// positions should seat every pointer as orig (same
+// type sequence, mangling unchanged; anchor30 args
+// reordered to match). Body: orig layout is case0 /
+// return-1 / case1 / shared checkdot / fill-space /
+// case2 / shared dot-test+return-1 / case3 / shared
+// return-0, with near ja to the far default -- the
+// upstream if/else-if chain with break (duplicated
+// return-0 epilogues, merged dot-test/checkdot arms)
+// is that shape; R10 goto-checkdot form put fail
+// first, cross-jumped default to a near xor (short
+// ja) and shrank code to 184. Expect code 192 =
+// orig, obj total 208. NOTE inventory boundary: orig
+// jump table at +0xc0 has FOUR entries in the exe
+// (4b/71/ad/d6 3d4000, case3 at +0xa6), next function
+// 0x403e00 -- real extent 208, checker orig 204
+// truncates the 4th table entry (coordinator fix).
 __declspec(noinline) static int Func00403D30(char c, int *state,
-                                             char *fill, char *sign,
-                                             int *width, int *prec)
+                                             char *sign, char *fill,
+                                             int *prec, int *width)
 {
     // B19R6: prec/width positions swapped + volatile c
     // (R5 direct params obj seats by position: state=
@@ -644,53 +678,56 @@ __declspec(noinline) static int Func00403D30(char c, int *state,
     // obj was 208 vs orig 204. Upstream formatstate
     // duplicates the decpoint arm per case; this
     // shared-store form is the orig branch shape.
+    // B19R11: upstream formatstate structure (if/else-if
+    // chains, break to shared return 0, duplicated
+    // dot-test/checkdot arms in case 1 and 2 for the
+    // compiler to merge) with SA-MP semantics (prec init
+    // 3, '+'/' ' set *fill=' ', case-1 digit sets width).
     switch (st) {
     case 0:
-        if (c2 != '%')
+        if (c2 == '%') {
+            *state = 1;
+            *fill = 0;
+            *sign = '.';
+            *width = 0;
+            *prec = 3;
+        } else {
             return -1;
-        *state = 1;
-        *fill = 0;
-        *sign = '.';
-        *width = 0;
-        *prec = 3;
-        return 0;
+        }
+        break;
     case 1:
         if (c2 == '+' || c2 == ' ') {
             *fill = ' ';
-            return 0;
-        }
-        if (c2 >= '0' && c2 <= '9') {
+        } else if (c2 >= '0' && c2 <= '9') {
             *width = c2 - '0';
             *state = 2;
-            return 0;
+        } else if (c2 == '.' || c2 == ',') {
+            *sign = c2;
+            *prec = 0;
+            *state = 3;
+        } else {
+            return 1;
         }
-        goto checkdot;
+        break;
     case 2:
         if (c2 >= '0' && c2 <= '9') {
             *width = *width * 10 + (c2 - '0');
-            return 0;
-        }
-        if (c2 != '.' && c2 != ',')
+        } else if (c2 == '.' || c2 == ',') {
+            *sign = c2;
+            *prec = 0;
+            *state = 3;
+        } else {
             return 1;
-    checkdot:
-        *sign = c2;
-        *prec = 0;
-        *state = 3;
-        return 0;
+        }
+        break;
     case 3:
-        // B18R14: digit arm falls through to the shared
-        // return 0 (orig case-3 digit block stores prec
-        // then falls into xor EAX,EAX / pop EBP / ret;
-        // return 0 inside the arm same-size mismatch).
         if (c2 >= '0' && c2 <= '9') {
             *prec = *prec * 10 + (c2 - '0');
-            break;
+        } else {
+            return 1;
         }
-        return 1;
+        break;
     }
-    // B18R13: R12 default-in-switch reverted (same-size
-    // 204 -> obj 208; orig default xor EAX,EAX / pop EBP /
-    // ret is the fallthrough after case 3).
     return 0;
 }
 
@@ -1769,9 +1806,10 @@ extern "C" int anchor30(int *cells)
     int i;
     for (i = 0; cells[i]; i++) {
         int c = (unsigned char)cells[i];
-        // B19R10: upstream formatstate argument order.
-        switch (Func00403D30((char)c, &state, &fill, &sign,
-                             &width, &prec)) {
+        // B19R11: seat-driven argument order (sign/fill
+        // and prec/width positions swapped vs R10).
+        switch (Func00403D30((char)c, &state, &sign, &fill,
+                             &prec, &width)) {
         case -1: r += c; break;
         case 0: break;
         case 1: r += width + prec + sign + fill; break;

@@ -307,6 +307,13 @@ extern char g_sz0041FF10[];
 static void Helper0041DB50(void *pz, void *db,
                            const char *fmt, ...);
 
+// B19R11: identified verbatim upstream sqlite3VdbeCheckFk
+// (src/sqlite/sqlite3.c, SQLITE_PRIVATE static; rc=0x13,
+// errorAction=2, SetString call). Mirror is same-size with
+// only pz esi-vs-edi after R8-R10 dummy reshapes; adoption
+// row _sqlite3VdbeCheckFk in the sqlite TU reported instead
+// of another mirror lever. Mirror kept as fallback, no code
+// change this round.
 // 0x0041ff10 sqlite3VdbeCheckFk(Vdbe *p in ECX, int deferred in EDX)
 int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
 {
@@ -479,6 +486,12 @@ int Func00418A40(int a, int b, int c)
     return g_004CA1FC(g_004CA200, a, r);
 }
 
+// B19R11: identified verbatim upstream sqlite3_vfs_register
+// (src/sqlite/sqlite3.c, SQLITE_API cdecl; initialize rc,
+// MutexAlloc(2), vfsUnlink, makeDflt||!vfsList insert).
+// R10 mirror regressed 103->109; adoption row
+// _sqlite3_vfs_register in the sqlite TU reported. Mirror
+// kept as fallback, no code change this round.
 // 0x00412450
 struct CUnk00412450 {
     union {
@@ -1128,6 +1141,12 @@ static __int64 Helper004106C0B(int iTable, int *pMaskSet);
 // caller is 4170e0.
 static __int64 Helper00410700(void *field, int a, ...);
 
+// B19R11: identified verbatim upstream exprTableUsage
+// (src/sqlite/sqlite3.c static; op==TK_COLUMN 0x98 getMask,
+// pRight/pLeft recursion, EP_xIsSelect byte test). Mirror
+// stuck 123-132 vs orig 129 through R1-R10 seat steering;
+// adoption row _exprTableUsage in the sqlite TU reported.
+// Mirror kept as fallback, no code change this round.
 // 0x004170e0
 struct CUnk004170E0 {
     unsigned char m_0;
@@ -1359,6 +1378,12 @@ __int64 Func004170E0(register int a, void *b)
     }
 }
 
+// B19R11: identified verbatim upstream sqlite3_vfs_find
+// (src/sqlite/sqlite3.c, SQLITE_API cdecl; initialize,
+// MutexAlloc(2), vfsList strcmp walk on zName+0x10). Mirror
+// obj=150 vs orig=132 after R1-R10 head-load steering;
+// adoption row _sqlite3_vfs_find in the sqlite TU reported.
+// Mirror kept as fallback, no code change this round.
 // 0x004123c0
 struct CUnk004123C0 {
     char _pad[0xc];
@@ -1569,6 +1594,12 @@ CUnk004123C0 *Func004123C0(char *volatile name)
 static void *Helper004129A0(void *db, void *sub, int size);
 extern int __fastcall Helper00408070(void *a, void *b);
 
+// B19R11: identified verbatim upstream sqlite3_set_auxdata
+// (src/sqlite/sqlite3.c, SQLITE_API cdecl; nMalloc=0x10+8*iArg,
+// memset apAux, pAuxData xDelete test, failed arm). Mirror
+// same-size, 4 register bytes off after R9/R10 dummy doses;
+// adoption row _sqlite3_set_auxdata in the sqlite TU
+// reported. Mirror kept as fallback, no code change.
 // 0x00415510
 struct CSlot00415510 {
     void *m_0;
@@ -1737,6 +1768,12 @@ extern int Helper0041CF00(void *a, void *b, void *c, void *d, void **out);
 extern char g_sz0041D1B0[];
 extern char g_sz0041D1B0B[];
 
+// B19R11: identified verbatim upstream sqlite3VtabCallConnect
+// (src/sqlite/sqlite3.c, SQLITE_PRIVATE static; TF_Virtual
+// 0x10 test, GetVTable, HashFind &db->aModule at db+0x114,
+// vtabCallConstructor xConnect). Mirror stuck 177 vs 178
+// through R1-R10; adoption row _sqlite3VtabCallConnect in
+// the sqlite TU reported. Mirror kept, no code change.
 // 0x0041d1b0
 struct CNode0041D1B0 {
     char _pad[0x22];
@@ -1947,6 +1984,13 @@ static void Helper00408FE0(register void *p); // sqlite3HashInit, EAX=p
 static void Helper00408FF0(void *p); // sqlite3HashClear, EBX=p (B19R7: plain p, register node/next in body)
 static void Helper00416C30(void *db, register void *pTrig); // sqlite3DeleteTrigger: EAX=db, EDI=pTrig
 
+// B19R11: identified verbatim upstream sqlite3SchemaFree
+// (src/sqlite/sqlite3.c, SQLITE_PRIVATE static; temp1/tblHash
+// temp2/trigHash copies, DeleteTrigger/DeleteTable loops,
+// pSeqTab=0, flags&=~DB_SchemaLoaded). Mirror obj=202 vs
+// orig=198 after R8-R10 pElem doses; adoption row
+// _sqlite3SchemaFree in the sqlite TU reported. Mirror
+// kept as fallback, no code change this round.
 // 0x0041b890
 struct CNode0041B890 {
     CNode0041B890 *m_0;
@@ -2199,6 +2243,12 @@ void Func0041B890(CUnk0041B890 *p)
 
 extern int __fastcall Helper004080B0(void *a, void *b);
 
+// B19R11: identified verbatim upstream whereClauseInsert
+// (src/sqlite/sqlite3.c static; nTerm>=nSlot grow via
+// DbMallocRaw, TERM_DYNAMIC ExprDelete, wtFlags/pWC/
+// iParent=-1 tail). Mirror stuck 200 vs 201 (disp8 seat)
+// through R1-R10; adoption row _whereClauseInsert in the
+// sqlite TU reported. Mirror kept, no code change.
 // 0x00416fc0
 struct CElem00416FC0 {
     int m_0;

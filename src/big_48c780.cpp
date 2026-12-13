@@ -908,7 +908,31 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * freed-register tightening (repMatchPrice
          * lesson) -- then newLen is the last
          * in-loop candidate. */
-        volatile unsigned int numFastBytes;
+        /* B19R11: full volatile numFastBytes (R10)
+         * overshot: 4539 -> 4571 vs orig 4548 (+23;
+         * frame still sub 0x64 vs orig 0x6c).  Halve
+         * the dose litPrice-style (store half inert,
+         * read half active, R6/R7): numFastBytes is
+         * plain again and only the rep-loop bound
+         * read below is volatile.  That read is
+         * exactly orig-shaped -- orig loads the
+         * numFastBytes slot [esp+0x24] before the
+         * rep scan (0x48d237) and reloads it every
+         * iteration (0x48d257 mov eax,[esp+0x24] /
+         * cmp ebx,eax) -- while the clamp stores
+         * and the main-match reads stay plain and
+         * can fold/CSE.  Expected: most of the +32
+         * full-volatile cascade (clamp + main-match
+         * reloads) drops, keeping ~+4..+14 over the
+         * 4539 base, bracketing 4548.  Risk: the
+         * single volatile read re-triggers the whole
+         * allocation cascade (~4571 again, like
+         * litPrice read-half carrying the full +16)
+         * -- then numFastBytes route is closed and
+         * newLen volatile on the 4539 base is next;
+         * or inert at 4539 if obj already reloads
+         * the bound from its slot. */
+        unsigned int numFastBytes;
         /* B19R5: volatile litPrice (ascending init
          * loop B19R4 inert, 4539 vs orig 4548, -9;
          * volatile family: price/lenMain/numPairs
@@ -1210,7 +1234,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             if (data[0] != repData[0] || data[1] != repData[1])
                 continue;
             repLen = 2;
-            while (repLen < numFastBytes &&
+            /* B19R11: volatile bound read, half-dose
+             * (see numFastBytes declaration). */
+            while (repLen < *(volatile unsigned int *)&numFastBytes &&
                    data[repLen] == repData[repLen])
                 repLen++;
             EXTEND_OPTIMUM(cur + repLen);

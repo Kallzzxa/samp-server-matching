@@ -858,36 +858,32 @@ void *Func0040AE90(void *p_)
         // shortens its hoist range so it should seat
         // after the prev copy, restoring orig order at
         // the R5 exact size 96.
-        register CNode0040AE30 *prev = p;
-        p = cur;
-        // B19R10: *pp / cur->m_c stores sequenced as
-        // comma operands of the first call argument,
-        // plain nextp binding restored (R9 comma-prev
-        // binding inert, exact size 96; obj schedule
+        // B19R11: comma stores REVERTED, plain
+        // statement shape restored + nextp declared
+        // BEFORE prev, assigned after the prev copy
+        // (R10 comma-arg stores exact size 96 but
+        // obj dropped the cur->m_c store entirely:
         // mov edx,[eax+8] / lea edi,[eax+8] / mov
-        // ecx,esi / mov [esp+0x10],edx / mov esi,eax /
-        // mov [eax+0xc],ecx / lea eax,[esp+0x10] /
-        // push ebx / push eax vs orig mov edx,[eax+8]
-        // / mov ecx,esi / lea edi,[eax+8] / mov
-        // esi,eax / lea eax,[esp+0x10] / push ebx /
-        // mov [esp+0x14],edx / push eax / mov
-        // [esi+0xc],ecx).  Orig interleaves both
-        // stores INTO the push sequence -- *pp=next
-        // after push ebx, cur->m_c=prev after push
-        // eax -- which is right-to-left argument
-        // evaluation: i pushed first, then the first
-        // argument's comma stores, with lea eax,pp
-        // hoisted ahead of push ebx.  As plain
-        // statements the scheduler hoists both stores
-        // (and the nextp lea) as early as possible.
-        // Expected same size 96, store/push order
-        // restored; the lea-edi/mov-ecx swap may or
-        // may not follow.
-        CNode0040AE30 *&nextp = cur->m_8;
-        nextp = (CNode0040AE30 *)Func0040AE30(
-            (CNode0040AE30 *)(*pp = next, cur->m_c = prev,
-                              pp),
-            i);
+        // ecx,esi / mov [esp+0x10],edx / mov esi,eax
+        // / mov ecx,[eax+0xc] / lea eax,[esp+0x10] /
+        // push ebx / push eax -- a load of cur->m_c
+        // where orig stores prev after push eax).
+        // Plain stores (R5/R8) had only the +0x33
+        // lea-edi/mov-ecx,esi swap.  Declaring nextp
+        // first seats edi as a claimant from loop
+        // entry while its lea assignment still
+        // follows the prev definition in source
+        // order, targeting orig mov edx,[eax+8] /
+        // mov ecx,esi / lea edi,[eax+8] / mov
+        // esi,eax at the same size 96.
+        CNode0040AE30 **nextp;
+        register CNode0040AE30 *prev = p;
+        nextp = &cur->m_8;
+        p = cur;
+        *pp = next;
+        cur->m_c = prev;
+        *nextp = (CNode0040AE30 *)Func0040AE30(
+            (CNode0040AE30 *)pp, i);
         i++;
     }
     return p;

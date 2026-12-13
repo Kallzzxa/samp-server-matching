@@ -111,27 +111,47 @@ char *Func00468C80(const char *s, const char *sub)
     // dl=q[1] / inc ecx / test dl je found /
     // helper([edi+ecx]) in BL / push edx /
     // helper(*q) / cmp bl,al. Expected 173 -> ~152.
+    // B19R11: named c/first/d locals on the R10 twin
+    // form (R10 obj 156 vs orig 152). R10 diffs: initial
+    // *p check peeled before ebx/ebp pushes with je32
+    // (+5), first cached in BL across scan+peel+inner
+    // (peel reuses it, inner result demoted to DL, inner
+    // mismatch back-edge skips first recompute), scan
+    // advance reloads *p in EAX. Orig: all pushes before
+    // test cl,cl / je8, c cached in CL with c=p[1]
+    // advance (mov cl,[esi+1]/inc esi), first in DL
+    // recomputed at outer top after inner mismatch,
+    // peel re-calls helper(*p)/helper(*sub), inner
+    // result in BL. Naming d for the inner result
+    // claims BL there, pushing first to DL; naming c
+    // gives the p[1] advance and cl cache; naming
+    // first per outer iteration gives the recompute.
+    // Expected 156 -> ~152. No EH in this function.
     const char *p = s;
-    if (!*p)
+    char c = *p;
+    if (!c)
         return 0;
     for (;;) {
-        while ((char)Helper00468C60_19(*p) !=
-               (char)Helper00468C60_19(*sub)) {
+        char first = (char)Helper00468C60_19(*sub);
+        while ((char)Helper00468C60_19(c) != first) {
+            c = p[1];
             p++;
-            if (!*p)
+            if (!c)
                 break;
         }
-        if (!*p)
+        if (!c)
             return 0;
         const char *q = sub;
-        while ((char)Helper00468C60_19(p[q - sub]) ==
+        char d;
+        while ((d = (char)Helper00468C60_19(p[q - sub])) ==
                (char)Helper00468C60_19(*q)) {
             q++;
             if (!*q)
                 return (char *)p;
         }
+        c = p[1];
         p++;
-        if (!*p)
+        if (!c)
             return 0;
     }
 }
@@ -147,7 +167,20 @@ extern void __cdecl operator delete(void *p);
 struct CObj004910C0 {
     char _pad[0x30];
     CObj004910C0(int a, int b, int c, int d, int e);
-    ~CObj004910C0();
+    // B19R11: user dtor declaration REMOVED (R10 temp
+    // construct obj 149 vs orig 114: temp node built at
+    // [ebp-0x44], rep movsd copy into p, temp dtor call,
+    // frame 0x38 vs orig 0xc). Orig ctor(5 args) runs
+    // directly on p after null test + EH state byte 1,
+    // temp2 [ebp-0x18]=p: the Dinkumware _Buynode temp
+    // _Node(args) + placement copy is elided into direct
+    // construction at p. A declared user dtor makes the
+    // temp non-trivial and blocks that elision; the real
+    // _Tree _Node has no user dtor. Removing it should
+    // collapse temp+memcpy+dtor call to orig shape.
+    // EH risk: construct EH state sequence changes to
+    // the orig state0/temp2/state1/test order if elided;
+    // handler delete+rethrow funclet unchanged in shape.
 };
 
 // B19R2: member-function (thiscall) form -- the
@@ -553,7 +586,26 @@ struct CUnk0049B060 : CUnk0049B000 {
     // untried structural route for the state reset
     // after the temp-string free. Pair throw() and
     // mem-init order kept.
-    __declspec(noinline) CUnk0049B060(int a, int b);
+    // B19R11: ctor defined inline in class again, but
+    // now with a use below forcing emission (R3 inline
+    // form was MISSING SYM, never actually tested; R10
+    // outlined form obj 152 vs orig 144, exactly the
+    // 8-byte EH state -1 store before the temp-free jb
+    // plus vptr/m_28/m_2c store order vs orig
+    // m_2c/m_28/vptr). Orig derived exception ctor is
+    // a header-inline ctor (Dinkumware xstdexcept
+    // shape) emitted out of line as COMDAT; the
+    // inline-definition form is the untried route for
+    // the dead state reset after the temp-string free.
+    // noinline kept so the use below emits the COMDAT
+    // body instead of inlining it away. EH risk:
+    // credited funclet 0x4b1ca0 (temp cleanup) state
+    // map may change with the COMDAT form.
+    __declspec(noinline) CUnk0049B060(int a, int b)
+        : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
+          m_28(a, b)
+    {
+    }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store
     // after the temp-string free; without a virtual
@@ -574,11 +626,10 @@ __declspec(noinline) CUnk0049B060::~CUnk0049B060() throw()
 {
 }
 
-// B19R3 record fix: inline-in-class ctor was not
-// emitted by VC7.1 (MISSING SYM in CI 49044350291,
-// no use in TU); back to outlined definition.
-__declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a, b)
+// B19R11: use forcing emission of the inline-in-class
+// ctor above (R3 had no use -> MISSING SYM). Unlisted
+// helper; only the ctor COMDAT body is checked.
+void Touch0049B060()
 {
-    // B19R9: pair mem-init (see pair above); body empty.
+    CUnk0049B060 x(0, 0);
 }

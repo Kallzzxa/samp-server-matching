@@ -250,7 +250,19 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // remaining steered forms (ackBits, i = 0 in
     // ACK arms, sent = 1, size without m_30) are
     // what kept the allocation off upstream.
-    CPacket45 *packet;
+    // B19R11: register packet (member Size()/Pop()
+    // R10 improved 1577 -> 1586 vs orig 1595, but
+    // packet still lives in its slot with reloads
+    // and Pop head in EAX, currentTime hi keeping
+    // EBP; orig Pop head=EBP / packet=EBP through
+    // the resend loop, packet=EDI in the priority
+    // loop, time hi reloaded from its slot). The
+    // register hint on packet itself was never
+    // tried (register i/mtuSize were, inert): it
+    // should claim a callee-saved home (EBP resend
+    // / EDI priority as orig), seat Pop's head
+    // there, and drop the slot reloads toward 1595.
+    register CPacket45 *packet;
     // B19R8: volatile ackBits restored (R7 removal
     // regressed 1590 -> 1573, frame 0x28 -> 0x24).
     // Orig slot [esp+0x28] zeroed at entry beside

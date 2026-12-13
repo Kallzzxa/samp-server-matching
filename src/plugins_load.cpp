@@ -130,9 +130,33 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 *(volatile ProcessTick_t *)&pPluginData->ProcessTick = NULL; // B19R9: imm store
             }
 
+            // B19R11: duplicated Load-fail cleanup tail
+            // (R10 named Load/Supports locals: obj 354
+            // vs orig 360, ebx zero register gone).
+            // Orig layout has TWO hModule reload+push
+            // cleanup entries: Load-fail inline after
+            // test al/jne success (mov edx,[esi] /
+            // push edx / jmp into the FreeLibrary
+            // call), and version-fail/conform sharing
+            // the tail entry (mov ecx,[esi] / push
+            // ecx / call FreeLibrary).  Our single
+            // shared cleanup after the outer if lets
+            // all three failures cross-jump to one
+            // reload+push, ~5 bytes short.  Duplicating
+            // the full cleanup in the Load else arm
+            // should cross-jump only from the
+            // FreeLibrary call onward, leaving the
+            // separate mov/push/jmp entry as orig.
+            // Expect +5..+6 toward 360; risk the
+            // compiler merges both entries fully
+            // (inert) or picks ecx for the reload.
             if (pPluginData->Load(m_pPluginData)) {
                 m_Plugins.push_back(pPluginData);
                 return TRUE;
+            } else {
+                FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
+                delete pPluginData;
+                return FALSE;
             }
         }
     } else {
