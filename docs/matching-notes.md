@@ -1867,3 +1867,23 @@ matched.txt union unchanged: samp-server **3510/3740
 satuan/round, zero-gain rounds recurring (+3 -> +0 -> +0 ->
 +0 -> +1 -> +0); honest ceiling unchanged: plateau, 100%
 all-C++ not near.
+
+## Batch 20 round 25 (2026-12-13)
+
+48 workers over the 138 closest samp-server mismatches
+(62 Pawn natives first, max 4 per file, file-exclusive;
+sqlite3.c excluded; already-matched excluded), feedback CI
+49111685902; 142 dose patches proposed, 137 applied over 60
+files (4 duplicate addresses, 1 non-unique old_text). CI
+49112750592 failed host compile (big_4587f0, natives_r9_w12,
+smallfuncs13/15/22/32/35/41); those doses dropped. CI
+49112943682 success: **+1 matched, zero losses** ([MATCH]
+3744 -> 3745; announce 47 / samp-npc 392 unchanged). Gain:
+native TextDrawSetPreviewRot 0x476430 (125B). Note: the
+0x40fda0 relay section transplant was already done and
+CI-verified in round 19; no file was overwritten wholesale.
+matched.txt union: samp-server **3511/3740 (93.88%, bytes
+525812/652768 = 80.55%)**, total **3950/5243 (75.34%,
+bytes 64.51%)**. Remaining: 229. Yield satuan/round,
+zero-gain rounds recurring (+1 -> +0 -> +1); honest
+ceiling unchanged: plateau, 100% all-C++ not near.
