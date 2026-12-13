@@ -1712,18 +1712,17 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        base with d=esi/ecx as index as orig, same size/homes.
        Outer Put signature and both call sites unchanged. */
     struct CStore00496C30 {
-        char c;
+        char buf[1];
         __forceinline void PutM(int off, char ch)
-        { /* B20R28: member store as ((char*)this)[off] (member
-           helper with off[(char*)this] B20R26 inert at 93, SIB
-           [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]; static
-           base[off] B20R20 and off[base] B20R22 also inert, but
-           neither had j in the implicit this slot). Here this=j
-           is the subscripted pointer operand itself, not the
-           subscript value: the object pointer should seat as SIB
-           base (eax) with off=d (esi/ecx) as index, as orig,
-           same size/homes. Outer Put and call sites unchanged. */
-            ((char *)this)[off] = ch; }
+        { /* B20R29: store via member-array field buf[off] (layout/access-path
+           axis: ((char*)this)[off] B20R28, off[(char*)this] B20R26 and every
+           cast/subscript node inert at 93, SIB [esi+eax]/[ecx+eax] vs orig
+           [eax+esi]/[eax+ecx] at +0x3f/+0x48/+0x57). A named array field at
+           offset 0 makes the store a struct-field access path: the object
+           pointer this=j should seat as SIB base (eax) with the field index
+           off=d (esi/ecx) as index, as orig, same size/homes. Outer Put and
+           both call sites unchanged; buf[off] == ((char*)this)[off]. */
+            buf[off] = ch; }
         static __forceinline void __fastcall Put(char *base, int off, char c)
         { ((CStore00496C30 *)base)->PutM(off, c); }
     };
@@ -2197,7 +2196,14 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        that should claim the callee esi home orig seats ia in
        (xor esi,esi / cmp [ebp+esi*4],0 / inc esi), restoring
        the missing push/pop and freeing edx for nc. */
-    register unsigned short ia; // B20R26: ushort ia, see above
+    register unsigned int ia; /* B20R29: ia back to unsigned int, keeping
+       na-fed Trim B20R28 (ushort ia B20R26 overshot 115 -> 123 vs orig 119
+       and stayed 123 with na=4 local B20R28, prefix +0x8 orig bf mov edi,4
+       vs obj 33 xor: the ushort widening at ia<na / aa[ia] / push ia is the
+       +4 slack and its early xor displaces the mov edi,4 birth). Full-width
+       ia was only ever paired with literal-4 Trim; with na born as 4 and fed
+       as the local, na should coalesce to edi (mov edi,4 at +0x8) and ia to
+       callee esi, dropping the widening slack back toward 119. */
     // B19R12: named ic/o restored (R7 arg-expression
     // ic/out dropped ebp push/pop, obj 117 vs orig 119
     // through R11; R11 full register-hint set inert at
@@ -2852,7 +2858,15 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        aa/bb/na/ia, restoring push/pop (+2 -> 119) and
        freeing edx for nc. */
     ic = 0;
-    na = Trim(aa, 3);
+    /* B20R29: na fed to Trim as the local na=3 birth above, not the literal
+       3 (nc-fed Trim B20R28 inert at obj 115 vs orig 119; na=3 here was a
+       dead birth overwritten by Trim(aa,3), so na never claimed a home
+       before the trim). Feeding the local makes na a live claimant at entry
+       so the fastcall parameter coalesces with na itself (mov edi,3, dec
+       edi in loop, orig na=edi), restoring the birth mov/push-pop slack
+       (+4 toward 119) and freeing ia for callee esi / nc for edx. Twin A
+       fed na in B20R28; this twin only fed nc. Value identical: Trim(aa,3). */
+    na = Trim(aa, na);
     bb = b;
     // B18R8: plain bb alias born after the a-trim
     // (twin A/B vs 0x0049b8f0's direct volatile

@@ -306,7 +306,21 @@ int Func00472090(void *amx, int *params)
            region; allocating fr after guard/id/player
            changes its slot base and copy scheduling
            without touching the R23 struct-copy shape. */
-        FrameW12 fr;
+        /* B20R29: frame as plain int array fr[4]
+           (fr[0]=addr cell, fr[1..3]=x/y/z) instead of
+           the {addr,vec} aggregate. R27 field swap
+           matched the copy region; remaining diffs
+           (+0x7e/+0x82 disp 14/18 exchanged, +0x88
+           mov [eax],ecx vs [ecx],eax, +0x97 lea disp
+           20 vs 28) are load-order/push-placement in
+           the first store cycle. Array-element access
+           paths (fr[i], &fr[0], (int*)fr[0]) give the
+           scheduler a different access shape than
+           nested struct fields at identical slot
+           offsets; every prior axis (R16-R28) used
+           struct/scalar locals. Store/read shapes and
+           the R28 vy temp otherwise unchanged. */
+        int fr[4];
         /* B20R26: plain scalar int stores into the
            aggregate fields, in x/y/z source order.
            R24 struct copy inside fr (and R22 volatile
@@ -323,12 +337,12 @@ int Func00472090(void *amx, int *params)
            order lets z load last into EAX, dropping
            the ESI temp (and its push/pop) entirely.
            Volatile-cast reads below unchanged. */
-        *(int *)&fr.vec.x = *(int *)&player->m_d.x;
-        *(int *)&fr.vec.y = *(int *)&player->m_d.y;
-        *(int *)&fr.vec.z = *(int *)&player->m_d.z;
-        Helper00403100(amx, params[2], (int *)&fr.addr);
-        *fr.addr = *(volatile int *)&fr.vec.x;
-        Helper00403100(amx, params[3], (int *)&fr.addr);
+        fr[1] = *(int *)&player->m_d.x;
+        fr[2] = *(int *)&player->m_d.y;
+        fr[3] = *(int *)&player->m_d.z;
+        Helper00403100(amx, params[2], &fr[0]);
+        *(int *)fr[0] = *(volatile int *)&fr[1];
+        Helper00403100(amx, params[3], &fr[0]);
         /* B20R28: split ONLY the vy store through a named
            temp. R27 field swap fixed the copy region; the
            remaining diffs (+0x7e/+0x82 displacements 14/18
@@ -342,11 +356,11 @@ int Func00472090(void *amx, int *params)
            vy only, leaving the matching vx/vz expression
            stores and all slot layout untouched. */
         {
-            int vy = *(volatile int *)&fr.vec.y;
-            *fr.addr = vy;
+            int vy = *(volatile int *)&fr[2];
+            *(int *)fr[0] = vy;
         }
-        Helper00403100(amx, params[4], (int *)&fr.addr);
-        *fr.addr = *(volatile int *)&fr.vec.z;
+        Helper00403100(amx, params[4], &fr[0]);
+        *(int *)fr[0] = *(volatile int *)&fr[3];
         return 1;
     }
     return 0;
@@ -488,8 +502,24 @@ int Func00472160(void *amx, int *params)
         *(int *)&fr.vec.y = *(int *)&player->m_1.y;
         *(int *)&fr.vec.z = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&fr.addr);
-        *fr.addr = *(volatile int *)&fr.vec.x;
-        Helper00403100(amx, params[3], (int *)&fr.addr);
+        /* B20R29: comma-chain the vx store with the
+           second Helper call. R27 field swap matched
+           the copy region; remaining diffs (+0x7e/
+           +0x82 disp 14/18 exchanged, +0x88 mov
+           [eax],ecx vs [ecx],eax, +0x97 lea disp 20
+           vs 28) show orig interleaving next-call
+           pushes between the value and addr loads
+           (value first into ECX, addr into EAX),
+           while obj loads addr first. Separate
+           statements (all prior axes R16-R28,
+           incl. R28 vy temp) never let the second
+           call's argument pushes schedule into the
+           vx store; the comma expression puts store
+           and call in one expression tree with
+           guaranteed left-to-right evaluation. */
+        *fr.addr = *(volatile int *)&fr.vec.x,
+            Helper00403100(amx, params[3],
+                           (int *)&fr.addr);
         /* B20R28: split ONLY the vy store through a named
            temp. R27 field swap fixed the copy region; the
            remaining diffs (+0x7e/+0x82 displacements 14/18

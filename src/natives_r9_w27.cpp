@@ -371,7 +371,26 @@ int Func00474B40(void *amx, int *params)
             CObjPoolAtW27 *a;
         } pool2;
         pool2.p = net->m_14;
-        obj = pool2.a->At((unsigned short)id);
+        /* B20R29: reference local bound to the pool2
+           union slot, At() invoked through the
+           reference (obj 218 vs orig 221, need +3 =
+           folded mov esi,[eax+0x14]). Every prior form
+           consumed the pool pointer as a value local
+           (plain/register/volatile/comma pool2, At()
+           this on a value local, union store/load
+           R11-R28), letting VC7.1 see through it and
+           fold +0x14 into [eax+edx*4+0xf46294]. A
+           reference local is an access-path shape not
+           yet tried: binding poolRef to the union slot
+           makes the At() this an lvalue load through
+           the reference, so the pool pointer must
+           materialise in its own seat (esi; eax=net,
+           ecx=id, edx=index, ebp=obj occupied) ahead
+           of mov ebp,[esi+edx*4+0xf46280] instead of
+           folding. Layout/semantics identical; At
+           bounds check unchanged. */
+        CObjPoolAtW27 *&poolRef = pool2.a;
+        obj = poolRef->At((unsigned short)id);
         /* B20R27: register claimant for the PLAYER pool
            (obj 218 vs orig 221, need +3). Prior register
            seats were object pool/pool2/net/obj (R11/R14/

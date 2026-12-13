@@ -193,7 +193,19 @@ int Func0047EDF0(void *amx, int *params)
        and makes the ecx=net load the head of a claimed
        chain the scheduler places in the SEH gap, as in
        orig.  Same loads/values, no size change. */
-    register CPlayerPoolW59 *pool = netRef.m_8;
+    /* B20R29: pool bound through a reference local
+       (size equal, ndiff=4 at +0xa; prior axes net
+       register/volatile/coupling/eager objPool/net
+       reference/pool register/objectid init -- pool
+       always a plain/register pointer claimant).
+       Dereferencing netRef.m_8 at the declaration
+       makes the [ecx+8] load a definition chained
+       directly off the g load, so the whole chain
+       schedules in the prologue gap before the SEH
+       pushes as in orig; pool=&poolRef CSEs to the
+       same eax seat. Same values, no size change. */
+    CPlayerPoolW59 &poolRef = *netRef.m_8;
+    register CPlayerPoolW59 *pool = &poolRef;
     /* B20R24: eager objPool initialization at declaration
        (size equal, ndiff=4 at +0xa: orig mov ecx,[g]
        interleaved into the SEH setup, obj sinks it after
@@ -304,7 +316,20 @@ int Func0047F7E0(void *amx, int *params)
     // loads ([edx+14] then [edx+8]); inline g accesses
     // reload g for m_8 (obj +2).  Sends keep the direct
     // g form (orig reloads ecx from ds at each Send).
-    CNetW59 *net = g_004FC438;
+    /* B20R29: net bound through a reference local
+       (size equal, ndiff=4 at +0x6: orig mov edx,[g]
+       before the SEH pushes, obj sinks it after;
+       prior axes in this function were id locals,
+       getters, guard shapes, float hoists and Send
+       claimants -- net always a plain pointer local).
+       Binding netRef dereferences g at the declaration
+       point, making the 8b15 load a definition the
+       scheduler places before every net use and cannot
+       sink past SEH registration; net=&netRef CSEs to
+       the same edx value for both pool loads. Same
+       single g read, same values, no size change. */
+    CNetW59 &netRef = *g_004FC438;
+    CNetW59 *net = &netRef;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -580,7 +605,18 @@ int Func0047F9D0(void *amx, int *params)
            seat (push/pop + truncated params[1] load)
            while playerid stays with GetPlayer, restoring
            ~10 bytes.  Same truncated value sent. */
-        unsigned short playerid2 = (unsigned short)params[1];
+        /* B20R29: playerid2 widened to int (obj 234
+           vs orig 230, +4; prior axes bs placement/
+           single-exit/early-return and level plain/
+           union/volatile/register forms -- playerid2
+           always ushort). Full mov load of params[1]
+           replaces movzx word load (-1) and the int
+           push at the Send avoids a movzx re-extension
+           of the callee-saved seat (-2..3), dropping
+           the extra bytes before the SEH tail. Send
+           takes ushort, so implicit truncation
+           preserves the exact sent value. */
+        int playerid2 = params[1];
         CBitW59 bs;
         player->m_301f = (unsigned char)level;
         Write8W59(&bs, (unsigned char)level);
@@ -711,7 +747,20 @@ valid:
            push/pop plus [edx+8] pool/index recompute at
            the store, worth the missing ~11 bytes.  Sends
            and setter keep their locals. */
-        if (pool->GetSlotState((unsigned short)params[1])) {
+        /* B20R29: raw slot-array access path instead
+           of the GetSlotState accessor (obj 341 vs orig
+           333, +8, SEH tail shifted; prior axes goto
+           layout/inline setter/bs placement/style tests/
+           guard cast/claimant count/playerid widening --
+           guard always went through the accessor with
+           its register void* e local and early returns).
+           Indexing pool->m_24de4[id] directly with the
+           bound test in a flat && drops the accessor's
+           e claimant and return-value materialization
+           (~-8), pulling the SEH tail back to orig.
+           Same test: id<1000 and slot non-null. */
+        if ((unsigned short)playerid < 1000 &&
+            pool->m_24de4[(unsigned short)playerid]) {
             /* B20R17: inline (ushort)params[1] cast at the
                setter only (prior axes: goto layout, inline
                setter shape, GetSlotState guard, bs-before-

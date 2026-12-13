@@ -893,13 +893,31 @@ void CUnk00465EA0::Wrap(int id)
                and deleting mov ecx,eax (-2).  uid
                placement, bound, flag temp, call and
                test order unchanged. */
+            /* B20R29: template-layout pool clone --
+               pack(1) + int used[] + int Is() return
+               (obj 95 vs orig 93, excess mov ecx,eax,
+               e=EAX; orig ecx=m_pp[i] test, ecx=
+               m_pp2[i] overwriting it, movzx eax,si,
+               dl flag, push esi, call, no mov).  Every
+               prior clone kept void* m_pp + bool Is()
+               (m_pp[i]!=0); matched natives_tmpl pool
+               shape is pack(1) with int used[1000] and
+               int Is() returning used[i] directly.
+               The bool normalisation / void* view may
+               keep the Is test value live in a seat
+               that pushes At()'s load to EAX; the int
+               view lets the test die in ECX so At()
+               overwrites ECX, freeing EAX for movzx
+               eax,si and deleting mov ecx,eax (-2).
+               Offsets unchanged (0x24de4/0x25d84). */
+#pragma pack(push, 1)
             struct CPoolX00465EA0 {
                 char _pad[0x24de4];
-                void *m_pp[1000];
+                int m_pp[1000];
                 CElem00465EA0 *m_pp2[1000];
-                __forceinline bool Is(unsigned short i)
+                __forceinline int Is(unsigned short i)
                 {
-                    return m_pp[i] != 0;
+                    return m_pp[i];
                 }
                 __forceinline CElem00465EA0 *At(
                     unsigned short i)
@@ -907,6 +925,7 @@ void CUnk00465EA0::Wrap(int id)
                     return m_pp2[i];
                 }
             };
+#pragma pack(pop)
             if (!((CPoolX00465EA0 *)this)->Is(i)) {
                 continue;
             }
@@ -1653,13 +1672,30 @@ void __stdcall Func00463F80(int id)
                materialising mov ecx,eax (+2). Inline cast
                of pool, no extra local claimant; idx/flag/
                call shape unchanged. */
+            /* B20R29: template-layout pool clone --
+               pack(1) + int used[]/int elem[] arrays +
+               int Is() return, At() returns the int
+               slot directly with no cast (obj 96 vs
+               orig 97; orig ecx=m_pp[i], eax=m_pp2[i],
+               movzx ecx,bx, dl flag, push ebx, mov
+               ecx,eax, call).  Every prior clone kept
+               void*/CElem* arrays + bool Is(); matched
+               natives_tmpl pool shape is pack(1), int
+               used[1000], int Is().  The typed-array
+               view keeps e's this-identity through
+               At()'s cast so the allocator coalesces
+               the call seat; a pure int-array access
+               path should home the load in EAX, idx
+               in ECX, and materialise mov ecx,eax
+               (+1 net).  Offsets unchanged. */
+#pragma pack(push, 1)
             struct CPoolX00463F80 {
                 char _pad[0x24de4];
-                void *m_pp[1000];
-                CElem00463F80 *m_pp2[1000];
-                __forceinline bool Is(unsigned short i)
+                int m_pp[1000];
+                int m_pp2[1000];
+                __forceinline int Is(unsigned short i)
                 {
-                    return i < 1000 && m_pp[i] != 0;
+                    return i < 1000 ? m_pp[i] : 0;
                 }
                 /* B20R23: At() returns int, cast moved
                    inside the helper (obj 95 vs orig 97,
@@ -1679,9 +1715,10 @@ void __stdcall Func00463F80(int id)
                    no-op; semantics identical. */
                 __forceinline int At(unsigned short i)
                 {
-                    return (int)m_pp2[i];
+                    return m_pp2[i];
                 }
             };
+#pragma pack(pop)
             /* B20R20: int-typed e (obj 95 vs orig 97,
                e=ECX, movzx edx,bx, al flag, no mov;
                orig eax=m_pp2[i], movzx ecx,bx,

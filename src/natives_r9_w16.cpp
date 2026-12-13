@@ -313,115 +313,46 @@ int Func00472AD0(void *amx, int *params)
        register-e slot temp of GetSlotState/SetScore.
        Local overlay avoids touching the shared pool
        struct used by matched twins in this file. */
+    /* B20R29: struct-layout cluster dose -- single
+       pack(1) overlay holding BOTH score array
+       (+0x1394) and used array (+0x24de4) as in
+       natives_tmpl.cpp template (R23 overlay had
+       used only, store cast back to the shared pool
+       type; R24-R28 bound-split/assignment/volatile/
+       pool-first/inline-cast forms lost coloring to
+       params=edx/id=cx, cmp cx,1000).  Restore the
+       template shape exactly: ushort id local kills
+       params after id/score loads (params seats ecx,
+       id ax), pool local initialized before the
+       guard is the this=ecx claimant, bound check
+       inside Is(), and score born AFTER pool so its
+       load is the independent instruction available
+       to speculate into edx between cmp ax,1000 and
+       jae (orig 8b 51 08), leaving the pool load to
+       emit after the jae overwriting ecx; slot temp
+       then forced to esi, store via same overlay
+       ecx+eax*4+0x1394, merged xor-eax fail. */
+#pragma pack(push, 1)
     struct CPoolIsW16 {
-        char _pad[0x24de4];
+        char _pad[0x1394];
+        int m_score[1000];
+        char _pad2[0x24de4 - (0x1394 + 1000 * 4)];
         int m_used[1000];
         int Is(unsigned short i)
         {
+            if (i >= 1000) {
+                return 0;
+            }
             return m_used[i];
         }
     };
-    CPoolIsW16 *pool;
+#pragma pack(pop)
+    unsigned short id = (unsigned short)params[1];
+    CPoolIsW16 *pool = (CPoolIsW16 *)g_004FC438->m_8;
     int score = params[2];
-    /* B20R24: bound split out of Is() into a flat &&
-       first operand, pool load sequenced in the second
-       operand (R23 template Is() fixed the coloring --
-       prefix now matches to +0xf: params ecx, id ax,
-       cmp ax,1000, score edx speculated -- but the
-       pre-loaded pool local / this-arg materialised
-       mov ecx,[g_004FC438] at +0xf where orig has
-       73 26 jae fail, pool load only at +0x11).
-       Short-circuit && cannot evaluate the g->m_8
-       deref before the jae, so orig order cmp / score
-       load / jae / mov ecx,[g] / mov ecx,[ecx+8]
-       should emit; Is() drops its now-redundant bound
-       re-check (single cmp as orig), id/score locals
-       and used[] int return keep the R23 coloring,
-       store reloads g->m_8 CSE'd in ecx. Prior flat
-       && (R13) had direct slot test + params live
-       into the store; pool-inside-guard (R18) had no
-       Is() this-claimant. Same semantics: Is() only
-       reached with id < 1000. */
-    /* B20R25: uninitialized named pool local, assigned
-       as the flat && second operand (R24 inline g deref
-       in the second operand lost the R23 coloring:
-       params edx +0x1 obj 54 vs orig 4c, id cx +0x6 obj
-       42 vs orig 41, jae at +0xc obj 73 vs orig score
-       load 8b 51; R23 pre-loaded pool local kept params
-       ecx/id ax/score edx but materialised the pool load
-       before the jae). A named pool local is the this=ecx
-       claimant that restored coloring in R23, while the
-       assignment expression in the short-circuit second
-       operand cannot evaluate before the jae, so orig
-       order cmp ax,1000 / score edx / jae / pool ecx
-       should emit; store through the same pool local
-       (cast back to the shared pool type) keeps pool
-       CSE'd in ecx with no g reload. Prior comma/
-       assignment axes were score-first-operand R16 and
-       pool-inside-guard without Is() R18; an assignment-
-       operand pool local with Is() was never tried. */
-    /* B20R26: nested-positive guard with a volatile
-       read of g_004FC438 for the pool assignment
-       inside the guard (R23 pre-loaded pool local +
-       Is() fixed the coloring -- params ecx, id ax,
-       cmp ax,1000, score edx speculated -- but the
-       pool load speculated above the jae; R24/R25
-       flat-&& assignment operand lost the coloring
-       back to params edx / id cx, +0x1 obj 54 vs
-       orig 4c, cmp cx,1000 81 f9 vs orig cmp
-       ax,1000 3d e8).  Nested-positive keeps the
-       merged xor-eax fail at the end as orig, and
-       the volatile g read is an observable access
-       the scheduler cannot speculate above the jae,
-       so the pool load emits after the jae
-       overwriting ecx, while the pre-declared pool
-       local + Is() this-claimant keeps the R23
-       coloring.  Volatile-read / nested-positive
-       with Is() was never tried; prior volatile
-       axes in this file: none.  Same semantics:
-       Is() only reached with id < 1000, same pool
-       pointer, same store. */
-    /* B20R27: pool local declared FIRST, before
-       id/score, plain (non-volatile) assignment
-       inside the nested-positive guard (R23 pool
-       initialized before the guard restored the
-       coloring -- params ecx, id ax, cmp ax,1000,
-       score edx -- but its load speculated above
-       the jae; R26 pool declared after id/score
-       with a volatile g read inside the guard lost
-       the coloring back to params edx / id cx,
-       +0x1 obj 54 vs orig 4c, cmp cx,1000 81 f9 vs
-       orig cmp ax,1000 3d e8).  Declaration order
-       is the allocator seating order, so birthing
-       the pool claimant ahead of id/score should
-       reserve ecx for pool and seat id in ax while
-       the in-guard assignment still cannot emit
-       before the jae; pool then overwrites ecx for
-       Is()/store, merged xor-eax fail at end.
-       Pool-first declaration was never tried; prior
-       pool placements were initialized-before-guard
-       R23, born-inside R18/R22, declared-after-id/
-       score R25/R26. Same semantics. */
-    /* B20R28: drop the id local, inline
-       (unsigned short)params[1] casts in guard/Is/
-       store (R23-R27 ushort id local + Is() kept
-       params=edx/id=cx, +0x1 obj 54 vs orig 4c,
-       cmp cx,1000 81 f9 vs orig cmp ax,1000 3d e8;
-       inline casts were only tried pre-Is with
-       direct slot test R10 and no score local).
-       Params must stay live as the base for the
-       guard/Is/store id reloads, seating it in
-       ecx (orig mov ecx,[esp+8] / mov ax,[ecx+4]
-       / cmp ax,1000) with score speculating into
-       edx between cmp and jae, pool overwriting
-       ecx after the jae; matched GetPlayerScore
-       below uses exactly these inline casts. */
-    if ((unsigned short)params[1] < 1000) {
-        pool = (CPoolIsW16 *)g_004FC438->m_8;
-        if (pool->Is((unsigned short)params[1])) {
-            ((CPlayerPoolW16 *)pool)->m_1394[(unsigned short)params[1]] = score;
-            return 1;
-        }
+    if (pool->Is(id)) {
+        pool->m_score[id] = score;
+        return 1;
     }
     return 0;
 }

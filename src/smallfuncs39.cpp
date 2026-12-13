@@ -173,16 +173,15 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         struct Init00459B40 {
             static __forceinline void Run(CUnk00459B40 *self)
             {
+                /* B20R29: array-of-struct indexing via a reference element local, eliminating the explicit byte-offset claimant (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Every prior dose kept an explicit off induction variable (plain/register/helper-extracted R27) live beside i; off is orig EDI in the loop and its claimant can evict zero=EDI in coloring even inside the helper. self->m_33c[i] lets VC7.1 strength-reduce the 0xcb8 stride itself with no named off claimant, and the reference local gives the m_0/m_10 stores one element base. Guarded do-while form and store order unchanged. */
                 unsigned int i = 0;
                 if (i < self->m_8) {
-                    unsigned int off = 0;
                     do {
-                        ((char *)self->m_33c + off)[0] = 0;
-                        ((CRemote00459B40 *)((char *)self->m_33c + off))
-                            ->m_10.Method0045B180(*(double *)self->m_c30,
-                                                  self->m_c38, self->m_c3a);
+                        CRemote00459B40 &rem = self->m_33c[i];
+                        rem.m_0 = 0;
+                        rem.m_10.Method0045B180(*(double *)self->m_c30,
+                                                self->m_c38, self->m_c3a);
                         i++;
-                        off += 0xcb8;
                     } while (i < self->m_8);
                 }
             }
@@ -1567,14 +1566,17 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        between the two stores. Same values/order. */
     /* B20R24: m_28 zero as direct assignment-expression RHS (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior doses kept the zero in a named local (incl. R17 assignment-expression derivation into that local), a comma sequence (R18), volatile stores (R20/R22/R23) or a forceinline store helper (R21-R23) -- in every form the xor was a free node the scheduler floated above the independent m_30 store. Here the m_28 store value (packet->m_30 = bits) - bits data-depends on the m_30 store itself, so its xor eax,eax cannot schedule above mov [packet+0x30],esi; no zero local/helper/volatile remains. Same values/order; m_1c literal 0 reuses EAX. */
     /* B20R25: m_28 zero store inside a __forceinline helper whose dummy argument is the m_30 store itself (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above the m_30 store). Prior forceinline helpers (R21-R23) took packet/bits and did the stores in the body, and R24 used an assignment-expression RHS; in both shapes the xor remained a free node in one statement list. Here argument evaluation (packet->m_30 = bits) must complete before the inlined helper body materialises its zero, giving the scheduler an inline-boundary sequence point between mov [packet+0x30],esi and xor eax,eax. Same values/order; m_1c literal 0 reuses EAX. */
-    struct Store0045D290 {
-        /* B20R28: helper returns the zero instead of storing it (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Every prior helper (R21-R23,R25,R27) was void and stored m_28 inside the body, leaving xor a free node in the inlined statement list. A returned value must materialise in EAX as the call result sequenced after argument evaluation (packet->m_30 = bits) and before the caller m_28 store, pinning xor eax,eax between the two stores. Same values/order; m_1c literal 0 reuses EAX. */
-        static __forceinline int Run(int dummy)
-        {
-            return dummy - dummy;
-        }
+    /* B20R29: split the wide __int64 m_28 field into two narrow dword fields through a local clone view struct (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Every prior dose stored m_28 as one __int64 (named/comma/volatile/helper/returning-helper zero), so the xor was a free node floated above the independent m_30 store. Two separate dword zero stores through a differently-typed view change the store DAG: the first zero store is a plain int store sequenced after pv->m_30 in the same view, so xor eax,eax should materialise between mov [packet+0x30],esi and mov [packet+0x28],eax, with m_2c and m_1c reusing EAX. Same offsets/values/order; shared CPacket struct untouched. */
+    struct CPacketView0045D290 {
+        char _pad[0x28];
+        int m_28;
+        int m_2c;
+        int m_30;
     };
-    packet->m_28 = Store0045D290::Run(packet->m_30 = bits);
+    CPacketView0045D290 *pv = (CPacketView0045D290 *)packet;
+    pv->m_30 = bits;
+    pv->m_28 = 0;
+    pv->m_2c = 0;
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
@@ -3263,10 +3265,11 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
     struct Scan00463E20 {
         /* B20R27: signed short scan index (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Every prior dose used int i with ushort casts or unsigned short i; orig tail is cmp bx,0x400/jl (signed, 7c) with inc ebx full and movzx eax,bx index -- exactly a signed short i indexed through an unsigned short cast, never tried. The signed-short claimant class should also seat i=EBX and slots=EBP (mov ebp,ecx/cmp [ebp+eax*4]). i range 0..1024 fits short; loop form/order unchanged. */
         /* B20R28: slots parameter as void* (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Prior helper doses passed self class* (R20-R22) or int* slots (R23-R27); a void* parameter is a different claimant class in the inlined helper and the int* cast at the index keeps cmp [EBP+EAX*4] addressing, so i should seat EBX and slots EBP. Signed-short i (R27) and loop form unchanged; m_0 converts implicitly. */
-        static __forceinline int Run(void *slots, register short i)
+        /* B20R29: slots as reference-to-array parameter (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Prior helper doses passed slots by value as self class*/int*/void* (R20-R28), always a pointer claimant that took EBX ahead of i. A reference-to-array parameter has no pointer value of its own to color (cf. reference-alias doses elsewhere), so i should seat EBX (xor ebx/movzx eax,bx) and the array base EBP (mov ebp,ecx/cmp [ebp+eax*4]); m_0 binds directly, signed-short i and loop form unchanged. */
+        static __forceinline int Run(int (&slots)[1024], register short i)
         {
             do {
-                if (!((int *)slots)[(unsigned short)i])
+                if (!slots[(unsigned short)i])
                     break;
                 i++;
             } while (i < 1024);
@@ -4347,13 +4350,15 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // B19R8: log args idx + r slot, not id/reason
     // (orig push [r slot] / push ESI idx; reason param
     // was zeroed for the WriteVal, id ushort movzx).
-    if (!m_2de6c[idx]) {
+    /* B20R29: m_2de6c element cached in a reference local (obj 477 vs orig 478, -1). Prior axes varied idx/zero/r/idCopy/rVal/pool coloring, entry comma, decrement encoding and loop form, but every pool array access was recomputed index-form through this+idx. A reference local for the m_2de6c slot changes the access path to a cached element address (lea base+idx*4+disp) held across the log call for the else store, restoring the one folded byte in address grouping. Same test/store values and order; shared pool struct untouched. */
+    int &flag00466550 = m_2de6c[idx];
+    if (!flag00466550) {
         Helper00491FA0_00466550(g_sz004BB2E8_00466550,
                                 m_26d24[idx], idx, r);
     } else {
         Helper00491FA0_00466550(g_sz004BB2BC_00466550,
                                 m_26d24[idx], idx, r);
-        m_2de6c[idx] = zero;
+        flag00466550 = zero;
     }
     /* B20R18: expanded-assign decrement (obj 477 vs
        orig 478, -1; prior axes moved idx/zero/r/

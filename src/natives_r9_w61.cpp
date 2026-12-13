@@ -182,13 +182,22 @@ int Func00480D70(void *amx, int *params)
                 register int model = params[2];
                 CBitW61 bs;
                 float radius = *(float *)&params[6];
-                float x = *(float *)&params[3];
-                float z = *(float *)&params[5];
-                float y = *(float *)&params[4];
+                /* B20R29: xyz as one CVecW61 struct copy
+                   from &params[3] (layout/access-path
+                   axis, untried here; four separate float
+                   locals in every prior dose, obj 343 vs
+                   orig 345). A 12-byte struct copy seats
+                   the triple in a contiguous stack slot
+                   and WriteT reads vec.m_0/m_4/m_8 by
+                   displacement instead of four scattered
+                   float temps, the +2 orig keeps; radius
+                   still declared first, model/bs order
+                   and guard/send shapes untouched. */
+                CVecW61 vec = *(CVecW61 *)&params[3];
                 bs.WriteT(model);
-                bs.WriteT(x);
-                bs.WriteT(y);
-                bs.WriteT(z);
+                bs.WriteT(vec.m_0);
+                bs.WriteT(vec.m_4);
+                bs.WriteT(vec.m_8);
                 bs.WriteT(radius);
                 /* B20R26: ushort sendId local with an
                    explicit (int) widening cast at the
@@ -297,7 +306,22 @@ int Func00480FF0(void *amx, int *params)
     CActorW61 *actor;
     if ((unsigned short)params[1] < 1000 &&
         (actor = pool->m_1f40[(unsigned short)params[1]]) != 0) {
-        CVecW61 vec = *(CVecW61 *)&params[2];
+        /* B20R29: vec built field-by-field into an
+           uninitialized CVecW61 instead of one struct
+           copy (layout/access-path axis; plain copy in
+           the size-exact twin shape and union vec R23
+           both left obj 484 vs orig 486, register
+           claimants i/highest/pp all inert at 484).
+           Three explicit float field stores through
+           vec.m_0/m_4/m_8 break the copy's register
+           coalescing and materialise the stack vec
+           orig keeps (+2), while every later vec field
+           read, the loop and pp/highest placement stay
+           exactly as the matched twin. */
+        CVecW61 vec;
+        vec.m_0 = *(float *)&params[2];
+        vec.m_4 = *(float *)&params[3];
+        vec.m_8 = *(float *)&params[4];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
         CPlayerPoolW61 *playerPool = g_004FC438->m_8;
         if (!playerPool) {

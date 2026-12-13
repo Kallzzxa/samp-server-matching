@@ -824,7 +824,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        homing then movzx ebp,[a] may be scheduled from the
        second-declared bb while aa takes ebp directly, dropping
        the extra homing byte). */
-    int aa = a; /* B20R28: plain int aa, no register hint (obj 276 vs orig 282, -6 after B20R27 register int aa overshot from 283; ushort aa in every form was 283 and register int aa is 276, while matched twin 0x485eb0 uses plain int aa = a -- dropping the register hint should restore the orig movzx ebp,[a] homing seat and the missing 6 bytes). */ /* B20R27: int aa (obj 283 vs orig 282, +1; every prior aa form was ushort -- plain/register/decl-init in both orders -- while callbacks take int and orig movzx ebp,[a] once, as matched twin 0x485eb0 int aa=a; ushort aa may force an extra widening/homing byte at a callback or the w=aa write, int aa drops it). */
+    volatile int aa = a; /* B20R29: volatile int aa (obj 276 vs orig 282, -6; plain int aa B20R28 and register int aa B20R27 both collapsed the orig movzx ebp,[a] homing/widening traffic, ushort aa was 283). Volatile aa forces slot store plus reload/widen at each callback and the w write, restoring the missing homing bytes without the ushort extra byte; same value. */
     register unsigned char bb = b;
     {
     // B19R8: separate id locals per callback (orig
@@ -2955,8 +2955,9 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     register int zb7;
     /* B20R27: vz/vx zeroed inside memset args, no pre-assignments (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax; B20R25/R26 pre-zeroing vz then vx with m_58 memset first still let scheduler zero eax first -- assignment-in-argument anchors each xor at its memset in m_58-first order, forcing edx zero before eax). */
     /* B20R28: both zero assignments comma-sequenced inside the first memset argument (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax; B20R27 assignment-in-each-argument still let the scheduler zero eax first, and B20R25/R26 pre-zeroing statements likewise -- comma-sequencing vz=0 before vx=0 within the m_58 argument anchors xor edx ahead of xor eax before the m_58 stores, with m_4c then reusing the already-zeroed vx; same memsets/values). */
-    memset(&m_58, (vz = 0, vx = 0, vz), 12);
-    memset(&m_4c, vx, 12);
+    /* B20R29: vec zeroing split into chained int-field stores, no memset (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax, m_58 from edx, m_4c from eax; every memset-argument zero form B20R25-R28 let scheduler zero eax first). Chained *(int*)&m_58.x/y/z = (vz=0) anchors xor edx at the m_58 chain head, then m_4c chain anchors xor eax, with explicit field access path instead of memset expansion; same 12+12 zero bytes. */
+    *(int *)&m_58.x = *(int *)&m_58.y = *(int *)&m_58.z = (vz = 0);
+    *(int *)&m_4c.x = *(int *)&m_4c.y = *(int *)&m_4c.z = (vx = 0);
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3399,23 +3400,12 @@ void CUnk00489790::Wrap()
     // cmp [eax],edi, ecx reloaded for call 1;
     // volatile p4 spilled to a slot with an extra
     // push/pop ecx, +9 total).
-    CSubB423 *p4 = g423_004FC438->m_4;
-    /* B20R25: nested-positive tail tests instead of flat &&
-       (obj 378 vs orig 381, -3, neg/zero flipped ebx=zero/
-       edi=neg with byte zeros from bl and mov al,0xff; every
-       declaration/register/union/assignment permutation of
-       neg/zero and the B20R22 first-compare shortening kept
-       the flat && tail, whose joint live range for zero
-       across both compares wins it the byte-addressable
-       ebx seat).  Nesting the m_0 test inside the p4 test
-       splits zero's tail live range at the first branch,
-       which should let neg reclaim ebx/bl for the ef stores
-       and zero take edi (imm0 byte zeros, cmp ecx,edi),
-       restoring the 3 bytes; same tests, same call order. */
+    /* B20R29: raw base+offset pool access in tail (obj 378 vs orig 381, -3, neg/zero flipped and global reload merged; every decl/register/union/order dose kept member access g->m_4/g->m_0, which lets CSE keep g in a callee-saved seat across the first call). Reading p4/m_0 through *(T**)((char*)g+off) casts is the untried access-path shape: it should defeat the merged reload (orig eax=[g] at join, ecx reloaded for call 1), lengthen zero's cmp ecx,edi live range and push neg to ebx/bl, restoring 3 bytes; same pointers/tests/calls. */
+    CSubB423 *p4 = *(CSubB423 **)((char *)g423_004FC438 + 4);
     if (p4 != (CSubB423 *)zero.i) {
-        if (g423_004FC438->m_0 != (CSubA423 *)zero.i) {
+        if (*(CSubA423 **)g423_004FC438 != (CSubA423 *)zero.i) {
             p4->Method423_0046B110(m_64);
-            g423_004FC438->m_0->Method423_0046DD90(m_64);
+            (*(CSubA423 **)g423_004FC438)->Method423_0046DD90(m_64);
         }
     }
     }
@@ -4161,7 +4151,7 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
     // bb/idv/aa declaration B20R3 inert).
     struct { int i; } aa; // B20R10F: struct int aa/bb with struct idv (orig ebx=a, ebp=id cmp bp, edi=b, movzx eax,bp at calls, push ebp; register aa/bb+struct idv rotated, -6)
     struct { int i; } bb;
-    struct { int i; } idv; // B20R10: struct int idv full-width (orig ebx=a, ebp=id cmp bp, movzx eax,bp at calls, pkt.v/push ebp; ushort idv lost full width, -3; plain int rotated to edi, -6)
+    union { int i; unsigned short s; } idv; /* B20R29: union idv, ushort view for compare below (obj 373 vs orig 379, -6, registers rotated ebx=b/ebp=a/edi=id; struct-int idv B20R10 and every decl/assign permutation kept (unsigned short)idv.i cast compare). A union with a live ushort view makes idv the 16-bit claimant for orig cmp bp,0xffff / movzx eax,bp, which should seat id in ebp and aa/bb in ebx/edi, restoring 6 bytes; full-width .i kept for pkt.v/send. */
     // B20R1: assignment order idv/bb/aa (orig
     // ebx=a, ebp=id cmp bp, edi=b; bb/aa/idv
     // and aa/idv/bb both rotated, -6 bytes).

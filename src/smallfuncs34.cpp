@@ -1108,7 +1108,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // FillDistancesPrices order a/b/t/c is untried
     // and should hoist the probs load ahead of
     // the pushes as orig).
-    unsigned int bpart = prices[(p1 ^ 0x7f0) >> 4]; /* B20R10F */
+    register unsigned int bpart = prices[(p1 ^ 0x7f0) >> 4]; /* B20R29: register bpart (obj 263 vs orig 261, first call reloc +0x71, so +2 sits in the prologue; hints were shuffled on probs/p1/p1c/t/i/base3 and dropped from p0/prices, but bpart was plain in every form since B20R10F). Orig ecx=bpart held across the t load then ecx+=eax for b; claiming that live range should drop a bpart spill/reload copy behind the +2 toward 261. Same value, caller/mangling unchanged. */
     register unsigned int t = prices[(p0 ^ 0x7f0) >> 4]; /* B20R28: register t (obj 263 vs orig 261, first call reloc +0x71 vs orig implies prologue +2; t plain in every named-t form since B19R8, hints shuffled on probs/p1/p1c/i/c/base3 but never t). Orig eax=t held across both bpart/c adds (ecx+=eax, ebp+=eax); claiming that live range should drop the t spill/reload copy behind the +2 toward 261. Same value. */
     b = bpart + t; /* B20R10F */
     unsigned int c = prices[p1c >> 4] + t; /* B20R11F plain c/i */
@@ -2486,22 +2486,24 @@ void Func0048F000(float w, float x, float y, float z,
        each parameter-slot load to that point so the
        paired m21/m12 loads stay late at +0xb8 as
        orig, same size. */
-    float *p21 = m21; /* B20R26: plain p21/p12 locals, volatile-local dose B20R15 reverted in the current register yz/wx/s12 combination (obj 221 vs orig 205, +16; plain tail locals were only judged at 205 before register yz/wx B20R14 and register s12 B20R12 landed, and volatile locals force stack-slot store/reload for both pointers plus frame growth). Plain locals keep the volatile m21/m12 parameter-slot reads at their declaration points after s21/s12 while dropping the volatile-local slot traffic, expected -16 toward 205. Same stores/values, signature unchanged. */
-    *p21 = s21;
-    /* B20R12: register s12, mirroring register s21
-       (obj mov eax,[esp+0x30] m21 load hoisted to
-       +0xa0 into orig fstp st0 slot; register s21
-       B20R10, plain/register/reference p21/p12 and
-       named/inline s12 in every prior form left the
-       hoist at +0x80/+0xa0, but s12 itself was never
-       register-claimed).  The extra x87 live-range
-       claim known to the allocator from entry raises
-       x87 stack pressure through the +0xa0 region,
-       removing the free slot the m21 load hoists
-       into so the paired loads stay late as orig. */
+    /* B20R29: tail pointers as one local struct pair,
+       aggregate-initialised after s21 (plain/register/
+       reference/volatile/index p21/p12 locals all left
+       the volatile m21 load hoisted to +0xa0 into orig
+       fstp st0; orig paired mov ecx,m21 / mov edx,m12
+       at +0xb8 after the s21 doubling, both pointers
+       live across the s12 computation). A single
+       aggregate object ties both volatile parameter
+       reads to one initialisation point after s21 and
+       keeps both members live for the two stores, so
+       the paired loads should stay late as orig at
+       same size. Same stores/values, signature
+       unchanged. */
+    struct CTail34 { float *p21; float *p12; };
+    CTail34 tail = { m21, m12 };
+    *tail.p21 = s21;
     register float s12 = (yz - wx) + (yz - wx);
-    float *p12 = m12; /* B20R26: plain p12, see p21 note above. */
-    *p12 = s12;
+    *tail.p12 = s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -2902,8 +2904,26 @@ void CUnk0048F600::Method()
                    flag load still only on id<1000, Send only on flag,
                    EH scope (CBit34 bs) unchanged. */
                 /* B20R24: flat && id/flag guard, flag local dropped (nested-positive B20R23 obj 270 vs orig 268; flag was plain/register/int/uchar claimant in every shape, never inlined into a short-circuit && with the id test). One combined test removes the flag live range and one conditional jump to the loop tail, expected -2 toward 268; short-circuit keeps flag load only on id<1000 and Send only on flag, EH scope unchanged. */
+                /* B20R29: flag via a cloned player struct
+                   view, m_flag[id] array member (obj 270
+                   vs orig 268; flag was always the raw
+                   EB((char*)player+id,0x28dd) byte-offset
+                   access through plain/register/int/uchar
+                   and inlined guard shapes). Orig mov
+                   dl,[ecx+eax+0x28dd] with ecx=id,
+                   eax=player: an array-of-flags member
+                   indexed by id is the struct-layout form
+                   of that SIB and changes the access-path
+                   claimant competing with count=ebx,
+                   expected -2 toward 268. Local cloned
+                   type only, no shared struct touched,
+                   EH scope unchanged. */
+                struct CPlayer34 {
+                    char _pad[0x28dd];
+                    unsigned char m_flag[1];
+                };
                 if (id < 1000 &&
-                    EB((char *)player + id, 0x28dd)) {
+                    ((CPlayer34 *)player)->m_flag[id]) {
                 // B18R12: flag through id-offset base
                 // (orig movzx ecx,cx / mov dl,[ecx+eax+
                 // 0x28dd] SIB; EB(player,0x28dd+id)
@@ -3035,10 +3055,25 @@ extern "C" int anchor34b(void *p)
 // Anchor is not a matched unit.
 extern "C" int anchor34c(char *enc, unsigned int idx)
 {
-    return (int)Func0048C070(
-        (unsigned short *)(enc + idx * 0x600),
-        (unsigned char)enc[0x80],
-        (unsigned int *)(enc + 0x30d34));
+    /* B20R29: anchor arguments bound to named locals in
+       prices/symbol/probs order (straight-through params,
+       fastcall anchor and inline orig-shaped arguments
+       all left obj 63 vs orig 64, only push ebx,
+       prices=edi/bit=ecx/prob-idx=ebx vs orig probs=esi,
+       symbol=ecx, prices=edx unsaved, bit=ebx,
+       prob/idx=edi, push ebx+edi). Named anchor locals
+       were never tried; binding prices first, then the
+       symbol byte load, then probs mirrors the orig
+       caller register homes in reverse argument order
+       and should steer the static convention inference
+       to prices=edx/symbol=ecx/probs=esi, freeing edi
+       for prob/idx (+1 push edi to 64). Anchor is not a
+       matched unit; signature/mangling unchanged. */
+    unsigned int *prices = (unsigned int *)(enc + 0x30d34);
+    unsigned int symbol = (unsigned char)enc[0x80];
+    unsigned short *probs =
+        (unsigned short *)(enc + idx * 0x600);
+    return (int)Func0048C070(probs, symbol, prices);
 }
 
 // B19R8: separate straight-through anchor for

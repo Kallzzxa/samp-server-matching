@@ -1641,9 +1641,25 @@ __declspec(noinline) static void *Func004A974D(
                compares and drop the entry materialization,
                shrinking the handler toward orig.  Loop,
                bounds, state update and EH shape unchanged. */
-            CTryEntry974D *tryMap;
-            CTryEntry974D *tryEnd;
-            int state;
+            /* B20R29: handler locals declaration-initialised
+               in statement order (obj 451 vs orig 452, one
+               byte short after R28 fi removal). Every prior
+               handler dose kept tryMap/tryEnd/state as
+               uninitialised decls followed by separate
+               assignments, reshaping only the indexing.
+               Declaring state first with its initializer,
+               then tryMap/tryEnd initialised from b, ties
+               each register claim to its declaration point
+               and reorders the local slots, which can
+               restore the one missing byte of orig handler
+               traffic before the Func004A961B call. Same
+               values, loop, state update and EH shape;
+               later identical assignments fold away. */
+            int state = ((CReg36 *)pCatch)->m_8;
+            CTryEntry974D *tryMap =
+                (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
+            CTryEntry974D *tryEnd =
+                tryMap + ((CFuncInfo974D *)b)->m_c;
             /* B20R25: named CFuncInfo974D *fi local for
                the repeated b derefs (obj 455 vs orig 452,
                excess before the Func004A961B call at

@@ -772,7 +772,9 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        volatile hdr reload on cod while releasing
        the callee-saved claim should shed the
        cascade back toward 5172-5176. */
-    codesize = (cell)(ucell)(hdr->dat - hdr->cod);
+    /* B20R29: reference local bound to *hdr for the codesize access (obj 5172 vs orig 5176, -4 in entry cluster; register/volatile/CONT/publics doses B20R6-B20R28 inert). Access-path layout never varied: hdr was always dereferenced through the pointer local, which obj caches in EAX/EBP (cod seated in EBP, PUSH EBP first) vs orig cod ECX/dat ESI/codesize EDX with hdr slot-homed. Binding AMX_HEADER &h = *hdr address-takes hdr's pointee through a reference local at this point, which may force hdr's slot home + one reload and rotate cod/dat/codesize claimants toward orig, pricing ~+4. Semantics identical; only this access uses h, rest of entry unchanged. */
+    AMX_HEADER &h = *hdr;
+    codesize = (cell)(ucell)(h.dat - h.cod);
     code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
     /* B20R26: volatile re-read of amx->base at its
        third entry mention, the data-ternary else arm

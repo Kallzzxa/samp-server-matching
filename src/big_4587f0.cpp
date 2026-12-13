@@ -1353,7 +1353,23 @@ bool CRakPeer::RunUpdateCycle()
                    half the volatile reload dose, targeting
                    -20 back to 4780. ping is not modified
                    between snapshot and fills. */
-                unsigned short pingShort =
+                /* B20R29: volatile pingShort snapshot
+                   (obj 4768 vs orig 4780, -12; volatile
+                   was tried on ping B20R26, lastPing
+                   B20R28, i and socket, never on the
+                   ushort snapshot added B20R27). pingShort
+                   is written once then read three times
+                   (m_74c element store, m_778 lowest-ping
+                   store, Method0045C520 argument); a
+                   volatile ushort must store to and
+                   reload (movzx) from its frame slot at
+                   each read instead of riding a register,
+                   adding roughly +3..+4 per site toward
+                   the missing +12 without moving any
+                   declaration seat, EH scope or struct
+                   access path. Semantics identical;
+                   address never taken. */
+                volatile unsigned short pingShort =
                     (unsigned short)ping;
                 if (lastPing <= 0 ||
                     ((ping < lastPing * 3) &&

@@ -807,20 +807,15 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // B19R12: second write direct, twin of first
     // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
     bs.Write16(params->m_8);  // B20R15: see above
-    int dead0047B650;  // B20R25: after writes, see signature
-    (void)&dead0047B650;
-    /* B20R23: volatile yr declared AFTER the two Write16s,
-       dead claimant kept before them (volatile yr before
-       writes + plain dead B20R22: temp still packs into
-       yr, disp -4 at +0x39/+0x4d/+0x60/+0x69; decl-after
-       was only tried non-volatile fr on twin 47b730
-       B20R18, never volatile yr + dead claimant). With
-       yr's home claimed only after the writes, the dead
-       slot above it is the sole pre-write claimant, so
-       the inlined Write16 temp should pack into dead
-       (orig w slot, bs-4) and yr seats below it (bs-8),
-       frame/bs disp unchanged. */
-    volatile CByte0047B650 yr;
+    /* B20R29: yr widened to a local 8-byte struct and the dead
+       claimant dropped (layout axis: temp packs into 4-byte yr
+       at bs-8, orig w slot bs-4 stays a hole, disp -4 at
+       +0x39/+0x4d/+0x60/+0x69). An 8-byte yr home spans bs-8..bs-1
+       with the byte at bs-8 as orig; the dead-between-writes Write16
+       temp should stack-pack into yr's upper half at bs-4, frame
+       total unchanged (bs+8). Width of the byte struct untried. */
+    struct CByte8_0047B650 { unsigned char m_0; char _pad[7]; };
+    volatile CByte8_0047B650 yr;
     (void)&yr;
     yr.m_0 = params->m_c;
     // B18R5: aggregate-init y (member-assign R4 same
@@ -884,17 +879,15 @@ struct CBit0047B730 {
     // typed params R7 same size, diff). Orig lea
     // ecx,[esp+10] / push ecx / lea ecx,bs after the
     // w-address push: ecx is this, set up last.
-    __forceinline void Write16(unsigned short v)
+    /* B20R29: Write16 v by const reference with plain ushort w,
+       twin of 47b650 B20R27 which kept exact size (union temp
+       B20R27 here: obj 211 vs orig 213, word store -1/write).
+       Reference binding materialises xor eax/mov ax into the
+       address-taken w dword store, +2 back to 213. */
+    __forceinline void Write16(const unsigned short &v)
     {
-        /* B20R27: Write16 temp as union {ushort w; int x} aggregate
-           (R26 struct{int} t.x=v regressed obj 209 vs orig 213,
-           movzx -2/write; plain ushort w packed into yr). Union
-           aggregate gets own home at orig w disp bs-4, while ushort
-           member store with int alias + escaped &u.w should keep
-           xor eax/mov ax + dword store, restoring 213. */
-        union CTemp0047B730 { unsigned short w; int x; } u;
-        u.w = v;
-        Write0047B730_0044DF40((char *)&u.w, 16, 1);
+        unsigned short w = v;
+        Write0047B730_0044DF40((char *)&w, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
     // (named id before Send R10 obj 211 vs orig
@@ -1326,19 +1319,21 @@ struct CBit0047D7A0 {
 #pragma pack(push, 1)
 struct CPool0047D7A0 {
     char _pad[0x24de4];
-    void *m_24de4[1];
-    char _pad2[0x2de6c - 0x24de8];
-    void *m_2de6c[1];
-    /* B20R25: template-shaped pool access (proven lever
-       CI 49109384945): forceinline Is()/At() helpers over
-       the pack(1) pool with the ushort id local, replacing
-       plain inline Check + direct m_2de6c subscript (every
-       claimant/register/volatile/reference/copy-init/flat-&&
-       dose left push esi shrink-wrapped past lea ecx,bs at
-       +0x1c; pool helper shape itself never changed). */
-    __forceinline int Is(unsigned short id)
+    /* B20R29: pool layout/access path cloned from matched twins
+       478920/4789e0 in this file: full [1000] arrays and a void*
+       Check with early-return bounds test instead of [1] arrays +
+       int Is() &&-form (push esi shrink-wrapped past lea ecx,bs
+       at +0x1c in every claimant dose; pool struct shape itself
+       was the untried layout axis). At() keeps direct subscript
+       at the same 0x2de6c offset, no added bounds code. */
+    void *m_24de4[1000];
+    char _pad2[0x2de6c - 0x24de4 - 4000];
+    void *m_2de6c[1000];
+    __forceinline void *Is(unsigned short id)
     {
-        return id < 1000 && m_24de4[id] != 0;
+        if (id >= 1000)
+            return 0;
+        return m_24de4[id];
     }
     __forceinline void *At(unsigned short id)
     {
@@ -3271,8 +3266,16 @@ void CUnk0048A230::Wrap(int a1, int model)
            reference itself). Raising slot's allocation
            priority at its binding should claim esi for slot
            and seat self/this in edi as in orig. */
+        /* B20R29: slot bound through a local 1-byte element-struct
+           view of m_b7 (layout/access-path axis; plain uchar-array
+           subscript + every self/slot register/reference/const dose
+           left this=esi/slot=edi vs orig this=edi/slot=esi at
+           +0x28/+0x2a/+0x4a/+0x4c). Member access through the
+           differently-typed element pointer changes the lea shape
+           (lea esi,[ecx+edi+b7] in orig), may claim esi for slot. */
+        struct CElem0048A230 { unsigned char v; };
         register unsigned char &slot =
-            self.m_b7[g_table0048A230[idx]];
+            ((CElem0048A230 *)self.m_b7)[g_table0048A230[idx]].v;
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov

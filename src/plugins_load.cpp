@@ -435,15 +435,37 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 pData->AmxLoad = (AmxLoad_t)GetProcAddress(pData->hModule, "AmxLoad");
                 pData->AmxUnload = (AmxUnload_t)GetProcAddress(pData->hModule, "AmxUnload");
             } else {
-                pData->AmxLoad = NULL;
-                pData->AmxUnload = NULL;
+                /* B20R29: byte-fill (memset) NULL stores
+                   for the three optional entry points
+                   (obj 348 vs orig 360, -12 = imm NULL
+                   stores with the ebx xor-zero register
+                   gone). Every prior store form was a
+                   typed pointer assignment (plain,
+                   volatile, void*-cast, through plain/
+                   register/volatile pData R9-R28), all
+                   emitted as mov [esi+off],ebx keeping
+                   the ctor zero seated in ebx. A 4-byte
+                   memset is a different access-path/
+                   field-width shape: VC7.1 expands a
+                   small constant memset inline as imm
+                   stores mov dword [esi+off],0, which
+                   cannot consume the zero register, so
+                   ebx should die, push/pop/xor ebx
+                   vanish and the ctor zero die in ecx
+                   as orig. Same bytes zeroed, semantics
+                   identical; string.h already included. */
+                memset((void *)&pData->AmxLoad, 0,
+                       sizeof(pData->AmxLoad));
+                memset((void *)&pData->AmxUnload, 0,
+                       sizeof(pData->AmxUnload));
             }
 
             if (pData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
                 pData->ProcessTick = (ProcessTick_t)GetProcAddress(pData->hModule, "ProcessTick");
             } else {
-                pData->ProcessTick = NULL;
+                memset((void *)&pData->ProcessTick, 0,
+                       sizeof(pData->ProcessTick));
             }
 
             // B19R11: duplicated Load-fail cleanup tail

@@ -3251,7 +3251,20 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        delaying the copy loads in the argument
        DAG so push edi seats after them as
        orig, dropping +2.  Copy shape kept. */
-    register int id = g_004FC438_40c->m_c->Method00467530(
+    /* B20R29: unsigned short id local (orig vec
+       loads eax/edx/ecx then push edi; obj 326 vs
+       324, push edi at +0x8 ahead of the loads).
+       id has been a full int since B18R13 through
+       every copy-shape/register-s/dead-temp dose
+       B20R2-B20R28, so its callee-saved EDI save
+       hoists ahead of the vec loads.  The ushort
+       id local is the proven template-pool layout
+       lever: the narrower live range (return is
+       already ushort, callee returns int) changes
+       allocation priority so push edi seats after
+       the vec loads, dropping +2. */
+    register unsigned short id =
+        (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
         (vec = s->vec, s->m_1c), 0x1d4c0);
     // B18R13: two-if dispatch restored (orig cmp
@@ -3549,9 +3562,34 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
        the vec stores (+4 disps) and reseating
        the ecx/edx load pair.  Copy shape/
        helper/store order unchanged. */
+    /* B20R29: vec copy through a flat clone of the
+       arg block (orig mov ecx,[esi+8] at +0x26, mov
+       edx,[esi+0xc] at +0x29, vec store disps
+       esp+0x1c/+0x18; obj swaps dec/push seats,
+       disps -4, same size).  Every prior dose kept
+       the nested s->vec member path (helper/ref/
+       fastcall/comma-placement axes B20R18-B20R28),
+       so the copy loads carry the nested-struct
+       access shape.  A local flat struct clone
+       (m_8/m_c/m_10 as plain int fields, no nested
+       vec) accessed via a cast pointer is the
+       untried layout axis: register temps born
+       from the flat fields in orig load order,
+       stores m_4/m_0/m_8 in the m_4 comma slot. */
+    struct CArgFlat40c {
+        int m_0;
+        int m_4;
+        int m_8;
+        int m_c;
+        int m_10;
+    };
+    CArgFlat40c *sp40c = (CArgFlat40c *)s;
+    register int vx40c = sp40c->m_8;
+    register int vy40c = sp40c->m_c;
     id = g_004FC438_40c->m_c->Method00467530(
-        (CCopy40d::Go(vec, s->vec),
-         *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_4),
+        (((int *)&vec)[1] = vy40c,
+         ((int *)&vec)[0] = vx40c,
+         *(int *)&vec.m_8 = sp40c->m_10, s->m_4),
         (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
@@ -4820,9 +4858,27 @@ int Func00477ED0_40d(register void *amx, register int *params)
     // R6 loaded params[1] before the ebx save and
     // (cell=strlen)==0 emitted test eax,eax before
     // each store, obj +18).
+    /* B20R29: buf/host as anonymous-union char/dword
+       views in the frame struct (orig push ebx at
+       +0x9 then mov ebx,amx, params=EDI; obj 584 vs
+       579, amx mov at +0x9 ahead of the ebx save).
+       The frame layout has been plain char arrays +
+       scalars since B19R3 through every register/
+       alias/volatile/str2/s dose B19R2-B20R28; the
+       union views (identical offsets/sizes, member
+       names unchanged) change the struct's alias
+       shape and may reseat the ebx/esi/edi saves so
+       push ebx seats before mov ebx,amx, dropping
+       +5.  Semantics identical. */
     struct Frame40d {
-        char buf[512];
-        char host[256];
+        union {
+            char buf[512];
+            int bufw[128];
+        };
+        union {
+            char host[256];
+            int hostw[64];
+        };
         int len2;
         int len;
         char *str1;
@@ -5595,11 +5651,27 @@ int Func004793F0_40d(register void *amx, register int *params)
         /* B20R27: register amx/params on the inner body helper (orig mov eax,[g]/test eax,eax at +0xb before push ebx/esi/edi, amx=EBX params=ESI; obj 385 vs 383 push ebx at +0xb). Outer params got register hints B20R25/B20R26 and body-helper shape B20R24, but the helper's own parameters stayed plain, so its callee-saved allocation still hoists push ebx ahead of the guard test; pinning them in the inline instance raises both priorities together so pushes sink below test eax,eax, dropping +2. */
         static __forceinline int Go(register void *amx, register int *params)
         {
+        /* B20R29: flag as a dword/byte union member
+           of the frame struct (orig mov eax,[g]/test
+           eax,eax at +0xb before push ebx/esi/edi;
+           obj 385 vs 383, push ebx at +0xb).  flag
+           has been a plain int with cast byte stores
+           since B18R8 through every guard/body/
+           register dose B19R4-B20R28; the union
+           layout (byte view flagb over the dword
+           flag, same slot/size) changes the frame
+           struct's alias shape, which may reseat
+           callee-saved allocation so the pushes sink
+           below test eax,eax, dropping +2.  Accesses
+           unchanged via the flag macro. */
         struct Frame40d {
             int p1;
             int p2;
             int len;
-            int flag;
+            union {
+                int flag;
+                unsigned char flagb;
+            };
             char *str1;
             int cell;
         } frame40d;

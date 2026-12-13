@@ -308,10 +308,39 @@ int Func00476430(void *amx, int *params)
     return 0;
 }
 
+/* B20R29: cloned pool struct matching the MATCHED
+   Model twin 0x004763f0's CPoolW35M access shape --
+   __forceinline GetSlotState with a register void *e
+   slot-state temp -- instead of CPoolW35W's plain
+   inline guard with anonymous m_pp[id] test (obj
+   exact-size, params/index swapped edx/esi at
+   +0xe/+0x13/+0x1d/+0x20 through B20R28; every prior
+   axis kept the W guard shape while varying p/id/
+   slot/colour locals).  The register e temp claims a
+   scratch register inside the guard exactly as in
+   the matched twin, reseating the slot index into
+   edx and params into esi; clone keeps Rot's shared
+   CPoolW35W untouched.  Same layout/offsets/values. */
+struct CPoolW35V {
+    void *m_pp[0x800];
+    CElemW35 *m_2000[0x800];
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 0x800) {
+            return 0;
+        }
+        register void *e = m_pp[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+};
+
 // 0x004764b0 TextDrawSetPreviewVehCol
 int Func004764B0(void *amx, int *params)
 {
-    CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
+    CPoolW35V *pool = (CPoolW35V *)g_004FC438->m_1c;
     /* B20R18: early-return pool guard, mirroring the
        matched Model twin 0x004763f0 in this file (obj
        78 vs orig 77, prefix +0x5 obj 56 push esi vs

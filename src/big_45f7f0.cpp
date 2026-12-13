@@ -789,10 +789,23 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
            in the old basin, here targeting the +31
            deficit. Value never changes; semantics
            identical, EH scopes untouched. */
-        volatile short diff =
+        /* B20R29: half-dose volatile diff read. R28
+           full volatile short overshot 2582 -> 2630 vs
+           orig 2613 (+48: slot store plus reloads at
+           hole test, log arg, ==0, >0x8000 and both
+           GetCircular indices). Plain short is the
+           2582 basin; a single volatile reload feeding
+           only the hole-limit test keeps diff's slot
+           claim / allocation cascade that full
+           volatile proved, without the five extra
+           reload sites, targeting -17 back to 2613.
+           diff itself is never written after init and
+           all later uses read the same value. */
+        short diff =
             (short)(packet->m_0 - m_434);
-        if (diff > messageHoleLimit ||
-            diff < -messageHoleLimit) {
+        short diffv = *(volatile short *)&diff;
+        if (diffv > messageHoleLimit ||
+            diffv < -messageHoleLimit) {
             Func00491FA0(
                 "[warning] client exceeded "
                 "'messageholelimit' (2) %s (%d) Limit: %d",

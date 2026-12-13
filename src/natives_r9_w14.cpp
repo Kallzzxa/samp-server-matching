@@ -196,7 +196,26 @@ struct CPlayerPoolTmplW14Mode {
         if (id >= 1000) {
             return 0;
         }
-        return m_players[id];
+        /* B20R29: raw base+offset access path --
+           every prior mode dose fetched via array
+           subscript (m_players[id] / m_25d84[id]
+           through GetPlayer/At/direct) and the
+           player load coalesced with the EAX
+           index temp (obj 84/c0/00 vs orig
+           8c/c9/01). Spelling the fetch as
+           *(CPlayerW14**)((char*)this + 0x25d84
+           + id*4) makes this an explicit operand
+           of the address expression; VC7.1 can
+           still fold disp+scale into the SIB load
+           [ecx+eax*4+0x25d84] at zero byte cost,
+           but the two-address preference for the
+           base register may seat the load result
+           in pool's dying ECX instead of EAX.
+           Clone struct only; bound re-check,
+           split-source id and fastcall extractor
+           unchanged. */
+        return *(CPlayerW14 **)((char *)this +
+                                0x25d84 + id * 4);
     }
 };
 #pragma pack(pop)
@@ -381,7 +400,23 @@ struct CPlayerPoolTmplW14Aspect {
         if (id >= 1000) {
             return 0;
         }
-        return m_players[id];
+        /* B20R29: int*-view element access --
+           every prior aspect dose fetched the
+           player as a CPlayerW14* array element
+           (GetPlayer/At subscript, direct fetch)
+           and the load coalesced with the EAX
+           index temp (obj 84/c0/48 vs orig
+           8c/c9/49). Reading the slot through an
+           int* view makes the load an integer
+           temp cast back to pointer; the
+           differently-typed live range may
+           colour into the dying pool's ECX seat
+           instead of the index's EAX, at zero
+           byte cost (same SIB addressing).
+           Clone struct only; split-source id,
+           merged f and fastcall extractor
+           unchanged. */
+        return (CPlayerW14 *)((int *)m_players)[id];
     }
 };
 #pragma pack(pop)
@@ -481,7 +516,21 @@ GetZoomFastW14(CPlayerW14 *player)
 struct CPlayerPoolTmplW14Zoom {
     char _pad[0x24de4];
     void *m_slots[1000];
-    CPlayerW14 *m_players[1000];
+    /* B20R29: player slots declared int[]
+       (layout/type-width axis) -- every prior
+       zoom dose declared the cloned pool's
+       player array CPlayerW14*[] and the At()
+       load coalesced with the EAX index temp
+       (obj 84/c0/48 vs orig 8c/c9/49). An int
+       element type makes the fetch an integer
+       load cast to pointer at the return, a
+       differently-typed live range that may
+       colour into the dying pool's ECX seat;
+       offsets/stride unchanged (4-byte slots
+       at 0x25d84), zero byte cost expected.
+       Clone struct only, no matched function
+       shares it. */
+    int m_players[1000];
     int Is(unsigned short id)
     {
         if (id >= 1000) {
@@ -498,7 +547,7 @@ struct CPlayerPoolTmplW14Zoom {
         if (id >= 1000) {
             return 0;
         }
-        return m_players[id];
+        return (CPlayerW14 *)m_players[id];
     }
 };
 #pragma pack(pop)

@@ -131,44 +131,32 @@ int Func00481A20(void *amx, int *params)
        pin count-before-id. Prior axes added/volatile-
        pinned p (R23/R26) and register-hinted id (R27),
        never removed p's storage via aliasing. */
-    int *&p = params;
-    /* B20R24: volatile count read -- R23 named p/cnt/id
-       in orig order but the scheduler still emitted the
-       id load + push esi before the count load (CI +0x5:
-       orig 8b 0d <g_004FC408>, obj 8b 42 04 56). A
-       volatile read of the pool count is an observable
-       access the scheduler cannot sink below the id
-       load/push pair, pinning mov ecx,[count] ahead of
-       mov eax,[edx+4] at identical size. Prior axes
-       (declaration order R23, ternary lookup R21, idx
-       placement R22, provenance, preloads) never made
-       the count load itself volatile; cnt stays a plain
-       local so no stack reload is introduced. */
-    unsigned int cnt = *(volatile unsigned int *)&g_004FC408;
-    /* B20R25: volatile id load -- R24 made only the count
-       read volatile, but a volatile access may still be
-       scheduled after a plain load, and CI still shows
-       obj mov eax,[edx+4] / push esi ahead of the count
-       load at +0x5 (orig mov ecx,[g_004FC408] first).
-       Making the id load volatile too pins the relative
-       order of the two observable accesses: count load
-       must be emitted before the id load, matching orig
-       prologue at identical size. Prior axes (declaration
-       order R23, volatile count R24, ternary lookup R21,
-       idx placement R22) never made the id load itself
-       volatile. Same value, semantics identical. */
-    /* B20R27: register hint on id -- volatile p/cnt/id
-       pinned load order, but CI shows obj mov eax,[esp+8]
-       / mov eax,[eax+4] at +0xa vs orig mov edx,[esp+8]
-       / push esi / mov esi,[edx+4]: id got eax, not the
-       callee-saved esi orig saves before the id load.
-       Prior register hint was on idx (R18), never id;
-       id is live into the logprintf branch, so claiming
-       a register for it should seat it in esi, emit the
-       push after the count load, and free edx for params
-       exactly as orig. Same value, semantics identical. */
-    register int id = *(volatile int *)&p[1];
-    CElemW62 *e = LookupW62A(id, cnt);
+    /* B20R29: struct-layout pool access -- cloned
+       vector-pool struct (m_pp at g_004FC404, m_count
+       at +4 = g_004FC408, as in matched siblings
+       natives_r9_w63/w64) reached through a reference
+       alias, replacing the volatile p/cnt/id pinning
+       chain. CI shows that chain now emits count
+       first (obj 8b 0d <count> 8b 54 24) vs orig
+       params first, count into ecx second (8b 54 24
+       08 8b 0d <count>): the volatile cnt read is
+       forced ahead of the params load. Plain member
+       access through the pool struct lets the
+       scheduler hoist m_count between the params
+       load and the id load exactly as orig, with id
+       plain (log-live, esi) and idx still after the
+       !e return. Prior axes pinned order with
+       volatile/reference/register hints on scalar
+       globals, never changed the access path to the
+       pool-struct shape. Same values/semantics. */
+    struct CPoolW62A {
+        CElemW62 **m_pp;
+        unsigned int m_count;
+    };
+    CPoolW62A &pool = *(CPoolW62A *)&g_004FC404;
+    int id = params[1];
+    CElemW62 *e = (unsigned int)(id - 1) < pool.m_count
+        ? pool.m_pp[id - 1] : (CElemW62 *)0;
     /* B20R22: idx declaration placement -- plain int idx
        declared AFTER the !e early-return (matched twin
        Func00481B70 shape), not register-hoisted before
@@ -288,25 +276,32 @@ int Func00481AC0(void *amx, int *params)
        as orig. Prior axes never split id declaration
        from its assignment or declared it before cnt.
        Same values, semantics identical. */
-    int id;
-    unsigned int cnt = *(volatile unsigned int *)&g_004FC408;
-    id = *(volatile int *)&params[1];
-    /* B20R28: named idm1 local with inline ternary
-       lookup (matched twin Func00481B70 shape) instead
-       of passing id to the forceinline helper, which
-       recomputes id-1 inside. CI: obj a1 <count>
-       (cnt in eax) then mov edx,[esp+8], vs orig
-       8b15 <count> 56 8b.. (cnt in edx, push esi,
-       then params/id): cnt claimed eax as the compare
-       operand. A named idm1 live for both compare and
-       pool index claims eax/ecx for id-1, pushing cnt
-       to edx and log-live id to esi as orig, at equal
-       size. Prior axes (volatile cnt/id R26, uninit id
-       declaration R27, helper arg cnt) never precomputed
-       id-1 into a named local here. Same semantics. */
+    /* B20R29: struct-layout pool access -- cloned
+       vector-pool struct (m_pp at g_004FC404, m_count
+       at +4 = g_004FC408, as in matched siblings
+       natives_r9_w63/w64) reached through a reference
+       alias, replacing the volatile cnt/id preload
+       plus scalar-global ternary. CI: obj 163 vs
+       orig 162 with count into ecx (8b 0d) vs orig
+       count into edx (8b 15) first; the volatile
+       cnt local claims ecx as compare operand and
+       costs the extra byte. Plain m_count/m_pp
+       member access with named id/idm1 (matched
+       twin Func00481B70 shape) lets the scheduler
+       seat m_count in edx, push esi for log-live
+       id, and index m_pp[idm1] as orig. Prior axes
+       (volatile cnt/id, uninit id, named idm1 on
+       scalar globals) never changed the access
+       path to the pool-struct shape. Same semantics. */
+    struct CPoolW62B {
+        CElemW62 **m_pp;
+        unsigned int m_count;
+    };
+    CPoolW62B &pool = *(CPoolW62B *)&g_004FC404;
+    int id = params[1];
     int idm1 = id - 1;
-    CElemW62 *e = (unsigned int)idm1 < cnt
-        ? g_004FC404[idm1] : (CElemW62 *)0;
+    CElemW62 *e = (unsigned int)idm1 < pool.m_count
+        ? pool.m_pp[idm1] : (CElemW62 *)0;
     /* B20R22: idx declaration placement -- plain int idx
        declared AFTER the !e early-return (matched twin
        Func00481B70 shape) instead of between lookup and

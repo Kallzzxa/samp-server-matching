@@ -1086,11 +1086,29 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         for (len = repLen; len >= 2; len--) {
             unsigned int price2 =
                 price + EU(p, 0x376b4 + (posState * 0x110 + len) * 4);
-            if (price2 < p->optimum[len].Price) {
-                p->optimum[len].Price = price2;
-                p->optimum[len].PosPrev = 0;
-                p->optimum[len].BackPrev = i;
-                p->optimum[len].Prev1IsChar = 0;
+            /* B20R29: element pointer cached for the
+               initial rep-match optimum[len] cluster
+               (obj 4561 vs orig 4548, +13). Four
+               optimum[len] mentions recompute the
+               stride-0x30 element address per field;
+               upstream LzmaEnc binds COptimum
+               *optimum = &p->optimum[len] once here
+               (as optCur already does in the main
+               loop). One lea + disp field accesses
+               should drop the recomputation traffic
+               toward the +13. Layout/access-path
+               axis, untried at this site (prior doses
+               were volatile/hoist/bind-order of
+               scalars and back/enc claimants).
+               Semantics identical. */
+            {
+                COptimum *opt = &p->optimum[len];
+                if (price2 < opt->Price) {
+                    opt->Price = price2;
+                    opt->PosPrev = 0;
+                    opt->BackPrev = i;
+                    opt->Prev1IsChar = 0;
+                }
             }
         }
     }

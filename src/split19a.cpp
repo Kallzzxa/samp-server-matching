@@ -305,7 +305,22 @@ char *Func00468C80(register const char *p,
            long-standing excess byte; implicit
            conversion lets subc birth directly in DL
            for cmp al,dl as orig. Semantics identical. */
-        char subc = Helper00468C60_19((unsigned char)*sub);
+        /* B20R29: explicit (char) cast restored +
+           register subc (R28 cast-drop kept the R27
+           collapse at obj 126 vs orig 152 -- without
+           the cast VC7.1 proves the inner first
+           compare from the scan exit and elides it;
+           the cast was the barrier on the 153 base).
+           Register subc was only tried at B20R4, on
+           the char-helper base with a local p copy
+           and no register params; in the current
+           context (register p+sub params, int-return
+           uchar-param helper, register d/q) subc as
+           an explicit claimant should seat DL for
+           cmp al,dl ahead of d/q and drop the one
+           excess byte, 153 -> 152. Semantics same. */
+        register char subc =
+            (char)Helper00468C60_19((unsigned char)*sub);
         /* B20R14: flat && scan condition (obj 153 vs
          * orig 152, entry je32 disp +1 at +0xd; prior
          * axes on this twin base were operand swap,
@@ -1214,8 +1229,30 @@ struct CUnk0049B060 : CUnk0049B000 {
            ra/rb, Pass, Fill/Make params, volatile
            read/stores) but never the destination
            pointer itself. Semantics identical. */
-        CPair0049B060 *dst = &m_28;
-        *dst = CLocalPair0049B060::Make(b, a);
+        /* B20R29: local pair filled through a union
+           int[2] view, then whole-pair copy into
+           m_28 (exact size; obj mov ecx,a / mov
+           eax,b at +0x68, orig mov eax,b / mov
+           edx,a, EH reload ecx, stores m_2c/m_28/
+           vptr). Every prior lever accessed the
+           pair through named m_0/m_4 fields (local
+           assignments, aggregate, Fill/Make/Pass,
+           ctor, sret, const-ref, dst pointer) and
+           a always coloured ecx. Indexing the same
+           layout as v[1]/v[0] is a different access
+           path: the v[1]=b store is the first use
+           of the temp, so b should birth in eax
+           and a load second into edx, leaving ecx
+           to the EH reload; the m_28 = u.p copy
+           keeps the R5 m_2c/m_28/vptr store order.
+           CPair stays POD; semantics/size same. */
+        union CPairView0049B060 {
+            CPair0049B060 p;
+            int v[2];
+        } u;
+        u.v[1] = b;
+        u.v[0] = a;
+        m_28 = u.p;
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

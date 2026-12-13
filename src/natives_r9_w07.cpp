@@ -300,10 +300,35 @@ int Func004713C0(void *amx, int *params)
        pointer result keeps slot a transient test value
        so push/pop esi shrink-wraps past jae, pp in ecx
        for m_1dc9c lea, id ax/eax for imul. */
-    CPlayerPoolW7 *pp = g_004FC438->m_8;
-    if (pp->IsW7(id)) {
+    /* B20R29: cloned template-layout pool struct for
+       this function only (obj 76 vs orig 75, +0xc pool
+       load 8b vs orig jae 73). R23/R28 claimed template
+       shape but kept the shared CPlayerPoolW7 layout:
+       void* m_24de4[1000] slot array with the version
+       strings in a separate earlier member, accessed
+       through void*-returning IsW7. The flipped
+       natives_tmpl twins instead load an int used[]
+       array sitting after the string block in one
+       compact struct, Is() returning that int. Clone
+       that exact layout here (names[1000][25] at
+       0x1dc9c, int used[1000] at 0x24de4, plain inline
+       int Is) without touching the shared struct used
+       by matched neighbours; int-typed used[] load is
+       a plain test value, so VC can sink the pp load
+       past the bound jae and shrink-wrap push/pop esi
+       around the slot load+test as in orig. Same
+       offsets, values and semantics. */
+    struct PP29 {
+        char a[0x1dc9c];
+        char names[0x3e8][25];
+        char b[0x24de4 - (0x1dc9c + 0x3e8 * 25)];
+        int used[0x3e8];
+        int Is(unsigned short i) { if (i >= 0x3e8) return 0; return used[i]; }
+    };
+    PP29 *pp = (PP29 *)g_004FC438->m_8;
+    if (pp->Is(id)) {
         return Helper0046FCB0(amx, params[2],
-                              pp->m_1dc9c[id], params[3]);
+                              pp->names[id], params[3]);
     }
     return 0;
 }

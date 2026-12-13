@@ -1177,10 +1177,24 @@ void CUnk0045D840::Wrap()
            ebx as orig (push/pop ebx plus store scheduling
            +4 -> 251).  Semantics identical: q.m_0 read and
            q.m_4 write are distinct fields. */
+        /* B20R29: pop element load via explicit pointer
+           arithmetic deref *(q.m_0 + idx) instead of
+           array indexing q.m_0[idx] (same size, 4 byte
+           diffs at +0x45..+0x4f: orig seats ebx/ecx
+           where obj seats edi/eax). Prior axes varied
+           claimant order/hints, self/tail/cnt/pp forms,
+           size/pop arm order and pp byte-offset source,
+           but the queue element access path was always
+           subscript form, which VC7.1 folds into the
+           merged head/pp allocation. The explicit
+           base+index deref is a distinct address
+           computation for the head/cap-indexed load and
+           should reseat head (then pp) in ebx as orig.
+           Semantics identical: same slot loaded. */
         if (head == 0)
-            e = (CElem0045D840 *)q.m_0[cap - 1];
+            e = (CElem0045D840 *)*(q.m_0 + (cap - 1));
         else
-            e = (CElem0045D840 *)q.m_0[head - 1];
+            e = (CElem0045D840 *)*(q.m_0 + (head - 1));
         q.m_4 = head;
         if (!e->m_0) {
             // B20R11F: inner push loop as for over
@@ -2309,8 +2323,26 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        succeeding len, materialising orig mov
        ebp,[esp+0x2c] (+3 -> 254).  o == out throughout. */
     register int *o = out;
-    for (; i < len; i += 8) {
-        this->Method004639C0(&src[i], &src[i + 4]);
+    /* B20R29: decrypt loop via pointer walk p += 8
+       instead of array indexing &src[i]/&src[i+4]
+       (obj 251 vs orig 254, need +3). Prior axes
+       varied claimant order/hints, s/l/d/o alias
+       birth/lifetime, pad/hdr types, volatile reads
+       and tail shape, but the block access path was
+       always subscript addressing off src+i, letting
+       VC7.1 keep src/i in edi/esi with no extra
+       materialisation. A walk pointer live across
+       the Method004639C0 calls alongside src/len/i/
+       this/d/o is a distinct access-path claimant
+       that should force the missing callee-saved
+       materialisation (+3 -> 254). Semantics
+       identical: p == src+i at every iteration. */
+    {
+        unsigned char *p = src;
+        for (; i < len; i += 8) {
+            this->Method004639C0(p, p + 4);
+            p += 8;
+        }
     }
     // B18R11: named dst alias taken after the decrypt
     // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]

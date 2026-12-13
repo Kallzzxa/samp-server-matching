@@ -1655,9 +1655,25 @@ void CUnk00465320::Wrap()
            ebp net +1 after pad shrink = 92) and
            seat zero/i/b/j on ebx/ebp/esi/edi.
            Same cursor values passed, same loop. */
+        /* B20R29: Wrap-side i decrement (obj 91 vs
+           orig 92, ebp never claimed; R8 threaded i
+           as Clear param+return and every dose since
+           kept i = Clear(...) assignment with while(i)
+           test, so i's live range ends at the return
+           copy).  Orig dec ebp/jnz at the outer bottom:
+           the counter is decremented in Wrap itself.
+           Ignoring Clear's return (its i param is only
+           used for that return) and decrementing Wrap's
+           i in the while makes i a Wrap claimant live
+           across the whole inlined column body with a
+           dec/jnz bottom, aiming to claim ebp as the
+           fourth callee-saved seat (push/pop ebp net
+           +1 after pad shrink = 92) seating zero/i/b/j
+           on ebx/ebp/esi/edi.  Same 2000 iterations,
+           same cursor values, same stores. */
         do {
-            i = self->Clear00465320(zero, i, b++, j);
-        } while (i);
+            self->Clear00465320(zero, i, b++, j);
+        } while (--i);
     }
 }
 

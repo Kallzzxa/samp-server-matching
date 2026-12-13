@@ -622,8 +622,8 @@ int Func0047B970(void *amx, int *params)
        ahead of fr41 seat at -0x10/-0x14 above cell/len
        -0x18/-0x1c; dead plain locals coalesce with the
        by-value Write temps as in orig. Same values. */
-    volatile int time; /* B20R26: volatile time beside volatile style in shrunk-fr41 layout (frame obj 0x20 vs orig 0x24, cell/len lea obj ec/e8 vs orig e8/e4: fr41 still overlaps dead plain time slot). Volatile time cannot be overlapped, fr41 seats 4 lower, frame 0x24, and Write32 time read gives orig reload/restore of -0x10 like style -0x14. Prior: single-volatile style R24, volatile both only with gap/full fr41 R17 -- both-volatile beside shrunk fr41 never tried) */
-    volatile int style; /* B20R24: single volatile style, time stays plain (frame obj 0x20 vs orig 0x24 at +0x1a; cell/len lea obj ec/e8 vs orig e8/e4: fr41 overlaps the dead plain style slot). A volatile style slot cannot be overlapped, so fr41 seats 4 lower (cell e8/len e4) and frame grows to 0x24; plain time still coalesces with its by-value Write temp at f0, volatile style read gives orig reload/restore at its Write. Prior: volatile time+style together R17 with gap/full fr41, plain both R22 -- single-volatile beside shrunk fr41 never tried) */
+    int time; /* B20R29: plain time/style beside R28 pad-inside-fr41 (both-volatile R26 + pad R28: by-value Write temps lea params slot 0c/f0 at +0xb0/+0xb3 vs orig f0/ec, slen lea f0 vs orig ec -- volatile slots cannot coalesce with by-value temps). Plain dead locals coalesce with by-value temps into their own f0/ec slots (proven x-slot lever); pad member keeps fr41 seated e8/e4, frame 0x24. Prior plain-both R22 had no pad (fr41 overlapped style); plain-both + pad never tried. Same values/order. */
+    int style; // B20R29: plain style (see above)
     /* B20R28: trailing volatile pad member INSIDE fr41
        (standalone volatile gap41b R27 inert: frame still
        0x20 vs orig 0x24, cell/len lea ec/e8 vs orig e8/e4;
@@ -1772,7 +1772,8 @@ int Func00481C60(void *amx, int *params)
     // B19R3: register par/id kept par in ecx (orig edx);
     // matched sibling 0x482330 shape: plain params, id and
     // idm1 locals, inline bounds on idm1.
-    register int id41 = params[1]; /* B20R26: plain params id (sibling shape) */
+    register int *par = params; /* B20R29: register par claimant live across getter (Get41 R28 still hoists m_count load ahead of pushes, obj +0x7=15/+0xd=8b vs orig push ebp/push esi; siblings match with plain params but this fn has extra addr slot/register pressure). A callee-saved par live into the extraction forces the saved-reg pushes before the m_count load and seats edx=params/ecx=id as orig. Prior: manual bounds, Get41 getter, register/plain id -- register par never tried here. Same values/order. */
+    register int id41 = par[1]; /* B20R26: plain params id (sibling shape) */
     e = (CElemC41 *)g_004FC404_C41.Get41(id41); /* B20R28: forceinline Get41 getter exactly as siblings 0x481df0/0x481f40 (manual bounds with plain/register/condition-assigned mcnt41 R26/R27 still hoists the global m_count load ahead of the ebx/esi pushes, obj +0x7=15/+0xd=8b vs orig 55/56). The getter shape seats edx=params, ecx=id, push ebx/esi, esi=m_count, lea eax,[ecx-1] in the siblings; the manual mcnt claimant is what lets the load float up. Same bounds/entry semantics. */
     if (!e) { // B20R11F: inline log+return, jnz body over log tail
         if (g_004FC464_C41)
@@ -1781,7 +1782,7 @@ int Func00481C60(void *amx, int *params)
     }
 body41c:
     {
-    Helper00403100(amx, params[2], &addr);
+    Helper00403100(amx, par[2], &addr); // B20R29: par live across getter
     Helper004031D0(addr, (int *)&len);
     // Round 5: && extraction + for loop (revert R4 while;
     // orig rotated loop, str reload on back edge).
@@ -1894,12 +1895,13 @@ found41:
     // B19R4: sibling shape still -1; separate signed bounds
     // (orig test edi/jl, cmp edi,count/jge to return-0 tail).
     {
+        register CElemC41 *er = e; /* B20R29: cache element pointer in register local for found block (obj 329 vs orig 331, -2 = missing push/pop pair; register cnt41 R27 and register value R28 inert). er live across bounds into m_10 access claims a callee-saved reg, adding push/pop, and replaces e slot reload with reg-based disp access. Prior: register cnt/value, bounds forms -- cached element pointer never tried. Same values/order. */
         register int cnt41 = count; /* B20R27: register cnt41 claimant (obj 329 vs orig 331, -2: a missing push/pop pair). Plain cnt41 seats a caller-saved reg for cmp/imul; a register claimant live across the bounds and mul can claim esi, adding push esi/pop esi and matching orig size. Prior: plain cnt41 copy, separate/compound bounds forms -- register cnt41 never tried) */
         if (i < 0) // B20R11F: separate bounds returns (orig test edi/near jl + cmp edi,eax/near jge straight to early xor tail; compound || merged short-jump return block, obj -2)
             return 0;
         if (i >= cnt41)
             return 0;
-        register char *value = arr[(e->m_10 + 1) * cnt41 + i]; /* B20R28: register value claimant (obj 329 vs orig 331, -2 = one missing push/pop pair; register cnt41 R27 inert, plain value seats eax test/push). A register value live across the null test into the atoi call can claim a callee-saved reg, adding the push/pop pair orig has. Prior: register cnt41, separate/compound bounds -- register value never tried. Same values/order. */
+        register char *value = arr[(er->m_10 + 1) * cnt41 + i]; /* B20R28: register value claimant (obj 329 vs orig 331, -2 = one missing push/pop pair; register cnt41 R27 inert, plain value seats eax test/push). A register value live across the null test into the atoi call can claim a callee-saved reg, adding the push/pop pair orig has. Prior: register cnt41, separate/compound bounds -- register value never tried. Same values/order. */
         // Round 11 (b18): separate null test (orig test eax/
         // jz shared return-0 tail, then push/call atoi).
         if (!value)
@@ -2014,9 +2016,10 @@ int Func00482190(void *amx, int *params)
     register int len1 = len + 1; // B19R6: len+1 in esi (orig lea esi,[eax+1]), str in edi
     register char *str; // B20R3: late str claimant decl
     str = (char *)_alloca(len1);
-    if (!str)
+    if (str) { /* B20R29: nested-positive str guard (CI +0xa9 orig je +0x11 then mov ecx,edi vs obj mov ecx,edi hoisted before je +0xf: flat early-return lets VC speculate the this-arg load above the null test). With the Helper call inside the taken branch, mov ecx,edi seats after the je as orig. Prior axes here were prologue/cell-slot shapes, never this guard form. Same values/order. */
+        Helper00403350(str, cell41, 0, len1);
+    } else
         return 0;
-    Helper00403350(str, cell41, 0, len1); /* B20R28: cell41 */
     if (str == g_sz004B6404_C41) {
         return 0;
     }

@@ -331,7 +331,9 @@ int Func00471C40(void *amx, int *params)
             return l;
         }
     };
-    SLenGet00471C40 lg;
+    /* B20R29: lg via a derived struct (obj 129 vs orig 130, -1 = orig push ecx len slot; plain/volatile/array/SLen/functor/named-ctor-object len homes B19R10-B20R28 all slot-shared dead amx [ebp+8]). Inheritance layout never tried: lg is now a derived-class object whose ctor chain (derived + base SLenGet) is sequenced at the first declaration, and len binds to the inherited member lg.l at offset 0, so accesses encode identically. The base-subobject construction node may make VC7.1 home lg in its own [ebp-4] frame slot (push ecx at entry, lea eax,[ebp-4] for &len) instead of reusing the dead amx parameter slot, exactly +1 -> 130. Empty ctors emit no store; body/temps/tail unchanged, twin untouched. */
+    struct SOuter00471C40 : SLenGet00471C40 { SOuter00471C40() {} };
+    SOuter00471C40 lg;
     /* B20R28: bind int &len = lg.l HERE, before the
        a/p/addr temps kill amx (obj 129 vs orig 130,
        -1 = orig push ecx len slot; lg declared first

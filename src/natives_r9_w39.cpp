@@ -190,137 +190,31 @@ int Func00476F10(void *amx, int *params)
        frame locals, so their slots are unaffected
        by a register local moving above them. Same
        loads/semantics. */
-    register CNetW39 *net =
-        *(CNetW39 * volatile *)&g_004FC438;
+    /* B20R29: net cache eliminated, direct
+       g_004FC438->m_8 chain recomputed at each
+       access (obj 177 vs orig 176, +0x1 orig 0d
+       mov ecx,[g] vs obj 15 mov edx,[g]). Every
+       dose since B20R21 kept the named register
+       net claimant (volatile read R22, plain/
+       dropped p R24/R25, declared-first R26,
+       id/player eliminations R27/R28) and params
+       still wins ecx. The matched twins in this
+       file (E90/Hide) use the direct g->m_8 chain
+       with no cached net/pool local and seat g in
+       ecx, params in edx; that access path was
+       never combined with the R27/R28 claimant
+       eliminations and the volatile a-d frame.
+       Same loads/semantics. */
     volatile int a;
     volatile int b;
     volatile int c;
     volatile int d;
-    /* B20R21: named register net=g claimed BEFORE
-       params (obj 177 vs orig 176, +0x1 orig 0d
-       mov ecx,[g] vs obj 15 mov edx,[g]). Prior
-       axes named the pool (g->m_8, R16/R17: pool
-       took ecx, g fell to eax) or params itself
-       (R20: params still scheduled first into ecx).
-       Naming g itself as the first claimant models
-       orig exactly: mov ecx,[g]/test ecx, then
-       params loads second into edx, and both pool
-       accesses go through net->m_8 off the ecx base
-       instead of reloading g. Same loads/semantics. */
-    /* B20R22: volatile read of g itself. R21 named
-       register net first yet CI still shows obj 15
-       (mov edx,[g]) vs orig 0d (mov ecx,[g]), +1:
-       the plain load is freely rescheduled after the
-       params claimant p, so declaration order alone
-       is inert. A volatile-qualified deref pins the
-       g load at this statement, before p/id are
-       claimed, modelling orig's first-claimant ecx
-       seating (params then edx) and plausibly
-       dropping the extra reg-move byte. Prior
-       volatile axis was only the a-d frame locals,
-       never the g load. One read, same semantics. */
-    if (net) {
-        /* B20R17: pool declared/loaded BEFORE id --
-           prior axes (flat guard, volatile a-d top,
-           int id B20R14, sub accessor B20R15, named
-           pool B20R16) all kept id=params[1] as the
-           first load, seating params in ecx and g in
-           edx (obj 178 vs orig 176, +0x1 orig 0d
-           mov ecx,[g] vs obj 15 mov edx,[g]).
-           Declaration order itself was never swapped:
-           loading g->m_8 first makes g the first
-           claimant (ecx, as orig) and params the
-           second (edx); id's unmasked int load then
-           lands in eax. Same loads, same semantics. */
-        /* B20R18: pool local dropped, ushort id,
-           direct g->m_8 chain (obj 177 vs orig 176,
-           +0x0 orig 8b mov ecx,[g] vs obj a1 mov
-           eax,[g]). Pool-first B20R17 shrank 178->177
-           but the named pool claimant seats pool in
-           ecx and g in eax; int id (B20R14) also needs
-           a movzx truncation for the slot index.
-           Matched twins E90/Hide in this file use
-           ushort id + direct chain and seat g in ecx,
-           params in edx; that shape was never tried
-           on Rot with the sub GetSlotState accessor
-           (B20R15) and volatile a-d frame in place.
-           Same loads, same semantics. */
-        /* B20R20: register p=params claimed after the
-           g test (obj 177 vs orig 176, +0x1 orig 0d
-           mov ecx,[g] vs obj 15 mov edx,[g]: params
-           still claims ecx ahead of g). Prior axes
-           never named params itself; loading p as
-           the second claimant seats g in ecx and
-           params in edx as orig, and p serves id,
-           GetPlayer, a-d and td so no params reload
-           re-rotates. Same loads/semantics. */
-        /* B20R24: p plain, register hint dropped
-           (obj 177 vs orig 176, +0x1 orig 0d mov
-           ecx,[g] vs obj 15 mov edx,[g]). p was
-           born register in B20R20 and kept that
-           hint through the named-net B20R21 and
-           volatile-g-read B20R22 doses, so both
-           claimants carry equal register priority
-           and params still wins ecx. Plain p was
-           only ever the raw params parameter
-           before any net claimant existed; with
-           register volatile net now the sole
-           register claimant, net should seat ecx
-           first and plain p fall to edx as orig,
-           dropping the extra reg-move byte. Same
-           loads/semantics. */
-        /* B20R25: p alias eliminated, raw params used
-           throughout (obj 177 vs orig 176, +0x1 orig 0d
-           mov ecx,[g] vs obj 15 mov edx,[g]). The p
-           local was born in B20R20 before any net
-           claimant existed and survived R21 named-net,
-           R22 volatile-g and R24 register-hint-drop;
-           as a named local it is itself a register
-           claimant that keeps params seated in ecx
-           ahead of net. Raw params (a stack parameter
-           loaded on demand, as in matched twins
-           E90/FC0/Show in this file) was never combined
-           with the volatile register net claimant:
-           net should now claim ecx first and params
-           fall to edx as orig, dropping the extra
-           reg-move byte. Same loads/semantics. */
-        /* B20R27: id local eliminated, inline cast in
-           the pool-guard argument (obj 177 vs orig 176,
-           +0x1 orig 0d mov ecx,[g] vs obj 15 mov
-           edx,[g]). Every claimant dose (named net R21,
-           volatile g R22, plain/dropped p R24/R25, net
-           declared first R26) kept the named ushort id
-           local, itself a register claimant whose
-           params[1] load is scheduled ahead of the net
-           test and seats params in ecx. Raw params
-           (R25) plus no id claimant at all was never
-           tried: the params[1] movzx now exists only as
-           the GetSlotState argument inside the net
-           branch, so net claims ecx first and params
-           falls to edx as orig, dropping the extra
-           reg-move byte. Same load, same semantics. */
-        if (net->m_8->GetSlotState(
+    if (g_004FC438) {
+        if (g_004FC438->m_8->GetSlotState(
                 (unsigned short)params[1])) {
             {
-                /* B20R28: player local eliminated, sub
-                   loaded straight off the GetPlayer
-                   result (obj 177 vs orig 176, +0x1 orig
-                   0d mov ecx,[g] vs obj 15 mov edx,[g]).
-                   Claimant eliminations tried so far
-                   removed p (R25) and id (R27) but kept
-                   the named player local in every dose;
-                   it is one more register claimant whose
-                   live range overlaps sub/a-d setup.
-                   Chaining GetPlayer(params[1])->m_2d4b
-                   leaves sub the sole named claimant in
-                   this block, reshuffling the ecx/edx
-                   seating of net/params toward orig and
-                   dropping the extra reg-move byte. Same
-                   loads/semantics (GetPlayer result is
-                   non-null on this guarded path, exactly
-                   as the player deref already assumed). */
                 CSubW39 *sub =
-                    net->m_8->GetPlayer(params[1])->m_2d4b;
+                    g_004FC438->m_8->GetPlayer(params[1])->m_2d4b;
                 a = params[3];
                 b = params[4];
                 c = params[5];

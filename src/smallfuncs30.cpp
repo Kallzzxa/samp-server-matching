@@ -1558,8 +1558,20 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        eax with no shared zero live across it, so edx is
        zeroed inside the out branch as orig; m_4 test,
        body and tail untouched, size kept. */
+    /* B20R29: guard helper returns int, not bool
+       (nested positive ifs R27 + volatile tail R28
+       still hoist xor edx,edx / cmp eax,edx at +0x6
+       vs orig 85 c0 0f 84 test eax,eax / je tail;
+       every guard shape kept the R26 helper's bool
+       return).  A bool result invites the allocator
+       to materialise the shared zero in edx for the
+       bool normalisation/compare and reuse it in the
+       tail; an int result is tested in place --
+       test eax,eax / je tail as orig, edx zeroed
+       inside the out branch, size kept.  Layout of
+       CEntry/CUnk and body untouched. */
     struct CGuard0044FF40 {
-        __forceinline static bool Has(CEntry0044FF40 *p)
+        __forceinline static int Has(CEntry0044FF40 *p)
         {
             return p != 0;
         }
@@ -2888,9 +2900,25 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            drops (-2) with a +1 reload elsewhere,
            net -1 -> 174, push esi restored.  The
            self+t5-without-t12 combination is untried. */
+        /* B20R29: a2 fields via raw base+offset volatile
+           int views, a2 comma-reuse dropped (obj 176 vs
+           orig 174, prefix +0x7 orig 56 push esi vs obj
+           55 push ebp; claimant/hint/live-range doses
+           R21-R28 all kept the struct-member reads
+           routed through writes to the a2 parameter
+           slot).  Writing a2 twice makes it a live
+           claimant across the argument sequence and
+           seats the extra ebp shuttle; reading
+           *(volatile int *)((char *)arg + 0xc) and
+           *(volatile int *)arg directly keeps the
+           mov+push interleave (edx=[arg], eax=[arg+0xc])
+           with no a2 claimant, dropping push/pop ebp
+           (-2 -> 174) and restoring push esi.  Same
+           offsets, widths and volatility; else branch
+           untouched. */
         return self->V21(*(volatile int *)&a1,
-                   (a2 = (void *)arg->m_c, (int)a2),
-                   (a2 = (void *)arg->m_0, (int)a2),
+                   *(volatile int *)((char *)arg + 0xc),
+                   *(volatile int *)arg,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    (t5 = *(volatile int *)&a5),

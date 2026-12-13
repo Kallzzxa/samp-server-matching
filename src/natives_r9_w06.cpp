@@ -94,6 +94,38 @@ struct CNetW6 {
 
 extern CNetW6 *g_004FC438;
 
+/* B20R29: cloned pack(1) pool layout for this native
+   only: used[] as volatile int (template int used[]
+   shape) instead of shared void* m_24de4.  The flat &&
+   chain lets VC7 CSE At()'s bound+used re-check against
+   Is()'s (obj 244 vs orig 257, -13 = exactly one
+   duplicated cmp/jae + slot load/test/je); volatile
+   used[] loads cannot be CSE'd, so At() must re-emit
+   its slot load/test as orig's GetSlotState+GetPlayer
+   pair does.  Shared struct/helpers untouched. */
+#pragma pack(push, 1)
+struct CShotPoolW6 {
+    char _pad[0x24de4];
+    volatile int m_used[1000];
+    CPlayerW6 *m_players[1000];
+    char m_names[1000][25];
+    int Is(unsigned short i)
+    {
+        if (i < 1000) {
+            return m_used[i];
+        }
+        return 0;
+    }
+    CPlayerW6 *At(unsigned short i)
+    {
+        if (i < 1000 && m_used[i]) {
+            return m_players[i];
+        }
+        return 0;
+    }
+};
+#pragma pack(pop)
+
 // 0x004710a0 GetPlayerLastShotVectors
 int Func004710A0(void *amx, int *params)
 {
@@ -164,7 +196,8 @@ int Func004710A0(void *amx, int *params)
        non-null. */
     CPlayerW6 *player;
     char *shot;
-    if (pool->Is(id) && (player = pool->At(id)) &&
+    if (((CShotPoolW6 *)pool)->Is(id) &&
+        (player = ((CShotPoolW6 *)pool)->At(id)) &&
         (shot = player->GetShotW6())) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
@@ -328,10 +361,31 @@ int Func00471370(void *amx, int *params)
        je, dropping the duplicated pop (+1).  Semantics
        identical. */
     if (id < 1000) {
-        CPlayerPoolW6 *pool = g_004FC438->m_8;
-        if (void *slot = pool->m_24de4[id]) {
+        /* B20R29: cloned pack(1) pool layout accessed via
+           a reference local, slot tested as int used[id]
+           (template int used[] shape) with no named slot
+           temp (fresh axis over B20R28 condition-declared
+           void* slot through named pool pointer, obj 76
+           vs orig 75, push esi hoisted to +0xc vs orig
+           jae).  Reference + int-typed used[] changes the
+           access path/register pressure (eax=id, ecx=pool
+           base, edx=params) so the esi slot temp should
+           shrink-wrap push/pop between jae and je as in
+           orig, dropping the duplicated pop.  Shared
+           struct untouched; semantics identical. */
+#pragma pack(push, 1)
+        struct CNamePoolW6 {
+            char _pad[0x24de4];
+            int m_used[1000];
+            void *m_players[1000];
+            char m_names[1000][25];
+        };
+#pragma pack(pop)
+        CNamePoolW6 &pool =
+            *(CNamePoolW6 *)g_004FC438->m_8;
+        if (pool.m_used[id]) {
             return Helper0046FCB0(amx, params[2],
-                                   pool->m_26d24[id],
+                                   pool.m_names[id],
                                    params[3]);
         }
     }

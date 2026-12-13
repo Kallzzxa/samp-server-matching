@@ -300,11 +300,33 @@ int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
        register, freeing edi for dictSize and ebp for
        a4 as orig, instead of claiming a third
        callee-saved seat. */
+    /* B20R29: encoder head viewed through a cloned
+       typed struct for the m_40/m_44 stores (obj
+       376 vs orig 374, +2 extra push/pop, prefix
+       push ebp vs orig push edi=dictSize).
+       Register/const/volatile hints on p/dictSize/
+       a3/a4/alloc and every local, operand order
+       and split pool accumulation are exhausted,
+       but field access was always raw (char*)p+off
+       cast arithmetic via EU424.  A local struct
+       view {char _p[0x40]; m_40; m_44;} with q
+       live across the pool sums changes the
+       access-path/alias shape at a4's first uses,
+       rotating callee-saved claims toward orig
+       edi=dictSize/ebp=a4 and dropping the extra
+       claim.  Clone is function-local; shared
+       CUnk0048AAD0 untouched, same offsets/values. */
+    struct CEncHead424 {
+        char _p[0x40];
+        unsigned int m_40;
+        unsigned int m_44;
+    };
+    CEncHead424 *q = (CEncHead424 *)p;
     unsigned int pool = a3;
-    EU424(p, 0x40) = dictSize + a3 + 1;
+    q->m_40 = dictSize + a3 + 1;
     pool += a4;
     pool += a5;
-    EU424(p, 0x44) = a4 + a5;
+    q->m_44 = a4 + a5;
     // Batch 17 R9: m_20 store before the helper call
     // (orig ebp=a4 loaded with the pool sums and kept
     // across the call for the m_20 store after it; a4
@@ -1165,15 +1187,31 @@ __declspec(noinline) void Func0048B030(
         // and sets it pair+1/len1, else via frame
         // home [esp+0x10] set to pair/len0; frame
         // sub 0xc vs obj 0x10 at CI +0x2, obj +3).
+        /* B20R29: son pair viewed as a two-field struct
+           (obj 302 vs orig 301, frame sub 0x10 vs 0xc
+           at +0x2).  Register/plain hints on every
+           local/parameter, decl order, folded bound
+           and *pair deref are exhausted, but the pair
+           access path was always unsigned-int array
+           indexing (pair[0]/pair[1], pair+1).  Viewing
+           the son entry as struct {lo,hi} and taking
+           &pp->hi/&pp->lo changes the access-path
+           shape the allocator sees for ptr0/ptr1/
+           matchPos at the branch join, toward orig
+           three frame slots with ptr0 reusing the
+           matchPos parameter slot.  Same addresses
+           and values. */
+        struct Pair424 { unsigned int lo; unsigned int hi; };
+        Pair424 *pp = (Pair424 *)pair;
         if (pb[len] < cur[len]) {
             *ptr0 = matchPos;
-            ptr0 = pair + 1;
-            matchPos = pair[1];
+            ptr0 = &pp->hi;
+            matchPos = pp->hi;
             len1 = len;
         } else {
             *ptr1 = matchPos;
-            ptr1 = pair;
-            matchPos = pair[0];
+            ptr1 = &pp->lo;
+            matchPos = pp->lo;
             len0 = len;
         }
         delta = pos - matchPos;
@@ -1556,9 +1594,27 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            both advance tails emit, +20 toward 396.  The
            store itself is the same mov orig has; first
            tail keeps plain stores. */
-        *(volatile unsigned int *)&p->m_4 = ++cpos;
-        p->m_0 = ++ccur;
-        p->m_14 = ++cbp;
+        /* B20R29: second advance tail stores through
+           a reference local (obj 376 vs orig 396,
+           -20 = one advance tail cross-jumped).
+           Decl/store order reversal, volatile clim
+           load, volatile m_4 store, fused stores,
+           cmp swap, diff-zero compare and register
+           ccur/cbp all left the suffix canonicalised
+           identical to tail1.  Accessing this tail's
+           fields through CMf424 &r = *p, born at the
+           stores and live across them, is the
+           access-path shape never tried here: the
+           reference alias gives this suffix a
+           distinct pointer value for the allocator
+           to home (orig tail2 ebp=m_14/ebx=m_0 vs
+           tail1 ebx=m_14/edi=m_0), differentiating
+           the bodies so both tails emit, +20.
+           First tail keeps direct p-> stores. */
+        CMf424 &r = *p;
+        *(volatile unsigned int *)&r.m_4 = ++cpos;
+        r.m_0 = ++ccur;
+        r.m_14 = ++cbp;
         /* B20R21: clim == cpos compare-operand swap in
            this second tail only (obj 376 vs orig 396,
            -20 = one advance tail cross-jumped; decl-
@@ -1823,9 +1879,29 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // through its ebp slot, reloaded per call;
         // no spill with the hash local was +6, the
         // spill with loads-only hash was +9).
-        hash[hash2Value] = pos;
-        hash[0x400 + hash3Value] = pos;
-        hash[0x10400 + hashValue] = pos;
+        /* B20R29: hash table viewed as a three-array
+           struct (obj 445 vs orig 446, -1).  Register
+           hints on cur/hashValue/hash2/hash3/pos/
+           count/len/pp/negDelta/result, delta spills
+           and clamp/result shapes are exhausted, but
+           the hash stores were always flat array
+           indexing with folded element offsets
+           (0x400/0x10400).  A cloned struct view
+           {a[0x400], b[0x10000], c[1]} makes the
+           three stores member-array accesses at
+           byte displacements 0/0x1000/0x41000, the
+           access-path shape change left, one-byte
+           class at the store cluster.  Same
+           addresses and values; loads untouched. */
+        struct Hash424 {
+            unsigned int a[0x400];
+            unsigned int b[0x10000];
+            unsigned int c[1];
+        };
+        Hash424 *h = (Hash424 *)hash;
+        h->a[hash2Value] = pos;
+        h->b[hash3Value] = pos;
+        h->c[hashValue] = pos;
     }
     // Batch 18 R4: len zeroed before count (orig xor
     // eax,eax for len, xor edi,edi for count, in that

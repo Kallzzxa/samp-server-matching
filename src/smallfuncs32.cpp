@@ -1693,7 +1693,20 @@ int Func00470990(void *amx, register int *params)
     // pid wrapper + scalar ip (R3/R6 form, +2) with
     // the decl-order steering above as the new lever.
     struct { CId32 pid; int _pad; } pid; // B20R10F: pad above
-    unsigned int ip;
+    /* B20R29: ip declared as a CInAddr32 struct value
+       (scalar unsigned int ip in every dose since B18R11;
+       register name/sz/str/params/id, plain slot, frame
+       wrappers, ip-comma and cast axes inert 266 vs orig
+       264, prefix +6 orig PUSH EBX vs obj MOV). The
+       struct-copy assignment and by-value inet_ntoa arg
+       already treat ip as CInAddr32; declaring it so
+       gives it a true 4-byte struct home beside pid
+       [ebp-0x10]/len [ebp-4] in the orig 0x10 frame
+       instead of a scalar the allocator can coalesce/
+       overlap, reseating name/sz/str/params into the
+       grouped PUSH EBX/ESI/EDI and dropping the extra
+       entry MOV, -2. Same bytes copied/passed. */
+    CInAddr32 ip;
     // B18R6: no id local -- guard reads params[1] as
     // WORD directly (orig MOV AX,[EDI+4]/CMP AX,1000/
     // MOVZX ECX,AX for the slot index, params=EDI);
@@ -1996,7 +2009,18 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
     // with the pushes, all present).
     // B19R6: volatile vec reverted (R5 dose inert -2);
     // new lever is the goto-epilogue tail below.
-    struct { int v0; int v1; int v2; } vec;
+    /* B20R29: vec struct gains a trailing pad int
+       (12-byte vec in every prior dose; register/plain
+       model/respawn/n/obj/gid/pool, helper, comma-merge
+       and register-s axes now undershoot 192 vs orig
+       195, earlier prefix showed orig frame 0x20 vs obj
+       0x1c). A 16-byte vec local restores the orig
+       0x20 frame layout, so vec stores sit at orig ESP
+       offsets and the allocator reseats model/respawn/
+       s/n into orig PUSH EBX/EBP/ESI seating with the
+       MOV EBX,EAX copy after Create, +3. Pad never
+       read/written; vec field values/offsets unchanged. */
+    struct { int v0; int v1; int v2; int _pad; } vec;
     // B19R9: model assigned before respawn (R8
     // respawn-first claimed EBX, model fell to ECX,
     // no PUSH EBP, obj 193 vs orig 195; orig
@@ -2606,9 +2630,28 @@ int Func00473C80(void *amx, int *params)
        temp copy should drop exactly the 2-byte overshoot
        and let sz/str/params group PUSH ECX/EBX/ESI/EDI.
        Same receiver, arguments and evaluation values. */
-    return g_004FC438->m_3c->Method00482FD0(str, params[2],
-                                            params[3], params,
-                                            amx);
+    /* B20R29: tail params fields via a cloned pack(1)
+       params-struct view (params[2]/params[3] int-array
+       indexing in every prior dose; register sz/str,
+       zero-inits, unsigned n, combined-&&, cell-slot
+       deref and receiver-temp axes inert/overshoot 197
+       vs orig 195, prefix +4 orig PUSH EBX vs obj MOV).
+       Orig loads g/m_3c into ECX before the params
+       fields; member access through a differently-typed
+       struct pointer changes the load scheduling shape
+       of the tail arg setup, letting sz/str/params seat
+       EBX/ESI/EDI in the grouped PUSH ECX/EBX/ESI/EDI
+       and dropping the extra entry MOV, -2. Same field
+       offsets/values, params pointer passed unchanged. */
+    struct CParams00473C80 {
+        int m_0;
+        int m_4;
+        int m_8;
+        int m_c;
+    };
+    return g_004FC438->m_3c->Method00482FD0(
+        str, ((CParams00473C80 *)params)->m_8,
+        ((CParams00473C80 *)params)->m_c, params, amx);
 }
 
 // 0x00473ff0 (PAWN native: hash two strings, store result)
@@ -3162,7 +3205,30 @@ int Func00475830(void *amx, register int *params)
        in a register (ECX); a named slot live range
        should force the load-then-test form instead of
        a folded cmp against memory, +1. */
-    register void *slot = pool->m_24de4[id]; /* B20R27: register slot (plain slot since B20R14; register params/pool/obj/oid/id/vec/amx2, volatile loads, idx splits, v2 temp and template Get all inert 196 vs orig 197). Orig tests the slot in ECX before PUSH ESI pool seating completes; a register claimant for the short-lived slot should restore the folded load/test copy byte, +1 exact. Same value/test. */
+    /* B20R29: slot via cloned pool At() helper (direct
+       pool->m_24de4[id] array access in every prior dose;
+       register params/pool/obj/oid/id/slot/vec/amx2,
+       volatile loads, idx splits and per-player-obj Get
+       all inert 196 vs orig 197). The natives_tmpl
+       Is()/At() inline-helper boundary flipped the
+       target-player/actor natives; a local clone of the
+       player-pool layout (shared CPlayerPool32 untouched)
+       with At() re-checking id<1000 (CSE'd by the
+       enclosing guard) gives the slot load a distinct
+       helper live-range shape, restoring orig's folded
+       load/test copy byte, +1. Same used-array element. */
+    struct CPoolAt00475830 {
+        char _pad[0x24de4];
+        void *m_used[1000];
+        __forceinline void *At(unsigned short i)
+        {
+            if (i >= 1000) {
+                return 0;
+            }
+            return m_used[i];
+        }
+    };
+    register void *slot = ((CPoolAt00475830 *)pool)->At(id);
     if (slot) { // B19R12: positive guard, see id note
     // B18R3: id local passed to Get (orig AX reused for
     // the second CMP AX,1000 after CMP CX,2000; fresh

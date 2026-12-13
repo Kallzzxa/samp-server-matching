@@ -1160,12 +1160,26 @@ void __stdcall ProcessNetworkPacket(
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());
         mutex->Unlock();
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
-                                       out.GetNumberOfBytesUsed(),
-                                       systemAddress);
+        /* B20R29: cache outData/outBytes BEFORE the V07
+           plugin loop and reuse them in the loop and
+           the SendTo2 below (obj 2995 vs orig 2989,
+           +6).  Prior ping axes varied mutex seating
+           (B20R17-R28), pingCopy (B20R24/R25) and ba/
+           found shapes; the accessor access path was
+           never varied: out.GetData()/GetNumberOf-
+           BytesUsed() are inlined twice (loop args +
+           the hoisted locals), duplicating the m_c
+           load and the (m_0+7)>>3 computation.  One
+           cached pair (orig loads esi=bytes/edi=data
+           once) removes ~6B of duplicate inline loads.
+           Plugins receive only the data pointer, so
+           m_c/m_0 cannot change across the loop;
+           semantics identical, EH scopes untouched. */
         char *outData = out.GetData();
         int outBytes = out.GetNumberOfBytesUsed();
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
+                                       systemAddress);
         g_004F6331.SendTo2(rakPeer->m_c18, outData, outBytes,
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);

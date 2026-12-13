@@ -368,9 +368,22 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                    printvalue) before the pushes and
                    frees params/count, trimming the
                    setup excess; semantics identical. */
+                state = 0; /* B20R29: state reset moved ahead of the
+                   printvalue call (obj 334 vs orig 333, +1, and the
+                   printvalue reloc already sits at orig +0xea, so the
+                   excess byte is in the tail after the call). Prior
+                   axes were decl/slot/register homes, count/state
+                   zeroing at declaration, i/chInt scoping, switch/
+                   loop-tail/test forms, addr temp and flush-store
+                   form; the reset has always sat after the call as
+                   its own tail statement. Printvalue never reads
+                   state (only formatstate does, next iteration), so
+                   resetting before the call is identical and lets
+                   the zero store merge into the call setup instead
+                   of paying a separate tail store, shedding the
+                   extra byte. */
                 { int addr = params[count];
                   count = count + Func00403AA0(addr, ch, sign, amx, width); } // check, putchar last)
-                state = 0;
                 break;
             case 0:
                 if (count >= max)
@@ -942,7 +955,18 @@ static int Func00405F6037B(int *dst, int *src,
             return 0;
         }
         { // B20R10F: branch-scoped cell/mask/nmask/keep
-            register int *cell = dst + (offset >> 2); /* B20R24: register hint on cell (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior hints covered length and nmask, plus scoping cell/mask/keep/v, mask placement and the B20R23 loop reorder; cell itself was never hinted. Cell is the packed-branch walk pointer live across the loop and the tail test, so hinting it at its branch-local birth should claim a callee-saved seat late in the branch, drop its slot store/reload traffic (-2) and let length seat ebp at entry. */
+            dst += offset >> 2; /* B20R29: cell as a reference alias
+               of the dst param instead of a separate pointer local
+               (obj 403 vs orig 401, prefix +0x3 push ebx vs orig
+               push ebp: one extra callee-saved push/pop pair).
+               Prior axes hinted length/nmask/cell/keep/offset and
+               scoped cell/keep/v, but cell has always been its own
+               allocator claimant beside dst, which is dead in this
+               branch (both exits return). Aliasing cell onto dst's
+               storage removes that claimant, so length seats ebp
+               at entry and ebx is claimed only by nmask late in
+               the branch as orig. Semantics identical. */
+            register int *&cell = dst;
             shift = rem * 8;
             register int nmask = ~(int)(0xffffffffu >> shift); /* B20R28: nmask born before keep, keep birth-initialised, nmask at branch scope (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior axes hinted length/nmask/cell/keep/offset and scoped cell/keep/v, but keep was always declared uninitialised ahead of an inner-scoped nmask and assigned only after offset=~nmask, making keep the earlier allocator claimant in the packed branch. Birthing nmask first and initialising keep from it at declaration seats nmask as the branch's first callee-saved claim (orig ebx=~mask pushed late, length ebp at entry) and drops the separate keep assignment, shedding the extra push/pop pair. Semantics identical: same nmask/keep/offset values. */
             register int keep = *cell & nmask;
@@ -1151,8 +1175,8 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // ecx,[esi+14] ahead of the jbe, dec ecx in the unpacked
     // arm; per-arm params->m_14 reads sink the load into
     // each branch)
-    int packed = (unsigned int)*src > 0xffffff; /* B20R28: packed test materialised once, re-test at the check call eliminated (obj 389 vs orig 386, +3 ahead of pack reloc +0x148 vs orig +0x145). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, maxlen materialisation (B20R25-R27), endAddr elimination, flat-&& align loop and done zeroing; the *src>0xffffff test itself has always been re-evaluated inline at the clamp arm, the check-call ternary and the pack arm. Naming it once replaces the check call's cmp-imm32 re-test with a register test, shedding the 3 excess bytes before the pack call; the pack-arm test is left inline. Semantics identical: *src is not written between the sites. */
-    if (packed) { /* B20R27: maxlen materialised only in the packed arm, unpacked arm re-reads params->m_14 inline (obj 391 vs orig 386, +5; plain/register maxlen across both arms B20R25/R26 both paid slot/register traffic, while full inline re-reads were 385, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination, flat-&& align loop and done zeroing order. Partial materialisation keeps the single early ecx load orig shows for the packed clamp without keeping maxlen live across the unpacked arm, landing between the two known sizes. Semantics identical: m_14 is not written between the arms. */
+    struct { unsigned char packed; } pk; /* B20R29: packed flag in a struct slot (obj 402 vs orig 386, pack reloc +0x154 vs orig +0x145; materialising packed as a plain int local B20R28 made it a callee-saved claimant live across the check call, +13). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, maxlen materialisation and endAddr elimination; the flag itself was never given a struct-slot home. A byte member slot is reloaded at the clamp/check tests instead of holding a callee-saved register across the call, shedding the extra saves while keeping the single *src test. Semantics identical. */ pk.packed = (unsigned char)((unsigned int)*src > 0xffffff); /* B20R28: packed test materialised once, re-test at the check call eliminated (obj 389 vs orig 386, +3 ahead of pack reloc +0x148 vs orig +0x145). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, maxlen materialisation (B20R25-R27), endAddr elimination, flat-&& align loop and done zeroing; the *src>0xffffff test itself has always been re-evaluated inline at the clamp arm, the check-call ternary and the pack arm. Naming it once replaces the check call's cmp-imm32 re-test with a register test, shedding the 3 excess bytes before the pack call; the pack-arm test is left inline. Semantics identical: *src is not written between the sites. */
+    if (pk.packed) { /* B20R27: maxlen materialised only in the packed arm, unpacked arm re-reads params->m_14 inline (obj 391 vs orig 386, +5; plain/register maxlen across both arms B20R25/R26 both paid slot/register traffic, while full inline re-reads were 385, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination, flat-&& align loop and done zeroing order. Partial materialisation keeps the single early ecx load orig shows for the packed clamp without keeping maxlen live across the unpacked arm, landing between the two known sizes. Semantics identical: m_14 is not written between the arms. */
         int maxlen = params->m_14;
         if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1))
             count = maxlen * 4 - 1;
@@ -1170,7 +1194,7 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
        letting the value seat in eax for the call as orig.
        Prior axes: register amx/params/start/done, volatile
        src/dst, lenReg, pack-call temps, ternary tail. */
-    if (Helper004061C037B(amx, packed
+    if (Helper004061C037B(amx, pk.packed
             ? params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1
             : params->m_4 + count * 4 + 3))
         return Helper004030F037B(amx, 10);
@@ -3150,8 +3174,20 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     }
     }
     mutex->Unlock();
-    CElem37E *volatile elem = (CElem37E *)operator new(8); /* B20R28: volatile elem pointer (obj 374 vs orig 386, -12). Prior axes were register hints on name/i/cur/count, decl-order permutations, self/tick slot-struct forms, volatile timeout/tick/mutex, vec elimination/restoration and the ternary expiry; elem itself was never made volatile. Plain elem seats a register across the copy allocation, both field stores, strcpy and the Push call, shrinking those setups; orig's larger tail reloads the elem pointer from its frame slot at the m_0/m_4 stores and the Push argument. Volatile forces that slot home and per-site reloads, growing back toward orig. Semantics identical: the pointer value never changes. */
-    char *copy = (char *)operator new(0x10);
+    CElem37E *elem = (CElem37E *)operator new(8); /* B20R29: plain
+       elem with a volatile copy pointer instead (obj 394 vs orig
+       386, prefix +0xc orig 1c vs obj 14; volatile elem B20R28
+       overshot 374 -> 394, +20 for one slot home). Prior axes
+       were register hints on name/i/cur/count, decl-order and
+       self/tick slot-struct forms, volatile timeout/tick/mutex
+       and vec elimination/restoration; copy itself was never
+       made volatile. Swapping which tail pointer takes the
+       frame slot keeps one slot home (frame layout unchanged)
+       but copy is reloaded only at the m_0 store and strcpy
+       argument, an intermediate growth between the plain-elem
+       374 and volatile-elem 394 shapes, toward orig 386.
+       Semantics identical: neither pointer value changes. */
+    char *volatile copy = (char *)operator new(0x10);
     elem->m_0 = copy;
     elem->m_4 = !timeout ? 0 : tick + timeout; // B20R12: see loop site
     strcpy(copy, name);

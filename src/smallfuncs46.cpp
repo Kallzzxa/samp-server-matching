@@ -969,6 +969,26 @@ void Func0049CEA0(CPacket46 *packet)
            already dword slots; ReadBits casts strip it). */
         volatile int challenge;
         volatile int version;
+        /* B20R29: explicit inline destructor for
+           small (obj 1620 vs orig 1646, -26; frame
+           dtor B20R27 grew +23, big dtor B20R28 inert
+           at 1620).  CSmall46 is the remaining large
+           local still treated as a plain aggregate:
+           it is declared before frame/big and live
+           across every goto done/reject edge, so orig
+           EH must carry its cleanup state/funclet
+           alongside frame's.  A user-defined inline
+           ~CSmall46 makes small itself a destructible
+           EH object (same proven shape as B20R27, on
+           the one local not yet given it), restoring
+           that traffic toward the -26 gap without
+           moving any member offset.  Local type only
+           (defined inside this function), so no
+           matched function is affected; semantics
+           identical. */
+        __forceinline ~CSmall46()
+        {
+        }
     };
     CSmall46 small;
     small.pool = 0;
@@ -1953,6 +1973,23 @@ int Func0049E480(unsigned int ip,
     // block grows by the missing slot(s) and the
     // added slot pressure is the claimant that may
     // rotate len/data/ip back to edi/ebx/esi.
+    /* B20R29: pack(1) the local frame struct (obj
+       frame 0x28 vs orig 0x24, first diff +0x2, then
+       missing push ebp/esi/edi).  Every member is
+       dword-sized, so pack(1) moves no member offset;
+       it only drops CFrame46's natural 4-byte
+       alignment requirement.  That alignment is what
+       forces the 28-byte block onto a dword boundary
+       with its own reserved frame region instead of
+       packing against the neighbouring byte/short
+       case locals (password, players) the way orig's
+       0x24 frame does; relaxing it is the layout
+       claimant for the missing slot, after which the
+       fourth callee-saved home (edi=len) can seat.
+       Member-order/total/password split axes were
+       tried B20R6/B20R10, alignment never.  Local type
+       only, semantics/mangling unchanged. */
+#pragma pack(push, 1)
     struct CFrame46 {
         char *hostname;
         char *gamemode;
@@ -1974,6 +2011,7 @@ int Func0049E480(unsigned int ip,
         // exactly, with password slot-sharing as
         // orig instead of reserving a struct slot.
     };
+#pragma pack(pop)
     CFrame46 frame;
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but

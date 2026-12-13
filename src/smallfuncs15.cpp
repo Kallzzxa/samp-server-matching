@@ -687,7 +687,16 @@ void Func0046D2A0(register char **out, int *rem,
        materialised first and should claim edx (pad
        coalescing there), leaving ecx for p.  Identity
        assignment, semantics unchanged. */
-    char *p = *out; // plain p born first: ecx seat, as orig mov ecx,[ebx]
+    /* B20R29: n declared (uninitialised) BEFORE p,
+       q alias below reverted. Orig seats eax=n,
+       ecx=p, edx=prec/pad follow declaration order
+       n,p,prec; p-first gave p=edx/prec=ecx and
+       B20R28 q gave p=eax/n=ecx/s=edi (+0x6 03 vs
+       0b, +0x7 57 vs 56, +0x9 7c vs 74, +0xd c9 vs
+       c0). n=0 stays at its old slot so xor eax
+       emits after the s load as orig. */
+    register int n;
+    char *p = *out;
     /* B20R14: volatile prec self-read moved AFTER p
        is born (B20R12 read-before-p backfired at
        entry: obj mov ecx,[esp+0x14] first, prec
@@ -1114,31 +1123,27 @@ int Func004715D0(void *amx, int *volatile params)
        Prior plain shape tested a void* e (115, e in
        eax, pool reloaded); int-typed Is test plus
        id-first birth order is the untried axis. */
-    unsigned short id = (unsigned short)params[1];
-    CPool004715D0 *pool = g_004FC438->m_c;
+    /* B20R29: test the netgame global, not the pool
+       (obj 123 vs orig 121, +0x3 orig a1 mov eax,[g]
+       vs obj 8b id/params load first). Orig loads and
+       tests g_004FC438 first, then pool/params/id --
+       the natives_tmpl shape if(net && pool->Is(id)).
+       fDistance zero first (sub esp,4 / [esp]=0),
+       pool/id born inside the g test, B20R28 float
+       coord locals kept. Pool-null test dropped. */
     float fDistance = 0.0f;
-    if (pool && (int)pool->GetSlotState(id)) {
-        CPool004715D0::CObj004715D0 *obj =
-            pool->GetObject(id);
-        if (obj) {
-            /* B20R28: float coord locals x/y/z born
-               INSIDE the obj branch (B20R27 int x/y
-               before the test only reached obj 105
-               vs orig 121).  Orig loads coords only
-               after the obj test: x->[esp+4],
-               y->[esp] over the fDistance zero, z
-               pushed, then y/x reload pushes -- the
-               stack store+reload-push pattern of
-               named float locals passed by value,
-               not int temps (which push straight
-               from a register/memory).  Three float
-               locals should restore the missing
-               ~16 bytes of stores/reload pushes and
-               the fstp/reload tail.  Same values. */
-            float x = *(float *)&params[2];
-            float y = *(float *)&params[3];
-            float z = *(float *)&params[4];
-            fDistance = obj->Wrap(x, y, z);
+    if (g_004FC438) {
+        CPool004715D0 *pool = g_004FC438->m_c;
+        unsigned short id = (unsigned short)params[1];
+        if ((int)pool->GetSlotState(id)) {
+            CPool004715D0::CObj004715D0 *obj =
+                pool->GetObject(id);
+            if (obj) {
+                float x = *(float *)&params[2];
+                float y = *(float *)&params[3];
+                float z = *(float *)&params[4];
+                fDistance = obj->Wrap(x, y, z);
+            }
         }
     }
     return *(int *)&fDistance;

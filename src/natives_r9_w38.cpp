@@ -350,49 +350,34 @@ int Func00476D80(void *amx, int *params)
            another callee-saved register and forcing the
            full generic SETNE/SHL/XOR/AND/XOR tail (+8).
            params[2] is only read; semantics unchanged. */
-        /* B20R28: volatile td slot (see sub note). */
-        volatile unsigned short td =
+        /* B20R29: slot-pointer element access path.
+           R28 volatile td overshot 133 -> 146 vs orig
+           138 (prefix 83 = frame sub esp vs orig 8b), so
+           td returns to the R24 register ushort (133
+           basin, volatile-uchar prop kept) and the
+           missing +5 is sought from layout, not slots:
+           the setter's direct m_400[td] indexed load
+           lets VC fold the element fetch into one
+           indexed mov and partly collapse the insert.
+           Naming CTdW38P **slot = &sub->m_400[td] (the
+           w35-proven slot-pointer shape) keeps the lea
+           of the m_400 slot plus a separate element
+           reload through it, claiming a register for
+           the slot across the bitfield insert and
+           forcing the full generic SETNE/SHL/XOR/AND/
+           XOR tail. Same element, same bool conversion
+           of prop, semantics identical. */
+        register unsigned short td =
             (unsigned short)params[2];
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
-            // B20R10F: pack(1)-element writer (above).
-            /* B20R27: volatile pointer slot for sub
-               (obj 133 vs orig 138, need +5; prior axes
-               all on the value/insert side: pack(1)
-               element, setter param types, manual RMW,
-               conversions, xor/and/xor expr, widened
-               unit, bool-temp placement, register td
-               130->133, volatile bool prop 133->135,
-               volatile uchar prop back to 133). The
-               sub pointer itself was never given a
-               forced slot: VC keeps it in a register
-               across GetSlotState and the setter, so
-               the tail stays 5 short. A volatile
-               pointer (pointee non-volatile, method
-               calls unchanged) forces a slot store
-               plus reloads at the GetSlotState test
-               and the setter call, the +5-class slot
-               traffic, while td/prop keep their
-               R24/R26 shapes. Semantics identical. */
-            /* B20R28: R27 volatile sub overshot obj
-               133 -> 157 vs orig 138 (+24, seh-tail
-               crossing), so sub returns to a plain
-               register pointer (the 133 shape) and the
-               missing +5 is sought from a fresh axis:
-               td was a register ushort (R24, 130->133)
-               and never a forced slot. A volatile
-               ushort td forces a slot store before the
-               guard plus reloads at GetSlotState and
-               the setter call (+5 class), while prop
-               keeps its R26 volatile-uchar shape.
-               params[2] read once; semantics same. */
             CSubW38P *sub =
                 (CSubW38P *)player->m_2d4b;
             if (sub &&
                 sub->GetSlotState(td)) {
-                sub->SetProportional(
-                    td, prop);
+                CTdW38P **slot = &sub->m_400[td];
+                (*slot)->m_prop = (bool)prop;
                 return 1;
             }
         }

@@ -133,9 +133,27 @@ struct CPlayerW8 {
            to the fcompp) instead of folding into the
            comparison, aiming +14. Same arithmetic. */
         volatile float rangeSq = range * range;
-        float dz = *(volatile float *)&m_2d05 - z;
-        float dy = *(volatile float *)&m_2d01 - y;
-        float dx = *(volatile float *)&m_2cfd - x;
+        /* B20R29: position taken as a pack(1) local
+           struct copy (obj 138 vs orig 144). Every
+           prior dose read the three members in place
+           (plain/volatile, dz/dy/dx order axes), so
+           VC folds each into the diff tree; orig
+           materialises the position values as
+           resident temps before the squares. A
+           12-byte struct copy of the m_2cfd block
+           forces the three fields to materialise
+           into a local home first (layout/access-
+           path axis, cf. natives_tmpl pack(1)
+           structs), then volatile reads off the
+           copy feed dz/dy/dx, aiming +6. Same
+           values/order. */
+#pragma pack(push, 1)
+        struct PosW8 { float x; float y; float z; };
+#pragma pack(pop)
+        PosW8 pos = *(PosW8 *)&m_2cfd;
+        float dz = *(volatile float *)&pos.z - z;
+        float dy = *(volatile float *)&pos.y - y;
+        float dx = *(volatile float *)&pos.x - x;
         /* B20R17: volatile square/sum/range temps
            (obj 102 vs orig 144; plain named squares
            B20R16 still folded into fsub/fmul memory
@@ -380,7 +398,20 @@ int Func00471550(void *amx, int *params)
     CPlayerPoolW8 *pool =
         (fDistance = 0.0f, g_004FC438->m_8);
     register unsigned short id = (unsigned short)params[1];
-    if (pool && pool->GetSlotState(id)) {
+    /* B20R29: slot test via explicit bounds +
+       direct m_24de4 array access (obj 120 vs
+       orig 121). The GetSlotState getter shape
+       dates from B20R10F and survived every
+       volatility/register/comma dose; its bounds
+       re-check eliminates against GetPlayerW8's.
+       The matched IsPlayerStreamedIn twin in this
+       file uses direct id<1000 && m_24de4[id]
+       accesses. Spelling bounds+array out here
+       (access-path layout axis) should restore
+       the missing cmp/test byte (+1) while
+       GetPlayerW8 stays. Same semantics (null
+       when out of range). */
+    if (pool && id < 1000 && pool->m_24de4[id]) {
         /* B20R27: register hint on the player local
            (obj 120 vs orig 121). Volatility axes on
            x/y/z homes and reads (B20R16-26) and the
@@ -727,8 +758,24 @@ int Func004716C0(void *amx, int *params)
            locals kills net after the guard and may
            restore orig's dying-temp push/pop byte.
            Same order/semantics. */
+        /* B20R29: vehicle slot via raw base+offset
+           cast arithmetic (obj 114 vs orig 112,
+           entry a1 vs orig 8b). Getter (B20R16),
+           named/register temp (B20R17/18), pool
+           locals (B20R20) and entry-order doses
+           all kept the typed m_2014 array access
+           through the getter; the player slot was
+           made direct B20R28 but vehicleSlot never
+           was. Computing the slot address as
+           (char*)vpool + 0x2014 + vehicleid*4 with
+           explicit bounds (layout/access-path
+           axis) changes disp/index encoding and
+           vpool liveness at entry, aiming -2 and
+           params-in-eax. Same semantics. */
         register void *vehicleSlot =
-            vpool->GetSlotState(vehicleid);
+            vehicleid < 2000 ?
+                *(void **)((char *)vpool + 0x2014 +
+                           vehicleid * 4) : 0;
         /* B20R28: mirror the actor twin's current
            downstream shape -- nested if(vehicleSlot)
            with named register playerSlot via explicit
@@ -877,8 +924,20 @@ int Func00471730(void *amx, int *params)
            guard. Prior actor axes: nested guard,
            player split, getters, named/register slot
            temp (B20R15-20). Same order/semantics. */
+        /* B20R29: actor slot via explicit bounds +
+           direct m_fa0 array ternary (obj 111 vs
+           orig 112). B20R27 made only the player
+           slot direct; actorSlot kept the
+           GetSlotState getter from B20R17 through
+           named/register temps, pool order and the
+           B20R28 re-check, so its bounds test keeps
+           eliminating. Mirroring the playerSlot
+           direct shape (and matched twin's direct
+           accesses) for the actor slot is the
+           untried layout/access-path axis, aiming
+           +1. Same semantics (null out of range). */
         register void *actorSlot =
-            apool->GetSlotState(actorid);
+            actorid < 1000 ? apool->m_fa0[actorid] : 0;
         /* B20R26: player slot bound to its own named
            register temp in a nested if (obj 111 vs
            orig 112). Only the actor slot ever got a

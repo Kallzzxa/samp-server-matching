@@ -757,9 +757,22 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
            1572->1610, plugin base/loop form, i/zero).
            Same quotient for all realistic times. */
         {
-            CAddr45 addr;
-            addr.m_0 = addrIp;
-            addr.m_4 = (unsigned short)addrPort;
+            /* B20R29: struct-layout -- aggregate-init the
+               by-value CAddr45 in the resend plugin loop
+               instead of default-decl + member assigns
+               (obj 1610 vs orig 1595, +15; reloc diff at
+               +0x1d2 in this loop's division/V9 push
+               sequence). Member assigns force stack-slot
+               stores then reload pushes for the 6-byte
+               pack(1) struct argument; aggregate init
+               lets VC7.1 push addrIp/addrPort registers
+               directly in the V9 argument sequence,
+               shrinking this site toward orig. Prior
+               axes: volatile size/base, loop forms,
+               division signedness -- addr construction
+               shape never varied. Same field values. */
+            CAddr45 addr = { addrIp,
+                             (unsigned short)addrPort };
             for (j = 0; j < plugins->m_4; j++)
                 plugins->m_0[j]->V9(packet, m_6f8, addr,
                                     (int)((unsigned __int64)currentTime / 1000), 1);

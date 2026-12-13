@@ -219,7 +219,24 @@ int Func00479F10(void *amx, int *params)
            name is seated before it, aiming to rotate
            name to ecx and pdest/push to eax.
            Semantics identical (same storage/bits). */
-        char *name = elem->m_d;
+        /* B20R29: cloned local struct view for name
+           (size exact, lea rotation orig ecx/eax vs
+           obj edx/ecx at +0x25/+0x28). Prior axes
+           reshaped cell/dest claimants (R23-R28) but
+           name always came from the shared pack(1)
+           CElemW49 member-array decay. A function-
+           local clone view (same 0xd offset, char
+           members so no pack needed) makes name a
+           distinct member-access claimant without
+           touching the shared struct, aiming to
+           rotate the name lea to ecx and free eax
+           for the cell lea/push. Semantics same. */
+        struct CElemModelViewW49 {
+            char _pad[0xd];
+            char m_name[0x112 - 0xd];
+        };
+        char *name =
+            ((CElemModelViewW49 *)elem)->m_name;
         int *dest;
         int **pdest = &dest;
         Helper00403100(amx, params[2], (int *)pdest);
@@ -342,7 +359,20 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
        different IR shape for the lea, aiming to
        rotate it to ecx with the cell lea/push in
        eax.  Semantics identical. */
-    char (&name)[0x105] = elem->m_112;
+    /* B20R29: raw base+offset cast arithmetic for
+       name (size exact, lea rotation orig ecx/eax
+       vs obj edx/ecx at +0x25/+0x28). Prior axes
+       reshaped helper signature/order (R21-R23),
+       dest/len claimants (R24-R27) and bound name
+       as an array reference (R28), so name was
+       always a member-array access through the
+       shared pack(1) CElemW49. Computing it as
+       (char*)elem + 0x112 is a pointer-arithmetic
+       claimant with no member access, a different
+       IR shape for the lea, aiming to rotate it
+       to ecx with the cell lea/push in eax.
+       Semantics identical (same address). */
+    char *name = (char *)elem + 0x112;
     Helper00403250(dest, name, 0, 0, len);
     return 1;
 }
@@ -451,7 +481,20 @@ int Func0047A120(void *amx, int *params)
            and first Write call, forcing the extra
            callee-saved seat (push/pop, +2) orig
            carries.  Semantics identical. */
-        veh->m_a2 = interior;
+        /* B20R29: vehicle accessed via reference
+           local for the interior store (obj 262 vs
+           orig 263, need +1). Prior axes reshaped
+           guard/vid/interior/rpc/sendId claimants
+           and Write/Send shapes, but the store was
+           always veh->m_a2 through the cached
+           element pointer. Binding vehRef = *veh
+           makes the store a reference-member access
+           with its own address claimant live at the
+           store, aiming for exactly the missing
+           byte without touching guard, Writes or
+           Send. Semantics identical. */
+        CVehicleW49 &vehRef = *veh;
+        vehRef.m_a2 = interior;
         /* B20R23: Send arguments materialised before
            bs construction (obj 258 vs orig 263,
            need +5).  Prior axes reshaped guard, vid/
@@ -622,7 +665,19 @@ int Func0047A380(void *amx, int *params)
        / mov ecx,[edx+8]) ahead of the SEH pushes;
        net stays for the GetPlayer chain reload
        (orig loads [edx+8] twice).  Semantics same. */
-    CPlayerPoolW49 *pool = g_004FC438->m_8;
+    /* B20R29: dead pool claimant removed entirely
+       (obj 260 vs orig 258, prefix +0x6 orig 8b
+       mov edx,[g] vs obj 6a SEH push first). R25
+       added the cached pool claimant and R28 made
+       it dead by loading the guard slot through
+       net->m_8, but the declaration itself was
+       never removed, so its claimant still sits
+       in the allocator graph ahead of the guard.
+       Orig recomputes [edx+8] twice (guard and
+       GetPlayer) with no cached pool seat; deleting
+       the declaration matches that access path,
+       aiming for -2 and mov edx,[g] ahead of the
+       SEH pushes. Semantics identical. */
     /* B20R15: idx width axis (prior: register/plain net,
        comma idx, volatile params[1] reload -- obj 257 vs
        orig 258, exactly one byte short).  Widening the

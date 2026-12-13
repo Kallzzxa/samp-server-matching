@@ -414,7 +414,23 @@ double GetElapsedTime()
        materialises its copy only on the init path after
        the jne.  Same values/order; perf branch and TU
        mates untouched. */
-    register double cur_sec = cur_raw * 0.001;
+    /* B20R29: struct-wrapped cur_sec local (obj 273 vs
+       orig 272, guard jne at +0xd8 orig 75 displaced by
+       obj dd fld; register/plain/const scalar cur_sec
+       and register/plain result all keep the pre-guard
+       fld reload).  Wrapping cur_sec in a one-member
+       aggregate with a double& conversion keeps every
+       use (reference ctor arg, subtraction, Set store)
+       source-identical but gives the value an aggregate
+       home VC7.1 cannot coalesce with the result temp,
+       so the reload should sink after the static-init
+       guard jne as in orig (-1 to 272) while volatile
+       t + reference getter/setter keep both tails. */
+    struct SCurSec {
+        double v;
+        operator double&() { return v; }
+    };
+    SCurSec cur_sec = { cur_raw * 0.001 };
     /* B20R21: identity functor call node as the
        static ctor argument (obj 264 vs orig 272,
        -8 = merged init/steady x87 tails after the

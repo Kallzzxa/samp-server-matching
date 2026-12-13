@@ -1599,7 +1599,23 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        dropping the inner break/jmp bytes before
        the modulo.  Register/volatile/hoist/loop
        axes untouched; semantics identical. */
-    if (p->m_18 != offset || !offset) {
+    /* B20R29: m_18 selection compare split hi-first
+       through an int* view of the __int64 field.
+       CI diff at +0x11: orig disp 0x1c then
+       3b cd (cmp ecx,ebp) then 56 (push esi);
+       obj disp 0x18 then 56 then 8b 74 (push esi;
+       mov esi,[esp+..]) -- orig performs the
+       cached-offset hi-dword compare before esi
+       is pushed/seated, obj seats esi first and
+       compares later. Whole-__int64 compare was
+       kept through every dose (offLo/offHi were
+       register locals, B19R9/R10, never a field
+       split). Writing hi-then-lo as two int
+       accesses forces the hi cmp scheduling and
+       the orig arg-slot disp; tail whole-__int64
+       store untouched. Same semantics. */
+    if (((int *)&p->m_18)[1] != (int)(offset >> 32) ||
+        ((int *)&p->m_18)[0] != (int)offset || !offset) {
     // Batch 18 round 9: register __int64 pos (orig pos
     // lives only in eax/ecx through the walk -- add
     // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,

@@ -982,74 +982,35 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            which may schedule it amid the staging stores
            held in edi as orig.  Same value/multiset,
            size should stay 2341. */
+        /* B20R29: array-overlay read of the queue
+           count, volatile getter dropped (obj 2349
+           vs orig 2341, +0x5d orig 10 obj 0c: the
+           B20R28 const-volatile getter regressed
+           +8 with the home-slot materialisation
+           every volatile form caused, B19R12/
+           B20R15). Prior exact-size forms read the
+           field as a named member of a pad-overlay
+           struct (B20R22), via union alias, pointer
+           temp/index, or member getter (B20R24),
+           and the [esi+0x108] load always sank to
+           its push (sole cluster +0x380 orig mov
+           edi,[esi+0x108] amid staging stores, obj
+           mov [esp+0x78],ecx first). Reading through
+           an array-of-fields overlay (m_fields[0x42],
+           same offset/type, index-scaled IL tree
+           folding to [esi+0x108]) is the untried
+           access-path shape; plain load, so size
+           should return to 2341, and the distinct
+           tree may schedule amid the staging stores
+           held in edi as orig. Enum/register local
+           and split assignment kept. */
         struct QueueOverlay {
-            char _pad[0x108];
-            unsigned int messagesInInternalOutputQueue;
-            /* B20R24: forceinline member getter for the
-               queue load.  Prior axes varied the local
-               (plain/const/volatile/register/signed/long/
-               enum B20R23), forest position, split
-               assignment, union/overlay direct member
-               read B20R22, pointer-temp deref, and free-
-               helper/comma sequencing of a separate load;
-               the [esi+0x108] load always sank to its
-               push (sole cluster +0x380 orig mov
-               edi,[esi+0x108] amid staging stores, obj
-               mov [esp+0x78],ecx first).  Encapsulating
-               the load itself in an inline member
-               function (this-pointer call node, the
-               shape that flipped the template natives)
-               is untried here: the inlined body load is
-               anchored to the call node ahead of the
-               staging forest and may schedule amid the
-               staging stores held in edi as orig.  Same
-               value/multiset, size should stay 2341. */
-            /* B20R28: volatile-qualified source read.
-               Every prior volatile dose qualified the
-               destination local (B19R12/Batch20 pre-kbits,
-               B20R15 pre-call), which forced a home-slot
-               store+reload (+8 to 2349) and never pinned
-               the load; plain/register/enum/overlay/getter
-               forms let the [esi+0x108] load sink to its
-               push (sole cluster +0x380 orig mov
-               edi,[esi+0x108] amid staging vs obj mov
-               [esp+0x78],ecx first).  Qualifying the
-               getter const volatile makes the member read
-               itself a volatile load sequenced at the
-               assignment statement ahead of the call,
-               while the destination stays a plain register
-               enum local, so no slot store/reload is
-               expected and size should stay 2341; the
-               observable load cannot sink into the call
-               staging to its push and should schedule amid
-               the staging stores held in edi as orig. */
-            __forceinline unsigned int QueueCountValue() const volatile
-            {
-                return messagesInInternalOutputQueue;
-            }
+            unsigned int m_fields[0x43];
         };
-        /* B20R23: enum-typed queue local.  Every prior
-           dose varied the local's qualifier/storage/
-           signedness/width (plain/const/volatile/
-           register/signed-int/long B20R17), its forest
-           position, split assignment, union-alias and
-           B20R22 overlay-struct read, and the load always
-           sank to its push (sole cluster +0x380 orig mov
-           edi,[esi+0x108] amid staging stores, obj mov
-           [esp+0x78],ecx first).  An enum type is a
-           distinct IL type node never used for this
-           local (long was the closest, a width/signedness
-           variant of int): same 32-bit load, held in edi,
-           promoted to int at the vararg slot, so size
-           stays 2341, while the type flag is a fresh
-           scheduler tie-break input at that latency slot
-           (qualifier-flag precedent B18R14 proved such
-           flags move this cluster).  Overlay read and
-           register/split-assignment shape kept. */
         enum QueueCount { QueueCountDummy };
         register QueueCount messagesInQueue;
         messagesInQueue = (QueueCount)((QueueOverlay *)s)->
-            QueueCountValue();
+            m_fields[0x42];
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

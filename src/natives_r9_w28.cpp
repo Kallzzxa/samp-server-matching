@@ -161,24 +161,26 @@ int Func00474C20(void *amx, int *params)
        size-neutral reseat aimed at the prefix bytes
        only. Vehicleid int conversion at the method
        call and all loop axes untouched. */
+    /* B20R29: vehicleid extracted BEFORE objectid
+       (size equal, byte diff only: +0x1b orig 50 08
+       = mov edx,[eax+8] params[2] load where obj
+       has 48 04 = mov ecx,[eax+4] params[1], and
+       pool seat +0x6 orig ecx vs obj edx). Every
+       prior order extracted objectid first (R14)
+       with vehicleid amid stores (R18); orig's
+       first id load is the params[2] dword into
+       edx, so vehicleid is the first-born claimant
+       and objectid second -- swapping birth order
+       reseats pool toward ecx and puts the disp-8
+       load first, size-neutral. The mid-stores
+       vehicleid declaration below becomes a plain
+       assignment-free removal: value already held. */
+    register int vehicleid = (unsigned short)params[2];
     register unsigned short objectid = (unsigned short)params[1];
     struct { int rot[3]; int offset[3]; } L;
     L.offset[0] = params[3];
     L.offset[1] = params[4];
     L.offset[2] = params[5];
-    /* B20R18: vehicleid extracted between the offset
-       and rot stores (obj 199 vs orig 206). Prior axes
-       extracted both register ids up front (R14/R15),
-       varied volatile slot (R12) and loop-index casts
-       (R16/R17, 215/199); the twin DA0 note has orig
-       loading its second id amid the frame stores with
-       callee-saved pushes interleaved there. Declaring
-       vehicleid mid-stores keeps params live across the
-       offset stores and births the second register
-       claimant amid them, forcing the interleaved
-       push/reload traffic VC currently shrink-wraps
-       away (-7). Values and store order unchanged. */
-    register int vehicleid = (unsigned short)params[2];
     L.rot[0] = params[6];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
@@ -493,7 +495,19 @@ int Func00474DA0(void *amx, int *params)
        interleaved inside the rot block for the
        missing +2; flagv, store order and values
        unchanged. */
-    register unsigned short attachid = (unsigned short)params[2];
+    /* B20R29: split id types -- attachid widened to
+       register int, objectid stays register unsigned
+       short (obj 216 vs orig 218, -2). Prior id axes
+       here kept both ids ushort (R14/R16, birth
+       placement R20/R22); the twin C20 split
+       (ushort objectid / int vehicleid, R28) reached
+       size equality there and was never mirrored
+       here. An int attachid forces a movzx at
+       extraction plus a fresh conversion feeding the
+       ushort Method0049DA60I parameter, reseating
+       the claimants for the missing +2; value is
+       still the ushort-truncated params[2]. */
+    register int attachid = (unsigned short)params[2];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
     L.flag = (unsigned char)flagv;

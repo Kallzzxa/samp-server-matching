@@ -209,11 +209,31 @@ void Func0048E760(register CEnc43a *enc)
            seat i=ebx first and zero43=ebp, sinking push
            edi below the 0x44 store. Values identical. */
         int zero43 = i - 12; /* B20R27: zero derived from i (i==12 here, value 0; CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi/lea hoisted: zero keeps winning ebx, i takes ebp). Prior axes: register hints i/zero/spec every combo, decl order, signed i, init placement, scoped zero43, signed/ushort zero43 -- zero was always an independent constant claimant. Deriving zero43 from i makes its birth data-dependent on i materialising first (orig xor ebp, mov ebx,12, 0x44 store), so i should claim ebx first and zero43 ebp, sinking push edi below the 0x44 store. */ /* B20R26: ushort-width zero43 (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero still wins ebx, i takes ebp). Prior axes: register hints on i/zero/spec in every combo, decl order, signed i, init placement, scoped short-lived zero43, signed int zero43 -- zero43 was always a full-width int/uint claimant competing at i's weight. A ushort zero43 (stores widen the known 0 to the same dword xor/store) is a narrower, lower-priority claimant, which may finally seat signed i=ebx first and zero43=ebp, sinking push edi below the 0x44 store. Value identical. */
-        EI43a(enc, 0x44) = zero43;
-        EI43a(enc, 0x34) = zero43;
-        EI43a(enc, 0x38) = zero43;
-        EI43a(enc, 0x3c) = zero43;
-        EI43a(enc, 0x40) = zero43;
+        /* B20R29: typed head-struct overlay for the five
+           zero stores (CI +0x3 orig ed xor ebp,ebp vs obj db
+           xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before
+           push edi vs obj push edi/lea hoisted; every prior
+           axis worked on i/zero43 claimants through the
+           EI43a int-cast access path). A local struct type
+           with real int fields at 0x34..0x44 changes the
+           access-path/alias shape the scheduler sees for
+           these stores, which may reseat i=ebx/zero43=ebp
+           and sink push edi below the 0x44 store as orig.
+           Same offsets/values, semantics identical. */
+        struct CHead43a {
+            char _pad[0x34];
+            int m_34;
+            int m_38;
+            int m_3c;
+            int m_40;
+            int m_44;
+        };
+        CHead43a *head = (CHead43a *)enc;
+        head->m_44 = zero43;
+        head->m_34 = zero43;
+        head->m_38 = zero43;
+        head->m_3c = zero43;
+        head->m_40 = zero43;
     }
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
     register unsigned short *spec; /* B20R25: register spec, dead probs decl dropped (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero wins ebx, i takes ebp, edi save hoists above the 0x44 store). Prior axes all worked on i/zero43 themselves: register hints every combo, decl order, signed i, init placement, scoped short-lived zero43, signed zero43. The edi claimant (spec, born after the rc-init call) was never hinted and the dead probs decl still sits in the allocator's decl order ahead of it; an explicit register spec declared at its birth point may reseat the whole colouring (i=ebx, zero43=ebp) and sink push edi below the 0x44 store as orig. probs was unused, semantics identical. */
@@ -3870,7 +3890,17 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     unsigned char a;
     char buf[0x44];
     /* B20R28: pool local dropped, m_8 field form for Get (obj 319 vs orig 314, +5 after register gm R27). Prior axes: pid43 local, 63da0 reload, register player/gm -- pool was always cached in a local claimant used only for this one Get, unlike siblings where it also feeds later checks. Inlining m_8->Get removes that claimant and its slot traffic, trimming toward orig and possibly reseating player/gm. Semantics identical. */
-    unsigned short pid43 = packet->m_0; /* B20R25: named ushort pid43 local feeding Get and the three script/pool checks below (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed, +0x3b orig 9c vs obj ac, +0x65 orig 8d vs obj 0f: player/gm seat swap persists). Prior axes: plain/register packet, sibling decl shape, state after bs, plain gm, register player as sole early claimant -- all kept packet->m_0 reloaded per call, so no ushort claimant ever competed in colouring. The template-shaped ushort id local is the proven lever (natives_tmpl flips); orig xor edx/mov dx widening at the 63da0 call suggests exactly such a ushort local, whose claimant may reseat player=ebx/gm=ebp. pid43 is packet->m_0 unchanged, semantics identical. */
+    int pid43 = packet->m_0; /* B20R29: int-width pid43
+       (obj 316 vs orig 314, +2). Prior axes: ushort pid43
+       local R25, packet reload at 63da0 R26, register gm
+       R27, pool local dropped R28 -- pid43 was always
+       ushort-width, so each int-param script call paid a
+       movzx/push widening. An int pid43 (value still
+       0..65535 from packet->m_0, Get truncates back to
+       ushort) pushes directly at both script calls,
+       trimming toward orig while the 63da0 reload keeps
+       its xor edx/mov dx form. Semantics identical. */
+    /* B20R25: named ushort pid43 local feeding Get and the three script/pool checks below (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed, +0x3b orig 9c vs obj ac, +0x65 orig 8d vs obj 0f: player/gm seat swap persists). Prior axes: plain/register packet, sibling decl shape, state after bs, plain gm, register player as sole early claimant -- all kept packet->m_0 reloaded per call, so no ushort claimant ever competed in colouring. The template-shaped ushort id local is the proven lever (natives_tmpl flips); orig xor edx/mov dx widening at the 63da0 call suggests exactly such a ushort local, whose claimant may reseat player=ebx/gm=ebp. pid43 is packet->m_0 unchanged, semantics identical. */
     /* B20R24: register player in the state-after-bs /
        plain-gm context (CI +0x1b orig 53 push ebx vs obj
        55 push ebp, +0x34 orig db vs obj ed: player/gm
@@ -4511,15 +4541,43 @@ void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet 
             // 30/34/10/38/14/0/18/4/8 (orig interleaved
             // store schedule, buf[2] test amid them;
             // sequential order, obj +1).
-            dest.m_30 = *(int *)(buf + 0x1b);
-            dest.m_34 = *(int *)(buf + 0x1f);
-            dest.m_10 = *(int *)(buf + 0xf);
-            dest.m_38 = *(int *)(buf + 0x23);
-            dest.m_14 = *(int *)(buf + 0x13);
-            dest.m_0 = *(int *)(buf + 3);
-            dest.m_18 = *(int *)(buf + 0x17);
-            dest.m_4 = *(int *)(buf + 7);
-            dest.m_8 = *(int *)(buf + 0xb);
+            /* B20R29: typed pack(1) sync-struct reference
+               for the dest stores (obj 561 vs orig 566, -5;
+               register packet/vehicle/player R26-R28 all
+               inert). Prior axes were claimant/flag/id/pool
+               shapes; the nine dest loads were always raw
+               *(int *)(buf+off) casts off the uchar array.
+               A pack(1) struct view with int fields at the
+               odd offsets 0x3..0x23, bound through a
+               reference local, changes the access path and
+               adds a buf-base claimant live across the
+               stores into the script calls, which may
+               restore the missing homing/reload bytes.
+               Same offsets/values, semantics identical. */
+#pragma pack(push, 1)
+            struct CSync495490 {
+                unsigned char _pad[3];
+                int m_3;
+                int m_7;
+                int m_b;
+                int m_f;
+                int m_13;
+                int m_17;
+                int m_1b;
+                int m_1f;
+                int m_23;
+            };
+#pragma pack(pop)
+            CSync495490 &sync = *(CSync495490 *)buf;
+            dest.m_30 = sync.m_1b;
+            dest.m_34 = sync.m_1f;
+            dest.m_10 = sync.m_f;
+            dest.m_38 = sync.m_23;
+            dest.m_14 = sync.m_13;
+            dest.m_0 = sync.m_3;
+            dest.m_18 = sync.m_17;
+            dest.m_4 = sync.m_7;
+            dest.m_8 = sync.m_b;
             // B19R5: buf[2]!=0 arm first, arms swapped
             // (orig layout unknown; ==0-first form
             // obj +1, inverted test may shorten a
@@ -4618,21 +4676,43 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
             a = 0;
             bs.ReadBits((char *)&a, 8, 1);
             bs.Read((char *)buf, 0x28);
-            if (buf[0] == 3) {
+            /* B20R29: typed pack(1) sync-struct reference
+               for the buf field accesses (obj 392 vs orig
+               400, -8). Prior axes were a/player/gm/fs
+               claimants and decl order; buf fields were
+               always raw uchar-array indexing plus
+               *(ushort/int *)(buf+1) casts. A pack(1)
+               struct view (byte m_0, union word/dword m_1
+               at +1, byte m_27) bound through a reference
+               local changes the access path and keeps a
+               buf-base claimant live across the memcpy
+               into the script calls, which may restore
+               the orig homed-player reload traffic and
+               missing bytes. Same offsets/values. */
+#pragma pack(push, 1)
+            struct CSync4956D0 {
+                unsigned char m_0;
+                union { unsigned short w; int d; } m_1;
+                char _pad[0x27 - 0x5];
+                unsigned char m_27;
+            };
+#pragma pack(pop)
+            CSync4956D0 &sync = *(CSync4956D0 *)buf;
+            if (sync.m_0 == 3) {
                 // B19R11: objPool local cached (orig
                 // eax=g ecx=[eax+0x14] once, element
                 // via ecx, Method ecx=m_14; field form
                 // reloaded g/m_14 per use, obj +8)
                 CObjectPool43d *objPool =
                     g_004FC438->m_14;
-                if (*(unsigned short *)(buf + 1) < 2000 &&
+                if (sync.m_1.w < 2000 &&
                     objPool->m_f46280[
-                        *(unsigned short *)(buf + 1)]) {
-                    buf[0] = 3;
+                        sync.m_1.w]) {
+                    sync.m_0 = 3;
                 } else if (objPool->Method0046FE30(
                                packet->m_0,
-                               *(int *)(buf + 1))) {
-                    buf[0] = 4;
+                               sync.m_1.d)) {
+                    sync.m_0 = 4;
                 }
             }
             memcpy(player->m_307f, buf, 0x28);
@@ -4642,12 +4722,12 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
             // cached fs/gm may seat ebx and add homed reloads)
             // B20R10F: gm field form too, no gm local (gm cached obj +1; orig this=ebx gm loaded from [ebx], dropping gm seat may trim the byte)
             if (m_4->Method0046CDD0(
-                    packet->m_0, buf[0x27], buf[0],
-                    *(unsigned short *)(buf + 1),
+                    packet->m_0, sync.m_27, sync.m_0,
+                    sync.m_1.w,
                     (char *)buf + 0x1b) &&
                 m_0->Method0046F640(
-                    packet->m_0, buf[0x27], buf[0],
-                    *(unsigned short *)(buf + 1),
+                    packet->m_0, sync.m_27, sync.m_0,
+                    sync.m_1.w,
                     (char *)buf + 0x1b)) {
                 player->Method00485DB0((char *)buf); // B20R11F: final call via player, playerHome copy dead (orig stores player home slot in both Get branches mov [esp+0x10],esi/ecx and reloads after memcpy clobbers esi; merged playerHome copy collapses to one post-Get store, obj -8)
             }

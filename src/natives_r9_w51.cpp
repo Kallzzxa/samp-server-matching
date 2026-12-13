@@ -397,16 +397,33 @@ int Func0047B180(void *amx, int *params)
         }
         player->Method00483AA0(
             (unsigned short)vehicleid, 0);
+        /* B20R29: tail access via reference locals
+           (obj 472 vs orig 486, -14). Prior axes varied
+           guards/epilogues, vehicleid/seatid width and
+           live range, and success polarity; the tail
+           field access path itself always recomputed
+           vehicle/player base+disp for m_6a, m_3022 and
+           the six position loads. Binding references to
+           the two ushort fields and to the position
+           triple as a CVecW51 (m_3c/m_40/m_44 are
+           contiguous floats) forces lea address homes
+           kept across the seat test and both calls,
+           aiming at the missing bytes. Same fields,
+           same values, same order; both pointers are
+           already null-checked above. */
+        unsigned short &driver = vehicle->m_6a;
+        unsigned short &inVehicle = player->m_3022;
+        CVecW51 &pos = *(CVecW51 *)&vehicle->m_3c;
         unsigned short seatid =
             (unsigned short)params[3];
         if ((unsigned short)seatid == 0) {
-            vehicle->m_6a = (unsigned short)params[1];
+            driver = (unsigned short)params[1];
         }
-        player->m_3022 = (unsigned short)params[2];
-        player->Method00486620(vehicle->m_3c, vehicle->m_40,
-                               vehicle->m_44, 1);
-        player->Method00483EE0(vehicle->m_3c, vehicle->m_40,
-                               vehicle->m_44);
+        inVehicle = (unsigned short)params[2];
+        player->Method00486620(pos.m_0, pos.m_4,
+                               pos.m_8, 1);
+        player->Method00483EE0(pos.m_0, pos.m_4,
+                               pos.m_8);
         /* B20R25: Send receiver via the already-live
            inner net local instead of a fresh g_004FC438
            reload (obj 490 vs orig 486, +4). Prior axes

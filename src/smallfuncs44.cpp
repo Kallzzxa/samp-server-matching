@@ -992,8 +992,9 @@ void Func00498340(CRpc44A *arg)
        u.net may take pool's dead edi (orig mov edi,[g] /
        mov ecx,[edi+8]) leaving pid in sender's dead esi
        (mov esi,eax); semantics unchanged. */
-    struct {
+    union { /* B20R29: game accessed as void** slot array pp[2]/pp[0]/pp[1] instead of CNet44A member derefs (exact size, game/pid reg bytes swapped; union claimant B20R15 declared pp but never read it, struct wrapper B20R27 read members). Array-of-pointers access path is the struct-layout lever: scaled-index loads of pool/gamemode/filter slots change scheduling/allocator weighting of the edi claimant vs pid, semantics identical. */
         CNet44A *net;
+        void **pp;
     } u;
     /* B20R25: pid assignment and game load comma-merged
        into one expression statement (exact size, diffs only
@@ -1009,7 +1010,7 @@ void Func00498340(CRpc44A *arg)
        evaluation order and semantics unchanged. */
     pid = g_0051C18C44A->V57(sender), u.net = (CNet44A *)g_004FC43844A;
     player = // B20R5: predeclared at entry, see above
-        u.net->m_8->Method00463D80((unsigned short)pid);
+        ((CPlayerPool44A *)u.pp[2])->Method00463D80((unsigned short)pid);
     if (!player) {
         return;
     }
@@ -1043,7 +1044,7 @@ void Func00498340(CRpc44A *arg)
        changes scheduling vs separate statements, which
        may seat game/filter in pool's dead edi and pid
        in sender's dead esi; semantics identical. */
-    f.gamemode = u.net->m_0, filter = u.net->m_4;
+    f.gamemode = (CGamemode44A *)u.pp[0], filter = (CFilter44A *)u.pp[1];
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1714,10 +1715,10 @@ void Func00499090(CRpc44A *arg)
        still read only when the guard passes. */
     if ((highest = g_004FC43844A->Method004933A0(),
          guard44.Bad(pool, u44.id)) || // B20R21
-        highest - pool->m_4274[u44.id16] < 2000) {
+        highest - ((long *)pool)[0x109d + u44.id16] < 2000) { /* B20R29: m_4274 tick array accessed via raw long* base+index arithmetic (0x4274/4=0x109d) instead of struct member array (exact size, id/tick-i reg bytes swapped; guard-helper/union/type/hint axes inert, pool access path always member form). Scaled-index addressing through a differently-typed view changes load/store scheduling around the guard, which may seat id in sender's dead ebx and tick/i in ebp; same address/width, semantics identical. */
         return;
     }
-    pool->m_4274[u44.id16] = highest; // B19R14: tick in highest
+    ((long *)pool)[0x109d + u44.id16] = highest; // B19R14: tick in highest
     highest = pool->m_30d50;
     // Batch 17 R8: R7 for-init i grew 524->534 and regs
     // rotated (sender esi/pool edi/id ebp/tick ebx vs
@@ -2791,7 +2792,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
            relative to x/bs and the coalesced helper temps,
            fixing both offset signs; b never read, frame
            size and semantics unchanged. */
-        struct { int pad; } b; /* B20R28: frame pad word as nested single-int struct, still declared first (exact size, diffs only slot offsets +0x17/+0x22/+0x3b/+0x3f obj +4 high vs orig x esp+8/b esp+0xc/bs esp+0x10; b was int scalar between/after bs B20R24/B20R25, ushort[2] after bs B20R26 and first B20R27). A nested aggregate member is a distinct VC7.1 frame-layout class from scalar/array words, so the same 4-byte pad may be placed at orig's b esp+0xc relative to x/bs/helper temps, dropping the early slots one word; b never read, frame size/semantics unchanged. */
+        void *b; /* B20R29: frame pad word b as void* pointer member, still declared first (exact size, slot offsets +4 high; b was int scalar, ushort[2], nested struct B20R28). Pointer-typed member is a distinct VC7.1 frame-layout class from scalar/array/aggregate words, so the same 4-byte pad may land at orig b esp+0xc relative to x/bs/helper temps; b never read, semantics/frame size unchanged. */ /* B20R28: frame pad word as nested single-int struct, still declared first (exact size, diffs only slot offsets +0x17/+0x22/+0x3b/+0x3f obj +4 high vs orig x esp+8/b esp+0xc/bs esp+0x10; b was int scalar between/after bs B20R24/B20R25, ushort[2] after bs B20R26 and first B20R27). A nested aggregate member is a distinct VC7.1 frame-layout class from scalar/array words, so the same 4-byte pad may be placed at orig's b esp+0xc relative to x/bs/helper temps, dropping the early slots one word; b never read, frame size/semantics unchanged. */
         // Batch 18 R5: union w over x, ushort member
         // written directly (orig xor reg/mov reg16/dword
         // slot store x3; helper param widened movzx, -6).
@@ -5982,7 +5983,7 @@ finish:
        materialise the missing byte where the load/or/
        store assignment normalised one byte shorter;
        sign is 0 or 0x8000 so semantics identical. */
-    ld.m_a |= (unsigned short)sign;
+    fr.m_0[5] |= (unsigned short)sign; /* B20R29: sign word accessed via fr ushort-array index m_0[5] (byte offset 0xa) instead of packed-struct member ld.m_a (obj 1027 vs orig 1028, -1; compound |= on ld.m_a B20R23 inert, all +/- encoding respellings inert). Array-index access path through the CLdGs44D view may encode the read-modify-write disp one byte longer, exactly the delta; same address/width, *out=ld copy unchanged. */
     *out = ld;
     return retval;
 }

@@ -232,8 +232,21 @@ struct PP00471E30 {
    fallthrough after cmp cl,2/je seat(+9)/cmp cl,3/je
    seat(+4) with seat load out-of-line after
    or eax,-1/ret -- orig order.  Same checks/returns. */
-__forceinline int Seat00471E30(PP00471E30 *pp,
-                               unsigned short id)
+/* B20R29: helper argument order swapped (id first,
+   pp second).  CI obj=66 vs orig=65, first diff at
+   +0x6: orig 0x40 vs obj 0x48 -- the ModRM reg field
+   of the movzx id load (orig movzx eax,word[params+4],
+   obj movzx ecx,...), so orig seats id in eax (matched
+   GetPlayerColor prefix) while the pp-first helper
+   argument homes claim ecx for id and cost the extra
+   byte.  Id-first parameter order was never tried
+   (B20R25/B20R26 free helper always pp,id; B20R28
+   bound-first kept that order).  Swapping should seat
+   id in eax and pp in ecx for Is()/At(), matching the
+   orig prefix and dropping the extra copy.  Same
+   checks, same returns. */
+__forceinline int Seat00471E30(unsigned short id,
+                               PP00471E30 *pp)
 {
     /* B20R26: whole body literally in the FREE
        __forceinline helper.  B20R25's free helper

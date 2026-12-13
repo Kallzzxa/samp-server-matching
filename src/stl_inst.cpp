@@ -304,15 +304,28 @@ void *StlBuynodeEarlyAnchor(void *expose,
    wrappers inline; that context may outline the catch
    as Catch@00491132. Anchor not a unit; later anchors
    still emit matched COMDATs, risk bounded to 136. */
+/* B20R29: auto_inline(off) instead of inline_depth(3)
+   around the first operator[] anchor (obj 136 vs orig
+   114, catch in-body at +0x72). inline_depth values
+   natural/0/1/2/3 and optimize-s combinations were all
+   inert; auto_inline is a different inlining control
+   never used in this TU -- it stops operator[]/insert
+   wrapper inlining into the anchor by a mechanism
+   other than depth accounting, so _Insert/_Buynode are
+   first odr-used from a fully out-of-line caller chain
+   before any explicit instantiation, which may outline
+   the catch as Catch@00491132. Anchor is not a unit;
+   later anchors still emit the matched COMDATs under
+   restored default pragmas, risk bounded to 136. */
 #pragma optimize("s", on)
-#pragma inline_depth(3)
+#pragma auto_inline(off)
 void StlBuynodeFirstAnchor(CMapStrStl &m,
                            const std::string &k)
 {
     ConsoleVariable_s *&slot = m[k];
     slot = 0;
 }
-#pragma inline_depth()
+#pragma auto_inline(on)
 #pragma optimize("", on)
 
 template class std::map<unsigned int, void *>;

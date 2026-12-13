@@ -1357,7 +1357,9 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        ESI home like the presumed original counter
        variable, letting push 0x11b interleave between
        inc esi and the m_c store. Semantics identical. */
-    register CByte00482F40 *cnt = self->m_c;
+    /* B20R29: counter load via raw char* base+0xc view (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc]). Every prior form loaded cnt through self->m_c member access and took EAX. A named char* base claimant for self plus differently-typed pointer deref at +0xc recolors the access path: base should home in EDI, freeing cnt/node to claim ESI with push interleaving before the m_c store. */
+    register char *base = (char *)self;
+    register CByte00482F40 *cnt = *(CByte00482F40 *volatile *)(base + 0xc);
     ++cnt;
     /* B20R27: explicit cnt->node copy before the alloc
        (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj
@@ -2090,8 +2092,8 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
            pool base plus widened index in separate registers (lea
            into EDI, push/pop) instead of folding into g's register,
            restoring missing bytes; player load/test unchanged. */
-        register void **slot = &pool->m_pp[(int)w];
-        register void *player = *slot;
+        /* B20R29: raw base+offset pool slot load (obj 91 vs orig 98; orig push edi/edi=pool/movzx eax,dx/player load/pop edi). Prior access was pool->m_pp[w] / &pool->m_pp[(int)w] slot-address, folding pool into g. Explicit (char*)pool+0x24de4+w*4 arithmetic is the untried layout path: it needs pool base and widened index in separate registers (EDI push/pop, movzx eax,dx), restoring missing bytes. */
+        register void *player = *(void **)((char *)pool + 0x24de4 + (int)w * 4);
         if (!player) {
             return 0;
         }
@@ -2362,7 +2364,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        claimant born at the lea, which may reseat the
        loop-head align pad and cmp dx form toward orig
        (+3). Semantics identical. */
-    register CItem00453A50 *item = &obj->m_items[0];
+    /* B20R29: item via raw (char*)obj+0x74c base+offset (obj 100 vs orig 103; orig lea ecx,items behind xor ebx/mov esi,0xffff/xor edi, 7-byte align pad, dx=w/cmp dx,0xffff). Prior forms used array decay / &obj->m_items[0] element address. Explicit byte-offset arithmetic is the untried layout path: lea ecx,[obj+0x74c] born as a raw-address claimant may reseat loop-head pad and cmp dx form toward orig (+3). */
+    register CItem00453A50 *item = (CItem00453A50 *)((char *)obj + 0x74c);
     register void *result = 0;
     // B19R14: best as unsigned short (R12 w-before-call
     // inert, obj 102 vs 103, w still in AX: cmp ax,0xffff
@@ -3767,8 +3770,9 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // stores esi=node kept/reloaded once, insert path
         // reloads arg from [esp+0x14]; arg.m_0 here forced
         // the insert-style reload on both paths).
-        self->m_pp[i] = node; /* B20R10 */
-        self->m_0++;
+        /* B20R29: append tail via raw base+offset views (obj 110 vs orig 109, prefix arg offset 0x10 vs 0x8 from extra pushes). Prior tails used self->m_pp[i]/self->m_0 member access, reloading ecx=self. (char*)self+4 array view plus *(int*)self count view is the untried layout path and should drop a reload/push pressure byte, letting pushes shrink-wrap behind guards. */
+        ((CNode0040C470 **)((char *)self + 4))[i] = node;
+        ++*(int *)self;
         return;
     insert:
         // Round 9: for-loop shift (orig cmp eax,edx/jle skip,

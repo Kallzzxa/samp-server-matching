@@ -1615,7 +1615,16 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     int first = data[0];
     CBit38 bs(data, lenR = len, idx);
     rpc.m_e = self;
-    rpc.m_8 = idR;
+    /* B20R29: rpc id stored as two scalar field stores
+       (obj 403 vs orig 404, -1; register/alias/order/
+       first-cache/IgnoreBits-merge doses recorded, but
+       the packed 6-byte CId38 struct copy into rpc.m_8
+       was never split -- scalar m_0/m_4 stores mirror
+       the matched 0x455c60 playerId store shape and
+       change the disp8 store scheduling, restoring the
+       missing byte; same 6 bytes written) */
+    rpc.m_8.m_0 = idR.m_0;
+    rpc.m_8.m_4 = idR.m_4;
     /* B20R28: the unconditional IgnoreBits(8) and the conditional IgnoreBits(0x28) merged into one call with a ternary bit count (obj 407 vs orig 404, +3; register/alias/order claimants and first-cache width/signedness B20R2-B20R27 recorded, but the two-call IgnoreBits sequence itself was never reshaped -- one call site with cmp/select trims the second call setup/branch traffic; total bits skipped identical: 0x30 for '(' packets, 8 otherwise) */
     /* B20R27: '(' test narrowed to a byte compare
        (obj 406 vs orig 404, +2; the int first cache
@@ -1903,7 +1912,17 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         } else {
             bool useData =
                 (unsigned char)a && flag == false && i + 1 == count;
-            remote->m_10.Send(data, bits, prio, rel,
+            /* B20R29: else-arm Send recomputes the remote
+               element through the pool array instead of
+               the cached remote local (obj 759 vs orig
+               772, -13; the B20R28 remote local overshot
+               from +33 to -13, so orig keeps the cached
+               element for only part of the loop -- restoring
+               m_33c[indices[i]] addressing at this one Send
+               site, while Huffman arm and m_780 tail keep
+               remote, should add back the index/stride
+               traffic; same remote system) */
+            m_33c[(indices)[i]].m_10.Send(data, bits, prio, rel,
                               *(int *)&channel, useData == false,
                               m_c0c, time);
             if (useData)
@@ -2160,8 +2179,18 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        copy and may restore the missing bytes; only
        the low 16 bits are written, so semantics hold) */
     {
+        /* B20R29: named CId38 copy of *id for the lookup
+           (obj 566 vs orig 570, -4; register/id/sysIdx/
+           idx/len, key-copy granularity/memcpy/flag-merge/
+           m_cb0-order, name re-read and now-cache doses
+           oscillate -4/+3, but the by-value id argument
+           was always formed straight from the id pointer
+           -- caching the packed 6-byte element in a named
+           local first adds its load/store traffic and may
+           restore the missing bytes; same id passed) */
+        CId38 idCopy = *id;
         unsigned short sysIdx =
-            (unsigned short)self->Method004538A0(*id, 1);
+            (unsigned short)self->Method004538A0(idCopy, 1);
         u.x = sysIdx;
     }
     bs.Write((char *)&u.x, 16, 1);
@@ -2926,7 +2955,16 @@ drain:
        its own branch target and may restore the missing
        test/branch traffic; semantics identical) */
     if ((unsigned int)pkt->m_8 >= 5) {
-        if (pkt->m_10[0] == 0x28) {
+        /* B20R29: 0x28 packet byte read through an
+           unsigned char view (obj 361 vs orig 362, -1;
+           register/queue/list claimants, loop reshapes,
+           Size()==0 and packet/pkt merge recorded, but
+           the signed char m_10[0] load width was never
+           varied -- an unsigned char deref changes the
+           load/sign-extension shape at this one test and
+           may restore the missing byte; 0x28 is positive,
+           semantics identical) */
+        if (*(unsigned char *)pkt->m_10 == 0x28) {
             offset = 1;
             self->Method00455DC0(pkt->m_10 + offset, pkt->m_2);
         }

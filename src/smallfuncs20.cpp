@@ -1094,6 +1094,25 @@ void Func00408010(void *a)
             return t;
         }
     }; // B20R10F
+    /* B20R29: lo/hi as fields of one local pair struct
+       declared BEFORE fn/saved, bound through reference
+       aliases (obj +0x0 push ebx/mov ebx,[g_004ED540]/
+       test ebx,ebx vs orig push esi/mov esi,[g_004ED540]/
+       test esi,esi, push ebx at +0xb: fn now seats ebx,
+       the lo seat, after the R28 aArg copy; fn/saved pair
+       struct, scalar decl order, class swaps, hints,
+       __int64 v and split lo/hi scalars all closed, but
+       lo/hi were never a struct pair). Declaring the
+       8-byte lo/hi aggregate first should claim ebx/ebp
+       for its fields in layout order, leaving esi=fn /
+       edi=saved as orig, with cdq still splitting lo2.
+       Mangling unchanged (local types only). */
+    struct CPair00408010 {
+        int loF;
+        int hiF;
+    } pair;
+    int &lo2 = pair.loF;
+    int &hi = pair.hiF;
     register int (__cdecl *fn)(void *, int, int, void *) =
         (int (__cdecl *)(void *, int, int, void *)) *
         (volatile int (__cdecl **)(void *, int, int, void *)) &
@@ -1135,7 +1154,7 @@ void Func00408010(void *a)
     // / cdq / mov ebx,eax / mov ebp,edx: the cdq sits after
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
-    int lo2 = Helper00407390(0); /* B20R25: lo/lo2 duplicate copy eliminated -- the Helper00407390 result is born directly as lo2 (obj 97 vs orig 95, prefix push ebp vs orig push esi: R24 removed the __int64 v claimant but left lo AND its pure copy lo2=lo as two claimants, costing the extra push/pop ebp pair; direct lo/hi split was B18R2 at 94 pre-volatile-ref-wrapper, and a single lo value was never tried beside the B20R22 reload). One lo2/hi pair live across Helper00407E90 should seat ebx/ebp via cdq, fn esi first, shedding exactly +2. Mangling unchanged. */
+    lo2 = Helper00407390(0); /* B20R25: lo/lo2 duplicate copy eliminated -- the Helper00407390 result is born directly as lo2 (obj 97 vs orig 95, prefix push ebp vs orig push esi: R24 removed the __int64 v claimant but left lo AND its pure copy lo2=lo as two claimants, costing the extra push/pop ebp pair; direct lo/hi split was B18R2 at 94 pre-volatile-ref-wrapper, and a single lo value was never tried beside the B20R22 reload). One lo2/hi pair live across Helper00407E90 should seat ebx/ebp via cdq, fn esi first, shedding exactly +2. Mangling unchanged. */
     saved = (void *)*(volatile void **)&g_004ED544; // B19R11
     // B19R12: lo/hi as named register ints, hi computed
     // right after the saved load (R11 __int64 v: obj 93
@@ -1146,7 +1165,7 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    int hi = lo2 >> 31;
+    hi = lo2 >> 31;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1570,8 +1589,31 @@ struct CUnk004056E0 {
 // original; the reference form needs the extra &bRef
 // copy byte. Mangling: ?Func004056E0@@YAPADPAXAAUCUnk004056E0@@@Z
 // -> ?Func004056E0@@YAPADPAXPAUCUnk004056E0@@@Z.
-char *Func004056E0(void *amx, CUnk004056E0 *bParam)
+/* B20R29: the two parameters as one 8-byte struct
+   by value (obj +0x5 mov eax,[ebp+0xc]/push esi/mov
+   esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push
+   edi/mov edi,[ebp+0xc]: bOld seats esi, result edi,
+   amx load deferred; pair field/alias order, aggregate
+   init/seeding, class swaps, hints, born placement and
+   volatile-load order all closed, but the parameter
+   LAYOUT was always two scalar slots). A struct-by-value
+   parameter has the identical stack layout (amx field at
+   [ebp+8], b field at [ebp+0xc], &bParam still lea
+   [ebp+0xc] for the find out-slot) yet gives the
+   allocator one aggregate whose fields are claimed in
+   layout order, so the amx edx load should lead, then
+   push esi/push edi with edi=bOld. Reference aliases
+   keep the body unchanged. Mangling:
+   ?Func004056E0@@YAPADPAXPAUCUnk004056E0@@@Z ->
+   ?Func004056E0@@YAPADUCArgs004056E0@@@Z. */
+struct CArgs004056E0 {
+    void *amx;
+    CUnk004056E0 *b;
+};
+char *Func004056E0(CArgs004056E0 args)
 {
+    void *&amx = args.amx;
+    CUnk004056E0 *&bParam = args.b;
     // B18R9: b as a reference parameter plus a named
     // b slot local (B18R8 struct len: obj 139 vs orig
     // 143). Orig's b parameter slot [ebp+0xc] is itself

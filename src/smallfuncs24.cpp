@@ -2078,7 +2078,25 @@ int Func004708E0(void *amx, int *params)
         if (pid2 >= 0x3e8) {
             name = 0;
         } else {
-            name = ((Pool24 *)g_004FC438->m_8)->At(pid2);
+            /* B20R29: pool pointer cached in a local
+               inside the bound-ok arm only (obj 162 vs
+               orig 166, -4; inverted arm R28 still
+               folds to a select). The inline At() call
+               on the recomputed g->m_8 expression lets
+               VC hoist the pool load + names lea above
+               the bound cmp and select xor edi,edi
+               over it. A named Pool24* born inside the
+               arm makes the pool load arm-local, so
+               the lea cannot be hoisted past the cmp:
+               orig cmp ax,0x3e8 / jc lea edi,[eax+edx+
+               0x26d24] / xor edi,edi / jmp over lea
+               should materialise. Layout/access-path
+               axis (cache element base in local vs
+               recompute through pool), untried in this
+               arm; template natives cache pp likewise.
+               Semantics identical. Predict +4. */
+            Pool24 *pool = (Pool24 *)g_004FC438->m_8;
+            name = pool->At(pid2);
         }
     }
     // R10: Import result in a named ip local before the

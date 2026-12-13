@@ -136,18 +136,31 @@ int Func00477C10(void *amx, int *params)
        form was +4, plain inline matched); forceinline
        here plausibly costs the extra byte in slot-test
        scheduling/register choice. Same body/semantics. */
+    /* B20R29: element-pointer return from the local
+       label helper instead of int state (obj 112 vs
+       orig 111, je disp 0x5f vs 0x5e). Prior axes
+       varied guard shape, ushort locals, decl order,
+       register sub, labelId placement, helper inline
+       kind and split sub assignment, but the helper
+       always materialised literal 1 (xor/inc eax)
+       after testing the cached m_8400 element, then
+       the caller re-tested eax. Returning the element
+       pointer itself (caller only tests truthiness)
+       replaces that materialisation with mov eax,edi
+       -- exactly the 1-byte excess -- while keeping
+       the array-of-pointers access path, bound check
+       and register element cache of the matched pool
+       twin. Local helper only; shared pool helper and
+       struct layouts untouched. Semantics identical. */
     struct CLabelSlotW43 {
-        static int GetSlotState(CSubW43 *sub,
+        static void *GetSlotState(CSubW43 *sub,
                                               unsigned short id)
         {
             if (id >= 0x400) {
                 return 0;
             }
             register void *e = sub->m_8400[id];
-            if (!e) {
-                return 0;
-            }
-            return 1;
+            return e;
         }
     };
     /* B20R20: declaration-order swap -- sub declared

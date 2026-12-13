@@ -354,8 +354,20 @@ int Func004732A0(void *amx, int *params)
                stacked value, one shared fstp), never
                yet assembled inside this layout. */
             float &angle = frame.angle;
-            angle = (float)atan2(-veh->m_1c, veh->m_20) *
-                    g_004BB33C;
+            /* B20R29: cast placement -- drop the inner
+               (float) cast on atan2 so the multiply by
+               g_004BB33C stays double-width and only the
+               assignment to angle narrows (obj 241 vs
+               orig 237, prefix exact through jae, excess
+               +4 in body; R28 non-compound adjust inert).
+               Inner cast forces an fstp/fld float
+               round-trip of the atan2 result before the
+               fmul -- exactly one 4-byte x87 pair, the
+               excess. All prior doses kept this cast
+               while varying id/pool/frame/alias/adjust
+               forms. Semantics identical. */
+            angle = (float)(atan2(-veh->m_1c, veh->m_20) *
+                    g_004BB33C);
             /* B20R28: non-compound adjust in the current
                layout (obj 241 vs orig 237, prefix exact
                through the jae opcode at +0x22, disp byte

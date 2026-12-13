@@ -974,8 +974,18 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        at the EH boundary without touching player=ebx/
        gm=ebp reference order vs player or any semantics
        (bare address bind, state load independent). */
-    CGameMode35 &gm = *m_0; // B20R12
-    state = m_5e; // B20R27: split decl, see above
+    /* B20R29: gm/state member loads routed through the
+       register self claimant instead of this (self died
+       at the pool load, so this was re-materialised as a
+       separate claimant at the EH boundary; CI +0x0 orig
+       64 a1 mov eax,fs:[0] vs obj 6a ff push -1, SEH
+       prolog scheduling, same size). Extending self's
+       live range past the bs ctor to these loads makes
+       one claimant carry this through the member loads
+       as orig's esi does, changing entry allocation
+       pressure. Same object, same fields. */
+    CGameMode35 &gm = *self->m_0; // B20R12
+    state = self->m_5e; // B20R27: split decl, see above
     if (state == 1) {
         // B18R14: a zeroed via comma in the first
         // ReadBits argument, evaluated last (orig push
@@ -1530,7 +1540,20 @@ void Func00497890(CArg00497890 *arg)
     }
     if (idu < 1000) {
         id = idu;
-        if (pool->m_24de4[id]) { // B19R11: pointer pool
+        /* B20R29: m_24de4 element pointer cached in a
+           named local, second array still recomputed
+           through pool (obj 272 vs orig 273 = -1; every
+           prior axis was pool/pid claimant order/type/
+           signedness or pid copy shape, pool arrays were
+           always both subscripted inline). Caching one
+           element address is the layout/access-path
+           shape natives_tmpl twins use; the slot claimant
+           live across the nested calls changes allocation
+           pressure on the rotated pidLo/pool/pidHi trio
+           and plausibly restores the missing byte. Same
+           element, same test. */
+        int *slot24 = &pool->m_24de4[id];
+        if (*slot24) {
             if (pool->m_2cecc[id]) { // B19R11: pointer pool
                 // R11: global pid copied into a local
                 // first (orig mov esi,[4ebdd4] / mov
@@ -2503,7 +2526,24 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        extra 4-byte wrapper slot is a frame claimant
        orig lacks. Reference-to-param keeps the same
        claimant class with no local slot. */
-    register unsigned int &div = divisor;
+    /* B20R29: div as a conversion-operator wrapper local
+       (obj 248 vs orig 243, prefix orig 81 sub esp vs obj
+       55 push ebp: the B20R28 reference-to-param brought
+       back the ebp frame, ~+5 over orig; plain/volatile
+       copies and reference-to-wrapper-member all left
+       241, one push/pop short). A wrapper value local is
+       a distinct storage/claimant class: no param-slot
+       reference forcing the frame pointer, but div's
+       home is its own slot live across every Helper
+       call, so it should claim the third callee-saved
+       register (ebx, orig divisor) for +2 over the 241
+       copy shape while dropping the ebp frame (-5 from
+       248). Reads convert to the same divisor value. */
+    struct CDiv29 {
+        unsigned int v;
+        operator unsigned int() const { return v; }
+    } div;
+    div.v = divisor;
     /* B20R17: remp claimed at entry and used by both early
        tests (obj 241 vs orig 243 = one missing push/pop pair;
        B20R16 declared register remp only before the divide loop,
@@ -3535,7 +3575,16 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        early). Volatile nm must spill/reload around the
        strlen/strcpy reads, restoring ~6 bytes and slot
        pressure that may rotate idx/self/e back. */
-    const char *volatile nm; /* B21: bound after memset */
+    /* B20R29: nm as a reference to the name param
+       (obj 267 vs orig 257 = +10; volatile nm B20R28
+       overshot from 251 by +16, plain/register nm left
+       251 = -6). Reference claimant class untried for
+       nm: no volatile slot spill/reload at every read,
+       but strlen/strcpy reload the param slot instead
+       of holding edi across calloc, restoring ~+6 over
+       the plain shape without volatile's +16. The later
+       nm = name is a self-assign. Same pointer value. */
+    const char *&nm = name; /* B21: bound after memset */
     /* B20R16: volatile count load. Every prior axis was
        claimant declaration/register/type/order (self/e/nm
        permutations, int/pointer/reference, signed/unsigned,

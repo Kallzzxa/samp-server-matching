@@ -319,9 +319,27 @@ int Func0047E4D0(void *amx, int *params)
            read at entry; call/order unchanged. */
         CObjW58 *obj = opool->Method0046FE30(
             (unsigned short)params[1], oid);
-        obj->m_3a = p3;
-        obj->m_3e = p4;
-        obj->m_42 = p5;
+        /* B20R29: whole-struct vector store into the
+           object's pos field instead of three scalar
+           member stores (obj 429 vs orig 439, -10).
+           Prior axes were guard shape/type, pool/opool
+           order, volatile vec/members, struct-copy vec
+           read/hoisting, scalar float locals, ushort
+           id/oid locals and opool retention -- the
+           store side was always three m_3a/m_3e/m_42
+           scalar stores, which VC7.1 folds into the
+           Write temp loads.  Materializing a CVecW58
+           local and assigning it as a unit through a
+           cast pointer at obj+0x3a (the real Vector
+           member shape) forces the 12B slot plus the
+           struct-copy sequence after the Send, worth
+           the missing ~10B.  Same values, store point
+           and order; obj still unchecked as before. */
+        CVecW58 vec;
+        vec.m_0 = p3;
+        vec.m_4 = p4;
+        vec.m_8 = p5;
+        *(CVecW58 *)((char *)obj + 0x3a) = vec;
         return 1;
     }
     return 0;
@@ -569,9 +587,35 @@ int Func0047EAB0(void *amx, int *params)
        cast-expression temp move worth the +1, while
        net stays retained for both Sends.  Same pool
        pointer, call and order. */
-    CPerPlayerObjPoolW58Inline *opool =
-        (CPerPlayerObjPoolW58Inline *)net->m_14;
-    CObjW58 *obj = opool->Method0046FE30(id2, oid);
+    /* B20R29: cloned local pool view with true 2D
+       array layout m_pp[2001][2000] instead of the
+       flat m_pp[(id + 1001) * 2000 + oid] indexing
+       (obj 826 vs orig 823, +3).  Prior axes were
+       guard/getter-id type and placement, result/net
+       placement, flag-clear spellings, float locals,
+       comparison/ternary forms, oid timing and Send
+       id choice -- the pool's array shape was never
+       varied.  Row-major [id + 1001][oid] lets VC7.1
+       scale the row by the 8000B stride in one lea
+       chain instead of materializing the flat
+       (id + 1001) * 2000 + oid element count first,
+       worth the extra 3B.  Local clone only, so the
+       shared inline struct used by matched
+       neighbours is untouched; same address, bounds
+       checks and call order. */
+    struct CPoolW58R29 {
+        CObjW58 *m_pp[2001][2000];
+        __forceinline CObjW58 *Get(unsigned short id,
+                                   unsigned short oid)
+        {
+            if (oid >= 2000 || id >= 1000) {
+                return 0;
+            }
+            return m_pp[id + 1001][oid];
+        }
+    };
+    CPoolW58R29 *opool = (CPoolW58R29 *)net->m_14;
+    CObjW58 *obj = opool->Get(id2, oid);
     if (obj) {
         // B20R12: direct member flag test/store (obj 818
         // vs orig 823, -5).  The named unsigned-char flag

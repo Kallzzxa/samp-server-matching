@@ -289,7 +289,16 @@ int Func0047A6B0(void *amx, int *params)
                force one extra callee-saved push/pop pair
                (+2) around the custom-skin block, matching
                orig's push/pop ebx framing. Semantics same. */
-            register int r;
+            /* B20R29: plain (non-register) mapping result r
+               (obj 517 vs orig 495, +22). R was plain until
+               R18 added the register hint expecting +2 from
+               493; the current +22 overshoot dates from that
+               claimant forcing an extra callee-saved seat
+               chain around the custom-skin block (skin/player
+               already claimed). Plain r dies at the m_2fea
+               store, so it can stay in the call-result
+               register and shed the seat shuffle. */
+            int r;
             if (g_004FC444 && skin > 20000 &&
                 (r = g_004FC444->Method00497120(skin)) != -1) {
                 player->m_2fea = r;
@@ -509,8 +518,16 @@ int Func0047A8A0(void *amx, int *params)
            semantics identical. */
         player->m_30ac = 0;
         player->m_30ad = -1;
-        CBitW50 bs;
+        /* B20R29: frame-layout swap, x declared before bs
+           (obj 261 vs orig 260, need -1). Prior axes were
+           guard polarity, volatile reads, register/plain
+           net/idx/player and store order; the bs/x frame
+           seats were never swapped here. VC allocates in
+           reverse declaration order, so x-first reseats x
+           against the 0x114-byte bs and can shorten the
+           Write lea disp encoding by one byte. */
         int x;
+        CBitW50 bs;
         x = params[2];
         bs.Write((char *)&x, 32, 1);
         g_004FC438->Send00493C10(g_sz004BE8C0, &bs,
@@ -673,8 +690,22 @@ int Func0047A9B0(void *amx, int *params)
             player->m_30ac = 2;
             register CVehicleW50 *veh =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_c->Get(params[2]);
-            player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
-            player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
+            /* B20R29: cache vehicle pos fields in register
+               locals before the first Method call, consumed
+               by both teleports (obj 408 vs orig 414, need
+               +6). Prior axes were pool/vpool/net/e/vid/pid/
+               mode claimants and guard shape; veh fields were
+               always reloaded through veh->m_3c/40/44 at each
+               call. Field-value locals live across
+               Method00486620 must take callee-saved seats or
+               stack homes with reloads, adding the missing
+               bytes; loads replace the first call's field
+               loads one-for-one. Semantics identical. */
+            register int px = veh->m_3c;
+            register int py = veh->m_40;
+            register int pz = veh->m_44;
+            player->Method00486620(px, py, pz, 1);
+            player->Method00483EE0(px, py, pz);
             player->Method00483630(9);
             CBitW50 bs;
             int x;
@@ -778,7 +809,17 @@ int Func0047AB50(void *amx, int *params)
            at the end, so the && form should shed
            the duplicate tails while keeping the
            dying e/idx register temps. */
-        register void *e;
+        /* B20R29: plain (non-register) e (obj 428 vs orig
+           426, need -2 = one push/pop pair). E has carried
+           a register hint since R12 through every net/pool/
+           player/target/mode/tid/idx change, yet it is
+           assigned and tested in the target slot guard and
+           dies there with no intervening call, so the hint
+           only forces a callee-saved seat. Plain e can stay
+           in the caller-saved guard temp (cf. plain-e lever
+           in SpectateVehicle sibling R25), shedding the pair
+           while idx/player/target claims stay untouched. */
+        void *e;
         /* B20R28: plain (non-register) idx (obj 428 vs
            orig 426, need -2). Idx has been a register
            claimant since R12 through every net/pool/
