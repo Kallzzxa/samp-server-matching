@@ -2197,3 +2197,21 @@ unchanged). Gain: native AttachObjectToObject 0x474da0
 **3974/5243 (75.80%, bytes 65.09%)**. Remaining: 205.
 Yield satuan/round; plateau otherwise unchanged; 100%
 all-C++ not near.
+
+## Batch 20 round 43 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 114 closest samp-server mismatches
+(41 Pawn natives first; sqlite3.c excluded), feedback CI
+49135426737; 156 dose patches proposed, 152 applied over
+49 files (3 over per-addr cap, 1 old_text not found).
+CI 49136686528 failed compile
+(smallfuncs10/31/37/46); those doses dropped. CI
+49136874971 success: **+1 matched, zero losses**
+([MATCH] 3798 -> 3799 unique addr+symbol; announce 47 /
+samp-npc 392 unchanged). Gain: native
+GetPlayerVehicleSeat 0x471e30 (65B). matched.txt union:
+samp-server **3536/3740 (94.55%, bytes 530840/652768 =
+81.32%)**, total **3975/5243 (75.82%, bytes 65.10%)**.
+Remaining: 204. Yield satuan/round; plateau otherwise
+unchanged; 100% all-C++ not near.
