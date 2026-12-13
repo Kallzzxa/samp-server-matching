@@ -361,7 +361,24 @@ int Func0047B180(void *amx, int *params)
        net->m_c that VC coalesced away (-2). Load/test
        order, shared pool-fail epilogue and values
        unchanged; slot guard below reads vehiclePool. */
-    CVehiclePoolW51 *vehiclePool;
+    /* B20R48: register hint on the named vehiclePool
+       (R47 named-plain vehiclePool inert, obj still
+       484 vs orig 486; register hints were tried on
+       both pools/net-first R35, playerPool-only R41,
+       net R37 -- never on vehiclePool alone in this
+       pool-first layout). Asm: mov eax,[g] / mov ecx,
+       [eax+8] / test ecx,ecx / je pool-fail / mov edx,
+       [eax+0xc] / test edx,edx / je pool-fail, then edx
+       survives the whole player slot guard (esi/ax/
+       edi/ecx churn) as the vehicle slot base
+       [edx+ecx*4+0x2014] -- vehiclePool is a distinct
+       register local from net (eax) and playerPool
+       (ecx), not a temp coalesced into the dying eax
+       net. Register priority (playerPool declared
+       first, vehiclePool second) claims ecx then edx
+       in orig order. Load/test order, shared pool-fail
+       epilogue and values unchanged. */
+    register CVehiclePoolW51 *vehiclePool;
     if (!playerPool || !(vehiclePool = net->m_c)) {
         return 0;
     }

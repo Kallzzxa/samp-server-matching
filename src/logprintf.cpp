@@ -104,8 +104,21 @@ double GetElapsedTime()
         // between the two filds); __int64 prev + a result local
         // compiled 8 bytes short (264 vs 272).
         static LARGE_INTEGER prev_counter = cur;
-        LARGE_INTEGER delta;
-        delta.QuadPart = cur.QuadPart - prev_counter.QuadPart;
+        /* B20R48: delta born as a copy of cur, then compound-
+           subtract prev (R47 perf-init CFG goto inert obj 270
+           vs orig 272; dozens of fallback x87-tail axes also
+           inert at 270, perf branch delta form never dosed).
+           Orig delta regs: mov edi,ecx / sub edi,esi /
+           mov esi,eax / sbb esi,edx -- lo copy+sub before hi
+           copy+sbb, i.e. delta=cur copy mutated in place,
+           delta stored back over cur slot [esp+8], prev
+           stores (mov [prev_lo],ecx / mov [prev_hi],eax)
+           interleaved between fild freq and fdivp with cur
+           kept live in ecx/eax. Born-as-subtraction lets VC
+           coalesce delta with cur and drop a copy/fxch pair
+           (-2); copy-then-compound keeps cur distinct. */
+        LARGE_INTEGER delta = cur;
+        delta.QuadPart -= prev_counter.QuadPart;
         prev_counter = cur;
         return (double)delta.QuadPart / (double)perf_freq.QuadPart;
     } else {

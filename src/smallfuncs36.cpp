@@ -1568,6 +1568,22 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    result initializer should claim ebx at entry
    before the pCatch/pExcept stack loads. Mangling
    unchanged (register not mangled, RAX kept). */
+/* B20R48: optimize("g",off) scoped to Func004A974D.
+   R47 register-result inert: same +0xd rotation, obj
+   mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead of orig
+   mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] /
+   mov [ebp-0x20],ebx / and dword [ebp-0x48],0 (asm
+   0x4a974d, 452B exact size, rest aligned). Alias
+   assumptions a/w-off, barrier, volatile params/
+   result/flag, register hints, comma chain, slot-order
+   decls and forceinline boundary all inert: the edi/esi
+   homing loads are independent of result=est, so the
+   global scheduler hoists them above the ebx claim.
+   Global-optimization-off was never tried here; local
+   scheduling should keep statement order (ebx claim
+   first) while /Os shape/EH/mangling stay. Restored
+   after the function. */
+#pragma optimize("g", off)
 __declspec(noinline) static void *Func004A974D(
     void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
@@ -1881,6 +1897,7 @@ __declspec(noinline) static void *Func004A974D(
     }
     return result;
 }
+#pragma optimize("g", on)
 #pragma optimize("a", on)
 
 // ---- 0x004a98a2 (__finally funclet of CallCatchBlock) ----

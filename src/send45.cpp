@@ -1046,7 +1046,22 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                every use in both loops, so splitting the
                local is semantics-identical; sizeP may
                reuse the dead volatile slot. */
-            int sizeP = GetPacketSize(packet) + packet->m_30;
+            /* B20R48: split priority size sum like the
+               resend size (B20R21 split, in the exact
+               prefix). Orig priority 0x45e9c5-0x45e9d7:
+               push packet / call GetPacketSize, then
+               mov ecx,[edi+0x30] m_30 load AFTER the
+               call (m_38 hi load interleaved), add
+               eax,ecx, sum kept in EAX across the
+               delete test to add edx,eax at 0x45ea3c.
+               The fused init lets VC fold the m_30
+               load into the call sequence; the split
+               forces the post-call reload with packet
+               live across it, as at the resend site
+               (0x45e7a6 mov ebx,[ebp+0x30] after call).
+               Same value, same compares. */
+            int sizeP = GetPacketSize(packet);
+            sizeP += packet->m_30;
             /* B20R45: delete-test spelled currentTime >
                sum (obj 1593 vs orig 1595 after R44 plain
                ackBits 1610->1593). Orig 0x45e9f9: mov
@@ -1102,7 +1117,16 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                materialisation into the adc as orig.
                Count-test guard restores the R41-R45
                1593 form. Same values throughout. */
-            j = 0;
+            /* B20R48: j = 0 back AFTER the m_318 add
+               (inside the plugin block below, as in
+               the R44/R45 1593 form). R47 moved it
+               before the add hoping to sink mov edi,0
+               into the adc (orig 0x45ea84); instead
+               obj shrank 1589 -> 1582 vs orig 1595,
+               i.e. the early zero let VC fold the
+               guard/division zero materialisation
+               away. Restoring the R45 placement
+               recovers that ground toward 1593. */
             m_318[i] += packet->m_30;
             // B19R9: no plugin Size() guard (upstream);
             // orig mov edi,0 inside the m_318 adc
@@ -1152,6 +1176,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    and makes j the live bound operand
                    orig compares against. j is 0 here,
                    semantics identical. */
+                j = 0; /* B20R48: restored R45 placement, see above */
                 if (plugins->m_4) {
                     /* B20R34: signed, orig __alldiv
                        0x4a0d10 as at the resend site. */

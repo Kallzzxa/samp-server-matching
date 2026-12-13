@@ -1123,7 +1123,19 @@ void CUnk0045D840::Wrap()
        walk / push ebx / add ebx,4 -- pp is the ebx
        claimant succeeding head, declared before e/i
        in orig push order. */
+    /* B20R48: claimants declared before q in orig push
+       order ebx/ebp/esi/edi (obj 245 vs orig 251; R47
+       fused head/cap were declared last, after pp/e/i/
+       self, and lost a byte vs the 246 upstream form).
+       Orig push ebx,ebp,esi,edi with ebx=head then the
+       children walk lea ebx,[esi+0xd0], ebp=cap, esi=self
+       then e, edi=i. Declaring head/pp first, then cap,
+       e, i -- all before q, cap/head assigned after the
+       root push as orig mov ebp,[q.m_c] / mov ebx,[q.m_4]
+       -- mirrors that claimant order at entry. */
+    register unsigned int head;
     register void **pp;
+    register unsigned int cap;
     register CElem0045D840 *e;
     register int i;
     // B19R12: explicit plain self alias, used for both
@@ -1245,8 +1257,8 @@ void CUnk0045D840::Wrap()
        [eax+ebp*4-4] / xor ebx,ebx / store, head==0
        same load, else m_0[head-1]. Semantics
        identical. */
-    register unsigned int cap = q.m_c;
-    register unsigned int head = q.m_4;
+    cap = q.m_c;
+    head = q.m_4;
     for (;;) {
         unsigned int tail = q.m_8;
         unsigned int size;
@@ -2099,7 +2111,20 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        + pop ebx in three tails = the 4 missing bytes)
        and hdr spills to its orig stack slot.
        Semantics identical. */
-    register unsigned char hdr = d[0];
+    /* B20R48: plain hdr in the R47 d/o-early context
+       (obj 250 vs orig 254; register hdr was only tried
+       with d/o assigned after the loop R45, and plain hdr
+       only with d/o late R44 -- the combination is the
+       untried cell). Orig hdr is stack-homed across the
+       ctx call: mov al,[ebx] / mov [esp+0x20],al before
+       the call, cmp cl,[esp+0x20] after, while ebx=self
+       then dst, ebp=len then out, esi=i then pad, edi=src
+       are the four callee-saved seats. A register hdr
+       claim can merge into one of those successions and
+       drop ebx; plain hdr takes its orig stack slot and
+       leaves the four successions to seat ebx/ebp/esi/edi
+       (push ebx + pop ebx in three tails = 4 bytes). */
+    unsigned char hdr = d[0];
     i = (unsigned char)(d[1] & 0xf);
     l -= i;
     int outLen = l - 2;

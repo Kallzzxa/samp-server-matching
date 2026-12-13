@@ -102,7 +102,8 @@ struct CPlayerW8 {
         volatile float dz = m_2d05 - z;
         /* B20R45: dy register, volatile dropped (obj still starts 51 push ecx vs orig a1 global load after register range/x/y/z R43/R44 -- a 4-byte frame home orig lacks). Orig dy has NO memory home: fsubr m_2d01 leaves dy x87-resident, its square is fld st(2)/fmul st(3) resident, while dz alone spills fstp [esp+8] to the dead params slot and reloads fld/fmul [esp+8]. Volatile dy claims the push ecx frame home; register dy must stay resident as orig, dz volatile keeping its spill. Same values/order. */
         register float dy = m_2d01 - y;
-        float dx = m_2cfd - x;
+        /* B20R48: register dx like dy R45. Orig dx has no memory home: fld m_2cfd/fsub st(2), square fld st(0)/fmul st(1) resident, while dz alone spills [esp+8]. Plain dx is last plain delta claimant. */
+        register float dx = m_2cfd - x;
         /* B20R34: named sum local + flipped polarity
            (obj 130 vs orig 144).  Orig preloads
            range/x/y/z x87-resident, dz spilled, dy/dx
@@ -203,11 +204,16 @@ struct CPlayerPoolW8 {
         if (id >= (unsigned short)1000) {
             return 0;
         }
-        register void *e = m_24de4[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        /* B20R48: direct (int) slot return (helper
+           register-e + 0/1 R47 inert, obj 138/116).
+           Orig tests slot value itself in esi (push
+           esi/mov esi,[eax+ecx*4+0x24de4]/test esi/
+           pop esi/je) with pool=eax,params=edx,
+           id=ecx live, never materialises 1; pointer-
+           as-int result makes dying value the helper
+           result claimant needing esi (twin 0x4715d0
+           R47 shape). Only 0x4714c0/0x471550 use it. */
+        return (int)m_24de4[id];
     }
     CPlayerW8 *GetPlayerW8(unsigned short id)
     {
@@ -616,8 +622,13 @@ int Func00471550(void *amx, int *params)
        volatile int homes materialise dword stores
        and reloads as z's did, no fld/fstp.
        Same bit values/order. */
-    volatile int x;
+    /* B20R48: declare y before x per orig slot
+       order: y home [esp] (over fDistance zero),
+       x home [esp+4], z spill dead params slot
+       [esp+0x14]; loads still x then y then z.
+       Declaration x/y/z R36-R40 never swapped. */
     volatile int y;
+    volatile int x;
     volatile int z;
     /* B20R46: explicit register slot-state temp e in nested ifs (obj 116 vs orig 121; volatile z read R45 inert). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load into ecx. The && inline test lets it die in a caller-saved seat folding the 5 deficit bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
     if (pool) {

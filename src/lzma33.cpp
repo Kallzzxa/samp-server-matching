@@ -206,7 +206,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // sbb/and form; const cur with no alias should
     // drop the edi convention seat and free eax for
     // len.  Mangling: cur RAE -> PBE, new row needed).
-    volatile unsigned int pos, const unsigned char *cur, unsigned int *son,
+    volatile unsigned int pos, const unsigned char *cur, unsigned int *volatile son, /* B20R48: volatile son param (obj 229 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 4c mov ecx son first; plain diff R47/plain len2 R46/signed mp R45 inert, son qualifier never varied). Asm push ecx, edx=matchPos FIRST, ecx=son, ebx=len(eax), eax=cyclicBufferPos, store; loop reloads son from its slot each iteration mov eax,[esp+0x28]. Plain son hoists ahead of the volatile matchPos read rotating entry +2; volatile son load is sequenced after volatile mp read and reloads per iteration as orig. Top-level volatile unmangled. */
     unsigned int cyclicBufferPos,
     unsigned int cyclicBufferSize,
     // B19R4: volatile cutValue parameter (orig dec/
@@ -865,7 +865,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             /* B20R41: register hv (obj 165 vs orig 163, +2 mov ecx,edx hashValue copy; register hashValue B20R40 / register hash B20R39 inert, hv itself plain in this function). Asm eax=data[1], xor eax,edi crc, xor edx,eax, and eax,0x3ff: hv is eax mutated in place, hashValue edx, hash base the freed ecx, no copy. hv is the only plain claimant among register crc/hashValue/hash/oldPos/pos/avail, so it coalesces and rotates hash to edi, birthing the copy; a register hv claimant holds eax, leaving ecx for hash, dropping the copy -2. */
             register int hv = data[1]; /* B20R44: signed register hv (obj 165 vs orig 163, +2 mov ecx,edx copy; plain crc R43/register mask R42/register hv unsigned R41 inert, hv signedness never varied here). Asm eax=data[1], xor eax,edi crc, xor edx,eax, and eax,0x3ff: hv eax mutated in place, hashValue edx, hash base freed ecx, crc/mask/pos edi, no copy. Signed hv cannot coalesce with unsigned crc/hashValue chain, holding eax so hash takes ecx and copy drops -2. */
             /* B20R40: register hashValue (obj 165 vs orig 163, +2 mov ecx,edx hashValue copy; register hash base B20R39 inert, hashValue itself plain in hv context - decl-order/signed-pair/initializer axes predate hv). Asm edx=0/dh=data[2], ecx=m_24 hash base, xor eax,edi, edi=m_2c mask, xor edx,eax, and edx,edi, ebx=oldPos, edi=m_4 pos, no copy: hashValue is edx mutated in place. A register claimant keeps its edx home so hash base takes freed ecx, dropping the copy -2) */
-            register unsigned int hashValue = (unsigned int)data[2] << 8;
+            unsigned int hashValue = (unsigned int)data[2] << 8; /* B20R48: plain hashValue in hv context (obj 165 vs orig 163, +2 mov ecx,edx copy; plain oldPos R47/plain hash R46/plain pos R45 inert, hashValue register since R40, plain only pre-hv). Asm xor edx,edx/dh=data[2], ecx=hash base freed, xor edx,eax, and edx,edi: hashValue is edx mutated in place short-lived, edi=crc->mask->pos, ebx=oldPos, no copy. Register hashValue claims a seat rotating hashValue to ecx copy; plain seats edx by liveness, hash freed ecx, copy drops -2. */
             /* B20R39: register hash base (obj 165 vs orig 163, +2 mov ecx,edx hashValue copy, crc/mask=ebx hash=edi pos=edx; asm ecx=data, edx=crc[data[0]]->edi, eax=data[1], xor edx,edx/dh=data[2], ecx=m_24 hash base into the ecx freed by data BEFORE xor eax,edi, edi=m_2c mask after it, xor edx,eax, and edx,edi, ebx=oldPos, edi=m_4 pos, no copy. Plain hash local in the hv context seats edi and births the copy; a register hash claimant at its orig load point should claim ecx, leaving edi for crc->mask->pos and edx for hashValue, dropping the copy -2) */
             unsigned int *hash = p->m_24; /* B20R46: plain hash in hv context (obj 165 vs orig 163, +2 mov ecx,edx copy; plain pos R45/signed hv R44/plain crc R43 inert, hash register since R39). Asm ecx=data then ecx=m_24 hash base into freed ecx, edi=crc->mask->pos, edx=hashValue, ebx=oldPos, no copy. Register hash claims callee-saved seat (edi) rotating hashValue to ecx copy; plain hash seats freed ecx by liveness, hashValue edx, copy drops -2. */
             hv ^= crcValue;
@@ -1285,7 +1285,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                place below. Plain hash load at orig point. */
             unsigned int *hash = p->m_24; /* B20R47: plain hash in hv context (obj 212 vs orig 213, -1 short and-form; plain hashValue R46/plain byte2 R45/plain crc R44/plain data R43 inert, hash register since R32 reconstruction, plain hash only pre-hv). Asm mov edx,eax hash3 / mov eax,[esi+0x24] hash base short-lived in eax for the three stores only, edi=hash2/edx=hash3 copies with long ands. Register hash claims a callee-saved seat rotating chain so one and coalesces short in eax; plain hash seats eax by liveness, freeing edi/edx copies with long and-forms +1. */
             hashValue &= mask;
-            register unsigned int oldPos =
+            unsigned int oldPos /* B20R48: plain oldPos in hv context (obj 212 vs orig 213, -1 short and-form; plain hash R47/plain hashValue R46/plain byte2 R45 inert, oldPos register in every dose here). Asm ebp=hash[hashValue+0x10400] oldPos live only to helper push, ebx=mask->pos, edi=hash2/edx=hash3 copies with long and edi,0x3ff/and edx,0xffff. Register oldPos claims callee-saved seat rotating chain so one and coalesces short in eax; plain oldPos seats ebp by liveness to push, freeing edi/edx copies with long and-forms +1. */ =
                 hash[hashValue + 0x10400];
             // B18R10: register pos (orig ebx=mask, then
             // ebx=pos held across the three hash stores
@@ -1533,7 +1533,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // ebx=pos, edi=crc->hash2 copy, ebp=mask->
             // oldPos; R6 mask-before-pos obj 161 vs
             // orig 171 with crc=ebp, mask=edi).
-            register unsigned int pos;
+            unsigned int pos; /* B20R48: plain pos in hv context (obj 165 vs orig 171, -6 copies coalesced; plain byte2 R47/plain crc R46/plain data R45 inert, pos register since B19R7, volatile pos pre-hv). Asm ebp=mask, ebx=pos loaded before dh=data[2], edi=hash2 copy, edx=hash3 copy, long and edx,0xffff/and edi,0x3ff, ebp=oldPos. Register pos claims callee-saved seat rotating chain so hash2/hash3 born in edi/edx with no copies; plain pos seats ebx by liveness to stores, hv eax must copy to edi/edx with long ands +6. */
             // B20R5: no mask local, hashMask field
             // operand below (upstream HASH4_CALC &
             // mf->hashMask; orig ebp=mask freed for

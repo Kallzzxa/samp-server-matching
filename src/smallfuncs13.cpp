@@ -2017,7 +2017,9 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                ((char *)d)[j++] = c; /* B20R46: plain-int j post-inc inside subscript (R34 post-inc subscript was CJ class -> frame/97; plain signed j B20R39 with separate j++ inert SIB [esi+eax]). Orig mov [eax+esi],cl/inc eax: store-then-inc on j=eax as base, d=esi index */
+                /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
+                memcpy((char *)(j + d), s + i, 1);
+                j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -2032,11 +2034,11 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            ((char *)d)[j] = 0; /* B20R46: terminator orig mov [eax+esi],0, return j=eax */
+            memset((char *)(j + d), 0, 1); /* B20R48: memset intrinsic terminator, orig mov [eax+esi],0 / return j=eax; same untried intrinsic addressing path as loop store */
             return (int)j;
         } else {
             d = (int)dst; /* B20R45: direct dst load, orig mov ecx,[esp+0xc] empty path */
-            ((char *)d)[j] = 0;
+            memset((char *)(j + d), 0, 1); /* B20R48: memset intrinsic empty terminator, orig mov [eax+ecx],0 with j=eax base, dst=ecx index */
             return (int)j;
         }
     }

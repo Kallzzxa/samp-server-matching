@@ -576,7 +576,8 @@ void __stdcall ProcessNetworkPacket(
     // allocation the upstream way. EH scopes (bs in
     // 0x19/ping blocks) untouched, so funclets
     // 4b0ea6/4b18db/4b1d10 should stay credited.
-    CPacketB5 *packet;
+    /* B20R48: register hint on the top-level packet (obj 2991 vs orig 2989, +2; R47 remote hint inert, prior lengthBits/throttle/pending/first/node/mutex/out-pair/maxConn hints inert). Orig seats packet in a callee-saved register with no spill slot at every assignment: 0x456a2a mov edi,eax (found packet, stores through edi across InsertNode), 0x456b66 mov esi,eax (0x26 packet, push esi to shared QueuePacket tail), 0x456e27 mov esi,eax (cookie packet), 0x45710e/0x45717f mov ebx,eax (raw packets, word [ebx] index store). Source leaves this top-level claimant plain -- never hinted (i also plain, dosed one at a time). Hinting packet mirrors orig callee-saved seating and targets the 2B pad excess; semantics/EH unchanged. */
+    register CPacketB5 *packet;
     CIdB5 systemAddress;
     unsigned int i;
     /* B20R47: register hint on the top-level remote (obj 2991 vs orig 2989, +2; R46 maxConn hint inert, R39-R45 lengthBits/throttle/pending/first/node hints and R45 found statement-order inert). Orig seats remote in callee-saved esi at every assignment with no spill slot: 0x456824/0x456847 mov esi,eax (0x19 branch, live across GetTimeUS/bs ctor/Write/Method00453AC0), 0x456a8c mov esi,eax (Handle path, cmp [esi+0xcb0],7, lea ecx,[esi+0x10]), 0x456cc1 mov esi,eax (cookie branch, cmp byte [esi+0x748],1, test esi at 0x456de7). Source leaves this top-level claimant plain -- never hinted (packet/i also plain, dosed one at a time). Hinting remote mirrors orig esi seating and targets the 2B pad excess; semantics/EH unchanged. */

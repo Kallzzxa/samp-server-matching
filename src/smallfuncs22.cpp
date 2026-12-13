@@ -1488,9 +1488,8 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
        the inlined switch + variable-index store
        defeats it.  Dummy only; real 484290 matched
        in smallfuncs5. */
-    /* B20R47: direct member stores, overlay ref dropped (orig call 484290/push 8/call 483630, no mov ecx,esi reload; obj 168 vs 166, +0xd disp 95 vs 93; B20R45 added direct m_a2/m_3075 fields but body still stored through overlay reference). Direct member-store dummy is the shape known-callee ECX tracking works on. */
+    /* B20R48: single direct member store dummy, m_a2 read-modify-write dropped (orig call 484290/push 8/call 483630, no mov ecx,esi reload; obj 168 vs 166, +0xd disp 95 vs 93; two-store direct dummy B20R47 inert, as were overlay/switch/staticmethod forms). The m_a2 &= load/store is the only read in the dummy and may defeat known-callee ECX-preservation tracking; a lone byte store through ECX is the minimal body that tracking works on (smallfuncs.cpp Init stores only). Dummy only; real 484290 matched in smallfuncs5. */
     m_3075 = (unsigned char)a;
-    m_a2 &= 0xc0;
 }
 
 void CUnk00487730::Wrap()
@@ -2301,7 +2300,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        sequence, seating push pid ahead of mov
        ecx,this with push id/uid after. */
     pid = m_2d53;
-    pool.Method00467860U(id + 0, pid); /* B20R47: arithmetic node on stack arg, see below */
+    /* B20R48: void-cast call expression, arithmetic node dropped (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx at +0x94, movzx eax,pid/push eax/mov ecx,ebx/push edi at +0xd1; obj pushes ebx/edi ahead of mov ecx, exact size; arithmetic +0 B20R47 inert, as were helper/assignment/comma/identity/member-pointer/reference forms). A cast node wrapping the whole call is a fresh evaluation node for the call sequence, which should seat mov ecx,this between the pid and id pushes. Same callee/args. */
+    (void)pool.Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2404,8 +2404,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
            forces a stack home since esi/edi/ebp/ebx
            are taken; reloading the field as orig
            lets pid die at site 1 and drops the frame. */
-        subA->Method0046ECA0U((unsigned short)uid + 0,
-                              m_2d53); /* B20R47: as site 1 */
+        (void)subA->Method0046ECA0U((unsigned short)uid,
+                              m_2d53); /* B20R48: void-cast, as site 1 */
     }
 }
 
@@ -4330,7 +4330,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        member-helper base (orig id=esi from xor esi
        scan, ebp/edi past scan; register id B20R38
        on fastcall base stayed 211, ebp at +0x1). */
-    unsigned short id;
+    register unsigned short id; /* B20R48: register id on member-helper/no-idx base (orig push ebx/esi only, id=esi scan, ebp/edi shrink-wrapped past early return, movzx ebp,si after calloc; obj 209 vs 208 pushes ebp at +0x1; no-idx elem B20R47 inert, register id was only tried on fastcall/single-body bases B20R38/B20R30, never with void member helper + id-last ushort param). A register claimant for id should seat id=esi in prologue and sink ebp/edi past the -1 return. */
     // B20R14: flat && scan condition (orig push
     // ebx/esi only, id=ESI, ebp/edi pushed after
     // the scan; while+break scan on register s/id/

@@ -1937,8 +1937,10 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                orig xor edx,edx (+2) against the -2 prefix
                (xor+cmp -> test), size kept at 213.
                Semantics identical (found==0 here). */
+            /* B20R48: explicit byte-offset walk seeded from volatile found (R47 else found=i-i inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; indexed entry R42 made the edx zero a compiler induction init hoistable above the guard for compare reuse; off=found was only tried R35 under the volatile merged tail whose zero also fed edx, tail is plain immediate since R39). Orig is an explicit edx offset: xor edx inside out branch, eax=[ecx+0x33c]+edx per iteration, add edx,0xcb8 at tail. found is volatile and 0 here, so off=found is a slot read the compiler cannot const-propagate/hoist: no zero live across guard, test eax,eax/je as orig; mov edx,[found] +2 vs xor edx offsets -2 prefix. */
+            register int off = found;
             do {
-                CEntry0044FF40 *entry = &((CEntry0044FF40 *)m_33c)[index]; /* B20R44: dword member cast, reload per iteration as orig */
+                CEntry0044FF40 *entry = (CEntry0044FF40 *)(m_33c + off);
                 /* B20R16: nested-positive entry tests
                    in the out branch (obj 212 vs orig
                    213; R15 nested only the else branch,
@@ -1973,6 +1975,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                         ++out;
                     }
                 }
+                off += 0xcb8; /* B20R48: orig add edx,0xcb8 before inc edi/cmp/jl tail */
             } while (++index < m_8);
         }
         *cnt = (unsigned short)cached;
@@ -3253,7 +3256,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         /* B20R45: plain t3, register hint dropped (register t3 R44 overshot obj 172->176, prefix push ebp vs orig push esi; baseline one callee-saved seat short). Orig pushes a3 via edi shuttle after in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. Plain t3 loaded before call stays live across tail pushes+id build to late a3 slot at lower claimant priority, aiming claim missing seat without displacing shuttle to ebp. */
         /* B20R46: plain t4 instead of t3 (plain/register t3 R44/R45 overshot 172->176, push ebp vs orig push esi; t1/t5/t12 tried, t4 never). Orig pushes a4 via edi shuttle one push before a3, after id build; t4 live across tail pushes+id build but dies one slot earlier than t3, aiming intermediate claimant weight for missing seat without ebp displacement. */
         /* B20R47: plain t8 instead of t4 (t3/t4/t5 plain/register overshot 172->176 push ebp vs orig push esi; t12 inert, t1 175; tail-arg temp never tried). Orig pushes a8 via edi shuttle as last tail push before in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. t8 live across a12..a9 pushes but dies at a8 slot before id build -- shorter than t3/t4/t5 which span id build -- aiming claim missing callee-saved seat (+2) without ebp displacement. */
-        int t8 = *(volatile int *)&a8;
+        /* B20R48: plain t10 instead of t8 (t8 R47 obj 172->175 vs orig 174, prefix +0x7 push ebp vs orig push esi; t12 inert at 172, t3/t4/t5 176). Orig pushes a12..a8 via edi shuttle, ebx=a6/bx word, esi=vtable, edi=shuttle: exactly three callee-saved seats. t8 live across a12..a9 pushes claimed a seat but displaced shuttle to ebp (+3); t10 dies at its slot after only a12/a11 pushes, shorter live range aiming claim the missing seat (+2 -> 174) without ebp displacement. */
+        int t10 = *(volatile int *)&a10;
         return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
@@ -3262,9 +3266,9 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a5,
                    CId30(idd = *(volatile unsigned int *)&a6,
                          idw),
-                   t8,
+                   *(volatile int *)&a8,
                    *(volatile int *)&a9,
-                   *(volatile int *)&a10,
+                   t10, /* B20R48: t10 at its own slot, a8/a9 back to volatile shuttle reads */
                    *(volatile int *)&a11,
                    *(volatile int *)&a12);
     } else {

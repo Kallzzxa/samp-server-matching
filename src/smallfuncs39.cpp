@@ -231,10 +231,11 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         else
             m_234 = Import00459B40_004B2278(host);
         if (m_5 == false) {
-            unsigned int ProcessPacketsThreadID = (unsigned int)zero;
-            m_374 = Helper00459B40_004A1EF1((void *)zero, 0x200000,
+            /* B20R48: literal 0/NULL at thread call only, named zero kept for stores/cmp/V09 (asm evidence: orig push EDI flags at +0x1e4, push EDI security, mov [ESP+0x24],EDI threadID store, all same EDI zero claimant; obj xor reg,reg at +0x1e4 +2 jump disps with (void*)zero conversions R45-R47 -- int-to-void* conversion breaks CSE like the unsigned flags conversion noted R39, literal null-pointer constants CSE directly with the EDI zero; all-literal form R42/R43 lacked the named-zero claimant for the descending stores/cmp host,EDI) */
+            unsigned int ProcessPacketsThreadID = 0;
+            m_374 = Helper00459B40_004A1EF1((void *)0, 0x200000,
                                             Thread00459B40, this,
-                                            (void *)zero,
+                                            (void *)0,
                                             &ProcessPacketsThreadID);
             if (m_374 == (void *)zero) {
                 V09(zero, zero);
@@ -836,9 +837,9 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        push ESI at +0x7 = header-first decl R43/R45
        colored header=EBX/pkt=ESI. Pkt-first was only
        tried without slot locals declared first) */
-    register CPacket0045C120 *pkt;
-    int header; /* B20R47: header plain, pkt sole register claimant (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX in both decl orders with both register R37/R43/R45/R46. Dropping the register hint on the longer-lived header lets register pkt claim EBX first, header takes next callee-saved ESI; pkt-only register was tried R9 only without slot-locals-first decls) */
-    pkt = packet;
+    CPacket0045C120 *pkt;
+    register int header; /* B20R47: header plain, pkt sole register claimant (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX in both decl orders with both register R37/R43/R45/R46. Dropping the register hint on the longer-lived header lets register pkt claim EBX first, header takes next callee-saved ESI; pkt-only register was tried R9 only without slot-locals-first decls) */
+    pkt = packet; /* B20R48: header sole register claimant, pkt plain (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX with pkt sole register R47 and both register R37-R46. Register allocation gives the first register claimant ESI, so hinting only the longer-lived header claims ESI for header and leaves EBX for plain pkt) */
     pkt->m_1c = 1;
     header = (Method0045B1F0(pkt) + 7) >> 3;
     dataBytes = (pkt->m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
@@ -2162,7 +2163,7 @@ void CUnk0045DD40::Wrap()
            Reading m_438 member with pingProd in EAX
            clobbering t438 low forces the natural member
            reload, high stays EDX) */
-        __int64 hist = pingProd; /* B20R47: hist born as zero-extended pingProd, m_438 added as separate step (asm evidence: orig imul EAX,ping, mov EDI,[ESI+0x438] low reload, xor ECX,ECX zero-extension, add EAX,EDI/adc ECX,EDX, then add EAX,0x7a120/adc ECX,EBX second add, high store mov [ESI+0x43c],EDX delayed past both adcs; obj 396 vs orig 405 with combined hist=pingProd+m_438 R46, which CSEs t438 low in a register and merges the extension. Separate hist=pingProd init mirrors orig xor ECX step and forces the m_438 add as its own add/adc pair) */
+        register __int64 hist = pingProd; /* B20R48: register hist claimant (asm evidence: orig no frame, hist EAX:ECX born xor ECX,ECX/add EAX,EDI/adc ECX,EDX, second add/adc ECX,EBX, m_448 stores EAX/ECX, histEnd mov EDX,EAX/mov EAX,ECX; obj 396 vs orig 405 with plain hist R46/R47 CSEing t438 low in a slot and merging extension. Register hist like register histEnd R42 forces the EAX:ECX claimant pair and member low reload) */ /* B20R47: hist born as zero-extended pingProd, m_438 added as separate step (asm evidence: orig imul EAX,ping, mov EDI,[ESI+0x438] low reload, xor ECX,ECX zero-extension, add EAX,EDI/adc ECX,EDX, then add EAX,0x7a120/adc ECX,EBX second add, high store mov [ESI+0x43c],EDX delayed past both adcs; obj 396 vs orig 405 with combined hist=pingProd+m_438 R46, which CSEs t438 low in a register and merges the extension. Separate hist=pingProd init mirrors orig xor ECX step and forces the m_438 add as its own add/adc pair) */
         hist += m_438;
         hist += 500000;
         m_448 = hist;
@@ -3681,7 +3682,7 @@ void CUnk00465560::Wrap(float dt)
            form R32 duplicated entry condition, obj +14 vs
            do-while -2. Entry proven by highest>=0 guard) */
         do {
-            if ((unsigned short)i < 1000 && pool->m_24de4[idx]) {
+            if ((unsigned short)i < 1000) if (pool->m_24de4[idx]) { /* B20R48: nested split of outer condition (asm evidence: orig cmp AX,0x3e8/jnc tail and mov ESI,[ECX+EDI*4+0x24de4]/test ESI,ESI/jz tail as two separate tests, same shape as inner split B20R11F and second-loop split R46; combined && obj 340 vs orig 341 through R46) */
                 // Batch 17 r4: explicit countdown slot (orig
                 // frame 0x10 with [esp+0x10]=0x7d0 before the
                 // inner loop; plain j loop frame was 0xc).
@@ -3730,6 +3731,7 @@ void CUnk00465560::Wrap(float dt)
                     j++;
                     used++;
                 } while (--countdown);
+            }
             }
             i++; /* B20R38: split inc/widen at tail (orig inc EAX/movzx EDI,AX/cmp EDI,EDX/store i slot/jle head) */
             idx = (unsigned short)i;

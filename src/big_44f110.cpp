@@ -511,7 +511,32 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            sequence and instruction multiset unchanged,
            size should stay 2341. Risk: flag
            canonicalizes (cluster unchanged). */
-        const float elapsedTime =
+        /* B20R48: register on elapsedTime only. Asm
+           evidence: sole cluster +0x380 -- orig mov
+           edi,[esi+0x108] (queue load) BEFORE mov
+           [esp+0x78],ecx (reliableMessageDataBitsResent
+           low spill, ecx loaded [esi+0x90] at +0x33c),
+           then received-kbits fmul 0.001 at +0x38a; obj
+           emits spill first, queue load one slot late
+           (B20R47 7ULL competitor literal inert, same
+           cluster). Register was dosed on every other
+           FP local in this forest (kbitsPerSecondReceived
+           B20R26, kbitsPerSecondSent B20R41,
+           inverseElapsedTime B20R42, receivedBits B20R44,
+           sentBits B20R45, elapsedSeconds/instKbits
+           B20R46), all inert, and const on this local
+           (B20R40, inert), but never register on
+           elapsedTime itself -- the float local whose
+           conversion feeds inverseElapsedTime and
+           elapsedSeconds, hence both kbits product trees
+           and the elapsed fstp bracketing the swap.
+           Storage-class flags are proven scheduler
+           tie-break input at this slot (B18R14 const
+           conversions moved first diff +0x2d8 -> +0x386).
+           Value, fild/fmul/fdiv sequence and instruction
+           multiset unchanged, size should stay 2341.
+           Risk: hint canonicalizes (cluster unchanged). */
+        register const float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         /* B20R27: const on inverseElapsedTime only.
            Every prior qualifier dose touched the queue

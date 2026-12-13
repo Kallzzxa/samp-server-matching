@@ -1218,7 +1218,7 @@ void Func00408010(void *a)
             int (__cdecl *f)(void *, int, int, void *),
             void *saved, int lo, int hi)
         {
-            ((int (__cdecl *)(void *, ...))f)(saved, lo, hi, this); /* B20R47: split lo/hi through variadic cast inside __thiscall go, see hi declaration above. */
+            f(saved, lo, hi, this); /* B20R48: variadic cast inside go dropped, plain split lo/hi call (B20R47 split+go+variadic: obj 91 vs orig 95, shrank from B20R46 93 -- variadic trailing-arg handling lets hi/lo recompute and drops the ebp seat; plain split inside __thiscall go was 94 at B20R42). Orig push esi/mov esi,[g_004ED540]/test/push ebx,ebp,edi/xor eax/call Helper00407390/mov edi,[g_004ED544]/cdq/mov ebx,eax/push g_004ED530/mov ebp,edx/mov [g_004ED540],0/call Helper00407E90/mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi: ebx/ebp pair held across Helper00407E90, a materialised in ecx. Restoring the plain 4-arg call beside named register hi (kept) should restore the ebp seat toward 94/95. Mangling unchanged. */
         }
     };
     Helper00407E90(g_004ED530);
@@ -2093,8 +2093,8 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        result is first callee-saved claimant (esi, xor
        after pushes as orig), bOld second (edi), freeing
        edx for amxArg. Mangling unchanged. */
-    CUnk004056E0 *bOld = (CUnk004056E0 *)(int)bParam; /* B20R46: bOld born through a scalar-int cast (B20R43 cell temp: obj 145 vs orig 143, prefix +0x5 obj 45 mov eax,[ebp+0xc] b-load first vs orig 55 mov edx,[ebp+8] amx first, push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]). The plain pointer copy seats bOld=esi via mov eax,[ebp+0xc]/mov esi,eax (+2 over orig direct mov edi,[ebp+0xc]) and hoists ahead of the amx edx load; routing the copy through int changes its allocator class against register char* result (int-bOld class swap was only tried as a volatile slot load, B19R12, never as a plain cast copy beside the cell temp), so result should claim esi, bOld edi loaded direct, freeing edx for amxOld at the call. Mangling unchanged (local cast only). */
-    Helper00403100(amxOld, bOld->m_8, (int *)&bParam); /* B20R42: alias read at call site, see above. */
+    CUnk004056E0 *bOld; /* B20R48: bOld declared unborn, assigned inside the Helper00403100 m_8 argument below (B20R47 result init-at-declaration inert: obj 145 vs orig 143, prefix +0x5 obj 45 mov eax,[ebp+0xc] b-load first vs orig 55 mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig edi load sits immediately before ecx=[edi+8], after the amx edx load: bOld is born during argument evaluation, not in a prior statement, so result (zeroed at declaration) is the first callee-saved claimant seating esi and bOld second seating edi, amx load leading. Born-in-argument untried (decl order, class swaps, hints, born placement between statements, pair struct, int-cast copy all closed). Mangling unchanged. */
+    Helper00403100(amxOld, (bOld = bParam)->m_8, (int *)&bParam); /* B20R48: bOld born here, see above. */
     Helper004031D0(bParam, &len.m_0);
     if (!len.m_0)
         return result;

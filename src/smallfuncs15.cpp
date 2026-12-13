@@ -607,7 +607,18 @@ static __inline int Scan0046D2A0(const int *s, int prec)
    still take esi on live range (scan+copy), leaving
    ecx for p and edx for prec/pad.  Mangling unchanged
    (register does not mangle), same values/tests. */
-void Func0046D2A0(register char **out, int *rem,
+/* B20R48: out plain, register hint dropped (R47 SeatP fastcall
+   inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/
+   prec=edx at +0x6/+0x13/+0x17/+0x1c). Orig out=ebx by live
+   range alone (push ebx/mov ebx,out, final mov [ebx],ecx),
+   p=mov ecx,[ebx] leftover seat, prec/pad=edx chain. Every
+   hint/order/copy dose targeted p/prec/pad/r/n/s/width; the
+   register hint on out itself (inherited from the narrow twin
+   where p=edx) was never dropped -- it may promote its derived
+   value p to the first caller-saved seat edx ahead of prec.
+   Plain out should keep ebx, leaving ecx for p and edx for
+   prec/pad. Mangling unchanged, same values/tests. */
+void Func0046D2A0(char **out, int *rem,
                   const int *s,
                   int width, int prec)
 {
@@ -1224,7 +1235,19 @@ int Func004715D0(void *amx, int *volatile params)
        fld/fstp.  Same bit values/order. */
     volatile int x;
     volatile int y;
-    volatile int z;
+    /* B20R48: z plain int, x/y stay volatile homes (R47 direct-int
+       slot return inert, obj 116 vs orig 121). Orig coord traffic
+       is asymmetric: x mov eax,[edx+8]/mov [esp+4],eax and y mov
+       eax,[edx+0xc]/mov [esp],eax are stack homes reloaded for
+       the pushes (mov eax,[esp+8] / mov edx,[esp+4]), but z is
+       mov edx,[edx+0x10] kept in register, pushed via the
+       redundant mov eax,edx / push eax, and only spilled dead
+       to the params slot mov [esp+0x14],edx -- never reloaded.
+       Volatile z forces a home reload like x/y and folds that
+       register push+spill sequence; plain z should materialise
+       mov eax,edx/push/spill (+~5 bytes) while volatile x/y keep
+       their store/reload homes. Same values/order. */
+    int z;
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /

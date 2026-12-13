@@ -1541,9 +1541,17 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        register pre-colors the esi chain without fn's
        declaration competing for edi, leaving data/fn
        to coalesce in edi). */
+    /* B20R48: register idx+fn pair, buf plain (orig push
+       ebx/esi/edi, mov edi,[data], idx/bl born from
+       Method00460AC0 al and reused xor bl,bl, buf reusing
+       esi after this dies, fn mov edi,eax reusing data's
+       edi; idx+buf B20R46/p-after-bs B20R47 still seat
+       data in ebx at +0x24 -- fn register pre-colors the
+       edi coalescing chain for data/fn while buf, born
+       late and plain, takes the freed esi). */
     register unsigned char idx;
-    register char *buf;
-    CRpcFn38 *fn;
+    char *buf;
+    register CRpcFn38 *fn;
     CBit38 bs(data, len, 0);
     /* B20R47: p copy declared after bs construction
        (orig push ebx/esi/edi then mov edi,[data] for
@@ -1801,7 +1809,15 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                char clone param B20R44 still obj +3 in the
                loop body -- a plain byte variable's !useData
                should materialize as setz cl only). */
-            unsigned char useData;
+            /* B20R48: useData register (orig mov bl,1 /
+               xor bl,bl, test bl,bl/setz cl/push ecx,
+               test bl,bl then mov ebx,[ebp-0x1c] bytes
+               reload only in else arm; plain useData with
+               every bool/uchar type combo stayed obj +3
+               -- explicit register should pin bl, keep
+               bytes in ebx through huffman arm, and drop
+               the extra reload/movzx in the loop body). */
+            register unsigned char useData;
             if ((unsigned char)a && !f.flag && i + 1 == f.count)
                 useData = 1;
             else
@@ -2105,8 +2121,16 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        inc al; unsigned char len promoted full-width
        into Write2 forces inc eax, obj -1 in every
        prior len dose). */
-    register int len = strlen(f.name);
-    len++;
+    /* B20R48: len is unsigned char initialized with the
+       cast sum in one expression (orig strlen loop sub
+       eax,ecx / inc al / push 1 / mov bl,al, byte store
+       to scratch, movzx edx,bl for Write2 -- only the
+       low byte of strlen+1 is observable, so the cast
+       narrows inc to al; int len with byte casts B20R47
+       went obj -2, separate uchar len++/len=strlen
+       doses forced inc eax). */
+    register unsigned char len =
+        (unsigned char)(strlen(f.name) + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
     f.c = (unsigned char)len;
@@ -2706,15 +2730,18 @@ void *CRak38::Method00457CA0()
     void *packet;
     void *node;
     unsigned int i;
-    register CQueue38 *queue;
-    register CList38 *list;
+    /* B20R48: no queue/list pointer locals, members
+       addressed directly (orig lea ebp,[esi+0xde8] once,
+       lea ebx,[esi+0xdd0] at drain head and on goto
+       re-entry, queue fields [ebp+N] -- VC materializes
+       member addresses itself; register queue/list
+       locals added after the obj -2 member-direct shape
+       coincide with obj -12 ever since). */
     if (!V10())
         return 0;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
-    queue = &m_de8;
 drain:
-    list = &m_dd0;
     /* B20R39: drain as for loop with Head() increment
        (orig two Head call sites: initial mov ecx,ebx/
        call Head/test edi/jz, body p=*node, Next,
@@ -2761,13 +2788,13 @@ drain:
        -12 -> -16, no rotation -- explicit initial
        test plus do-while bottom test keeps both
        Head call sites in orig order). */
-    node = list->Head();
+    node = m_dd0.Head();
     if (node) {
         do {
             p = *(void **)node;
-            list->Next();
-            node = list->Head();
-            queue->Push((void **)&p);
+            m_dd0.Next();
+            node = m_dd0.Head();
+            m_de8.Push((void **)&p);
         } while (node);
     }
     /* B20R33: named size local (obj -2; orig Size()

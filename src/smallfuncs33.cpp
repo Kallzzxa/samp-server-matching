@@ -524,7 +524,7 @@ struct CByte0047B650 {
        8-byte width was only tried as yr reference (R29) and
        Write8 temp (R34/R39), never as named y with named w
        both declared before bs. */
-    char _pad[7];  /* B20R47: 8-byte y home with volatile w (R41 y8 was plain-w: frame +4, w below y; R46 volatile ushort w inert, w still packs into 4-byte y at bs-8, disp -4 at +0x39/+0x4d/+0x60/+0x69). Orig byte slot bs-8, w slot bs-4, frame bs+8: an 8-byte volatile y spans bs-8..bs-1 and the volatile w home, which cannot share y's base slot, should seat in y's upper half at bs-4, frame unchanged. Combo y8+volatile-w+volatile-y untried. */
+    char _pad[3];  /* B20R48: y back to 4-byte home (R47 y8+volatile-w: frame 0x120 vs orig 0x11c, bs/params disp +4 at +0x17/+0x1f/+0x28, w disp -4 at +0x39 -- 8-byte y pushed bs up and w seated below y). Orig layout y(bs-8)/w(bs-4)/bs frame 0x11c is exactly two 4-byte homes below bs; the lever this round is w's home type below, not y width. */
 };
 struct CNet0047B650 {
     void SendAll0047B650_00493960(const char *rpc, CBit0047B650 *bs,
@@ -672,7 +672,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        by stack packing (w cannot share y at bs-8, seats bs-4
        as orig), while the plain ushort alias lvalue should
        restore xor/mov ax/dword store as standalone w did. */
-    volatile unsigned short wv;
+    /* B20R48: w home is volatile INT, not volatile ushort (R46 volatile ushort home via alias inert: w packed into y at bs-8, disp -4; R47 y8 frame +4). Orig w slot is a full dword object: xor eax/mov ax,[esi+4] then dword mov [bs-4],eax, second write dword mov [bs-4],edx -- the home the compiler allocated was dword-width. A volatile int home is a distinct dword object that stack packing should not merge into y's 4-byte home; ushort alias keeps xor/mov-ax + dword store scheduling. Volatile-int home untried (only volatile ushort/struct homes). */
+    volatile int wv;
     unsigned short &w = (unsigned short &)wv;
     CBit0047B650 bs;
     /* B20R44: volatile y home (R43 assign-before: byte load
@@ -1055,7 +1056,7 @@ struct CByte0047B730 {
        byte at bs-8; named w dead before y assigned should
        pack into y's upper half at bs-4. Width untried as
        named y + named w before bs. */
-    char _pad[7];  /* B20R47: 8-byte y home with volatile w, twin of 47b650 (R41 y8 plain-w frame +4; R46 volatile w inert, packs into 4-byte y at bs-8, disp -4 at +0x39/+0x4d/+0x60/+0x69). Orig byte bs-8, w bs-4, frame bs+8: 8-byte volatile y spans bs-8..bs-1, volatile w seats in upper half bs-4. Combo untried. */
+    char _pad[3];  /* B20R48: y back to 4-byte home (R47 y8+volatile-w: frame 0x120 vs orig 0x11c, bs/params disp +4 at +0x17/+0x1f/+0x28, w disp -4 at +0x39 -- 8-byte y pushed bs up and w seated below y). Orig layout y(bs-8)/w(bs-4)/bs frame 0x11c is exactly two 4-byte homes below bs; the lever this round is w's home type below, not y width. */
 };
 struct CNet0047B730 {
     void Send0047B730_00493C10(const char *rpc, CBit0047B730 *bs,
@@ -1186,7 +1187,8 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        by stack packing (w cannot share y at bs-8, seats bs-4
        as orig), while the plain ushort alias lvalue should
        restore xor/mov ax/dword store as standalone w did. */
-    volatile unsigned short wv;
+    /* B20R48: w home is volatile INT, not volatile ushort (R46 volatile ushort home via alias inert: w packed into y at bs-8, disp -4; R47 y8 frame +4). Orig w slot is a full dword object: xor eax/mov ax,[esi+4] then dword mov [bs-4],eax, second write dword mov [bs-4],edx -- the home the compiler allocated was dword-width. A volatile int home is a distinct dword object that stack packing should not merge into y's 4-byte home; ushort alias keeps xor/mov-ax + dword store scheduling. Volatile-int home untried (only volatile ushort/struct homes). */
+    volatile int wv;
     unsigned short &w = (unsigned short &)wv;
     CBit0047B730 bs;
     /* B20R44: volatile y home, twin of 47b650 (R43 assign-
@@ -1841,19 +1843,19 @@ int Func0047D7A0(void *amx,
        targets as positive tests; nested was only tried
        pre-p-ref/register-pool/register-params combo, may
        claim esi save in prologue. Semantics identical. */
-    if (pool) {
-        if (pool->Is(p.m_4)) {
-            int flag = p.m_8;
-            bs.Write16(p.m_4);
-            if (flag || pool->At(p.m_4)) {
-                g_p0047D7A0_004FC438->SendC00493A40(
-                    g_sz0047D7A0_004BE944, &bs,
-                    (unsigned short)p.m_4, 2);
-            }
-            g_p0047D7A0_004FC438->Send00493C10(
+    /* B20R48: while+break guard shape (nested-positive R45-R47, flat-&& R39, goto-exit R42, register/copy/ref claimants all inert: push esi shrink-wrapped past lea ecx,bs at +0x1c, orig push ebx/push esi/lea ecx,[esp+0xc] with mov esi,[esp+0x134] only after pool je). Orig je/jnc/jz all jump forward to the single dtor epilogue and esi save is in the prologue despite params loading after the pool test -- a loop header makes params/pool live across a back-edge in the allocator's view, which may claim the esi save in prologue order while the load still sinks past the pool je. Semantics identical: body runs at most once. */
+    while (pool && pool->Is(p.m_4)) {
+        int flag = p.m_8;
+        bs.Write16(p.m_4);
+        if (flag || pool->At(p.m_4)) {
+            g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
                 (unsigned short)p.m_4, 2);
         }
+        g_p0047D7A0_004FC438->Send00493C10(
+            g_sz0047D7A0_004BE944, &bs,
+            (unsigned short)p.m_4, 2);
+        break;
     }
     return 1;
 }
@@ -3213,7 +3215,8 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            register slot untried (register only as volatile ref
            in claimant-zoo shape); hint may claim esi for slot
            ahead of this=edi. */
-        slot = &m_b7[g_table0048A230[idx]];  /* B20R45: declared at top */
+        /* B20R48: slot via table-value + array-decay operand order (register m R47, register slot-at-top R45, int idx R46, reference/nested/direct axes all inert: this=esi/slot=edi swapped at +0x28/+0x2a/+0x4a/+0x4c, orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+0xb7]). Orig lea index=ecx (table byte) base=edi (this): writing the expression table-first mirrors that index/base assignment and may recolor slot=esi, this=edi. Address-of-subscript form was the only slot expression in the plain body. */
+        slot = g_table0048A230[idx] + m_b7;  /* B20R48: see above */
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx

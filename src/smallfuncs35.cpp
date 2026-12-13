@@ -763,65 +763,23 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     char buf[18];
     CPlayerPool35 *pool = m_8;
     CPlayer35 *player = pool->Get(packet->m_0);
-    CBit35 bs(packet->m_10, packet->m_8, 0);
-    /* B20R45: asm evidence: orig lea ecx,[esp+0x24] (&bs)
-       before jnz state, ecx reused as ReadBits this and
-       dtor this; bsr bound after state (R44) still gave
-       jnz at +0x65 with lea rematerialized. Binding bsr
-       immediately after bs construction, before the state
-       load, makes &bs the claimant materialized ahead of
-       cmp/jnz instead of after it. */
-    int state = m_5e;
-    /* B20R47: asm evidence: orig mov eax,[esi+0x5e]/cmp
-       eax,1/EH-state store/lea ecx,[esp+0x24] (&bs)/jnz,
-       ecx reused as ReadBits this and dtor this on jnz
-       edge. Bsr bound before state load (R45) and switch
-       dispatch (R46, obj 273) both missed; binding bsr
-       after the state load materializes &bs between cmp
-       and jnz exactly as orig, plain if restored. */
-    CBit35 &bsr = bs;
-    /* B20R41: asm evidence: orig lea ecx,[esp+0x24] (&bs)
-       before jnz state, ecx reused as ReadBits this and
-       dtor this on jne path; obj jnz at +0x65 with named
-       bsp (lea rematerialized at uses). Plain bs member
-       calls (matched sibling 4953a0 form) let scheduler
-       hoist the dtor lea ahead of jnz. */
-    /* B20R42: asm evidence: orig lea ecx,[esp+0x24]
-       (&bs) before jnz state, ecx reused as ReadBits
-       this and dtor this on the jne path; plain nested
-       if (R41) and named bsp (pre-R41) both emit jnz
-       at +0x65 with lea rematerialized. Early-exit
-       goto form makes the dtor the direct jnz target
-       with &bs live on both edges. */
-    /* B20R43: asm evidence: orig lea ecx,[esp+0x24]
-       (&bs) before jnz state, ecx reused as ReadBits
-       this and dtor this on jne path; named pointer
-       bsp and goto form both rematerialized lea at
-       uses (jnz at +0x65). Reference local bound
-       before the check is a distinct claimant form:
-       &bs materializes once ahead of jnz and serves
-       ReadBits/Read/dtor. */
-    /* B20R44: asm evidence: orig lea ecx,[esp+0x24] (&bs)
-       before jnz state, ecx reused as ReadBits this and
-       dtor this on jne path; reference+goto (R43) and
-       plain nested if (R41) both rematerialized lea
-       (jnz at +0x65). Reference bsr with plain nested
-       if(state==1) is the untried combination: &bs live
-       across the branch into both ReadBits and the
-       merge-point dtor. */
-    /* B20R46: asm evidence: orig lea ecx,[esp+0x24] (&bs)
+    /* B20R48: asm evidence: orig lea ecx,[esp+0x24] (&bs)
        at +0x65 before jnz state at +0x69, ecx reused as
-       ReadBits this and as dtor this on the jnz edge
-       (jnz target skips merge lea); bsr reference bound
-       before state load (R45) still jnz at +0x65. Switch
-       dispatch on state is the untried control shape:
-       case entry makes &bs live into both the case body
-       (ReadBits) and the default dtor edge, hoisting lea
-       ahead of the cmp/jnz as orig. */
+       ReadBits this and dtor this on jnz edge (jnz target
+       skips merge lea). Bsr reference bound after state
+       load (R47) still gave jnz at +0x65. State declared
+       before bs but assigned after ctor (orig load point
+       mov eax,[esi+0x5e] after bs ctor) with plain bs
+       member calls is the untried claimant order: state
+       claimant precedes bs, so &bs materializes ahead
+       of cmp/jnz and serves ReadBits/Read/dtor. */
+    int state;
+    CBit35 bs(packet->m_10, packet->m_8, 0);
+    state = m_5e;
     if (state == 1) {
         a = 0;
-        bsr.ReadBits((char *)&a, 8, state);
-        bsr.Read(buf, 0x12);
+        bs.ReadBits((char *)&a, 8, state);
+        bs.Read(buf, 0x12);
         if (player) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
@@ -1105,9 +1063,18 @@ void Func00497890(CArg00497890 *arg)
     unsigned short hi;
     CPlayerPool35 *pool;
     unsigned int lo;
-    CId35 *src = &arg->m_8;
-    lo = src->m_0;
-    hi = src->m_4;
+    /* B20R48: asm evidence: orig mov eax,[esp+0x124] arg,
+       add eax,8, mov edi,[eax] lo, mov bx,[eax+4] hi
+       before bs ctor, esi=pool after ctor; obj 270 vs
+       orig 273 = folded add eax,8 (3 bytes). Src-pointer
+       form (R47) folded +8 into displacements. Integer
+       address base += 8 cannot fold into a displacement,
+       forcing add eax,8 with lo/hi loads [eax]/[eax+4],
+       hi/pool/lo claimant order unchanged. */
+    unsigned int base = (unsigned int)arg;
+    base += 8;
+    lo = *(unsigned int *)base;
+    hi = *(unsigned short *)(base + 4);
     CBit35 bs;
     pool = g_004FC438_35->m_8;
     CId35 pid;
@@ -2088,8 +2055,19 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                &tmp.m_0[i]+(m_0-tmp.m_0) is a distinct
                claimant: LICM hoists the invariant diff
                to edi at loop entry, quot anchored at tmp. */
+            /* B20R48: asm evidence: orig loop entry
+               mov edi,edx (this)/lea eax,[esp+0x10] (&tmp)/
+               sub edi,eax byte-diff in edi, per iter
+               lea edx,[edi+esi*4]/lea eax,[esp+edx+0x14]
+               quot=&tmp[i]+diff, tmp load [esp+esi*4+0x14];
+               obj 235 vs orig 243 = folded 8-byte diff.
+               Direct &m_0[i]/m_0+i quot forms all folded.
+               Named dst=m_0 local: quot &dst[i] against
+               tmp.m_0[i] load gives IV optimization two
+               distinct bases, forming edi diff at entry. */
+            unsigned int *dst = m_0;
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &m_0[i], &carry);
+                           &dst[i], &carry);
         }
     }
     if (rem) {
@@ -2885,12 +2863,21 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        volatile stores pin cd/cc/ce/d2/d6 order while arg
        loads hoist ahead as orig. */
     {
+        /* B20R48: asm evidence: orig loads al=a6, dl=a5,
+           ecx=a7, stores [ebp+0x192]=al (m_cd), loads
+           al=a9, stores [ebp+0x191]=dl (m_cc), loads
+           edx=a8, stores m_d6/m_ce/m_d2 in that order.
+           Volatile stores (R47) still swapped a5/a6 loads
+           (+0xb9) and cc/cd stores. Plain e-pointer stores
+           in exact orig store order cd/cc/d6/ce/d2 (d6
+           third, untried) let loads hoist a6/a5/a7 ahead
+           as orig without volatile pinning. */
         CElemView *e = (CElemView *)((char *)this + idx * 0xd7);
-        *(volatile unsigned char *)&e->m_cd = a6;
-        *(volatile unsigned char *)&e->m_cc = a5;
-        *(volatile int *)&e->m_ce = a7;
-        *(volatile int *)&e->m_d2 = a8;
-        *(volatile unsigned char *)&e->m_d6 = a9;
+        e->m_cd = a6;
+        e->m_cc = a5;
+        e->m_d6 = a9;
+        e->m_ce = a7;
+        e->m_d2 = a8;
     }
     m_c1++;
 }

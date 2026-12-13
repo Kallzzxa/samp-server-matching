@@ -3367,10 +3367,10 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R44: manual vec field stores in orig load order x/z/y, standalone struct copy dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] then push edi at +0x11, stores interleaved with pushes; obj 326 vs 324 push edi at +0x8 (R43 register int id inert, R41/R42 plain s inert). Manual stores last tried pre-body-helper (B20R32); in helper+register-id shape the explicit x/z/y load sequence may sink EDI save below loads and drop +2. */
     /* B20R45: volatile int loads for manual vec stores x/z/y. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] then push edi; obj 325 vs 324, prefix +0xc orig 56 (edx load) vs obj 4e (ecx vy load second, R44 manual stores). Volatile loads tried standalone pre-body-helper (B20R15), never with manual int stores in helper shape; volatile accesses sequence x,z,y while encodings stay dword movs. */
     /* B20R46: volatile manual stores in source order x/y/z. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc]; obj 325 vs 324, +0xc orig 56 vs obj 4e (vy load second despite volatile x/z/y source order R45, scheduler swaps 2nd/3rd). Mirroring the observed swap in source order should issue vz second in EDX as orig. */
-    /* B20R47: stores back to orig x/z/y order under volatile s. */
-    *(int *)&vec.m_0 = *(volatile int *)&s->vec.m_0;
-    *(int *)&vec.m_8 = *(volatile int *)&s->vec.m_8;
-    *(int *)&vec.m_4 = *(volatile int *)&s->vec.m_4;
+    /* B20R48: volatile vec destination stores too, x/z/y load-store pairs. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi, stores interleaved with pushes; obj 325 vs 324 vy load second at +0xc despite volatile loads (R45) and volatile s (R47 inert). Volatile dst stores sequence each load against its store (encodings unchanged dword movs), untried standalone in body-helper shape. */
+    *(volatile int *)&vec.m_0 = *(volatile int *)&s->vec.m_0;
+    *(volatile int *)&vec.m_8 = *(volatile int *)&s->vec.m_8;
+    *(volatile int *)&vec.m_4 = *(volatile int *)&s->vec.m_4;
     /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
     /* B20R43: register int id in body-helper+standalone-struct-copy shape. Asm: orig vec loads eax/edx/ecx then push edi at +0x11, edi=eax full; obj 326 vs 324 push edi at +0x8 (R42 plain outer s inert, R39/R40 plain ushort/int id). Register id last tried R27 pre-helper; pinning EDI result may sink its save below vec loads. */
     register int id =
@@ -3740,13 +3740,15 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
        sequenced temp loads vx then vy, stores
        vy then vx, match orig load/store order. */
     /* B20R39: m_1c load sequenced before vec stores via comma in m_1c slot; timeout slot keeps only vx/vy loads. Asm: orig push timeout / mov eax,[esi+0x1c] / store vec.m_4 / global / store vec.m_0 / ecx=[esi+0x10] store vec.m_8; obj stored vec.m_4 at +0x2c before m_1c load. */
-    register int vx40c;
-    register int m1c40c;
-    register int vy40c;
+    /* B20R48: plain vx/m1c/vy temps (register m14/m18 restored below). Asm: orig sub esp,0xc/push ebx/push esi, no ebp frame, vx=ECX/vy=EDX/m1c=EAX transient loads; obj 397 vs 396 push ebp at +0x4 (R47 plain m14 inert, R45 register m14/m18 overshot with all other register temps kept). Dropping three transient register hints frees allocation pressure for the m14/m18 load-then-push temps, removing ebp frame -1. */
+    int vx40c;
+    int m1c40c;
+    int vy40c;
     /* B20R46: plain m18 temp, register m14 kept. Asm: orig sub esp,0xc/push ebx/push esi (no ebp frame), edx=[esi+0x18]/push edx and eax=[esi+0x14]/push eax; obj 397 vs 396, +0x4 orig 56 vs obj 55 push ebp (R45 both register temps overshot +2 from 395). Dropping one register hint keeps assignment-forced load-then-push while removing ebp-frame pressure, -1. */
     /* B20R47: plain m14 temp too, register m4 kept. Asm: orig sub esp,0xc/push ebx/push esi no ebp frame, eax=[esi+0x14]/push eax; obj 397 vs 396 push ebp at +0x4 (R46 plain m18 moved 398->397, direction works). Dropping second register hint removes ebp-frame pressure -1. */
-    int m14_40d;
-    int m18_40d;
+    /* B20R48: register m14/m18 temps restored (see plain vx/m1c/vy note). Asm: orig edx=[esi+0x18]/push edx, eax=[esi+0x14]/push eax load-then-push; plain temps R46/R47 left obj 397 push ebp. With transient hints dropped, register arg temps should keep load-then-push without ebp-frame pressure. */
+    register int m14_40d;
+    register int m18_40d;
     /* B20R44: register m_4 temp (see call below). */ register int m4_40d;
     /* B20R41: volatile m_14 arg load. Asm: orig mov eax,[esi+0x14]/push eax load-then-push after edx=m_18 push; obj 395 vs 396 one short (R40 plain m_18 inert/coalesced). Volatile m_14 (m_1c/m_18 volatile tried, m_14 never) cannot coalesce into memory push, forcing +1. */
     /* B20R42: volatile m_4 arg load. Asm: orig mov eax,[esi+4]/push eax load-then-push as last arg load before call; obj 395 vs 396 one short (R41 volatile m_14 inert). m_4 is the only plain arg load left (m_14/m_1c volatile, m_18 plain R40); volatile cannot coalesce into shorter memory push, forcing +1. */
@@ -4653,7 +4655,9 @@ int Func004747D0_40d(register void *amx, register int *params)
                 // advance only on the non-empty path;
                 // flattened str&&strlen test was -21).
                 /* B20R43: register str. Asm: orig str=ESI (mov esi,esp after alloca, push esi args, str[0] via esi), frame sub 0x430 = 12 slots+big[0x100]; obj 838 vs 827 frame 0x438 (+8 spill). Plain str local spills a slot; register hint seats it in ESI as orig, shrinking frame. */
-                register char *str = 0;
+                /* B20R48: str reference-aliased onto dest frame slot, no separate local. Asm: orig frame sub 0x430 = 12 frame slots + big[0x100], str=ESI (mov esi,esp alloca, push esi, str[0] via esi), dest slot [ebp-0x24] used only in 'a' branch; obj 828 vs 827 frame 0x434 (R47 formatLen alias inert, R46 count alias shrank frame). dest dead in 's' branch, aliasing removes str spill home toward 0x430. */
+                char *&str = *(char **)&dest;
+                str = 0;
                 Helper40d_00403100(amx, *params, &cell3);
                 Helper40d_004031D0(cell3, &len3);
                 if (len3 > 0) {
@@ -5476,7 +5480,8 @@ int Func00478240_40d(void *amx, int *params)
    the missing push/word byte at the head). */
 /* B20R40: plain amx parameter, register hint dropped. Asm evidence: orig amx=EDI, head jz disp 0x10a at +0x15, obj 304 vs 303 disp +1; register amx was added when obj was -1 (302) to gain a byte, R39 volatile-id2 second get restored the check and overshot +1, so hint now surplus. Plain amx in current second-get shape untried; amx still callee-saved across helpers. */
 /* B20R43: register amx restored in nested-str2 shape. Asm: orig amx=EDI callee-saved across helpers, push edi head; obj 302 vs 303 after R42 nested str2 dropped 2. Register amx historically gained the byte at exactly 302 (R16); plain since R40 (inert at 304 pre-R42). */
-int Func004784B0_40d(register void *amx, int *params)
+/* B20R48: register params parameter. Asm: orig params=EDX at head (mov edx,[ebp+0xc], ax=[edx+4], params[2]=[edx+8]) then reload [ebp+0xc] for params[3]; obj 302 vs 303 (R47 register str1+str2 inert, R46 register pool inert, volatile params tried B19R7, register params never). Pinning params may restore the missing head/reload byte. */
+int Func004784B0_40d(register void *amx, register int *params)
 {
     // B19R7: volatile params param, plain pool
     // (orig pool=ECX, params=EDX for the head tests,

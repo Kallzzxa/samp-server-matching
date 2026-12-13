@@ -353,9 +353,30 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
            cl=p[1]/inc/test/jnz call, fallthrough peel;
            advance cl=p[1]/inc/test/jnz outer top).
            Semantics identical. */
-        while (*p && (char)Helper00468C60_19(*p) !=
-               (char)Helper00468C60_19((unsigned char)*sub))
-            p++;
+        /* B20R48: helper-first scan with && *++p (obj
+           155 vs orig 152, push esi vs orig ebx; R47
+           register ca inert). Orig scan has no *p test
+           at its head: 468ca2 push ecx / call helper(*p)
+           / cmp al,dl / jz peel, then bottom advance
+           468caf cl=p[1] / inc esi / test cl / jnz back
+           to the call -- entry and outer-advance tests
+           already guarantee *p nonzero, and scan exit
+           on the NUL falls into the peel reload/test
+           at 468cb7. Current while(*p && helper!=...)
+           p++ puts the *p test first in source order,
+           forcing an extra scan-head test/branch the
+           orig lacks. Helper-first && *++p mirrors the
+           orig order exactly (call, cmp, advance+test
+           at bottom; invariant helper(*sub) still
+           LICM-hoisted into DL at outer top 468c92).
+           && *++p scan was only tried pre-twin with
+           named subc/d + volatile apparatus (158),
+           never on the current clean do-while base.
+           Semantics identical incl. empty sub. */
+        while ((char)Helper00468C60_19(*p) !=
+                   (char)Helper00468C60_19((unsigned char)*sub) &&
+               *++p)
+            ;
         if (!*p)
             return 0;
         {

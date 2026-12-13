@@ -908,7 +908,23 @@ void CUnk00465EA0::Wrap(int id)
             if (i != (unsigned short)id && m_pp[i]) {
                 CElem00465EA0 * const e2 = m_pp2[i];
                 if (e2 && (unsigned short)id < 1000) {
-                    unsigned idx = (unsigned short)id;
+                    /* B20R48: idx as unsigned short, not
+                       unsigned (obj 95 vs orig 93, excess
+                       mov ecx,eax, e2=EAX; orig cmp bx,si
+                       self-skip, ecx=m_pp[i] test, ecx=
+                       m_pp2[i] test overwriting same ECX,
+                       cmp si,0x3e8, movzx eax,si, dl=
+                       [eax+ecx+0x155], push esi, call, no
+                       mov). B20R46 nested const-e2+unsigned
+                       idx+late e3 copy transplant inert;
+                       orig flag index is a 16-bit value
+                       materialised by movzx eax,si after
+                       the bound cmp. A ushort idx local
+                       should claim EAX for that movzx
+                       (16-bit home), leaving e2 seated in
+                       ECX as flag base + Helper this and
+                       deleting mov ecx,eax (-2). */
+                    unsigned short idx = (unsigned short)id;
                     if (e2->m_flag[idx]) {
                         CElem00465EA0 *e3 = e2;
                         e3->Helper(id);
@@ -1735,7 +1751,32 @@ void __stdcall Func00463F80(int id)
                        dummies, inline flag).  Transplant
                        should materialise mov ecx,eax
                        (+2 to 97). */
-                    e->CallIfFlag(id);
+                    /* B20R48: inline flag via unsigned
+                       short idx born at the flag test +
+                       late e2 copy, member CallIfFlag
+                       dropped (obj 95 vs orig 97, e=ECX,
+                       no mov; orig eax=m_pp2[i] test,
+                       cmp bx,0x400, movzx ecx,bx,
+                       dl=[ecx+eax+0x14dd], test dl,dl,
+                       push ebx, mov ecx,eax, call).
+                       B20R46 member form and B20R45
+                       inline form with unsigned idx both
+                       inert; orig index is a 16-bit
+                       value materialised by movzx ecx,bx
+                       after the bound cmp, so a ushort
+                       idx local born there (not the dead
+                       unsigned idx above, not a member
+                       this-claim) should claim ECX for
+                       the movzx, leave e in its EAX load
+                       home with flag byte DL, and the
+                       late e2 copy materialise push ebx
+                       / mov ecx,eax (+2). Bound already
+                       tested by enclosing if. */
+                    unsigned short idx2 = (unsigned short)id;
+                    if (e->m_flag[idx2]) {
+                        CElem00463F80 *e2 = e;
+                        e2->Helper(id);
+                    }
                 }
             }
         } while (++i != 1000);

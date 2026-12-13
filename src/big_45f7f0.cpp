@@ -1052,10 +1052,37 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                                               time);
                     if (!packet)
                         goto nextPacket;
-                    m_294[packet->m_10] = packet->m_12 + 1;
+                    /* B20R48: sequenced next-index load
+                       order (obj 2614 vs orig 2613, +1;
+                       R47 ack-body order, R46 channel
+                       two-identity, R45 diffv alias all
+                       inert). Orig both sequenced arms
+                       load orderingIndex FIRST into dx
+                       and inc it before loading the
+                       channel byte: 0x4600ca mov
+                       dx,[eax+0x12] / movzx eax,byte
+                       [eax+0x10] / inc dx / mov
+                       [esi+eax*2+0x294],dx, and the
+                       no-split arm 0x4600eb mov
+                       dx,[ebp+0x12] / movzx eax,byte
+                       [ebp+0x10] / inc dx / store.
+                       The indexed assignment
+                       m_294[packet->m_10]=packet->m_12+1
+                       invites VC to evaluate the index
+                       (channel) before the value,
+                       reshuffling this block and the
+                       pads after it. An explicit
+                       nextSeq temp forces orig
+                       value-first order in both arms;
+                       semantics identical. */
+                    unsigned short nextSeq =
+                        packet->m_12 + 1;
+                    m_294[packet->m_10] = nextSeq;
                     m_c.Push(&packet);
                 } else {
-                    m_294[packet->m_10] = packet->m_12 + 1;
+                    unsigned short nextSeq =
+                        packet->m_12 + 1;
+                    m_294[packet->m_10] = nextSeq;
                     m_c.Push(&packet);
                 }
                 goto nextPacket;

@@ -151,65 +151,14 @@ struct CNetW39 {
 
 extern CNetW39 *g_004FC438;
 
-/* B20R47: clone net struct + free __fastcall
-   helper carrying the whole 0x476f10 body.
-   R46 (this-check inside a thiscall Impl) moved
-   AWAY: obj 177 -> 179, still +0x1 obj 15
-   mov edx,[g] vs orig 0d mov ecx,[g]. Orig
-   anchors BOTH registers: ecx=g first, test
-   ecx/je fail, only then edx=params, and the
-   pool/player/sub chain keeps reusing ecx
-   ([ecx+8], m_24de4/m_25d84 bases, sub test
-   ecx, this=ecx for the 0x46fd60 call) while
-   params stays edx through params[1] word,
-   params[3..6] frame stores and the params[2]
-   word load into dx. A thiscall Impl binds
-   only this; params is a stack arg and, once
-   inlined, out-claims ecx (7 uses, live to the
-   params[2] load), pushing g to edx. A
-   __fastcall helper binds arg1=ecx=net and
-   arg2=edx=params in that order -- the exact
-   orig coloring -- an axis no prior dose tried
-   (R21-R46: named net/pool claimants, direct
-   chain, this-pointer). Body otherwise byte-
-   for-byte the R44/R46 shape: id word, register
-   e occupancy, GetPlayer recheck, volatile a
-   before sub / b,c,d after, flat sub test with
-   delayed je, dx<256 cmp-mem td guard. */
-struct CNetW39Rot {
-    char _pad[8];
-    CPlayerPoolW39 *m_8;
-};
-
-static __forceinline int __fastcall
-RotImplW39(CNetW39Rot *net, int *params)
-{
-    if (!net) {
-        return 0;
-    }
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000) {
-        register void *e = net->m_8->m_24de4[id];
-        if (e) {
-            CPlayerW39 *player =
-                net->m_8->GetPlayer(params[1]);
-            volatile int a = params[3];
-            CSubW39 *sub = player->m_2d4b;
-            volatile int b = params[4];
-            volatile int c = params[5];
-            volatile int d = params[6];
-            if (sub) {
-                if ((unsigned short)params[2] < 256 &&
-                    sub->m_pp[(unsigned short)params[2]]) {
-                    sub->Method0046FD60(
-                        (unsigned short)params[2], a, b, c, d);
-                    return 1;
-                }
-            }
-        }
-    }
-    return 0;
-}
+/* B20R48: R47 __fastcall helper removed (obj
+   177 -> 179, prefix +0x1 still obj 15 mov
+   edx,[g] vs orig 0d mov ecx,[g]: inlining
+   dissolves the ecx/edx binding and adds two
+   bytes). Body returns to the direct nested
+   shape in Func00476F10 below, with float
+   bit-cast frame locals instead of volatile
+   int a-d (see there). */
 
 // 0x00476e90 (PAWN native: PlayerTextDrawSetPreviewModel)
 int Func00476E90(void *amx, int *params)
@@ -345,10 +294,57 @@ int Func00476F10(void *amx, int *params)
        this-pointer coloring instead of another
        named-local claimant. Same loads/order/
        semantics; shared structs untouched. */
-    /* B20R47: unconditional __fastcall call,
-       net in ecx / params in edx (see RotImplW39);
-       the g-null test is the net check inside. */
-    return RotImplW39((CNetW39Rot *)g_004FC438, params);
+    /* B20R48: float bit-cast frame locals, direct
+       body restored (obj 179 vs orig 176 after R47
+       __fastcall; 177 before it, +0x1 orig 0d mov
+       ecx,[g] vs obj 15 mov edx,[g] in every dose
+       R21-R47). Orig copies params[3..6] int-wise
+       through eax into descending frame slots
+       [esp+0x10..0x4] after the sub test, je delayed
+       past the stores, then reload-pushes d,c,b,a --
+       exactly a float local bit-cast in from an int
+       params slot and back to int for the int-bits
+       callee 0x46fd60. Every dose since R9 used
+       volatile int a-d (early plain float locals
+       passed to a float-typed decl collapsed to
+       direct pushes, -49; bit-cast float + int
+       callee never tried here). The twin
+       TextDrawSetPreviewRot (w35 R24/R25) proved
+       float bit-cast locals materialise the frame
+       copies/reloads without volatile scheduling
+       pressure; volatile stores are the one
+       constant keeping params (7 uses, live to the
+       params[2] dx load) claiming ecx ahead of the
+       g/pool/player/sub ecx chain. Direct nested
+       guard = matched E90/Show shape in this file.
+       Same loads/order/semantics, bit-exact. */
+    if (g_004FC438) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000) {
+            register void *e =
+                g_004FC438->m_8->m_24de4[id];
+            if (e) {
+                CPlayerW39 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                float a = *(float *)&params[3];
+                CSubW39 *sub = player->m_2d4b;
+                float b = *(float *)&params[4];
+                float c = *(float *)&params[5];
+                float d = *(float *)&params[6];
+                if (sub) {
+                    if ((unsigned short)params[2] < 256 &&
+                        sub->m_pp[(unsigned short)params[2]]) {
+                        sub->Method0046FD60(
+                            (unsigned short)params[2],
+                            *(int *)&a, *(int *)&b,
+                            *(int *)&c, *(int *)&d);
+                        return 1;
+                    }
+                }
+            }
+        }
+    }
+    return 0;
 }
 
 // 0x00476fc0 (PAWN native: PlayerTextDrawSetPreviewVehCol)

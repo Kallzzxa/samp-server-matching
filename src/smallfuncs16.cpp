@@ -1861,7 +1861,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        claimant (after register remaining/node) can
        take esi as offset-hi dies, restoring orig seat
        and pad bytes without volatile reload traffic. */
-    register int rem = (int)(offset % 0x3fc);
+    /* B20R48: modulo on register off copy, not offset param (orig pushes esi/ebp offset regs as __allrem args at join; param read lets off die after walk, remaining claims ebp=len +0x11, cmp delayed past push esi +0x12, cachedLo/dest eax/ecx swapped). Extending off live range to modulo claims ebp/esi, pushes remaining to edi. */
+    register int rem = (int)(off % 0x3fc);
     /* B20R40: register remaining born last, after node/rem
        claimants (orig edi=remaining homed [esp+0x10],
        ebx=node, ebp/esi=offset then esi=rem; R39 register

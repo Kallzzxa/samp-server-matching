@@ -241,8 +241,26 @@ int Func00480D70(void *amx, int *params)
     /* B20R46: guard via CNet IsConnectedW61 inline
        (see getter above); register par born before the
        guard, body reads unchanged. */
-    register int *par = params;
-    if (g_004FC438 && g_004FC438->IsConnectedW61(par[1])) {
+    /* B20R48: three-level nest, par born inside the
+       pool level (asm: g test/je no-pop 0x480d90-92,
+       pool load/test, push esi BETWEEN test and je
+       0x480d98-9e, mov esi,params only AFTER the je
+       0x480da4, then id cmp/slot; R46 flat
+       g && IsConnected(par[1]) hoisted the params/id
+       load above the pool je -- push esi now matches
+       but obj has mov esi at +0x2e where orig has the
+       je, sole diff +0x2e..0x31). Pool as its own
+       nest level with the par claimant born inside it
+       mirrors matched EditAttachedObject (pool test /
+       push esi / push edi / je, edi=params load after
+       je), so the pool je dominates the params load
+       while the esi save still hoists between test
+       and je. Slot via GetSlotStateW61, body/send
+       unchanged. */
+    if (g_004FC438) {
+      if (g_004FC438->m_8) {
+        register int *par = params;
+        if (g_004FC438->m_8->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -308,6 +326,8 @@ int Func00480D70(void *amx, int *params)
                     (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
+        }
+      }
     }
     return 0;
 }
@@ -393,7 +413,19 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
        Send calls, is the claimant that should reseat
        params/playerPool toward orig ebx/edi without
        register i's -2 shrink. Semantics identical. */
-    int i = 0;
+    /* B20R48: register i combined with register
+       highest (B20R46) and register par (B20R45)
+       (asm: four callee-saved saves -- push esi=i
+       first 0x481013, push ebx=params 0x481032, push
+       edi=playerPool 0x48106b, push ebp=highest
+       0x4810a8; obj 484 vs orig 486 = one missing
+       push/pop pair. Register i alone R25, register
+       highest alone R26/R43/R46 and register par
+       alone R45 each left 484; all three orig
+       claimants explicitly register together, with
+       playerPool plain for edi, is untried and
+       mirrors the four-save allocation). */
+    register int i = 0;
     CActorPoolW61 *pool = g_004FC438->m_28;
     if (!pool) {
         return 0;

@@ -1078,8 +1078,8 @@ struct CUnk00465320 {
        Call sites unchanged (static members remain
        callable via self-> and unqualified), same
        stores/counts. */
-    static void Clear00465320(int zero, int i, int *b, /* B20R38: void, no dead i-1 return (see definition) */
-                             int j, CUnk00465320 *self); /* B20R36: self for i-indexed p */
+    static void Clear00465320(CUnk00465320 *self, int *b, /* B20R48: orig birth order self/b/i/zero/j */
+                             int i, int zero, int j);
     static void Inner00465320(int zero, int zero2, int *p,
                               int *q, int j); /* B20R33: zero2 (see body) */
     /* B20R37: ClearAll static like Clear/Inner R30
@@ -1427,11 +1427,11 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
     } while (--j);
 }
 
-__forceinline void CUnk00465320::Clear00465320(register int zero, /* B20R38: void Clear, i is only ClearAll's dec/jnz counter as in orig */
-                                              register int i,
+__forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B20R48: orig birth order self/b/i/zero/j (eax=this, lea esi=b, ebp=i, ebx=zero, edi=j); R47 reordered only ClearAll params and stayed 91 vs orig 92, ebp never claimed -- Clear's own boundary still seated self last since R36 */
                                               register int *b,
-                                              register int j,
-                                              register CUnk00465320 *self) /* B20R36 */
+                                              register int i,
+                                              register int zero,
+                                              register int j)
 {
     /* B20R23: c claimant declared before a
        (declaration-order axis for the two extra
@@ -1558,7 +1558,7 @@ __forceinline void CUnk00465320::ClearAll00465320(
        (orig lea esi,[eax+0xf46280] after mov eax,ecx) */
     register int *b = self->m_b;
     do {
-        Clear00465320(zero, i, b++, j, self); /* B20R36 */
+        Clear00465320(self, b++, i, zero, j); /* B20R48 */
     } while (--i);
 }
 

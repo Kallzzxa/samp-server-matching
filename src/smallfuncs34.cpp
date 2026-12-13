@@ -546,11 +546,25 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
        free edi for prob/idx (+1 push edi to 64),
        prices unsaved edx, symbol ecx. Same math,
        order and values. */
-    int bit;
-    int prob;
     do {
-        bit = (symbol >> 7) & 1;
-        prob = pr[symbol >> 8];
+        /* B20R48: bit/prob declared inside the loop
+           body (orig exactly two per-iteration
+           claimants: ebx=bit->neg/sar/and term->
+           mov ebx,[edx+edi*4] addend, edi=symbol>>8
+           ->movzx edi,word[esi+edi*2] prob->shr/xor
+           index; ecx=symbol, edx=prices unsaved,
+           esi=probs, eax=price, push ebx+edi, lea
+           ebx,[ebx] align; obj 63 vs orig 64 only
+           push ebx, prices=edi/bit=ecx/prob-idx=ebx,
+           two-local reuse B20R47 inert). Function-
+           scope bit/prob give long live ranges across
+           iterations competing with prices; per-
+           iteration declarations mirror orig claimant
+           lifetimes, expected edi for prob/idx (+1
+           push edi to 64), prices unsaved edx,
+           symbol ecx. Same math/order/values. */
+        int bit = (symbol >> 7) & 1;
+        int prob = pr[symbol >> 8];
         bit = (-bit >> 4) & 0x7f;
         prob = (prob >> 4) ^ bit;
         bit = (int)prices[prob];
@@ -1193,15 +1207,43 @@ static void Func0048C6A0(unsigned int index,
         register COptCur34 *cur =
             (COptCur34 *)EP(e, index * 0x30);
         if (cur->m_53c != 0) {
-            EU(e, next * 0x30 + 0x54c) = next - 1;
-            EU(e, next * 0x30 + 0x550) = 0xffffffff;
-            EU(e, next * 0x30 + 0x53c) = 0;
+            /* B20R48: next-element struct view local
+               (orig lea eax,[edx+edx*2]/shl eax,4/add
+               eax,ecx next base held in eax for stores
+               [eax+0x54c]=next-1, [eax+0x550]=-1,
+               [eax+0x53c]=0, then m4 test cmp
+               [ebx+ecx],0, stores [eax+0x50c]=0,
+               [eax+0x51c]=[edi+0x544], [eax+0x520]=
+               [edi+0x548]; edi=cur base, nop align at
+               loop head; obj 208 vs orig 209 missing
+               align nop, cur struct view B20R47 inert).
+               EU indexed stores let VC7.1 fold/recompute
+               the next base; a struct-element pointer
+               with fields at exact orig displacements
+               forces the eax base materialisation as
+               orig, expected +1 align nop to 209.
+               Same stores/order/values. */
+            struct COptNext34 {
+                char _pad[0x50c];
+                unsigned int m_50c;
+                char _pad2[0x51c - 0x510];
+                unsigned int m_51c;
+                unsigned int m_520;
+                char _pad3[0x53c - 0x524];
+                unsigned int m_53c;
+                char _pad4[0x54c - 0x540];
+                unsigned int m_54c;
+                unsigned int m_550;
+            };
+            register COptNext34 *nxt =
+                (COptNext34 *)EP(e, next * 0x30);
+            nxt->m_54c = next - 1;
+            nxt->m_550 = 0xffffffff;
+            nxt->m_53c = 0;
             if (EU(e, (index * 3 + 0x54) << 4) != 0) {
-                EU(e, next * 0x30 + 0x50c) = 0;
-                EU(e, next * 0x30 + 0x51c) =
-                    cur->m_544;
-                EU(e, next * 0x30 + 0x520) =
-                    cur->m_548;
+                nxt->m_50c = 0;
+                nxt->m_51c = cur->m_544;
+                nxt->m_520 = cur->m_548;
             }
         }
         {
@@ -1914,9 +1956,24 @@ void Func0048F000(float w, float x, float y, float z,
        loads cannot cross, pinning both loads after
        the wx product as orig. Same values/order,
        signature/mangling unchanged. */
-    register float yz = *(volatile float *)&y *
+    /* B20R48: plain yz/wx, register hints dropped
+       (orig fld y/fmul z=yz, fld w/fmul x=wx retained
+       on x87 stack st1/st2 across fld st0 wx dup/fadd
+       st2/fadd st0,st0 doubling, only then paired mov
+       ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at
+       +0xb8; obj hoists mov ecx,[esp+0x30] into the
+       +0xb2 fld st0 slot, plain s21/left-const/plain
+       store B20R45-R47 inert). Register yz/wx have
+       been present since B20R14 through every tail
+       shape; their x87 live-range claims leave the
+       dup slot schedulable for the independent m21
+       load. Plain product locals keep the same x87
+       residency (address never taken) without the
+       claims, expected dup/fadd/fadd contiguous with
+       paired loads late, same size/values/order. */
+    float yz = *(volatile float *)&y *
                         *(volatile float *)&z;
-    register float wx = *(volatile float *)&w *
+    float wx = *(volatile float *)&w *
                         *(volatile float *)&x;
     // B19R8: named s21 sum local computed before
     // the p21/p12 pointer locals are declared
@@ -2261,7 +2318,20 @@ void CUnk0048F600::Method()
            ebx from the ctor point should seat count=ebx
            without the spill slot behind +5. EH scope of bs
            unchanged, count trivial. */
-        register int count; /* B20R47: register count restored with plain i (orig edi=pool/esi=i/ebx=count loaded after Write16/ebp=this, push ebx before bs ctor, frame 0x118, dtor 0x44d9b0 after rep stosd/stosw; obj 273 vs orig 268 dtor reloc late, plain i B20R46 and plain count B20R45 inert). Register count was only ever paired with register i (R9-B20R44 claimant stack); with i now plain, claiming ebx for count while pool keeps edi mirrors orig seats without the competing i claim behind the +5, expected toward 268. EH scope of bs unchanged, count trivial. */ /* B20R45: plain count, register hint dropped with register pool/struct-view layout kept (orig edi=pool across loop, esi=i, ebx=count loaded after Write16, ebp=this, frame 0x118, dtor call 0x44d9b0 after rep stosd/stosw zeroing; obj 273 vs orig 268, dtor reloc late, register pool+register count B20R44 inert). Plain count was only tried with plain pool (pre-B20R44); claiming both edi/ebx homes together is the current +5 claimant pair. Dropping count claim while pool keeps edi lets allocator seat count=ebx from its load point without competing demand, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, count trivial. */
+        /* B20R48: plain count with plain i (orig
+           edi=pool/esi=i/ebx=count loaded after
+           Write16/ebp=this, push ebx before bs ctor,
+           frame 0x118, dtor 0x44d9b0 after rep
+           stosd/stosw; obj 273 vs orig 268 dtor reloc
+           late, register count+plain i B20R47 and
+           plain count+register i B20R45 inert).
+           Plain i and plain count together were
+           never tried; dropping both claims lets the
+           allocator seat esi/ebx from orig live
+           ranges without competing demand behind
+           the +5, expected toward 268. EH scope of
+           bs unchanged, count trivial. */
+        int count; /* B20R47: register count restored with plain i (orig edi=pool/esi=i/ebx=count loaded after Write16/ebp=this, push ebx before bs ctor, frame 0x118, dtor 0x44d9b0 after rep stosd/stosw; obj 273 vs orig 268 dtor reloc late, plain i B20R46 and plain count B20R45 inert). Register count was only ever paired with register i (R9-B20R44 claimant stack); with i now plain, claiming ebx for count while pool keeps edi mirrors orig seats without the competing i claim behind the +5, expected toward 268. EH scope of bs unchanged, count trivial. */ /* B20R45: plain count, register hint dropped with register pool/struct-view layout kept (orig edi=pool across loop, esi=i, ebx=count loaded after Write16, ebp=this, frame 0x118, dtor call 0x44d9b0 after rep stosd/stosw zeroing; obj 273 vs orig 268, dtor reloc late, register pool+register count B20R44 inert). Plain count was only tried with plain pool (pre-B20R44); claiming both edi/ebx homes together is the current +5 claimant pair. Dropping count claim while pool keeps edi lets allocator seat count=ebx from its load point without competing demand, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, count trivial. */
         CBit34 bs;
         // R7: Write16U ushort local (orig xor ecx,ecx /
         // mov cx,[ebp+0xd5] / mov [x],ecx; R6 zero-int /

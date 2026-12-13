@@ -202,205 +202,20 @@ int Func00479F10(void *amx, int *params)
        addr/name, never on params itself. A register
        params claimant declared before elem reseeds
        allocator order (edi first, esi second). */
-    register int *p = params;
-    register CElemW49 *elem =
-        g_004FC444->Method00496EE0(p[1]);
+    /* B20R48: asm evidence: orig edi=params/esi=elem are
+       natural live-across-both-calls seats, GetAddr loads
+       ecx=[edi+8] addr, edx=amx, lea eax=&dest; obj rotated
+       edx/eax/ecx under register p/elem hints + pv struct
+       view (R39/R45/R47 inert). Drop both register hints
+       and the pv claimant: plain p/elem, direct p[2]/p[3]
+       indexed loads as orig [edi+8]/[edi+0xc]. */
+    int *p = params;
+    CElemW49 *elem = g_004FC444->Method00496EE0(p[1]);
     if (elem) {
-        /* B20R23: plain named name local declared
-           before cell (size exact, colouring only:
-           orig lea ecx name / lea eax &cell / push
-           eax, obj lea edx / lea ecx / push ecx).
-           Prior axes: register elem/len/name hints
-           and guard layout; a plain (non-register)
-           name claimant seated ahead of cell in
-           declaration order was never tried alone.
-           Name becomes the first materialised value
-           in the block, aiming to rotate the lea
-           pair back to ecx/eax.  Semantics identical. */
-        /* B20R24: named dest local seated before name
-           (size exact, colouring rotation: orig lea
-           ecx name / mov eax cell / push eax, obj lea
-           edx name / mov ecx cell / push ecx).  Prior
-           axes: register elem (R22) and plain name
-           declared before cell (R23) -- name was always
-           the first materialised claimant after the
-           GetAddr call and cell was only an inline cast
-           reload.  Materialising dest=(int*)cell as a
-           named local first, then name, reseeds the
-           allocator order so dest takes eax (push eax)
-           and name falls to ecx, matching orig.
-           Semantics identical. */
-        /* B20R25: union alias for cell/dest (size
-           exact, colouring rotation orig lea ecx name
-           / mov eax cell / push eax vs obj lea edx /
-           mov ecx / push ecx).  Prior axes seated
-           dest and name as separate named claimants
-           in both declaration orders (R23/R24) and
-           register hints on elem/len/name; the dest
-           claimant itself keeps taking the seat name
-           needs.  Aliasing dest onto cell storage
-           removes that claimant entirely: the reload
-           is a plain mov eax,[esp+..] of the union
-           member and name becomes the only lea
-           claimant, aiming to rotate name to ecx and
-           the cell reload/push to eax.  Semantics
-           identical (dest is exactly cell's bits). */
-        /* B20R26: cell storage typed int* directly
-           (size exact, colouring rotation orig lea
-           ecx name / mov eax cell / push eax vs obj
-           lea edx / mov ecx / push ecx).  Prior axes
-           seated dest/name as separate claimants in
-           both orders (R23/R24) and aliased dest onto
-           an int cell via union (R25), so the reload
-           was always an int-typed load later cast to
-           pointer.  Declaring the GetAddr out-slot
-           itself int* (cast only on &cell) makes the
-           reload a pointer-typed value matching the
-           Helper00403250 parameter, aiming to seat it
-           in eax (push eax) and free ecx for the name
-           lea.  Semantics identical (same bits). */
-        /* B20R27: cell storage as one-element array
-           (size exact, colouring rotation orig lea
-           ecx name / mov eax cell / push eax vs obj
-           lea edx / mov ecx / push ecx).  Prior axes
-           typed the out-slot int, int* (R26) and a
-           union alias (R25), so &cell was always an
-           address-of-local lea and the reload a plain
-           scalar load.  An array cell decays to the
-           lea for GetAddr and cell[0] reloads through
-           an indexed form, a different IR shape for
-           both claimants, aiming to seat the reload
-           in eax and free ecx for the name lea.
-           Semantics identical (same storage/bits). */
-        /* B20R28: pointer-to-pointer dest claimant
-           (size exact, colouring rotation orig lea
-           ecx name / lea eax &cell / push eax vs obj
-           lea edx / lea ecx / push ecx).  Prior axes
-           typed the out-slot int, int*, union alias
-           and int[1] array (R25-R27), so &cell was
-           always an address-of-local evaluated for
-           GetAddr after the name lea in push order.
-           A named int** pdest materialised from
-           &dest is a distinct claimant whose value
-           is exactly the lea eax orig carries, and
-           name is seated before it, aiming to rotate
-           name to ecx and pdest/push to eax.
-           Semantics identical (same storage/bits). */
-        /* B20R29: cloned local struct view for name
-           (size exact, lea rotation orig ecx/eax vs
-           obj edx/ecx at +0x25/+0x28). Prior axes
-           reshaped cell/dest claimants (R23-R28) but
-           name always came from the shared pack(1)
-           CElemW49 member-array decay. A function-
-           local clone view (same 0xd offset, char
-           members so no pack needed) makes name a
-           distinct member-access claimant without
-           touching the shared struct, aiming to
-           rotate the name lea to ecx and free eax
-           for the cell lea/push. Semantics same. */
-        /* B20R31: asm-guided: orig loads ecx=params[2]
-           first, then edx=amx, eax=&cell; name is
-           add esi,0xd inline at the push, dest reloads
-           into ecx, len eax=params[3] loaded first.
-           No name/pdest claimant (R23-R29 inert);
-           plain addr local for the first load + plain
-           cell, inline dest/name/len. */
-        /* B20R32: asm evidence: orig loads for the
-           GetAddr call in order ecx=params[2],
-           edx=amx, eax=&cell then push eax/ecx/edx;
-           obj rotated edx/eax/ecx (right-to-left arg
-           temps seated pcell first).  Materialise the
-           three values as plain locals in orig load
-           order (addr, a, pc) so allocator seats them
-           ecx/edx/eax.  Semantics identical. */
-        /* B20R33: asm evidence: orig seats GetAddr
-           args addr=ecx, amx=edx, &cell=eax (load
-           order ecx=params[2], edx=amx, eax=&cell);
-           obj rotated addr=edx, amx=eax, &cell=ecx
-           with separate a/pc claimants (R32).  Drop
-           a/pc and reuse the addr local for the
-           dest reload after the call (orig mov
-           ecx,[cell] / push ecx): addr is then the
-           only claimant with two uses, aiming to
-           seat it ecx first and leave edx/eax for
-           amx/&cell.  Semantics identical. */
-        /* B20R34: volatile-sequenced loads. Orig
-           loads addr=ecx, amx=edx, &cell=eax in that
-           order; obj RTL arg temps rotate edx/eax/
-           ecx despite addr/a/pc claimants (R32/R33).
-           Two volatile loads in separate statements
-           must keep source order (w12 evidence),
-           pinning addr first, amx second, lea last. */
-        /* B20R35: asm evidence: orig push esi/push edi
-           grouped at +0xf/+0x10, edi=params, esi=elem,
-           amx/params[2]/&cell loaded ecx/edx/eax at the
-           GetAddr call with no addr/amx claimants; obj
-           seats params in esi (mov esi,[esp+0x10] at
-           +0x10) because the R34 volatile addr/a locals
-           are extra live claimants.  Drop them: plain
-           cell, direct amx/params[2] args, dest reload
-           inline, len params[3] direct. */
-        /* B20R40: asm evidence: orig GetAddr temps
-           &dest=eax, amx=edx, addr=ecx (loads ecx=
-           [edi+8], edx=[esp+0x10], lea eax,[esp+8],
-           push eax/ecx/edx); obj rotated addr=edx,
-           amx=eax, &dest=ecx. Prior temps were in
-           orig load order addr/a/pc (R32, inert).
-           Materialise temps in inferred allocation
-           order pd/a/addr so pd seats eax, a edx,
-           addr ecx. Semantics identical. */
-        /* B20R41: asm evidence: orig GetAddr loads
-           ecx=[edi+8] addr first, edx=amx, lea
-           eax=&dest, push eax/ecx/edx; obj still
-           rotated addr=edx/amx=eax/&dest=ecx with
-           plain pd/a/addr temps (R40 inert, same
-           4 diff bytes). Prior axes were in-body
-           temps/claimants only. Route the call
-           through a local-struct forceinline helper
-           whose parameters are declared in orig
-           load order (addr, amx, pd): argument
-           claimants are seeded addr-first when it
-           inlines, aiming addr=ecx, amx=edx,
-           &dest=eax. Semantics identical. */
-        /* B20R42: asm evidence: orig loads GetAddr args
-           ecx=[edi+8] addr first, edx=amx, lea eax=&dest,
-           push eax/ecx/edx; obj rotated addr=edx/amx=eax/
-           &dest=ecx (R41 helper inert, same 4 bytes).
-           Sequenced plain temps declared in orig load
-           order addr/a/pd on the current destTop-first +
-           register p/elem skeleton (R32 load-order temps
-           predated that skeleton, R40 reverse order inert). */
-        /* B20R43: asm evidence: orig mov ecx,[edi+8]
-           addr, mov edx,[esp+0x10] amx, lea eax,&dest,
-           push eax/ecx/edx; obj rotated edx/eax/ecx
-           (R42 plain addr/a/pd temps inert, same 4
-           bytes). Register addr as sole claimant,
-           direct amx/&dest args: register hint on
-           addr alone (never alone on this skeleton)
-           seats addr first in ecx. */
-        /* B20R45: asm evidence: orig loads ecx=[edi+8]
-           addr first, edx=amx, lea eax=&dest, push
-           eax/ecx/edx; obj rotated addr=edx/amx=eax/
-           &dest=ecx (register addr R43/R44 inert, same
-           4 bytes). Params as register struct-field view
-           (offsets 8/c as orig [edi+8]/[edi+0xc]) instead
-           of indexed p[2]/p[3] plus addr claimant: field
-           loads are distinct claimants, pv seated before
-           the call aiming addr=ecx, amx=edx, &dest=eax. */
-        struct PViewW49F {
-            char _pad[8];
-            int m_8;
-            int m_c;
-        };
-        register PViewW49F *pv = (PViewW49F *)p;
-        /* B20R47: exact amx_GetAddr signature
-           (amx, addr, cell**) as in matched units;
-           orig loads ecx=[edi+8] addr, edx=amx,
-           lea eax=&dest, push eax/ecx/edx. */
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
-        Helper00403100(amx, pv->m_8, &destTop);
-        Helper00403250(destTop, elem->m_d, 0, 0, pv->m_c);
+        Helper00403100(amx, p[2], &destTop);
+        Helper00403250(destTop, elem->m_d, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -513,51 +328,18 @@ int Func00479F70(void *amx, int *params)
        edx=amx/eax=&dest; obj rotated edx/eax/ecx.
        Register params claimant before elem (never
        tried; hints sat on elem/len/addr/name). */
-    register int *p = params;
-    register CElemW49 *elem =
-        g_004FC444->Method00496F20(p[1]);
+    /* B20R48: exact twin of Func00479F10: orig
+       edi=params/esi=elem natural seats, GetAddr loads
+       ecx=[edi+8], edx=amx, lea eax=&dest; register
+       hints + pv view inert (edx/eax/ecx rotation).
+       Plain p/elem, direct p[2]/p[3]. */
+    int *p = params;
+    CElemW49 *elem = g_004FC444->Method00496F20(p[1]);
     if (elem) {
-        /* B20R40: exact twin of Func00479F10: orig
-           &dest=eax, amx=edx, addr=ecx; obj rotated
-           addr=edx, amx=eax, &dest=ecx. Temps in
-           inferred allocation order pd/a/addr
-           (R32 load-order temps inert). */
-        /* B20R41: exact twin of Func00479F10: orig
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest;
-           obj rotated edx/eax/ecx, R40 temps inert.
-           Same local forceinline helper, params in
-           orig load order (addr, amx, pd). */
-        /* B20R43: asm evidence: orig mov ecx,[edi+8]
-           addr first, mov edx,amx, lea eax,&dest;
-           obj rotated edx/eax/ecx (R41 helper inert).
-           Single volatile addr load sequenced before
-           the call (R34 volatile pair predated this
-           skeleton and had extra a claimant), direct
-           amx/&dest args pin addr load first for ecx. */
-        /* B20R44: asm evidence: orig push esi/push
-           edi grouped, edi=params; obj R43 volatile
-           addr moved diff to +0x10 (mov esi,[esp+
-           0x10] vs push edi) -- volatile load
-           rescheduled params load into prologue.
-           Register addr as twin (diff only at
-           GetAddr loads) plus int destTop. */
-        /* B20R45: exact twin of Func00479F10: orig
-           ecx=[edi+8] addr, edx=amx, lea eax=&dest;
-           obj rotated edx/eax/ecx, register addr inert.
-           Register struct-field view of params (offsets
-           8/c) replaces indexed loads + addr claimant. */
-        struct PViewW49T {
-            char _pad[8];
-            int m_8;
-            int m_c;
-        };
-        register PViewW49T *pv = (PViewW49T *)p;
-        /* B20R47: exact twin of Func00479F10:
-           exact (amx, addr, cell**) GetAddr. */
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
-        Helper00403100(amx, pv->m_8, &destTop);
-        Helper00403250(destTop, elem->m_112, 0, 0, pv->m_c);
+        Helper00403100(amx, p[2], &destTop);
+        Helper00403250(destTop, elem->m_112, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -615,112 +397,27 @@ int Func0047A120(void *amx, int *params)
        net and pool claimants: net must materialise
        in eax for the [eax+0xc] load while pool
        takes ecx.  Semantics identical. */
-    CNetW49 *net = g_004FC438;
-    CVehiclePoolW49 *pool = net->m_c;
-    /* B20R39: asm evidence: orig esi=params loaded
-       after pool ecx=[eax+0xc]/frame, Write value
-       xor eax/mov ax,[esi+4] in eax, lea ecx temp;
-       obj value edx/lea eax. Prior axes reshaped
-       the Write value/temp claimants, never params
-       itself. Register params claimant seated after
-       pool (orig load order) reseeds allocator. */
-    register int *p = params;
-    CVehicleW49 *veh =
-        pool->GetVehicleW49((unsigned short)p[1]);
-    if (veh) {
-        veh->m_a2 = p[2];
+    /* B20R48: asm evidence: orig eax=g, ecx=[eax+0xc]
+       pool, esi=params, cmp ax,2000 jae, movzx edx,ax,
+       eax=slot [ecx+edx*4+0x3f54], ecx=params[2] stored
+       [eax+0xa2], bs ctor, Write value xor eax/mov
+       ax,[esi+4] lea ecx temp, byte dl=[esi+8], Send
+       ecx=g reload. Obj value edx/lea eax under net+pool
+       locals, register p, named veh getter, WriteW49
+       word-field (R39-R47 inert). Matched w55 sibling
+       shape: pool local only, direct array guard+store,
+       plain params, template Write ushort/uchar casts,
+       g->Send reload; no net/veh/p claimants. */
+    CVehiclePoolW49 *pool = g_004FC438->m_c;
+    if ((unsigned short)params[1] < 2000 &&
+        pool->m_3f54[(unsigned short)params[1]]) {
+        pool->m_3f54[(unsigned short)params[1]]->m_a2 =
+            params[2];
         CBitW49 bs;
-        /* B20R34: forceinline overload + direct
-           cast (matched w53 twin); template
-           instantiation + VidOfW49 return (R16)
-           still seated value in edx vs orig eax. */
-        /* B20R35: asm evidence: orig xor eax/mov ax,
-           [esi+4] value in eax, lea ecx temp, push ecx,
-           dword store mov [temp],eax; obj value in edx,
-           lea eax temp (forceinline param temp seats
-           &v in eax).  Named int vid local declared
-           after bs (temp slot below bs as orig) with
-           direct Method call: cast value materialises
-           in eax, &vid lea is the only address claimant
-           for ecx, dword store matches orig. */
-        /* B20R36: asm evidence: orig xor eax/mov ax,
-           [esi+4] then dword temp store (6+4 bytes);
-           int vid zero-extends via movzx eax,word
-           (4 bytes) = obj 261 vs orig 263.  Unsigned
-           short vid forces xor+mov ax load. */
-        /* B20R38: asm evidence: orig xor eax/mov ax,
-           [esi+4] value in eax, lea ecx temp, dword
-           store mov [temp],eax; obj value edx/lea
-           eax with named vid local copied into the
-           template var slot (R37). Direct cast
-           expression as template argument (as the
-           matching uchar Write below) materialises
-           the cast in eax, temp lea in ecx. */
-        /* B20R40: asm evidence: orig Write value is
-           a direct word load xor eax/mov ax,[esi+4]
-           seated eax, temp lea ecx; obj truncates
-           dword cast into edx, temp lea eax. Prior
-           axes varied vid locals/helper/template/
-           register params, always (unsigned short)
-           cast of dword p[1]. A word-field view of
-           params makes it a load16 claimant as in
-           orig. Same low-word value. */
-        struct PViewW49 {
-            char _pad[4];
-            unsigned short m_4;
-        };
-        /* B20R41: asm evidence: orig xor eax/mov
-           ax,[esi+4] value in eax, lea ecx temp,
-           push ecx, lea ecx bs, mov [temp],eax;
-           obj value edx/lea eax temp, R40 word-view
-           inert (same 4 diff bytes). Prior axes
-           reshaped the value/temp in-body. Route
-           through a local forceinline helper with
-           the value as FIRST parameter and bs
-           second: value claimant seeded first
-           (eax), bs/this second (ecx), and the
-           helper's by-value v slot is the Write
-           temp orig stores eax into. Same bits. */
-        /* B20R42: asm evidence: orig xor eax/mov
-           ax,[esi+4] value seated eax, lea ecx temp,
-           push ecx, lea ecx bs, mov [temp],eax; obj
-           value edx/lea eax temp (R41 value-first
-           helper inert, same 4 bytes). Named ushort
-           vid local (slot below bs, as orig temp)
-           passed by address directly: the word load
-           is the only value claimant for eax and
-           &vid the only lea claimant for ecx. */
-        /* B20R43: asm evidence: orig xor eax/mov
-           ax,[esi+4] value in eax, lea ecx temp,
-           push ecx, lea ecx bs, mov [temp],eax; obj
-           value edx/lea eax temp (R42 named vid
-           inert). Materialise pv=&vid lea claimant
-           BEFORE the vid word load so lea seats ecx
-           first and the load falls to eax. */
-        /* B20R45: asm evidence: orig xor eax/mov
-           ax,[esi+4] value eax, lea ecx temp, push ecx,
-           lea ecx bs, mov [temp],eax; obj value edx/lea
-           eax temp (register pv R44 inert, same 4 bytes).
-           Template Write of the word-field value directly
-           (matched w51/w55 sibling shape; R38 template
-           used dword cast, R40 word-view used named vid
-           + pv, never combined): template var slot is
-           the temp, word load is sole value claimant
-           for eax, &var lea falls to ecx. */
-        /* B20R47: asm evidence: orig xor eax/mov
-           ax,[esi+4] value in eax, lea ecx temp,
-           push ecx, lea ecx bs, mov [temp],eax; obj
-           value edx/lea eax temp with template Write
-           of the word-field value (R45). Forceinline
-           WriteW49(ushort) by-value overload (R34
-           tried it with dword cast, never with the
-           word-field load): its v slot is the temp,
-           word load sole value claimant for eax,
-           &v lea falls to ecx. */
-        bs.WriteW49(((PViewW49 *)p)->m_4);
-        bs.Method0044DF40((unsigned char)p[2]);
+        bs.Method0044DF40((unsigned short)params[1]);
+        bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
-                                 (unsigned short)p[1],
+                                 (unsigned short)params[1],
                                  0xffff, 2);
         return 1;
     }
@@ -786,84 +483,29 @@ int Func0047A380(void *amx, int *params)
        m_24de4 slot access via net->m_8 both times
        makes net/pool/index/slot four simultaneous
        values with ax live, forcing edi + reload. */
-    CNetW49 *net = *(CNetW49 * volatile *)&g_004FC438;
-    /* B20R39: asm evidence: orig esi=params, edx=g
-       live, ecx pool overwritten by slot load (push
-       edi/movzx edi,ax/pop edi), pool reload
-       mov ecx,[edx+8] is 3 bytes; R38 volatile pool
-       reload overshot obj 260 vs orig 258 (+5 over
-       255). Plain pool local + register params
-       claimant (never tried) aims natural reload
-       without volatile overshoot. */
-    register int *p = params;
-    unsigned short id = (unsigned short)p[1];
-    /* B20R40: asm evidence: orig ecx=[edx+8] pool
-       is overwritten by slot load mov ecx,[ecx+
-       edi*4+0x24de4], then pool reloads mov ecx,
-       [edx+8] (3 bytes = obj 255 vs orig 258)
-       for GetPlayer, edx=net live throughout.
-       Pool local born before the guard for the
-       slot check, GetPlayer via fresh net->m_8
-       deref: two pool claimants, net must stay
-       live for the reload. Volatile reload (R38)
-       overshot +5; this is the plain form. */
-    /* B20R42: asm evidence: orig ecx=[edx+8] pool is
-       overwritten by slot load mov ecx,[ecx+edi*4+
-       0x24de4], then pool reloads mov ecx,[edx+8]
-       (3 bytes = obj 255 vs orig 258), edx=net live;
-       pool local (R40) and net-arg helper (R41) both
-       inert, CSE keeps one pool claimant. No pool
-       local at all on the current register-p/id/
-       volatile-net skeleton: pool materialises off
-       net for the slot check (clobbered) and again
-       for GetPlayer, forcing the reload. */
-    /* B20R43: asm evidence: orig ecx=[edx+8] pool
-       overwritten by slot load, pool reloads mov
-       ecx,[edx+8] (3 bytes = obj 255 vs orig 258)
-       for GetPlayer, edx=net live; plain pool
-       (R40) and no-pool (R42) both CSE-inert.
-       Explicit volatile pool reload reassignment
-       between slot check and GetPlayer forces the
-       [net+8] load orig carries. */
-    /* B20R44: asm evidence: orig pool=ecx
-       overwritten by slot load, reload mov
-       ecx,[edx+8] (3 bytes) for GetPlayer; obj
-       260 vs orig 258 with R43 volatile reload
-       through plain pool local (+5 over 255:
-       reload plus stack store/reload of pool).
-       Register pool claimant seats pool in ecx
-       directly so volatile reload is the single
-       mov ecx,[edx+8] orig carries. */
-    /* B20R45: asm evidence: orig ax=id preserved
-       across slot load (push edi/movzx edi,ax/pop edi
-       index, slot overwrites pool ecx, re-cmp ax,1000,
-       pool reload mov ecx,[edx+8]); obj 260 vs 258
-       with register pool + volatile reload (R44
-       inert). Same id local into GetPlayer (fresh
-       cast p[1] let ax die) makes ax live across the
-       slot load, forcing edi index + pool clobber +
-       natural [net+8] reload; plain pool, no volatile. */
-    CPlayerPoolW49 *pool = net->m_8;
-    /* B20R47: asm evidence: orig cmp ax,1000 jae
-       fail, push edi/movzx edi,ax slot load
-       overwriting pool ecx, then RE-cmp ax,1000
-       jae skip around GetPlayer and pool reload
-       mov ecx,[edx+8] (obj 244 vs orig 258: the
-       explicit id<1000 guard R45 lets obj prove
-       the bound, dropping re-cmp/edi/reload).
-       Bound inside forceinline GetSlotW49: null
-       return does not prove id<1000 to VC7.1, so
-       GetPlayer(id) re-cmp, edi index temp and
-       [net+8] pool reload return. */
-    if (pool->GetSlotW49(id)) {
-        CPlayerW49 *player = net->m_8->GetPlayer(id);
+    /* B20R48: asm evidence: orig edx=g live, ecx=[edx+8]
+       pool overwritten by slot load (push edi/movzx
+       edi,ax index, ax preserved), re-cmp ax,1000 jae,
+       pool reload mov ecx,[edx+8] for GetPlayer, Send
+       ecx=g reload, id fresh xor edx/mov dx. Obj 244 vs
+       258: shared id local into GetSlot+GetPlayer proves
+       bound (drops re-cmp/edi/reload), volatile net +
+       register p + pool local extra claimants. Matched
+       w04 GetPlayerTeam shape: plain net local, receiver
+       net->m_8 both times (net live in edx, pool clobbered
+       + reloaded [edx+8]), fresh (ushort)params[1] cast
+       per call preserves re-cmp, plain params. */
+    CNetW49 *net = g_004FC438;
+    if (net->m_8->GetSlotW49((unsigned short)params[1])) {
+        CPlayerW49 *player =
+            net->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {
             player->m_2cf5 = 1;
         }
         CBitW49 bs;
         bs.Method0044DF40(2);
         g_004FC438->Send00493C10(g_sz004BE888, &bs,
-                                 (unsigned short)p[1], 2);
+                                 (unsigned short)params[1], 2);
         return 1;
     }
     return 0;

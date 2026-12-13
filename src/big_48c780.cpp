@@ -990,7 +990,21 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         if (len > repLens[repMaxIndex])
             repMaxIndex = i;
     }
-    repMaxLen = repLens[repMaxIndex];
+    /* B20R48: single volatile read of repMaxIndex at
+       the post-loop repMaxLen load (obj 4545 vs orig
+       4548, -3; R47 pairIndex unification, R46
+       repMatchPrice read, R45 pairIndex hoist all
+       inert). Asm 0x48c8dc mov ecx,[esp+0x34] reloads
+       repMaxIndex from its own slot after the initial
+       rep loop, indexing repLens[ecx*4+0x6c] and then
+       serving *backRes -- slot-resident, not the
+       byte-offset companion [esp+0x38] nor a register
+       carried from the loop. Full volatile
+       repMaxIndex+repMaxLen regressed (B19R3/R4) and
+       R44 dosed repMaxLen at the max site; a single
+       volatile read of repMaxIndex at this one site
+       was never tried. Expected +3..+5. */
+    repMaxLen = repLens[*(volatile unsigned int *)&repMaxIndex];
     if (repMaxLen >= EU(p, 0x2c)) {
         *backRes = repMaxIndex;
         MovePos(p, repMaxLen - 1);

@@ -521,8 +521,17 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
        order, pool=[edx+8] second, pid ax third; plain
        net-first + plain pool combo untried, prior
        net-first forms were register net). */
-    CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
+    /* B20R48: revert R47 net-first (obj 411 vs orig 414;
+       R46 pool-first was size-exact, first diff +0x6 g load
+       sunk past SEH) to pool-first, net now register
+       claimant (asm mov edx,ds:g 8b15 before SEH pushes /
+       mov ecx,[edx+8] pool / edx retained for vpool
+       [edx+0xc] and GetPlayer reload [edx+8]; register net
+       second after pool=g->m_8 untried -- pool destination
+       ecx forces g temp edx, register hint keeps edx live
+       from the head of the load chain). */
+    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    register CNetW50 *net = g_004FC438;
     unsigned short pid = (unsigned short)params[1];
     if (pool->GetSlotState(pid)) {
         /* B20R46: eager vpool local + vguard word
@@ -665,7 +674,16 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
     register CNetW50 *net = g_004FC438;
     pool = net->m_8;
     if (pool->GetSlotState(pid)) {
-        if (pool->GetSlotState((unsigned short)params[2])) {
+        /* B20R48: eager tguard word local for target guard
+           (asm mov dx,[ebx+8] / cmp dx,1000 / jae / movzx
+           edx,dx / slot edi, distinct from ax pid guard and
+           from later mov ax,[ebx+8] target-getter reload;
+           obj -1 = one a1 g seat, R47 tid ushort inert.
+           Named dx claimant mirrors sibling R46 vguard form
+           that reached exact size, freeing eax scheduling
+           for fresh mov edx,ds:g 8b15 target getter). */
+        unsigned short tguard = (unsigned short)params[2];
+        if (pool->GetSlotState(tguard)) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                jb / xor edi / jmp / movzx, pool ecx kept). */
             /* B20R37: getter raw params[1] not pid
@@ -913,9 +931,15 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
        edx kept live by getter net->m_8). */
     CPlayerPoolW50 *pool = g_004FC438->m_8;
     CNetW50 *net = g_004FC438;
-    unsigned short pid = (unsigned short)params[1];
+    /* B20R48: pid local dropped, guard takes direct cast
+       (asm mov ax,[esi+4] / cmp ax,1000 / jae / push ebx /
+       push edi / movzx edi,ax slot, getter re-checks same
+       ax; ushort pid local can materialise movzx eax,word
+       +1 byte, the R45 pool-first overshoot obj 290 vs
+       orig 289 with dtor shifted +1). */
     if (pool &&
-        ((CPlayerPoolW50Team *)pool)->GetSlotState(pid)) {
+        ((CPlayerPoolW50Team *)pool)
+            ->GetSlotState((unsigned short)params[1])) {
         CPlayerW50 *player =
             ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
@@ -928,9 +952,19 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
            param-home materialisation as matched sibling
            spectate natives; explicit x/b locals + 3-arg
            Write was the remaining +1 in R45 overshoot). */
+        /* B20R48: revert R47 by-value Write (obj 292 vs
+           orig 289; explicit x/b form was 290 in R45) to
+           explicit temps (asm bs at frame+8, x temp lea
+           eax / xor edx,edx / mov dx,[esi+4] / mov temp,edx,
+           b temp lea edx / mov cl,[esi+8] / byte store;
+           declaration bs,x,b seats b/x/bs low-to-high). */
         CBitW50 bs;
-        bs.Write((unsigned short)params[1]);
-        bs.Write((unsigned char)params[2]);
+        int x;
+        CByteW50 b;
+        x = (unsigned short)params[1];
+        bs.Write((char *)&x, 16, 1);
+        b.m_0 = (unsigned char)params[2];
+        bs.Write((char *)&b, 8, 1);
         g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
         return 1;
     }

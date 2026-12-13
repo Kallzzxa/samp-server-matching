@@ -137,6 +137,23 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         delete (PluginData_s *)pPluginData;
         return FALSE;
     }
+    /* B20R48: explicit GetProcAddress pointer local
+       born after LoadLibrary success, combined with
+       R47 volatile pointee (obj 342 vs orig 360).
+       Orig: push edi / mov edi,[0x4b20ac] only on the
+       success path, then call edi x5, callee-saved set
+       exactly ebp(this)/esi(pPluginData)/edi(GPA), no
+       ebx zero register -- else NULL stores are imm
+       mov [esi+0x18/0x1c/0x14],0 and ctor zero dies in
+       ecx. Direct GetProcAddress calls (R37) let VC
+       pick its own hoist/register set and keep a zero
+       register; a named local whose lifetime starts
+       here forces edi allocation at orig's push point
+       and denies a fourth callee-saved zero. R35 tried
+       this local pre-volatile-pointee/plain-else/goto;
+       never combined with R47. */
+    FARPROC (WINAPI *pfnGetProcAddress)(HMODULE, LPCSTR) =
+        GetProcAddress;
     /* B20R37: orig edi GPA pointer has no stack home
        (push edi / mov edi,[0x4b20ac] / call edi x5) and
        the only frame slot is the pushed-ecx home of
@@ -150,7 +167,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        condition (test eax / mov [esi],eax / jnz), memset
        imm0 else stores and duplicated Load-fail cleanup. */
     pPluginData->Load =
-        (Load_t)GetProcAddress(pPluginData->hModule, "Load");
+        (Load_t)pfnGetProcAddress(pPluginData->hModule, "Load");
     /* B20R39: orig reloads hModule from [esi] at
        every GetProcAddress after the first (mov
        ecx,[esi]/push ecx, mov edx,[esi]/push edx,
@@ -175,7 +192,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     HMODULE hGpaModule =
         *(HMODULE volatile *)&pPluginData->hModule;
     pPluginData->Unload =
-        (Unload_t)GetProcAddress(hGpaModule, "Unload");
+        (Unload_t)pfnGetProcAddress(hGpaModule, "Unload");
     /* B20R38: orig never reloads Supports from
        [esi+0x10]: GPA result stays in eax across
        mov ecx,[esi+8] / test ecx / test eax /

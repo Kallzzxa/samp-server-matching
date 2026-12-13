@@ -398,9 +398,26 @@ int Func004732A0(void *amx, int *params)
         };
 #pragma pack(pop)
         Frame004732A0 frame;
-        float &angle = frame.angle;
-        int *&cell = frame.cell;
-        Helper00403100(amx, p[2], (int *)&cell);
+        /* B20R48: angle alias moved inside the angle
+           branch and cell accessed direct as frame.cell
+           (obj 241 vs orig 237, jae disp be vs c2: guard
+           byte-exact, +4 excess in body; R46 pack-frame
+           with BOTH aliases declared before the call and
+           R47 non-compound under that layout both inert).
+           Orig lea ecx,[esp+8] takes the cell slot address
+           direct for amx_GetAddr and both stores reload
+           [esp+8] direct (zero arm mov edx,[esp+8], final
+           mov eax,[esp+8]); the angle slot [esp+4] is only
+           touched inside the angle block (fst/fld/fstp).
+           The matched twin 0x467860 declares its angle
+           reference alias inside the if-branch, not live
+           across the preceding call/checks, and has no
+           second alias. Alias liveness/destination shape
+           was never varied: every alias dose (R15/R34/
+           R35/R38/R46/R47) declared angle (and R46/R47
+           cell) before Helper00403100. Semantics
+           identical. */
+        Helper00403100(amx, p[2], (int *)&frame.cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps
@@ -702,6 +719,7 @@ int Func004732A0(void *amx, int *params)
                expression on the plain local keeps fst/
                fcomp/single fld reload as orig. Semantics
                identical. */
+            float &angle = frame.angle;
             angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
             /* B20R47: non-compound adjust under the
@@ -733,7 +751,7 @@ int Func004732A0(void *amx, int *params)
                 angle = angle - g_004BB338;
             }
         } else {
-            *cell = *(int *)&veh->m_92;
+            *frame.cell = *(int *)&veh->m_92;
             return 1;
         }
         *cell = *(int *)&angle;

@@ -291,7 +291,17 @@ int Func0047EDF0(void *amx, register int *params)
        pushes (CI +0xa); removing the getter claimant
        heads the net->pool->slot chain in prologue gap. */
     if (playerid < 1000 && pool->m_24de4[playerid]) { /* B20R43: retained pool eax, see decl */
-        unsigned short objectid = (unsigned short)params[2];
+        /* B20R48: objectid widened to unsigned int.
+           Asm: mov di,[esi+8] cmp di,0x7d0, Write16
+           mov [temp],edi full dword store -- edi upper
+           known zero (movzx edi,si earlier). Obj +1
+           (293 vs 292) with ushort objectid + coupled
+           wt.x assignment: int conversion of the
+           ushort local costs a movzx/copy byte. Uint
+           local (movzx edi,word load, same length;
+           GetPlayer ushort param truncates for cmp
+           di) stores edi directly. Same value. */
+        unsigned int objectid = (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
            against GetSlotState via named playerid;
@@ -647,12 +657,33 @@ int Func0047F7E0(void *amx, register int *params)
            plus a separate reload for the by-value
            temp (~+7), restoring orig size with bs
            offsets unchanged.  Identical 32 bits. */
-        bs.Method0044DF40(fs.f3);
-        bs.Method0044DF40(fs.f4);
-        bs.Method0044DF40(fs.f5);
-        bs.Method0044DF40(fs.f6);
-        bs.Method0044DF40(fs.f7);
-        bs.Method0044DF40(fs.f8);
+        /* B20R48: float writes direct-sink via fs.f3
+           temp slot. Asm: frame sub esp,0x130, bs
+           esp+0x20, every Write32 temp is esp+4 (f3
+           slot: mov reg,[fN slot] / lea temp,[esp+4] /
+           mov [temp],reg), no 8th temp slot. Obj frame
+           0x134/bs+0x24 (CI +0x20 30/34, +0x72 20/24)
+           because by-value float overloads allocate a
+           separate temp beside the 7-slot struct (R47
+           coupled only the Write16s). Coupled int
+           assignment into fs.f3 for f4..f8 and direct
+           &fs.f3 for f3 mirror orig temp reuse. */
+        bs.Method0044DF40((char *)&fs.f3, 32, 1);
+        bs.Method0044DF40(
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f4),
+            32, 1);
+        bs.Method0044DF40(
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f5),
+            32, 1);
+        bs.Method0044DF40(
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f6),
+            32, 1);
+        bs.Method0044DF40(
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f7),
+            32, 1);
+        bs.Method0044DF40(
+            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f8),
+            32, 1);
         /* B20R27: single shared playerid2 for both Sends,
            playerid assignment-cache local dropped (obj
            482 vs orig 481, +1; prior axes id locals R12,
@@ -815,9 +846,26 @@ int Func0047F9D0(void *amx, register int *params)
            mirrors al/ecx interleave. Same byte. */
         struct BTemp47 { unsigned char m_0; char _pad[3]; };
         BTemp47 bt;
+        /* B20R48: level via uchar-return helper.
+           Asm: mov al,[esi+8] / push 1 / push 8 /
+           lea ecx,temp / push ecx / lea ecx,bs /
+           mov [temp],al -- value seats al, temp ptr
+           ecx. Obj seats dl/eax (CI +0x5e 46/56,
+           +0x65 4c/44, +0x68 51/50, +0x79 44/54)
+           under member/helper-by-value/direct/v-local
+           and R47 padded coupled forms: the free byte
+           load is the second claimant. A uchar return
+           value must materialize in al, forcing temp
+           ptr to ecx as orig. Same byte. */
+        struct Level48 {
+            static __forceinline unsigned char
+            Get(int *p)
+            {
+                return (unsigned char)p[2];
+            }
+        };
         bs.Method0044DF40(
-            (char *)&(bt.m_0 =
-                          (unsigned char)params[2]),
+            (char *)&(bt.m_0 = Level48::Get(params)),
             8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
@@ -973,14 +1021,27 @@ valid:
            separate assignment statement; 1-byte bt
            also seats at slot top. Coupling both +
            _pad[3] mirrors orig. Same bits. */
-        struct WTemp46 { int x; };
-        struct BTemp47 { unsigned char m_0; char _pad[3]; };
-        WTemp46 wt;
-        BTemp47 bt;
-        bs.Method0044DF40((char *)&(wt.x = playerid),
-                          16, 1);
-        bs.Method0044DF40((char *)&(bt.m_0 = style),
-                          8, 1);
+        /* B20R48: both write temps in one struct.
+           Asm: bs esp+0x14, Write16 temp esp+0x10
+           lea eax,mov [temp],edi; Write8 temp esp+0xc
+           lea ecx,mov [temp],bl -- two adjacent dword
+           slots below bs, bt below wt. Obj +2 (335 vs
+           333) with two separate wrapper locals (R46/
+           R47 coupled+padded inert): each address-taken
+           local is its own claimant. One struct
+           (bt first = lower slot, wt second) is a
+           single claimant with exact slot order.
+           Same bits/order. */
+        struct Temps48 {
+            struct BTemp { unsigned char m_0;
+                           char _pad[3]; } bt;
+            struct WTemp { int x; } wt;
+        };
+        Temps48 tp;
+        bs.Method0044DF40(
+            (char *)&(tp.wt.x = playerid), 16, 1);
+        bs.Method0044DF40(
+            (char *)&(tp.bt.m_0 = style), 8, 1);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],
                                  2);
