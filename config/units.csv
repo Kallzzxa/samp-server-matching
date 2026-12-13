@@ -1558,7 +1558,7 @@ samp-server,0x00459f90,?Wrap@CUnk00459F90@@QAEEHHHHH@Z,src/smallfuncs14.cpp,
 samp-server,0x0045b8a0,?Wrap@CUnk0045B8A0@@QAEXHPAUCList0045B8A0@@@Z,src/smallfuncs14.cpp,
 samp-server,0x0045bba0,?Wrap@CUnk0045BBA0@@QAEXPAU1@HPAG@Z,src/smallfuncs14.cpp,
 samp-server,0x0045bc70,?Wrap@CUnk0045BC70@@QAEXPAUCList0045BC70@@@Z,src/smallfuncs14.cpp,
-samp-server,0x0045c490,?InsertPacketIntoResendList@ReliabilityLayer@RakNet@@AAEXPAUInternalPacket@2@_J_N_N@Z,src/raknet/Source/ReliabilityLayer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
+samp-server,0x0045c490,?InsertPacketIntoResendList@ReliabilityLayer@RakNet@@AAEXPAUInternalPacket@2@_J_N2@Z,src/raknet/Source/ReliabilityLayer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x0045d440,?Wrap@CUnk0045D440@@QAEEXZ,src/smallfuncs14.cpp,
 samp-server,0x0045def0,?AddToOrderingList@ReliabilityLayer@RakNet@@AAEXPAUInternalPacket@2@@Z,src/raknet/Source/ReliabilityLayer.cpp,/Ob1 /w /DWIN32 /D_WIN32 /Isrc/raknet/Include/raknet /Isrc/raknet/Include
 samp-server,0x00462c60,?Func00462C60@@YGHHPAX0HG@Z,src/smallfuncs15.cpp,
@@ -3007,7 +3007,7 @@ samp-server,0x00443d60,_sqlite3Select,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00444b30,_sqlite3BeginTrigger,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00444ee0,_updateVirtualTable,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00445140,_sqlite3VtabBeginParse,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00445210,_sqlite3_blob_open,src/sqlite/sqlite3.c,/Ob1 /G4
+samp-server,0x00445210,_sqlite3_blob_open,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00445760,_sqlite3AlterBeginAddColumn,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00445930,_sqlite3Analyze,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00445a10,_sqlite3CreateIndex,src/sqlite/sqlite3.c,/Ob1
@@ -3017,7 +3017,7 @@ samp-server,0x00446430,_sqlite3AddPrimaryKey,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x004465f0,_sqlite3EndTable,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00446950,_sqlite3ViewGetColumnNames,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00446aa0,_sqlite3Insert,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004494f0,_sqlite3Update,src/sqlite/sqlite3.c,/Ob1 /G4
+samp-server,0x004494f0,_sqlite3Update,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044a160,_sqlite3AlterRenameTable,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044a4d0,_sqlite3CreateView,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044a640,_codeTriggerProgram,src/sqlite/sqlite3.c,/Ob1
@@ -3096,7 +3096,7 @@ samp-server,0x004103a0,?Inc004103A0@@YAXPAUCUnk004103A0@@@Z,src/smallfuncs30.cpp
 samp-server,0x00414fb0,_freeP4,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00415e40,?Func00415E40@@YAHPAUCUnk00415E40@@@Z,src/smallfuncs30.cpp,
 samp-server,0x004177f0,_yy_destructor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420800,_openStatTable,src/sqlite/sqlite3.c,/Ob1 /G4
+samp-server,0x00420800,_openStatTable,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044da70,?ReadBits@CUnk0044DA70@@QAEEPAEHE@Z,src/smallfuncs30.cpp,
 samp-server,0x0044db30,?ReadCompressed@CUnk0044DB30@@QAEEPAEHE@Z,src/smallfuncs30.cpp,
 samp-server,0x0044dd20,?WriteBits@CUnk0044DD20@@QAEXPAU1@H@Z,src/smallfuncs30.cpp,
@@ -3381,7 +3381,7 @@ samp-server,0x004afe51,?Func004AFE51@@YAXPAXH@Z,src/smallfuncs36.cpp,
 samp-server,0x00403aa0,?Func00403AA0@@YAHHDDPAXH@Z,src/smallfuncs37.cpp,
 samp-server,0x00403e00,?Func00403E00@@YAHPAXPAHRAHH@Z,src/smallfuncs37.cpp,
 samp-server,0x00404200,_n_getvalue,src/amx/amxcons.c,/O2 /Ob0 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32
-samp-server,0x00404ef0,_fgets_cell,src/amx/amxfile.c,/O2 /Ob1 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32
+samp-server,0x00404ef0,_fgets_cell,src/amx/amxfile.c,/Ox /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32
 samp-server,0x00405120,?Func00405120@@YAHPAHPAXH@Z,src/smallfuncs37.cpp,
 samp-server,0x004053d0,?Func004053D037B@@YAPADPAD0I@Z,src/smallfuncs37.cpp,
 samp-server,0x00405f60,?Func00405F6037B@@YAHPAH0HH@Z,src/smallfuncs37.cpp,
@@ -3634,7 +3634,7 @@ samp-server,0x004868a0,?BroadcastSync@CUnk004868A0@@QAEXXZ,src/smallfuncs46.cpp,
 samp-server,0x0049e480,?Func0049E480@@YAHIGPADHH@Z,src/smallfuncs46.cpp,
 samp-server,0x00417bf0,_sqlite3VXPrintf,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00437710,_sqlite3ExprCodeTarget,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043b030,_sqlite3VdbeExec,src/sqlite/sqlite3.c,/Ob1 /G4
+samp-server,0x0043b030,_sqlite3VdbeExec,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x00447960,_sqlite3Pragma,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0044b600,_yy_reduce,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x004b0afb,__strlwr,src/smallfuncs47.cpp,

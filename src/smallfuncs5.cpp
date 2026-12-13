@@ -543,7 +543,7 @@ extern "C" void _ReadWriteBarrier(void);
 // without a named child local, so eax=[esi+8] can rise
 // ahead of the memory-or while the reference keeps the
 // single or byte ptr [esi+2],1.  Mangling unchanged.
-void Walk0040FDA0(register CNode0040FDA0 * __restrict node,
+void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsupported in VC7.1 (C4235), TU compile failed in R12 CI
                   register unsigned short value)
 {
     // For-loop form, child as call-argument expression:
