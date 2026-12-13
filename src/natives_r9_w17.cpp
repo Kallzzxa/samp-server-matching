@@ -87,26 +87,10 @@ int Func00472CB0(void *amx, int *params)
        if(e) arm and should be eliminated. */
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    /* B20R16: player pointer declared (uninitialised)
-       BEFORE the entry temp, assigned only inside
-       if(e).  R15's e-recheck was inert (still EDX
-       player, +0x26 94 vs orig 84): the re-test folded
-       before allocation, freeing EDX.  Prior named/
-       register player temps were always declared and
-       initialised inside the if(e) arm, after e, so
-       they coalesced onto e's dead EDX.  Declaration
-       placement ahead of e gives the player the
-       earlier allocator claim while its live range
-       still starts after the entry test, so it should
-       seat in EAX (orig 8b 84 81 / movzx eax,[eax+
-       0x3076]) with e keeping EDX; no instruction is
-       added, preserving exact size. */
-    CPlayerW17 *player;
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            player = pool->m_25d84[id];
-            unsigned short r = player->m_3076;
+            unsigned short r = pool->m_25d84[id]->m_3076;
             return e ? r : 0xffff;
         }
     }
@@ -119,28 +103,25 @@ int Func00472CB0(void *amx, int *params)
 // local + register entry temp, no accessor.
 int Func00472CF0(void *amx, int *params)
 {
-    /* B20R16: R15 int-result re-check still EDX
-       player (+0x26 94 vs orig 84, +0x2e 82 vs 80):
-       r is already loaded when e is re-tested, so the
-       player base temp is dead and may reuse e's EDX.
-       Fresh lever = named player-pointer local whose
-       dereference sits inside the re-check arm, so e
-       and player are simultaneously live at the
-       ternary and cannot share a register; e keeps
-       EDX, player must seat EAX (orig 84/80).  The
-       re-test is provably true inside if(e) and
-       should fold away at exact size.  Prior named
-       player/result temps dereferenced before any
-       e use, so no interference edge existed. */
+    /* B20R15: R14 ternary was inert (still EDX player,
+       +0x26 94 vs 84): its condition is evaluated
+       before the arm, so e is dead during the player
+       load and EDX is free to reuse.  Fresh lever =
+       int result temp loaded first, then an entry
+       re-check as the return condition, keeping e
+       live in EDX across the GetPlayer field load so
+       the player base must seat in EAX; the re-test
+       is provably true inside if(e) and should fold
+       away, preserving exact size.  Prior named-local
+       and assignment-expression doses never kept e
+       live past the load. */
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            CPlayerW17 *player = pool->GetPlayer(id);
-            return e ? player->m_3078 : 0xffff;
-        }
-    }
+            int r = pool->GetPlayer(id)->m_3078;
+            return e ? r : 0xffff;
         }
     }
     return 0xffff;
@@ -182,31 +163,16 @@ int Func00472D30(void *amx, int *params)
     if (slot < 13) {
         CPlayerPoolW17 *pool = g_004FC438->m_8;
         if ((unsigned short)params[1] < 1000) {
-            void *e = pool->m_24de4[(unsigned short)params[1]];
-            if (EntryNonNullW17(e)) {
+            if (EntryNonNullW17(
+                    pool->m_24de4[(unsigned short)params[1]])) {
                 CPlayerW17 *player =
                     pool->m_25d84[(unsigned short)params[1]];
-                /* B20R16: entry re-check after the player
-                   load (predicate-helper B20R15 and every
-                   register/int/volatile entry form folded
-                   to cmp dword ptr [mem],0, obj 145 vs
-                   orig 146). Naming e and re-testing it
-                   after the player load keeps e live in a
-                   register across that load, so the first
-                   test cannot fold to a memory compare:
-                   orig mov edx,[ecx+eax*4+0x24de4] / test
-                   edx,edx is +1B = 146. The re-test is
-                   provably true in this arm and should
-                   emit no code; prior doses never kept
-                   the entry live past the player load. */
-                if (e) {
                 int *cell;
                 Helper00403100(amx, params[3], (int *)&cell);
                 *cell = player->m_3068[slot];
                 Helper00403100(amx, params[4], (int *)&cell);
                 *cell = (short)player->m_3034[slot];
                 return 1;
-                }
             }
         }
     }
