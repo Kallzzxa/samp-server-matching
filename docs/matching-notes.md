@@ -1849,3 +1849,21 @@ CreateActor 0x4796c0 (61B). matched.txt union: samp-server
 satuan/round, zero-gain rounds recurring (+3 -> +0 -> +0 ->
 +0 -> +1); honest ceiling unchanged: plateau, 100% all-C++
 not near.
+
+## Batch 20 round 24 (2026-12-13)
+
+48 workers over the 138 closest samp-server mismatches
+(62 Pawn natives first, max 4 per file, file-exclusive;
+sqlite3.c excluded; already-matched excluded), feedback CI
+49110509749; 140 dose patches proposed, 138 applied over 60
+files (2 duplicate addresses). CI 49111530368 failed host
+compile (smallfuncs7, smallfuncs10, smallfuncs13,
+smallfuncs46); those doses dropped. CI 49111685902 success:
+**+0 matched, zero losses** ([MATCH] set identical to round
+23 at 3744; announce 47 / samp-npc 392 unchanged).
+matched.txt union unchanged: samp-server **3510/3740
+(93.85%, bytes 525687/652768 = 80.53%)**, total **3949/5243
+(75.32%, bytes 64.50%)**. Remaining: 230. Yield
+satuan/round, zero-gain rounds recurring (+3 -> +0 -> +0 ->
++0 -> +1 -> +0); honest ceiling unchanged: plateau, 100%
+all-C++ not near.
