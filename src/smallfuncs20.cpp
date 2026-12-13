@@ -1119,21 +1119,12 @@ void Func00408010(void *a)
        declared ahead of fn/saved claim ebx/ebp as the
        R29/R30 pair was meant to, leaving esi=fn /
        edi=saved, no frame. Mangling unchanged. */
-    /* B20R35: single register __int64 v and fn middle
-       argument __int64 (obj94 vs orig95: last arg a folds
-       to 4-byte push dword ptr [esp+...] in split lo/hi
-       form; orig mov ecx,[esp+0x18]/push ecx then push
-       ebp/push ebx/push edi is right-to-left evaluation
-       of (saved, __int64 v, a) - a materialised in ecx
-       first, then hi/lo pair. __int64 fn was B18R10 at
-       obj99 pre-register-seating/comma-a; beside register
-       fn/saved/v and R34 comma duplicate-a it should seat
-       esi=fn/edi=saved/ebx,ebp=v and reload a, +1. */
-    register __int64 v;
-    register int (__cdecl *fn)(void *, __int64, void *) =
-        (int (__cdecl *)(void *, __int64, void *)) *
-        (volatile int (__cdecl **)(void *, __int64, void *)) &
-        g_004ED540;
+    register int lo2;
+    register int hi;
+    register int (__cdecl *fn)(void *, int, int, void *) =
+        (int (__cdecl *)(void *, int, int, void *)) *
+        (volatile int (__cdecl **)(void *, int, int, void *)) &
+        g_004ED540; // B20R10F
     // B19R12: register hint dropped from saved (R11 real
     // types + volatile saved read: obj 93 vs orig 95,
     // fn=edi/saved=esi swapped, ebp hi half lost -- cdq
@@ -1171,7 +1162,7 @@ void Func00408010(void *a)
     // / cdq / mov ebx,eax / mov ebp,edx: the cdq sits after
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
-    v = Helper00407390(0); /* B20R35: __int64 conversion = cdq pair */ /* B20R25: lo/lo2 duplicate copy eliminated -- the Helper00407390 result is born directly as lo2 (obj 97 vs orig 95, prefix push ebp vs orig push esi: R24 removed the __int64 v claimant but left lo AND its pure copy lo2=lo as two claimants, costing the extra push/pop ebp pair; direct lo/hi split was B18R2 at 94 pre-volatile-ref-wrapper, and a single lo value was never tried beside the B20R22 reload). One lo2/hi pair live across Helper00407E90 should seat ebx/ebp via cdq, fn esi first, shedding exactly +2. Mangling unchanged. */
+    lo2 = Helper00407390(0); /* B20R25: lo/lo2 duplicate copy eliminated -- the Helper00407390 result is born directly as lo2 (obj 97 vs orig 95, prefix push ebp vs orig push esi: R24 removed the __int64 v claimant but left lo AND its pure copy lo2=lo as two claimants, costing the extra push/pop ebp pair; direct lo/hi split was B18R2 at 94 pre-volatile-ref-wrapper, and a single lo value was never tried beside the B20R22 reload). One lo2/hi pair live across Helper00407E90 should seat ebx/ebp via cdq, fn esi first, shedding exactly +2. Mangling unchanged. */
     saved = (void *)*(volatile void **)&g_004ED544; // B19R11
     // B19R12: lo/hi as named register ints, hi computed
     // right after the saved load (R11 __int64 v: obj 93
@@ -1182,7 +1173,7 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    /* B20R35: hi half is v's cdq, no split local. */
+    hi = lo2 >> 31;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1340,10 +1331,10 @@ void Func00408010(void *a)
        orig mov ecx,[esp+0x18] / push ecx, exactly
        +1 over the folded push dword ptr [esp+...].
        Mangling unchanged. */
-    fn(saved, v, a); /* B20R35 */
+    fn(saved, lo2, hi, a);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
-    g_004ED540 = (int (__cdecl *)(void *, int, int, void *))fn; /* B20R35 cast back */
+    g_004ED540 = fn; // B20R10F
 }
 
 // 0x00404a00 (ecx=out, amx + object on stack, plain ret: static
@@ -1775,8 +1766,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // ahead of result (R8's lever, untested at full
     // size) should seat edi=bOld / esi=result.
     // Mangling unchanged.
-    /* B20R35: amxOld alias dropped; cptr local below is
-       the find out-slot (see len decl). */
+    void *&amxOld = amx;
     // B19R10: amxArg copy taken first + result declared
     // before bOld below (R9 alias + bOld-before-result:
     // same size, bOld=esi/result=edi swapped and b load
@@ -1918,20 +1908,6 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     struct CLen004056E0 {
         int m_0;
     } len;
-    /* B20R35: separate cptr local for the Helper00403100
-       out-slot. Orig edi holds the bParam parameter itself
-       across both calls ([edi+8] addr load, [edi+4] loads
-       in both arms) while [ebp+0xc] slot is overwritten by
-       the find call and reloaded as the found cell pointer
-       (mov ecx,[ebp+0xc] for Helper004031D0, mov eax,
-       [ebp+0xc]/cmp [eax],0xffffff). So source has two
-       variables: params (enregistered edi) and cptr
-       (merges into dead params slot [ebp+0xc]); result
-       declared first seats esi, xor esi scheduled after
-       arg pushes as orig. Prior forms made bOld a local
-       copy of bParam, which always seated esi=bOld/
-       edi=result swapped. */
-    CUnk004056E0 *cptr;
     // B18R14: plen named local dropped, &len.m_0
     // passed directly (B18R13 b seeded before bOld:
     // obj 144 vs orig 143). plen dates from B18R2,
@@ -2037,9 +2013,10 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        mov edx,[ebp+8] / push esi / push edi / mov
        edi,[ebp+0xc] / mov ecx,[edi+8]. Mangling
        unchanged (local type only). */
-    int addr = bParam->m_8; /* B20R35: addr through params (edi) */
-    Helper00403100((void *)amxArg, addr, (int *)&cptr); /* B20R35 */
-    Helper004031D0(cptr, &len.m_0);
+    CUnk004056E0 *bOld = *(CUnk004056E0 *volatile *)&bParam;
+    int addr = bOld->m_8;
+    Helper00403100((void *)amxArg, addr, (int *)&bParam);
+    Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
     // direct return in the alloca branch (B18R6 single
     // exit: obj 137 vs orig 143; B18R5 early-return-0
@@ -2051,7 +2028,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // the common return.
     if (!len.m_0)
         return 0;
-    if (*(unsigned int *)cptr > 0xffffff) { /* B20R35 */
+    if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf) {
             // B20R11F: alloca arm falls through to the
@@ -2062,7 +2039,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
             // and else arms, the esi assignment must
             // materialise, +2, epilogue duplicated as
             // orig). Mangling unchanged.
-            result = Helper0049FC99(buf, bParam->m_4); /* B20R35 */
+            result = Helper0049FC99(buf, bOld->m_4);
         }
     } else {
         result = Helper00405120(
