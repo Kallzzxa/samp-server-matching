@@ -1682,3 +1682,22 @@ bytes 64.42%)**. Remaining pool: 238 by progress. First
 zero-gain round at 48 focused workers (+3 -> +2 -> +1 ->
 +0); honest ceiling unchanged: bytes 80.43%, 100% all-C++
 still NOT near, plateau phase, gains satuan/round at best.
+
+## Batch 20 round 16 (2026-12-13)
+
+48 workers over the 144 closest samp-server mismatches
+(67 Pawn natives first, max 4 per file; sqlite3.c excluded;
+already-matched samp-server addresses excluded), feedback CI
+49099945402; 146 dose patches proposed, 143 applied (2 duplicate
+addresses, 1 old_text not found). CI 49101227747 failed host
+compile (brace break in natives_r9_w17); that file's doses
+dropped. CI 49101395410 success: **+1 matched, zero losses**
+([MATCH] lines 3764 -> 3765, announce 47 / samp-npc 392
+unchanged). Gain: 0x49dcc0 (166B), the long-standing
+diffbytes=2 register-coloring mismatch. matched.txt union:
+samp-server **3503/3740 (93.66%, bytes 525177/652768 =
+80.45%)**, total **3942/5243 (75.19%, bytes 64.44%)**.
+Remaining pool: 237 by progress. Yield at 48 focused workers
+stays satuan/round (+3 -> +2 -> +1 -> +0 -> +1); honest
+ceiling unchanged: bytes 80.45%, 100% all-C++ still NOT near,
+plateau phase.
