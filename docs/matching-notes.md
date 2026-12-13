@@ -2233,3 +2233,20 @@ CUnk0049B8F0::Wrap 0x49b8f0, CUnk0049B970::Wrap
 **3977/5243 (75.85%, bytes 65.13%)**. Remaining: 202.
 Yield satuan/round; plateau otherwise unchanged; 100%
 all-C++ not near.
+
+## Batch 20 round 45 (2026-12-14)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 111 closest samp-server mismatches
+(40 Pawn natives first; sqlite3.c excluded), feedback CI
+49138100049; 169 dose patches proposed, 151 applied over
+48 files (18 over per-addr cap). CI 49139060548 failed
+compile (natives_r9_w59, smallfuncs20/46); those doses
+dropped. CI 49139264462 success: **+1 matched, zero
+losses** ([MATCH] 3801 -> 3802 unique addr+symbol;
+announce 47 / samp-npc 392 unchanged). Gain: native
+TogglePlayerSpectating 0x47a8a0 (260B). matched.txt
+union: samp-server **3539/3740 (94.63%, bytes
+531338/652768 = 81.40%)**, total **3978/5243 (75.87%,
+bytes 65.16%)**. Remaining: 201. Yield satuan/round;
+plateau otherwise unchanged; 100% all-C++ not near.
