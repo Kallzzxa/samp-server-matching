@@ -1665,7 +1665,23 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             numFastBytes = numAvailableBytes;
 
         // literal + short rep match
-        if (!newLen && matchByte != curByte) {
+        /* B20R52: single volatile read of curByte at the
+           literal+short-rep test (obj 4545 vs orig 4548, -3;
+           R51 repMaxIndex revert restored 4545, R49/R50 inert
+           on that base). Asm 0x48d0cf mov dl,byte [esp+0x80]
+           reloads curByte from its dead-arg byte slot for
+           cmp [esp+0x13],dl at 0x48d0d6, and 0x48d023
+           reloads the same slot for the short-rep compare:
+           curByte is slot-resident, never carried in a
+           register across the literal/short-rep calls.
+           curByte was only ever dosed by declaration
+           placement (R6/R22 plain byte local); a volatile
+           read was never tried (matchByte full-volatile was
+           inert, different local). One volatile byte read
+           here forces the slot home + reload, expected
+           +3..+5 bracketing 4548; all other curByte
+           mentions stay plain. Semantics identical. */
+        if (!newLen && matchByte != *(volatile unsigned char *)&curByte) {
             unsigned int limit = EU(p, 0x2c) + 1;
             unsigned int len = 1;
             if (limit > numAvailableBytes)

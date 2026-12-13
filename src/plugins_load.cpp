@@ -111,11 +111,31 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            out-of-line; __forceinline expands it here
            and the init list emits the explicit offset-
            order zero stores orig shows. */
+        /* B20R52: forceinline + body assignments (R51
+           forceinline/init-list moved obj 341 -> 346 vs
+           orig 360, inlining direction correct but init
+           list still short). Orig ctor: xor ecx,ecx /
+           mov edx,eax / eight zero stores [edx]..[edx+0x1c]
+           in offset order / mov esi,eax -- stores go
+           through a edx copy of this with the zero dying
+           in caller-saved ecx, and else-arm NULL stores
+           stay imm mov [esi+0x18/0x1c/0x14],0 (no ebx
+           zero). That is the body-assignment ctor shape
+           (R31 shape reached 348) which R51 noted was
+           left out-of-line under implicit inline; it was
+           never combined with __forceinline. Body
+           assignments in offset order mirror the orig
+           store sequence exactly. */
         __forceinline PluginDataLocal0046A5D0()
-            : hModule(NULL), dwSupportFlags(0), Load(NULL),
-              Unload(NULL), Supports(NULL), ProcessTick(NULL),
-              AmxLoad(NULL), AmxUnload(NULL)
         {
+            hModule = NULL;
+            dwSupportFlags = 0;
+            Load = NULL;
+            Unload = NULL;
+            Supports = NULL;
+            ProcessTick = NULL;
+            AmxLoad = NULL;
+            AmxUnload = NULL;
         }
     };
     /* B20R47: volatile pointee (obj 341 vs orig 360,

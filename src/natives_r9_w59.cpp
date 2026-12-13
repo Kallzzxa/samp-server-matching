@@ -333,9 +333,14 @@ int Func0047EDF0(void *amx, register int *params)
                 char _pad[0x96];
                 unsigned char m_moving : 1;
             };
-            CObjBF44 *bf = (CObjBF44 *)obj;
-            if (bf->m_moving) {
-                bf->m_moving = 0;
+            /* B20R52: bf local eliminated, direct cast.
+               Asm: ecx=obj from slot load retained for
+               mov al,[ecx+0x96]/test/and/mov [ecx+0x96]
+               -- no second claimant/copy. Obj +1 under
+               static Write16 helper (R51 inert); named
+               bf is an extra claimant ahead of bs/temp. */
+            if (((CObjBF44 *)obj)->m_moving) {
+                ((CObjBF44 *)obj)->m_moving = 0;
                 CBitW59 bs;
                 /* B20R46: int-wrapper temp declared after
                    bs (matched w50 int x shape). Asm:
@@ -624,14 +629,21 @@ int Func0047F7E0(void *amx, register int *params)
            hoist stores/reloads into direct params
            copies. Struct-resident f3 (R49, 477) keeps
            slot store+reload per float. Same bits. */
+        /* B20R52: f4..f8/pad slots typed int, f3 float.
+           Asm: only params[3] is fld/fstp; params[4..8]
+           hoist as int copies (mov ecx,[esi+0x10] etc,
+           mov [slot],reg) and writes reload int regs
+           into temp slot. R51 struct+helper moved obj
+           463->479 (orig 481); int-typed slots mirror
+           the copy form in the type system. */
         struct FSlots50 {
             float f3;
-            float f6;
-            float f7;
-            float f8;
-            float pad;
-            float f4;
-            float f5;
+            int f6;
+            int f7;
+            int f8;
+            int pad;
+            int f4;
+            int f5;
         };
         FSlots50 fs;
         CBitW59 bs;
@@ -868,8 +880,14 @@ int Func0047F9D0(void *amx, register int *params)
        makes player the sole claimant (eax) and pool
        the transient ecx, freeing al/ecx seating.
        Same checks/store/order. */
-    if (CPlayerW59 *player =
-            g_004FC438->m_8->GetPlayer(params[1])) {
+    /* B20R52: pool local restored, player still in
+       condition. Asm: a1 eax=[g] (5B) then ecx=[eax+8]
+       pool, ax=params[1], eax=[ecx+edx*4+0x25d84] --
+       matched FC10 pool=g->m_8 shape gives a1+ecx.
+       Obj +1 with pool transient (R51 inert): fresh
+       g chain seats ecx=[g] 8b0d (6B). */
+    CPlayerPoolW59 *pool = g_004FC438->m_8;
+    if (CPlayerW59 *player = pool->GetPlayer(params[1])) {
         player->m_301f = (unsigned char)params[2];
         /* B20R36: byte temp v declared BEFORE bs (assigned
            after ctor below).  Asm: bs lea ecx,[esp+8], temp
@@ -1106,7 +1124,15 @@ valid:
        raw slot test reused pool eax, no ebp temp).
        Write8 member form (orig lea ecx,temp/bl). */
     if (pool->GetSlotState(playerid)) { /* B20R35: retained pool eax, see above */
-        net->m_8->m_25d84[playerid]->m_3020 = style;
+        /* B20R52: player local split from store. Asm:
+           eax=[edx+8] reload, eax=[eax+ecx*4+0x25d84]
+           player (ecx=movzx di retained), lea ecx,bs,
+           mov [eax+0x3020],bl, call ctor -- player is
+           a named eax claimant before bs. Obj +2 under
+           ushort playerid (R51 inert) with chained
+           net->m_8->m_25d84[playerid]-> store. */
+        CPlayerW59 *player = net->m_8->m_25d84[playerid];
+        player->m_3020 = style;
         CBitW59 bs;
         /* B20R38: Write16 via member by-value overload.
            Asm: push 1, push 0x10, lea eax,temp, push eax,

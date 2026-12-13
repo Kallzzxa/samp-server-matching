@@ -506,8 +506,26 @@ int Func004732A0(void *amx, int *params)
            same m_1c/m_20 pair. The == && zero-first form
            inverts both float compares against that branch
            structure. Semantics identical. */
-        if (veh->m_1c != g_004B2700 ||
-            veh->m_20 != g_004B2700) {
+        /* B20R52: constant-first zero checks (obj 241 vs
+           orig 237, jae disp be vs c2: guard byte-exact,
+           +4 excess in body; R51 volatile angle inert
+           like R50 arg temps and R49 addr temp). Orig
+           loads the constant FIRST for both zero tests:
+           fld ds:0x4b2700 / fld [esi+0x1c] / fucompp /
+           fnstsw / test ah,0x44 / jp angle, then fld
+           ds:0x4b2700 / fld [esi+0x20] / fucompp -- and
+           the add esp,0xc call cleanup is scheduled
+           between the second fld and fucompp. Every
+           dose to date wrote veh->m_1c != g_004B2700
+           (field-first), so VC7.1 seats the field load
+           first and needs an extra x87 stack shuffle
+           to compare against the constant, worth the
+           +4 excess. Writing g_004B2700 != veh->m_1c
+           mirrors orig's constant-first fld order for
+           both tests. Semantics identical (!= is
+           symmetric, including NaN). */
+        if (g_004B2700 != veh->m_1c ||
+            g_004B2700 != veh->m_20) {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
             // B19R5 shape: same m_1c/m_20 atan2 + 0/360

@@ -341,7 +341,25 @@ int Func00476F10(void *amx, int *params)
                    genuinely different pressure shape never
                    tried here. Same loads/order/semantics,
                    bit-exact. */
-                struct CRotW39 { float d, c, b, a; } rot;
+                /* B20R52: volatile aggregate fields (obj
+                   157 vs orig 176 after R51 single-load
+                   id/td collapsed the frame copies -20;
+                   R50 plain aggregate was inert at 177).
+                   Orig 0x476f10 sub esp,0x10, unconditional
+                   int-wise stores params[3..6] to descending
+                   slots [esp+0x10..0x4] before the sub-null
+                   je at 0x476f7f, reload-pushes d,c,b,a at
+                   0x476f95-a8: exactly volatile-field
+                   materialisation. R51's td/GetPlayer(id)
+                   single-load shape is kept (it changed
+                   allocation, unlike every inert claimant
+                   dose R21-R50) and volatile fields restore
+                   the copies it aliased away, without the
+                   four separate volatile int locals used
+                   pre-R48. Same loads/order/semantics. */
+                struct CRotW39 {
+                    volatile float d, c, b, a;
+                } rot;
                 rot.a = *(float *)&params[3];
                 CSubW39 *sub = player->m_2d4b;
                 rot.b = *(float *)&params[4];
@@ -411,8 +429,10 @@ int Func00476F10(void *amx, int *params)
                         ((CSubGuardW39 *)sub)->HasSlot(td)) {
                         sub->Method0046FD60(
                             td,
-                            *(int *)&rot.a, *(int *)&rot.b,
-                            *(int *)&rot.c, *(int *)&rot.d);
+                            *(volatile int *)&rot.a,
+                            *(volatile int *)&rot.b,
+                            *(volatile int *)&rot.c,
+                            *(volatile int *)&rot.d);
                         return 1;
                     }
                 }

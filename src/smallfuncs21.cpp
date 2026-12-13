@@ -1528,8 +1528,10 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        inner lea edx,[esi-0xf46280], ebp=2000 dec/jnz,
        ebx=0, edi=1000. Same addresses: col=2000-i,
        &m_w[0][col] / &m_v[0][col]. */
-    Inner00465320(zero, zero2, &self->m_w[0][2000 - i],
-                  &self->m_v[0][2000 - i], j);
+    /* B20R52: i here is the column (2000-counter,
+       computed in ClearAll); see ClearAll call. */
+    Inner00465320(zero, zero2, &self->m_w[0][i],
+                  &self->m_v[0][i], j);
 }
 
 /* B20R34: outer loop in its own forceinline member
@@ -1566,7 +1568,10 @@ __forceinline void CUnk00465320::ClearAll00465320(
     register int i = 2000;
     register int zero = 0;
     do {
-        Clear00465320(self, b++, i, zero, 1000);
+        /* B20R52: pass column 2000-i, keep i a pure
+           dec/jnz counter as orig ebp (never an
+           addressing operand; edx derives from esi). */
+        Clear00465320(self, b++, 2000 - i, zero, 1000);
     } while (--i);
 }
 

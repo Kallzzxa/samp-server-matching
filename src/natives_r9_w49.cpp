@@ -225,19 +225,21 @@ int Func00479F10(void *amx, int *params)
            the second, reseeding the allocator order
            for the addr/amx/&dest loads. Frame slot
            allocation (push ecx) is unchanged. */
-        /* B20R51: asm evidence: orig GetAddr loads in
-           order ecx=[edi+8] addr, edx=amx, lea
-           eax=&dest, then pushes eax/ecx/edx; obj
-           rotated edx/eax/ecx with direct args and
-           dest-only local (R50 dest-in-block inert).
-           Plain locals declared in orig load order
-           (addr, a, dest) mirror that evaluation
-           order, aiming to seat addr ecx, a edx and
-           &dest eax. Semantics identical. */
-        int addr = p[2];
-        void *a = amx;
+        /* B20R52: asm evidence: orig GetAddr loads
+           ecx=[edi+8] addr FIRST, then edx=amx, then
+           lea eax=&dest, pushes eax/ecx/edx; obj
+           rotated edx/eax/ecx under direct args (R50)
+           and addr/a/dest locals in load order (R51
+           inert, same 4 bytes). Orig load order is
+           addr before amx despite amx being arg1:
+           comma-sequence the addr assignment inside
+           arg1 so addr is evaluated/seated first
+           (ecx), amx second (edx), &dest lea last
+           (eax), mirroring orig evaluation order.
+           Semantics identical. */
+        int addr;
         int *dest;
-        Helper00403100(a, addr, &dest);
+        Helper00403100((addr = p[2], amx), addr, &dest);
         Helper00403250(dest, elem->m_d, 0, 0, p[3]);
         return 1;
     }
@@ -368,18 +370,18 @@ int Func00479F70(void *amx, int *params)
            declared before the guard. Dest declared
            inside the elem block (only use scope),
            after elem, reseeding claimant order. */
-        /* B20R51: exact twin of Func00479F10: orig
-           GetAddr loads ecx=[edi+8] addr, edx=amx,
-           lea eax=&dest in that order, pushes
-           eax/ecx/edx, name add esi,0x112 at push;
-           obj rotated edx/eax/ecx with direct args
-           (R50 inert). Plain locals declared in
-           orig load order (addr, a, dest) mirror
-           the evaluation order. Semantics same. */
-        int addr = p[2];
-        void *a = amx;
+        /* B20R52: exact twin of Func00479F10: orig
+           GetAddr loads ecx=[edi+8] addr first, then
+           edx=amx, lea eax=&dest, pushes eax/ecx/edx,
+           name add esi,0x112 at push; obj rotated
+           edx/eax/ecx (R51 addr/a/dest locals inert,
+           same 4 bytes). Comma-sequence addr=p[2]
+           inside arg1 so addr evaluates/seats first
+           (ecx), amx second (edx), &dest lea last
+           (eax), as orig. Semantics identical. */
+        int addr;
         int *dest;
-        Helper00403100(a, addr, &dest);
+        Helper00403100((addr = p[2], amx), addr, &dest);
         Helper00403250(dest, elem->m_112, 0, 0, p[3]);
         return 1;
     }
@@ -479,20 +481,21 @@ int Func0047A120(void *amx, int *params)
            v, &v temp), changing the Write-value
            claimant from template var copy to overload
            parameter. Byte Write stays template. */
-        /* B20R51: asm evidence: orig Write value
-           xor eax/mov ax,[esi+4] loads first, then
-           lea ecx temp/push ecx/lea ecx bs, dword
-           store mov [temp],eax; obj value edx/lea
-           eax temp with direct cast argument (R50
-           overload inert). An int value local
-           declared after bs (ctor first, as orig)
-           holding the zero-extended ushort makes
-           the value the first claimant after the
-           ctor, seating eax and freeing ecx for
-           the temp lea; int type matches the
-           dword temp store. Semantics identical. */
-        int vid = (unsigned short)params[1];
-        bs.WriteW49((unsigned short)vid);
+        /* B20R52: asm evidence: orig Write value
+           xor eax,eax/mov ax,[esi+4] seated in eax,
+           push 1/16, lea ecx temp, push ecx, lea
+           ecx bs, dword store mov [temp],eax; obj
+           261 vs orig 263 (-2) under WriteW49
+           overload (R50) and int vid local (R51):
+           movzx load + word store is exactly the
+           missing 2 bytes. A named address-taken
+           ushort w assigned from the (ushort) cast
+           is the genuine Write<T> var shape: it
+           materialises xor eax/mov ax and the dword
+           temp store (+2), value in eax freeing ecx
+           for the temp lea. Semantics identical. */
+        unsigned short w = (unsigned short)params[1];
+        bs.Method0044DF40((char *)&w, 16, 1);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1],

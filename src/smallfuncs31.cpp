@@ -1133,11 +1133,24 @@ void CUnk0045D840::Wrap()
        e, i -- all before q, cap/head assigned after the
        root push as orig mov ebp,[q.m_c] / mov ebx,[q.m_4]
        -- mirrors that claimant order at entry. */
-    register unsigned int head;
-    register void **pp;
-    register unsigned int cap;
-    register CElem0045D840 *e;
-    register int i;
+    /* B20R52: plain locals, register hints dropped
+       (obj 245 vs orig 251; R51 fallthrough arm
+       layout and R50 result temp inert, claimant
+       order R48 lost a byte). Orig seats exactly
+       four callee-saved regs push ebx/ebp/esi/edi:
+       ebx=head then lea ebx,[esi+0xd0] pp walk,
+       ebp=cap, esi=self then e, edi=i, self also
+       stack-homed mov [esp+0x10],esi. Six register
+       hints (head/pp/cap/e/i/self) over-claim the
+       four homes and merge head/pp out of ebx;
+       plain locals in the current fused body let
+       the allocator form the orig head->pp ebx
+       succession itself. Semantics identical. */
+    unsigned int head;
+    void **pp;
+    unsigned int cap;
+    CElem0045D840 *e;
+    int i;
     // B19R12: explicit plain self alias, used for both
     // the root push and the Release call (R11 claimant
     // declaration order inert, obj 249 vs orig 251, no
@@ -1218,7 +1231,11 @@ void CUnk0045D840::Wrap()
        succession explicitly, forcing head/pp into
        ebx (push/pop ebx) instead of merging into
        edi/ebp. Semantics identical. */
-    register CUnk0045D840 *self = this;
+    /* B20R52: plain self (see claimant note above;
+       orig mov esi,ecx / mov [esp+0x10],esi stack
+       home before q ctor, Release ecx reloaded
+       from that slot). */
+    CUnk0045D840 *self = this;
     q.Method0044E2A0(self->m_10);
     /* B20R37: upstream while(q.Size())/e=q.Pop() loop
        in the current claimant context (obj 249 vs
@@ -2193,9 +2210,21 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     unsigned char hdr = dst[0];
     i = (unsigned char)(dst[1] & 0xf);
     l -= i;
-    int outLen = l - 2;
-    *out = outLen;
-    ctx.Method0044E170(s + 1, outLen + i + 1);
+    /* B20R52: no outLen local (obj 250 vs orig 254;
+       register dst/out R51 and d/o/hdr/loop axes
+       inert). Orig keeps the length only in eax:
+       lea eax,[ebp-2] / mov ebp,[esp+0x2c] out /
+       lea ecx,[eax+esi+1] push / lea edx,[edi+1]
+       push / lea ecx,ctx / mov [ebp],eax store
+       after the arg pushes, and the tail reloads
+       *out via [ebp] for memmove/memcpy. A named
+       outLen local is an extra live value across
+       the ctx call that orig does not have; writing
+       *out directly and deriving the call length
+       from *out mirrors the eax-only residence and
+       the late store. Semantics identical. */
+    *out = l - 2;
+    ctx.Method0044E170(s + 1, *out + i + 1);
     {
         /* B20R49: shifted byte is the accumulator
            (obj 250 vs orig 254). Orig mov al,[ctx.m_8]

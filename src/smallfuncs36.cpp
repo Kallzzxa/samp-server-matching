@@ -1695,7 +1695,26 @@ static void *Func004A974D(
        above the ebx claim. Authentic plain forms
        let result=est claim ebx first. Same slots,
        values, mangling and EH shape. */
-    int flag = 0;
+    /* B20R52: flag initializer dependent on result.
+       R51 noinline-drop inert, same +0xd rotation
+       (obj mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead
+       of orig mov ebx,ecx / mov edi,[ebp+0xc] / mov
+       esi,[ebp+8] / mov [ebp-0x20],ebx / and dword
+       [ebp-0x48],0). Every sequencing layer tried
+       (barrier, volatile, register hints, a/w/t/g/y
+       off, forceinline, initializer locals) left the
+       edi/esi homing loads independent of result=est,
+       so the scheduler hoists them. Orig zeroes flag
+       with and dword [ebp-0x48],0 immediately after
+       the result slot store, i.e. flag=0 is sequenced
+       with the ebx claim in orig. Writing it as
+       (int)result & 0 keeps the value 0 and the /Os
+       and-flag,0 encoding while adding a true data
+       dependency on the ebx-held result at the flag
+       declaration point, before any pCatch/pExcept
+       use, so the ebx claim must schedule first.
+       Same slot/values/mangling/EH shape. */
+    int flag = (int)result & 0;
     CFrameInfo974D frameBuf;
     /* B20R44: split R43's two changes. R43 made both
        flag and the savedCatch load plain and obj went

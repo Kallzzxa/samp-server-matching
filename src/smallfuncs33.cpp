@@ -1874,7 +1874,7 @@ int Func0047D7A0(void *amx,
     pool = g_p0047D7A0_004FC438->m_8;
     if (pool) {
         if (pool->Is(params->m_4)) {
-            int flag = params->m_8;
+            register int flag = params->m_8;  /* B20R52: register flag (R50 direct params/nested guards inert: push esi shrink-wrapped past lea ecx,bs at +0x1c, orig push ebx/push esi/lea ecx,[esp+0xc], mov esi,[esp+0x134] after pool je, push edi/mov edi,[esi+8] inside branch). Register on the edi claimant flag itself untried in plain body; formalising all three callee-saved claimants pool=ebx/params=esi/flag=edi may claim esi save in prologue while load sinks. Mangling unchanged. */
             bs.Write16(params->m_4);
             if (flag || pool->At(params->m_4)) {
                 g_p0047D7A0_004FC438->SendC00493A40(
@@ -2145,7 +2145,7 @@ struct CUnk00485DB0 {
 };
 #pragma pack(pop)
 
-void CUnk00485DB0::Wrap(char *p)
+void CUnk00485DB0::Wrap(register char *p)  /* B20R52: register p (R50 w-home moved 240->241, orig 242; pp/prev register aliases R3 were in old frame shape, register on the parameter itself untried). Orig edi=[esp+0x134] loaded after Method004933A0, push edi at Method004842C0 and Write2(p,0x28): formalising p as the edi claimant may restore the missing byte of scheduling around the volatile m_307e store / byte-write lea. Mangling unchanged. */
 {
     // B18R12: pp alias declared before the first
     // call, used at both p sites (reversed Write16U
@@ -3079,7 +3079,7 @@ int __fastcall Func0048966F(CUnk0048966F *self,
                    byte is a distinct value in al, never named
                    as a claimant; naming it may shift loop-head
                    alignment onto the 2-byte pad (+1). */
-                unsigned char state0048966F = e->m_2f95;
+                register unsigned char state0048966F = e->m_2f95;  /* B20R52: register state (R50 plain state local inert obj 95 vs orig 96, only delta loop-head pad mov edi,edi head +0x11 vs obj nop +0x10). Orig mov al,[eax+0x2f95]/cmp al,2/je/cmp al,3/je: register claim on the al claimant itself untried (register present/e/id/i/highest all tried), may shift head alignment onto 2-byte pad (+1). */
                 if (state0048966F != 2 && state0048966F != 3) {
                     continue;
                 }
@@ -3288,8 +3288,8 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            before slot (slot inherits its priority, this
            seats edi) is untried -- c local was *slot, never
            the table byte. Semantics identical. */
-        int t0048A230 = g_table0048A230[idx];
-        unsigned char *const slot = t0048A230 + m_b7;
+        /* B20R52: t local dropped, table byte inline in slot lea again (R50 named t overshot obj 261->264 vs orig 261 with seh-tail reloc mismatch; orig movzx ecx,byte[eax+0x4befa0]/lea esi,[ecx+edi+0xb7] is a transient ecx value dying at the lea, not a named claimant). Restores 261 shape; Send a-local also dropped below as the fresh axis. */
+        unsigned char *const slot = g_table0048A230[idx] + m_b7;
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx
@@ -3312,9 +3312,9 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
-            int a = a1;
+            /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, m_64, a, 2);
+                g_sz0048A230, &bs, m_64, a1, 2);
             *slot = 0;  /* B20R41: pointer slot, see above */
         }
         }

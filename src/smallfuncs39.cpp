@@ -189,7 +189,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
        claimants R41-R45. Merging them removes the EDI
        competitor) */
     if (m_4) {
-        char ipList[10][16];
+        /* B20R52: ipList decl moved to upstream position below */
         register int zero; /* B20R50: zero declared inside m_4 block (asm evidence: orig xor EDI,EDI after rep stosd inside m_4 block, live to push EDI flags+security at +0x1e4, then fresh xor EDI plugin counter; obj xor reg,reg at +0x1e4 with zero declared before the block R47/R49, scope spanning whole function. Block-local scope ends zero live range at block exit like orig) */
         /* B20R42: literal 0 everywhere, named zero dropped
            (asm evidence: orig xor EDI,EDI right after rep
@@ -224,6 +224,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         m_4 = (unsigned char)zero;
         m_c14 = a3;
         Method00452200();
+        char ipList[10][16]; /* B20R52: upstream decl position, after ClearBufferedCommands */
         g_00459B40_004F6331.Method00462D10(ipList[0]);
         m_238 = port;
         if (host == (const char *)zero || host[0] == 0)
@@ -839,8 +840,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     int chunk;
     int offset;
     int payload;
-    int maxDataSize;
-    int dataBytes;
+    int dataBytes; /* B20R52: maxDataSize claimant removed, see below */
     /* B20R46: pkt claimant declared before header within
        the R45 slot-locals-first context (asm evidence:
        orig push EBX/mov EBX,packet at +0x6, push ESI/
@@ -864,10 +864,17 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        header=ESI second) */
     header = (Method0045B1F0(&pkt) + 7) >> 3; /* B20R51: header direct from call, headerTmp dropped, pkt reference kept (asm evidence: orig push EBX/mov EBX,packet +0x6, push ESI/push EDI/mov EDI,ECX, mov ESI,EAX header result then mov EAX,[EBX+0x30] pkt last use interleaved add ESI,7/sar; obj push ESI/mov ESI,packet at +0x7 with headerTmp split R49 + reference pkt R50, extra headerTmp claimant born at call competing for EBX. Direct header assignment in reference-pkt context untried) */
     dataBytes = (pkt.m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
-    maxDataSize = mtu - 0x1c;
-    if (m_484.Method00463810()) // B20R10F: self
-        maxDataSize -= 8;
-    payload = maxDataSize - header;
+    /* B20R52: maxDataSize merged into payload (asm evidence: orig
+       EBX=mtu-0x1c, sub EBX,8 if encrypt, sub EBX,ESI header,
+       mov ESI,EBX payload + slot store -- one EBX claimant reused;
+       obj push ESI/mov ESI,packet at +0x7 = pkt ESI/header EBX in
+       every decl-order/register/reference dose R33-R51 with separate
+       maxDataSize+payload claimants. Removing maxDataSize claimant
+       changes allocator priority so pkt can take EBX, header ESI) */
+    payload = mtu - 0x1c;
+    if (m_484.Method00463810())
+        payload -= 8;
+    payload -= header;
     packet->m_1c = (dataBytes - 1) / payload + 1; /* B20R38: packet param direct (orig mov ECX,[EBP+8]/mov [ECX+0x1c],EAX, pkt dead after dataBytes so EBX holds mtu) */
     m_394 += packet->m_1c; // B20R10F: self
     // Batch 17 r7: onStack as unsigned char (orig byte
@@ -2211,13 +2218,13 @@ void CUnk0045DD40::Wrap()
            still obj -3. Computing histEnd as a named
            __int64 before m_28 forces the high-half copy
            ECX->EAX and the interleaved m_28 load). */
-        __int64 histEnd = hist + 250000; /* B20R51: plain histEnd, register hint dropped (asm evidence: orig no frame push EBX first, histEnd EDX:EAX born mov EDX,EAX/mov EAX,ECX after m_448 stores live across zero stores; obj 410 vs 405 push EBP frame at +0x1 with register histEnd + plain t438 R50. Register histEnd claimant forces spill frame for hist/t438 halves; plain histEnd was tried R41 only in pre-split hist context) */ /* B20R42: register histEnd born at assignment inside block (asm evidence: orig no frame, histEnd EDX:EAX born mov EDX,EAX/mov EAX,ECX after m_448 stores, live across zero stores to m_440 EDX/EAX stores; plain histEnd R41 obj 394 vs 405, register histEnd declared at top R40 obj 410 frame sub esp because claimant born before t438/pingProd. Born-at-assignment register claimant, stores below in same scope, untried) */
+        /* B20R52: histEnd local dropped, m_440 = hist + 250000 at store point below (asm evidence: orig no frame push EBX first, histEnd EDX:EAX live across zero stores; obj 410 vs 405 push EBP frame through register/plain t438 R49-R50 and register/plain histEnd R42/R51. Removing histEnd claimant entirely in current split-hist context untried) */
         m_28 = m_2e8.m_118;
         m_2d5 = (bool)zero;
     m_2d4 = (bool)zero;
     m_b8 = zero;
     m_bc = zero;
-    m_440 = histEnd; /* B20R34: m_440 stores here in orig (after m_b8/m_bc, before m_458; push 1000/mov ECX,ESI hoisted ahead of zero stores, call last; m_440 inside block B20R33 obj -3) */
+    m_440 = hist + 250000; /* B20R52: computed at store, histEnd claimant dropped */
     }
     m_458 = zero;
     m_480 = (bool)zero;
@@ -3754,7 +3761,7 @@ void CUnk00465560::Wrap(float dt)
                     if (*used) if (self->m_0[idx * 2000 + j]) { // B20R11F: nested split of inner && (orig cmp [EBP],0 jz tail, cmp [EBX+ECX*4],0 jz tail as separate tests; combined && obj -2)
                         if (((CObj00465560 *)
                                  self->m_0[(idx + 1001) * 2000 + j])
-                                ->Method0049DCC0(*(int *)&dt) /* B20R51: int bit-pattern dt arg, orig mov EDX,[ESP+0x24]/push EDX */ &
+                                ->Method0049DCC0(*(int *)&dt | 0) /* B20R52: force reg load, orig mov EDX,[ESP+0x24]/push EDX; int-param dose R51 inert obj 340 vs 341 push-mem */ /* B20R51: int bit-pattern dt arg, orig mov EDX,[ESP+0x24]/push EDX */ &
                             1) {
                             g_net00465560->m_4->Method0046B9A0(idx, j);
                             if (g_net00465560->m_0) {

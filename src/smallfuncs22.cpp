@@ -1708,7 +1708,19 @@ void CUnk00487730::Wrap()
         /* B20R30: z pair as separate stores, plain call, reference locals kept (obj 180 vs orig 166, +0xd orig 93 obj a1; the reference locals B20R15 were layered on the comma-arg z stores B20R14 and the pair ballooned +14 over the prior exact-size shapes). Reference locals alone, with the z stores sequenced ahead of a plain Method00484290(0), are untried: dropping the comma/assignment arg expression removes the extra materialisation while the reference claimants still defer z/x/y loads to first store use, z first, seating z=ecx/x=edx/y=eax and restoring 166. */
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
-        Method00484290(0);
+        /* B20R52: Method00484290(0) resequenced to its
+           orig call point after m_3022/m_2cf9 below
+           (orig loads z/x/y into ECX/EDX/EAX, z pair,
+           push 0/mov ecx,esi, x/y dest-grouped,
+           m_3022/m_2cf9, call 484290; obj z=EAX/y=EDI
+           and push 0 hoisted ahead of the z pair at
+           +0x4a/+0x56/+0x5b, exact size, preload
+           B20R51 inert).  Source-sequencing the call
+           mid-stores lets the scheduler sink the call
+           but hoist its arg setup ahead of the z pair;
+           sequencing it at the orig point should seat
+           only push 0/mov ecx,esi between the pairs,
+           with z dying in ECX at that mov. */
         /* B20R51: x/y decls moved up with z, see above */
         // B20R13: x/y stores source-grouped on unsigned
         // register locals (orig loads z/x/y into
@@ -1787,6 +1799,7 @@ void CUnk00487730::Wrap()
         m_3022 = 0;
         m_2cf9 = 1;
         /* B20R50: 483630 through a free __stdcall dummy decl (orig push 8/call 483630, no mov ecx,esi reload and no add esp -- callee-clean stack arg with no this setup in Wrap; member form reloads ecx +2, obj 168 vs 166, and static-member/dummy-body ECX-preservation doses B20R39-B20R49 all inert). A stdcall free-function call emits exactly push/call; reloc-masked dummy, real 483630 matched elsewhere. */
+        Method00484290(0); /* B20R52: orig call point, see above */
         { extern void __stdcall Func00483630(unsigned char); Func00483630(8); }
     }
 }
@@ -4011,7 +4024,7 @@ struct CUnk00487E90 {
         char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h, unsigned short id); /* B20R47: ushort id restored, see Wrap */
+        unsigned char h, const unsigned short &id); /* B20R52: id by const ref, see def */
 };
 #pragma pack(pop)
 
@@ -4056,7 +4069,7 @@ CUnk00487E90::AddAt00487E90(
     char *s,
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
-    unsigned short id) /* B20R47: ushort id, see decl */
+    const unsigned short &id) /* B20R52: id by const ref (orig ebp/edi pushed only after scan, movzx ebp,si after calloc; obj 211 vs 208 ebp at +0x1, goto B20R51 grew 209->211 and every by-value id/register/idx claimant inert -- a reference id claimant is born inside the post-scan helper body, deferring idx=ebp/buf=edi past the -1 return) */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -4419,13 +4432,18 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        goto layout untried).  The explicit label gives the
        shrink-wrapper the orig branch boundary so ebp/edi
        sink past the -1 return.  Same scan/helper/returns. */
+    /* B20R52: nested-positive restored, goto dropped
+       (orig cmp si,0x400/jne body, fallthrough pop
+       esi/or ax,0xffff/pop ebx/ret; goto B20R51 grew
+       obj 209->211 vs orig 208, ebp still at +0x1).
+       Nested helper call was the 209 shape; combined
+       with const-ref id above it should shrink-wrap
+       ebp/edi past the -1 return. */
     if (id != 1024) {
-        goto Add00487E90;
+        AddAt00487E90(s, a, b, c, d, e, f, g, h, id);
+        return id;
     }
     return 0xffff;
-Add00487E90:
-    AddAt00487E90(s, a, b, c, d, e, f, g, h, id); /* B20R42 */
-    return id;
 }
 
 // 0x00488f20 (add gangzone-like slot)

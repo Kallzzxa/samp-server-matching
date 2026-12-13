@@ -759,6 +759,15 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        m_4 && m_0 / !m_4->.. || !m_0->.. member form so
        gm is a late CSE temp (ebp) after player/this/
        packet, fs stays in ecx as orig. */
+    /* B20R52: asm evidence: orig mov eax,[esi+0x5e]/
+       cmp eax,1, lea ecx,[esp+0x24] (&bs) before jnz,
+       push eax as ReadBits arg: state is an eax temp
+       whose load precedes the &bs lea. No-state form
+       (R51) obj 273 vs orig 274; state declared before
+       bs (R48) emitted jnz at +0x65. State declared
+       first of all locals, assigned after bs ctor, is
+       the untried claimant position for eax+lea order. */
+    int state;
     unsigned char a;
     char buf[18];
     CPlayerPool35 *pool = m_8;
@@ -783,9 +792,10 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        (R35/R47-R50) all emitted jnz at +0x65. No
        state local: m_5e read in the condition and
        again as ReadBits arg, plain bs member calls. */
-    if (m_5e == 1) {
+    state = m_5e;
+    if (state == 1) {
         a = 0;
-        bs.ReadBits((char *)&a, 8, m_5e);
+        bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
         if (player) {
             /* B20R39: asm evidence: orig push ebp at
@@ -2936,11 +2946,19 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            in orig load order, so t6 is the second
            byte claimant (al) and t7 the last (ecx
            load ahead of a9). */
-        unsigned char t5;
+        /* B20R52: asm evidence: orig loads al=a6,
+           dl=a5, ecx=a7, stores m_cd, al=a9, stores
+           m_cc, edx=a8, stores m_d6/m_ce/m_d2. R51
+           reverse claimant decl (t5,t6,t9,t8,t7) still
+           gave dl=a6/al=a5/a9 before a7: byte claimant
+           order follows declaration, so t6 declared
+           first takes al, t5 second dl, t7 before t9
+           puts a7 load ahead of a9. */
         unsigned char t6;
+        unsigned char t5;
+        int t7;
         unsigned char t9;
         int t8;
-        int t7;
         t6 = a6;
         t5 = a5;
         t7 = a7;

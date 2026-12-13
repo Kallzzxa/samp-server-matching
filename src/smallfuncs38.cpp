@@ -1543,7 +1543,15 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        to coalesce in edi). */
     register unsigned char idx;
     register unsigned char onStack;
-    register char *buf;
+    /* B20R52: buf plain, fn register below (orig push
+       ebx/esi/edi, mov edi,[data], idx/onStack bl, buf
+       reusing esi after this dies, fn mov edi,eax
+       reusing data's edi; register buf with plain fn
+       B20R50/B20R51 still seated data in ebx at +0x24
+       -- fn as the register pointer claims edi for the
+       data/fn coalesced range while idx+onStack claim
+       ebx, buf plain still coalesces into esi). */
+    char *buf;
     /* B20R50: idx and onStack are two separate register
        byte variables, p plain (orig push ebx/esi/edi,
        mov edi,[data], idx in bl from Method00460AC0 al,
@@ -1564,7 +1572,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        p range born before bs claims ebx ahead of idx,
        the param range itself should color to edi once
        idx+onStack claim ebx). */
-    CRpcFn38 *fn;
+    register CRpcFn38 *fn; /* B20R52: register fn, see above */
     CBit38 bs(data, len, 0);
     rpc.m_8 = id;
     rpc.m_e = this;
@@ -1691,8 +1699,15 @@ struct CReliability38B {
        the loop body; bool+bool B20R41, uchar+bool
        B20R44 and uchar+uchar B20R45 all stayed +3,
        bool param with byte useData is untried). */
+    /* B20R52: a is unsigned char with the inline
+       negated condition (orig test bl,bl / setz cl /
+       push ecx, upper ecx garbage from time hi, no
+       movzx; inline+bool clone B20R51 moved obj +3
+       to -1, uchar clone was only tried with named
+       useData locals -- byte param conversion of the
+       inline !cond may restore the missing byte). */
     void Send(char *data, int bits, int prio, int rel,
-              int channel, bool a, int b,
+              int channel, unsigned char a, int b,
               __int64 time);                    // 0x0045d290 /* B20R42: channel int, see calls */
 };
 unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
@@ -2157,7 +2172,14 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        byte-width inc al on the already-truncated
        length; cast of the sum B20R50 and signed char
        len++ B20R49 both still obj -1 = inc eax). */
-    register unsigned char len =
+    /* B20R52: len plain, not register (orig strlen
+       loop sub eax,ecx / inc al / push 1 / mov bl,al,
+       len born byte-width in al then cached in bl
+       across both Writes, movzx edx,bl for Write2;
+       register len in every prior dose B20R46-R51
+       still obj -1 = inc eax -- plain len lets the
+       increment stay inc al before bl caching). */
+    unsigned char len =
         (unsigned char)strlen(f.name);
     len++;
     f.c = 0xc;
@@ -2844,16 +2866,22 @@ drain:
        variable B20R50 overshot obj -16 to +30,
        duplicating the drain body, while break-at-top
        B20R49 merged to one Head site obj -16). */
+    /* B20R52: do-while drain, single node range
+       (orig initial Head/test edi,jz skip, body
+       p=*node, Next, second Head scheduled before
+       lea/push &p, mov edi,eax, Push, test edi,jnz
+       body; for(;;)+break-after-Push B20R51 moved
+       obj -16 to -12, do-while bottom test is the
+       orig jnz-body shape and keeps both Head
+       sites with the single edi node range). */
     node = list->Head();
     if (node) {
-        for (;;) {
+        do {
             p = *(void **)node;
             list->Next();
             node = list->Head();
             queue->Push((void **)&p);
-            if (!node)
-                break;
-        }
+        } while (node);
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the

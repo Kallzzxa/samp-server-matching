@@ -455,7 +455,19 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
     if (!pool) {
         return 0;
     }
-    CActorW61 *actor;
+    /* B20R52: register actor (asm: actor loaded/tested
+       0x48104b-54, held across vec x/y/z stores to the
+       Method this-call 0x48106f-7d, push edi between vec
+       stores 0x48106b; obj 484 vs orig 486 = one missing
+       callee-saved push/pop pair, and register
+       i/par/playerPool/highest R48-R51 all inert at 484).
+       Actor is the one orig claimant never given register:
+       its region ends at the Method call, exactly where
+       playerPool's edi region begins (load 0x481087), so
+       it can claim the edi save at 0x48106b and hand the
+       register to playerPool, restoring the missing pair
+       without displacing esi=i/ebx=par/ebp=highest. */
+    register CActorW61 *actor;
     if ((unsigned short)par[1] < 1000 &&
         (actor = pool->m_1f40[(unsigned short)par[1]]) != 0) {
         /* B20R29: vec built field-by-field into an

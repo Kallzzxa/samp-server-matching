@@ -346,7 +346,8 @@ int Func004714C0(void *amx, int *params)
            register e moved inside GetSlotState (see
            helper note; caller e B20R46 inert). */
         if (pool->GetSlotState(id)) {
-        CPlayerW8 *player = pool->GetPlayerW8(id);
+        /* B20R52: register player (forceinline helper R51 inert, obj 138 vs orig 144). Orig player load mov eax,[eax+ecx*4+0x25d84] / test eax,eax, then eax stays live as member base across fld range/x/y/z [edx+8..0x14] and fld [eax+0x2d05]/fsubr [eax+0x2d01]/fld [eax+0x2cfd], while pool dies and params=edx. Player is the only plain live claimant (pool/id/range/x/y/z all register); register player claims that eax seat so the slot temp (pool eax/params edx/id ecx live at its test) needs push esi/mov esi,[eax+ecx*4+0x24de4]/test/pop esi. Same value/checks. */
+        register CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
             /* B20R14: volatile float reads as the four
                arguments instead of CtofW8 ref calls.

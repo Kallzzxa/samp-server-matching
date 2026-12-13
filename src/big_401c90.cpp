@@ -1762,7 +1762,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             CHKMEM_END(pri, operand);
             CHKMEM_D();
             CHKMEM_END(alt, operand);
-            memcpy(data + alt, data + pri, operand);
+            /* B20R52: volatile home-slot re-read of data at MOVS (obj 5172 vs orig 5176, -4; R51 volatile home-slot store of data moved obj 5160->5172, +12, so continue the data home-slot axis). Orig MOVS loads data from its home slot once, 0x402967 mov eax,[esp+0x30], feeds both lea esi,[ebx+eax] / lea edi,[edx+eax], then reloads esi from the slot after rep movs at 0x402987. Source mentions plain data twice, so obj can feed both leas from the data register with no slot load -- one 4-byte mov short. A single volatile re-read for the first memcpy argument forces that home-slot load while the plain second mention reuses its value, mirroring orig's one-load shape. Semantics identical: data unwritten. Risk: obj already loads the home slot here after R51 (inert, 5172) or the volatile mention re-seats data (cascade). */
+            memcpy(*(unsigned char *volatile *)&data + alt, data + pri, operand);
             break;
         case OP_CMPS:
             operand = *cip++;

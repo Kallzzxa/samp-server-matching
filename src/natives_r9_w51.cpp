@@ -330,7 +330,24 @@ int Func0047B180(void *amx, int *params)
        so it cannot coalesce into the dying eax and
        push plain playerPool to edx; playerPool takes
        the remaining ecx. Load/test order unchanged. */
-    CNetW51 *net = g_004FC438;
+    /* B20R52: const-qualified net local (R51 reference
+       playerPool inert, same 4 regalloc bytes obj
+       playerPool=edx/vehiclePool=eax vs orig ecx/edx;
+       const was tried on playerPool R50, register on
+       net R37, reference on playerPool R51 -- const on
+       net itself never). Asm: mov eax,[g] / mov ecx,
+       [eax+8] / test ecx,ecx / je pool-fail / mov edx,
+       [eax+0xc] / test edx,edx / je pool-fail -- net is
+       a write-once value seated first in eax and still
+       live as the base of BOTH pool loads, playerPool
+       second claim ecx, vehiclePool third edx. Obj
+       coalesces vehiclePool into the dying eax net and
+       pushes playerPool to edx. A const net is the
+       write-once first claim VC7.1 enregisters ahead
+       of the mutable pool locals, keeping eax distinct
+       from both pools so playerPool takes ecx and
+       vehiclePool edx. Load/test order unchanged. */
+    CNetW51 * const net = g_004FC438;
     /* B20R50: const-qualified playerPool local (R49 sole
        register vehiclePool inert, same 4 regalloc bytes obj
        playerPool=edx/vehiclePool=eax vs orig ecx/edx; every

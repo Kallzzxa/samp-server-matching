@@ -703,6 +703,9 @@ __declspec(noinline) void Func0048B030(
         matchPosReg = matchPos;
         ptr0 = ptr0tmp;
     }
+    /* B20R52: len0/len1 zeroed here, after ptr block (obj314 vs orig301, prefix+0xb orig53 push ebx obj8d lea; asm xor esi,esi len0 / xor ebx,ebx len1 at 0x48b057/59 after lea ptr0/ptr1, push ebp/esi/edi, ebp=matchPos, edi=cutValue, slot stores [esp+0x14]/[esp+0x18] -- R51 made declarations plain/uninitialised intending birth here but the zero assignments were missing, regressing 309->314; explicit zeroing at asm birth point restores semantics and birth order). */
+    len0 = 0;
+    len1 = 0;
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
        before the entry cutValue test, and again
@@ -1041,7 +1044,8 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         dist[1] = delta2;
         count = 2;
         if (len == lenLimit) {
-            Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
+            /* B20R52: cur arg reloaded from p->m_0 (obj390 vs orig396; asm mov edx,[esi] m_0 reload at 0x48b2f4 before push edx for the 0x48b030 call -- cur local register-resident misses field reload; hashValue spill R51 moved 378->390, continue with remaining asm reloads). */
+            Func0048B030(lenLimit, matchPos, p->m_4, p->m_0, p->m_28,
                          p->m_14, p->m_18, p->m_30);
             /* B20R41: first advance tail in plain field-increment MovePos form (obj 376 vs orig 396, -20 = one tail cross-jumped; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8 loads, inc ebx/edi/edx, stores m_14/m_0/m_4, mov eax,edx cmp eax,ecx, literal mov eax,2 return -- while tail2 ebp=m_14/ebx=m_0 with edi=result live. Spelled-locals tail1 + differentiated tail2 (decl/store reversal, volatile, fused, register, reference, diff-zero R20-R30) canonicalise identical and merge; field increments here were only ever paired with a plain tail2 (B17), never with the current differentiated tail2, so this suffix shape cannot cross-jump into it and both tails emit). */
             /* B20R47: spelled tail1 locals in asm load
@@ -1094,8 +1098,9 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // tail1 returns literal 2 after the pops --
     // a live pointer result differentiates the
     // suffix so both tails emit, +20).
+    /* B20R52: cur arg reloaded from p->m_0 here too (asm mov edx,[esi] at 0x48b352, push edx 0x48b358 for the 0x48aeb0 call -- same m_0 field reload as the 0x48b030 call above). */
     register unsigned int *result = Func0048AEB0(lenLimit, matchPos, p->m_4,
-                                        cur, p->m_28, p->m_14,
+                                        p->m_0, p->m_28, p->m_14,
                                         p->m_18, p->m_30,
                                         dist + count, len);
     // B20R3: second advance in upstream MovePos
@@ -1401,7 +1406,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         len = (unsigned int)(pp - cur);
         dist[count - 2] = len;
         if (len == lenLimitReg) {
-            Func0048B030(lenLimitReg, matchPos, p->m_4, cur, p->m_28,
+            /* B20R52: cur arg reloaded from p->m_0 (obj444 vs orig446; asm mov edx,[esi] m_0 reload at 0x48b4dd before push edx for the 0x48b030 call -- cur local stays register-resident, missing the 2-byte field reload; mask local R51 moved 448->444, continue closing -2). */
+            Func0048B030(lenLimitReg, matchPos, p->m_4, p->m_0, p->m_28,
                          p->m_14, p->m_18, p->m_30);
             goto advance;
         }
@@ -1511,7 +1517,9 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     cur = q->m_0;
     hashValue = q->m_60[cur[0]] ^ cur[1];
     /* B20R49: hash2Value born through a volatile slot store (obj419 vs orig425; asm ebp=hash2 stored [esp+0x1c] at 0x48b5c1 before delta2 sub, reload ebp,[esp+0x1c] at hash store -- plain birth + volatile read at store R47 leaves the slot store missing; volatile birth store, not R48 twin self-assign after finalisation which regressed b3a0). */
-    *(volatile unsigned int *)&hash2Value = hashValue & 0x3ff;
+    hash2Value = hashValue & 0x3ff;
+    /* B20R52: plain hash2 birth + separate volatile spill store (obj433 frame0x14 vs orig425/0x10, prefix+0x2 orig10 obj14; asm ebp=hash2 and ebp,0x3ff, mov [esp+0x1c],ebp slot store 0x48b5c1, reload ebp,[esp+0x1c] 0x48b5e8 at hash store -- fused volatile birth R49 inflated frame 419->433, while separate spill after plain birth is the form that moved twin 0x48b210 378->390 in R51 without frame growth; hash2 already address-taken via negDelta alias so slot exists). */
+    *(volatile unsigned int *)&hash2Value = hash2Value;
     pos = q->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
     /* B20R46: direct hash finalisation, hash3Value

@@ -788,6 +788,22 @@ void CUnk00465EA0::Wrap(int id)
        movzx eax,si and deleting mov ecx,eax (-2).
        Semantics identical: e was never used. */
     if (highest >= 0) {
+        /* B20R52: pid copy born inside the highest
+           guard, after highest/i (obj 95 vs orig 93,
+           excess mov ecx,eax, e2=EAX; orig ebp=highest,
+           ebx=0, test ebp,ebp jl exit, THEN push esi /
+           mov esi,[esp+0x14] id copy inside the guard,
+           eax=0, cmp bx,si, ecx=m_pp[i], ecx=m_pp2[i]
+           overwriting same ECX, cmp si,0x3e8, movzx
+           eax,si, dl=[eax+ecx+0x155], push esi, call,
+           no mov).  R51 reversed subscript inert; pid
+           alias was only tried born FIRST before
+           highest (B19R6, reseated loop arithmetic).
+           Mirroring orig load order -- highest, i,
+           guard, id copy -- gives pid the ESI home
+           orig shows while e2 keeps ECX as flag base
+           + Helper this, deleting mov ecx,eax (-2). */
+        int pid = id;
         do {
             /* B20R31: orig order is self-skip cmp bx,si,
                ecx=m_pp[i] test, ecx=m_pp2[i] test (same
@@ -921,15 +937,15 @@ void CUnk00465EA0::Wrap(int id)
                this, freeing EAX for movzx eax,si and
                deleting mov ecx,eax (-2).  Self-skip stays
                first, each test branches to the tail. */
-            if (i != (unsigned short)id) {
+            if (i != (unsigned short)pid) {
                 CElem00465EA0 *e2 =
                     (CElem00465EA0 *)m_pp[i];
                 if (e2) {
                     e2 = m_pp2[i];
                     if (e2) {
-                        if ((unsigned short)id < 1000) {
+                        if ((unsigned short)pid < 1000) {
                             unsigned short idx =
-                                (unsigned short)id;
+                                (unsigned short)pid;
                             /* B20R51: reversed flag subscript
                                idx[e2->m_flag] under R50 single-
                                variable shape (obj 95 vs orig 93,
@@ -947,7 +963,7 @@ void CUnk00465EA0::Wrap(int id)
                                Helper this, deleting mov ecx,eax
                                (-2). */
                             if (idx[e2->m_flag]) {
-                                e2->Helper(id);
+                                e2->Helper(pid);
                             }
                         }
                     }
@@ -1381,6 +1397,21 @@ void __stdcall Func00463F80(int id)
     // claim on ECX, so the flag index should take
     // ECX and the cast call materialize mov ecx,eax.
     if (pool) {
+        /* B20R52: pid copy born inside the pool guard
+           (obj 95 vs orig 97, e=ECX, no mov; orig
+           eax=g_pNetGame, edi=[eax+8] pool, esi=0,
+           test edi,edi jz exit, THEN push ebx /
+           mov ebx,[esp+0x10] id copy inside the guard,
+           cmp si,0x3e8, movzx eax,si, ecx=m_pp[i],
+           eax=m_pp2[i] overwriting dead index, cmp
+           bx,0x400, movzx ecx,bx, dl=[ecx+eax+0x14dd],
+           push ebx, mov ecx,eax, call).  R51 const-drop
+           inert; a pid alias was never tried here.
+           Mirroring orig load order -- pool, i, guard,
+           id copy -- gives pid the EBX home orig shows,
+           leaving EAX for e's load home and ECX for
+           movzx ecx,bx, materialising mov ecx,eax (+2). */
+        int pid = id;
         do {
             // Orig loads the element pointer into EAX, tests
             // the flag byte via ECX=movzx id (dl), then
@@ -1711,11 +1742,11 @@ void __stdcall Func00463F80(int id)
                    mov ecx,eax (+2). */
                 CElem00463F80 *e =
                     (CElem00463F80 *)pool->m_pp2[idx];
-                if (e && (unsigned short)id < 1024) {
-                    idx = (unsigned short)id;
+                if (e && (unsigned short)pid < 1024) {
+                    idx = (unsigned short)pid;
                     if (e->m_flag[idx]) {
                         CElem00463F80 *e2 = e;
-                        e2->Helper(id);
+                        e2->Helper(pid);
                     }
                 }
             }

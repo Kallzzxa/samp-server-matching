@@ -1111,11 +1111,26 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 m_68[i].Insert(&packet, 0); /* B20R31: direct index, orig Insert ecx=headptr-4 */
                 break;
             }
+            /* B20R52: reliable default-store-first form
+               (obj 1593 vs orig 1595; R51 fused sizeP
+               restored the 1593 form, R49 volatile sent
+               and R50 plain-first Size inert at 1577 in
+               the split allocation -- neither repeated).
+               Orig 0x45ea48-0x45ea64: cmp eax,8 / jz set1,
+               cmp eax,10 / jz set1, cmp eax,9, then mov
+               byte [esp+0x13],0 sunk after the third cmp,
+               jnz done, set1: mov byte [esp+0x13],1 --
+               a default false store with a conditional
+               true overwrite, no else arm and no jmp over
+               the true store. The if/else spelling gives
+               VC an else-arm store plus a jmp, a CFG orig
+               does not have; reliable assignment form was
+               never varied (only volatile/type axes
+               B20R2-R5). Same value at every test site. */
+            reliable = false;
             if (packet->m_c == 8 || packet->m_c == 10 ||
                 packet->m_c == 9)
                 reliable = true;
-            else
-                reliable = false;
             // Orig zeroes edi (j) inside the m_318 add
             // (mov edi,0 / adc ecx,edi) before the plugin
             // loop; j declared in the for-init gave

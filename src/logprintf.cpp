@@ -93,8 +93,21 @@ double GetElapsedTime()
             goto fallback;
         }
         perf_freq = freq;
+        /* B20R52: explicit goto to the has_perf_freq retest
+           label. Orig success path ends perf_freq stores
+           (mov [0x51c070],ecx / mov [0x51c074],edx) with
+           eb 05 jmp over mov eax,[has_perf_freq] to the
+           test eax,eax/jz retest at +0x47; R47 only added
+           the failure goto and stayed obj 270 vs orig 272
+           (-2 = the missing short jmp, VC falling through
+           / branching straight into the perf body since
+           has_perf_freq is known true on this edge). A
+           named-label goto on the success edge forces the
+           short jmp orig emits. Same semantics/order. */
+        goto check_perf;
     }
 
+    check_perf:
     if (has_perf_freq) {
         LARGE_INTEGER cur;
         QueryPerformanceCounter(&cur);

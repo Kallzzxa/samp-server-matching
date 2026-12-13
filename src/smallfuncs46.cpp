@@ -962,7 +962,19 @@ void Func0049CEA0(CPacket46 *packet)
            of R18 to keep.  Layout unchanged (pads
            fix offsets). */
         unsigned char gpciLen;
-        unsigned char nameLen;
+        /* B20R52: volatile nameLen member only (obj 1633
+           vs orig 1646, -13).  Orig reloads nameLen from
+           its byte slot at every use: movzx ecx,[esp+0x1e]
+           ReadCompressed arg (0x49cfdd), movzx eax,[esp+0x1e]
+           NUL store (0x49cff4), movzx ecx,[esp+0x1e] strlen
+           cmp (0x49d20f), mov al,[esp+0x1e] cmp 3/0x14
+           (0x49d236).  Plain member lets VC cache it in a
+           register across ReadCompressed/strlen and fold
+           reloads.  Volatile on all three length bytes
+           overshot +22 (B20R18->R20); nameLen alone as a
+           struct member (pads fix layout) was never tried
+           and its ~4 reload sites match the -13 gap. */
+        volatile unsigned char nameLen;
         unsigned char authLen;
         char _pad3[11];
         volatile unsigned char modByte;
@@ -2115,7 +2127,7 @@ int Func0049E480(unsigned int ip,
         char *hostname;
         char *gamemode;
         char *language;
-        int hostLen;
+        /* B20R52: no hostLen member (see alias below) */
         int gameLen; // B19R11: back in struct (R5 base)
         int langLen;
         int total;   // B20R6: was plain local below
@@ -2134,6 +2146,18 @@ int Func0049E480(unsigned int ip,
     };
 #pragma pack(pop)
     CFrame46 frame;
+    /* B20R52: hostLen aliases the dead ip parameter slot.
+       Orig stores hostLen at [esp+0x38] (0x49e5b1, clamp
+       imm32 store 0x49e5b7, reloads 0x49e66a/0x49e6c1) =
+       the ip param slot (frame 0x24 + 4 pushes + ret), not
+       a frame local; gameLen homes in ebp, langLen owns
+       [esp+0x10].  The 7-member struct (28B) + playersI +
+       volatile password forces obj frame 0x2c vs orig 0x24
+       and only ebx saved.  Dropping the member (struct 24B)
+       and aliasing hostLen onto ip removes exactly the
+       extra slot orig lacks; ip is dead in the 'i' case
+       (last read pre-switch for the query log). */
+    int &hostLen = *(int *)&ip;
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2296,9 +2320,9 @@ int Func0049E480(unsigned int ip,
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
         frame.hostname = g_004FC43C_46->GetString46("hostname");
-        frame.hostLen = (int)strlen(frame.hostname);
-        if ((unsigned int)frame.hostLen > 50)
-            frame.hostLen = 50;
+        hostLen = (int)strlen(frame.hostname);
+        if ((unsigned int)hostLen > 50)
+            hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
         frame.gameLen = (int)strlen(frame.gamemode);
         if ((unsigned int)frame.gameLen > 30)
@@ -2319,7 +2343,7 @@ int Func0049E480(unsigned int ip,
             g_004FC43C_46->GetString46("password")[0] != 0;
         /* B20R31: orig total = langLen+gameLen+hostLen+0x1c
            (add edx,ebp / lea eax,[edx+esi+0x1c], esi=hostLen). */
-        frame.total = frame.langLen + frame.gameLen + frame.hostLen + 0x1c;
+        frame.total = frame.langLen + frame.gameLen + hostLen + 0x1c;
         buf = (char *)Helper0049F654_46(frame.total);
         memcpy(buf, dataCopy, 11);
         ptr = buf + 11;
@@ -2328,10 +2352,10 @@ int Func0049E480(unsigned int ip,
         ptr += 2;
         *(unsigned short *)ptr = (unsigned short)maxPlayers;
         ptr += 2;
-        *(int *)ptr = frame.hostLen;
+        *(int *)ptr = hostLen;
         ptr += 4;
-        memcpy(ptr, frame.hostname, frame.hostLen);
-        ptr += frame.hostLen;
+        memcpy(ptr, frame.hostname, hostLen);
+        ptr += hostLen;
         *(int *)ptr = frame.gameLen;
         ptr += 4;
         memcpy(ptr, frame.gamemode, frame.gameLen);

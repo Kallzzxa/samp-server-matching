@@ -696,7 +696,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
         // last to the helper, ebx=oldPos; B18R5 plain
         // locals shrank obj to 156 vs orig 163).
         /* B20R36: register avail in orig-order context (obj 165 vs orig 163, +2 mov ecx,edx copy; asm ebp=[esi+0x10] avail held across whole iteration and pushed last to helper, no avail slot/reload. Plain avail B20R4 predates R32 orig-order chain; register claimant now should seat ebp and evict the crc/mask/hash rotation birthing the copy) */
-        register unsigned int avail = p->m_10;
+        unsigned int avail = p->m_10; /* B20R52: plain avail in hv context (obj 165 vs orig 163, +2 mov ecx,edx copy; signed plain mask R51/plain data R50 inert, avail register since R36 never de-claimed in hv context). Asm ebp=[esi+0x10] avail held across iteration, pushed last to helper, edi=crc->mask->pos, ecx=data->hash base, edx=hashValue, ebx=oldPos, no copy. Register avail claims ebp early rotating crc/mask/hash and birthing copy; plain avail seats ebp by liveness to push, hash freed ecx, copy drops -2. */
         if (avail < 3) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
@@ -1053,7 +1053,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // +4, plus and edi,0x3ff +1 and the AD70
             // reference tail +2 = 213).
             /* B20R41: signed register hash2Value (obj 212 vs orig 213, -1; signed register hv B20R40 / register hv B20R39 inert, hash2 signedness never varied here - signed hash3/hv only). Asm mov edi,eax hash2 copy live to the last store, and edi,0x3ff long form (6 bytes); obj is 1 short = hash2 coalesced into eax with the short and eax,0x3ff form. A signed claimant cannot coalesce with the unsigned hv/crc xor chain, so hash2 materialises in edi with the long and-form, +1. Masked slot/value identical. */
-            register int hash2Value;
+            int hash2Value; /* B20R52: plain signed hash2Value in hv context (obj 212 vs orig 213, -1 short and-form; signed plain mask R51/plain signed hash3 R50 inert, hash2 register since R41 never de-claimed in hv context). Asm xor eax,edi, mov edi,eax hash2 copy, xor eax,edx, mov edx,eax hash3, long and edi,0x3ff/and edx,0xffff. Register hash2 claims a callee-saved seat rotating chain so one copy coalesces into eax short and-form; plain hash2 seats edi by liveness to last store, hash3 edx, both long and-forms +1. */
             /* B20R12: register hash3Value only (obj 210 vs orig 213, -3 =
                mov edx,eax hash3 copy + long and edx,0xffff coalesced into
                eax short form; plain trio B19R5/B20R3 and register hash2
@@ -1502,7 +1502,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                body crosses 127 so head jmp expands rel32, +7.
                Step/union conversions keep slots/values identical. */
             int hash2Value; /* B20R51: signed plain hash2Value in hv context (obj 165 vs orig 171, -6 copies coalesced; plain mask R50/plain oldPos R49/plain pos R48 inert, hash2 signedness only pre-hv signed pair R27, never single in hv context). Asm xor eax,edi, shl ecx,5, mov edi,eax hash2 copy, xor eax,edx, xor ecx,eax, and ecx,ebp, mov edx,eax hash3, long and edx,0xffff/and edi,0x3ff. Unsigned hash2 coalesces with hv/hashValue chain born in edi no copy; signed hash2 claimant cannot coalesce, materialises mov edi,eax copy and long and-form, reshuffling hash3 copy too +6. Masked slot identical. */ /* B20R32: orig eax/edi/edx unsigned chain */
-            unsigned int hash3Value;
+            int hash3Value; /* B20R52: signed plain hash3Value in hv context (obj 165 vs orig 171, -6 copies coalesced; signed hash2 R51/plain mask R50 inert, hash3 signedness only in pre-hv signed pair, never single in hv context). Asm xor eax,edi, shl ecx,5, mov edi,eax hash2, xor eax,edx, xor ecx,eax, and ecx,ebp, mov edx,eax hash3, long and edx,0xffff/and edi,0x3ff. Unsigned hash3 coalesces with hv/hashValue chain born in edx no copy; signed hash3 claimant cannot coalesce, materialises mov edx,eax copy and long and-form, reshuffling hash2 copy too +6. Masked slot identical. */
             /* B20R17: register hashValue in the current
                byte2/crc3-temp context (obj 163 vs orig 171,
                -8 = hash2/hash3 copy movs coalesced + short

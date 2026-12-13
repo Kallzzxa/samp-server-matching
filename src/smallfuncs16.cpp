@@ -1468,7 +1468,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // volatile remaining homing in its slot,
     // node may claim ebx as orig.
     /* B20R51: plain dest2 local born second, after cachedLo (CI +0x6 obj 42 vs orig 4a: cachedLo in eax, dest load gone after R50 dropped dest2; orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest, dest homed back into its arg slot [esp+0x1c], reloaded edi at loop head). Plain (not volatile R5-R49) dest2 in current register-cachedLo/off combo asks eax=dest competing load so cachedLo takes ecx, and slot homing/update as orig. */
-    char *dest2 = dest;
+    /* B20R52: volatile dest read, plain dest2 (orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest; CI seats swapped eax/ecx, plain dest load hoists over volatile cachedLo read). Volatile dest read pins order after cachedLo; plain dest2 keeps slot homing. */
+    char *dest2 = *(char *volatile *)&dest;
     register CNode0040E190 *node;
     /* B20R39: register remaining, declared after node.
        Orig push order ebx(node), ebp(offset-lo, cmp
@@ -1656,7 +1657,9 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        directly from arg slots, sole local slot is
        push ecx. Back to whole register __int64 off. */
     register __int64 off = offset;
-    int remaining = len;
+    /* B20R52: volatile remaining + plain newRem cache (orig edi=len homed push-ecx slot [esp+0x10], reloaded edi after rep movs, sub edi,edx stored back, js/test on same edi; CI ebp=len disp 0x18 at +0x11 and push esi before cmp at +0x12 = remaining claims ebp). Volatile remaining forces slot homing freeing ebp/esi for offset; cached curRem/newRem reads below avoid per-read reloads that regressed volatile remaining alone. */
+    volatile int remaining = len;
+    int newRem = len;
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk
@@ -1920,7 +1923,9 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            scheduling/pad bytes without touching the
            remaining<avail ternary polarity (orig cmp
            edi,edx / mov eax,edi / jl / mov eax,edx). */
-        register int n = remaining < avail ? remaining : avail;
+        /* B20R52: cached remaining read for ternary (orig cmp edi,edx / mov eax,edi single edi value) */
+        int curRem = remaining;
+        register int n = curRem < avail ? curRem : avail;
         /* B20R23: named register src local for the
            memcpy source (obj 225 vs orig 228, need
            +3; register n B20R22 inert). Register/

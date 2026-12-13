@@ -663,8 +663,23 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 m_b8 = m_40.IsEmpty() ? 0 : time;
             }
             if ((unsigned int)(timeMs - m_410) > 1000) {
-                m_410 = timeMs;
+                /* B20R52: ack-window load order (obj 2614
+                   vs orig 2613, +1; R51 half-revert restored
+                   2598 -> 2614, R44-R50 axes inert/restored,
+                   so a fresh early site before the +0x33e
+                   reloc shift). Orig 0x45facd-0x45fadf loads
+                   m_414 into edx FIRST, then stores
+                   m_410=timeMs, m_418=edx, m_414=0 -- the
+                   m_414 read is sequenced ahead of the
+                   m_410 store. Source stored m_410 first,
+                   inviting VC to seat that store ahead of
+                   the m_414 load and reshuffle the ack-loop
+                   tail pad. Reading m_418=m_414 first
+                   mirrors the orig load-first order; the
+                   three members are independent, semantics
+                   identical, slots/EH untouched. */
                 m_418 = m_414;
+                m_410 = timeMs;
                 m_414 = 0;
             }
             if ((unsigned int)m_418 > acksLimit) {

@@ -1873,7 +1873,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // byte without touching the ebp/esi/edi seating).
         register unsigned short cached;
         volatile int found;
-        cached = 0; /* B20R51: ebx zero first as orig */
+        /* B20R52: cached zero derived from out (literal cached=0 R51 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx inside out branch after esi=out load, no zero live across guard). Sole literal zero in function is cached; deriving it from the already-loaded out pointer ties materialisation to in-branch esi, so guard should test eax in place. */
+        cached = (unsigned short)((int)out - (int)out);
         found = cached;
         index = cached;
         // B20R10: guard + do-while instead of for (volatile
@@ -3186,8 +3187,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            pre-loaded idw claimant spanning the whole
            argument sequence should claim the missing
            seat (+2 push/pop). */
-        register unsigned short idw =
-            *(volatile unsigned short *)&a7;
+        /* B20R52: idw uninitialised here, assigned at ctor slot below (preloaded idw R42 + t11 R51 obj 175 vs orig 174, push ebp at +0x7; orig mov bx,word a7 late at in-place id build after ebx=a6 store). Late idw removes long-lived claimant spanning tail pushes while t11 keeps missing seat, aiming drop ebp push/pop. */
+        register unsigned short idw;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -3272,7 +3273,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a5,
                    /* B20R51: id dword is a6 (ebx=[esp+0x28] loaded BEFORE push a11: esp=-0x10 after push ebx/esi/edi+a12, slot=entry+0x18=a6; R50 miscounted esp=-0x14; a5 is sixth-arg push only) */
                    CId30(idd = a6,
-                         idw),
+                         idw = *(volatile unsigned short *)&a7), /* B20R52: late bx load */
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,

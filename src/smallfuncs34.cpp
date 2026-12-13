@@ -563,8 +563,8 @@ static void Func0048C020(unsigned int *prices)
            lifetimes, expected edi for prob/idx (+1
            push edi to 64), prices unsaved edx,
            symbol ecx. Same math/order/values. */
-        int bit = (symbol >> 7) & 1;
-        int prob = pr[symbol >> 8];
+        register int bit = (symbol >> 7) & 1; /* B20R52: register bit/prob in-loop (orig ebx=bit->neg/sar/and term->addend, edi=idx/prob->shr/xor index, push ebx+edi, lea ebx,[ebx] align, esi=probs/ecx=symbol/edx=prices; obj 63 vs orig 64 only push ebx, register price B20R51 inert). In-loop decls arrived B20R48 plain; claiming both orig callee-saved homes at their per-iteration declaration points mirrors ebx/edi claimants, expected +1 push edi/align to 64, prices unsaved edx. Same math/order. */
+        register int prob = pr[symbol >> 8];
         bit = (-bit >> 4) & 0x7f;
         prob = (prob >> 4) ^ bit;
         bit = (int)prices[prob];
@@ -1254,7 +1254,7 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
                 unsigned int m_550;
             };
             oldNext = next;
-            register COptTail34 *tail =
+            COptTail34 *tail = /* B20R52: plain tail, register hint dropped (orig tail base in caller-saved eax: lea eax,[edx+edx*2]/shl 4, edx=[eax+ecx+0x54c], ebp=[eax+ecx+0x550], stores via eax+ecx, push ebx,ebp,esi first; obj 210 vs orig 209 opening lea vs push ebx, plain opt B20R51 inert, tail struct view B20R50 overshot 208->210). Register tail claim materialises the base early in a callee-saved home; plain tail mirrors orig transient eax base (as plain opt now does for entry), expected push-first prologue and -1 to 209. Same loads/stores/order. */
                 (COptTail34 *)EP(e, oldNext * 0x30);
             nn = tail->m_54c;
             nnBack = tail->m_550;
@@ -2055,7 +2055,7 @@ void Func0048F000(float w, float x, float y, float z,
        used for s12) is one expression tree whose dup/fadd/
        fadd-doubling sequence should stay contiguous with
        paired loads late. Same value/order. */
-    register float s21 = wx + yz; /* B20R51: register s21 in split sum/doubling layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj hoists mov eax,[esp+0x30] into +0xb2 fld slot, split sum/doubling B20R50 inert). Register s21 was only tried in the one-expression *2.0f form; claiming the x87 sum temp across the p21/p12 declarations in the split layout should keep dup/fadd contiguous and paired loads late, same size/value. */ /* B20R50: sum/doubling split, doubling deferred to the store below (orig fld st0 wx dup/fadd st2 yz = sum at +0xb2, fadd st0,st0 doubling, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld slot, plain p21/p12 B20R49 and plain yz/wx B20R48 inert). Every prior form computed the doubled s21 as one expression before the p21/p12 declarations, leaving the fld-dup slot free for the independent m21 load; splitting sum (here) from doubling (at the store, after both pointer declarations) mirrors the orig sum/double/load/store sequence as separate source steps, expected paired loads late at +0xb8, same size/value/order. */ /* B20R46: left-constant doubling (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj hoists mov ecx,[esp+0x30] into +0xb2 fld slot, plain s21 B20R45/register p21/p12 B20R44/(wx+yz)*2.0f B20R43 inert). Right-constant form was the only *2.0f tree tried for s21; constant-first tree evaluates sum as the doubled operand itself, expected dup/fadd/fadd contiguous with paired loads late, same size/value. */ /* B20R45: plain s21, register hint dropped in the *2.0f layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, register p21/p12 B20R44 and *2.0f B20R43 inert). Register s21 has been present since B20R10 through every tail shape; its x87 live-range claim is what leaves the fld-dup slot schedulable for the independent m21 load. A plain s21 lets VC7.1 keep the dup/fadd/fadd sequence contiguous as one expression tree, expected paired loads late at +0xb8, same size. Same value/order. */
+    register float s21 = (float)((double)wx + (double)yz); /* B20R52: double-cast s21 sum (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj hoists mov eax,[esp+0x30] into +0xb2 fld slot, register s21 B20R51 inert). Double casts fixed the square shape B19R7 (operand already x87 temp, dup emitted) but were never applied to the s21 sum; the double-typed tree should keep dup/fadd contiguous with paired loads late, same size/value. */ /* B20R51: register s21 in split sum/doubling layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj hoists mov eax,[esp+0x30] into +0xb2 fld slot, split sum/doubling B20R50 inert). Register s21 was only tried in the one-expression *2.0f form; claiming the x87 sum temp across the p21/p12 declarations in the split layout should keep dup/fadd contiguous and paired loads late, same size/value. */ /* B20R50: sum/doubling split, doubling deferred to the store below (orig fld st0 wx dup/fadd st2 yz = sum at +0xb2, fadd st0,st0 doubling, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld slot, plain p21/p12 B20R49 and plain yz/wx B20R48 inert). Every prior form computed the doubled s21 as one expression before the p21/p12 declarations, leaving the fld-dup slot free for the independent m21 load; splitting sum (here) from doubling (at the store, after both pointer declarations) mirrors the orig sum/double/load/store sequence as separate source steps, expected paired loads late at +0xb8, same size/value/order. */ /* B20R46: left-constant doubling (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8; obj hoists mov ecx,[esp+0x30] into +0xb2 fld slot, plain s21 B20R45/register p21/p12 B20R44/(wx+yz)*2.0f B20R43 inert). Right-constant form was the only *2.0f tree tried for s21; constant-first tree evaluates sum as the doubled operand itself, expected dup/fadd/fadd contiguous with paired loads late, same size/value. */ /* B20R45: plain s21, register hint dropped in the *2.0f layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, register p21/p12 B20R44 and *2.0f B20R43 inert). Register s21 has been present since B20R10 through every tail shape; its x87 live-range claim is what leaves the fld-dup slot schedulable for the independent m21 load. A plain s21 lets VC7.1 keep the dup/fadd/fadd sequence contiguous as one expression tree, expected paired loads late at +0xb8, same size. Same value/order. */
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -2629,8 +2629,12 @@ void CUnk0048F600::Method()
                 if (!pool->m_a[(unsigned short)i]) {
                     continue;
                 }
-                void *player =
-                    pool->m_b[(unsigned short)i];
+                struct CPlayer34b { /* B20R52: player as typed struct pointer (orig mov eax,[edi+eax*4+0x25d84] player in eax, test eax, mov dl,[ecx+eax+0x28dd] flag SIB, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118, dtor 0x44d9b0; obj 271 vs orig 268, signed x B20R51 inert after dword x gained 273->271). Flag access got struct view B20R29 but player itself stayed void* with a cast at use; typing the claimant at its load mirrors orig eax player feeding the flag SIB directly, expected -3 toward 268. Local cloned type, EH scope unchanged. */
+                    char _pad[0x28dd];
+                    unsigned char m_flag[1];
+                };
+                CPlayer34b *player =
+                    (CPlayer34b *)pool->m_b[(unsigned short)i];
                 if (!player) {
                     continue;
                 }

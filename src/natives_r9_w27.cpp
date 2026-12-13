@@ -400,7 +400,28 @@ int Func00474B40(void *amx, int *params)
             return 0;
         }
         highest = ppool->m_30d50;
-        for (int i = 0; i <= highest; i++) {
+        /* B20R52: loop uses the outer i zeroed before
+           the frame copies, no shadow redeclaration
+           and no re-zero in the init (obj 218 vs orig
+           221). R51 declared obj/i/ppool at entry and
+           zeroed obj/i before the copies to pin sub
+           esp,0x1c before the guard test (orig cold
+           add esp,0x1c, push ebp/esi/edi interleaved
+           amid the rot copies), but the loop still
+           redeclared int i, so the outer i=0 was dead
+           and VC eliminated the esi claimant -- R51
+           inert. Orig esi is claimed amid the copies
+           (push esi between rot[1]/rot[2] stores),
+           reused for the pool2 reload mov
+           esi,[eax+0x14], then xor esi,esi as loop i
+           after mov ebx,[edi+0x30d50]. With the init
+           relying on the pre-copy zero, i is live
+           across copies + create call + pool2 load
+           (rematerialised 0 in esi, exactly orig xor
+           esi,esi), pinning frame/pushes. Semantics
+           identical: i is 0 from before the copies
+           and untouched until the loop. */
+        for (; i <= highest; i++) {
             if (ppool->GetSlotState((unsigned short)i)) {
                 obj->Method0049DFC0(i);
             }

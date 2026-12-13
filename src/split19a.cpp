@@ -439,7 +439,27 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
             const char *a = p;
             const char *b = sub;
             for (;;) {
-                char ca = (char)Helper00468C60_19(
+                /* B20R52: register ca on the a/b base
+                   (obj 154 vs orig 152, push esi vs orig
+                   push ebx; R51 two-pointer a/b moved
+                   155->154, so continue that direction).
+                   Orig pushes ebx FIRST (468c80) before
+                   ebp=sub/esi=p/edi=p-sub, yet ebx/bl is
+                   only written deep in the inner loop
+                   (mov bl,al 468cf4, cmp bl,al 468cfe) --
+                   ca is the first callee-saved claimant
+                   despite its late first use. Register ca
+                   was only tried on pre-a/b bases (B20R39
+                   explicit-peel, B20R47 function-top
+                   do-while, both inert at 155/156); on
+                   the current a/b base ca is a plain
+                   in-loop initializer and p still claims
+                   esi first. Hinting ca here should seat
+                   ebx=ca ahead of esi=p, restoring orig
+                   push order ebx,ebp,esi,edi and dropping
+                   the excess shuffle bytes. Semantics
+                   identical. */
+                register char ca = (char)Helper00468C60_19(
                     (unsigned char)*a);
                 if (ca != (char)Helper00468C60_19(*b))
                     break;

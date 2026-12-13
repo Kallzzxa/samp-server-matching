@@ -691,10 +691,10 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
        ecx,[esi+8] pool retained through both guards
        and GetPlayer; obj -1 = one a1 seat. Claim
        order: pool ecx first, net callee-saved esi). */
-    CPlayerPoolW50 *pool;
+    /* B20R52: pid first, pool=g->m_8, register net=g (asm mov ax,[ebx+4] / cmp ax,1000 / push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained, push edi / jae; obj -1 = one a1 seat, net dies at pool=net->m_8 so VC seats the g load eax a1 despite R51 getter expression CSE'd to pool. Pid ax claims eax first, pool destination ecx forces the unnamed g temp into a callee-saved seat, register net=g CSEs onto that temp kept live by the R51 net->m_8 getter -- matched sibling A9B0 pool-first/plain-net form adapted to orig ax-before-net order). */
     unsigned short pid = (unsigned short)params[1];
+    CPlayerPoolW50 *pool = g_004FC438->m_8;
     register CNetW50 *net = g_004FC438;
-    pool = net->m_8;
     if (pool->GetSlotState(pid)) {
         /* B20R48: eager tguard word local for target guard
            (asm mov dx,[ebx+8] / cmp dx,1000 / jae / movzx
@@ -981,8 +981,9 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
        ax; ushort pid local can materialise movzx eax,word
        +1 byte, the R45 pool-first overshoot obj 290 vs
        orig 289 with dtor shifted +1). */
+    /* B20R52: guard via net->m_8, getter stays via pool (asm mov edx,ds:g 8b15 / mov ecx,[edx+8] / test ecx / ax guard / push ebx / push edi dying clone temps / pop edi / test ebx / pop ebx / getter cmp ax,jb via retained ecx, no reload; obj -3 after R51 getter-via-pool killed net, freeing edx for clone idx/e and letting pool temp seat a1. Guard expression net->m_8 CSEs to pool ecx but keeps net edx live through the clone guard, restoring ebx/edi pressure, while R51 pool getter keeps the reload out). */
     if (pool &&
-        ((CPlayerPoolW50Team *)pool)
+        ((CPlayerPoolW50Team *)net->m_8)
             ->GetSlotState((unsigned short)params[1])) {
         /* B20R51: player getter via retained pool, not net->m_8 (asm evidence: orig mov edx,ds:g / mov ecx,[edx+8] pool / test ecx / ax guard with dying ebx/edi temps / getter cmp ax,1000 / jb / xor eax / movzx eax,ax / load [ecx+eax*4+0x25d84] -- pool ecx retained, NO [edx+8] reload, net edx dead after the pool load; obj +3 = exactly one 3-byte mov ecx,[edx+8] reload invited by the net->m_8 getter expression, shifting the dtor call at the SEH tail. Getter via pool local removes the reload; register params esi + clone register idx/e keep the ebx/edi dying-temp seat, cf. R38 getter-via-pool which predated register params and pool-first form). */
         CPlayerW50 *player =

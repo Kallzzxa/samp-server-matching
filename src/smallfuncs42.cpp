@@ -759,9 +759,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // gave mov dx/word store -- struct v keeps the
     // low slot while standalone w materializes).
     unsigned short w; /* B20R51: w declared before fr (orig v slot base+0x10 below w base+0x14 below bs base+0x18, xor eax/mov ax,[m_2d53] dword store; obj 283 vs orig 282 +1, register ushort aa B20R50 inert -- fr-first is every prior fr frame and w-first standalone predated the fr struct; w-first declaration lets the allocator seat fr.v below w without the extra lea-offset byte; same slots/values). */
-    struct {
-        int v;
-    } fr;
+    union { int v; unsigned char c; } fr; /* B20R52: fr as int/byte union (orig v slot base+0x10 below w base+0x14 below bs base+0x18, byte store mov [esp+0x1c],bl from bl=b, lea v for 8-bit Write; obj 283 vs orig 282 +1, w-before-fr B20R51 inert -- plain struct{int v} fr was every prior frame shape and its cast byte store keeps fr a pure dword claimant; a live byte view in the union makes fr the byte-addressable slot claimant as orig, shifting lea-offset encoding by the extra byte; same slot/value). */
     CBit421 bs;
     // Batch 17 R2: sub4 local restored (R1 removal flipped
     // id to eax / global to ecx, +2 bytes); U16 widening for
@@ -3242,7 +3240,7 @@ struct CUnk00489790 {
 
 void CUnk00489790::Wrap()
 {
-    int negb; /* B20R49: negb declared uninitialized, assigned below at orig materialization point (see m_c6). */ /* B20R48: int negb=-1 declared first, literal zeros elsewhere (orig push ebx first, or ebx,-1 after vec loads, xor edi,edi, c6/ca dword stores from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, uchar negb B20R46 and sign-extended c6/ca B20R47 both inert -- a byte-only negb claimant plus separate literal -1 lets zero take ebx/bl and neg edi with mov al,0xff; one int negb serving both dword c6/ca and byte ef widths must take ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1/0xff values). */
+    register int negb; /* B20R52: register negb, no zero local (orig push ebx first, vec loads ecx=[m_86.y]/eax=[m_86.x]/edx=[m_86.z], or ebx,-1, xor edi,edi, c6/ca from ebx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, direct y/x/z stores B20R51 overshot 388->378 -- register neg was only tried with a competing zero local; alone as the byte-used claimant it must seat ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1). */ /* B20R49: negb declared uninitialized, assigned below at orig materialization point (see m_c6). */ /* B20R48: int negb=-1 declared first, literal zeros elsewhere (orig push ebx first, or ebx,-1 after vec loads, xor edi,edi, c6/ca dword stores from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, uchar negb B20R46 and sign-extended c6/ca B20R47 both inert -- a byte-only negb claimant plus separate literal -1 lets zero take ebx/bl and neg edi with mov al,0xff; one int negb serving both dword c6/ca and byte ef widths must take ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1/0xff values). */
     memset(m_c, 0, 0x40);
     memset(&m_4c, 0, 12);
     memset(&m_58, 0, 12);
@@ -3790,11 +3788,9 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     union { int i; unsigned short s; } tov; /* B20R47: union tov, ushort view live (orig mov ebp,[to] after writes, cmp bp,0xffff, movzx edi,bp at both callbacks, push ebp at send; obj 384 vs orig 382 +2, register-p0 B20R46 inert -- plain int tov with casts at compare/calls was every prior frame; live .s view makes tov the 16-bit ebp claimant as idv in 0x48a4c0, dropping the extra claimant pair; full-width .i for send). */
     tov.i = to;
     if (tov.s != 0xffff) {
-        CSubB423 *p4; /* B20R51: p4 declared before p0, matching orig load order (orig mov eax,[g]; mov ecx,[eax+4] p4 first, push ebx inside branch, mov ebx,[eax] p0 second, test ebx, test ecx, push edi after tests; obj 384 vs orig 382 +2 extra push/pop pair, single-g B20R50 and plain p0/p4 B20R48 inert -- p0-first declaration seats p0 claimant ahead of p4 despite p4-first assignment; declaring in orig load order should shrink-wrap ebx and drop the extra pair; same pointers/tests/calls). */
-        CSubA423 *p0;
-        CNet423 *g = g423_004FC438; /* B20R50: single named global load serving both pool loads (orig mov eax,[g]; mov ecx,[eax+4] p4; push ebx inside branch; mov ebx,[eax] p0; test ebx; test ecx; push edi after tests, movzx edi,bp; obj 384 vs orig 382 +2 = extra push/pop pair, plain p0/p4 B20R48 and tov16 B20R49 inert -- direct g423_004FC438->m_4/m_0 member accesses let the global claimant be born at entry and cost the extra save; one branch-local g mirrors orig eax born inside the branch, p4 caller-saved ecx first and p0 shrink-wrapped ebx second, dropping the pair; same pointers/tests/calls). */
-        p4 = g->m_4;
-        p0 = g->m_0;
+        CNet423 *g = g423_004FC438; /* B20R52: g declared first, p4/p0 declaration-initialized in orig load order (orig mov eax,[g]; mov ecx,[eax+4] p4 first, push ebx inside branch, mov ebx,[eax] p0 second, test ebx, test ecx, push edi/movzx edi,bp after tests; obj 384 vs orig 382 +2 extra push/pop pair, p4-before-p0 declaration with separate assignments B20R51 inert -- decl-init makes p4 a caller-saved ecx claimant born at its load and p0 the shrink-wrapped ebx claimant, dropping the extra pair; same pointers/tests/calls). */
+        CSubB423 *p4 = g->m_4;
+        CSubA423 *p0 = g->m_0;
         if (p0 && p4) {
             int tov16 = tov.s; /* B20R49: explicit widened tov16 born inside branch (orig test ebx/test ecx, movzx edx,[m_64], push edi inside branch, movzx edi,bp, push edi at both callbacks; obj 384 vs orig 382 +2 = extra push/pop pair, plain p0/p4 B20R48 and union tov B20R47 inert -- passing tov.s twice lets widening claimant be born at entry; a named int local initialized after both tests mirrors edi born after tests, shrink-wrapping push/pop edi inside branch; same ushort value). */
             p4->Method423_0046C640(m_64, tov16);
@@ -4359,7 +4355,7 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         // separate int locals put v below saved in both
         // declaration orders).
         struct {
-            int saved;
+            volatile int saved; /* B20R52: volatile pkt.saved slot (orig movzx ecx,[m_64] stored to saved slot [esp+0x10] before first Write, reloaded mov ecx,[esp+0x10] into v slot for third Write; obj 377 vs orig 379 -2, volatile second B20R51 gained 373->377 continuing slot-traffic direction -- plain saved can stay a register claimant merging store/reload; volatile saved forces orig slot store+reload, restoring 2 bytes; same value). */
             int v;
         } pkt;
         // Batch 18 R6: m_c6/m_ca stores after the bs
