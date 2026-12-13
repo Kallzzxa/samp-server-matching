@@ -90,7 +90,8 @@ int Func00473540(void *amx, int *params)
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CRakW21 *rak = g_004FC438->m_40;
-        return rak->Method00473540(rak->Method004734D0(params[1]));
+        CIdW21 id = rak->Method004734D0(params[1]);
+        return rak->Method00473540(id);
     }
     return -1;
 }

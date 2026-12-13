@@ -17,12 +17,29 @@ struct CVehPoolW3 {
     char _pad[0x2014];
     void *m_2014[2000];
     CVehW3 *m_3f54[2000];
-    CVehW3 *GetW3(unsigned short id)
+    // Shape copied from matched natives_r9_w27
+    // (IsTrailerAttachedToVehicle/GetVehicleTrailer):
+    // GetSlotState's register temp gives orig push esi /
+    // mov esi,m_2014[id] / test / pop esi, and the separate
+    // GetAt bounds check is NOT CSE'd against it (orig
+    // re-cmps ax,2000 after the slot-state test).
+    int GetSlotState(unsigned short id)
     {
-        if (id < 2000) {
-            return m_3f54[id];
+        if (id >= 2000) {
+            return 0;
         }
-        return 0;
+        register void *e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    CVehW3 *GetAt(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        return m_3f54[id];
     }
 };
 
@@ -43,9 +60,12 @@ extern unsigned char g_004BE3C0[];
 // 0x004706e0 (PAWN native: GetVehicleParamsSirenState)
 int Func004706E0(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
-        return g_004FC438->m_c->GetW3((unsigned short)params[1])
+    if (g_004FC438->m_c &&
+        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
+        // No veh null check in orig: GetAt's >=2000 arm
+        // falls through with ecx=0 into the Method call,
+        // duplicating the call/movsx tail.
+        return g_004FC438->m_c->GetAt((unsigned short)params[1])
             ->Method004899C0()
             ->m_7;
     }
@@ -55,10 +75,12 @@ int Func004706E0(void *amx, int *params)
 // 0x00470740 (PAWN native: GetVehicleComponentInSlot)
 int Func00470740(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
+    if (g_004FC438->m_c &&
+        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
+        // slot read before GetAt: orig loads dl=params[2]
+        // byte between GetAt's cmp ax,2000 and its jae.
         unsigned char slot = (unsigned char)params[2];
-        CVehW3 *veh = g_004FC438->m_c->GetW3((unsigned short)params[1]);
+        CVehW3 *veh = g_004FC438->m_c->GetAt((unsigned short)params[1]);
         if (veh && slot < 14) {
             unsigned char comp = veh->m_b7[slot];
             if (comp) {
@@ -72,9 +94,12 @@ int Func00470740(void *amx, int *params)
 // 0x004707b0 (PAWN native: GetVehicleComponentType)
 int Func004707B0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] >= 1000 &&
-        (unsigned short)params[1] <= 1193) {
-        return g_004BE3C0[(unsigned char)((unsigned short)params[1] - 1000)];
+    // Single local id: orig keeps params in eax (mov
+    // eax,[esp+8] / mov ax,[eax+4]); repeated inline
+    // (unsigned short)params[1] put params in ecx.
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 && id <= 1193) {
+        return g_004BE3C0[(unsigned char)(id - 1000)];
     }
     return -1;
 }

@@ -9,9 +9,9 @@ extern int Helper00403100(void *amx, int addr, int *out); // amx_GetAddr
 #pragma pack(push, 1)
 struct CPlayerW42 {
     char _pad[0x2d25];
-    int m_2d25;
-    int m_2d29;
-    int m_2d2d;
+    float m_2d25;
+    float m_2d29;
+    float m_2d2d;
     char _pad2[0x2f95 - 0x2d31];
     unsigned char m_2f95;
 };
@@ -77,27 +77,31 @@ int Func00477820(void *amx, int *params)
 }
 
 // 0x00477830 GetPlayerVelocity
+// R9 fix: orig keeps a memory zero local (mov [esp+0xc],0
+// after test esi, loaded into EBX in the fail path) -- an
+// address-taken float zero written via *(int *)&zero
+// (amx_ftoc style); int zero let VC shrink it (obj -4).
 int Func00477830(void *amx, int *params)
 {
     CPlayerW42 *player = (unsigned short)params[1] < 1000 ?
         g_004FC438->m_8->m_25d84[(unsigned short)params[1]] : 0;
-    int zero = 0;
+    float zero = 0.0f;
     int *cell;
     if (player && player->m_2f95 == 1) {
         Helper00403100(amx, params[2], (int *)&cell);
-        *cell = player->m_2d25;
+        *cell = *(int *)&player->m_2d25;
         Helper00403100(amx, params[3], (int *)&cell);
-        *cell = player->m_2d29;
+        *cell = *(int *)&player->m_2d29;
         Helper00403100(amx, params[4], (int *)&cell);
-        *cell = player->m_2d2d;
+        *cell = *(int *)&player->m_2d2d;
         return 1;
     }
     Helper00403100(amx, params[2], (int *)&cell);
-    *cell = zero;
+    *cell = *(int *)&zero;
     Helper00403100(amx, params[3], (int *)&cell);
-    *cell = zero;
+    *cell = *(int *)&zero;
     Helper00403100(amx, params[4], (int *)&cell);
-    *cell = zero;
+    *cell = *(int *)&zero;
     return 0;
 }
 

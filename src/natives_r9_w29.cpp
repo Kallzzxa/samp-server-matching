@@ -51,8 +51,12 @@ struct CNetW29 {
     CPlayerPoolW29 *m_8;
     char _pad2[0x14 - 0xc];
     CObjPoolW29 *m_14;
-    void Send00493C10(const char *rpc, CBitW29 *bs,
-                       unsigned short id, int type);
+    // Orig 0x004754e0 zero-extends the id into ECX
+    // (xor ecx,ecx / mov cx,[edi+4]) before pushing it,
+    // so the id parameter is int here (w14 pattern);
+    // the ushort form pushes a shorter movzx reload.
+    void Send00493C10(const char *rpc, CBitW29 *bs, int id,
+                      int type);
 };
 
 extern CNetW29 *g_004FC438;
@@ -119,8 +123,13 @@ int Func004754E0(void *amx, int *params)
 {
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW29 *player = g_004FC438->m_8->GetPlayer(
-            (unsigned short)params[1]);
+        // params[1] passed as int (implicit truncation):
+        // orig re-checks cmp ax,1000 / jae inside the
+        // inlined GetPlayer; the explicit ushort cast
+        // lets VC7 prove id<1000 from the outer check
+        // and eliminate the re-check + movzx (obj -10).
+        CPlayerW29 *player =
+            g_004FC438->m_8->GetPlayer(params[1]);
         if (player) {
             CBitW29 bs;
             g_004FC438->Send00493C10(g_sz004BE714, &bs,

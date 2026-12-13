@@ -59,10 +59,10 @@ struct CPlayerPoolW59 {
     CPlayerW59 *m_25d84[1000];
     __forceinline CPlayerW59 *GetPlayer(unsigned short id)
     {
-        if (id < 1000) {
-            return m_25d84[id];
+        if (id >= 1000) {
+            return 0;
         }
-        return 0;
+        return m_25d84[id];
     }
 };
 
@@ -107,7 +107,7 @@ int Func0047EDF0(void *amx, int *params)
         g_004FC438->m_8->m_24de4[playerid]) {
         unsigned short objectid = (unsigned short)params[2];
         CObjW59 *obj =
-            g_004FC438->m_14->GetPlayer(playerid, objectid);
+            g_004FC438->m_14->GetPlayer(params[1], objectid);
         if (obj && (obj->m_96 & 1)) {
             obj->m_96 = obj->m_96 & 0xfe;
             CBitW59 bs;
@@ -135,18 +135,19 @@ int Func0047F7E0(void *amx, int *params)
         CBitW59 bs;
         Write16UW59(&bs, (unsigned short)params[1]);
         Write16UW59(&bs, (unsigned short)params[2]);
-        float x = *(float *)&params[3];
-        float y = *(float *)&params[4];
-        float z = *(float *)&params[5];
-        float rx = *(float *)&params[6];
-        float ry = *(float *)&params[7];
-        float rz = *(float *)&params[8];
-        WriteFloatW59(&bs, x);
-        WriteFloatW59(&bs, y);
-        WriteFloatW59(&bs, z);
-        WriteFloatW59(&bs, rx);
-        WriteFloatW59(&bs, ry);
-        WriteFloatW59(&bs, rz);
+        float f[6];
+        f[0] = *(float *)&params[3];
+        f[1] = *(float *)&params[4];
+        f[2] = *(float *)&params[5];
+        f[3] = *(float *)&params[6];
+        f[4] = *(float *)&params[7];
+        f[5] = *(float *)&params[8];
+        WriteFloatW59(&bs, f[0]);
+        WriteFloatW59(&bs, f[1]);
+        WriteFloatW59(&bs, f[2]);
+        WriteFloatW59(&bs, f[3]);
+        WriteFloatW59(&bs, f[4]);
+        WriteFloatW59(&bs, f[5]);
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
                                  (unsigned short)params[2], 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
@@ -160,10 +161,9 @@ int Func0047F7E0(void *amx, int *params)
 // at m_301f and written as 8 bits.
 int Func0047F9D0(void *amx, int *params)
 {
-    CPlayerW59 *player;
-    if ((unsigned short)params[1] < 1000 &&
-        (player = g_004FC438->m_8
-                      ->m_25d84[(unsigned short)params[1]])) {
+    CPlayerW59 *player = g_004FC438->m_8->GetPlayer(
+        (unsigned short)params[1]);
+    if (player) {
         player->m_301f = (unsigned char)params[2];
         CBitW59 bs;
         Write8W59(&bs, (unsigned char)params[2]);
@@ -182,27 +182,26 @@ int Func0047F9D0(void *amx, int *params)
 // to the player.
 int Func0047FAC0(void *amx, int *params)
 {
-    if (g_004FC438->m_8) {
-        unsigned char style = (unsigned char)params[2];
-        unsigned short playerid = (unsigned short)params[1];
-        if (style == 4 || style == 5 || style == 6 ||
-            style == 7 || style == 15 || style == 16) {
-            if (playerid < 1000 &&
-                g_004FC438->m_8->m_24de4[playerid]) {
-                g_004FC438->m_8->m_25d84[playerid]->m_3020 =
-                    style;
-                CBitW59 bs;
-                Write16UW59(&bs, playerid);
-                Write8W59(&bs, style);
-                g_004FC438->Send00493A40(
-                    g_sz004BE97C, &bs,
-                    (unsigned short)params[1], 2);
-                g_004FC438->Send00493C10(
-                    g_sz004BE97C, &bs,
-                    (unsigned short)params[1], 2);
-            }
-            return 1;
+    unsigned char style = (unsigned char)params[2];
+    unsigned short playerid = (unsigned short)params[1];
+    if (g_004FC438->m_8 &&
+        (style == 4 || style == 5 || style == 6 ||
+         style == 7 || style == 15 || style == 16)) {
+        if (playerid < 1000 &&
+            g_004FC438->m_8->m_24de4[playerid]) {
+            g_004FC438->m_8->m_25d84[playerid]->m_3020 =
+                style;
+            CBitW59 bs;
+            Write16UW59(&bs, playerid);
+            Write8W59(&bs, style);
+            g_004FC438->Send00493A40(
+                g_sz004BE97C, &bs,
+                (unsigned short)params[1], 2);
+            g_004FC438->Send00493C10(
+                g_sz004BE97C, &bs,
+                (unsigned short)params[1], 2);
         }
+        return 1;
     }
     return 0;
 }

@@ -32,9 +32,12 @@ static __declspec(noinline) int Helper00405120W0(int *cells,
 // file/size/utf8 to the stack.
 static __declspec(noinline) int Helper00404EF0W0(int *dst, ...)
 {
+    // Fix dose: extra claimant live across the call; the
+    // plain dummy seated dst in esi, orig has edi.
+    int keep = dst[1];
     if (dst[0])
         dst[1] = Helper0049FA47W0(0);
-    return dst[0];
+    return dst[0] + keep;
 }
 
 // 0x00404ed0 (listenport): dgramPort = (short)params[1]
@@ -57,13 +60,17 @@ int Func004056C0(void *amx, int *params)
 int Func00405830(void *amx, int *params)
 {
     unsigned int result;
+    // Fix dose: value hoisted into a local (orig loads
+    // params[2] once into eax before the branch, params
+    // seated in ecx; obj was +3 with params in eax).
+    int value = params[2];
     if (params[3]) {
         int str[2];
-        str[0] = params[2];
+        str[0] = value;
         str[1] = 0;
         result = Helper00405120W0(str, (void *)params[1], 1);
     } else {
-        Helper0049FAB9W0(params[2], (void *)params[1]);
+        Helper0049FAB9W0(value, (void *)params[1]);
     }
     return result;
 }

@@ -22,10 +22,10 @@ struct CSpawnW4 {
     float m_12;         // z
     float m_16;         // angle
     int m_1a;           // weapon 1
-    int m_1e;           // ammo 1
-    int m_22;           // weapon 2
-    int m_26;           // ammo 2
-    int m_2a;           // weapon 3
+    int m_1e;           // weapon 2
+    int m_22;           // weapon 3
+    int m_26;           // ammo 1
+    int m_2a;           // ammo 2
     int m_2e;           // ammo 3
 };
 
@@ -49,19 +49,19 @@ struct CPlayerPoolW4 {
             int m_2cecc[1000];
         };
     };
-    CPlayerW4 *GetPlayer(unsigned short id)
+    __forceinline CPlayerW4 *GetPlayer(unsigned short id)
     {
-        if (id >= 1000) {
-            return 0;
+        if (id < 1000) {
+            return m_25d84[id];
         }
-        return m_25d84[id];
+        return 0;
     }
 };
 
 struct CNetW4 {
     char _pad[8];
     CPlayerPoolW4 *m_8;
-    void Send00493C10(const char *rpc, CBitW4 *bs, unsigned short id,
+    void Send00493C10(const char *rpc, CBitW4 *bs, int id,
                        int type);
 };
 
@@ -78,9 +78,10 @@ extern char g_sz004BE4F0[];
 // 0x00470bc0 IsPlayerAdmin
 int Func00470BC0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return g_004FC438->m_8->m_2cecc[(unsigned short)params[1]];
+    CPlayerPoolW4 *pool = g_004FC438->m_8;
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && pool->m_24de4[id]) {
+        return pool->m_2cecc[id];
     }
     return 0;
 }
@@ -91,8 +92,9 @@ int Func00470C00(void *amx, int *params)
     if (!g_004FC438->m_8) {
         return 0;
     }
+    CPlayerW4 *player;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
+        (player = g_004FC438->m_8->m_25d84[(unsigned short)params[1]])) {
         CSpawnW4 s;
         int r;
         if (g_004FC444 && params[3] > 20000 &&
@@ -109,14 +111,13 @@ int Func00470C00(void *amx, int *params)
         s.m_12 = *(float *)&params[6];
         s.m_16 = *(float *)&params[7];
         s.m_1a = params[8];
-        s.m_1e = params[9];
-        s.m_22 = params[10];
-        s.m_26 = params[11];
-        s.m_2a = params[12];
+        s.m_26 = params[9];
+        s.m_1e = params[10];
+        s.m_2a = params[11];
+        s.m_22 = params[12];
         s.m_2e = params[13];
-        g_004FC438->m_8->m_25d84[(unsigned short)params[1]]
-            ->Method004839F0(&s);
-        g_004FC438->m_8->m_25d84[(unsigned short)params[1]]->m_2cf5 = 1;
+        player->Method004839F0(&s);
+        player->m_2cf5 = 1;
         CBitW4 bs;
         bs.Write0044DFF0((char *)&s, 0x32);
         g_004FC438->Send00493C10(g_sz004BE4EC, &bs,

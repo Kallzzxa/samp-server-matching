@@ -19,8 +19,9 @@ struct CVecW63 {
     unsigned char Method00482160(unsigned int id); // Remove
     __forceinline void *GetW63(int id)
     {
-        if ((unsigned int)(id - 1) < m_count)
-            return m_pp[id - 1];
+        int idm1 = id - 1;
+        if ((unsigned int)idm1 < m_count)
+            return m_pp[idm1];
         return 0;
     }
 };
@@ -57,14 +58,15 @@ int Func004822D0(void *amx, int *params)
 {
     int id = params[1];
     void *db = 0;
-    if ((unsigned int)(id - 1) < g_004FC40C.m_count)
-        db = g_004FC40C.m_pp[id - 1];
+    int idm1 = id - 1;
+    if ((unsigned int)idm1 < g_004FC40C.m_count)
+        db = g_004FC40C.m_pp[idm1];
     if (!db) {
         if (g_004FC464)
             Helper00491FA0(g_sz004BED1C, id);
         return 0;
     }
     int r = Helper004334E0(db);
-    g_004FC40C.Method00482160(id - 1);
+    g_004FC40C.Method00482160(idm1);
     return r == 0;
 }

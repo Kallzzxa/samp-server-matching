@@ -89,8 +89,9 @@ extern char g_sz004BE910[];
 // 1..2 (cmp bl,1/jb, cmp bl,2/jbe).
 int Func0047C130(void *amx, int *params)
 {
+    CPlayerPoolW53 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW53 bs;
         float f[6];
         f[0] = *(float *)&params[2];
@@ -113,8 +114,9 @@ int Func0047C130(void *amx, int *params)
         bs.WriteW53(f[5]);
         bs.WriteW53(time);
         bs.WriteW53(cut);
-        g_004FC438->Send00493C10(g_sz004BE900, &bs,
-                                 (unsigned short)params[1], 2);
+        CNetW53 *net = g_004FC438;
+        net->Send00493C10(g_sz004BE900, &bs,
+                          (unsigned short)params[1], 2);
         return 1;
     }
     return 0;
@@ -125,8 +127,9 @@ int Func0047C130(void *amx, int *params)
 // Float:ToZ, time, cut) -- twin of 0x0047c130 with Write0.
 int Func0047C300(void *amx, int *params)
 {
+    CPlayerPoolW53 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW53 bs;
         float f[6];
         f[0] = *(float *)&params[2];
@@ -149,8 +152,9 @@ int Func0047C300(void *amx, int *params)
         bs.WriteW53(f[5]);
         bs.WriteW53(time);
         bs.WriteW53(cut);
-        g_004FC438->Send00493C10(g_sz004BE900, &bs,
-                                 (unsigned short)params[1], 2);
+        CNetW53 *net = g_004FC438;
+        net->Send00493C10(g_sz004BE900, &bs,
+                          (unsigned short)params[1], 2);
         return 1;
     }
     return 0;
@@ -163,10 +167,11 @@ int Func0047C300(void *amx, int *params)
 // the toggle byte.
 int Func0047C4D0(void *amx, int *params)
 {
+    CPlayerPoolW53 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CPlayerW53 *player =
-            g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
+            pool->GetPlayer((unsigned short)params[1]);
         if (player) {
             player->m_2cf9 = params[2] != 0;
         }
@@ -186,10 +191,11 @@ int Func0047C4D0(void *amx, int *params)
 // objective byte, doorslocked byte, sends to playerid.
 int Func0047C5D0(void *amx, int *params)
 {
+    CNetW53 *net = g_004FC438;
     if ((unsigned short)params[2] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[2]] &&
+        net->m_8->m_24de4[(unsigned short)params[2]] &&
         (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
+        net->m_c->m_2014[(unsigned short)params[1]]) {
         CBitW53 bs;
         bs.WriteW53((unsigned short)params[1]);
         bs.WriteW53((unsigned char)params[3]);
@@ -206,13 +212,12 @@ int Func0047C5D0(void *amx, int *params)
 // in si across the writes and pushes esi for the Send.
 int Func0047C820(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
         CBitW53 bs;
         bs.WriteW53((unsigned char)params[2]);
         bs.WriteW53((unsigned short)params[3]);
-        g_004FC438->Send00493C10(g_sz004BE910, &bs,
-                                 (unsigned short)params[1], 2);
+        g_004FC438->Send00493C10(g_sz004BE910, &bs, id, 2);
         return 1;
     }
     return 0;

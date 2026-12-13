@@ -124,28 +124,30 @@ extern CNetW58 *g_004FC438;
 // 0x0046fe30 (no null check on the second fetch).
 int Func0047E4D0(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && g_004FC438->m_14 &&
-        (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
-        g_004FC438->m_14->Method0046FE70(
-            (unsigned short)params[1], (unsigned short)params[2])) {
+    if (g_004FC438->m_8 && g_004FC438->m_14) {
+        if ((unsigned short)params[1] < 1000 &&
+            g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+            g_004FC438->m_14->Method0046FE70(
+                (unsigned short)params[1],
+                (unsigned short)params[2])) {
         CBitW58 bs;
-        CVecW58 vec;
-        vec.m_0 = *(float *)&params[3];
-        vec.m_4 = *(float *)&params[4];
-        vec.m_8 = *(float *)&params[5];
-        WriteW58(&bs, (unsigned short)params[2]);
-        WriteW58(&bs, vec.m_0);
-        WriteW58(&bs, vec.m_4);
-        WriteW58(&bs, vec.m_8);
-        g_004FC438->Send00493C10(g_sz004BE950, &bs,
-                                 (unsigned short)params[1], 2);
-        CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
-            (unsigned short)params[1], (unsigned short)params[2]);
-        obj->m_3a = vec.m_0;
+            CVecW58 vec;
+            vec.m_0 = *(float *)&params[3];
+            vec.m_4 = *(float *)&params[4];
+            vec.m_8 = *(float *)&params[5];
+            WriteW58(&bs, (unsigned short)params[2]);
+            WriteW58(&bs, vec.m_0);
+            WriteW58(&bs, vec.m_4);
+            WriteW58(&bs, vec.m_8);
+            g_004FC438->Send00493C10(g_sz004BE950, &bs,
+                                     (unsigned short)params[1], 2);
+            CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
+                (unsigned short)params[1], (unsigned short)params[2]);
+            obj->m_3a = vec.m_0;
         obj->m_3e = vec.m_4;
-        obj->m_42 = vec.m_8;
-        return 1;
+            obj->m_42 = vec.m_8;
+            return 1;
+        }
     }
     return 0;
 }
@@ -172,11 +174,10 @@ int Func0047E690(void *amx, int *params)
         WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004B6C84, &bs,
                                  (unsigned short)params[1], 2);
-        CObjW58 *obj =
-            ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
-                ->Method0046FE30((unsigned short)params[1],
-                                 (unsigned short)params[2]);
-        if (obj) {
+        if (CObjW58 *obj =
+                ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+                    ->Method0046FE30((unsigned short)params[1],
+                                     (unsigned short)params[2])) {
             obj->Method0049D8A0(&vec);
         }
         return 1;
@@ -214,12 +215,12 @@ int Func0047E980(void *amx, int *params)
 {
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPerPlayerObjPoolW58Inline *pool =
-            (CPerPlayerObjPoolW58Inline *)g_004FC438->m_14;
-        if (pool->Method0046FE30((unsigned short)params[1],
-                                 (unsigned short)params[2]) &&
-            pool->Method004656C0((unsigned short)params[1],
-                                 (unsigned short)params[2])) {
+        if (((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+                    ->Method0046FE30((unsigned short)params[1],
+                                     (unsigned short)params[2]) &&
+            ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
+                    ->Method004656C0((unsigned short)params[1],
+                                     (unsigned short)params[2])) {
             CBitW58 bs;
             WriteW58(&bs, (unsigned short)params[2]);
             g_004FC438->Send00493C10(g_sz004B9FAC, &bs,
@@ -260,17 +261,17 @@ int Func0047EAB0(void *amx, int *params)
         int p4 = params[4];
         int p5 = params[5];
         int p6 = params[6];
-        int p7 = params[7];
-        int p8 = params[8];
-        int p9 = params[9];
-        if (*(float *)&p7 < g_004BE968) {
-            p7 = *(int *)&obj->m_4a;
+        float p7 = *(float *)&params[7];
+        float p8 = *(float *)&params[8];
+        float p9 = *(float *)&params[9];
+        if (p7 < g_004BE968) {
+            p7 = obj->m_4a;
         }
-        if (*(float *)&p8 < g_004BE968) {
-            p8 = *(int *)&obj->m_4e;
+        if (p8 < g_004BE968) {
+            p8 = obj->m_4e;
         }
-        if (*(float *)&p9 < g_004BE968) {
-            p9 = *(int *)&obj->m_52;
+        if (p9 < g_004BE968) {
+            p9 = obj->m_52;
         }
         WriteW58(&bs, oid);
         WriteW58(&bs, obj->m_3a);
@@ -280,11 +281,12 @@ int Func0047EAB0(void *amx, int *params)
         WriteW58(&bs, *(float *)&p4);
         WriteW58(&bs, *(float *)&p5);
         WriteW58(&bs, *(float *)&p6);
-        WriteW58(&bs, *(float *)&p7);
-        WriteW58(&bs, *(float *)&p8);
-        WriteW58(&bs, *(float *)&p9);
+        WriteW58(&bs, p7);
+        WriteW58(&bs, p8);
+        WriteW58(&bs, p9);
         g_004FC438->Send00493C10(g_sz004BE958, &bs, id, 2);
-        result = obj->Method0049D910(p3, p4, p5, p6, p7, p8, p9);
+        result = obj->Method0049D910(p3, p4, p5, p6, *(int *)&p7,
+                                     *(int *)&p8, *(int *)&p9);
     }
     return (int)(result * g_004BE954);
 }

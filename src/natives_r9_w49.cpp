@@ -48,10 +48,10 @@ struct CPlayerPoolW49 {
     CPlayerW49 *m_25d84[1000];
     CPlayerW49 *GetPlayer(unsigned short id)
     {
-        if (id >= 1000) {
-            return 0;
+        if (id < 1000) {
+            return m_25d84[id];
         }
-        return m_25d84[id];
+        return 0;
     }
 };
 
@@ -78,32 +78,30 @@ extern char g_sz004BE888[];
 int Func00479F10(void *amx, int *params)
 {
     int *cell;
-    if (!g_004FC444) {
-        return 0;
+    if (g_004FC444) {
+        CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
+        if (elem) {
+            Helper00403100(amx, params[2], (int *)&cell);
+            Helper00403250(cell, elem->m_d, 0, 0, params[3]);
+            return 1;
+        }
     }
-    CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
-    if (!elem) {
-        return 0;
-    }
-    Helper00403100(amx, params[2], (int *)&cell);
-    Helper00403250(cell, elem->m_d, 0, 0, params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00479f70 FindTextureFileNameFromCRC
 int Func00479F70(void *amx, int *params)
 {
     int *cell;
-    if (!g_004FC444) {
-        return 0;
+    if (g_004FC444) {
+        CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
+        if (elem) {
+            Helper00403100(amx, params[2], (int *)&cell);
+            Helper00403250(cell, elem->m_112, 0, 0, params[3]);
+            return 1;
+        }
     }
-    CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
-    if (!elem) {
-        return 0;
-    }
-    Helper00403100(amx, params[2], (int *)&cell);
-    Helper00403250(cell, elem->m_112, 0, 0, params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x0047a0c0 GetPlayerCustomSkin
@@ -119,18 +117,20 @@ int Func0047A0C0(void *amx, int *params)
 // 0x0047a120 LinkVehicleToInterior
 int Func0047A120(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_3f54[(unsigned short)params[1]]) {
-        g_004FC438->m_c->m_3f54[(unsigned short)params[1]]->m_a2 =
-            params[2];
-        CBitW49 bs;
-        unsigned short w = (unsigned short)params[1];
-        bs.Method0044DF40((char *)&w, 16, 1);
-        unsigned char y = (unsigned char)params[2];
-        bs.Method0044DF40((char *)&y, 8, 1);
-        g_004FC438->Send00493B20(g_sz004BE880, &bs,
-                                 (unsigned short)params[1], 0xffff, 2);
-        return 1;
+    if ((unsigned short)params[1] < 2000) {
+        CVehicleW49 *veh =
+            g_004FC438->m_c->m_3f54[(unsigned short)params[1]];
+        if (veh) {
+            veh->m_a2 = params[2];
+            CBitW49 bs;
+            unsigned short w = (unsigned short)params[1];
+            bs.Method0044DF40((char *)&w, 16, 1);
+            unsigned char y = (unsigned char)params[2];
+            bs.Method0044DF40((char *)&y, 8, 1);
+            g_004FC438->Send00493B20(g_sz004BE880, &bs,
+                                     (unsigned short)params[1], 0xffff, 2);
+            return 1;
+        }
     }
     return 0;
 }
@@ -141,7 +141,7 @@ int Func0047A380(void *amx, int *params)
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CPlayerW49 *player =
-            g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
+            g_004FC438->m_8->GetPlayer(params[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

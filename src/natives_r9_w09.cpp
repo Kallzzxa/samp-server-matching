@@ -67,8 +67,11 @@ extern CNetW9 *g_004FC438;
 // 0x004718b0 (PAWN native: DestroyVehicle)
 int Func004718B0(void *amx, int *params)
 {
-    if (g_004FC438->m_c->Get((unsigned short)params[1])) {
-        g_004FC438->m_c->Method004677D0((unsigned short)params[1]);
+    CVehiclePoolW9 *pool = g_004FC438->m_c;
+    unsigned short id = (unsigned short)params[1];
+    CVehicleW9 *veh = pool->Get(id);
+    if (veh) {
+        pool->Method004677D0(id);
         return 1;
     }
     return 0;
@@ -106,13 +109,12 @@ int Func00471980(void *amx, int *params)
             veh->m_0 = veh->m_3c;
             veh->m_4 = veh->m_40;
             veh->m_8 = veh->m_44;
-            int highest;
-            unsigned short i = 0;
-            highest = playerPool->m_30d50;
-            if (highest >= 0) {
-                do {
-                    if (i < 1000 && playerPool->m_24de4[i]) {
-                        CPlayerW9 *player = playerPool->m_25d84[i];
+            int highest = playerPool->m_30d50;
+            for (int i = 0; i <= highest; i++) {
+                if ((unsigned short)i < 1000 &&
+                    playerPool->m_24de4[(unsigned short)i]) {
+                    CPlayerW9 *player =
+                        playerPool->m_25d84[(unsigned short)i];
                         if (veh->m_64 < 2000 &&
                             player->m_53d[veh->m_64]) {
                             veh->Method00489D10(i, veh->m_3c,
@@ -122,9 +124,8 @@ int Func00471980(void *amx, int *params)
                                                        veh->m_40,
                                                        veh->m_44);
                             }
-                        }
                     }
-                } while (++i <= highest);
+                }
             }
             return 1;
         }
@@ -136,11 +137,11 @@ int Func00471980(void *amx, int *params)
 int Func00471B30(void *amx, int *params)
 {
     CPlayerW9 *player = g_004FC438->m_8->Get((unsigned short)params[1]);
-    if (player) {
-        player->Method00484050();
-        return 1;
+    if (!player) {
+        return 0;
     }
-    return 0;
+    player->Method00484050();
+    return 1;
 }
 
 // 0x00471cd0 (PAWN native: SetPlayerColor)

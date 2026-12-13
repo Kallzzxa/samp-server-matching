@@ -2,6 +2,19 @@
 // worker 54: 0x0047c920-0x0047ccf0 (player/vehicle RPC
 // senders).  Placeholder names encode addresses; never run
 // the original binary, static only.
+//
+// Shape follows the matched worker-55 natives (0x47ce10,
+// 0x47d010, 0x47d2c0): pool local loaded at entry (ecx,
+// retained across the guard), inline (unsigned short)
+// params casts against pool->m_24de4, BitStream declared
+// inside the guard (no dtor on the return-0 path), writes
+// are by-value Write<T> temps in the slot below bs, and
+// the Send id parameter is unsigned short (xor/mov16
+// materialisation).  Send scheduling fingerprint: a named
+// net local loads ecx=g first with the id in edx
+// (0x47c920/0x47caf0/0x47ccf0), while the direct
+// g_004FC438->Send form materialises the id first and
+// loads ecx=g between the arg pushes (0x47ca00/0x47cbd0).
 
 extern char g_sz004BE914[];
 extern char g_sz004BE918[];
@@ -14,6 +27,14 @@ struct CBitW54 {
     CBitW54();
     ~CBitW54();
     void Write(char *data, int bits, int flag);
+    __forceinline void Write(unsigned short v)
+    {
+        Write((char *)&v, 16, 1);
+    }
+    __forceinline void Write(int v)
+    {
+        Write((char *)&v, 32, 1);
+    }
 };
 
 struct CPlayerPoolW54 {
@@ -35,7 +56,8 @@ struct CNetW54 {
     char _pad[8];
     CPlayerPoolW54 *m_8;
     CVehiclePoolW54 *m_c;
-    void Send00493C10(const char *rpc, CBitW54 *bs, int id, int type);
+    void Send00493C10(const char *rpc, CBitW54 *bs,
+                      unsigned short id, int type);
 };
 
 extern CNetW54 *g_004FC438;
@@ -43,13 +65,14 @@ extern CNetW54 *g_004FC438;
 // 0x0047c920 (SetPlayerFacingAngle)
 int Func0047C920(void *amx, int *params)
 {
+    CPlayerPoolW54 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW54 bs;
-        int x = params[2];
-        bs.Write((char *)&x, 32, 1);
-        g_004FC438->Send00493C10(g_sz004BE914, &bs,
-                                 (unsigned short)params[1], 2);
+        bs.Write(params[2]);
+        CNetW54 *net = g_004FC438;
+        net->Send00493C10(g_sz004BE914, &bs,
+                          (unsigned short)params[1], 2);
         return 1;
     }
     return 0;
@@ -58,13 +81,12 @@ int Func0047C920(void *amx, int *params)
 // 0x0047ca00 (GivePlayerWeapon)
 int Func0047CA00(void *amx, int *params)
 {
+    CPlayerPoolW54 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW54 bs;
-        int x = params[2];
-        bs.Write((char *)&x, 32, 1);
-        x = params[3];
-        bs.Write((char *)&x, 32, 1);
+        bs.Write(params[2]);
+        bs.Write(params[3]);
         g_004FC438->Send00493C10(g_sz004BE918, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
@@ -75,13 +97,14 @@ int Func0047CA00(void *amx, int *params)
 // 0x0047caf0 (SetPlayerArmedWeapon)
 int Func0047CAF0(void *amx, int *params)
 {
+    CPlayerPoolW54 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW54 bs;
-        int x = params[2];
-        bs.Write((char *)&x, 32, 1);
-        g_004FC438->Send00493C10(g_sz004BE91C, &bs,
-                                 (unsigned short)params[1], 2);
+        bs.Write(params[2]);
+        CNetW54 *net = g_004FC438;
+        net->Send00493C10(g_sz004BE91C, &bs,
+                          (unsigned short)params[1], 2);
         return 1;
     }
     return 0;
@@ -90,19 +113,19 @@ int Func0047CAF0(void *amx, int *params)
 // 0x0047cbd0 (SetVehicleZAngle)
 int Func0047CBD0(void *amx, int *params)
 {
-    if (!g_004FC438->m_c) {
+    CVehiclePoolW54 *pool = g_004FC438->m_c;
+    if (!pool) {
         return 0;
     }
     CVehicleW54 *veh;
     if ((unsigned short)params[1] < 2000 &&
-        (veh = g_004FC438->m_c->m_3f54[(unsigned short)params[1]])) {
+        (veh = pool->m_3f54[(unsigned short)params[1]])) {
         if (veh->m_6a != 0xffff) {
             CBitW54 bs;
-            int x = (unsigned short)params[1];
-            bs.Write((char *)&x, 16, 1);
-            x = params[2];
-            bs.Write((char *)&x, 32, 1);
-            g_004FC438->Send00493C10(g_sz004BE920, &bs, veh->m_6a, 2);
+            bs.Write((unsigned short)params[1]);
+            bs.Write(params[2]);
+            g_004FC438->Send00493C10(g_sz004BE920, &bs,
+                                     veh->m_6a, 2);
         }
         return 1;
     }
@@ -112,19 +135,17 @@ int Func0047CBD0(void *amx, int *params)
 // 0x0047ccf0 (PlayerPlaySound)
 int Func0047CCF0(void *amx, int *params)
 {
+    CPlayerPoolW54 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW54 bs;
-        int x = params[2];
-        bs.Write((char *)&x, 32, 1);
-        x = params[3];
-        bs.Write((char *)&x, 32, 1);
-        x = params[4];
-        bs.Write((char *)&x, 32, 1);
-        x = params[5];
-        bs.Write((char *)&x, 32, 1);
-        g_004FC438->Send00493C10(g_sz004BE924, &bs,
-                                 (unsigned short)params[1], 2);
+        bs.Write(params[2]);
+        bs.Write(params[3]);
+        bs.Write(params[4]);
+        bs.Write(params[5]);
+        CNetW54 *net = g_004FC438;
+        net->Send00493C10(g_sz004BE924, &bs,
+                          (unsigned short)params[1], 2);
         return 1;
     }
     return 0;

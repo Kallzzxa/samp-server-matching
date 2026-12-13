@@ -32,25 +32,24 @@ struct CPlayerPoolW30 {
     CPlayerW30 *m_25d84[1000];
     CPlayerW30 *GetPlayer(unsigned short id)
     {
-        if (id >= 1000) {
-            return 0;
+        if (id < 1000) {
+            return m_25d84[id];
         }
-        return m_25d84[id];
+        return 0;
     }
 };
 
 struct CPerPlayerObjPoolW30 {
     void *m_pp[1];
     CObjW30 *Method0046FE30(unsigned short id, unsigned short oid);
-    __forceinline void *Get(unsigned short id, unsigned short oid)
+    void *Get(unsigned short id, unsigned short oid)
     {
-        if (oid >= 2000) {
-            return 0;
+        if (oid < 2000) {
+            if (id < 1000) {
+                return m_pp[(id + 1001) * 2000 + oid];
+            }
         }
-        if (id >= 1000) {
-            return 0;
-        }
-        return m_pp[(id + 1001) * 2000 + oid];
+        return 0;
     }
 };
 
@@ -61,7 +60,8 @@ struct CNetW30 {
     CPerPlayerObjPoolW30 *m_14;
     char _pad3[0x5c - 0x18];
     unsigned char m_5c;
-    void Send00493C10(const char *rpc, CBitW30 *bs, int id, int type);
+    void Send00493C10(const char *rpc, CBitW30 *bs,
+                      unsigned short id, int type);
 };
 
 extern CNetW30 *g_004FC438;

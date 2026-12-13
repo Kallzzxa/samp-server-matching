@@ -35,6 +35,20 @@ struct CPlayerPoolW26 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW26 *m_25d84[1000];
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        // register e: orig push esi / mov esi,m_24de4[id] /
+        // test esi,esi / pop esi (dying temporary seated
+        // in a callee-saved register, cf. natives_r9_w27).
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
     CPlayerW26 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
@@ -80,8 +94,8 @@ int Func00474180(void *amx, int *params)
 int Func004741E0(void *amx, int *params)
 {
     CPlayerPoolW26 *pool = g_004FC438->m_8;
-    if (pool && (unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW26 *player =
             pool->GetPlayer((unsigned short)params[1]);
         if (player->m_2f95 == 1 && player->m_be) {

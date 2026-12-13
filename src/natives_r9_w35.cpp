@@ -6,7 +6,15 @@
 // 0x004764b0 TextDrawSetPreviewVehCol.
 // Placeholder names encode addresses. Static analysis only.
 // Guard shape follows matched 0x00476010 (TextDrawSetString)
-// in src/smallfuncs32.cpp: pool local, id local, flat returns.
+// in src/smallfuncs32.cpp: pool local, flat returns.
+// Round 9 fix dose: inline-cast id at each use (orig keeps id
+// in ax across the slot test: push/pop esi scratch index,
+// second movzx eax,ax for the element; a local id let VC
+// movzx eax once, -5 bytes), bool-normalized bitfield store
+// (orig test/setne/shl/xor-and-xor), params local hoisted
+// above the pool test where orig pushes esi before the je
+// (obj sank the push behind a jne, +3), rot floats hoisted
+// above the pool load (orig frame 0xc, copies before je).
 
 #pragma pack(push, 1)
 struct CElemW35 {
@@ -44,26 +52,28 @@ int Func00476360(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x800 || !pool->m_0[id]) {
+    if ((unsigned short)params[1] >= 0x800 ||
+        !pool->m_0[(unsigned short)params[1]]) {
         return 0;
     }
-    pool->m_2000[id]->m_b4 = (unsigned char)params[2];
+    pool->m_2000[(unsigned short)params[1]]->m_b4 =
+        (bool)(unsigned char)params[2];
     return 1;
 }
 
 // 0x004763b0 TextDrawSetSelectable
 int Func004763B0(void *amx, int *params)
 {
+    int *p = params;
     CPoolW35 *pool = g_004FC438->m_1c;
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
+    unsigned short id = (unsigned short)p[1];
     if (id >= 0x800 || !pool->m_0[id]) {
         return 0;
     }
-    pool->Method00466EB0(id, params[2]);
+    pool->Method00466EB0(id, p[2]);
     return 1;
 }
 
@@ -74,11 +84,11 @@ int Func004763F0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x800 || !pool->m_0[id]) {
+    if ((unsigned short)params[1] >= 0x800 ||
+        !pool->m_0[(unsigned short)params[1]]) {
         return 0;
     }
-    pool->m_2000[id]->m_29 = params[2];
+    pool->m_2000[(unsigned short)params[1]]->m_29 = params[2];
     return 1;
 }
 
@@ -89,37 +99,38 @@ int Func004763F0(void *amx, int *params)
 // m_2000[id] (slot address CSE'd in eax).
 int Func00476430(void *amx, int *params)
 {
-    CPoolW35 *pool = g_004FC438->m_1c;
     float x = *(float *)&params[2];
     float y = *(float *)&params[3];
     float z = *(float *)&params[4];
     float zoom = *(float *)&params[5];
+    CPoolW35 *pool = g_004FC438->m_1c;
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x800 || !pool->m_0[id]) {
+    if ((unsigned short)params[1] >= 0x800 ||
+        !pool->m_0[(unsigned short)params[1]]) {
         return 0;
     }
-    pool->m_2000[id]->m_2b = x;
-    pool->m_2000[id]->m_2f = y;
-    pool->m_2000[id]->m_33 = z;
-    pool->m_2000[id]->m_37 = zoom;
+    pool->m_2000[(unsigned short)params[1]]->m_2b = x;
+    pool->m_2000[(unsigned short)params[1]]->m_2f = y;
+    pool->m_2000[(unsigned short)params[1]]->m_33 = z;
+    pool->m_2000[(unsigned short)params[1]]->m_37 = zoom;
     return 1;
 }
 
 // 0x004764b0 TextDrawSetPreviewVehCol
 int Func004764B0(void *amx, int *params)
 {
+    int *p = params;
     CPoolW35 *pool = g_004FC438->m_1c;
     if (!pool) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x800 || !pool->m_0[id]) {
+    if ((unsigned short)p[1] >= 0x800 ||
+        !pool->m_0[(unsigned short)p[1]]) {
         return 0;
     }
-    pool->m_2000[id]->m_3b = params[2];
-    pool->m_2000[id]->m_3d = params[3];
+    pool->m_2000[(unsigned short)p[1]]->m_3b = p[2];
+    pool->m_2000[(unsigned short)p[1]]->m_3d = p[3];
     return 1;
 }

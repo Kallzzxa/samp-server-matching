@@ -17,7 +17,24 @@ struct CVehiclePoolW15 {
     char _pad[0x2014];
     void *m_2014[2000];
     CVehicleW15 *m_3f54[2000];
-    CVehicleW15 *Get(unsigned short id)
+    // Shape copied from matched natives_r9_w27:
+    // guard via GetSlotState (register temp = orig
+    // callee-saved m_2014[id] load/test) so the
+    // separate GetAt bound check is not CSE'd away
+    // (orig re-cmps ax,2000 before the m_3f54 load;
+    // plain inline guard + Get was 7-11 bytes short).
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        register void *e = m_2014[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    CVehicleW15 *GetAt(unsigned short id)
     {
         if (id >= 2000) {
             return 0;
@@ -37,10 +54,10 @@ extern CNetW15 *g_004FC438;
 // 0x004725f0 (PAWN native: SetVehicleParamsEx)
 int Func004725F0(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
+    if (g_004FC438->m_c &&
+        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
         CVehicleW15 *veh =
-            g_004FC438->m_c->Get((unsigned short)params[1]);
+            g_004FC438->m_c->GetAt((unsigned short)params[1]);
         CParamsW15 p = *(CParamsW15 *)veh->Method004899C0();
         p.m_0[0] = (char)params[2];
         p.m_0[1] = (char)params[3];
@@ -58,9 +75,9 @@ int Func004725F0(void *amx, int *params)
 // 0x004726b0 (PAWN native: GetVehicleParamsEx)
 int Func004726B0(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
-        char *s = g_004FC438->m_c->Get((unsigned short)params[1])
+    if (g_004FC438->m_c &&
+        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
+        char *s = g_004FC438->m_c->GetAt((unsigned short)params[1])
                       ->Method004899C0();
         int *addr;
         Helper00403100(amx, params[2], (int *)&addr);
@@ -85,10 +102,10 @@ int Func004726B0(void *amx, int *params)
 // 0x004727d0 (PAWN native: SetVehicleParamsCarDoors)
 int Func004727D0(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
+    if (g_004FC438->m_c &&
+        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
         CVehicleW15 *veh =
-            g_004FC438->m_c->Get((unsigned short)params[1]);
+            g_004FC438->m_c->GetAt((unsigned short)params[1]);
         CParamsW15 p = *(CParamsW15 *)veh->Method004899C0();
         p.m_0[8] = (char)params[2];
         p.m_0[9] = (char)params[3];
@@ -103,9 +120,9 @@ int Func004727D0(void *amx, int *params)
 // 0x00472880 (PAWN native: GetVehicleParamsCarDoors)
 int Func00472880(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
-        char *s = g_004FC438->m_c->Get((unsigned short)params[1])
+    if (g_004FC438->m_c &&
+        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
+        char *s = g_004FC438->m_c->GetAt((unsigned short)params[1])
                       ->Method004899C0();
         int *addr;
         Helper00403100(amx, params[2], (int *)&addr);
@@ -124,10 +141,10 @@ int Func00472880(void *amx, int *params)
 // 0x00472950 (PAWN native: SetVehicleParamsCarWindows)
 int Func00472950(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
+    if (g_004FC438->m_c &&
+        g_004FC438->m_c->GetSlotState((unsigned short)params[1])) {
         CVehicleW15 *veh =
-            g_004FC438->m_c->Get((unsigned short)params[1]);
+            g_004FC438->m_c->GetAt((unsigned short)params[1]);
         CParamsW15 p = *(CParamsW15 *)veh->Method004899C0();
         p.m_0[12] = (char)params[2];
         p.m_0[13] = (char)params[3];

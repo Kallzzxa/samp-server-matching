@@ -5,7 +5,7 @@
 // identified yet. Never run the original binary; static only.
 
 struct CElemW33 {
-    unsigned char m_useBox : 1;
+    bool m_useBox : 1;
 };
 
 struct CTextDrawPoolW33 {
@@ -28,45 +28,42 @@ extern CNetW33 *g_004FC438;
 int Func004760D0(void *amx, int *params)
 {
     CTextDrawPoolW33 *pool = g_004FC438->m_1c;
-    if (!pool) {
-        return 0;
+    if (pool) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 0x800 && pool->m_pp[id]) {
+            pool->Method00466D40(id, params[2], params[3]);
+            return 1;
+        }
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x800 || !pool->m_pp[id]) {
-        return 0;
-    }
-    pool->Method00466D40(id, params[2], params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00476110 (PAWN native: TextDrawTextSize)
 int Func00476110(void *amx, int *params)
 {
     CTextDrawPoolW33 *pool = g_004FC438->m_1c;
-    if (!pool) {
-        return 0;
+    if (pool) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 0x800 && pool->m_pp[id]) {
+            pool->Method00466D70(id, params[2], params[3]);
+            return 1;
+        }
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x800 || !pool->m_pp[id]) {
-        return 0;
-    }
-    pool->Method00466D70(id, params[2], params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00476150 (PAWN native: TextDrawAlignment)
 int Func00476150(void *amx, int *params)
 {
     CTextDrawPoolW33 *pool = g_004FC438->m_1c;
-    if (!pool) {
-        return 0;
+    if (pool) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 0x800 && pool->m_pp[id]) {
+            pool->Method00466DA0(id, (unsigned char)params[2]);
+            return 1;
+        }
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x800 || !pool->m_pp[id]) {
-        return 0;
-    }
-    pool->Method00466DA0(id, (unsigned char)params[2]);
-    return 1;
+    return 0;
 }
 
 // 0x00476190 (PAWN native: TextDrawColor)

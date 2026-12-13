@@ -64,11 +64,11 @@ int Func00476970(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->Method004888F0(params[2],
+    sub->Method004888F0(td,
                         (unsigned char)params[3]);
     return 1;
 }
@@ -88,11 +88,11 @@ int Func004769F0(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->Method00488940(params[2], params[3]);
+    sub->Method00488940(td, params[3]);
     return 1;
 }
 
@@ -111,11 +111,11 @@ int Func00476A70(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->m_400[(unsigned short)params[2]]->m_0_b0 =
+    sub->m_400[td]->m_0_b0 =
         (unsigned char)params[3];
     return 1;
 }
@@ -135,11 +135,11 @@ int Func00476B00(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->Method00488980(params[2], params[3]);
+    sub->Method00488980(td, params[3]);
     return 1;
 }
 
@@ -158,11 +158,11 @@ int Func00476B80(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->m_400[(unsigned short)params[2]]->m_19 =
+    sub->m_400[td]->m_19 =
         (unsigned char)params[3];
     return 1;
 }

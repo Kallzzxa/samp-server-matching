@@ -41,11 +41,18 @@ extern CNetW48 *g_004FC438;
 // return-0 tail (esi not yet pushed), ax id, push esi
 // before the jae, esi = m_1f40[id], amx_GetAddr(amx,
 // params[2], &cell), *cell = actor->m_b0, return 1.
+// Pool test is an explicit early return (not &&-chained
+// like the siblings): with the && form VC7.1 pushed esi
+// in the prologue and merged the pool-null exit into the
+// common fail tail, 4 bytes short (89 vs 93).
 int Func00479A90(void *amx, int *params)
 {
     CActorW48 *actor;
     int *cell;
-    if (g_004FC438->m_28 && (unsigned short)params[1] < 1000 &&
+    if (!g_004FC438->m_28) {
+        return 0;
+    }
+    if ((unsigned short)params[1] < 1000 &&
         (actor = g_004FC438->m_28->m_1f40[(unsigned short)params[1]])) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = actor->m_b0;

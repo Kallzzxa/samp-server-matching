@@ -44,6 +44,7 @@ extern CNetW24 *g_004FC438;
 // 0x00473e30 (PAWN native: GetPlayerKeys)
 int Func00473E30(void *amx, int *params)
 {
+    int keys, updown, leftright;
     if ((unsigned short)params[1] < 1000) {
         CPlayerW24 *player =
             g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
@@ -51,9 +52,9 @@ int Func00473E30(void *amx, int *params)
             int state = player->m_2f95;
             if (state == 1 || state == 2 || state == 3 ||
                 state == 9) {
-                int keys = player->m_2d35;
-                int updown = player->m_2d33;
-                int leftright = player->m_2d31;
+                keys = player->m_2d35;
+                updown = player->m_2d33;
+                leftright = player->m_2d31;
                 Helper00403100(amx, params[2], (int *)&params);
                 *(int *)params = keys;
                 Helper00403100(amx, params[3], (int *)&params);

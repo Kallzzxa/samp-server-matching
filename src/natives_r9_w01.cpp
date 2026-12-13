@@ -88,11 +88,12 @@ int Func00470350(void *amx, int *params)
 // 0x00470420 (PAWN native: RepairVehicle)
 int Func00470420(void *amx, int *params)
 {
-    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
-        g_004FC438->m_c->m_3f54[(unsigned short)params[1]]) {
+    if (!g_004FC438->m_c || (unsigned short)params[1] >= 2000 ||
+        !g_004FC438->m_c->m_3f54[(unsigned short)params[1]]) {
+        return 0;
+    } else {
         g_004FC438->m_c->m_3f54[(unsigned short)params[1]]
             ->Method00489F80();
         return 1;
     }
-    return 0;
 }

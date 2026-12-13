@@ -59,12 +59,13 @@ struct CNetW60 {
     char _pad[8];
     CPlayerPoolW60 *m_8;
     CVehiclePoolW60 *m_c;
-    // int id view: orig zero-extends the id word
-    // (XOR reg,reg / MOV reg16,[params+4], and
+    // unsigned short id: orig zero-extends the id
+    // word (XOR reg,reg / MOV reg16,[params+4], and
     // XOR ECX,ECX / MOV CX,[veh+0x6a] for the
-    // vehicle natives) before pushing it.
-    void Send00493C10(const char *rpc, CBitW60 *bs, int id,
-                      int type);
+    // vehicle natives) before pushing it; an int
+    // id view compiled to a 2-byte-shorter MOVZX.
+    void Send00493C10(const char *rpc, CBitW60 *bs,
+                      unsigned short id, int type);
 };
 
 extern CNetW60 *g_004FC438;
@@ -79,20 +80,27 @@ extern char g_sz004BE98C[];
 // (id < 1000, m_25d84[id]); only then bs is built,
 // Write0 + WriteVal(0) and the RPC is sent.
 // Return 1 whenever the outer checks pass, even
-// if GetPlayer fails.
+// if GetPlayer fails.  Guard on a local id but
+// pass params[1] (implicit truncation) to
+// GetPlayer, as in natives_r9_w40: with the
+// identical inline cast on both sides VC7.1
+// proved the GetPlayer id<1000 re-check
+// redundant and dropped its cmp/jae (-6).
 int Func0047FD20(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        if (g_004FC438->m_8->GetPlayer(
-                (unsigned short)params[1])) {
-            CBitW60 bs;
-            bs.Method0044DE70();
-            bs.WriteVal(0);
-            g_004FC438->Send00493C10(
-                g_sz004BE980, &bs, (unsigned short)params[1], 2);
+    if (g_004FC438->m_8) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            if (g_004FC438->m_8->GetPlayer(params[1])) {
+                CBitW60 bs;
+                bs.Method0044DE70();
+                bs.WriteVal(0);
+                g_004FC438->Send00493C10(
+                    g_sz004BE980, &bs,
+                    (unsigned short)params[1], 2);
+            }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }
@@ -102,19 +110,24 @@ int Func0047FD20(void *amx, int *params)
 // Orig: no pool null test and no m_24de4 check --
 // just GetPlayer(id) (id < 1000, m_25d84[id]),
 // then three float value-copy writes of the raw
-// param cells and the RPC send.
+// param cells and the RPC send.  The return-0
+// epilogue sits immediately after the GetPlayer
+// test (short jae/jne over it), so this is the
+// early-return form, not if/return-1/return-0
+// (which laid the fail block at the end and
+// forced long jumps, +7 net).
 int Func0047FE30(void *amx, int *params)
 {
-    if (g_004FC438->m_8->GetPlayer((unsigned short)params[1])) {
-        CBitW60 bs;
-        bs.WriteVal(*(float *)&params[2]);
-        bs.WriteVal(*(float *)&params[3]);
-        bs.WriteVal(*(float *)&params[4]);
-        g_004FC438->Send00493C10(g_sz004BE984, &bs,
-                                 (unsigned short)params[1], 2);
-        return 1;
+    if (!g_004FC438->m_8->GetPlayer((unsigned short)params[1])) {
+        return 0;
     }
-    return 0;
+    CBitW60 bs;
+    bs.WriteVal(*(float *)&params[2]);
+    bs.WriteVal(*(float *)&params[3]);
+    bs.WriteVal(*(float *)&params[4]);
+    g_004FC438->Send00493C10(g_sz004BE984, &bs,
+                             (unsigned short)params[1], 2);
+    return 1;
 }
 
 // 0x0047ff40 SetVehicleVelocity(vehicleid, Float:x,

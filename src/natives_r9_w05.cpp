@@ -96,12 +96,14 @@ int Func00470EE0(void *amx, int *params)
 // connected check into the inline getter's re-check.
 int Func00470F30(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return g_004FC438->m_8->GetVirtualWorldW5(
-            (unsigned short)params[1]);
+    if (!g_004FC438->m_8) {
+        return 0;
     }
-    return 0;
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    return g_004FC438->m_8->GetVirtualWorldW5(params[1]);
 }
 
 // 0x00470f70 (PAWN native: SetVehicleVirtualWorld)
@@ -125,8 +127,7 @@ int Func00470FB0(void *amx, int *params)
 {
     if ((unsigned short)params[1] < 2000 &&
         g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
-        return g_004FC438->m_c->GetVirtualWorldW5(
-            (unsigned short)params[1]);
+        return g_004FC438->m_c->GetVirtualWorldW5(params[1]);
     }
     return 0;
 }
@@ -143,19 +144,19 @@ int Func00470FF0(void *amx, int *params)
     if (!g_004FC438->m_8) {
         return 0;
     }
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW5 *player = g_004FC438->m_8->GetPlayerW5(
-            (unsigned short)params[1]);
-        if (player) {
-            Helper00403100(amx, params[2], (int *)&cell);
-            *cell = player->m_2cfd;
-            Helper00403100(amx, params[3], (int *)&cell);
-            *cell = player->m_2d01;
-            Helper00403100(amx, params[4], (int *)&cell);
-            *cell = player->m_2d05;
-            return 1;
-        }
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
+    }
+    CPlayerW5 *player = g_004FC438->m_8->GetPlayerW5(params[1]);
+    if (player) {
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = player->m_2cfd;
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = player->m_2d01;
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = player->m_2d05;
+        return 1;
     }
     return 0;
 }

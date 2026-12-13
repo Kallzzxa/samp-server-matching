@@ -84,23 +84,24 @@ int Func00474C20(void *amx, int *params)
     L.rot[0] = params[6];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
-    CObjW28 *obj = pool->Get((unsigned short)params[1]);
-    if (!obj) {
-        return 0;
-    }
-    obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
-                        (CVecW28 *)L.rot);
-    CPlayerPoolW28 *playerPool = g_004FC438->m_8;
-    if (!playerPool) {
-        return 0;
-    }
-    int highest = playerPool->m_30d50;
-    for (int i = 0; i <= highest; i++) {
-        if (playerPool->IsConnected(i)) {
-            obj->Method0049DFC0(i);
+    CObjW28 *obj;
+    if ((unsigned short)params[1] < 2000 &&
+        (obj = pool->m_f46280[(unsigned short)params[1]])) {
+        obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
+                            (CVecW28 *)L.rot);
+        CPlayerPoolW28 *playerPool = g_004FC438->m_8;
+        if (!playerPool) {
+            return 0;
         }
+        int highest = playerPool->m_30d50;
+        for (int i = 0; i <= highest; i++) {
+            if (playerPool->IsConnected(i)) {
+                obj->Method0049DFC0(i);
+            }
+        }
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 // 0x00474cf0 (PAWN native: AttachPlayerObjectToVehicle)
@@ -112,6 +113,7 @@ int Func00474CF0(void *amx, int *params)
     }
     unsigned short objectid = (unsigned short)params[2];
     unsigned short vehicleid = (unsigned short)params[3];
+    unsigned short playerid = (unsigned short)params[1];
     struct { int rot[3]; int offset[3]; } L;
     L.offset[0] = params[4];
     L.offset[1] = params[5];
@@ -119,7 +121,6 @@ int Func00474CF0(void *amx, int *params)
     L.rot[0] = params[7];
     L.rot[1] = params[8];
     L.rot[2] = params[9];
-    unsigned short playerid = (unsigned short)params[1];
     CObjW28 *obj = pool->GetPlayer(playerid, objectid);
     if (!obj) {
         return 0;
@@ -150,23 +151,24 @@ int Func00474DA0(void *amx, int *params)
     L.rot[2] = params[8];
     unsigned short attachid = (unsigned short)params[2];
     L.flag = (unsigned char)params[9];
-    CObjW28 *obj = pool->Get((unsigned short)params[1]);
-    if (!obj) {
-        return 0;
-    }
-    obj->Method0049DA60(attachid, (CVecW28 *)L.offset,
-                        (CVecW28 *)L.rot, L.flag);
-    CPlayerPoolW28 *playerPool = g_004FC438->m_8;
-    if (!playerPool) {
-        return 0;
-    }
-    int highest = playerPool->m_30d50;
-    for (int i = 0; i <= highest; i++) {
-        if (playerPool->IsConnected(i)) {
-            obj->Method0049DFC0(i);
+    CObjW28 *obj;
+    if ((unsigned short)params[1] < 2000 &&
+        (obj = pool->m_f46280[(unsigned short)params[1]])) {
+        obj->Method0049DA60(attachid, (CVecW28 *)L.offset,
+                            (CVecW28 *)L.rot, L.flag);
+        CPlayerPoolW28 *playerPool = g_004FC438->m_8;
+        if (!playerPool) {
+            return 0;
         }
+        int highest = playerPool->m_30d50;
+        for (int i = 0; i <= highest; i++) {
+            if (playerPool->IsConnected(i)) {
+                obj->Method0049DFC0(i);
+            }
+        }
+        return 1;
     }
-    return 1;
+    return 0;
 }
 
 // 0x00475260 (PAWN native: GetObjectPos)
@@ -177,17 +179,18 @@ int Func00475260(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    CObjW28 *obj = pool->Get((unsigned short)params[1]);
-    if (!obj) {
-        return 0;
+    CObjW28 *obj;
+    if ((unsigned short)params[1] < 2000 &&
+        (obj = pool->m_f46280[(unsigned short)params[1]])) {
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = obj->m_3a;
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = obj->m_3e;
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = obj->m_42;
+        return 1;
     }
-    Helper00403100(amx, params[2], (int *)&cell);
-    *cell = obj->m_3a;
-    Helper00403100(amx, params[3], (int *)&cell);
-    *cell = obj->m_3e;
-    Helper00403100(amx, params[4], (int *)&cell);
-    *cell = obj->m_42;
-    return 1;
+    return 0;
 }
 
 // 0x004752f0 (PAWN native: GetObjectRot)
@@ -198,16 +201,17 @@ int Func004752F0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    CObjW28 *obj = pool->Get((unsigned short)params[1]);
-    if (!obj) {
-        return 0;
+    CObjW28 *obj;
+    if ((unsigned short)params[1] < 2000 &&
+        (obj = pool->m_f46280[(unsigned short)params[1]])) {
+        int *vec = obj->Method0049D8C0();
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = vec[0];
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = vec[1];
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = vec[2];
+        return 1;
     }
-    int *vec = obj->Method0049D8C0();
-    Helper00403100(amx, params[2], (int *)&cell);
-    *cell = vec[0];
-    Helper00403100(amx, params[3], (int *)&cell);
-    *cell = vec[1];
-    Helper00403100(amx, params[4], (int *)&cell);
-    *cell = vec[2];
-    return 1;
+    return 0;
 }

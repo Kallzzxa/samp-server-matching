@@ -93,8 +93,8 @@ int Func0047CF30(void *amx, int *params)
     CPlayerPoolW55 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
         pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW55 bs;
         float armour = *(float *)&params[2];
+        CBitW55 bs;
         bs.Method0044DF40(armour);
         g_004FC438->Send00493C10(g_sz004BE92C, &bs,
                                  (unsigned short)params[1], 2);
@@ -127,32 +127,29 @@ int Func0047D010(void *amx, int *params)
 
 // 0x0047d130 SetPlayerMapIcon(playerid, iconid, Float:x,
 // Float:y, Float:z, markertype, color, style): BYTE iconid
-// >= 100 rejected before the bs ctor; player then checked
-// in m_25d84 (pool loaded after the ctor, dtor on that fail
-// path).  Writes BYTE iconid, float x/y/z, BYTE markertype,
-// DWORD color, BYTE style.  Orig z write lea's the byte-temp
-// slot as data pointer but stores z into the dword-temp
-// slot (stack-packing artifact); this source writes z
-// consistently and may differ at that lea.
+// < 100 wraps the bs ctor; player then checked in m_25d84
+// (pool loaded after the ctor, dtor on that fail path, both
+// fails share the single return-0 tail).  Writes BYTE
+// iconid, float x/y/z, BYTE markertype, DWORD color, BYTE
+// style (byte temp and dword temp in distinct slots).
 int Func0047D130(void *amx, int *params)
 {
-    if ((unsigned char)params[2] >= 100) {
-        return 0;
-    }
-    CBitW55 bs;
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
-        bs.Method0044DF40((unsigned char)params[2]);
-        bs.Method0044DF40(*(float *)&params[3]);
-        bs.Method0044DF40(*(float *)&params[4]);
-        bs.Method0044DF40(*(float *)&params[5]);
-        bs.Method0044DF40((unsigned char)params[6]);
-        bs.Method0044DF40(params[7]);
-        bs.Method0044DF40((unsigned char)params[8]);
-        CNetW55 *net = g_004FC438;
-        net->Send00493C10(g_sz004BE934, &bs,
-                          (unsigned short)params[1], 2);
-        return 1;
+    if ((unsigned char)params[2] < 100) {
+        CBitW55 bs;
+        if ((unsigned short)params[1] < 1000 &&
+            g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
+            bs.Method0044DF40((unsigned char)params[2]);
+            bs.Method0044DF40(*(float *)&params[3]);
+            bs.Method0044DF40(*(float *)&params[4]);
+            bs.Method0044DF40(*(float *)&params[5]);
+            bs.Method0044DF40((unsigned char)params[6]);
+            bs.Method0044DF40(params[7]);
+            bs.Method0044DF40((unsigned char)params[8]);
+            CNetW55 *net = g_004FC438;
+            net->Send00493C10(g_sz004BE934, &bs,
+                              (unsigned short)params[1], 2);
+            return 1;
+        }
     }
     return 0;
 }

@@ -68,31 +68,30 @@ int Func00473280(void *amx, int *params)
 // with the fst/fcomp/fld angle-slot pattern.
 int Func004732A0(void *amx, int *params)
 {
-    int *cell;
-    float angle;
-    CVehPoolW20 *pool = g_004FC438->m_c;
-    if (!pool) {
-        return 0;
-    }
-    if ((unsigned short)params[1] >= 2000) {
-        return 0;
-    }
-    CVehicleW20 *veh = pool->m_3f54[(unsigned short)params[1]];
-    if (!veh) {
-        return 0;
-    }
-    Helper00403100(amx, params[2], (int *)&cell);
-    if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
-        *cell = *(int *)&veh->m_92;
+    // R9 fix: && guard with veh assigned in the condition
+    // (orig pool-null fail is a bare xor/add esp,8/ret
+    // before push esi, id/veh fails share the pop-esi
+    // epilogue at the end; early-return pool/veh locals
+    // merged the fail blocks, obj 4 bytes small).
+    CVehicleW20 *veh;
+    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
+        (veh = g_004FC438->m_c->m_3f54[(unsigned short)params[1]])) {
+        int *cell;
+        float angle;
+        Helper00403100(amx, params[2], (int *)&cell);
+        if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
+            *cell = *(int *)&veh->m_92;
+            return 1;
+        }
+        angle = (float)atan2(-veh->m_1c, veh->m_20) * g_004BB33C;
+        if (angle < g_004B2700)
+            angle += g_004BB338;
+        else if (angle >= g_004BB338)
+            angle -= g_004BB338;
+        *cell = *(int *)&angle;
         return 1;
     }
-    angle = (float)atan2(-veh->m_1c, veh->m_20) * g_004BB33C;
-    if (angle < g_004B2700)
-        angle += g_004BB338;
-    else if (angle >= g_004BB338)
-        angle -= g_004BB338;
-    *cell = *(int *)&angle;
-    return 1;
+    return 0;
 }
 
 // 0x00473390 (PAWN native: GetVehicleRotationQuat)
@@ -102,29 +101,29 @@ int Func004732A0(void *amx, int *params)
 // argument cleanup deferred to a single add esp,0x38.
 int Func00473390(void *amx, int *params)
 {
-    float quat[4];
-    int *cell;
-    CVehPoolW20 *pool = g_004FC438->m_c;
-    if (!pool) {
-        return 0;
+    // R9 fix: && guard with veh assigned in the condition
+    // (orig pool-null fail is a bare xor/add esp,0x14/ret
+    // before push edi/esi, id/veh fails share the
+    // pop-esi/pop-edi epilogue at the end; early-return
+    // pool/veh locals merged the fail blocks, obj 8
+    // bytes small).
+    CVehicleW20 *veh;
+    if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
+        (veh = g_004FC438->m_c->m_3f54[(unsigned short)params[1]])) {
+        float quat[4];
+        int *cell;
+        Helper0048F0D0(veh->m_c, quat);
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = *(int *)&quat[0];
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = *(int *)&quat[1];
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = *(int *)&quat[2];
+        Helper00403100(amx, params[5], (int *)&cell);
+        *cell = *(int *)&quat[3];
+        return 1;
     }
-    if ((unsigned short)params[1] >= 2000) {
-        return 0;
-    }
-    CVehicleW20 *veh = pool->m_3f54[(unsigned short)params[1]];
-    if (!veh) {
-        return 0;
-    }
-    Helper0048F0D0(veh->m_c, quat);
-    Helper00403100(amx, params[2], (int *)&cell);
-    *cell = *(int *)&quat[0];
-    Helper00403100(amx, params[3], (int *)&cell);
-    *cell = *(int *)&quat[1];
-    Helper00403100(amx, params[4], (int *)&cell);
-    *cell = *(int *)&quat[2];
-    Helper00403100(amx, params[5], (int *)&cell);
-    *cell = *(int *)&quat[3];
-    return 1;
+    return 0;
 }
 
 // 0x00473460 (PAWN native: ShowNameTags)

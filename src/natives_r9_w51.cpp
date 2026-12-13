@@ -2,9 +2,10 @@
 // SetPlayerPosFindZ, SetPlayerHealth, PutPlayerInVehicle,
 // SetPlayerInterior.  BitStream declared inside the slot-state
 // guard (no ctor/dtor on the fail path); the float/vector locals
-// are declared after the BitStream (bs highest on the stack,
+// are declared before the BitStream (bs highest on the stack,
 // value local below it, Write<T> copy temp lowest) and their
 // stores are hoisted ahead of the ctor call in the original.
+// Send/Get id params are int (xor+mov word materialisation).
 
 struct CBitW51 {
     char _pad[0x114];
@@ -44,13 +45,13 @@ struct CVehicleW51 {
 struct CPlayerPoolW51 {
     char _pad[0x24de4];
     void *m_24de4[1000];
-    CPlayerW51 *Method00463D80(unsigned short id);
+    CPlayerW51 *Method00463D80(int id);
 };
 
 struct CVehiclePoolW51 {
     char _pad[0x2014];
     void *m_2014[2000];
-    CVehicleW51 *Method00467470(unsigned short id);
+    CVehicleW51 *Method00467470(int id);
 };
 
 struct CNetW51 {
@@ -58,7 +59,7 @@ struct CNetW51 {
     CPlayerPoolW51 *m_8;
     CVehiclePoolW51 *m_c;
     void Send00493C10(const char *rpc, CBitW51 *bs,
-                      unsigned short id, int type);
+                      int id, int type);
 };
 
 extern CNetW51 *g_004FC438;
@@ -74,11 +75,11 @@ int Func0047AE30(void *amx, int *params)
     CPlayerPoolW51 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
         pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW51 bs;
         CVecW51 vec;
         vec.m_0 = *(float *)&params[2];
         vec.m_4 = *(float *)&params[3];
         vec.m_8 = *(float *)&params[4];
+        CBitW51 bs;
         bs.Method0044DF40(vec.m_0);
         bs.Method0044DF40(vec.m_4);
         bs.Method0044DF40(vec.m_8);
@@ -95,11 +96,11 @@ int Func0047AF60(void *amx, int *params)
     CPlayerPoolW51 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
         pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW51 bs;
         CVecW51 vec;
         vec.m_0 = *(float *)&params[2];
         vec.m_4 = *(float *)&params[3];
         vec.m_8 = *(float *)&params[4];
+        CBitW51 bs;
         bs.Method0044DF40(vec.m_0);
         bs.Method0044DF40(vec.m_4);
         bs.Method0044DF40(vec.m_8);
@@ -116,8 +117,8 @@ int Func0047B090(void *amx, int *params)
     CPlayerPoolW51 *pool = g_004FC438->m_8;
     if (pool && (unsigned short)params[1] < 1000 &&
         pool->m_24de4[(unsigned short)params[1]]) {
-        CBitW51 bs;
         float health = *(float *)&params[2];
+        CBitW51 bs;
         bs.Method0044DF40(health);
         g_004FC438->Send00493C10(g_sz004BE8D8, &bs,
                                  (unsigned short)params[1], 2);
@@ -141,7 +142,7 @@ int Func0047B180(void *amx, int *params)
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);
         bs.Method0044DF40((unsigned char)params[3]);
-        unsigned short vehicleid = (unsigned short)params[2];
+        int vehicleid = (unsigned short)params[2];
         CVehicleW51 *vehicle =
             g_004FC438->m_c->Method00467470(vehicleid);
         CPlayerW51 *player = g_004FC438->m_8->Method00463D80(
@@ -175,7 +176,8 @@ int Func0047BB00(void *amx, int *params)
     }
     CBitW51 bs;
     bs.Method0044DF40((unsigned char)params[2]);
-    g_004FC438->Send00493C10(g_sz004BE8EC, &bs,
+    CNetW51 *net = g_004FC438;
+    net->Send00493C10(g_sz004BE8EC, &bs,
                              (unsigned short)params[1], 2);
     return 1;
 }

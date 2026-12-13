@@ -45,15 +45,8 @@ int Func00475B20(void *amx, int *params)
 // 0x00475da0 (PAWN native: IsValidMenu)
 int Func00475DA0(void *amx, int *params)
 {
-    CMenuPoolW31 *pool = g_004FC438->m_18;
-    if (!pool) {
-        return 0;
-    }
-    unsigned char id = (unsigned char)params[1];
-    if (id >= 0x80) {
-        return 0;
-    }
-    if (pool->m_200[id]) {
+    if (g_004FC438->m_18 && (unsigned char)params[1] < 0x80 &&
+        g_004FC438->m_18->m_200[(unsigned char)params[1]]) {
         return 1;
     }
     return 0;

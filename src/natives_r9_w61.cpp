@@ -8,6 +8,16 @@ struct CBitW61 {
     CBitW61();
     ~CBitW61();
     void Write(char *data, int bits, int flag);
+    template <class T> void WriteT(T var)
+    {
+        Write((char *)&var, sizeof(T) * 8, 1);
+    }
+};
+
+struct CVecW61 {
+    float m_0;
+    float m_4;
+    float m_8;
 };
 
 #pragma pack(push, 1)
@@ -36,8 +46,8 @@ struct CPlayerPoolW61 {
 };
 
 struct CActorW61 {
-    void Method0048F280(int x, int y, int z);
-    void Method0048F2B0(int angle);
+    void Method0048F280(float x, float y, float z);
+    void Method0048F2B0(float angle);
 };
 
 struct CActorPoolW61 {
@@ -51,7 +61,7 @@ struct CNetW61 {
     char _pad2[0x28 - 0xc];
     CActorPoolW61 *m_28;
     void Send00493C10(const char *rpc, CBitW61 *bs,
-                      unsigned short id, int type);
+                      int id, int type);
 };
 
 extern CNetW61 *g_004FC438;
@@ -67,17 +77,12 @@ int Func00480D70(void *amx, int *params)
     if (g_004FC438 && g_004FC438->m_8 &&
         (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        int model = params[2];
         CBitW61 bs;
-        int x = params[3];
-        int y = params[4];
-        int z = params[5];
-        int radius = params[6];
-        bs.Write((char *)&model, 32, 1);
-        bs.Write((char *)&x, 32, 1);
-        bs.Write((char *)&y, 32, 1);
-        bs.Write((char *)&z, 32, 1);
-        bs.Write((char *)&radius, 32, 1);
+        bs.WriteT(params[2]);
+        bs.WriteT(*(float *)&params[3]);
+        bs.WriteT(*(float *)&params[4]);
+        bs.WriteT(*(float *)&params[5]);
+        bs.WriteT(*(float *)&params[6]);
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
                                  (unsigned short)params[1], 2);
     }
@@ -93,8 +98,7 @@ int Func00480ED0(void *amx, int *params)
             g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
         if (player && player->Method00484490(params[2])) {
             CBitW61 bs;
-            int index = params[2];
-            bs.Write((char *)&index, 32, 1);
+            bs.WriteT(params[2]);
             g_004FC438->Send00493C10(g_sz004BE9A0, &bs,
                                      (unsigned short)params[1], 2);
             player->m_2d41 = 1;
@@ -115,20 +119,20 @@ int Func00480FF0(void *amx, int *params)
     CActorW61 *actor;
     if ((unsigned short)params[1] < 1000 &&
         (actor = pool->m_1f40[(unsigned short)params[1]]) != 0) {
-        int x = params[2];
-        int y = params[3];
-        int z = params[4];
-        actor->Method0048F280(x, y, z);
+        CVecW61 vec;
+        vec.m_0 = *(float *)&params[2];
+        vec.m_4 = *(float *)&params[3];
+        vec.m_8 = *(float *)&params[4];
+        actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
         CPlayerPoolW61 *playerPool = g_004FC438->m_8;
         if (!playerPool) {
             return 0;
         }
         CBitW61 bs;
-        unsigned short actorid = (unsigned short)params[1];
-        bs.Write((char *)&actorid, 16, 1);
-        bs.Write((char *)&x, 32, 1);
-        bs.Write((char *)&y, 32, 1);
-        bs.Write((char *)&z, 32, 1);
+        bs.WriteT((unsigned short)params[1]);
+        bs.WriteT(vec.m_0);
+        bs.WriteT(vec.m_4);
+        bs.WriteT(vec.m_8);
         int highest = g_004FC438->m_8->m_30d50;
         for (i = 0; i <= highest; i++) {
             if ((unsigned short)i < 1000 &&
@@ -156,16 +160,14 @@ int Func004811E0(void *amx, int *params)
     CActorW61 *actor;
     if ((unsigned short)params[1] < 1000 &&
         (actor = pool->m_1f40[(unsigned short)params[1]]) != 0) {
-        actor->Method0048F2B0(params[2]);
+        actor->Method0048F2B0(*(float *)&params[2]);
         CPlayerPoolW61 *playerPool = g_004FC438->m_8;
         if (!playerPool) {
             return 0;
         }
         CBitW61 bs;
-        int x = (unsigned short)params[1];
-        bs.Write((char *)&x, 16, 1);
-        x = params[2];
-        bs.Write((char *)&x, 32, 1);
+        bs.WriteT((unsigned short)params[1]);
+        bs.WriteT(*(float *)&params[2]);
         int highest = g_004FC438->m_8->m_30d50;
         for (i = 0; i <= highest; i++) {
             if ((unsigned short)i < 1000 &&
@@ -194,12 +196,13 @@ extern void Helper00491FA0(const char *fmt, ...);
 
 int Func00481950(void *amx, int *params)
 {
-    if ((unsigned int)(params[1] - 1) < (unsigned int)g_004FC408 &&
-        g_004FC404[params[1] - 1]) {
-        return g_004FC404[params[1] - 1]->m_0;
+    int id = params[1];
+    if ((unsigned int)(id - 1) < (unsigned int)g_004FC408 &&
+        g_004FC404[id - 1]) {
+        return g_004FC404[id - 1]->m_0;
     }
     if (g_004FC464) {
-        Helper00491FA0(g_sz004BEAFC, params[1]);
+        Helper00491FA0(g_sz004BEAFC, id);
     }
     return 0;
 }

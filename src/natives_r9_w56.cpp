@@ -88,11 +88,11 @@ extern CNetW56 *g_004FC438;
 // [esi+4]; invalid returns 0, valid returns 1.
 int Func0047D3B0(void *amx, int *params)
 {
-    CBitW56 bs;
-    CByteW56 x;
     CPlayerPoolW56 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
         pool->m_24de4[(unsigned short)params[1]]) {
+        CBitW56 bs;
+        CByteW56 x;
         x.m_0 = (unsigned char)params[2];
         bs.Write((char *)&x, 8, 1);
         g_004FC438->Send00493C10(g_sz004BE93C, &bs,
@@ -111,8 +111,6 @@ int Func0047D3B0(void *amx, int *params)
 // invalid (but pool present) still returns 1.
 int Func0047D8A0(void *amx, int *params)
 {
-    CBitW56 bs;
-    int x;
     CVehPoolW56 *pool = g_004FC438->m_c;
     if (!pool) {
         return 0;
@@ -121,6 +119,8 @@ int Func0047D8A0(void *amx, int *params)
         pool->m_3f54[(unsigned short)params[1]] &&
         (unsigned short)params[2] < 2000 &&
         pool->m_3f54[(unsigned short)params[2]]) {
+        CBitW56 bs;
+        int x;
         x = (unsigned short)params[1];
         bs.Write((char *)&x, 16, 1);
         x = (unsigned short)params[2];
@@ -137,14 +137,14 @@ int Func0047D8A0(void *amx, int *params)
 // and a single 16-bit write.
 int Func0047D9D0(void *amx, int *params)
 {
-    CBitW56 bs;
-    int x;
     CVehPoolW56 *pool = g_004FC438->m_c;
     if (!pool) {
         return 0;
     }
     if ((unsigned short)params[1] < 2000 &&
         pool->m_3f54[(unsigned short)params[1]]) {
+        CBitW56 bs;
+        int x;
         x = (unsigned short)params[1];
         bs.Write((char *)&x, 16, 1);
         g_004FC438->Send00493B20(g_sz004BE94C, &bs,
@@ -166,9 +166,7 @@ int Func0047D9D0(void *amx, int *params)
 // whenever the pool exists.
 int Func0047DAB0(void *amx, int *params)
 {
-    CBitW56 bs;
     float pos[3];
-    int x;
     CObjPoolW56 *pool = g_004FC438->m_14;
     CObjW56 *obj;
     if (!pool) {
@@ -182,6 +180,8 @@ int Func0047DAB0(void *amx, int *params)
         obj->m_3a = pos[0];
         obj->m_3e = pos[1];
         obj->m_42 = pos[2];
+        CBitW56 bs;
+        int x;
         x = (unsigned short)params[1];
         bs.Write((char *)&x, 16, 1);
         x = *(int *)&pos[0];
@@ -205,9 +205,7 @@ int Func0047DAB0(void *amx, int *params)
 // to all; returns 1 whenever the pool exists.
 int Func0047DC10(void *amx, int *params)
 {
-    CBitW56 bs;
     int rot[3];
-    int x;
     CObjPoolW56 *pool = g_004FC438->m_14;
     if (!pool) {
         return 0;
@@ -218,6 +216,8 @@ int Func0047DC10(void *amx, int *params)
     rot[2] = params[4];
     if (obj) {
         obj->Method0049D8A0((CVecW56 *)rot);
+        CBitW56 bs;
+        int x;
         x = (unsigned short)params[1];
         bs.Write((char *)&x, 16, 1);
         x = rot[0];

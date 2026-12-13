@@ -96,45 +96,43 @@ int Func00476640(void *amx, int *params)
 // 0x00476870 (PAWN native: PlayerTextDrawLetterSize)
 int Func00476870(void *amx, int *params)
 {
-    if (!g_004FC438) {
-        return 0;
+    if (g_004FC438) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            CPlayerW36 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
+            CPlayerTextDrawPoolW36 *sub = player->m_2d4b;
+            if (sub) {
+                if ((unsigned short)params[2] < 256 &&
+                    sub->m_pp[(unsigned short)params[2]]) {
+                    sub->Method00488890(params[2], params[3],
+                                          params[4]);
+                    return 1;
+                }
+            }
+        }
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
-    CPlayerW36 *player = g_004FC438->m_8->GetPlayer(params[1]);
-    CPlayerTextDrawPoolW36 *sub = player->m_2d4b;
-    if (!sub) {
-        return 0;
-    }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
-        return 0;
-    }
-    sub->Method00488890(params[2], params[3], params[4]);
-    return 1;
+    return 0;
 }
 
 // 0x004768f0 (PAWN native: PlayerTextDrawTextSize)
 int Func004768F0(void *amx, int *params)
 {
-    if (!g_004FC438) {
-        return 0;
+    if (g_004FC438) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            CPlayerW36 *player =
+                g_004FC438->m_8->GetPlayer(params[1]);
+            CPlayerTextDrawPoolW36 *sub = player->m_2d4b;
+            if (sub) {
+                if ((unsigned short)params[2] < 256 &&
+                    sub->m_pp[(unsigned short)params[2]]) {
+                    sub->Method004888C0(params[2], params[3],
+                                          params[4]);
+                    return 1;
+                }
+            }
+        }
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
-    CPlayerW36 *player = g_004FC438->m_8->GetPlayer(params[1]);
-    CPlayerTextDrawPoolW36 *sub = player->m_2d4b;
-    if (!sub) {
-        return 0;
-    }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
-        return 0;
-    }
-    sub->Method004888C0(params[2], params[3], params[4]);
-    return 1;
+    return 0;
 }

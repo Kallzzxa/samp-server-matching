@@ -28,10 +28,10 @@ struct CPlayerPoolW32 {
     // check, then loads m_25d84[id].
     CPlayerW32 *GetPlayerW32(unsigned short id)
     {
-        if (id < 1000) {
-            return m_25d84[id];
+        if (id >= 1000) {
+            return 0;
         }
-        return 0;
+        return m_25d84[id];
     }
 };
 
@@ -84,14 +84,20 @@ int Func00475EE0(void *amx, int *params)
 // 0x00475f10 (PAWN native: GetPlayerFightingStyle)
 // Orig: EAX=g, ECX=pool tested (no g null test), AX=id,
 // PUSH ESI / ESI=m_24de4[id] / TEST / POP ESI connected
-// check, then inline GetPlayerW32 re-checks AX<1000 and
-// byte [player+0x3020] is returned unchecked; else 4.
+// check, then inline GetPlayerW32 re-checks AX<1000 (JB to
+// the m_25d84 load, fallthrough XOR ECX,ECX) and byte
+// [player+0x3020] is returned unchecked; else 4.  Pool and
+// id locals with nested checks (GetPlayerCameraMode shape):
+// the flat && chain with inline casts let VC7.1 CSE away
+// the re-check and the PUSH/POP ESI (obj 67 vs orig 82).
 int Func00475F10(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return g_004FC438->m_8
-            ->GetPlayerW32((unsigned short)params[1])->m_3020;
+    CPlayerPoolW32 *pool = g_004FC438->m_8;
+    if (pool) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && pool->m_24de4[id]) {
+            return pool->GetPlayerW32(id)->m_3020;
+        }
     }
     return 4;
 }

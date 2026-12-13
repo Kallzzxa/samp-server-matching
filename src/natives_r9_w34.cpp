@@ -38,6 +38,12 @@ struct CElemW34 {
 struct CPoolW34 {
     void *m_pp[0x800];
     CElemW34 *m_2000[0x800];
+    // Inline getter: id stays a live unsigned short (ax)
+    // across the slot test, so the guard index conversion
+    // uses the push/pop esi scratch and the getter body
+    // re-movzx'es eax,ax -- direct m_2000[id] instead CSEs
+    // the index into eax up front (5 bytes short).
+    CElemW34 *GetW34(unsigned short id) { return m_2000[id]; }
     void Method00466E30(unsigned short id, unsigned int value);
     void Method00466E70(unsigned short id, unsigned int value);
 };
@@ -75,7 +81,7 @@ int Func00476260(void *amx, int *params)
     if (id >= 0x800 || !pool->m_pp[id]) {
         return 0;
     }
-    pool->m_2000[id]->m_19 = (unsigned char)params[2];
+    pool->GetW34(id)->m_19 = (unsigned char)params[2];
     return 1;
 }
 
@@ -90,7 +96,7 @@ int Func004762a0(void *amx, int *params)
     if (id >= 0x800 || !pool->m_pp[id]) {
         return 0;
     }
-    pool->m_2000[id]->m_1a = (unsigned char)params[2];
+    pool->GetW34(id)->m_1a = (unsigned char)params[2];
     return 1;
 }
 
@@ -120,6 +126,6 @@ int Func00476320(void *amx, int *params)
     if (id >= 0x800 || !pool->m_pp[id]) {
         return 0;
     }
-    pool->m_2000[id]->m_1f = (unsigned char)params[2];
+    pool->GetW34(id)->m_1f = (unsigned char)params[2];
     return 1;
 }

@@ -2140,7 +2140,7 @@ address,size,name
 0x0046fe10,29,FUN_0046fe10
 0x0046fe30,54,FUN_0046fe30
 0x0046fe70,61,FUN_0046fe70
-0x0046feb0,55,n_GameModeExit
+0x0046feb0,56,n_GameModeExit
 0x0046fef0,119,n_SetGameModeText
 0x0046ff70,116,n_AddPlayerClass
 0x0046fff0,117,n_AddPlayerClassEx

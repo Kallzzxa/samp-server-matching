@@ -38,12 +38,11 @@ extern CNetW7 *g_004FC438;
 // 0x004713c0 (PAWN native: GetPlayerVersion)
 int Func004713C0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return Helper0046FCB0(
-            amx, params[2],
-            g_004FC438->m_8->m_1dc9c[(unsigned short)params[1]],
-            params[3]);
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        return Helper0046FCB0(amx, params[2],
+                              g_004FC438->m_8->m_1dc9c[id],
+                              params[3]);
     }
     return 0;
 }
@@ -51,12 +50,11 @@ int Func004713C0(void *amx, int *params)
 // 0x00471410 (PAWN native: gpci)
 int Func00471410(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return Helper0046FCB0(
-            amx, params[2],
-            g_004FC438->m_8->m_5214[(unsigned short)params[1]],
-            params[3]);
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        return Helper0046FCB0(amx, params[2],
+                              g_004FC438->m_8->m_5214[id],
+                              params[3]);
     }
     return 0;
 }

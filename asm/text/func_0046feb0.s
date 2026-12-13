@@ -1,4 +1,4 @@
-; FUN_0046feb0 @ 0x0046feb0, 55 bytes
+; FUN_0046feb0 @ 0x0046feb0, 56 bytes
 0046feb0  8b 0d 38 c4 4f 00        mov    ecx,DWORD PTR ds:0x4fc438
 0046feb6  6a 00                    push   0x0
 0046feb8  e8 63 36 02 00           call   0x493520
@@ -13,3 +13,4 @@
 0046fedb  e8 13 3f 03 00           call   0x4a3df3
 0046fee0  6a 01                    push   0x1
 0046fee2  e8 6b 2a 03 00           call   0x4a2952
+0046fee7  cc                       int3

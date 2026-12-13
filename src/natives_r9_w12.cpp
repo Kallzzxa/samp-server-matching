@@ -80,7 +80,7 @@ int Func00472040(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(id);
+        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
         if (player && player->m_2f95 == 1) {
             return player->m_a3;
         }
@@ -91,16 +91,16 @@ int Func00472040(void *amx, int *params)
 // 0x00472090 (PAWN native: GetPlayerCameraPos)
 int Func00472090(void *amx, int *params)
 {
-    CPlayerPoolW12 *pool = g_004FC438->m_8;
-    if (!pool) {
+    CVectorW12 vec;
+    int *addr;
+    if (!g_004FC438->m_8) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && pool->m_24de4[id]) {
-        CPlayerW12 *player = pool->GetPlayer(id);
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
         if (player) {
-            CVectorW12 vec = player->m_d;
-            int *addr;
+            vec = player->m_d;
             Helper00403100(amx, params[2], (int *)&addr);
             *addr = *(int *)&vec.x;
             Helper00403100(amx, params[3], (int *)&addr);
@@ -116,16 +116,16 @@ int Func00472090(void *amx, int *params)
 // 0x00472160 (PAWN native: GetPlayerCameraFrontVector)
 int Func00472160(void *amx, int *params)
 {
-    CPlayerPoolW12 *pool = g_004FC438->m_8;
-    if (!pool) {
+    CVectorW12 vec;
+    int *addr;
+    if (!g_004FC438->m_8) {
         return 0;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && pool->m_24de4[id]) {
-        CPlayerW12 *player = pool->GetPlayer(id);
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
         if (player) {
-            CVectorW12 vec = player->m_1;
-            int *addr;
+            vec = player->m_1;
             Helper00403100(amx, params[2], (int *)&addr);
             *addr = *(int *)&vec.x;
             Helper00403100(amx, params[3], (int *)&addr);

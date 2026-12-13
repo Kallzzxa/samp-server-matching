@@ -30,41 +30,56 @@ struct CNetW17 {
 extern CNetW17 *g_004FC438;
 
 // 0x00472cb0 (PAWN native: GetPlayerTargetPlayer)
+// Orig loads pool into ECX between cmp ax,1000 and jae:
+// pool is an unconditional local (scheduler interleaves
+// it into the cmp shadow), not a conditional CSE inside
+// the && chain (which loaded it after the jae).
 int Func00472CB0(void *amx, int *params)
 {
+    CPlayerPoolW17 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return g_004FC438->m_8
-            ->m_25d84[(unsigned short)params[1]]->m_3076;
+        pool->m_24de4[(unsigned short)params[1]]) {
+        return pool->m_25d84[(unsigned short)params[1]]->m_3076;
     }
     return 0xffff;
 }
 
 // 0x00472cf0 (PAWN native: GetPlayerTargetActor)
+// Same pool-local hoisting as GetPlayerTargetPlayer.
 int Func00472CF0(void *amx, int *params)
 {
+    CPlayerPoolW17 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return g_004FC438->m_8
-            ->m_25d84[(unsigned short)params[1]]->m_3078;
+        pool->m_24de4[(unsigned short)params[1]]) {
+        return pool->m_25d84[(unsigned short)params[1]]->m_3078;
     }
     return 0xffff;
 }
 
 // 0x00472d30 (PAWN native: GetPlayerWeaponData)
+// Orig: slot cmp/jae first, then pool loaded into ECX
+// between cmp ax,1000 and its jae, and slot spilled to
+// a stack home (params arg slot), reloaded into EDI
+// after the first call.  Nested slot-if with pool as a
+// local inside it reproduces that placement/pressure;
+// the flat && chain kept slot in ESI (push esi at +0xb)
+// and loaded pool conditionally after the jae (+3 bytes).
 int Func00472D30(void *amx, int *params)
 {
     unsigned char slot = (unsigned char)params[2];
-    if (slot < 13 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW17 *player =
-            g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
-        int *cell;
-        Helper00403100(amx, params[3], (int *)&cell);
-        *cell = player->m_3068[slot];
-        Helper00403100(amx, params[4], (int *)&cell);
-        *cell = (short)player->m_3034[slot];
-        return 1;
+    if (slot < 13) {
+        CPlayerPoolW17 *pool = g_004FC438->m_8;
+        if ((unsigned short)params[1] < 1000 &&
+            pool->m_24de4[(unsigned short)params[1]]) {
+            CPlayerW17 *player =
+                pool->m_25d84[(unsigned short)params[1]];
+            int *cell;
+            Helper00403100(amx, params[3], (int *)&cell);
+            *cell = player->m_3068[slot];
+            Helper00403100(amx, params[4], (int *)&cell);
+            *cell = (short)player->m_3034[slot];
+            return 1;
+        }
     }
     return 0;
 }

@@ -123,7 +123,11 @@ int Func00474B30(void *amx, int *params)
 // 0x00474b40 (PAWN native: CreateObject)
 int Func00474B40(void *amx, int *params)
 {
-    if (!g_004FC438->m_14) {
+    // Pool local (orig MOV EAX,g / MOV ECX,[EAX+0x14],
+    // ECX held as this through to the call; the CSE form
+    // loaded the pool into EAX instead).
+    CObjPoolW27 *pool = g_004FC438->m_14;
+    if (!pool) {
         return 0;
     }
     // Orig frame 0x1c: pos top, rot below, dist/id
@@ -140,7 +144,7 @@ int Func00474B40(void *amx, int *params)
     rot[1] = params[6];
     rot[2] = params[7];
     dist = params[8];
-    id = g_004FC438->m_14->Method00465380(params[1], pos, rot, dist);
+    id = pool->Method00465380(params[1], pos, rot, dist);
     if ((unsigned short)id != 0xffff) {
         // Ternary flipped (orig CMP CX,2000 / JB to the
         // m_f46280 load, XOR EBP,EBP fallthrough).

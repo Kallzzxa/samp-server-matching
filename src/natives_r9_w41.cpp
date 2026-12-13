@@ -10,6 +10,17 @@ struct CBitW41 {
     ~CBitW41();                 // 0x0044d9b0
     void Method0044DE70();      // write 0 bit
     void Method0044DE90();      // write 1 bit
+    // Orig materialises the bool (test/setne al) then tests
+    // al,al: a by-value bool argument to an inline WriteBit,
+    // not if ((bool)x) which VC simplifies to a plain test.
+    __forceinline void WriteBitW41(bool b)
+    {
+        if (b) {
+            Method0044DE90();
+        } else {
+            Method0044DE70();
+        }
+    }
 };
 
 struct CPlayerPoolW41 {
@@ -47,8 +58,9 @@ struct CNetW41 {
     unsigned char m_5b;
     char _pad4[0x76 - 0x5c];
     unsigned char m_76;
-    void Send00493C10(const char *rpc, CBitW41 *bs,
-                      unsigned short id, int type);
+    // int id view: orig reloads id xor eax / mov ax,[esi+4]
+    // for the call (w46 template), not a ushort push.
+    void Send00493C10(const char *rpc, CBitW41 *bs, int id, int type);
     void Send00493960(const char *rpc, CBitW41 *bs, int id, int type);
 };
 
@@ -86,11 +98,7 @@ int Func00477640(void *amx, int *params)
     }
     g_004FC438->m_5b = params[1] != 0;
     CBitW41 bs;
-    if ((bool)params[1]) {
-        bs.Method0044DE90();
-    } else {
-        bs.Method0044DE70();
-    }
+    bs.WriteBitW41((bool)params[1]);
     g_004FC438->Send00493960(g_sz004BE800, &bs, 0xffff, 2);
     return 1;
 }
@@ -98,16 +106,18 @@ int Func00477640(void *amx, int *params)
 // 0x00477700 (PAWN native: EnableStuntBonusForPlayer)
 int Func00477700(void *amx, int *params)
 {
-    if (g_004FC438->m_8->Get((unsigned short)params[1])) {
+    // Pool local + direct && slot test (w53/w56 template):
+    // orig hoists ecx=[g+8] before the frame and the
+    // return-0 block sits early with short jae/jne, unlike
+    // the Get() form.  No pool-null check in orig.
+    CPlayerPoolW41 *pool = g_004FC438->m_8;
+    if ((unsigned short)params[1] < 1000 &&
+        pool->m_24de4[(unsigned short)params[1]]) {
         if (params[2] != 1) {
             params[2] = 0;
         }
         CBitW41 bs;
-        if ((bool)params[2]) {
-            bs.Method0044DE90();
-        } else {
-            bs.Method0044DE70();
-        }
+        bs.WriteBitW41((bool)params[2]);
         g_004FC438->Send00493C10(g_sz004BE800, &bs,
                                  (unsigned short)params[1], 2);
         return 1;

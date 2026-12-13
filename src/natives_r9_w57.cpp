@@ -101,7 +101,10 @@ extern CNetW57 *g_004FC438;
 int Func0047DD60(void *amx, int *params)
 {
     CObjPoolW57 *pool = g_004FC438->m_14;
-    if (pool && (unsigned short)params[1] < 2000 &&
+    if (!pool) {
+        return 0;
+    }
+    if ((unsigned short)params[1] < 2000 &&
         pool->At((unsigned short)params[1])) {
         pool->Method004657B0((unsigned short)params[1]);
         CBitW57 bs;
@@ -140,17 +143,28 @@ int Func0047DE70(void *amx, int *params)
         float p6 = *(float *)&params[6];
         float p7 = *(float *)&params[7];
         float p8 = *(float *)&params[8];
+        int x;
         Write16W57(&bs, id);
-        Write32W57(&bs, obj->m_3a);
-        Write32W57(&bs, obj->m_3e);
-        Write32W57(&bs, obj->m_42);
-        Write32W57(&bs, *(int *)&p2);
-        Write32W57(&bs, *(int *)&p3);
-        Write32W57(&bs, *(int *)&p4);
-        Write32W57(&bs, *(int *)&p5);
-        Write32W57(&bs, *(int *)&p6);
-        Write32W57(&bs, *(int *)&p7);
-        Write32W57(&bs, *(int *)&p8);
+        x = obj->m_3a;
+        bs.Write((char *)&x, 32, 1);
+        x = obj->m_3e;
+        bs.Write((char *)&x, 32, 1);
+        x = obj->m_42;
+        bs.Write((char *)&x, 32, 1);
+        x = *(int *)&p2;
+        bs.Write((char *)&x, 32, 1);
+        x = *(int *)&p3;
+        bs.Write((char *)&x, 32, 1);
+        x = *(int *)&p4;
+        bs.Write((char *)&x, 32, 1);
+        x = *(int *)&p5;
+        bs.Write((char *)&x, 32, 1);
+        x = *(int *)&p6;
+        bs.Write((char *)&x, 32, 1);
+        x = *(int *)&p7;
+        bs.Write((char *)&x, 32, 1);
+        x = *(int *)&p8;
+        bs.Write((char *)&x, 32, 1);
         g_004FC438->Send00493960(g_sz004BE958, &bs, 0xffff, 2);
         result = obj->Method0049D910(p2, p3, p4, p5, p6, p7, p8);
     }
@@ -182,25 +196,24 @@ int Func0047E140(void *amx, int *params)
 // marks a global object.
 int Func0047E250(void *amx, int *params)
 {
-    CPlayerPoolW57 *pool = g_004FC438->m_8;
-    CObjPoolW57 *objPool = g_004FC438->m_14;
-    if (pool) {
-        unsigned short pid = (unsigned short)params[1];
-        if (pid < 1000 && pool->m_24de4[pid] && objPool) {
-            unsigned short oid = (unsigned short)params[2];
-            CObjW57 *obj = objPool->Get(oid);
-            CPlayerW57 *player = pool->GetPlayer(pid);
-            if (player && obj) {
-                CBitW57 bs;
-                bs.Method0044DE70();
-                Write16W57(&bs, oid);
-                g_004FC438->Send00493C10(g_sz004BE960, &bs,
-                                         (unsigned short)params[1],
-                                         2);
-                player->m_2d3d = 1;
-            }
-            return 1;
+    if (g_004FC438->m_8 &&
+        (unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        g_004FC438->m_14) {
+        unsigned short oid = (unsigned short)params[2];
+        CObjW57 *obj = g_004FC438->m_14->Get(oid);
+        CPlayerW57 *player =
+            g_004FC438->m_8->GetPlayer(params[1]);
+        if (player && obj) {
+            CBitW57 bs;
+            bs.Method0044DE70();
+            Write16W57(&bs, oid);
+            g_004FC438->Send00493C10(g_sz004BE960, &bs,
+                                     (unsigned short)params[1],
+                                     2);
+            player->m_2d3d = 1;
         }
+        return 1;
     }
     return 0;
 }
@@ -209,26 +222,26 @@ int Func0047E250(void *amx, int *params)
 // comes from the per-player pool getter and Write1 marks it.
 int Func0047E390(void *amx, int *params)
 {
-    CPlayerPoolW57 *pool = g_004FC438->m_8;
-    CPerPlayerObjPoolW57 *objPool =
-        (CPerPlayerObjPoolW57 *)g_004FC438->m_14;
-    if (pool) {
-        unsigned short pid = (unsigned short)params[1];
-        if (pid < 1000 && pool->m_24de4[pid] && objPool) {
-            unsigned short oid = (unsigned short)params[2];
-            CObjW57 *obj = objPool->Method0046FE30(pid, oid);
-            CPlayerW57 *player = pool->GetPlayer(pid);
-            if (player && obj) {
-                CBitW57 bs;
-                bs.Method0044DE90();
-                Write16W57(&bs, oid);
-                g_004FC438->Send00493C10(g_sz004BE960, &bs,
-                                         (unsigned short)params[1],
-                                         2);
-                player->m_2d3d = 1;
-            }
-            return 1;
+    if (g_004FC438->m_8 &&
+        (unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        g_004FC438->m_14) {
+        unsigned short oid = (unsigned short)params[2];
+        CObjW57 *obj =
+            ((CPerPlayerObjPoolW57 *)g_004FC438->m_14)
+                ->Method0046FE30((unsigned short)params[1], oid);
+        CPlayerW57 *player =
+            g_004FC438->m_8->GetPlayer(params[1]);
+        if (player && obj) {
+            CBitW57 bs;
+            bs.Method0044DE90();
+            Write16W57(&bs, oid);
+            g_004FC438->Send00493C10(g_sz004BE960, &bs,
+                                     (unsigned short)params[1],
+                                     2);
+            player->m_2d3d = 1;
         }
+        return 1;
     }
     return 0;
 }

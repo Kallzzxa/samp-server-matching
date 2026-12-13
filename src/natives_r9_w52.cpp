@@ -61,8 +61,9 @@ extern CNetW52 *g_004FC438;
 // 0x0047bbe0 (PAWN native: SetPlayerSpecialAction)
 int Func0047BBE0(void *amx, int *params)
 {
+    CPlayerPoolW52 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW52 bs;
         bs.WriteT((unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE8F0, &bs,
@@ -75,8 +76,9 @@ int Func0047BBE0(void *amx, int *params)
 // 0x0047bcc0 (PAWN native: SetPlayerCameraPos)
 int Func0047BCC0(void *amx, int *params)
 {
+    CPlayerPoolW52 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW52 bs;
         CVecW52 vec;
         vec.m_0 = *(float *)&params[2];
@@ -95,8 +97,9 @@ int Func0047BCC0(void *amx, int *params)
 // 0x0047bde0 (PAWN native: SetPlayerCameraLookAt)
 int Func0047BDE0(void *amx, int *params)
 {
+    CPlayerPoolW52 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        pool->m_24de4[(unsigned short)params[1]]) {
         CBitW52 bs;
         CVecW52 vec;
         vec.m_0 = *(float *)&params[2];
@@ -120,8 +123,9 @@ int Func0047BDE0(void *amx, int *params)
 // 0x0047bf20 (PAWN native: AttachCameraToObject)
 int Func0047BF20(void *amx, int *params)
 {
+    CPlayerPoolW52 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        pool->m_24de4[(unsigned short)params[1]] &&
         (unsigned short)params[2] < 2000 &&
         g_004FC438->m_14->m_f46280[(unsigned short)params[2]]) {
         CBitW52 bs;
@@ -136,8 +140,9 @@ int Func0047BF20(void *amx, int *params)
 // 0x0047c020 (PAWN native: AttachCameraToPlayerObject)
 int Func0047C020(void *amx, int *params)
 {
+    CPlayerPoolW52 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
+        pool->m_24de4[(unsigned short)params[1]] &&
         g_004FC438->m_14->Get((unsigned short)params[1],
                               (unsigned short)params[2])) {
         CBitW52 bs;

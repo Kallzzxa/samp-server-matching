@@ -57,7 +57,7 @@ int Func00472A00(void *amx, int *params)
 {
     if (g_004FC438->m_c && (unsigned short)params[1] < 2000 &&
         g_004FC438->m_c->m_2014[(unsigned short)params[1]]) {
-        char *s = g_004FC438->m_c->Get((unsigned short)params[1])
+        char *s = g_004FC438->m_c->Get(params[1])
                       ->Method004899C0();
         int *cell;
         Helper00403100(amx, params[2], (int *)&cell);
@@ -76,9 +76,10 @@ int Func00472A00(void *amx, int *params)
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
 {
+    int score = params[2];
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        g_004FC438->m_8->m_1394[(unsigned short)params[1]] = params[2];
+        g_004FC438->m_8->m_1394[(unsigned short)params[1]] = score;
         return 1;
     }
     return 0;
@@ -87,9 +88,10 @@ int Func00472AD0(void *amx, int *params)
 // 0x00472b10 (PAWN native: GetPlayerScore)
 int Func00472B10(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return g_004FC438->m_8->m_1394[(unsigned short)params[1]];
+    if ((unsigned short)params[1] < 1000) {
+        if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+            return g_004FC438->m_8->m_1394[(unsigned short)params[1]];
+        }
     }
     return 0;
 }
@@ -97,9 +99,10 @@ int Func00472B10(void *amx, int *params)
 // 0x00472b40 (PAWN native: GetPlayerMoney)
 int Func00472B40(void *amx, int *params)
 {
+    CPlayerPoolW16 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return g_004FC438->m_8->m_2334[(unsigned short)params[1]];
+        pool->m_24de4[(unsigned short)params[1]]) {
+        return pool->m_2334[(unsigned short)params[1]];
     }
     return 0;
 }
@@ -107,10 +110,10 @@ int Func00472B40(void *amx, int *params)
 // 0x00472c50 (PAWN native: GetPlayerAmmo)
 int Func00472C50(void *amx, int *params)
 {
+    CPlayerPoolW16 *pool = g_004FC438->m_8;
     if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW16 *player =
-            g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
+        pool->m_24de4[(unsigned short)params[1]]) {
+        CPlayerW16 *player = pool->m_25d84[(unsigned short)params[1]];
         int slot = player->Method004841A0(player->m_3075);
         if (slot == -1) {
             return 0;

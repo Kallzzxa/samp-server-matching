@@ -22,6 +22,18 @@ struct CPlayerPoolW46 {
     char _p1[0x24de4];
     void *m_24de4[1000];
     CPlayerW46 *m_25d84[1000];
+    // Inline entry getter (w41/w45 template): orig keeps the
+    // id in ESI and the entry in EDI (push/pop both) around
+    // the connected test when params stays live in EDX for
+    // the following call; the explicit id<1000 && m_24de4[id]
+    // form folded to a memory compare, 6 bytes short.
+    void *EntryW46(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_24de4[id];
+    }
     CPlayerW46 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
@@ -40,6 +52,13 @@ struct CVecW46 {
 struct CActorPoolW46 {
     char _pad[0xfa0];
     void *m_fa0[1000];
+    void *EntryW46(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_fa0[id];
+    }
     unsigned short Method004645D0(int model, CVecW46 *pos, int angle);
     void Method00464810(unsigned short id);
 };
@@ -49,11 +68,12 @@ struct CNetW46 {
     CPlayerPoolW46 *m_8;
     char _pad2[0x28 - 0xc];
     CActorPoolW46 *m_28;
-    // int id view: orig reloads the id for the call with
-    // XOR EAX,EAX / MOV AX,[params+4] (zero-extension),
-    // unlike the ushort-id template shape which pushes a
-    // register with a leftover upper half.
-    void Send00493C10(const char *rpc, CBitW46 *bs, int id, int type);
+    // unsigned short id: orig reloads it for the call with
+    // XOR EAX,EAX / MOV AX,[params+4]; per w14, declaring
+    // id int instead emits a 2-byte-shorter movzx (this
+    // file was obj 221 vs orig 223 with int).
+    void Send00493C10(const char *rpc, CBitW46 *bs,
+                      unsigned short id, int type);
 };
 
 extern CNetW46 *g_004FC438;
@@ -62,8 +82,8 @@ extern char g_sz004BE87C[];
 // 0x00479390 IsPlayerAttachedObjectSlotUsed(playerid, index)
 int Func00479390(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    if (g_004FC438->m_8 &&
+        g_004FC438->m_8->EntryW46((unsigned short)params[1])) {
         CPlayerW46 *player =
             g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
         if (player && player->Method00484490(params[2])) {
@@ -77,8 +97,8 @@ int Func00479390(void *amx, int *params)
 // memOffset, bytesCount)
 int Func00479570(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    if (g_004FC438->m_8 &&
+        g_004FC438->m_8->EntryW46((unsigned short)params[1])) {
         CPlayerW46 *player =
             g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
         if (player) {
@@ -117,8 +137,12 @@ int Func004795E0(void *amx, int *params)
 int Func004796C0(void *amx, int *params)
 {
     CVecW46 pos;
-    pos.m_0 = params[2];
+    // Orig stores y first ([esp+4]), then x ([esp]), then z,
+    // with the g load interleaved; assigning in that order
+    // is the dose for the 1-byte-short obj (lea [esp] vs
+    // orig lea [esp+4] after pushing the angle).
     pos.m_4 = params[3];
+    pos.m_0 = params[2];
     pos.m_8 = params[4];
     return g_004FC438->m_28->Method004645D0(params[1], &pos, params[5]);
 }
@@ -126,8 +150,10 @@ int Func004796C0(void *amx, int *params)
 // 0x00479700 DestroyActor(actorid)
 int Func00479700(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_28->m_fa0[(unsigned short)params[1]]) {
+    // Entry getter, no pool null test: params dies after the
+    // id load, so orig is movzx edx,ax / push esi / mov esi,
+    // [ecx+edx*4+0xfa0] / test / pop esi, then push eax (id).
+    if (g_004FC438->m_28->EntryW46((unsigned short)params[1])) {
         g_004FC438->m_28->Method00464810((unsigned short)params[1]);
         return 1;
     }

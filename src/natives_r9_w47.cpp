@@ -29,15 +29,24 @@ struct CActorPoolW47 {
         }
         return m_1f40[id];
     }
-    // Inline getter: orig re-checks id < 1000 (second
-    // CMP AX,0x3e8) after the occupied check, then loads
-    // m_0[id].
+    // R9 fix: occupied guard via inline IsConnected (shape
+    // of matched GetPlayerDrunkLevel natives_r9_w42): orig
+    // push esi / mov esi,m_fa0[id] / test / pop esi and the
+    // getter bound re-check (second CMP AX,0x3e8) survives;
+    // the plain `id < 1000 && m_fa0[id]` guard let VC CSE
+    // the re-check away (Pos -10, VW -6, Clear -18).
+    int IsConnectedW47(unsigned short id)
+    {
+        return id < 1000 && m_fa0[id];
+    }
+    // Inline getter: orig re-checks id against 1000 after
+    // the occupied check, then loads m_0[id].
     int GetVirtualWorldW47(unsigned short id)
     {
-        if (id < 1000) {
-            return m_0[id];
+        if (id >= 1000) {
+            return 0;
         }
-        return 0;
+        return m_0[id];
     }
     void Method004647E0(unsigned short id, int v); // SetActorVirtualWorld
 };
@@ -61,8 +70,8 @@ int Func00479740(void *amx, int *params)
     if (!g_004FC438->m_28) {
         return 0;
     }
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_28->m_fa0[(unsigned short)params[1]]) {
+    if (g_004FC438->m_28->IsConnectedW47(
+            (unsigned short)params[1])) {
         CActorW47 *actor = g_004FC438->m_28->GetActorW47(
             (unsigned short)params[1]);
         if (actor) {
@@ -85,18 +94,21 @@ int Func00479740(void *amx, int *params)
 // slot (LEA EAX,[ESP+0xc] after PUSH ESI).
 int Func004797F0(void *amx, int *params)
 {
+    // R9 fix: positive nested form (matched
+    // GetPlayerFacingAngle natives_r9_w18); the early-
+    // return form flipped the bound branch (obj +3,
+    // JB at +0xc vs orig PUSH ESI / JAE exit).
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        CActorW47 *actor = g_004FC438->m_28->m_1f40[id];
+        if (actor) {
+            int *cell;
+            Helper00403100(amx, params[2], (int *)&cell);
+            *cell = actor->m_b8;
+            return 1;
+        }
     }
-    CActorW47 *actor = g_004FC438->m_28->m_1f40[id];
-    if (!actor) {
-        return 0;
-    }
-    int *cell;
-    Helper00403100(amx, params[2], (int *)&cell);
-    *cell = actor->m_b8;
-    return 1;
+    return 0;
 }
 
 // 0x00479850 (PAWN native: SetActorVirtualWorld)
@@ -116,12 +128,14 @@ int Func00479850(void *amx, int *params)
 }
 
 // 0x00479890 (PAWN native: GetActorVirtualWorld)
-// Orig: no g null test, ECX=pool tested, AX=id kept across
-// the occupied check into the inline getter's re-check.
+// Orig: ECX=g tested (not pool), pool loaded after the id
+// check inside IsConnected, AX=id kept across the occupied
+// check into the inline getter's re-check.
 int Func00479890(void *amx, int *params)
 {
-    if (g_004FC438->m_28 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_28->m_fa0[(unsigned short)params[1]]) {
+    if (g_004FC438 &&
+        g_004FC438->m_28->IsConnectedW47(
+            (unsigned short)params[1])) {
         return g_004FC438->m_28->GetVirtualWorldW47(
             (unsigned short)params[1]);
     }
@@ -135,8 +149,9 @@ int Func00479890(void *amx, int *params)
 // arm calls the method with ECX=0, no actor null test.
 int Func00479A30(void *amx, int *params)
 {
-    if (g_004FC438->m_28 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_28->m_fa0[(unsigned short)params[1]]) {
+    if (g_004FC438->m_28 &&
+        g_004FC438->m_28->IsConnectedW47(
+            (unsigned short)params[1])) {
         g_004FC438->m_28->GetActorW47((unsigned short)params[1])
             ->Method0048F600();
         return 1;

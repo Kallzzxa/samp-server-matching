@@ -107,29 +107,24 @@ int Func00473AF0(void *amx, int *params)
 // 0x00473c40 (PAWN native: GetPlayerWeapon)
 int Func00473C40(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return -1;
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
+        return g_004FC438->m_8->m_25d84[(unsigned short)params[1]]
+            ->m_a2 & 0x3f;
     }
-    CPlayerW23 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return -1;
-    }
-    return player->m_a2 & 0x3f;
+    return -1;
 }
 
 // 0x00473dd0 (PAWN native: GetPlayerArmour)
 int Func00473DD0(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_25d84[(unsigned short)params[1]]) {
+        int *cell;
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = g_004FC438->m_8->m_25d84[(unsigned short)params[1]]
+            ->m_2d0d;
+        return 1;
     }
-    CPlayerW23 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    Helper00403100(amx, params[2], (int *)&params);
-    *(int *)params = player->m_2d0d;
-    return 1;
+    return 0;
 }

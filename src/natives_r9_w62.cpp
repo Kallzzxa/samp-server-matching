@@ -76,16 +76,16 @@ int Func00481A20(void *amx, int *params)
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEB90, id);
         }
-        return 0;
+    } else {
+        int idx = params[2];
+        if (idx >= 0 && idx < e->m_4) {
+            char *name = e->m_8[idx];
+            Helper0046FCB0(amx, params[3],
+                           name ? name : g_sz004B6404, params[4]);
+            return 1;
+        }
+        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     }
-    int idx = params[2];
-    if (idx >= 0 && idx < e->m_4) {
-        char *name = e->m_8[idx];
-        Helper0046FCB0(amx, params[3],
-                       name ? name : g_sz004B6404, params[4]);
-        return 1;
-    }
-    Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     return 0;
 }
 
@@ -102,16 +102,16 @@ int Func00481AC0(void *amx, int *params)
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEBC4, id);
         }
-        return 0;
+    } else {
+        int idx = params[2];
+        if (idx >= 0 && idx < e->m_4) {
+            char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
+            Helper0046FCB0(amx, params[3],
+                           v ? v : g_sz004B6404, params[4]);
+            return 1;
+        }
+        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     }
-    int idx = params[2];
-    if (idx >= 0 && idx < e->m_4) {
-        char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
-        Helper0046FCB0(amx, params[3],
-                       v ? v : g_sz004B6404, params[4]);
-        return 1;
-    }
-    Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
     return 0;
 }
 

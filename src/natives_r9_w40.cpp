@@ -58,17 +58,29 @@ struct CNetW40 {
 extern CNetW40 *g_004FC438;
 
 // 0x00477130 (PAWN native: PlayerTextDrawDestroy)
+// B20R9 fix: obj was 99 vs orig 112 -- exactly the 13-byte
+// inline GetPlayer re-check (cmp ax,1000/jb/xor ecx/jmp/
+// movzx eax,ax) that VC7.1 proved redundant when the guard
+// and the GetPlayer argument were the identical inline
+// (unsigned short)params[1] cast.  Guard on a local id but
+// pass params[1] (implicit truncation) to GetPlayer, as in
+// the matched smallfuncs32 player-sub-object natives, so
+// the re-check survives; keep the nested positive && shape
+// (the early-return form in natives_r9_w39 folds the
+// transient push edi/pop edi occupancy test into a memory
+// compare, -3 on the identical Show/Hide bodies).
 int Func00477130(void *amx, int *params)
 {
-    if (g_004FC438 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CSubW40 *sub =
-            g_004FC438->m_8->GetPlayer((unsigned short)params[1])
-                ->m_2d4b;
-        if (sub && (unsigned short)params[2] < 256 &&
-            sub->m_pp[(unsigned short)params[2]]) {
-            sub->Method00488D40((unsigned short)params[2]);
-            return 1;
+    if (g_004FC438) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+            CSubW40 *sub =
+                g_004FC438->m_8->GetPlayer(params[1])->m_2d4b;
+            if (sub && (unsigned short)params[2] < 256 &&
+                sub->m_pp[(unsigned short)params[2]]) {
+                sub->Method00488D40((unsigned short)params[2]);
+                return 1;
+            }
         }
     }
     return 0;

@@ -63,13 +63,13 @@ int Func00472E30(void *amx, int *params)
 // Send call.
 int Func00472E90(void *amx, int *params)
 {
-    CPlayerPoolW18 *pool = g_004FC438->m_8;
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !pool->m_24de4[id]) {
+    if ((unsigned short)params[1] >= 1000 ||
+        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     CBitW18 bs;
-    g_004FC438->Send00493C10(g_sz004BE52C, &bs, id, 2);
+    g_004FC438->Send00493C10(g_sz004BE52C, &bs,
+                             (unsigned short)params[1], 2);
     return 1;
 }
 
@@ -84,16 +84,15 @@ int Func00472F50(void *amx, int *params)
 int Func00472F70(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            player->Method00485C20((unsigned char)params[2],
+                                   (unsigned char)params[3]);
+            return 1;
+        }
     }
-    CPlayerW18 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    player->Method00485C20((unsigned char)params[2],
-                           (unsigned char)params[3]);
-    return 1;
+    return 0;
 }
 
 // 0x00473050 (PAWN native: TogglePlayerClock)

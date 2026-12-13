@@ -30,73 +30,70 @@ extern CNetW11 *g_004FC438;
 int Func00471E80(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            player->Method004879B0(params[2], params[3], params[4],
+                                   params[5]);
+            return 1;
+        }
     }
-    CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    player->Method004879B0(params[2], params[3], params[4], params[5]);
-    return 1;
+    return 0;
 }
 
 // 0x00471ed0 (PAWN native: DisablePlayerCheckpoint)
 int Func00471ED0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            player->Method00485950(0);
+            return 1;
+        }
     }
-    CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    player->Method00485950(0);
-    return 1;
+    return 0;
 }
 
 // 0x00471f10 (PAWN native: IsPlayerInCheckpoint)
 int Func00471F10(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            return player->m_2fa6;
+        }
     }
-    CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    return player->m_2fa6;
+    return 0;
 }
 
 // 0x00471f40 (PAWN native: SetPlayerRaceCheckpoint)
 int Func00471F40(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            player->Method004879F0(params[2], params[3], params[4],
+                                   params[5], params[6], params[7],
+                                   params[8], params[9]);
+            return 1;
+        }
     }
-    CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    player->Method004879F0(params[2], params[3], params[4], params[5],
-                           params[6], params[7], params[8], params[9]);
-    return 1;
+    return 0;
 }
 
 // 0x00471fa0 (PAWN native: DisablePlayerRaceCheckpoint)
 int Func00471FA0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            player->Method00485A80(0);
+            return 1;
+        }
     }
-    CPlayerW11 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    player->Method00485A80(0);
-    return 1;
+    return 0;
 }

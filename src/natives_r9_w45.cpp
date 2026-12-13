@@ -48,6 +48,13 @@ struct CPlayerPoolW45 {
     char _pad[0x24de4];
     void *m_24de4[1000];
     CPlayerW45 *m_25d84[1000];
+    void *EntryW45(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_24de4[id];
+    }
     CPlayerW45 *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
@@ -73,6 +80,13 @@ struct CVehiclePoolW45 {
     char _pad[0x2014];
     void *m_2014[2000];
     CVehicleW45 *m_3f54[2000];
+    void *EntryW45(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        return m_2014[id];
+    }
     CVehicleW45 *GetVehicle(unsigned short id)
     {
         if (id >= 2000) {
@@ -96,8 +110,8 @@ extern CNetW45 *g_004FC438;
 // in matched Func00471210 (pool tested before params[1] read).
 int Func00479080(void *amx, int *params)
 {
-    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    if (g_004FC438->m_8 &&
+        g_004FC438->m_8->EntryW45((unsigned short)params[1])) {
         CPlayerW45 *player =
             g_004FC438->m_8->GetPlayer((unsigned short)params[1]);
         return player->m_2f95 == 1 ? player->m_1d >> 6 : -1;
@@ -112,20 +126,19 @@ int Func00479080(void *amx, int *params)
 int Func004790E0(void *amx, int *params)
 {
     int *cell;
-    if (g_004FC438 && g_004FC438->m_c) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 2000 && g_004FC438->m_c->m_2014[id]) {
-            CVehicleW45 *veh = g_004FC438->m_c->GetVehicle(id);
-            Helper00403100(amx, params[2], (int *)&cell);
-            *cell = veh->m_ae;
-            Helper00403100(amx, params[3], (int *)&cell);
-            *cell = veh->m_aa;
-            Helper00403100(amx, params[4], (int *)&cell);
-            *cell = veh->m_b2;
-            Helper00403100(amx, params[5], (int *)&cell);
-            *cell = veh->m_b3;
-            return 1;
-        }
+    if (g_004FC438 && g_004FC438->m_c &&
+        g_004FC438->m_c->EntryW45((unsigned short)params[1])) {
+        CVehicleW45 *veh = g_004FC438->m_c->GetVehicle(
+            (unsigned short)params[1]);
+        Helper00403100(amx, params[2], (int *)&cell);
+        *cell = veh->m_ae;
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = veh->m_aa;
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = veh->m_b2;
+        Helper00403100(amx, params[5], (int *)&cell);
+        *cell = veh->m_b3;
+        return 1;
     }
     return 0;
 }
@@ -135,15 +148,14 @@ int Func004790E0(void *amx, int *params)
 // target 0xffff; lights/tires pass as bytes.
 int Func004791C0(void *amx, int *params)
 {
-    if (g_004FC438 && g_004FC438->m_c) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 2000 && g_004FC438->m_c->m_2014[id]) {
-            g_004FC438->m_c->GetVehicle(id)->Method00489E00(
-                0xffff, params[2], params[3],
-                (unsigned char)params[4],
-                (unsigned char)params[5]);
-            return 1;
-        }
+    if (g_004FC438 && g_004FC438->m_c &&
+        g_004FC438->m_c->EntryW45((unsigned short)params[1])) {
+        g_004FC438->m_c->GetVehicle(
+            (unsigned short)params[1])->Method00489E00(
+            0xffff, params[2], params[3],
+            (unsigned char)params[4],
+            (unsigned char)params[5]);
+        return 1;
     }
     return 0;
 }
@@ -156,31 +168,30 @@ int Func004791C0(void *amx, int *params)
 // then hands it to the player with the slot index params[2].
 int Func00479230(void *amx, int *params)
 {
-    if (g_004FC438->m_8) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-            CPlayerW45 *player = g_004FC438->m_8->GetPlayer(id);
-            CAttachW45 obj;
-            obj.m_0 = params[3];
-            obj.m_4 = params[4];
-            obj.m_8 = params[5];
-            obj.m_c = params[6];
-            obj.m_10 = params[7];
-            obj.m_14 = params[8];
-            obj.m_18 = params[9];
-            obj.m_1c = params[10];
-            obj.m_20 = params[11];
-            obj.m_24 = params[12];
-            obj.m_28 = params[13];
-            obj.m_2c = ((params[14] & 0xff) << 16) |
-                       ((params[14] >> 16) & 0xff) |
-                       (params[14] & 0xff00ff00);
-            obj.m_30 = ((params[15] & 0xff) << 16) |
-                       ((params[15] >> 16) & 0xff) |
-                       (params[15] & 0xff00ff00);
-            player->Method00486130(params[2], &obj);
-            return 1;
-        }
+    if (g_004FC438->m_8 &&
+        g_004FC438->m_8->EntryW45((unsigned short)params[1])) {
+        CPlayerW45 *player = g_004FC438->m_8->GetPlayer(
+            (unsigned short)params[1]);
+        CAttachW45 obj;
+        obj.m_0 = params[3];
+        obj.m_4 = params[4];
+        obj.m_8 = params[5];
+        obj.m_c = params[6];
+        obj.m_10 = params[7];
+        obj.m_14 = params[8];
+        obj.m_18 = params[9];
+        obj.m_1c = params[10];
+        obj.m_20 = params[11];
+        obj.m_24 = params[12];
+        obj.m_28 = params[13];
+        obj.m_2c = ((params[14] & 0xff) << 16) |
+                   ((unsigned char *)&params[14])[2] |
+                   (params[14] & 0xff00ff00);
+        obj.m_30 = ((params[15] & 0xff) << 16) |
+                   ((unsigned char *)&params[15])[2] |
+                   (params[15] & 0xff00ff00);
+        player->Method00486130(params[2], &obj);
+        return 1;
     }
     return 0;
 }
@@ -191,12 +202,11 @@ int Func00479230(void *amx, int *params)
 // in both arms).
 int Func00479330(void *amx, int *params)
 {
-    if (g_004FC438->m_8) {
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-            g_004FC438->m_8->GetPlayer(id)->Method00486270(params[2]);
-            return 1;
-        }
+    if (g_004FC438->m_8 &&
+        g_004FC438->m_8->EntryW45((unsigned short)params[1])) {
+        g_004FC438->m_8->GetPlayer(
+            (unsigned short)params[1])->Method00486270(params[2]);
+        return 1;
     }
     return 0;
 }

@@ -67,11 +67,11 @@ int Func00476E90(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->m_400[(unsigned short)params[2]]->m_29 =
+    sub->m_400[td]->m_29 =
         (unsigned short)params[3];
     return 1;
 }
@@ -79,6 +79,10 @@ int Func00476E90(void *amx, int *params)
 // 0x00476f10 (PAWN native: PlayerTextDrawSetPreviewRot)
 int Func00476F10(void *amx, int *params)
 {
+    float a = *(float *)&params[3];
+    float b = *(float *)&params[4];
+    float c = *(float *)&params[5];
+    float d = *(float *)&params[6];
     if (!g_004FC438) {
         return 0;
     }
@@ -88,10 +92,6 @@ int Func00476F10(void *amx, int *params)
     }
     CPlayerW39 *player = g_004FC438->m_8->GetPlayer(params[1]);
     CSubW39 *sub = player->m_2d4b;
-    float a = *(float *)&params[3];
-    float b = *(float *)&params[4];
-    float c = *(float *)&params[5];
-    float d = *(float *)&params[6];
     if (!sub) {
         return 0;
     }
@@ -118,13 +118,12 @@ int Func00476FC0(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->m_400[(unsigned short)params[2]]->m_3b =
-        (unsigned short)params[3];
-    sub->m_400[(unsigned short)params[2]]->m_3d =
+    sub->m_400[td]->m_3b = (unsigned short)params[3];
+    sub->m_400[td]->m_3d =
         (unsigned short)params[4];
     return 1;
 }
@@ -144,11 +143,11 @@ int Func00477050(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->Method00488A20((unsigned short)params[2]);
+    sub->Method00488A20(td);
     return 1;
 }
 
@@ -167,10 +166,10 @@ int Func004770C0(void *amx, int *params)
     if (!sub) {
         return 0;
     }
-    if ((unsigned short)params[2] >= 256 ||
-        !sub->m_pp[(unsigned short)params[2]]) {
+    unsigned short td = (unsigned short)params[2];
+    if (td >= 256 || !sub->m_pp[td]) {
         return 0;
     }
-    sub->Method00488B40((unsigned short)params[2]);
+    sub->Method00488B40(td);
     return 1;
 }

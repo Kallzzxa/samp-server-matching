@@ -43,14 +43,15 @@ extern CNetW6 *g_004FC438;
 // 0x004710a0 GetPlayerLastShotVectors
 int Func004710A0(void *amx, int *params)
 {
-    if (!g_004FC438->m_8) {
+    CPlayerPoolW6 *pool = g_004FC438->m_8;
+    if (!pool) {
         return 0;
     }
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+    if (id >= 1000 || !pool->m_24de4[id]) {
         return 0;
     }
-    CPlayerW6 *player = g_004FC438->m_8->GetPlayer(params[1]);
+    CPlayerW6 *player = pool->GetPlayer(id);
     char *shot = player->m_307f;
     if (shot) {
         int *cell;
@@ -75,17 +76,16 @@ int Func004710A0(void *amx, int *params)
 int Func004711B0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        return 0;
+    if (id < 1000) {
+        CPlayerW6 *player = g_004FC438->m_8->m_25d84[id];
+        if (player) {
+            int *cell;
+            Helper00403100(amx, params[2], (int *)&cell);
+            *cell = player->m_2d09;
+            return 1;
+        }
     }
-    CPlayerW6 *player = g_004FC438->m_8->m_25d84[id];
-    if (!player) {
-        return 0;
-    }
-    int *cell;
-    Helper00403100(amx, params[2], (int *)&cell);
-    *cell = player->m_2d09;
-    return 1;
+    return 0;
 }
 
 // 0x004712e0 IsPlayerInVehicle
@@ -126,11 +126,12 @@ int Func00471330(void *amx, int *params)
 // 0x00471370 GetPlayerName
 int Func00471370(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        return Helper0046FCB0(amx, params[2],
-                              g_004FC438->m_8->m_26d24[id],
-                              params[3]);
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        return Helper0046FCB0(
+            amx, params[2],
+            g_004FC438->m_8->m_26d24[(unsigned short)params[1]],
+            params[3]);
     }
     return 0;
 }

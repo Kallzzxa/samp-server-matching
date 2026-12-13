@@ -12,6 +12,14 @@ struct CPlayerW8 {
     float m_2d01;
     float m_2d05;
     float Method004840F0(float x, float y, float z);
+    // 0x00484130 inlined here (dx/dy/dz locals).
+    float Method00484130(float x, float y, float z)
+    {
+        float dx = m_2cfd - x;
+        float dy = m_2d01 - y;
+        float dz = m_2d05 - z;
+        return dx * dx + dy * dy + dz * dz;
+    }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
     unsigned char Method00465BD0(unsigned short id);
@@ -62,15 +70,22 @@ int Func004714C0(void *amx, int *params)
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CPlayerW8 *player =
             g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
-        if (player &&
-            (player->m_2cfd - *(float *)&params[3]) *
-                    (player->m_2cfd - *(float *)&params[3]) +
-                (player->m_2d01 - *(float *)&params[4]) *
-                    (player->m_2d01 - *(float *)&params[4]) +
-                (player->m_2d05 - *(float *)&params[5]) *
-                    (player->m_2d05 - *(float *)&params[5]) <=
-                *(float *)&params[2] * *(float *)&params[2]) {
-            return 1;
+        // R9 fix: range/x/y/z extracted as float locals
+        // in this order, distance via inlined
+        // Method00484130 (obj was 129 vs orig 144: orig
+        // flds range/x/y/z up front and keeps them on
+        // the x87 stack -- dz spilled to the params
+        // slot, dy via fsubr, leftover fstp pops --
+        // the direct expression loaded on demand).
+        if (player) {
+            float range = *(float *)&params[2];
+            float x = *(float *)&params[3];
+            float y = *(float *)&params[4];
+            float z = *(float *)&params[5];
+            if (player->Method00484130(x, y, z) <=
+                range * range) {
+                return 1;
+            }
         }
     }
     return 0;
@@ -91,9 +106,12 @@ int Func004714C0(void *amx, int *params)
 // Method004840F0; plain params signature kept.
 int Func00471550(void *amx, int *params)
 {
-    struct {
-        void *volatile p;
-    } et;
+    // R9 fix: et frame-struct dropped, m_24de4 test
+    // folded into the guard below (obj was 131 vs
+    // orig 121; the volatile et.p store/reload plus
+    // its extra frame slot are the surplus -- pool/
+    // id/p claimants alone should seat the dying
+    // m_24de4 temp in esi push/pop as in 0x4714c0).
     register CPlayerPoolW8 *pool =
         *(CPlayerPoolW8 *volatile *)&g_004FC438->m_8;
     register int *p = params;
@@ -105,11 +123,7 @@ int Func00471550(void *amx, int *params)
     } c;
     c.iy = 0;
     CPlayerW8 *player;
-    if (!pool || id >= 1000) {
-        return c.iy;
-    }
-    et.p = pool->m_24de4[id];
-    if (!et.p) {
+    if (!pool || id >= 1000 || !pool->m_24de4[id]) {
         return c.iy;
     }
     if (!(player = pool->m_25d84[id])) {
@@ -156,8 +170,14 @@ int Func00471650(void *amx, int *params)
 // Method00465B90(vehicleid) on the player.
 int Func004716C0(void *amx, int *params)
 {
-    CPlayerPoolW8 *playerPool = g_004FC438->m_8;
-    CVehiclePoolW8 *vehiclePool = g_004FC438->m_c;
+    // R9 fix: net local first (exact size, entry
+    // register swap: orig mov edx,[g] / mov eax,
+    // params / mov ecx,[edx+8] / mov edx,[edx+0xc];
+    // obj loaded g into eax and re-dereferenced it
+    // for the second pool).
+    CNetW8 *net = g_004FC438;
+    CPlayerPoolW8 *playerPool = net->m_8;
+    CVehiclePoolW8 *vehiclePool = net->m_c;
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
     if (playerPool && vehiclePool && vehicleid < 2000 &&
@@ -178,8 +198,14 @@ int Func004716C0(void *amx, int *params)
 // < 1000, and Method00465BD0(actorid).
 int Func00471730(void *amx, int *params)
 {
-    CPlayerPoolW8 *playerPool = g_004FC438->m_8;
-    CActorPoolW8 *actorPool = g_004FC438->m_28;
+    // R9 fix: net local first (exact size, entry
+    // register swap: orig mov edx,[g] / mov eax,
+    // params / mov ecx,[edx+8] / mov edx,[edx+0x28];
+    // obj loaded g into eax and re-dereferenced it
+    // for the second pool).
+    CNetW8 *net = g_004FC438;
+    CPlayerPoolW8 *playerPool = net->m_8;
+    CActorPoolW8 *actorPool = net->m_28;
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
     if (playerPool && actorPool && actorid < 1000 &&

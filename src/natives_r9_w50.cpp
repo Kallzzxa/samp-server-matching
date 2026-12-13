@@ -6,7 +6,10 @@
 // Shared shapes follow the matched natives Func00471210 /
 // Func00472B70 (src/smallfuncs32.cpp): player pool at
 // g_004FC438->m_8 with the connected array m_24de4 and the
-// player array m_25d84 (GetPlayer re-checks id < 1000), the
+// player array m_25d84 (GetPlayer re-checks id < 1000;
+// positive-form getter + raw int params[n] arg, so VC
+// cannot prove the checked cast < 1000 and drop the
+// re-check -- all five were 11-26 bytes undersize), the
 // 0x114-byte BitStream (ctor 0x0044d8a0, dtor 0x0044d9b0,
 // Reset 0x0044d9d0, Write 0x0044df40, Write2 0x0044dff0).
 // The BitStream is constructed late (inside the success
@@ -63,10 +66,10 @@ struct CPlayerPoolW50 {
     CPlayerW50 *m_25d84[1000];
     CPlayerW50 *GetPlayer(unsigned short id)
     {
-        if (id >= 1000) {
-            return 0;
+        if (id < 1000) {
+            return m_25d84[id];
         }
-        return m_25d84[id];
+        return 0;
     }
 };
 
@@ -90,10 +93,10 @@ struct CVehiclePoolW50 {
     };
     CVehicleW50 *Get(unsigned short id)
     {
-        if (id >= 2000) {
-            return 0;
+        if (id < 2000) {
+            return m_3f54[id];
         }
-        return m_3f54[id];
+        return 0;
     }
 };
 
@@ -139,7 +142,7 @@ int Func0047A6B0(void *amx, int *params)
     if ((unsigned short)params[1] < 1000 &&
         pool->m_24de4[(unsigned short)params[1]]) {
         CPlayerW50 *player =
-            pool->GetPlayer((unsigned short)params[1]);
+            pool->GetPlayer(params[1]);
         int r;
         if (g_004FC444 && params[2] > 20000 &&
             (r = g_004FC444->Method00497120(params[2])) != -1) {
@@ -179,8 +182,7 @@ int Func0047A8A0(void *amx, int *params)
 {
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(
-            (unsigned short)params[1]);
+        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
         player->m_30ad = -1;
         player->m_30ac = 0;
         CBitW50 bs;
@@ -204,12 +206,11 @@ int Func0047A9B0(void *amx, int *params)
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
         (unsigned short)params[2] < 2000 &&
         g_004FC438->m_c->m_2014[(unsigned short)params[2]]) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(
-            (unsigned short)params[1]);
+        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 2;
         CVehicleW50 *veh =
-            g_004FC438->m_c->Get((unsigned short)params[2]);
+            g_004FC438->m_c->Get(params[2]);
         player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
         player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
         player->Method00483630(9);
@@ -236,12 +237,10 @@ int Func0047AB50(void *amx, int *params)
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
         (unsigned short)params[2] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[2]]) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(
-            (unsigned short)params[1]);
+        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 1;
-        CPlayerW50 *target = g_004FC438->m_8->GetPlayer(
-            (unsigned short)params[2]);
+        CPlayerW50 *target = g_004FC438->m_8->GetPlayer(params[2]);
         player->Method00486620(target->m_2cfd, target->m_2d01,
                                target->m_2d05, 1);
         player->Method00483EE0(target->m_2cfd, target->m_2d01,
@@ -267,8 +266,7 @@ int Func0047AD00(void *amx, int *params)
 {
     if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(
-            (unsigned short)params[1]);
+        CPlayerW50 *player = g_004FC438->m_8->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
         CBitW50 bs;
         int x;

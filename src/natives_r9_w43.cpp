@@ -64,22 +64,17 @@ int Func00477BD0(void *amx, int *params)
 // 0x00477c10 (PAWN native: DeletePlayer3DTextLabel)
 int Func00477C10(void *amx, int *params)
 {
-    if (!g_004FC438->m_8) {
-        return 0;
-    }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
-    CPlayerW43 *player = g_004FC438->m_8->GetPlayer(params[1]);
-    if (player) {
-        if ((unsigned short)params[2] >= 0x400 ||
-            !player->m_2d4f->m_8400[(unsigned short)params[2]]) {
-            return 0;
+    if (g_004FC438->m_8 &&
+        (unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        CPlayerW43 *player = g_004FC438->m_8->GetPlayer(
+            (unsigned short)params[1]);
+        if (player && (unsigned short)params[2] < 0x400 &&
+            player->m_2d4f->m_8400[(unsigned short)params[2]]) {
+            player->m_2d4f->Method00487F60(
+                (unsigned short)params[2]);
+            return 1;
         }
-        player->m_2d4f->Method00487F60(
-            (unsigned short)params[2]);
-        return 1;
     }
     return 0;
 }
@@ -121,11 +116,12 @@ int Func00477CD0(void *amx, int *params)
 // 0x00478120 (PAWN native: IsPlayerNPC)
 int Func00478120(void *amx, int *params)
 {
+    int result = 0;
     if (g_004FC438 && g_004FC438->m_8 &&
         (unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]] &&
         g_004FC438->m_8->m_2de6c[(unsigned short)params[1]]) {
-        return 1;
+        result = 1;
     }
-    return 0;
+    return result;
 }
