@@ -1462,24 +1462,12 @@ static void *Func00401B20(short dummy, short dummy2, char *name,
         char *m_4;
     };
     CPair00401B20 *lst = (CPair00401B20 *)list;
-    /* B20R14: pointer iteration with count decremented in
-       its parameter slot (index form seated the pair pointer
-       in esi and prefetched mov edx,[esi+8] at the loop tail
-       +0x69, vs orig mov [esp+0xc],eax store-back there --
-       a stack-homed loop variable updated per iteration).
-       Decrementing count (guarded for -1 = until null, and
-       count < -1 rejected up front to keep the old i>=count
-       semantics) materialises that store-back and drops i;
-       no prior dose on this function. */
-    if (count < -1)
-        return 0;
-    for (; lst->m_0; lst++) {
-        if (!count)
+    int i;
+    for (i = 0; lst[i].m_0; i++) {
+        if (i >= count && count != -1)
             return 0;
-        if (strcmp(name, lst->m_0) == 0)
-            return lst->m_4;
-        if (count != -1)
-            count--;
+        if (strcmp(name, lst[i].m_0) == 0)
+            return lst[i].m_4;
     }
     return 0;
 }
