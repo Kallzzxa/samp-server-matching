@@ -924,9 +924,19 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        which seated lea bs/SEH early) should restore
        xor/mov ax + dword store while volatile wv/y homes
        keep w bs-4 / y bs-8 distinct. */
+    /* B20R53: SetW v is int, not unsigned short (R49 ushort-v
+       helper worsened obj to -4 vs orig: dst=v converts the
+       ushort v home with movzx eax,word per write, -2/write
+       vs orig xor eax/mov ax,[esi+4] then dword mov [bs-4],eax,
+       xor edx/mov dx,[esi+8] second write). A ushort field
+       converted to an int argument materialises xor/mov ax
+       at the call site (47b730 Send-id evidence B19R1), and
+       dst=v is then a plain int dword store into the
+       volatile bs-4 home; no truncation inside the helper
+       (the B19R10 int-v form truncated via ushort w=v). */
     struct SetW0047B650 {
         static __forceinline void Do(volatile int &dst,
-                                     unsigned short v)
+                                     int v)
         {
             dst = v;
         }
@@ -1389,9 +1399,19 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        which seated lea bs/SEH early) should restore
        xor/mov ax + dword store while volatile wv/y homes
        keep w bs-4 / y bs-8 distinct. */
+    /* B20R53: SetW v is int, not unsigned short (R49 ushort-v
+       helper worsened obj to -4 vs orig: dst=v converts the
+       ushort v home with movzx eax,word per write, -2/write
+       vs orig xor eax/mov ax,[esi+8] then dword mov [bs-4],eax,
+       xor edx/mov dx,[esi+c] second write). A ushort field
+       converted to an int argument materialises xor/mov ax
+       at the call site (47b730 Send-id evidence B19R1), and
+       dst=v is then a plain int dword store into the
+       volatile bs-4 home; no truncation inside the helper
+       (the B19R10 int-v form truncated via ushort w=v). */
     struct SetW0047B730 {
         static __forceinline void Do(volatile int &dst,
-                                     unsigned short v)
+                                     int v)
         {
             dst = v;
         }
@@ -3210,6 +3230,15 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        condition (same block/braces, fallthrough exit) is a
        fresh combination that may recolor this=edi, slot=esi
        as in orig. */
+    /* B20R53: plain self reference bound after m, before the
+       guard (register/const/volatile self forms only tried in
+       claimant-zoo shape; R50-R52 t/a claimants inert or
+       overshot, this=esi/slot=edi swapped +0x28/+0x4a, orig
+       push edi/mov edi,ecx between the bx compares, push esi/
+       lea esi,[ecx+edi+b7]). A named self claimant born second
+       (after m=ebx) mirrors orig save order ebx,edi,esi and may
+       seat self=edi ahead of slot=esi; all this-uses via self. */
+    CUnk0048A230 &self = *this;
     if (m >= 0x3e8 && m <= 0x4a9) {
         /* B20R37: self/slot/idx claimant zoo dropped, plain
            slot pointer + direct this (register self ref +
@@ -3289,7 +3318,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            seats edi) is untried -- c local was *slot, never
            the table byte. Semantics identical. */
         /* B20R52: t local dropped, table byte inline in slot lea again (R50 named t overshot obj 261->264 vs orig 261 with seh-tail reloc mismatch; orig movzx ecx,byte[eax+0x4befa0]/lea esi,[ecx+edi+0xb7] is a transient ecx value dying at the lea, not a named claimant). Restores 261 shape; Send a-local also dropped below as the fresh axis. */
-        unsigned char *const slot = g_table0048A230[idx] + m_b7;
+        unsigned char *const slot = g_table0048A230[idx] + self.m_b7;
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx
@@ -3308,13 +3337,13 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
         if (*slot) {
         if (*slot - 1 == idx) {  /* B20R44: direct *slot tests, see above */
             CBit0048A230 bs;
-            unsigned short w = m_64;
+            unsigned short w = self.m_64;
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
             /* B20R52: a local dropped, a1 direct at Send (with t revert above restoring 261; orig mov eax,[esp+0x134] a1 loaded late, push 2/push eax/lea edx,bs/push ecx id -- a1 is a late transient, the named a claimant born after the writes was never dropped in plain body and may affect this=edi/slot=esi coloring). */
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, m_64, a1, 2);
+                g_sz0048A230, &bs, self.m_64, a1, 2);
             *slot = 0;  /* B20R41: pointer slot, see above */
         }
         }

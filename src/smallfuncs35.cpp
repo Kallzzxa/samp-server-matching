@@ -343,8 +343,17 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     // cast to ushort (orig cmp dx,1000 / cmp dx,bx /
     // edi=movzx dx, i carried in edx with dword slot
     // homed by the union), cutting the volatile loads.
-    register int idd = *(int *)&id;
-    register int aa = a;
+    /* B20R53: asm evidence: orig mov ebp,[a slot] /
+       mov ebx,[id slot] AFTER highest load/test
+       (mov eax,[esi+8]/mov eax,[eax+0x30d50]/test/jl),
+       before xor edi loop entry; i dword slot zeroed
+       in prolog carried in edx, edi=movzx i. Entry-init
+       aa/idd (B20R11F, obj 233 vs orig 262, i claiming
+       ebp) makes them entry-live claimants. Declare
+       unassigned here, assign aa then idd (orig load
+       order) inside highest>=0 below. */
+    register int idd;
+    register int aa;
     CId35 pids[2];
     /* B20R30: register highest (obj 233 vs orig 262, i
        claiming ebp; aa/idd/i claimant axes exhausted,
@@ -388,6 +397,8 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     if (m_8) {
         highest = m_8->m_30d50;
         if (highest >= 0) {
+            aa = a; // B20R53: orig mov ebp,[a] here
+            idd = *(int *)&id; // B20R53: then mov ebx,[id]
             // R7: a/id cached in locals after the highest
             // test (orig mov ebp,[a slot] / mov ebx,[id
             // slot] before the loop, push ebp / cmp dx,bx
@@ -2110,8 +2121,20 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                &self.m_0[i] against tmp.m_0[i] load gives
                IV optimization a reference base distinct
                from the tmp stack base, forming edi diff. */
-            Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &m_0[i], &carry);
+            /* B20R53: asm evidence: orig loop entry mov
+               edi,edx (this)/lea eax,[esp+0x10] (&tmp)/sub
+               edi,eax byte-diff in edi, per iter tmp load
+               [esp+esi*4+0x14], lea edx,[edi+esi*4], lea
+               eax,[esp+edx+0x14] quot anchored at tmp base;
+               obj 235 vs orig 243 = folded 8-byte diff.
+               Named dst/src/quot/self and inline diff forms
+               (R35-R51) all folded. Named p=&tmp.m_0[i] per
+               iter with quot p+(m_0-tmp.m_0): p is the tmp-
+               anchored base orig lea anchors at, LICM hoists
+               the invariant limb diff (scaled) to edi. */
+            unsigned int *p49 = &tmp.m_0[i];
+            Helper0049B1E0(carry, *p49, divisor,
+                           p49 + (m_0 - tmp.m_0), &carry);
         }
     }
     if (rem) {
@@ -2214,8 +2237,18 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
        pair untried). Char element alignment is 1, so no
        local should demand the ebp/and esp,-8 frame; memcpy
        sizeof sum stays 400 and tmp cast is unchanged. */
-    char tmpA[200]; // B20R30
-    char tmpB[200]; // B20R30
+    /* B20R53: asm evidence: orig sub esp,0x194 (no
+       ebp/and esp,-8), push ebx/esi/edi, mov ecx,0x64/
+       lea edi,[esp+0x10]/rep movsd tmp copy, rem slot
+       [esp+0xc] below tmp, lea ecx,[esp+0x18] (&tmp
+       after pushes) as this for 49b4c0 call. Split
+       char[200] pair + memcpy (B20R30) still obj 236
+       vs orig 202 prefix push ebp = align frame.
+       Struct tmp object + struct assignment (as in
+       49b4c0, whose CBig tmp emits sub esp,0x194 with
+       no align frame) untried in this no-struct-local
+       shape; tmp pointer below keeps all uses. */
+    CBig0049B5C0 tmpObj; // B20R53
 #pragma pack(pop)
     // B20R11: memcpy size as constant sizeof sum (orig
     // mov ecx,0x64 / rep movsd inline; the B20R10F
@@ -2223,8 +2256,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // constant, forcing a real memcpy call sequence --
     // obj went 236 -> 256, +20, cf. 49b4c0 same +20).
     // Constant 400 should restore the inline rep movsd.
-    memcpy(&tmpA, this, sizeof(tmpA) + sizeof(tmpB));
-    CBig0049B5C0 *tmp = (CBig0049B5C0 *)&tmpA; // B20R10F
+    tmpObj = *(CBig0049B5C0 *)this; // B20R53: rep movsd copy
+    CBig0049B5C0 *tmp = &tmpObj; // B20R53
     char *bufp = (char *)&str->m_bx; // orig keeps &buf in edi
     // R9: erase first/last via bufp ternaries (orig edi
     // =&buf for both _Myptr() evals, last in edx first,
@@ -2656,8 +2689,19 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
     // inline free needs no reset; automatic s +
     // direct &s + current throw() settings untried
     // with the named-result shape.
-    CStr0049B860 result(s, 0, (unsigned int)-1); // B20R11F
-    return result; // B20R11F
+    /* B20R53: asm evidence: orig sub esp,0x20, s at
+       esp+0x10, return slot esi default-init (cap 15/
+       size 0/buf 0) interleaved push -1/push 0/lea
+       eax,s, Assign call, then s freed inline, EH
+       state 0 stored once. Named result (B20R11F)
+       obj 209 vs orig 140, frame 0x3c vs 0x20 = result
+       local + extra copy. Explicit copy-ctor temporary
+       (body = default-init + Assign(other,0,-1), exactly
+       orig) materializes in return slot; pairing with
+       automatic s/direct &s/current throw() settings
+       (copy ctor throw(), dtor/pointer ctor no throw,
+       Assign throw()) untried. */
+    return CStr0049B860(s); // B20R53
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----

@@ -451,8 +451,28 @@ int Func0047B180(void *amx, int *params)
        first, vehiclePool second) claims ecx then edx
        in orig order. Load/test order, shared pool-fail
        epilogue and values unchanged. */
-    register CVehiclePoolW51 *vehiclePool;
-    if (!playerPool || !(vehiclePool = net->m_c)) {
+    /* B20R53: const vehiclePool initialized via ternary
+       on playerPool (R52 const net inert, same 4 regalloc
+       bytes obj playerPool=edx/vehiclePool=eax vs orig
+       ecx/edx; const was tried on playerPool R50 and net
+       R52, register on vehiclePool R48/R49 -- const on
+       vehiclePool itself never, because it was always
+       assigned inside the guard). Asm: mov ecx,[eax+8] /
+       test ecx,ecx / je pool-fail / mov edx,[eax+0xc] /
+       test edx,edx / je pool-fail, then edx survives the
+       player slot guard as vehicle slot base
+       [edx+ecx*4+0x2014] -- vehiclePool is a write-once
+       value claimed third (edx) while net stays in eax
+       for its load and playerPool holds ecx. The ternary
+       keeps the exact load/test/load/test order (m_c
+       loaded only when playerPool non-null, shared
+       pool-fail epilogue) while making vehiclePool a
+       const local VC7.1 enregisters at its load instead
+       of coalescing the mutable assignment temp into
+       the dying eax net and pushing playerPool to edx. */
+    CVehiclePoolW51 * const vehiclePool =
+        playerPool ? net->m_c : 0;
+    if (!playerPool || !vehiclePool) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16

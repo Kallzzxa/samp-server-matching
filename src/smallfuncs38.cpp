@@ -1959,6 +1959,14 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             if (!m_c28)
                 return 0;
             f.usePlugin = 1;
+            /* B20R53: indices[0]=idx in plugin arm too
+               (orig plugin arm mov byte [ebp+0x37],1 then
+               jmp 45524b shared tail mov [edi],eax /
+               mov [ebp+0x30],1 -- eax still holds idx on
+               every plugin path, so orig stores indices[0]
+               even when usePlugin; source omitted that
+               store, obj 698 vs orig 731) */
+            f.indices[0] = idx;
             // B20R10F: count=1 in the plugin arm too
             // (obj -2; orig plugin arm jmps to the
             // shared count=1 store -- missing it left
@@ -2548,8 +2556,19 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         register char *bsdata = bs.m_c;
         register int bsbits = bs.m_0;
         if (eq) {
+            /* B20R53: named now local in eq arm only
+               (orig duplicates GetTime per arm: 4562d5
+               call GetTime/push 0/push eax/push 0/push 1
+               into shared id tail, else arm 45630c call
+               GetTime/push 0/eax/0/0 jmp tail; symmetric
+               inline calls obj 332 vs orig 367, arms
+               merged into one call with eq as broadcast
+               arg -- asymmetry in now evaluation should
+               break suffix identity and restore the
+               duplicated GetTime+push sequence) */
+            unsigned int now = (unsigned int)Helper0044E910();
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
-                           (unsigned int)Helper0044E910());
+                           now);
         } else {
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
@@ -2874,14 +2893,21 @@ drain:
        obj -16 to -12, do-while bottom test is the
        orig jnz-body shape and keeps both Head
        sites with the single edi node range). */
+    /* B20R53: while drain, single node range (orig two
+       Head sites: initial mov ecx,ebx/call Head/test
+       edi,jz skip, body p=*node store [esp+0x10], Next,
+       second Head scheduled before lea/push &p, mov
+       edi,eax, Push, test edi,jnz body; do-while inside
+       if B20R52 obj 350 vs orig 362, -12 = one merged
+       Head site -- plain while with the re-Head before
+       Push is the remaining loop shape, its rotation
+       keeps initial test and bottom test separate) */
     node = list->Head();
-    if (node) {
-        do {
-            p = *(void **)node;
-            list->Next();
-            node = list->Head();
-            queue->Push((void **)&p);
-        } while (node);
+    while (node) {
+        p = *(void **)node;
+        list->Next();
+        node = list->Head();
+        queue->Push((void **)&p);
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the
@@ -2990,6 +3016,31 @@ __forceinline void CSub4522A0::Clear()
 // for the remaining byte).
 inline CSub4522A0::~CSub4522A0() {}
 
+/* B20R53: local clone of CSub4522A0 with nontrivial
+   single-store dtor (orig push -1/push handler/mov
+   eax,fs:[0] SEH prologue, obj 1102 vs orig 1024 with
+   prefix 81 sub esp -- EH frame dropped because the
+   shared type's dtor is inline-empty; clone dtor
+   zeroing only m_80 keeps EH frame like orig, whose
+   epilogue restores fs:[0] with no limb zeroing) */
+struct CKeyObj53 {
+    char _pad[0x134];
+    __forceinline CKeyObj53() { Clear(); }
+    __forceinline void Clear()
+    {
+        unsigned int *p = (unsigned int *)((char *)this + 0x84);
+        p[0]=0; p[1]=0; p[2]=0; p[3]=0; p[4]=0; p[5]=0; p[6]=0; p[7]=0;
+        p = (unsigned int *)((char *)this + 0xc4);
+        p[0]=0; p[1]=0; p[2]=0; p[3]=0;
+        p = (unsigned int *)((char *)this + 0xf4);
+        p[0]=0; p[1]=0; p[2]=0; p[3]=0;
+        p = (unsigned int *)((char *)this + 0x124);
+        p[0]=0; p[1]=0; p[2]=0; p[3]=0;
+        *(unsigned char *)((char *)this + 0x80) = 0;
+    }
+    ~CKeyObj53() { *(unsigned char *)((char *)this + 0x80) = 0; }
+};
+
 void CRak38::Method004583F0(CRemote38 *remote, char *packet)
 {
     // B20R10F: register j declared at the top, bound
@@ -2997,7 +3048,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // -1 -> -51, unroll lost; top declaration is the
     // fresh axis for the lea esp pad byte).
     register unsigned int j = 0; /* B20R15: j initialized at declaration, for-init dropped below (obj -1, lea-esp pad short; register/signedness/bound/operand/indexing and random-placement doses inert -- an early xor eax,eax claimant for j at entry is untried and may shift frame/regalloc to restore the pad byte) */
-    CSub4522A0 keyObj;
+    CKeyObj53 keyObj; /* B20R53: clone type, see above */
     /* B20R18: res/in declaration order swapped (obj 1023
        vs orig 1024, lea-esp pad short; placement of j,
        random, buf and id and all j bound/operand/register
@@ -3104,7 +3155,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
                  (CBig8 *)((char *)&keyObj + 0x40));
     Func00453EF0((CBig8 *)((char *)&keyObj + 0x20),
                  (CBig8 *)((char *)&keyObj + 0x60));
-    keyObj.Method00457F90((CBig8 *)&r, (CBig8 *)&res);
+    ((CSub4522A0 *)&keyObj)->Method00457F90((CBig8 *)&r, (CBig8 *)&res); /* B20R53: cast for clone */
     // B19R8: upstream plain byte XOR loop (manual 4-wide
     // unroll stuck at -1; compiler's own unroll of the
     // j<16 form may differ by the missing byte).

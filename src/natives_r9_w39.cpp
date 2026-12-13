@@ -357,14 +357,31 @@ int Func00476F10(void *amx, int *params)
                    the copies it aliased away, without the
                    four separate volatile int locals used
                    pre-R48. Same loads/order/semantics. */
-                struct CRotW39 {
-                    volatile float d, c, b, a;
-                } rot;
-                rot.a = *(float *)&params[3];
+                /* B20R53: four volatile int scalar locals
+                   a-d (obj 157 vs orig 176; R52 volatile
+                   aggregate fields inert, frame copies
+                   still collapsed). Orig 0x476f5b-7b:
+                   params[3] loaded to eax before sub load,
+                   stored [esp+0x10] after test ecx, then
+                   params[4..6] stored descending
+                   [esp+0xc..0x4], je sub-null delayed past
+                   all stores; reload-pushes d,c,b,a at
+                   0x476f95-a8. Volatile int scalars are
+                   the proven frame materialiser here
+                   (pre-R48 obj 177 with frame present),
+                   but were only ever combined with
+                   multi-load params[1]/params[2] casts;
+                   with R51 single-load id/td params has
+                   exactly orig's 6 uses (id, a-d, td),
+                   so the g/pool/player/sub ecx chain can
+                   win while volatile stores restore the
+                   19 missing bytes. Same loads/order. */
+                volatile int a, b, c, d;
+                a = params[3];
                 CSubW39 *sub = player->m_2d4b;
-                rot.b = *(float *)&params[4];
-                rot.c = *(float *)&params[5];
-                rot.d = *(float *)&params[6];
+                b = params[4];
+                c = params[5];
+                d = params[6];
                 if (sub) {
                     /* B20R49: slot guard via __forceinline
                        thiscall on a cloned sub struct (obj
@@ -427,12 +444,7 @@ int Func00476F10(void *amx, int *params)
                         (unsigned short)params[2];
                     if (td < 256 &&
                         ((CSubGuardW39 *)sub)->HasSlot(td)) {
-                        sub->Method0046FD60(
-                            td,
-                            *(volatile int *)&rot.a,
-                            *(volatile int *)&rot.b,
-                            *(volatile int *)&rot.c,
-                            *(volatile int *)&rot.d);
+                        sub->Method0046FD60(td, a, b, c, d);
                         return 1;
                     }
                 }

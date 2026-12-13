@@ -1678,7 +1678,8 @@ void CUnk00487730::Wrap()
            after the call, whose same-TU body provably
            does not touch m_2ff3, should hoist their
            loads above the arg setup into edx/eax. */
-        int z = m_2ff3.m_8;
+        /* B20R53: decl-init order y/z/x (orig loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX = z/x/y, z pair, push 0/mov ecx,esi, x/y dest-grouped; obj exact size, only rotation at +0x4b/+0x50/+0x51/+0x56: x=ecx/z=eax/y=edx on decl z/x/y, preload B20R51 and call-resequence B20R52 left this rotation). Observed coloring maps decl pos1->eax, pos2->ecx, pos3->edx, so decl y/z/x seats y=eax/z=ecx/x=edx as orig. */
+        int y = m_2ff3.m_4;
         /* B20R51: x/y preloaded with z, before the z pair
            stores and the Method00484290(0) arg setup (orig
            loads 2ffb/2ff3/2ff7 into ECX/EDX/EAX up front,
@@ -1691,8 +1692,8 @@ void CUnk00487730::Wrap()
            now-exact-size base, three live ranges born in
            z/x/y load order should seat z=ecx/x=edx/y=eax
            and force the z pair ahead of mov ecx,esi. */
+        int z = m_2ff3.m_8; /* B20R53: decl y/z/x, see above */
         int x = m_2ff3.m_0;
-        int y = m_2ff3.m_4;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -4125,9 +4126,9 @@ CUnk00487E90::AddAt00487E90(
        a callee-saved home across the scan, while
        decl-init binds buf's birth to the calloc
        result after the early return. */
-    register int idx; /* B20R50: register widened-id claimant declared at helper entry, assigned after calloc below (orig push ebp/edi right after scan/early-return, movzx ebp,si only after calloc, ebp reused for elem offset and m_8400 store; obj pushes ebp at +0x1 in prologue). Split register idx on the helper base is untried -- split/plain/register idx were only tried single-body or assigned at declaration. */
     char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
-    idx = id; /* B20R50: movzx point after calloc, as orig */
+    /* B20R53: plain idx declared at its assignment after the calloc, predeclared register idx dropped (orig push ebx/esi only, ebp/edi pushed after scan/early-return, movzx ebp,si only after calloc; obj 211 vs 208 pushes ebp at +0x1, const-ref id B20R52 inert). The register claimant declared at helper entry is born before the scan in the inlined body and pulls push ebp into the prologue; a plain local born at the movzx point should shrink-wrap ebp/edi past the -1 return. */
+    int idx = id;
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for

@@ -1927,7 +1927,21 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             unsigned int dist;
             unsigned int slot;
             unsigned int len;
-            price = matchPrice + GetPrice(p, EW(p, 0x32588 + state * 2));
+            /* B20R53: single volatile read of matchPrice at the
+               main-match price derivation (obj 4545 vs orig 4548,
+               -3; R52 curByte read inert). Asm 0x48d02c stores
+               matchPrice to slot [esp+0x58] in the literal phase
+               and 0x48d574 mov edi,[esp+0x58] reloads it here
+               after the rep phases, add at 0x48d58a, result
+               stored back to the same slot 0x48d58c: slot-resident
+               across the rep loops, not carried in a callee-saved
+               register. Full volatile matchPrice was inert on the
+               old 4539 base (B18R15) and R46 dosed repMatchPrice
+               at the initial-rep site; a single read of matchPrice
+               at this main-match site was never tried. Expected
+               +3..+5 bracketing 4548. Semantics identical. */
+            price = *(volatile unsigned int *)&matchPrice +
+                    GetPrice(p, EW(p, 0x32588 + state * 2));
             EXTEND_OPTIMUM(cur + lenMain);
             /* B19R14: newLen volatile reads trimmed to
              * the len-init read only (R12 three volatile

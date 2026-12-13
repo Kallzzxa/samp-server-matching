@@ -944,7 +944,24 @@ void CUnk00465EA0::Wrap(int id)
                     e2 = m_pp2[i];
                     if (e2) {
                         if ((unsigned short)pid < 1000) {
-                            unsigned short idx =
+                            /* B20R53: idx full-width unsigned
+                               int (obj 95 vs orig 93, excess
+                               mov ecx,eax, e2=EAX; orig ecx=
+                               m_pp[i] test, ecx=m_pp2[i] test
+                               overwriting same ECX, cmp si,
+                               0x3e8, movzx eax,si full-width
+                               index in EAX, dl=[eax+ecx+
+                               0x155], push esi, call, no mov).
+                               The ushort idx (R46-R52 shapes)
+                               is a weak claimant that loses
+                               EAX to e2's load home; orig's
+                               movzx eax,si materialises a
+                               full-width index value, so an
+                               unsigned int idx claims EAX,
+                               leaving e2 in ECX as flag base
+                               + Helper this and deleting mov
+                               ecx,eax (-2). */
+                            unsigned int idx =
                                 (unsigned short)pid;
                             /* B20R51: reversed flag subscript
                                idx[e2->m_flag] under R50 single-
@@ -1743,8 +1760,25 @@ void __stdcall Func00463F80(int id)
                 CElem00463F80 *e =
                     (CElem00463F80 *)pool->m_pp2[idx];
                 if (e && (unsigned short)pid < 1024) {
-                    idx = (unsigned short)pid;
-                    if (e->m_flag[idx]) {
+                    /* B20R53: separate full-width flag index
+                       fidx (obj 95 vs orig 97, e=ECX, no mov;
+                       orig eax=m_pp2[i] overwriting dead
+                       i-index, cmp bx,0x400, movzx ecx,bx
+                       full-width index in ECX, dl=[ecx+eax+
+                       0x14dd], push ebx, mov ecx,eax, call).
+                       R50 reused the ushort pool idx for the
+                       flag and R48/R49 separate idx2 was also
+                       ushort -- a ushort claimant loses ECX
+                       to e's thiscall claim and takes EDX.
+                       Orig's movzx ecx,bx is a full-width
+                       value: an unsigned int fidx born in the
+                       bound branch is the stronger ECX
+                       claimant, pushing e back to its EAX
+                       load home and materialising mov
+                       ecx,eax (+2).  Pool idx/head cmp si
+                       unchanged. */
+                    unsigned int fidx = (unsigned short)pid;
+                    if (e->m_flag[fidx]) {
                         CElem00463F80 *e2 = e;
                         e2->Helper(pid);
                     }

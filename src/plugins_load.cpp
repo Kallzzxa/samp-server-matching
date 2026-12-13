@@ -126,16 +126,30 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            never combined with __forceinline. Body
            assignments in offset order mirror the orig
            store sequence exactly. */
+        /* B20R53: volatile ctor stores (R52 body-assign
+           forceinline inert, obj stayed 346 vs orig 360).
+           Orig ctor emits ALL eight zero stores in offset
+           order (xor ecx,ecx / mov edx,eax / mov [edx],ecx
+           .. mov [edx+0x1c],ecx / mov esi,eax) even though
+           hModule/Load/Unload/Supports are unconditionally
+           overwritten before any read and the rest are
+           overwritten on both flag arms -- orig stores are
+           not dead-store-eliminated. Plain body assignments
+           (R52) let VC drop the provably-dead stores
+           (~14B = the whole remaining gap); volatile
+           pointee stores cannot be eliminated and emit
+           the same mov [reg+off],ecx sequence with the
+           zero dying in caller-saved ecx, no ebx. */
         __forceinline PluginDataLocal0046A5D0()
         {
-            hModule = NULL;
-            dwSupportFlags = 0;
-            Load = NULL;
-            Unload = NULL;
-            Supports = NULL;
-            ProcessTick = NULL;
-            AmxLoad = NULL;
-            AmxUnload = NULL;
+            *(HMODULE volatile *)&hModule = NULL;
+            *(DWORD volatile *)&dwSupportFlags = 0;
+            *(Load_t volatile *)&Load = NULL;
+            *(Unload_t volatile *)&Unload = NULL;
+            *(Supports_t volatile *)&Supports = NULL;
+            *(ProcessTick_t volatile *)&ProcessTick = NULL;
+            *(AmxLoad_t volatile *)&AmxLoad = NULL;
+            *(AmxUnload_t volatile *)&AmxUnload = NULL;
         }
     };
     /* B20R47: volatile pointee (obj 341 vs orig 360,

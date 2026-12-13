@@ -306,7 +306,30 @@ int Func004732A0(void *amx, int *params)
        B20R17) lets the load target ESI directly
        as orig. Semantics identical: same bound,
        same slot, same veh. */
-    if (id < 2000 && (veh = pool->m_3f54[id])) {
+    /* B20R53: veh assignment as its own statement
+       inside the id guard, veh tested separately
+       (obj 241 vs orig 237, jae disp be vs c2: guard
+       byte-exact, +4 excess in body; R52 constant-
+       first zero checks inert like R51 volatile
+       angle and R50 arg temps). Orig right after
+       the jae: movzx eax,ax / mov esi,[ecx+eax*4+
+       0x3f54] / test esi,esi / je fail -- the slot
+       value is born in ESI and tested in ESI, no
+       intermediary. Every dose since R44 direct
+       indexing kept the assignment fused into the
+       && condition, (veh = pool->m_3f54[id]) as the
+       truthiness operand, so VC7.1 seats the load
+       in EAX for the test and then moves/reloads
+       it into the ESI call-spanning home -- the
+       extra body bytes. A separate assignment
+       statement targeting the register veh local
+       lets the load land in ESI directly, with
+       the nested if (veh) emitting test esi,esi /
+       je fail as orig. Semantics identical: same
+       bound first, same slot, same null test. */
+    if (id < 2000) {
+        veh = pool->m_3f54[id];
+        if (veh) {
         // B20R10: angle+cell in one frame struct (orig
         // angle [esp+4] below cell [esp+8], fst angle /
         // fcomp 0 / fld reload before fnstsw, fadd on
@@ -815,6 +838,7 @@ int Func004732A0(void *amx, int *params)
         }
         *cell = *(int *)&angle;
         return 1;
+        }
     }
     return 0;
 }

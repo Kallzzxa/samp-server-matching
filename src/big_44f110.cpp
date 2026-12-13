@@ -114,7 +114,22 @@ struct RakNetStatistics {
     unsigned int packetsSent;                       // 0xb0
     char _padb4[4];                                 // 0xb4 unused here
     unsigned __int64 additionalEncryptionBits;      // 0xb8
-    unsigned __int64 actualBitsSent;                // 0xc0
+    /* B20R53: const on actualBitsSent field. Asm: cluster
+       +0x36c orig and ebx,0x80000000 (sign mask of this
+       field's high dword, loaded mov edi,[esi+0xc4] at
+       +0x356, mov ebx,edi) BEFORE mov edx,[esi+0x94]
+       (reliableMessageDataBitsResent high); obj emits the
+       [esi+0x94] load first, AND one slot late (B20R52 sent
+       *0.001-to-arg moved cluster +0x380 -> +0x36c). Const
+       was dosed on competitor 0x90 field (B20R36), badBits
+       0xe8 (B20R38), queue 0x108 (R34) and actualBitsReceived
+       0xe0 (B20R49), all inert at old cluster, but never on
+       this field whose conversion tree owns the AND node.
+       Qualifier flags are proven scheduler tie-break input
+       here (B18R14). Read-only in TU; loads/conversion/
+       vararg slots bit-identical, size should stay 2341.
+       Risk: qualifier canonicalizes (cluster unchanged). */
+    const unsigned __int64 actualBitsSent;          // 0xc0
     unsigned int sequencedMessagesOutOfOrder;       // 0xc8
     unsigned int sequencedMessagesInOrder;          // 0xcc
     unsigned int orderedMessagesOutOfOrder;         // 0xd0

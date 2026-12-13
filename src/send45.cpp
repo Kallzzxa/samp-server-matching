@@ -1216,7 +1216,25 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    orig compares against. j is 0 here,
                    semantics identical. */
                 j = 0; /* B20R48: restored R45 placement, see above */
-                if (plugins->m_4) {
+                /* B20R53: priority plugin guard spelled
+                   count > j (obj 1593 vs orig 1595; R52
+                   reliable default-store inert, R46
+                   j < count shrank 1593->1589). Orig
+                   guards differ per site: resend
+                   0x45e7c7 xor edi,edi / test eax,eax /
+                   jbe -- plain count test, kept; priority
+                   0x45ea8e mov ecx,[esp+0x5c] plugins /
+                   cmp dword ptr [ecx+4],edi / jbe skip --
+                   count is the LEFT cmp operand against
+                   j=0 in EDI (materialised mov edi,0 in
+                   the m_318 adc 0x45ea84), i.e. proceed
+                   iff count > j. Neither plain-test
+                   (current, symmetric with resend) nor
+                   j < count (R46, -4) spells that operand
+                   order; count-left makes j the live
+                   compare operand as orig. j is 0 here,
+                   semantics identical. */
+                if (plugins->m_4 > j) {
                     /* B20R34: signed, orig __alldiv
                        0x4a0d10 as at the resend site. */
                     __int64 timeMs = currentTime / 1000;

@@ -1874,9 +1874,9 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         register unsigned short cached;
         volatile int found;
         /* B20R52: cached zero derived from out (literal cached=0 R51 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx inside out branch after esi=out load, no zero live across guard). Sole literal zero in function is cached; deriving it from the already-loaded out pointer ties materialisation to in-branch esi, so guard should test eax in place. */
-        cached = (unsigned short)((int)out - (int)out);
-        found = cached;
-        index = cached;
+        /* B20R53: volatile found seeded first, cached/index derived from volatile read (cached=out-out R52 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig xor ebx,ebx/mov [esp+0x18],ebx slot store, edi zero separate). A compiler-provable zero in cached is CSE-shared into edx above guard; volatile slot is orig's found home, seeding it first ties zero to ebx/slot store and cached/index loads cannot const-propagate across guard. */ found = 0;
+        cached = (unsigned short)found;
+        index = found;
         // B20R10: guard + do-while instead of for (volatile
         // found + cached mirror R6 obj 212 vs orig 213).
         // Orig pre-check is cmp word [ecx+8],di / mov
@@ -3370,7 +3370,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            callee-saved seat (+2 over the 172
            both-inline baseline) without touching
            the if branch's edi/ebx/esi set. */
-        register CUnk00451910 *self = this;
+        /* B20R53: plain self in else branch (late idw R52 inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi; register else-self added in 172 context). Orig else seats only esi=a6/si word, edx=vtable, eax shuttle, ebx/edi pushes unused; callee-saved union is function-wide, so register else-self is excess claimant forcing ebp seat. Plain self stays ecx until mov edx,[ecx]. */ CUnk00451910 *self = this;
         /* B20R39: register idd in else too, assigned at
            ctor slot (orig mov esi,a6 after the a11 push,
            held across remaining pushes to mov [eax],esi

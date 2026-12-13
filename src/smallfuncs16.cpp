@@ -1428,7 +1428,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        cmp ecx,ebp, eax=dest; obj seats swapped
        eax/ecx). Short-lived register claimant born
        first, before node/dest2/remaining. */
-    register int cachedLo = *(volatile int *)&pp->m_18;
+    /* B20R53: plain cachedLo, register hint dropped (orig mov ecx,[edx+0x18] short-lived cmp ecx,ebp operand, eax=dest next; CI +0x6 obj 42 vs orig 4a = register claimant seats cachedLo in eax, dest in ecx). Plain local in current plain-dest2/volatile-dest-read combo asks ecx for the cmp temp and eax for dest. */
+    int cachedLo = *(volatile int *)&pp->m_18;
     /* B20R37: plain remaining, register hint dropped.
        Orig prologue: mov ecx,[edx+0x18] cachedLo,
        mov eax,[esp+0xc] dest, push ebx/ebp,
@@ -1907,7 +1908,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            the rep-movs should restore ~+5 of orig
            slot traffic without touching node/
            remaining/rem seats. */
-        volatile int avail = 0x3fc - rem;
+        /* B20R53: plain avail (orig mov edx,0x3fc/sub edx,esi, cmp edi,edx, sub edi,edx -- avail in caller-saved edx, no home slot/reloads; volatile avail B20R20 was for a 223-byte form needing +5, now obj 236 vs orig 228). */
+        int avail = 0x3fc - rem;
         /* B20R22: register n in the current flattened-
            selection/break-block/do-while/register-join-rem/
            volatile-avail combo (obj 225 vs orig 228, need

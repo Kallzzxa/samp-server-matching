@@ -2418,10 +2418,9 @@ void CUnk00487A50::Wrap422(volatile float a)
                let compiler do fld/fstp for g; int-view store
                forces gp ecx bit copy, which must issue before
                ftol call and hoists ahead of fld/push edi) */
-            struct { float f; } bits;
-            bits.f = m_30a8;
-            int t = (int)m_30a8;
-            *(int *)&g422_004FC414 = *(int *)&bits.f;
+            /* B20R53: no bits local, int-view global store before register t conversion (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol, edi=t; obj 378 vs orig 370 +8, float-struct bits B20R45 added a slot claimant with fld/fstp traffic -- direct int-view store is the orig ecx bit copy with no named local, and register t declared in the conversion seats edi with push edi in the ftol setup; same bits/value). */
+            *(int *)&g422_004FC414 = *(int *)&m_30a8;
+            register int t = (int)m_30a8;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -3240,7 +3239,7 @@ struct CUnk00489790 {
 
 void CUnk00489790::Wrap()
 {
-    register int negb; /* B20R52: register negb, no zero local (orig push ebx first, vec loads ecx=[m_86.y]/eax=[m_86.x]/edx=[m_86.z], or ebx,-1, xor edi,edi, c6/ca from ebx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, direct y/x/z stores B20R51 overshot 388->378 -- register neg was only tried with a competing zero local; alone as the byte-used claimant it must seat ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1). */ /* B20R49: negb declared uninitialized, assigned below at orig materialization point (see m_c6). */ /* B20R48: int negb=-1 declared first, literal zeros elsewhere (orig push ebx first, or ebx,-1 after vec loads, xor edi,edi, c6/ca dword stores from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, uchar negb B20R46 and sign-extended c6/ca B20R47 both inert -- a byte-only negb claimant plus separate literal -1 lets zero take ebx/bl and neg edi with mov al,0xff; one int negb serving both dword c6/ca and byte ef widths must take ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1/0xff values). */
+    register int negb = -1; /* B20R53: register negb initialized at declaration before memsets (orig push ebx FIRST, before xor eax/push esi/push edi, or ebx,-1 after vec loads, xor edi,edi, ef from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, register-uninit B20R52 inert -- negb born before the memset zero claimant seats it ebx/bl as first push, pushing literal zero to edi; plain init-first B20R48 and register-uninit were separate frames, combo untried; same -1). */ /* B20R52: register negb, no zero local (orig push ebx first, vec loads ecx=[m_86.y]/eax=[m_86.x]/edx=[m_86.z], or ebx,-1, xor edi,edi, c6/ca from ebx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped, direct y/x/z stores B20R51 overshot 388->378 -- register neg was only tried with a competing zero local; alone as the byte-used claimant it must seat ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1). */ /* B20R49: negb declared uninitialized, assigned below at orig materialization point (see m_c6). */ /* B20R48: int negb=-1 declared first, literal zeros elsewhere (orig push ebx first, or ebx,-1 after vec loads, xor edi,edi, c6/ca dword stores from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 -3, uchar negb B20R46 and sign-extended c6/ca B20R47 both inert -- a byte-only negb claimant plus separate literal -1 lets zero take ebx/bl and neg edi with mov al,0xff; one int negb serving both dword c6/ca and byte ef widths must take ebx/bl, pushing literal zero to edi and restoring 3 bytes; same -1/0xff values). */
     memset(m_c, 0, 0x40);
     memset(&m_4c, 0, 12);
     memset(&m_58, 0, 12);
@@ -3369,7 +3368,7 @@ void CUnk00489790::Wrap()
        flipped -- struct neg claimant seats zero in ebx/bl;
        literal -1 used dword+byte must take ebx/bl, literal
        0 dword+cmp takes edi) */
-    negb = -1; /* B20R50: negb/c6/ca before struct vec copies, orig store order (orig mov ecx,[m_86.y]/eax,[m_86.x]/edx,[m_86.z] loads, or ebx,-1, xor edi,edi, mov [m_c6],ebx, mov [m_ca],ebx, then m_3c/m_0 stores x/y/z from eax/ecx/edx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped -- six direct int member stores B20R43-B20R49 let zero claim ebx/bl; whole-struct assignment m_3c=m_86/m_0=m_86 is the untried copy shape, one 12-byte claimant loaded once into eax/ecx/edx with negb materialized between loads and stores as orig, seating negb ebx/bl and zero edi, restoring 3 bytes; same bits). */
+    /* B20R53: negb already -1 from declaration, no reassign here (orig or ebx,-1 materializes after vec loads; scheduler sinks the init). */ /* B20R50: negb/c6/ca before struct vec copies, orig store order (orig mov ecx,[m_86.y]/eax,[m_86.x]/edx,[m_86.z] loads, or ebx,-1, xor edi,edi, mov [m_c6],ebx, mov [m_ca],ebx, then m_3c/m_0 stores x/y/z from eax/ecx/edx, imm0 byte zeros, ef stores from bl, cmp ecx,edi; obj 378 vs orig 381 -3 neg/zero flipped -- six direct int member stores B20R43-B20R49 let zero claim ebx/bl; whole-struct assignment m_3c=m_86/m_0=m_86 is the untried copy shape, one 12-byte claimant loaded once into eax/ecx/edx with negb materialized between loads and stores as orig, seating negb ebx/bl and zero edi, restoring 3 bytes; same bits). */
     m_c6 = negb;
     m_ca = negb;
     /* B20R51: direct dword member stores written y/x/z after c6/ca (orig mov ecx,[m_86.y]; mov eax,[m_86.x]; mov edx,[m_86.z]; or ebx,-1; xor edi,edi; c6/ca from ebx; m_3c/m_0 stores x/y/z from eax/ecx/edx; obj 388 vs orig 381 +7, whole-struct copies B20R50 overshot from 378 -- struct assignment claimant cost 10; direct int-view stores in orig load order y/x/z, placed after negb/c6/ca as orig store order, should load once into ecx/eax/edx and seat negb ebx/bl, zero edi; same bits). */
@@ -4081,8 +4080,9 @@ bool CUnk00489FC0::Wrap(int to, int model)
        holds the zero-extended m_64 from after the ctor
        and nothing writes m_64 in between, so reusing it
        drops the reload, -5. */
+    /* B20R53: tail Send re-reads m_64, not id local (orig xor eax,eax; mov ax,[esi+0x64]; push 2; push edi; lea ecx,[bs]; push eax -- send arg is a fresh zero-extended m_64 load, ebx=id only feeds the fr.x write; obj 609 vs orig 618 -9, B20R16 id-reuse dropped exactly this reload). */
     ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BEF6C, &bs, id, tov, 2);
+        ->SendB423_00493B20(g423_sz004BEF6C, &bs, m_64, tov, 2);
     return 1;
     }
 }
@@ -4390,7 +4390,10 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         bs.Write((char *)&pkt.v, 0x20, 1);
         // Batch 17 R8: id pushed full-width (orig push
         // ebp, the id register).
-        g_004FC438_424->Wrap424(0x4bef6c, &bs, m_64, idv.i, 2);
+        union { int i; unsigned short s; } sv; /* B20R53: send id through zeroed int/ushort union (orig xor edx,edx; mov dx,[m_64]; push edx at send, while callbacks use movzx; obj 377 vs orig 379 -2, volatile second B20R51 moved 373->377 -- plain m_64 arg emits movzx edx,word [m_64], 2 bytes short of orig xor/mov16; union i=0 then s=m_64 is exactly that zero-extend shape; same value). */
+        sv.i = 0;
+        sv.s = m_64;
+        g_004FC438_424->Wrap424(0x4bef6c, &bs, sv.s, idv.i, 2);
     }
 }
 

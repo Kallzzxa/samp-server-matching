@@ -460,8 +460,8 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // JNC -- an oid claimed first but first used in
     // the loop should group PUSH EBX/EBP/ESI while
     // the guard keeps AX=id and cold stays adjacent).
+    struct { int best; int count; } L; /* B20R53: frame struct L declared before oid (register i R52 inert 246 vs orig 233, prefix +0x21 long JNC, cold sank). Orig SUB ESP,0x8 frame first, then PUSH EBX/EBP/ESI grouped, ESI=pool, AX=id CMP, best store, short JNC to adjacent cold; oid declared first is entry claimant ahead of frame local. L-first mirrors frame-first entry and should group pushes/keep cold adjacent, -13. */
     int oid; /* B20R30: plain (non-register) oid, comma-assigned in guard kept -- register oid in every comma-guard dose (B20R11F); plain oid only tried decl-initialized pre-guard (B20R3). Obj 246 vs orig 233, prefix +0x21 long JNC = cold sank; orig MOVZX EBX,AX only AFTER the JNC, so oid must not claim EBX at entry. Plain oid first assigned in guard operand should claim EBX post-test and let cold OR AX,0xffff sit adjacent, short jumps, -13. */
-    struct { int best; int count; } L;
     // B19R2: register oid claimed before pool (frame
     // struct dose 239->235 toward orig; remaining +2,
     // prefix +8 orig PUSH EBX vs obj PUSH EBP -- orig
@@ -1549,7 +1549,7 @@ int Func0046FA70(void *out, char *name)
 // at +0x8 orig PUSH EDI vs obj MOV, 266 vs 264 --
 // a register parameter claimant should seat EDI
 // at entry; register is unmangled, no row change).
-int Func00470990(void *amx, int *params) /* B20R49: plain params in current plain-name/register-str/no-sz/manual-tail form (register params R47 + plain-name/register-str R48 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig SUB ESP,0x10/PUSH EBX/ESI/EDI grouped, only then MOV EDI,params, AX=[EDI+4]; a register parameter load hoists ahead of the grouped pushes (obj MOV at +6). Plain params live whole function (tail [EDI+4] reloads) should seat EDI naturally after the pushes, -2. Register unmangled, no row change. */ /* B20R47: register params in current register-name/plain-str/no-sz/no-id/manual-tail form (inline len+1 R46 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped then MOV EDI,params, AX=[EDI+4] guard, EDI=params whole function (tail [EDI+4] reloads); register params (unmangled) is the EDI entry claimant after name=EBX/str=ESI, grouping pushes, -2. */ /* R34: plain params (register params since B20R4, predates register name/sz/str/id + slot form; obj 270 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV -- register param load hoists ahead of grouped PUSH EBX/ESI/EDI; params live whole function should seat EDI naturally after the pushes). Register unmangled, no row change. */
+int Func00470990(register void *amx, int *params) /* B20R53: register amx first param claimant (register name R52 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig SUB ESP,0x10/PUSH EBX/ESI/EDI grouped then MOV EDI,params; EBX=len+1 at LEA then name=EBX at tail, amx dead after Helper00403100 before len+1 born -- disjoint EBX chain amx/len+1/name. Register amx seats EBX at entry grouping pushes, -2. Register unmangled. */ /* B20R49: plain params in current plain-name/register-str/no-sz/manual-tail form (register params R47 + plain-name/register-str R48 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig SUB ESP,0x10/PUSH EBX/ESI/EDI grouped, only then MOV EDI,params, AX=[EDI+4]; a register parameter load hoists ahead of the grouped pushes (obj MOV at +6). Plain params live whole function (tail [EDI+4] reloads) should seat EDI naturally after the pushes, -2. Register unmangled, no row change. */ /* B20R47: register params in current register-name/plain-str/no-sz/no-id/manual-tail form (inline len+1 R46 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped then MOV EDI,params, AX=[EDI+4] guard, EDI=params whole function (tail [EDI+4] reloads); register params (unmangled) is the EDI entry claimant after name=EBX/str=ESI, grouping pushes, -2. */ /* R34: plain params (register params since B20R4, predates register name/sz/str/id + slot form; obj 270 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV -- register param load hoists ahead of grouped PUSH EBX/ESI/EDI; params live whole function should seat EDI naturally after the pushes). Register unmangled, no row change. */
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str assigned directly
@@ -2363,7 +2363,7 @@ int Func00473B70(void *amx, int *params)
 // of the EBX/ESI pushes; matched twin 0x00473d50
 // has plain params, so the allocator should group
 // PUSH ECX/EBX/ESI/EDI before MOV EDI,params).
-int Func00473C80(void *amx, int *params)
+int Func00473C80(register void *amx, int *params) /* B20R53: register amx first param claimant (register str R52 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped before MOV EDI,params, EBX=len+1 born later at LEA, amx live entry-to-tail disjoint from len+1/str seats; register amx first claimant should seat EBX at entry grouping pushes, len+1 reuses EBX after amx Helper use, -1. Register unmangled. */
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str from _alloca(len+1)
@@ -3010,7 +3010,7 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
         // CMP SI,1000).  A load sequenced between the
         // tests should schedule into the CMP/JAE gap.
         if ((unsigned short)oid != 0xffff) {
-            unsigned short pid = (unsigned short)params[1];
+            register unsigned short pid = (unsigned short)params[1]; /* B20R53: register pid tail claimant (positive-&& guard R49 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig MOV SI,[ESI+4] reuses params ESI for pid after oid CMPs, CMP SI,1000/MOVZX EAX,SI/PUSH ESI pid -- pid is a callee-saved claimant born in tail disjoint from params; register pid should seat ESI there and reseat entry pool/oid, keeping cold adjacent short jumps, -7. */
             if ((unsigned short)oid < 2000 && pid < 1000) {
                 CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14
                     ->m_pp[(pid + 1001) * 2000 + (unsigned short)oid];

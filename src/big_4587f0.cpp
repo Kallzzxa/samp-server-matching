@@ -886,7 +886,7 @@ bool CRakPeer::RunUpdateCycle()
     // the in-loop initialised lastRequest/unassigned
     // compete for the same homes.  Branch structure
     // unchanged (send fallthrough, as orig).
-    volatile bool condition1; /* B20R52: volatile condition1 (obj 4778 vs orig 4780, -2; R50/R51 pong-tail nextPingIndex shapes both inert at 4778, so different axis). Orig requested loop keeps condition1 slot-resident: cmp byte [edi+0xc],6 / setz byte [esp+0x14] at 0x458a06/0x458a11, then reloads mov al,[esp+0x10] at both tests 0x458a1d and 0x458a84, while condition2 rides bl (dec/neg/sbb/inc). Volatile was tried on bits/bitSize/ping/lastPing/i/socket/numberOfBitsUsed/pingShort/isState5, never on condition1/condition2/allow. A volatile condition1 must claim its slot and reload at each of the two !condition1 tests instead of letting VC rematerialise/coalesce the plain bool, and materialising the volatile store (setz reg + slot store vs plain setz-to-slot) targets exactly the missing +2 without moving any declaration seat or EH scope. Semantics identical; address never taken. */
+    bool condition1; /* B20R53: plain condition1 again -- R52 volatile condition1 regressed obj 4778->4769 vs orig 4780 (-11), so revert that axis exactly; orig requested loop setz byte [esp+0x14] 0x458a11 with mov al,[esp+0x10] reloads at 0x458a1d/0x458a84 is the plain loop-scope bool slot home (B19R7), and forcing volatile reshuffled the cascade smaller. Target return to 4778 (-2) as the base for a different +2 axis. Semantics identical. */
     bool condition2;
     first = m_3c4.Next(); // B19R11: upstream split assignment
     req = first;          // B19R11: no register hint / chain

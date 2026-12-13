@@ -442,7 +442,7 @@ static void Func0048C020(unsigned int *prices)
 // prices should seat it in edx, freeing edi for
 // prob/idx (+1 push edi to 64) and ecx for symbol.
 // Mangling/anchor unchanged.
-/* B20R50: noinline (orig push ebx/xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx] loop-head align, esi=probs unsaved/ecx=symbol/edx=prices/ebx=bit-term-addend/edi=idx-prob; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob-idx=ebx, in-loop decls B20R48 inert). This static is the last loop static in the TU without noinline (matched BED0/BF20/C110/C150/C1A0/C1E0/C270/C320 all carry it; C6A0 got it B20R49); as an inlining candidate into anchor34c VC7.1 skews the inferred register convention and drops the align pad. Noinline forces standalone orig seating, expected push edi + align lea to 64. Signature/mangling/anchor unchanged. */ __declspec(noinline) static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R24: register hint on the probs parameter itself (register shuffled on symbol B19R4/prices B20R10 and every local, probs only ever volatile-plain or via register alias pr; obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx vs orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Claiming the entry register home for probs should seat it in esi as orig's inferred convention, displacing prices to unsaved edx and freeing edi for symIdx/idx (+1 push edi to 64). Register is not mangled, RAG volatile-pointer mangling and anchor unchanged. */,
+/* B20R50: noinline (orig push ebx/xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx] loop-head align, esi=probs unsaved/ecx=symbol/edx=prices/ebx=bit-term-addend/edi=idx-prob; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob-idx=ebx, in-loop decls B20R48 inert). This static is the last loop static in the TU without noinline (matched BED0/BF20/C110/C150/C1A0/C1E0/C270/C320 all carry it; C6A0 got it B20R49); as an inlining candidate into anchor34c VC7.1 skews the inferred register convention and drops the align pad. Noinline forces standalone orig seating, expected push edi + align lea to 64. Signature/mangling/anchor unchanged. */ /* B20R53: plain probs parameter, register hint dropped (orig push ebx/xor eax,eax/or ecx,0x100/push edi/lea ebx,[ebx] align, esi=probs unsaved inferred-convention seat, ecx=symbol, edx=prices, ebx=bit-term-addend, edi=idx-prob; obj 63 vs orig 64 only push ebx, register bit/prob B20R52/register price B20R51/noinline B20R50 inert). Register probs has been present since B20R24 through every seating; probs dies at the pr alias init, so its claim only competes for a callee-saved home against prices=edi/bit/prob. Plain parameter lets probs stay in unsaved esi as orig, freeing edi for idx/prob (+1 push edi to 64), prices edx, symbol ecx. Register not mangled, RAG mangling/anchor unchanged. */ __declspec(noinline) static unsigned int Func0048C070(unsigned short *volatile probs /* B20R24: register hint on the probs parameter itself (register shuffled on symbol B19R4/prices B20R10 and every local, probs only ever volatile-plain or via register alias pr; obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx vs orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Claiming the entry register home for probs should seat it in esi as orig's inferred convention, displacing prices to unsaved edx and freeing edi for symIdx/idx (+1 push edi to 64). Register is not mangled, RAG volatile-pointer mangling and anchor unchanged. */,
                                  unsigned int symbol,
                                  unsigned int *prices)
 {
@@ -1235,7 +1235,8 @@ __declspec(noinline) static void Func0048C6A0(unsigned int index, /* B20R49: noi
                 unsigned int m_54c;
                 unsigned int m_550;
             };
-            register COptNext34 *nxt =
+            /* B20R53: plain nxt, register hint dropped (orig push ebx,ebp,esi first, mov esi,eax, edx=next/ebp=nextBack, edi=cur base, next-element base transient in eax: lea eax,[edx+edx*2]/shl 4/add eax,ecx, stores [eax+0x54c]/[eax+0x550]/[eax+0x53c], nop align loop head; obj 210 vs orig 209 opening lea at +0x0 vs orig push ebx, plain tail B20R52/plain opt B20R51 inert). Register nxt claim (since B20R48) materialises the eax-transient base early in a callee-saved home like register opt/tail did; plain nxt mirrors orig transient eax base (cur=edi register retained), expected push-first prologue and -1 to 209. Same stores/order/values. */
+            COptNext34 *nxt =
                 (COptNext34 *)EP(e, next * 0x30);
             nxt->m_54c = next - 1;
             nxt->m_550 = 0xffffffff;
@@ -1978,10 +1979,9 @@ void Func0048F000(float w, float x, float y, float z,
        residency (address never taken) without the
        claims, expected dup/fadd/fadd contiguous with
        paired loads late, same size/values/order. */
-    float yz = *(volatile float *)&y *
-                        *(volatile float *)&z;
-    float wx = *(volatile float *)&w *
-                        *(volatile float *)&x;
+    /* B20R53: plain yz/wx products, volatile operand reads dropped (orig fld y/fmul z mem, fld w/fmul x mem at +0xa2/+0xaa, then fld st0 wx dup/fadd st2/fadd st0,st0 at +0xb2, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8; obj 207 vs orig 205 hoists mov eax,[esp+0x30] into +0xb2 fld slot, double-cast s21 B20R52/register s21 B20R51 inert). Volatile reads have been present since B20R41 through every tail shape; a volatile operand cannot fold into fmul dword [mem] the way orig does and its sequence points leave the dup slot schedulable for the m21 load. Plain products mirror orig fld/fmul-mem exactly (as xy/wz/xz/wy already do), expected -2 to 205 with dup/fadd contiguous. Same values/order. */
+    float yz = y * z;
+    float wx = w * x;
     // B19R8: named s21 sum local computed before
     // the p21/p12 pointer locals are declared
     // (double-cast squares B19R7 fixed the square
@@ -2703,8 +2703,8 @@ void CUnk0048F600::Method()
                     continue;
                 }
                 /* B20R38: plain flag, register hint dropped in the struct-view form (orig mov dl,byte [ecx+eax+0x28dd]/test dl,dl, flag in caller-saved dl only, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118; obj 273 vs orig 268, dtor reloc late). Register flag arrived with the separate-guard form B20R31 and was never dropped with the CPlayer34 m_flag[id] access; the claim competes with count=ebx/id claimants behind the +5, dl needs no claim. EH scope unchanged. */
-                unsigned char flag =
-                    ((CPlayer34 *)player)->m_flag[id];
+                /* B20R53: flag read directly through the typed player, second CPlayer34 cast dropped (orig mov eax,[edi+eax*4+0x25d84] player in eax, test eax, movzx ecx,cx id, mov dl,[ecx+eax+0x28dd] single SIB, ebx=count/esi=i/edi=pool/ebp=this, frame 0x118, dtor 0x44d9b0 after rep stosd/stosw; obj 271 vs orig 268, typed player B20R52/signed x B20R51 inert after dword x gained). Player became CPlayer34b with m_flag at 0x28dd in B20R52 but the flag still re-casts through the duplicate CPlayer34 view, a second claimant on the eax player live range competing with count=ebx; reading player->m_flag[id] mirrors orig single-base SIB, expected -3 toward 268. Local types only, EH scope unchanged. */
+                unsigned char flag = player->m_flag[id];
                 if (!flag) {
                     continue;
                 }

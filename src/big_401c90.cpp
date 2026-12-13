@@ -1331,13 +1331,16 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             stk -= sizeof(cell);
             *(cell *)(data + stk) = *cip++;
             break;
-        case OP_PUSH_R:
+        case OP_PUSH_R: {
+            /* B20R53: hoisted volatile home-slot read of data (obj 5188 vs orig 5176 after R52 MOVS cascade; MOVS reverted above back to 5172 baseline, need +4). Orig PUSH_R loads data from its home slot once before the loop, 0x4022bc mov edx,[esp+0x30], stores pri via [eax+edx] in the loop and reloads esi from the slot after (0x4022d5); source mentions plain data inside the loop so obj feeds the store from the data register with no home-slot load -- one 4-byte mov short. A single hoisted volatile re-read into a block-local mirrors orig's one-load-before-loop shape at a single-mention site, unlike MOVS's double mention which cascaded +16. Semantics identical: data unwritten. Risk: block-local claims a slot/callee-saved reg (cascade) or obj already loads the home slot here post-R51 (inert, 5172). */
+            unsigned char *d = *(unsigned char *volatile *)&data;
             operand = *cip++;
             while (operand-- != 0) {
                 stk -= sizeof(cell);
-                *(cell *)(data + stk) = pri;
+                *(cell *)(d + stk) = pri;
             }
             break;
+        }
         case OP_PUSH:
             stk -= sizeof(cell);
             *(cell *)(data + stk) = *(cell *)(data + *cip++);
@@ -1763,7 +1766,8 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             CHKMEM_D();
             CHKMEM_END(alt, operand);
             /* B20R52: volatile home-slot re-read of data at MOVS (obj 5172 vs orig 5176, -4; R51 volatile home-slot store of data moved obj 5160->5172, +12, so continue the data home-slot axis). Orig MOVS loads data from its home slot once, 0x402967 mov eax,[esp+0x30], feeds both lea esi,[ebx+eax] / lea edi,[edx+eax], then reloads esi from the slot after rep movs at 0x402987. Source mentions plain data twice, so obj can feed both leas from the data register with no slot load -- one 4-byte mov short. A single volatile re-read for the first memcpy argument forces that home-slot load while the plain second mention reuses its value, mirroring orig's one-load shape. Semantics identical: data unwritten. Risk: obj already loads the home slot here after R51 (inert, 5172) or the volatile mention re-seats data (cascade). */
-            memcpy(*(unsigned char *volatile *)&data + alt, data + pri, operand);
+            /* B20R53: MOVS volatile data re-read reverted (R52 overshot obj 5172->5188 vs orig 5176, +16 cascade, not the priced +4); plain memcpy restored, dose moved to PUSH_R single-load site below. */
+            memcpy(data + alt, data + pri, operand);
             break;
         case OP_CMPS:
             operand = *cip++;

@@ -286,7 +286,19 @@ int Func00480D70(void *amx, register int *par) /* B20R51: register on parameter 
        parameter; g-null je no-pop epilogue, pool
        test/push esi/je pop-esi tail, id/slot inside
        getter (asm 0x480d90-dc6). Body/send unchanged. */
-    if (g_004FC438 && g_004FC438->m_8 &&
+    /* B20R53: g-null sole early return (asm je no-pop
+       epilogue 0x480d92) + else-if(par) empty tail
+       below: pool/id/slot failures all share pop-esi
+       tail 0x480eb1 with push esi between pool test
+       and je 0x480d9b-9e, so par must be live on the
+       pool-fail path; flat && R51 sank push esi below
+       je (pool-fail to no-pop epilogue). Empty
+       else-if(par) makes par claimant dominate pool
+       branch without emitting a use. */
+    if (!g_004FC438) {
+        return 0;
+    }
+    if (g_004FC438->m_8 &&
         g_004FC438->m_8->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
@@ -353,6 +365,9 @@ int Func00480D70(void *amx, register int *par) /* B20R51: register on parameter 
                     (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
+    } else if (par) {
+        /* B20R53: empty; par live on guard-fail path
+           (pop-esi tail 0x480eb1) */
     }
     return 0;
 }
@@ -625,6 +640,19 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            region mirrors the ebp save placement ahead of
            the ctor while assignment stays after writes. */
         register int highest;
+        /* B20R53: register pp declared before bs,
+           assigned after writes (asm push ebp
+           0x4810a8 before bs ctor, pool reload in
+           scratch eax 0x481123-28, ebp=highest
+           0x48112b; obj 484 vs orig 486 = one
+           missing push/pop pair, register
+           i/par/actor/playerPool/highest R48-R52
+           inert, pp assigned-before-bs R27 shrank,
+           pp born after writes R46/R48 inert).
+           Split-declared register pp claimant
+           region starts ahead of ctor like ebp
+           save, assignment stays at orig reload. */
+        register CPlayerPoolW61 *pp;
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec.m_0);
@@ -664,7 +692,8 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            extra claimant competing for ebp. Direct
            load frees the callee-saved slot for the
            early-declared register highest. */
-        highest = g_004FC438->m_8->m_30d50;
+        pp = g_004FC438->m_8; /* B20R53: pp reload at orig eax reload 0x481123-28 */
+        highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
                (asm loop: one mov eax,[edi+i*4+0x25d84]

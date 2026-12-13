@@ -516,7 +516,9 @@ void __stdcall ProcessNetworkPacket(
                                     const volatile unsigned int binaryAddress,
                                     const unsigned short port,
                                     const char *data,
-                                    const int length, CRakB5 *rakPeer)
+                                    const int length,
+                                    /* B20R53: register hint on the rakPeer parameter (obj 2991 vs orig 2989, +2; R52 queue hint inert, R51 i / R48 packet / R47 remote hints inert, register-hint axis on locals exhausted). Orig seats rakPeer in callee-saved ebp for the whole function with no spill slot: 0x456675 mov ebp,[esp+0x384] in the prologue, then every member access is ebp-relative ([ebp+0x3bc] plugin count, [ebp+0x3b8] plugins, lea [ebp+0x3c4] pending, lea [ebp+0xdd0] queue, [ebp+0xc18] socket, lea [ebp+0x34c] mutex) and mov ecx,ebp before each method call. rakPeer is the only parameter never hinted (data R1, binaryAddress via ba alias, port via portAlias all tried); hinting it mirrors orig ebp seating and targets the 2B pad excess. Mangling/semantics/EH unchanged. */
+                                    register CRakB5 *rakPeer)
 {
     // B19R4: R3 volatile data +1 (2996 -> 2997 vs
     // orig 2989) reverted to plain data (row RBD ->

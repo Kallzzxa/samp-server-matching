@@ -705,7 +705,8 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
            that reached exact size, freeing eax scheduling
            for fresh mov edx,ds:g 8b15 target getter). */
         unsigned short tguard = (unsigned short)params[2];
-        if (pool->GetSlotState(tguard)) {
+        /* B20R53: target guard via net->m_8 keeps register net esi live through both guards (asm push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained, target slot edi via kept ecx, no pool reload), while player getter below goes via pool. */
+        if (((CPlayerPoolW50 *)net->m_8)->GetSlotState(tguard)) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                jb / xor edi / jmp / movzx, pool ecx kept). */
             /* B20R37: getter raw params[1] not pid
@@ -721,8 +722,9 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                R43 register params inert obj -1, player/
                target were plain unlike sibling veh). */
             /* B20R51: player getter via net->m_8, net kept live (asm evidence: orig push esi / mov esi,ds:g 8b35 / mov ecx,[esi+8] pool retained through both guards and GetPlayer cmp ax,jb via kept ecx, no pool reload; obj -1 = one a1 seat, and with int tid claiming eax at the target getter the remaining a1 candidate is the net load -- net currently dies at pool=net->m_8 so VC can seat it eax a1 and load pid ax after. Getter expression net->m_8 keeps net live past the ax guard and both slot temps edx/edi, forcing the callee-saved esi seat 8b35, while pool ecx CSEs with no reload as orig). */
+            /* B20R53: player getter via retained pool ecx, not net->m_8 (asm cmp ax,1000 / jb / movzx eax,ax / mov edi,[ecx+eax*4+0x25d84], no [esi+8] reload; obj 429 vs orig 426 = that 3-byte reload, dtor shifted +3 at seh tail). */
             register CPlayerW50 *player =
-                ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
+                ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
             player->m_30ad =
                 *(volatile unsigned short *)&params[2];
             player->m_30ac = 1;
@@ -860,7 +862,8 @@ struct CPlayerPoolW50Team {
         if (id >= 1000) {
             return 0;
         }
-        register unsigned short idx = id;
+        /* B20R53: idx retyped int (asm movzx edi,ax full-width index / mov ebx,[ecx+edi*4+0x24de4] / pop edi / test ebx / pop ebx dying callee-saved pair; obj -3 = ushort idx seating caller-saved edx freed by dead net plus a1 seat, int idx materialises movzx edi,ax claiming edi and forcing e ebx). */
+        register int idx = id;
         register void *e = m_24de4[idx];
         if (!e) {
             return 0;

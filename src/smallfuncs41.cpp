@@ -3011,7 +3011,8 @@ void CUnk00483320::Wrap(int elapsed)
     // Round 7 (b18): while loop, guarded increment at the
     // bottom (orig cmp it,end before Inc in the shared tail).
     it.m_0 = *(CNodeD41 **)self->m_4; // B19R11: self m_4
-    while (it.m_0 != self->m_4) { // B19R11: self m_4
+    if (it.m_0 != self->m_4) /* B20R53: initial cmp/jz exit, do-while tail cmp/Inc/cmp (asm 48332b cmp eax,ecx / jz exit before push ebx/ebp/esi, tail 483437 cmp eax,[edi+4] jz exit, Inc, cmp eax,esi jnz body; while+bottom-if adds third head cmp and m_4 reload per iteration, obj 338 vs orig 317 frame 0x18 vs 0x14) */ {
+    do {
         it.m_0->m_10->m_103 -= elapsed;
         if (it.m_0->m_10->m_103 <= 0) {
         it.Inc();
@@ -3046,8 +3047,10 @@ void CUnk00483320::Wrap(int elapsed)
         }
         it.m_0 = saved.m_0; // B19R12: volatile saved member reload
         }
-        if (it.m_0 != self->m_4) // B19R11: self m_4
-            it.Inc();
+        if (it.m_0 == self->m_4) /* B20R53: tail cmp eax,esi / jz exit (48343a) */
+            break;
+        it.Inc(); /* B20R53: Inc between tail cmps (483442) */
+    } while (it.m_0 != self->m_4); /* B20R53: cmp eax,esi / jnz body (48344b) */
     }
 }
 
@@ -3086,6 +3089,7 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
 {
     // Round 5: flat early-return guards (memcpy unconditional
     // after m_c check), compound sub check without locals.
+    register CUnk004838C0 *self = this; /* B20R53: self claimant before m_c guard (asm 4838c8 push ebx, 4838c9 mov ebx,ecx=self, then 4838cb mov ecx,[eax+0xc] m_c test, 4838d6 cmp byte[ebx+0x2f95],2; self/this first used after guard lets obj delay push ebx/mov ebx,ecx past early exit, obj 292 vs orig 296; R52 volatile-g axis inert) */
     if (!(*(CNetD41 *volatile *)&g_004FC438_D41)->m_c) /* B20R52: volatile g at m_c check (asm 4838c0 mov eax,[g], 4838cb mov ecx,[eax+0xc] test; veh load 483913 mov edx,[g] 48391c mov eax,[edx+0xc] -- m_c reloaded from g, not cached in edi free after memcpy; R51 volatile g only at sub loads inert obj 292 vs orig 296) */
         return;
     register CPktD41 *rpkt = pkt;
@@ -3093,8 +3097,8 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
     // push ebp early, je short, frame 0x30 vs orig 0x40; orig
     // je far at m_c test, cmp byte [ebx+0x2f95],2 after, push
     // ebp/esi/edi then memcpy).
-    bool bad41 = m_2f95 != 2; // B19R11: state cmp before memcpy (orig cmp byte [ebx+0x2f95],2 push ebp/esi/edi memcpy jne exit; R10 memcpy-first gave pkt eax reload frame -4 obj +5)
-    memcpy((char *)this + 0x117, rpkt, 0x36); // B19R11: memcpy after cmp
+    bool bad41 = self->m_2f95 != 2; /* B20R53: cmp byte[ebx+0x2f95],2 */ // B19R11: state cmp before memcpy (orig cmp byte [ebx+0x2f95],2 push ebp/esi/edi memcpy jne exit; R10 memcpy-first gave pkt eax reload frame -4 obj +5)
+    memcpy((char *)self + 0x117, rpkt, 0x36); /* B20R53: lea edi,[ebx+0x117] */ // B19R11: memcpy after cmp
     if (bad41) // B19R11: jne exit after memcpy
         return;
     pkt = rpkt;
@@ -3443,8 +3447,8 @@ void CUnk00484C20::Wrap()
     Write32D41(&bs, count);
     float dist = g_004FC438_D41->m_7a;
     int highest = pool->m_30d50; // B20R4: plain highest slot + guard restored, dist2 inside guard (obj +6, guard-drop inert; orig fld dist mov eax,highest cmp eax,0 fld/fmul store highest slot fstp dist2 jl skip)
+    float dist2 = dist * dist; /* B20R53: dist2 computed before highest branch (asm 484cf3 fld dist, 484cfc cmp eax,ebp highest, 484cfe fld st0 / fmul st1, 484d0a fstp dist2, 484d10 jl skip -- square before jl, not inside guard) */
     if (highest >= 0) { // B20R4: highest guard
-        float dist2 = dist * dist; // B20R4: dist2 inside guard
         for (; (unsigned short)i41 <= highest; i41++) /* B20R52: movzx edi,bp cmp edi,highest, inc ebp */ { // B20R5: i41 pre-zeroed at decl
             // Round 7 (b18): ushort casts in the guard (orig
             // cmp bp,word [player id] / cmp bp,0x3e8).
@@ -3458,10 +3462,12 @@ void CUnk00484C20::Wrap()
                 // pool->m_pp[i] cached in edi before the call.
                 CPlayerD41 *pp41 = pool->m_pp[(unsigned short)i41]; /* B20R52: pp hoisted before far check (asm 484d7f mov edi,[ebx+edi*4] m_pp[i] right after Write16/m_79 load, before far test, cmp edi,[player slot] at 484dc4; m_pp in late condition lets obj load it after other/far checks) */
                 unsigned char far = 0; // B20R10F: uchar far dl explicit (orig xor dl, test m_79 jz, fcomp, mov dl,1; bool far materialize obj -5)
-                if (g_004FC438_D41->m_79 &&
-                    other->Method484170(selfslot41->m_2cfd,
-                                        selfslot41->m_2d01) > dist2)
-                    far = 1; // B20R10F: far set dl=1
+                if (g_004FC438_D41->m_79) { /* B20R53: selfslot load after m_79 test (asm 484d84 test cl,cl / jz skip, 484d88 mov eax,[selfslot] once, [eax+0x2d01]/[eax+0x2cfd]; two volatile derefs reload slot twice, obj 662 vs orig 654) */
+                    CPlayerD41 *selfp41 = selfslot41;
+                    if (other->Method484170(selfp41->m_2cfd,
+                                            selfp41->m_2d01) > dist2)
+                        far = 1;
+                }
                 if (other->m_2f95 != 0 && other->m_2f95 != 9 &&
                     pp41 == player && !far) { // B20R52: edi pp vs player slot
                     bs.Write1();
@@ -3564,7 +3570,7 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b) // B19R5: volatile b 
             register char *name1 = net41->m_8->GetName(selfid41); // B20R52: pool via hoisted g // B20R51: hoisted self id, cmp ax,0x3e8 shared
             register char *name2 = net41->m_8->GetName(b); // B20R52: pool via hoisted g, b param-slot bound cmp // B20R11F: register name2 edi claimant reusing rb
             Helper00491FA0(g_004BEF24_D41, name2, name1, // B20R11: orig pushes ebp=self-name then edi=b-name => args (fmt, b-name, self-name); swapped call lets name1=ebp, name2=edi reusing rb
-                           g_004FC438_D41->Method494420(ra)); // B20R5: ra arg (orig push ebx)
+                           net41->Method494420(ra)); /* B20R53: Method494420 this=ecx=g loaded 48510e mov ecx,[g], pool in edx 485154, ecx never reloaded before 485185 call; g-> reloads mov ecx,[g] extra, obj 437 vs orig 432, continue R52 g-hoist which moved 442->437 */ // B20R5: ra arg (orig push ebx)
         }
     }
     self->Method483DA0(); // B19R7: self home

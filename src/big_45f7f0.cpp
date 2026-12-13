@@ -695,8 +695,26 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     }
 
     {
-    packet = DeserializePacket(&bs, time);
-    if (!packet)
+    /* B20R53: assignment-in-condition at the first
+       DeserializePacket null return (obj 2614 vs orig
+       2613, +1; R52 ack-window load order inert, R44-R51
+       axes inert/restored). Orig 0x45fb1d-0x45fb36:
+       mov ebp,eax / test ebp,ebp / mov [esp+0x14],ebp /
+       jnz loop / lea ecx,[esp+0x20] / mov
+       byte [esp+0x16c],AL / call ~CRangeList -- the EH
+       state byte is stored from AL (known 0 because
+       packet==0), a 7-byte encoding, where the imm-0
+       form used at the other two cleanups
+       (0x45fb58/0x460158) is 8 bytes: exactly the +1
+       excess, and the CI reloc shift sits at +0x33e in
+       this cleanup. The separate assignment+test lets VC
+       kill eax before the cleanup and emit imm-0;
+       folding the assignment into the condition keeps
+       eax as the tested value flowing into the return
+       cleanup, inviting the AL reuse. Same call, same
+       store to packet, same return; semantics identical,
+       EH scopes untouched. */
+    if (!(packet = DeserializePacket(&bs, time)))
         return hasAcks;
 
     // B19R7: upstream loop shape verbatim

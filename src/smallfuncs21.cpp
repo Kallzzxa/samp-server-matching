@@ -1777,8 +1777,7 @@ void CUnk00465320::Wrap()
            esi/edi with push/pop ebp net +1 after pad
            shrink = 92.  Same values, same loop. */
         /* B20R35: b derived inside ClearAll from self */
-        register int i = 2000;
-        register int zero = 0;
+        /* B20R53: dead Wrap i/zero/j locals removed (see j below) */
         /* B20R27: named register j = 1000 in Wrap,
            passed to Clear instead of the literal
            (obj 91 vs orig 92, ebp never claimed,
@@ -1795,7 +1794,6 @@ void CUnk00465320::Wrap()
            claim the fourth callee-saved seat and
            push i onto ebp, push/pop ebp net +1
            after pad shrink = 92. Same counts/stores. */
-        register int j = 1000;
         // B21: w cursor dropped, p derived from b
         // in the helper (see Clear00465320 above);
         // B20R2 register w was inert at obj 91.

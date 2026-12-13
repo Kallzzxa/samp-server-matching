@@ -334,7 +334,9 @@ int Func004714C0(void *amx, int *params)
     /* B20R50: range/x/y/z declarations moved below pool/id (see note there); birth order per orig asm. */
     /* B20R49: register pool+id (plain here; register trio only tried in 0x471550, inert there but this fn has register range/x/y/z float claimants instead). Orig seats pool=eax live through slot [eax+ecx*4+0x24de4] and player [eax+ecx*4+0x25d84] loads, params=edx, id cx->ecx movzx chain, so dying slot value needs push esi/mov esi/test/pop esi (obj 138 vs orig 144). Plain pool/id are weak claimants letting slot die caller-saved; register pool/id claim eax/ecx priority as orig. Same values/order. */
     register CPlayerPoolW8 *pool = g_004FC438->m_8;
-    register unsigned short id = (unsigned short)params[1];
+    /* B20R53: register params copy p between pool and id (register player R52 inert, obj 138 vs orig 144). Orig params pointer lives in edx across the whole guard: mov edx,[esp+8] / mov cx,[edx+4] id / cmp cx,1000 / push esi slot temp (pool eax + id ecx + params edx live, slot needs esi) / player eax / fld range/x/y/z [edx+8..0x14]. This fn alone of the trio reads params directly with no p identity, so compiler can reload params from its arg slot after the player test, freeing edx at the slot test and folding push/pop esi. Register p (twin 0x471550 shape) claims edx live id-through-coords. Same values/order. */
+    register int *p = params;
+    register unsigned short id = (unsigned short)p[1];
     /* B20R50: register range/x/y/z born after pool/id, mirroring orig fld range/x/y/z last after pool/id/slot/player tests; same values/order. */
     register float range;
     register float x;
@@ -376,10 +378,11 @@ int Func004714C0(void *amx, int *params)
                plain args + volatile-dz-member anchor +
                merged tree is untried and should shrink ~28
                toward 144. Same values, one read each. */
-            range = *(float *)&params[2];
-            x = *(float *)&params[3];
-            y = *(float *)&params[4];
-            z = *(float *)&params[5];
+            /* B20R53: coord cells read via register p (see p note above), orig fld [edx+8]/[edx+0xc]/[edx+0x10]/[edx+0x14] range/x/y/z order. Same values/order. */
+            range = *(float *)&p[2];
+            x = *(float *)&p[3];
+            y = *(float *)&p[4];
+            z = *(float *)&p[5];
             if (player->Method004714C0(range, x, y, z)) {
                 return 1;
             }
@@ -530,7 +533,8 @@ int Func00471550(void *amx, int *params)
        (5 short); register pool gives the eax claimant
        equal priority so those orig bytes materialise.
        Same values/order. */
-    register CPlayerPoolW8 *pool = g_004FC438->m_8;
+    /* B20R53: register hints dropped from pool/p/id/player (each proven inert singly R42-R44/R49, obj 116 vs orig 121; volatile z restored R51 + forceinline helper also 116). Orig dying slot temp needs callee-saved esi (push esi/mov esi,[eax+ecx*4+0x24de4]/test esi,esi/pop esi) because pool=eax, params=edx, id=ecx are live; helper register e is the value that must claim esi, but four caller register hints saturate VC7.1 register priority ahead of it. Plain pool/p/id/player (matched-template w04 caller shape) leave e sole register claimant. Same values/order. */
+    CPlayerPoolW8 *pool = g_004FC438->m_8;
     /* B20R37: plain p copy fed by a single volatile
        read of the params variable itself.  Orig is
        byte-identical in shape to the matched twin
@@ -554,7 +558,7 @@ int Func00471550(void *amx, int *params)
        volatile p reads of the R33 volatile alias
        (obj 130, frame 12).  Same values/order. */
     /* B20R43: register p fed by volatile params read (obj 116 vs orig 121; register id R42 inert at 116). Orig params pointer lives in edx throughout: mov edx,[esp+0x10] entry, mov cx,[edx+4] id, coord loads mov eax,[edx+8]/[edx+0xc], mov edx,[edx+0x10] z last destroying edx. Plain p substitutes/folds coord homes into direct pushes losing 5 bytes; register p after pool (register-first R34 was before pool, obj 130) claims edx priority keeping x->[esp+4], y->[esp], z push+spill [esp+0x14], y/x reload pushes. Same values/order. */
-    register int *p = *(int *volatile *)&params;
+    int *p = *(int *volatile *)&params; /* B20R53: plain p, see register-demotion note at pool */
     /* B20R42: register id, mirroring twin 0x004715d0 R41 (obj 114 vs orig 121; int fDistance R41 regressed 116->114, reversed below). Orig id is ecx-chain: mov cx,[edx+4]/cmp cx,1000/movzx ecx,cx, ecx reused player load/this, edx params for coord loads. Register id gives that chain priority claim. Same value. */
     register unsigned short id = (unsigned short)p[1];
     /* B20R41: fDistance as INT home, mirroring
@@ -659,7 +663,7 @@ int Func00471550(void *amx, int *params)
            helper note; caller e B20R46 inert). */
         if (pool->GetSlotState(id)) {
         /* B20R49: register player (untried; register pool/p/id R42-R44 inert obj 116 vs orig 121). Orig player is ecx chain: mov ecx,[eax+ecx*4+0x25d84] reusing id's ecx, test ecx,ecx, ecx stays this for call 0x4840f0 while p=edx coord loads x->[esp+4]/y->[esp]/z edx push+spill [esp+0x14]. Plain player is weak claimant letting coords fold to direct pushes; register player claims ecx/this priority forcing orig coord homes+reload pushes. Same values/order. */
-        register CPlayerW8 *player = pool->GetPlayerW8(id);
+        CPlayerW8 *player = pool->GetPlayerW8(id); /* B20R53: plain player, see register-demotion note at pool */
         if (player) {
             x = p[2];
             y = p[3];

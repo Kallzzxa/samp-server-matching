@@ -642,10 +642,10 @@ __declspec(noinline) void Func0048B030(
        lea+slot store at assignment, before matchPos). */
     unsigned int * volatile ptr1;
     /* B20R50: register len0 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm xor esi,esi len0 / xor ebx,ebx len1 pair, len0 slot store [esp+0x14], reload mov esi,[esp+0x14] in decide -- len1 register R48/R49 inert, len0 itself never hinted; seating esi home may reorder push/lea scheduling). */
-    unsigned int len0; /* B20R51: plain len0, zeroed after ptr block below (asm xor esi,esi len0 / xor ebx,ebx len1 only after lea ptr0/ptr1, push ebp/esi/edi, ebp=matchPos, edi=cutValue -- declaration zeroing + register hints R48-R50 inert obj309 prefix+0xb lea before push ebx; birth order is the lever) */
+    register unsigned int len0; /* B20R53: register len0+len1 with late zeroing kept (obj309 vs orig301, prefix+0xb orig53 push ebx obj8d lea; asm push ebx before lea ptr0, xor esi,esi/xor ebx,ebx after ptr leas, slot stores [esp+0x14]/[esp+0x18] -- register hints R48-R50 were paired with declaration zeroing and inert, plain+late-zero R51/R52 back to 309; hint+late-birth combo untried, seating ebx/esi homes before ptr0 lea) */
     /* B20R48: register len1 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea ptr0, xor ebx,ebx len1 zero, len1 slot store -- len1 is first callee-saved home seated, plain len1 lets lea emit before push ebx). */
     /* B20R49: len1 zeroed inside the ptr block below, before the ptr0 lea (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea eax ptr0 -- len1 is ebx's value, zeroing it at declaration sinks xor/push behind the lea; birth before ptr0tmp seats ebx first). */
-    unsigned int len1; /* B20R51: plain len1, born with len0 below */
+    register unsigned int len1; /* B20R53: register len1, born with len0 below */
     /* R34: matchPos copied to a register local and
        ptr0 aliased onto the dead matchPos parameter
        slot (obj 304 vs orig 301, frame sub 0x10 vs
@@ -1098,9 +1098,9 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // tail1 returns literal 2 after the pops --
     // a live pointer result differentiates the
     // suffix so both tails emit, +20).
-    /* B20R52: cur arg reloaded from p->m_0 here too (asm mov edx,[esi] at 0x48b352, push edx 0x48b358 for the 0x48aeb0 call -- same m_0 field reload as the 0x48b030 call above). */
+    /* B20R53: cur local at second call, p->m_0 reload kept only at first (R52 both reloads overshot obj390->398 vs orig396; asm mov edx,[esi] at both 0x48b2f4 and 0x48b352, but +8 for two 2-byte reloads means cur home/scheduling also shifted -- half dose: first reload retained, second via cur local which compiler already reloads from its home). */
     register unsigned int *result = Func0048AEB0(lenLimit, matchPos, p->m_4,
-                                        p->m_0, p->m_28, p->m_14,
+                                        cur, p->m_28, p->m_14,
                                         p->m_18, p->m_30,
                                         dist + count, len);
     // B20R3: second advance in upstream MovePos
@@ -1416,8 +1416,9 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         len = 3;
     {
         unsigned int *result;
+        /* B20R53: cur arg reloaded from p->m_0 at second call too (obj443 vs orig446; asm mov edx,[esi] at 0x48b514 before push edx 0x48b51a for 0x48aeb0 call, same field reload R52 added at first call 0x48b4dd -- cur local register-resident misses it, -2 of the -3). */
         result = Func0048AEB0(
-            lenLimitReg, matchPos, p->m_4, cur, p->m_28,
+            lenLimitReg, matchPos, p->m_4, p->m_0, p->m_28,
             p->m_14, p->m_18, p->m_30,
             dist + count, len);
         count = (unsigned int)(result - dist);
@@ -1465,7 +1466,7 @@ advance:
 unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
 {
     /* B20R41: register q copy of p, cur aliased onto the dead p parameter slot (obj 426 vs orig 425, frame sub 0x14 vs orig 0x10 at +0x2; asm esi=p throughout, cur stored to [esp+0x24] which is p's parameter slot, frame slots only delta3/lenLimit/matchPos/hash2 -- plain cur local is the fifth frame home. All field/helper uses go through q so overwriting p's slot with cur is safe; register len/count/distances R36/R39/R40 all inert at frame 0x14). */
-    register CMf424 *q = p;
+    CMf424 *q = p; /* B20R53: plain q copy (obj433 frame0x14 vs orig425/0x10, prefix+0x2 orig10 obj14; asm esi=p single home throughout, frame slots only delta3/lenLimit/matchPos/hash2 -- register q R41 paired with cur-alias and never dropped since; hint may force fifth spill home, hash2 spill R52 inert at 433; esi is natural home for p) */
     unsigned char *&cur = *(unsigned char **)&p;
     /* B20R31: head made identical to twin 0x48b3a0,
        whose orig head is byte-identical to this one

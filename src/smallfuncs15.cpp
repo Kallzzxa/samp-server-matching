@@ -757,7 +757,8 @@ void Func0046D2A0(char **out, int *rem,
        load, no new instruction), claiming edx ahead
        of p so p falls to ecx; pad is overwritten by
        width-n before any use.  Same values/tests. */
-    register int pad = SeatPrec0046D2A0(0, prec); /* B20R52: pr/pad merged into one seated claimant (R51 prec-only seat inert, exact126 p=edx/prec=ecx vs orig p=ecx/prec=edx). Orig prec and pad are a single edx chain: mov edx,[esp+0x1c]/test/jl/scan cmp eax,edx then mov edx,width/sub edx,eax, never two values; separate pr+pad copies split that chain into two claimants p outranks. One pad value carrying prec through scan then overwritten width-n spells the single chain, claiming edx, p falls ecx. */
+    char *p = *out; /* B20R53: p first, see pad note */
+    register int pad = SeatPrec0046D2A0(0, prec); /* B20R53: p born BEFORE pad, orig birth order (R52 merged seated pad-before-p inert, exact126 p=edx/prec=ecx vs orig p=ecx/prec=edx). Orig mov ecx,[ebx] births p first, prec mov edx,[esp+0x1c] only after s test; every dose since R38 kept pad/pr claimant before p, inverting orig birth order. Spelling orig order should seat p in ecx at its first load, prec/pad chain then taking edx. R52 merged chain kept. /* was B20R52: pr/pad merged into one seated claimant (R51 prec-only seat inert, exact126 p=edx/prec=ecx vs orig p=ecx/prec=edx). Orig prec and pad are a single edx chain: mov edx,[esp+0x1c]/test/jl/scan cmp eax,edx then mov edx,width/sub edx,eax, never two values; separate pr+pad copies split that chain into two claimants p outranks. One pad value carrying prec through scan then overwritten width-n spells the single chain, claiming edx, p falls ecx. */
     /* B20R35: p plain, register hint dropped (exact
        size 126, only p=edx/prec=ecx swapped vs orig
        p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
@@ -790,7 +791,6 @@ void Func0046D2A0(char **out, int *rem,
        mov ebx,out / mov ecx,[ebx] p / push esi / mov
        esi,s; s parameter mutated directly in copy loop
        add esi,4 as in pre-R43 exact-size shape. */
-    char *p = *out; /* B20R51: SeatP fastcall seat dropped, SeatPrec kept (R49 both seats inert, exact 126, p=edx/prec=ecx swapped vs orig p=ecx/prec=edx). Orig p born mov ecx,[ebx] plain deref of out=ebx, prec mov edx,[esp+0x1c] test/jl scan cmp eax,edx, pad coalesces edx. Two competing __fastcall inlinee seats (p first-arg ecx, prec second-arg edx) cancel in allocator weighting; prec-only seat is untried combo (R47 p-only inert, R49 both inert) and should claim edx for prec/pad leaving ecx for plain p. Same value/order. */
     int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;
@@ -1286,7 +1286,8 @@ int Func004715D0(void *amx, int *volatile params)
        e spelled as its own statement should claim esi
        exactly as orig.  Same checks/order/values. */
     if (pool) { /* B20R52: nested pool/slot checks instead of && (R51 register obj+volatile z inert obj116 vs orig121). Orig pool test jz fail is separate early branch (test eax,eax/mov edx,params/mov cx,[edx+4]/mov [esp],0/jz) before cmp cx,2000 and slot load push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz, with pool=eax/params=edx/id=ecx live forcing dying slot temp into esi; && lets compiler merge checks and die slot in caller-saved seat folding push/pop+spill bytes. Nesting spells separate orig branches. */
-      if (pool->GetSlotState(id)) {
+      register int e = pool->GetSlotState(id); /* B20R53: explicit dying slot temp e (R52 nested checks inert obj116 vs orig121; caller e R45 was pre-helper-int-return/nested/volatile-z shape). Orig push esi/mov esi,[eax+ecx*4+0x2014]/test esi,esi/pop esi/jz: slot value is a named temp dying in callee-saved esi while pool=eax/params=edx/id=ecx live; inline if-test lets it die caller-saved and folds push/pop+spill bytes. Same checks/order. */
+      if (e) {
         register CPool004715D0::CObj004715D0 *obj = /* B20R51: register obj (volatile-z shape obj116 vs orig121). Orig obj load mov ecx,[eax+ecx*4+0x3f54]/test ecx,ecx then ecx retained as Wrap this across coord loads x/y/z and pushes; register obj is untried claimant for that ecx seat, forcing slot temp (pool eax/params edx/id ecx live) into push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi. Same value/checks. */
             pool->GetObject(id);
         if (obj) {

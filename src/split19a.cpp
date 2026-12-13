@@ -328,7 +328,24 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        seat ebx=ca ahead of esi=p/ebp=sub, restoring
        orig push order ebx,ebp,esi,edi and dropping
        the excess shuffle bytes. Semantics identical. */
-    /* B20R50: ca moved into inner loop (see below). */
+    /* B20R53: ca declared at function top, before p
+       (obj 154 vs orig 152, push esi vs orig push ebx;
+       R52 register ca on the a/b base inert). Orig
+       pushes ebx,ebp,esi,edi -- bl=inner helper result
+       (mov bl,al 468cf4, cmp bl,al 468cfe) is the first
+       callee-saved claimant, ahead of ebp=sub and
+       esi=p, exactly the declaration-order seating of
+       matched twin 468d50 (ebp,esi,edi,ebx = n,a,b,ca).
+       ca-before-p was only tried on the pre-a/b
+       assignment-in-condition index base (B20R46/R47,
+       inert 155); on the current a/b base ca is an
+       in-loop initializer declared after p/a/b, so p
+       claims esi first. Declaring plain ca ahead of p
+       (register hint dropped, R52 inert) and assigning
+       it in the inner loop should seat ebx=ca first,
+       restoring orig push order and dropping the
+       excess shuffle bytes. Semantics identical. */
+    char ca;
     const char *p = s;
     if (!*p)
         return 0;
@@ -459,7 +476,8 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                    push order ebx,ebp,esi,edi and dropping
                    the excess shuffle bytes. Semantics
                    identical. */
-                register char ca = (char)Helper00468C60_19(
+                /* B20R53: assignment to top-declared ca. */
+                ca = (char)Helper00468C60_19(
                     (unsigned char)*a);
                 if (ca != (char)Helper00468C60_19(*b))
                     break;

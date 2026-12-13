@@ -382,7 +382,24 @@ int Func0047EDF0(void *amx, register int *params)
                    helper (matched lea eax,temp shape)
                    was never tried in this function.
                    Same 16 bits/order. */
-                Write16UW59(&bs, objectid);
+                /* B20R53: explicit dword temp in local
+                   helper. Asm: lea eax,temp/push eax/
+                   lea ecx,bs/mov [temp],edi -- FULL dword
+                   store (89 7c..) of di local (upper zero
+                   from movzx edi,si). Obj +1 under static
+                   helper (R51/R52 inert): ushort param
+                   home store is word mov [temp],di
+                   (66 89 7c.., +1). uint t=v forces the
+                   dword edi store; same 16 bits/slot. */
+                struct W16D53 {
+                    static __forceinline void
+                    Write(CBitW59 &b, unsigned short v)
+                    {
+                        unsigned int t = v;
+                        b.Method0044DF40((char *)&t, 16, 1);
+                    }
+                };
+                W16D53::Write(bs, objectid);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -706,7 +723,15 @@ int Func0047F7E0(void *amx, register int *params)
             static __forceinline char *Write(char *dst,
                                              unsigned short v)
             {
-                *(unsigned short *)dst = v;
+                /* B20R53: dword store to dst slot. Asm:
+                   xor eax/mov ax,[esi+4]/mov [temp],eax
+                   then xor edx/mov dx,[esi+8]/mov
+                   [temp],edx -- zero-extended ushort
+                   stored as FULL dword both times. Obj
+                   -2: ushort dst store + movzx load is
+                   1B shorter per write than xor/mov16 +
+                   dword store. uint cast restores both. */
+                *(unsigned int *)dst = v;
                 return dst;
             }
         };
@@ -987,14 +1012,24 @@ int Func0047F9D0(void *amx, register int *params)
            as the helper's first claimant (ecx, this),
            leaving al for the uchar value and ecx for
            the temp lea as in orig. Same byte/order. */
+        /* B20R53: helper arg order swapped, value
+           first. Asm: mov al,[esi+8] FIRST, then
+           push 1/push 8/lea ecx,temp/push ecx/lea
+           ecx,bs/mov [temp],al -- value is first
+           claimant (al), temp ptr second (ecx).
+           Obj seats dl/eax (CI +0x5e/+0x65/+0x68/
+           +0x79) under bs-first helper (R50 inert)
+           and every member/direct form: bs/temp
+           address claimed before value. Value-first
+           param order mirrors orig claim order. */
         struct W8Ref50 {
             static __forceinline void
-            Write(CBitW59 &b, unsigned char v)
+            Write(unsigned char v, CBitW59 &b)
             {
                 b.Method0044DF40((char *)&v, 8, 1);
             }
         };
-        W8Ref50::Write(bs, (unsigned char)params[2]);
+        W8Ref50::Write((unsigned char)params[2], bs);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -1202,7 +1237,25 @@ valid:
            direct-sink temps (R48) + register net (R49);
            member overloads were last tried before
            register net existed. Same bits/order. */
-        bs.Method0044DF40((unsigned short)playerid);
+        /* B20R53: Write16 via explicit dword temp,
+           Write8 member retained. Asm: lea eax,
+           temp/push eax/lea ecx,bs/mov [temp],edi
+           FULL dword store of di local; Write8 lea
+           ecx,temp/mov [temp],bl byte store. Obj
+           +2 under member overloads (R50-R52
+           inert): ushort param home word store
+           (66 89..) is +1 vs dword edi store.
+           uint t=v in local helper forces dword
+           store, lea eax temp; same bits/order. */
+        struct W16D53 {
+            static __forceinline void
+            Write(CBitW59 &b, unsigned short v)
+            {
+                unsigned int t = v;
+                b.Method0044DF40((char *)&t, 16, 1);
+            }
+        };
+        W16D53::Write(bs, playerid);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],

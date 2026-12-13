@@ -599,8 +599,27 @@ double GetElapsedTime()
        and its fxch should emit (+2); fmul still sequenced
        after the guard load on both paths. Same values. */
     /* B20R51: R50 plain-copy static init regressed obj 270 -> 264 (init/steady x87 tails re-merged); restore pre-R50 form: cur_sec copy declared before static, static init multiplies that pre-mutation copy, compound multiply after (below). Orig mov cl,[guard] before fmul, duplicated fld/fld st1/fsubrp/fxch/fstp prev tails. */
-    double cur_sec = cur_raw;
-    static double prev_time = cur_sec * 0.001;
+    /* B20R53: multiply BEFORE the static declaration,
+       static init is plain cur_sec (R52 goto inert obj 270
+       vs orig 272; R52 obj bytes: prefix identical to the
+       guard test, then init fld 0.001/fmul/fstp prev_time
+       joins a SHARED steady tail fmul/fld prev_time/
+       fsubr/fstp [esp]/fstp prev_time/fld [esp] -- the
+       split cur_raw + init-multiply + compound-multiply
+       lets VC sink the fmul past the guard test and merge
+       the tails with a spill). Orig fmul qword 0.001 at
+       +0xcb BEFORE mov eax,2/test al,cl guard test, cur
+       already scaled on the x87 stack, init tail fld st0/
+       fld st1/fsubrp/fxch/fstp prev_time and steady fld
+       prev_time/fld st1/fsubrp/fxch/fstp prev_time
+       duplicated in full. Computing cur_sec in one
+       expression above the static (plain form last tried
+       R35 without the R44 prev copy / R49 cur_copy / R46
+       volatile store now present) sequences fmul before
+       the guard as orig; the copies + volatile store keep
+       both fxch tails. Same values/order. */
+    double cur_sec = cur_raw * 0.001;
+    static double prev_time = cur_sec;
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec
@@ -628,7 +647,7 @@ double GetElapsedTime()
        expression, so equality is not visible and
        both tails should emit fxch (+2); fmul qword
        0.001 unchanged. Perf branch untouched. */
-    cur_sec *= 0.001; /* B20R51: compound multiply restored, see above */
+    /* B20R53: compound multiply removed, cur_sec scaled above. */
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

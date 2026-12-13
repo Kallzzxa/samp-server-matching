@@ -669,7 +669,10 @@ void Func00497EF0(CRpc44A *arg)
         // tail (byte in dead slot, lea ecx, jmp tail)
         // instead of outlined helper calls. Expected
         // below 1094 toward 1089.
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(1); // B19R12: restore R6 member shape, see max site
+        { /* B20R53: version reject as bare unsigned char temp + plain Write, same shape as early/max/name sites (obj 1095 vs orig 1089, +6, seh-tail relocation crosses; R52 max enum, R51 length enum, R50 sender clone, R49/R48 bs clones all inert, version was always forceinline WriteByte on this baseline). Orig version mov byte [esp+0x10],1/lea ecx,[esp+0x10]/jmp shared push tail: branch-scope bare temp in the dead slot, like early/max/name; with four bare-plain sites the identical suffixes may cross-jump as orig, removing the +6. Semantics unchanged. */
+            unsigned char reason = 1;
+            bsOut.Write((char *)&reason, 8, 1);
+        }
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
         // Batch 18 R11: serial branch member WriteByte
         // like version (orig serial byte esp+0x10 jmps
@@ -3376,7 +3379,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    into eax for cmp eax,edi. Semantics same. */
                 /* B20R36: guard through a member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flip/volatile/identity/getter/bitfield/comparator/subtraction/assignment-expr/union/helper/this-clone axes all folded to cmp-mem). Dereferencing this->*mp cannot fold into a cmp memory operand the way the plain member does: the count should materialise in eax for cmp eax,edi (+2 = whole delta); bottom test unchanged, semantics identical. */
                 ECnt0049DFC0 CLoop44C::*mp44 = &CLoop44C::m_c1; /* B20R39: enum count via member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; m_c1 int through all prior guard axes, never enum). Enum member-pointer deref is a distinct load class that may materialise eax for cmp eax,edi (+2 = delta); offset/semantics unchanged. */
-                struct SCnt0049DFC0 { ECnt0049DFC0 v; __forceinline operator ECnt0049DFC0() const { return v; } }; SCnt0049DFC0 &cnt44 = *(SCnt0049DFC0 *)((char *)this + 0xc1); /* B20R52: guard count via struct-wrapper reference alias (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R51 bs pointer param and R50 plain enum reference alias inert, count never a struct claimant). Conversion through the wrapper is not the plain enum lvalue the folder folds into cmp-mem: count should materialise in eax for cmp eax,edi. Bottom reload via mp44 unchanged, semantics identical. */ /* B20R50: guard count via a reference alias to the +0xc1 dword (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R49 plain computed-offset value deref inert, volatile/member-pointer/indexed-mp/enum axes all folded to cmp-mem). A reference-bound lvalue is not a value local the folder can fold into the compare operand the same way: the guard should materialise the count in eax for cmp eax,edi. Bottom reload via mp44 unchanged, semantics identical (count not written through cnt44). */ /* B20R49: guard count loaded via plain computed byte-offset deref (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R48 indexed member-pointer deref inert, volatile byte-offset deref B20R14 folded, plain computed-offset deref never tried). A non-volatile load through (char*)this+0xc1 is not the plain m_c1 lvalue, so it may materialise in eax for cmp eax,edi instead of folding into cmp-mem; bottom reload via mp44 unchanged, semantics identical. */
+                struct SCnt0049DFC0 { ECnt0049DFC0 v; __forceinline operator long() const { return (long)v; } }; /* B20R53: wrapper conversion returns long, not enum (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; R52 enum-returning wrapper and R51 bs-pointer inert). A long conversion result compared against long i is a plain scalar claimant that must materialise in eax, unlike the enum lvalue the folder folds into cmp-mem; +2 = whole delta, semantics identical. */ SCnt0049DFC0 &cnt44 = *(SCnt0049DFC0 *)((char *)this + 0xc1); /* B20R52: guard count via struct-wrapper reference alias (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R51 bs pointer param and R50 plain enum reference alias inert, count never a struct claimant). Conversion through the wrapper is not the plain enum lvalue the folder folds into cmp-mem: count should materialise in eax for cmp eax,edi. Bottom reload via mp44 unchanged, semantics identical. */ /* B20R50: guard count via a reference alias to the +0xc1 dword (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R49 plain computed-offset value deref inert, volatile/member-pointer/indexed-mp/enum axes all folded to cmp-mem). A reference-bound lvalue is not a value local the folder can fold into the compare operand the same way: the guard should materialise the count in eax for cmp eax,edi. Bottom reload via mp44 unchanged, semantics identical (count not written through cnt44). */ /* B20R49: guard count loaded via plain computed byte-offset deref (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole delta; R48 indexed member-pointer deref inert, volatile byte-offset deref B20R14 folded, plain computed-offset deref never tried). A non-volatile load through (char*)this+0xc1 is not the plain m_c1 lvalue, so it may materialise in eax for cmp eax,edi instead of folding into cmp-mem; bottom reload via mp44 unchanged, semantics identical. */
                 if (cnt44 > (ECnt0049DFC0)i) { /* B20R45: guard compares enum count against i cast to the same enum type (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; named enum cnt local R43 inert, enum member R39/member-pointer R36/>0 R41 all folded, i was always long in the comparison). Enum-vs-enum is a distinct comparison class from enum-vs-long: both operands must materialise as enum values, so cnt44 should load into eax for cmp eax,edi (+2 = whole delta); i=0 entry, semantics unchanged. */ /* B20R41: guard vs literal 0 wrapped around the do-while, not vs i with early return (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; every prior guard form compared count against i and folded to cmp-mem). Orig edi is i=0 (xor edi,edi at entry, unchanged before the guard), so cmp eax,edi is a count>0 test using the known-zero register and jle skips the whole loop: source shape if (count > 0) do..while(i != count), whose left-operand count should load into eax for cmp eax,edi/jle (+2 = whole delta). Bottom test unchanged, semantics identical for i=0 entry. */
                 do {
                     ((CUnk0049DFC044C *)this)->Wrap0049DD70(i, bs); /* B20R51: bs pointer param, see Run decl */
@@ -4086,17 +4089,14 @@ void *Func004A103544C(void *p, unsigned int size)
        malloc/free returns forward; explicit goto haveP/
        haveSize gives that branch tree instead of inverted
        early returns, may fix prefix test encoding. */
-    if (p) {
-        goto haveP44C;
+    /* B20R53: head guards back to plain early-return form (obj 430 vs orig 412, prefix +0x13 orig 0x75 short jnz obj 0x0f near jnz; goto-form head B20R30 made the first guard a near branch and grew obj past the old 425). Orig cmp edi,ebx/jnz +0xe over push/call/pop/jmp malloc tail, then cmp esi,ebx/jnz +0xc over free tail: exactly if(!p) return malloc(size); if(!size){free(p);return 0;} layout with short forward branches. Semantics identical. */
+    if (!p) {
+        return Helper0049F65444C(size);
     }
-    return Helper0049F65444C(size);
-haveP44C:
-    if (size) {
-        goto haveSize44C;
+    if (!size) {
+        Helper0049F66644C(p);
+        return 0;
     }
-    Helper0049F66644C(p);
-    return 0;
-haveSize44C:
     if (g_0051C93444C == 3) {
         for (;;) {
             result = 0;
@@ -6175,10 +6175,11 @@ finish:
        store assignment normalised one byte shorter;
        sign is 0 or 0x8000 so semantics identical. */
     /* B20R31: sign-or on a local copy (orig ld fields in edx/ebx/esi/eax, or eax,[sign] at 0x4adf0a, then word store [out+0xa],ax among the field stores -- no RMW on the ld slot; fr-array RMW B20R29/B20R30 cost +2, 1030 vs 1028). Copy r scalar-replaces into regs so the or lands on eax as orig. */
-    {
-        CLd12_44D r = ld;
-        r.m_a = (unsigned short)(r.m_a | sign);
-        *out = r;
+    { /* B20R53: per-field out stores in orig store order (obj 1039 vs orig 1028, +11, seh-tail relocation crosses; local-copy r + whole-struct copy was the R31 shape). Orig tail: mov ecx,[out]/or eax,[sign]/pop edi/mov [ecx+6],esi/mov [ecx+2],ebx/mov word [ecx+0xa],ax/mov eax,[retval]/mov word [ecx],dx -- fields land in edx/ebx/esi/eax and store m_6,m_2,m_a,m_0 with sign ORed into eax, no struct-copy temp home. Mirroring that store order may drop the copy-temp traffic making up the +11; semantics identical. */
+        out->m_6 = ld.m_6;
+        out->m_2 = ld.m_2;
+        out->m_a = (unsigned short)(ld.m_a | sign);
+        out->m_0 = ld.m_0;
     }
     return retval;
 }

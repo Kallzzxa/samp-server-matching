@@ -2323,8 +2323,9 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
         // pPacket; separate itor sync, obj +14).
         ++*(CIter43b *)&node;
     }
-    Import004B2264_43b(s, pPacket, (int)(pCur - pPacket), 0, to, tolen);
-    Helper0049F666_43b(pPacket);
+    char *pkt = pPacket; /* B20R53: pkt copy for send/free (asm esi=pPacket invariant at loop2 tail, restored mov esi,[esp+0x10] after memcpy clobbers esi, then sub ebp,esi/push esi to import and push esi to free, single home reload; obj 528 vs orig 518). pPacket is a reference alias of the itor slot, so each send/free use reloads the slot; a plain pkt copy mirrors the one esi restore feeding len+import+free. Same pointer. */
+    Import004B2264_43b(s, pkt, (int)(pCur - pkt), 0, to, tolen);
+    Helper0049F666_43b(pkt);
 }
 
 // ---- 0x00490ce0 (CConsole::Execute) ----
@@ -4533,18 +4534,19 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
            register claimant born before the player test
            while keeping the esi live range; may trim the
            +5 toward orig. Semantics identical. */
+        CVehiclePool43d *vehPool; /* B20R53: vehPool local loaded in the vehw comma test, used for m_2014 + Method00467470 (asm mov edx,[buf]/cmp dx,0x7d0/mov ecx,[edi+0xc]/jnc/movzx eax,dx/mov esi,[ecx+eax*4+0x2014], then push edx/call 0x467470 with ecx still vehPool, no reload; obj 572 vs orig 566). Field form m_c-> at both uses reloads ecx from this; a named vehPool born before the bound branch mirrors the single ecx load kept across the array load/test into the call. Method004676E0 below keeps m_c field form (orig reloads ecx,[edi+0xc] there). Same values. */
         if (player &&
-            (vehw = *(unsigned int *)buf,
+            (vehw = *(unsigned int *)buf, vehPool = m_c,
              (unsigned short)vehw < 2000)) {
             CVehicle43d *vehicle = /* B20R50: register vehicle at use + nested fs/gm ifs reverted to && below (asm vehicle=esi mov esi,[ecx+eax*4+0x2014]/test esi, mov esi,eax from Method00467470 kept across dest stores/script calls, fs ecx=[edi+4]/test/mov edi,[edi] gm/jz/test edi/jz single chain; obj 572 vs orig 566, nested-if R49 regressed 571->572). Plain vehicle at use R39 predates fs/gm locals R46; register claimant at first load mirrors esi live range with no home slot, may trim excess. Same values. */ /* B20R51: plain vehicle restored (R50 register vehicle regressed obj 571->572 vs orig 566; asm vehicle=esi from [ecx+eax*4+0x2014] then mov esi,eax from Method00467470). Revert known +1 regression, paired with register fs/gm below. */
-                m_c->m_2014[(unsigned short)vehw];
+                vehPool->m_2014[(unsigned short)vehw];
             if (vehicle && player->m_53d[(unsigned short)vehw]) {
             // Batch 18 R13: register vehicle (orig
             // vehicle=esi kept across dest stores
             // and script calls; plain vehicle,
             // obj +1).
             vehicle = // B20R4: register vehicle in volatile-vehw context (volatile vehicle inert obj -4; orig vehicle=esi across dest/script, register claimant may seat esi)
-                m_c->Method00467470(vehw);
+                vehPool->Method00467470(vehw);
             // Batch 18 R11: dest stores in orig order
             // 30/34/10/38/14/0/18/4/8 (orig interleaved
             // store schedule, buf[2] test amid them;
@@ -4737,17 +4739,20 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
                 // reloaded g/m_14 per use, obj +8)
                 CObjectPool43d *objPool =
                     g_004FC438->m_14;
-                if (sync.m_1.w < 2000 &&
-                    objPool->m_f46280[
-                        sync.m_1.w]) {
-                    sync.m_0 = 3;
+                if (sync.m_1.w < 2000) { /* B20R53: named elem + duplicated else-call (asm cmp ax,0x7d0/jnc else, movzx eax,ax/mov edi,[ecx+eax*4+0xf46280]/test edi,edi/jz else, mov [buf],dl store-3, else: push dword[buf+1]/push packet-id/call 0x46fe30 with ecx=objPool, store-4; push/pop edi around player branch; obj 390 vs orig 400). &&-test on the array element lets VC cmp memory directly with no edi claimant; naming elem mirrors mov edi/test edi and the callee-save push/pop, duplicated Method call cross-jumps to the single orig else block. Same values/paths. */
+                    void *elem = objPool->m_f46280[sync.m_1.w];
+                    if (elem) {
+                        sync.m_0 = 3;
+                    } else if (objPool->Method0046FE30(
+                                   packet->m_0,
+                                   sync.m_1.d)) {
+                        sync.m_0 = 4;
+                    }
                 } else if (objPool->Method0046FE30(
                                packet->m_0,
                                sync.m_1.d)) {
                     sync.m_0 = 4;
                 }
-            }
-            memcpy(player->m_307f, buf, 0x28);
             // B20R6: fs/gm cached locals for script calls
             // (buf-first decl improved obj -10 to -8; orig
             // this=ebx gm=ebx at calls, player=esi homed --
@@ -5340,42 +5345,14 @@ void CUnk00496CE0::Wrap(int id)
        into one cmp; zeroing i inside the branch forces the
        separate head cmp eax,edi/je pair (+2). */
     i = 0; /* B20R43: if-do rotation restored (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end/push ebp/mov ebp,id/push esi, bounds cmp edi,eax/jc, tail inc edi/cmp edi,eax/jnz; obj 497 vs orig 505 after R33 for-rotation, vs 503 if-do era). Guard count!=i, pid inside, do-while tail != mirrors three orig cmps. */
-    register int count = m_109; /* B20R50: register count feeding head+bounds, volatile head R49 reverted (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end, push ebp/mov ebp,id/push esi, bounds cmp edi,eax/jc load/xor esi else, tail inc edi/cmp edi,eax/jnz with eax reloaded; obj 511 vs orig 505, volatile head R49 regressed 503->511). Orig count lives in eax across head and bounds cmps; a register count used by both the head test and the bounds ternary below mirrors that single eax claimant and may force the separate head cmp pair (+2 from 503 base). Same values. */
+    int count = m_109; /* B20R53: plain count (revert R50 register count) + if/else bounds below (asm mov eax,[ebx+0x109]/xor edi,edi/cmp eax,edi/je end, push ebp/mov ebp,id/push esi, cmp edi,eax/jc load-arm, xor esi,esi else, tail inc edi/mov eax,[ebx+0x109] reload/cmp edi,eax/jnz bounds; obj 515 vs orig 505, R50 register count regressed from 511, R49 volatile head 503->511). Orig count lives only in eax head->bounds, never a callee-save claimant (ebx=this/edi=i/esi=elem/ebp=pid all taken); plain count restores eax-only live range, if/else bounds mirrors jc-to-load/xor-else layout vs ternary. Same values. */
     if (count != i) {
         pid = id;
         do {
-            // B19R5: Get bounds expanded as ternary
-            // (orig bounds cmp edi,eax/jc with xor
-            // esi else arm; inline Get() merged the
-            // else arm, obj -2, ternary may restore
-            // the xor +2).
-            // B19R9: Get(i) inline (orig cmp edi,
-            // eax/jb + xor esi else; ternary jae
-            // obj -2, Get in do-while combo new).
-            /* B20R18: explicit bounds re-check around
-               Get (obj 503 vs orig 505, one merged cmp;
-               orig head cmp eax,edi/je plus Get bounds
-               cmp edi,eax/jb with xor esi else).  Loop
-               rotations, signed/unsigned/register i,
-               volatile x/pid, positive-return Get
-               B20R15, assignment-expr i=0 B20R16 and
-               register count temp B20R17 all left VC
-               merging the head and bounds cmps.  A
-               caller-side re-check feeding Get is
-               untried: the ternary cmp can absorb the
-               head-test flags while Get keeps its own
-               bounds cmp+jb, restoring the orig
-               two-cmp structure (+2).  Semantics
-               identical (Get returns 0 out of bounds). */
-            elem = i < (unsigned int)count ? m_105[i] : 0; /* B20R50: bounds ternary on register count, see head */ /* B20R21: inline Get(i) restored in the
-               count-head-swap context (obj 503 vs orig 505, one
-               merged cmp; orig head cmp eax,edi/je plus Get bounds
-               cmp edi,eax/jb with xor esi else arm). The explicit
-               caller-side bounds if/else R18 lets VC merge its cmp
-               with the head test; Get's positive-return form R15
-               was only tried before the R20 head-operand swap.
-               Get inlined keeps its own bounds cmp+jb and xor esi
-               else arm as a separate pair, restoring +2. */
+            if (i < (unsigned int)count)
+                elem = m_105[i];
+            else
+                elem = 0;
             x = i;
             bs.Write((char *)&x, 32, 1);
             x = m_109;

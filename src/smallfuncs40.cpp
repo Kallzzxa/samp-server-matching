@@ -260,7 +260,8 @@ void CUnk00466880::Wrap(int to)
                 // strlen, byte store bl, movzx eax,bl for
                 // Write2; unsigned-char len B18R8 forced
                 // a byte local at the same size).
-                int len = strlen(name);
+                /* B20R53: register len. Asm: orig strlen result mov ebx,eax, byte store mov [x],bl, movzx eax,bl for Write2, len=EBX across three Write calls; plain int len since B18R14 may slot/reload. */
+                register int len = strlen(name);
                 x40a = i;
                 bs.Write((char *)&x40a, 16, 1);
                 x40a = v;
@@ -778,15 +779,17 @@ void CUnk00467860::Wrap(int id, int to)
            to pkt base while x3 stays esp+0xc; union/
            alias/plain-local forms all homed +4 or -4. */
         /* B20R50: tail x anchored from bs slot ((int *)&bs)[-79] (orig bs lea [esp+0x14c], pkt/tail-x esp+0x10, diff 0x13c=79 ints; obj tail disps +4 esp+0x14 via x3[1] R33 and every pkt alias/union form). bs address is correctly seated in head; deriving tail address from it folds to pkt base. */
-        if ((((int *)&bs)[-79] = strlen(elem->m_ce)) != 0) {
+        /* B20R53: plate pointer in register local ce40a. Asm: orig lea edi,[esi+0xce] once after Send, EDI feeds both inline strlens and push edi for Write2, pop edi after trailer test; source recomputes elem->m_ce three times. */
+        register char *ce40a = elem->m_ce;
+        if ((((int *)&bs)[-79] = strlen(ce40a)) != 0) {
         CBit40a bs2;
-        int len = strlen(elem->m_ce);
+        int len = strlen(ce40a);
         ((int *)&bs)[-79] = id;
         bs2.Write((char *)((int *)&bs - 79), 16, 1);
         *(unsigned char *)((int *)&bs - 79) =
             (unsigned char)len;
         bs2.Write((char *)((int *)&bs - 79), 8, 1);
-                bs2.Write2(elem->m_ce, (unsigned char)len);
+                bs2.Write2(ce40a, (unsigned char)len);
         g_004FC438_40a->Send00493C10(g_sz004BB330_40a, &bs2, to, 2);
         }
     }
@@ -1040,11 +1043,11 @@ void CUnk00468540::Process()
     int iReceived;
 
     memset(szTmp, 0, sizeof(szTmp));
-    iTotalLen = 0;
     memset(szRecvBuffer, 0, sizeof(szRecvBuffer));
     bGotHeader = 0;
     bGotContentLen = 0;
-    iContentLen = iTotalLen;
+    /* B20R53: no iTotalLen zero-store, iContentLen = 0 direct. Asm: orig xor esi,esi after szTmp memset, flag byte stores, mov [esp+0x18],esi iContentLen, member zero stores; iTotalLen slot esp+0x14 first stored in loop after add esi,ebx (mov [esp+0x14],esi), never zero-stored at head. Obj +4 = one extra slot store; dropping iTotalLen=0/copy leaves ESI zero as the iTotalLen register value. */
+    iContentLen = 0;
     // B20R10F: iContentLen copied from iTotalLen
     // after the flag stores (orig mov [esp+0x20],
     // esi zero store to iContentLen slot between
@@ -2213,8 +2216,8 @@ extern double g_d004B2708_40c;   // 10.0
 // to the out slot, fisub that slot; register size
 // R8-R10 and digit-to-size-slot R10 took obj
 // +15 -> +26).
-void Func0046D3A0(char *out, int size, double val, int width,
-                  int prec, int zeropad)
+void Func0046D3A0(char *out, int size, double val, register int width,
+                  int prec, int zeropad) /* B20R53: register width param (mangling unchanged). Asm: orig mov eax,[width] once at pad head, cmp esi,eax, dec eax at pad tail, width=EAX; plain width param decremented in place since B18R10 may reload/store its slot each pad iteration. */
 {
     // Orig keeps val/frac on the x87 stack (fld st0 before
     // each __ftol), digit in the dead out slot, sign/i/p/size
