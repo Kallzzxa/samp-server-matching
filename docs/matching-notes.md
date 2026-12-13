@@ -925,3 +925,10 @@ Proven findings:
 stub `SAMPRakNet.hpp`; functions that need open.mp server code are emptied.
 28 previously mismatched units now use these bodies (see config/units.csv).
 Adopted from user-supplied zip snapshot; CI verification pending at adoption.
+
+## Toolchain library units (adopted from user zip2 2026-12-13)
+
+Units with source `lib:libcmt.lib` / `lib:libcpmt.lib` are compared directly
+against the VC7.1 static libs (tools/lib_units.py; relocations masked, then
+checked against known symbol addresses when added). No source is compiled for
+them. 173 added; ambiguous and conflicting candidates were left out.

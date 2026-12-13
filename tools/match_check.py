@@ -1825,6 +1825,9 @@ def run_cl(cl_exe, src_path, out_obj, flags, extra_includes=None):
     return res.returncode, res.stdout + res.stderr
 
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cl", default="cl.exe", help="Path to cl.exe")
@@ -1877,6 +1880,26 @@ def main():
     mismatches = 0
 
     for (target, src_rel, unit_flags), funcs in sorted(by_unit.items()):
+        if src_rel.startswith("lib:"):
+            # Toolchain static-library units: nothing to compile.
+            if args.compile_only:
+                continue
+            import lib_units
+            lib_dir = os.environ.get("VC71_LIB") or os.path.join(
+                os.path.dirname(os.path.abspath(args.cl)), "..", "lib")
+            lib_path = os.path.join(lib_dir, src_rel[4:])
+            for r in funcs:
+                addr = int(r["address"], 16)
+                total_checked += 1
+                orig = load_asm_bytes(os.path.join(ROOT, "asm", "text", f"func_{addr:08x}.s"))
+                if os.path.exists(lib_path) and lib_units.match(orig, lib_path, r["symbol"]) is not None:
+                    matched_count += 1
+                    print(f"  [MATCH]    0x{addr:08x} {r['symbol']}: {src_rel}")
+                else:
+                    mismatches += 1
+                    print(f"  [MISMATCH] 0x{addr:08x} {r['symbol']}: {src_rel}")
+            continue
+
         src_path = os.path.join(ROOT, src_rel)
         base_dir = ROOT if target == "samp-server" else os.path.join(ROOT, target)
         obj_name = src_rel.replace("/", "_").replace("\\", "_") + ".obj"
