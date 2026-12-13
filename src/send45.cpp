@@ -530,7 +530,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         packet = m_58.Peek(); // B19R9: upstream Peek()
         if (packet->m_28 == 0) {
             m_58.Pop();
-            if (packet->m_34 != j)
+            if (packet->m_34 != (void *)j) // cast for host check; cmp ecx,ebx form kept
                 Helper004A1368_45(packet->m_34);
             m_728.Release(packet);
             continue;
