@@ -558,9 +558,8 @@ int Func0047B810(void *amx, register int *params) /* B20R44: register params cla
        keeps edi=len+1 for alloca rounding and the Helper
        push, len slot dead after so its store can drop, as
        in matched sibling 0x47b370 ++len1 copy form) */
-    /* B20R47: len+1 expression, no ++len (asm 47b852 eax=[ebp-0x14] len, 47b85c lea edi,[eax+1], alloca rounding from edi, 47b875 push edi at Helper00403350, len slot never stored after Helper004031D0; ++len R45/R46 obj 341 vs orig 340 risks a dead len-slot store for the increment. Plain len+1 in both spots CSEs into edi=len+1 with no slot store, as orig) */
-    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len + 1); // B20R47: push edi len+1
+    if (len > 0 && (str = (char *)_alloca(++len)) != 0) {
+        Helper00403350(str, (int)params, 0, len);
     } else {
         str = 0;
     }
@@ -685,9 +684,8 @@ int Func0047B970(void *amx, int *params)
        pre-R37 both inert. ++fr41.len keeps edi=len+1, slot
        store dead, and the strlen len1 declared late can
        coalesce into the dead cell/len slots) */
-    /* B20R47: fr41.len+1 expression, no ++fr41.len (asm 47b9e2 eax=[ebp-0x1c] len, 47b9ec lea edi,[eax+1], alloca rounding from edi, 47ba05 push edi at Helper00403350, len member slot never stored after Helper004031D0; ++fr41.len R45/R46 obj 395 vs orig 394 risks a dead member-slot store since fr41 stays live. Plain len+1 CSEs into edi with no store, as orig) */
-    if (fr41.len > 0 && (str = (char *)_alloca(fr41.len + 1)) != 0) {
-        Helper00403350(str, fr41.cell, 0, fr41.len + 1); // B20R47: push edi len+1
+    if (fr41.len > 0 && (str = (char *)_alloca(++fr41.len)) != 0) { // B20R45: ++len form
+        Helper00403350(str, fr41.cell, 0, fr41.len); // B20R45: push edi len+1
     } else {
         str = 0;
     }
@@ -1476,9 +1474,9 @@ int Func004807F5(void *amx, int *params)
     // landed len+0x48, volatile v1/v2 declared last took high
     // slots); volatile members keep reload/restore at Writes.
     struct Frame41u {
-        volatile int v1; /* B20R47: volatile v1/v2/v3 members (asm stores 4808de mov [ebp+0x48],edx v1 / 4808e4 mov [ebp+0x4c],eax v2 / 4808d6 mov [ebp+0x50],ecx v3 after strlen, then reloads each slot at its Write 48090f eax=[ebp+0x48] / 480928 edx=[ebp+0x4c] / 480941 ecx=[ebp+0x50] with late store into len slot; plain members R6/R15/R46 obj 492 vs orig 497 let the compiler keep/reload values from par[] and drop slot store+reload pairs. Volatile members force both store and reload; addr stays plain, its address is taken) */
-        volatile int v2; // B20R47: volatile v2
-        volatile int v3; // B20R47: volatile v3
+        int v1; // B20R6: plain v1/v2/v3 with len-temp Writes (obj -12; volatile members made len=v lea own slot, orig reload slot store len+0x5c lea len per dword)
+        int v2; // B20R6: plain v2
+        int v3; // B20R6: plain v3
         int addr;
         volatile unsigned char c;
         char _pad41u[3];
@@ -1490,9 +1488,9 @@ int Func004807F5(void *amx, int *params)
     int &len = fr41.len;
     volatile unsigned char &c = fr41.c;
     int &addr = fr41.addr;
-    volatile int &v3 = fr41.v3; // B20R47: volatile ref
-    volatile int &v2 = fr41.v2; // B20R47: volatile ref
-    volatile int &v1 = fr41.v1; // B20R47: volatile ref
+    int &v3 = fr41.v3; // B20R6: plain refs
+    int &v2 = fr41.v2; // B20R6: plain ref
+    int &v1 = fr41.v1; // B20R6: plain ref
     CBitB41 bs;
     register char *str; // B19R3: register str (orig esi home)
     register int len1; /* B20R31: explicit len1 claimant (orig lea ebx,[eax+1] from len load, eax=ebx rounded for _alloca, push ebx as Helper00403350 size; ebx later reused for slen) */
@@ -2029,19 +2027,9 @@ body41e:;
         do { // B20R42: unconditional first strcmp (orig jmp 481eb3)
             if (!strcmp((char *)str, *p)) // B20R37: volatile str read per iteration (orig mov ebx,[ebp-4] back-edge reload)
                 goto found41;
-            /* B20R47: explicit register count load in the loop
-               body before the increments (asm 481ee4 mov eax,[ebp-8]
-               count, 481ee7 inc edi, 481ee8 add edx,4, 481eeb cmp
-               edi,eax, 481eed jl reload-str; cntL41 in the condition
-               R42-R46 all inert obj 330 vs orig 331, coalescing into
-               cmp edi,[ebp-8]. A named register load sequenced
-               before i++/p++ materialises eax and the reg/reg cmp
-               in orig order; count read once per non-matching
-               iteration, as orig) */
-            register int cntL41 = count; // B20R47: eax count load
             i++;
             p++;
-        } while (i < cntL41); // B20R47: cmp edi,eax
+        } while (i < IntA41(count)); // B20R46: cmp edi,eax on identity-loaded count
     }
     return 0;
     // Round 6 (b18): found block after the return-0 tail

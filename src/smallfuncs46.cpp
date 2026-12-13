@@ -1561,25 +1561,9 @@ reject2: /* B20R40: orig 0x49d422 name arm */
                this arm only, as orig; block-local form was
                last tried inline pre-auth (B20R10F), never
                in the post-auth arm position R40 created. */
-            /* B20R47: assignment inside the WriteBits
-               argument, on small.reason itself.  Orig
-               name arm 0x49d422: push 1 / push 8 / lea
-               eax,[esp+0x18] / mov byte [esp+0x18],2 /
-               push eax / jmp 0x49d447 shared lea bsOut
-               + call; under the two pushes esp+0x18 is
-               base esp+0x10, the small.reason slot (the
-               1/4 arms store there at 0x49d432/439).
-               The separate volatile local (B20R42, obj
-               1622 -> 1633 vs orig 1646) owns a second
-               slot and stores before the pushes; the
-               R46 alias form was collateral-dropped
-               with the whole file (compile-failing
-               e480 use sites) and never reached CI.
-               &(small.reason = 2) evaluates after the
-               1/8 pushes, lea before the imm store,
-               on the orig slot. */
-            bsOut.WriteBits46((char *)&(small.reason = 2),
-                              8, 1);
+            volatile unsigned char reason2;
+            reason2 = 2;
+            bsOut.WriteBits46((char *)&reason2, 8, 1);
         }
         goto rejectSend;
 reject1: /* B20R40: orig 0x49d432 */
@@ -2128,41 +2112,28 @@ int Func0049E480(unsigned int ip,
        only, semantics/mangling unchanged. */
 #pragma pack(push, 1)
     struct CFrame46 {
-        /* B20R47: frame members are the orig
-           reserved i-case slots (langLen esp+0x10,
-           playersI esp+0x18, hostname esp+0x1c,
-           gamemode esp+0x20, language esp+0x24,
-           total esp+0x28, password byte in a
-           reserved slot); hostLen orig reuses the
-           dead ip parameter slot (mov [esp+0x38],
-           eax at 0x49e5b1, reloads 0x49e66a/6c1)
-           and gameLen homes in ebp (mov ebp,eax /
-           cmp ebp,0x1e / mov ebp,0x1e at
-           0x49e5cf-5e7, add edx,ebp in total), so
-           neither reserves a frame slot.  Obj frame
-           0x2c, only ebx saved, vs orig sub esp,
-           0x24 / push ebx,ebp,esi,edi: hostLen/
-           gameLen as struct members plus separate
-           playersI/password locals reserve two
-           slots too many.  R43-R46 forms of this
-           axis never reached CI (missed use sites
-           / whole-file compile-fail drops); this
-           dose updates every use site below. */
-        int langLen;
-        int playersI;
         char *hostname;
         char *gamemode;
         char *language;
-        int total;
-        int password;
+        int hostLen;
+        int gameLen; // B19R11: back in struct (R5 base)
+        int langLen;
+        int total;   // B20R6: was plain local below
+        // B20R10: password back to a plain local
+        // below (R6 both-in-struct: obj frame 0x28
+        // vs orig 0x24, first diff +0x2, len still
+        // esi/edi unclaimed; pre-R6 both-plain frame
+        // was 0x20).  Orig total owns its slot
+        // (esp+0x28) but password is a byte in the
+        // dead len-parameter slot (setnz [esp+0x44],
+        // reload [esp+0x48] after the malloc push):
+        // total-in-struct + plain password is the
+        // split that should land the frame on 0x24
+        // exactly, with password slot-sharing as
+        // orig instead of reserving a struct slot.
     };
 #pragma pack(pop)
     CFrame46 frame;
-    int hostLen;          /* B20R47: orig ip-slot reuse */
-    register int gameLen; /* B20R47: orig ebp home */
-    int &playersI = frame.playersI;
-    volatile bool &password =
-        *(volatile bool *)&frame.password;
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -2179,7 +2150,7 @@ int Func0049E480(unsigned int ip,
     // ebp,eax / cmp ebp,0x1e / mov ebp,0x1e -- while
     // hostLen/langLen own frame slots; a plain int
     // competes for a slot like its neighbours).
-    /* B20R47: playersI is a frame member (above) */
+    int playersI;
     // B18R13: register maxPlayers (size already =
     // orig; R12 register ptr inert).  Orig homes
     // maxPlayers in edi in the 'i' case (mov
@@ -2254,7 +2225,7 @@ int Func0049E480(unsigned int ip,
        register straight to the store and drop the
        slot store/reload pair.  Volatile forces
        both; single write/read site. */
-    /* B20R47: password aliases frame slot (above) */
+    volatile bool password;
 #define lenCopy len
 #define dataCopy data
 #define ipCopy ip
@@ -2325,13 +2296,13 @@ int Func0049E480(unsigned int ip,
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
         frame.hostname = g_004FC43C_46->GetString46("hostname");
-        hostLen = (int)strlen(frame.hostname); /* B20R47 */
-        if ((unsigned int)hostLen > 50)
-            hostLen = 50;
+        frame.hostLen = (int)strlen(frame.hostname);
+        if ((unsigned int)frame.hostLen > 50)
+            frame.hostLen = 50;
         frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        gameLen = (int)strlen(frame.gamemode); /* B20R47 */
-        if ((unsigned int)gameLen > 30)
-            gameLen = 30;
+        frame.gameLen = (int)strlen(frame.gamemode);
+        if ((unsigned int)frame.gameLen > 30)
+            frame.gameLen = 30;
         frame.language = g_004FC43C_46->GetString46("language");
         frame.langLen = (int)strlen(frame.language);
         if ((unsigned int)frame.langLen > 30)

@@ -906,28 +906,11 @@ void CUnk00465EA0::Wrap(int id)
                polarity unchanged: self-skip, m_pp,
                e2 load/test, bound, flag, call. */
             if (i != (unsigned short)id && m_pp[i]) {
-                /* B20R47: element bound as a reference
-                   instead of a const pointer (obj 95 vs
-                   orig 93, excess mov ecx,eax, e=EAX;
-                   orig ecx=m_pp[i] test, ecx=m_pp2[i]
-                   test overwriting same ECX, cmp si,
-                   0x3e8, movzx eax,si, dl=[eax+ecx+
-                   0x155], push esi, call, no mov).  Every
-                   prior dose held the element as a
-                   pointer/int/void*/byte-pointer local;
-                   a reference claimant has no reseat
-                   home, so its address should stay in
-                   the ECX load register as flag base +
-                   Helper this, freeing EAX for the
-                   movzx index and deleting mov ecx,eax
-                   (-2).  Test order/polarity unchanged:
-                   self-skip, m_pp, e load/test, bound,
-                   flag, call. */
-                CElem00465EA0 &e2 = *m_pp2[i];
-                if (&e2 && (unsigned short)id < 1000) {
+                CElem00465EA0 * const e2 = m_pp2[i];
+                if (e2 && (unsigned short)id < 1000) {
                     unsigned idx = (unsigned short)id;
-                    if (e2.m_flag[idx]) {
-                        CElem00465EA0 *e3 = &e2;
+                    if (e2->m_flag[idx]) {
+                        CElem00465EA0 *e3 = e2;
                         e3->Helper(id);
                     }
                 }
@@ -1338,28 +1321,13 @@ void __stdcall Func00463F80(int id)
      * movzx ecx,bx and materialising mov ecx,eax
      * (+2).  Semantics identical: i counts 0..999
      * and ++i != 1000 terminates the same. */
-    /* B20R47: pool declared BEFORE i, matching orig
-       load order (obj 95 vs orig 97, e=ECX, no mov;
-       orig mov eax,[g_pNetGame] / push esi / push
-       edi / mov edi,[eax+8] pool first, xor esi,esi
-       i second, push ebx / mov ebx,id third --
-       claimant birth order pool,i,id with e born
-       last in EAX overwriting the dead index,
-       movzx ecx,bx, dl flag, push ebx, mov ecx,eax).
-       Every prior dose declared i before pool (the
-       matched twin 0x00463ff0 order, where e is
-       callee-saved ESI across two calls); here e
-       is single-use EAX, so pool-first numbering
-       may seat pool=EDI/i=ESI/id=EBX as orig and
-       leave EAX for e, materialising mov ecx,eax
-       (+2).  Body/test order unchanged. */
-    CPlayerPoolShared *pool = g_pNetGame->m_8;
     int i = 0; /* B20R16: int i restored (ushort i B20R15 shrank obj 95->94 vs orig 97; lever below needs int-i baseline) */
     // R7: nested-&& shape of matched neighbor Func00463FF0
     // with (unsigned short)i indexing (orig movzx eax,si
     // index, e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;
     // R6 continue guards strength-reduced to pointer
     // induction esi=&m_pp2[i] with e in ECX, obj 100 vs 97).
+    CPlayerPoolShared *pool = g_pNetGame->m_8;
     // R4: e declared outside the loop and reused (orig
     // e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;
     // per-iteration e landed in ECX, obj 95 vs orig 97).
