@@ -1423,12 +1423,13 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        note below; orig edx=p for the whole selection,
        ecx=cachedLo, eax=dest, ebp/esi=offset,
        edi=remaining homed). */
-    /* B20R57: natural locals only -- pp/cachedLo/dest2/off/volatile-remaining/newRem/curRem claimant stack removed (orig sole local slot push ecx, dest homed in arg slot, remaining edi homed, node ebx, offset ebp/esi; obj 256 vs orig 228, R55/R56 attempt dropped uncompiled, never tested). */
+    CUnk0040E190 *pp = p;
     /* B20R47: register cachedLo (orig ecx=cachedLo
        cmp ecx,ebp, eax=dest; obj seats swapped
        eax/ecx). Short-lived register claimant born
        first, before node/dest2/remaining. */
     /* B20R53: plain cachedLo, register hint dropped (orig mov ecx,[edx+0x18] short-lived cmp ecx,ebp operand, eax=dest next; CI +0x6 obj 42 vs orig 4a = register claimant seats cachedLo in eax, dest in ecx). Plain local in current plain-dest2/volatile-dest-read combo asks ecx for the cmp temp and eax for dest. */
+    int cachedLo = *(volatile int *)&pp->m_18;
     /* B20R37: plain remaining, register hint dropped.
        Orig prologue: mov ecx,[edx+0x18] cachedLo,
        mov eax,[esp+0xc] dest, push ebx/ebp,
@@ -1469,6 +1470,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // node may claim ebx as orig.
     /* B20R51: plain dest2 local born second, after cachedLo (CI +0x6 obj 42 vs orig 4a: cachedLo in eax, dest load gone after R50 dropped dest2; orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest, dest homed back into its arg slot [esp+0x1c], reloaded edi at loop head). Plain (not volatile R5-R49) dest2 in current register-cachedLo/off combo asks eax=dest competing load so cachedLo takes ecx, and slot homing/update as orig. */
     /* B20R52: volatile dest read, plain dest2 (orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest; CI seats swapped eax/ecx, plain dest load hoists over volatile cachedLo read). Volatile dest read pins order after cachedLo; plain dest2 keeps slot homing. */
+    char *dest2 = *(char *volatile *)&dest;
     register CNode0040E190 *node;
     /* B20R39: register remaining, declared after node.
        Orig push order ebx(node), ebp(offset-lo, cmp
