@@ -1406,3 +1406,24 @@ placement). Next: per-file fix round over the 194 with CI mismatch
 details as feedback. Honest ceiling unchanged: bytes 76.03%,
 100% all-C++ is NOT near; big-function pool (SQLite trio etc.)
 still unmatched.
+
+Fix round (same round): 60 parallel workers, one dose per mismatch
+over the 194 native mismatches, CI mismatch detail as per-file
+feedback; plus n_GameModeExit size 55->56 (obj was byte-identical
+plus the trailing int3 after the noreturn exit call; same precedent
+as ___crtExitProcess). CI run 49078196539 (commit f1b51e8):
+**+48 matched (175/321 chunk natives now matched)**, zero
+regressions (CI [MATCH] lines 3616 -> 3664, announce 47 and
+samp-npc unchanged, funclets 175/183 unchanged). Proven levers:
+getter re-check elimination (pass raw params[1] / separate local id
+so VC7.1 cannot prove the bound), block layout (early-return vs
+nested-positive vs flat &&), pool local vs inline CSE, Send id type
+(int vs unsigned short zero-extension shape), CBit declaration
+placement, local id vs inline cast, bool bitfield normalization.
+matched.txt union: samp-server **3402/3740 (90.96%, bytes
+501847/652768 = 76.88%)**, total **3841/5243 (73.26%, bytes
+61.71%)**. Remaining samp-server pool: 338 by progress count;
+CI mismatch units 331 = 146 remaining chunk natives + 185
+pre-existing. Next: second fix round over the 146 while yield
+continues. Honest ceiling unchanged: bytes 76.88%, 100% all-C++
+is NOT near.
