@@ -2525,3 +2525,17 @@ faster), or approve a cheaper CI shape. First CI run that
 starts must verify round 59 for gains/losses/compile
 failures before any number changes. Plateau, satuan/round
 at best; 100% all-C++ not near, link step not done.
+
+## Batch 20 round 61 (2026-12-14)
+
+CI retest only: rerun of run 49163778320 (attempt 4) failed
+identically — completed in ~2s, no runner assigned, zero
+steps. Round 59 doses (bdd0dfc) remain UNVERIFIED; no new
+doses stacked (compile-failure pileup risk + token budget
+conservation until 2026-12-17). Numbers remain last
+CI-verified: samp-server **3545/3740 (94.79%, bytes
+532512/652768 = 81.58%)**, total **3984/5243 (75.99%,
+bytes 65.30%)**. Remaining: 195. Unblock needs the user:
+check GitHub billing/Actions minutes for Kallzzxa, or
+approve a cheaper CI shape. Plateau, satuan/round at best;
+100% all-C++ not near, link step not done.
