@@ -1373,7 +1373,20 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                bit-identical; size should stay 2341.
                Risk: c2 canonicalizes constant-add order
                (cluster unchanged). */
-            (7 + s->reliableMessageDataBitsResent) >> 3,
+            /* B20R47: u64 literal in competitor arg.
+               Asm: sole cluster +0x380 orig mov
+               edi,[esi+0x108] before mov [esp+0x78],ecx
+               (spill of this field's low, loaded
+               [esi+0x90] +0x33c); obj spill first.
+               Commuted 7+x (B20R39), const field
+               (B20R36), queue cast (B20R35) and register
+               on every FP local (B20R26/41/42/44/45/46)
+               inert. The int literal forces an implicit
+               int->u64 conversion node in this tree;
+               7ULL makes it a pure u64 add -- a tree-
+               shape change never dosed here. Same add/
+               shift/spill/slot, size 2341 expected. */
+            (7ULL + s->reliableMessageDataBitsResent) >> 3,
             ((s->reliableMessageTotalBitsResent -
               s->reliableMessageDataBitsResent) + 7) >> 3,
             (s->reliableMessageTotalBitsResent + 7) >> 3,

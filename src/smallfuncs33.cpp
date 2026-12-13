@@ -524,7 +524,7 @@ struct CByte0047B650 {
        8-byte width was only tried as yr reference (R29) and
        Write8 temp (R34/R39), never as named y with named w
        both declared before bs. */
-    char _pad[3];  /* B20R42: y back to 4-byte, see decl move below */
+    char _pad[7];  /* B20R47: 8-byte y home with volatile w (R41 y8 was plain-w: frame +4, w below y; R46 volatile ushort w inert, w still packs into 4-byte y at bs-8, disp -4 at +0x39/+0x4d/+0x60/+0x69). Orig byte slot bs-8, w slot bs-4, frame bs+8: an 8-byte volatile y spans bs-8..bs-1 and the volatile w home, which cannot share y's base slot, should seat in y's upper half at bs-4, frame unchanged. Combo y8+volatile-w+volatile-y untried. */
 };
 struct CNet0047B650 {
     void SendAll0047B650_00493960(const char *rpc, CBit0047B650 *bs,
@@ -1055,7 +1055,7 @@ struct CByte0047B730 {
        byte at bs-8; named w dead before y assigned should
        pack into y's upper half at bs-4. Width untried as
        named y + named w before bs. */
-    char _pad[3];  /* B20R42: y back to 4-byte, twin of 47b650 */
+    char _pad[7];  /* B20R47: 8-byte y home with volatile w, twin of 47b650 (R41 y8 plain-w frame +4; R46 volatile w inert, packs into 4-byte y at bs-8, disp -4 at +0x39/+0x4d/+0x60/+0x69). Orig byte bs-8, w bs-4, frame bs+8: 8-byte volatile y spans bs-8..bs-1, volatile w seats in upper half bs-4. Combo untried. */
 };
 struct CNet0047B730 {
     void Send0047B730_00493C10(const char *rpc, CBit0047B730 *bs,
@@ -1804,9 +1804,18 @@ int Func0047D7A0(void *amx,
        pool, esi=params only after pool je). Pool born before
        bs mirrors prologue save order ebx,esi while the pool
        load still sinks past the ctor as orig. */
+    /* B20R47: bs declared first, then register pool, then p
+       (R46 pool-before-bs inert: push esi shrink-wrapped past
+       lea ecx,bs at +0x1c; orig push ebx/push esi/lea
+       ecx,[esp+c]/call ctor, pool=ebx after ctor, esi=params
+       only after pool je). Orig emission order is bs ctor
+       first, so bs-first decl with register-pool/p claimants
+       after it mirrors that order and may claim both callee-
+       saved saves in the prologue; bs-first was only tried in
+       the plain R37 body without register pool + p ref. */
+    CBit0047D7A0 bs;
     register CPool0047D7A0 *pool;
     const CParams0047D7A0 &p = *params;
-    CBit0047D7A0 bs;
     /* B20R44: register pool claimant (R43 register params +
        goto + p-ref inert: push esi shrink-wrapped past lea
        ecx,bs at +0x1c; orig push ebx/push esi/lea ecx,[esp+c]
@@ -3127,7 +3136,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
        this in edi; slot-at-top was only tried in claimant-
        zoo shape (B19R6), never plain R37+ body. */
     register unsigned char *slot;
-    unsigned short m = (unsigned short)model;
+    register unsigned short m = (unsigned short)model;  /* B20R47: register m in current shape (R46 int idx inert: this=esi/slot=edi swapped +0x28/+0x4a, orig push edi/mov edi,ecx between bx compares, push esi/lea esi,[ecx+edi+b7]). Orig ebx=m/model is the first callee-saved claimant (push ebx, mov ebx,[esp+130] before edi/esi saves); register m was only tried B19R1 in the old 260-byte shape, never with register slot-at-top + int idx + register model. Formalising m's priority may recolor this=edi, slot=esi. */
     // B20R11F: guard polarity flipped to early
     // return, body in a plain block (same size
     // 261, diffs only esi/edi swap +0x28/+0x2a/

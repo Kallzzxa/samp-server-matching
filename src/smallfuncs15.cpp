@@ -129,11 +129,18 @@ struct CPool004715D0 {
         if (id >= (unsigned short)2000) { // B20R10F
             return 0;
         }
-        register void *e = m_2014[id];
-        if (!e) {
-            return 0;
-        }
-        return 1;
+        /* B20R47: direct (int) slot return, exact matched
+           sibling shape (smallfuncs9 GetSlotState returns
+           (int)m_pp[id]; R46 helper-local e + return 0/1
+           inert obj116 vs orig121). Orig tests the slot
+           value itself in esi (mov esi,[eax+ecx*4+0x2014]
+           / test esi,esi / pop esi / jz) with pool=eax,
+           params=edx, id=ecx live, and never materialises
+           a 1; returning the pointer-as-int makes that
+           dying value the helper result claimant needing
+           esi, instead of a 0/1 select the compiler folds
+           into a caller-saved seat. */
+        return (int)m_2014[id];
     }
     CObj004715D0 *GetObject(unsigned short id)
     {
@@ -561,6 +568,22 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
    loops) should claim ecx, leaving edx for the
    prec/pad chain.  s stays esi by live range.
    Body, tests and semantics unchanged. */
+/* B20R47: __fastcall identity seating p (R46 plain n
+   inert, exact 126 only p=edx/prec=ecx swapped vs orig
+   p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c). Orig p is
+   born mov ecx,[ebx] and holds ecx through copy
+   mov [ecx],al, pad mov [ecx],0x20 and final mov
+   [ebx],ecx, while prec/pad share edx. Every hint/
+   order/copy dose boosted prec or p generically and
+   was inert; a __fastcall inlinee binds its first
+   parameter to ecx, so routing p's birth through it
+   seats p itself in ecx, leaving edx for prec/pad.
+   Same value/tests/order. */
+static __inline char *__fastcall SeatP0046D2A0(char *p)
+{
+    return p;
+}
+
 static __inline int Scan0046D2A0(const int *s, int prec)
 {
     int n = 0;
@@ -742,7 +765,7 @@ void Func0046D2A0(register char **out, int *rem,
        mov ebx,out / mov ecx,[ebx] p / push esi / mov
        esi,s; s parameter mutated directly in copy loop
        add esi,4 as in pre-R43 exact-size shape. */
-    char *p = *out;
+    char *p = SeatP0046D2A0(*out); /* B20R47: fastcall seat, see helper note */
     int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
     if (!s)
         return;

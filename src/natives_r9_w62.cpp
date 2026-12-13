@@ -285,8 +285,21 @@ int Func00481AC0(void *amx, int *params)
        id stays volatile in ecx through to the log
        push, and the member m_count load schedules
        first as in orig. */
-    CElemW62 *e = ((CVecW62B *)&g_004FC404)->GetW62B(params[1]);
-    register int *p = params;
+    /* B20R47: p declared BEFORE id, no register hints.
+       Orig 8b 15 <count> / push esi / mov esi,[esp+c]
+       params / mov ecx,[esi+4] id / lea eax,[ecx-1] /
+       cmp eax,edx / jae log: params is the callee-saved
+       claimant (esi, needed for p[3]/p[4] after the edi
+       cell math) and id volatile in ecx through to the
+       log push ecx; the independent count load hoists
+       before push esi. R45 inline params[1] arg forced
+       params load first into ecx (R46 CI prefix 8b 4c
+       vs orig 8b 15) and R41 id-first gave id->esi /
+       params volatile (db_field_name allocation). p-first
+       declaration order is untested. */
+    int *p = params;
+    int id = p[1];
+    CElemW62 *e = ((CVecW62B *)&g_004FC404)->GetW62B(id);
     /* B20R42: same early-return !e arm as db_field_name
        above: explicit return 0 on both log and no-log
        paths, valid body un-nested. Orig je (log
@@ -299,7 +312,7 @@ int Func00481AC0(void *amx, int *params)
        2B jmp (+2 to orig size). */
     if (!e) {
         if (g_004FC464) {
-            Helper00491FA0(g_sz004BEBC4, p[1]);
+            Helper00491FA0(g_sz004BEBC4, id);
             return 0;
         }
         return 0;
@@ -330,7 +343,18 @@ int Func00481AC0(void *amx, int *params)
                in edx early and inline len loads after
                the test, so the ternary stays in push
                position. */
-            register int dst = p[3];
+            /* B20R47: no dst local; p[3] inline in both
+               if/else arms below, exactly the form that
+               matched db_field_name in R46. Orig mov
+               edx,[esi+c] dst after imul edi,edx, add
+               edi,ecx, cell deref, test eax, mov
+               ecx,[esi+10] len, pop edi, push ecx, je
+               push-empty, push eax, jmp, push empty:
+               cross-jumped merge of two identical calls.
+               R46 kept register dst here and obj blew up
+               to 193 vs orig 162 (arms not cross-jumped);
+               inline dst/len lets the common load/push
+               prefix hoist and arms merge as in orig. */
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
             /* B20R46: if/else duplicate calls instead of
                ternary, same axis as db_field_name. Orig
@@ -346,9 +370,9 @@ int Func00481AC0(void *amx, int *params)
                len inline p[4] in both arms so its load
                hoists between test and push ecx. */
             if (v)
-                Helper0046FCB0(amx, dst, v, p[4]);
+                Helper0046FCB0(amx, p[3], v, p[4]);
             else
-                Helper0046FCB0(amx, dst, g_sz004B6404, p[4]);
+                Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);
             return 1;
         }
         Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);

@@ -112,10 +112,29 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             AmxUnload = NULL;
         }
     };
-    PluginData_s *pPluginData =
-        (PluginData_s *)new PluginDataLocal0046A5D0();
+    /* B20R47: volatile pointee (obj 341 vs orig 360,
+       R46 single-temp reuse inert). Orig has no ebx
+       zero register: else NULL stores are imm mov
+       dword [esi+0x18/0x1c/0x14],0, flag checks are
+       test dword [esi+4],0x10000/0x20000 in memory,
+       hModule is reloaded from [esi] at every
+       GetProcAddress and FreeLibrary, Load is
+       reloaded mov ecx,[esi+8]/test ecx and called
+       call [esi+8], version log reloads [esi+4].
+       Prior doses forced single accesses (volatile
+       casts, memset, plain member R44) but never
+       made the pointee itself volatile; a volatile
+       PluginData_s pointee makes every member
+       access a fresh memory access with imm NULL
+       stores, denying VC a callee-saved zero/flags
+       register. pfnSupports local retained (orig
+       Supports stays in eax, never reloaded from
+       [esi+0x10]); casts only where delete/push_back
+       need the plain pointer. */
+    PluginData_s volatile *pPluginData =
+        (PluginData_s volatile *)new PluginDataLocal0046A5D0();
     if (!(pPluginData->hModule = LoadLibraryA(szPluginPath))) {
-        delete pPluginData;
+        delete (PluginData_s *)pPluginData;
         return FALSE;
     }
     /* B20R37: orig edi GPA pointer has no stack home
@@ -245,10 +264,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         }
         if (!pPluginData->Load(m_pPluginData)) {
             FreeLibrary(pPluginData->hModule);
-            delete pPluginData;
+            delete (PluginData_s *)pPluginData;
             return FALSE;
         }
-        m_Plugins.push_back(pPluginData);
+        m_Plugins.push_back((PluginData_s *)pPluginData);
         return TRUE;
     } else {
         logprintf("  Plugin does not conform to architecture.");

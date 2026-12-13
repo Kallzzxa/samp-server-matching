@@ -156,7 +156,17 @@ int Func00479F10(void *amx, int *params)
        addr skeleton: &dest is exact int* for
        GetAddr, reload is int cast to int* for
        SetString, changing both claimants' types. */
-    int destTop;
+    /* B20R47: asm evidence: orig lea eax,&dest /
+       push eax, dest reload mov ecx,[dest] push ecx
+       for SetString; obj rotated addr=edx/amx=eax/
+       &dest=ecx. Dest is a cell* in orig (reload is
+       the SetString dest pointer, &dest a cell** for
+       GetAddr); int destTop (R44) made both claimants
+       int/int* with a cast reload. Exact int* dest
+       plus exact int** GetAddr overload below (never
+       combined: R37 int* dest still cast to the int*
+       helper) removes both cast claimants. */
+    int *destTop;
     if (!g_004FC444) {
         return 0;
     }
@@ -383,8 +393,14 @@ int Func00479F10(void *amx, int *params)
             int m_c;
         };
         register PViewW49F *pv = (PViewW49F *)p;
+        /* B20R47: exact amx_GetAddr signature
+           (amx, addr, cell**) as in matched units;
+           orig loads ecx=[edi+8] addr, edx=amx,
+           lea eax=&dest, push eax/ecx/edx. */
+        extern int Helper00403100(void *amx, int addr,
+                                  int **out);
         Helper00403100(amx, pv->m_8, &destTop);
-        Helper00403250((int *)destTop, elem->m_d, 0, 0, pv->m_c);
+        Helper00403250(destTop, elem->m_d, 0, 0, pv->m_c);
         return 1;
     }
     return 0;
@@ -484,7 +500,11 @@ int Func00479F70(void *amx, int *params)
        slot typed plain int on destTop-first+
        register p/elem skeleton (int* since R38),
        &dest exact int*, reload cast to int*. */
-    int destTop;
+    /* B20R47: exact twin of Func00479F10: dest is
+       cell* in orig (lea eax,&dest, reload mov
+       ecx,[dest] for SetString); int* dest plus
+       exact int** GetAddr overload, no casts. */
+    int *destTop;
     if (!g_004FC444) {
         return 0;
     }
@@ -532,8 +552,12 @@ int Func00479F70(void *amx, int *params)
             int m_c;
         };
         register PViewW49T *pv = (PViewW49T *)p;
+        /* B20R47: exact twin of Func00479F10:
+           exact (amx, addr, cell**) GetAddr. */
+        extern int Helper00403100(void *amx, int addr,
+                                  int **out);
         Helper00403100(amx, pv->m_8, &destTop);
-        Helper00403250((int *)destTop, elem->m_112, 0, 0, pv->m_c);
+        Helper00403250(destTop, elem->m_112, 0, 0, pv->m_c);
         return 1;
     }
     return 0;
@@ -683,7 +707,17 @@ int Func0047A120(void *amx, int *params)
            + pv, never combined): template var slot is
            the temp, word load is sole value claimant
            for eax, &var lea falls to ecx. */
-        bs.Method0044DF40(((PViewW49 *)p)->m_4);
+        /* B20R47: asm evidence: orig xor eax/mov
+           ax,[esi+4] value in eax, lea ecx temp,
+           push ecx, lea ecx bs, mov [temp],eax; obj
+           value edx/lea eax temp with template Write
+           of the word-field value (R45). Forceinline
+           WriteW49(ushort) by-value overload (R34
+           tried it with dword cast, never with the
+           word-field load): its v slot is the temp,
+           word load sole value claimant for eax,
+           &v lea falls to ecx. */
+        bs.WriteW49(((PViewW49 *)p)->m_4);
         bs.Method0044DF40((unsigned char)p[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)p[1],
@@ -810,7 +844,18 @@ int Func0047A380(void *amx, int *params)
        slot load, forcing edi index + pool clobber +
        natural [net+8] reload; plain pool, no volatile. */
     CPlayerPoolW49 *pool = net->m_8;
-    if (id < 1000 && pool->m_24de4[id]) {
+    /* B20R47: asm evidence: orig cmp ax,1000 jae
+       fail, push edi/movzx edi,ax slot load
+       overwriting pool ecx, then RE-cmp ax,1000
+       jae skip around GetPlayer and pool reload
+       mov ecx,[edx+8] (obj 244 vs orig 258: the
+       explicit id<1000 guard R45 lets obj prove
+       the bound, dropping re-cmp/edi/reload).
+       Bound inside forceinline GetSlotW49: null
+       return does not prove id<1000 to VC7.1, so
+       GetPlayer(id) re-cmp, edi index temp and
+       [net+8] pool reload return. */
+    if (pool->GetSlotW49(id)) {
         CPlayerW49 *player = net->m_8->GetPlayer(id);
         if (player) {
             player->m_2cf5 = 1;

@@ -3020,8 +3020,9 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
        Semantics identical. */
     struct Body40c {
         /* B20R41: plain s in inner body helper. Asm: orig vec loads eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi at +0x11; obj 326 vs 324 push edi at +0x8 ahead of loads (R40 plain int id inert). Register s kept since R24 through body-helper shape; dropping inner hint may sink EDI save below vec loads. */
+        /* B20R47: volatile s in inner body helper. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi, all s field loads plain movs in that sequence; obj 325 vs 324 vy second despite volatile-cast loads x/y/z R46. Volatile pointee makes every s access sequenced (encodings unchanged), untried axis. */
         static __forceinline unsigned short Go(
-            void *amx, CObjArg40c *s)
+            void *amx, volatile CObjArg40c *s)
         {
     // B18R3: vec declared before id (orig vec at
     // esp+0, id=EDI, movzx eax,di at return).
@@ -3366,9 +3367,10 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R44: manual vec field stores in orig load order x/z/y, standalone struct copy dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] then push edi at +0x11, stores interleaved with pushes; obj 326 vs 324 push edi at +0x8 (R43 register int id inert, R41/R42 plain s inert). Manual stores last tried pre-body-helper (B20R32); in helper+register-id shape the explicit x/z/y load sequence may sink EDI save below loads and drop +2. */
     /* B20R45: volatile int loads for manual vec stores x/z/y. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] then push edi; obj 325 vs 324, prefix +0xc orig 56 (edx load) vs obj 4e (ecx vy load second, R44 manual stores). Volatile loads tried standalone pre-body-helper (B20R15), never with manual int stores in helper shape; volatile accesses sequence x,z,y while encodings stay dword movs. */
     /* B20R46: volatile manual stores in source order x/y/z. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc]; obj 325 vs 324, +0xc orig 56 vs obj 4e (vy load second despite volatile x/z/y source order R45, scheduler swaps 2nd/3rd). Mirroring the observed swap in source order should issue vz second in EDX as orig. */
+    /* B20R47: stores back to orig x/z/y order under volatile s. */
     *(int *)&vec.m_0 = *(volatile int *)&s->vec.m_0;
-    *(int *)&vec.m_4 = *(volatile int *)&s->vec.m_4;
     *(int *)&vec.m_8 = *(volatile int *)&s->vec.m_8;
+    *(int *)&vec.m_4 = *(volatile int *)&s->vec.m_4;
     /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
     /* B20R43: register int id in body-helper+standalone-struct-copy shape. Asm: orig vec loads eax/edx/ecx then push edi at +0x11, edi=eax full; obj 326 vs 324 push edi at +0x8 (R42 plain outer s inert, R39/R40 plain ushort/int id). Register id last tried R27 pre-helper; pinning EDI result may sink its save below vec loads. */
     register int id =
@@ -3742,7 +3744,8 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
     register int m1c40c;
     register int vy40c;
     /* B20R46: plain m18 temp, register m14 kept. Asm: orig sub esp,0xc/push ebx/push esi (no ebp frame), edx=[esi+0x18]/push edx and eax=[esi+0x14]/push eax; obj 397 vs 396, +0x4 orig 56 vs obj 55 push ebp (R45 both register temps overshot +2 from 395). Dropping one register hint keeps assignment-forced load-then-push while removing ebp-frame pressure, -1. */
-    register int m14_40d;
+    /* B20R47: plain m14 temp too, register m4 kept. Asm: orig sub esp,0xc/push ebx/push esi no ebp frame, eax=[esi+0x14]/push eax; obj 397 vs 396 push ebp at +0x4 (R46 plain m18 moved 398->397, direction works). Dropping second register hint removes ebp-frame pressure -1. */
+    int m14_40d;
     int m18_40d;
     /* B20R44: register m_4 temp (see call below). */ register int m4_40d;
     /* B20R41: volatile m_14 arg load. Asm: orig mov eax,[esi+0x14]/push eax load-then-push after edx=m_18 push; obj 395 vs 396 one short (R40 plain m_18 inert/coalesced). Volatile m_14 (m_1c/m_18 volatile tried, m_14 never) cannot coalesce into memory push, forcing +1. */
@@ -4433,7 +4436,8 @@ int Func004747D0_40d(register void *amx, register int *params)
     // zeroing; len2-slot overlay B20R10 obj -5,
     // register formatLen was only tried with
     // plain indexed stores B20R3, obj +3).
-    register int formatLen;
+    /* B20R47: formatLen aliased onto len2 frame slot, no separate local. Asm: orig frame sub 0x430, formatLen=EDI cached/tested; obj 828 vs 827 frame 0x434 (R46 count alias shrank 838->828, direction works). len2 dead after format alloca before formatLen=strlen, aliasing removes last spill home toward 0x430. */
+#define formatLen len2
     // B18R9: count/addrPtr/i/p reuse the name/cell/len
     // slots and the params slot (orig count stored at
     // ebp-4 the name slot, addrPtr at ebp-8 the cell
@@ -5687,7 +5691,8 @@ int Func004784B0_40d(register void *amx, int *params)
         // callee-saved register across the second
         // fetch, adding the missing push/word op).
         /* B20R45: plain str1, register hint dropped. Asm: orig str1=EBX (mov ebx,esp alloca, push ebx final), str2=ESI, amx=EDI; obj 302 vs 303 (R44 plain str2 inert, R43 register amx inert). Register str1 kept since B20R12 through second-get/nested-str2 reshapes; plain in current shape untried, allocator still seats EBX from live range but scheduling may restore +1. */
-        char *str1 = (char *)_alloca(len + 1);
+        /* B20R47: register str1+str2 pair restored in nested shape. Asm: orig str1=EBX mov ebx,esp/push ebx, str2=ESI, amx=EDI; obj 302 vs 303 (R44/R45 plain str2/str1 inert, R46 register pool inert). Both hints together untried in current nested+register-pool shape. */
+        register char *str1 = (char *)_alloca(len + 1);
         if (str1) {
             Helper40d_00403350(str1, cell, 0, len + 1);
             Helper40d_00403100(amx, params[3], &cell);
@@ -5716,7 +5721,8 @@ int Func004784B0_40d(register void *amx, int *params)
                the missing byte; semantics identical. */
             /* B20R42: nested str2 fetch, fallback at join. Asm: orig len<=0/alloca-null both jump to mov esi,0x4fc400 at fallback join after fetch; obj 304 vs 303 (R41 ternary second-get inert). Pre-stored str2+tmp (added when obj was -1, before second-get restored) materialises fallback early; nested shape in current body untried, may drop +1. */
             /* B20R44: plain str2, register hint dropped in nested-fetch shape. Asm: orig str2=ESI (mov esi,esp alloca, mov esi,0x4fc400 fallback, push esi), str1=EBX; obj 302 vs 303 (R42 nested str2 -2 overshoot, R43 register amx inert). Register str2 kept since B20R15 through pre-store shape; plain in nested shape untried, allocator still seats ESI from live range but scheduling/spill may restore +1. */
-            char *str2;
+            /* B20R47: register str2 (see str1 note). */
+            register char *str2;
             if (len > 0) {
                 str2 = (char *)_alloca(len + 1);
                 if (str2) {

@@ -771,8 +771,15 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        immediately after bs construction, before the state
        load, makes &bs the claimant materialized ahead of
        cmp/jnz instead of after it. */
-    CBit35 &bsr = bs;
     int state = m_5e;
+    /* B20R47: asm evidence: orig mov eax,[esi+0x5e]/cmp
+       eax,1/EH-state store/lea ecx,[esp+0x24] (&bs)/jnz,
+       ecx reused as ReadBits this and dtor this on jnz
+       edge. Bsr bound before state load (R45) and switch
+       dispatch (R46, obj 273) both missed; binding bsr
+       after the state load materializes &bs between cmp
+       and jnz exactly as orig, plain if restored. */
+    CBit35 &bsr = bs;
     /* B20R41: asm evidence: orig lea ecx,[esp+0x24] (&bs)
        before jnz state, ecx reused as ReadBits this and
        dtor this on jne path; obj jnz at +0x65 with named
@@ -811,8 +818,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        case entry makes &bs live into both the case body
        (ReadBits) and the default dtor edge, hoisting lea
        ahead of the cmp/jnz as orig. */
-    switch (state) {
-    case 1:
+    if (state == 1) {
         a = 0;
         bsr.ReadBits((char *)&a, 8, state);
         bsr.Read(buf, 0x12);
@@ -1088,10 +1094,25 @@ void Func00497890(CArg00497890 *arg)
        computation in eax, pid struct copy before bs
        (R35 claimant order lo=edi/hi=bx), plain pool
        declared after bs assigned before V57 for esi. */
+    /* B20R47: asm evidence: orig push ebx/esi, add eax,8,
+       push edi, edi=[eax] lo, bx=[eax+4] hi before bs ctor,
+       esi=pool after ctor. Src-pointer struct copy (R46)
+       gave mov esi,[eax+8] before add eax,8 (lo first
+       claimant). Uninitialized hi/pool/lo declared in orig
+       register order ebx/esi/edi, assigned in orig load
+       order lo/hi via src (forces add eax,8), pool after
+       bs ctor, pid rebuilt from lo/hi for V57/V32 copies. */
+    unsigned short hi;
+    CPlayerPool35 *pool;
+    unsigned int lo;
     CId35 *src = &arg->m_8;
-    CId35 pid = *src;
+    lo = src->m_0;
+    hi = src->m_4;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
+    CId35 pid;
+    pid.m_0 = lo;
+    pid.m_4 = hi;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -1979,7 +2000,14 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        quot; union tmp (R44) still folded (obj 235 vs 243).
        Plain same-type tmp object with quot written m_0+i
        below lets strength reduction form the edi diff. */
-    CUnk0049B4C0 tmp;
+    /* B20R47: asm evidence: orig loop entry mov edi,edx
+       (this)/lea eax,[esp+0x10] (&tmp)/sub edi,eax diff,
+       quot lea eax,[esp+edx+0x14] edx=edi+i*4, tmp load
+       [esp+esi*4+0x14]. Same-type tmp + named quot (R46)
+       folded further (obj 233). Tmp as distinct CBig type
+       with for-loop natural quot=&m_0[i] below changes
+       strength-reduction base choice to the edi diff. */
+    CBig0049B4C0 tmp;
     register int i;
     if (divisor == 0) {
         if (rem) {
@@ -2018,7 +2046,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
     done49b4c0:;
     }
-    if (i >= 0) {
+    for (; i >= 0; i--) {
         /* B20R40: asm evidence: orig loop entry
            mov edi,edx (this)/lea eax,[esp+0x10]
            (&tmp)/sub edi,eax, per iter lea edx,
@@ -2036,7 +2064,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
            diff forms folded to this+i. Integer-cast diff
            blocks pointer-algebra folding so diff is
            computed and held in edi, quot anchored at tmp. */
-        do {
+        {
             /* B20R43: asm evidence: orig mov edi,edx
                (this)/lea eax,[esp+0x10]/sub edi,eax
                byte-diff in edi, per iter lea edx,
@@ -2060,11 +2088,9 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                &tmp.m_0[i]+(m_0-tmp.m_0) is a distinct
                claimant: LICM hoists the invariant diff
                to edi at loop entry, quot anchored at tmp. */
-            unsigned int *quot = &tmp.m_0[i] + (m_0 - tmp.m_0);
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           quot, &carry);
-            i--;
-        } while (i >= 0);
+                           &m_0[i], &carry);
+        }
     }
     if (rem) {
         *rem = carry;
@@ -2848,11 +2874,24 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        a6/a5 and loaded a9 before a7 (m_d6 assignment
        third in source). Moving m_d6=a9 last matches
        orig load order a6/a5/a7/a8/a9 so a6 takes al. */
-    m_c5[idx].m_cd = a6;
-    m_c5[idx].m_cc = a5;
-    m_c5[idx].m_ce = a7;
-    m_c5[idx].m_d2 = a8;
-    m_c5[idx].m_d6 = a9;
+    /* B20R47: asm evidence: orig loads al=a6, dl=a5,
+       ecx=a7, stores [ebp+0x192]=al (m_cd), loads al=a9,
+       stores [ebp+0x191]=dl (m_cc), loads edx=a8, stores
+       m_d6/m_ce/m_d2. Plain member stores (R46, cd first
+       in source) still emitted cc before cd with a5/a6
+       loads swapped (scheduler sorts by offset). Late
+       CElemView pointer e reuses ebp element base
+       (this+idx*0xd7, fields at +0xc5+off as orig) and
+       volatile stores pin cd/cc/ce/d2/d6 order while arg
+       loads hoist ahead as orig. */
+    {
+        CElemView *e = (CElemView *)((char *)this + idx * 0xd7);
+        *(volatile unsigned char *)&e->m_cd = a6;
+        *(volatile unsigned char *)&e->m_cc = a5;
+        *(volatile int *)&e->m_ce = a7;
+        *(volatile int *)&e->m_d2 = a8;
+        *(volatile unsigned char *)&e->m_d6 = a9;
+    }
     m_c1++;
 }
 

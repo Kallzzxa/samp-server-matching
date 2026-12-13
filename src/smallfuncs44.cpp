@@ -664,7 +664,10 @@ void Func00497EF0(CRpc44A *arg)
         // tail (byte in dead slot, lea ecx, jmp tail)
         // instead of outlined helper calls. Expected
         // below 1094 toward 1089.
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(1); // B19R12: restore R6 member shape, see max site
+        { /* B20R47: version reject as bare unsigned char temp + plain Write, same shape as early/max/name sites (obj 1095 vs orig 1089, +6; R45 name bare-uchar inert, R43 early inert, R41 max bare moved 1099->1095, version/serial still shared WriteByte). Orig version mov byte [esp+0x10],1/lea ecx,[esp+0x10]/jmp shared push tail: byte in same dead slot class as max/early bare temps; with four sites bare-plain the identical suffixes may cross-jump as orig, removing part of +6. Semantics unchanged. */
+            unsigned char reason = 1;
+            bsOut.Write((char *)&reason, 8, 1);
+        }
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
         // Batch 18 R11: serial branch member WriteByte
         // like version (orig serial byte esp+0x10 jmps
@@ -803,247 +806,10 @@ void Func00498340(CRpc44A *arg)
     if (!f.data || !length) {
         return;
     }
-    register CId44A sender = arg->m_8; /* B20R36: register hint on sender itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig game=edi/pid=esi; hints tried on game/pid/pool/filter/player, sender always plain). Orig sender=esi/bx is the head callee-saved claimant whose dead esi pid should inherit (mov esi,eax after mov edi,[g]); hinting sender reseats allocator priority at the head, may leave pool's dead edi for game/filter and esi for pid. Semantics unchanged. */
-    // Batch 17 R3: R2 two-member struct grew +2 (541); orig
-    // has only gamemode in a slot ([esp+0x14] store/reload),
-    // game lives in edi. Force only the gamemode slot.
-    // Batch 18 R6: frame struct len/gamemode/buf in orig
-    // slot order (len esp+0x10, gamemode 0x14, buf 0x18,
-    // bs 0x118); separate locals rotated len/buf slots.
-    memset(f.buf, 0, sizeof(f.buf));
-    // B20R10: register pool (orig pool/game=edi, id=esi;
-    // hints on game/id inert, pool home itself unhinted --
-    // seating pool in edi may carry game and free esi).
-    struct CPoolLocal00498340 : CPlayerPool44A {}; /* B20R41: pool through a local derived-class clone type, keeping register hint (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si; pool was always plain CPlayerPool44A* with/without register hint, clone only tried in 0x499090). Orig pool=edi is the head callee-saved claimant whose dead edi game/filter should inherit; a distinct derived type class for that claimant reseats allocator priority at the head of the picks, which may leave sender's dead esi for pid. Layout/members inherited, semantics identical. */
-    register CPoolLocal00498340 *pool =
-        (CPoolLocal00498340 *)g_004FC43844A->m_8;
-    CBit44A bs(f.data, (length / 8) + 1, 0);
-    bs.ReadBits((char *)&f.len, 8, 1);
-    if ((unsigned char)f.len > 0x80) {
-        return;
-    }
-    bs.Read(f.buf, (unsigned char)f.len);
-    f.buf[(unsigned char)f.len] = 0;
-    register int id = g_0051C18C44A->V57(sender); /* B20R38: register hint on the first V57 id itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/push esi; hints were tried on game/pid/pool/filter/player/sender, id was always plain). Orig id is a short eax-only range feeding cmp ax,1000 and the pool index; hinting that claimant reseats allocator priority ahead of the game/pid pair, which may leave pool's dead edi for game/filter and sender's dead esi for pid. Semantics unchanged. */
-    if ((unsigned short)id >= 1000 || !pool->m_24de4[(unsigned short)id]) {
-        return;
-    }
-    if (!pool->Method00466120(g_0051C18C44A->V57(sender))) {
-        return;
-    }
-    Helper004690D044A(f.buf);
-    if (g_004FC43C44A && g_004FC43C44A->GetIntVariable44A(g_sz004BE8B044A)) {
-        Helper00491FA044A(g_sz004C01A444A,
-                          pool->Method00465C30(g_0051C18C44A->V57(sender)),
-                          f.buf);
-    }
-    // Batch 17: original reloads pool/gamemode/filter fresh
-    // through g_004FC438 (pool cached edi is dropped here),
-    // gamemode is spilled to a slot before the player test,
-    // and id is truncated once (movzx esi,si) for both the
-    // filter and gamemode calls.
-    // Batch 17 R7: R6 exact size, only diff is the game/id
-    // register swap (obj game=esi id=edi; orig mov
-    // edi,[g] / mov esi,eax). Reusing the old id local
-    // keeps it in pool's dead edi; a fresh pid born at
-    // this V57 should take sender's dead esi, freeing
-    // edi for game/filter.
-    // Batch 17 R8: game-before-V57 regressed 543->553
-    // (sender regs rotated + spill). Batch 17 R9:
-    // revert to pid-first, but no named game local --
-    // orig mov edi,[g] once after the V57 call, then
-    // [edi+8]/[edi]/[edi+4] is CSE of the global load;
-    // the named local took esi (pid edi). Direct
-    // global derefs let CSE pick pool's dead edi and
-    // pid sender's dead esi.
-    // Batch 18 R1: pid declared/born before the named
-    // game local (orig pid=esi, game=edi, player=ebx;
-    // R9 direct-global form was -2 with the game load
-    // CSE'd away from edi).
-    // Batch 18 R2: game declared before pid (declaration
-    // order drives reg picks: game=pool's dead edi,
-    // pid=sender's dead esi), assignment order unchanged.
-    // Batch 18 R3: player declared before game/pid (orig
-    // player=ebx is the third callee-saved pick after
-    // game=edi/pid=esi; declaring it after rotated ebx).
-    // Batch 18 R7: player born by initializer below
-    // (declare-then-assign rotated game/pid/player).
-    // Batch 18 R4: game born by initializer after pid
-    // (orig game=edi pool's dead reg, pid=esi sender's;
-    // separate assignment after declaration rotated them).
-    // Batch 19 R1: game declared before pid, assigned
-    // after the V57 (orig game=edi pool's dead reg,
-    // pid=esi sender's; pid-first declaration swapped
-    // the pair, the only diffs).
-    // Batch 19 R2: R1 inert (same 4 diff bytes). Pid
-    // predeclared + plain assignment, game born by
-    // initializer after it (new combo; orig pid=esi
-    // sender's dead reg, game=edi pool's).
-    // B19R3: declaration-order doses inert twice; reuse
-    // pool's own variable for game/filter storage so
-    // game inherits pool's edi home (orig mov edi,[g] /
-    // mov ecx,[edi+8] / mov esi,eax pid; obj had the
-    // pair swapped esi/edi, the only 4 diff bytes).
-    // Pid live across the pool reassignment cannot take
-    // edi, should fall to sender's dead esi.
-    // B19R4: R3 pool-reuse inert (same 4 diff bytes,
-    // game=esi/pid=edi). Nest both assignments in the
-    // 63D80 call expression: evaluation order is
-    // unspecified, so the compiler may run V57 first
-    // and load game into pool's dead edi afterwards
-    // (orig call V57 / mov edi,[g] / mov ecx,[edi+8] /
-    // mov esi,eax), instead of pid-first statement
-    // order pinning pid to edi.
-    // B19R5: R4 nested-expression also inert (same 4
-    // diff bytes). Plain game/pid locals with register
-    // hints, game declared first but assigned after the
-    // V57 (orig mov edi,[g] / mov ecx,[edi+8] / mov
-    // esi,eax); hints may seat game in pool's dead edi
-    // and pid in sender's dead esi. No size change.
-    // B19R6: R5 hints inert (same 4 diff bytes, obj
-    // game=esi/pid=edi vs orig game=edi/pid=esi).
-    // Identity-helper claimant on the V57 result: the
-    // inlined identity temp is a separate live range
-    // born in eax, which may reseat pid into sender's
-    // dead esi and free pool's edi for game. No size
-    // change expected (identity folds to mov esi,eax).
-    // B19R7: R6 identity claimant inert (same 4 diff
-    // bytes, game=esi/pid=edi vs orig game=edi/pid=esi).
-    // Birth-order flip: game born BEFORE pid, pid
-    // assigned nested in the 63D80 call (orig call V57 /
-    // mov edi,[g] / mov ecx,[edi+8] / mov esi,eax --
-    // game load evaluated ahead of the pid home pick).
-    // Game should take pool's dead edi as first pick,
-    // pid sender's dead esi. No size change expected.
-    // B19R9: R8 ushort pid inert (same 4 diff bytes).
-    // Re-reading the diff: obj game IS edi (8b 3d) --
-    // the load is hoisted above the sender-copy/V57
-    // (orig 83 ec 08 sub esp,8 first, mov edi,[g]
-    // after the call, then mov ecx,[edi+8]/mov
-    // esi,eax). It is scheduling, not a reg swap.
-    // Pid statement first, then game via a volatile
-    // global read (cannot hoist above the virtual
-    // call), player last: mov edi,[g] should land
-    // between the V57 call and mov esi,eax as orig.
-    // B19R10: R9 volatile game read inert (same 4 diff
-    // bytes: obj game=esi/pid=edi, orig game=edi/pid=
-    // esi). Split pid's live range: full-width pid only
-    // feeds the 63D80 push, a separate ushort pid16
-    // (born at orig's movzx esi,si point below) feeds
-    // filter/gamemode. Lighter pid may yield pool's
-    // dead edi to game and take sender's dead esi.
-    // No size change expected.
-    // B19R11: R10 split pid16 inert (same 4 diff bytes,
-    // obj game=esi/pid=edi vs orig game=edi/pid=esi;
-    // decl order, hints, identity, volatile read all
-    // inert R1-R10). Frame-struct member pair, game
-    // member first, address never taken, direct member
-    // access below: scalar-replacement allocation order
-    // may seat game in pool's dead edi and pid in
-    // sender's dead esi. No size change expected.
-    // B19R14: R12 pid-in-sender regressed exact-size
-    // 543->547 (+4, seh-tail dtor diff). Reuse the
-    // existing id local (born at the first V57 above,
-    // dead since the pool checks) for this V57 instead
-    // of a fresh pid: id's established home may be
-    // sender's dead esi, freeing pool's edi for game
-    // (orig game=edi/pid=esi). No size change expected
-    // beyond removing the R12 +4.
-    // B20R2: R14 id-reuse still exact-size game=esi/
-    // pid=edi vs orig game=edi (pool home) / pid=esi
-    // (sender home). Dead-home claimants: id born
-    // from sender.m_0 (esi) and game born from pool
-    // (edi), both overwritten before use -- coalescing
-    // should seat id in esi and game in edi. No size
-    // change expected (dead assigns eliminated).
-    // B20R3: B20R2 dead-home claimants alone inert
-    // (exact size, game=esi/id=edi). Combo untested:
-    // claimants + game stored in pool's OWN variable
-    // (B19R3 pool-reuse alone also inert) -- pool's
-    // established edi home should carry game/filter,
-    // id falls to sender's dead esi as orig.
-    id = (int)sender.m_0;
-    // B20R10F: fresh register pid (orig game=edi pool
-    // home / pid=esi sender home; id-reuse + pool-reuse
-    // + register pool all inert -- a fresh hinted pid
-    // live across the pool reassignment cannot take
-    // edi, should fall to esi). Uses below in scope.
-    // B20R11: named pidTmp split, pid born after the
-    // pool load (orig mov edi,[g] then mov esi,eax;
-    // pid born at V57 took pool's edi, game esi).
-    // B20R11F: plain pool reload BEFORE the V57, pool
-    // live across the call in its edi home so pid born
-    // after cannot take edi and falls to sender's esi
-    // (orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax;
-    // obj swapped esi/edi, 4 diff bytes). Non-volatile
-    // load stays schedulable after the call as orig;
-    // B20R11 volatile-after-call split was inert.)
-    /* B20R14: V57 result parked in dead sender.m_0 and pool
-       reloaded only AFTER the call (orig sub esp,8/call V57/
-       mov edi,[g]/mov ecx,[edi+8]/mov esi,eax; obj hoisted
-       mov edi,[g] above sub esp,8, diffs at +0x188/+0x18e,
-       through decl/hint/identity/volatile/split/pool-reuse/
-       pidTmp/nested/filter-ref axes). Sender is dead after
-       this V57, so its esi home should carry the result into
-       pid while pool takes edi after the call as orig. */
-    /* B20R15: game/filter through a fresh union alias u
-       (net member) declared before pid is born, pid a plain
-       register local born directly from the V57 result, and
-       filter a plain local from u.net->m_4. B20R14 parking
-       the result in sender.m_0 cost +4 (547 vs orig 543);
-       pool-reuse (B19R3/B20R3), filter-reference alias
-       (B20R13), decl/hint/identity/volatile/split axes all
-       left game/pid swapped. The union's scalar-replacement
-       live range is a new claimant declared ahead of pid, so
-       u.net may take pool's dead edi (orig mov edi,[g] /
-       mov ecx,[edi+8]) while pid, born in eax, falls to
-       sender's dead esi (orig mov esi,eax); dropping the
-       sender.m_0 park store/reload should also remove the
-       +4. Evaluation order kept: V57, then game load. */
-    /* B20R17: pid declared (uninitialized) BEFORE the
-       union claimant, assigned after it (prior axes:
-       decl order of game/pid/player locals, hints,
-       identity, volatile read, split pid16, pool-reuse,
-       sender.m_0 parking, union claimant B20R15 with
-       register pid, plain pid B20R16; exact size, only
-       game/pid swapped obj esi/edi vs orig edi/esi).
-       Declaration order and birth order were always
-       the same in prior doses; decoupling them lets
-       pid claim a callee-saved seat first in decl
-       order while u.net is still born after the V57
-       call, so pid may take sender's dead esi and
-       u.net pool's dead edi (orig mov edi,[g] /
-       mov ecx,[edi+8] / mov esi,eax).  Evaluation
-       order V57 then game load unchanged. */
-    /* B20R18: filter predeclared (uninitialized)
-       BEFORE pid/u, assigned at its usual point below.
-       Prior axes: decl/birth order of game/pid/player,
-       hints, identity, volatile, split pid16, pool/id
-       reuse, sender parking, union claimant; filter was
-       always born after player as a fresh local.  Orig
-       game/filter share edi (mov edi,[g]/mov ecx,
-       [edi+8], later [edi+4]); a filter claimant
-       declared ahead of pid may claim pool's dead edi
-       first (coalescing with u.net), leaving pid to
-       sender's dead esi (mov esi,eax) and removing the
-       4 swapped-reg diff bytes at +0x19a..+0x1a4. */
-    /* R34W15: union claimant u declared FIRST, before
-       filter/pid, and the R33 direct-global derefs reverted
-       to the exact-size u.pp slot-array form (R33 regressed
-       543 -> 547; u.pp form was exact size, diffs only
-       game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
-       pid=edi vs orig game=edi/pid=esi). Decl order was
-       pid-before-u (B20R17) and filter-before-pid/u
-       (B20R18), never u ahead of both: the union claimant
-       claiming a callee-saved seat first in decl order may
-       seat game/filter in pool's dead edi (orig mov
-       edi,[g] / mov ecx,[edi+8]) leaving pid in sender's
-       dead esi (mov esi,eax). Birth/eval order unchanged. */
-    union {
-        CNet44A *net;
-        void **pp;
-    } u;
-    register CFilter44A *filter; /* B20R24: register hint on filter itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig game=edi/pid=esi; hints were tried on game/pid/pool and filter was only predeclared plain B20R18, never hinted). Orig game/filter share edi, so hinting the filter claimant may seat it in pool's dead edi and leave pid in sender's dead esi; semantics unchanged. */
+#pragma pack(push, 1)
+    struct CSenderLocal00498340 : CId44A {}; /* B20R47: sender through a pack(1) local derived-class clone type, keeping register hint (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov esi,[arg+8]/mov bx,[arg+0xc] sender, mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si; clone axes tried on player R45/pool/filter here, sender was always plain CId44A with/without register hint). Orig sender=esi/bx is the head callee-saved claimant whose dead esi pid should inherit; a distinct derived type class reseats allocator priority at the head, may leave pool's dead edi for game/filter and esi for pid. Pack(1) keeps 6-byte layout, slicing to CId44A at V57 params identical. */
+#pragma pack(pop)
+    register CSenderLocal00498340 sender = *(CSenderLocal00498340 *)&arg->m_8;
     /* B20R23: pid as unsigned int (exact size, diffs only
        game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
        pid=edi vs orig game=edi/pid=esi; decl/birth order,
@@ -1603,7 +1369,7 @@ void Func00499090(CRpc44A *arg)
     // split/claimant doses -- top-scope highest competed
     // for a callee-saved pick from entry).
     struct {
-        int x;
+        long x; /* B20R47: v.x as long (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx, loop x stores mov [esp+0x1c],ebp/eax; v.x was always int, type axes tried on id/i/highest/guard param). The x slot claimant written from i and read by Write16/32 is a distinct long type class in frame allocation order ahead of u44/highest, which may reseat id in sender's dead ebx and tick/i in ebp; same 4-byte slot/values, semantics unchanged. */
     } v;
     struct {
         unsigned short _pad;
@@ -3280,7 +3046,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
                m_c1 through this may materialise in eax for
                cmp eax,edi (+2 = whole delta). */
             enum ECnt0049DFC0 { ECnt0049DFC0_ }; /* B20R39: count member enum type, see mp44 */
-            __forceinline void Run(long i, CBit44C &bs) /* B20R37: Run i parameter as long (obj 728 vs orig 730, guard cmp-mem/member-pointer vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom inc edi/cmp edi,eax/jne; Run i was int by-ref/by-value, never long). A long inlined-param live range is a distinct claimant/type class from the int count member, so the guard comparison may materialise m_c1 in eax for cmp eax,edi (+2 = whole delta) instead of folding to cmp-mem; i converts back at Wrap0049DD70's int param, semantics unchanged. */
+            enum Ei0049DFC0 { Ei0049DFC0_ }; /* B20R47: Run i parameter as local enum type (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom mov eax,[esi+0xc1]/inc edi/cmp edi,eax/jne; i was int/long, count became enum R39 and enum-vs-enum guard R45 inert, i itself never enum). An enum inlined-param live range is a distinct claimant from the enum count member, so cnt44 may materialise in eax for cmp eax,edi (+2 = whole delta); casts at Wrap0049DD70/inc keep semantics. */
+            __forceinline void Run(Ei0049DFC0 i, CBit44C &bs)
             {
                 /* B20R16: register count born from a
                    volatile source read inside the R15
@@ -3369,14 +3136,14 @@ void CUnk0049DFC044C::Wrap(int playerid)
                 if (cnt44 > (ECnt0049DFC0)i) { /* B20R45: guard compares enum count against i cast to the same enum type (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; named enum cnt local R43 inert, enum member R39/member-pointer R36/>0 R41 all folded, i was always long in the comparison). Enum-vs-enum is a distinct comparison class from enum-vs-long: both operands must materialise as enum values, so cnt44 should load into eax for cmp eax,edi (+2 = whole delta); i=0 entry, semantics unchanged. */ /* B20R41: guard vs literal 0 wrapped around the do-while, not vs i with early return (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; every prior guard form compared count against i and folded to cmp-mem). Orig edi is i=0 (xor edi,edi at entry, unchanged before the guard), so cmp eax,edi is a count>0 test using the known-zero register and jle skips the whole loop: source shape if (count > 0) do..while(i != count), whose left-operand count should load into eax for cmp eax,edi/jle (+2 = whole delta). Bottom test unchanged, semantics identical for i=0 entry. */
                 do {
                     ((CUnk0049DFC044C *)this)->Wrap0049DD70(i, &bs);
-                    i++;
+                    i = (Ei0049DFC0)(i + 1); /* B20R47: enum i increment, orig inc edi */
                 } while (i != this->*mp44);
                 }
             }
             char _pad0049DFC0[0xc1]; /* B20R35: layout clone, m_c1 at +0xc1 */
             ECnt0049DFC0 m_c1; /* B20R39: enum count member at +0xc1, see mp44 */
         };
-        ((CLoop44C *)this)->Run(i, bs); // B20R35: member Run, this=esi
+        ((CLoop44C *)this)->Run((CLoop44C::Ei0049DFC0)i, bs); /* B20R47: enum i arg, see Run decl */
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }

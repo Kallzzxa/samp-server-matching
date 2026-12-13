@@ -617,8 +617,26 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                  seq >= ackRanges.At(i)->m_0 &&
                  seq <= ackRanges.At(i)->m_2;
                  seq++) {
-                hasAcks = true;
+                /* B20R47: ack-body statement order (obj
+                   2614 vs orig 2613, +1; R46 two-identity
+                   channel inert, R45 diffv alias inert).
+                   Orig seq body 0x45fa34-0x45fa4f loads
+                   and increments m_414 first (mov
+                   edx,[esi+0x414] / inc edx, store sunk
+                   to 0x45fa49) and stores hasAcks=1
+                   only at 0x45fa44, after the
+                   RemoveFromResendList arg pushes --
+                   the m_414 increment is computed
+                   before the hasAcks byte store.
+                   Source stored hasAcks first, inviting
+                   VC to seat the byte store ahead of
+                   the m_414 load/inc and reshuffle the
+                   arg-push schedule/pad. Swapping to
+                   orig order; both writes precede the
+                   call and neither reads the other,
+                   semantics identical. */
                 m_414++;
+                hasAcks = true;
                 ackedHistogramCounter =
                     RemoveFromResendList(seq, time);
                 if (time >= m_448 &&

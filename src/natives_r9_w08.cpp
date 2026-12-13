@@ -187,12 +187,27 @@ struct CPlayerPoolW8 {
        int bound invites cmp ecx,1000 and reseats
        params/id).  Only 0x004714c0/0x00471550 use
        these getters, both orig cmp cx. */
-    void *GetSlotState(unsigned short id)
+    /* B20R47: int 0/1 result with register e INSIDE
+       the helper (caller-side register e B20R46 inert:
+       obj 138/116 unchanged). Orig push esi / mov
+       esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi
+       / je fail is the helper-local dying temp while
+       pool=eax, params=edx, id=ecx stay live -- the
+       matched-template shape (smallfuncs15 twin
+       0x004715d0 B20R46, natives_r9_w03/w04). Returning
+       the pointer lets it die caller-saved and folds
+       push/pop. Ushort bound kept (orig cmp cx,0x3e8).
+       Only 0x004714c0/0x00471550 use this getter. */
+    int GetSlotState(unsigned short id)
     {
         if (id >= (unsigned short)1000) {
             return 0;
         }
-        return m_24de4[id];
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
     }
     CPlayerW8 *GetPlayerW8(unsigned short id)
     {
@@ -310,8 +325,10 @@ int Func004714C0(void *amx, int *params)
     unsigned short id = (unsigned short)params[1];
     /* B20R46: explicit register slot-state temp e in nested ifs (obj 138 vs orig 144). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load. The && inline test lets it die in a caller-saved seat folding those bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
     if (pool) {
-        register void *e = pool->GetSlotState(id);
-        if (e) {
+        /* B20R47: test helper int result directly;
+           register e moved inside GetSlotState (see
+           helper note; caller e B20R46 inert). */
+        if (pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
             /* B20R14: volatile float reads as the four
@@ -604,8 +621,10 @@ int Func00471550(void *amx, int *params)
     volatile int z;
     /* B20R46: explicit register slot-state temp e in nested ifs (obj 116 vs orig 121; volatile z read R45 inert). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load into ecx. The && inline test lets it die in a caller-saved seat folding the 5 deficit bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
     if (pool) {
-        register void *e = pool->GetSlotState(id);
-        if (e) {
+        /* B20R47: test helper int result directly;
+           register e moved inside GetSlotState (see
+           helper note; caller e B20R46 inert). */
+        if (pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
             x = p[2];

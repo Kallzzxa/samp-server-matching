@@ -156,6 +156,22 @@ int Func00474B40(void *amx, int *params)
        exactly the orig push-then-store order. Layout
        unchanged: dist bottom, rot, pos top; id still
        coalesces into the dist slot after the call. */
+    /* B20R47: id overlays L.dist in a union (R46
+       frame grew 0x1c->0x20, all frame offsets +4:
+       sub/add esp, mov eax,[esp+0x24] params,
+       mov [esp+0x10] pos0). Orig frame is 0x1c for
+       7 ints of L plus id, and id's dword home is
+       the dist slot itself: dist pushed then stored
+       mov [esp+0x10],edx (frame bottom after arg
+       pushes), id stored mov [esp+0xc],ecx after
+       the create call (frame bottom after 3 saved
+       pushes) and reloaded mov ecx,[esp+0x10] after
+       each spawn call (bottom after ebx push too).
+       So id and dist share one slot; a separate id
+       local beside the 7-int L forces 0x20. Union
+       keeps R46's member-dist store (L addresses
+       escape) at orig frame size/offsets. */
+    union {
     struct {
         int dist;
         int rot[3];
@@ -193,6 +209,7 @@ int Func00474B40(void *amx, int *params)
        dword home in the dist slot; casts already present
        at all three uses, semantics identical. */
     int id;
+    };
     /* B20R36: pool local scoped to guard + create call.
        Orig mov eax,g / mov ecx,[eax+0x14] / test ecx,ecx
        with ecx held as this through the params copy

@@ -1098,9 +1098,9 @@ struct CUnk00465320 {
        +1 after pad shrink = 92). Call site unchanged
        (static member callable via self->), definition
        unchanged, same stores/counts. */
-    static void ClearAll00465320(int zero, int i,
-                          CUnk00465320 *self,
-                          int j); /* B20R35: self param */
+    static void ClearAll00465320(CUnk00465320 *self, int i,
+                          int zero,
+                          int j); /* B20R47: orig birth order self/i/zero/j */
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1523,28 +1523,15 @@ __forceinline void CUnk00465320::Clear00465320(register int zero, /* B20R38: voi
     *(volatile int *)a = zero;
     *(volatile int *)&d[-2000] = zero;
     *(volatile int *)c = zero;
-    /* B20R45: p/q derived from b cursor atop volatile
-       outer stores. Orig single-cursor form: esi=&m_b[col],
-       outer stores [esi-0x1f40]/[esi]/[esi-0x7a5080], then
-       lea edx,[esi-0xf46280] inner cursor, stores [edx]/
-       [edx+0x7a3140], ebp=2000, ebx=0, edi=1000. Current
-       obj (91 vs 92) is two-base: stores [ecx+edx-disp]
-       outer and [ecx+eax-0xf46280]/[eax] inner, i=ebx,
-       zero=edi, j=esi, ebp never claimed -- because p/q
-       are i-indexed off self while b walks from m_b, IV
-       keeps a base+offset family. R42 b-derived p/q
-       collapsed 91->74, but that was before R43 volatile
-       outer stores (which restored/held 91); volatile
-       a/b/c stores now block the interchange that
-       flattened R42, so deriving p=b-4004000 (=esi-
-       0xf46280) and q=b-2002000 (=p+2002000, the
-       [edx+0x7a3140] store) should rebase the IV family
-       on the single b cursor, kill the ecx base and the
-       now-dead i/self claimants in Clear, and claim ebp
-       for the outer counter (push/pop net +1 = 92).
-       Same addresses: b=&m_b[2000-i], so b-4004000=
-       &m_w[0][2000-i], b-2002000=&m_v[0][2000-i]. */
-    Inner00465320(zero, zero2, b - 4004000, b - 2002000, j);
+    /* B20R47: restore i-indexed p/q (R45 b-derived
+       p/q collapsed obj 91->74; R43 volatile outer
+       stores + i-indexed p/q held 91) -- orig outer
+       stores [esi-0x1f40]/[esi]/[esi-0x7a5080] then
+       inner lea edx,[esi-0xf46280], ebp=2000 dec/jnz,
+       ebx=0, edi=1000. Same addresses: col=2000-i,
+       &m_w[0][col] / &m_v[0][col]. */
+    Inner00465320(zero, zero2, &self->m_w[0][2000 - i],
+                  &self->m_v[0][2000 - i], j);
 }
 
 /* B20R34: outer loop in its own forceinline member
@@ -1564,8 +1551,8 @@ __forceinline void CUnk00465320::Clear00465320(register int zero, /* B20R38: voi
    net +1 after pad shrink = 92).  Same iterations,
    cursor values and stores; sole caller Wrap. */
 __forceinline void CUnk00465320::ClearAll00465320(
-    register int zero, register int i,
-    register CUnk00465320 *self, register int j)
+    register CUnk00465320 *self, register int i,
+    register int zero, register int j) /* B20R47 */
 {
     /* B20R35: b born from self inside the boundary
        (orig lea esi,[eax+0xf46280] after mov eax,ecx) */
@@ -1839,7 +1826,7 @@ void CUnk00465320::Wrap()
            same cursor values, same stores. */
         /* B20R34: outer loop via ClearAll00465320
            forceinline member (see its definition). */
-        self->ClearAll00465320(zero, i, self, j); /* B20R35 */
+        self->ClearAll00465320(self, i, zero, j); /* B20R47 */
     }
 }
 

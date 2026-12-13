@@ -348,7 +348,21 @@ int Func0047B180(void *amx, int *params)
        0x24de4]), leaving edx for vehiclePool loaded
        from the still-live eax net (orig mov edx,
        [eax+0xc]); vehicle guard stays direct. */
-    if (!playerPool || !net->m_c) { /* B20R44 */
+    /* B20R47: named vehiclePool local assigned in the
+       merged guard (R46 pool-first shrank obj 486 -> 484;
+       named vehiclePool was only tried in net-first
+       layouts R35/R39-R41, never pool-first). Asm:
+       mov edx,[eax+0xc] / test edx,edx / je pool-fail,
+       then edx survives the whole player slot guard
+       (ecx/eax/edi churn) and is the vehicle slot base
+       [edx+ecx*4+0x2014] -- a named local with that exact
+       live range, distinct from net in eax and playerPool
+       in ecx, instead of an anonymous CSE temp of
+       net->m_c that VC coalesced away (-2). Load/test
+       order, shared pool-fail epilogue and values
+       unchanged; slot guard below reads vehiclePool. */
+    CVehiclePoolW51 *vehiclePool;
+    if (!playerPool || !(vehiclePool = net->m_c)) {
         return 0;
     }
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
@@ -477,7 +491,7 @@ int Func0047B180(void *amx, int *params)
        shape; regalloc lever is the register net
        local above, not this guard. */
     if ((unsigned short)params[2] >= 2000 ||
-        !net->m_c->m_2014[(unsigned short)params[2]]) {
+        !vehiclePool->m_2014[(unsigned short)params[2]]) { /* B20R47 */
         return 0;
     }
     {

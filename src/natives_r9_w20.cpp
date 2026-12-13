@@ -704,10 +704,33 @@ int Func004732A0(void *amx, int *params)
                identical. */
             angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
+            /* B20R47: non-compound adjust under the
+               R46 pack(1) frame + reference-alias layout
+               (obj 241 vs orig 237, jae disp be vs c2:
+               guard byte-exact, +4 excess in body; R46
+               pack-frame/aliases inert like R45 polarity
+               and R44 direct slot). Orig adjust: fst
+               [esp+4] / fcomp 0 / fld [esp+4] reload /
+               fnstsw / test ah,5 / jp second check;
+               fadd g_004BB338 mem on that stacked reload
+               jmping to the single shared fstp [esp+4];
+               fcomp 360 consuming the reload, fld
+               [esp+4] / fsub mem / shared fstp. Compound
+               +=/-= through the alias (current R46 form,
+               and B34W41 twin form on the unpacked frame)
+               makes VC7.1 materialise the alias lvalue
+               update with an extra 4-byte reload/store;
+               non-compound was only tried through the
+               alias on the unpacked frame (R35) or on
+               plain locals (R39-R42), never with the
+               pack(1) frame member alias now in place.
+               Value form angle = angle +/- 360 lets the
+               stacked reload feed fadd/fsub mem directly
+               as orig. Semantics identical. */
             if (angle < g_004B2700) {
-                angle += g_004BB338;
+                angle = angle + g_004BB338;
             } else if (angle >= g_004BB338) {
-                angle -= g_004BB338;
+                angle = angle - g_004BB338;
             }
         } else {
             *cell = *(int *)&veh->m_92;

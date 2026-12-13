@@ -1545,10 +1545,19 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     register char *buf;
     CRpcFn38 *fn;
     CBit38 bs(data, len, 0);
+    /* B20R47: p copy declared after bs construction
+       (orig push ebx/esi/edi then mov edi,[data] for
+       the bs ctor push and cmp byte [edi],0x28, fn
+       later mov edi,eax; data-direct and p-at-top
+       both seat data in ebx at +0x24 -- a p born
+       after bs, colored after the idx/buf/fn decls,
+       should coalesce with fn in edi while the load
+       hoists ahead of the ctor). */
+    char *p = data;
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (data[0] == '(')
+    if (p[0] == '(')
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1702,7 +1711,15 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         unsigned int idx;
         unsigned int count;
         char _pad[3];
-        bool flag;
+        /* B20R47: flag is unsigned char, not bool
+           (orig mov byte [ebp-0xd],0/1, test al,al on
+           the flag byte in the useData guard, mov
+           al,[ebp-0xd] return -- a bool member's
+           !flag/return conversions may materialize
+           extra setz/and bytes, the +3 in the loop;
+           useData/clone bool-uchar combos all stayed
+           +3, flag type is untried). */
+        unsigned char flag;
     } f;
     register unsigned int i;
     /* B20R37: bytes is a plain register local declared
@@ -2080,13 +2097,21 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        instead of inc al -- a register byte len should
        keep the increment byte-width in al/bl and the
        orig order before the 0xc Write). */
-    register unsigned char len = (unsigned char)strlen(f.name);
+    /* B20R47: len is int, byte-cast at both uses
+       (orig strlen loop sub eax,ecx / inc al / push 1
+       / mov bl,al, len byte-stored to scratch and
+       movzx edx,bl for Write2 -- only the low byte
+       is observable, so VC narrows the increment to
+       inc al; unsigned char len promoted full-width
+       into Write2 forces inc eax, obj -1 in every
+       prior len dose). */
+    register int len = strlen(f.name);
     len++;
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
-    f.c = len;
+    f.c = (unsigned char)len;
     bs2.Write((char *)&f.c, 8, 1);
-    bs2.Write2(f.name, len);
+    bs2.Write2(f.name, (unsigned char)len);
     /* B20R34: bsbits claimed before bsdata restored
        (R33 bsdata-first regressed -3 -> -10; orig
        mov ecx,[bs2.m_c] / mov ebx,[bs2.m_0] /
@@ -2671,7 +2696,13 @@ void *CRak38::Method00457CA0()
        check in every prior dose may seat pushes/
        ranges differently, obj -12 with register
        queue/list B20R43 inert). */
-    void *p;
+    /* B20R47: p volatile (orig push ecx dummy slot
+       at entry, p stored [esp+0x10], lea ecx,[esp+
+       0x10]/push ecx for Push, pop ecx in both
+       epilogues -- plain p lets VC allocate the
+       frame differently and merge epilogues, part
+       of obj -16; volatile pins the slot traffic). */
+    void *volatile p;
     void *packet;
     void *node;
     unsigned int i;
@@ -2722,10 +2753,22 @@ drain:
        is VC loop rotation duplicating one source Head
        call; every two-site source shape B20R39-R45
        merged back to one site, obj -12). */
-    while ((node = list->Head()) != 0) {
-        p = *(void **)node;
-        list->Next();
-        queue->Push(&p);
+    /* B20R47: exact orig two-Head shape with the
+       second Head before Push (orig initial Head/
+       test edi,jz skip, body p=*node, Next, second
+       Head, lea/push &p, mov edi,eax, Push, test
+       edi,jnz body; single-site while B20R46 went
+       -12 -> -16, no rotation -- explicit initial
+       test plus do-while bottom test keeps both
+       Head call sites in orig order). */
+    node = list->Head();
+    if (node) {
+        do {
+            p = *(void **)node;
+            list->Next();
+            node = list->Head();
+            queue->Push((void **)&p);
+        } while (node);
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the

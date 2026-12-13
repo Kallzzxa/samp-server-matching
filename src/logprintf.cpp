@@ -81,9 +81,18 @@ double GetElapsedTime()
         LARGE_INTEGER freq;
         perf_init = TRUE;
         has_perf_freq = QueryPerformanceFrequency(&freq);
-        if (has_perf_freq) {
-            perf_freq = freq;
+        /* B20R47: mirror orig CFG -- QPF failure jumps
+           straight to fallback (jz 0x49220f at +0x27),
+           success stores perf_freq then jmps to the
+           redundant retest test eax,eax/jz at +0x47.
+           All prior doses touched only the fallback
+           x87 tail (obj stuck 270 vs orig 272); the
+           perf-init CFG was never mirrored, so VC
+           likely dropped the jmp/retest pair (-2). */
+        if (!has_perf_freq) {
+            goto fallback;
         }
+        perf_freq = freq;
     }
 
     if (has_perf_freq) {
@@ -100,6 +109,7 @@ double GetElapsedTime()
         prev_counter = cur;
         return (double)delta.QuadPart / (double)perf_freq.QuadPart;
     } else {
+    fallback: /* B20R47: QPF-failure entry, see above */
     /* R34: fallback wrapped in an else block with a
        plain scalar static prev_time (obj 264 vs orig
        272, -8 = merged init/steady x87 tails; ctor-

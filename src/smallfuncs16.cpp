@@ -1424,7 +1424,11 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        ecx=cachedLo, eax=dest, ebp/esi=offset,
        edi=remaining homed). */
     CUnk0040E190 *pp = p;
-    int cachedLo = *(volatile int *)&pp->m_18;
+    /* B20R47: register cachedLo (orig ecx=cachedLo
+       cmp ecx,ebp, eax=dest; obj seats swapped
+       eax/ecx). Short-lived register claimant born
+       first, before node/dest2/remaining. */
+    register int cachedLo = *(volatile int *)&pp->m_18;
     /* B20R37: plain remaining, register hint dropped.
        Orig prologue: mov ecx,[edx+0x18] cachedLo,
        mov eax,[esp+0xc] dest, push ebx/ebp,
@@ -1641,8 +1645,15 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        so remaining takes ebp. Two register int
        claimants mirror orig ebp/esi dword seats and
        push remaining to edi, last pushed. */
-    register int offLo = (int)offset;
-    register int offHi = (int)(offset >> 32);
+    /* B20R47: R46 register offLo/offHi split reverted
+       (obj 244 vs orig 228, __allrem reloc +0x7b vs
+       orig +0x66; plain-cast form was 228 at R43,
+       and split offLo/offHi already regressed
+       224->265 at B19R9 via sar/frame/duplicated
+       joins). Orig ebp/esi load offset dwords
+       directly from arg slots, sole local slot is
+       push ecx. Back to whole register __int64 off. */
+    register __int64 off = offset;
     int remaining = len;
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
@@ -1781,16 +1792,15 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        selection branches, __allrem reloc at +0x73 vs
        orig join call +0x66) and selection loads through
        pp (orig edx=p, [edx+0x1c]/[edx+0x20]/[edx+0x4]). */
-    if (cachedLo == offLo && /* B20R46: split compare */
-        pp->m_1c == offHi && (offLo | offHi)) {
+    if (cachedLo == (int)off && /* B20R47: plain casts */
+        pp->m_1c == (int)(off >> 32) && off) {
         node = pp->m_20;
     } else {
     register __int64 pos = 0;
     node = pp->m_4;
     while (node) {
         pos += 0x3fc;
-        if (pos > (((__int64)offHi << 32) | /* B20R46 */
-                   (unsigned int)offLo)) {
+        if (pos > off) { /* B20R47: direct __int64 compare */
             break;
         }
         node = node->m_0;

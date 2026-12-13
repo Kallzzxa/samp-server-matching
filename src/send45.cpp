@@ -1084,6 +1084,25 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             m_2f8[i]++;
             if (reliable)
                 m_308[i]++;
+            /* B20R47: j = 0 moved BEFORE the m_318
+               add and priority guard back to count
+               test (obj 1589 vs orig 1595; R46 j<
+               guard shrank 1593->1589, harmful).
+               Orig 0x45ea79-0x45ea98: eax=[edi+0x30]
+               packet->m_30, edx/ecx=m_318[i] lo/hi,
+               add edx,eax, mov edi,0, adc ecx,edi,
+               stores, then cmp [ecx+4],edi / jbe
+               guard -- j's zero materialises inside
+               the 64-bit add (5-byte mov + adc reg)
+               and is the guard's compare operand.
+               j=0 after the add lets obj use
+               adc ecx,0 + xor edi,edi (2 bytes
+               shorter); zeroing j before the add
+               makes it live across it, sinking the
+               materialisation into the adc as orig.
+               Count-test guard restores the R41-R45
+               1593 form. Same values throughout. */
+            j = 0;
             m_318[i] += packet->m_30;
             // B19R9: no plugin Size() guard (upstream);
             // orig mov edi,0 inside the m_318 adc
@@ -1109,7 +1128,6 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    mov edi,0 in the m_318 adc, cmp
                    [ecx+4],edi / jbe skip, __aulldiv, hi
                    stored [esp+0x38], body falls through. */
-                j = 0;
                 /* B20R41: count test-form guard, as
                    resend site (orig priority guard
                    cmp count,edi(0) / jbe skip -- zero
@@ -1134,7 +1152,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    and makes j the live bound operand
                    orig compares against. j is 0 here,
                    semantics identical. */
-                if (j < plugins->m_4) {
+                if (plugins->m_4) {
                     /* B20R34: signed, orig __alldiv
                        0x4a0d10 as at the resend site. */
                     __int64 timeMs = currentTime / 1000;

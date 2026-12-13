@@ -579,7 +579,8 @@ void __stdcall ProcessNetworkPacket(
     CPacketB5 *packet;
     CIdB5 systemAddress;
     unsigned int i;
-    CRemoteB5 *remote;
+    /* B20R47: register hint on the top-level remote (obj 2991 vs orig 2989, +2; R46 maxConn hint inert, R39-R45 lengthBits/throttle/pending/first/node hints and R45 found statement-order inert). Orig seats remote in callee-saved esi at every assignment with no spill slot: 0x456824/0x456847 mov esi,eax (0x19 branch, live across GetTimeUS/bs ctor/Write/Method00453AC0), 0x456a8c mov esi,eax (Handle path, cmp [esi+0xcb0],7, lea ecx,[esi+0x10]), 0x456cc1 mov esi,eax (cookie branch, cmp byte [esi+0x748],1, test esi at 0x456de7). Source leaves this top-level claimant plain -- never hinted (packet/i also plain, dosed one at a time). Hinting remote mirrors orig esi seating and targets the 2B pad excess; semantics/EH unchanged. */
+    register CRemoteB5 *remote;
     // B20R10F: fresh-axis dose, register placement.
     // R10 flag else-if hurt (obj 2986 -> 3003 vs orig
     // 2989, V25 tail unmerged), reverted below to the

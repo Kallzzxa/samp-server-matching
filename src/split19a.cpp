@@ -311,7 +311,24 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        named-first bases B20R35/B20R38) should seat
        ebx=ca first, restoring orig push order.
        Semantics identical. */
-    char ca;
+    /* B20R47: register char ca at function top (obj
+       155 vs orig 152, push esi vs orig ebx). Orig
+       pushes ebx first (468c80), before ebp=sub and
+       esi=p, yet ebx/bl is only written deep in the
+       inner loop (mov bl,al 468cf4, cmp bl,al
+       468cfe) -- ca is the first callee-saved
+       claimant despite its late first use. Moving
+       plain ca ahead of p (B20R46) was inert, and
+       register ca was only tried on the pre-do-while
+       explicit-peel bases (B20R39 plain/register
+       forms, B20R40 register int), never combined
+       with the current unnamed-first do-while/&&-scan
+       base (R43-R46) where ca sits at function top.
+       A register hint on the top-declared ca should
+       seat ebx=ca ahead of esi=p/ebp=sub, restoring
+       orig push order ebx,ebp,esi,edi and dropping
+       the excess shuffle bytes. Semantics identical. */
+    register char ca;
     const char *p = s;
     if (!*p)
         return 0;

@@ -1488,9 +1488,9 @@ __declspec(noinline) void CUnk00487730::Method00484290(int a)
        the inlined switch + variable-index store
        defeats it.  Dummy only; real 484290 matched
        in smallfuncs5. */
-    Overlay00487730 &o = *(Overlay00487730 *)this;
-    o.m_3075 = (unsigned char)a;
-    o.m_a2 &= 0xc0;
+    /* B20R47: direct member stores, overlay ref dropped (orig call 484290/push 8/call 483630, no mov ecx,esi reload; obj 168 vs 166, +0xd disp 95 vs 93; B20R45 added direct m_a2/m_3075 fields but body still stored through overlay reference). Direct member-store dummy is the shape known-callee ECX tracking works on. */
+    m_3075 = (unsigned char)a;
+    m_a2 &= 0xc0;
 }
 
 void CUnk00487730::Wrap()
@@ -2301,7 +2301,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        sequence, seating push pid ahead of mov
        ecx,this with push id/uid after. */
     pid = m_2d53;
-    pool.Method00467860U(id, pid);
+    pool.Method00467860U(id + 0, pid); /* B20R47: arithmetic node on stack arg, see below */
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2404,8 +2404,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
            forces a stack home since esi/edi/ebp/ebx
            are taken; reloading the field as orig
            lets pid die at site 1 and drops the frame. */
-        subA->Method0046ECA0U((unsigned short)uid,
-                              m_2d53);
+        subA->Method0046ECA0U((unsigned short)uid + 0,
+                              m_2d53); /* B20R47: as site 1 */
     }
 }
 
@@ -3994,7 +3994,7 @@ struct CUnk00487E90 {
         char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h, int id);
+        unsigned char h, unsigned short id); /* B20R47: ushort id restored, see Wrap */
 };
 #pragma pack(pop)
 
@@ -4037,7 +4037,7 @@ CUnk00487E90::AddAt00487E90(
     char *s,
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
-    int id) /* B20R43: int id, see decl */
+    unsigned short id) /* B20R47: ushort id, see decl */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -4169,8 +4169,7 @@ CUnk00487E90::AddAt00487E90(
        orig 208, ebp at +0x1).  One idx born after
        the calloc gives exactly one movzx into ebp
        shared by elem offset and flag store. */
-    int idx = (unsigned short)id;
-    CElem00487E90 &elem = m_elem[idx];
+    CElem00487E90 &elem = m_elem[id]; /* B20R47: no named idx, widening temp is compiler-born after calloc as orig movzx ebp,si */
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -4220,7 +4219,7 @@ CUnk00487E90::AddAt00487E90(
     elem.m_19 = -1;
     elem.m_1d = f;
     elem.m_1f = g;
-    m_8400[idx] = 1; /* B20R45: shared idx, see elem above */
+    m_8400[id] = 1; /* B20R47: same widened temp as elem, orig [ebx+ebp*4+0x8400]=1 */
     Method00487CE0(id); // B20R39: member
     /* B20R37: no return value, Wrap returns id. */
 }

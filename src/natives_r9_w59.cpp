@@ -324,10 +324,19 @@ int Func0047EDF0(void *amx, register int *params)
                    under member WORD overload; wrapper
                    addressed directly mirrors lea eax +
                    dword store. Same 16 bits. */
+                /* B20R47: coupled wrapper assignment.
+                   Asm: push 1, push 0x10, lea eax,temp,
+                   push eax, lea ecx,bs, mov [temp],edi
+                   -- store interleaved AFTER call setup,
+                   value is di local itself. Obj +1 (293
+                   vs 292) with separate wt.x=objectid
+                   statement before sink; coupling into
+                   &(wt.x=...) makes store part of arg
+                   evaluation as in orig. Same 16 bits. */
                 struct WTemp46 { int x; };
                 WTemp46 wt;
-                wt.x = objectid;
-                bs.Method0044DF40((char *)&wt, 16, 1);
+                bs.Method0044DF40(
+                    (char *)&(wt.x = objectid), 16, 1);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -582,8 +591,22 @@ int Func0047F7E0(void *amx, register int *params)
            wtemp=(ushort)params[n] assignment compiles
            to movzx reg,word (2B shorter each, -4 total,
            obj 477 vs orig 481). */
-        bs.Method0044DF40((unsigned short)params[1]);
-        bs.Method0044DF40((unsigned short)params[2]);
+        /* B20R47: Write16s direct-sink via fs.f3 slot.
+           Asm frame 0x130, bs esp+0x20, Write16 temp
+           esp+4 = f3 slot (xor eax/mov ax,[esi+4]/mov
+           [temp],eax; xor edx/mov dx,[esi+8] same slot),
+           f3 later fstp into that slot. Obj frame 0x134
+           (CI +0x20 30/34, +0x72 20/24): member temp is
+           an 8th slot beside the 7-slot struct. Coupled
+           assignment into the f3 slot removes it. */
+        bs.Method0044DF40(
+            (char *)&(*(int *)&fs.f3 =
+                          (unsigned short)params[1]),
+            16, 1);
+        bs.Method0044DF40(
+            (char *)&(*(int *)&fs.f3 =
+                          (unsigned short)params[2]),
+            16, 1);
         fs.f3 = *(float *)&params[3];
         *(int *)&fs.f4 = params[4];
         *(int *)&fs.f5 = params[5];
@@ -780,10 +803,22 @@ int Func0047F9D0(void *amx, register int *params)
            obj=44, +0x68, +0x79) under member/helper/
            plain-v forms; a struct wrapper addressed
            directly is the untried temp shape here. */
-        struct BTemp46 { unsigned char m_0; };
-        BTemp46 bt;
-        bt.m_0 = (unsigned char)params[2];
-        bs.Method0044DF40((char *)&bt, 8, 1);
+        /* B20R47: byte wrapper padded to dword +
+           coupled assignment. Asm: mov al,[esi+8],
+           lea ecx,[esp+0xc] temp, push ecx, lea ecx,bs,
+           mov [temp],al -- temp is a full dword slot
+           below bs, value in al. CI +0x5e orig=46
+           obj=56 (dl), +0x65/+0x67 lea eax,[esp+0xf]:
+           1-byte wrapper seats at slot top (+3) in eax.
+           _pad[3] (matched CByteVal shape) puts m_0 at
+           slot base; coupling load into sink arg
+           mirrors al/ecx interleave. Same byte. */
+        struct BTemp47 { unsigned char m_0; char _pad[3]; };
+        BTemp47 bt;
+        bs.Method0044DF40(
+            (char *)&(bt.m_0 =
+                          (unsigned char)params[2]),
+            8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -927,14 +962,25 @@ valid:
            (335 vs 333) under ushort helper/member, named
            wtemp and uint-helper forms; two wrapper temps
            in decl order wt,bt seat at +0x10/+0xc. */
+        /* B20R47: coupled wrapper assignments +
+           byte wrapper padded to dword. Asm: Write16
+           lea eax,temp/push eax/lea ecx,bs/mov
+           [temp],edi; Write8 lea ecx,temp/push ecx/
+           lea ecx,bs/mov [temp],bl -- both stores
+           interleaved after call setup, temps are
+           full dword slots esp+0x10/+0xc below bs
+           esp+0x14. Obj +2 (335 vs 333), one per
+           separate assignment statement; 1-byte bt
+           also seats at slot top. Coupling both +
+           _pad[3] mirrors orig. Same bits. */
         struct WTemp46 { int x; };
-        struct BTemp46 { unsigned char m_0; };
+        struct BTemp47 { unsigned char m_0; char _pad[3]; };
         WTemp46 wt;
-        BTemp46 bt;
-        wt.x = playerid;
-        bs.Method0044DF40((char *)&wt, 16, 1);
-        bt.m_0 = style;
-        bs.Method0044DF40((char *)&bt, 8, 1);
+        BTemp47 bt;
+        bs.Method0044DF40((char *)&(wt.x = playerid),
+                          16, 1);
+        bs.Method0044DF40((char *)&(bt.m_0 = style),
+                          8, 1);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],
                                  2);

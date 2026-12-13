@@ -242,7 +242,22 @@ int Func00480D70(void *amx, int *params)
        (see getter above); register par born before the
        guard, body reads unchanged. */
     register int *par = params;
-    if (g_004FC438 && g_004FC438->IsConnectedW61(par[1])) {
+    /* B20R47: nested pool nest + ushort id local born
+       inside it, slot via GetSlotStateW61(id) -- exact
+       matched EditAttachedObject shape below (pool test/
+       push esi/push edi/je, then id load, slot check).
+       R46 IsConnected flat guard hoisted push esi to
+       +0x2d (matches) but pool je vanished at +0x2e
+       (obj mov esi,params where orig je pop-esi tail
+       0x480d9e): VC7.1 speculated the params/id loads
+       above the pool branch. Nesting makes par[1] first
+       evaluated inside the pool-nonnull region, so je
+       stays between push esi and mov esi,params
+       0x480d9b-a4; getter still hides id<1000 proof for
+       xor/mov ax send reload. Body unchanged. */
+    if (g_004FC438 && g_004FC438->m_8) {
+        unsigned short id = (unsigned short)par[1];
+        if (g_004FC438->m_8->GetSlotStateW61(id)) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -308,6 +323,7 @@ int Func00480D70(void *amx, int *params)
                     (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
+        }
     }
     return 0;
 }
@@ -352,7 +368,7 @@ int Func00480ED0(void *amx, int *params)
    added claimant displacing a callee-saved
    push/pop pair; naming the parameter par keeps
    every use identical with no alias local. */
-int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter itself */
+int Func00480FF0(void *amx, int *par) /* B20R47: plain param, twin restore (register par R45/R46 inert 484) */
 {
     /* B20R34: register par alias for every params
        read (fresh in this exact shape; register
@@ -457,11 +473,23 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            moved AWAY 484->480 vs orig 486, field stores 480,
            int copy was 484). Copy restores the contiguous
            slot + late z store scheduling. */
-        struct CVecIntW61 { int m_0; int m_4; int m_8; };
-        CVecIntW61 vec = *(CVecIntW61 *)&par[2];
-        /* B20R40: int fields passed direct, matching
-           orig dword push order z/y/x 0x48106e-7c */
-        actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
+        /* B20R47: playerPool declared (unassigned)
+           before vec/Method, assigned after the call;
+           vec back to float CVecW61 struct copy with
+           int-reinterpret Method args. Asm: push edi
+           0x48106b BETWEEN z load and Method arg pushes,
+           edi=[g+8] only after call 0x481087 -- edi
+           claimant region opens before Method, while
+           params ebx claimant opened at guard. Twin
+           float-copy shape was size-exact 486; int vec
+           R39-R46 accumulated shape is 484. Dword mov
+           transfers preserved via *(int*)&vec fields,
+           push order z/y/x 0x48106e-7c, x/y slot reloads. */
+        CPlayerPoolW61 *playerPool;
+        CVecW61 vec = *(CVecW61 *)&par[2];
+        actor->Method0048F280(*(int *)&vec.m_0,
+                              *(int *)&vec.m_4,
+                              *(int *)&vec.m_8);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,
            edi=playerPool; obj swaps them, size
@@ -488,11 +516,9 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            twin position, reseating params to ebx
            and pool to edi; CSE keeps the checked
            m_8 load in edi across the bs scope. */
-        /* B20R37: playerPool local restored (asm edi=
-           [g+8] 0x481087, cmp edi,esi/jne 0x48108a, loop
-           base edi; R36 direct-check+pp-loop folded it,
-           obj 465 vs orig 486). */
-        CPlayerPoolW61 *playerPool = g_004FC438->m_8;
+        /* B20R47: assignment only; declaration moved
+           before vec/Method (push edi 0x48106b). */
+        playerPool = g_004FC438->m_8;
         if (!playerPool) {
             return 0;
         }
@@ -531,7 +557,10 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            R45 keeps the deficit. Early register claimant
            region mirrors the ebp save placement ahead of
            the ctor while assignment stays after writes. */
-        register int highest;
+        /* B20R47: no register-highest claimant before
+           bs (R43/R46 inert 484); twin plain highest
+           born after writes below, ebp save placement
+           follows from loop live range cmp esi,ebp. */
         CBitW61 bs;
         bs.WriteT((unsigned short)par[1]);
         bs.WriteT(*(float *)&vec.m_0);

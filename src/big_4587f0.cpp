@@ -1472,8 +1472,22 @@ bool CRakPeer::RunUpdateCycle()
                    local (B20R27) has no orig counterpart; spelling
                    (unsigned short)ping at each fill restores the
                    per-site value materialisation orig shows. */
-                if (lastPing <= 0 ||
-                    ((ping < lastPing * 3) &&
+                /* B20R47: plain lastPing snapshot for both
+                   tests (obj 4790 vs orig 4780, +10; R46
+                   volatile bitSize overshot 4754->4790).
+                   Orig pong loads lastPing once: movzx
+                   esi,word [edi+edx*8+0x74c] at 0x4592d0,
+                   test esi,esi/jbe, lea esi,[esi+esi*2],
+                   cmp eax,esi -- one load serving <=0 and
+                   *3. Volatile lastPing (R33) forces a
+                   slot reload at each of the two reads;
+                   one plain snapshot keeps the volatile
+                   store+single reload and removes the
+                   second reload, targeting -10. Value
+                   unmodified between snapshot and tests. */
+                unsigned int lastPingValue = lastPing;
+                if (lastPingValue <= 0 ||
+                    ((ping < lastPingValue * 3) &&
                      ping < 1200)) {
                     remote->m_74c[remote->m_774].m_0 =
                         (unsigned short)ping;

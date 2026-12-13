@@ -1843,7 +1843,20 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             // pointer) -- with the R6 anchor's smaller frame
             // it may now allocate as orig.  Either way the
             // +27 is part of the 85-byte undershoot budget.
-            unsigned int pairIndex = 0;
+            /* B20R47: main-match pairIndex is the
+               function-scope one (B20R45 unified the
+               initial-match and clamp phases but this
+               shadowing block-local remained, so obj
+               still has two pairIndex claimants).
+               Orig homes pairIndex in the single
+               dead-arg slot [esp+0x80] here too:
+               zero stored 0x48d5c6, scanned index
+               stored 0x48d5de, reloaded 0x48d6b6 --
+               same slot as the other phases. Assign
+               the function-scope variable instead of
+               declaring a shadow. Semantics identical:
+               still reset to 0 before the scan. */
+            pairIndex = 0;
             unsigned int dist;
             unsigned int slot;
             unsigned int len;

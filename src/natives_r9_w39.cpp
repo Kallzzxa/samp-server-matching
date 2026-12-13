@@ -151,54 +151,65 @@ struct CNetW39 {
 
 extern CNetW39 *g_004FC438;
 
-/* B20R45: clone net struct whose Impl method carries
-   the whole 0x476f10 body, so the net value enters
-   as the implicit this pointer (see Func00476F10). */
+/* B20R47: clone net struct + free __fastcall
+   helper carrying the whole 0x476f10 body.
+   R46 (this-check inside a thiscall Impl) moved
+   AWAY: obj 177 -> 179, still +0x1 obj 15
+   mov edx,[g] vs orig 0d mov ecx,[g]. Orig
+   anchors BOTH registers: ecx=g first, test
+   ecx/je fail, only then edx=params, and the
+   pool/player/sub chain keeps reusing ecx
+   ([ecx+8], m_24de4/m_25d84 bases, sub test
+   ecx, this=ecx for the 0x46fd60 call) while
+   params stays edx through params[1] word,
+   params[3..6] frame stores and the params[2]
+   word load into dx. A thiscall Impl binds
+   only this; params is a stack arg and, once
+   inlined, out-claims ecx (7 uses, live to the
+   params[2] load), pushing g to edx. A
+   __fastcall helper binds arg1=ecx=net and
+   arg2=edx=params in that order -- the exact
+   orig coloring -- an axis no prior dose tried
+   (R21-R46: named net/pool claimants, direct
+   chain, this-pointer). Body otherwise byte-
+   for-byte the R44/R46 shape: id word, register
+   e occupancy, GetPlayer recheck, volatile a
+   before sub / b,c,d after, flat sub test with
+   delayed je, dx<256 cmp-mem td guard. */
 struct CNetW39Rot {
     char _pad[8];
     CPlayerPoolW39 *m_8;
-    __forceinline int Impl(int *params)
-    {
-        /* B20R46: null test moved inside Impl as a
-           this-check. R45 tested g in the wrapper, so
-           the compiler loaded g into edx for the test
-           (obj 183, +0x1 obj 15) and only then moved
-           it to ecx for the this call. Orig loads
-           ecx=g first, test ecx, je fail, and loads
-           edx=params only after that je -- exactly a
-           this-null check at the head of the inlined
-           method, with params the sole explicit arg
-           falling to edx and the pool/player/sub
-           chain reusing ecx ([ecx+8], m_24de4 and
-           m_25d84 bases, sub test ecx, this=ecx for
-           the 0x46fd60 call). Same loads/semantics. */
-        if (!this) {
-            return 0;
-        }
-        unsigned short id = (unsigned short)params[1];
-        if (id < 1000) {
-            register void *e = m_8->m_24de4[id];
-            if (e) {
-                CPlayerW39 *player =
-                    m_8->GetPlayer(params[1]);
-                volatile int a = params[3];
-                CSubW39 *sub = player->m_2d4b;
-                volatile int b = params[4];
-                volatile int c = params[5];
-                volatile int d = params[6];
-                if (sub) {
-                    if ((unsigned short)params[2] < 256 &&
-                        sub->m_pp[(unsigned short)params[2]]) {
-                        sub->Method0046FD60(
-                            (unsigned short)params[2], a, b, c, d);
-                        return 1;
-                    }
+};
+
+static __forceinline int __fastcall
+RotImplW39(CNetW39Rot *net, int *params)
+{
+    if (!net) {
+        return 0;
+    }
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000) {
+        register void *e = net->m_8->m_24de4[id];
+        if (e) {
+            CPlayerW39 *player =
+                net->m_8->GetPlayer(params[1]);
+            volatile int a = params[3];
+            CSubW39 *sub = player->m_2d4b;
+            volatile int b = params[4];
+            volatile int c = params[5];
+            volatile int d = params[6];
+            if (sub) {
+                if ((unsigned short)params[2] < 256 &&
+                    sub->m_pp[(unsigned short)params[2]]) {
+                    sub->Method0046FD60(
+                        (unsigned short)params[2], a, b, c, d);
+                    return 1;
                 }
             }
         }
-        return 0;
     }
-};
+    return 0;
+}
 
 // 0x00476e90 (PAWN native: PlayerTextDrawSetPreviewModel)
 int Func00476E90(void *amx, int *params)
@@ -334,11 +345,10 @@ int Func00476F10(void *amx, int *params)
        this-pointer coloring instead of another
        named-local claimant. Same loads/order/
        semantics; shared structs untouched. */
-    /* B20R46: unconditional call; the g-null test
-       is the this-check inside Impl (see there), so
-       no wrapper-side load of g into edx precedes
-       the ecx this load. */
-    return ((CNetW39Rot *)g_004FC438)->Impl(params);
+    /* B20R47: unconditional __fastcall call,
+       net in ecx / params in edx (see RotImplW39);
+       the g-null test is the net check inside. */
+    return RotImplW39((CNetW39Rot *)g_004FC438, params);
 }
 
 // 0x00476fc0 (PAWN native: PlayerTextDrawSetPreviewVehCol)

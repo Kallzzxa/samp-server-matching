@@ -1610,7 +1610,24 @@ __declspec(noinline) static void *Func004A974D(
        [ebp-0x20],ebx / and flag,0).  Same slots,
        values, mangling and EH shape; Init974D stays
        defined but unreferenced. */
-    void *result = est;
+    /* B20R47: register hint on the result initializer.
+       R46 (register hint dropped from est) inert: same
+       +0xd rotation, obj mov edi,[ebp+0xc] / mov
+       esi,[ebp+8] ahead of mov ebx,ecx. Orig prolog
+       0x4a974d: mov ebx,ecx / mov edi,[ebp+0xc] / mov
+       esi,[ebp+8] / mov [ebp-0x20],ebx / and dword
+       [ebp-0x48],0, and ebx stays result's home (push
+       ebx as establisher arg at the catch call
+       0x4a97bb). Register-result was only compiled in
+       the pre-R11 assignment form under volatile-flag +
+       barrier layers; initializer form (R21) + plain
+       flag (R43) + volatile savedCatch deref (R44) +
+       two-step state (R45) + plain est (R46) with a
+       register result initializer was never compiled.
+       Hint claims ebx for result at its declaration
+       point, before the edi/esi param homing loads.
+       Same slot/values/mangling/EH shape. */
+    register void *result = est;
     CExcept36 *excTmp;
     int excFlag;
     /* B20R39: handler locals declared at top level

@@ -1538,7 +1538,7 @@ int Func0046FA70(void *out, char *name)
 // at +0x8 orig PUSH EDI vs obj MOV, 266 vs 264 --
 // a register parameter claimant should seat EDI
 // at entry; register is unmangled, no row change).
-int Func00470990(void *amx, int *params) /* R34: plain params (register params since B20R4, predates register name/sz/str/id + slot form; obj 270 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV -- register param load hoists ahead of grouped PUSH EBX/ESI/EDI; params live whole function should seat EDI naturally after the pushes). Register unmangled, no row change. */
+int Func00470990(void *amx, register int *params) /* B20R47: register params in current register-name/plain-str/no-sz/no-id/manual-tail form (inline len+1 R46 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped then MOV EDI,params, AX=[EDI+4] guard, EDI=params whole function (tail [EDI+4] reloads); register params (unmangled) is the EDI entry claimant after name=EBX/str=ESI, grouping pushes, -2. */ /* R34: plain params (register params since B20R4, predates register name/sz/str/id + slot form; obj 270 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV -- register param load hoists ahead of grouped PUSH EBX/ESI/EDI; params live whole function should seat EDI naturally after the pushes). Register unmangled, no row change. */
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str assigned directly
@@ -2032,10 +2032,10 @@ int Func004717E0(CDef004717E0 *s) /* B20R42: plain s in gid form (register s sin
     // respawn*=1000 on the register local is untried
     // and should keep respawn homed in EBP, +2).
     /* B20R44: duplicate respawn=s->m_20 removed; decl-init R43 inert 198 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI. Orig single MOV EBP,[ESI+0x20]/CMP EBP,-1/JZ/IMUL EBP,1000 then EBX=[ESI+4], PUSH EBX/EBP/ESI; second assign is a second live-range start rotating s ahead of respawn, removing it seats EBP second, -3. */
+    model = s->m_4; /* B20R47: model assigned before respawn multiply (plain n R46 inert 198 vs orig 195, prefix +4 orig PUSH EBP vs obj PUSH ESI). Orig PUSH EBX(model)/EBP(respawn)/ESI(s) seat order though respawn=[ESI+0x20] loads first and model=[ESI+4] second; starting model live range before the respawn CMP/IMUL makes model first claimant EBX, respawn EBP second ahead of s=ESI, -3. Loads are pure, checks unchanged. */
     if (respawn != -1) {
         respawn *= 1000;
     }
-    model = s->m_4;
     switch (model) {
     case 0x21a:
     case 0x219:
@@ -2414,7 +2414,7 @@ int Func00473C80(void *amx, int *params)
     // mirrors orig push order.
     int len; /* B20R39: len declared before str in the current n-local/no-sz form (str-before-len since B20R37, n local added B20R38, obj 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX (len slot) first, then grouped PUSH EBX/ESI/EDI, MOV EDI,params, EAX=[EDI] count; decl order len/str/n mirrors that push order so EBX=len+1 and ESI=str seat after the len slot, dropping the extra entry MOV, -1. */
     /* B20R46: no sz local; len+1 inline at alloca+GetString (register sz R45/plain sz R44 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig EBX=len+1 born at LEA after TEST/JLE len, pushed at GetString -- no entry claimant; inline form (as matched twin 473d50) lets EBX claim at the LEA while str/params seat ESI/EDI, grouping PUSH ECX/EBX/ESI/EDI, -1. */
-    char *str;
+    register char *str; /* B20R47: register str in current inline-len+1/len-first form (inline R46 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX(len)/EBX(len+1)/ESI(str)/EDI(params) grouped, MOV EDI,params, ESI=str born at alloca/XOR ESI else and pushed at tail; register str is the ESI entry claimant seating after EBX and before params, grouping pushes, -1. */
     // B19R10: sz/str decl-initialized to 0 and count
     // read separately below (R9 p alias claimed EBX,
     // sz fell to EDI, count in ECX, obj 199 vs orig
@@ -2891,8 +2891,8 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     /* B20R37: nested positive guard, goto main over adjacent cold return; orig CMP AX,1000/PUSH EDI/short JNC cold, pool EDI, slot EDX test/short JNZ main, cold XOR EAX epilogue between guard and main -- two early returns invert first test to JC over inline cold (+7, prefix +0x10) */
     CPlayerPool32 *pool; /* B20R45: plain pool in register-params form (plain pool R39 was plain-params, register pool R40/R43 + register params inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig PUSH ESI/MOV ESI,params/MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC cold, EDI=pool only after CMP, slot EDX/short JNZ main, EDI reused for oid; register pool is surplus entry claimant sinking cold, plain pool born after CMP should seat EDI there keeping cold adjacent, -7. */
     /* B20R46: combined || early-return guard, main inline (goto cold/main since B18R5, plain pool R45 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig CMP AX,1000/PUSH EDI/short JNC cold, EDI=pool, slot EDX/short JNZ main, cold XOR EAX epilogue adjacent between guard and main, ECX=g live into MOV ECX,[ECX+0x14]. One short-circuit early return should place the cold epilogue right after the guard with short jumps, -7. */
-    if ((id = (unsigned short)params[1]) >= 1000 ||
-        !(pool = g_004FC438->m_8)->m_24de4[id]) {
+    if ((unsigned short)params[1] >= 1000 || /* B20R47: guard reads params[1] directly, no id local (combined || R46 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long JNC, cold sank). Orig MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC cold, MOVZX EDX,AX slot index, AX transient never homed; removing named id claimant lets pool=EDI claim after CMP and cold stay adjacent short jumps, -7. */
+        !(pool = g_004FC438->m_8)->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     {
@@ -2941,7 +2941,7 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     // assignment as the call argument should emit
     // load/push/store in orig order, +4.
     int oid = g_004FC438->m_14->Method00465460( /* B20R44: plain oid in register-params form (register oid R42 + register params R43 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig EDI=pool after CMP AX,1000 then EDI=oid disjoint reuse, cold adjacent short JNC/JNZ; register oid surplus claimant sinks cold, plain oid live across tail should reuse EDI naturally keeping cold adjacent, -7. (was B20R42: register oid (plain oid in every prior form, id-uninit R41/register pool R40 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig EDI=pool after CMP AX,1000 then EDI=oid reused across CMP DI tests and MOVZX EAX,DI epilogue; a register oid claimant disjoint from pool should seat EDI for both ranges and keep cold block adjacent with short JNC/JNZ, -7. */
-            id, params[2], L.v1, L.v2,
+            (unsigned short)params[1], params[2], L.v1, L.v2, /* B20R47: create arg reads params[1] directly, see guard note; orig PUSH EAX with AX=id from entry load */
             (int)(*(volatile void **)&amx = (void *)params[9]));
     // Round 7: pid local loaded after the oid tests
     // (orig CMP DI,0xffff / CMP DI,2000, then MOV

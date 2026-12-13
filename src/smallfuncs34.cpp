@@ -529,52 +529,33 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
        the alias restore, expected edi for idx/prob
        (+1 push edi to 64), prices edx, symbol ecx. */
     unsigned short *pr = probs;
+    /* B20R47: two locals only, bit/prob reused for
+       every stage (orig exactly two loop claimants:
+       ebx=bit -> neg/sar/and term -> mov ebx,
+       [edx+edi*4] addend; edi=symbol>>8 -> movzx
+       edi,word [esi+edi*2] prob -> shr edi,4/xor
+       edi,ebx index; ecx=symbol, edx=prices unsaved,
+       esi=probs, eax=price, push ebx+edi, lea
+       ebx,[ebx] align; obj 63 vs orig 64 only push
+       ebx, prices=edi/bit=ecx/prob-idx=ebx, signed
+       prob B20R46/price B20R45 inert). Four locals
+       bit/prob/add/term give the allocator extra
+       claimants seating prices in edi; collapsing
+       add/term into the bit/prob live ranges mirrors
+       the orig ebx/edi chains exactly, expected to
+       free edi for prob/idx (+1 push edi to 64),
+       prices unsaved edx, symbol ecx. Same math,
+       order and values. */
     int bit;
-    int prob; /* B20R46: signed int prob (orig mov edi,ecx/shr edi,8/movzx edi,word [esi+edi*2]/shr edi,4/xor edi,ebx, edi=idx/prob, ebx=bit/term, push ebx+edi; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob-idx=ebx, signed price B20R45 and ushort prob B20R39 inert). Prob was unsigned int then unsigned short, never signed int; movzx still materialises the word load (prob non-negative, >>4 unchanged) but signed live range mirrors edi claimant, expected free edi for prob/idx (+1 push edi to 64), prices edx, symbol ecx. */ /* B20R39: prob as unsigned short matching orig movzx edi,word ptr [esi+edi*2] access width (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Prob was unsigned int in every form; a word local materialises via movzx into its own register as orig edi, freeing the idx claimant from ebx and expected +1 push edi to 64, prices unsaved edx, symbol ecx. Same value (prob>>4 unchanged). */
-    int add; /* B20R44: signed add/term locals completing B20R43 signed bit (orig ebx=bit, neg ebx/sar ebx,4/and ebx,0x7f signed term in ebx, edi=prob>>4 xor ebx index, mov ebx,[edx+edi*4]; obj 63 vs orig 64 only push ebx, prices=edi/bit=ecx/prob-idx=ebx vs orig probs=esi/symbol=ecx/prices=edx/bit=ebx/prob-idx=edi push ebx+edi). Term/add stayed unsigned with casts in B20R43; fully signed locals mirror orig sar live range in ebx, expected to free edi for prob/idx (+1 push edi to 64). Same values (term in 0..0x7f, add non-negative). */
-    int term;
+    int prob;
     do {
-        /* B20R32: named plain bit/prob locals in orig
-           evaluation order (orig ebx=(symbol>>7)&1
-           first, edi=symbol>>8, movzx edi,word
-           [esi+edi*2], neg/sar/and ebx term, shr
-           edi,4, xor edi,ebx, mov ebx,[edx+edi*4],
-           shl ecx,1, add eax,ebx; obj 63 vs orig 64,
-           only push ebx, prices=edi/bit=ecx/
-           prob-idx=ebx). The single-expression form
-           evaluates prob before bit and gives the
-           allocator one fused claimant; separate
-           bit-then-prob locals mirror the orig ebx/
-           edi live ranges, expected to free edi for
-           prob/idx (+1 push edi to 64), prices
-           unsaved edx, symbol ecx. Same index math. */
-        /* R33: bit/prob/add assigned, declared above
-           the loop (in-loop decls obj 63 vs orig 64,
-           only push ebx; orig ebx=bit, edi=prob/idx,
-           push ebx+edi). Function-scope live ranges
-           may claim edi for prob/idx (+1 push). */
         bit = (symbol >> 7) & 1;
-        /* B20R40: explicit idx local (add storage, declared above loop) mirroring orig edi live range (mov edi,ecx/shr edi,8/movzx edi,word [esi+edi*2]/shr edi,4/xor edi,ebx/mov ebx,[edx+edi*4]; obj 63 vs orig 64, only push ebx, prob-idx fused in ebx, prices=edi). Fused pr[symbol>>8] and prices[(prob>>4)^term] give one claimant; a named idx assigned between bit and prob, reused for the prices index, mirrors the single edi claimant across prob load and index xor, expected to free edi (+1 push edi to 64), prices unsaved edx, symbol ecx. Same math/order. */
-        add = symbol >> 8;
-        prob = pr[add];
-        /* B20R37: term as its own local, assigned
-           after the prob load (orig ebx=bit, edi=
-           symbol>>8, movzx edi,word [esi+edi*2],
-           neg ebx/sar ebx,4/and ebx,0x7f, shr edi,4,
-           xor edi,ebx, mov ebx,[edx+edi*4]; obj 63
-           vs orig 64, only push ebx). The fused add
-           expression lets the allocator merge the
-           term into the prob/idx claimant in ebx;
-           a separate term live range mirrors orig
-           ebx=term held while edi=prob/idx, expected
-           to free edi (+1 push edi to 64), prices
-           unsaved edx, symbol ecx. Same index math. */
-        /* B20R38: term reused for the price addend, add local dropped from the loop (orig ebx=bit, neg/sar/and ebx=term, shr edi,4, xor edi,ebx, mov ebx,[edx+edi*4] reusing ebx, shl ecx,1, add eax,ebx; obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx). Separate term+add locals give two claimants; reusing term mirrors orig single ebx live range bit->term->addend, expected to free edi for prob/idx (+1 push edi to 64), prices unsaved edx, symbol ecx. Same index math/order. */
-        term = (-bit >> 4) & 0x7f;
-        add = (prob >> 4) ^ term; /* B20R44: signed term xor, cast dropped, orig xor edi,ebx */
-        term = (int)prices[add];
+        prob = pr[symbol >> 8];
+        bit = (-bit >> 4) & 0x7f;
+        prob = (prob >> 4) ^ bit;
+        bit = (int)prices[prob];
         symbol <<= 1;
-        price += term;
+        price += bit;
     } while (symbol < 0x10000);
     return price;
 }
@@ -1184,17 +1165,43 @@ static void Func0048C6A0(unsigned int index,
            recompute the edi base; an explicit cur live range
            mirrors orig edi claimant and may restore the
            align nop (+1 to 209). Same loads/order. */
-        register char *cur = (char *)EP(e, index * 0x30); /* B20R44: register cur (orig lea eax,[esi+esi*2]/shl eax,4/lea edi,[eax+ecx] cur base held in edi across the if for [edi+0x53c] test and [edi+0x544]/[edi+0x548] loads, edi then reused for oldNext in tail, push edi delayed to after initial loads + nop align at loop head; obj 208 vs orig 209 missing align nop, plain cur B20R43 inert). Claiming edi for cur mirrors orig claimant and may restore push-edi placement/loop-head alignment (+1 to 209). Same loads/order. */
-        if (EU(cur, 0x53c) != 0) {
+        /* B20R47: cur as cloned struct view with
+           fields at orig displacements (orig lea
+           eax,[esi+esi*2]/shl eax,4/lea edi,[eax+ecx]
+           cur base in edi, test [edi+0x53c], loads
+           [edi+0x544]/[edi+0x548] held across the
+           next-element stores, push edi delayed,
+           nop align at loop head 0x48c6c0; obj 208
+           vs orig 209 missing align nop, register
+           nn/nnBack B20R46/oldNext B20R45 inert).
+           char* cur + EU byte-offset accesses let
+           VC7.1 fold/recompute the edi base; a
+           struct-element pointer with m_53c/m_544/
+           m_548 at the exact orig offsets (same
+           form as opt COptBig34 B20R40 for the
+           initial loads, never applied to cur)
+           forces the edi base materialisation as
+           orig, expected +1 align nop to 209.
+           Same loads/stores/order. */
+        struct COptCur34 {
+            char _pad[0x53c];
+            unsigned int m_53c;
+            char _pad2[0x544 - 0x540];
+            unsigned int m_544;
+            unsigned int m_548;
+        };
+        register COptCur34 *cur =
+            (COptCur34 *)EP(e, index * 0x30);
+        if (cur->m_53c != 0) {
             EU(e, next * 0x30 + 0x54c) = next - 1;
             EU(e, next * 0x30 + 0x550) = 0xffffffff;
             EU(e, next * 0x30 + 0x53c) = 0;
             if (EU(e, (index * 3 + 0x54) << 4) != 0) {
                 EU(e, next * 0x30 + 0x50c) = 0;
                 EU(e, next * 0x30 + 0x51c) =
-                    EU(cur, 0x544);
+                    cur->m_544;
                 EU(e, next * 0x30 + 0x520) =
-                    EU(cur, 0x548);
+                    cur->m_548;
             }
         }
         {
@@ -2106,7 +2113,7 @@ void Func0048F000(float w, float x, float y, float z,
     /* B20R44: register p21/p12 locals declared after s21 in the current *2.0f/direct-volatile layout (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld st0 slot, s21 *2.0f B20R43 inert). Register tail locals were only tried with the (t)+(t) sum form (B19R11, hoist at +0xa0); claiming both pointer homes at this point, after the doubling expression, should sequence the paired loads late as orig. Same stores/values. */
     register float *p21 = m21;
     register float *p12 = m12;
-    *(volatile float *)p21 = s21;
+    *p21 = s21; /* B20R47: plain s21 store through register p21, volatile store lvalue dropped (orig fld st0 wx dup/fadd st2 yz/fadd st0,st0 doubling at +0xb2, only then paired mov ecx,[esp+0x30] m21/mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov ecx,[esp+0x30] into the +0xb2 fld slot, left-constant doubling B20R46 and plain s21 B20R45 inert). The volatile store lvalue (B20R38, direct-deref layout) pins the store but leaves its address load free to hoist into the dup slot; a plain store through the register p21/p12 pair declared after s21 ties both loads to the store sequence as orig, expected paired loads late at +0xb8, same size/value. */
     /* B20R35: s12 as (yz-wx)*2.0f, a different form
        from s21's (yz-wx)+(yz-wx) (obj 199 vs orig
        205: CSE merged s21/s12 into one computation
@@ -2254,7 +2261,7 @@ void CUnk0048F600::Method()
            ebx from the ctor point should seat count=ebx
            without the spill slot behind +5. EH scope of bs
            unchanged, count trivial. */
-        int count; /* B20R45: plain count, register hint dropped with register pool/struct-view layout kept (orig edi=pool across loop, esi=i, ebx=count loaded after Write16, ebp=this, frame 0x118, dtor call 0x44d9b0 after rep stosd/stosw zeroing; obj 273 vs orig 268, dtor reloc late, register pool+register count B20R44 inert). Plain count was only tried with plain pool (pre-B20R44); claiming both edi/ebx homes together is the current +5 claimant pair. Dropping count claim while pool keeps edi lets allocator seat count=ebx from its load point without competing demand, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, count trivial. */
+        register int count; /* B20R47: register count restored with plain i (orig edi=pool/esi=i/ebx=count loaded after Write16/ebp=this, push ebx before bs ctor, frame 0x118, dtor 0x44d9b0 after rep stosd/stosw; obj 273 vs orig 268 dtor reloc late, plain i B20R46 and plain count B20R45 inert). Register count was only ever paired with register i (R9-B20R44 claimant stack); with i now plain, claiming ebx for count while pool keeps edi mirrors orig seats without the competing i claim behind the +5, expected toward 268. EH scope of bs unchanged, count trivial. */ /* B20R45: plain count, register hint dropped with register pool/struct-view layout kept (orig edi=pool across loop, esi=i, ebx=count loaded after Write16, ebp=this, frame 0x118, dtor call 0x44d9b0 after rep stosd/stosw zeroing; obj 273 vs orig 268, dtor reloc late, register pool+register count B20R44 inert). Plain count was only tried with plain pool (pre-B20R44); claiming both edi/ebx homes together is the current +5 claimant pair. Dropping count claim while pool keeps edi lets allocator seat count=ebx from its load point without competing demand, expected -5 toward 268/frame 0x118. EH scope of bs unchanged, count trivial. */
         CBit34 bs;
         // R7: Write16U ushort local (orig xor ecx,ecx /
         // mov cx,[ebp+0xd5] / mov [x],ecx; R6 zero-int /

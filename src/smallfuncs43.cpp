@@ -124,7 +124,7 @@ extern void Helper43a0048DDE0(CEnc43a *enc);
 // Batch 18 R6: register enc param (orig enc=esi, 0x44
 // store before push edi/lea rc; plain param hoisted
 // push+lea above it, same size).
-void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero/register-i context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, i=ebx mov ebx,12 after prob leas; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted). Register enc was dropped R30 while a named zero43 claimant existed; with literal-0 CSE (R31) and register i (R35) the enc claimant seating esi first may leave ebx to i and ebp to zero. Not mangled. */ /* B20R30: plain enc param (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi hoisted; zero43 keeps winning ebx over i). Prior axes worked on i/zero43/spec claimants, decl order, signedness, scoped/derived zero43, head overlay -- enc was always the register param, first claimant ahead of i. Dropping it may let i claim ebx first and zero43 ebp, sinking push edi below the 0x44 store. Not mangled, semantics identical. */
+void Func0048E760(CEnc43a *enc) /* B20R47: plain enc in probInit/register-j/unsigned-i/tail-chain context (asm push ebx/push ebp/xor ebp,ebp zero, enc=esi, [esi+0x44]=ebp before push edi, i=ebx; obj zero wins ebx, i=ebp, push edi hoisted). ProbInit claimant R46 inert; plain enc last tried R30 before literal-zero chain/register-j/probInit claimants existed. Dropping the enc register claimant now may reseat i=ebx/zero=ebp. Not mangled. */ /* B20R36: register enc in literal-zero/register-i context (asm push ebx/push ebp/xor ebp,ebp, enc=esi, [esi+0x44]=ebp before push edi, i=ebx mov ebx,12 after prob leas; obj xor ebx,ebx zero CSE wins ebx, i=ebp, push edi hoisted). Register enc was dropped R30 while a named zero43 claimant existed; with literal-0 CSE (R31) and register i (R35) the enc claimant seating esi first may leave ebx to i and ebp to zero. Not mangled. */ /* B20R30: plain enc param (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi hoisted; zero43 keeps winning ebx over i). Prior axes worked on i/zero43/spec claimants, decl order, signedness, scoped/derived zero43, head overlay -- enc was always the register param, first claimant ahead of i. Dropping it may let i claim ebx first and zero43 ebp, sinking push edi below the 0x44 store. Not mangled, semantics identical. */
 {
     // Batch 17 R5: rc declared last + comma sequence (orig
     // store 0x44, push edi, lea rc, stores 0x34..; R3/R4 both
@@ -3906,7 +3906,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
        Pool was dropped R28 when pid43 existed; sibling
        0x494fd0 keeps it. The pool claimant may reseat
        player=ebx/gm=ebp and restore the pool-load order. */
-    register CPlayer43c *player = pool->Get(packet->m_0);
+    CPlayer43c *player = pool->Get(packet->m_0); /* B20R47: plain player in gm-decl-top/gm-bound-before-call/plain-pool/register-fs context (asm push ebx/esi/edi, player=ebx xor ebx,ebx Get arm, gm=ebp push ebp inside block; obj push ebp prologue, player=ebp/gm=ebx). Register fs R46 inert; register player dates to R38 before gm decl-top/bound-before/plain-pool. Matched sibling 0x494fd0 uses plain player; dropping claimant may seat player=ebx/gm=ebp. Not mangled. */
     CGameMode43c *gm; /* B20R44: plain gm in register-packet/register-pool/register-player/gm-decl-top/gm-bound-before-call context (asm push ebx/esi/edi, player=ebx, gm=ebp push ebp inside block; obj push ebp prologue, player=ebp/gm=ebx). Gm bound-before-call R43 inert; register gm dates to R39 before decl-top R42. Dropping the gm claimant now may let earlier player claim ebx and plain gm take ebp. Not mangled. */ /* B20R42: gm declared at top after player, assigned in block below (asm push ebx/esi/edi, packet=edi, player=ebx, gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp/gm=ebx). Register pool R41 inert; gm was always declared inside the nested block, so its claimant was born after bs/state/a/buf colouring. Declaring gm right after player mirrors claimant order player-then-gm at function scope and may seat player=ebx/gm=ebp. Not mangled. */ /* B20R38: register player in pool-restored/plain-gm/state-after-bs/no-pid43 context (asm push ebx/esi/edi, player=ebx xor ebx,ebx Get arm and mov ebx,[ecx+eax*4+0x25d84], gm=ebp pushed inside block, lea ecx,&bs before jne; obj push ebp at +0x1b, player=ebp, jne before lea). Register player was only tried with pid43/register-gm claimants; now plain gm declared later, so player claimant should claim ebx first and leave ebp to gm. Not mangled. */
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R37: state loaded after bs ctor in pool-restored/plain-player/plain-gm/no-pid43 context (asm mov eax,fs:[0] SEH load first at +0x0, player=ebx, gm=ebp pushed inside block, lea ecx,&bs before jne; obj push -1 first after R36 state-before-bs). State-after-bs fixed the SEH prologue R21 in an older claimant context; R34 pool restore + R35 plain player changed seating since, so the cross-ctor state claimant is now the one flipping prologue scheduling. Semantics identical. */
@@ -4455,7 +4455,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // store, player=ebx packet=ebp; zero+word
         // store movzx bx, frame -8, obj +1)
         /* B20R36: pool born after id below (asm mov eax,[edi+8] pool before push ebx/ebp, packet=ebp, xor ecx/mov cx,[ebp]/cmp cx,0x3e8, player=ebx; obj 571 vs orig 566, +5, pool-before-id R35 overshot from 563). Keeping the pool claimant for Get but birthing it after the id widening trims the cross-widening claimant traffic toward orig while retaining Get seating. */ /* B20R35: pool loaded before id (asm mov eax,[edi+8] pool, push ebx/ebp, mov ebp,packet, xor ecx/mov cx,[ebp]/cmp cx,3e8/mov [id],ecx/jc, player=ebx from [eax+ecx*4+0x25d84]; obj 565 vs orig 566, m_8 loaded at Get after id). Pool claimant in eax across the id widening mirrors orig load order and may restore the missing byte/seating. */
-        CPlayerPool43d *pool = m_8; /* B20R37: pool loaded before id widening, restoring R35 order (asm mov eax,[edi+8] pool before push ebx/ebp, packet=ebp, xor ecx/mov cx,[ebp]/cmp cx,0x3e8, player=ebx; obj 571 vs orig 566 with pool-after-id R36, pool-before-id was 565). Orig load order is pool first; R36 overshot +5, revert to the -1 base and pair with register vehicle below. */
+        /* B20R47: pool local dropped, m_8 field form at Get below (asm mov eax,[edi+8] pool single load feeding Get inline, this=edi/packet=ebp/player=ebx/vehicle=esi; obj 572 vs orig 566). Fs/gm locals R46 overshot +1; pool claimant dates to old frame contexts, orig pool never occupies callee-save/slot. Removing claimant may trim spill excess. Same value. */ /* B20R37: pool loaded before id widening, restoring R35 order (asm mov eax,[edi+8] pool before push ebx/ebp, packet=ebp, xor ecx/mov cx,[ebp]/cmp cx,0x3e8, player=ebx; obj 571 vs orig 566 with pool-after-id R36, pool-before-id was 565). Orig load order is pool first; R36 overshot +5, revert to the -1 base and pair with register vehicle below. */
         idu.x = U16_43d(packet->m_0);
         // Batch 18 R12: id as reference alias of the
         // union slot (orig id dword slot esp+0x10 cmp
@@ -4503,7 +4503,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
         // (orig player=ebx packet=ebp frame 1a4;
         // register player + pad obj +1 frame -8).
         volatile int pad43; // B19R10: pad slot before bs (orig frame 0x1a4 bs esp+0xa0; no pad frame -8)
-        register CPlayer43d *player = pool->Get(idu.w); /* B20R38: register player in pool-before-id/register-vehicle context (asm this=edi, packet=ebp, player=ebx xor ebx,ebx/mov ebx,[eax+ecx*4+0x25d84] with no home slot, vehicle=esi; obj 571 vs orig 566). Register player was tried in older frame/pool contexts, never with pool-before-id + register vehicle; the ebx claimant may drop player home/reload traffic and trim the +5. Not mangled. */
+        register CPlayer43d *player = m_8->Get(idu.w); /* B20R47: m_8 field form, see pool drop above */ /* B20R38: register player in pool-before-id/register-vehicle context (asm this=edi, packet=ebp, player=ebx xor ebx,ebx/mov ebx,[eax+ecx*4+0x25d84] with no home slot, vehicle=esi; obj 571 vs orig 566). Register player was tried in older frame/pool contexts, never with pool-before-id + register vehicle; the ebx claimant may drop player home/reload traffic and trim the +5. Not mangled. */
         CBit43d bs(packet->m_10, packet->m_8, 0);
         a = 0;
         bs.ReadBits((char *)&a, 8, 1);
@@ -4631,9 +4631,8 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
             // Batch 17 R6: fs/gm field form, no locals (orig
             // this=edi, packet=ebp, player=ebx, id slot
             // esp+0x10 xor ecx/mov cx).
-            CScript43d *fs = m_4; /* B20R46: fs/gm locals (asm mov ecx,[edi+4]/test ecx/mov edi,[edi] gm overwrites this/jz fs/test edi gm, fs=ecx and gm=edi this-args at script calls; obj 571 vs orig 566). Register vehw R45 inert; field form m_4/m_0 dates to Batch17R6, long before current claimant context. Named fs/gm claimants mirror orig ecx/edi seats and speculative gm load, may trim +5 spill/reload excess. Same values/order. */
-            CScript43d *gm = m_0;
-            if (fs && gm &&
+            /* B20R47: fs/gm field form restored (asm mov ecx,[edi+4]/test ecx/mov edi,[edi]/jz/test edi, fs=ecx gm=edi this-args; obj 572 vs orig 566). Fs/gm locals R46 overshot 571->572, reverting that proven-worse dose alongside pool drop. Same values/order. */
+            if (m_4 && m_0 &&
                 // Batch 18 R5: plain buf word/byte args
                 // (orig movzx edx,word [buf]/movzx byte
                 // buf+2; redundant double casts, obj +1).
@@ -4649,7 +4648,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
                 // Batch 18 R10: byte casts only, word
                 // plain (orig movzx word/byte both
                 // calls; word-only casts, obj +1).
-                fs->Method0046C6D0(
+                m_4->Method0046C6D0( /* B20R47: field form, see above */
                     *(unsigned short *)buf,
                     packet->m_0, (unsigned char)buf[2], vehicle,
                                    (char *)buf + 0x1b, (char *)buf + 0x27) &&
@@ -5370,7 +5369,11 @@ void CUnk00496CE0::Wrap(int id)
                bounds cmp+jb, restoring the orig
                two-cmp structure (+2).  Semantics
                identical (Get returns 0 out of bounds). */
-            elem = Get(i); /* B20R21: inline Get(i) restored in the
+            if ((unsigned int)i < (unsigned int)m_109) /* B20R47: if/else elem statement, no Get call (asm head cmp eax,edi/je end, bounds cmp edi,eax/jc to load arm, xor esi,esi else arm, jmp join, tail inc edi/cmp edi,eax/jnz; obj 503 vs orig 505, head cmp merged into bounds). Signed i R46 and ternary Get R45 inert; statement if/else mirroring jc-load/xor-else layout was never the form in if-do rotation, may force separate bounds cmp pair (+2). Semantics identical. */
+                elem = m_105[i];
+            else
+                elem = 0;
+            /* B20R21: inline Get(i) restored in the
                count-head-swap context (obj 503 vs orig 505, one
                merged cmp; orig head cmp eax,edi/je plus Get bounds
                cmp edi,eax/jb with xor esi else arm). The explicit

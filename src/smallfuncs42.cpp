@@ -867,15 +867,9 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        declaration forces the load/test pair in ecx and
        should drop the extra byte; same null check/call). */
     if (CSub421A *p0 = g421_004FC438->m_0) {
-        struct { int i; } id2; /* B20R24: struct-int id2
-           mirroring struct id (obj 283 vs orig 282, +1;
-           B20R23 struct-wrapped only the first callback
-           id, id2 stayed register int as in every prior
-           frame -- the second callback should get the
-           same struct claimant seating movzx edx,[m_2d53]
-           beside eax=[g], dropping the extra byte). */
-        id2.i = m_2d53;
-        p0->Method0046E120(id2.i, aa, bb);
+        register int id2; /* B20R47: register int id2, struct id kept (orig second callback movzx edx,[m_2d53] reload beside eax=[g]/ecx=[eax] test, no id slot traffic; obj 283 vs orig 282 +1 on volatile-aa+dword-reload frame -- struct id2 B20R24 predated that frame and its slot claimant is the extra byte candidate, register id2 seats the reload in edx). */
+        id2 = m_2d53;
+        p0->Method0046E120(id2, aa, bb);
     }
     }
     // Batch 17 R5: standalone ushort write slot assigned
@@ -3382,8 +3376,8 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.y = *(int *)&m_86.y;
     *(int *)&m_0.x = *(int *)&m_86.x;
     *(int *)&m_0.z = *(int *)&m_86.z;
-    m_c6 = -1;
-    m_ca = -1;
+    m_c6 = (signed char)negb; /* B20R47: c6/ca stores from sign-extended negb (orig or ebx,-1 after vec loads, xor edi,edi, c6/ca from ebx, ef byte stores from bl, imm0 byte zeros, cmp ecx,edi; obj 378 vs orig 381 with negb separate from literal -1 B20R46 inert -- tying negb to the dword -1 stores makes one ebx/bl claimant serve both widths, pushing zero to edi and restoring 3 bytes; same -1/0xff values). */
+    m_ca = (signed char)negb;
     m_a6 = 1000.0f;
     m_aa = 0; /* B20R31: literal zero stores (orig mov [m_aa],edi / mov [m_ae],edi after m_a6 imm). */
     m_ae = 0;
@@ -3790,19 +3784,20 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        was 384 -- direct g access keeps g claimant across
        calls costing extra push/pop; register p0 seats ebx
        saved inside branch, p4 caller-saved ecx load first) */
-    int tov = to;
-    if ((unsigned short)tov != 0xffff) {
+    union { int i; unsigned short s; } tov; /* B20R47: union tov, ushort view live (orig mov ebp,[to] after writes, cmp bp,0xffff, movzx edi,bp at both callbacks, push ebp at send; obj 384 vs orig 382 +2, register-p0 B20R46 inert -- plain int tov with casts at compare/calls was every prior frame; live .s view makes tov the 16-bit ebp claimant as idv in 0x48a4c0, dropping the extra claimant pair; full-width .i for send). */
+    tov.i = to;
+    if (tov.s != 0xffff) {
         register CSubA423 *p0; /* B20R46: register p0 only, plain p4 (orig mov ecx,[eax+4] caller-saved p4, push ebx / mov ebx,[eax] p0 tested in ebx, push edi only for movzx edi,bp at the calls; obj 384 vs orig 382 with dtor reloc +2 -- register p4 B20R45 is an extra callee-saved claimant costing the extra push/pop pair, plain p4 stays in ecx as orig while register p0 keeps ebx; same pointers/tests/calls). */
         CSubB423 *p4;
         p4 = g423_004FC438->m_4;
         p0 = g423_004FC438->m_0;
         if (p0 && p4) {
-            p4->Method423_0046C640(m_64, (unsigned short)tov);
-            p0->Method423_0046F150(m_64, (unsigned short)tov);
+            p4->Method423_0046C640(m_64, tov.s); /* B20R47: ushort view at calls (orig movzx edi,bp once, push edi both calls). */
+            p0->Method423_0046F150(m_64, tov.s);
         }
     }
     ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BF134, &bs, m_64, tov, 2);
+        ->SendB423_00493B20(g423_sz004BF134, &bs, m_64, tov.i, 2); /* B20R47: full-width .i at send (orig push ebp). */
 }
 
 // ---- 0x00489fc0 (attach object check + send) ----
@@ -4286,9 +4281,9 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
     // B20R4: declaration aa/bb/idv, assignment order
     // unchanged (orig aa/bb/idv register homes;
     // bb/idv/aa declaration B20R3 inert).
-    struct { int i; } aa; // B20R10F: struct int aa/bb with struct idv (orig ebx=a, ebp=id cmp bp, edi=b, movzx eax,bp at calls, push ebp; register aa/bb+struct idv rotated, -6)
+    union { int i; unsigned short s; } idv; /* B20R47: union idv declared FIRST, before struct aa/bb (orig push ebx=a, ebp=id cmp bp,0xffff before esi/edi pushes, edi=b, movzx eax,bp at both callbacks; obj 373 vs orig 379 -6 rotated ebx=b/ebp=a/edi=id, idv.s at calls B20R46 inert -- union idv was always declared after aa/bb, so aa/bb outranked it in allocator order; declaring the 16-bit claimant first should seat id in ebp and aa/bb in ebx/edi, restoring the two movzx eax,bp, +6; assignments unchanged aa/idv/bb load order). */
+    struct { int i; } aa;
     struct { int i; } bb;
-    union { int i; unsigned short s; } idv; /* B20R29: union idv, ushort view for compare below (obj 373 vs orig 379, -6, registers rotated ebx=b/ebp=a/edi=id; struct-int idv B20R10 and every decl/assign permutation kept (unsigned short)idv.i cast compare). A union with a live ushort view makes idv the 16-bit claimant for orig cmp bp,0xffff / movzx eax,bp, which should seat id in ebp and aa/bb in ebx/edi, restoring 6 bytes; full-width .i kept for pkt.v/send. */
     // B20R1: assignment order idv/bb/aa (orig
     // ebx=a, ebp=id cmp bp, edi=b; bb/aa/idv
     // and aa/idv/bb both rotated, -6 bytes).

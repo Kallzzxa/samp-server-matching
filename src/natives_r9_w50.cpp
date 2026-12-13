@@ -511,8 +511,18 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
        inert obj -3 = three a1 eax g seats: net, fresh
        vehicle getter, Send this. Pool=g->m_8 forces
        g temp edx, net=g CSEs onto retained edx). */
-    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    /* B20R47: plain net first, pool from net (asm mov
+       edx,ds:g 8b15 at +6 BEFORE SEH pushes, mov
+       ecx,[edx+8] pool pre-frame, params ebx, ax guard;
+       CI size exact but first diff +0x6 obj 6a ff vs
+       orig 8b 15 -- R44/R46 pool-first form lets VC sink
+       the whole g load past the SEH setup. Net declared
+       and assigned first heads the load chain in orig
+       order, pool=[edx+8] second, pid ax third; plain
+       net-first + plain pool combo untried, prior
+       net-first forms were register net). */
     CNetW50 *net = g_004FC438;
+    CPlayerPoolW50 *pool = net->m_8;
     unsigned short pid = (unsigned short)params[1];
     if (pool->GetSlotState(pid)) {
         /* B20R46: eager vpool local + vguard word
@@ -694,7 +704,17 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                dx, freeing eax for a1 fresh-g load; int tid
                materialises movzx eax,word + cmp ax, claiming
                eax so fresh takes edx 8b15 as orig). */
-            int tid =
+            /* B20R47: tid back to volatile unsigned short
+               (asm mov ax,[ebx+8] word load / cmp ax,1000 /
+               mov edx,ds:g 8b15 / mov ecx,[edx+8] / jb /
+               xor esi / jmp / movzx eax,ax index; R46
+               register tpool inert obj -1, int tid
+               materialises movzx eax,word so VC can drop
+               the getter movzx eax,ax. Ushort tid claims
+               ax, register tpool claims ecx, unnamed g
+               temp forced edx as orig -- combo untried,
+               R41 int tid predates tpool local). */
+            unsigned short tid =
                 *(volatile unsigned short *)&params[2];
             /* B20R38: tpool declared before fresh
                (asm mov ax,[ebx+8] / cmp ax,1000 / mov
@@ -882,21 +902,35 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
        net claims edx first, pool ecx from [edx+8],
        net kept live by getter net->m_8 CSE'd to
        retained ecx; no second g expression). */
-    register CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
+    /* B20R47: restore R45 pool-first plain net (asm
+       mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8]
+       pool-null test / push esi / je / ax guard / dying
+       push ebx/push edi clone temps; R45 form overshot
+       obj 290 vs orig 289, R46 register-net-first
+       collapsed to 284 = missing push/pop ebx+edi -4
+       plus a1 seat -1. Pool=g->m_8 destination ecx
+       forces g temp edx, plain net=g CSEs onto retained
+       edx kept live by getter net->m_8). */
+    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    CNetW50 *net = g_004FC438;
     unsigned short pid = (unsigned short)params[1];
     if (pool &&
         ((CPlayerPoolW50Team *)pool)->GetSlotState(pid)) {
         CPlayerW50 *player =
             ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
+        /* B20R47: by-value Write overloads, x/b temps
+           dropped (asm Write16 xor edx,edx / mov
+           dx,[esi+4] / push 1 / push 16 / lea eax temp /
+           push eax / lea ecx bs / SEH state / mov temp,edx
+           and Write8 mov cl,[esi+8] / push 1 / push 8 /
+           lea edx temp / mov temp,cl byte store -- same
+           param-home materialisation as matched sibling
+           spectate natives; explicit x/b locals + 3-arg
+           Write was the remaining +1 in R45 overshoot). */
         CBitW50 bs;
-        int x;
-        CByteW50 b;
-        x = (unsigned short)params[1];
-        bs.Write((char *)&x, 16, 1);
-        b.m_0 = (unsigned char)params[2];
-        bs.Write((char *)&b, 8, 1);
+        bs.Write((unsigned short)params[1]);
+        bs.Write((unsigned char)params[2]);
         g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
         return 1;
     }

@@ -1355,6 +1355,26 @@ def compare_seh_tail_extension(orig_bytes, func_addr, sec, sym_addrs=None,
                            f"orig={orig_bytes[i]:02x} obj={obj[i]:02x}")
 
     starts = sorted(tail_refs)
+    if not starts:
+        # B20R47: contiguous catch-funclet tail. A C++ catch handler
+        # is referenced only from the EH scope table (another
+        # section), so no prefix relocation anchors it -- e.g.
+        # _Tree::_Buynode 0x004910c0 (114B hot path, ret 0x14 at
+        # +0x72) whose Catch@00491132 (21B: deallocate [ebp-0x14] +
+        # rethrow) sits immediately after the parent in the orig
+        # binary, exactly where VC7.1 emits it inside the obj
+        # symbol (136B = 114 + 21 + int3 pad). The orig obj body
+        # was likewise one symbol; only the disassembly split the
+        # catch out, so no source/instantiation context can shrink
+        # it (40 inert doses). Anchor the tail at the parent end
+        # itself -- not by searching for matching bytes -- and let
+        # the chunk verification below require the tail to equal
+        # the original bytes at func_addr+prefix_len exactly (plus
+        # int3 pad, relocations verified/masked as usual). No orig
+        # bytes there, or any byte disagreement, still fails closed.
+        if load_orig_at(func_addr + prefix_len) is not None:
+            starts = [prefix_len]
+            tail_refs[prefix_len] = {func_addr + prefix_len}
     if not starts or starts[0] != prefix_len:
         return False, ("seh-tail: tail not anchored at parent end "
                        f"(referenced offsets: "

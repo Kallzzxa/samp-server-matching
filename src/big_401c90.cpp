@@ -896,7 +896,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
         // reloads here (then -4 is not a reload at all)
         // or cascade +12 like the second entry reload
         // (then drop this half, keep code= only).
-        cip = (cell *)(ucell)hdr->cip; /* B20R46: load cip once, plain hdr (R45 code+hdr->cip overshot 5172->5188; orig 0x401d27 mov ebp,[eax+0x1c] with hdr cached in eax, 0x401d2a test ebp,ebp) */
+        cip = (cell *)(ucell)(*(AMX_HEADER *volatile *)&hdr)->cip; /* B20R47: volatile hdr reload, cip still loaded once (obj 5160 vs orig 5176, -16; R45 volatile-check + cip re-read in add = 5188, R46 plain single load = 5160, midpoint form never measured). Orig MAIN keeps two separate loads in this branch -- cip 0x401d27 mov ebp,[eax+0x1c] and code 0x401d3b mov eax,[esp+0x2c] -- where obj at 5160 has merged entry traffic away; restoring the volatile hdr slot reload (the half of the R45->R46 -28 swing that is a pure reload, without re-reading cip) should return roughly half the swing, ~+12..16 toward 5176. Semantics identical: hdr/cip unwritten. */
         if ((cell)cip < 0)
             return AMX_ERR_INDEX;
         /* B20R45: MAIN branch adds code itself and jumps past the shared add (obj 5172 vs orig 5176, -4; volatile index R44 inert). Orig duplicates the code-slot load per path: MAIN 0x401d3b mov eax,[esp+0x2c] / jmp 0x401da6 add ebp,eax, while CONT/publics load code again at 0x401da2 before the same add. Source has one joined cip=code+cip after the branch, so VC emits a single code load -- exactly one 4-byte mov short. Computing cip=code+hdr->cip here and goto-ing past the shared add mirrors orig's duplicated load; semantics identical. Risk: VC cross-jumps the two adds/loads back into one (inert). */

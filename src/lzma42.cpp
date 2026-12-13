@@ -633,7 +633,14 @@ __declspec(noinline) void Func0048B030(
        matchPos and the Pair424 struct views dropped:
        orig ptr1/len0/len1 are frame slots and pair is
        flat pair[0]/pair[1]/pair+1 (lea edi,[pair+4]). */
-    unsigned int *ptr1;
+    /* B20R47: volatile ptr1 (R46 ptr1tmp-before-matchPos
+       regressed obj308->311, prefix +0xf orig 8d obj 55
+       push ebp; asm lea edx,[eax+4] ptr1 before push ebp,
+       ptr1 stored to frame slot [esp+0xc] and reloaded
+       from slot at decide/return/exit -- plain ptr1tmp
+       lea sinks behind push ebp; volatile ptr1 forces
+       lea+slot store at assignment, before matchPos). */
+    unsigned int * volatile ptr1;
     unsigned int len0 = 0;
     unsigned int len1 = 0;
     /* R34: matchPos copied to a register local and
@@ -689,10 +696,9 @@ __declspec(noinline) void Func0048B030(
     {
         unsigned int *ptr0tmp =
             &((Pair424 *)son)[cyclicBufferPos].a;
-        unsigned int *ptr1tmp = ptr0tmp + 1;
+        ptr1 = ptr0tmp + 1; /* B20R47: volatile store first */
         matchPosReg = matchPos;
         ptr0 = ptr0tmp;
-        ptr1 = ptr1tmp;
     }
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
@@ -1032,11 +1038,31 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
             /* B20R41: first advance tail in plain field-increment MovePos form (obj 376 vs orig 396, -20 = one tail cross-jumped; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8 loads, inc ebx/edi/edx, stores m_14/m_0/m_4, mov eax,edx cmp eax,ecx, literal mov eax,2 return -- while tail2 ebp=m_14/ebx=m_0 with edi=result live. Spelled-locals tail1 + differentiated tail2 (decl/store reversal, volatile, fused, register, reference, diff-zero R20-R30) canonicalise identical and merge; field increments here were only ever paired with a plain tail2 (B17), never with the current differentiated tail2, so this suffix shape cannot cross-jump into it and both tails emit). */
-            p->m_14++;
-            p->m_0++;
-            p->m_4++;
-            if (p->m_4 == p->m_8)
-                Helper0048AD70_424(p);
+            /* B20R47: spelled tail1 locals in asm load
+               order + posCheck copy (obj378 vs orig396,
+               tails cross-jump; asm tail1 ebx=m_14,
+               edi=m_0, edx=m_4, ecx=m_8, inc ebx/edi/edx,
+               mov eax,edx cmp eax,ecx, stores m_14/m_0/m_4
+               -- field increments R41 only +2 and compare
+               direct; posCheck copy is the compare shape
+               tail2 lacks, differentiating suffixes). */
+            {
+                unsigned int cbp = p->m_14;
+                unsigned char *ccur = p->m_0;
+                unsigned int cpos = p->m_4;
+                unsigned int clim = p->m_8;
+                cbp++;
+                ccur++;
+                cpos++;
+                {
+                    unsigned int posCheck = cpos;
+                    p->m_14 = cbp;
+                    p->m_0 = ccur;
+                    p->m_4 = cpos;
+                    if (posCheck == clim)
+                        Helper0048AD70_424(p);
+                }
+            }
             /* B20R44: return count, not literal 2 (R43
                hint swap inert obj378 vs orig396; asm
                count=ebp mov ebp,2 before the call, ebp
@@ -1281,18 +1307,18 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        ebx,0xffff only at 0x48b40a after sub edx delta2,
        then delta3 -- masking hash3 before hashValue is
        finalised lets the compiler drop the ebx home). */
-    unsigned int hashValue2;
-    {
-        unsigned int mask = p->m_2c;
-        unsigned int crc3 = p->m_60[cur[3]] << 5;
-        hashValue2 = hashValue;
-        hashValue = (hashValue ^ crc3) & mask;
-    }
+    /* B20R47: early hash3 mask restored, hashValue2/
+       mask/crc3 temps dropped (R45 form inflated obj
+       444->468 vs orig446, twin b560 same form 419->443;
+       asm ebx=hashValue copy is hash3Value itself, no
+       extra local home). */
+    hash3Value = hashValue & 0xffff;
+    hashValue ^= p->m_60[cur[3]] << 5;
+    hashValue &= p->m_2c;
     unsigned int *dist;
     {
         unsigned int *hash = p->m_24;
         delta2 = pos - hash[hash2Value];
-        hash3Value = hashValue2 & 0xffff;
         delta3 = pos - hash[0x400 + hash3Value];
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
@@ -1325,7 +1351,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            count is a copy of the eax=2 len value, not
            a second literal 2 materialisation). */
         len = 2;
-        dist[0] = 2;
+        dist[0] = len; /* B20R47: mov [ebp],eax len store */
         dist[1] = delta2 - 1;
         count = len;
     }
@@ -1492,18 +1518,28 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        copy home is hash3Value itself, no extra
        hashValue2 local or mask/crc3 temps, which
        inflated this frame unlike twin 0x48b3a0). */
-    hash3Value = hashValue;
+    /* B20R47: early hash3 mask restored (R46 unmasked
+       copy obj433 frame0x14 vs orig425/0x10, R45 temps
+       443, R44 early mask 419; asm ebx copy masked
+       and ebx,0xffff after delta2 sub is hash3Value
+       itself, extra copy home inflates frame). */
+    hash3Value = hashValue & 0xffff;
     hashValue ^= q->m_60[cur[3]] << 5;
     hashValue &= q->m_2c;
     unsigned int *dist;
     {
         unsigned int *hash = q->m_24;
         delta2 = pos - hash[hash2Value];
-        hash3Value &= 0xffff;
         delta3 = pos - hash[0x400 + hash3Value];
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
-        hash[hash2Value] = pos;
+        /* B20R47: volatile hash2 read at hash store only
+           (R44 form obj419 vs orig425 -6; asm hash2 ebp
+           stored [esp+0x1c] 0x48b5c1, delta2 sub uses ebp
+           directly, reload ebp,[esp+0x1c] 0x48b5e8 before
+           hash[hash2]=pos store -- plain hash2 stays in
+           register, slot store/reload pair vanishes). */
+        hash[*(volatile unsigned int *)&hash2Value] = pos;
         /* B20R44: dist copy between hash stores, cur
            plain again (R43 curReg regressed obj419 ->
            436 vs orig425, R42 volatile matchPos inert

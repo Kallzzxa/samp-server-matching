@@ -1992,7 +1992,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // the hoisted 8) and drops the index claimant
         // from this branch, targeting the missing byte.
         register int i = m_8;
-        register int found = 0;
+        /* B20R47: else found zero derived from i (literal found=0 in every prior dose; equality guards R46 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je). Orig zeroes ebx separately inside else branch (xor ebx,ebx after movzx ecx,m_8) with no zero live across m_33c guard; a literal 0 here is CSE-shared into edx ahead of guard for compare+else reuse, while i-i depends on else-loaded i so zero materialises in-branch as xor ebx,ebx. */
+        register int found = i - i;
         /* B20R32: else entry from the guard list copy
            (orig else loop walks eax, the guard load,
            by 0xcb8 with no [ecx+0x33c] reload). */
@@ -3251,16 +3252,17 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            seat (+2 push/pop -> 174). */
         /* B20R45: plain t3, register hint dropped (register t3 R44 overshot obj 172->176, prefix push ebp vs orig push esi; baseline one callee-saved seat short). Orig pushes a3 via edi shuttle after in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. Plain t3 loaded before call stays live across tail pushes+id build to late a3 slot at lower claimant priority, aiming claim missing seat without displacing shuttle to ebp. */
         /* B20R46: plain t4 instead of t3 (plain/register t3 R44/R45 overshot 172->176, push ebp vs orig push esi; t1/t5/t12 tried, t4 never). Orig pushes a4 via edi shuttle one push before a3, after id build; t4 live across tail pushes+id build but dies one slot earlier than t3, aiming intermediate claimant weight for missing seat without ebp displacement. */
-        int t4 = *(volatile int *)&a4;
+        /* B20R47: plain t8 instead of t4 (t3/t4/t5 plain/register overshot 172->176 push ebp vs orig push esi; t12 inert, t1 175; tail-arg temp never tried). Orig pushes a8 via edi shuttle as last tail push before in-place id build, ebx=a6/bx word, esi=vtable, edi=shuttle. t8 live across a12..a9 pushes but dies at a8 slot before id build -- shorter than t3/t4/t5 which span id build -- aiming claim missing callee-saved seat (+2) without ebp displacement. */
+        int t8 = *(volatile int *)&a8;
         return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
                    *(volatile int *)&a3,
-                   t4,
+                   *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(idd = *(volatile unsigned int *)&a6,
                          idw),
-                   *(volatile int *)&a8,
+                   t8,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,
                    *(volatile int *)&a11,

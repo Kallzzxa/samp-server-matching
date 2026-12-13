@@ -1121,10 +1121,11 @@ void Func00408010(void *a)
        edi=saved, no frame. Mangling unchanged. */
     register int lo2;
     register __int64 v; /* B20R43: callback middle argument as one __int64 v passed whole (B20R42 __thiscall full-call folded, obj 94 vs orig 95; identity/fastcall/thiscall, casts, comma, volatile, struct-by-value all folded to push dword ptr [esp+..]). Orig mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi: a is materialised into ecx FIRST (right-to-left arg evaluation) and the lo/hi pair pushes as one 8-byte argument hi-then-lo from ebp/ebx, exactly a __int64 argument between saved and a; split int lo/hi lets the a push fold to memory. v=lo2 sign-extends via cdq after the saved load (orig mov edi,[g_004ED544]/cdq/mov ebx,eax/push g_004ED530/mov ebp,edx), pair live across Helper00407E90. Mangling unchanged (local types only). */
-    register int (__cdecl *fn)(void *, __int64, void *) =
-        (int (__cdecl *)(void *, __int64, void *)) *
-        (volatile int (__cdecl **)(void *, __int64, void *)) &
-        g_004ED540; // B20R10F
+    register int hi; /* B20R47: named register hi half beside lo2, fn retyped 4-int-arg and split lo/hi passed through go below (B20R46 variadic-inside-go beside __int64 v: obj 93 vs orig 95, inert; split+go was 94 at B20R42, variadic direct split 94 at B20R27, variadic+__int64 93 -- split+go+variadic never combined). Orig push esi/mov esi,[g_004ED540]/test/push ebx,ebp,edi/xor eax/call Helper00407390/mov edi,[g_004ED544]/cdq/mov ebx,eax/push g_004ED530/mov ebp,edx/mov [g_004ED540],0/call Helper00407E90/mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi: ebx/ebp lo/hi pair held across Helper00407E90 and a materialised in ecx first. The __int64 v lets hi recompute (-2, no ebp seat); named register hi extracted from the cdq below and live across Helper00407E90 seats ebp, and variadic trailing args inside go materialise this=a in ecx. Mangling unchanged (local types only). */
+    register int (__cdecl *fn)(void *, int, int, void *) =
+        (int (__cdecl *)(void *, int, int, void *)) *
+        (volatile int (__cdecl **)(void *, int, int, void *)) &
+        g_004ED540; // B20R47
     // B19R12: register hint dropped from saved (R11 real
     // types + volatile saved read: obj 93 vs orig 95,
     // fn=edi/saved=esi swapped, ebp hi half lost -- cdq
@@ -1173,7 +1174,7 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    v = lo2; /* B20R43: cdq sign-extension into v, see above. */
+    v = lo2; hi = (int)(v >> 32); /* B20R47: hi extracted from the cdq sign-extension into named register hi, live across Helper00407E90 as orig mov ebp,edx. */
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1214,10 +1215,10 @@ void Func00408010(void *a)
            materialising mov ecx,[esp+0x18]/push ecx (+1)
            instead of the folded memory push. */
         __forceinline void go(
-            int (__cdecl *f)(void *, __int64, void *),
-            void *saved, __int64 v)
+            int (__cdecl *f)(void *, int, int, void *),
+            void *saved, int lo, int hi)
         {
-            ((int (__cdecl *)(void *, ...))f)(saved, v, this); /* B20R46: variadic cast inside the __thiscall go (B20R43 __int64 v: obj 93 vs orig 95). Orig mov ecx,[esp+0x18]/push ecx/push ebp/push ebx/push edi/call esi materialises a in ecx (the this register) before the hi/lo/saved pushes; the plain typed call folds a to the 4-byte push dword ptr [esp+..] and lets the hi half recompute. Variadic trailing-argument handling was only tried on the direct call (B20R27, split lo/hi context, 94), never inside go beside the __int64 pair: default-arg promotion should materialise this=a in ecx and push it (+1) and keep the ebp hi half live for the variadic pair push (+1). Mangling unchanged (call-site cast only). */
+            ((int (__cdecl *)(void *, ...))f)(saved, lo, hi, this); /* B20R47: split lo/hi through variadic cast inside __thiscall go, see hi declaration above. */
         }
     };
     Helper00407E90(g_004ED530);
@@ -1369,7 +1370,7 @@ void Func00408010(void *a)
        +1 over the folded push dword ptr [esp+...].
        Mangling unchanged. */
     // B20R38: aArg declared above, before Helper00407E90.
-    ((CId00408010 *)a)->go(fn, saved, v); /* B20R42: __thiscall full call, see above. */
+    ((CId00408010 *)a)->go(fn, saved, lo2, hi); /* B20R47: split lo2/hi, see above. */
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = (int (__cdecl *)(void *, int, int, void *))fn; // B20R43: cast back to global type
@@ -1934,7 +1935,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        should claim esi and bOld edi, letting the
        amx edx load lead before push esi/push edi
        as orig. Mangling unchanged. */
-    register char *result;
+    register char *result = 0; /* B20R47: result zero-initialised AT declaration, separate result=0 assignment below dropped (B20R46 int-cast bOld: obj 145 vs orig 143, prefix +0x5 obj 45 mov eax,[ebp+0xc] b-load first vs orig 55 mov edx,[ebp+8] amx first/push esi/push edi/mov edi,[ebp+0xc]/mov ecx,[edi+8]/lea eax,[ebp+0xc]/push eax,ecx,edx/xor esi,esi). Orig xor esi sits after the arg pushes: result is born at its declaration (first callee-saved claimant, esi) and the zeroing schedules late, while the separate assignment statement born just before bOld makes bOld the first claimant seating esi via mov eax,[ebp+0xc]/mov esi,eax (+2) hoisted ahead of the amx edx load. Init-at-declaration beside plain-cast bOld + cell temp untried (assignment form in every recent round). Mangling unchanged. */
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
@@ -2050,7 +2051,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        freeing amxArg to edx once eax=&bParam and
        ecx=addr. Born placement between the two loads
        untried; decl order/class/hints closed. */
-    result = 0;
+    /* B20R47: result=0 assignment dropped, zeroed at declaration above. */
     /* R34: bOld back to a pointer taken by volatile
        slot load (R33 reference bOld: obj 145 vs orig
        143 -- the reference binding reloads bParam

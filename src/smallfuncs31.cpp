@@ -1229,87 +1229,45 @@ void CUnk0045D840::Wrap()
        indexing now present; combining should seat
        ebx=head/pp (+2 -> 251).  Semantics identical:
        same Size arms, same Pop order incl. cap==1. */
-    while (q.Size()) {
-        e = (CElem0045D840 *)q.Pop();
+    /* B20R47: fused head/cap register locals restored
+       with duplicated pop arms (obj 246 vs orig 251;
+       R44-R46 register-head/duplicate-load forms inside
+       upstream Size()/Pop() inert). Orig retains head
+       in ebx and cap in ebp across the Release call --
+       after it only tail reloads (mov ecx,[esp+0x1c] /
+       cmp ebx,ecx / ja cap-arm) -- while cap/head
+       reload (mov ebp,[esp+0x20] / mov ebx,[esp+0x18])
+       only on the entered inner-push path. Field
+       re-reads in Size()/Pop() cannot retain head/cap
+       across Release; named locals refreshed only
+       after pushes mirror that residence. Pop arms
+       keep orig duplicated loads: wrap mov esi,
+       [eax+ebp*4-4] / xor ebx,ebx / store, head==0
+       same load, else m_0[head-1]. Semantics
+       identical. */
+    register unsigned int cap = q.m_c;
+    register unsigned int head = q.m_4;
+    for (;;) {
+        unsigned int tail = q.m_8;
+        unsigned int size;
+        if (head <= tail)
+            size = tail - head;
+        else
+            size = cap - head + tail;
+        if (!size)
+            break;
+        ++head;
+        q.m_4 = head;
+        if (head == cap) {
+            e = (CElem0045D840 *)q.m_0[cap - 1];
+            head = 0;
+            q.m_4 = head;
+        } else if (head == 0) {
+            e = (CElem0045D840 *)q.m_0[cap - 1];
+        } else {
+            e = (CElem0045D840 *)q.m_0[head - 1];
+        }
         if (!e->m_0) {
-            // B20R11F: inner push loop as for over
-            // e->m_4+1, cnt guard and volatile cast
-            // dropped (B20R11 register tail inert, obj
-            // 249 vs orig 251, no ebx).  Orig entry
-            // test is the loop test itself: mov edx,
-            // [esi+4] / xor edi,edi / inc edx / test
-            // edx,edx / jle skip -- i zeroed before
-            // the cnt test, lea ebx,[esi+0xd0] only on
-            // the entered path, bottom reload mov eax,
-            // [esi+4] / inc edi / add ebx,4 / inc eax /
-            // cmp edi,eax / jl, cap/head reloads only
-            // on the entered path.  The do-while+cnt
-            // form zeroes i inside the guard and the
-            // volatile cast pins the reload scheduling;
-            // the for form lets VC7.1 fold i=0 into
-            // the entry test, sink the pp lea and the
-            // cap/head reloads to the entered path
-            // (q unchanged on the skip path), and seat
-            // pp in ebx succeeding head (push/pop ebx
-            // +2 -> 251).  m_4 reloads per iteration
-            // anyway across the push call.
-            /* B20R12: cnt-guarded for with i pre-zeroed
-               (B20R11F unguarded for dropped obj 249 ->
-               245 vs orig 251; the older cnt guard was
-               paired with a do-while, never with the
-               for form, and every claimant/register/
-               self/tail axis R2-R11 either kept 249
-               with no ebx or overshot 262).  Orig entry
-               is xor edi,edi / mov edx,[esi+4] / inc
-               edx / test edx,edx / jle skip, lea
-               ebx,[esi+0xd0] only on the entered path,
-               bottom reload mov eax,[esi+4] / inc edi /
-               add ebx,4 / inc eax / cmp edi,eax / jl,
-               cap/head reloads only on the entered
-               path, ebx=head then pp.  Zeroing i before
-               an explicit cnt test and guarding pp/for/
-               reloads restores that entered-path shape
-               while the for condition still reloads
-               e->m_4 per iteration as orig; the guard
-               structure should seat pp succeeding head
-               in ebx (push/pop ebx) and restore the
-               entry-test bytes (+6 -> 251).  Semantics
-               identical: cnt is the initial entry test
-               only, loop bound still re-read each
-               iteration, reloads skipped only when q
-               is unchanged. */
-            /* B20R39: cnt guard dropped, plain for
-               with i initialised in the for-init
-               (obj 256 vs orig 251; upstream loop
-               R37 kept the volatile-read cnt guard
-               from the fused context, and R38 dead-
-               local removal was inert at 256).  Orig
-               evidence: the inner entry test IS the
-               for test -- mov edx,[esi+4] / xor
-               edi,edi / inc edx / test edx,edx /
-               jle skip, lea ebx,[esi+0xd0] only on
-               the entered path, bottom mov eax,
-               [esi+4] / inc edi / add ebx,4 / inc
-               eax / cmp edi,eax / jl, cap/head
-               reloads mov ebp,[esp+0x20] / mov ebx,
-               [esp+0x18] only on the entered path.
-               There is no second entry test in orig:
-               the volatile cnt read materialises a
-               duplicate test (+5) the fused form
-               needed but the upstream Size()/Pop()
-               form does not (unguarded for was only
-               tried in the fused context, R11F).
-               children[i] indexing strength-reduces
-               to the lea ebx walk as orig.
-               Semantics identical. */
-            /* B20R40: entered-path pp walk, do-while
-               bottom test (orig mov edx,[esi+4]/xor
-               edi,edi/inc edx/test/jle skip, lea ebx,
-               [esi+0xd0] only entered, push ebx/call,
-               bottom mov eax,[esi+4]/inc edi/add ebx,4/
-               inc eax/cmp edi,eax/jl). Explicit pp walk
-               + guard structure restores entered-path
-               lea and ebx seat lost in R39 plain for. */
             i = 0;
             if (i < e->m_4 + 1) {
                 pp = &e->m_d0[0];
@@ -1318,9 +1276,11 @@ void CUnk0045D840::Wrap()
                     i++;
                     pp++;
                 } while (i < e->m_4 + 1);
+                cap = q.m_c;
+                head = q.m_4;
             }
         }
-        self->Method0045C910(e); /* B19R12: via self alias */
+        self->Method0045C910(e);
         *(int *)e = 0;
     }
 }
@@ -2093,9 +2053,19 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        Semantics identical. */
     CLocal00463B50 ctx;
     register CUnk00463C60 *self = this;
-    register unsigned char *d;
+    /* B20R47: d/o assigned before the decrypt loop
+       (obj 250 vs orig 254, push/pop ebx missing;
+       R44-R46 claimant forms assigned d/o after the
+       loop and were inert). Orig ebx=this in the loop
+       then mov ebx,[esp+0x28] dst, ebp=len then out:
+       self/s/l/i plus d/o live across the loop calls
+       is six values for four callee-saved homes, so
+       ebx must seat and one value spills to its param
+       slot as hdr does. Semantics identical: dst/out
+       params unchanged by the loop. */
+    register unsigned char *d = dst;
     register int l;
-    register int *o;
+    register int *o = out;
     register int i = 0;
     register unsigned char *s = src;
     ctx.m_8 = i;
@@ -2115,7 +2085,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     for (; i < l; i += 8) {
         self->Method004639C0(s + i, s + i + 4);
     }
-    d = dst;
     /* B20R45: register hdr as fifth claimant (obj 250
        vs orig 254; R44 four register successions
        d/l/i/s inert, register hdr alone R42 inert in
@@ -2134,7 +2103,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     i = (unsigned char)(d[1] & 0xf);
     l -= i;
     int outLen = l - 2;
-    o = out;
     *o = outLen;
     ctx.Method0044E170(s + 1, outLen + i + 1);
     {

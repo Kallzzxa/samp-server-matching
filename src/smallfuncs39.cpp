@@ -188,7 +188,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
        reg,reg at +0x1e4 with separate zero/pluginIndex
        claimants R41-R45. Merging them removes the EDI
        competitor) */
-    register unsigned int zero;
+    register int zero; /* B20R47: signed int zero claimant (asm evidence: orig zero=EDI xor after rep stosd, live through int stores m_7f0..m_7e4, cmp EBX,EDI host, push EDI flags+security at +0x1e4, mov threadID,EDI, cmp EAX,EDI, push EDI V09 int args, mov m_374,EDI, then xor EDI plugin counter; obj re-xors at +0x1e4 +2 jump disps with register unsigned zero merged with plugin counter R46, same diff as separate claimants R41-R45. Unsigned zero needs conversion at every int store/V09 arg, splitting the claimant; signed int matches orig store/arg types directly, plugin cmp stays unsigned via the existing cast) */
     if (m_4) {
         char ipList[10][16];
         /* B20R42: literal 0 everywhere, named zero dropped
@@ -837,7 +837,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        colored header=EBX/pkt=ESI. Pkt-first was only
        tried without slot locals declared first) */
     register CPacket0045C120 *pkt;
-    register int header;
+    int header; /* B20R47: header plain, pkt sole register claimant (asm evidence: orig push EBX/mov EBX,packet at +0x6/+0x7, push ESI/push EDI/mov EDI,ECX, header=ESI mov ESI,EAX after call, EBX reused for mtu; obj push ESI at +0x7 = pkt ESI/header EBX in both decl orders with both register R37/R43/R45/R46. Dropping the register hint on the longer-lived header lets register pkt claim EBX first, header takes next callee-saved ESI; pkt-only register was tried R9 only without slot-locals-first decls) */
     pkt = packet;
     pkt->m_1c = 1;
     header = (Method0045B1F0(pkt) + 7) >> 3;
@@ -2162,7 +2162,8 @@ void CUnk0045DD40::Wrap()
            Reading m_438 member with pingProd in EAX
            clobbering t438 low forces the natural member
            reload, high stays EDX) */
-        __int64 hist = pingProd + m_438;
+        __int64 hist = pingProd; /* B20R47: hist born as zero-extended pingProd, m_438 added as separate step (asm evidence: orig imul EAX,ping, mov EDI,[ESI+0x438] low reload, xor ECX,ECX zero-extension, add EAX,EDI/adc ECX,EDX, then add EAX,0x7a120/adc ECX,EBX second add, high store mov [ESI+0x43c],EDX delayed past both adcs; obj 396 vs orig 405 with combined hist=pingProd+m_438 R46, which CSEs t438 low in a register and merges the extension. Separate hist=pingProd init mirrors orig xor ECX step and forces the m_438 add as its own add/adc pair) */
+        hist += m_438;
         hist += 500000;
         m_448 = hist;
         /* B20R33: named histEnd computed before the m_28
