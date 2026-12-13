@@ -121,6 +121,17 @@ struct RakNetStatistics {
 // staging store before the received-kbits fmul 0.001,
 // obj fmul first), so the helper is removed; the new
 // lever is at the received-kbits local/call below.
+//
+// B20R8: helper for the high branch's last argument
+// (see the B20R8 note at the call).  The queue count
+// is passed only to sequence its load ahead of the
+// * 0.001 in the body; it is otherwise unused.
+static __forceinline double ScaleKbitsReceived(
+    double kbits, unsigned int queueMessages)
+{
+    (void)queueMessages;
+    return kbits * 0.001;
+}
 
 void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                                           char *buffer,
@@ -734,36 +745,35 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * forest, closest to orig's +0x380 placement
          * amid staging stores.  Expected size 2341;
          * risk load still sinks (permuter wall). */
-        /* Post-B20R5 dose: comma-expression sequencing
-         * inside the last call argument.  B20R5's split
-         * assignment statement at this position kept
-         * exact size 2341 with the sole cluster at
-         * +0x380: orig mov edi,[esi+0x108] amid the
-         * staging copies, then mov [esp+0x78],ecx,
-         * then the received-kbits fmul 0.001 at
-         * +0x38a; obj sinks the load to +0x3cd, just
-         * before its push.  Every statement-level form
-         * (const/plain/volatile hoists at branch-head,
-         * pre-/between-/after-kbits, split assignment)
-         * either sank the same way or materialised a
-         * home slot (+8).  Here the assignment moves
-         * INTO the rightmost argument tree, sequenced
-         * before kbitsPerSecondReceived * 0.001 by the
-         * comma operator, while messagesInQueue is
-         * consumed by an earlier argument: the load
-         * gains a dataflow dependency edge to that use
-         * and a sequencing edge ahead of the fmul, so
-         * it cannot sink past the fmul to its push as
-         * the free statement-level load did.  Expected:
-         * load emitted just before the fmul (with the
-         * [esp+0x78] staging store as filler, as in
-         * orig), value held in edi across the sent/
-         * inst trees to the push, same instruction
-         * multiset, size staying 2341.  Risks: c2
-         * materialises a slot for the cross-argument
-         * live range (+8, like volatile), or schedules
-         * the load after the fmul despite the comma
-         * (diff moves but does not close). */
+        /* B20R8: argument-evaluation sequencing via a
+         * __forceinline helper call in the last
+         * argument, replacing the post-B20R5 comma
+         * form (round 6: comma-sequenced load still
+         * sank, +0x380 cluster unchanged, exact size
+         * 2341 -- c2 flattened the comma tree and the
+         * load stayed a free node sinking to its push
+         * at +0x3cd, while orig has mov
+         * edi,[esi+0x108] at +0x380 amid the staging
+         * copies, before the received-kbits fmul
+         * 0.001 at +0x38a).  Here the assignment is an
+         * argument of ScaleKbitsReceived, whose body
+         * is the * 0.001: a call node, unlike the
+         * comma operator, should keep its argument
+         * evaluations sequenced ahead of the inlined
+         * body in the IL, so the load is emitted
+         * before the fmul and held in edi across the
+         * sent/inst trees to its push, as in orig.
+         * messagesInQueue is still consumed by its
+         * own earlier argument, keeping the load live
+         * despite the helper ignoring the parameter.
+         * Same instruction multiset, size should stay
+         * 2341.  Risks: the inliner drops the dead
+         * parameter's sequencing edge and the load
+         * sinks again (cluster unchanged = call-node
+         * sequencing canonicalized too, permuter
+         * wall), or the cross-argument live range
+         * materialises a home slot (+8, like
+         * volatile). */
         unsigned int messagesInQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
@@ -864,10 +874,13 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             instKbits,
             elapsedSeconds,
             kbitsPerSecondSent,
-            // B19R8: * 0.001 in the argument; post-B20R5
-            // dose: comma-sequenced queue load before it.
-            (messagesInQueue = s->messagesInInternalOutputQueue,
-             kbitsPerSecondReceived * 0.001));
+            // B19R8: * 0.001 in the argument; B20R8:
+            // queue load sequenced before it as a
+            // helper-call argument (comma form inert).
+            ScaleKbitsReceived(
+                kbitsPerSecondReceived,
+                messagesInQueue =
+                    s->messagesInInternalOutputQueue));
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

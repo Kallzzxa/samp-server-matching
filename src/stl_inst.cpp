@@ -95,7 +95,34 @@ typedef std::vector<int> CVecIntStl;
 // body unchanged (inert dose, no regression).
 // Guarded: modern-MSVC host compile check has no
 // _Buynode in its xtree; only VC7.1 (1310) sees this.
+//
+// B20R8 dose: round 6 early anchor was inert (still
+// 136 vs 114, catch in-body), so implicit-vs-explicit
+// instantiation alone is not the lever.  New variable:
+// size-favoring codegen.  Orig 114B is the hot path
+// only, with the cold catch handler outlined as the
+// separate Catch@00491132 funclet; /Ot (from /O2)
+// instead keeps that cold block in-body at +0x72.
+// #pragma optimize("s",on) around ONLY this early
+// anchor region tests whether the pragma state at the
+// implicit-instantiation point governs the _Buynode
+// COMDAT and outlines/shrinks the catch to 114B.
+// Deliberately NOT wrapped: the explicit instantiation
+// lines below -- wrapping template class map<string,
+// ...> would also re-codegen its already-matched
+// insert 0x491870 / erase 0x491590 / _Lbound 0x490520
+// under /Os.  Restore optimize("",on) before them, so
+// all 7 matched COMDATs in this TU stay under the
+// proven default flags.  Downside is bounded: the
+// anchor functions are not units, and if VC7.1 keys
+// the pragma to the xtree definition point (included
+// above, before this pragma) the dose is inert with
+// zero regression, like round 6.  An _Insert-path
+// anchor was rejected: _Insert already odr-uses
+// _Buynode via the call anchors below, so another
+// anchor on that path repeats an existing route.
 #if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R6
+#pragma optimize("s", on) // B20R8
 struct StlBuynodeExpose : CMapStrStl // B20R6
 {
     void *CallBuynode(const value_type &v) // B20R6
@@ -111,6 +138,7 @@ void *StlBuynodeEarlyAnchor(void *expose, // B20R6
 {
     return ((StlBuynodeExpose *)expose)->CallBuynode(v); // B20R6
 }
+#pragma optimize("", on) // B20R8: restore proven /O2 defaults
 #endif // B20R6
 
 // Explicit instantiation definitions: emit every member of
