@@ -292,10 +292,32 @@ int Func00474B40(void *amx, int *params)
            unscoped first pool; now combined with
            R31 int id, R36 scoped pool and R38
            pool-side At(). Semantics identical. */
-        register CObjPoolViewW27 *pool2 =
-            (CObjPoolViewW27 *)g_004FC438->m_14;
+        /* B20R40: named net local feeding both derefs
+           (obj 218 vs orig 221, missing 3B
+           mov esi,[eax+0x14]; R39 register pool2 inert).
+           Orig: cmp cx,2000 / mov eax,g / jb load /
+           xor ebp,ebp / jmp / load: mov esi,[eax+0x14] /
+           movzx edx,cx / mov ebp,[esi+edx*4+0xf46280];
+           test ebp,ebp / mov edi,[eax+8]. One g load in
+           eax serves BOTH the m_14 pool2 deref and the
+           later m_8 ppool deref, so eax is occupied
+           across the obj load and pool2 must seat in
+           esi (later loop i), materialising the load.
+           Two separate g_004FC438-> derefs give eax no
+           named live range, so the allocator reuses it
+           for pool2 and folds the m_14 load. A plain
+           net local declared before pool2, feeding
+           pool2=net->m_14 and ppool=net->m_8, pins
+           that live range. Register net was last tried
+           R14 in the ushort-id era without At() or the
+           R36 scoped pool; now combined with R31 int
+           id (dword home, cx casts) and R38 pool-side
+           At(). Semantics identical. */
+        CNetW27 *net = g_004FC438;
+        CObjPoolViewW27 *pool2 =
+            (CObjPoolViewW27 *)net->m_14;
         CObjW27 *obj = pool2->GetAt((unsigned short)id);
-        CPlayerPoolW27 *ppool = g_004FC438->m_8;
+        CPlayerPoolW27 *ppool = net->m_8;
         if (obj && ppool) {
             int highest = ppool->m_30d50;
             for (int i = 0; i <= highest; i++) {

@@ -82,21 +82,37 @@ int Func004819E0(void *amx, int *params)
    149; the ternary form drops the zero-init/test pair
    (-2) while keeping the hoisted register idx whose
    prologue already matches orig for 5 bytes. */
-static __forceinline CElemW62 *LookupW62A(int id,
-                                          unsigned int cnt)
-{
-    return (unsigned int)(id - 1) < cnt
-        ? g_004FC404[id - 1] : (CElemW62 *)0;
-}
+struct CVecW62A {
+    CElemW62 **m_pp;
+    unsigned int m_count;
+    __forceinline CElemW62 *GetW62A(int id)
+    {
+        int idm1 = id - 1;
+        if ((unsigned int)idm1 >= m_count)
+            return 0;
+        return m_pp[idm1];
+    }
+};
 
 int Func00481A20(void *amx, int *params)
 {
-    /* B20R36: orig block order is lookup test ecx / jne
-       valid (0x481a40), fallthrough invalid: test logflag /
-       je FINAL return-0 at 0x481ab1 (jumping over the whole
-       valid + idx-bad blocks), logprintf, then its own
-       xor/pop/ret at 0x481a59. That is a nested
-       if (!e) { if (g) { log; return 0; } } else { valid }
+    /* B20R40: orig prologue params->edx, count->ecx,
+       push esi, id=[edx+4]->esi, lea eax,[esi-1],
+       cmp eax,ecx, jae invalid, e=[table+eax*4] in ecx,
+       test ecx/jne valid. R39 count-left inline ternary
+       still loaded id into eax before count (obj +0x5:
+       42 04 56 8b) because id was a post-lookup copy of
+       p[1]. New axis: member-Get on a vec clone over
+       &g_004FC404 (m_pp at +0, m_count at +4 = the count
+       global; the CVecW63 shape that matched
+       db_get_mem_handle) with id declared FIRST as the
+       callee-saved claimant and params left volatile in
+       edx, mirroring orig register roles. Nested invalid
+       CFG from R36 retained. */
+    int id = params[1];
+    CElemW62 *e = ((CVecW62A *)&g_004FC404)->GetW62A(id);
+    int *p = params;
+    if (!e) { if (g) { log; return 0; } } else { valid }
        with the no-log path falling through to the final
        return -- not the R33/R34 else-if chain, whose log
        epilogue cross-jumped into the final tail (obj 147 vs
@@ -163,61 +179,47 @@ int Func00481A20(void *amx, int *params)
    condition loads g_004FC408 first; idx still lives across
    the logprintf call, retaining the callee-saved push/pop
    that keeps the size at orig. */
-static __forceinline CElemW62 *LookupW62B(int id,
-                                          unsigned int cnt)
-{
-    return (unsigned int)(id - 1) < cnt
-        ? g_004FC404[id - 1] : (CElemW62 *)0;
-}
+struct CVecW62B {
+    CElemW62 **m_pp;
+    unsigned int m_count;
+    __forceinline CElemW62 *GetW62B(int id)
+    {
+        int idm1 = id - 1;
+        if ((unsigned int)idm1 >= m_count)
+            return 0;
+        return m_pp[idm1];
+    }
+};
 
 int Func00481AC0(void *amx, int *params)
 {
-    /* B20R36: same nested shape as db_field_name above.
-       Orig: lookup test eax / jne valid (0x481ae0),
-       fallthrough invalid: test logflag / je FINAL
-       return-0 at 0x481b5e (over valid + idx-bad blocks),
-       logprintf, own xor/pop/ret at 0x481af9. The R34
-       else-if chain + R35 call-result provenance still
-       cross-jumped the log epilogue (obj 160 vs orig 162);
-       nested if (!e) { if (g) { log; return 0; } } else
-       { valid } puts the log return in the invalid scope
-       with no-log falling through to the final return,
-       matching orig block order. Plain void log call. */
-    /* B20R37: orig loads count->edx first, push esi, params->esi, id->ecx, lea eax,[ecx-1], cmp eax,edx (reg,reg), jae invalid, e=[table+eax*4] in eax, test eax/jne valid: count preloaded in a register, params callee-saved (valid body needs edi for (m_10+1)*m_4+idx and params[3]/[4] after it), no e=0 slot. Same forceinline-helper lookup (defined above, unused) + R36 nested shape; R21 helper had old CFG, R36 nested reverted to e=0 assign (obj 160 vs orig 162). */
-    /* B20R38: orig prologue loads count->edx FIRST
-       (before push esi / params->esi / id->ecx), then
-       lea eax,[ecx-1] / cmp eax,edx. Obj is 1B short
-       with id declared before the count argument is
-       materialised; declare the explicit count temp
-       before id so count is loaded first and params
-       takes the callee-saved register. */
-    /* B20R39: orig prologue is count->edx FIRST, push
-       esi, params->esi, id=[esi+4]->ecx, lea eax,[ecx-1],
+    /* B20R40: orig prologue count->edx FIRST, push esi,
+       params->esi, id=[esi+4]->ecx, lea eax,[ecx-1],
        cmp eax,edx, jae invalid, e=[table+eax*4] in eax.
-       R38 cnt-temp-before-id still left obj 161 vs orig
-       162. Same lever as db_field_name above: count as
-       left operand of the inline ternary lookup so it is
-       evaluated first, params taken callee-saved next,
-       id declared after e and CSE'd from params[1]. */
-    CElemW62 *e = (unsigned int)g_004FC408 >
-                      (unsigned int)(params[1] - 1)
-                      ? g_004FC404[params[1] - 1]
-                      : (CElemW62 *)0;
-    int id = params[1];
+       R39 count-left ternary left obj 161 vs orig 162.
+       Same new axis as db_field_name: member-Get vec
+       clone (CVecW63 shape), but here params is the
+       callee-saved claimant (esi in orig, live for
+       params[2..4] around the edi index calc) and id
+       volatile in ecx, so p declared first, id second,
+       lookup third; body switched to p[] throughout. */
+    int *p = params;
+    int id = p[1];
+    CElemW62 *e = ((CVecW62B *)&g_004FC404)->GetW62B(id);
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEBC4, id);
             return 0;
         }
     } else {
-        int idx = params[2];
+        int idx = p[2];
         if (idx >= 0 && idx < e->m_4) {
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
-            Helper0046FCB0(amx, params[3],
-                           v ? v : g_sz004B6404, params[4]);
+            Helper0046FCB0(amx, p[3],
+                           v ? v : g_sz004B6404, p[4]);
             return 1;
         }
-        Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
+        Helper0046FCB0(amx, p[3], g_sz004B6404, p[4]);
     }
     return 0;
 }

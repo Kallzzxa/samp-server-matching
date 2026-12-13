@@ -123,9 +123,20 @@ struct CQueue45 {
            (orig cmp/ja) but restore m_c-(m_4-m_8) so
            the transform happens with the pre-R37
            allocation at all four inline sites. */
-        if (m_4 <= m_8)
-            return m_8 - m_4;
-        return m_c - (m_4 - m_8);
+        /* B20R40: wrapped-first test with direct
+           cap-head+tail algebra (plain-first test
+           R37/R38 + algebra restore R39 all inert
+           obj 1627 vs orig 1595, +17 over the 1610
+           wrapped-first base; direct algebra was
+           only tried under plain-first R37). Orig
+           wrapped block 0x45e6fa: eax=[edi+0xc] cap /
+           sub eax,edx head / add eax,ecx tail --
+           direct m_c-m_4+m_8 spelling; wrapped-first
+           m_8<m_4 layout is the known 1610 base.
+           Combo untried. Semantics identical. */
+        if (m_8 < m_4)
+            return m_c - m_4 + m_8;
+        return m_8 - m_4;
     }
     CPacket45 *Pop()
     {

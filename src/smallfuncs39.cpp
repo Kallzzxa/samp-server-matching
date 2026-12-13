@@ -171,7 +171,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     }
     if (m_4) {
         char ipList[10][16];
-        register void *zero; /* B20R38: register void* zero (asm evidence: orig xor EDI,EDI right after rep stosd where EDI was memset dest pointer, EDI live through descending stores/cmp EBX,EDI host/push EDI flags+security/mov threadID slot,EDI/cmp EAX,EDI/push EDI V09/mov m_374,EDI; int zero plain R35-R37 and register int R33/R34 both obj xor reg,reg at +0x1e4 +2; pointer type matches host/security/m_374 uses and memset-dest claimant, untried) B20R35: plain zero, register hint dropped (orig xor EDI right after rep stosd, EDI live through descending stores/cmp host,edi/push EDI thread args/cmp EAX,EDI; register zero R33/R34 obj re-xored EAX at +0x1e4 +2 -- register hint forces EDI claimant conflicting with memset dest/plugin-loop i, plain zero lets allocator CSE literal 0 into free EDI) */
+        void *zero; /* B20R40: plain void* zero, register hint dropped (asm evidence: orig xor EDI,EDI right after rep stosd where EDI was memset dest, EDI live through descending stores/cmp EBX,EDI/push EDI flags+security/mov threadID,EDI; obj +0x1e4 xor reg,reg +2 jump disps = register void* zero R39 still re-xored at flags push. Plain int zero and register int/void* all tried; plain void* lets allocator CSE literal zero into free EDI memset-dest claimant without a forced register claimant, type still matches host/security/flags/m_374 uses) */ /* B20R38: register void* zero (asm evidence: orig xor EDI,EDI right after rep stosd where EDI was memset dest pointer, EDI live through descending stores/cmp EBX,EDI host/push EDI flags+security/mov threadID slot,EDI/cmp EAX,EDI/push EDI V09/mov m_374,EDI; int zero plain R35-R37 and register int R33/R34 both obj xor reg,reg at +0x1e4 +2; pointer type matches host/security/m_374 uses and memset-dest claimant, untried) B20R35: plain zero, register hint dropped (orig xor EDI right after rep stosd, EDI live through descending stores/cmp host,edi/push EDI thread args/cmp EAX,EDI; register zero R33/R34 obj re-xored EAX at +0x1e4 +2 -- register hint forces EDI claimant conflicting with memset dest/plugin-loop i, plain zero lets allocator CSE literal 0 into free EDI) */
         memset(m_3dc, 0, sizeof(unsigned int) * 256);
         /* B20R33: explicit register zero declared after the
            memset (asm evidence: orig xor EDI,EDI right after
@@ -770,7 +770,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        hints on all three make allocation follow decl
        order pkt=EBX/header=ESI/self=EDI) */
     register CPacket0045C120 *pkt;
-    int header; /* B20R39: header plain, pkt/self register only (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI from call result mov ESI,EAX; all-register R37 and all-plain R36 both colored pkt=ESI/header=EBX obj push ESI at +0x7 -- register header claimant outranks pkt for EBX, plain header lets register pkt claim EBX first and header take ESI as call result) */
+    /* B20R40: header declaration moved to its assignment below (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI from call result mov ESI,EAX; obj push ESI at +0x7 = pkt colored ESI/header EBX with header declared between pkt and self R39. Header claimant born only at the call, after pkt/self claimants, is the untried axis) */
     register CUnk0045C120 *self;
     pkt = packet;
     /* B20R38: self assigned before the header call and
@@ -784,7 +784,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        EBX with maxDataSize) */
     self = this;
     pkt->m_1c = 1;
-    header = (Method0045B1F0(pkt) + 7) >> 3;
+    int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R40: header born here */
     // B21: locals declared reverse (orig slots array/this/chunk/
     // payload/offset/dataBytes ebp-4..-0x18; upstream order put
     // dataBytes at ebp-0xc and swapped pkt/header coloring).
@@ -2067,7 +2067,7 @@ void CUnk0045DD40::Wrap()
     // high store delayed past the histogram; R11
     // whole assign stored low before the fld at
     // +0xac, same size).
-    __int64 histEnd; /* B20R39: histEnd plain, t438/hist register kept (asm evidence: orig no frame push EBX first, histEnd EDX:EAX via mov EDX,EAX/add EDX,250000/adc EAX,EBX, stores delayed past zero stores; register histEnd+t438+hist R38 obj sub esp frame +5 = three register __int64 pairs exceed regs and spill; plain histEnd takes EDX:EAX naturally from hist) B20R34: histEnd scoped out so m_440 store can interleave with zero stores below */
+    register __int64 histEnd; /* B20R40: register histEnd, hist plain below (asm evidence: orig no frame push EBX first, histEnd EDX:EAX via mov EDX,EAX/add EDX,250000/adc EAX,EBX stores delayed past zero stores; obj 410 vs 405 sub esp frame with plain histEnd R39 and three register pairs R38. Two register pairs t438+histEnd, hist as plain expression temp EAX:ECX, is untried combo) */
     {
         // B20R10: whole m_438 direct assign + FP trio
         // direct in contiguous context (orig fld g, low
@@ -2098,7 +2098,7 @@ void CUnk0045DD40::Wrap()
            3B slot reload of spilled t438 low. Volatile
            member read forces the 6B member reload, high
            half stays EDX from t438) */
-        register __int64 hist = t438; /* B20R38: register hist pair EAX:ECX (orig add EAX,EDI/adc ECX,EDX, stores m_448 EAX/ECX, mov EAX,ECX for histEnd; plain hist slot caused frame) */
+         __int64 hist = t438; /* B20R40: hist plain (orig hist EAX:ECX add EAX,EDI/adc ECX,EDX, mov EAX,ECX into histEnd; register hist+plain histEnd R39 obj frame +5) */ /* B20R38: register hist pair EAX:ECX (orig add EAX,EDI/adc ECX,EDX, stores m_448 EAX/ECX, mov EAX,ECX for histEnd; plain hist slot caused frame) */
         *(int *)&hist = *(volatile int *)&m_438;
         /* B20R16: named __int64 hist temp feeding both
            stores (orig at +0x103: 89 8e 4c 04 = mov
@@ -3578,6 +3578,8 @@ void CUnk00465560::Wrap(float dt)
     // B19R5: register self copy (orig this=EBX, pool/
     // highest/i in slots; this-direct obj -13).
     register CUnk00465560 *self = this;
+    int highest; /* B20R40: decls in orig slot order highest/pool/i (asm evidence: frame slots countdown esp0+0/i +4/pool +8/highest +12, highest topmost=first declared, pool ECX store [ESP+0xc] after push EBX, highest EDX store, i EAX xor store; obj -1 with i/pool/highest decl order R39 plain. Exact slot-order declaration in plain context untried) */
+    CPool00465560 *pool;
     int i;
     // B19R9: plain highest/pool, volatile dose
     // dropped now idx/self add register pressure
@@ -3594,7 +3596,7 @@ void CUnk00465560::Wrap(float dt)
     // (orig highest slot cmp at outer tail, pool
     // slot reloaded at head; R11 plain both obj -1,
     // R9 volatile both reloads at entry obj -1).
-    CPool00465560 *pool; /* B20R39: pool/highest plain (asm evidence: orig pool ECX cached at outer head cmp AX,0x3e8/[ECX+EDI*4+0x24de4], reloads mov EAX i/mov ECX pool/mov EDX highest only after inner loop calls, cmp EDI,EDX register at tail; volatile pool/highest R38 obj -2 -- volatile forces head/condition reloads orig lacks, plain locals still slot-spill across inner calls giving orig reloads) */ // B20R2: volatile pool declared before highest (orig pool slot esp+0xc, highest esp+0x18; R14 highest-first obj -1)
+    /* B20R40: pool declared above in slot order */
     /* B20R38: pool via temp, store after test (asm
        evidence: orig mov ECX,[EAX+8]/test ECX,ECX at +0xe/
        mov [ESP+0xc],ECX/jz; obj mov store before test at
@@ -3606,7 +3608,7 @@ void CUnk00465560::Wrap(float dt)
             return;
         pool = poolTmp;
     }
-    int highest; // B20R3: volatile highest beside volatile pool, pool-first order (orig pool slot esp+0xc reloaded at head, highest esp+0x18 cmp at tail; R2 volatile pool + plain highest obj -1; volatile-highest-only and highest-first both-volatile also -1)
+    /* B20R40: highest declared above in slot order */
     highest = pool->m_30d50; /* B20R38: null test moved to poolTmp above (orig single test/jz) */
     // B18R3: int i in a slot, ushort cast only for the
     // bound check (orig cmp ax,0x3e8 / inc eax / movzx

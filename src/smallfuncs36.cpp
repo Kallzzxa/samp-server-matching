@@ -1739,11 +1739,30 @@ __declspec(noinline) static void *Func004A974D(
             for (idx = 0;
                  idx < (unsigned int)((CFuncInfo974D *)b)->m_c;
                  idx++) {
-                if (state > tryMap[idx].m_4 &&
-                    state <= tryMap[idx].m_8) {
-                    state = tryMap[idx].m_4 + 1;
-                    state = unwind[state].m_0;
-                    break;
+                /* B20R40: nested ifs instead of && (R39
+                   top-level handler decls inert, obj 455
+                   vs orig 452; register hints, for-header,
+                   entry/tryLow temps +6, fi local all
+                   closed). Orig loop body 0x4a9855-0x4a9864:
+                   mov ebx,[esi+4] once, cmp eax,ebx / jle
+                   inc, cmp eax,[esi+8] / jg inc -- both
+                   rejects jump straight to the same inc,
+                   and the match path reuses that ebx in
+                   lea eax,[ebx+1] with no m_4 reload and
+                   no state slot reload before push eax.
+                   The && form lets VC7.1 treat the second
+                   m_4 access as a fresh load across the
+                   m_8 check (+3); nested ifs keep the
+                   assignment block inside the scope where
+                   ebx=m_4 is already live, mirroring the
+                   two direct jumps to inc. No new locals
+                   or slots; same values/EH shape. */
+                if (state > tryMap[idx].m_4) {
+                    if (state <= tryMap[idx].m_8) {
+                        state = tryMap[idx].m_4 + 1;
+                        state = unwind[state].m_0;
+                        break;
+                    }
                 }
             }
             Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,

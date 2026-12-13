@@ -530,7 +530,9 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            push ebx+edi). Function-scope live ranges
            may claim edi for prob/idx (+1 push). */
         bit = (symbol >> 7) & 1;
-        prob = pr[symbol >> 8];
+        /* B20R40: explicit idx local (add storage, declared above loop) mirroring orig edi live range (mov edi,ecx/shr edi,8/movzx edi,word [esi+edi*2]/shr edi,4/xor edi,ebx/mov ebx,[edx+edi*4]; obj 63 vs orig 64, only push ebx, prob-idx fused in ebx, prices=edi). Fused pr[symbol>>8] and prices[(prob>>4)^term] give one claimant; a named idx assigned between bit and prob, reused for the prices index, mirrors the single edi claimant across prob load and index xor, expected to free edi (+1 push edi to 64), prices unsaved edx, symbol ecx. Same math/order. */
+        add = symbol >> 8;
+        prob = pr[add];
         /* B20R37: term as its own local, assigned
            after the prob load (orig ebx=bit, edi=
            symbol>>8, movzx edi,word [esi+edi*2],
@@ -545,7 +547,8 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            unsaved edx, symbol ecx. Same index math. */
         /* B20R38: term reused for the price addend, add local dropped from the loop (orig ebx=bit, neg/sar/and ebx=term, shr edi,4, xor edi,ebx, mov ebx,[edx+edi*4] reusing ebx, shl ecx,1, add eax,ebx; obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx). Separate term+add locals give two claimants; reusing term mirrors orig single ebx live range bit->term->addend, expected to free edi for prob/idx (+1 push edi to 64), prices unsaved edx, symbol ecx. Same index math/order. */
         term = (unsigned int)((-(int)bit >> 4) & 0x7f);
-        term = prices[(prob >> 4) ^ term];
+        add = (prob >> 4) ^ term;
+        term = prices[add];
         symbol <<= 1;
         price += term;
     } while (symbol < 0x10000);
@@ -1112,9 +1115,16 @@ static void Func0048C6A0(unsigned int index,
        indexed loads (+2, nop align may drop -1, net
        +1 to 209). Loop body unchanged. */
     /* B20R38: register opt element pointer (orig lea eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx materialising the element base in eax even though the loop recomputes edi, push edi, mov [ecx+0x18],esi, nop align; obj 208 vs orig 209). Plain opt B20R37 lets VC7.1 drop/merge the dead add eax,ecx base materialisation; a register claim on opt forces the base into a register as orig, expected +1 to 209. Same loads/order. */
-    register COpt34 *opt = (COpt34 *)EP(e, index * 0x30 + 0x53c);
-    register unsigned int next = opt->m_10; /* B20R39: register next (orig mov edx,[eax+ecx+0x54c] next / mov ebp,[eax+ecx+0x550] nextBack, add eax,ecx, push edi, mov [ecx+0x18],esi, nop align; obj 208 vs orig 209, register opt B20R38 inert). Next was plain in the clean reconstruction while nextBack/opt are register-claimed; claiming next's orig edx home should restore the initial load seating and loop-head nop alignment, +1 to 209. Same loads/order. */
-    register unsigned int nextBack = opt->m_14;
+    /* B20R40: opt as big-struct view at enc+index*0x30 with fields at 0x54c/0x550 (orig lea eax,[esi+esi*2]/shl eax,4/mov edx,[eax+ecx+0x54c]/mov ebp,[eax+ecx+0x550]/add eax,ecx materialising enc+index*0x30, push edi, mov [ecx+0x18],esi, nop; obj 208 vs orig 209, register opt at +0x53c B20R38 and register next B20R39 inert). Small COpt34 at +0x53c lets VC7.1 fold the base into indexed loads and drop add eax,ecx; a cloned big struct whose m_54c/m_550 sit at the orig displacements forces eax=index*0x30 indexed loads then add eax,ecx base materialisation (+2, nop align may drop -1, net +1 to 209). Same loads/order. */
+    struct COptBig34 {
+        char _pad[0x54c];
+        unsigned int m_54c;
+        unsigned int m_550;
+    };
+    register COptBig34 *opt =
+        (COptBig34 *)EP(e, index * 0x30);
+    register unsigned int next = opt->m_54c;
+    register unsigned int nextBack = opt->m_550;
     EI(e, 0x18) = (int)index;
     for (;;) {
         if (EU(e, index * 0x30 + 0x53c) != 0) {
@@ -1999,11 +2009,9 @@ void Func0048F000(float w, float x, float y, float z,
        load to +0xa0 into orig fstp st0; orig paired
        mov ecx,m21 / mov edx,m12 at +0xb8). */
     /* B20R39: volatile tail array slots (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,[esp+0x30] m21 / mov edx,[esp+0x28] m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[esp+0x30] into the +0xa0 fstp slot, volatile store lvalue B20R38 inert). Volatile was tried on params, separate locals and the store lvalue, never on the tail array elements; volatile element stores must sequence at their assignment points after s21, pinning both parameter loads late as orig. Same stores/values. */
-    float * volatile tail[2];
-    tail[0] = m21;
-    tail[1] = m12;
     /* B20R38: s21 store through a volatile float lvalue (orig fstp st0 at +0xa0, yz/wx, s21 doubled, only then paired mov ecx,m21/mov edx,m12 at +0xb8, fstp [ecx]; obj hoists mov eax,[m21] into the +0xa0 fstp slot). Volatile was tried on the m21/m12 parameters and tail locals, never on the store lvalue itself; a volatile store pins its address load to the store point after the doubling, while plain m12 load can still pair before it as orig. Same value/store. */
-    *(volatile float *)tail[0] = s21;
+    /* B20R40: tail array dropped, stores direct through volatile m21/m12 params (orig no frame, fld/fstp only, paired mov ecx,[esp+0x30]/mov edx,[esp+0x28] at +0xb8 then fstp [ecx], fxch/fsub/double/fstp [edx]; volatile tail array B20R39 blew obj 205->225 with sub esp frame prefix 0x83 vs orig fld 0xd9). Direct deref of the volatile parameters in the current corrected-formula layout (s21=wx+yz doubled, s12=(yz-wx)*2) removes the stack array/frame, expected back toward 205 with late paired loads. Same stores/values. */
+    *(volatile float *)m21 = s21;
     /* B20R35: s12 as (yz-wx)*2.0f, a different form
        from s21's (yz-wx)+(yz-wx) (obj 199 vs orig
        205: CSE merged s21/s12 into one computation
@@ -2031,7 +2039,7 @@ void Func0048F000(float w, float x, float y, float z,
        merge; true orig formulas restore the
        fld-dup/fadd and fxch/fsub shapes, +2 to 205. */
     register float s12 = (yz - wx) * 2.0f;
-    *tail[1] = s12;
+    *m12 = s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -2398,24 +2406,13 @@ void CUnk0048F600::Method()
                    feeding both SIB loads directly
                    mirrors orig eax=idx reuse, -5
                    toward 268. EH scope unchanged. */
-                unsigned int idx = (unsigned short)i;
-                if (!*(void **)EP(pool, 0x24de4 + idx * 4)) {
+                /* B20R40: idx inlined at both SIB loads, local dropped (orig cmp si,0x3e8/jae/movzx eax,si once/mov ecx,[edi+eax*4+0x24de4]/test ecx/mov eax,[edi+eax*4+0x25d84]/test eax; obj 273 vs orig 268, plain id B20R39 inert). The named idx local is an extra claimant competing with count=ebx/pool=edi/i=esi; two inline (unsigned short)i expressions CSE to the single orig movzx eax,si feeding both loads, expected -5 toward 268. EH scope unchanged. */
+                if (!*(void **)EP(pool, 0x24de4 +
+                                  (unsigned short)i * 4)) {
                     continue;
                 }
-                /* B20R37: plain player, register hint
-                   dropped (orig mov eax,[edi+eax*4+
-                   0x25d84]/test eax,jz inc, player in
-                   caller-saved eax feeding mov dl,
-                   [ecx+eax+0x28dd]; obj 273 vs orig
-                   268, dtor reloc 5 late). Register
-                   player arrived with the B20R36 idx
-                   form; plain player was only tried in
-                   the slot form (B20R18). The claim
-                   competes with count=ebx/id/flag
-                   claimants behind the +5; eax needs
-                   no claim. EH scope unchanged. */
                 void *player = *(void **)EP(
-                    pool, 0x25d84 + idx * 4);
+                    pool, 0x25d84 + (unsigned short)i * 4);
                 if (!player) {
                     continue;
                 }

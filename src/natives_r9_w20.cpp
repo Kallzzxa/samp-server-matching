@@ -540,8 +540,26 @@ int Func004732A0(void *amx, int *params)
                multiply in the current pack-frame/
                register-veh/early-return layout was never
                tried. Semantics identical. */
-            if ((angle = (float)atan2(-veh->m_1c,
-                                      veh->m_20) *
+            /* B20R40: drop the (float) cast before the
+               180/pi multiply (obj 241 vs orig 237, jae
+               disp +4: guard exact, excess in body).
+               Orig angle asm is fld m_1c / fchs / fld
+               m_20 / fpatan / fmul g_004BB33C / fst angle
+               with no fstp/fld float-rounding of the
+               atan2 result between fpatan and fmul, so
+               the original expression had no cast there;
+               the matched atan2 native 0x473fd0 likewise
+               assigns atan2(...)*g_004BB33C to a float
+               cast-free. Every dose since B34W41 kept
+               cast-before-multiply (R35-R39, through
+               alias/pack-frame/plain locals, all 241):
+               VC7.1 materialises that cast as an extra
+               4-byte x87 store/reload in the adjust.
+               Cast-free, the fused assignment keeps the
+               product on the x87 stack for fst/fcomp 0/
+               single fld reload as orig. Semantics: same
+               value up to the float rounding orig shows. */
+            if ((angle = atan2(-veh->m_1c, veh->m_20) *
                          g_004BB33C) < g_004B2700) {
                 angle = angle + g_004BB338;
             } else if (angle >= g_004BB338) {

@@ -1742,7 +1742,23 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * frame-slot/decl-order structural lever
          * for the 0x64-vs-0x6c frame is next) or
          * inert at 4539 (already slotted). */
-        if (lenMain >= newLen) { /* B19R14: volatile read trimmed (see below) */
+        /* B20R40: second volatile newLen read, at the
+           lenMain>=newLen test only (obj 4545 vs orig
+           4548, -3; R39 repScan volatile read inert).
+           Asm 0x48d55c mov edx,[esp+0x40] reloads the
+           newLen slot for cmp esi,edx at 0x48d560, and
+           that EDX then serves the pairIndex while
+           (cmp edx,ecx 0x48d5c4) and len init
+           (lea edi,[edx+1] 0x48d5fd): newLen is
+           slot-resident at the test, not carried in a
+           register from the rep phase assignments.
+           R12 dosed three volatile reads (+22 over
+           4539) and R14 trimmed to the len-init read
+           alone (4545); the two-read intermediate
+           (test + len-init, while stays plain) was
+           never tried. Expected +3..+6 bracketing
+           4548. Semantics identical. */
+        if (lenMain >= *(volatile unsigned int *)&newLen) {
             // R7: plain pairIndex index form, as orig: index
             // in slot [esp+0x80] (0x48d5c6/0x48d8a3), dist in
             // slot [esp+0x30] (0x48d600/0x48d8c1), slot in

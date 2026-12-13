@@ -1388,9 +1388,28 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
        keeps ebp/edi dec/jnz counters, ebx zero, esi
        cursor and both alignment pads of orig). Same
        addresses/values: q = p + 2002000 at the call. */
+    /* B20R40: volatile single-cursor inner loop.
+       Orig inner loop has ONE cursor: lea edx,
+       [esi-0xf46280], stores [edx] and
+       [edx+0x7a3140] (=p[2002000]), single
+       add edx,0x1f40, dec edi/jnz -- no q cursor,
+       no second stride add. Current volatile p/q
+       walk (R15/R32) emits that extra add and obj
+       is 91 vs orig 92 (ebp never claimed). Plain
+       displacement store collapsed to the flat
+       73 walk at R31, but volatile displacement
+       was never tried: observable volatile stores
+       block the IV interchange that flattened R31
+       while the single cursor + displacement
+       store matches orig shape, aiming to claim
+       ebp (push/pop net +1 after pad shrink = 92)
+       seating zero/i/b/j on ebx/ebp/esi/edi.
+       q == p+2002000 at the call, so same
+       addresses/values stored; q increment kept
+       only as the (dead) threaded claimant. */
     do {
         *(volatile int *)p = zero;
-        *(volatile int *)q = zero2; /* B20R33: zero2 claimant */
+        *(volatile int *)(p + 2002000) = zero2;
         p += 2000;
         q += 2000;
     } while (--j);

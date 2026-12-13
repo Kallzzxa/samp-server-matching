@@ -634,6 +634,16 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // [esi+c]: binding par=*params may pin esi at
     // entry and schedule the three field loads
     // through it in orig order.
+    /* B20R40: byte/ushort temps declared BEFORE bs, in
+       orig slot order y(bs-8)/w(bs-4)/bs (named w after bs
+       + 8-byte Write8 temp R39: frame 0x120 vs orig 0x11c,
+       bs disp +4, w disp -4 -- byte temp seated above w).
+       Orig frame is exactly bs 0x114 + w slot + byte slot;
+       declaring both 4-byte temps before bs mirrors that
+       claim order (cf. matched v-before-bs byte temp in
+       natives_r9_w59), assignments stay at orig points. */
+    CByte0047B650 y;
+    unsigned short w;
     CBit0047B650 bs;
     // B18R13: direct params-> field access, par ref
     // dropped, mixed free/member writes kept (par ref
@@ -853,7 +863,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        bs-1 overlapping only w's dead range. Named-w direct
        writes were only tried with yr/fr byte claimants, never
        with the R34 Write8 temp. */
-    unsigned short w = params->m_4;
+    w = params->m_4;  /* B20R40: w declared before bs, see above */
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     w = params->m_8;
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
@@ -903,7 +913,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // is an extra claimant/slot candidate, a
     // reference binds fr.y directly so the lea
     // should materialise in edx with no home).
-    bs.Write8(params->m_c);  /* B20R32: see above */
+    bs.Write0047B650_0044DF40((char *)&(y.m_0 = params->m_c), 8, 1);  /* B20R40: direct write of pre-bs y, 8-byte Write8 temp dropped */
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
     // ecx,[4fc438] BEFORE push 3 / push 0xffff / lea
@@ -1094,6 +1104,13 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // lea ecx,bs / push eax / push ecx / mov ecx,
     // net: an early-declared id may keep the xor/
     // mov-ax materialisation and slot order.
+    /* B20R40: byte/ushort temps declared BEFORE bs, twin
+       of 47b650 (named w after bs + 8-byte Write8 temp
+       R39: frame 0x120 vs orig 0x11c, bs disp +4, w disp
+       -4). Orig slots y(bs-8)/w(bs-4)/bs; declaring both
+       4-byte temps before bs mirrors claim order. */
+    CByte0047B730 y;
+    unsigned short w;
     CBit0047B730 bs;
     // B19R2: frame struct twin of 47b650 (CByte y
     // slot-reused w temp there; distinct y/x slots).
@@ -1248,7 +1265,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        xor eax/mov ax,[esi+8] dword-stored bs-4, xor edx/mov
        dx,[esi+c] same slot. Named w claimed before the byte
        temp seats bs-4; never tried with R34 Write8 temp. */
-    unsigned short w = params->m_8;
+    w = params->m_8;  /* B20R40: w declared before bs, see above */
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     w = params->m_c;
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
@@ -1289,7 +1306,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        claimant, so Write16 temp should pack into it at
        orig w disp (bs-4), yr seats below (bs-8). */
     /* B20R32: yr dropped, Write8 temp below. */
-    bs.Write8(params->m_10);  /* B20R32: see above */
+    bs.Write0047B730_0044DF40((char *)&(y.m_0 = params->m_10), 8, 1);  /* B20R40: direct write of pre-bs y, 8-byte Write8 temp dropped */
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -1662,19 +1679,29 @@ int Func0047D7A0(void *amx,
        member Write16, params appearing in the guard expression
        itself may claim esi in the prologue while its load still
        sinks past the pool test. Semantics identical. */
+    /* B20R40: plain params copy p declared BEFORE bs
+       (flat-&& R39 inert: push esi shrink-wrapped past
+       lea ecx,bs at +0x1c, orig push ebx/push esi/lea
+       ecx,[esp+c], mov esi,[esp+134] only after pool je).
+       A params claimant born before the bs ctor may claim
+       the esi save in the prologue while its stack-home
+       load still sinks past the pool test; all uses via p,
+       semantics identical. Plain copy before bs untried in
+       the plain body (only register/zoo claimants). */
+    const CParams0047D7A0 *p = params;
     CBit0047D7A0 bs;
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
-    if (pool && pool->Is(params->m_4)) {
-        int flag = params->m_8;
-        bs.Write16(params->m_4);
-        if (flag || pool->At(params->m_4)) {
+    if (pool && pool->Is(p->m_4)) {
+        int flag = p->m_8;
+        bs.Write16(p->m_4);
+        if (flag || pool->At(p->m_4)) {
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)params->m_4, 2);
+                (unsigned short)p->m_4, 2);
         }
         g_p0047D7A0_004FC438->Send00493C10(
             g_sz0047D7A0_004BE944, &bs,
-            (unsigned short)params->m_4, 2);
+            (unsigned short)p->m_4, 2);
     }
     return 1;
 }
@@ -2915,7 +2942,7 @@ static __forceinline void Write16U0048A230(CBit0048A230 *bs,
 // slot reference below for the missing byte.
 // COORDINATOR mangling ?Wrap@CUnk0048A230@@QAEXHG@Z
 // -> ?Wrap@CUnk0048A230@@QAEXHH@Z.
-void CUnk0048A230::Wrap(int a1, int model)
+void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
 {
     // R9: explicit self alias (orig this=EDI, p=ESI; R7/R8
     // implicit this took ESI and p EDI, same size). Alias is

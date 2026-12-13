@@ -256,49 +256,50 @@ int Func00471330(void *amx, int *params)
     return 0;
 }
 
+/* B20R40: clone the matched gpci/GetPlayerVersion
+   twin shape (0x471410/0x4713c0, identical orig:
+   jae before pool load, push esi slot load/test
+   pop esi, je merged fail, imul 25/lea, Helper
+   tail) verbatim, swapping only the string array
+   to m_26d24.  R38 scoped direct-e and R39
+   volatile pool load were inert (obj 76 vs 75,
+   push esi hoisted to +0xc above jae): the direct
+   named e in the caller makes esi function-scoped.
+   In the twin, the register slot temp lives only
+   inside the __forceinline GetSlotState accessor
+   (sole owner of jae/je), inline g->m_8 twice CSEs
+   pool into ecx across slot test and lea, named s
+   carries the lea into the Helper tail, id ax/eax
+   reused for imul.  Cloned pool struct for this
+   function only; shared structs untouched. */
+struct CNamePoolW6 {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+    char _pad2[0x26d24 - (0x24de4 + 1000 * 4)];
+    char m_26d24[1000][25];
+    __forceinline int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_24de4[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+};
+
 // 0x00471370 GetPlayerName
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    /* B20R38: asm mov edx,params / mov ax,[edx+4] /
-       cmp ax,1000 / jae shared xor-eax tail, only then
-       pool load, movzx eax,ax, push esi / esi=used[id]
-       / test esi / pop esi / je tail, imul eax,25 /
-       lea names[id], ecx=params[3], edx=params[2].
-       R37 goto form kept jae but VC hoisted push esi
-       above it (+0xc 56 vs orig 73, obj 76 vs 75):
-       pool/e declared at function top made esi's save
-       function-scoped.  Scoping pool/e inside the
-       positive bound block (GetPlayerHealth shape in
-       this file, which flips to jae-to-tail) confines
-       esi's live range to that block so its push/pop
-       shrink-wraps around the used load after jae.
-       e stays a named int: eax=id, ecx=pool, edx=params
-       all live across the test, forcing e into esi. */
-    if (id < 1000) {
-        /* B20R39: volatile pool-chain load.  Asm: cmp
-           ax,1000 / jae fail at +0xc, THEN mov ecx,[g] /
-           mov ecx,[ecx+8] / movzx eax,ax / push esi /
-           esi=m_used[id] / test / pop esi / je fail.
-           Every guard shape (nested/flat/early-return/
-           goto/helper/scoped R34-R38) leaves obj 76 vs
-           orig 75 with push esi hoisted to +0xc above
-           the jae: the save is scheduled up across the
-           branch and the plain pool loads.  A volatile
-           read of m_8 is a sequenced access between
-           the jae and the esi temp's birth that the
-           stack push cannot be scheduled across, so
-           push esi should stay below the pool load /
-           movzx, shrink-wrapped around the m_used
-           load+test as in orig.  Same bytes for the
-           two pool loads, same values/order. */
-        CShotPoolW6 *pool = (CShotPoolW6 *)
-            ((volatile CNetW6 *)g_004FC438)->m_8;
-        int e = pool->m_used[id];
-        if (e) {
-            return Helper0046FCB0(amx, params[2],
-                pool->m_names[id], params[3]);
-        }
+    if (((CNamePoolW6 *)g_004FC438->m_8)->
+            GetSlotState(id)) {
+        char *s = ((CNamePoolW6 *)g_004FC438->m_8)->
+            m_26d24[id];
+        return Helper0046FCB0(amx, params[2], s,
+                              params[3]);
     }
     return 0;
 }

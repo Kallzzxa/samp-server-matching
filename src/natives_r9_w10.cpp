@@ -302,106 +302,29 @@ int Func00471E30(void *amx, int *params)
        prefix: id in ax, pool via edx) restores the
        prefix; state byte CSEs into cl for both cmps. */
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000) {
-        CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
-        if (player) {
-            /* B20R32: switch on state. Orig: mov cl,
-               [eax+0x2f95]; cmp cl,2; je seat(+9);
-               cmp cl,3; je seat(+4); or eax,-1; ret;
-               seat: movzx eax,[eax+0x3021]; ret -- both
-               cmps je FORWARD to one out-of-line seat
-               block after the -1 fallthrough. B20R31's
-               two separate ifs instead laid seat as
-               fallthrough (cmp cl,3; jne fail, seat
-               before fail: jae/je disps +8, first je
-               disp 5 vs 9). A two-case switch emits
-               cmp/je per case to the shared case body
-               with default (-1) as fallthrough, exactly
-               orig block order; switch never tried in
-               prior ||/else/ternary/helper/if shapes. */
-            /* B20R33: switch (R32) still laid seat
-               fallthrough, merged -1 last (jae/je +8,
-               cmp cl,3 jne vs orig je).  Add explicit
-               default: return -1 INSIDE the player
-               block: the switch default is the natural
-               fallthrough after cmp cl,2/je seat(+9)/
-               cmp cl,3/je seat(+4), and the outer -1
-               cross-jumps into that same or eax,-1/ret
-               block (bound jae/player je target it),
-               seat load out-of-line after it -- orig
-               order.  No-default switch fell through
-               to the outer -1 placed last. */
-            /* B20R34: negated ternary, -1 as the THEN
-               arm (obj 65, jae/je disps +8, cmp cl,3
-               jne vs orig je; switch+default R33 still
-               laid seat fallthrough, merged -1 last).
-               Every prior ternary/if form put the seat
-               return in the then/fallthrough position.
-               Here (state!=2 && state!=3) ? -1 : seat:
-               short-circuit && makes each equality a
-               je FORWARD over the then-arm to the else
-               arm, so -1 is the fallthrough after
-               cmp cl,2/je seat(+9)/cmp cl,3/je
-               seat(+4) and the seat load is out-of-line
-               after or eax,-1/ret -- orig block order,
-               with the outer -1 cross-jumping into the
-               then-arm (bound jae/player je target it).
-               Same checks, same returns. */
-            /* B20R35: explicit goto seat. Orig block
-               order: cmp cl,2/je seat(+9), cmp cl,3/
-               je seat(+4), or eax,-1/ret, seat: movzx
-               eax,[eax+0x3021]/ret -- seat out-of-line
-               AFTER the -1 fallthrough, both cmps je
-               forward. R34 negated ternary still laid
-               seat fallthrough (jae/je disps +8, first
-               je disp 5 vs 9, cmp cl,3 jne vs orig je),
-               as did ||/if/switch shapes R31-R33. Two
-               forward gotos to a label placed after an
-               inner return -1 force exactly orig block
-               order; outer -1 cross-jumps into the
-               inner or eax,-1/ret. State byte CSEs
-               into cl across both cmps (no calls). */
-            /* B20R37: see P00471E30::Seat above; outer
-               bound/player guards keep the matched
-               prefix (id in ax, jae/je to merged -1)
-               and cross-jump into the member -1. */
-            /* B20R38: switch with default FIRST.
-               Orig: mov cl,[eax+0x2f95]; cmp cl,2;
-               je seat(+9); cmp cl,3; je seat(+4);
-               or eax,-1; ret; seat: movzx eax,
-               [eax+0x3021]; ret.  Prior switch doses
-               (R32 cases-first, R33 +default last)
-               laid seat fallthrough, -1 last.  VC
-               emits switch bodies in source order
-               after the cmp/je dispatch, so putting
-               default (-1) first makes it the
-               dispatch fallthrough and the shared
-               case body (seat) out-of-line after
-               it -- exactly orig.  Outer bound/
-               player -1 cross-jumps into default. */
-            /* B20R39: loop-break tail. Orig: mov cl,
-               [eax+0x2f95]; cmp cl,2; je seat(+9);
-               cmp cl,3; je seat(+4); or eax,-1; ret;
-               seat: movzx eax,[eax+0x3021]; ret -- both
-               cmps je FORWARD to one out-of-line seat
-               block after the -1 fallthrough. R38
-               switch-default-first still laid seat
-               fallthrough (jae/je disps +8, first
-               branch jb +0xd vs orig je +9), as did
-               ||/if/else/ternary/goto/helper shapes.
-               Untried: for(;;) with break on each
-               state -- break is a forward je to the
-               loop-exit (seat load) placed after the
-               loop body, whose fallthrough is return
-               -1; outer bound/player -1 cross-jumps
-               into it. State byte CSEs into cl. */
-            for (;;) {
-                if (((P00471E30 *)player)->state == 2) break;
-                if (((P00471E30 *)player)->state == 3) break;
-                return -1;
-            }
-            return ((P00471E30 *)player)->seat;
-        }
-    }
+    CPlayerW10 *player;
+    /* B20R40: full-function goto fail/seat, seat as
+       the FINAL statement. Orig: cmp ax,1000/jae fail,
+       slot load, test eax/je fail, mov cl,[eax+0x2f95],
+       cmp cl,2/je seat(+9), cmp cl,3/je seat(+4),
+       fail: or eax,-1/ret, seat: movzx eax,[eax+0x3021]
+       /ret -- every branch forward, single -1 block
+       before the seat block. R39 loop-break still laid
+       seat fallthrough with merged -1 last (jae/je +8,
+       cmp cl,3 jne vs orig je), as did R35 inner goto
+       (outer nested guards + outer return -1 as last
+       statement, which VC made the merged -1 home placed
+       last). Here there is no outer -1 statement at all:
+       fail label is the only -1 and precedes the seat
+       label in source order, branch polarities mirror
+       orig jae/je/je/je exactly. */
+    if (id >= 1000) goto fail00471E30;
+    player = g_004FC438->m_8->m_25d84[id];
+    if (!player) goto fail00471E30;
+    if (((P00471E30 *)player)->state == 2) goto seat00471E30;
+    if (((P00471E30 *)player)->state == 3) goto seat00471E30;
+fail00471E30:
     return -1;
+seat00471E30:
+    return ((P00471E30 *)player)->seat;
 }

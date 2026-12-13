@@ -2377,7 +2377,16 @@ void CUnk00487A50::Wrap422(volatile float a)
                cost the +2; plain bits in ecx stored
                after the conversion must land before the
                ftol call, past fld/push edi). */
-            register int t; /* B20R37: comma float global store, no bits local (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj 372 vs orig 370 -- the bits local is an extra claimant whose load/store pair costs the +2; a float-to-float store in the comma's second operand is the same ecx bit copy with no named local, and the sequence point keeps it after the fld/push-edi setup yet before the ftol call) */
+            /* B20R40: t declared as initializer after the
+               int-view global store below (orig mov ecx,[m_30a8];
+               fld m_30a8; push edi; mov [g],ecx; call ftol --
+               obj same size, mov [g],ecx hoisted before the fld
+               at +0xc7; declaring register t before the store
+               made the store a standalone statement the scheduler
+               issued first, while t's declaration-init ties the
+               edi save to the conversion, sinking the ecx bit-copy
+               store past fld/push-edi but ahead of the ftol call) */
+            /* B20R37: comma float global store, no bits local (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj 372 vs orig 370 -- the bits local is an extra claimant whose load/store pair costs the +2; a float-to-float store in the comma's second operand is the same ecx bit copy with no named local, and the sequence point keeps it after the fld/push-edi setup yet before the ftol call) */
             /* B20R38: volatile int bits load before the conversion, int-view global store after it (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj fld/push/call first at +0xc1, same size -- comma float store sank past ftol; a volatile load cannot sink past the fld, and bits in caller-saved ecx must store before the ftol call, past fld/push edi) */
             /* B20R39: int-view global store issued before the
                conversion, no bits local (orig mov ecx,[m_30a8];
@@ -2393,7 +2402,7 @@ void CUnk00487A50::Wrap422(volatile float a)
                ahead of the ftol call, with the bit copy in
                caller-saved ecx and no named claimant) */
             *(int *)&g422_004FC414 = *(int *)&m_30a8;
-            t = (int)m_30a8;
+            register int t = (int)m_30a8; /* B20R40: see above */
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -3337,7 +3346,7 @@ void CUnk00489790::Wrap()
     int vx;
     int vy;
     int vz;
-    vy = *(int *)&m_86.y;
+    vy = *(volatile int *)&m_86.y; /* B20R40: volatile y load (orig mov ecx,[m_86.y]; mov eax,[m_86.x]; mov edx,[m_86.z]; or ebx,-1; xor edi,edi; obj 383 vs orig 381, loads [m_86.x] first at +0x48 -- R39 decl/assign order inert, scheduler sorts plain loads by offset; a volatile first load is a memory barrier the plain x/z loads cannot cross, pinning y/x/z order and the eax/ecx/edx homes) */
     vx = *(int *)&m_86.x;
     vz = *(int *)&m_86.z;
     /* B20R32: ef fill value as a byte local live across
@@ -3769,9 +3778,9 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // calls, push ebp at send; ushort tov added
     // movzx ecx,bp at the send, int tov shortened
     // the compare to cmp bp,-1, both +2/-1).
-    struct { int i; } tov; // B20R10F: struct int tov, ushort cast at compare/calls (orig ebp=to late, cmp bp,0xffff, movzx edi,bp, push ebp; union tov on 8-byte fr frame +4 offsets)
-    tov.i = to;
-    if ((unsigned short)tov.i != 0xffff) {
+    int tov; /* B20R40: plain int tov (orig mov ebp,[to] late; cmp bp,0xffff; movzx edi,bp; push ebp at send; obj 384 vs orig 382, dtor reloc 2 late -- R39 p0/p4 decl order inert; struct tov is an extra allocator claimant costing a push/pop pair, plain int tov was never tried vs register/union/ushort/struct forms and should seat ebp directly) */
+    tov = to;
+    if ((unsigned short)tov != 0xffff) {
         // Batch 17 R5: plain p4 again (R4 volatile was part
         // of the +4 frame inflation).
         // Batch 18 R3: p4 declared before p0, p0 tested
@@ -3793,12 +3802,12 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         p4 = g423_004FC438->m_4;
         p0 = g423_004FC438->m_0;
         if (p0 && p4) {
-            p4->Method423_0046C640(m_64, (unsigned short)tov.i);
-            p0->Method423_0046F150(m_64, (unsigned short)tov.i);
+            p4->Method423_0046C640(m_64, (unsigned short)tov); /* B20R40: plain tov, see above */
+            p0->Method423_0046F150(m_64, (unsigned short)tov);
         }
     }
     ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BF134, &bs, m_64, tov.i, 2);
+        ->SendB423_00493B20(g423_sz004BF134, &bs, m_64, tov, 2); /* B20R40: plain tov push ebp, see above */
 }
 
 // ---- 0x00489fc0 (attach object check + send) ----

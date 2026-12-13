@@ -1101,7 +1101,7 @@ struct CPair00482F40 {
        order and should schedule both stores after the
        sret push as orig. Semantics identical. */
     /* B20R39: mixed ctor, m_0 init-list + m_4 body assign. Orig lea/push &value, zero stores, eax=m_c, lea edx=&result, push edx, mov ecx,edi, mov [esp+0x10],eax (m_0), mov [esp+0x14],esi (m_4), call: both stores after sret push, m_0 first. Init-list both (R37) and body-assign both (R38) hoist the m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89) because esi is ready early. Mixed form untried: m_0 init-list phase ties construction start to the late eax=m_c load, m_4 body assign is a second phase after it, so neither store should hoist ahead of the sret push. */
-    CPair00482F40(const int &a, CNode00482F40 *const &b) : m_0(a)
+    __forceinline CPair00482F40(const int &a, CNode00482F40 *const &b) : m_0(a) /* B20R40: forceinline ctor, see Wrap tail */
     {
         m_4 = b;
     }
@@ -2325,7 +2325,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        claimed ebx/esi/edi but left EAX unclaimed;
        obj/item/w hoists were only tried pre-sequential-
        assign. Semantics identical. */
-    CObj00453A50 *obj;
+    register CObj00453A50 *obj; /* B20R40: register obj claim, see below */
     obj = Helper(CId00453A50(a, b), 1, 1); /* B20R39: inline mixed-ctor temp at esp, see CId decl */
     if (!obj) {
         return 0;
@@ -3566,7 +3566,12 @@ Insert0040C470(int dummy, register CUnk0040C470 *self, CArg0040C470 arg) /* B20R
         // the loop bottom; the plain for search was obj 116
         // vs 109, the guarded do-while alone was obj 110 --
         // combined with the R9 for-loop shift it is untried).
-        if (i > 0) {
+        if (i <= 0) { /* B20R40: duplicated append tail, node stored direct (see below) */
+            self->m_pp[i] = node;
+            self->m_0++;
+            return;
+        }
+        {
             base = self->m_pp; /* B20R10 */
             // B18R14: register pp cursor (orig esi=pp cursor,
             // ebp=*pp, cmp [ebp+4],ebx, ebp=m_0 reloaded at

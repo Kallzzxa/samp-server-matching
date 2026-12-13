@@ -652,7 +652,8 @@ __declspec(noinline) void Func0048B030(
        ptr0, lea edx,[eax+4] ptr1 -- son-first
        expression loads eax=son first). */
     /* B20R39: byte-offset ptr0 (obj 308 vs orig 301, prefix +0x4 orig 4c obj 44; asm mov ecx,[esp+0x24] cyclicBufferPos, mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is the scaled index in ecx, son the base in eax; (cyclic<<1)+son loads cyclic into eax first. Char-pointer form mirrors the lea addressing exactly). */
-    ptr0 = (unsigned int *)((char *)son + cyclicBufferPos * 8);
+    /* B20R40: cyclic-first byte offset (R39 son-first inert obj308/prefix44; asm mov ecx,[esp+0x24] cyclicBufferPos BEFORE mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is first-loaded scaled index in ecx, son base in eax; left operand evaluated first). */
+    ptr0 = (unsigned int *)(cyclicBufferPos * 8 + (char *)son);
     ptr1 = ptr0 + 1;
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
@@ -687,10 +688,10 @@ __declspec(noinline) void Func0048B030(
         cutValue--;
         if (delta >= cyclicBufferSize)
             break;
-        pair = son + ((cyclicBufferPos - delta +
-                       (cyclicBufferPos < delta ? cyclicBufferSize
-                                                : 0))
-                      << 1);
+        /* B20R40: pair index in asm order (asm cmp ecx,eax cyclic<delta, sbb edx,edx/and edx,size, sub edx,eax delta, add edx,ecx cyclic, mov ecx,son, lea edi,[ecx+edx*8] -- ternary term first, then -delta +cyclic, byte scale 8; source cyclic-delta+ternary <<1 computes in opposite order). */
+        pair = (unsigned int *)((char *)son +
+               ((cyclicBufferPos < delta ? cyclicBufferSize : 0) -
+                delta + cyclicBufferPos) * 8);
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
@@ -928,10 +929,10 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
             // end recomputed in the condition, obj
             // 392; literal seed + named end is the
             // untried combination, +4 toward 396.
-            unsigned char *end = cur + lenLimit;
-            unsigned char *pp = cur + 2;
-            /* B20R39: volatile negDelta (obj 376 vs orig 396; asm neg ecx, mov [esp+0x14],ecx slot store, loop head mov ecx,[esp+0x14] reload every iteration before byte cmp [edi+ecx] -- plain negDelta hoists into a register and the per-iteration reload is missing; twin 0x48b3a0 volatile negDelta R34 gained bytes, never tried here). */
+            /* B20R40: negDelta/pp/end in asm birth order (R39 volatile negDelta alone inert obj376; asm neg ecx/mov [esp+0x14],ecx negDelta slot first, mov ecx,[esp+0x1c] lenLimit, lea edi,[eax+2] pp, lea ebp,[eax+ecx] end -- end declared first homes ebp before pp/edi; mirror birth order pp before end). */
             volatile int negDelta = -(int)delta2;
+            unsigned char *pp = cur + 2;
+            unsigned char *end = cur + lenLimit;
             while (pp != end && pp[negDelta] == *pp)
                 pp++;
             len = (unsigned int)(pp - cur);
@@ -1201,8 +1202,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned char *cur;
     unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
-    /* B20R39: volatile hash2Value (obj 444 vs orig 446; asm mov [esp+0x1c],ebp hash2 slot store before delta2 sub, mov ebp,[esp+0x1c] reload before hash[hash2] store, slot later reused by negDelta -- plain hash2Value stays register-resident and the slot store/reload pair is missing). Decl order unchanged. */
-    volatile unsigned int hash2Value;
+    /* B20R40: plain hash2Value again (R39 volatile overshot obj444->448 vs orig446; asm delta2 sub uses ebp=hash2 directly with no slot reload, only the later hash[hash2] store reloads ebp from [esp+0x1c] -- volatile forces reload at every use, +4 not +2. Slot home forced via negDelta alias below instead). */
+    unsigned int hash2Value;
     unsigned int hash3Value;
     unsigned int matchPos;
     unsigned int delta2;
@@ -1266,7 +1267,9 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            store, loop head mov ebx,[esp+0x1c] reload
            per iteration -- plain negDelta hoists the
            reload out of the loop, -5). */
-        volatile int negDelta = -(int)delta2;
+        /* B20R40: negDelta aliased onto dead hash2Value slot, twin 0x48b560 form (asm neg edx, mov [esp+0x1c],edx -- same slot as hash2 store at 48b401, loop reload mov ebx,[esp+0x1c]; address-taken hash2Value gets the frame home + store/reload pair orig has, without volatile reloads at delta2/hash uses). */
+        volatile int &negDelta = *(volatile int *)&hash2Value;
+        negDelta = -(int)delta2;
         pp = cur + len;
         /* B20R38: named end pointer (obj 444 vs orig
            446; asm ecx=lenLimit loaded before the
@@ -1335,7 +1338,8 @@ advance:
 }
 
 // ---- 0x0048b560 Bt4_GetMatches-like (GetMatchesSpec2) ----
-unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
+/* B20R40: register distances parameter (R39 register count inert obj426 frame0x14 vs orig0x10; asm mov ebp,[esp+0x28] distances after hash stores, ebp kept through stores/lea [ebp+edi*4]/sub edi,ebp -- distances itself never hinted; raising its priority may seat ebp and drop the fifth frame home). */
+unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
 {
     /* B20R31: head made identical to twin 0x48b3a0,
        whose orig head is byte-identical to this one

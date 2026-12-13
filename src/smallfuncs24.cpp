@@ -1891,8 +1891,23 @@ int Func004708E0(void *amx, int *params)
        seating the element load/test in ecx and
        leaving name the sole edi user born at its
        lea, dropping entry push + fail pop. -1. */
-    if ((unsigned short)params[1] < 1000 &&
-        PlayerSet24(g_004FC438->m_8->m_24de4[(unsigned short)params[1]])) {
+    /* B20R40: two nested positive ifs, plain element
+       test, fastcall dummy dropped (R39 dummy under
+       combined-&& nested-positive inert obj 167 vs
+       orig 166, push edi at +0x10 + pop edi fail
+       tail). Orig 0x4708f0 jae fail / 0x47090a je
+       fail are two separate branches to the shared
+       tail at 0x47097f (pop esi only); push edi is
+       shrink-wrapped to the virtual call 0x470914
+       inside the success block. Two nested ifs give
+       VC7.1 two distinct guard blocks with the edi
+       save needed only in the innermost, unlike the
+       single combined-&& block whose save dominates
+       both checks; plain element load/test in ecx
+       as orig movzx ecx,ax / ecx=[edx+ecx*4+
+       0x24de4] / test ecx. Predict 167 -> 166. */
+    if ((unsigned short)params[1] < 1000) {
+    if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
     // R5: name declared before id, assigned after the
     // virtual call (orig push edi at the call, name in
     // EDI; name declared at assignment obj 163/166).
@@ -2118,6 +2133,7 @@ int Func004708E0(void *amx, int *params)
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);
     return 1;
+    }
     }
     return 0;
 }

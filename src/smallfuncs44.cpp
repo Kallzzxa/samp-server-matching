@@ -730,7 +730,7 @@ void Func00497EF0(CRpc44A *arg)
            lea ecx / jmp tail, version/serial slot 0x10) without
            the pad struct's extra lea/frame cost, expected -6.
            Max/early keep plain Write. Semantics unchanged. */
-        ((CBit44AWriteByte *)&bsOut)->WriteByteName(2); /* B20R39: name via distinct helper, see WriteByteName */
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(2); /* B20R40: name back to shared WriteByte, keeping early-reject WriteByte (obj 1099 vs orig 1089, +10; R39 combined early-WriteByte restore + distinct name helper and stayed 1099, while early-plain alone was +4 from 1095, so distinct name helper cost the +4 the early restore should have removed). Orig name mov byte [esp+0x20],2/lea ecx/jmp shared push tail is the same suffix as version/serial; shared helper on this early-WriteByte/max-plain baseline is untried and should cross-jump, expected -4 toward 1089. Semantics unchanged. */
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -1048,7 +1048,7 @@ void Func00498340(CRpc44A *arg)
        params, so semantics are unchanged, but its live
        range weighting may yield pool's dead edi to
        game/filter and take sender's dead esi as orig. */
-    enum EPid00498340 { EPid00498340_ } pid; /* B20R39: pid as a local enum type (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si; pid was int/unsigned int B20R23/long B20R28/ushort-split, never an enum). An enum is a distinct allocator type class from every integer spelling tried; pid only feeds ushort/int params after in-place truncation, so semantics unchanged, but its live-range weighting may yield pool's dead edi to game/filter and take sender's dead esi as orig. */
+    register enum EPid00498340 { EPid00498340_ } pid; /* B20R40: register hint on the enum pid itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si; enum pid R39 inert, register hints on pid were only tried on int pid, never on the enum type). Hint+enum is a distinct claimant class; pid live across the 63D80 call may take sender's dead esi leaving pool's dead edi for game/filter. Semantics unchanged. */ /* B20R39: pid as a local enum type (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si; pid was int/unsigned int B20R23/long B20R28/ushort-split, never an enum). An enum is a distinct allocator type class from every integer spelling tried; pid only feeds ushort/int params after in-place truncation, so semantics unchanged, but its live-range weighting may yield pool's dead edi to game/filter and take sender's dead esi as orig. */
     /* B20R27: game claimant as a single-member struct
        wrapper instead of the pp/net union (exact size,
        diffs only game/pid reg bytes +0x19a..+0x1a4, obj
@@ -1567,7 +1567,7 @@ void Func00499090(CRpc44A *arg)
        callee-saved picks, which may leave sender's dead
        ebx for id and ebp for tick/i; semantics same. */
     struct CPoolLocal00499090 : CPlayerPool44A {}; /* B20R38: pool through a local derived-class clone type (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx; pool was always plain CPlayerPool44A* with/without register hint). Orig pool=esi is seated ahead of the id/tick pair; a distinct derived type class for that claimant changes allocator weighting/priority at the head of the callee-saved picks, which may leave sender's dead ebx for id and ebp for tick/i. Layout/members inherited unchanged, semantics identical. */
-    register CPoolLocal00499090 *pool =
+    CPoolLocal00499090 *pool = /* B20R40: drop register hint on the derived-clone pool (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx; derived pool clone R38 inert WITH register hint, plain pool was only plain CPlayerPool44A*). Plain derived-clone claimant reseats head-of-picks priority differently, may leave sender's dead ebx for id and ebp for tick/i. Semantics unchanged. */
         (CPoolLocal00499090 *)g_004FC43844A->m_8;
     // Batch 18 R5: tick/id declared after bs/pool (orig
     // id=ebx tick=ebp born at their calls; top-scope
@@ -3350,7 +3350,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    into eax for cmp eax,edi. Semantics same. */
                 /* B20R36: guard through a member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flip/volatile/identity/getter/bitfield/comparator/subtraction/assignment-expr/union/helper/this-clone axes all folded to cmp-mem). Dereferencing this->*mp cannot fold into a cmp memory operand the way the plain member does: the count should materialise in eax for cmp eax,edi (+2 = whole delta); bottom test unchanged, semantics identical. */
                 ECnt0049DFC0 CLoop44C::*mp44 = &CLoop44C::m_c1; /* B20R39: enum count via member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; m_c1 int through all prior guard axes, never enum). Enum member-pointer deref is a distinct load class that may materialise eax for cmp eax,edi (+2 = delta); offset/semantics unchanged. */
-                if (this->*mp44 <= i) { /* B20R35: m_c1 through this, see Run decl */
+                if (i >= this->*mp44) { /* B20R40: flipped guard through member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flips were tried on plain m_c1, member-pointer guard R36-R39 always count<=i form). i>=count cannot fold to cmp [mem],edi with jle sense; count should load eax for cmp eax,edi (+2 = whole delta). Bottom test unchanged, semantics identical. */
                     return;
                 }
                 do {

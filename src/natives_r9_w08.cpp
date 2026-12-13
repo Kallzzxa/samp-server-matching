@@ -133,8 +133,21 @@ struct CPlayerW8 {
            folds the ref loads into fsub operands;
            >= polarity with range LHS is untried.
            Same values/summation order. */
-        return range * range >=
-            dx * dx + dy * dy + dz * dz;
+        /* B20R40: named fSum local (obj 142 vs orig
+           144; volatile dz R38 130->136, volatile dy
+           R39 136->142, continuing but dx volatile
+           would overshoot -- orig dx square is fld
+           st(0)/fmul st(1) resident). Orig keeps
+           range/x/y resident under dz/dy/dx, squares
+           dx+dy+dz, range squared last fld st(4)/fmul
+           st(5), fcompp, then FOUR leftover fstp pops
+           around fnstsw/test ah,1. A named sum born
+           before the range square is a separate live
+           value keeping one more operand resident,
+           restoring the missing 2-byte fstp pop.
+           Same values/order/polarity. */
+        float fSum = dx * dx + dy * dy + dz * dz;
+        return range * range >= fSum;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -508,17 +521,34 @@ int Func00471550(void *amx, int *params)
        dead spill) and reload for the call, without
        the fld/fstp pair a volatile float adds.
        Same bit values/order. */
-    float x;
-    float y;
+    /* B20R40: x/y as volatile int homes like z
+       (obj 116 vs orig 121; volatile-int z R39
+       moved 115->116, continue direction, mirror
+       twin 0x004715d0 R39). Orig coord traffic is
+       pure dword bit-copy with named homes: mov
+       eax,[edx+8]/mov [esp+4],eax x, mov eax,
+       [edx+0xc]/mov [esp],eax y over fDistance
+       zero, mov edx,[edx+0x10] z pushed + spilled
+       mov [esp+0x14],edx, mov eax,[esp+8] x reload,
+       mov edx,[esp+4] y reload, push edx/push eax,
+       no x87 until fstp result. Plain float x/y
+       fold partly into direct cell pushes (5 short);
+       volatile int homes materialise dword stores
+       and reloads as z's did, no fld/fstp.
+       Same bit values/order. */
+    volatile int x;
+    volatile int y;
     volatile int z;
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            x = *(float *)&p[2];
-            y = *(float *)&p[3];
+            x = p[2];
+            y = p[3];
             z = p[4];
             fDistance = player->Method004840F0(
-                x, y, *(float *)(int *)&z);
+                *(float *)(int *)&x,
+                *(float *)(int *)&y,
+                *(float *)(int *)&z);
         }
     }
     return *(int *)&fDistance;

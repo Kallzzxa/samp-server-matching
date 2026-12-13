@@ -1183,7 +1183,23 @@ void Func00408010(void *a)
     // call; named locals live across that call seat
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
-    register int aArg; /* B20R39: aArg left uninitialized here, assigned in the fn call argument below (obj 94 vs orig 95: aArg copy born before Helper00407E90 B20R38 and right before fn B20R37 both fold to 4-byte push dword ptr [esp+...]; self-assignment a=a B20R18 also folded). Orig mov ecx,[esp+0x18]/push ecx reloads a's slot into a register. An assignment expression to a DISTINCT register local is a store node whose value must materialise in a register (ecx, the free caller-saved at last-arg evaluation) before the push, while the dead store to aArg elides: exactly +1, no frame/home. Mangling unchanged. */ /* B20R38: aArg copy born BEFORE the Helper00407E90 call, comma duplicate-a dropped (obj 94 vs orig 95: aArg copy right before fn call B20R37 still folds to 4-byte push dword ptr [esp+...]). Orig mov ecx,[esp+0x18]/push ecx reloads a's parameter slot; a copy live across the Helper00407E90 call with esi/edi/ebx/ebp all claimed (fn/saved/lo2/hi) must spill to that slot and reload mov ecx,[esp+0x18]/push ecx, exactly +1. Mangling unchanged. */
+    struct CId00408010 {
+        /* B20R40: a routed through a __fastcall identity
+           (obj 94 vs orig 95: assignment-expression aArg
+           B20R39, copy before Helper00407E90 B20R38, copy
+           before fn B20R37, self-assignment, comma, casts,
+           volatile and wrapper forms all fold to the 4-byte
+           push dword ptr [esp+...]). Orig reloads a as
+           mov ecx,[esp+0x18] / push ecx -- ecx is the
+           __fastcall first-argument register, so an inlined
+           __fastcall identity binds a to ecx and returns it
+           in ecx, materialising exactly that mov/push pair
+           (+1), no home/frame. Mangling unchanged. */
+        static __forceinline void *__fastcall id(void *p)
+        {
+            return p;
+        }
+    };
     Helper00407E90(g_004ED530);
     // B19R14: a taken into a short-lived register
     // copy right before the fn call (R12 named
@@ -1333,7 +1349,7 @@ void Func00408010(void *a)
        +1 over the folded push dword ptr [esp+...].
        Mangling unchanged. */
     // B20R38: aArg declared above, before Helper00407E90.
-    fn(saved, lo2, hi, (void *)(aArg = (int)a)); /* B20R39: assignment-expression last argument, see aArg declaration above. */
+    fn(saved, lo2, hi, CId00408010::id(a)); /* B20R40: __fastcall identity, see above. */
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -2015,57 +2031,35 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        mov edx,[ebp+8] / push esi / push edi / mov
        edi,[ebp+0xc] / mov ecx,[edi+8]. Mangling
        unchanged (local type only). */
-    CUnk004056E0 *bOld = *(CUnk004056E0 *volatile *)&bParam;
-    int addr = bOld->m_8;
-    Helper00403100((void *)amxArg, addr, (int *)&bParam);
-    Helper004031D0(bParam, &len.m_0);
-    // B18R7: asymmetric early returns restored with a
-    // direct return in the alloca branch (B18R6 single
-    // exit: obj 137 vs orig 143; B18R5 early-return-0
-    // form was 141). Orig has three epilogues: xor eax
-    // for len==0, mov esi,eax + epilogue after the
-    // alloca copy, and mov eax,esi on the common path.
-    // Returning the assignment in the alloca branch
-    // seats that second epilogue instead of jumping to
-    // the common return.
+    /* B20R40: separate cell out-local, bOld copy and the
+       write into bParam's own slot dropped (obj +0x5 mov
+       eax,[ebp+8]/push esi/mov esi,[ebp+0xc] vs orig mov
+       edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]:
+       the invented bOld local is born first and seats esi,
+       pushing result to edi and amxArg to eax; decl order,
+       class swaps, hints, born placement, pair struct and
+       cells-through-result B20R39 all closed). Orig lea
+       eax,[ebp+0xc] out-slot with edi holding the original
+       bParam for the [edi+8]/[edi+4] loads is exactly a
+       separate cell local coalesced into bParam's dead
+       parameter slot while bParam itself, live for m_4
+       across both calls, seats edi and result esi, freeing
+       edx for the amx load. Mangling unchanged. */
+    CUnk004056E0 *cell;
+    Helper00403100((void *)amxArg, bParam->m_8, (int *)&cell);
+    Helper004031D0(cell, &len.m_0);
     if (!len.m_0)
-        return result; /* B20R38: early return of result itself (obj +0x5 mov eax,[ebp+8]/push esi/mov esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]: bOld seats esi, result edi, amx load eax not edx; decl order, class swaps, hints, born placement, pair struct all closed). Orig xor eax in the len==0 epilogue is result's known zero, and result (xor esi, mov esi,eax, mov eax,esi) out-uses bOld ([edi+8]/[edi+4] loads) yet seats second; naming result in this third epilogue adds a use the allocator weights, so result should claim esi and bOld edi, freeing edx for amxArg. Mangling unchanged. */
-    if (*(unsigned int *)bParam > 0xffffff) {
+        return result;
+    if (*(unsigned int *)cell > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf) {
-            // B20R11F: alloca arm falls through to the
-            // common return instead of returning directly
-            // (obj 141 vs orig 143: direct return elides
-            // orig mov esi,eax after the copy call; with
-            // result live at the merge with the buf-null
-            // and else arms, the esi assignment must
-            // materialise, +2, epilogue duplicated as
-            // orig). Mangling unchanged.
-            result = Helper0049FC99(buf, bOld->m_4);
+            result = Helper0049FC99(buf, bParam->m_4);
         }
     } else {
-        /* B20R39: cells routed through result itself
-           (obj +0x5 mov eax,[ebp+0xc]/push esi/mov
-           esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push
-           esi/push edi/mov edi,[ebp+0xc]: bOld seats
-           esi, result edi, amx load deferred; decl
-           order, class swaps, hints, born placement,
-           pair struct and the len==0 result use
-           B20R38 all closed). Orig else arm is mov
-           esi,[edi+4] / push 1 / call / mov esi,eax:
-           esi is BOTH result and the helper's esi
-           register argument (cells), so the original
-           source likely assigned bOld->m_4 to result
-           first and passed result as cells. That
-           extra def+use of result in this arm weights
-           its allocator claim ahead of bOld, so result
-           should seat esi, bOld edi, freeing edx for
-           the amx load. Mangling unchanged. */
-        result = (char *)bOld->m_4;
-        result = Helper00405120(
-            bParam, (int *)result, 1);
+        result = (char *)bParam->m_4;
+        result = Helper00405120(cell, (int *)result, 1);
     }
-    return result; // B20R10F
+    return result;
 }
 
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)

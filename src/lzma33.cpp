@@ -371,7 +371,8 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     /* B20R38: son store before delta, asm edx=matchPos/ecx=son/eax=cyclicBufferPos store, then ecx=pos, ecx-=edx delta (obj 229 vs orig 227, prefix pushes grouped before loads) */
     register unsigned int delta;
     /* B20R39: mp claimant born before son store (obj 229 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 4c mov ecx first; asm edx=matchPos loaded FIRST, then ecx=son, push ebx/ebx=len(eax), eax=cyclicBufferPos, [ecx+eax*4]=edx, ecx=pos, ecx-=edx reusing edx. Direct son[cyclicBufferPos]=matchPos births the son address claimant first, seating ecx first and rotating entry +2; mp copies predate the R38 son-before-delta context. Register mp born first should seat edx, son ecx, len eax->ebx, and delta=pos-mp reuses edx as orig) */
-    register unsigned int mp = matchPos;
+    /* B20R40: plain mp (obj 229 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 4c mov ecx first; register mp B20R39 inert in the R38 son-before-delta context, plain mp copies predate that context. Asm edx=matchPos loaded FIRST, ecx=son, push ebx/ebx=len(eax), eax=cyclicBufferPos, [ecx+eax*4]=edx, ecx=pos, ecx-=edx. Dropping the register hint lets mp seat edx by liveness to the sub, son ecx, len eax->ebx, dropping the +2 entry rotation) */
+    unsigned int mp = matchPos;
     son[cyclicBufferPos] = mp;
     delta = pos - mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
@@ -859,7 +860,8 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                asm counterpart and cost the extra byte. */
             /* B20R38: single hv chain, asm eax=data[1] / xor eax,edi crc / xor edx,eax / and eax,0x3ff at store - hash2 is eax itself, no separate copy claimant (obj 165 vs orig 163) */
             unsigned int hv = data[1];
-            unsigned int hashValue = (unsigned int)data[2] << 8;
+            /* B20R40: register hashValue (obj 165 vs orig 163, +2 mov ecx,edx hashValue copy; register hash base B20R39 inert, hashValue itself plain in hv context - decl-order/signed-pair/initializer axes predate hv). Asm edx=0/dh=data[2], ecx=m_24 hash base, xor eax,edi, edi=m_2c mask, xor edx,eax, and edx,edi, ebx=oldPos, edi=m_4 pos, no copy: hashValue is edx mutated in place. A register claimant keeps its edx home so hash base takes freed ecx, dropping the copy -2) */
+            register unsigned int hashValue = (unsigned int)data[2] << 8;
             /* B20R39: register hash base (obj 165 vs orig 163, +2 mov ecx,edx hashValue copy, crc/mask=ebx hash=edi pos=edx; asm ecx=data, edx=crc[data[0]]->edi, eax=data[1], xor edx,edx/dh=data[2], ecx=m_24 hash base into the ecx freed by data BEFORE xor eax,edi, edi=m_2c mask after it, xor edx,eax, and edx,edi, ebx=oldPos, edi=m_4 pos, no copy. Plain hash local in the hv context seats edi and births the copy; a register hash claimant at its orig load point should claim ecx, leaving edi for crc->mask->pos and edx for hashValue, dropping the copy -2) */
             register unsigned int *hash = p->m_24;
             hv ^= crcValue;
@@ -1200,7 +1202,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                mov edx,eax + long and-form, +3). */
             register unsigned int crcValue = p->m_60[data[0]];
             /* B20R39: register hv (obj 212 vs orig 213, -1; asm hv=eax live through xor eax,edi / mov edi,eax / xor eax,edx / xor ecx,eax / mov edx,eax, then and edx,0xffff long form and and edi,0x3ff. Plain hv coalesces with the signed hash3 claimant into eax, giving the 1-byte-shorter and eax,0xffff form; a register hv claimant keeps hv in eax through xor ecx,eax so hash3 must copy to edx with the long and-form, +1) */
-            register unsigned int hv = data[1];
+            /* B20R40: signed register hv (obj 212 vs orig 213, -1; register hv B20R39 inert, signedness of hv itself never varied - signed hash3/masked temps predate hv chain. Asm hv=eax through xor eax,edi/mov edi,eax/xor eax,edx/shl ecx,5/xor ecx,eax/mov edx,eax, then long and edx,0xffff and and edi,0x3ff; a signed hv claimant cannot coalesce with the unsigned crc/hashValue chain, keeping hv in eax so hash3 copies to edx with the long and-form, +1) */
+            register int hv = data[1];
             mask = *(volatile unsigned int *)&p->m_2c; /* B20R38: ebx=mask after byte1, before dh=data[2] */
             /* B20R36: byte2 temp born in orig load position (obj 212 vs orig 213, -1; asm dh=data[2] loaded before ecx=crc[data[3]] and before eax^=edi hash2 xor, while current data[2] load sits in the hv^= after the hash2 copy, letting one and-form coalesce short. Named byte2 claimant at the orig point, as in the 48b930 sibling, pins the load order in the hv context) */
             register unsigned int byte2Value = (unsigned int)data[2] << 8;
@@ -1675,7 +1678,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             mask = p->m_2c;
             pos = p->m_4;
             register unsigned int byte2Value = (unsigned int)data[2] << 8;
-            register unsigned int crc3Value = p->m_60[data[3]];
+            /* B20R40: plain crc3Value (obj 176 vs orig 171, +5; plain hashValue B20R39 inert with register crc3 still claiming a seat). Asm ecx=crc[data[3]], xor eax,edi, shl ecx,5, mov edi,eax, xor eax,edx, xor ecx,eax, and ecx,ebp - hashValue IS crc3 mutated in ecx, one value one seat, every other register seated esi/ebp/ebx/edi/edx/eax. Plain crc3 can coalesce with plain hashValue into ecx, dropping the extra claimant copy/spill +5) */
+            unsigned int crc3Value = p->m_60[data[3]];
             hv ^= crcValue;
             crc3Value <<= 5;
             hash2Value = hv;

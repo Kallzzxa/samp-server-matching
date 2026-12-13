@@ -260,8 +260,8 @@ zero241g:
 done241g:; // B20R11F: done label
     if (str1r && str2 && // B20R6: guard tests reloaded str1r nested positive guard
         (obj = (*(CPool28A41 *volatile *)&pool)->Get0046FE10((unsigned short)par[1]))) { /* B20R37: volatile pool reload + direct ushort arg (asm 4799cc mov ecx,[ebp-0x10] pool slot reload at Get, 4799cf xor eax / mov ax,word[esi+4] / push eax; plain pool member can cache in a register and U16_A41 int return converts via movzx, obj 346 vs orig 351) */
-        obj->Method0048F710(str1r, str2, par[4], BoolA41(par[5]), /* B20R39: BoolA41/IntA41 register-load args (asm mov/test/setnz per bool, mov ecx,par9/push ecx; R38 (bool) casts inert at obj 346, cmp-mem/push-mem forms -1 each) */
-                            BoolA41(par[6]), BoolA41(par[7]), BoolA41(par[8]), IntA41(par[9])); // B20R39: register-load args
+        obj->Method0048F710(str1r, str2, *(volatile int *)&par[4], BoolA41(*(volatile int *)&par[5]), /* B20R40: volatile-source arg reads (asm 4799df edx=[esi+0x20] par8, ecx=[esi+0x24] par9 push ecx, ecx=[esi+0x1c] par7 test/setnz, edx=[esi+0x18], ecx=[esi+0x14], edx=[esi+0x10] par4 push edx -- every arg is a register load before test/push; BoolA41/IntA41 identity helpers R39 inert at obj 346 vs orig 351 because copy-propagation folds back to cmp dword[esi+off],0 / push dword[esi+off] memory forms, 1 byte shorter each. Volatile source reads cannot fold to memory cmp/push, forcing mov reg,[esi+off] + test reg/setnz and mov+push) */
+                            BoolA41(*(volatile int *)&par[6]), BoolA41(*(volatile int *)&par[7]), BoolA41(*(volatile int *)&par[8]), IntA41(*(volatile int *)&par[9])); // B20R40: volatile register-load args
         return 1;
     }
 ret041g: // B19R9: return-0 tail after return 1 (orig layout)
@@ -681,8 +681,8 @@ int Func0047B970(void *amx, int *params)
     // Round 12 (b18): time/style loaded/stored in the
     // fallback shadow (orig test esi, eax=time, ecx=style,
     // stores, jnz skip fallback).
-    time = params[3]; /* B20R39: plain volatile time/style stores (orig eax=[ebx+0xc] store [ebp-0x10], ecx=[ebx+0x10] store [ebp-0x14]) */
-    style = params[4]; // B20R39: style store
+    style = params[4]; /* B20R40: style assigned before time (asm 47ba18 eax=[ebx+0xc] time, ecx=[ebx+0x10] style, store time [ebp-0x10] f0, store style [ebp-0x14] ec; obj time ec/style f0 swapped at +0xb0/+0xb3/+0xde/+0xe5 with time-first assignment, decl-order swaps R32/R33 inert -- slot seating follows assignment order, so assign style first to seat style ec/time f0) */
+    time = params[3]; // B20R40: time assigned second
     if (!str) // B19R2: ternary inert (-1); register unsigned slen route
         str = g_004FC400_A41;
     /* B20R36: reuse len1 for strlen (asm: edi=len+1 at
@@ -734,11 +734,11 @@ int Func0047D495(void *amx, int *params)
     // (de-volatile), no pad local.
     // Round 5: bool slots b6=+0x5f b7=+0x5e b8=+0x5d (decl
     // b,b6,b7,b8), && extraction both strings.
-    bool b5; /* B20R39: plain bool b5-b8 (asm setnz byte[ebp+0x57/0x5f/0x5e/0x5d] stores, reads mov al,byte[slot]/test al,al; volatile bool/uchar reads promote/normalise via movzx eax,byte[slot]/test eax,eax, +1 byte each, obj 782 vs orig 778 = +4 through R37/R38. Plain bool slots stay (4 bools live across Write calls, only bl byte callee-saved) and read at orig byte width) */
+    unsigned char b5; /* B20R40: plain unsigned char b5-b8 (asm 47d68a mov al,byte[ebp+0x57]/test al,al, likewise +0x5f/+0x5e/+0x5d -- byte load+test al, 5 bytes each; plain bool R39 reads cmp byte[slot],0, 4 bytes each, obj 774 vs orig 778 = -4; volatile bool/uchar R37/R38 read movzx eax,byte/test eax, 6 bytes each, obj 782. Plain uchar assignment setnz byte slot unchanged, read at byte width mov al/test al) */
     int x; // B20R11: plain x (volatile blocks by-value temp coalescing into x slot +0x58; orig id/len1a/cell2 temps store late into +0x58)
-    bool b8; // B20R39: plain bool packing order
-    bool b7; // B20R39: plain bool
-    bool b6; // B20R39: plain bool
+    unsigned char b8; // B20R40: plain uchar packing order
+    unsigned char b7; // B20R40: plain uchar
+    unsigned char b6; // B20R40: plain uchar
     volatile unsigned char b; // B19R2: par inert (-2); volatile b reload/restore at Writes
     // B19R7: still -2; x is the reused len2/Write-temp slot --
     // volatile x (declared in x's slot position via alias below
@@ -1986,8 +1986,9 @@ body41e:;
     {
         arr = e->m_8; // B19R9: plain e read (ecx CSE)
         register char **p; // B19R10: register p (no slot, frame -4)
+        int cntL41; /* B20R40: cntL41 assigned in loop condition (asm 481ee4 mov eax,[ebp-8] count reload, inc edi, add edx,4, cmp edi,eax, jl back-edge -- count materialised in eax every iteration; plain i<count allows cmp edi,[ebp-8] memory form, 2 bytes shorter, obj 330 vs orig 331. Assignment-in-condition materialises the volatile count read in eax for the cmp, as attempted at found site R39 but never at loop site) */
         i = 0; // B19R12: explicit i=0 at loop (orig xor edi after count load)
-        for (p = arr; i < count; i++, p++) { // B19R12: i pre-zeroed
+        for (p = arr; i < (cntL41 = count); i++, p++) { // B20R40: eax count reload per iteration
             if (!strcmp((char *)str, *p)) // B20R37: volatile str read per iteration (orig mov ebx,[ebp-4] back-edge reload)
                 goto found41;
         }

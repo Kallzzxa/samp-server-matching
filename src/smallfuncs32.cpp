@@ -1625,7 +1625,7 @@ int Func00470990(void *amx, int *params) /* R34: plain params (register params s
        should seat EBX at entry, str=ESI, params=EDI,
        dropping the extra entry MOV (-2). Same values. */
     char *name; /* B20R39: plain name (register name since B20R3/B20R18-first, obj 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped, EBX=len+1 at alloca then name=EBX born only at GetName in the tail, surviving inet_ntoa; a register name is a surplus entry claimant forcing the extra MOV, while plain name live across the tail calls should claim EBX naturally at GetName, grouping entry pushes, -2. */
-    int sz; /* B20R36: plain sz; orig EBX born at LEA EBX,[len+1] then name reuses EBX, PUSH EBX/ESI/EDI grouped -- register sz is surplus entry claimant forcing extra MOV at +0x6 */
+    register int sz; /* B20R40: register sz in current plain-name/id-in-guard form (plain sz since B20R36, plain name R39 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped, EBX=len+1 LEA then name reuses EBX; register sz first EBX claimant should group entry pushes, -2. */
     register char *str;
     // B19R9: register params alias p claimed third,
     // name plain (R8 params stayed a transient EDX,
@@ -2113,26 +2113,11 @@ int Func004717E0(register CDef004717E0 *s) /* B20R38: register s again in the cu
     // itself as numerator folded the MOV EDI,EAX
     // copy away, -2 in every vec-store arrangement).
     register int n = t / 4; /* B20R39: register n at its late division (plain late n since B20R37, obj 189 vs orig 195). Orig PUSH EDI late just before CDQ/AND/ADD/MOV EDI,EAX, SAR EDI,2 sunk to Create call, n=EDI live across Create for CMP EDI,9; register n here (register n was only tried as top decl B19R2) should restore PUSH/POP EDI and the MOV EDI,EAX copy, + toward 195. */ // B19R10: division before v0 store, see above
-    vec.v0 = s->m_8;
-    // B19R3: vec.v2/v1 stores moved into the call
-    // arguments as comma expressions (orig stores
-    // interleaved with the arg pushes: PUSH respawn /
-    // store v2 / PUSH m_1c / load m_14 / store v1 /
-    // pool load / PUSH m_18 / PUSH m_14 / LEA vec;
-    // assigning all vec fields before the call left
-    // the function -2, as if a store folded into a
-    // push).  Right-to-left arg evaluation sequences
-    // v2 with m_1c and v1 with m_18.
-    // B21: Create result assigned straight to model
-    // (separate id + model=id copy coalesced into
-    // ECX/EAX, respawn claimed EBX, no PUSH EBP, obj
-    // 193 vs orig 195; orig model/id=EBX live across
-    // the call, respawn=EBP -- one live range should
-    // seat EBX/EBP and emit MOV EBX,EAX).
-    model = ((CPool004717E0 *)g_004FC438->m_c)->Create00467530(model, (int)&vec, s->m_14, /* B20R31: direct receiver, orig MOV ECX,[EAX+0xc] in arg setup */
-                                 (vec.v1 = vc, s->m_18),
-                                 (vec.v2 = s->m_10, s->m_1c),
-                                 respawn);
+    vec.v0 = s->m_8; /* B20R40: vec stores plain before Create, comma-arg stores dropped (comma form since B19R3, register s R38/register n R39 inert 189 vs orig 195). Orig stores v0=[ESP+0x10], v2 and v1 as explicit ESP stores interleaved with pushes, SAR EDI,2 after PUSH EBX; comma stores may fold into pushes (-6), plain v0/v2/v1 assigns in orig store order should restore explicit stores. */
+    vec.v2 = s->m_10;
+    vec.v1 = vc;
+    model = ((CPool004717E0 *)g_004FC438->m_c)->Create00467530(model, (int)&vec, s->m_14,
+                                 s->m_18, s->m_1c, respawn);
     // B19R8: explicit model = id copy after Create,
     // tests/getter/return through model (separate id
     // R7 still -2: MOV EBX,EAX folded away, tests ran
@@ -2424,7 +2409,7 @@ int Func00473C80(void *amx, int *params)
     // was claimed late).  Decl order len/sz/str
     // mirrors orig push order.
     int len; /* B20R39: len declared before str in the current n-local/no-sz form (str-before-len since B20R37, n local added B20R38, obj 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX (len slot) first, then grouped PUSH EBX/ESI/EDI, MOV EDI,params, EAX=[EDI] count; decl order len/str/n mirrors that push order so EBX=len+1 and ESI=str seat after the len slot, dropping the extra entry MOV, -1. */
-    char *str;
+    register char *str; /* B20R40: register str in current len-first/n-local form (plain str since B20R3-ish, len-before-str R39 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped before MOV EDI,params, ESI=str from alloca/XOR ESI else; register str claimant declared second should seat ESI at entry grouping pushes, -1. */
     // B19R10: sz/str decl-initialized to 0 and count
     // read separately below (R9 p alias claimed EBX,
     // sz fell to EDI, count in ECX, obj 199 vs orig
@@ -2899,7 +2884,7 @@ int Func004756B0(void *amx, int *params) /* R34: plain params (register params s
     // keeps PUSH EDI/pool load after CMP AX,1000).
     /* B20R36: two separate early returns; orig CMP AX,1000/PUSH EDI/short JNC cold, slot EDX test/short JNZ main, cold XOR EAX epilogue adjacent -- combined || sinks cold to end (long JNC +0x11, obj207 vs200) */
     /* B20R37: nested positive guard, goto main over adjacent cold return; orig CMP AX,1000/PUSH EDI/short JNC cold, pool EDI, slot EDX test/short JNZ main, cold XOR EAX epilogue between guard and main -- two early returns invert first test to JC over inline cold (+7, prefix +0x10) */
-    CPlayerPool32 *pool; /* B20R39: pool local restored, assigned in guard (pool dropped B20R35, goto guard B20R38 still 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig CMP AX,1000/PUSH EDI/short JNC cold, MOV ECX,g/MOV EDI,[ECX+8] pool/EDX=slot test/short JNZ main, cold XOR EAX epilogue adjacent, EDI then reused for oid; a named pool claimant should seat PUSH EDI before the JNC and keep cold adjacent with short jumps, -7. */
+    register CPlayerPool32 *pool; /* B20R40: register pool in current goto-guard form (plain pool restored R39 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig CMP AX,1000/PUSH EDI/short JNC cold, MOV EDI,[ECX+8] pool, slot EDX, short JNZ main, EDI reused for oid; register pool claimant should seat PUSH EDI before JNC keeping cold adjacent, -7. */
     if (id >= 1000) goto cold4756b0;
     if ((pool = g_004FC438->m_8)->m_24de4[id]) goto main4756b0;
 cold4756b0:

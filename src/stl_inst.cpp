@@ -359,6 +359,8 @@ struct StlConsoleLike
     void Register(const char *k, ConsoleVariable_s *v);
     /* B20R39: Find declared; defined before Register below. */
     ConsoleVariable_s *Find(const char *k);
+    /* B20R40: List declared; defined before Find (see below). */
+    int List();
 };
 /* B20R31: Register defined OUT-OF-LINE (obj 136 vs
    orig 114, catch in-body at +0x72; orig _Buynode
@@ -382,6 +384,18 @@ StlConsoleLike::~StlConsoleLike()
 {
     /* B20R39: dtor clears map as orig CConsole::~CConsole (m_mapConsoleVariables.clear()), so clear/erase chain is odr-used before insert/_Buynode. */
     m.clear();
+}
+/* B20R40: List defined before Find, mirroring orig console TU order (PrintVariableList begin/end iteration precedes FindVariable/AddVariable in console.cpp): iterator begin/end/operator++ chain is first substantive map odr-use after ctor/dtor clear, before find/insert/_Buynode -- sequence never tried R6-R39 (all reached find/insert/operator[] first). Anchor not a unit; later anchors keep emitting matched COMDATs, risk bounded to _Buynode staying 136. */
+int StlConsoleLike::List()
+{
+    int n = 0;
+    CMapStrStl::iterator itor;
+    for (itor = m.begin(); itor != m.end(); itor++) {
+        if (itor->second) {
+            n++;
+        }
+    }
+    return n;
 }
 /* B20R39: Find defined before Register, mirroring orig console TU order (FindVariable 0x490aa0 find/end before AddVariable insert): _Lbound chain instantiated before _Insert/_Buynode, a first-odr-use sequence never tried (R6-R38 all reached insert/operator[]/_Buynode as first substantive map use after ctor/dtor). Anchor not a unit; later anchors keep emitting matched COMDATs. */
 ConsoleVariable_s *StlConsoleLike::Find(const char *k)

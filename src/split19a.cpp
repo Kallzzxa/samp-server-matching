@@ -263,7 +263,22 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        by live range, restoring orig push order and
        dropping the excess shuffle bytes. Semantics
        identical. */
-    register char ca;
+    /* B20R40: register int ca + q=sub before peel
+       (obj 156 vs orig 152, push esi vs orig ebx).
+       Orig ebx/bl is the inner helper result and ebx
+       pushes FIRST, ahead of ebp=sub/esi=p/edi=p-sub;
+       every prior dose kept ca a char (plain B20R38,
+       register B20R39), a byte claimant that loses to
+       the dword p/sub claimants. An int ca is a dword
+       claimant for ebx while only (char)ca is ever
+       compared (orig mov bl,al / cmp bl,al byte ops).
+       Also orig sets ecx=q=sub between the peel arg
+       push and call (468cbf-468cc2), i.e. q=sub is
+       evaluated before the peel compare, not inside
+       the taken branch as current source has it;
+       hoisting the q declaration above the peel if
+       mirrors that schedule. Semantics identical. */
+    register int ca;
     const char *p = s;
     if (!*p)
         return 0;
@@ -277,16 +292,18 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
         }
         if (!*p)
             return 0;
-        if ((char)Helper00468C60_19((unsigned char)*p) ==
-            (char)Helper00468C60_19((unsigned char)*sub)) {
+        {
             const char *q = sub;
-            for (;;) {
-                if (!*++q)
-                    return (char *)p;
-                if ((ca = (char)Helper00468C60_19(
-                         (unsigned char)p[q - sub])) !=
-                    (char)Helper00468C60_19(*q))
-                    break;
+            if ((char)Helper00468C60_19((unsigned char)*p) ==
+                (char)Helper00468C60_19((unsigned char)*sub)) {
+                for (;;) {
+                    if (!*++q)
+                        return (char *)p;
+                    if ((char)(ca = (char)Helper00468C60_19(
+                             (unsigned char)p[q - sub])) !=
+                        (char)Helper00468C60_19(*q))
+                        break;
+                }
             }
         }
         p++;

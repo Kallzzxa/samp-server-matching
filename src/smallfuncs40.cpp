@@ -3363,8 +3363,9 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        325 vs 324). */
     vec = s->vec;
     /* B20R39: plain unsigned short id, register hint dropped. Asm: orig vec loads eax/edx/ecx then push edi at +0x11; obj push edi at +0x8 ahead of loads, +2. Register id (R27) + ushort (R29) + body helper (R33) + standalone struct copy (R38) never tried plain ushort in current shape; dropping hint may sink EDI save below loads. */
-    unsigned short id =
-        (unsigned short)g_004FC438_40c->m_c->Method00467530(
+    /* B20R40: plain int id. Asm evidence: orig mov edi,eax full after create call, movzx eax,di only at return, vec loads eax/edx/ecx then push edi at +0x11; obj 326 vs 324 push edi at +0x8 ahead of loads. Ushort id (R29/R39 plain) narrows live range; plain int id untried in body-helper+standalone-struct-copy shape and matches full-EDI orig, may sink EDI save below vec loads. */
+    int id =
+        g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
         s->m_1c, 0x1d4c0);
     // B18R13: two-if dispatch restored (orig cmp
@@ -3749,7 +3750,8 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
            each other, and RTL arg evaluation reads
            m_1c before m_18, while plain m_14 stays
            free to load between them as orig. */
-        *(volatile int *)&s->m_18,
+        /* B20R40: plain m_18 load again. Asm evidence: orig edx=[esi+0x18]/push edx load-then-push after ecx=pool, obj 395 vs 396 one byte short; volatile m_18 (R38) was added to order it after m_1c, but R39 comma now sequences m_1c/vec stores before arg loads, making volatile redundant and letting m_18 coalesce into a shorter memory push. Plain m_18 in current comma shape untried. */
+        s->m_18,
         /* B20R36: m_1c arg load volatile (orig mov
            eax,[esi+0x1c] first after push timeout,
            then vec.m_4 store, global load, vec.m_0
@@ -5449,7 +5451,8 @@ int Func00478240_40d(void *amx, int *params)
    pinning amx raises its allocation priority
    for the EDI seat from function entry, adding
    the missing push/word byte at the head). */
-int Func004784B0_40d(register void *amx, int *params)
+/* B20R40: plain amx parameter, register hint dropped. Asm evidence: orig amx=EDI, head jz disp 0x10a at +0x15, obj 304 vs 303 disp +1; register amx was added when obj was -1 (302) to gain a byte, R39 volatile-id2 second get restored the check and overshot +1, so hint now surplus. Plain amx in current second-get shape untried; amx still callee-saved across helpers. */
+int Func004784B0_40d(void *amx, int *params)
 {
     // B19R7: volatile params param, plain pool
     // (orig pool=ECX, params=EDX for the head tests,
@@ -6016,7 +6019,8 @@ int Func004793F0_40d(register void *amx, register int *params)
            at fetch is current -- both callee-saved
            hints at fetch may reseat allocation so
            pushes sink below the guard test). */
-        register char *str2;
+        /* B20R40: plain str2, register hint dropped. Asm evidence: orig mov eax,[g]/test eax,eax at +0xb, push ebx/esi/edi, xor ebx,ebx only at str2 fallback +0xce; obj push ebx at +0xb, xor ebx,ebx at +0xc, cmp eax,ebx guard -- register str2 (R20 pair, kept through body-helper/tail-temp doses) lets allocator zero EBX at head and coalesce guard test against it. Plain str2 in current body-helper shape untried; str2 still callee-saved across fetch, hint removal may sink xor/push below test. */
+        char *str2;
         Helper40d_00403100(amx, params[4], &cell);
         Helper40d_004031D0(cell, &len);
         if (len > 0) {

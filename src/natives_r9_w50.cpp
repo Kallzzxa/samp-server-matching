@@ -373,18 +373,28 @@ int Func0047A8A0(void *amx, int *params)
        gave no claim. Register pool first claims ecx
        as guard this, net second edx retained for
        [edx+8] getter reload, pid eax/ax). */
-    register CPlayerPoolW50 *pool;
-    register CNetW50 *net;
-    pool = (net = g_004FC438)->m_8;
+    /* B20R40: single register net, no pool local (asm
+       mov edx,ds:g 8b15 before SEH pushes, mov
+       ecx,[edx+8] pool before sub esp,0x118, guard
+       e clobbers ecx, getter reloads ecx=[edx+8] in
+       cmp/jb gap; R36 pid-first and R38/R39 pool-first
+       both seated net ecx 8b0d with pool load sunk
+       past sub esp at +0x1b, byte-identical inert.
+       Net declared/assigned first claims edx, pool
+       is a pure CSE temp in ecx, pid ax after). */
+    register CNetW50 *net = g_004FC438;
     unsigned short pid = (unsigned short)params[1];
-    if (pool->GetSlotState(pid)) {
+    if (net->m_8->GetSlotState(pid)) {
         /* B20R34: volatile m_8 reload for the getter
            (obj 259 vs orig 260; orig cmp ax,1000 / mov
            ecx,[edx+8] / jb -- the plain net->m_8 getter
            lets VC keep a pool copy in the net register
            instead of reloading through it, net -1).
            Write(int) overload for the toggle dword. */
-        pool = *(CPlayerPoolW50 *volatile *)&net->m_8;
+        /* B20R40: plain net->m_8 getter, volatile pool
+           reload dropped (asm getter reload ecx=[edx+8]
+           is forced by guard e clobbering ecx, no
+           volatile needed once pool is not a local). */
         /* B20R36: neg-form getter (orig cmp ax,1000 /
            mov ecx,[edx+8] / jb / xor eax / jmp / movzx). */
         /* B20R37: getter takes raw params[1], not pid
@@ -397,7 +407,7 @@ int Func0047A8A0(void *amx, int *params)
            not range-tracked, cf. R31 form; pid stays
            only as the guard/seating word). */
         CPlayerW50 *player =
-            ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
+            ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
         /* B20R32: register neg claimant (orig or edi,-1 reusing guard idx reg, m_30ad store from edi, edi retained across Write/Send calls for SEH state store mov [esp+0x128],edi before dtor; literal -1 form obj -1). */
         register int neg = -1;
         player->m_30ad = neg;
@@ -469,11 +479,16 @@ int Func0047A9B0(void *amx, int *params)
        edx=[edx+8]; obj -3 = net ecx seat + sunk pool
        load + lost reload pressure. Pool claims ecx,
        net edx retained, pid ax). */
-    register CPlayerPoolW50 *pool;
-    register CNetW50 *net;
-    pool = (net = g_004FC438)->m_8;
+    /* B20R40: single register net, no pool local (asm
+       mov edx,ds:g 8b15, mov ecx,[edx+8] before sub
+       esp,0x11c, params ebx, ax guard idx esi, cx
+       vehicle guard with vpool esi=[edx+0xc] in cmp
+       gap, GetPlayer reload edx=[edx+8] clobbering g;
+       R38/R39 pool-first inert obj -3, net ecx seat.
+       Net first claims edx, pools are CSE temps). */
+    register CNetW50 *net = g_004FC438;
     unsigned short pid = (unsigned short)params[1];
-    if (pool->GetSlotState(pid)) {
+    if (net->m_8->GetSlotState(pid)) {
         if (net->m_c->GetSlotState((unsigned short)params[2])) {
             /* B20R36: neg-form getter (orig cmp ax,1000 /
                mov edx,[edx+8] / jb / xor edi / jmp). */
@@ -515,12 +530,18 @@ int Func0047A9B0(void *amx, int *params)
                8b15/mov ecx,[edx+0xc]/jb; uninit plain
                vpool gave no ecx claim, fresh could
                seat eax a1 -1). */
-            register CVehiclePoolW50 *vpool;
-            register CNetW50 *fresh;
-            vpool = (fresh =
-                *(CNetW50 *volatile *)&g_004FC438)->m_c;
+            /* B20R40: inline volatile-g vehicle getter,
+               no vpool/fresh locals (asm mov ax,[ebx+8] /
+               cmp ax,2000 / mov edx,ds:g 8b15 / mov
+               ecx,[edx+0xc] / jb over xor esi; R38/R39
+               vpool/fresh claimant locals inert, fresh
+               seated eax a1 -1 and loads hoisted before
+               cmp. Inline this-expression lets VC load
+               g into free edx in the cmp/jb gap). */
             CVehicleW50 *veh =
-                ((CVehiclePoolW50Neg *)vpool)->Get(vid);
+                ((CVehiclePoolW50Neg *)
+                 (*(CNetW50 *volatile *)&g_004FC438)->m_c)
+                    ->Get(vid);
             player->Method00486620(veh->m_3c, veh->m_40,
                                    veh->m_44, 1);
             player->Method00483EE0(veh->m_3c, veh->m_40,
@@ -621,12 +642,17 @@ int Func0047AB50(void *amx, int *params)
                target esi; obj -1 = fresh a1 eax seat,
                uninit plain tpool gave no ecx claim).
                Tpool claims ecx, fresh edx, tid ax. */
-            register CPlayerPoolW50 *tpool;
-            register CNetW50 *fresh;
-            tpool = (fresh =
-                *(CNetW50 *volatile *)&g_004FC438)->m_8;
+            /* B20R40: inline volatile-g target getter,
+               no tpool/fresh locals (asm mov ax,[ebx+8] /
+               cmp ax,1000 / mov edx,ds:g 8b15 / mov
+               ecx,[edx+8] / jb over xor esi, target esi,
+               player edi retained; R38/R39 claimant
+               locals inert obj -1 = fresh a1 eax seat.
+               Inline this-expression loads g into free
+               edx in the cmp/jb gap). */
             CPlayerW50 *target =
-                ((CPlayerPoolW50Neg *)tpool)
+                ((CPlayerPoolW50Neg *)
+                 (*(CNetW50 *volatile *)&g_004FC438)->m_8)
                     ->GetPlayer(tid);
             player->Method00486620(target->m_2cfd,
                                    target->m_2d01,
@@ -726,14 +752,24 @@ int Func0047AD00(void *amx, int *params)
        seat left edx free for clone idx/e. Pool
        claims ecx, net edx pressure forces ebx/edi,
        pid ax). */
-    register CPlayerPoolW50 *pool;
-    register CNetW50 *net;
-    pool = (net = g_004FC438)->m_8;
+    /* B20R40: single register net, no pool local (asm
+       mov edx,ds:g 8b15 before SEH, mov ecx,[edx+8],
+       sub esp,0x11c, test ecx pool-null, ax guard
+       with dying push ebx/push edi temps, pop edi /
+       test ebx / pop ebx, getter cmp ax/jb via
+       retained ecx no reload; R38/R39 pool-first
+       inert obj -5 = missing push/pop ebx/edi -4
+       plus a1 net seat -1, net ecx left edx free
+       for guard temps. Net first claims edx and
+       stays live for getter net->m_8 expression,
+       pool CSE temp ecx retained, forcing clone
+       accessor idx/e into ebx/edi). */
+    register CNetW50 *net = g_004FC438;
     unsigned short pid = (unsigned short)params[1];
-    if (pool &&
-        ((CPlayerPoolW50Team *)pool)->GetSlotState(pid)) {
+    if (net->m_8 &&
+        ((CPlayerPoolW50Team *)net->m_8)->GetSlotState(pid)) {
         CPlayerW50 *player =
-            ((CPlayerPoolW50Neg *)pool)->GetPlayer(params[1]);
+            ((CPlayerPoolW50Neg *)net->m_8)->GetPlayer(params[1]);
         player->m_2fe9 = (unsigned char)params[2];
         CBitW50 bs;
         int x;

@@ -321,7 +321,19 @@ int Func00479F10(void *amx, int *params)
            are extra live claimants.  Drop them: plain
            cell, direct amx/params[2] args, dest reload
            inline, len params[3] direct. */
-        Helper00403100(amx, p[2], (int *)&destTop);
+        /* B20R40: asm evidence: orig GetAddr temps
+           &dest=eax, amx=edx, addr=ecx (loads ecx=
+           [edi+8], edx=[esp+0x10], lea eax,[esp+8],
+           push eax/ecx/edx); obj rotated addr=edx,
+           amx=eax, &dest=ecx. Prior temps were in
+           orig load order addr/a/pc (R32, inert).
+           Materialise temps in inferred allocation
+           order pd/a/addr so pd seats eax, a edx,
+           addr ecx. Semantics identical. */
+        int **pd = &destTop;
+        void *a = amx;
+        int addr = p[2];
+        Helper00403100(a, addr, (int *)pd);
         Helper00403250(destTop, elem->m_d, 0, 0, p[3]);
         return 1;
     }
@@ -431,7 +443,15 @@ int Func00479F70(void *amx, int *params)
     register CElemW49 *elem =
         g_004FC444->Method00496F20(p[1]);
     if (elem) {
-        Helper00403100(amx, p[2], (int *)&destTop);
+        /* B20R40: exact twin of Func00479F10: orig
+           &dest=eax, amx=edx, addr=ecx; obj rotated
+           addr=edx, amx=eax, &dest=ecx. Temps in
+           inferred allocation order pd/a/addr
+           (R32 load-order temps inert). */
+        int **pd = &destTop;
+        void *a = amx;
+        int addr = p[2];
+        Helper00403100(a, addr, (int *)pd);
         Helper00403250(destTop, elem->m_112, 0, 0, p[3]);
         return 1;
     }
@@ -531,7 +551,20 @@ int Func0047A120(void *amx, int *params)
            expression as template argument (as the
            matching uchar Write below) materialises
            the cast in eax, temp lea in ecx. */
-        bs.Method0044DF40((unsigned short)p[1]);
+        /* B20R40: asm evidence: orig Write value is
+           a direct word load xor eax/mov ax,[esi+4]
+           seated eax, temp lea ecx; obj truncates
+           dword cast into edx, temp lea eax. Prior
+           axes varied vid locals/helper/template/
+           register params, always (unsigned short)
+           cast of dword p[1]. A word-field view of
+           params makes it a load16 claimant as in
+           orig. Same low-word value. */
+        struct PViewW49 {
+            char _pad[4];
+            unsigned short m_4;
+        };
+        bs.Method0044DF40(((PViewW49 *)p)->m_4);
         bs.Method0044DF40((unsigned char)p[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)p[1],
@@ -611,7 +644,18 @@ int Func0047A380(void *amx, int *params)
        without volatile overshoot. */
     register int *p = params;
     unsigned short id = (unsigned short)p[1];
-    if (id < 1000 && net->m_8->m_24de4[id]) {
+    /* B20R40: asm evidence: orig ecx=[edx+8] pool
+       is overwritten by slot load mov ecx,[ecx+
+       edi*4+0x24de4], then pool reloads mov ecx,
+       [edx+8] (3 bytes = obj 255 vs orig 258)
+       for GetPlayer, edx=net live throughout.
+       Pool local born before the guard for the
+       slot check, GetPlayer via fresh net->m_8
+       deref: two pool claimants, net must stay
+       live for the reload. Volatile reload (R38)
+       overshot +5; this is the plain form. */
+    CPlayerPoolW49 *pool = net->m_8;
+    if (id < 1000 && pool->m_24de4[id]) {
         /* B20R35: asm evidence: orig re-cmps ax,1000
            (cmp ax,0x3e8/jae) before the m_25d84 load
            even though ax is the same id proven by the
@@ -630,9 +674,8 @@ int Func0047A380(void *amx, int *params)
            258 = exactly that reload CSEd away.
            Volatile pool reload from net forces
            mov ecx,[edx+8] for GetPlayer. */
-        CPlayerPoolW49 *pool = net->m_8;
         CPlayerW49 *player =
-            pool->GetPlayer((unsigned short)p[1]);
+            net->m_8->GetPlayer((unsigned short)p[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

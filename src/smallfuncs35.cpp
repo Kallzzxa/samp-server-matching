@@ -781,14 +781,24 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                vs push+mov+test+mov+pop). Plain gm declared
                inside player block, assigned after the
                Method004876A0 call, m_4 tested first. */
-            CGameMode35 *gm;
+            /* B20R40: asm evidence: orig ebx=player,
+               esi=this, edi=packet, ebp=gm pushed late;
+               obj player=ebp (push ebp at entry, xor
+               ebp,ebp, mov ebp,[ecx+eax*4+0x25d84]).
+               Gm declared in player block (R39) outranked
+               player; nesting gm inside if(m_4) shortens
+               its live range to last claimant (ebp) while
+               orig load ebp=[esi] between test ecx/jz is
+               a schedulable hoist of the m_0 load. */
             player->Method004876A0(buf);
-            gm = m_0;
-            if (m_4 && gm) {
-                if (!m_4->Method0046BF30(packet->m_0) ||
-                    !gm->Method0046EB60(packet->m_0)) {
-                    if (m_8->Method00463DA0(packet->m_0)) {
-                        player->m_2d55 = 0;
+            if (m_4) {
+                CGameMode35 *gm = m_0;
+                if (gm) {
+                    if (!m_4->Method0046BF30(packet->m_0) ||
+                        !gm->Method0046EB60(packet->m_0)) {
+                        if (m_8->Method00463DA0(packet->m_0)) {
+                            player->m_2d55 = 0;
+                        }
                     }
                 }
             }
@@ -981,9 +991,28 @@ void Func00497890(CArg00497890 *arg)
        point), register pool assigned after bs ctor so
        pool is first claimant (esi) ahead of pid
        lo/hi (edi/bx); register axis untried here. */
-    CId35 pid = arg->m_8;
+    /* B20R40: asm evidence: orig bx=sender hi,
+       esi=pool, edi=sender lo; loads eax=arg/add
+       eax,8/edi=[eax]/bx=[eax+4] before bs ctor,
+       esi=[ecx+8] pool after ctor. Obj struct-copy
+       pid+register pool gave pool=ebx/lo=esi/hi=edi
+       (mov esi,[eax]/push edi/mov di,[eax+4]).
+       Separate hi/pool/lo locals declared in orig
+       register order (ebx/esi/edi), assigned in orig
+       load order via &arg->m_8 src pointer (add
+       eax,8), pid temp rebuilt from lo/hi for the
+       by-value V57/V32 copies. */
+    unsigned short hi;
+    CPlayerPool35 *pool;
+    unsigned int lo;
+    CId35 *src = &arg->m_8;
+    lo = src->m_0;
+    hi = src->m_4;
     CBit35 bs;
-    register CPlayerPool35 *pool = g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
+    CId35 pid;
+    pid.m_0 = lo;
+    pid.m_4 = hi;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -1890,6 +1919,17 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     done49b4c0:;
     }
     if (i >= 0) {
+        /* B20R40: asm evidence: orig loop entry
+           mov edi,edx (this)/lea eax,[esp+0x10]
+           (&tmp)/sub edi,eax, per iter lea edx,
+           [edi+esi*4]/lea eax,[esp+edx+0x14] quot=
+           &tmp[i]+byte-diff. Natural &m_0[i] and
+           byte-diff forms folded (obj 235 vs 243).
+           Limb-unit offset off=m_0-tmp.m_0 named
+           local, quot=&tmp.m_0[i]+off: VC keeps
+           scaled off in edi and anchors quot at
+           tmp stack base exactly as orig. */
+        int off = (int)(m_0 - tmp.m_0);
         do {
             /* B20R38: asm evidence: orig loop entry
                mov edi,edx (this), lea eax,[esp+0x10]
@@ -1906,7 +1946,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                quot from edi diff); inline byte-diff form
                folded in R38. */
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &m_0[i], &carry);
+                           &tmp.m_0[i] + off, &carry);
             i--;
         } while (i >= 0);
     }
@@ -2632,9 +2672,25 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        intrinsic; named dst local stored first, then
        strcpy(dst,name) as separate statement. */
     {
+        /* B20R40: asm evidence: orig mov ecx,edi/
+           mov edi,edi (align pad), loop mov dl,[ecx]/
+           inc ecx/mov [eax],dl/inc eax/test dl/jnz:
+           src copy in ecx, dst in eax, name edi kept.
+           Obj strcpy intrinsic emitted offset form
+           sub eax,edi/mov [edx+..],dl. Explicit
+           do-while pointer copy with named src/dst
+           cursors reproduces dl load/inc/store/inc. */
         char *dst = (char *)Helper004A1F7C(1, strlen(name) + 1);
+        char *d;
+        const char *s;
+        char c;
         m_e35[idx] = dst;
-        strcpy(dst, name);
+        d = dst;
+        s = name;
+        do {
+            c = *s++;
+            *d++ = c;
+        } while (c);
     }
     m_c5[idx].m_1 = a1;
     m_c5[idx].m_0 = 2;

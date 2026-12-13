@@ -1291,13 +1291,11 @@ void Func0049CEA0(CPacket46 *packet)
     // the R10 goto-out-of-s1 revert stay as-is.
     if (!g_0051C18C_46->IsConnected46(small.addr) ||
         playerId > 1000) {
-        small.reason = 4;
-        goto reject;
+        goto reject4; /* B20R40: orig reject arms sit after the auth block (0x49d422-0x49d439), checks jump forward to them */
     }
     if (small.version != 0xfde ||
         (small.challenge ^ 0xfde) != g_004FC470_46) {
-        small.reason = 1;
-        goto reject;
+        goto reject1; /* B20R40: orig 0x49d432 */
     }
     if (small.modByte != g_004FC438_46->m_6b) {
         small.reason = 3;
@@ -1332,27 +1330,7 @@ void Func0049CEA0(CPacket46 *packet)
         // + inline WriteBits + goto past the shared
         // WriteBits is that block layout; the single
         // shared tail merges ~16 bytes orig keeps.
-        /* B20R17: volatile reason2 (obj 1630 vs orig
-           1646, -16). The duplicated name-arm tail
-           B20R10F used a plain byte, which VC can
-           coalesce with small.reason's slot or a
-           register and partially merge into the shared
-           reject tail; orig writes reason 2 to its own
-           slot (mov byte [esp+0x18],2) and leas that
-           slot for its own WriteBits setup. Volatile
-           was tried on small.reason and the length
-           bytes, never on this block-local reason2;
-           it forces the separate slot store/reload
-           traffic orig keeps. Cast strips volatile
-           for the char* convention. */
-        /* B20R31: reason2 is small.reason itself: orig
-           lea eax,[esp+0x18] with two pushes pending =
-           reason slot esp+0x10, mov byte [esp+0x18],2
-           stores into that same slot; only the WriteBits
-           setup is duplicated, not the byte. */
-        small.reason = 2;
-        bsOut.WriteBits46((char *)&small.reason, 8, 1);
-        goto rejectSend; // B20R10F
+        goto reject2; /* B20R40: orig name arm (reason=2 + own WriteBits setup) at 0x49d422 after auth, not inline */
     }
 
         {
@@ -1567,6 +1545,15 @@ void Func0049CEA0(CPacket46 *packet)
             goto done;
         }
 
+reject2: /* B20R40: orig 0x49d422 name arm */
+        small.reason = 2;
+        bsOut.WriteBits46((char *)&small.reason, 8, 1);
+        goto rejectSend;
+reject1: /* B20R40: orig 0x49d432 */
+        small.reason = 1;
+        goto reject;
+reject4: /* B20R40: orig 0x49d439, falls into reject WriteBits */
+        small.reason = 4;
 reject:
         bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile
     rejectSend: // B20R10F: name arm joins here (above)
@@ -2475,6 +2462,18 @@ int Func0049E480(unsigned int ip,
         goto cdTail; // B20R36: shared c/d tail (see 'c')
     }
 
+    /* B20R40: cdTail inside the switch, between 'd'
+       and 'r': orig shared c/d sendto/free tail at
+       0x49e9c2 sits right after the 'd' loop and
+       before 'r' at 0x49e9f0, with its own epilogue
+       0x49e9e3; tail after the switch (B20R36) puts
+       it after 'x'/default/shared epilogue instead. */
+cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
+    Helper004B2264_46(sock, buf, ptr - buf, 0,
+                      &g_0051C190_46, 16);
+    Helper0049F666_46(buf);
+    return 1;
+
     case 'r':
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
@@ -2582,10 +2581,5 @@ int Func0049E480(unsigned int ip,
     // no return after the switch: obj grew +72 bytes.
     // Orig loop counters are int (xor ebx,ebx / inc ebx /
     // cmp ebx,1000 / jl, push ebx); only players is ushort.
-    return 1;
-cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
-    Helper004B2264_46(sock, buf, ptr - buf, 0,
-                      &g_0051C190_46, 16);
-    Helper0049F666_46(buf);
     return 1;
 }

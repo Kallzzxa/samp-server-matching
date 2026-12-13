@@ -1606,9 +1606,22 @@ void CUnk00487730::Wrap()
            on plain locals is the untried combo --
            dest-grouped was only tried on register/
            unsigned locals, source-grouped on plain. */
+        /* B20R40: only z declared/loaded before its
+           pair stores and the Method00484290(0) call;
+           x/y declared after the call below (orig loads
+           2ffb/2ff3/2ff7 into ECX/EDX/EAX up front, z
+           pair, push 0/mov ecx,esi, x/y dest-grouped;
+           obj z=EAX/x=EDI/y=EBX, push 0 hoisted ahead
+           of the z pair at +0x4a/+0x50/+0x56/+0x5b,
+           exact size, as did every decl-order/register/
+           volatile/helper-param permutation with all
+           three locals born together).  A lone z
+           claimant born before the call should seat
+           z=ecx (it dies at mov ecx,esi); x/y born
+           after the call, whose same-TU body provably
+           does not touch m_2ff3, should hoist their
+           loads above the arg setup into edx/eax. */
         int z = m_2ff3.m_8;
-        int x = m_2ff3.m_0;
-        int y = m_2ff3.m_4;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1625,6 +1638,8 @@ void CUnk00487730::Wrap()
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
         Method00484290(0);
+        int x = m_2ff3.m_0; /* B20R40: see z above */
+        int y = m_2ff3.m_4;
         // B20R13: x/y stores source-grouped on unsigned
         // register locals (orig loads z/x/y into
         // ECX/EDX/EAX, z pair, push 0/mov ecx,esi, then
@@ -2199,7 +2214,20 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        evaluation node, sequenced after the pid
        assignment/push right-to-left, should delay
        push ebx past mov ecx,pool. No code emitted. */
-    pool.Method00467860U((pid, id), pid = m_2d53);
+    /* B20R40: pid assigned in its own statement
+       before the call, plain (id,pid) args at both
+       sites (orig xor ecx/mov cx,pid/push ecx/mov
+       ecx,ebp/push ebx at +0x94, movzx eax,pid/push
+       eax/mov ecx,ebx/push edi at +0xd1; obj pushes
+       ebx/edi ahead of mov ecx, exact size; comma-pid
+       B20R39, assignment-in-arg R33 and every helper
+       form inert).  A register pid born in a sequenced
+       statement ahead of the call is a claimant the
+       scheduler must materialise before the call
+       sequence, seating push pid ahead of mov
+       ecx,this with push id/uid after. */
+    pid = m_2d53;
+    pool.Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2276,8 +2304,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
            site 1 (orig movzx eax,pid/push eax/mov
            ecx,ebx/push edi; obj push edi ahead of
            mov ecx at +0xd1, exact size). */
-        subA->Method0046ECA0U((pid, (unsigned short)uid),
-                              pid = m_2d53);
+        subA->Method0046ECA0U((unsigned short)uid,
+                              pid); /* B20R40: above */
     }
 }
 
@@ -3937,8 +3965,18 @@ CUnk00487E90::AddAt00487E90(
        its claimant birth to that point, which
        should seat id=esi in the prologue and sink
        ebp/edi past the early return (-1). */
-    char *buf;
-    buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
+    /* B20R40: buf decl-init, split dropped (orig
+       push ebx/esi only, ebp/edi shrink-wrapped past
+       scan, s=edi loaded there, calloc result edi;
+       obj 211 vs orig 208 pushes ebp at +0x1 on the
+       member-helper base).  Split buf B20R27 was
+       added on the single-body base to move its
+       claimant birth; on the helper base the split
+       declaration is an entry claimant competing for
+       a callee-saved home across the scan, while
+       decl-init binds buf's birth to the calloc
+       result after the early return. */
+    char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for

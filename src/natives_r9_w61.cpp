@@ -59,7 +59,8 @@ struct CPlayerPoolW61 {
 };
 
 struct CActorW61 {
-    void Method0048F280(float x, float y, float z);
+    /* B20R40: int-arg twin (see Func00480FF0) */
+    void Method0048F280(int x, int y, int z);
     void Method0048F2B0(float angle);
 };
 
@@ -195,17 +196,25 @@ int Func00480D70(void *amx, int *params)
        push esi below the je, sole diff +0x2d..0x30).
        Direct member load in the chain, getter and
        body unchanged. */
-    register int *par = params;
+    /* B20R40: params direct, no register par alias
+       (asm: test eax(pool)/push esi/je pop-esi tail
+       0x480d9b-9e; obj R39 sank push esi below the je,
+       sole diff +0x2d..0x30. Matched EditAttachedObject
+       below uses params direct and VC7.1 hoists its
+       callee-saved pushes between test and je; the
+       extra register alias claimant here lets it sink
+       the esi save into the fallthrough instead.
+       Guard/getter/model/vec/send shapes unchanged.) */
     if (g_004FC438 && g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotStateW61(par[1])) {
+        g_004FC438->m_8->GetSlotStateW61(params[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
                 // the model load past the ctor and reshuffle
                 // the EH-state/temp-slot scheduling (-4).
-                register int model = par[2];
+                register int model = params[2];
                 CBitW61 bs;
-                float radius = *(float *)&par[6];
+                float radius = *(float *)&params[6];
                 /* B20R29: xyz as one CVecW61 struct copy
                    from &params[3] (layout/access-path
                    axis, untried here; four separate float
@@ -217,7 +226,7 @@ int Func00480D70(void *amx, int *params)
                    float temps, the +2 orig keeps; radius
                    still declared first, model/bs order
                    and guard/send shapes untouched. */
-                CVecW61 vec = *(CVecW61 *)&par[3];
+                CVecW61 vec = *(CVecW61 *)&params[3];
                 bs.WriteT(model);
                 bs.WriteT(vec.m_0);
                 bs.WriteT(vec.m_4);
@@ -251,7 +260,7 @@ int Func00480D70(void *amx, int *params)
                    Same target function, semantics
                    identical. */
                 unsigned short sendId =
-                    (unsigned short)par[1];
+                    (unsigned short)params[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
         }
@@ -380,9 +389,9 @@ int Func00480FF0(void *amx, int *par)
            the same reinterpret casts. */
         struct CVecIntW61 { int m_0; int m_4; int m_8; };
         CVecIntW61 vec = *(CVecIntW61 *)&par[2];
-        actor->Method0048F280(*(float *)&vec.m_0,
-                              *(float *)&vec.m_4,
-                              *(float *)&vec.m_8);
+        /* B20R40: int fields passed direct, matching
+           orig dword push order z/y/x 0x48106e-7c */
+        actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,
            edi=playerPool; obj swaps them, size

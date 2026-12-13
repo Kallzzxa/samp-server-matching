@@ -201,26 +201,28 @@ int Func0047B180(void *amx, int *params)
        declaration order (net, playerPool, vehiclePool)
        should seat them eax/ecx/edx as orig and keep
        net distinct from both pools. Same load/order. */
-    /* B20R39: net register hint dropped and vehiclePool declared (register) BEFORE playerPool below; see playerPool decl. */
+    /* B20R40: pool locals declared (register, player
+       first) BEFORE the net local, net declared last
+       (obj exact size 486, only 4 regalloc bytes differ:
+       obj playerPool=edx/vehiclePool=eax vs orig
+       ecx/edx at +0x1b/+0x24/+0x2c/+0x2f; R39 vehicle-
+       first declaration order was inert, same 4 bytes,
+       and net was always declared first in every prior
+       dose R20/R35/R37/R39). Asm: mov eax,[g] /
+       mov ecx,[eax+8] / test ecx / je pool-fail /
+       mov edx,[eax+0xc] / test edx -- net in eax,
+       playerPool ecx, vehiclePool edx, in that
+       allocation order. Declaring the register pools
+       ahead of net gives them allocation priority in
+       declaration order (player ecx, vehicle edx)
+       with net taking eax, instead of net-first
+       coalescing vehiclePool into the dying eax and
+       pushing playerPool to edx. Load/test order in
+       the guard below is unchanged. */
+    register CPlayerPoolW51 *playerPool;
+    register CVehiclePoolW51 *vehiclePool;
     CNetW51 *net = g_004FC438;
-    /* B20R35: register pool locals (obj exact size 486,
-       only 4 regalloc bytes differ: obj playerPool=edx /
-       vehiclePool=eax vs orig ecx/edx at +0x1b/+0x24/
-       +0x2c/+0x2f). Asm: mov ecx,[eax+8] / test ecx,ecx /
-       je pool-fail / mov edx,[eax+0xc] / test edx,edx /
-       je pool-fail, net stays in eax through both loads,
-       player slot via [ecx+eax*4+0x24de4], vehicle slot
-       via [edx+ecx*4+0x2014]. R34's GetSlotState this=ecx
-       lever did not seat playerPool in ecx, and the
-       in-guard vehiclePool assignment coalesced with the
-       dying net in eax. Register hints on both pools
-       (never tried; register was used on entry/seatid/
-       vehicleid only) give them allocation priority in
-       declaration order ahead of the eax net temp's
-       reuse: playerPool first free reg ecx, vehiclePool
-       next edx. Same loads/tests/order/values. */
-    register CVehiclePoolW51 *vehiclePool; /* B20R39: declared first, loaded second in guard as orig mov edx,[eax+0xc] after player test */
-    register CPlayerPoolW51 *playerPool = net->m_8;
+    playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /

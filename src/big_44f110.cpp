@@ -487,7 +487,31 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // one did at this position, size staying
         // 2341, with the +0x380 load/store/fmul
         // cluster as the readout.
-        float elapsedTime =
+        /* B20R40: const on the float elapsedTime local.
+           Asm evidence: sole cluster +0x380 -- orig
+           mov edi,[esi+0x108] (queue load) BEFORE mov
+           [esp+0x78],ecx (reliableMessageDataBitsResent
+           low spill) and the received-kbits fmul 0.001
+           at +0x38a; obj emits the spill first, queue
+           load one slot late (R39 commuted +7 inert,
+           same cluster). Qualifier flags are proven
+           scheduler tie-break input at this slot
+           (B18R14 const conversions moved first diff
+           +0x2d8 -> +0x386), and const/register were
+           dosed on every other FP local in the forest
+           (receivedBits/sentBits B18R14, elapsedSeconds/
+           instKbits B19R2, kbits locals B19R1, register
+           kbitsReceived B20R26, const inverseElapsedTime
+           B20R27) and on the queue/competitor/bracketing
+           fields (R34/B20R36/B20R38) -- but never on
+           elapsedTime itself, the float local whose
+           conversion feeds inverseElapsedTime and hence
+           both kbits product trees competing at +0x380.
+           Read-only after init; value, fild/fmul/fdiv
+           sequence and instruction multiset unchanged,
+           size should stay 2341. Risk: flag
+           canonicalizes (cluster unchanged). */
+        const float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         /* B20R27: const on inverseElapsedTime only.
            Every prior qualifier dose touched the queue

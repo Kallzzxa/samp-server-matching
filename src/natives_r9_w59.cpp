@@ -266,7 +266,13 @@ int Func0047EDF0(void *amx, register int *params)
        pushes (CI +0xa) with pool as extra first claimant (R38
        coupling); single net claimant + fresh net->m_8 in guard
        mirrors orig transient eax pool load. Same checks/values. */
-    CNetW59 *net = g_004FC438;
+    /* B20R40: register net combined with register params
+       (R37). Asm: edx=params, ecx=[g] net before SEH
+       pushes, eax=[ecx+8] pool; obj sinks ecx=[g] past
+       pushes (CI +0xa). Register net alone predates
+       register params; both explicit claimants mirror
+       orig edx/ecx claim order in prologue gap. */
+    register CNetW59 *net = g_004FC438;
     unsigned short playerid = (unsigned short)params[1];
     if (net->m_8->GetSlotState(playerid)) {
         unsigned short objectid = (unsigned short)params[2];
@@ -403,8 +409,15 @@ int Func0047F7E0(void *amx, int *params)
        id locals/getters/early-return/float hoists, never
        the negated-conjunction shape) -- one inverted
        test on the second slot may drop a byte. */
+    /* B20R40: pool local assigned at orig load point.
+       Asm: ecx=[edx+0x14] objPool, object check, ax=
+       params[2] cmp 0x3e8, THEN ecx=[edx+8] pool, jae,
+       player=[ecx+edx*4+0x25d84]. Obj 477 vs orig 481
+       (-4) with fresh net->m_8; named pool claimant
+       assigned in guard mirrors ecx load placement. */
+    CPlayerPoolW59 *pool;
     if (!(GetObjectW59(objPool, params[1]) &&
-          net->m_8->GetPlayer(params[2]))) {
+          (pool = net->m_8)->GetPlayer(params[2]))) {
         return 0;
     }
     {
@@ -612,7 +625,10 @@ int Func0047F9D0(void *amx, int *params)
            temp ptr in eax (CI +0x5e orig=46 obj=56, +0x65
            orig=4c obj=44).  Declaring v first mirrors orig
            slot order (v esp+4, bs esp+8) and claim order. */
-        unsigned char v;
+        /* B20R40: v local eliminated (see Write8 below).
+           Asm: temp esp+4 below bs esp+8, al=params[2]
+           byte, lea ecx,temp, mov [temp],al. Named v
+           claimant seats dl/eax in obj (CI +0x5e). */
         CBitW59 bs;
         /* R33: member Write8 by-value (R32 direct &level
            still seated dl/eax, lea temp+3; orig al/ecx
@@ -652,7 +668,12 @@ int Func0047F9D0(void *amx, int *params)
            (R33) all seat dl/eax (CI +0x5e/+0x65); member
            overload + named v-before-bs + coupled assignment
            is the untried combination mirroring al/ecx. */
-        bs.Method0044DF40(v = (unsigned char)params[2]);
+        /* B20R40: static helper, fresh cast, no v local.
+           Asm al/ecx seating; R38 helper had coupled v,
+           R33 member fresh cast, R39 member coupled v
+           all dl/eax. Helper by-value temp alone mirrors
+           EDF0 Write16 helper lea-temp shape. */
+        Write8W59(&bs, (unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -727,7 +748,13 @@ int Func0047FAC0(void *amx, int *params)
        cmp di,0x3e8, movzx ecx,di slot index -- a ushort
        local in di exactly; the +2 is the Write16 temp
        form below, not the index. Same value/checks. */
-    unsigned short playerid = (unsigned short)params[1];
+    /* B20R40: playerid unsigned int + member Write16
+       cast below. Asm: di=params[1] word, cmp di,0x3e8,
+       movzx ecx,di index, Write16 temp dword mov
+       [temp],edi. R37 uint+helper and R38 ushort+member
+       both +2; uint local (movzx edi,word, upper zero
+       known) with member overload mirrors dword store. */
+    unsigned int playerid = (unsigned short)params[1];
     if (pool && (style == 4 || style == 5 || style == 6 ||
                  style == 7 || style == 15 ||
                  style == 16)) {
@@ -757,7 +784,10 @@ valid:
            orig 333, SEH tail shifted); member overload
            temp slot is dword (EDF0 Write16 shape: mov
            [temp],edi). Same 16 bits written. */
-        bs.Method0044DF40(playerid);
+        /* B20R40: explicit ushort cast of uint playerid
+           (see decl): member temp dword-stored from edi
+           as orig mov [temp],edi, lea eax,temp. */
+        bs.Method0044DF40((unsigned short)playerid);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],

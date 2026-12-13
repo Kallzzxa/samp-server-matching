@@ -563,7 +563,22 @@ double GetElapsedTime()
        distinct x87 value under result through the
        subtraction and prev_time store, restoring the
        missing fxch (+2). Perf branch untouched. */
-    const double cur_sec = cur_raw * 0.001;
+    /* B20R40: cur_sec via copy + compound multiply
+       (R39 const cur_sec inert obj 270 vs orig 272,
+       -2 = one fxch; static init and cur_sec are the
+       identical expression cur_raw * 0.001, so VC
+       knows prev_time == cur_sec on the init path
+       and drops the fxch there). Orig init tail
+       fld st0/fld st1/fsubrp/fxch/fstp prev_time
+       computes cur-cur in full with cur kept under
+       the result, same as steady fld prev_time/
+       fld st1/fsubrp/fxch/fstp prev_time. A compound
+       *= makes cur_sec a mutated copy, not the init
+       expression, so equality is not visible and
+       both tails should emit fxch (+2); fmul qword
+       0.001 unchanged. Perf branch untouched. */
+    double cur_sec = cur_raw;
+    cur_sec *= 0.001;
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

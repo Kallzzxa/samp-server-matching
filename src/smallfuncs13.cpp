@@ -1902,10 +1902,10 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
            offset u.mp=esi/ecx as index, as orig, same size. Union
            alias avoids an int-to-member-pointer cast; d/homes and
            both arm loads unchanged. */
-        union { int i; char CCell00496C30::*mp; } u;
+        /* B20R40: d loaded via union char* member (signed j B20R39 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats subscript i; every form kept d pointer-derived from dst, so VC7.1 canonicalised d as base. Routing dst through union storage (u.cp=dst; d=u.i in both arms, next patches) breaks pointer provenance: d becomes a plain int and subscript j should seat as base, dst index esi/ecx, same size/homes. */
+        union { int i; char CCell00496C30::*mp; char *cp; } u;
         if (i != len) {
-            d = (int)dst; // B20R10F: plain d, see above
-            u.i = d; // B20R15: member offset, see above
+            u.cp = dst; d = u.i; // B20R40: union-provenance d, see union decl
             char c;
         loop00496C30:
             c = s[i];
@@ -2024,8 +2024,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 goto loop00496C30;
             }
         } else {
-            d = (int)dst; // B20R10F: empty-arm d load
-            u.i = d; // B20R15: member offset, see above
+            u.cp = dst; d = u.i; // B20R40: union-provenance d, see union decl
         }
         {
             ((char *)d)[j] = 0; // B20R39: signed subscript j, see decl
@@ -2138,8 +2137,8 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        obj register o claimed esi, displacing ia to edx and nc to
        ecx vs orig ia=esi/nc=edx/ecx untouched). Dropping o frees
        esi for ia (live across ic scan to call) and edx for nc. */
-    for (na = 4; na > 0 && aa[na - 1] == 0; na--)
-        ;
+    /* B20R40: na trim via same __fastcall Trim helper as nc (late oo B20R39 inert: obj nc=ecx/ia=edx vs orig nc=edx/ia=esi, ecx untouched, size 119). Orig both trims identical shape (mov edi,4 / lea eax,[ebp+0xc] and mov edx,4 / lea eax,[ebx+0xc], dec/test/ja walking); source asymmetry (na inline for, nc helper) is the untried input: symmetric helper births should seat first counter na in callee edi and second nc in fastcall-n home edx, freeing esi for ia. */
+    na = Trim0049B8F0(aa, 4);
     bb = b;
     nc = Trim0049B8F0(bb, 4);
     for (ia = 0; ia < na && aa[ia] == 0; ia++)
@@ -2243,9 +2242,10 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        live across the ic scan to the call push; hinting nc
        raises its allocation priority for edx while unhinted
        ia falls to callee esi. Twin 0x0049b8f0 A/B decl order. */
-    unsigned int ia;
+    /* B20R40: register hint on all counters ia/nc/ic (late oo B20R39 inert: obj nc=ecx/ia=edx vs orig nc=edx/ia=esi, ecx untouched, size 119; hints were only ever on nc alone B20R36 or ia alone). Orig homes na=edi/nc=edx/ia=esi/ic=eax: raising ia+ic priority alongside nc should claim callee esi for ia (live across ic scan to call push) before late oo can, pushing nc to edx and ic to eax. Twin 0x0049b8f0 gets symmetric-trim axis instead. */
+    register unsigned int ia;
     register unsigned int nc;
-    unsigned int ic;
+    register unsigned int ic;
     /* B20R38: no o local; volatile out passed directly (orig: out
        reloaded mov eax,[esp+0x24] mid-push, no callee home for it;
        obj register o claimed esi, displacing ia to edx and nc to

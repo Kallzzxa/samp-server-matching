@@ -1051,6 +1051,14 @@ void CUnk0045D840::Wrap()
        leaves register e/i as the only source claimants
        in the upstream loop.  Semantics identical:
        head/cap/tail were never used. */
+    /* B20R40: register pp declared first claimant
+       (obj 246 vs orig 251; R39 dropping cnt guard
+       overshot down 256->246). Orig push ebx/ebp/esi/
+       edi, ebx=head then lea ebx,[esi+0xd0] children
+       walk / push ebx / add ebx,4 -- pp is the ebx
+       claimant succeeding head, declared before e/i
+       in orig push order. */
+    register void **pp;
     register CElem0045D840 *e;
     register int i;
     // B19R12: explicit plain self alias, used for both
@@ -1217,8 +1225,22 @@ void CUnk0045D840::Wrap()
                children[i] indexing strength-reduces
                to the lea ebx walk as orig.
                Semantics identical. */
-            for (i = 0; i < e->m_4 + 1; i++) {
-                q.Method0044E2A0(&e->m_d0[i]);
+            /* B20R40: entered-path pp walk, do-while
+               bottom test (orig mov edx,[esi+4]/xor
+               edi,edi/inc edx/test/jle skip, lea ebx,
+               [esi+0xd0] only entered, push ebx/call,
+               bottom mov eax,[esi+4]/inc edi/add ebx,4/
+               inc eax/cmp edi,eax/jl). Explicit pp walk
+               + guard structure restores entered-path
+               lea and ebx seat lost in R39 plain for. */
+            i = 0;
+            if (i < e->m_4 + 1) {
+                pp = &e->m_d0[0];
+                do {
+                    q.Method0044E2A0(pp);
+                    i++;
+                    pp++;
+                } while (i < e->m_4 + 1);
             }
         }
         self->Method0045C910(e); /* B19R12: via self alias */
@@ -2045,7 +2067,18 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        should seat push ebx first and delay the src
        load past all four pushes (-1 hoist -> 254).
        Semantics identical. */
-    register CUnk00463C60 *self = this;
+    /* B20R40: one register variable for the this->dst
+       succession (obj 250 vs orig 254, register dst
+       alias born after loop R39 inert, ebx never seated).
+       Orig: mov ebx,ecx (this) before src-null jz, ebx
+       live through decrypt loop calls, then mov ebx,
+       [esp+0x28] (dst) after loop, cmp edi,ebx / push ebx
+       / mov edi,ebx in tails -- a single callee-saved
+       claimant spanning both lifetimes. Two separate
+       variables (self, d) let allocator stack-home/reload
+       both; one variable d born as this and reassigned
+       dst forces the ebx seat (+push/pop in 3 tails=+4). */
+    register unsigned char *d = (unsigned char *)this;
     /* B20R38: three separate goto guards in orig order,
        now combined with the register self claimant
        (obj 255 vs orig 254, prefix +0x5 orig push esi
@@ -2075,7 +2108,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         goto fail;
     }
     for (; i < len; i += 8) {
-        self->Method004639C0(src + i, src + i + 4);
+        ((CUnk00463C60 *)d)->Method004639C0(src + i, src + i + 4);
     }
     /* B20R39: register dst alias born after the loop
        (obj 250 vs orig 254 = push ebx + pop ebx in
@@ -2092,7 +2125,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        at that load point, used for every dst access
        below, should seat ebx (+4 -> 254).
        Semantics identical. */
-    register unsigned char *d = dst;
+    d = dst; /* B20R40: ebx succession this->dst */
     unsigned char hdr = d[0];
     i = (unsigned char)(d[1] & 0xf);
     len -= i;

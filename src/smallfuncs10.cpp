@@ -819,13 +819,41 @@ void CUnk00465EA0::Wrap(int id)
                predates it).  Test order unchanged:
                self-skip, m_pp/m_pp2 via Get, e test,
                bound, flag. */
-            if (i != (unsigned short)id) {
-                CElem00465EA0 *e2 = Get(i);
-                if (e2 && (unsigned short)id < 1000 &&
-                    e2->GetFlag(id)) {
-                    e2->Helper(id);
-                }
+            /* B20R40: sequential continue guards with
+               direct m_pp/m_pp2 loads, Get/GetFlag dropped
+               (obj 95 vs orig 93, excess mov ecx,eax,
+               e=EAX; orig cmp bx,si self-skip, ecx=
+               m_pp[i] test, ecx=m_pp2[i] test overwriting
+               same ECX, cmp si,0x3e8, movzx eax,si,
+               dl=[eax+ecx+0x155], push esi, call, no
+               mov -- every failing test branches straight
+               to the inc tail).  Continue guards are the
+               matched twins' 0x465e40/0x465f00 shape;
+               here adapted with self-skip + e test in
+               orig positions and bound AFTER the e load/
+               test as orig.  The Get return home (EAX)
+               and GetFlag this-claim are what forced the
+               extra mov in B20R39; a direct load born in
+               the guard sequence can overwrite the dead
+               ECX m_pp test register, freeing EAX for
+               movzx eax,si (-2). */
+            if (i == (unsigned short)id) {
+                continue;
             }
+            if (!m_pp[i]) {
+                continue;
+            }
+            CElem00465EA0 *e2 = m_pp2[i];
+            if (!e2) {
+                continue;
+            }
+            if ((unsigned short)id >= 1000) {
+                continue;
+            }
+            if (!e2->m_flag[(unsigned short)id]) {
+                continue;
+            }
+            e2->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -1528,19 +1556,35 @@ void __stdcall Func00463F80(int id)
                + Get combination was never tried here
                (B20R2 guards used manual loads,
                B20R31 Get used nested &&). */
-            CElem00463F80 *e =
-                ((CPool00463F80 *)pool)
-                    ->Get((unsigned short)i);
-            if (!e) {
-                continue;
+            /* B20R40: matched-twin 0x00463ff0 exact
+               nested-positive shape, no idx claimant,
+               no Get (obj 95 vs orig 97, e=ECX, no mov;
+               orig cmp si,0x3e8 jae tail, movzx eax,si,
+               ecx=m_pp[i] test, eax=m_pp2[i] test
+               overwriting dead index, cmp bx,0x400,
+               movzx ecx,bx, dl=[ecx+eax+0x14dd], push
+               ebx, mov ecx,eax, call).  B20R30 twin
+               transplant carried the register idx
+               claimant (bloated 105); B20R31/B20R39
+               routed through Get (return home forced
+               e=ECX seat, inert 95).  Twin verbatim --
+               i bound + m_pp in one &&, e cast from
+               shared pool m_pp2, e/bound/flag in one
+               && with raw (char*)e+id+0x14dd flag --
+               is the form that seats e in EAX with
+               movzx ecx,bx index and materialises
+               mov ecx,eax (+2) in the twin. */
+            if ((unsigned short)i < 1000 &&
+                pool->m_pp[(unsigned short)i]) {
+                CElem00463F80 *e =
+                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+                if (e && (unsigned short)id < 1024 &&
+                    *(unsigned char *)((char *)e +
+                                       (unsigned short)id +
+                                       0x14dd)) {
+                    e->Helper(id);
+                }
             }
-            if ((unsigned short)id >= 1024) {
-                continue;
-            }
-            if (!e->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            e->Helper(id);
         } while (++i != 1000);
     }
 }

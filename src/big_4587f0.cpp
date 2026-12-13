@@ -1246,6 +1246,25 @@ bool CRakPeer::RunUpdateCycle()
          * change. */
         bits = rel->Method0045BE10(&data);
         while (bits > 0) {
+            /* B20R40: plain bitSize snapshot serving
+               only the three packet->m_c fills (obj
+               4806 vs orig 4780, +26; R38 volatile
+               bits overshot +59 from 4743 and R39
+               plain numberOfBitsUsed was inert/+4).
+               Orig keeps bits in esi across dispatch
+               (mov esi,eax/test esi/mov [esp+0x4c],esi
+               at both Receive sites, Huffman-exit
+               reload mov esi,[esp+0x4c] at 0x458fd5,
+               fills mov [eax+0xc],esi e.g. 0x4591f4):
+               no slot reload at any fill. Volatile
+               bits reloads at all three fills plus
+               while/origBytes/bytes. One plain
+               snapshot taken here (bits unmodified
+               until the tail Receive) restores esi
+               residence for the fills while keeping
+               the volatile dose at the other sites,
+               targeting roughly -26. */
+            int bitSize = bits;
             if (m_7dc) {
                 // Huffman decompression.
                 CBitStream bs(1492);
@@ -1368,7 +1387,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_7.m_0 = ip;
                 remote->m_7.m_4 = port;
                 packet = Alloc0044FD70(7, (int)data);
-                packet->m_c = bits;
+                packet->m_c = bitSize;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
@@ -1521,7 +1540,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_784.Reset();
                 remote->m_784.Write2(data + 1, bytes - 1);
                 packet = Alloc0044FD70(bytes, (int)data);
-                packet->m_c = bits;
+                packet->m_c = bitSize;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
@@ -1627,7 +1646,7 @@ bool CRakPeer::RunUpdateCycle()
             // User packet: queue for Receive().
             {
             packet = Alloc0044FD70(bytes, (int)data);
-            packet->m_c = bits;
+            packet->m_c = bitSize;
             packet->m_2 = id.m_0;
             packet->m_6 = id.m_4;
             packet->m_0 = (unsigned short)i;

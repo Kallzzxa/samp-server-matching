@@ -339,7 +339,8 @@ struct CPoolW35V {
        esi for params (live for both colour words).
        Clone V is VehCol-only, matched siblings
        untouched; semantics identical. */
-    __forceinline int __fastcall GetSlotState(unsigned short id)
+    /* B20R40: plain thiscall guard, matched w39 twin shape (orig ecx=pool, ax=id, movzx edx,ax index, esi=params; fastcall guard R33/R34/R39 inert, params/index still swapped edx/esi). */
+    __forceinline int GetSlotState(unsigned short id)
     {
         if (id >= 0x800) {
             return 0;
@@ -380,9 +381,10 @@ struct CPoolW35V {
        ax=id kept, movzx eax,ax last); __fastcall first arg
        seats c2 in edx, leaving esi for params and ax for id,
        instead of id-first claiming the widened index in esi. */
-    __forceinline void __fastcall SetPreviewVehCol(unsigned short c2,
+    /* B20R40: plain thiscall setter id,c1,c2 as matched w39 twin; right-to-left arg eval loads dx=c2, si=c1, ax=id kept (orig order). Fastcall+reorder R34/R39 inert. */
+    __forceinline void SetPreviewVehCol(unsigned short id,
                                         unsigned short c1,
-                                        unsigned short id)
+                                        unsigned short c2)
     {
         m_2000[id]->m_3b = c1;
         m_2000[id]->m_3d = c2;
@@ -390,7 +392,7 @@ struct CPoolW35V {
 };
 
 // 0x004764b0 TextDrawSetPreviewVehCol
-int Func004764B0(void *amx, register int *params) /* B20R32: register param claims esi for params (orig mov esi,[esp+0xc], ax=word[esi+4], movzx edx,ax index; obj swaps params/index edx/esi at +0xe/+0x13/+0x1d/+0x20, exact size; register p aliases/assignment-in-guard/named id/slot/colour locals all inert or +1/+2, register parameter never tried) */
+int Func004764B0(void *amx, int *params) /* B20R40: plain params; register param R32 was layered under register sp alias R38, double register claim never isolated -- sp alone claims esi */ /* B20R32: register param claims esi for params (orig mov esi,[esp+0xc], ax=word[esi+4], movzx edx,ax index; obj swaps params/index edx/esi at +0xe/+0x13/+0x1d/+0x20, exact size; register p aliases/assignment-in-guard/named id/slot/colour locals all inert or +1/+2, register parameter never tried) */
 {
     CPoolW35V *pool = (CPoolW35V *)g_004FC438->m_1c;
     /* B20R18: early-return pool guard, mirroring the
@@ -638,10 +640,8 @@ int Func004764B0(void *amx, register int *params) /* B20R32: register param clai
                orig load order c2-then-c1, forcing
                params into esi to share it and the guard
                index into scratch edx. */
-            register unsigned short c1;
-            unsigned short c2 = sp[6];
-            c1 = sp[4];
-            pool->SetPreviewVehCol(c2, c1, sp[2]); /* B20R39: arg order c2,c1,id mirrors orig dx/si/ax load order */
+            /* B20R40: direct setter args via word alias, no c1/c2 locals (orig dx=word[esi+0xc], si=word[esi+8] as anonymous right-to-left args; register c1 R36/R37 + sp R38 inert). */
+            pool->SetPreviewVehCol(sp[2], sp[4], sp[6]);
             return 1;
         }
     }

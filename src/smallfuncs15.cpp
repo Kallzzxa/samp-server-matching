@@ -618,7 +618,22 @@ void Func0046D2A0(register char **out, int *rem,
        with prec/pad coalescing in edx.  Load order
        is still scheduled p-then-s as orig.  Same
        values/tests. */
-    register int *r = rem;
+    /* B20R40: r plain, register hint dropped (exact
+       size 126, only p=edx/prec=ecx swapped vs orig
+       p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c; pad=
+       prec-at-birth B20R39 inert like pad-declared
+       B20R38, pr copies, register width/prec, plain
+       p all inert).  Orig rem seats edi with push
+       edi hoisted before jl and the load sunk to
+       clamp mov edi,[esp+0x14]; r is live across
+       both loops and dereferenced, so it should keep
+       edi on live range alone (matched twin
+       0x46d320 uses rem plain, no register alias), while dropping its
+       register priority reorders the caller-saved
+       claimant queue so prec/pad claim edx ahead of
+       p, leaving p ecx as orig mov ecx,[ebx].  Same
+       values/tests. */
+    int *r = rem;
     /* B20R37: register prec copy pr born BEFORE p,
        width/prec params plain (exact 126, only
        p=edx/prec=ecx swapped vs orig p=ecx/prec=edx
@@ -1005,7 +1020,19 @@ int Func004715D0(void *amx, int *volatile params)
        orig.  Same values. */
     int *p = params;
     unsigned short id = (unsigned short)p[1];
-    float fDistance = 0.0f;
+    /* B20R40: fDistance as INT home (obj 116 vs orig
+       121; volatile int coord homes B20R39 moved
+       93->116, continue).  Orig fDistance traffic is
+       pure dword: mov [esp],0 zero before the pool
+       jz, fail tail mov eax,[esp], success fstp
+       float to a dword slot then mov eax reload --
+       no fld/fcom on it ever.  A float local lets
+       the result stay in x87 / fold the zero+reload;
+       an int home written via *(float*)&fDistance
+       must materialise the dword zero store, the
+       fstp store and the eax reload exactly as orig.
+       Same bit values. */
+    int fDistance = 0;
     /* B20R35: coord locals x/y/z DECLARED at top
        (uninitialised, assigned inside the obj branch;
        obj 115 vs orig 121, plain p B34).  Orig frame
@@ -1110,12 +1137,13 @@ int Func004715D0(void *amx, int *volatile params)
             x = p[2];
             y = p[3];
             z = p[4];
-            fDistance = obj->Wrap(*(float *)(int *)&x,
-                                  *(float *)(int *)&y,
-                                  *(float *)(int *)&z);
+            *(float *)&fDistance =
+                obj->Wrap(*(float *)(int *)&x,
+                          *(float *)(int *)&y,
+                          *(float *)(int *)&z);
         }
     }
-    return *(int *)&fDistance;
+    return fDistance;
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)

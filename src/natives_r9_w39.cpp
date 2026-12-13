@@ -244,61 +244,33 @@ int Func00476F10(void *amx, int *params)
        explicit claimant at its head on top of the
        R34 register pool/player/sub links. Same
        loads/order/semantics. */
-    register CNetW39 *net = g_004FC438;
-    if (net) {
-        /* B20R36: register params copy p declared
-           inside if(net), after net (obj 177 vs orig
-           176, +0x1 orig 0d mov ecx,[g] vs obj 15 mov
-           edx,[g]). Orig load order: ecx=g, test ecx,
-           je, then edx=params from stack, ax=[edx+4].
-           Every prior dose used the params parameter
-           directly, whose live range starts at entry
-           before net, so it wins ecx and g falls to
-           edx. A register copy p initialized after the
-           net test starts its live range exactly where
-           orig loads edx, second register claimant
-           after net, so net keeps ecx and p seats edx;
-           all params[1..6] uses go through p. Same
-           loads/order/semantics. */
-        register int *p = params;
-        unsigned short id = (unsigned short)p[1];
+    /* B20R40: pool is the first register claimant,
+       p copy delayed until after the id guard (obj
+       177 vs orig 176, +0x1 orig 0d mov ecx,[g] vs
+       obj 15 mov edx,[g]; R39 net-recompute inert).
+       Orig: ecx=g, edx=params, ax=params[1] word,
+       cmp ax,1000/jae, then ecx=[ecx+8] pool reused
+       as base for m_24de4[esi] and GetPlayer's
+       m_25d84[eax], sub test ecx -- pool, not net,
+       is the long-lived ecx value, and params is
+       loaded before pool exists. Every dose since
+       R35 made net the claimant and R36 put the p
+       copy before id, so p (7 uses) still wins ecx.
+       Here the guard tests g directly (matched
+       E90/Show shape), id loads from params, and
+       register pool=g->m_8 is declared before the
+       register p=params copy inside if(id<1000),
+       matching orig load order (pool load only
+       after jae) and claim order pool-then-p, so
+       pool seats ecx and p edx. Same loads/order/
+       semantics; a-d/td tail unchanged. */
+    if (g_004FC438) {
+        unsigned short id = (unsigned short)params[1];
         if (id < 1000) {
-            /* B20R38: pool/player/sub plain again,
-               only net/p/e keep register (obj 177 vs
-               orig 176, +0x1 orig 0d mov ecx,[g] vs
-               obj 15 mov edx,[g]). Orig colors one
-               sequential ecx chain g->pool [ecx+8]->
-               player [ecx+eax*4+0x25d84]->sub
-               [ecx+0x2d4b] with params edx and esi
-               movzx id; the matched twins E90/Show
-               in this file keep player/sub plain and
-               only e register. R33/R34 added register
-               sub/pool/player before the R36 p copy
-               and R37 a-d move existed, leaving six
-               register claimants (net/p/pool/e/
-               player/sub) oversubscribing the queue
-               so p still wins ecx. Plain sequential
-               links reuse ecx naturally, leaving net
-               first claimant for ecx and p for edx.
-               Same loads/order/semantics. */
-            /* B20R39: pool local dropped, net->m_8
-               recomputed at both pool accesses (obj
-               177 vs orig 176, +0x1 orig 0d mov
-               ecx,[g] vs obj 15 mov edx,[g]). Orig
-               colors one ecx chain g->pool [ecx+8]
-               reused as base for both m_24de4[esi]
-               and GetPlayer m_25d84[eax], params
-               edx. Every dose since R35 used net
-               exactly once (pool = net->m_8, then
-               net dead) while p is used 6x through
-               the td load, so p wins ecx. Deref-ing
-               net again for GetPlayer extends net's
-               live range across the occupancy test
-               to mid-function and doubles its use
-               count; CSE keeps the single [ecx+8]
-               pool load, so no extra instruction.
-               Same loads/order/semantics. */
-            register void *e = net->m_8->m_24de4[id];
+            register CPlayerPoolW39 *pool =
+                g_004FC438->m_8;
+            register int *p = params;
+            register void *e = pool->m_24de4[id];
             if (e) {
                 /* B20R32: params touched exactly as orig
                    loads it -- params[1] word once into ax/id
@@ -347,7 +319,7 @@ int Func00476F10(void *amx, int *params)
                    to edx, dropping the extra reg-move byte.
                    Same loads/order/semantics. */
                 CPlayerW39 *player =
-                    net->m_8->GetPlayer(p[1]);
+                    pool->GetPlayer(p[1]);
                 CSubW39 *sub = player->m_2d4b;
                 /* B20R37: a-d declared here, after sub
                    load/test and before the sub-null je

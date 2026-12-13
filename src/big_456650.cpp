@@ -850,8 +850,9 @@ void __stdcall ProcessNetworkPacket(
                 return;
             }
         }
-        int minTime = Func00491E20();
-        int now = Func0044E910();
+        /* B20R40: register hints on the throttle pair minTime/now (obj 2991 vs orig 2989, +2; R39 banned-branch register lengthBits inert, ping-tail/mutex/ba/found axes exhausted). Orig seats both in callee-saved regs with no spill slot: 0x456c34 mov edi,eax (minTime, live across GetTime/logprintf/ToString, cmp/push edi) and 0x456c3b mov esi,eax (now, sub/cmp in ecx from esi, stores g_004ED728/g_004ED71C from esi). Source leaves both plain -- the only unhinted callee-saved pair in the cookie branch. Hinting both mirrors orig seating and targets the 2B pad excess; semantics/EH unchanged. */
+        register int minTime = Func00491E20();
+        register int now = Func0044E910();
         if (g_004ED71C && minTime > 0 &&
             (unsigned int)(now - g_004ED71C) <
                 (unsigned int)minTime) {

@@ -901,7 +901,7 @@ static int Func00405F6037B(int *dst, int *src,
     // ebp=length loaded first, esi=src, edi=dst. Declaring
     // the other locals ahead changes the allocator claim
     // order so len should seat ebp). Mangling unchanged.
-    struct { int rem; int shift; int shift2; } slots37B; /* B20R30: rem/shift/shift2 as struct fields like the matched twins' ls struct in 0x4063a0/0x406930, instead of an int[3] array (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp: one extra callee-saved push/pop). Prior axes hinted length/nmask/cell/keep/offset, scoped cell/keep/v and reordered the packed loop, but the slot container shape was never changed. An array local is an addressable aggregate claimant born before the branch split; the twin struct-slot form seats the three slots without that claimant, letting length take ebp at entry and ebx be claimed only by nmask late in the packed branch. Semantics identical. */
+    struct { volatile int rem; volatile int shift; volatile int shift2; } slots37B; /* B20R40: volatile rem/shift/shift2 members (obj 403 vs orig 401, prefix +0x3 obj 53 push ebx vs orig 55 push ebp/mov ebp,length; R39 plain cell inert). Orig reloads all three slots every packed-loop iteration (mov ecx,[esp+0x14] shift, mov ecx,[esp+0x18] shift2, dec/mov [esp+0x10] count) with ebp=length/esi=src/edi=mask/ebx=~mask pushed late at 00405fec; plain members let one cache in a callee-saved seat pushed at entry. Volatile members force the orig slot reloads and free that seat; volatile shift pair was only tried stacked with volatile length/rem in B19R4 era. Semantics identical. */ /* B20R30: rem/shift/shift2 as struct fields like the matched twins' ls struct in 0x4063a0/0x406930, instead of an int[3] array (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp: one extra callee-saved push/pop). Prior axes hinted length/nmask/cell/keep/offset, scoped cell/keep/v and reordered the packed loop, but the slot container shape was never changed. An array local is an addressable aggregate claimant born before the branch split; the twin struct-slot form seats the three slots without that claimant, letting length take ebp at entry and ebx be claimed only by nmask late in the packed branch. Semantics identical. */
 #define rem slots37B.rem
 #define shift slots37B.shift
 #define shift2 slots37B.shift2
@@ -1136,15 +1136,10 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     struct { union { int count; int len; }; } cnt;
 #define count cnt.count
 #define len cnt.len
-    /* B20R12: plain src, volatile dst kept (obj 394 vs orig 386, pack reloc +0x149 vs orig +0x145; B20R6 volatile src predates the lenReg/direct-call/ternary-tail combination and forces a slot reload at every src use incl. the align loop and both packed tests, while orig keeps src in edx for lea eax,[edx+ebx*4] and only reloads dst from its slot into ecx -- dropping volatile src alone should shed the extra reloads without losing the dst-slot load) */
-    int *src;
-    // B20R2: volatile dst (R14 named d copy inert: same
-    // size, +0x137 obj shr ebx,2/push src-offset first vs
-    // orig mov ecx,[esp+0x14] dst-slot load first; a
-    // volatile dst must reload from its slot at the call,
-    // seating that load ahead of the shr). Mangling
-    // unchanged (local only).
-    int *volatile dst;
+    /* B20R40: src+dst as members of one ptrs struct (obj 387 vs orig 386, prefix +0x3 obj 53 push ebx vs orig 55 push ebp; R39 plain params inert). Orig src is a frame slot reloaded at every use (mov ecx,[esp+0xc]/cmp [ecx],0xffffff; mov edx,[esp+0xc] before second packed test; lea eax,[edx+ebx*4]) and dst likewise (mov ecx,[esp+0x14] at pack call, mov edx,[esp+0x10] unpacked), with ebp=amx/esi=params/edi=done and ebx=start pushed late only. Plain src live across three calls claims ebx at entry; volatile src overshot in older shape. Aggregate members (twin 0x406930 dst struct-slot form) keep both addressable in the two frame slots without a callee-saved home, dst member stays volatile. Semantics identical. */
+    struct { int *src; int *volatile dst; } ptrs37B;
+#define src ptrs37B.src
+#define dst ptrs37B.dst
     // B19R3: start/done scoped to packed branch, shared result
     // (orig ebx=start pushed late in packed branch, edi=done;
     // R2 plain hoisted start pushed ebx at entry, amx lost ebp, +1)
@@ -1287,6 +1282,8 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
 }
 #undef count
 #undef len
+#undef src /* B20R40: end ptrs37B aliases */
+#undef dst
 // ---- 0x00406930 (464 bytes): strins native. params[1] = dest,
 // params[2] = src, params[3] = insert position. Returns 1, or
 // the RaiseError result.
@@ -3035,7 +3032,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     register CElem37E **cur; /* B20R23: register hint on cur (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F) and i (B20R22), plus decl-order and self/tick slot-struct forms; cur itself was never hinted. Orig keeps cur in ebp through the strcmp loop while mutex/vec/self/tick take the four frame slots, so hinting cur should claim that callee-saved seat, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
     CMutex37E *volatile mutex; /* B20R26: volatile mutex pointer (obj 376 vs orig 386, -10 after B20R25 vec elimination). Prior axes were register hints on name/i/cur/count, decl-order permutations, self/tick slot-struct forms, volatile timeout/tick and vec elimination; mutex itself was never made volatile. Orig keeps mutex in a frame slot ([esp+14]) and reloads it at the Lock/Unlock sites while ebx=name, edi=i, ebp=cur and esi=count take the callee-saved seats; plain mutex instead seats a callee-saved register across the strcmp loop, shrinking the frame and the four lock/unlock setups. Volatile forces the slot home and per-site reloads, growing back toward orig and freeing that register for count. Semantics identical: the pointer value never changes. */ // B19R10: mutex decl before vec
     CElem37E **vec;   // (orig vec slot [esp+10] below
-    unsigned int count; /* B20R39: plain count in current shape (obj 391 vs orig 386, prefix +0x2 obj sub esp,14 vs orig sub esp,10: one extra frame slot). Orig count is edx, caller-saved, across the strcmp loop (mov edx,[eax+3b0] at 00451a2f, cmp edi,edx at 00451a85; strcmp intrinsic makes no call so edx survives), while ebx=name, edi=i, ebp=cur and esi is free for elem after the loop (mov esi,eax at 00451a9d). Register count B20R24 claims a callee-saved seat, leaving elem (live across strcpy/Push calls) to spill into the fifth frame slot; plain count should seat edx, free esi for elem, and restore sub esp,10 with orig vec/mutex/tick/self slots. Semantics identical. */ /* B20R24: register hint on count (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F), i (B20R22) and cur (B20R23), plus decl-order and self/tick slot-struct forms; count was never hinted. Orig frame holds exactly vec/mutex/self/tick in its four slots, so count must live in the remaining callee-saved register (esi) across the strcmp loop; hinting count should claim it, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
+    /* B20R40: count declaration removed here, born in the if-condition below (obj 391 vs orig 386, prefix +0x2 obj sub esp,0x14 vs orig sub esp,0x10; R39 plain count inert). Orig count is born after Lock (mov edx,[eax+0x3b0] at 00451a2f, test/jbe, cmp edi,edx in loop) in caller-saved edx, frame holding only vec/mutex/tick/self, esi free for elem. A function-scope count decl is an early allocator claimant that spills elem into a fifth slot; condition-scoped birth at its orig point should seat edx and restore sub esp,0x10. Semantics identical. */
     /* B20R16: slot declared before tick (prior decl
        -order axes permuted i/cur/mutex/vec/count and
        B20R14 made timeout volatile; tick-vs-slot
@@ -3148,9 +3145,8 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     mutex->Lock(); // B19R10: orig xor edi,edi scheduled
                    // before call, edi=i/ebp=mutex; obj
                    // ebp=i/esi=mutex/edi=cur, +4)
-    count = self->m_3ac.m_4;
     // B18R8: orig vec load inside count guard.
-    if (count > 0) {
+    if (unsigned int count = self->m_3ac.m_4) { /* B20R40: count born in condition as orig edx load after Lock; unsigned nonzero == count>0, scope covers loop */
     for (cur = vec = self->m_3ac.m_0; /* B20R27: vec slot restored via assignment in the for-init (obj 374 vs orig 386, -12 after volatile mutex B20R26; vec elimination B20R25 shrank below orig and left the vec declaration dead). Prior axes were register hints on name/i/cur/count, decl-order permutations, self/tick slot-struct forms, volatile timeout/tick/mutex and vec elimination; the chained vec assignment at the loop birth was never tried. Orig keeps vec in a frame slot ([esp+10]) beside mutex/self/tick, so storing the base there as cur is born restores that slot store and frame layout, growing back toward orig. Semantics identical: vec aliases cur's base. */ /* B20R25: vec local eliminated, cur walks m_3ac.m_0 directly and expiry stores go through *cur (same size, frame sub 0x14 vs orig 0x10, slot displacements off: one local too many spills). Prior axes hinted name/i/cur/count, permuted decl order and restructured self/tick slots, but vec -- a pure alias of cur's base, with vec[i] identical to *cur -- was never removed. Dropping its frame slot should restore sub 0x10 and realign mutex/self/tick displacements. Semantics identical. */ i < count; i++, cur++) {
         if (strcmp(name, (*cur)->m_0) == 0) {
             /* B20R12: ternary expiry, zero arm first (obj 390 vs orig 386, prefix matches through the strcmp/null/empty checks, first diff is the early-return jump distance +4; B18R10 if/else zero-first shape at both expiry sites duplicates test/store/add sequences -- !timeout ternary keeps zero-first ordering while letting VC7.1 merge each site into a single conditional store, ~2 bytes per site) */

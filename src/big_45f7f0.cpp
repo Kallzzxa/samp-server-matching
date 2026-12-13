@@ -1130,8 +1130,24 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                         bool indexFound; // B20R10F
                         int count;       // B20R10F
                         int size;        // B20R10F
-                        indexFound = false;
+                        /* B20R40: drain-head statement order
+                           (obj 2614 vs orig 2613, +1; R38/R39
+                           direct-goto doses inert).  Orig
+                           0x45ffca-0x45ffd0: mov eax,[edi]
+                           (size load), xor bl,bl
+                           (indexFound=false), test eax,eax /
+                           jle -- the flag clear sits between
+                           the size load and its test, after
+                           the Beginning m_8=m_4 store.  Source
+                           cleared the flag before the size
+                           load; swapping to orig order lets
+                           VC seat xor bl in the load shadow
+                           and realign the 0x45ffc0/0x45ffe0
+                           loop-head pads (mov edi,edi /
+                           lea ebx,[ebx]), targeting the +1.
+                           Semantics identical. */
                         size = heap->m_0;
+                        indexFound = false;
                         /* B20R31: orig drain head reloads
                            heap size into eax, xor bl
                            (indexFound=false), test eax /

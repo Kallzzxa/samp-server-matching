@@ -1642,7 +1642,23 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        claims that eax seat at declaration so the test
        is on the seated register with no shared zero
        live across it, edx zeroed inside out branch. */
-    register CEntry0044FF40 *list = m_33c;
+    /* B20R40: list as a plain dword integer, not a
+       pointer (every guard spelling R18-R39 -- split/
+       positive/nested/bool-cast/helper/goto/switch,
+       volatile member/tail, register pointer copy,
+       off=found, plain immediate tail -- still hoists
+       xor edx,edx / cmp eax,edx at +0x6 vs orig
+       85 c0 0f 84 test eax,eax / je tail).  Orig loads
+       the raw dword eax=[ecx+0x33c], tests eax in
+       place and carries that dword into the else walk
+       as the entry base; the list copy was always
+       pointer-typed, whose truth test invites the
+       shared-zero compare.  An unsigned-int list is
+       the dword itself: its zero test is test eax,eax
+       with no zero register live across the guard, so
+       edx is zeroed inside the out branch as orig.
+       Else entry casts the dword back, same eax. */
+    register unsigned int list = (unsigned int)m_33c;
     /* B33W28: goto shared tail (every guard spelling
        R18-R32 -- split early-return, positive combined,
        nested positive, bool-cast, forceinline helper,
@@ -1936,7 +1952,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         /* B20R32: else entry from the guard list copy
            (orig else loop walks eax, the guard load,
            by 0xcb8 with no [ecx+0x33c] reload). */
-        CEntry0044FF40 *entry = list;
+        CEntry0044FF40 *entry = (CEntry0044FF40 *)list;
         /* B20R14: else guard + do-while countdown (guard+
            do-while was applied only to the out branch in
            R10; else kept the R10F for-countdown, obj 212
@@ -3084,6 +3100,20 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            ctor argument loads at exactly that RTL point
            and claims the ebx seat (+2 push/pop). */
         register unsigned int idd;
+        /* B20R40: register idw for the a7 word, if
+           branch (obj 172 vs orig 174, one callee-saved
+           seat short; register arg/self/idd R35-R39
+           and volatile a6/a7 splits all inert, the a7
+           word itself never had a named claimant).
+           Orig loads bx=word a7 late at the in-place id
+           build (mov bx,[esp+0x44] / mov [edi+4],bx)
+           reusing the low half of ebx=a6, with esi=
+           vtable and edi=push shuttle: three callee-
+           saved seats.  A register idw assigned at the
+           ctor slot loads at exactly that late point
+           and should claim the missing seat (+2
+           push/pop -> 174).  Else branch untouched. */
+        register unsigned short idw;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -3148,7 +3178,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(idd = *(volatile unsigned int *)&a6,
-                         *(volatile unsigned short *)&a7),
+                         idw = *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,

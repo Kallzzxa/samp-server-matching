@@ -1473,7 +1473,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        node=ebx first, remaining=edi last, freeing
        ebp/esi for offset and restoring cmp-before-
        push-esi scheduling. */
-    register int remaining;
+    /* B20R40: remaining declared+initialised after rem, below */
     // B19R1: remaining plain, register hint dropped
     // (orig edi=remaining homed in the push-ecx slot
     // [esp+0x10], reloaded at the loop bottom around
@@ -1589,7 +1589,6 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // homes/reloads exactly so, freeing edi for
     // remaining and node->ebx, +4 homing bytes.
     char *volatile dest2 = dest; /* B20R33: init at decl, see above */
-    remaining = len; /* B20R36: len born after dest, as orig edi=len last */
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk
@@ -1772,6 +1771,12 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        take esi as offset-hi dies, restoring orig seat
        and pad bytes without volatile reload traffic. */
     register int rem = (int)(offset % 0x3fc);
+    /* B20R40: register remaining born last, after node/rem
+       claimants (orig edi=remaining homed [esp+0x10],
+       ebx=node, ebp/esi=offset then esi=rem; R39 register
+       remaining declared after node still took ebp, CI
+       +0x11 len disp / +0x12 push esi before cmp). */
+    register int remaining = len;
     do {
         // Round 11: register avail/n in the copy loop
         // (orig edx=avail, eax=n via cmp edi,edx / mov

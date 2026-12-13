@@ -74,7 +74,46 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        LoadLibrary success (orig push edi placement)
        plus assignment-in-condition restores both
        segments; volatile flag segments untouched. */
-    PluginData_s *pPluginData = new PluginData_s;
+    /* B20R40: body-assignment ctor clone combined
+       with the current R35-R39 segments (obj 345 vs
+       orig 360). Orig ctor: push 0x20/call new/test
+       eax/jz, xor ecx,ecx, mov edx,eax, eight zero
+       stores [edx]..[edx+0x1c] in offset order, mov
+       esi,eax -- ecx zero dies in the ctor, no ebx,
+       else-arm NULL stores are imm mov [esi+0x18],0.
+       The R31 body-assign clone shape reached obj 348
+       (closest yet) before being stripped in R33
+       (340); it was never combined with assignment-
+       in-condition LoadLibrary (test eax/mov [esi],eax
+       /jnz), volatile hModule reloads, pfnSupports
+       local (test eax/call eax) and memset imm0 else
+       stores. Header member-init-list ctor keeps a
+       callee-saved zero (ebx) for the else stores.
+       Clone layout identical; delete/push_back through
+       PluginData_s unchanged. */
+    struct PluginDataLocal0046A5D0 {
+        HMODULE hModule;
+        DWORD dwSupportFlags;
+        Load_t Load;
+        Unload_t Unload;
+        Supports_t Supports;
+        ProcessTick_t ProcessTick;
+        AmxLoad_t AmxLoad;
+        AmxUnload_t AmxUnload;
+        PluginDataLocal0046A5D0()
+        {
+            hModule = NULL;
+            dwSupportFlags = 0;
+            Load = NULL;
+            Unload = NULL;
+            Supports = NULL;
+            ProcessTick = NULL;
+            AmxLoad = NULL;
+            AmxUnload = NULL;
+        }
+    };
+    PluginData_s *pPluginData =
+        (PluginData_s *)new PluginDataLocal0046A5D0();
     if (!(pPluginData->hModule = LoadLibraryA(szPluginPath))) {
         delete pPluginData;
         return FALSE;
