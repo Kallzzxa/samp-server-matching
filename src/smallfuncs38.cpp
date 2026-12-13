@@ -1637,7 +1637,16 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        the wider dword cmp, trimming the +2 while the
        dword first still claims ebx across the ctor;
        '(' is positive, semantics identical) */
-    bs.IgnoreBits((unsigned char)first == '(' ? 0x30 : 8);
+    /* B20R30: '(' test reads data[0] directly instead
+       of the cached first local (obj 409 vs orig 404,
+       +5; cache width/signedness B20R24-B20R27 and the
+       merged IgnoreBits B20R28 / scalar rpc stores
+       B20R29 recorded, but the test always read the
+       named home -- a direct byte cmp on data trims
+       the widening/reload traffic and lets first's
+       home die at the ctor; bs ctor copy=0 does not
+       modify data, same byte tested) */
+    bs.IgnoreBits((unsigned char)data[0] == '(' ? 0x30 : 8);
     bs.Read((unsigned short *)&len, 8, 1);
     // B19R4: idx local restored with the byte store into
     // the data slot (orig BL=idx, cmp bl,0xff, push dword
@@ -1907,7 +1916,16 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             CBit38 bs(bytes);
             ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
             m_3c4.m_428 += (bs.m_0 + 7) >> 3;
-            remote->m_10.Send(bs.m_c, bs.m_0, prio, rel,
+            /* B20R30: Huffman-arm Send also recomputes
+               the remote element through the pool array
+               (obj 760 vs orig 772, -12; B20R28 remote
+               local overshot +33 to -13 and B20R29
+               recomputing only the else-arm Send gained
+               just +1 -- the Huffman site still uses the
+               cached remote, so restoring its index/
+               0xcb8-stride addressing adds back the
+               remaining traffic; same remote system) */
+            m_33c[(indices)[i]].m_10.Send(bs.m_c, bs.m_0, prio, rel,
                               *(int *)&channel, 1, m_c0c, time);
         } else {
             bool useData =
@@ -2068,7 +2086,16 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     CBit38 bs;
     for (f.i = 0; f.i < f.count; f.i++) {
         bs.Reset();
-        if (flag) {
+        /* B20R30: flag param re-read through a volatile
+           view each iteration (obj 698 vs orig 731, -33;
+           volatile frame members i/indices/count/
+           usePlugin, decl order, scan do-while and
+           direct m_1 arg recorded, but the flag test
+           always read the plain param slot and VC7.1
+           can hoist/cache it across the loop -- a
+           volatile byte reload per iteration restores
+           slot traffic orig emits; same flag value) */
+        if (*(volatile unsigned char *)&flag) {
             *(unsigned char *)((char *)&broadcast + 3) = 0x28;
             bs.Write((char *)&broadcast + 3, 8, 1);
             *(int *)&broadcast = Helper0044E910();
@@ -2148,8 +2175,17 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // formed after the first Write, name kept in a stack
     // slot; the early id local seated this=edi/remote=
     // ebp with a this spill, -9).
-    u.c = 0x22;
-    bs.Write((char *)&u.c, 8, 1);
+    /* B20R30: first packet-id byte in a named unsigned
+       char temp instead of the union scratch (obj 566
+       vs orig 570, -4; register/id/sysIdx/idx/len,
+       key-copy granularity, name re-read, now-cache and
+       idCopy doses recorded, but every Write byte always
+       went through union u -- the matched twin 0x455b00
+       writes its 0x20 id byte from a named padded-struct
+       local; a named byte home adds its store/address
+       traffic here; same byte written) */
+    unsigned char pktId = 0x22;
+    bs.Write((char *)&pktId, 8, 1);
     // B20R5: id pointer formed after the first Write
     // (orig lea esi,[edi+1] there, esi=&remote->m_1 held
     // through the lookup and SendImmediate arg; B19R9
@@ -2630,38 +2666,21 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
            each arm across its GetTime call; symmetric
            per-arm claimants duplicate that load pair,
            restoring the missing ~9 bytes. */
-        if (eq) {
+        /* B20R30: broadcast arms merged into one
+           SendImmediate call with eq as the broadcast
+           argument (obj 418 vs orig 367, +51; the
+           duplicated per-arm GetTime/call tails plus
+           volatile idCopy asymmetry now overshoot by
+           roughly one whole call sequence -- a single
+           call site with bs fields and now claimed
+           once trims the duplicate arg-push/call
+           traffic; broadcast=1 exactly when eq, else
+           0, same id/time) */
+        {
             register int bsbits = bs.m_0;
             register char *bsdata = bs.m_c;
-            /* B20R17: named now local in the eq arm only (eq type,
-               load sequencing/register claimants, volatile Write2
-               reload, bs-field/idCopy arm asymmetry and broadcast-
-               arm return all inert at obj 358 vs orig 367, -9; the
-               GetTime result was an inline argument in every prior
-               dose). A named now born in this arm breaks the two
-               arms' suffix identity at the time push, so VC should
-               stop cross-jumping into the shared arg tail and
-               duplicate orig's per-arm GetTime sequence (+~9). */
             unsigned int now = Helper0044E910();
-            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0, now);
-        } else {
-            register int bsbits = bs.m_0;
-            register char *bsdata = bs.m_c;
-            /* B20R18: volatile id copy in the broadcast else arm
-               only (prior axes were eq type, bs-field load
-               sequencing/register/per-arm claimants, volatile
-               Write2 reload, named-now asymmetry and broadcast
-               return, all inert obj 358 vs orig 367; volatile
-               idCopy was only ever dosed in the non-broadcast
-               V12 arms). The forced 6-byte copy traffic breaks
-               this arm's suffix identity with the eq arm at the
-               id pushes, so VC stops cross-jumping into the
-               shared arg tail and duplicates orig's per-arm
-               sequence (+~9). Semantics identical. */
-            volatile CId38 idCopy = id;
-            Method00453AC0(bsdata, bsbits, 0, 8, 0,
-                           *(CId38 *)&idCopy, 0, 0,
-                           (unsigned int)Helper0044E910());
+            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, eq, 0, now);
         }
         return; /* B20R15: explicit return ending the broadcast arm (obj 358 vs orig 367, -9 = one lea ecx,[bs] + call ~CBit38 dtor tail; the V12 arms already each carry their own dtor tail via explicit returns B19R14, but the broadcast arm falls through and shares the function-end dtor. Prior axes were eq type, load sequencing/register claimants, volatile reload and arm asymmetry; a broadcast-arm return is untried and should duplicate the dtor tail) */
     } else {
@@ -2859,7 +2878,12 @@ void *CRak38::Method00457CA0()
     // bottom like the first loop; R9 fresh j gave
     // cmp/jae + jmp-back head, -10).
     CRak38 *self = this;
-    if (!self->V10())
+    /* B20R30: V10 emptiness test as ==0 compare form
+       (obj 361 vs orig 362, -1; B20R28 gave Size() the
+       cmp eax,0 form for exactly this missing byte but
+       the entry V10 test always stayed !V10() test/je --
+       cmp eax,0 is one byte wider; same branch) */
+    if (self->V10() == 0)
         return 0;
     // B20R2: register i too (R14 register packet/node
     // inert 352 vs orig 362, -10; orig i/node/packet

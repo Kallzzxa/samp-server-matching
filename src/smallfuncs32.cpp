@@ -460,7 +460,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // JNC -- an oid claimed first but first used in
     // the loop should group PUSH EBX/EBP/ESI while
     // the guard keeps AX=id and cold stays adjacent).
-    register int oid; // B20R11F: uninit, assigned in guard below
+    int oid; /* B20R30: plain (non-register) oid, comma-assigned in guard kept -- register oid in every comma-guard dose (B20R11F); plain oid only tried decl-initialized pre-guard (B20R3). Obj 246 vs orig 233, prefix +0x21 long JNC = cold sank; orig MOVZX EBX,AX only AFTER the JNC, so oid must not claim EBX at entry. Plain oid first assigned in guard operand should claim EBX post-test and let cold OR AX,0xffff sit adjacent, short jumps, -13. */
     struct { int best; int count; } L;
     // B19R2: register oid claimed before pool (frame
     // struct dose 239->235 toward orig; remaining +2,
@@ -1426,9 +1426,9 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // (rotated plain et in B21 loaded e[2] first, diff
     // +0x2a; volatile reads pinned orig ECX=e[0]/EDX=
     // e[1]/EAX=e[2] in B19R9 but predates plain macros).
-    register int et0 = *(volatile int *)&e[0];
-    register int et1 = *(volatile int *)&e[1];
-    register int et2 = *(volatile int *)&e[2];
+    int et0 = *(volatile int *)&e[0]; /* B20R30: plain (non-register) et temps, volatile reads kept -- volatile+register et since B19R9/B20R10, plain et only with plain reads B20R5; obj 223 vs orig 215, prefix +0x2 SUB ESP,0x14 vs orig 0xc = two extra frame homes from et register claimants competing with f0/f1/f2. Twin 0x46ca20 uses plain locals throughout; plain et should stay transient ECX/EDX/EAX, f temps keep EBX/EBP/EDI, frame back to 0xc, -8. Volatile reads still pin e[0]/e[1]/e[2] load order. */
+    int et1 = *(volatile int *)&e[1];
+    int et2 = *(volatile int *)&e[2];
     L.e0 = et0;
     // B19R10: volatile ret store (R9 same size, only
     // diff = ret=1 store sank after the e1/e2 arg-slot
@@ -2900,7 +2900,7 @@ int Func004756B0(void *amx, register int *params)
     // +0x11 orig short JNC vs obj long; the && chain
     // placed cold adjacent at 4676e0 and comma-assign
     // keeps PUSH EDI/pool load after CMP AX,1000).
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) { // B20R11F: pool local eliminated, direct chain (pool was guard-only; orig ECX=g/EDI=m_8/slot EDX, cold adjacent short JNC/JNZ)
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) { return 0; } if (1) { /* B20R30: matched-twin transplant -- negated || early-return guard as in matched natives 0x476680/0x476770/0x477ac0 (id>=1000 || !slot return), replacing positive && + else in current register-params/id, direct-chain, volatile-dist shape (combined || B18R7 predates all of those); obj 207 vs orig 200, prefix +0x11 long JNC = cold sank to end, twin form should place cold XOR EAX adjacent with short JNC/JNZ, -7. if(1) keeps body scope/else tail syntactically, folds away. */
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec

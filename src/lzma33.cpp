@@ -354,7 +354,16 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        in the remaining edx and son in ecx, dropping the +5
        rotation. All len reads/writes below use lenLocal. */
     register unsigned int lenLocal = len;
-    volatile int diff;
+    /* B20R30: diff initialized at declaration (obj 233 vs orig 227,
+       prefix +0x2 orig 54 push esp diff-slot vs obj 4c dec esp;
+       mp/lenLocal/delta/pool/helper axes B20R10F-B20R28 all left
+       diff uninitialized, so its frame slot is allocated by the
+       dec-esp form rotating the entry loads). An initializer-born
+       volatile diff should allocate the slot by push as orig
+       (push ecx/esp slot at entry, edx=matchPos, ecx=son,
+       ebx=len), dropping the +6 rotation. diff is assigned
+       before every read; semantics identical. */
+    volatile int diff = 0;
     register unsigned int len2;
     // B19R11: volatile cur parameter + register alias
     // (orig len=eax->ebx, cur=ebp loaded from its stack
@@ -945,10 +954,18 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                mask chain, so hashValue keeps its own edx home, hash
                falls to the freed ecx and crc to edi, dropping the
                copy, -2. Values/masked slots identical. */
-            int hashValue;
-            int hash2Value;
-            hash2Value = data[1];
-            hashValue = (unsigned int)data[2] << 8;
+            /* B20R30: hash pair initializer-born, hashValue first
+               (obj 165 vs orig 163, +2 mov ecx,edx copy, crc=ebx/
+               hash=edi vs orig crc->mask->pos=edi, hash=ecx,
+               hashValue=edx). Decl-order swap B20R22 kept separate
+               assignments hash2-first, so hash2 still claimed its
+               seat before hashValue was born; binding declaration
+               to initialization births hashValue (edx) before
+               hash2Value (eax), leaving crc edi and hash the freed
+               ecx, dropping the copy, -2. Same values/order of
+               byte loads may sink; semantics identical. */
+            int hashValue = (int)((unsigned int)data[2] << 8);
+            int hash2Value = data[1];
             /* B20R17: register pos born before the hash
                load -- pos was always declared after the
                mask (claiming edi only across the oldPos
@@ -1412,8 +1429,16 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                ecx as orig shl ecx,5/xor ecx,eax, leaving hash3 in
                eax to be copied to edx at the hash-base load;
                register-hash3 B20R12/copy locals/masked calcs differ). */
-            hashValue = p->m_60[data[3]] << 5;
-            hashValue ^= hash3Value;
+            /* B20R30: hashValue born via Step helper, transplant of
+               the 48b930 shape (obj 210 vs orig 213, -3 = mov edx,eax
+               hash3 copy + long and edx,0xffff coalesced into eax;
+               Step was used for hash3 here B20R20 and for hashValue
+               only in the b930 sibling). Crc3 temp + Step return
+               births hashValue in eax, evicting hash3Value into the
+               mov edx,eax copy with the long and-form at its masked
+               store, +3. Same value/slots. */
+            register unsigned int crc3Value = p->m_60[data[3]] << 5;
+            hashValue = CHashStep0048B850::Step(crc3Value, hash3Value);
             // B19R12: hash3Copy taken after hashValue,
             // at the orig copy point (orig xor eax,edi /
             // mov edi,eax hash2 copy / xor eax,edx /
@@ -1728,7 +1753,17 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                forcing mov edi,eax / mov edx,eax copies and
                long and-forms; body crosses 127 so the head
                jmp expands rel32, +8. */
-            register unsigned int hashValue;
+            /* B20R30: signed register hashValue (obj 164 vs orig 171,
+               -7 = hash2/hash3 copy movs coalesced + short and +
+               head jmp rel8). Signed pair B20R27 varied hash2/hash3
+               only; hashValue itself stayed unsigned in every dose
+               (register B20R17, Step-born B20R18, crc3 temp B20R14),
+               so it coalesces with the unsigned Step chain in eax
+               absorbing hash3. A signed ecx claimant cannot coalesce,
+               forcing mov edi,eax / mov edx,eax copies and long
+               and-forms; body crosses 127 so head jmp expands
+               rel32, +7. Masked index value identical. */
+            register int hashValue;
             // B19R7: pos declared before mask (orig
             // ebx=pos, edi=crc->hash2 copy, ebp=mask->
             // oldPos; R6 mask-before-pos obj 161 vs

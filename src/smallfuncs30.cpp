@@ -1459,7 +1459,25 @@ struct CUnk0044FF40 {
     // (upstream RakPeer::GetConnectionList const shape;
     // volatile m_33c/count R5-R7 obj 205-258 vs orig 213,
     // ebp=count homing lost, count reloaded per iteration).
-    CEntry0044FF40 *m_33c;
+    /* B20R30: volatile m_33c member (every guard
+       spelling R18-R29 -- split/positive/nested/
+       bool-cast/helper-int -- still hoists xor
+       edx,edx / cmp eax,edx at +0x6 vs orig
+       85 c0 0f 84 test eax,eax / je tail; the
+       member's own volatility was only tried at
+       R6 in the indexed-access body, obj 258).
+       Orig reloads m_33c per iteration in the
+       off-walk loop, exactly a volatile member
+       read; in the current off-walk body that
+       reload already happens (no register free
+       for a cached base), so size is kept, and
+       the guard's volatile load cannot be CSEd
+       against the shared zero -- test eax,eax /
+       je as orig, edx zeroed in the out branch.
+       Member type does not enter Method mangling
+       (QBEEPAUCId30@@PAG@Z kept); struct is local
+       to this function, no matched twin shares it. */
+    CEntry0044FF40 * volatile m_33c;
     unsigned char Method(CId30 *out, unsigned short *count) const;
 };
 
@@ -2916,7 +2934,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            (-2 -> 174) and restoring push esi.  Same
            offsets, widths and volatility; else branch
            untouched. */
-        return self->V21(*(volatile int *)&a1,
+        /* B20R30: direct this->V21 call, self copy
+           left unused (obj 176 vs orig 174, prefix
+           +0x7 orig 56 push esi vs obj 55 push ebp;
+           self claimant R21 was inert alone at 172
+           in the both-inline body, but every t5
+           dose R24-R29 kept self live across the
+           whole argument sequence for this dispatch,
+           and shortening t5's live range R28 / raw
+           field views R29 stayed 176).  With t5 now
+           assigned at its slot, self is the last
+           long-lived artificial claimant seating the
+           ebp shuttle; dispatching through this
+           directly (as the else branch already does)
+           drops push/pop ebp (-2 -> 174) restoring
+           push esi, vtable still loaded for the call. */
+        return V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
                    *(volatile int *)&a3,

@@ -549,10 +549,8 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
    loops) should claim ecx, leaving edx for the
    prec/pad chain.  s stays esi by live range.
    Body, tests and semantics unchanged. */
-static __forceinline int __fastcall ScanImpl0046D2A0(
-    char *p, register const int *s, const int &prec,
-    const int &prec2)
-{
+static __inline int ScanImpl0046D2A0(const int *s, int prec)
+{ /* B20R30: twin __inline Scan shape, see pr note */
     /* B20R16: helper-local register lim copy of prec,
        used for both scan tests (fresh axis: pr/pad copies
        were caller-side B19R10/R12/B20R3/B20R6, volatile

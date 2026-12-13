@@ -1060,10 +1060,28 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
-    int Clear00465320(int zero, int i, int *b,
-                      int j); // B20R10F: a/c dropped
-    void Inner00465320(int zero, int *p, int *q,
-                       int j); // B20R11F: see below
+    /* B20R30: Clear/Inner as static members (obj 91
+       vs orig 92, ebp never claimed, pushes ebx/esi/
+       edi only; orig zero=ebx, i=ebp, b=esi, j=edi,
+       pushes ebx/ebp/esi/edi).  Neither helper uses
+       this, yet as non-static members each inline
+       boundary carries a hidden this parameter home
+       ahead of zero in the allocator's seating order
+       (declaration order proved to seat registers in
+       0x49e480 R9); every prior dose rearranged the
+       visible claimants/order/register hints around
+       those two hidden homes.  Making both helpers
+       static removes the this homes so zero is the
+       first claimant at both boundaries, aiming to
+       reseat zero/i/b/j on ebx/ebp/esi/edi with
+       push/pop ebp net +1 after pad shrink = 92.
+       Call sites unchanged (static members remain
+       callable via self-> and unqualified), same
+       stores/counts. */
+    static int Clear00465320(int zero, int i, int *b,
+                             int j); // B20R10F: a/c dropped
+    static void Inner00465320(int zero, int *p, int *q,
+                              int j); // B20R11F: see below
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66

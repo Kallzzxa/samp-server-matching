@@ -271,75 +271,43 @@ int Func0047E4D0(void *amx, int *params)
        Writes and Send, forcing the spill/reload
        sequence worth the missing ~8B.  Same values,
        read point and call/write/store order. */
-    float p3 = *(float *)&params[3];
-    float p4 = *(float *)&params[4];
-    float p5 = *(float *)&params[5];
+    /* B20R30: matched-twin transplant from
+       Func0047E690 (SetPlayerObjectRot, same file):
+       one CVecW58 vec filled field-wise from params
+       inside the guard before the BitStream ctor,
+       Writes read vec fields, and the post-Send
+       store is three scalar member stores from vec
+       (obj 455 vs orig 439, +16: R29 whole-struct
+       store overshot the 429 scalar-store base by
+       26).  Dropping the three p3/p4/p5 scalar
+       locals plus the struct-copy store for the
+       twin's single vec slot removes the redundant
+       12B materialization while keeping the bool
+       guard, oid local and retained-opool second
+       getter that the 438 plain-vec base lacked.
+       Same values/order; obj unchecked as before. */
     bool ok = pool->GetSlotState((unsigned short)params[1]) &&
         opool->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2]);
     if (ok) {
-        /* B20R23: ushort oid local for the Write +
-           second-getter uses only (obj 441 vs orig
-           439, +2; struct-copy vec R22 overshot the
-           438 plain-vec base by 3).  Prior axes:
-           guard nesting/order, pool-first, volatile
-           vec/members, struct-copy vec, and a full
-           ushort id local (R21, collapsed -31) -- an
-           oid-only local declared inside the block
-           (after the condition's getter, so prologue
-           and guard codegen stay put) was never
-           tried.  Seating ax=params[2] once for the
-           Write temp and the 0x0046fe30 push drops
-           one params reload/movzx pair, worth the
-           +2, template-shaped like the proven
-           GetPlayerTargetPlayer/Actor lever.  Same
-           value/order; params[2] unchanged. */
         unsigned short oid = (unsigned short)params[2];
+        CVecW58 vec;
+        vec.m_0 = *(float *)&params[3];
+        vec.m_4 = *(float *)&params[4];
+        vec.m_8 = *(float *)&params[5];
         CBitW58 bs;
         WriteW58(&bs, oid);
-        WriteW58(&bs, p3);
-        WriteW58(&bs, p4);
-        WriteW58(&bs, p5);
+        WriteW58(&bs, vec.m_0);
+        WriteW58(&bs, vec.m_4);
+        WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004BE950, &bs,
                                  (unsigned short)params[1], 2);
-        /* B20R26: second getter through the retained
-           opool local instead of reloading g_004FC438
-           ->m_14 (obj 434 vs orig 439, -5).  Prior axes
-           were guard shape/order, pool/opool declaration
-           order, volatile vec/members, struct-copy vec,
-           ushort id/oid locals and int/bool guard temps
-           -- opool was always dead after the guard, so
-           VC7.1 freed its register before the body.
-           Keeping opool live across the BitStream ctor,
-           Writes and Send forces a callee-saved
-           retention (push/pop plus spill/reload around
-           the calls), worth the missing ~5B, and drops
-           the absolute g reload.  Same pool pointer
-           read at entry; call/order unchanged. */
         CObjW58 *obj = opool->Method0046FE30(
             (unsigned short)params[1], oid);
-        /* B20R29: whole-struct vector store into the
-           object's pos field instead of three scalar
-           member stores (obj 429 vs orig 439, -10).
-           Prior axes were guard shape/type, pool/opool
-           order, volatile vec/members, struct-copy vec
-           read/hoisting, scalar float locals, ushort
-           id/oid locals and opool retention -- the
-           store side was always three m_3a/m_3e/m_42
-           scalar stores, which VC7.1 folds into the
-           Write temp loads.  Materializing a CVecW58
-           local and assigning it as a unit through a
-           cast pointer at obj+0x3a (the real Vector
-           member shape) forces the 12B slot plus the
-           struct-copy sequence after the Send, worth
-           the missing ~10B.  Same values, store point
-           and order; obj still unchecked as before. */
-        CVecW58 vec;
-        vec.m_0 = p3;
-        vec.m_4 = p4;
-        vec.m_8 = p5;
-        *(CVecW58 *)((char *)obj + 0x3a) = vec;
+        obj->m_3a = vec.m_0;
+        obj->m_3e = vec.m_4;
+        obj->m_42 = vec.m_8;
         return 1;
     }
     return 0;

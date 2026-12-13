@@ -411,19 +411,34 @@ int Func0047B180(void *amx, int *params)
            aiming at the missing bytes. Same fields,
            same values, same order; both pointers are
            already null-checked above. */
-        unsigned short &driver = vehicle->m_6a;
-        unsigned short &inVehicle = player->m_3022;
-        CVecW51 &pos = *(CVecW51 *)&vehicle->m_3c;
+        /* B20R30: tail position via a CVecW51 value copy
+           (obj 472 vs orig 486, -14; R29 reference locals
+           were inert-to-harmful, and every prior axis
+           steered guards/epilogues or id locals, never a
+           value copy of the position triple).  Transplant
+           of the matched SetPlayerPos/SetPlayerPosFindZ
+           sibling shape in this file, which stage the
+           three floats through a CVecW51 local before
+           use: copying m_3c/m_40/m_44 into vec adds the
+           three fld/fstp stores orig has and this code
+           lacks, and both position calls then read the
+           stack copy; driver/inVehicle revert to direct
+           field stores.  Same fields, values and order;
+           vehicle/player already null-checked above. */
+        CVecW51 vec;
+        vec.m_0 = vehicle->m_3c;
+        vec.m_4 = vehicle->m_40;
+        vec.m_8 = vehicle->m_44;
         unsigned short seatid =
             (unsigned short)params[3];
         if ((unsigned short)seatid == 0) {
-            driver = (unsigned short)params[1];
+            vehicle->m_6a = (unsigned short)params[1];
         }
-        inVehicle = (unsigned short)params[2];
-        player->Method00486620(pos.m_0, pos.m_4,
-                               pos.m_8, 1);
-        player->Method00483EE0(pos.m_0, pos.m_4,
-                               pos.m_8);
+        player->m_3022 = (unsigned short)params[2];
+        player->Method00486620(vec.m_0, vec.m_4,
+                               vec.m_8, 1);
+        player->Method00483EE0(vec.m_0, vec.m_4,
+                               vec.m_8);
         /* B20R25: Send receiver via the already-live
            inner net local instead of a fresh g_004FC438
            reload (obj 490 vs orig 486, +4). Prior axes

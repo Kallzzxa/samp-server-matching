@@ -390,7 +390,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                     Helper004030F0_37A(amx, 10);
                 break;
             case -1:
-                Helper0049F565_37A(ch);
+                Helper0049F565_37A(chInt); /* B20R30: putchar takes the live sign-extended chInt instead of reloading the ch byte slot (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i/chInt scoping and hint, switch/loop-tail/test forms, addr temp, flush-store form and state-reset placement; the case -1 argument source was never changed. Orig movsx eax,byte[cells] feeds formatstate from eax, so the putchar arm reusing that eax value drops the byte-slot reload/sign-extend. Semantics identical: ch == (char)chInt and putchar takes the int. */
                 break;
             }
         } while (*++cells); // B20R14: see p walk above
@@ -898,10 +898,10 @@ static int Func00405F6037B(int *dst, int *src,
     // ebp=length loaded first, esi=src, edi=dst. Declaring
     // the other locals ahead changes the allocator claim
     // order so len should seat ebp). Mangling unchanged.
-    int slots37B[3];
-#define rem slots37B[0]
-#define shift slots37B[1]
-#define shift2 slots37B[2]
+    struct { int rem; int shift; int shift2; } slots37B; /* B20R30: rem/shift/shift2 as struct fields like the matched twins' ls struct in 0x4063a0/0x406930, instead of an int[3] array (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp: one extra callee-saved push/pop). Prior axes hinted length/nmask/cell/keep/offset, scoped cell/keep/v and reordered the packed loop, but the slot container shape was never changed. An array local is an addressable aggregate claimant born before the branch split; the twin struct-slot form seats the three slots without that claimant, letting length take ebp at entry and ebx be claimed only by nmask late in the packed branch. Semantics identical. */
+#define rem slots37B.rem
+#define shift slots37B.shift
+#define shift2 slots37B.shift2
     /* B20R16: dead function-scope v declaration removed
      * (obj 403 vs orig 401, prefix +0x3 push ebx vs orig
      * push ebp/mov ebp,length).  Both branches now declare
@@ -1175,8 +1175,9 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // ecx,[esi+14] ahead of the jbe, dec ecx in the unpacked
     // arm; per-arm params->m_14 reads sink the load into
     // each branch)
-    struct { unsigned char packed; } pk; /* B20R29: packed flag in a struct slot (obj 402 vs orig 386, pack reloc +0x154 vs orig +0x145; materialising packed as a plain int local B20R28 made it a callee-saved claimant live across the check call, +13). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, maxlen materialisation and endAddr elimination; the flag itself was never given a struct-slot home. A byte member slot is reloaded at the clamp/check tests instead of holding a callee-saved register across the call, shedding the extra saves while keeping the single *src test. Semantics identical. */ pk.packed = (unsigned char)((unsigned int)*src > 0xffffff); /* B20R28: packed test materialised once, re-test at the check call eliminated (obj 389 vs orig 386, +3 ahead of pack reloc +0x148 vs orig +0x145). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, maxlen materialisation (B20R25-R27), endAddr elimination, flat-&& align loop and done zeroing; the *src>0xffffff test itself has always been re-evaluated inline at the clamp arm, the check-call ternary and the pack arm. Naming it once replaces the check call's cmp-imm32 re-test with a register test, shedding the 3 excess bytes before the pack call; the pack-arm test is left inline. Semantics identical: *src is not written between the sites. */
-    if (pk.packed) { /* B20R27: maxlen materialised only in the packed arm, unpacked arm re-reads params->m_14 inline (obj 391 vs orig 386, +5; plain/register maxlen across both arms B20R25/R26 both paid slot/register traffic, while full inline re-reads were 385, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination, flat-&& align loop and done zeroing order. Partial materialisation keeps the single early ecx load orig shows for the packed clamp without keeping maxlen live across the unpacked arm, landing between the two known sizes. Semantics identical: m_14 is not written between the arms. */
+    int packed; /* B20R30: plain int packed like matched twin 0x4063a0 (int packed; packed = 0xffffff < (unsigned)pv), replacing the B20R29 unsigned-char struct slot (obj 391 vs orig 386, +5 ahead of pack reloc). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, maxlen materialisation, endAddr elimination and packed materialisation as plain-int-then-byte-slot; the twin's exact decl-then-assign int form was never transplanted. Byte-slot tests pay movzx/test per clamp and check site; an int packed tests in-register as the twin does, shedding the excess. Semantics identical. */
+    packed = 0xffffff < (unsigned int)*src;
+    if (packed) {
         int maxlen = params->m_14;
         if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1))
             count = maxlen * 4 - 1;
@@ -1184,17 +1185,7 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
         if (count > params->m_14 - 1)
             count = params->m_14 - 1;
     }
-    /* B20R22: endAddr local eliminated, end address computed
-       by ternary at the check call (obj 388 vs orig 386,
-       +2). endAddr has always been a named slot local
-       assigned in both clamp arms and reloaded for the
-       call; *src and count are unchanged between the
-       arms and the call, so re-deriving the arm choice
-       here is identical and drops the slot claimant,
-       letting the value seat in eax for the call as orig.
-       Prior axes: register amx/params/start/done, volatile
-       src/dst, lenReg, pack-call temps, ternary tail. */
-    if (Helper004061C037B(amx, pk.packed
+    if (Helper004061C037B(amx, packed
             ? params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1
             : params->m_4 + count * 4 + 3))
         return Helper004030F037B(amx, 10);
@@ -3189,7 +3180,10 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        Semantics identical: neither pointer value changes. */
     char *volatile copy = (char *)operator new(0x10);
     elem->m_0 = copy;
-    elem->m_4 = !timeout ? 0 : tick + timeout; // B20R12: see loop site
+    if (!timeout) /* B20R30: tail expiry as if/else mirroring the loop site's shape instead of the B20R12 ternary (obj 381 vs orig 386, -5). Prior axes were register name/i/cur/count, decl order, self/tick slot structs, volatile timeout/mutex/copy and vec elimination/restoration; since B20R12 the two expiry sites have had asymmetric shapes (loop if/else, tail ternary). Orig has code ours lacks at this size delta: the branchy form restores the separate test/store/add sequence at the tail site, growing toward orig. Semantics identical. */
+        elem->m_4 = 0;
+    else
+        elem->m_4 = tick + timeout;
     strcpy(copy, name);
     mutex->Lock();
     self->m_3ac.Push(elem);

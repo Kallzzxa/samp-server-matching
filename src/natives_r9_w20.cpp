@@ -383,10 +383,25 @@ int Func004732A0(void *amx, int *params)
                (R15, obj 247); never with early-return
                zero arm (R20) + plain ushort id (R26) +
                register veh (R27). Semantics identical. */
-            if (angle < g_004B2700)
-                angle = angle + g_004BB338;
-            else if (angle >= g_004BB338)
-                angle = angle - g_004BB338;
+            /* B20R30: ternary select for the 0/360
+               adjust (obj 241 vs orig 237; guard exact,
+               jae disp +4, so excess is one 4-byte x87
+               fstp in this body). Every prior dose kept
+               if/else-if arms (compound or non-compound,
+               alias or direct, cast variants), each arm
+               fstp-ing angle separately; orig shares ONE
+               fstp -- fadd arm jmps to it, fsub falls
+               through, no-adjust jne skips to int store.
+               A single ternary assignment forces that
+               shared-store tail: both adjust arms leave
+               the value on the x87 stack and jump to the
+               one fstp of the assignment. Semantics
+               identical. */
+            angle = (angle < g_004B2700)
+                ? angle + g_004BB338
+                : (angle >= g_004BB338
+                       ? angle - g_004BB338
+                       : angle);
         }
         *frame.cell = *(int *)&frame.angle;
         return 1;

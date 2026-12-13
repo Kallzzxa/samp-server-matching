@@ -1690,8 +1690,19 @@ __declspec(noinline) static void *Func004A974D(
                shortened unwind live range; together
                they should drop the +4 toward 452.
                Same reads, loop, state update, EH. */
-            state = ((CReg36 *)pCatch)->m_8;
-            tryMap = (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
+            /* B20R30: declaration-initialised handler
+               locals only -- drop the three redundant
+               re-assignments below (R29 kept both the
+               initializers and the old assignment
+               statements expecting them to fold; CI
+               obj grew 451 -> 465 vs orig 452, so
+               VC7.1 kept the duplicate pCatch->m_8 /
+               b->m_10 / b->m_c reloads in the handler
+               funclet). Init-only form was never
+               compiled: it keeps R29's declaration
+               order/slot claims while removing the
+               ~13 excess bytes. Same values, loop,
+               state update and EH shape. */
             /* B20R20: pointer iteration to an end pointer
                instead of idx indexing (obj 454 vs orig
                452, excess before Func004A961B call).
@@ -1716,7 +1727,6 @@ __declspec(noinline) static void *Func004A974D(
                unwind indexing only; extending fi's live
                range to its last uses was never tried.
                Same pointer value, loop, state, EH. */
-            tryEnd = tryMap + ((CFuncInfo974D *)b)->m_c;
             while (tryMap < tryEnd) {
                 /* B20R17: flat && condition instead of
                    nested ifs (prior handler axis only

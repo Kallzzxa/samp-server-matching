@@ -346,7 +346,14 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     register int idd = *(int *)&id;
     register int aa = a;
     CId35 pids[2];
-    int highest;
+    /* B20R30: register highest (obj 233 vs orig 262, i
+       claiming ebp; aa/idd/i claimant axes exhausted,
+       highest was always plain). Highest is live across
+       the whole loop and every call, so hinting it adds
+       a callee-saved claimant that may push i back to
+       its dword slot (edx-carried) freeing ebp/ebx for
+       aa/idd, restoring orig slot traffic. Same value. */
+    register int highest;
     // B20R2: i as a union { ushort i16; int i32; } (R14
     // register aa/idd at top inert, obj 233 vs orig 262,
     // i claiming ebp). Orig i is a dword slot (xor edx /
@@ -1051,7 +1058,14 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             // speculative / jz / test ebp); gm-first
             // reversed the two loads, same-size.
             {
-                CFilterScripts35 &fs = *m_4;
+                /* B20R30: fs bound through self (B20R29 routed
+                   only gm/state through self; fs still re-
+                   materialised this inside the block). Extending
+                   self's live range to this bind makes one claimant
+                   carry this past the bs ctor to the tail as orig's
+                   esi, changing SEH-prolog scheduling pressure
+                   (CI +0x0 orig 64 a1 vs obj 6a ff). Same field. */
+                CFilterScripts35 &fs = *self->m_4;
                 // B21: fs as a reference like gm/player
                 // (orig mov ecx,[esi+4] / test ecx kept in
                 // ecx for the bf30 call, mov ebp,[esi]
@@ -1567,13 +1581,19 @@ void Func00497890(CArg00497890 *arg)
                 // the pid2 local form is +2 in the
                 // current pool-after-bs shape, direct
                 // was same-size in the older shape.
-                bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35),
+                /* B20R30: V69/V32 receivers via rak reference
+                   (rak claimant died at V57; tail calls reloaded
+                   the global directly). Reference reloads the same
+                   global, but rak's claimant live range now spans
+                   every call, changing allocation pressure on the
+                   rotated pidLo/pool/pidHi trio (obj 272 vs 273). */
+                bs.Write2(rak->V69(g_004EBDD4_35),
                           0x138);
                 {
                     CId35 pid;
                     pid.m_0 = pidLo;
                     pid.m_4 = pidHi;
-                    g_0051C18C_35->V32((int)&g_004C00AC_35,
+                    rak->V32((int)&g_004C00AC_35,
                                        (int)&bs, 1, 8, 0, pid,
                                        0, 0);
                 }
@@ -2539,10 +2559,19 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        register (ebx, orig divisor) for +2 over the 241
        copy shape while dropping the ebp frame (-5 from
        248). Reads convert to the same divisor value. */
+    /* B20R30: div wrapper as pack(1) struct (plain wrapper
+       B20R29 obj 248 vs orig 243, prefix push ebp vs orig
+       sub esp,0x194: wrapper alignment brought the ebp/
+       align frame; copy shapes without it were 241, one
+       push/pop short). Pack(1) drops wrapper alignment to
+       1 while keeping its own-slot claimant live across
+       every Helper call to claim ebx. Same value/conversion. */
+#pragma pack(push, 1)
     struct CDiv29 {
         unsigned int v;
         operator unsigned int() const { return v; }
     } div;
+#pragma pack(pop)
     div.v = divisor;
     /* B20R17: remp claimed at entry and used by both early
        tests (obj 241 vs orig 243 = one missing push/pop pair;
@@ -2900,8 +2929,15 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // the B20R11 constant-size memcpy rep movsd and the
     // contiguous slot|tmp layout; single-array trials
     // all still had the it49 struct local below.
-    unsigned int tmpA[50]; // B20R11F
-    unsigned int tmpB[50]; // B20R11F
+    /* B20R30: tmpA/tmpB as split char[200] arrays (uint[50]
+       pair B20R11F obj 236 vs orig 202, prefix push ebp =
+       align frame vs orig sub esp,0x194; single char[400]
+       tried pre-split/no-struct-local shape, split char
+       pair untried). Char element alignment is 1, so no
+       local should demand the ebp/and esp,-8 frame; memcpy
+       sizeof sum stays 400 and tmp cast is unchanged. */
+    char tmpA[200]; // B20R30
+    char tmpB[200]; // B20R30
 #pragma pack(pop)
     // B20R11: memcpy size as constant sizeof sum (orig
     // mov ecx,0x64 / rep movsd inline; the B20R10F
@@ -3703,7 +3739,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        (~+6 over register int) without volatile forcing
        disp32 reloads at every access. Same pointer
        value, cast back for the free call as before. */
-    int old = (int)self->m_e35[idx];
+    /* B20R30: old as plain void* (plain int old + volatile
+       re-read test obj 251 vs orig 257; register pointer old
+       B20R21 and plain/register/volatile int old tried, plain
+       pointer in current shape untried). Pointer claimant
+       class may rotate idx/self/e back to ebx/esi/ebp and
+       restore disp32 reloads (+6). Same pointer value. */
+    void *old = self->m_e35[idx];
     /* B20R27: free test re-reads the element slot through
        a volatile read (obj 251 vs orig 257 = -6;
        plain/register-int old B20R23/R26 test the
@@ -3715,7 +3757,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        still takes the cached old. No intervening
        write, same pointer value, semantics same. */
     if (*(void *volatile *)&self->m_e35[idx]) {
-        Helper0049F666((void *)old);
+        Helper0049F666(old);
     }
     // R2: e as an initializer after the free (orig push
     // ebp at the imul/lea, not in the prolog) and the

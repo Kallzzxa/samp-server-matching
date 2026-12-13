@@ -827,7 +827,23 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         CQueue45 *q = &m_68[i];
         while (q->Size() != 0) {
             packet = q->Pop();
-            size = GetPacketSize(packet) + packet->m_30;
+            /* B20R30: split size -- plain priority-loop
+               local, volatile size kept for resend loop
+               only (obj 1610 vs orig 1595, +15; prefix
+               exact to +0x1d2 in resend loop, so excess
+               is downstream; volatile size B20R27
+               overshot 1572->1610 by taxing BOTH loops
+               with slot store/reload traffic). The
+               resend volatile traffic is in the exact
+               prefix and stays; a plain block local here
+               lets VC keep the priority sum in a register
+               across the m_38 test and maxBits compare,
+               shaving the priority store/reload bytes
+               toward orig. size is reassigned before
+               every use in both loops, so splitting the
+               local is semantics-identical; sizeP may
+               reuse the dead volatile slot. */
+            int sizeP = GetPacketSize(packet) + packet->m_30;
             if (m_38 != 0 &&
                 (packet->m_c == 6 || packet->m_c == 7) &&
                 packet->m_20 + m_38 < currentTime) {
@@ -836,7 +852,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 m_728.Release(packet);
                 continue;
             }
-            if (bitStream->m_0 + size > maxBits) {
+            if (bitStream->m_0 + sizeP > maxBits) {
                 q->Insert(&packet, 0);
                 break;
             }

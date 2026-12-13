@@ -115,7 +115,17 @@ int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
                     claim behind the +2.  Top-level register is
                     unmangled, row unchanged. */
                  register unsigned int a3, register unsigned int a4,
-                 unsigned int a5, register CAlloc424 *alloc)
+                 /* B20R30: register a5 parameter (obj 376 vs
+                    orig 374, +2 extra push/pop, prefix push
+                    ebp vs orig push edi=dictSize).  R28 hinted
+                    a3, leaving a5 the only unhinted parameter;
+                    a5 is first-used in pool += a5 and the m_44
+                    store, so raising its priority at that use
+                    rotates callee-saved claims around dictSize/
+                    a4 toward orig edi=dictSize/ebp=a4, dropping
+                    the extra claim.  Top-level register is
+                    unmangled, row unchanged. */
+                 register unsigned int a5, register CAlloc424 *alloc)
 {
     // Round 2: dictSize parameter used directly (edi from
     // entry); default shift computed first, then overridden.
@@ -798,18 +808,28 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         // ptr0=pair+1/len1; else via ptr1 home
         // [esp+0x14] and ptr1=pair/len0; limit exit
         // *ptr0=pair[0], *ptr1=pair[1] unchanged).
+        /* B20R30: son pair viewed as two-field struct,
+           transplanted from twin B030 R29 where it gained
+           -2 (obj here 346 vs orig 373, -27: orig keeps
+           ptr0/ptr1/matchPos slot traffic this form folds
+           away).  Pair access was always array indexing
+           (pair[0]/pair[1], pair+1); &pp->hi/&pp->lo plus
+           pp->hi/pp->lo loads change the access-path shape
+           at the branch join toward orig slot homes for
+           ptr0/ptr1.  Same addresses/values. */
+        struct Pair424 { unsigned int lo; unsigned int hi; };
+        Pair424 *pp = (Pair424 *)pair;
         if (pb[len] < cur[len]) {
             *ptr0 = matchPos;
-            ptr0 = pair + 1;
-            matchPos = pair[1];
+            ptr0 = &pp->hi;
+            matchPos = pp->hi;
             len1 = len;
         } else {
             *ptr1 = matchPos;
-            ptr1 = pair;
-            matchPos = pair[0];
+            ptr1 = &pp->lo;
+            matchPos = pp->lo;
             len0 = len;
         }
-        delta = pos - matchPos; /* B20R10F tail recompute */
     }
     *ptr0 = 0;
     *ptr1 = 0;
@@ -1155,6 +1175,21 @@ __declspec(noinline) void Func0048B030(
            callee-saved seat, freeing the fourth slot so
            ptr0 reuses the matchPos parameter slot. */
         unsigned int len = len0 < len1 ? len0 : len1;
+        /* B20R30: Pair424 view hoisted above the len-match
+           block and used for the limit-exit stores too
+           (obj 302 vs orig 301, frame sub 0x10 vs 0xc).
+           R29 struct view on the branch join alone gained
+           -2 (304->302); the limit exit still used raw
+           *pair/pair[1] indexing, keeping pair's array
+           access path live alongside pp.  One struct
+           access path for all pair reads/writes changes
+           ptr0/ptr1 allocator shape toward orig three
+           frame slots, ptr0 over matchPos slot.  Same
+           addresses/values; branch pp decl below kept
+           (shadowing in its own scope is avoided by
+           renaming this one pp0). */
+        struct Pair424x { unsigned int lo; unsigned int hi; };
+        Pair424x *pp0 = (Pair424x *)pair;
         if (cur[len] == pb[len]) {
             // B20R5: upstream SkipMatchesSpec len loop
             // break form (orig unrolls one iteration,
@@ -1176,8 +1211,8 @@ __declspec(noinline) void Func0048B030(
                    differently than plain *pair deref,
                    shifting which local the allocator
                    spills to the fourth slot). */
-                *ptr0 = *pair;
-                *ptr1 = pair[1];
+                *ptr0 = pp0->lo;
+                *ptr1 = pp0->hi;
                 return;
             }
         }
@@ -1449,12 +1484,22 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                 unsigned char *ccur = p->m_0;
                 unsigned int cpos = p->m_4;
                 unsigned int clim = p->m_8;
-                cbp++;
-                ccur++;
-                cpos++;
-                p->m_14 = cbp;
-                p->m_0 = ccur;
-                p->m_4 = cpos;
+                /* B20R30: fused pre-increment stores in this
+                   FIRST advance tail (obj 376 vs orig 396,
+                   -20 = one tail cross-jumped).  R20-R29 all
+                   differentiated the second tail (store order,
+                   cmp swap, volatile clim/m_4, fused stores,
+                   register ccur/cbp, reference view) and the
+                   suffixes still merge; the first tail was
+                   never touched since B20R6 decl order.
+                   Fusing ++ into the stores here makes this
+                   suffix's shape distinct from the second
+                   tail's reference/volatile form, blocking
+                   cross-jump so both tails emit, +20.  Same
+                   values/order; cpos still compared below. */
+                p->m_14 = ++cbp;
+                p->m_0 = ++ccur;
+                p->m_4 = ++cpos;
                 if (cpos == clim)
                     Helper0048AD70_424(p);
             }
@@ -1673,7 +1718,14 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        the head is the one-byte-class scheduling change
        left, declaration order untouched). */
     register unsigned char *cur;
-    unsigned int lenLimit = p->m_10;
+    /* B20R30: register lenLimit (obj 445 vs orig 446, -1).
+       Register hints tried on cur/hashValue/hash2/hash3/pos/
+       count/len/pp/negDelta/result; lenLimit itself only ever
+       plain or volatile (B19R10).  It lives from entry to the
+       Spec call across both hash branches; hinting it is the
+       remaining one-byte-class allocator rotation, twin
+       B560 seats lenLimit in its own frame slot [esp+8]. */
+    register unsigned int lenLimit = p->m_10;
     /* B20R27: register hashValue (obj 445 vs orig 446, -1;
        register cur/hash2/hash3/pos/count/len/pp/negDelta/
        result and delta2/delta3/matchPos spills are present,
@@ -2140,7 +2192,17 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        the reference. */
     struct SLim0048B560 {
         unsigned int v;
-        operator unsigned int() const { return v; }
+        /* B20R30: __forceinline conversion operator (obj
+           458 vs orig 425, +33, prefix +0xb orig 83 obj
+           8d).  The R18 conversion-operator aggregate was
+           judged at obj 434 on the old frame; on the
+           current frame its uses are evidently not all
+           inlining, inflating every lenLimit read.  Forcing
+           the conversion inline restores plain-scalar reads
+           (orig cmp eax,4 / mov [esp+8],eax own frame slot)
+           while keeping the aggregate home that seats
+           lenLimit off the p parameter slot. */
+        __forceinline operator unsigned int() const { return v; }
     } lenLimit = { p->m_10 };
     unsigned int hash2Value;
     // B20R11F: cur declared after lenLimit (B20R11

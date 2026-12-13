@@ -502,7 +502,18 @@ int Func0047F9D0(void *amx, int *params)
     // Fix3: pool local forces orig a1 g load (eax=net,
     // ecx=pool); inline g->m_8->GetPlayer seats g in
     // ecx (8b0d, +1, w14 pattern).
-    CPlayerPoolW59 *pool = g_004FC438->m_8;
+    /* B20R30: net pointer local transplanted from twin
+       Func0047EDF0/FAC0 (obj 236 vs orig 230, +6; prior
+       axes pool/register-player/playerid locals, bs
+       placement, single-exit/early-return and level/
+       playerid2 forms -- net always reloaded from g at
+       the Send).  Holding net from the pool load through
+       the Send drops the second 8b0d g reload (6 bytes)
+       at the Send, seating net in the callee-saved seat
+       orig already claims; pool load and Send target
+       unchanged. */
+    CNetW59 *net = g_004FC438;
+    CPlayerPoolW59 *pool = net->m_8;
     /* B20R16: register hint on the player pointer
        (prior axes: pool local, Write8-side level
        forms, B20R15 single level load; the player
@@ -620,7 +631,7 @@ int Func0047F9D0(void *amx, int *params)
         CBitW59 bs;
         player->m_301f = (unsigned char)level;
         Write8W59(&bs, (unsigned char)level);
-        g_004FC438->Send00493C10(g_sz004BE978, &bs,
+        net->Send00493C10(g_sz004BE978, &bs,
                                  playerid2, 2);
         return 1;
     }

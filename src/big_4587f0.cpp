@@ -1369,7 +1369,19 @@ bool CRakPeer::RunUpdateCycle()
                    declaration seat, EH scope or struct
                    access path. Semantics identical;
                    address never taken. */
-                volatile unsigned short pingShort =
+                /* B20R30: pingShort back to plain, isolating
+                   volatile lastPing (obj 4817 vs orig 4780,
+                   +37; B20R28 volatile lastPing and B20R29
+                   volatile pingShort were both dosed against
+                   the same 4768 (-12) baseline and combined
+                   overshot +49). pingShort's three volatile
+                   movzx reloads are the larger of the two
+                   doses; removing only them while keeping
+                   volatile lastPing (never yet measured in
+                   isolation) targets roughly -37 back toward
+                   4780 without moving any declaration seat
+                   or EH scope. Semantics identical. */
+                unsigned short pingShort =
                     (unsigned short)ping;
                 if (lastPing <= 0 ||
                     ((ping < lastPing * 3) &&

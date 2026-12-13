@@ -317,14 +317,32 @@ void *StlBuynodeEarlyAnchor(void *expose,
    the catch as Catch@00491132. Anchor is not a unit;
    later anchors still emit the matched COMDATs under
    restored default pragmas, risk bounded to 136. */
+/* B20R30: first operator[] odr-use moved into a
+   console-like class member (obj 136 vs orig 114,
+   catch in-body at +0x72 instead of outlined
+   Catch@00491132). Every prior first route was a
+   free-function anchor (natural/optimize-s/
+   inline_depth 0-3/auto_inline, direct _Buynode,
+   address-of, insert, operator[]); the orig console
+   TU reaches _Insert/_Buynode from a member
+   function operating on its own map member, an
+   instantiation context (concrete class, this->m,
+   in-class member definition point) never tried
+   here. Pragmas/position unchanged from R29 so
+   only the caller shape varies; anchor class is
+   not a unit and later anchors still emit the
+   matched COMDATs, risk bounded to _Buynode 136. */
 #pragma optimize("s", on)
 #pragma auto_inline(off)
-void StlBuynodeFirstAnchor(CMapStrStl &m,
-                           const std::string &k)
+struct StlConsoleLike
 {
-    ConsoleVariable_s *&slot = m[k];
-    slot = 0;
-}
+    CMapStrStl m;
+    void Register(const std::string &k)
+    {
+        ConsoleVariable_s *&slot = m[k];
+        slot = 0;
+    }
+};
 #pragma auto_inline(on)
 #pragma optimize("", on)
 

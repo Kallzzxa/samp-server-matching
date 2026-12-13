@@ -215,17 +215,18 @@ int Func0047A6B0(void *amx, int *params)
     // shape) so the early-return guard's id<1000 proof
     // does not transfer and orig cmp ax,1000/jb/xor/jmp
     // GetPlayer re-check (+10) survives; obj 485 vs 495.
-    {
-        register void *e;
-        if ((unsigned short)params[1] >= 1000) {
-            return 0;
-        }
-        register unsigned short idx =
-            (unsigned short)params[1];
-        e = pool->m_24de4[idx];
-        if (!e) {
-            return 0;
-        }
+    /* B20R30: restore the GetSlotState guard and the
+       register hint on r together (obj 517 vs orig 495).
+       The +24 overshoot dates from the R19 inline
+       e/idx guard replacing GetSlotState (493 baseline
+       at R18 feedback); plain r in R29 changed nothing,
+       proving the register-r hint was inert under the
+       inline guard's seat chain. GetSlotState guard +
+       register r was never combined: guard revert
+       returns to ~493 and r's callee-saved push/pop
+       seat (skin ebx live for m_2fee) adds the +2. */
+    if (!pool->GetSlotState((unsigned short)params[1])) {
+        return 0;
     }
     {
         /* B20R14: volatile params[1] read for GetPlayer
@@ -298,7 +299,7 @@ int Func0047A6B0(void *amx, int *params)
                already claimed). Plain r dies at the m_2fea
                store, so it can stay in the call-result
                register and shed the seat shuffle. */
-            int r;
+            register int r;
             if (g_004FC444 && skin > 20000 &&
                 (r = g_004FC444->Method00497120(skin)) != -1) {
                 player->m_2fea = r;
@@ -1056,7 +1057,7 @@ int Func0047AD00(void *amx, int *params)
        pair back (cf. Toggle R18 / Skin R17 volatile-
        m_8 lever in this file, untried here).
        Semantics identical. */
-    register CPlayerW50 *player =
+    CPlayerW50 *player =
         (*(CPlayerPoolW50 *volatile *)&net->m_8)->GetPlayer(id);
     /* B20R20: named register team temp feeding both
        the m_2fe9 store and the later b.m_0 write
@@ -1115,7 +1116,18 @@ int Func0047AD00(void *amx, int *params)
        materialised ushort id replaces that reload
        with a plain move, shedding 2 bytes; id holds
        exactly (unsigned short)params[1]. */
-    x = id;
+    /* B20R30: restore the params[1] reload for x and
+       drop the register hint on player together
+       (obj 313 vs orig 289). x=id (R28) extended id's
+       live range across the bs ctor and exploded
+       291->313; restoring the xor+mov16 reload returns
+       to the 291 baseline (plain union id + volatile
+       m_8 getter + register player). Plain player was
+       never combined with that baseline: player dies
+       at the m_2fe9 store before bs construction, so
+       shedding its callee-saved push/pop seat gives
+       the -2 to 289. Semantics identical. */
+    x = (unsigned short)params[1];
     bs.Write((char *)&x, 16, 1);
     b.m_0 = (unsigned char)params[2];
     bs.Write((char *)&b, 8, 1);

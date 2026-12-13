@@ -773,8 +773,23 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        the callee-saved claim should shed the
        cascade back toward 5172-5176. */
     /* B20R29: reference local bound to *hdr for the codesize access (obj 5172 vs orig 5176, -4 in entry cluster; register/volatile/CONT/publics doses B20R6-B20R28 inert). Access-path layout never varied: hdr was always dereferenced through the pointer local, which obj caches in EAX/EBP (cod seated in EBP, PUSH EBP first) vs orig cod ECX/dat ESI/codesize EDX with hdr slot-homed. Binding AMX_HEADER &h = *hdr address-takes hdr's pointee through a reference local at this point, which may force hdr's slot home + one reload and rotate cod/dat/codesize claimants toward orig, pricing ~+4. Semantics identical; only this access uses h, rest of entry unchanged. */
-    AMX_HEADER &h = *hdr;
-    codesize = (cell)(ucell)(h.dat - h.cod);
+    /* B20R30: narrow the B20R29 struct reference to a
+       field reference (obj 5184 vs orig 5176, +8; R29
+       AMX_HEADER &h = *hdr overshot +12 from the 5172
+       baseline). Binding the whole header address-takes
+       hdr's pointee and forces hdr's slot home, so the
+       already-present volatile reloads at code= and the
+       data ternary now both emit real reload traffic on
+       top of the reference -- the +12 cascade. A
+       reference to the dat field only address-takes
+       &hdr->dat for the codesize minuend: cod stays a
+       plain hdr deref and hdr itself is not
+       reference-bound, so code=/data reload behaviour
+       returns toward the 5172 baseline while the lea
+       for &hdr->dat retains one extra entry instruction
+       (~+4) toward orig 5176. Semantics identical. */
+    cell &hdat = hdr->dat;
+    codesize = (cell)(ucell)(hdat - hdr->cod);
     code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
     /* B20R26: volatile re-read of amx->base at its
        third entry mention, the data-ternary else arm

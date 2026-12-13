@@ -1111,8 +1111,21 @@ void Func00408010(void *a)
         int loF;
         int hiF;
     } pair;
-    int &lo2 = pair.loF;
-    int &hi = pair.hiF;
+    /* B20R30: pair fields accessed DIRECTLY (macro
+       spelling keeps the body unchanged), reference
+       aliases dropped (obj 97 vs orig 95, prefix
+       push ebp vs orig push esi: the R29 int& aliases
+       take the fields' addresses, homing pair and
+       forcing the ebp frame, exactly the +2 overshoot;
+       scalar lo2/hi were 94 with fn=ebx, pair seating
+       itself never got a clean test). With no address
+       taken the fields scalarize and claim ebx/ebp in
+       layout order as R29 intended, leaving esi=fn /
+       edi=saved, no frame, and aArg's volatile-seeded
+       reload materialising the final +1 to 95.
+       Mangling unchanged (local types only). */
+#define lo2 pair.loF
+#define hi pair.hiF
     register int (__cdecl *fn)(void *, int, int, void *) =
         (int (__cdecl *)(void *, int, int, void *)) *
         (volatile int (__cdecl **)(void *, int, int, void *)) &

@@ -426,11 +426,20 @@ double GetElapsedTime()
        so the reload should sink after the static-init
        guard jne as in orig (-1 to 272) while volatile
        t + reference getter/setter keep both tails. */
-    struct SCurSec {
-        double v;
-        operator double&() { return v; }
-    };
-    SCurSec cur_sec = { cur_raw * 0.001 };
+    /* B20R30: cur_sec as a reference alias of cur_raw,
+       scaled in place (obj 274 vs orig 272, prefix diff
+       at +0x7 orig 08 obj 10 = frame sub esp,0x10 vs
+       orig 0x8: cur_raw and the B20R29 struct-wrapped
+       cur_sec each take an 8-byte frame home).  Aliasing
+       cur_sec onto cur_raw's slot removes one double
+       home, restoring orig frame size, and drops the
+       struct conversion/copy fld pair (-2) while the
+       reference ctor/getter/setter and volatile t keep
+       both duplicated fxch/fstp prev_time tails; the
+       in-place fmul still precedes the static-init
+       guard as in orig.  Same values/order. */
+    double& cur_sec = cur_raw;
+    cur_sec *= 0.001;
     /* B20R21: identity functor call node as the
        static ctor argument (obj 264 vs orig 272,
        -8 = merged init/steady x87 tails after the

@@ -227,8 +227,9 @@ int Func004798D0(void *amx, int *params)
     Helper00403100(*(void * volatile *)&amx, par[2], &cell); // B19R12: volatile-cast amx reload edx (orig mov edx,[ebp+8] per call, ebx=str1; R11 amx cached ebx, str1 eax, obj -6)
     Helper004031D0(cell, &len);
     // Round 5: amx_StrParam && form (orig jle/jz to str=0 block).
-    if (len > 0 && (str1 = str1r = (char *)_alloca(len + 1)) != 0) { // B19R9: str1r ebx + slot store
-        Helper00403350(str1r, cell, 0, len + 1); // B19R9: push ebx
+    register int len1; /* B20R30: len1 register claimant for first extraction, mirroring len2 second extraction in this same function (obj -5: len+1 recomputed at alloca+Helper merges; twin shape lea reg,[len+1]/push reg as len2 does below, first string never got it) */
+    if (len > 0 && (str1 = str1r = (char *)_alloca(len1 = len + 1)) != 0) { // B19R9: str1r ebx + slot store
+        Helper00403350(str1r, cell, 0, len1); // B19R9: push ebx
     } else {
         str1 = 0; // B19R11: slot imm-0 store only (orig mov [ebp-4],0 / mov ebx,[ebp-4]; R10 str1=str1r=0 gave xor ebx+store, obj -13)
         str1r = (char *)str1; // B19R11: volatile slot reload into ebx
@@ -484,8 +485,11 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
     CBitA41 bs;
     // Round 11 (b18): U16 conversion into params-slot temp
     // (orig xor eax/mov ax,[par+4], mov [params],eax).
-    Write16A41(&bs, U16_A41((unsigned short)par[1])); // B20R11F: by-value id temp coalesces dead params slot (orig xor eax/mov ax,[edi+4], push1/16, lea ecx,[ebp+c], push, lea ecx,bs, state store, late store eax; self-assign stored before pushes, obj +7)
-    Write8A41(&bs, slenb); // B20R11F: by-value slen byte temp (orig push1/8, lea edx,[ebp+f], push, lea ecx,bs, late mov [ebp+f],bl)
+    /* B20R30: SendClientMessageToPlayer twin params-slot Write shape (obj +7: two by-value temps each add lea+late-store scheduling; 0x47b370 matched shape stores id dword into dead params slot, slen byte at params+3, direct lea Writes) */
+    params = (int *)U16_A41((unsigned short)par[1]);
+    bs.Write((char *)&params, 16, 1);
+    ((unsigned char *)&params)[3] = slenb;
+    bs.Write((char *)&params + 3, 8, 1);
     bs.Write2(str, slenb);
     ((CNetA41u *)g_004FC438_A41)
         ->SendAll00493960(g_sz004BE8E0_A41, &bs, 0xffff, 3);
@@ -553,12 +557,11 @@ int Func0047B810(void *amx, int *params)
         return 0;
     {
     CBitA41 bs;
-    params = (int *)style;
-    bs.Write((char *)&params, 32, 1);
-    params = (int *)time; // B20R17: plain time reload (orig edx=[ebp-0x10])
-    bs.Write((char *)&params, 32, 1);
-    params = (int *)slen;
-    bs.Write((char *)&params, 32, 1);
+    /* B20R30: GameTextForPlayer twin Write shape (obj +5: three explicit params-slot stores + lea params each; by-value Write32 temps store late into dead slot as in 0x47b970, slen via dead time slot like twin time=slen) */
+    Write32A41(&bs, style);
+    Write32A41(&bs, time);
+    time = slen;
+    bs.Write((char *)&time, 32, 1);
     bs.Write2(str, slen);
     ((CNetA41u *)g_004FC438_A41)
         ->SendAll00493960(g_sz004BE8E8_A41, &bs, 0xffff, 3);
@@ -723,8 +726,9 @@ int Func0047D495(void *amx, int *params)
     {
         Helper00403100(amxr, par[2], &cell1); // B20R10: amxr arg
         Helper004031D0(cell1, (int *)&len1a);
-        if (len1a > 0 && (str1 = (char *)_alloca(len1a + 1)) != 0) {
-            Helper00403350(str1, cell1, 0, len1a + 1);
+        register int len1; /* B20R30: len1 register claimant, len1=len1a+1 in && (obj -4: len1a+1 recomputed at alloca+Helper sites merges/shortens; matched-twin extraction shape 0x47b370/0x47b970 lea reg,[len+1] pushed at Helper, never tried for str1 here) */
+        if (len1a > 0 && (str1 = (char *)_alloca(len1 = len1a + 1)) != 0) {
+            Helper00403350(str1, cell1, 0, len1);
         } else {
             str1 = 0;
         }
@@ -1257,7 +1261,9 @@ int Func004802D5(void *amx, int *params)
     v1 = par[3];
     // Round 6 (b18): int slen (orig ebx, cmp bl,0x90).
     register int slen = strlen(str); // B19R5: volatile c+len -12->-1; register slen (orig ebx) final steer
-    if ((unsigned char)slen <= 0x90) { // B19R10: nested slen guard (orig ja far to tail)
+    if ((unsigned char)slen > 0x90) /* B20R30: flat early-return slen guard, bs in bare block (obj +3: nested-positive ja-far + shared xor tail emits extra branch/tail bytes; flat return before bs scope needs no dtor tail, cf. flat guards in 0x47b810/0x4807f5 twins; prior axes were volatile len/state/v-slots, never slen guard flattening) */
+        return 0;
+    {
     CBitB41 bs;
     // B18R14: revert R13 temp-id-slot/direct Writes
     // (503->483) to by-value temps.
@@ -1423,7 +1429,7 @@ int Func004807F5(void *amx, int *params)
         addr = parv[6]; /* B20R14: addr via volatile view */
         b = (unsigned char)parv[7]; /* B20R14: b via volatile view */
         c = (unsigned char)slen; // B20R11F: c byte store last (orig mov [ebp+0x58],bl after b store, before Write call)
-        bs.Write((char *)(unsigned char *)&c, 8, 1); // B19R7: cast volatile c addr
+        Write8B41(&bs, c); /* B20R30: by-value volatile c like b Write8B41 below in same function (obj -5: direct lea-only c lacks orig reload+restore of own slot that b already has; twin symmetry c/b byte writes) */
         bs.Write2(str, (unsigned char)slen);
     }
     /* B20R15: by-value Write32 helper axis (prior: len-temp

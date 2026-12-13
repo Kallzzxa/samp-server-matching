@@ -535,7 +535,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
            idx shift -- is byte-for-byte the current
            sequence. */
         register unsigned int idx;
-        register int bit = (symbol >> 7) & 1;
+        register unsigned int bit = (symbol >> 7) & 1; /* B20R30: unsigned bit, matched-twin transplant (C0B0/C1A0 in this file use unsigned bit with (-(int)bit>>4) term; bit here was signed int in every form, obj 63 vs orig 64 only push ebx). Twin signedness changes bit live-range/allocator priority so idx should claim edi (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Paired with cast in term below. */
         // B18R10: plain prob, register idx (orig edi=
         // prob then edi=idx, ebx=bit then ebx=prices
         // load, eax=price, ecx=symbol; register prob
@@ -1111,7 +1111,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     register unsigned int bpart = prices[(p1 ^ 0x7f0) >> 4]; /* B20R29: register bpart (obj 263 vs orig 261, first call reloc +0x71, so +2 sits in the prologue; hints were shuffled on probs/p1/p1c/t/i/base3 and dropped from p0/prices, but bpart was plain in every form since B20R10F). Orig ecx=bpart held across the t load then ecx+=eax for b; claiming that live range should drop a bpart spill/reload copy behind the +2 toward 261. Same value, caller/mangling unchanged. */
     register unsigned int t = prices[(p0 ^ 0x7f0) >> 4]; /* B20R28: register t (obj 263 vs orig 261, first call reloc +0x71 vs orig implies prologue +2; t plain in every named-t form since B19R8, hints shuffled on probs/p1/p1c/i/c/base3 but never t). Orig eax=t held across both bpart/c adds (ecx+=eax, ebp+=eax); claiming that live range should drop the t spill/reload copy behind the +2 toward 261. Same value. */
     b = bpart + t; /* B20R10F */
-    unsigned int c = prices[p1c >> 4] + t; /* B20R11F plain c/i */
+    register unsigned int c = prices[p1c >> 4] + t; /* B20R30: register c alone in current layout (obj 263 vs orig 261, +2 in prologue; register i R24, register t R28, register bpart R29 all inert, c plain since B20R11F and register c only in pre-volatile-prologue B18 shapes). Orig ebp=c held across all three loops; claiming ebp for c at its load point should drop a c spill/reload copy behind the +2 toward 261. Same value. */
     register unsigned int i; /* B20R24: register i alone, c stays plain (c/i both plain since B20R11F, register c/i only in pre-volatile-prologue B18 shapes; obj 263 vs orig 261, orig ebx=i held across all three loops/calls, ebp=c). Claiming ebx for i at its declaration in the current volatile-slot prologue layout should drop the i spill/reload pair behind the +2 toward 261 without reviving the register-c claimant. Same loop semantics. */
     for (i = 0; i < 8; i++) {
         if (i >= num) {
@@ -1637,22 +1637,21 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
             // push/pop ecx spill pair, -3 toward
             // 209.  Signature/mangling unchanged.
             register unsigned int oldNext = next;
-            register char *nnOpt = (char *)e + oldNext * 0x30; /* B20R22: named nnOpt tail base for the nn/nnBack loads and both tail stores (curOpt/nextOpt bases exist for cur/next slots, plain e/m4/tail drops and register shuffles inert at obj 208 vs orig 209; the tail slot was always recomputed as indexed EU(e,oldNext*0x30+disp) four times). A held tail base mirroring curOpt/edi and nextOpt/eax gives the loop tail the extra base live range/lea orig carries, expected +1 toward 209. Same addresses. */
-            register unsigned int nn = *(unsigned int *)(nnOpt + 0x54c);
-            // B20R10F: register nnBack (register curOpt
-            // B20R10 inert, obj 208 vs orig 209; orig
-            // edi=oldNext / edx=nn load / ebx=nextBack
-            // copy / ebp=nnBack load held as nextBack
-            // across the loop).  Claiming ebp for
-            // nnBack at its load point should seat the
-            // tail loads as orig and restore the
-            // missing byte (push/nop placement), +1
-            // toward 209.  nnBack scope is this tail
-            // block only.
+            /* B20R30: nnOpt tail base dropped, indexed EU accesses
+               restored in current layout (obj 227 vs orig 209, prefix
+               mov vs orig push ebx; nnOpt base added B20R22 at 208
+               but split-decl/register-opt0/e-rebound R23-R25 since
+               stacked held bases opt0/curOpt/nextOpt/nnOpt plus
+               e/index/next/nextBack/oldNext/nn/nnBack, register
+               pressure spilling +18). Removing the nnOpt claimant
+               lets the tail slot recompute as indexed addressing,
+               dropping spill/reload code toward 209 and restoring
+               push ebx prefix. Same addresses/values. */
+            register unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
             register unsigned int nnBack =
-                *(unsigned int *)(nnOpt + 0x550);
-            *(unsigned int *)(nnOpt + 0x54c) = index;
-            *(unsigned int *)(nnOpt + 0x550) = nextBack;
+                EU(e, oldNext * 0x30 + 0x550);
+            EU(e, oldNext * 0x30 + 0x54c) = index;
+            EU(e, oldNext * 0x30 + 0x550) = nextBack;
             // B20R5: next/nextBack assigned before index
             // (orig edi=oldNext held, esi=edi last before
             // jnz; index-first may free oldNext early).
@@ -2499,11 +2498,18 @@ void Func0048F000(float w, float x, float y, float z,
        the paired loads should stay late as orig at
        same size. Same stores/values, signature
        unchanged. */
-    struct CTail34 { float *p21; float *p12; };
-    CTail34 tail = { m21, m12 };
-    *tail.p21 = s21;
+    /* B20R30: tail pointers as a local array pair instead of the
+       B20R29 struct pair (struct aggregate left the volatile m21
+       load hoisted to +0xa0 into orig fstp st0; plain/register/
+       reference/volatile/index locals all hoisted too). Array
+       aggregate initialisation ties both volatile parameter reads
+       to one point after s21 with indexed tail[0]/tail[1] stores,
+       a different addressing/scheduling shape that should keep
+       the paired m21/m12 loads late at +0xb8 as orig, same size. */
+    float *tail[2] = { m21, m12 };
+    *tail[0] = s21;
     register float s12 = (yz - wx) + (yz - wx);
-    *tail.p12 = s12;
+    *tail[1] = s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -2960,8 +2966,7 @@ void CUnk0048F600::Method()
                 }
             } while (++i <= count);
         }
-        EB(this, 0x21) = 0;
-        memset(EP(this, 0x22), 0, 0x23 * 4 + 2);
+        memset(EP(this, 0x21), 0, 0x23 * 4 + 3); /* B20R30: merged zeroing (obj 270 vs orig 268; byte store at 0x21 plus memset at 0x22 in every form, guard/claimant/struct-view axes inert). One memset from 0x21 length 0x8f zeroes exactly the same bytes 0x21..0xaf, dropping the separate byte-store instruction behind the +2 toward 268. EH scope unchanged. */
     }
 }
 

@@ -1375,8 +1375,9 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        (node overwritten by operator new), semantics
        identical. */
     node = (CNode00482F40 *)cnt;
+    /* B20R30: m_c store through node, not cnt (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs obj 47 mov eax,[edi+0xc], inc/store EAX before push). R27 added cnt->node copy but store still read cnt, so cnt stayed the live claimant and took EAX. Storing (CByte*)node makes node itself live into the alloc argument, completing cnt->node coalescing into node's ESI home with push 0x11b interleaving before the store. Semantics identical: node==cnt here. */
     node = (CNode00482F40 *)operator new(
-        (self->m_c = cnt, 0x11b));
+        (self->m_c = (CByte00482F40 *)node, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -2139,7 +2140,8 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
                 ((CObj00475D30 *)0)->Helper(w);
                 return 1;
             } else {
-                sub->m_pp[b4]->Helper(w);
+                /* B20R30: receiver via raw sub+b4*4 view (obj 91 vs orig 98; orig movzx ecx,cl then load receiver, push edx Helper tail). Raw base+offset was only tried on the pool slot (R29), never the sub receiver: explicit byte arithmetic needs b4 widened in its own register (CL) plus sub base, instead of folding into the indexed member access, restoring missing bytes. Semantics identical. */
+                (*(CObj00475D30 **)((char *)sub + (int)b4 * 4))->Helper(w);
                 return 1;
             }
         }
@@ -2526,7 +2528,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
                before the item->m_4 load claims EAX,
                should rotate w to DX and restore the
                missing cmp byte). */
-            best = w;
+            /* B20R30: best assigned from wi, not w (obj 100 vs orig 103; orig mov dx,[ecx]/cmp dx,0xffff/movzx edx,dx/cmp edx,esi, esi=best). wi (register ushort, R25/R28) was only consumed by the compare; best=w lets w die at the compare and folds the widening. best=(int)wi keeps wi live into the store, materialising movzx edx,dx then mov esi,edx as orig and restoring pad/cmp bytes. Semantics identical: wi==w here. */
+            best = (int)wi;
             result = item->m_4;
         }
         item++;
@@ -3680,7 +3683,8 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // declaration, before pos, should claim EDI and
         // restore the pad byte; the lea can still sink
         // behind the m_0 test as orig).
-        register CNode0040C470 **base; /* B20R10: assigned in guard */
+        /* B20R30: plain base, register hint dropped (obj 110 vs orig 109, prefix +0x4 arg offset 0x10 vs orig 0x8 -- extra callee-saved pushes before arg load; orig push esi only, rest sunk behind guards). Plain-node (R27) and plain-lim (R28) drops were tried, base stayed register since B19 through every claim set; its hint may pull push edi ahead of the guard. Plain base live across search+shift should still home in EDI naturally, letting pushes shrink-wrap behind guard and trimming extra byte. */
+        CNode0040C470 **base; /* B20R10: assigned in guard */
         // B19R3: register pos (orig xor edx=pos, edi=base,
         // esi=pp cursor, 6-byte align pad at shift head;
         // register base+pp obj 108 vs 109 inert -- register

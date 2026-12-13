@@ -1558,7 +1558,10 @@ void CUnk00487730::Wrap()
         // shape, should seat z in ecx (the arg-setup
         // register) and force both stores ahead of
         // the push 0, leaving edx/eax for x/y).
-        Method00484290((m_84.m_8 = m_2cfd.m_8 = (int)z, 0));
+        /* B20R30: z pair as separate stores, plain call, reference locals kept (obj 180 vs orig 166, +0xd orig 93 obj a1; the reference locals B20R15 were layered on the comma-arg z stores B20R14 and the pair ballooned +14 over the prior exact-size shapes). Reference locals alone, with the z stores sequenced ahead of a plain Method00484290(0), are untried: dropping the comma/assignment arg expression removes the extra materialisation while the reference claimants still defer z/x/y loads to first store use, z first, seating z=ecx/x=edx/y=eax and restoring 166. */
+        m_84.m_8 = z;
+        m_2cfd.m_8 = z;
+        Method00484290(0);
         // B20R13: x/y stores source-grouped on unsigned
         // register locals (orig loads z/x/y into
         // ECX/EDX/EAX, z pair, push 0/mov ecx,esi, then
@@ -2031,12 +2034,13 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        order, so push id should seat after mov
        ecx,this at both sites.  Same callees/args. */
     /* B20R28: pid by const reference, id by value in both mid helpers (orig push pid/mov ecx,this/push id at +0x94 and +0xd1; obj pushes id/uid ahead of mov ecx, exact size). Reference-id B20R27 and by-value pid in every helper form were inert; deferring the pid load to a deref inside the inlined helper, evaluated first right-to-left, should pin push pid ahead of mov ecx,this, with id push after. Same callees/args. */
+    /* B20R30: this-pointer by reference in both mid helpers (orig push pid/mov ecx,this/push id at +0x94 and +0xd1; obj pushes id/uid ahead of mov ecx, exact size). By-value this, const-ref pid/id, register this-temps and every arg-order form were inert; a reference-to-pointer this claimant defers the this load to a deref inside the inlined helper, sequenced between the pid and id pushes in right-to-left evaluation. Same callees/args, call sites pass the existing register lvalues. */
     struct Notify1Mid_00483AA0 {
-        static __forceinline void Call(int id, CPool00483AA0 *pool, const unsigned short &pid)
+        static __forceinline void Call(int id, CPool00483AA0 *&pool, const unsigned short &pid)
         { pool->Method00467860U(id, pid); }
     };
     struct Notify2Mid_00483AA0 {
-        static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, const unsigned short &pid)
+        static __forceinline int Call(unsigned short id, CSub00483AA0A *&sub, const unsigned short &pid)
         { return sub->Method0046ECA0U(id, pid); }
     };
     /* B20R20: const-pointer this local + direct call
@@ -3086,7 +3090,9 @@ struct CMap00483490 {
            right load to edx.  Same load, same value. */
         /* B20R28: head reference alias inside EraseInline (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right mov edx,[edi+8]/push edx; obj colors both transients EAX, exact size). Head reference/register/const/split forms were tried in ClearInline, never as an alias born inside the template at the parent load; the reference claimant should seat head in ecx and cascade right to edx. */
         THead &headRef = *head;
-        node = root = (CNode00482A60 *)((int *)&headRef)[1];
+        /* B20R30: parent load through a local clone-struct view of head (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right mov edx,[edi+8]; obj colors both transients EAX, exact size). Int-index/field/byte-offset/pointer-index loads and the head reference alias were inert; a differently-typed view pointer born at the load is the untried access path and should seat head in ecx, cascading right to edx. Same offset/value. */
+        struct HeadView00483490 { char _pad[4]; CNode00482A60 *m_parent; };
+        node = root = ((HeadView00483490 *)&headRef)->m_parent;
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -3770,7 +3776,8 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        id only tried on older shapes (B20R5); dropping
        the register claimant should seat id=esi and
        shrink-wrap ebp/edi past the scan (-1). */
-    unsigned short id = 0;
+    /* B20R30: register id on the current plain-s/split-buf/signed-idx base (obj 209 vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi with ebp/edi shrink-wrapped past scan). Register id was only tried on older claimant bases (volatile s, str/self/idx claimants, nested body); plain id B20R20 plus split buf B20R27 and signed idx B20R28 changed the claimant set since, so a lone register id now should seat id=esi in the prologue and sink ebp past the early return (-1). */
+    register unsigned short id = 0;
     // B20R14: flat && scan condition (orig push
     // ebx/esi only, id=ESI, ebp/edi pushed after
     // the scan; while+break scan on register s/id/
@@ -4261,8 +4268,11 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        ahead of i/zero/str, which should leave edi
        for str at the loop exit and drop the extra
        pair (-2).  Same pointers, same loop. */
-    unsigned char *q = (unsigned char *)this + 0x41;
-    int *r = m_1305;
+    /* B20R30: q/r split declaration/assignment (obj 199 vs orig 197, ebp push/pop pair seated instead of orig push edi/mov edi,s at +0x34 after the loop). Declaration order q-before-r B20R27 and every str/dest claimant form were inert; split decl/assign was tried for str/i/dest but never for the two loop pointers themselves, whose claimant birth moving to the assignments should reseat claimant order ahead of zero/i/str, leaving edi for str and dropping the extra pair (-2). Same pointers/loop. */
+    unsigned char *q;
+    int *r;
+    q = (unsigned char *)this + 0x41;
+    r = m_1305;
     /* B20R17: i decl-initialized before zero (obj 199
        vs orig 197, +0x34 orig push edi/mov edi,s vs obj
        mov).  Split i with i=12 after zero=0 initializes

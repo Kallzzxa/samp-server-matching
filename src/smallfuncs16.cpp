@@ -1614,8 +1614,22 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        accesses forces the hi cmp scheduling and
        the orig arg-slot disp; tail whole-__int64
        store untouched. Same semantics. */
-    if (((int *)&p->m_18)[1] != (int)(offset >> 32) ||
-        ((int *)&p->m_18)[0] != (int)offset || !offset) {
+    /* B20R30: m_18 split compare LO-first (R29
+       hi-first broke the prologue: CI diff now at
+       +0x2, orig 53 8b542408 8b4a18 = push ebx;
+       mov edx,[esp+8] p; mov ecx,[edx+0x18] m_18
+       lo, obj seats dest/len first). Orig loads
+       p and m_18-lo first and cmps ecx,ebp (lo)
+       before push esi; whole-__int64 compare
+       matched the prologue but scheduled that cmp
+       late (+0x11 diff pre-R29), hi-first split
+       fixed scheduling at the cost of the entry
+       loads. Lo-first int-view split is untried:
+       forces the orig entry p/m_18-lo loads and
+       the early lo cmp, hi dword second. Same
+       semantics (either dword differs). */
+    if (((int *)&p->m_18)[0] != (int)offset ||
+        ((int *)&p->m_18)[1] != (int)(offset >> 32) || !offset) {
     // Batch 18 round 9: register __int64 pos (orig pos
     // lives only in eax/ecx through the walk -- add
     // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,

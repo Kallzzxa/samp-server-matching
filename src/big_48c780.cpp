@@ -1428,11 +1428,18 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             // B19R7: plain store; the read below is
             // volatile (see decl).
             litPrice = price2;
-            if (price2 < p->optimum[cur + 1].Price) {
-                p->optimum[cur + 1].Price = price2;
-                p->optimum[cur + 1].PosPrev = cur;
-                p->optimum[cur + 1].BackPrev = 0xffffffff;
-                p->optimum[cur + 1].Prev1IsChar = 0;
+            /* B20R30: literal optimum[cur+1] cluster via
+               the already-bound optCur base (optCur[1]),
+               twin of the reconstruction segment where
+               orig keeps &optimum[cur] in EBX; index form
+               recomputes the stride-0x30 address per
+               mention. No new claimant local (R29 fresh
+               opt cache cost +16). */
+            if (price2 < optCur[1].Price) {
+                optCur[1].Price = price2;
+                optCur[1].PosPrev = cur;
+                optCur[1].BackPrev = 0xffffffff;
+                optCur[1].Prev1IsChar = 0;
                 newLen = 1;
             }
         }

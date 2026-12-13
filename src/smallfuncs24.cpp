@@ -2075,9 +2075,26 @@ int Func004708E0(void *amx, int *params)
            tried (goto/ternary/default-init/positive
            if-else all keep lea first). Semantics
            identical. Predict +4 (xor+jmp materialise). */
-        if (pid2 >= 0x3e8) {
+        /* B20R30: switch form for the name bound
+           recheck (obj 162 vs orig 166, -4; if/else
+           both arm orders, goto, ternary, default-
+           init, At() member and pool-local R22-R29
+           all fold orig's cmp ax,0x3e8 / jc lea edi /
+           xor edi,edi / jmp over lea into a select).
+           A switch on the bound predicate is the one
+           control shape never tried here: VC7.1
+           lowers a two-case switch through a real
+           cmp/branch dispatch with separate case
+           blocks rather than the if-conversion select,
+           so the xor edi,edi fallthrough arm and jmp
+           over the lea should materialise. Semantics
+           identical: case 1 is exactly pid2 >= 0x3e8.
+           Predict +4. */
+        switch (pid2 >= 0x3e8) {
+        case 1:
             name = 0;
-        } else {
+            break;
+        default: {
             /* B20R29: pool pointer cached in a local
                inside the bound-ok arm only (obj 162 vs
                orig 166, -4; inverted arm R28 still
@@ -2097,6 +2114,8 @@ int Func004708E0(void *amx, int *params)
                Semantics identical. Predict +4. */
             Pool24 *pool = (Pool24 *)g_004FC438->m_8;
             name = pool->At(pid2);
+            break;
+        }
         }
     }
     // R10: Import result in a named ip local before the

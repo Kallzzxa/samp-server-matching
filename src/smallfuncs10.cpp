@@ -719,343 +719,40 @@ void CUnk00465EA0::Wrap(int id)
        allocation priority for ECX as flag base +
        Helper this, freeing EAX for movzx eax,si and
        deleting mov ecx,eax (-2). */
-    CElem00465EA0 *e;
+    /* B20R30: matched-twin transplant of 0x00465f00
+       (bound 1000, same pool/flag/Helper shape, already
+       byte-matches) adapted only with orig's self-skip
+       and e null test (obj 95 vs orig 93, excess
+       mov ecx,eax, e=EAX).  Bound-before-e-load was
+       the one form that reached orig size 93 (B20R11F,
+       mov deleted) but its cmp/load order was swapped;
+       it differed from the twin by a hoisted e, a
+       pointer-deref flag and later uid/GetFlag/Is-At
+       claimants accumulated since.  Exact twin form --
+       highest/i decls, e born at the m_pp2 load inside
+       the loop, m_flag subscript, no uid -- should keep
+       e seated in ECX as flag base + Helper this with
+       movzx eax,si index (-2), and the e null test
+       dependency may let the scheduler hoist the load
+       above the bound cmp into orig order. */
     int highest = m_highest;
     unsigned short i = 0;
     if (highest >= 0) {
         do {
-            // B19R9: single && chain with the e
-            // assignment inside the condition, test
-            // order exactly orig (cmp bx,si self-skip,
-            // ecx=m_pp[i] test, ecx=m_pp2[i] test,
-            // cmp si,0x3e8, eax=movzx si, dl=[eax+ecx+
-            // 0x155], push esi, call, no mov).  R8
-            // member CallIfFlag still obj 95 vs orig
-            // 93 with e=EAX + mov ecx,eax; R7 nested
-            // ifs + id-first raw flag also 95.  In one
-            // chain there is no statement boundary
-            // between the m_pp test (ECX) and the
-            // m_pp2 load, so the allocator should
-            // reuse ECX for e as both flag base and
-            // this, deleting mov ecx,eax.  Flag via
-            // the matched siblings' e->m_flag
-            // subscript.  Expect 95 -> 93.
-            // B19R10: bound+flag via the volatile-e
-            // Flag00465EA0(id, e) dummy above instead
-            // of the inline subscript (see dummy).
-            // B19R11: ONE variable p reused for both
-            // pool loads (R10 obj 95 vs orig 93: ecx=
-            // m_pp[i] test, eax=m_pp2[i], movzx ecx,si,
-            // dl=[ecx+eax+0x155], push esi, mov ecx,eax;
-            // orig ecx=m_pp[i], ecx=m_pp2[i] overwriting
-            // it, movzx eax,si, dl=[eax+ecx+0x155], push
-            // esi, call, no mov).  The separate e local
-            // claimed EAX (the dead i index) and pushed
-            // the movzx id into ECX; reusing p gives the
-            // second load p's existing ECX home, freeing
-            // EAX for the movzx index and deleting
-            // mov ecx,eax.  Flag dummy unchanged.
-            // Expect 95 -> 93.
-            // B19R12: typed CElem* p reused for both
-            // pool loads (R11 void* p reuse still obj
-            // 95 vs orig 93: ecx=m_pp[i] test, eax=
-            // m_pp2[i], movzx ecx,si, dl=[ecx+eax+
-            // 0x155], push esi, mov ecx,eax; orig ecx=
-            // m_pp[i], ecx=m_pp2[i] overwriting it,
-            // movzx eax,si, dl=[eax+ecx+0x155], push
-            // esi, call, no mov).  The void* cast at
-            // the Helper call breaks p's this-identity,
-            // so the allocator homes the second load
-            // in EAX; a typed p whose value flows
-            // uncast into both the flag dummy and the
-            // thiscall should keep p's first-load ECX
-            // home for the second load, freeing EAX
-            // for the movzx index and deleting
-            // mov ecx,eax.  Typed-e-only-second-load
-            // (R10) and void*-reuse (R11) were each
-            // tried; typed+reuse was not.  Expect
-            // 95 -> 93.
-            // B20R2: continue-guard form in exact orig
-            // test order (single && chain + Flag dummy
-            // obj 95 vs orig 93, mov ecx,eax excess;
-            // orig cmp bx,si je / ecx=m_pp[i] test /
-            // ecx=m_pp2[i] test / cmp si,0x3e8 /
-            // eax=movzx si / dl=[eax+ecx+0x155] / push
-            // esi / call, no mov).  Sequential guards
-            // with e named after the m_pp test and the
-            // bound after the e test -- the matched
-            // siblings' guard shape -- should seat
-            // e=ecx as flag base+this and delete the
-            // mov.  Flag dummy no longer used here.
-            // B20R3: nested-positive form (continue
-            // guards R2 still obj 95 vs orig 93, excess
-            // mov ecx,eax; orig ecx=m_pp2[i] test /
-            // cmp si,0x3e8 / eax=movzx si / dl=[eax+ecx
-            // +0x155] / push esi / call, no mov).
-            // Positive nesting with e scoped inside
-            // the m_pp arm (matched-sibling shape)
-            // should seat e=ecx as flag base+this.
-            // B20R6: one typed e reused for BOTH pool
-            // loads in this nested-positive form (obj
-            // ecx=m_pp[i] test, eax=m_pp2[i], movzx
-            // ecx,si, dl=[ecx+eax+0x155], push esi,
-            // mov ecx,eax; orig ecx=m_pp[i], ecx=
-            // m_pp2[i] overwriting it, movzx eax,si,
-            // dl=[eax+ecx+0x155], push esi, call, no
-            // mov).  Typed reuse was only tried in
-            // the && chain with the Flag dummy (R12),
-            // whose dummy boundary pulled e into EAX;
-            // with the inline flag here, e's first
-            // load home ECX should carry to the
-            // second load, freeing EAX for the movzx
-            // index and deleting mov ecx,eax.
-            // B20R10: continue guards + member GetFlag
-            // (nested-reuse R6 still obj 95 vs orig 93,
-            // e=EAX + mov ecx,eax; orig ecx=m_pp[i],
-            // ecx=m_pp2[i] overwriting it, cmp si,0x3e8,
-            // movzx eax,si, dl=[eax+ecx+0x155], push
-            // esi, call, no mov).  GetFlag was only
-            // tried inside an && chain and CallIfFlag
-            // folded the call in; guards with e named
-            // after the m_pp test and used as this for
-            // both GetFlag (bound+flag) and Helper
-            // should claim ECX for e, freeing EAX (the
-            // dead i index) for movzx eax,si and
-            // deleting mov ecx,eax.  Expect 95 -> 93.
-            // B20R10F: e via the inline pool Get(i)
-            // getter above (B20R10 guards + GetFlag
-            // still obj 95 vs orig 93, e=EAX + mov
-            // ecx,eax; orig ecx=m_pp[i] test, ecx=
-            // m_pp2[i] overwriting it, cmp si,0x3e8,
-            // movzx eax,si, dl=[eax+ecx+0x155], push
-            // esi, call, no mov).  The getter axis was
-            // never tried here (dummies/reuse/guards/
-            // nested/GetFlag only): inside Get the
-            // m_pp test value is dead at the m_pp2
-            // load, so both loads should share ECX
-            // and e arrive already seated as flag
-            // base + Helper this, deleting mov
-            // ecx,eax.  Self-skip, GetFlag guard and
-            // Helper call unchanged.  Expect 95 -> 93.
             if (i == (unsigned short)id) {
                 continue;
             }
-            // B20R11F: matched-sibling guard order
-            // (bound before e load, member flag) with
-            // the e null test inserted after the load
-            // (B20R10F Get+GetFlag obj 95 vs orig 93,
-            // prefix diff +0x10 jump offset 0x48 vs
-            // orig 0x46, excess mov ecx,eax; orig
-            // ecx=m_pp[i] test, ecx=m_pp2[i] test, cmp
-            // si,0x3e8, movzx eax,si, dl=[eax+ecx+
-            // 0x155], push esi, call, no mov).  Bound-
-            // before-load was only tried without the
-            // e test in siblings 465e40/465f00; here
-            // the inserted e test should let the
-            // scheduler hoist the m_pp2 load into
-            // ECX (overwriting m_pp) ahead of the
-            // bound cmp, freeing EAX for movzx eax,si
-            // and deleting mov ecx,eax.  Expect
-            // 95 -> 93.
-            /* B20R14: orig test order restored (e load
-             * + e test BEFORE the bound cmp) with a
-             * register e.  B20R11F bound-before-load
-             * reached orig size but CI first diff is
-             * +0x28: obj cmp si,1000 (66 81 fe e8) where
-             * orig has mov ecx,[edi+eax*4+0x25d84]
-             * (8b 8c 87 84), i.e. only the order is
-             * wrong now.  Orig-order guards (B20R2) used
-             * a plain e + subscript flag and seated
-             * e=EAX (95); the pointer-deref flag form
-             * below arrived with R11F and was never
-             * combined with orig order, and register
-             * (allocation priority for e's ECX this-home)
-             * was never tried in this function.  Source
-             * order should emit load/test/cmp as orig
-             * while register+pointer flag keep e=ECX,
-             * no mov ecx,eax, size stays 93. */
-            /* B20R25: split Is()/At() template-shaped
-               pool access (obj 95 vs orig 93, excess
-               mov ecx,eax, e=EAX, movzx uid in ECX;
-               orig ecx=m_pp[i] test, ecx=m_pp2[i]
-               overwriting it, cmp si,0x3e8, movzx
-               eax,si, dl=[eax+ecx+0x155], push esi,
-               call, no mov).  The combined Get()
-               getter (B20R10F) and every dummy/reuse/
-               guard/uid/flag-temp axis seated e in
-               EAX; the split Is()/At() shape was only
-               tried in mirror twin 0x00463f80, where
-               its obj seated the At() result in ECX
-               (the this-home) -- exactly the seat
-               orig wants here.  Is(i) test value dead
-               at the At(i) load, so both loads should
-               share ECX, freeing EAX for movzx eax,si
-               and deleting mov ecx,eax (-2).  uid
-               placement, bound, flag temp, call and
-               test order unchanged. */
-            struct CPoolX00465EA0 {
-                char _pad[0x24de4];
-                void *m_pp[1000];
-                CElem00465EA0 *m_pp2[1000];
-                __forceinline bool Is(unsigned short i)
-                {
-                    return m_pp[i] != 0;
-                }
-                __forceinline CElem00465EA0 *At(
-                    unsigned short i)
-                {
-                    return m_pp2[i];
-                }
-            };
-            if (!((CPoolX00465EA0 *)this)->Is(i)) {
+            if (!m_pp[i]) {
                 continue;
             }
-            /* B20R17: uid born BEFORE the e load (obj 95
-               vs orig 93, excess mov ecx,eax, e=EAX and
-               movzx uid in ECX; orig ecx=m_pp2[i] test,
-               cmp si,0x3e8, movzx eax,si,
-               dl=[eax+ecx+0x155], push esi, call, no
-               mov).  Every prior dose declared uid (or
-               cast id inline) after e, so e claimed the
-               dead i-index EAX first and uid took ECX.
-               Declaration placement was never the lever
-               (axes were dummy/getter/guards/nested/
-               reuse/register-e/register-uid-after-e):
-               a register uid live across the e load
-               reserves EAX for the movzx index, denying
-               it to e, which must seat in ECX as flag
-               base + Helper this, deleting mov ecx,eax
-               (-2).  uid is a pure cast, so computing
-               it before the e null test is inert. */
-            /* B20R21: register INT uid born before
-               the e load (obj 95 vs orig 93, excess
-               mov ecx,eax, e=EAX, movzx uid in ECX,
-               prefix +0x10 jump 0x48 vs orig 0x46;
-               orig ecx=m_pp2[i] overwriting m_pp
-               test, cmp si,0x3e8, movzx eax,si, dl=
-               [eax+ecx+0x155], push esi, call, no
-               mov).  Prior uid doses kept it unsigned
-               short (plain B20R15/B20R17/B20R18,
-               register ushort B20R16): a 16-bit uid
-               can stay in a 16-bit home and be
-               re-widened late into ECX, letting e
-               claim EAX.  A register int uid must be
-               materialised by movzx at its birth,
-               before e is defined, claiming EAX for
-               the index and forcing e into ECX as
-               flag base + Helper this, deleting
-               mov ecx,eax (-2).  Bound still compares
-               (ushort)id inline (B20R18 split kept),
-               flag index value unchanged. */
-            /* B20R23: e reused for BOTH pool loads
-               under the current register-int-uid +
-               register-flag-temp combo (obj 95 vs
-               orig 93, excess mov ecx,eax, e=EAX,
-               movzx uid in ECX, prefix +0x10 jump
-               0x48 vs orig 0x46; orig ecx=m_pp[i]
-               test, ecx=m_pp2[i] overwriting it,
-               movzx eax,si, dl=[eax+ecx+0x155],
-               push esi, call, no mov).  Typed-e
-               reuse was only tried in the && chain
-               with the Flag dummy (B19R12) and in
-               nested-positive form (B20R6), never
-               in continue guards with uid/flag
-               temps claiming the index/byte seats.
-               Seating e first from the m_pp test
-               value (already in ECX, CSE'd pure
-               re-read, no intervening write/call)
-               should give the m_pp2 load e's ECX
-               home, freeing EAX for movzx eax,si
-               and deleting mov ecx,eax (-2). */
-            register int uid = (unsigned short)id;
-            e = ((CPoolX00465EA0 *)this)->At(i);
-            if (!e) {
-                continue;
-            }
-            /* B20R15: named ushort uid temp shared by
-             * bound and flag (obj 95 vs orig 93, prefix
-             * +0x10 jump offset 0x48 vs orig 0x46,
-             * excess mov ecx,eax with e=EAX; orig ecx=
-             * m_pp[i] test, ecx=m_pp2[i] test
-             * overwriting it, cmp si,0x3e8, movzx
-             * eax,si, dl=[eax+ecx+0x155], push esi,
-             * call, no mov).  Prior doses cast id
-             * inline twice at bound/flag or aliased
-             * the full int id (pid B19R6 reseated loop
-             * arithmetic); one 16-bit uid born after
-             * the e test gives the movzx its own named
-             * claimant for EAX, so e keeps ECX as flag
-             * base + Helper this and mov ecx,eax is
-             * deleted (-2).  Self-skip/Helper keep id. */
-            /* B20R16: register uid (obj 95 vs orig 93, +2,
-               prefix +0x10 orig 46 inc esi vs obj 48 dec eax;
-               excess mov ecx,eax with e=EAX).  B20R15 named
-               plain uid shared by bound/flag did not claim
-               EAX; the register hint is the stronger claimant
-               for the movzx eax,si index seat, so e should
-               keep ECX as flag base + Helper this and mov
-               ecx,eax is deleted (-2).  Register was tried on
-               e (B20R14), never on the uid temp; all other
-               axes were dummy/getter/guard/nested/reuse forms. */
-            /* B20R18: bound compares (ushort)id inline,
-               uid used only as flag index (uid-before-e
-               B20R17 still obj 95 vs orig 93, excess
-               mov ecx,eax: uid shared by bound+flag
-               seats uid in ECX for cmp cx,1000 and e in
-               EAX). Prior axes moved/typed/registered
-               uid but always shared it across bound and
-               flag. Splitting them lets orig cmp si,1000
-               stand while uid materialises as movzx
-               eax,si index, freeing ECX for e as flag
-               base + Helper this, deleting mov ecx,eax. */
             if ((unsigned short)id >= 1000) {
                 continue;
             }
-            /* B20R22: named register flag-byte temp
-               (obj 95 vs orig 93, excess mov ecx,eax,
-               e=EAX, movzx uid in ECX, prefix +0x10
-               jump 0x48 vs orig 0x46; orig ecx=
-               m_pp2[i] overwriting m_pp test, cmp
-               si,0x3e8, movzx eax,si, dl=[eax+ecx+
-               0x155], push esi, call, no mov).  The
-               flag byte was only ever tested inline
-               (subscript/pointer-deref/dummy/GetFlag)
-               in this function; a named register
-               byte temp born after the bound and
-               live across the test into the call arm
-               claims DL as its own home distinct
-               from the index, which should seat uid
-               in EAX (movzx eax,si) and leave e in
-               ECX as flag base + Helper this,
-               deleting mov ecx,eax (-2).  Register-
-               temp flag is the proven lever in
-               sibling doses; uid/e/guard shape and
-               test order unchanged. */
-            /* B20R26: flag via member GetFlag(uid),
-               pre-widened argument (obj 95 vs orig
-               93, excess mov ecx,eax, e=EAX, movzx
-               uid in ECX; orig ecx=m_pp2[i] test,
-               cmp si,0x3e8, movzx eax,si, dl=
-               [eax+ecx+0x155], push esi, call, no
-               mov).  GetFlag was only tried as
-               GetFlag(id) (B20R10), forcing the
-               movzx from si inside the member where
-               it competed with e's this-seat; every
-               dose since uid was introduced tested
-               the flag byte inline in the caller
-               (subscript/pointer-deref/register
-               temp), leaving e free to home in EAX.
-               Passing the already-widened register
-               int uid makes e the this of two
-               consecutive member uses (GetFlag then
-               Helper) with uid needing no re-widen,
-               so e should seat in ECX as flag base
-               + Helper this, uid in EAX as index,
-               deleting mov ecx,eax (-2).  uid==
-               (ushort)id and the bound guard above
-               already passed, so GetFlag(uid) is
-               the identical flag test. */
-            if (!e->GetFlag(uid)) {
+            CElem00465EA0 *e = m_pp2[i];
+            if (!e) {
+                continue;
+            }
+            if (!e->m_flag[(unsigned short)id]) {
                 continue;
             }
             e->Helper(id);
@@ -1653,238 +1350,40 @@ void __stdcall Func00463F80(int id)
                materialising mov ecx,eax (+2). Inline cast
                of pool, no extra local claimant; idx/flag/
                call shape unchanged. */
-            struct CPoolX00463F80 {
-                char _pad[0x24de4];
-                void *m_pp[1000];
-                CElem00463F80 *m_pp2[1000];
-                __forceinline bool Is(unsigned short i)
-                {
-                    return i < 1000 && m_pp[i] != 0;
-                }
-                /* B20R23: At() returns int, cast moved
-                   inside the helper (obj 95 vs orig 97,
-                   e=ECX, movzx edx,bx, al flag, no mov;
-                   orig eax=m_pp2[i], movzx ecx,bx, dl
-                   flag, push ebx, mov ecx,eax).  B20R20
-                   made the caller-side e int but At()
-                   still returned a typed CElem*, so the
-                   typed return value kept its thiscall
-                   claim on ECX across the cast.  An
-                   int-typed helper return has no such
-                   claim: the load should home in EAX
-                   (index-overwrite), idx claim ECX for
-                   movzx ecx,bx, and the cast thiscall
-                   materialise mov ecx,eax (+2).  Caller
-                   (int) cast on the int return is a
-                   no-op; semantics identical. */
-                __forceinline int At(unsigned short i)
-                {
-                    return (int)m_pp2[i];
-                }
-            };
-            /* B20R20: int-typed e (obj 95 vs orig 97,
-               e=ECX, movzx edx,bx, al flag, no mov;
-               orig eax=m_pp2[i], movzx ecx,bx,
-               dl=[ecx+eax+0x14dd], push ebx,
-               mov ecx,eax, call).  Every prior dose
-               kept e a typed CElem* flowing uncast
-               into Helper's this, so the allocator
-               homed it in ECX.  An int e breaks that
-               this-identity: the At() return homes
-               in EAX, idx claims ECX for movzx
-               ecx,bx, and the cast at the call
-               materialises mov ecx,eax (+2). */
-            /* B20R25: union alias for e (obj 95 vs
-               orig 97, e=ECX, movzx edx,bx, al flag,
-               no mov; orig eax=m_pp2[i], cmp bx,0x400,
-               movzx ecx,bx, dl=[ecx+eax+0x14dd], push
-               ebx, mov ecx,eax, call).  Int e (B20R20),
-               int At() return (B20R23) and the typed
-               self-copy (B20R21) all re-established
-               e's this-identity on the same SSA value
-               via cast, so the allocator homed it in
-               ECX and deleted the mov.  Writing u.e
-               (int, At() return home EAX) and reading
-               u.p for flag base and Helper this is a
-               distinct access path never tried here:
-               the u.p read should materialise as
-               mov ecx,eax at the call while idx claims
-               ECX for movzx ecx,bx and the flag byte
-               takes DL (+2).  Is/idx/volatile-flag/
-               bound shape unchanged. */
-            union UE00463F80 {
-                int e;
-                CElem00463F80 *p;
-            } u;
-            if (((CPoolX00463F80 *)pool)->Is(
-                    (unsigned short)i)) {
-                /* B20R14: ushort idx born BEFORE the
-                 * m_pp2 load, so its live range crosses
-                 * e's definition (B20R12 idx temp was
-                 * born after e was already seated:
-                 * obj 95 vs orig 97, e=ECX, movzx
-                 * edx,bx, al flag, no mov; orig ecx=
-                 * m_pp[i], eax=m_pp2[i], cmp bx,0x400,
-                 * movzx ecx,bx, dl=[ecx+eax+0x14dd],
-                 * push ebx, mov ecx,eax, call).  Every
-                 * prior dose defined the index (temp or
-                 * inline cast) after the e load, letting
-                 * e claim ECX as this and pushing the
-                 * movzx to EDX.  An idx already live at
-                 * the load should take ECX for movzx
-                 * ecx,bx first, forcing the e load into
-                 * EAX (its index-overwrite home) and
-                 * materialising mov ecx,eax (+2).
-                 * Bound cmp stays on id (cmp bx,0x400),
-                 * flag temp unchanged.  Expect 95->97. */
-                /* B20R17: register INT idx born before
-                   the m_pp2 load (obj 95 vs orig 97,
-                   e=ECX, movzx edx,bx, al flag, no mov;
-                   orig movzx ecx,bx, dl flag, push ebx,
-                   mov ecx,eax).  B20R14 placed a ushort
-                   idx before the load and B20R12 typed
-                   it ushort after; a ushort can stay in
-                   a 16-bit home and be re-widened late
-                   into EDX.  A register int idx must be
-                   materialised by movzx at its birth,
-                   before e is defined, claiming ECX
-                   first and forcing the e load into EAX
-                   (index-overwrite home), so the
-                   thiscall emits mov ecx,eax (+2). */
-                /* B20R27: register UNSIGNED int idx
-                   (obj 96 vs orig 97 after B20R26
-                   unified bound+flag on signed idx,
-                   +1; orig bound is cmp bx,0x400 with
-                   unsigned jae, movzx ecx,bx index, dl
-                   flag, push ebx, mov ecx,eax).  idx
-                   was only ever ushort (B20R12/R14) or
-                   signed int (B20R17/R26); unsigned
-                   int was never tried.  The unsigned
-                   bound cmp idx,1024/jae matches orig's
-                   unsigned form and strengthens idx as
-                   the ECX movzx claimant against e's
-                   ECX this-home, which should seat e
-                   in EAX and materialise mov ecx,eax
-                   (+1 net).  idx==(ushort)id, flag
-                   subscript and bound test identical. */
-                register unsigned int idx =
-                    (unsigned short)id;
-                u.e = (int)((CPoolX00463F80 *)pool)->At(
-                        (unsigned short)i);
-                /* B20R26: bound compares the register
-                   int idx itself, unifying bound+flag
-                   on one claimant (obj 95 vs orig 97,
-                   e=ECX, movzx edx,bx, al flag, no mov;
-                   orig eax=m_pp2[i], cmp bx,0x400,
-                   movzx ecx,bx, dl=[ecx+eax+0x14dd],
-                   push ebx, mov ecx,eax, call).  Every
-                   prior dose split the two uses: bound
-                   always cast id inline (cmp bx) while
-                   idx served only as flag index, so idx
-                   was a late, weak claimant re-widened
-                   into EDX and e kept ECX as this.
-                   Sharing idx across bound and flag
-                   (never tried here; the twin split
-                   them in B20R18) makes idx live and
-                   needed at the cmp, claiming ECX for
-                   movzx ecx,bx first, leaving e in EAX
-                   as flag base so the thiscall emits
-                   mov ecx,eax (+2).  idx==(ushort)id,
-                   so idx<1024 is the identical test. */
-                if (u.e && idx < 1024) {
-                    // B20R11F: flag address e-first
-                    // ((int)e + idx; B20R10F idx-first
-                    // obj 95 vs orig 97, e=ECX, movzx
-                    // edx,bx, al flag, no mov; orig
-                    // eax=m_pp2[i], cmp bx,0x400, movzx
-                    // ecx,bx, dl=[ecx+eax+0x14dd], push
-                    // ebx, mov ecx,eax, call).  Making e
-                    // the first address operand may seat
-                    // it in EAX as the scaled index with
-                    // idx claiming ECX as base, so the
-                    // thiscall materialises mov ecx,eax
-                    // (+2).  Expect 95 -> 97.
-                    /* B20R12: idx temp as unsigned
-                     * short, not int (obj 95 vs orig
-                     * 97, e=ECX, movzx edx,bx, al flag,
-                     * no mov; orig ecx=m_pp[i], eax=
-                     * m_pp2[i], cmp bx,0x400, movzx
-                     * ecx,bx, dl=[ecx+eax+0x14dd], push
-                     * ebx, mov ecx,eax, call).  Every
-                     * prior dose kept the index as a
-                     * full int temp or inline cast, so
-                     * the movzx could land in EDX and
-                     * e claim ECX as this.  A ushort
-                     * idx lives in a 16-bit home and
-                     * must be re-widened at the flag
-                     * address, materialising movzx
-                     * ecx,bx as the addressing index
-                     * and retro-seating e in EAX (its
-                     * load home), so the thiscall
-                     * emits mov ecx,eax (+2). */
-                    /* B20R22: volatile flag-byte read
-                       (obj 95 vs orig 97, e=ECX, movzx
-                       edx,bx, al flag, no mov; orig
-                       eax=m_pp2[i], movzx ecx,bx, dl=
-                       [ecx+eax+0x14dd], push ebx, mov
-                       ecx,eax, call).  Volatile was only
-                       tried on the e parameter of flag
-                       dummies, never on the flag byte
-                       load itself; every caller-side
-                       form (subscript/reversed/raw/
-                       named byte temp) let the load
-                       coalesce into AL with e claiming
-                       ECX as this.  A volatile byte
-                       load cannot be folded into the
-                       test, so it should materialise
-                       as dl=[ecx+eax+0x14dd] with idx
-                       claiming ECX for movzx ecx,bx,
-                       e staying in EAX as base, and
-                       the thiscall emitting mov
-                       ecx,eax (+2).  Semantics: one
-                       extra-qualified read of the same
-                       byte, value unchanged. */
-                    unsigned char flag =
-                        *(volatile unsigned char *)
-                            &idx[u.p
-                                     ->m_flag];
-                    if (flag) {
-                        /* B20R21: typed self-copy born
-                           AFTER the flag test, inside
-                           the taken arm (obj 95 vs orig
-                           97, e=ECX, movzx edx,bx, al
-                           flag, no mov; orig eax=
-                           m_pp2[i], movzx ecx,bx, dl=
-                           [ecx+eax+0x14dd], push ebx,
-                           mov ecx,eax, call).  The e2
-                           self-copy was only tried born
-                           BEFORE the flag test (B19R3),
-                           where it coalesced with e's
-                           ECX this-home; a copy whose
-                           live range starts only at the
-                           call leaves e free to stay in
-                           EAX as flag base (idx taking
-                           ECX for movzx ecx,bx) and
-                           materialises the copy as
-                           mov ecx,eax (+2).  Declaration
-                           placement of the copy, not
-                           dummy/guard/idx-type axes. */
-                        /* B20R28: int self-copy after
-                           flag test (obj 96 vs orig 97;
-                           orig eax=m_pp2[i], movzx
-                           ecx,bx, dl flag, push ebx,
-                           mov ecx,eax, call).  B20R21
-                           typed CElem* self-copy kept
-                           this-identity so allocator
-                           homed e in ECX and deleted
-                           mov; int copy has no thiscall
-                           claim, cast at call should
-                           materialise mov ecx,eax while
-                           idx/flag keep ECX/DL. */
-                        int self = u.e;
-                        ((CElem00463F80 *)self)
-                            ->Helper(id);
-                    }
+            /* B20R30: matched-twin transplant of
+               0x00463ff0's exact shape (same pool,
+               flag offset, Helper; twin also calls
+               Helper2) with the one accumulated lever
+               that gained a byte kept: register
+               unsigned idx unifying bound+flag
+               (B20R26/R27, obj 95->96 vs orig 97).
+               Every dose since B20R10 layered
+               Is/At helpers, union alias, volatile
+               flag and int self-copy over a guard
+               shape; the twin's nested-positive
+               form -- i bound + m_pp in one &&, e
+               born at the m_pp2 load cast from the
+               shared pool, e/bound/flag in one &&
+               with raw (char*)e+idx+0x14dd flag --
+               was only approximated early (R2/R7,
+               inline casts, no idx claimant).  idx
+               born before the loads claims ECX for
+               movzx ecx,bx, e homes in EAX
+               overwriting the dead i index, flag
+               byte in DL, and the thiscall
+               materialises push ebx / mov ecx,eax
+               (+1 net to 97). */
+            register unsigned int idx =
+                (unsigned short)id;
+            if ((unsigned short)i < 1000 &&
+                pool->m_pp[(unsigned short)i]) {
+                CElem00463F80 *e =
+                    (CElem00463F80 *)pool->m_pp2[
+                        (unsigned short)i];
+                if (e && idx < 1024 &&
+                    *(unsigned char *)((char *)e +
+                                       idx + 0x14dd)) {
+                    e->Helper(id);
                 }
             }
         } while (++i != 1000);

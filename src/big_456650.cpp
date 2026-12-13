@@ -1175,8 +1175,21 @@ void __stdcall ProcessNetworkPacket(
            Plugins receive only the data pointer, so
            m_c/m_0 cannot change across the loop;
            semantics identical, EH scopes untouched. */
-        char *outData = out.GetData();
+        /* B20R30: swap the R29 cached pair's declaration
+           order -- outBytes computed before outData (obj
+           2987 vs orig 2989, -2; R29 caching saved 8 vs
+           the ~6 predicted, overshooting by 2).  Orig
+           seats esi=bytes / edi=data loaded once in
+           that order; evaluating GetNumberOfBytesUsed
+           first makes outBytes the first callee-saved
+           claimant of the ping tail and outData the
+           second, restoring the orig load order and
+           the 2B pad the R29 order lost.  Both getters
+           are pure reads of out (m_0 / m_c), so order
+           is semantically identical; mutex/pingCopy/ba
+           axes untouched, EH scopes unchanged. */
         int outBytes = out.GetNumberOfBytesUsed();
+        char *outData = out.GetData();
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
                                        systemAddress);

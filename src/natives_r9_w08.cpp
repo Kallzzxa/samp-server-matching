@@ -133,27 +133,25 @@ struct CPlayerW8 {
            to the fcompp) instead of folding into the
            comparison, aiming +14. Same arithmetic. */
         volatile float rangeSq = range * range;
-        /* B20R29: position taken as a pack(1) local
-           struct copy (obj 138 vs orig 144). Every
-           prior dose read the three members in place
-           (plain/volatile, dz/dy/dx order axes), so
-           VC folds each into the diff tree; orig
-           materialises the position values as
-           resident temps before the squares. A
-           12-byte struct copy of the m_2cfd block
-           forces the three fields to materialise
-           into a local home first (layout/access-
-           path axis, cf. natives_tmpl pack(1)
-           structs), then volatile reads off the
-           copy feed dz/dy/dx, aiming +6. Same
-           values/order. */
-#pragma pack(push, 1)
-        struct PosW8 { float x; float y; float z; };
-#pragma pack(pop)
-        PosW8 pos = *(PosW8 *)&m_2cfd;
-        float dz = *(volatile float *)&pos.z - z;
-        float dy = *(volatile float *)&pos.y - y;
-        float dx = *(volatile float *)&pos.x - x;
+        /* B20R30: dz member bound to a named mz temp
+           before the subtraction, dy/dx volatile
+           member reads in place (obj 172 vs orig
+           144; B20R29 pack(1) pos copy overshot the
+           138-byte B20R28 shape by +34, so the copy
+           goes). The matched 0x00484130 twin reads
+           the pack(1) position members in place;
+           orig differs by spilling dz first to the
+           dead params slot. A named mz identity
+           (never tried: member values were only
+           read inline into the diffs, plain or
+           volatile) forces that first materialised
+           home plus reload, aiming +6 over the
+           138 shape toward 144, while dy/dx stay
+           resident via fsubr. Same values/order. */
+        float mz = *(volatile float *)&m_2d05;
+        float dz = mz - z;
+        float dy = *(volatile float *)&m_2d01 - y;
+        float dx = *(volatile float *)&m_2cfd - x;
         /* B20R17: volatile square/sum/range temps
            (obj 102 vs orig 144; plain named squares
            B20R16 still folded into fsub/fmul memory

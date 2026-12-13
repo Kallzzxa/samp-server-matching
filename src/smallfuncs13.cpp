@@ -1713,18 +1713,18 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        Outer Put signature and both call sites unchanged. */
     struct CStore00496C30 {
         char buf[1];
-        __forceinline void PutM(int off, char ch)
-        { /* B20R29: store via member-array field buf[off] (layout/access-path
-           axis: ((char*)this)[off] B20R28, off[(char*)this] B20R26 and every
-           cast/subscript node inert at 93, SIB [esi+eax]/[ecx+eax] vs orig
-           [eax+esi]/[eax+ecx] at +0x3f/+0x48/+0x57). A named array field at
-           offset 0 makes the store a struct-field access path: the object
-           pointer this=j should seat as SIB base (eax) with the field index
-           off=d (esi/ecx) as index, as orig, same size/homes. Outer Put and
-           both call sites unchanged; buf[off] == ((char*)this)[off]. */
-            buf[off] = ch; }
+        /* B20R30: store through a reference-returning member helper
+           Slot(off) (member-array field store B20R29 and every direct
+           addressing node inert at 93, SIB [esi+eax]/[ecx+eax] vs orig
+           [eax+esi]/[eax+ecx] at +0x3f/+0x48/+0x57; a direct reference-
+           bound slot was B20R18, but never a char& returned across the
+           inline-helper boundary). The returned reference's address
+           computation names this=j as its object base operand, aiming
+           to seat j=eax as SIB base with off=d=esi/ecx as index, as
+           orig, same size/homes. Outer Put signature/call sites same. */
+        __forceinline char &Slot(int off) { return buf[off]; }
         static __forceinline void __fastcall Put(char *base, int off, char c)
-        { ((CStore00496C30 *)base)->PutM(off, c); }
+        { ((CStore00496C30 *)base)->Slot(off) = c; }
     };
     /* B20R16: register hint on j (every addressing-node
        form inert at same size 93: subscript both orders,
@@ -2371,7 +2371,17 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        aa=ebp/bb=ebx/na=edi, freeing edx for nc and
        restoring the ebp push/pop (+2 -> 119).  Value
        unchanged: ia still starts its scan at 0. */
-    nc = Trim0049B8F0(bb, 4);
+    /* B20R30: nc born as 4 and fed to Trim as the local, transplanting
+       twin 0x0049b970's nc-fed shape B20R28 (this twin fed only na
+       B20R28/R29; nc still literal-fed, obj 115 vs orig 119). Orig
+       births nc in edx and trims it in place; a literal fastcall
+       argument births n in edx only as a parameter copy returned to
+       nc. nc = 4 makes nc a live claimant before the trim so the
+       helper parameter coalesces with nc itself (mov edx,4, dec edx),
+       restoring birth-mov/push-pop slack (+4 toward 119) with
+       ia=esi/nc=edx. Value identical: Trim(bb, 4). */
+    nc = 4;
+    nc = Trim0049B8F0(bb, nc);
     // B20R4: ia born as a Scan-helper return, like ic
     // below (B20R3 register ic inert/regressed: obj
     // 117 vs orig 119, ia xor edx / nc=ecx, esi push
@@ -2857,7 +2867,17 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        must claim the fourth callee home alongside
        aa/bb/na/ia, restoring push/pop (+2 -> 119) and
        freeing edx for nc. */
-    ic = 0;
+    /* B20R30: ia zeroed and ic copy-born from ia before the na trim,
+       transplanting twin 0x0049b8f0's ia=0 / ic=ia shape (here ic=0
+       literal B20R20 + ia=ic copy after the na trim B20R23 left obj
+       115 vs orig 119: literal zero rematerialisable, ia never live
+       across the first trim). ia=0 then ic=(unsigned int)ia makes
+       both counters live across both trims and both scans, forcing
+       the fourth callee home (push/pop +2) and un-merging the
+       zeroing (+2 toward 119) with ia=esi/nc=edx. The later ia=ic
+       copy stays, value-identical (both 0). */
+    ia = 0;
+    ic = (unsigned int)ia;
     /* B20R29: na fed to Trim as the local na=3 birth above, not the literal
        3 (nc-fed Trim B20R28 inert at obj 115 vs orig 119; na=3 here was a
        dead birth overwritten by Trim(aa,3), so na never claimed a home

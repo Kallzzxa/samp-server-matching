@@ -801,6 +801,19 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
            reload sites, targeting -17 back to 2613.
            diff itself is never written after init and
            all later uses read the same value. */
+        /* B20R30: intermediate volatile-diff titration
+           (obj 2582 vs orig 2613, -31).  R28 full
+           volatile diff overshot +48 to 2630; R29's
+           single volatile reload feeding only the
+           hole-limit test was inert at 2582, so the
+           slot/reload cascade needs more than one
+           forced reload but fewer than all uses.
+           Add fresh volatile reloads at the log arg,
+           the diff==0 test and the >0x8000 test,
+           keeping the Size()/GetCircular/while index
+           uses plain -- roughly half of R28's extra
+           reload sites, targeting +31 toward 2613.
+           diff is never written after init. */
         short diff =
             (short)(packet->m_0 - m_434);
         short diffv = *(volatile short *)&diff;
@@ -809,16 +822,18 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             Func00491FA0(
                 "[warning] client exceeded "
                 "'messageholelimit' (2) %s (%d) Limit: %d",
-                systemAddress.ToString(1), (int)diff,
+                systemAddress.ToString(1),
+                (int)*(volatile short *)&diff,
                 messageHoleLimit);
             *isOfflineMessage = true;
             return true;
         }
-        if (diff == 0) {
+        if (*(volatile short *)&diff == 0) {
             if (m_424.Size() != 0)
                 m_424.Pop();
             m_434++;
-        } else if ((unsigned short)diff > 0x8000) {
+        } else if ((unsigned short)*(volatile short *)&diff >
+                   0x8000) {
             m_3e8++;
             goto freePacket;
         } else if ((unsigned int)(unsigned short)diff <

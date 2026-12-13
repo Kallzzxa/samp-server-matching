@@ -1996,8 +1996,18 @@ struct CUnk00485DB0 {
     // B19R2: m_2d53 int cell: (ushort) casts give
     // xor edx/mov dx (write) and xor ecx/mov cx
     // (Send), vs movzx from a ushort field.
-    unsigned short m_2d53;  // B19R10: ushort field
-    char _pad2[0x3075 - 0x2d55];
+    /* B20R30: m_2d53 back to an int cell in the current
+       union-frame shape (obj 240 vs orig 242: fr.x=
+       (ushort)m_2d53 with a ushort field folds to movzx
+       edx,word [esi+2d53] + dword store, -2 vs orig xor
+       edx,edx / mov dx,[esi+2d53] / dword store; int cell
+       B19R2 was only tried with standalone-w writes, never
+       with the B20R11F union fr.x cast). (ushort) cast of
+       an int cell gives xor edx/mov dx at the write and
+       xor ecx/mov cx at the Send ushort argument, +2 ->
+       242. Low 16 bits identical. */
+    int m_2d53;
+    char _pad2[0x3075 - 0x2d57];
     unsigned char m_3075;
     char _pad3[0x307a - 0x3076];
     int m_307a;
@@ -2836,7 +2846,15 @@ int __fastcall Func0048966F(CUnk0048966F *self,
             if (idx >= 1000) {
                 continue;
             }
-            void *present = pool->m_pp[idx];
+            /* B20R30: register present (obj 95 vs orig 96, only
+               delta loop-head pad orig mov edi,edi head +0x11 vs
+               obj nop +0x10; register i/highest/e, ushort i,
+               switch, guard and goto forms all 95, register on
+               the present claimant itself untried). Orig present
+               in ebx, e in eax, bx reuses ebx: register present
+               claims ebx at the head and may shift allocation/
+               head alignment onto the 2-byte pad (+1 -> 96). */
+            register void *present = pool->m_pp[idx];
             if (!present) {
                 continue;
             }
@@ -3274,8 +3292,16 @@ void CUnk0048A230::Wrap(int a1, int model)
            differently-typed element pointer changes the lea shape
            (lea esi,[ecx+edi+b7] in orig), may claim esi for slot. */
         struct CElem0048A230 { unsigned char v; };
+        /* B20R30: slot bound by pointer arithmetic on the
+           element-struct view (subscript form B20R29 and every
+           self/slot register/reference/const dose left
+           this=esi/slot=edi vs orig this=edi/slot=esi at
+           +0x28/+0x2a/+0x4a/+0x4c, same size). Base+index
+           pointer form changes the lea claimant shape
+           (orig lea esi,[ecx+edi+b7]) and may claim esi for
+           slot, seating self/this in edi as in orig. */
         register unsigned char &slot =
-            ((CElem0048A230 *)self.m_b7)[g_table0048A230[idx]].v;
+            ((CElem0048A230 *)self.m_b7 + g_table0048A230[idx])->v;
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov

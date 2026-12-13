@@ -331,53 +331,33 @@ int Func00476D80(void *amx, int *params)
            traffic while td stays register claimant.
            Nonzero semantics identical: any nonzero
            byte converts to true at the call. */
-        volatile unsigned char prop =
-            (unsigned char)params[3];
-        /* B20R24: named td slot local materialised with
-           prop before the guard (obj 130 vs orig 138).
-           Prior axes all worked on the value/insert side:
-           pack(1) element, bool/int setter param, manual
-           RMW, (bool)v / (v!=0) conversions, xor/and/xor
-           expr, widened unit, and B20R21-23 bool-temp
-           placement (122->130, int widening falsified).
-           The untried axis is a second live local: td is
-           currently re-cast inline at GetSlotState and at
-           the setter, so VC keeps it in cx and prop can
-           still seat in a byte part at the tail, partly
-           collapsing the insert.  A register ushort td
-           born here stays live across the m_24de4 test
-           and inlined GetPlayer alongside prop, claiming
-           another callee-saved register and forcing the
-           full generic SETNE/SHL/XOR/AND/XOR tail (+8).
-           params[2] is only read; semantics unchanged. */
-        /* B20R29: slot-pointer element access path.
-           R28 volatile td overshot 133 -> 146 vs orig
-           138 (prefix 83 = frame sub esp vs orig 8b), so
-           td returns to the R24 register ushort (133
-           basin, volatile-uchar prop kept) and the
-           missing +5 is sought from layout, not slots:
-           the setter's direct m_400[td] indexed load
-           lets VC fold the element fetch into one
-           indexed mov and partly collapse the insert.
-           Naming CTdW38P **slot = &sub->m_400[td] (the
-           w35-proven slot-pointer shape) keeps the lea
-           of the m_400 slot plus a separate element
-           reload through it, claiming a register for
-           the slot across the bitfield insert and
-           forcing the full generic SETNE/SHL/XOR/AND/
-           XOR tail. Same element, same bool conversion
-           of prop, semantics identical. */
-        register unsigned short td =
-            (unsigned short)params[2];
+        /* B20R30: matched-twin guard transplant, slot
+           tail kept. R29 slot-pointer direct store
+           overshot obj 133 -> 149 vs orig 138 (prefix
+           51 push ecx vs orig 8b): the direct store
+           finally emits the full generic insert, so
+           the R24/R26 scaffolding that was compensating
+           for the collapsed setter tail (volatile uchar
+           prop frame slot + register td live across
+           GetPlayer) is now pure excess (+11). Restore
+           the exact matched Outline/Font guard shape --
+           inline (unsigned short)params[2] casts at
+           GetSlotState and the slot lea, plain
+           (bool)(unsigned char)params[3] value -- and
+           keep only the slot-pointer element store as
+           the tail. Semantics identical. */
         if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
             CPlayerW38 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
             CSubW38P *sub =
                 (CSubW38P *)player->m_2d4b;
             if (sub &&
-                sub->GetSlotState(td)) {
-                CTdW38P **slot = &sub->m_400[td];
-                (*slot)->m_prop = (bool)prop;
+                sub->GetSlotState(
+                    (unsigned short)params[2])) {
+                CTdW38P **slot =
+                    &sub->m_400[(unsigned short)params[2]];
+                (*slot)->m_prop =
+                    (bool)(unsigned char)params[3];
                 return 1;
             }
         }

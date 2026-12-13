@@ -624,10 +624,8 @@ void CUnk00467860::Wrap(int id, int to)
         // 0x25c, but no separate x local remains now).
         int pad40a;
         int x3;
-        union {
-            CPkt00467860_40a pkt;
-            int x[10];
-        };
+        /* B20R30: dead int x[10] union member dropped, plain pkt member (same size, tail disps +4 at +0x1bf/+0x1ef/+0x1fc/+0x209: orig esp+0x10 obj esp+0x14). x[10] is unused scaffolding from B20R10F/R11 since B20R12 switched tail accesses to *(int *)&pkt; its presence may make the allocator home the tail int value at pkt+4 (second array word) instead of the pkt base. Layout/size unchanged (pkt is 0x28). */
+        CPkt00467860_40a pkt;
     } frame40a;
     // B19R6: id param used directly, idCopy local dropped
     // (orig slot disps 0x10/0x1c/0x20/0x18 in the plate/
@@ -3809,7 +3807,7 @@ int Func00474420(void *amx, int *volatile params)
         // B20R10F: register fl (orig frame 0x440,
         // formatlen in EAX across zeroing; plain fl
         // B20R10 took a slot, frame 0x444, obj +14).
-        register int fl;
+        /* B20R30: dead register fl declaration removed (obj 959 vs orig 935, +24, frame disp at +0x5 orig 0x40 obj 0x44 = frame 0x444 vs orig 0x440). fl has been unused since B20R11F moved formatlen into the len slot, yet its declaration remained through every later dose; a surviving spilled slot explains the +4 frame. Twin CallLocal has no such dead local. */
         // B19R5: aggregate zero assignment (orig xor
         // ecx,ecx, 16 disp32 stores with the formatlen
         // load/test after the third store, count store
@@ -4387,6 +4385,8 @@ int Func004747D0_40d(void *amx, int *params)
     // fl40d local B19R14 obj +3, first diff +0x1;
     // direct formatLen use was only tried with the
     // counted-loop/pointer forms).
+    /* B20R30: i40d seeded from formatLen before the last zero store (obj 813 vs orig 827, -14; orig eax=formatLen before the last store, dec/store len slot in loop). Every zeroing dose B19R2-B20R11F seeded i only inside the formatLen test after count setup; the twin CallRemote 0x474420 carries len=formatlen amid its zero stores. Seeding the len slot here (len is dead, same value re-stored in the test) restores the orig preload/store the compiler currently lacks. */
+    i40d = formatLen;
     *(volatile int *)&big40d[15] = 0;
     // B20R11F: register count mirrored to the name
     // slot (orig ESI=count: mov [ebp-4],esi zero
@@ -4695,11 +4695,7 @@ int Func00474E80_40d(void *amx, int *params)
     // push edx; direct-union masked-first B19R14
     // obj -2; named temp was only tried with the
     // pointer-cast byte R7, also -2).
-    union {
-        int i;
-        unsigned char b[4];
-    } ct40d;
-    ct40d.i = frame40d.color.i;
+    /* B20R30: ct40d copy temp dropped, transform reads frame color union directly (obj 521 vs orig 507, +14). The named union copy B20R3/B20R4 predates register tc40d B20R10F and plain str2 B20R18; direct-union transform was only tried with inline/plain result forms at -2 in the older smaller body. Removing the extra slot copy/loads in the current shape should drop bytes toward orig. */
     // B20R5: transformed color in a named int temp
     // before the call, byte-first chain from the
     // union temp kept (orig movzx edx,byte[color+2],
@@ -4710,8 +4706,8 @@ int Func00474E80_40d(void *amx, int *params)
     // B20R10F: register tc40d (orig transform in
     // EDX/EDI, push edx; plain tc40d + i-first
     // B20R10 obj -2; register result temp untried).
-    register int tc40d = ct40d.b[2] | ((ct40d.i & 0xff) << 16);
-    tc40d |= ct40d.i & 0xff00ff00;
+    register int tc40d = frame40d.color.b[2] | ((frame40d.color.i & 0xff) << 16);
+    tc40d |= frame40d.color.i & 0xff00ff00;
     obj->Method0049DB00_40d(
         frame40d.a, frame40d.b, frame40d.str1, str2,
         // B19R14: masked color term first in the OR
@@ -4836,7 +4832,8 @@ int Func00475080_40d(void *amx, int *params)
    raises both callee-saved priorities together
    so push ebx/mov ebx,amx and push edi/mov
    edi,params seat in orig order, dropping +5. */
-int Func00477ED0_40d(register void *amx, register int *params)
+/* B20R30: plain params parameter, register amx kept (orig push ebx at +0x9 then mov ebx,amx, params=EDI; obj 584 vs 579, amx mov ahead of ebx save). Register params B20R24 predates the volatile params[1] read, register s, str2 zero-init and buf/host union views B20R26-B20R29; in this combination the params hint may be what pulls both callee-saved loads ahead of the saves, while plain params still seats EDI from its live range (matched string natives in this file use plain params). Dropping only that hint may reseat push ebx before mov ebx,amx, dropping +5. */
+int Func00477ED0_40d(register void *amx, int *params)
 {
     // B18R3: buf declared before host, reverting
     // B18R2 (orig buf ebp-0x310, host ebp-0x110,
@@ -5359,8 +5356,9 @@ int Func004784B0_40d(register void *amx, int *params)
            the orig second word cmp + branch bytes
            obj is missing, else arm stores player=0
            exactly as orig. */
+        /* B20R30: direct-index ternary second get, GetInline wrapper dropped (obj 308 vs orig 303, head branch disp +5 at +0x15). The B20R22 outer ternary around GetInline stacks a source cmp ax,1000 on the helper's own ushort cmp, emitting a redundant second check the orig (single second cmp ax,1000, jc movzx load, else player=0) does not have; direct-index ternary was last tried B19R14 before the str2 pre-store/register-str2 shape B20R15/B20R17, so transplanting the single-check form into the current body should drop the +5. */
         player = id2_40d < 1000
-                     ? pool->GetInline_40d(id2_40d)
+                     ? pool->m_25d84[id2_40d]
                      : (CPlayer40d *)0;
     }
     Helper40d_00403100(amx, params[2], &cell);

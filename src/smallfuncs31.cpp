@@ -1014,7 +1014,23 @@ void CUnk0045D840::Wrap()
     // unchanged (q only; claimants are POD, declared
     // before q but constructed after it in codegen
     // terms -- no ctor/dtor scope change).
-    unsigned int head; // B20R5: plain head (plain pp R4, base 249/251 no ebx; dropping head hint in plain-pp context may seat head/pp succession in ebx +2)
+    /* B20R30: register hint swapped from tail to head
+       (same size 251, 4 diffs at +0x45..+0x4f: orig
+       mov ebx,head / mov ecx,tail / cmp ebx,ecx /
+       ja +6, obj mov edi,head / mov eax,tail / cmp
+       edi,eax / ja +4 -- head seated edi and the
+       register tail collapsed into eax, shortening
+       the size arm).  Register head was dropped in
+       the old 249/no-ebx context (B20R5) and plain
+       hoisted tail was the B20R10F intent, but the
+       pair was never combined in the current
+       same-size form (register pp/cap/e/i, upstream
+       pop order, pointer-deref element load).
+       Head as first register claimant should seat
+       ebx succeeding into pp, plain tail should
+       load as the ecx scratch, restoring the orig
+       cmp/ja arm shape.  Semantics identical. */
+    register unsigned int head; // B20R30: see above; was plain B20R5: plain head (plain pp R4, base 249/251 no ebx; dropping head hint in plain-pp context may seat head/pp succession in ebx +2)
     /* B20R20: register pp revived now that pp is
        live again (obj 249 vs orig 251, need push/pop
        ebx +2).  Register pp was only tried while pp
@@ -1044,7 +1060,7 @@ void CUnk0045D840::Wrap()
     // stays the ecx load.  Scope: tail assigned and
     // read only inside the loop each iteration;
     // EH scope unchanged (q only; tail is POD).
-    register unsigned int tail;
+    unsigned int tail; // B20R30: plain tail, ecx scratch
     // B19R12: explicit plain self alias, used for both
     // the root push and the Release call (R11 claimant
     // declaration order inert, obj 249 vs orig 251, no
@@ -2323,26 +2339,24 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        succeeding len, materialising orig mov
        ebp,[esp+0x2c] (+3 -> 254).  o == out throughout. */
     register int *o = out;
-    /* B20R29: decrypt loop via pointer walk p += 8
-       instead of array indexing &src[i]/&src[i+4]
-       (obj 251 vs orig 254, need +3). Prior axes
-       varied claimant order/hints, s/l/d/o alias
-       birth/lifetime, pad/hdr types, volatile reads
-       and tail shape, but the block access path was
-       always subscript addressing off src+i, letting
-       VC7.1 keep src/i in edi/esi with no extra
-       materialisation. A walk pointer live across
-       the Method004639C0 calls alongside src/len/i/
-       this/d/o is a distinct access-path claimant
-       that should force the missing callee-saved
-       materialisation (+3 -> 254). Semantics
-       identical: p == src+i at every iteration. */
-    {
-        unsigned char *p = src;
-        for (; i < len; i += 8) {
-            this->Method004639C0(p, p + 4);
-            p += 8;
-        }
+    /* B20R30: matched-twin transplant -- decrypt loop
+       in the encrypt twin 0x00463b50 final-loop form
+       (while + subscript addressing, bare method
+       call), reverting the B20R29 pointer walk
+       (obj 271 vs orig 254, frame sub esp,0x10 vs
+       orig 0xc at +0x2: the walk pointer forced an
+       extra frame slot and spill traffic).  The
+       subscript for-loop base was 251; the twin
+       while rotation (B18R12 flipped the twin) was
+       never tried on this loop, and its entry-test/
+       bottom-reload shape plus i live across the
+       calls in esi should materialise the missing
+       +3 (ebp len->out succession) without the
+       walk frame cost.  Semantics identical:
+       same blocks, same order, i ends >= len. */
+    while (i < len) {
+        Method004639C0(src + i, src + i + 4);
+        i += 8;
     }
     // B18R11: named dst alias taken after the decrypt
     // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]

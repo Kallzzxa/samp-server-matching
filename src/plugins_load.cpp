@@ -239,9 +239,28 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        identical: pfn is GetProcAddress itself. */
     register FARPROC (__stdcall *pfnGetProcAddress)(HMODULE, LPCSTR) =
         GetProcAddress;
-    pEarly->Load = (Load_t)pfnGetProcAddress(pEarly->hModule, "Load");
-    pEarly->Unload = (Unload_t)pfnGetProcAddress(pEarly->hModule, "Unload");
-    pEarly->Supports = (Supports_t)pfnGetProcAddress(pEarly->hModule, "Supports");
+    /* B20R30: named result locals for the GetProcAddress
+       trio, stored after each call (obj 348 vs orig 360,
+       -12 = imm NULL stores with ebx xor-zero gone).
+       Every prior dose kept the trio as direct member
+       assigns (only the pfn callee was localized R24,
+       and Load/Supports test locals R21/R22/R27 were
+       born after the trio from member reloads). Named
+       result values live across each store reseat
+       allocation during the trio phase -- supportsFn
+       retained in eax for the test/call as orig
+       (test eax / call eax), loadFn/unloadFn dying at
+       their stores -- contesting the callee-saved seat
+       the ctor zero holds in ebx, so the zero should
+       die in ecx and the three NULL stores go imm
+       mov [esi+0x18],0 (+4 each). Same calls, order,
+       values and stores; semantics identical. */
+    Load_t loadFn = (Load_t)pfnGetProcAddress(pEarly->hModule, "Load");
+    pEarly->Load = loadFn;
+    Unload_t unloadFn = (Unload_t)pfnGetProcAddress(pEarly->hModule, "Unload");
+    pEarly->Unload = unloadFn;
+    Supports_t supportsFn = (Supports_t)pfnGetProcAddress(pEarly->hModule, "Supports");
+    pEarly->Supports = supportsFn;
 
     // B20R10F: positive nesting restored (negative
     // guard B20R10 regressed 345 -> 340) plus the

@@ -418,8 +418,24 @@ char *Func00468C80(register const char *p,
         // pushing subc to DL; DL then dies across
         // the peel helper(*p) call, forcing the orig
         // helper(*sub) re-call. Expected 153 -> 152.
+        /* B20R30: volatile read of the inner left
+           byte (obj 126 vs orig 152: since R27 the
+           inner first compare is elided -- VC7.1
+           proves helper(*p)==subc from the scan
+           exit and helper(*sub)==subc, so the peel
+           re-calls orig emits are dead; cast/
+           register-subc restoration R28/R29 did
+           not bring them back). Reading p[q-sub]
+           through a volatile pointer makes that
+           byte load non-elidable and unprovable,
+           forcing both helper calls on the first
+           inner iteration (orig peel: helper(*p)
+           vs helper(*sub) re-called) and the plain
+           mov al,[edi+ecx] load thereafter; size
+           should grow 126 -> ~152. Semantics
+           identical for ordinary memory. */
         while ((d = (char)Helper00468C60_19(
-                    (unsigned char)p[q - sub])) ==
+                    (unsigned char)((volatile const char *)p)[q - sub])) ==
                (char)Helper00468C60_19(*q)) { // B20R10: see subc
             // B20R11: inner advance as q[1] pre-check
             // (obj 153 vs orig 152, entry je disp +1).
@@ -1246,13 +1262,30 @@ struct CUnk0049B060 : CUnk0049B000 {
            to the EH reload; the m_28 = u.p copy
            keeps the R5 m_2c/m_28/vptr store order.
            CPair stays POD; semantics/size same. */
-        union CPairView0049B060 {
-            CPair0049B060 p;
-            int v[2];
-        } u;
-        u.v[1] = b;
-        u.v[0] = a;
-        m_28 = u.p;
+        /* B20R30: reversed-field local aggregate
+           {b, a} + cross stores (exact size; obj
+           mov ecx,a / mov eax,b at +0x68, orig mov
+           eax,b / mov edx,a, EH reload ecx, stores
+           m_2c/m_28/vptr). Aggregate init was only
+           tried in declaration order t={a,b} on the
+           CPair layout (R6: b->ecx/a->eax, stores
+           before EH reload); union v[1]/v[0] stores
+           (R29, current) still load a first into
+           ecx. A local struct whose fields are
+           declared in store order, aggregate-
+           initialised {b, a}, makes b the first
+           initialised value (eax, first store
+           m_4) and a the second (edx, m_0), leaving
+           ecx to the EH reload ahead of the stores
+           as orig; cross-assigning t.x/t.y into
+           m_28 fields keeps a at +0x28, b at +0x2c.
+           CPair stays POD; semantics/size same. */
+        struct CRevPair0049B060 {
+            int x;
+            int y;
+        } t = {b, a};
+        m_28.m_4 = t.x;
+        m_28.m_0 = t.y;
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

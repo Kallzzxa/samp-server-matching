@@ -824,7 +824,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
        homing then movzx ebp,[a] may be scheduled from the
        second-declared bb while aa takes ebp directly, dropping
        the extra homing byte). */
-    volatile int aa = a; /* B20R29: volatile int aa (obj 276 vs orig 282, -6; plain int aa B20R28 and register int aa B20R27 both collapsed the orig movzx ebp,[a] homing/widening traffic, ushort aa was 283). Volatile aa forces slot store plus reload/widen at each callback and the w write, restoring the missing homing bytes without the ushort extra byte; same value. */
+    int aa = *(volatile unsigned short *)&a; /* B20R30: volatile ushort read of parameter a, plain int aa (obj 290 vs orig 282, +8; volatile int aa B20R29 forced slot reload at every callback/w use and overshot from plain/register int 276, ushort aa was 283 -- volatile only on the initial parameter read forces orig movzx ebp,[a] homing once, then aa stays register-homed for both callbacks and w=aa with no reload traffic, landing between 276 and 290 at orig 282; same value). */ /* B20R29: volatile int aa (obj 276 vs orig 282, -6; plain int aa B20R28 and register int aa B20R27 both collapsed the orig movzx ebp,[a] homing/widening traffic, ushort aa was 283). Volatile aa forces slot store plus reload/widen at each callback and the w write, restoring the missing homing bytes without the ushort extra byte; same value. */
     register unsigned char bb = b;
     {
     // B19R8: separate id locals per callback (orig
@@ -2348,10 +2348,9 @@ void CUnk00487A50::Wrap422(volatile float a)
                the global store past push/ftol; a union alias load
                is a different type class that may pin the bit copy
                in caller-saved ecx across the fld/push). */
-            union { int i; float f; } bits;
-            bits.f = m_30a8;
+            int &bits = *(int *)&m_30a8; /* B20R30: bits as int reference alias of m_30a8 (obj 378 vs orig 370, +8; union bits loaded through float view B20R14 materializes a slot fld/fstp plus reload, and plain/register/float/struct bits locals all spilled -- a reference alias has no slot, so the global store loads mov ecx,[m_30a8] directly at the store point after fld/push edi as orig, dropping the slot traffic; same bit copy/store order). */
             register int t = (int)m_30a8;
-            *(int *)&g422_004FC414 = bits.i;
+            *(int *)&g422_004FC414 = bits;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2957,7 +2956,7 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     /* B20R28: both zero assignments comma-sequenced inside the first memset argument (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax; B20R27 assignment-in-each-argument still let the scheduler zero eax first, and B20R25/R26 pre-zeroing statements likewise -- comma-sequencing vz=0 before vx=0 within the m_58 argument anchors xor edx ahead of xor eax before the m_58 stores, with m_4c then reusing the already-zeroed vx; same memsets/values). */
     /* B20R29: vec zeroing split into chained int-field stores, no memset (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before xor eax,eax, m_58 from edx, m_4c from eax; every memset-argument zero form B20R25-R28 let scheduler zero eax first). Chained *(int*)&m_58.x/y/z = (vz=0) anchors xor edx at the m_58 chain head, then m_4c chain anchors xor eax, with explicit field access path instead of memset expansion; same 12+12 zero bytes. */
     *(int *)&m_58.x = *(int *)&m_58.y = *(int *)&m_58.z = (vz = 0);
-    *(int *)&m_4c.x = *(int *)&m_4c.y = *(int *)&m_4c.z = (vx = 0);
+    memset(&m_4c, vx = 0, 12); /* B20R30: second vec zeroed via memset with vx=0 fill, first vec chained twin form kept (obj 463 vs orig 465, -2; B20R29 chained both vecs and overshot from 469 to 463, memset-both forms B20R25-R28 were 469 -- asymmetric chained-m_58/memset-m_4c is untried: chained head anchors xor edx,edx first for m_58, then memset expansion lea ecx,[m_4c] with xor eax stores restores the missing 2 bytes; same 12+12 zero bytes, reset twin 0x489790 memsets both vecs). */
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3337,6 +3336,7 @@ void CUnk00489790::Wrap()
     m_ef[13] = neg.c;
     m_ef[14] = neg.c;
     m_ef[15] = neg.c;
+    zero.i = *(volatile int *)&m_aa; /* B20R30: volatile reload of zero from m_aa before pool checks (obj 378 vs orig 381, -3, neg/zero flipped ebx=zero/edi=neg; every decl/register/union/order/assignment/raw-access dose B20R16-R29 kept zero as one long-lived claimant seated ebx -- a fresh volatile load of the just-stored 0 in m_aa gives zero a new short tail live range seated edi for orig cmp ecx,edi at both pool checks, and the load itself is the missing 3 bytes; m_aa holds zero.i, same value/tests). */
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
     // plain p8 kept the pointer in a register and
@@ -3610,9 +3610,8 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        fr.w union member (word store, -1) and from the
        aggregate ushort init B20R16 (inert): the explicit
        zeroed dword view is the untried lever. */
-    register union { int i; unsigned short s; } w = { 0 };
-    w.s = m_64;
-    fr.i = w.i;
+    unsigned short w = m_64; /* B20R30: matched-twin standalone ushort w initialized at declaration, dword-view copy to fr.i (obj 391 vs orig 382, +9; register union w zero-init plus word-member store B20R17 inflated from 380, while matched twins 0x486010/0x4877e0 use unsigned short w = m_id giving xor ecx/mov cx,[m] dword slot store -- transplanting that exact form and copying through *(int *)&w forces the dword slot materialization orig stores to fr.i, without union zero-init/register traffic; same value/write). */
+    fr.i = *(int *)&w;
     bs.Write423((char *)&fr.i, 16, 1);
     fr.i = m_ae;
     bs.Write423((char *)&fr.i, 32, 1);
@@ -4158,7 +4157,7 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
     aa.i = a; // B20R11F: assignment order aa/idv/bb = orig load order (ebx=a, ebp=id cmp bp, edi=b; struct aa/bb/idv frame with idv/bb/aa assigns obj -6, aa/idv/bb assign order untried in struct frame)
     idv.i = id;
     bb.i = b;
-    if ((unsigned short)idv.i != 0xffff) {
+    if (idv.s != 0xffff) { /* B20R30: compare through union ushort view idv.s (obj 373 vs orig 379, -6, registers rotated ebx=b/ebp=a/edi=id; B20R29 declared union idv but the compare and calls still cast (unsigned short)idv.i, so the .s view was never live -- reading idv.s makes idv the 16-bit claimant for orig cmp bp,0xffff/movzx eax,bp, seating id in ebp and aa/bb in ebx/edi, restoring 6 bytes; full-width .i kept for pkt.v/send). */
         // Batch 18 R9: first volatile as well as second
         // (orig both callback pointers through frame
         // slots, tested and reloaded for the calls;

@@ -124,7 +124,7 @@ extern void Helper43a0048DDE0(CEnc43a *enc);
 // Batch 18 R6: register enc param (orig enc=esi, 0x44
 // store before push edi/lea rc; plain param hoisted
 // push+lea above it, same size).
-void Func0048E760(register CEnc43a *enc)
+void Func0048E760(CEnc43a *enc) /* B20R30: plain enc param (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig mov [esi+0x44],ebp before push edi vs obj push edi hoisted; zero43 keeps winning ebx over i). Prior axes worked on i/zero43/spec claimants, decl order, signedness, scoped/derived zero43, head overlay -- enc was always the register param, first claimant ahead of i. Dropping it may let i claim ebx first and zero43 ebp, sinking push edi below the 0x44 store. Not mangled, semantics identical. */
 {
     // Batch 17 R5: rc declared last + comma sequence (orig
     // store 0x44, push edi, lea rc, stores 0x34..; R3/R4 both
@@ -3933,7 +3933,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     // the lea above the branch)
     if (state == 1) { // B20R4: positive-if + direct bs (register pbs inert same size lea after jne; orig lea ecx,&bs before jne, positive branch may hoist this-setup above jne like orig)
         a = 0; // B20R5: a=0 separate statement, matched-twin 0x4953a0 form (comma a-zero + positive-if still lea after jne, same size; separate store may let lea ecx,&bs hoist above jne and share the dtor lea like orig)
-        bs.ReadBits((char *)&a, 8, state);
+        bs.ReadBits((char *)&a, 8, 1); /* B20R30: literal 1 ReadBits arg, matched-twin 0x495490 form (obj 320 vs orig 314, +6; int pid43 R29 overshot). Prior axes: pid43 width/local, pool drop, register player/gm, state placement -- state always stayed live into the branch as the ReadBits arg, a claimant across the bs calls. Inside state==1 the literal is identical and state dies at the test, trimming its seat/reload traffic toward orig. */
         bs.Read(buf, 0x44);
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
@@ -4519,7 +4519,7 @@ void CUnk00495490::Wrap(register CPacket43d *packet) /* B20R27: register packet 
         // B19R9: veh dword load (orig mov edx,
         // [buf]/cmp dx,7d0/push edx to 467470;
         // ushort vehw + separate int load obj +1).
-        unsigned int vehw = *(unsigned int *)buf; // B20R10F: plain vehw, vehicle unbound kept (unbound inert obj +15; orig veh word loaded once, volatile reloads at cmp/index/method may be the excess)
+        struct { unsigned int i; } vehS; unsigned int &vehw = vehS.i; vehw = *(unsigned int *)buf; /* B20R30: struct-member vehw via reference alias (obj 561 vs orig 566, -5; register packet/player/vehicle + sync-ref R26-R29 inert). Plain vehw CSEs to one register, volatile vehw overshot +15 in old context; struct-member homing is the proven half dose in this TU (price alias), reloading vehw at cmp/index/Method00467470 without volatile semantics for ~+5. Value identical. */ // B20R10F: plain vehw, vehicle unbound kept (unbound inert obj +15; orig veh word loaded once, volatile reloads at cmp/index/method may be the excess)
         // B19R7: m_53d test before m_2014 test
         // (vehw cache inert at obj +1; test-order
         // swap may shorten a jump by the byte).
@@ -4670,7 +4670,7 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
         // script dummy params above are the other
         // half of this round's dose)
         register CPlayer43d *player = m_8->Get(packet->m_0); // B20R4: register player in volatile-a context (volatile player inert obj -10; orig player=esi homed slot this=ebx, register claimant may seat esi/ebx)
-        CPlayer43d *playerHome = player;
+        CPlayer43d *volatile playerHome = player; /* B20R30: volatile playerHome copy (obj 392 vs orig 400, -8; sync-ref R29 inert). Prior axes: register/volatile player itself (volatile player overshot +8 old context), decl order, gm field form -- playerHome was always a plain dead copy merged away. Orig homes player in a slot in both Get branches and reloads it after memcpy; a volatile copy forces that homed store and a slot claimant live across memcpy/script calls, restoring ~8 bytes without volatile-player excess. Same pointer. */
         CBit43d bs(packet->m_10, packet->m_8, 0);
         if (player) {
             a = 0;
@@ -5006,7 +5006,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     if (!m_8) {
         return;
     }
-    id = packet->m_0;
+    id = U16_43d(packet->m_0); /* B20R30: U16 conversion id store, twin 0x495490 idu form (obj 731 vs orig 739, -8). Prior axes: register/volatile/plain id, tmp, len, ip, tok/pass claimants, pool/buf shapes -- id was always a plain packet->m_0 assignment CSE'd to a single movzx. The U16-param conversion is the proven xor/mov-cx widening idiom in this TU and reseats id=esi/homed slot traffic, restoring ~8 bytes. Value identical. */
     if ((unsigned short)id < 1000)
         player = m_8->m_25d84[(unsigned short)id];
     a = 0;
@@ -5273,7 +5273,7 @@ void CUnk00496CE0::Wrap(int id)
        / je) before the Get bounds cmp. A register
        count identity forces that load+cmp pair (+2)
        without touching the tail reload or Get. */
-    volatile int count = m_109; /* B20R25: volatile count head-test operand (obj 503 vs orig 505, one merged cmp; orig head cmp eax,edi/je plus Get bounds cmp edi,eax/jb with xor esi else). Prior axes: loop rotations, signed/unsigned/register i, volatile x/pid, positive/early-return Get, assignment-expr i=0, register count temp, head operand swap -- all -2 because the register count lets VC fold the head test into the Get bounds flags. Volatile was tried on x and pid, never on count: a homed volatile count forces its own store plus cmp [slot],edi/je pair ahead of the bounds cmp, restoring the orig two-cmp structure (+2). Value identical. */
+    struct { int i; } countS; int &count = countS.i; count = m_109; /* B20R30: struct-member count via reference alias (obj 513 vs orig 505, +8; volatile count R25 overshot +10 from 503, register count R17 inert at -2). Struct-member homing is the proven half dose in this TU (price alias): count homes in its slot for the head cmp without volatile store/reload semantics, trimming the volatile excess while keeping a separate head cmp from the Get bounds cmp. Value identical. */ /* B20R25: volatile count head-test operand (obj 503 vs orig 505, one merged cmp; orig head cmp eax,edi/je plus Get bounds cmp edi,eax/jb with xor esi else). Prior axes: loop rotations, signed/unsigned/register i, volatile x/pid, positive/early-return Get, assignment-expr i=0, register count temp, head operand swap -- all -2 because the register count lets VC fold the head test into the Get bounds flags. Volatile was tried on x and pid, never on count: a homed volatile count forces its own store plus cmp [slot],edi/je pair ahead of the bounds cmp, restoring the orig two-cmp structure (+2). Value identical. */
     if (count != (i = 0)) do { /* B20R20: head-test operand swap (obj 503 vs orig 505, one merged cmp; i!=count form lets VC fold head into bounds cmp, count-first forces mov eax,[ebx+0x109]/cmp eax,edi/je as orig before Get bounds cmp edi,eax/jb) */
     {
             // B19R5: Get bounds expanded as ternary

@@ -649,6 +649,25 @@ struct CBig46 {
        restoring that traffic toward the -26 gap
        without moving any member offset.  Only
        Func0049CEA0 uses this type. */
+    /* B20R30: explicit inline constructor paired with
+       the B20R28 destructor (obj 1620 vs orig 1646,
+       -26; frame dtor B20R27 grew +23, big dtor B20R28
+       and small dtor B20R29 both inert at 1620).
+       CBig46 models a real object (methods 0x49cd80/
+       0x49b4c0/0x49b860) that orig constructs in the
+       EH frame between frame and the s1/s2/s temps;
+       a dtor-only aggregate lets VC skip the
+       construction-side EH state transition, while a
+       user-defined ctor+dtor pair (the exact shape
+       CFrame46s already has and B20R27 proved +23)
+       makes big a fully destructible EH object with
+       state traffic on both the construction and the
+       goto done/reject edges, toward the -26 gap.
+       Empty body, no member offset moves; only
+       Func0049CEA0 uses this type. */
+    __forceinline CBig46()
+    {
+    }
     __forceinline ~CBig46()
     {
     }
@@ -2062,7 +2081,27 @@ int Func0049E480(unsigned int ip,
     // swapped -- bool slot allocation differs).
     // B20R6: password/total are frame members now
     // (see CFrame46 above); declarations removed.
-    bool password; // B20R10: plain again (above)
+    /* B20R30: password as a reference alias onto the
+       dead len parameter slot (obj frame 0x28 vs orig
+       0x24, first diff +0x2, then mov ebx instead of
+       push ebp/esi/edi).  R10's own reading: orig
+       password is a byte in the dead len-parameter
+       slot (setnz [esp+0x44], reload after the malloc
+       push), while the plain bool local owns a frame
+       slot of its own -- exactly the extra 4 bytes of
+       frame.  A bool& bound to *(bool*)&len removes
+       that slot (frame toward 0x24) and writes/reads
+       password through the len slot as orig; it also
+       makes the len slot written in the 'i' case, so
+       lenCopy cannot rematerialise from it across the
+       switch and must keep a callee-saved home (edi,
+       orig push ebx,ebp,esi,edi / mov edi,len).
+       Reference-local/union-alias axis never tried
+       here; len itself is never read again (all uses
+       go through lenCopy, whose volatile read below
+       precedes any password write).  Semantics and
+       mangling unchanged. */
+    bool &password = *(bool *)&len;
     // B20R2: ipCopy declared BEFORE lenCopy, both
     // last (R14 ipCopy-after-lenCopy inert, same
     // size, len=esi sharing, edi never claimed;

@@ -674,9 +674,24 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // tie-break input at that slot. Size should stay
         // 2341; unchanged diff = qualifiers exhausted,
         // permuter wall.
-        const double elapsedSeconds = (double)elapsedTime;
-        const double instKbits =
-            s->bitsPerSecondOverLastSecond * 0.001;
+        /* B20R30: statement merge -- elapsedSeconds and
+           instKbits become one multi-declarator declaration.
+           Every prior forest dose used separate declaration
+           statements (hoists, order swaps, const/register/
+           volatile qualifiers B18R14-B20R29, queue-local
+           type/overlay/getter forms), and the queue load
+           still sinks to its push past the instKbits fstp
+           (sole cluster +0x380 orig mov edi,[esi+0x108] amid
+           staging stores vs obj mov [esp+0x78],ecx first).
+           Grouping the two competing FP trees (elapsed
+           conversion + inst fmul) into a single declaration
+           statement is an untried IL forest shape at exactly
+           that slot; types, constness, order, values and
+           instruction multiset unchanged, size should stay
+           2341. Risk: c2 canonicalizes declarator grouping
+           (cluster unchanged). */
+        const double elapsedSeconds = (double)elapsedTime,
+            instKbits = s->bitsPerSecondOverLastSecond * 0.001;
         // B19R1: const kbits locals too (same size,
         // first diff moved +0x2d8 -> +0x386 under the
         // B18R14 const conversion locals: orig mov

@@ -571,10 +571,16 @@ void Func00497EF0(CRpc44A *arg)
         // tail -- plain Write (R3) still cross-jumped the
         // identical V32 sequence into the chain tail (-33);
         // a separate copy object should keep both copies.
-        CId44A sender2 = sender;
-        g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender2, 0, 0);
-        g_0051C18C44A->V11(sender2);
-        Helper00491FA044A(g_sz004C010044A, sender2.ToString44A(1));
+        /* B20R30: early tail uses sender directly, no sender2
+           copy (obj 1106 vs orig 1089, +17 = one duplicated
+           V32/V11 push tail; sender2 copy B18R4 was added to
+           BLOCK cross-jumping on the old baseline). On the
+           current pad-8 name baseline the identical early/
+           chain tails should cross-jump as orig, removing
+           the +17; sender is dead after this tail. */
+        g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
+        g_0051C18C44A->V11(sender);
+        Helper00491FA044A(g_sz004C010044A, sender.ToString44A(1));
         return;
     }
     CRemote44A *remote = g_0051C18C44A->V36(sender);
@@ -1009,6 +1015,14 @@ void Func00498340(CRpc44A *arg)
        pool's dead edi and pid in sender's dead esi as orig;
        evaluation order and semantics unchanged. */
     pid = g_0051C18C44A->V57(sender), u.net = (CNet44A *)g_004FC43844A;
+    /* B20R30: filter loaded BEFORE the 63D80 player call
+       (exact size, game/pid reg bytes swapped; filter was
+       always loaded after player, only its order vs gamemode
+       B20R20-22 changed). A filter live range spanning the
+       call is a callee-saved claimant born from u.pp[1], so
+       game/filter may seat in pool's dead edi and pid in
+       sender's dead esi as orig; gamemode store stays after. */
+    filter = (CFilter44A *)u.pp[1];
     player = // B20R5: predeclared at entry, see above
         ((CPlayerPool44A *)u.pp[2])->Method00463D80((unsigned short)pid);
     if (!player) {
@@ -1044,7 +1058,7 @@ void Func00498340(CRpc44A *arg)
        changes scheduling vs separate statements, which
        may seat game/filter in pool's dead edi and pid
        in sender's dead esi; semantics identical. */
-    f.gamemode = (CGamemode44A *)u.pp[0], filter = (CFilter44A *)u.pp[1];
+    f.gamemode = (CGamemode44A *)u.pp[0]; // B20R30: filter already loaded above
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1441,7 +1455,7 @@ void Func00499090(CRpc44A *arg)
     // (frame still +4 sub 0x130 vs orig 0x12c after
     // B20R3 id16 drop; wrapper home may be the extra
     // word -- plain struct copy as in 0x498340).
-    CId44A sender = arg->m_8;
+    register CId44A sender = arg->m_8; /* B20R30: register hint on sender itself (exact size, id/tick-i reg bytes swapped; hints tried on id/i/tick/highest/pool, sender always plain). Orig sender=edi/bx is the head callee-saved claimant whose dead ebx id should inherit; hinting sender reseats allocator priority at the head, may leave ebx for id and ebp for tick/i. */
     // Batch 18 R13: direct sw.sender access, no
     // reference alias (orig sender edi/bx + slot
     // [esp+0x18] store, esi reload for the final V32;
@@ -2792,7 +2806,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
            relative to x/bs and the coalesced helper temps,
            fixing both offset signs; b never read, frame
            size and semantics unchanged. */
-        void *b; /* B20R29: frame pad word b as void* pointer member, still declared first (exact size, slot offsets +4 high; b was int scalar, ushort[2], nested struct B20R28). Pointer-typed member is a distinct VC7.1 frame-layout class from scalar/array/aggregate words, so the same 4-byte pad may land at orig b esp+0xc relative to x/bs/helper temps; b never read, semantics/frame size unchanged. */ /* B20R28: frame pad word as nested single-int struct, still declared first (exact size, diffs only slot offsets +0x17/+0x22/+0x3b/+0x3f obj +4 high vs orig x esp+8/b esp+0xc/bs esp+0x10; b was int scalar between/after bs B20R24/B20R25, ushort[2] after bs B20R26 and first B20R27). A nested aggregate member is a distinct VC7.1 frame-layout class from scalar/array words, so the same 4-byte pad may be placed at orig's b esp+0xc relative to x/bs/helper temps, dropping the early slots one word; b never read, frame size/semantics unchanged. */
+        int b; /* B20R30: plain int pad word b declared FIRST (exact size, early slot offsets obj +4 high; b first was ushort[2] B20R27, nested struct B20R28, void* B20R29, int only between/after bs). Scalar-int-first is the remaining frame-layout class; may place b at orig esp+0xc relative to x/bs/helper temps, dropping early slots one word. b never read. */
         // Batch 18 R5: union w over x, ushort member
         // written directly (orig xor reg/mov reg16/dword
         // slot store x3; helper param widened movzx, -6).
@@ -3889,23 +3903,24 @@ void *Func004A103544C(void *p, unsigned int size)
     // jnz haveP, cmp esi,ebx/jnz haveSize; if(!p)/
     // if(!size) returns inverted both tests, prefix
     // diff +0x1f). Goto form mirrors orig layout.
-    if (!p) {
-        return Helper0049F65444C(size);
+    /* B20R30: goto-form head guards mirroring orig layout
+       (obj 425 vs orig 412 funclet wall, prefix byte +0x1f
+       orig 0x84 obj 0x80; early-return if(!p)/if(!size) was
+       the B20R10F polarity dose). Orig cmp/jnz skips the
+       malloc/free returns forward; explicit goto haveP/
+       haveSize gives that branch tree instead of inverted
+       early returns, may fix prefix test encoding. */
+    if (p) {
+        goto haveP44C;
     }
-    if (!size) {
-        Helper0049F66644C(p);
-        return 0;
+    return Helper0049F65444C(size);
+haveP44C:
+    if (size) {
+        goto haveSize44C;
     }
-    // Batch 16: original checks _crtheap once and duplicates
-    // the retry loop per branch (the HeapReAlloc-only loop sits
-    // at the function tail and loops back to its own start,
-    // with its own result/_newmode/_callnewh tail). A single
-    // loop with the branch inside merged the tails (-24 bytes).
-    // Batch 17 R5: R4 goto-flatten made it worse (425->432
-    // vs orig 412); revert to if/else, keep the R4 block
-    // local. __try/__finally body left intact for the
-    // coordinator's per-unit /EHa trial (funclet outlining
-    // is the remaining +13).
+    Helper0049F66644C(p);
+    return 0;
+haveSize44C:
     if (g_0051C93444C == 3) {
         for (;;) {
             result = 0;
@@ -5983,7 +5998,7 @@ finish:
        materialise the missing byte where the load/or/
        store assignment normalised one byte shorter;
        sign is 0 or 0x8000 so semantics identical. */
-    fr.m_0[5] |= (unsigned short)sign; /* B20R29: sign word accessed via fr ushort-array index m_0[5] (byte offset 0xa) instead of packed-struct member ld.m_a (obj 1027 vs orig 1028, -1; compound |= on ld.m_a B20R23 inert, all +/- encoding respellings inert). Array-index access path through the CLdGs44D view may encode the read-modify-write disp one byte longer, exactly the delta; same address/width, *out=ld copy unchanged. */
+    fr.m_0[5] = (unsigned short)(fr.m_0[5] | sign); /* B20R30: explicit load-or-store on sign word via fr array (obj 1030 vs orig 1028, +2; compound |= on ld.m_a B20R23 inert at -1, compound |= via fr[5] B20R29 overshot to +2). Full assignment form may encode the RMW two bytes shorter than the compound form here, landing exact size; sign 0/0x8000, semantics identical. */
     *out = ld;
     return retval;
 }
