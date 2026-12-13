@@ -140,7 +140,24 @@ int Func004732A0(void *amx, int *params)
        re-extension; semantics identical (id still the
        ushort value of params[1], bound and index
        unchanged). */
-    unsigned int id = (unsigned short)params[1];
+    /* B20R23: id back to unsigned short, At() kept
+       taking unsigned int (obj 238 vs orig 237,
+       prefix diff +0x19: orig 66, obj 0f).  B20R22
+       widened id AND At()'s parameter together;
+       every ushort-id form before it (B20R16/R18/
+       R21) had At(unsigned short), so ushort id +
+       At(unsigned int) + no Is() was never tried.
+       Orig at +0x19 is the 66 operand-size prefix
+       of cmp ax,2000 on the zero-extended id, then
+       scales eax directly in the slot lea: a
+       ushort local compared plainly gives cmp ax
+       (4B) instead of the widened form's movzx/
+       cmp eax sequence (0f at +0x19, +1 byte),
+       while promotion at the At(unsigned int)
+       boundary reuses the zero-extended eax for
+       indexing with no re-extension.  Semantics
+       identical: same ushort value, bound, index. */
+    unsigned short id = (unsigned short)params[1];
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in
        the guard).  Is(id) tests m_3f54[id] != 0 and the

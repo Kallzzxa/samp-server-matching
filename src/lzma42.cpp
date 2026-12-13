@@ -80,9 +80,20 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
 // register hint on a4 itself was never judged -- it
 // may seat a4 in ebp at entry, freeing edi for
 // dictSize.  Top-level register is unmangled).
+/* B20R23: register alloc parameter (obj 376 vs orig
+   374, +2 = one extra push/pop, prefix push ebp vs
+   orig push edi=dictSize).  Register/const/volatile
+   hints were tried on dictSize and a4 and on pool/
+   hashSizeSum/cyclic/total/hashBytes locals, but
+   never on alloc itself.  Orig seats alloc in ebx
+   for the helper calls; hinting alloc claims ebx
+   first in allocator order, which can rotate the
+   dictSize/a4 pair back to orig edi/ebp and drop
+   the extra callee-saved claim behind the +2.
+   Top-level register is unmangled, row unchanged. */
 int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
                  unsigned int a3, register unsigned int a4,
-                 unsigned int a5, CAlloc424 *alloc)
+                 unsigned int a5, register CAlloc424 *alloc)
 {
     // Round 2: dictSize parameter used directly (edi from
     // entry); default shift computed first, then overridden.
@@ -947,7 +958,20 @@ __declspec(noinline) void Func0048B030(
        Register delta was judged only on the old
        if+do-while/volatile-param frames B19, never on
        while+/Ob2+ptr1-first decls). */
-    register unsigned int delta = pos - matchPos;
+    /* B20R23: plain delta on the folded-condition
+       frame (obj 304 vs orig 301, frame sub 0x10 vs
+       orig 0xc at +0x2: one local too many claims a
+       fourth frame slot).  Register delta dates from
+       B20R12 on the while skeleton with an in-loop
+       delta break; since then the bound folded into
+       the while condition (B20R22) and register
+       matchPos/ptr0/ptr1/len0/len1/pair/pb/len hints
+       accumulated around it.  Orig keeps delta in
+       eax naturally; dropping its hint on this frame
+       lets it stay caller-saved without claiming the
+       extra slot, toward orig three frame slots with
+       ptr0 reusing the matchPos parameter slot. */
+    unsigned int delta = pos - matchPos;
     /* B20R22: delta bound folded into the while condition
        (obj 304 vs orig 301, frame sub 0x10 vs orig 0xc at
        +0x2).  Register hints on every local/parameter and
@@ -1332,7 +1356,21 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
        already edi from len=2). */
     len = (unsigned int)(result - dist);
     {
-        unsigned int clim = p->m_8;
+        /* B20R23: volatile clim load in the second
+           advance tail only (obj 376 vs orig 396,
+           -20 = one advance tail cross-jumped).
+           Decl/store order reversal, cmp-operand
+           swap, MovePos form, len/result reuse and
+           register len B20R3-B20R22 all left the two
+           suffixes canonicalised identical, so they
+           merge.  A volatile read of m_8 is a
+           scheduling barrier the cross-jumper cannot
+           canonicalise away: this tail's load must
+           emit in place, differentiating the suffix
+           so both advance tails emit, +20 toward
+           396.  The load itself is the same mov
+           orig has; first tail keeps the plain load. */
+        unsigned int clim = *(volatile unsigned int *)&p->m_8;
         unsigned int cpos = p->m_4;
         unsigned char *ccur = p->m_0;
         unsigned int cbp = p->m_14;
@@ -1406,7 +1444,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // reloaded on every use, +7 bytes).
     unsigned int matchPos;
     unsigned int delta2;
-    unsigned int pos;
+    /* B20R23: register pos (obj 445 vs orig 446, -1;
+       register count/len/pp/negDelta/result and the
+       delta2/delta3/matchPos spills B20R10F-R22 are
+       present, but pos itself was never hinted).
+       Orig seats pos in edi mid-hash and keeps it
+       across the delta loads to the three hash
+       stores; raising pos's allocator priority
+       against hash2/hash3 at its m_4 load is the
+       one-byte-class scheduling change left, with
+       declaration order untouched (ICE-prone head). */
+    register unsigned int pos;
     unsigned int delta3;
     /* B20R18: register hint on count (obj 445 vs orig
        446, -1; prior axes: delta2/delta3/matchPos spills,

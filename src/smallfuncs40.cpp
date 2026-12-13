@@ -3197,12 +3197,20 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // B18R14: id initialized in its declaration
     // (orig edi=eax right after the create call;
     // separate declaration/assignment was +2).
+    /* B20R23: intrinsic memcpy vec copy in the comma
+       arg (orig eax=[esi+8]/edx=[esi+0x10]/ecx=
+       [esi+0xc], obj 325 vs 324 push esi at +0xc).
+       Struct assignment, manual/temps/subscript/
+       volatile/interleaved/helper/ref-axis forms
+       B19R2-B20R22 all left three independent loads
+       the scheduler issued vy-second; a 12-byte
+       intrinsic memcpy (already #pragma intrinsic
+       in this TU) is a single block-copy node whose
+       expansion loads in orig axis order and stores
+       interleaved with pushes, untried here. */
     int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c,
-        (CCopy40c::Go(&vec, ((int *)&s->vec)[0],
-                      ((int *)&s->vec)[2],
-                      ((int *)&s->vec)[1]),
-         0x1d4c0));
+        (memcpy(&vec, &s->vec, 12), 0x1d4c0));
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
@@ -3424,33 +3432,31 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        calling convention, so the loads must land in
        the orig seats; dst stays the stack arg and
        the m_4/m_0 store order is kept. */
+    /* B20R23: whole-vec reference helper (orig
+       mov ecx,[esi+8] at +0x26, mov edx,[esi+0xc]
+       at +0x29, stores esp+0x1c/+0x18; obj swaps
+       push/dec seats and store disps -4).  Prior
+       helpers took dst pointer + axis values/refs
+       or fastcall axes B20R18-B20R22, and comma
+       folding alone did not reseat loads.  Passing
+       dst/src as whole CVec40c references (the
+       template-pool At() shape) binds addresses at
+       the call site; inner register temps born in
+       load order inside that instance sequence
+       against the pending timeout push. */
     struct CCopy40d {
-        static __forceinline void __fastcall Go(int vx, int vy,
-                                                CVec40c *dst)
+        static __forceinline void Go(CVec40c &dst,
+                                     const CVec40c &src)
         {
-            ((int *)dst)[1] = vy;
-            ((int *)dst)[0] = vx;
+            register int vx = ((const int *)&src)[0];
+            register int vy = ((const int *)&src)[1];
+            ((int *)&dst)[1] = vy;
+            ((int *)&dst)[0] = vx;
         }
     };
-    /* B20R22: vec copy folded into the m_1c argument
-       via comma expression (orig mov ecx,[esi+8] at
-       +0x26, mov edx,[esi+0xc] at +0x29, vec stores
-       esp+0x1c/+0x18; obj swaps load seats and store
-       disps are -4, i.e. stores issued before the
-       timeout push).  Every prior dose ran the copy
-       as a standalone statement before the create
-       call (decl/register/volatile/subscript/&0/
-       init-at-decl/interleaved/helper-param/fastcall
-       B20R21), so nothing sequenced it against the
-       argument pushes.  RTL evaluation pushes
-       timeout first, then evaluates this comma arg:
-       the copy stores land after one push (disp +4)
-       and the loads seat against the pending pushes
-       as in orig.  Semantics identical. */
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18,
-        (CCopy40d::Go(((int *)&s->vec)[0],
-                      ((int *)&s->vec)[1], &vec),
+        (CCopy40d::Go(vec, s->vec),
          *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_1c),
         timeout);
     // di,di / cmp di,0xffff word tests; int tests
@@ -4677,7 +4683,16 @@ int Func00475080_40d(void *amx, int *params)
 }
 
 // ---- 0x00477ed0 (PAWN native: shell-execute formatted URL/command) ----
-int Func00477ED0_40d(void *amx, int *params)
+/* B20R23: register amx parameter itself (orig
+   push ebx at +0x9 then mov ebx,amx, obj 584 vs
+   579 with mov at +0x9).  Register/plain/volatile
+   aliases and direct-param forms B19R2-B20R11F
+   all hoisted the amx load ahead of the ebx save;
+   the parameter never carried the hint (the axis
+   used at 0x4784b0 B20R16).  Pinning amx from
+   entry raises its callee-saved priority so the
+   push ebx/mov ebx,amx pair seats as orig. */
+int Func00477ED0_40d(register void *amx, int *params)
 {
     // B18R3: buf declared before host, reverting
     // B18R2 (orig buf ebp-0x310, host ebp-0x110,
@@ -5376,7 +5391,19 @@ int Func004793F0_40d(void *amx, int *params)
             return g_004FC438_40d;
         }
     };
-    if (!Net40d::Is()) goto ret040d; /* B20R17: inverted plain goto guard, frame struct still after the guard and register str2/str3 still at fetch points (orig mov eax,[g]/test eax,eax at +0xb before push ebx/esi/edi, jz to return-0 tail, obj +1 with push ebx at +0xb). Positive plain nesting frame-after B20R16 and inverted volatile goto frame-after B20R11F/B20R14 both hoisted push ebx; inverted PLAIN goto frame-after is untried -- dropping the nested body scope and the volatile load lets the guard test fall through at function top level exactly as orig jz-to-tail, so callee-saved pushes may sink below test eax,eax and the +1 scope/branch byte may drop. */
+    /* B20R23: explicit ==0 early return from the
+       Is() guard (orig mov eax,[g]/test eax,eax at
+       +0xb before push ebx/esi/edi, obj 385 vs 383
+       push ebx at +0xb).  Goto-to-shared-tail with
+       plain/volatile/Is guards B20R17/B20R21/B20R22
+       kept a label/branch target live across the
+       body, hoisting callee-saved pushes; an early
+       return (only tried with the volatile guard
+       B20R4, never with pointer-Is) lets the null
+       arm cross-jump to the str1-null return-0 tail
+       and may sink pushes below the test, dropping
+       +2.  Semantics identical. */
+    if (Net40d::Is() == 0) return 0;
     struct Frame40d {
         int p1;
         int p2;

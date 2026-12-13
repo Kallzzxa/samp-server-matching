@@ -128,9 +128,24 @@ struct CQueue45 {
            queue state and semantics are identical. */
         if (++m_4 == m_c)
             m_4 = 0;
-        if (m_4 != 0)
-            return m_0[m_4 - 1];
-        return m_0[m_c - 1];
+        /* B20R23: Pop tail as a ternary index select
+           (obj 1584 vs orig 1595, need +11; prior Pop
+           axes were the B20R14 ++m_4 statement split
+           and B20R18 named head local, both inert,
+           and every other axis was i/zero provenance,
+           volatile/register hints, Size CFG/algebra,
+           size-sum split B20R21, priority loop form
+           B20R20). The if/return/return tail lets obj
+           fold the wrap index into the two return
+           addressing modes with m_4/m_c CSEd; the
+           conditional-expression index forces the
+           m_4 test, both index arms and the m_0 base
+           reload to materialise as a select at both
+           inline sites (resend + priority), matching
+           orig's lea+mov array reloads and head-in-
+           EBP pressure toward the ebx zero. Same
+           element returned in all cases. */
+        return m_0[m_4 != 0 ? m_4 - 1 : m_c - 1];
     }
     void Insert(CPacket45 **packet, int pos);      // 0x00450f10
     void InsertSequenced(unsigned short seq,

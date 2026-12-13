@@ -544,7 +544,17 @@ void CUnk004851D0::Wrap()
                 // merged the two stream-outs, hoisted the
                 // byte load above the fcompp test and
                 // reloaded ecx, +2 bytes).
-                struct { unsigned short s; } pick; /* B20R22:
+                register struct { unsigned short s; } pick; /* B20R23:
+                   register struct pick (obj 1184 vs orig
+                   1180, +4, prefix esp offset 0x30 vs orig
+                   0x2c at +0x65 -- the B20R22 struct pick
+                   restored the +6 bound re-check but its
+                   frame slot grew the frame by 4; register
+                   hint on the struct, never tried on any
+                   iv/piv/gid/pick struct local, should
+                   enregister pick.s in di, keeping the
+                   cmp di,0x1000 re-check while dropping
+                   the slot and the +4). B20R22:
                    bound re-check in pickup stream-out else
                    (obj 1174 vs orig 1180, -6 = one cmp
                    di,imm/jae pair; vehicle/player/object/
@@ -834,8 +844,17 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // frame (orig movzx edx,[m_2d53] per callback,
     // eax=[g] apart; R11 plain int id took eax and
     // merged the global reload into ecx, same size).
-    int id = m_2d53;
-    g421_004FC438->m_4->Method0046B480(id, aa, bb);
+    struct { int i; } id; /* B20R23: struct-int id
+       (obj 283 vs orig 282, +1; orig movzx edx,[m_2d53]
+       per callback with eax=[g] apart -- plain int id
+       and register int id2 in every bb/aa/p0/w frame
+       kept the extra byte, and struct-wrapping was
+       only ever applied to fr.v/w here, never to the
+       callback id locals; the struct claimant should
+       seat id in edx beside eax=[g] as struct idv did
+       in 0x48a4c0, dropping the merged-reload byte). */
+    id.i = m_2d53;
+    g421_004FC438->m_4->Method0046B480(id.i, aa, bb);
     // B19R3: p0 local declared after the first call
     // (orig mov eax,[g]; mov ecx,[eax]; test ecx;
     // call with ecx; direct member test+call
@@ -2942,31 +2961,21 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        m_4c zero should seat it in eax beside
        z58 in edx and drop the rematerialized
        zero behind the +4.  Same values/order. */
-    register void *z58; /* B20R22: z58 pointer-typed, assigned first below (obj 469 vs orig 465, +0xac orig xor edx,edx before xor eax,eax, m_58 stores from edx, m_4c from eax; register-int z58/z4c in both standalone assignment orders B20R20/B20R21 still xored eax first -- pointer type is a different allocator class, as pointer-zero was in 0x489790, and should seat z58 in edx ahead of int z4c in eax). */
-    register int z4c;
+    register void *z58; /* B20R23: z4c declared after
+       the z58 assignment (obj 469 vs orig 465, +0xac
+       orig xor edx,edx before xor eax,eax, m_58
+       stores from edx, m_4c from eax; both-declared-
+       then-assigned in either order B20R20/B20R21
+       and pointer-typed z58 B20R22 all let the
+       scheduler emit xor eax first by use order --
+       interleaving the z4c declaration after
+       z58=NULL is a sequencing point its xor cannot
+       hoist across, so xor edx emits first while
+       the memsets keep orig lea order m_4c, m_58). */
     register int zb7;
-    /* B20R18: each zero assigned standalone immediately
-       before its own memset, sequenced between the
-       memsets (B20R11F/B20R17: z58 standalone but
-       z4c/zb7 zeroed inside memset args, so the
-       scheduler emitted z4c's xor eax ahead of z58's
-       xor edx: obj 469 vs orig 465, +0xac orig d2
-       xor edx,edx vs obj c0 xor eax,eax). Standalone
-       sequenced assignments pin use order z58, z4c,
-       zb7 = orig xor edx / xor eax / xor ecx, with
-       register z58/z4c kept; prior axes varied decl
-       order, memset order and in-argument zeroing,
-       never standalone-between-memsets. Same fields. */
-    /* B20R20: both zeros standalone first (z58 then z4c),
-       memsets in orig lea order m_4c then m_58 (obj 469 vs
-       orig 465, +0xac orig xor edx,edx / xor eax,eax then
-       lea ecx,[m_4c], lea eax,[m_58]; B20R18 sequenced each
-       zero with its own memset m_58-first, so lea order was
-       flipped -- zeroing both up front in z58/z4c order
-       should emit xor edx before xor eax while the memsets
-       follow orig lea order). */
-    z58 = NULL; /* B20R22: pointer zero first */
-    z4c = 0; /* B20R21: standalone zeros assigned z4c first, z58 second (obj 469 vs orig 465, +0xac orig xor edx,edx before xor eax,eax; B20R20 assigned z58 then z4c yet scheduler still emitted xor eax first, so reversing standalone assignment order should flip scheduler emission to xor edx first while memsets keep orig lea order m_4c then m_58; prior axes varied decl/memset order and in-argument zeroing, never reversed standalone assignment on the register pair). */
+    z58 = NULL;
+    register int z4c;
+    z4c = 0;
     memset(&m_4c, z4c, 12);
     memset(&m_58, (int)z58, 12);
     zb7 = 0;
@@ -3232,7 +3241,16 @@ void CUnk00489790::Wrap()
     // byte zeros from bl and mov al,0xff, -3 --
     // pointer type is the untried allocator lever).
     register union { int i; unsigned char c; } neg; /* B20R21: register union neg (obj 378 vs orig 381, neg/zero flipped ebx=zero/edi=neg, byte zeros from bl, mov al,0xff; register was tried on plain int neg and union type on plain neg, never register+union together -- the register claimant with a live byte view should take byte-addressable ebx/bl for the ef stores, pushing zero to edi for imm0 byte zeros and cmp ecx,edi, restoring 3 bytes). */
-    union { int i; unsigned char c; } zero; /* B20R20: zero union
+    register union { int i; unsigned char c; } zero; /* B20R23:
+       register union zero matching register union neg
+       (obj 378 vs orig 381, neg/zero flipped ebx=zero/
+       edi=neg; register was tried on plain int zero
+       and union type on plain zero, register+union
+       only on neg B20R21 -- a symmetric register-union
+       pair declared neg-first should claim ebx for
+       neg's byte view and edi for zero in declaration
+       order, restoring imm0 byte zeros/cmp ecx,edi
+       and the missing 3 bytes). B20R20: zero union
        declared beside neg, still assigned late below (obj 378
        vs orig 381, neg/zero flipped ebx=zero/edi=neg; the
        union forms B20R16/R17 kept zero declared at its late

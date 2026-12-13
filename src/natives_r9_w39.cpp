@@ -239,17 +239,31 @@ int Func00476F10(void *amx, int *params)
            params in edx as orig, and p serves id,
            GetPlayer, a-d and td so no params reload
            re-rotates. Same loads/semantics. */
-        register int *p = params;
-        unsigned short id = (unsigned short)p[1];
+        /* B20R23: named params claimant p eliminated,
+           params used directly as stack argument.
+           R20 introduced register p, R21 named net,
+           R22 made the g load volatile, yet obj still
+           177 vs orig 176 with mov edx,[g] vs orig
+           mov ecx,[g] at +0x1: p's long live range
+           (id/GetPlayer/a-d/td) outranks net for ecx
+           regardless of load order. Direct params
+           was only tried with a plain, reschedulable
+           g load (pre-R22), where params won ecx;
+           with the volatile net load pinned first and
+           no p local to claim a register, net should
+           seat ecx as orig and params load on demand
+           into edx, dropping the extra reg-move byte.
+           Same loads/semantics. */
+        unsigned short id = (unsigned short)params[1];
         if (net->m_8->GetSlotState(id)) {
             {
                 CPlayerW39 *player =
-                    net->m_8->GetPlayer(p[1]);
+                    net->m_8->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
-                a = p[3];
-                b = p[4];
-                c = p[5];
-                d = p[6];
+                a = params[3];
+                b = params[4];
+                c = params[5];
+                d = params[6];
                 /* B20R15: sub guard via GetSlotState
                    accessor (obj 178 vs orig 176, +0x1
                    orig 0d mov ecx,[g] vs obj 15 mov
@@ -263,9 +277,9 @@ int Func00476F10(void *amx, int *params)
                    register-temp test, freeing ecx
                    for g and edx for params. */
                 if (sub) {
-                    if ((unsigned short)p[2] < 256 &&
-                        sub->m_pp[(unsigned short)p[2]]) {
-                        sub->Method0046FD60(p[2], a, b, c, d);
+                    if ((unsigned short)params[2] < 256 &&
+                        sub->m_pparams[(unsigned short)params[2]]) {
+                        sub->Method0046FD60(params[2], a, b, c, d);
                         return 1;
                     }
                 }

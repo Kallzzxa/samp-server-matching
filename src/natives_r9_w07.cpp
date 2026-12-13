@@ -234,9 +234,24 @@ int Func004713C0(void *amx, int *params)
        stays in ax/eax for the imul.  The assignment-
        expression form is untried here; accessor bound
        re-check still eliminated by the caller id<1000. */
-    CPlayerPoolW7 *pp;
-    if (id < 1000 &&
-        (pp = g_004FC438->m_8)->GetSlotState(id)) {
+    /* B20R23: actually call the R22 IsW7 accessor in
+       the exact natives_tmpl.cpp twin shape (pp
+       decl-init before the test, no caller bound
+       guard, plain int used[] return). IsW7 was added
+       in R22 but never called; every dose that ran
+       still went through GetSlotState, whose register
+       void *e hint forces esi allocation early and
+       hoists push esi above the jae (obj 76 vs orig
+       75, +0xc 56 vs 73), including the R21
+       assignment-inside-&& form. The flipped
+       GetPlayerTargetPlayer/Actor twins prove the
+       plain-int Is() lets VC sink the pp load past
+       the jae and shrink-wrap push/pop esi around
+       the slot load+test only, single pop before je
+       to the merged fail; pp seats in ecx for the
+       m_1dc9c lea, id ax/eax for the imul. */
+    CPlayerPoolW7 *pp = g_004FC438->m_8;
+    if (pp->IsW7(id)) {
         return Helper0046FCB0(amx, params[2],
                               pp->m_1dc9c[id], params[3]);
     }

@@ -245,6 +245,21 @@ int Func004796C0(void *amx, int *params)
        no extra bytes, pos address already escapes. */
     ((volatile int *)&pos)[0] = x;
     pos.m_8 = params[4];
+    /* B20R23: named pool local declared BEFORE the angle
+       local (prior axes all targeted the pos-store/net
+       scheduling: volatile stores/reads R14/R18/R21/R22,
+       x-temp R18, comma/separate statements R12/R20;
+       the remaining diff is purely at the call tail:
+       +0x21 orig 8b 4a 28 / 8b 50 14 = mov ecx,[edx+28h]
+       (pool from net in edx) then mov edx,[eax+14h]
+       (angle), obj 8b 48 14 / 8b 40 04 = angle claimed
+       ecx first, then model into eax, pool load deferred
+       past the pushes).  Declaring pool first makes it
+       live across the angle load, so the allocator seats
+       pool in ecx (its thiscall home) and angle reuses
+       edx once net dies, exactly orig order; model still
+       loads inline into eax last.  Same call/semantics. */
+    CActorPoolW46 *pool = net->m_28;
     int angle = params[5];
     /* B20R15: single-local axis (prior: plain stores, angle+
        model locals, net/pool locals, comma sequencing,
@@ -254,7 +269,7 @@ int Func004796C0(void *amx, int *params)
        load to the call argument push, after angle/pos are
        pushed, matching orig late params deref; angle stays
        a named local for the edx materialization. */
-    return net->m_28->Method004645D0(params[1], &pos, angle);
+    return pool->Method004645D0(params[1], &pos, angle);
 }
 
 // 0x00479700 DestroyActor(actorid)

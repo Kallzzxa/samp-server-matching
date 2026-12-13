@@ -297,14 +297,39 @@ int Func00472AD0(void *amx, int *params)
        then overwrites ecx for the slot test/store, slot
        temp forced to esi.  Register-pool was never tried;
        prior register temps were id/score/entry/params. */
+    /* B20R23: template-shaped pool access (proven
+       lever CI 49109384945 flipped GetPlayerTarget-
+       Player/Actor in natives_tmpl.cpp: pack-style
+       overlay, plain Is() helper returning the used[]
+       int, ushort id local, pool local).  R10-R22 all
+       used direct slot test / setter / register temps
+       and kept params=edx, id=cx (+0x1 obj 54 vs orig
+       4c, cmp cx,1000 81 f9 vs orig cmp ax,1000 3d e8).
+       Is() makes pool the this=ecx claimant at the
+       bound check, so id falls to ax and params can
+       seat ecx for the id/score loads, score
+       speculating into edx between cmp ax,1000 and
+       jae; used[] int return avoids the booleanised
+       register-e slot temp of GetSlotState/SetScore.
+       Local overlay avoids touching the shared pool
+       struct used by matched twins in this file. */
     unsigned short id = (unsigned short)params[1];
     int score = params[2];
-    if (id < 1000) {
-        register CPlayerPoolW16 *pool = g_004FC438->m_8;
-        if (pool->m_24de4[id]) {
-            pool->m_1394[id] = score;
-            return 1;
+    struct CPoolIsW16 {
+        char _pad[0x24de4];
+        int m_used[1000];
+        int Is(unsigned short i)
+        {
+            if (i >= 1000) {
+                return 0;
+            }
+            return m_used[i];
         }
+    };
+    CPlayerPoolW16 *pool = g_004FC438->m_8;
+    if (((CPoolIsW16 *)pool)->Is(id)) {
+        pool->m_1394[id] = score;
+        return 1;
     }
     return 0;
 }

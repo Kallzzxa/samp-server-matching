@@ -219,16 +219,33 @@ int Func0047E4D0(void *amx, int *params)
         opool->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
+        /* B20R23: ushort oid local for the Write +
+           second-getter uses only (obj 441 vs orig
+           439, +2; struct-copy vec R22 overshot the
+           438 plain-vec base by 3).  Prior axes:
+           guard nesting/order, pool-first, volatile
+           vec/members, struct-copy vec, and a full
+           ushort id local (R21, collapsed -31) -- an
+           oid-only local declared inside the block
+           (after the condition's getter, so prologue
+           and guard codegen stay put) was never
+           tried.  Seating ax=params[2] once for the
+           Write temp and the 0x0046fe30 push drops
+           one params reload/movzx pair, worth the
+           +2, template-shaped like the proven
+           GetPlayerTargetPlayer/Actor lever.  Same
+           value/order; params[2] unchanged. */
+        unsigned short oid = (unsigned short)params[2];
         CVecW58 vec = *(CVecW58 *)&params[3];
         CBitW58 bs;
-        WriteW58(&bs, (unsigned short)params[2]);
+        WriteW58(&bs, oid);
         WriteW58(&bs, vec.m_0);
         WriteW58(&bs, vec.m_4);
         WriteW58(&bs, vec.m_8);
         g_004FC438->Send00493C10(g_sz004BE950, &bs,
                                  (unsigned short)params[1], 2);
         CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
-            (unsigned short)params[1], (unsigned short)params[2]);
+            (unsigned short)params[1], oid);
         obj->m_3a = vec.m_0;
         obj->m_3e = vec.m_4;
         obj->m_42 = vec.m_8;
@@ -486,7 +503,19 @@ int Func0047EAB0(void *amx, int *params)
                direct member, &=, mask spelling, reversed
                comparisons, result placement, guard/id --
                truncation cast never tried. */
-            obj->m_96 = (unsigned char)(obj->m_96 & 0xfe);
+            /* B20R23: ~1 mask inside the truncation
+               cast (obj 822 vs orig 823, -1).  R17
+               tried bare ~1 with no cast (int-width
+               sequence, +7 in that base) and R18 the
+               cast with literal 0xfe (and al,0xfe,
+               2B); cast + ~1 was never combined.
+               The ~1 spelling keeps the promoted-int
+               AND (and eax,-2, 3B) ahead of the byte
+               truncation store, worth exactly the
+               missing byte, while the cast still
+               suppresses R17's wider reload/store
+               tail.  Same bits/semantics. */
+            obj->m_96 = (unsigned char)(obj->m_96 & ~1);
             CBitW58 bs2;
             WriteW58(&bs2, oid);
             net->Send00493C10(g_sz004BE95C, &bs2, id, 2);

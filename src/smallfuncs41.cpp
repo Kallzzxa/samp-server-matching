@@ -530,21 +530,36 @@ int Func0047B810(void *amx, int *params)
        can, shrinking the frame by the extra word and
        tying the par load to the Helper00403100 pushes
        as in orig. Same values/order. */
-    int len;
-    int time;
+    /* B20R23: single frame struct len/cell/time (obj frame
+       imm 0x18 vs orig 0x1c at +0x1a, params load hoisted
+       at +0x1f). Prior axes: explicit plain cell coalesced
+       into the dead params home slot (R16), plain time
+       (R17) and plain len (R18) each shrank the frame a
+       word too far, comma-sequenced loads (R22) left the
+       frame short. One struct holding all three words
+       cannot coalesce any member into the params slot, so
+       the frame returns to 0x1c with len/cell/time seated
+       below bs as in the 0x47b970 sibling layout; the
+       cell lea as arg3 also re-sequences the arg pushes
+       after the amx load. Same values/order. */
+    struct Frame41g {
+        int len;
+        int cell;
+        int time;
+    } fr41;
     register int *par; /* B20R22: par assignment sequenced inside arg2 comma after amx temp load (obj mov eax,[ebp+0xc]/mov edx,[eax+4] at +0x1f vs orig mov edx,[ebp+8]/push ebx/mov ebx,[ebp+0xc]; prior axes: register/const par initializers, explicit/plain cell+len+time, volatile-cast amx read in arg1 R21 -- all let the par=params initializer load hoist ahead of the amx load. Here par has no initializer to hoist: arg2 evaluates right-to-left before arg1, and its comma forces amxt=amx (edx scratch load) first, then par=params materializes the ebx claimant (push ebx shrinkwraps between the two loads as in orig), then par[1]; arg1 is the already-loaded amxt. Same values/order) */
     void *amxt;
-    Helper00403100(amxt, (amxt = amx, (par = params)[1]), (int *)&params); /* B20R22: comma-sequenced amx/par loads */ /* B21 cell in params slot */
-    Helper004031D0((int)params, &len);
+    Helper00403100(amxt, (amxt = amx, (par = params)[1]), &fr41.cell); /* B20R22: comma-sequenced amx/par loads */ /* B21 cell in params slot */
+    Helper004031D0(fr41.cell, &fr41.len);
     register char *str;
     register int len1;
-    if (len > 0 && (str = (char *)_alloca(len1 = len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len1);
+    if (fr41.len > 0 && (str = (char *)_alloca(len1 = fr41.len + 1)) != 0) {
+        Helper00403350(str, fr41.cell, 0, len1);
     } else {
         str = 0;
     }
     register int style;
-    time = par[2];
+    fr41.time = par[2];
     style = par[3];
     str = str ? str : g_004FC400_A41; // B18R14: ternary fallback (orig test/jnz skip)
     register unsigned int slen = strlen(str); // B18R13: unsigned slen
@@ -554,7 +569,7 @@ int Func0047B810(void *amx, int *params)
     CBitA41 bs;
     params = (int *)style;
     bs.Write((char *)&params, 32, 1);
-    params = (int *)time; // B20R17: plain time reload (orig edx=[ebp-0x10])
+    params = (int *)fr41.time; // B20R23: struct time reload
     bs.Write((char *)&params, 32, 1);
     params = (int *)slen;
     bs.Write((char *)&params, 32, 1);
@@ -621,8 +636,19 @@ int Func0047B970(void *amx, int *params)
        ahead of fr41 seat at -0x10/-0x14 above cell/len
        -0x18/-0x1c; dead plain locals coalesce with the
        by-value Write temps as in orig. Same values. */
-    int time;
-    int style;
+    /* B20R23: volatile plain time/style beside the shrunk
+       len/cell fr41 (obj frame 0x120 vs orig 0x124, cell/len
+       lea ebp-0x14/-0x18 vs orig -0x18/-0x1c at +0x5c/+0x67:
+       fr41 still overlaps the dead style slot). Prior axes:
+       volatile time/style only as full-struct members
+       (B19R8) or beside full-size fr41 with gaps (R17),
+       plain time/style + shrunk fr41 (R22). Volatile slots
+       cannot be overlapped by fr41, so cell/len seat at
+       -0x18/-0x1c below style-0x14/time-0x10, frame back to
+       0x124, and volatile reads at the Writes give orig
+       reload/restore. Same values/order. */
+    volatile int time;
+    volatile int style;
     struct Frame41b {
         int len;
         volatile int cell;
@@ -1761,8 +1787,22 @@ int Func00481C60(void *amx, int *params)
     // B19R3: register par/id kept par in ecx (orig edx);
     // matched sibling 0x482330 shape: plain params, id and
     // idm1 locals, inline bounds on idm1.
-    register int id41 = params[1]; // B20R11F: register id ecx claimant with inline getter like siblings 0x481df0/0x481f40 (orig edx=params, ecx=id, push ebx/esi, esi=m_count, lea eax,[ecx-1], cmp eax,esi, push edi, jnc log, esi=m_pp entry store; plain id/idm1 slots + manual bounds merged loads, obj -7)
-    e = (CElemC41 *)g_004FC404_C41.Get41(id41); // B20R11F: inline getter, entry store only in-range
+    register int id41 = params[1]; // B20R11F: register id ecx claimant (orig edx=params, ecx=id)
+    /* B20R23: named register m_count temp + manual bounds
+       (obj mov ebx,[ebp+0xc] at +0xd vs orig push esi /
+       mov esi,[m_count] at +0xd: the Get41 inline getter
+       lets the params load claim ebx before the esi push).
+       Prior axes: register id + Get41 (R11F), plain
+       id/idm1 manual bounds with inline global count read
+       (B19R3). A register count temp declared after id41
+       is an esi claimant established before the bounds
+       test, shrinkwrapping push esi ahead of the m_count
+       load as in orig; bounds/entry semantics identical
+       to Get41. Same values/order. */
+    register unsigned int cntg41 = g_004FC404_C41.m_count;
+    e = ((unsigned int)(id41 - 1) < cntg41)
+            ? (CElemC41 *)g_004FC404_C41.m_pp[id41 - 1]
+            : (CElemC41 *)0; // B20R23: manual bounds on cntg41
     if (!e) { // B20R11F: inline log+return, jnz body over log tail
         if (g_004FC464_C41)
             Helper00491FA0(g_sz004BEC30_C41, id41);
@@ -1995,8 +2035,19 @@ int Func00482190(void *amx, int *params)
        load land at the push-amx point, after the callee-
        saved pushes, leaving edx free for p1 as in orig.
        Same values and side-effect order. */
-    int *par41 = *(int * volatile *)&params; /* B20R22: volatile read of the params home slot itself (obj push ebx/esi/edi at +0xc vs orig mov ecx,params/mov edx,[ecx+4]/push ebx; prior axes: plain/register/inline p1, db=0 comma placement, volatile amx read, plain par pointer R21 -- none pinned the params load). A statement-level volatile params load cannot sink below the shrinkwrapped callee-saved pushes, and par41[1] depends on it, so ecx=params/edx=[ecx+4] emit at the declaration point ahead of push ebx as in orig; par41 then dies at the call and coalesces with the params slot. Same values/order) */
-    Helper00403100(amx, (db = 0, par41[1]), (int *)&params); /* B20R22: volatile params source, db=0 comma kept */
+    /* B20R23: register address-of-params temp (obj push
+       ebx/esi/edi at +0xc vs orig lea ecx,[ebp+0xc] /
+       mov edx,[ecx+4] at +0x9/+0xc). Prior axes loaded the
+       params VALUE (plain/register/inline p1, volatile
+       home-slot read R22, db=0 comma R18) and VC sank the
+       load below the shrinkwrapped callee-saved pushes.
+       Orig never loads the params value first: it leas
+       &params into ecx and reads [ecx+4]. A register
+       int** temp initialized with &params is that lea
+       claimant, (*paraddr)[1] is mov edx,[ecx+4], and
+       paraddr itself is arg3. Same values/order. */
+    register int **paraddr = &params;
+    Helper00403100(amx, (db = 0, (*paraddr)[1]), paraddr); /* B20R23: lea &params claimant, db=0 comma kept */
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

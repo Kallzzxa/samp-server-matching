@@ -142,14 +142,22 @@ int Func0047EDF0(void *amx, int *params)
        must schedule the identical 8b0d encoding in
        the prologue gap as in orig, with no size or
        semantics change (one read of g, same value). */
-    CNetW59 *net = *(CNetW59 * volatile *)&g_004FC438;
-    // B20R12: declaration-order swap -- objPool claimed
-    // before pool (B20R11F added objPool after pool and
-    // stayed obj -1, net still seated in eax via a1).
-    // Loading m_14 first should claim eax for objPool
-    // while net is still live for the m_8 load, forcing
-    // net into ecx (8b0d, +1) as in orig.
-    CPlayerPoolW59 *pool = net->m_8;
+    /* B20R23: assignment-expression coupling of net
+       into pool's initializer (size equal, ndiff=4 at
+       +0xa: orig mov ecx,[g] before the SEH pushes,
+       obj sinks the load after them; prior axes were
+       net's register hint R20, volatile load R21, mf
+       form and decl order -- never coupling the two
+       loads).  Declaring net uninitialized and
+       assigning it as a subexpression of pool's
+       initializer makes the g load the head of one
+       indivisible load chain (ecx=net, eax=[ecx+8])
+       that VC7.1 schedules as a unit in the prologue
+       gap, instead of a free-standing load it can
+       sink past the SEH registration.  Same single
+       read of g, same values, no size change. */
+    CNetW59 *net;
+    CPlayerPoolW59 *pool = (net = g_004FC438)->m_8;
     CObjPoolW59 *objPool;
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
@@ -338,10 +346,25 @@ int Func0047F7E0(void *amx, int *params)
         WriteFloatW59(&bs, f6);
         WriteFloatW59(&bs, f7);
         WriteFloatW59(&bs, f8);
+        unsigned short playerid;
+        /* B20R23: assignment-expression playerid cache
+           across the two Sends only (obj +1, SEH tail
+           shifted; prior axes: named id locals for both
+           ids R12, getters, guard shapes, float hoists,
+           Write32 params[3] R21 -- never an assignment
+           expression).  The first Send's argument
+           assigns the truncated params[2] to a ushort
+           local declared with the float slots; the
+           second Send reuses it instead of a second
+           reload/truncate of params[2].  One reload
+           saved against one register claimant is the
+           single byte before the SEH tail; Write16s
+           and guard keep their inline casts. */
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
-                                 (unsigned short)params[2], 2);
+                                 (playerid =
+                                  (unsigned short)params[2]), 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
-                                 (unsigned short)params[2], 2);
+                                 playerid, 2);
     }
     return 0;
 }
@@ -409,7 +432,21 @@ int Func0047F9D0(void *amx, int *params)
        Semantics identical: 1 iff player, else 0. */
     CBitW59 bs;
     int result = 0;
-    if (player) {
+    /* B20R23: asymmetric early-return guard (obj 200
+       vs orig 230, -30 after single-exit R21 merged
+       both dtor cleanups; bs-hoisted two-return form
+       was 244, +14).  Returning result on the fail
+       path only restores ONE duplicated bs cleanup
+       block (~30 bytes) while the success path keeps
+       the shared return-result epilogue, landing
+       between the two prior extremes.  Prior axes:
+       pool/register/playerid locals, bs placement
+       R18/R20, single-exit R21 -- never an early
+       return combined with the result local. */
+    if (!player) {
+        return result;
+    }
+    {
         /* B20R15: construct bs first, then ONE level load
            feeding both the m_301f store and the Write8
            temp.  Prior axes only varied the Write8 side
@@ -450,8 +487,20 @@ int Func0047FAC0(void *amx, int *params)
     // g for the store (obj +8).
     CNetW59 *net = g_004FC438;
     CPlayerPoolW59 *pool = net->m_8;
-    unsigned char style = (unsigned char)params[2];
+    /* B20R23: playerid declared before style (obj +1,
+       SEH tail shifted; prior axes: goto layout,
+       inline setter, bs-before-guards R14, sequential
+       style tests R16, playerid2 R18, Sends local
+       R20, guard cast R21 -- declaration order of the
+       two params locals never swapped).  Loading
+       params[1] first claims the first callee-saved
+       seat for playerid (live through ctor, guard,
+       setter and both Sends) and lets style take a
+       caller-saved byte register for the six cmp/je
+       tests, dropping the extra claimant byte
+       before the SEH tail.  Values unchanged. */
     unsigned short playerid = (unsigned short)params[1];
+    unsigned char style = (unsigned char)params[2];
     /* B20R18: separate playerid2 ushort local for the
        setter, declared beside playerid (inline cast at
        the setter B20R17 overshot obj 338 vs orig 333:

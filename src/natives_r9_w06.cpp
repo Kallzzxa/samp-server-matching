@@ -99,6 +99,22 @@ int Func004710A0(void *amx, int *params)
 {
     int *cell;
     unsigned short id = (unsigned short)params[1];
+    /* B20R23: explicit pNetGame null guard before the
+       pool load, At(id) restored (fresh axis over B20R18
+       template helpers, B20R20 At re-check, B20R21
+       positive-form helpers at obj 250 vs orig 257, and
+       B20R22 fresh params[1] to At(), which overshot to
+       obj 277 and broke the prologue: +0 a1 mov eax,[g]
+       vs orig 51 push ecx).  The fresh-argument re-check
+       duplicated far more than the missing 7 bytes.  A
+       real pNetGame guard (test eax,eax/je fail on the
+       already-needed g load, ~5-7 bytes) supplies the
+       deficit instead, anchors the g load after the
+       push ecx cell slot as in orig, and At(id) lets VC
+       keep the single proven bound/slot path. */
+    if (!g_004FC438) {
+        return 0;
+    }
     CPlayerPoolW6 *pool = g_004FC438->m_8;
     if (!pool) {
         return 0;
@@ -106,21 +122,7 @@ int Func004710A0(void *amx, int *params)
     if (!pool->Is(id)) {
         return 0;
     }
-    /* B20R22: fresh params[1] argument to At() instead
-       of the named id local (fresh axis over B20R18
-       template helpers, B20R20 At slot re-check and
-       B20R21 positive-form helpers, all passing the
-       single ushort id: obj 250 vs orig 257, -7).
-       With At(id), VC proves id<1000 and slot!=0 from
-       the preceding Is(id) test and deletes At()'s
-       bound/slot re-check.  Passing params[1] afresh
-       (implicit int->ushort conversion, as in the
-       matched GetPlayerPos twin Func00470FF0 passing
-       params[1] to its getter) breaks that proof, so
-       the cmp ax,1000/jae/movzx re-check sequence
-       (~7 bytes) is restored inline.  Is(id) and the
-       prologue are untouched; semantics identical. */
-    CPlayerW6 *player = pool->At(params[1]);
+    CPlayerW6 *player = pool->At(id);
     // B20R20: explicit player null check (orig
     // if(pPlayer)) before deriving shot pointer.
     if (player) {
@@ -279,31 +281,34 @@ int Func00471370(void *amx, int *params)
        pop esi / je fail between jae and je.  Local derived
        view keeps the dose inside this function; layout and
        semantics identical, id stays unsigned short. */
+    /* B20R23: combined NameIf() helper (fresh axis over
+       B20R18 separate Is()/Name() helpers, B20R20 ternary
+       and B20R22 register slot, which re-hoisted push esi
+       above the jae at +0xc: obj 76 vs orig 75, orig 73).
+       Separate helpers leave the slot value as a named
+       native local whose esi save the allocator hoists
+       into the prologue with a duplicated pop.  Folding
+       slot test + name lea into one this=ecx helper makes
+       the slot a purely internal temp of the inlined body
+       entered only after the jae, so its push/pop esi
+       should shrink-wrap between jae and je as in orig
+       (push esi/mov esi,slot/test/pop esi/je fail), while
+       id stays in eax for the imul inside the helper --
+       no params[1] reload (the B20R21 ternary cost). */
     struct PoolViewW6 : CPlayerPoolW6 {
-        void *Is(unsigned short i) { return m_24de4[i]; }
-        char *Name(unsigned short i) { return m_26d24[i]; }
+        char *NameIf(unsigned short i)
+        {
+            if (m_24de4[i]) {
+                return m_26d24[i];
+            }
+            return 0;
+        }
     };
     PoolViewW6 *pool = (PoolViewW6 *)g_004FC438->m_8;
-    /* B20R22: register named slot + positive inner if,
-       inside the B20R21 nested-positive bound block
-       (fresh combo: named/register slot was only tried
-       pre-helper at function scope, B20R12ff, where push
-       esi hoisted above the jae; B20R18 helper + B20R20
-       ternary + B20R21 nesting fixed the jae at +0xc --
-       prefix now identical, only its displacement is
-       +4, obj 79 vs orig 75).  The anonymous ternary
-       test puts the slot in eax, destroying id and
-       forcing a params[1] reload+movzx (+4 net) before
-       Name(id).  A register slot local declared after
-       the jae should claim esi (eax=id for the imul,
-       ecx=pool for the lea, edx=params), giving orig
-       push esi/mov esi,slot/test/pop esi/je fail with
-       id preserved in eax, and the positive if shares
-       the single outer return-0 tail. */
-    register void *slot = pool->Is(id);
-    if (slot) {
+    char *name = pool->NameIf(id);
+    if (name) {
         return Helper0046FCB0(amx, params[2],
-                              pool->Name(id),
+                              name,
                               params[3]);
     }
     }

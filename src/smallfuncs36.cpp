@@ -1697,8 +1697,24 @@ __declspec(noinline) static void *Func004A974D(
                         int m_0;
                         void *m_4;
                     };
+                    /* B20R23: nested state assignment inside
+                       the typed unwind index (R22 typed-entry
+                       form overshot: obj 450 vs orig 452;
+                       the pre-R22 int* form was 453, and the
+                       R18 nested-assignment index was only
+                       ever tried with that int* scaling).
+                       Assigning state = m_4+1 as the index
+                       expression forces the +1 to materialize
+                       in a register (inc + index register
+                       instead of folding into the +8
+                       displacement of [base+idx*8+8]),
+                       adding back ~2 bytes toward orig 452
+                       while keeping the typed 8-byte entry
+                       scaling.  Same read and final state:
+                       state ends as unwind[m_4+1].m_0 either
+                       way; EH shape unchanged. */
                     state = ((CUnwind974D *)unwind)
-                        [tryMap->m_4 + 1].m_0;
+                        [state = tryMap->m_4 + 1].m_0;
                     break;
                 }
                 tryMap++;

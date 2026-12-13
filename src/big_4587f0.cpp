@@ -636,7 +636,20 @@ bool CRakPeer::RunUpdateCycle()
        4780 without touching lastPing's pong scope or
        any EH scope. */
     unsigned int lastPing;
-    unsigned int i;  // B20R22: reseated last, see above
+    /* B20R23: volatile i (obj 4750 vs orig 4780, -30;
+       every ping/lastPing/i declaration permutation
+       landed on the 4750 cascade, B20R12/18/20/21/22,
+       and volatile was tried only on the socket local
+       B19R5, never on i).  A volatile i must reload
+       from its frame slot at the loop compare, the
+       &m_33c[i] index, the loop increment store, and
+       each of the five packet->m_0 = (unsigned short)i
+       fills, instead of riding a register/CSE across
+       calls -- roughly +3..+5 per site, targeting the
+       missing +30; orig likewise keeps i in a fixed
+       slot ([esp+0x24]) reloaded at the loop head.
+       Values and control flow unchanged. */
+    volatile unsigned int i;  // B20R23: see above
     // B19R1 (one hypothesis; B18R15 socket-local
     // revert above kept, expected back to ~4789 vs
     // orig 4780, +9): data/bits hoisted to the top

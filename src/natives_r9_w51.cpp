@@ -316,7 +316,20 @@ int Func0047B180(void *amx, int *params)
            at the single missing byte.  The unsigned-
            short cast at the seat test is kept, so the
            comparison semantics are unchanged. */
-        register int seatid = params[3];
+        /* B20R23: seatid retyped register unsigned short
+           (obj 489 vs orig 486, +3; R22 register int seatid
+           overshot the -1 gap by ~4).  seatid's only uses are
+           the unsigned-char Write and the unsigned-short
+           zero test, so the ushort truncation is semantically
+           invisible, but the load/test become word forms
+           (xor+mov16 / cmp ax) sharing one zero-extended
+           register home instead of a full int load plus
+           re-extension at the test -- aiming at exactly the
+           +3.  Distinct from R22 (register hint/live range,
+           int type kept) and R17-R19 vehicleid type/cast axes:
+           this is the seat local's width, never varied. */
+        register unsigned short seatid =
+            (unsigned short)params[3];
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);
         bs.Method0044DF40((unsigned char)seatid);

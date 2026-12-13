@@ -958,7 +958,19 @@ void Func00498340(CRpc44A *arg)
        sender's dead esi (mov esi,eax) and removing the
        4 swapped-reg diff bytes at +0x19a..+0x1a4. */
     CFilter44A *filter;
-    long pid;
+    /* B20R23: pid as unsigned int (exact size, diffs only
+       game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
+       pid=edi vs orig game=edi/pid=esi; decl/birth order,
+       hints, identity, volatile, split pid16, pool/id
+       reuse, sender parking, union/filter claimants and
+       comma order all inert, and pid was only ever int/
+       long/unsigned short). Unsigned-int is a distinct
+       type class for the allocator: pid is truncated in
+       place to ushort below and only feeds ushort/int
+       params, so semantics are unchanged, but its live
+       range weighting may yield pool's dead edi to
+       game/filter and take sender's dead esi as orig. */
+    unsigned int pid;
     union {
         CPlayerPool44A *pp;
         CNet44A *net;
@@ -1651,7 +1663,18 @@ void Func00499090(CRpc44A *arg)
     // highest=m_30d54 assignment below (orig xor edx /
     // mov dx / dword slot store; R7 zero+ushort-store
     // emitted immediate+word store, +7).
-    for (int i = 0; (unsigned short)i <= highest; i++) { // B19R7: for-init i, see above
+    /* B20R23: loop index i as long (exact size, diffs only
+       id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj
+       id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; decl/
+       hint/identity/ushort-id/split/claimant/comma/guard-
+       helper/union/live-range axes all inert, i always
+       plain int). Long is a distinct allocator type class
+       for the tick/i merged range: i is only used via
+       (unsigned short)i and v.x=i, so semantics are
+       unchanged, but the tick/i range may reseat into ebp
+       (orig xor ebp loop index) leaving sender's dead ebx
+       for id. */
+    for (long i = 0; (unsigned short)i <= highest; i++) { // B19R7: for-init i, see above
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
                 v.x = i;
@@ -3034,7 +3057,20 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    into a cmp memory operand: m_c1 should load
                    into eax for cmp eax,edi (+2 = whole
                    delta); semantics identical. */
-                if ((i < self->m_c1) == 0) {
+                /* B20R23: reverse subtraction guard i-m_c1>=0
+                   (obj 728 vs orig 730, guard cmp-mem vs orig
+                   mov eax,[esi+0xc1]/cmp eax,edi/jle; flip/
+                   volatile/identity/getter/bitfield/comparator/
+                   assignment-expr/union/register-volatile,
+                   helper extraction and ==0 boolean axes all
+                   folded to cmp-mem, and the forward subtraction
+                   m_c1-i>0 B19R14 also folded). The reverse
+                   direction cannot fold to cmp edi,[mem] with
+                   the same branch sense without materialising
+                   a register operand: mov eax,edi/sub eax,
+                   [esi+0xc1]/jge is exactly +2 = whole delta,
+                   and i>=0 with a count m_c1 keeps semantics. */
+                if (i - self->m_c1 >= 0) {
                     return;
                 }
                 do {
@@ -5775,7 +5811,16 @@ finish:
     // Batch 18 R10: sign OR on ld.m_a before the copy
     // (orig eax=ld.m_a, or eax,[sign], word store;
     // OR through out reloaded the stored field).
-    ld.m_a = (unsigned short)(ld.m_a | sign);
+    /* B20R23: compound |= on the ushort ld.m_a sign word
+       (obj 1027 vs orig 1028, -1; compound += on byte/
+       int slots, prefix ++, load-add-store and ep-temp
+       axes all inert). A read-modify-write OR directly
+       on the packed ushort member is an untouched
+       encoding spot: or word [ld+0xa],reg/imm form may
+       materialise the missing byte where the load/or/
+       store assignment normalised one byte shorter;
+       sign is 0 or 0x8000 so semantics identical. */
+    ld.m_a |= (unsigned short)sign;
     *out = ld;
     return retval;
 }

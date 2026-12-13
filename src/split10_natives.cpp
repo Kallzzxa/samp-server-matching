@@ -375,7 +375,23 @@ int Func00471C40(void *amx, int *params)
        temps+SLen shape, keeping a live across every
        call so len cannot reuse [ebp+8]: push ecx, lea
        eax,[ebp-4], exactly +1, no emitted code. */
-    Helper00495CC0(g_pNetGame, p[1], (amx ? str : str));
+    /* B20R23: plain str tail, amx-liveness ternary
+       dropped (obj 136 vs orig 130, +6, prefix +0x3
+       orig 51 push ecx vs obj 8b). The ternary was
+       added to keep amx live so len could not share
+       [ebp+8], but the B20R22 stateful-functor len
+       now homes len in the temporary object itself,
+       making that liveness redundant; under the
+       a/p/addr temps the same-arm ternary instead
+       reloads/tests the dead amx parameter at the
+       tail (the +6 overshoot) and rotates the entry
+       away from orig push ecx. Plain str under the
+       functor-len shape was never tried (every
+       recent shape kept amx?str:str); dropping it
+       should remove exactly the test, seat
+       esi=str / eax=p[1] / ecx=g_pNetGame, and let
+       the functor slot claim push ecx at +0x3. */
+    Helper00495CC0(g_pNetGame, p[1], str);
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx

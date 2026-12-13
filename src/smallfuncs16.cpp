@@ -1709,7 +1709,23 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            remaining<avail ternary polarity (orig cmp
            edi,edx / mov eax,edi / jl / mov eax,edx). */
         register int n = remaining < avail ? remaining : avail;
-        memcpy(dest2, (char *)node + 4 + rem, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
+        /* B20R23: named register src local for the
+           memcpy source (obj 225 vs orig 228, need
+           +3; register n B20R22 inert). Register/
+           volatile axes have been tried on remaining,
+           node, rem, dest2, avail, n and pos, but the
+           source pointer was always an inline cast
+           expression folded into the rep-movs setup.
+           A named register claimant born inside the
+           loop, after register remaining/node/rem,
+           asks VC to materialise node+4+rem in its
+           own seat (orig esi=src lea scheduling with
+           the lea ecx pad) instead of folding it,
+           restoring ~+3 scheduling bytes without
+           touching the ternary polarity or the
+           remaining<0/node-advance/rem=0 tail order. */
+        register char *src = (char *)node + 4 + rem;
+        memcpy(dest2, src, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
         dest2 += n;
         remaining -= avail;
         if (remaining < 0)

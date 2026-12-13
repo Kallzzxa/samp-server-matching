@@ -68,9 +68,25 @@ struct CPlayerW8 {
            144. Prior plain-dz shapes all had plain member
            reads (folded ~102); plain dz + volatile
            member reads + merged tree is untried. */
+        /* B20R23: volatile member read on dz only,
+           dy/dx members plain again (obj 172 vs
+           orig 144). B20R18 made all three member
+           reads volatile and B20R22 then un-volatiled
+           the dz local, but volatile dy/dx reads
+           still force each diff a materialised home
+           plus reload in the merged B20R21 tree --
+           orig spills only dz (first, to the dead
+           params slot) and keeps dy/dx x87-resident
+           via fsubr. Anchoring the sequence with the
+           volatile dz read while letting dy/dx fold
+           against the resident argument temps should
+           shrink toward 144. Prior member volatility
+           was all-or-none (all B20R18-22, none with
+           volatile args B20R14 at obj 88); dz-only
+           untried. Same values/order. */
         float dz = *(volatile float *)&m_2d05 - z;
-        float dy = *(volatile float *)&m_2d01 - y;
-        float dx = *(volatile float *)&m_2cfd - x;
+        float dy = m_2d01 - y;
+        float dx = m_2cfd - x;
         /* B20R17: volatile square/sum/range temps
            (obj 102 vs orig 144; plain named squares
            B20R16 still folded into fsub/fmul memory
@@ -355,7 +371,24 @@ int Func00471550(void *amx, int *params)
                volatile homes/reload pushes orig
                shows. Same values, one read each. */
             volatile float x = *(float *)&params[2];
-            volatile float y = *(float *)&params[3];
+            /* B20R23: y plain, only x stays volatile
+               (obj 122 vs orig 121, prefix a1 vs orig
+               83 sub esp,8). B20R18 made z plain
+               because orig homes only x->[esp+4] and
+               y->[esp]; but a volatile y also forces
+               an fld/fstp reload for the by-value
+               argument, while orig reloads y with a
+               plain push of its [esp] home. A plain y
+               local can still take the [esp] argument
+               home (born from the params cell, live
+               across the x/z materialisation) without
+               the volatile reload sequence, dropping
+               the extra byte and letting the frame
+               store lead. Prior: all-volatile xyz,
+               volatile x/y + plain z, plain xyz,
+               volatile args; volatile-x-only untried.
+               Same values, one read of each cell. */
+            float y = *(float *)&params[3];
             /* B20R18: z plain, x/y stay volatile. R17
                volatile x/y/z direct reads overshot obj
                128 vs orig 121 (+7) with prefix a1 (global
@@ -456,12 +489,28 @@ int Func004716C0(void *amx, int *params)
        tried on the id reads here (prior: nested guard,
        getters, named/register slot temp, pool locals,
        split birth). Same value, one read. */
-    unsigned short vehicleid =
-        (unsigned short)*(volatile int *)&params[1];
+    /* B20R23: mirror the actor twin's exact entry
+       shape -- net load, register pool locals, both
+       ids born inside the pool guard, plain reads
+       (entry obj a1 mov eax,[g] vs orig 8b 15 mov
+       edx,[g]; 8b 44 24 08 mov eax,[esp+8]).
+       The actor twin with this shape now reports a
+       size-only diff, so its entry already matches;
+       vehicle alone hoists a volatile vehicleid
+       read before the net load (B20R21 split birth,
+       B20R22 volatile), which keeps net claiming
+       eax. Ids-inside-guard was tried at B20R15
+       only without the register pool locals,
+       getters and named slot temp that followed;
+       with those in place, params should claim eax
+       and net edx (reused for vpool) as in orig.
+       Same values/order of tests. */
     CNetW8 *net = g_004FC438;
     register CPlayerPoolW8 *ppool = net->m_8;
     register CVehiclePoolW8 *vpool = net->m_c;
     if (ppool && vpool) {
+        unsigned short vehicleid =
+            (unsigned short)params[1];
         unsigned short playerid =
             (unsigned short)params[2];
         /* B20R16: slot tests via inline GetSlotState
@@ -629,8 +678,24 @@ int Func00471730(void *amx, int *params)
                argument source untried. */
             CPlayerW8 *player =
                 ppool->Method00463D80(params[2]);
+            /* B20R23: Method00465BD0 argument re-read
+               from params[1] instead of the actorid
+               local (obj 111 vs orig 112). B20R22
+               re-read params[2] for the GetPlayer
+               argument only; actorid still stays live
+               from its slot test across both calls, so
+               VC keeps it in a register and folds away
+               orig's argument reload byte. Re-reading
+               the cell (implicit ushort truncation,
+               same value) lets actorid die after the
+               slot test and should restore the reload
+               push of the actorid word before the
+               method call (+1). Prior: nested guard,
+               player split, getters, named/register
+               slot temp, pool locals, GetPlayer arg
+               source; method arg source untried. */
             if (player &&
-                player->Method00465BD0(actorid)) {
+                player->Method00465BD0(params[1])) {
                 return 1;
             }
         }

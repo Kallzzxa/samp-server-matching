@@ -2020,12 +2020,23 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        seat between push pid and push id/uid; the
        constant fn local should fold to the direct
        reloc-masked call, keeping exact size. */
+    /* B20R23: mid-parameter notify helpers as member
+       templates (orig push pid/mov ecx,this/push id at
+       +0x94 and +0xd1; obj pushes id/uid ahead of mov
+       ecx, exact size).  Plain mid helpers B20R22,
+       fastcall/identity/assignment/comma/member-ptr
+       and const-this forms were inert; a template
+       instantiation is the fresh IR shape that flipped
+       the target natives and should reseat mov ecx,this
+       between the pushes.  Same callees/stack order. */
     struct Notify1Mid_00483AA0 {
-        static __forceinline void Call(int id, CPool00483AA0 *pool, unsigned short pid)
+        template <typename TPid>
+        static __forceinline void Call(int id, CPool00483AA0 *pool, TPid pid)
         { pool->Method00467860U(id, pid); }
     };
     struct Notify2Mid_00483AA0 {
-        static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, unsigned short pid)
+        template <typename TPid>
+        static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, TPid pid)
         { return sub->Method0046ECA0U(id, pid); }
     };
     /* B20R20: const-pointer this local + direct call
@@ -3115,7 +3126,19 @@ struct CMap00483490 {
                 // -- register+split+plain is untried,
                 // register was only on the volatile
                 // load in B19R14).
-                Call00482730((CNode00482A60 *)((int *)node)[2]); // B20R20: int-index, above
+                /* B20R23: const-pointer right local (orig
+                   mov edx,[edi+8]/push edx, head mov
+                   ecx,[esi+4]; obj colors both transients
+                   EAX at +0x68/+0x75, exact size).  Named/
+                   register/volatile/reference/split right
+                   and template EraseInline B20R22 were
+                   inert; a const-pointer value claimant
+                   for right was never tried and should
+                   seat the load in edx, cascading the
+                   head transient to ecx.  Same load. */
+                CNode00482A60 *const right =
+                    (CNode00482A60 *)((int *)node)[2];
+                Call00482730(right);
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
                 // operator delete at all three 483490 sites
@@ -3827,7 +3850,15 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // the early claimant pulled the push up; a late
     // declaration claimant should seat idx=ebp there
     // and shrink-wrap its push past the early return).
-    const unsigned int idx = (unsigned int)id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
+    /* B20R23: signed int idx (obj 209 vs orig 208,
+       ebp pushed at +0x1 vs orig push ebx/esi, ebp/edi
+       shrink-wrapped past scan).  Register/plain/const
+       unsigned idx, At() helper B20R22 and every
+       claimant permutation stayed 209; idx signedness
+       was never changed -- a signed claimant born after
+       the calloc should seat id=esi and sink ebp past
+       the scan (-1).  id<1024 so value identical. */
+    const int idx = id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
     /* B20R22: elem through a forceinline At() helper
        (obj 209 vs orig 208, ebp pushed at +0x1 vs
        orig push ebx/esi, ebp/edi shrink-wrapped
@@ -4368,8 +4399,18 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        untried here and should claim edi at the
        loop exit, leaving esi for the dest walk
        and dropping the extra pair (-2). */
+    /* B20R23: str born through a templated identity
+       call (obj 199 vs orig 197, +0x34 orig push edi/
+       mov edi,s vs obj mov, ebp pair seated instead).
+       Plain identity call B20R22 and every plain/
+       register/reference/const/split str and dest
+       claimant were inert; a template instantiation
+       birth is the fresh IR shape that flipped the
+       target natives and should claim edi at loop
+       exit, dropping the extra pair (-2). */
     struct Str00492E90 {
-        static __forceinline char *Call(char *p)
+        template <typename T>
+        static __forceinline T Call(T p)
         {
             return p;
         }

@@ -1332,8 +1332,20 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
                                               register int *b,
                                               register int j)
 {
-    register int *a = b - 2000; // B20R11: local a/c/q claimants (threaded a/c drop B20R10F collapsed obj 90 -> 73 vs orig 92; local derived cursors with a/c stores after the inner loop keep a/c live across it like the threaded form, q walks m_v beside p, restoring callee-saved ebx/ebp/esi/edi + aligned pads; store locations/values unchanged, arrays disjoint)
+    /* B20R23: c claimant declared before a
+       (declaration-order axis for the two extra
+       cursors; obj 91 vs orig 92).  Parameter order
+       R10/B19 and Wrap local order were tried, and
+       a-before-c has been fixed since B20R11 lifted
+       obj to the 91-byte coloring -- a as first
+       claimant may steal the callee-saved seat that
+       orig gives zero/i/b/j (ebx/ebp/esi/edi, push/
+       pop ebp net +1 after pad shrink = 92).  Store
+       order below stays orig a/b/c; only the
+       declaration/birth order of the claimants
+       swaps.  Same addresses/values stored. */
     register int *c = b - 2004000;
+    register int *a = b - 2000;
     /* B20R18: outer stores in orig a/b/c order with
        p/q born only after them (obj 91 vs orig 92
        after R17 moved a/c before Inner; b-store first

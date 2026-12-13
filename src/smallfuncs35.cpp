@@ -923,7 +923,17 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        may schedule mov eax,fs:[0] ahead of push -1 as
        orig. Same pointer value, same derefs. */
     register int pkt = (int)packet;
-    CPlayer35 *playerPtr = pool->Get(((CPacket35 *)pkt)->m_0);
+    /* B20R23: register hint on playerPtr, the one
+       pre-bs claimant never hinted (prior axes hinted
+       pool B20R21 / pkt B20R22 / player-gm pair and
+       moved bs/state; CI +0x0 orig 64 a1 mov eax,fs:[0]
+       vs obj 6a ff push -1 is SEH-prolog scheduling).
+       playerPtr is born at the Get inline and lives
+       across the bs (EH) ctor until the reference bind,
+       so hinting it changes entry allocation pressure
+       at exactly the EH boundary without touching the
+       player=ebx/gm=ebp reference order or semantics. */
+    register CPlayer35 *playerPtr = pool->Get(((CPacket35 *)pkt)->m_0);
     CBit35 bs(((CPacket35 *)pkt)->m_10,
               ((CPacket35 *)pkt)->m_8, 0);
     /* B20R20: player reference bound after the bs ctor
@@ -1279,7 +1289,16 @@ void Func00497890(CArg00497890 *arg)
        scalar-load shape without register pool/pidc; here
        pool+pidc are register and pidLo/pidHi plain, so the
        long-lived scalars are the unhinted claimants. */
-    register unsigned short pidHi;
+    /* B20R23: pidHi as signed short (obj 272 vs orig
+       273, trio rotated pidLo=esi/pool=ebx/pidHi=di vs
+       orig edi/bx/esi). Prior signedness dose B20R21
+       flipped pidLo only; pidHi was unsigned short in
+       every decl/register/volatile/comma shape. Signed
+       claimant class for the word claimant may rotate
+       allocation back and restore the missing byte;
+       the mov bx load and pid.m_4 store bits are
+       unchanged. */
+    register short pidHi;
     /* B20R21: pidLo signed (obj 272 vs orig 273, trio
        rotated pidLo=esi/pool=ebx/pidHi=di vs orig
        edi/bx/esi; prior axes were decl/register order,
@@ -2360,7 +2379,18 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        quot shape; no dose hinted divisor itself. The
        loop arg below still reads the param, which VC
        should coalesce with div once div claims ebx. */
-    register unsigned int div = divisor;
+    /* B20R23: div initialised through a volatile read
+       of the divisor param slot (obj 241 vs orig 243 =
+       one missing push/pop pair; prior claimants div/
+       remp/self/tmp/i/diff were all plain copies VC
+       rematerialises from param slots or lea, so none
+       claimed ebx). A volatile load cannot be repeated
+       to rematerialise div at each divide-loop use, so
+       div live across every Helper call must take the
+       callee-saved ebx home orig uses for divisor:
+       +2. Single read, same value, semantics identical. */
+    register unsigned int div =
+        *(volatile unsigned int *)&divisor;
     /* B20R17: remp claimed at entry and used by both early
        tests (obj 241 vs orig 243 = one missing push/pop pair;
        B20R16 declared register remp only before the divide loop,
@@ -3461,9 +3491,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        call, adding allocation pressure that may rotate
        the trio back; no intervening write, so the
        cached value is identical to the reload. */
-    register void *old = self->m_e35[idx];
+    /* B20R23: old as a register int claimant (obj 251
+       vs orig 257, this=ebx/idx=ebp/e=esi vs orig
+       idx=ebx/this=esi/e=ebp). Prior axes varied idx/
+       self/e/nm claimant order/type, volatile count
+       load, e subscript form, and cached old as a
+       pointer B20R21; int claimant class for the
+       free-test temp is untried and may rotate the
+       trio back, restoring orig's disp32 reloads.
+       Same pointer value, cast back for the free call. */
+    register int old = (int)self->m_e35[idx];
     if (old) {
-        Helper0049F666(old);
+        Helper0049F666((void *)old);
     }
     // R2: e as an initializer after the free (orig push
     // ebp at the imul/lea, not in the prolog) and the

@@ -802,11 +802,24 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * declaration is removed; #define p enc below
      * is unchanged. */
     register CLzmaEnc *enc = p;
-    unsigned int *back0 = backRes;
+    /* B20R23: back0 copy local removed, early-exit store
+       mentions the backRes parameter directly (obj 4561
+       vs orig 4548, +13).  R19/R20 only dropped back0's
+       register hint; the redundant copy still gives the
+       allocator a second backRes claimant beside the
+       parameter (which the rest of the function mentions
+       directly), seating an extra move/register home in
+       the head cluster where orig homes backRes itself
+       in EDI before the branch.  Removing the copy lets
+       that single claimant take the EDI seat and drops
+       the copy traffic, aiming at the +13.  Distinct
+       from volatile/hoist/bind-placement/enc-unification
+       axes: this deletes a local, no mention form of enc
+       or cur changes. */
     if (EU(enc, 0x18) != EU(enc, 0x1c)) {
         cur = EU(enc, 0x1c);
         unsigned int len = enc->optimum[cur].PosPrev - cur;
-        *back0 = enc->optimum[cur].BackPrev;
+        *backRes = enc->optimum[cur].BackPrev;
         EU(enc, 0x1c) = enc->optimum[cur].PosPrev;
         return len;
     }

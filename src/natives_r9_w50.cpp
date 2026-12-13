@@ -443,8 +443,16 @@ int Func0047A8A0(void *amx, int *params)
         register CPlayerW50 *player =
             (*(CPlayerPoolW50 *volatile *)&net->m_8)->GetPlayer(
                 *(unsigned short volatile *)&params[1]);
-        idx = -1;
-        player->m_30ad = idx;
+        /* B20R23: store literal -1, end idx live range
+           at the guard (obj 261 vs orig 260, +1). Prior
+           axes: plain/register net and idx, polarity,
+           volatile reads, pool local, register player --
+           idx was always reused as the -1 carrier, keeping
+           it live across GetPlayer and forcing its seat/
+           reload encoding. A literal -1 store (or/inc
+           encoding in orig) lets idx die at m_24de4 test,
+           shedding the extra byte; semantics identical. */
+        player->m_30ad = -1;
         player->m_30ac = 0;
         CBitW50 bs;
         int x;
@@ -517,6 +525,17 @@ int Func0047A9B0(void *amx, int *params)
        Plain net (untried as a two-use local) should
        stay caller-saved edx, freeing ebx for the
        orig temp with no size change. */
+    /* B20R23: declare register e FIRST, before net/
+       pool/vpool (size matches; orig push/inc ebx at
+       +0x24/+0x2e vs obj push/inc ebp, push edi vs 8b
+       at +0x35). Prior axes were register/plain hints
+       on net/pool/vpool/player/mode/veh, never e's
+       declaration position: e is declared late inside
+       the guard, so earlier claimants take ebx/edi and
+       e seats ebp. Declaring e first makes it the
+       earliest callee-saved claimant (orig ebx seat)
+       with no size change; assignment/test unchanged. */
+    register void *e;
     CNetW50 *net = g_004FC438;
     CPlayerPoolW50 *pool = net->m_8;
     /* B20R20: register hint on vpool (size matches,
@@ -537,7 +556,6 @@ int Func0047A9B0(void *amx, int *params)
            pair around the slot test (cf. Team inline
            guard), so only e is register, index stays
            the raw cast to avoid a second pair (+4). */
-        register void *e;
         if ((unsigned short)params[2] < 2000 &&
             (e = vpool->m_2014[(unsigned short)params[2]])) {
             /* B20R22: register hint on player (size
@@ -634,7 +652,16 @@ int Func0047AB50(void *amx, int *params)
         if ((unsigned short)params[2] < 1000 &&
             (e = pool->m_24de4[idx =
                  (unsigned short)params[2]])) {
-        CPlayerW50 *player = pool->GetPlayer(params[1]);
+        /* B20R23: register hint on player (obj 424 vs
+           orig 426, need +2 = one push/pop pair). Prior
+           axes: pool local, volatile target getter,
+           nested guard, register e/idx/target/mode --
+           player itself never claimed here, yet it lives
+           across all three Method calls and the Writes,
+           so orig seats it callee-saved with push/pop.
+           Register player should add exactly that pair
+           (cf. register-player lever in siblings). */
+        register CPlayerW50 *player = pool->GetPlayer(params[1]);
         player->m_30ad = (unsigned short)params[2];
         player->m_30ac = 1;
         /* B20R22: register hint on target (obj 424 vs
@@ -809,10 +836,21 @@ int Func0047AD00(void *amx, int *params)
     CBitW50 bs;
     int x;
     CByteW50 b;
-    int team = params[2];
+    /* B20R23: plain unsigned char team after bs/x/b
+       (obj 310 vs orig 289; no-team baseline 285).
+       Prior team forms: register uchar before bs (R20)
+       and plain int before/after bs (R21/R22), all
+       exploding +18..25 -- the dword temp homes in a
+       frame slot that shifts bs/x/b seats and SEH
+       layout. A plain byte temp declared after bs/x/b
+       (combination never tried) can seat in a byte
+       register/stack byte across the 16-bit Write
+       without moving frame seats, aiming at orig's
+       +4 over baseline instead of the int explosion. */
+    unsigned char team = (unsigned char)params[2];
     x = (unsigned short)params[1];
     bs.Write((char *)&x, 16, 1);
-    b.m_0 = (unsigned char)team;
+    b.m_0 = team;
     bs.Write((char *)&b, 8, 1);
     g_004FC438->Send00493960(g_sz004BE8CC, &bs, 0xffff, 2);
     return 1;

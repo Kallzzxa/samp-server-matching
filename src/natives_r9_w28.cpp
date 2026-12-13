@@ -169,7 +169,23 @@ int Func00474C20(void *amx, int *params)
         if (!playerPool) {
             return 0;
         }
-        register int highest = playerPool->m_30d50;
+        /* B20R23: plain int highest/i, register hints
+           dropped (obj 200 vs orig 206, -6). Prior loop
+           axes were cast placement (R16/R17/R20/R22:
+           any bound/index cast overshoots to ~215,
+           none undershoots), counter type (R21 ushort
+           215), volatile slot (R12) and accessor shape
+           (R10-R12) -- the register hints on highest
+           and i themselves were never varied. The
+           matched broadcast twin 0x466030 Wrap uses
+           plain int highest + plain int i with the
+           ushort conversion only at the accessor/call;
+           plain locals here should reseat i/highest
+           (stack slot or lower allocation priority)
+           and restore the loop-head load/cmp traffic
+           VC currently folds away, aiming +6 without
+           reintroducing a bound/index movzx. */
+        int highest = playerPool->m_30d50;
         /* B20R21: broadcast counter itself is unsigned
            short (obj 216 vs orig 206, +10). Prior axes
            cast an int counter at the bound/index
@@ -201,7 +217,7 @@ int Func00474C20(void *amx, int *params)
            parameter (orig movzx shape) should add
            the intermediate ~7B and reseat the
            prologue push. Bound/index plain. */
-        for (register int i = 0; i <= highest; i++) {
+        for (int i = 0; i <= highest; i++) {
             /* B20R12: volatile slot-pointer read.
              * Prior axes changed the accessor shape
              * (int 1/0 return, register temp, plain
@@ -390,7 +406,19 @@ int Func00474DA0(void *amx, int *params)
     L.rot[1] = params[7];
     L.rot[2] = params[8];
     L.flag = flagv;
-    register CObjW28 *obj;
+    /* B20R23: plain obj local, register hint dropped
+       (obj 216 vs orig 218, -2). R18's Get() dose
+       claimed obj materialises as a plain call result
+       (twin CF0 declares plain CObjW28 *obj from
+       GetPlayer), yet the declaration kept the
+       register hint from the manual-lookup era; prior
+       axes varied id/flag register claimants and
+       their birth placement (R14/R16/R20-R22), never
+       obj's own hint. Dropping it lets VC seat obj
+       as the plain Get() result and reseat the
+       callee-saved push inside the obj block,
+       aiming the missing +2. */
+    CObjW28 *obj;
     /* B20R18: template-shaped pool access via the
        forceinline Get() helper (obj 221 vs orig 218,
        prefix +0x5 orig 8b mov vs obj 83 sub esp).

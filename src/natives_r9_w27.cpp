@@ -287,7 +287,25 @@ int Func00474B40(void *amx, int *params)
                 return m_f46280[i];
             }
         };
-        obj = ((CObjPoolAtW27 *)net->m_14)
+        /* B20R23: named plain pool2 local assigned
+           before the At() call, At invoked on pool2
+           (obj 218 vs orig 221, need +3 = folded
+           mov esi,[eax+0x14]).  Prior axes used each
+           half alone: pool2 local + direct indexed
+           load folded +0x14 into the disp (R11/R12/
+           R18/R20), and At() on the inline net->m_14
+           expression (R22) folded the same way since
+           this was still a load expression.  The
+           proven natives_tmpl shape is a named pool
+           local first, then the inline At() member
+           call on that local: this=pool2 must
+           materialise in its own seat (esi; eax=net,
+           ecx=id, edx=index, ebp=obj occupied) ahead
+           of mov ebp,[esi+edx*4+0xf46280], with the
+           bounds check inside At giving cmp cx,2000
+           / jb and xor ebp,ebp fallthrough. */
+        CObjPoolW27 *pool2 = net->m_14;
+        obj = ((CObjPoolAtW27 *)pool2)
                   ->At((unsigned short)id);
         CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {

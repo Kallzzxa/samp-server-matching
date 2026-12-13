@@ -82,16 +82,33 @@ int Func004819E0(void *amx, int *params)
    149; the ternary form drops the zero-init/test pair
    (-2) while keeping the hoisted register idx whose
    prologue already matches orig for 5 bytes. */
-static __forceinline CElemW62 *LookupW62A(int id)
+static __forceinline CElemW62 *LookupW62A(int id,
+                                          unsigned int cnt)
 {
-    return (unsigned int)(id - 1) < (unsigned int)g_004FC408
+    return (unsigned int)(id - 1) < cnt
         ? g_004FC404[id - 1] : (CElemW62 *)0;
 }
 
 int Func00481A20(void *amx, int *params)
 {
-    int id = params[1];
-    CElemW62 *e = LookupW62A(id);
+    /* B20R23: argument/count preload order -- named
+       params pointer first, then a named unsigned cnt
+       local loaded from g_004FC408, and only then id
+       = p[1], with cnt passed into the lookup helper.
+       CI diff at +0x5 (orig 0d 08 c4 4f = mov ecx,
+       [g_004FC408]; obj 42 04 56 8b = mov eax,[edx+4]
+       then push esi) shows orig loads params, then
+       count into ecx, before loading id, at equal
+       size; obj loads id and pushes esi first. Prior
+       axes (ternary lookup R21, idx placement R22,
+       provenance, preloads of dst/len) never preloaded
+       the pool count or named the params pointer, so
+       the scheduler kept the id load ahead of the
+       count load. Same instruction count, reordered. */
+    int *p = params;
+    unsigned int cnt = (unsigned int)g_004FC408;
+    int id = p[1];
+    CElemW62 *e = LookupW62A(id, cnt);
     /* B20R22: idx declaration placement -- plain int idx
        declared AFTER the !e early-return (matched twin
        Func00481B70 shape), not register-hoisted before
@@ -223,7 +240,20 @@ int Func00481AC0(void *amx, int *params)
        keeps; params[3]/params[4] reloads unchanged. */
     int nf = e->m_4;
     /* B20R19: positive bounds guard */
-    if (idx >= 0 && idx < nf) {
+    /* B20R23: volatile field re-read for the bounds
+       compare only (nf still feeds the row index).
+       Obj is 161 vs orig 162: cmp idx,nf is a 2-byte
+       reg,reg compare, while cmp idx,[e+4] carries a
+       disp8 and is exactly 1 byte longer, matching
+       the -1 delta without touching the prologue R22
+       just fixed. The volatile read defeats CSE of
+       e->m_4 into nf for this compare; prior axes
+       (nf preload R17, idx placement R22, ternary
+       lookup R21, provenance) never split the bounds
+       operand provenance from the index operand.
+       Semantics identical: same field, no writes
+       between the two reads. */
+    if (idx >= 0 && idx < *(volatile int *)&e->m_4) {
         register int row = e->m_10 + 1;
         char *v = e->m_8[row * nf + idx];
         v = v ? v : g_sz004B6404;

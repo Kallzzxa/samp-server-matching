@@ -176,17 +176,30 @@ int Func00477C10(void *amx, int *params)
        seating while the two label params[2]
        reload+movzx sequences restore ~8 bytes,
        landing on orig 111.  Values/order unchanged. */
-    unsigned short playerId = (unsigned short)params[1];
+    /* B20R23: swap which id is the ushort local --
+       labelId born-initialized, playerId back to inline
+       (unsigned short)params[1] casts (obj 102 vs orig
+       111, -9).  Arithmetic from prior doses: all-cast
+       form was 112 (+1), both-ushort B20R21 was 103,
+       playerId-only B20R22 is 102, so the playerId
+       local alone removed ~10 bytes of params
+       reload/truncate while the labelId local added
+       ~1; labelId-only in this current guard shape
+       (B20R14 tried it only in the old shape, inert
+       at 115) should land near 112-1=111 while keeping
+       one long-lived ushort claimant declared first
+       for callee-saved seating.  Values/order same. */
+    unsigned short labelId = (unsigned short)params[2];
     CSubW43 *sub;
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     if (pool &&
-        pool->GetSlotState(playerId)) {
+        pool->GetSlotState((unsigned short)params[1])) {
         CPlayerW43 *player =
-            pool->GetPlayer(playerId);
+            pool->GetPlayer((unsigned short)params[1]);
         if (player &&
             CLabelSlotW43::GetSlotState(sub = player->m_2d4f,
-                                        (unsigned short)params[2])) {
-            sub->Method00487F60((unsigned short)params[2]);
+                                        labelId)) {
+            sub->Method00487F60(labelId);
             return 1;
         }
     }

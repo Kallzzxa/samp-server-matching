@@ -1290,7 +1290,23 @@ void Func0049CEA0(CPacket46 *packet)
                 // the 2 EH funclets.  Back to the
                 // nested-if form as the base.
                 CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 <= 0x28) {
+                /* B20R23: volatile CStr size reads (obj
+                   1630 vs orig 1646, -16).  Volatile was
+                   tried on small.reason/length/mod/
+                   challenge/version bytes and reason2
+                   (B18R11-B20R20), never on the s1/s2
+                   m_14 size fields: plain reads let VC
+                   keep each size in a register straight
+                   from the B860 sret temp and fold the
+                   cmp, while orig reloads the size from
+                   the s1/s2 frame slot (esp+0x3c/0x28c
+                   +0x14) at each compare.  Volatile
+                   reads force those slot reloads,
+                   restoring missing traffic toward the
+                   -16 gap without touching layout, the
+                   reason preset/else stores, or the EH
+                   scope shape.  Semantics identical. */
+                if (*(volatile unsigned int *)&s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
                     /* B20R12: explicit else reason=1 store
                        kept ON TOP of the preset (obj 1639
@@ -1306,7 +1322,7 @@ void Func0049CEA0(CPacket46 *packet)
                        back the missing store traffic
                        without touching the proven preset
                        or the EH scope shape. */
-                    if (s2.m_14 > 1)
+                    if (*(volatile unsigned int *)&s2.m_14 > 1)
                         small.reason = 0;
                     else
                         small.reason = 1;
@@ -2071,6 +2087,28 @@ int Func0049E480(unsigned int ip,
        to edi, restoring push ebx,ebp,esi,edi / mov
        edi,len.  Semantics/mangling unchanged. */
     ipCopy = *(volatile unsigned int *)&ip;
+    /* B20R23: register sockCopy, all later sock uses
+       through it via the macro below (obj same size,
+       first diff +0x6 orig push edi/mov edi,len vs obj
+       mov esi,len, edi never claimed).  Every copy dose
+       B19R7-B20R22 copied ip/data/len/maxPlayers only:
+       ipCopy stays rematerialisable from the ip param
+       slot, so lenCopy shares esi with it and only
+       three callee-saved homes (ebx/ebp/esi) are ever
+       needed.  Sock is the one parameter never copied:
+       it is live across the throttle/GetBool/GetString
+       calls in every case and used at all six
+       sendto/Method00490770/global-store sites, so a
+       volatile-read register copy is a genuine fourth
+       callee-saved claimant that cannot share esi with
+       lenCopy; seating it should restore push edi and
+       rotate lenCopy to edi (orig push ebx,ebp,esi,edi
+       / mov edi,len / cmp edi,4), with sockCopy taking
+       the remaining home.  The macro keeps every use
+       site textually unchanged; semantics identical,
+       mangling unchanged. */
+    register int sockCopy = *(volatile int *)&sock;
+#define sock sockCopy
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig

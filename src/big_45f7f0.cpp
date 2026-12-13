@@ -375,6 +375,26 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     int timeMs;
     int messageHoleLimit;
     unsigned char channel;
+    /* B20R23: shared loop index i restored as a top
+       scalar, declared here after channel (obj 2582 vs
+       orig 2613, -31).  Dose history isolates the cause:
+       B20R20 left 2614; B21 scoped i into both for-inits
+       AND ackedHistogramCounter to its use site and
+       cascaded -32; B20R21 restored channel order (inert)
+       and B20R22 hoisted ackedHistogramCounter to
+       per-range scope (inert at 2582), so the remaining
+       half of the B21 cascade is the i slot claim.
+       Prior i placements: pre-B21 top declaration in the
+       upstream position (~2610-2614) and B21 for-init
+       scoping (2582); declaring i at this new position
+       among the top scalars (after channel, before the
+       frame struct) restores the slot claim that drives
+       the orig frame/register allocation without
+       recreating the exact pre-B21 layout, targeting
+       +31 back toward 2613.  Both loops reset i=0 and
+       never overlap, so semantics are unchanged;
+       bs/ackRanges EH scopes untouched. */
+    unsigned int i;
     // B19R12: channel hoisted to a top local (obj
     // 2610 vs orig 2613, frame 0x15c vs orig 0x154;
     // R11 frame-struct hasAcks/packet packing inert

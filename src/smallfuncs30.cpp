@@ -1779,8 +1779,22 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         return 0;
     }
     }
-    *count = 0;
-    return 0;
+    /* B20R23: merge the zero tail into one statement,
+       return *count = 0 (guard shapes R18/R20/R21 and
+       off=index seeding R22 all still hoist xor edx,edx /
+       cmp eax,edx at +0x6 vs orig test eax,eax / je;
+       the tail statement split/merge axis was never
+       touched).  With *count=0 and return 0 as separate
+       statements the allocator materialises one shared
+       zero in edx ahead of the m_33c test, reusing it for
+       both the compare and the tail store.  Merging them
+       ties the tail zero to the return register eax
+       (xor eax,eax / mov [count],ax / ret), so no edx
+       zero is profitable across the guard and the m_33c
+       test should become test eax,eax / je tail as orig,
+       size kept.  Value stored and returned are both 0,
+       semantics identical. */
+    return *count = 0;
 }
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
@@ -2716,7 +2730,23 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            adding a long-lived claimant.  Else branch
            keeps the plain form (eax shuttle there). */
         register int t12 = *(volatile int *)&a12;
-        return self->V21(*(volatile int *)&a1,
+        /* B20R23: register temp for the head argument a1,
+           if branch (obj 172 vs orig 174, -2 = one missing
+           push/pop callee-saved seat; self claimant R21,
+           t12 tail-arg temp R22, volatile a6/a7 splits,
+           f0/f3/idd/shuttle claimants all tried, a head-arg
+           temp never).  Unlike t12, which is pushed first
+           and dies immediately, t1 is used as the first
+           argument, evaluated last in the right-to-left
+           sequence, so it stays live across every other
+           argument evaluation and the id build -- the
+           longest live range available in this branch.
+           That should claim the missing callee-saved seat
+           (+2 push/pop) while the final push t1 replaces
+           the volatile a1 read at its slot.  Else branch
+           keeps the plain form (eax shuttle there). */
+        register int t1 = *(volatile int *)&a1;
+        return self->V21(t1,
                    (a2 = (void *)arg->m_c, (int)a2),
                    (a2 = (void *)arg->m_0, (int)a2),
                    *(volatile int *)&a3,

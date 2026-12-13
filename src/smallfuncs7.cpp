@@ -1324,8 +1324,19 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        folded into the alloc argument, so the temp
        should claim ESI and the push interleave
        between inc and the m_c store as orig. */
-    register CNode00482F40 *cnt = (CNode00482F40 *)self->m_c;
-    cnt = (CNode00482F40 *)((char *)cnt + 1);
+    /* B20R23: cnt as register char*, prefix ++cnt
+       (exact size, +0x8 orig 77 mov esi,[edi+0xc] vs
+       obj 47 mov eax,[edi+0xc]; R21 node-typed cnt
+       split load/inc still took EAX, char* was only
+       tried as one-expression nid=++m_c pre self-alias
+       and pointer-m_c. A char* cnt born from a plain
+       load, incremented by prefix ++ as its own
+       statement, is a distinct pointer claimant that
+       should coalesce into node's ESI home, with the
+       comma-folded m_c store letting push 0x11b
+       interleave between inc esi and the store). */
+    register char *cnt = (char *)self->m_c;
+    ++cnt;
     node = (CNode00482F40 *)operator new(
         (self->m_c = (CByte00482F40 *)cnt, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
@@ -2039,12 +2050,23 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
                push edx/call/mov eax,1 -- explicit if/else
                receivers in current register w/g/sub shape
                should unmerge the tails for the missing 2). */
+            /* B20R23: return 1 duplicated inside each
+               Helper branch (obj 91 vs orig 98; orig has
+               two full tails each ending mov eax,1/pop/
+               ret, current if/else shares one return 1
+               so VC merges the call suffixes. Duplicated
+               returns were only tried pre register-w/g/
+               sub, bit-test b4 and direct-pool shapes;
+               here each branch is a full exit edge,
+               which should unmerge both tails for the
+               missing bytes while w still pushes DX). */
             if (b4 & 0x80) {
                 ((CObj00475D30 *)0)->Helper(w);
+                return 1;
             } else {
                 sub->m_pp[b4]->Helper(w);
+                return 1;
             }
-            return 1;
         }
     }
     return 0;
@@ -2347,7 +2369,17 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        register w/obj/ctor-a claim set leaves pad/cmp
        short -- while rotation untried in this set and
        may restore the 7-byte align pad + cmp dx form). */
-    while (i < 5) {
+    /* B20R23: loop test i != 5 instead of i < 5
+       (obj 100 vs orig 103; prior axes steered w/obj/
+       item/best/i declarations, register hints, ctor
+       claims and for/while rotation, never the loop
+       condition form. Orig bottom cmp edi,5/jl behind
+       the 7-byte align pad; a != test is a distinct
+       exit-edge shape that may reseat the loop-head
+       pad and cmp dx,0xffff form in the current
+       item-first/register-w/while claim set, +3.
+       i counts 0..4 by ones, semantics identical). */
+    while (i != 5) {
         // B18R13: w declared inside the loop with volatile
         // a/b and no aa (orig dx=item->m_w0, cmp dx,0xffff,
         // movzx edx,dx, cmp edx,esi behind the 7-byte pad;
@@ -3487,7 +3519,20 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
         // born inside the guard should drop the reloads
         // and early lea, restoring push esi/esi=node).
         int i = self->m_0;
-        register unsigned int key = node->m_4; // B20R2
+        /* B20R23: key as register signed int (usual
+           conversions cast it back to unsigned at
+           the cur->m_4 > key compare) (obj 110 vs orig
+           109, prefix +0x4 arg offset 0x10 vs orig 0x8
+           from extra pushes before the arg load; prior
+           axes steered node/guard/cur/lim/volatile
+           forms, key was register unsigned throughout.
+           A signed key claimant recolors the ebx=key
+           claim set against node/self, which may let
+           the extra callee-saved pushes shrink-wrap
+           behind the guard as orig and trim the align
+           byte; compare below casts to unsigned so
+           ordering semantics are identical). */
+        register int key = (int)node->m_4; // B20R2
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
         // pp obj 108 vs 109).

@@ -890,6 +890,27 @@ void CUnk00465EA0::Wrap(int id)
                mov ecx,eax (-2).  Bound still compares
                (ushort)id inline (B20R18 split kept),
                flag index value unchanged. */
+            /* B20R23: e reused for BOTH pool loads
+               under the current register-int-uid +
+               register-flag-temp combo (obj 95 vs
+               orig 93, excess mov ecx,eax, e=EAX,
+               movzx uid in ECX, prefix +0x10 jump
+               0x48 vs orig 0x46; orig ecx=m_pp[i]
+               test, ecx=m_pp2[i] overwriting it,
+               movzx eax,si, dl=[eax+ecx+0x155],
+               push esi, call, no mov).  Typed-e
+               reuse was only tried in the && chain
+               with the Flag dummy (B19R12) and in
+               nested-positive form (B20R6), never
+               in continue guards with uid/flag
+               temps claiming the index/byte seats.
+               Seating e first from the m_pp test
+               value (already in ECX, CSE'd pure
+               re-read, no intervening write/call)
+               should give the m_pp2 load e's ECX
+               home, freeing EAX for movzx eax,si
+               and deleting mov ecx,eax (-2). */
+            e = (CElem00465EA0 *)m_pp[i];
             register int uid = (unsigned short)id;
             e = m_pp2[i];
             if (!e) {
@@ -1562,10 +1583,25 @@ void __stdcall Func00463F80(int id)
                 {
                     return i < 1000 && m_pp[i] != 0;
                 }
-                __forceinline CElem00463F80 *At(
-                    unsigned short i)
+                /* B20R23: At() returns int, cast moved
+                   inside the helper (obj 95 vs orig 97,
+                   e=ECX, movzx edx,bx, al flag, no mov;
+                   orig eax=m_pp2[i], movzx ecx,bx, dl
+                   flag, push ebx, mov ecx,eax).  B20R20
+                   made the caller-side e int but At()
+                   still returned a typed CElem*, so the
+                   typed return value kept its thiscall
+                   claim on ECX across the cast.  An
+                   int-typed helper return has no such
+                   claim: the load should home in EAX
+                   (index-overwrite), idx claim ECX for
+                   movzx ecx,bx, and the cast thiscall
+                   materialise mov ecx,eax (+2).  Caller
+                   (int) cast on the int return is a
+                   no-op; semantics identical. */
+                __forceinline int At(unsigned short i)
                 {
-                    return m_pp2[i];
+                    return (int)m_pp2[i];
                 }
             };
             /* B20R20: int-typed e (obj 95 vs orig 97,

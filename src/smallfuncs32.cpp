@@ -1788,7 +1788,18 @@ int Func00470990(void *amx, register int *params)
     // reads R10/R11 formed the &p[1] register; orig
     // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
     name = g_004FC438->m_8->GetName((unsigned short)params[1]) /* B20R12: value-cast id arg instead of word-deref alias (deref form kept since B19R12, obj 266 vs orig 264 prefix +6 PUSH EBX vs MOV; inline GetName id>=1000 re-check CSE/scheduling differs by cast form -- value cast may fold the reload/extension, -2, freeing EBX claim to entry) */;
-    g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip), str);
+    /* B20R23: inet_ntoa result in a named register temp
+       (inline Import call as Method arg in every prior dose;
+       register name/sz/str/params, name-first, zero-init
+       flips, slot local, ip-comma, sz-hoist and cast axes
+       inert 266 vs orig 264, prefix +6 PUSH EBX vs MOV).
+       Orig name=EBX survives the inet call; a register ipstr
+       live across the Method arg setup is a new claimant
+       beside name/str/params that should reseat EBX/ESI/EDI
+       into the grouped entry pushes, -2. Call order and
+       values unchanged. */
+    register char *ipstr = Import004B2258(*(CInAddr32 *)&ip);
+    g_004FC438->Method004940E0(name, ipstr, str);
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
@@ -2050,6 +2061,19 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
     // v0 store first at +0x2e; orig EAX=m_0/ECX=m_c/CDQ/
     // PUSH EDI/AND/ADD/EDX=m_10/MOV EDI,EAX/EAX=m_8/
     // v0 store, then g load and respawn push).
+    /* B20R23: object-pool receiver in a named register temp
+       born before the vec/division block (direct
+       ((CPool004717E0 *)g_004FC438->m_c) chain at the Create
+       call in every prior dose; decl/assign order, register/
+       plain model/respawn/n/obj/gid, helper, comma-merge and
+       register-s axes undershoot, now 188 vs orig 195). A
+       register pool live across the division and vec stores
+       is a new callee-saved claimant beside model/respawn/s,
+       so the allocator should restore orig PUSH EBX/EBP/ESI
+       seating and the MOV EBX,EAX copy after Create, +7.
+       No calls intervene, so reading m_c here is identical. */
+    register CPool004717E0 *pool =
+        (CPool004717E0 *)g_004FC438->m_c;
     int t = s->m_0;
     // B20R5: plain vc temp (compound respawn*=1000
     // in B20R4 still 193 vs orig 195; orig m_c lives
@@ -2084,8 +2108,7 @@ int Func004717E0(register CDef004717E0 *s) /* B20R21: register s parameter (plai
     // 193 vs orig 195; orig model/id=EBX live across
     // the call, respawn=EBP -- one live range should
     // seat EBX/EBP and emit MOV EBX,EAX).
-    model = ((CPool004717E0 *)g_004FC438->m_c)
-                ->Create00467530(model, (int)&vec, s->m_14,
+    model = pool->Create00467530(model, (int)&vec, s->m_14,
                                  (vec.v1 = vc, s->m_18),
                                  (vec.v2 = s->m_10, s->m_1c),
                                  respawn);
@@ -2543,10 +2566,17 @@ int Func00473C80(void *amx, int *params)
        Semantics identical: len+1 has no side effect and
        sz is only read when len>0. */
     sz = len + 1;
+    /* B20R23: dead else branch dropped (else str=0 kept in
+       every prior dose, incl. after str decl-init 0 in B20R21;
+       register/decl-order/n-signedness/combined-&&/cell-slot/
+       receiver axes inert 196 vs orig 195, prefix +4 PUSH EBX
+       vs MOV). str is born 0 and the alloca assignment itself
+       stores 0 on failure, so the else store is semantically
+       dead; removing the else block merges the cold path into
+       the fallthrough, dropping the extra branch/store byte
+       and letting sz/str/params group PUSH ECX/EBX/ESI/EDI. */
     if (len > 0 && (str = (char *)_alloca(sz)) != 0) {
         Helper00403350(str, (int)params, 0, sz);
-    } else {
-        str = 0;
     }
     /* B20R15: m_3c receiver in a named register temp
        sequenced before the return (direct chain in
@@ -3224,7 +3254,16 @@ int Func00475830(void *amx, register int *params)
         Helper00403100(amx2, params[4], (int *)&amx);
         *(int *)amx = vec[1];
         Helper00403100(amx2, params[5], (int *)&amx);
-        *(int *)amx = vec[2];
+        /* B20R23: vec[2] read split into a named temp before
+           the cell store (direct *(int *)amx = vec[i] stores in
+           every prior dose; register params/pool/obj/oid/id/
+           vec/amx2, slot local, volatile loads and idx-algebra
+           splits inert 196 vs orig 197). A distinct v2 live
+           range should keep the [ESI+8] load and the cell store
+           as separate instructions instead of folding them,
+           restoring the missing byte, +1. Same value/order. */
+        int v2 = vec[2];
+        *(int *)amx = v2;
         return 1;
     }
     }

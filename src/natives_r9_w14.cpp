@@ -221,8 +221,22 @@ int Func004724A0(void *amx, int *params)
        player/id form inside a combined or nested guard;
        extraction placement relative to the pool test
        was never the lever. */
-    unsigned short id = (unsigned short)params[1];
-    if (!pool->GetSlotState(id)) {
+    /* B20R23: single int id feeding both the slot
+       test and the direct fetch, id2 reload dropped.
+       Obj is orig+3 with the je displacement +3, i.e.
+       exactly one extra 3-byte params[1] reload
+       (mov eax,[esi+4]) between the pool je and the
+       fail tail. Prior split-source forms (R17/R21/
+       R22) always re-read params[1] into id2; a named
+       unsigned short id for both uses (R16) let VC7.1
+       prove the bound and delete the re-check. An int
+       id cast to unsigned short at each use keeps the
+       truncation between the slot test's proof and
+       the fetch bound check, so cmp ax,0x3e8/jae/
+       movzx should stay while the reload bytes drop
+       (-3 to 70) and id remains the EAX claimant. */
+    int id = params[1];
+    if (!pool->GetSlotState((unsigned short)id)) {
         return -1;
     }
     /* B20R17: split-source id -- named id feeds only
@@ -249,12 +263,11 @@ int Func004724A0(void *amx, int *params)
        movzx eax,ax bound re-check, and the plain array
        load can colour into the dying pool's ECX seat
        (mov ecx,[ecx+eax*4+0x25d84]). */
-    int id2 = params[1];
-    if ((unsigned short)id2 >= 1000) {
+    if ((unsigned short)id >= 1000) {
         return -1;
     }
     CPlayerW14 *player =
-        pool->m_25d84[(unsigned short)id2];
+        pool->m_25d84[(unsigned short)id];
     if (player) {
         return player->m_0;
     }
@@ -310,7 +323,22 @@ int Func004724F0(void *amx, int *params)
        cross-jumped early returns shaved off. */
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    unsigned short id;
+    /* B20R23: single int id feeding both the slot
+       test and the direct fetch, id2 reload dropped
+       (mode twin's R23 lever, never tried here).
+       Obj is orig+3 with the je displacement +3,
+       exactly one extra 3-byte params[1] reload
+       between the pool je and the fail tail; every
+       prior aspect form either cast inline at each
+       use or split-source re-read params[1] into
+       id2 (R22). An int id cast to unsigned short
+       at each use puts a truncation between the
+       slot test's bound proof and the fetch bound
+       check, so cmp ax,0x3e8/jae/movzx should stay
+       while the reload drops (-3 to 100). Nested-
+       positive merged f return, direct fetch and
+       fastcall extractor kept. */
+    int id;
     /* B20R20: assignment-in-&& -- player assignment
        and test folded into the outer && chain (w12
        twin: this form seated player in ECX, nested
@@ -339,7 +367,7 @@ int Func004724F0(void *amx, int *params)
        R21 pool-variable reuse -- and the inlined
        return-value temp always coalesced with the
        EAX index (obj 84/c0/48 vs orig 8c/c9/49).
-       Reading pool->m_25d84[(unsigned short)id2]
+       Reading pool->m_25d84[(unsigned short)id]
        directly removes the return-value home; the
        int id2 reload preserves orig bound re-check
        (cmp ax,0x3e8/jae/movzx eax,ax) and the plain
@@ -347,11 +375,10 @@ int Func004724F0(void *amx, int *params)
        ECX seat. Nested-positive merged f return,
        split-source id and fastcall extractor kept;
        instruction count unchanged. */
-    if (pool && (id = (unsigned short)params[1], pool->GetSlotState(id))) {
-        int id2 = params[1];
-        if ((unsigned short)id2 < 1000) {
+    if (pool && (id = params[1], pool->GetSlotState((unsigned short)id))) {
+        if ((unsigned short)id < 1000) {
             CPlayerW14 *player =
-                pool->m_25d84[(unsigned short)id2];
+                pool->m_25d84[(unsigned short)id];
             if (player) {
                 f = GetAspectFastW14(player);
             }
@@ -492,7 +519,24 @@ int Func00472560(void *amx, int *params)
            for the ECX player seat.  Split-source was the mode
            twin's R17 lever, never tried on zoom; guard shape,
            null-init player and fastcall extractor unchanged. */
-        CPlayerW14 *player = pool->At((unsigned short)params[1]);
+        /* B20R23: register const player local -- size
+           is already exact and only the player seat
+           differs (obj 84/c0/48 vs orig 8c/c9/49,
+           player coalescing with the dying EAX index
+           temp). Every prior zoom axis changed shape
+           (decl order, flat &&, pool reuse, null-init,
+           fastcall extractor, named/split id, ternary,
+           template Is()/At(), inner decl-init) but none
+           gave the player local an explicit register/
+           const allocation priority (register+const was
+           only tried on the aspect twin, pre-template).
+           VC7.1 honours register as a colouring priority
+           hint, which may claim the dying pool's ECX
+           seat for the At() load at zero byte cost;
+           template pool, split-source id, merged f
+           return and fastcall extractor unchanged. */
+        register CPlayerW14 * const player =
+            pool->At((unsigned short)params[1]);
         /* B20R20: ternary f assignment instead of
            if(player) -- prior zoom axes (decl order,
            flat &&, pool reuse, null-init, fastcall,

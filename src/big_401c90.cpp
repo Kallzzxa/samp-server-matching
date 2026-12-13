@@ -1692,7 +1692,21 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
                 SAVE_SLEEP();
                 return operand;
             }
-            RETURN_ERROR(amx->error);
+            /* B20R23: rebind operand from amx->error before
+               an operand-identical RETURN_ERROR tail (B20R22
+               partial unbind RETURN_ERROR(amx->error) landed
+               obj 5244 vs orig 5176, +68: the direct field
+               read in the tail broke cross-jumping into the
+               shared SYSREQ_C/HALT suffix; B20R21 full bind
+               over-merged at 5168, -8). Re-reading the field
+               into the same operand slot keeps the tail
+               textually identical for the merge while the
+               extra load+store before it supplies ~+8 over
+               the full-bind form, without the volatile read
+               that cost +68 in R17/R20. Nothing between the
+               reads writes amx->error, semantics identical. */
+            operand = amx->error;
+            RETURN_ERROR(operand);
             break;
         case OP_SYMBOL:
             cip = (cell *)((unsigned char *)cip + *cip +

@@ -432,7 +432,25 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        index, forcing mp to edx and len to ebx, dropping the +5
        rotation. Same slot/value. */
     register unsigned int cycPosEntry = cyclicBufferPos;
-    sonBase[cycPosEntry] = mp;
+    /* B20R23: entry store via forceinline helper, parameters ordered
+       value/son/index (obj 232 vs orig 227, prefix +0x2 orig 54 obj 44
+       = first load edx vs eax; mp copy/reference/decl-order/signedness/
+       pointer-arithmetic/sonBase/index-temp axes B20R10F-B20R22 all
+       seat the matchPos load in eax, rotating len off eax->ebx for +5).
+       Helper parameter claimants in orig load order (edx=matchPos,
+       ecx=son, eax=cyclicBufferPos for [ecx+eax*4]=edx) are untried
+       for this store: value-first parameter seating should put mp in
+       edx, son in ecx, index in eax, freeing eax's len->ebx path and
+       dropping the +5 rotation. Same store/value. */
+    struct CEntryStore0048ADC0 {
+        static __forceinline void Store(unsigned int value,
+                                        unsigned int *son,
+                                        unsigned int index)
+        {
+            son[index] = value;
+        }
+    };
+    CEntryStore0048ADC0::Store(mp, sonBase, cycPosEntry);
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -907,7 +925,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                Same value, semantics identical. */
             register unsigned int pos =
                 *(volatile unsigned int *)&p->m_4;
-            unsigned int *hash = p->m_24; /* B20R12 decl-at-use */
+            /* B20R23: register hash-base local at its decl-at-use point
+               (obj 165 vs orig 163, +2 mov ecx,edx copy, crc=ebx/hash=edi
+               vs orig crc->mask->pos=edi, hash=ecx, hashValue=edx). The
+               hash base itself was always plain here -- register hash
+               was only tried in the 48b850/48b930 siblings; decl-at-use/
+               byte1-first/register pos+oldPos/volatile data+mask+member
+               axes all left it plain so it took edi. A register claimant
+               live across both stores should claim the ecx freed by data,
+               pushing crc to edi and dropping the copy, -2. */
+            register unsigned int *hash = p->m_24;
             hash2Value ^= crcValue;
             hashValue ^= hash2Value;
             hashValue &= p->m_2c;
@@ -1369,9 +1396,18 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                edx copy + long and-form, +3. Scheduler
                may sink the and below the main store as
                orig. */
-            hash3Copy &= 0xffff;
+            /* B20R23: signed masked hash3 temp born at the mask point
+               (obj 210 vs orig 213, -3 = mov edx,eax hash3 copy + long
+               and edx,0xffff coalesced into eax short form). Every prior
+               copy was unsigned (xor-chain/store-block/register/Step-born
+               axes); signedness of the masked copy was never varied. A
+               signed claimant cannot coalesce with the unsigned hash3
+               chain in eax, so it materialises in edx with the long
+               and-form, +3. Masked value/slot identical. */
+            register int hash3Masked = (int)hash3Copy;
+            hash3Masked &= 0xffff;
             hash[hashValue + 0x10400] = pos;
-            hash[hash3Copy + 0x400] = pos;
+            hash[hash3Masked + 0x400] = pos;
             /* B20R22: explicit register hash2Copy born at its store
                (obj 210 vs orig 213, -3). Hash2 copies were only tried
                at the xor chain pre-Step (B19R9/R12, B20R2) and hash2
@@ -1826,12 +1862,25 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                must materialise mov edx,eax / mov edi,eax with
                long and-forms; body crosses 127, head jmp expands
                rel32, +8. Copy locals only tried pre-Step). */
-            register unsigned int hash3Copy = hash3Value;
-            hash3Copy &= 0xffff;
-            hash[hash3Copy + 0x400] = pos;
-            register unsigned int hash2Copy = hash2Value;
-            hash2Copy &= 0x3ff;
-            hash[hash2Copy] = pos;
+            /* B20R23: union-aliased masked copies (obj 163 vs orig 171,
+               -8 = hash2/hash3 copy movs coalesced + short and + head
+               jmp rel8; masked/unmasked calcs, plain/register/store-
+               block copies, byte1-first, crc/byte2/crc3 temps, Step
+               helper, register hash/hashValue, son temps and volatile
+               mask member all let both copies coalesce into eax). A
+               union alias written as unsigned, masked through the
+               signed member and read back unsigned cannot coalesce
+               with the xor chain, so both copies materialise in
+               edx/edi with long and-forms; body crosses 127 so the
+               head jmp expands rel32, +8. Same masked slots/values. */
+            union { unsigned int u; int s; } hash3CopyU;
+            hash3CopyU.u = hash3Value;
+            hash3CopyU.s &= 0xffff;
+            hash[hash3CopyU.u + 0x400] = pos;
+            union { unsigned int u; int s; } hash2CopyU;
+            hash2CopyU.u = hash2Value;
+            hash2CopyU.s &= 0x3ff;
+            hash[hash2CopyU.u] = pos;
             /* B20R21: named register son/cyclicPos temps for the
                son store (obj 163 vs orig 171, -8 = hash2/hash3
                copy movs coalesced + short and-form + head jmp

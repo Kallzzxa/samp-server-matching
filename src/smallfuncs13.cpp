@@ -1691,8 +1691,18 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        VC7.1 seats the subscript value as SIB base (matched load
        s[i] is [edx+ebx]), so this parameter-form node should flip
        both stores to [eax+esi]/[eax+ecx] at identical size. */
+    /* B20R23: Put helper is __fastcall (static plain helper
+       B20R20 base[off] and B20R22 off[base] both inert at 93,
+       SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx];
+       every direct addressing node also inert). No prior dose
+       changed the helper's calling convention: __fastcall
+       homes base in ecx / off in edx at the inline-expansion
+       boundary, so base=j is the first-register parameter
+       operand when the store address is formed, aiming to
+       seat j=eax as SIB base with d=esi/ecx as index as orig,
+       same size/homes. Body and call sites unchanged. */
     struct CStore00496C30 {
-        static __forceinline void Put(char *base, int off, char c)
+        static __forceinline void __fastcall Put(char *base, int off, char c)
         { off[base] = c; }
     };
     /* B20R16: register hint on j (every addressing-node
@@ -2243,7 +2253,18 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        the trims clobber and must claim the fourth callee
        home alongside aa/bb/na/ia, restoring push/pop
        (+2 -> 119) and freeing edx for nc. */
-    ic = 0;
+    /* B20R23: ic copy-born from ia, not ic = 0 (ic pre-zero
+       B20R20 regressed 117 -> 115 vs orig 119 and (void)this
+       B20R22 inert: a literal 0 is rematerialisable, so ic
+       never claimed a callee home across the trims and its
+       zeroing merged with ia's, -2). ic = ia births ic as a
+       copy of the live ia register value just zeroed above:
+       the copy must materialise before the na trim and ic
+       then lives across both trims and the ia scan, forcing
+       the fourth callee home (+push/pop) and un-merging the
+       zeroing (+2), toward 119 with nc=edx/ia=esi as orig.
+       Value identical: ia is 0 here. */
+    ic = ia;
     na = Trim0049B8F0(aa, 4);
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
@@ -2826,7 +2847,19 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        in a volatile register the trim clobbers, so ia must
        claim callee esi (xor esi,esi sinks past the trim),
        freeing edx for nc, ecx untouched as orig. */
-    ia = 0;
+    /* B20R23: ia copy-born from ic, not ia = 0 (ia pre-zero
+       B20R18 + ic pre-zero B20R20 + register ic B20R22 left
+       obj 115 vs orig 119: literal zeroes are
+       rematerialisable, so ia never claimed the callee esi
+       home across the nc trim and the ia/ic zeroings merged,
+       -4 total). ia = ic births ia as a copy of ic's live
+       zero (ic zeroed before the na trim and consumed by its
+       scan below): the copy materialises here and ia then
+       lives across the nc trim and ic scan, forcing callee
+       esi (+push/pop) and un-merging the zeroing (+2),
+       toward 119 with nc=edx/ia=esi/ic=eax as orig. Value
+       identical: ic is 0 here. */
+    ia = ic;
     nc = Trim(bb, 3);
     // B20R5: ia via the member Scan helper (B20R4
     // trim-helper nc still nc=ecx/ia xor edx class diff

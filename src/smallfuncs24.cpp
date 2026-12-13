@@ -1823,8 +1823,27 @@ int Func004708E0(void *amx, int *params)
         char names[0x3e8][25];
         int Is(unsigned short i)
         {
-            if (i >= 0x3e8) return 0;
-            return used[i];
+            /* B20R23: positive-bound form inside Is
+               (template Is/At B20R18 + volatile pid2
+               conditional name B20R22 obj 163 vs orig
+               166, -3; every prior axis moved name,
+               pid, element dummy or check shape in
+               the caller, Is itself always kept the
+               early-return i >= 0x3e8 guard). Orig
+               bound layout is cmp ax,0x3e8 with the
+               element test in the taken arm and the
+               fail tail reached by fallthrough/jmp,
+               the same jc-to-work / xor / jmp-over
+               shape as its name recheck; spelling Is
+               as if (i < 0x3e8) return used[i];
+               return 0; puts the element load in the
+               taken branch and materialises the
+               return-0 arm + jmp over it at the sole
+               inline site, instead of the guard form
+               folding both failures into one jae.
+               Semantics identical. Predict +3. */
+            if (i < 0x3e8) return used[i];
+            return 0;
         }
         char *At(unsigned short i)
         {

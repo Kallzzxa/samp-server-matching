@@ -179,8 +179,23 @@ int Func00471E30(void *amx, int *params)
     unsigned short id = (unsigned short)params[1];
     PP00471E30 *pp = (PP00471E30 *)g_004FC438->m_8;
     P00471E30 *p = pp->At(id);
-    if (p && (p->state == 2 || p->state == 3)) {
-        return p->seat;
+    /* B20R23: negate the WHOLE flat guard on top of the
+       B20R22 template At() shape.  B20R22's positive
+       p && (state==2||state==3) put the seat load in the
+       if-body and VC laid it fallthrough with merged -1
+       last (jae/je +8, state-3 jne vs orig je); the
+       pre-template !=2&&!=3 dose (B20R10F) was nested
+       inside the player block with the outer bound/player
+       guards separate, so its -1 never merged with the
+       guard fail.  Here !p || (state!=2 && state!=3)
+       makes -1 the if-body and the seat load the post-if
+       statement, swapping which block the placer lays
+       fallthrough: cmp cl,2 / je seat(+9) / cmp cl,3 /
+       je seat(+4) / or eax,-1 / ret / movzx seat / ret,
+       exactly orig, with At's null and state-fail sharing
+       the one -1 block. */
+    if (!p || (p->state != 2 && p->state != 3)) {
+        return -1;
     }
-    return -1;
+    return p->seat;
 }

@@ -717,8 +717,6 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        claimant untried. */
     int dead0047B650;
     (void)&dead0047B650;
-    volatile CByte0047B650 yr;  // B20R20: volatile home
-    (void)&yr;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
     // helper: same size 211, first diff +0x39 lea
@@ -784,7 +782,20 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // B19R12: second write direct, twin of first
     // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
     bs.Write16(params->m_8);  // B20R15: see above
-    yr.m_0 = params->m_c;  // B20R18: after writes, see above
+    /* B20R23: volatile yr declared AFTER the two Write16s,
+       dead claimant kept before them (volatile yr before
+       writes + plain dead B20R22: temp still packs into
+       yr, disp -4 at +0x39/+0x4d/+0x60/+0x69; decl-after
+       was only tried non-volatile fr on twin 47b730
+       B20R18, never volatile yr + dead claimant). With
+       yr's home claimed only after the writes, the dead
+       slot above it is the sole pre-write claimant, so
+       the inlined Write16 temp should pack into dead
+       (orig w slot, bs-4) and yr seats below it (bs-8),
+       frame/bs disp unchanged. */
+    volatile CByte0047B650 yr;
+    (void)&yr;
+    yr.m_0 = params->m_c;
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -1104,8 +1115,6 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        standalone claimant untried. */
     int dead0047B730;
     (void)&dead0047B730;
-    volatile CByte0047B730 yr;  // B20R20: volatile home
-    (void)&yr;
     bs.Write16(params->m_8);
     bs.Write16(params->m_c);
     // B18R5: no id local, par[2] inline at the Send
@@ -1136,7 +1145,17 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // B20R5: byte through a reference alias, twin
     // of 47b650 B20R5 (B20R4 pointer alias claimant;
     // orig lea edx,slot / mov [slot],cl / push edx).
-    yr.m_0 = params->m_10;  // B20R10: yr bound above
+    /* B20R23: volatile yr declared AFTER the two Write16s,
+       dead claimant kept before them, twin of 47b650
+       (volatile yr before writes + plain dead B20R22:
+       temp packs into yr, disp -4 at +0x39/+0x4d/+0x60/
+       +0x69; decl-after B20R18 was non-volatile fr with
+       no dead claimant). Dead slot is sole pre-write
+       claimant, so Write16 temp should pack into it at
+       orig w disp (bs-4), yr seats below (bs-8). */
+    volatile CByte0047B730 yr;
+    (void)&yr;
+    yr.m_0 = params->m_10;
     bs.Write0047B730_0044DF40((char *)(CByte0047B730 *)&yr, 8, 1);
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
@@ -1605,18 +1624,20 @@ int Func0047D7A0(void *amx,
     // Write16U). Orig push edi / edi=[esi+8] before
     // the Write pushes, test edi / pop edi right
     // after: register may shrink-wrap edi there.
-    if (pool) {
-        // B20R5: flag split-declared before id,
-        // assigned inside Check below (orig push
-        // ebx/push esi prologue, esi=params only
-        // after the pool test, push edi/edi=[esi+8]
-        // inside Check; register params + no par
-        // B20R4 still diffed at the params load --
-        // claimant order flag/id/pool should claim
-        // edi/esi/ebx in the prologue while the
-        // params load sinks to first use here).
-        id = (unsigned short)p->m_4;  // B20R10: decl above
-        if (pool->Check(id)) {
+    /* B20R23: flat && guard with comma id assignment
+       (nested if(pool)/if(Check) in every dose since
+       B18R12 reverted early-return guards; claimant/
+       register/volatile/reference/copy-init axes all
+       left push esi shrink-wrapped past lea ecx,bs at
+       +0x1c..1f). One combined condition makes params/
+       p live in the guard expression itself at the bs
+       lea point, which may claim push esi in prologue
+       order (orig push ebx/push esi/lea ecx,[esp+c])
+       while id load still sinks past the pool test via
+       short-circuit comma. Inner block keeps braces. */
+    if (pool &&
+        (id = (unsigned short)p->m_4, pool->Check(id))) {
+        {
         // B18R6: plain int flag, no register keyword
         // (par alias + Check + register flag R5 same
         // size, diff). Orig push edi only inside the
@@ -3126,8 +3147,18 @@ void CUnk0048A230::Wrap(int a1, int model)
            edi and leave esi for slot. Uses adjusted to self. */
         CUnk0048A230 &self = *this;
         register int idx = (unsigned char)(m + 0x18);
-        register unsigned char * const slot =
-            &self.m_b7[g_table0048A230[idx]];
+        /* B20R23: slot as reference bound from self
+           reference (slot pointer/register/const forms
+           and self pointer/reference aliases all inert:
+           this=esi/slot=edi vs orig this=edi/slot=esi
+           at +0x28/+0x2a/+0x4a/+0x4c; slot reference was
+           only tried in cast-this era B18R7/B20R3, never
+           reference-from-reference). A reference slot
+           must materialise its address in a callee-saved
+           register at binding like self, changing the
+           claimant pair coloring toward orig edi/esi. */
+        unsigned char &slot =
+            self.m_b7[g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov
@@ -3154,7 +3185,7 @@ void CUnk0048A230::Wrap(int a1, int model)
         // from ecx=this first should claim esi
         // (push esi +0x4a); the later self copy then
         // claims edi (push edi +0x28, mov edi,ecx).
-        register unsigned char c = *slot;  // B20R4: slot ptr above
+        register unsigned char c = slot;  // B20R4: slot ptr above
         if (c && c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).
@@ -3189,7 +3220,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             int a = a1;
             g_pNetGame0048A230->Send00493B20(
                 g_sz0048A230, &bs, (unsigned short)self.m_64, a, 2);  // B20R10F
-            *slot = 0; // B20R4: slot ptr above
+            slot = 0; // B20R4: slot ptr above
         }
     }
 }

@@ -139,9 +139,21 @@ int Func00479F10(void *amx, int *params)
     register CElemW49 *elem =
         g_004FC444->Method00496EE0(params[1]);
     if (elem) {
+        /* B20R23: plain named name local declared
+           before cell (size exact, colouring only:
+           orig lea ecx name / lea eax &cell / push
+           eax, obj lea edx / lea ecx / push ecx).
+           Prior axes: register elem/len/name hints
+           and guard layout; a plain (non-register)
+           name claimant seated ahead of cell in
+           declaration order was never tried alone.
+           Name becomes the first materialised value
+           in the block, aiming to rotate the lea
+           pair back to ecx/eax.  Semantics identical. */
+        char *name = elem->m_d;
         int cell;
         Helper00403100(amx, params[2], &cell);
-        Helper00403250((int *)cell, elem->m_d, 0, 0, params[3]);
+        Helper00403250((int *)cell, name, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -175,12 +187,23 @@ int Func00479F10(void *amx, int *params)
    inlines, aiming to swap the name lea back to
    ecx and the cell lea/push to eax.  Semantics
    identical. */
-static __forceinline int SetTexNameW49(char *name, void *amx,
+/* B20R23: helper takes elem pointer, name lea
+   computed inside (size exact, same colouring
+   rotation as twin: orig lea ecx name / lea eax
+   &cell, obj lea edx / lea ecx).  Prior axes
+   varied helper argument order with a precomputed
+   char* name, so the lea was seeded at the call
+   site before inlining; passing elem instead
+   materialises elem->m_112 inside the helper
+   body, reseeding allocator order so the name
+   lea can land in ecx and &cell in eax.
+   Semantics identical. */
+static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
                                        int *params)
 {
     int cell;
     Helper00403100(amx, params[2], &cell);
-    Helper00403250((int *)cell, name, 0, 0, params[3]);
+    Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
     return 1;
 }
 
@@ -191,7 +214,7 @@ int Func00479F70(void *amx, int *params)
     }
     CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
     if (elem) {
-        return SetTexNameW49(elem->m_112, amx, params);
+        return SetTexNameW49(elem, amx, params);
     }
     return 0;
 }
@@ -262,6 +285,19 @@ int Func0047A120(void *amx, int *params)
            carries.  Semantics identical. */
         int interior = params[2];
         veh->m_a2 = interior;
+        /* B20R23: Send arguments materialised before
+           bs construction (obj 258 vs orig 263,
+           need +5).  Prior axes reshaped guard, vid/
+           interior locals and evaluated Send args at
+           the call site (inline cast, then VidOfW49
+           return R22); rpc/sendId were never held
+           live across the bs ctor and both Writes.
+           Two extra live claimants force callee-saved
+           seats/spills (push/pop + moves) for the
+           missing bytes without touching guard or
+           Write colouring.  Semantics identical. */
+        const char *rpc = g_sz004BE880;
+        unsigned short sendId = VidOfW49(params);
         CBitW49 bs;
         // B20R11F: size-exact, first Write temp still
         // edx (xor edx/mov dx, lea eax) vs orig eax
@@ -308,8 +344,7 @@ int Func0047A120(void *amx, int *params)
            cast reload, aiming for the missing +3
            without touching guard/Write colouring.
            Semantics identical. */
-        g_004FC438->Send00493B20(g_sz004BE880, &bs,
-                                 VidOfW49(params), 0xffff, 2);
+        g_004FC438->Send00493B20(rpc, &bs, sendId, 0xffff, 2);
         return 1;
     }
     return 0;
@@ -392,12 +427,24 @@ int Func0047A380(void *amx, int *params)
            cover, restoring reload + bound re-cmp at
            plain-local cost, aiming for exactly +5.
            Semantics identical. */
+        /* B20R23: bs construction moved before the
+           pid reload/GetPlayer (obj 249 vs orig 258,
+           need +9).  Prior axes attacked the bound
+           proof with volatile pid (overshot), idx
+           and plain pid (proof propagates, re-cmp
+           eliminated); bs placement was never varied.
+           The ctor call between guard and pid load
+           can clobber params memory, so the reload
+           is a fresh value the guard cannot prove
+           < 1000, restoring GetPlayer's cmp ax,0x3e8/
+           jae re-check and index save (~9 bytes).
+           Semantics identical. */
+        CBitW49 bs;
         unsigned short pid = (unsigned short)params[1];
         CPlayerW49 *player = net->m_8->GetPlayer(pid);
         if (player) {
             player->m_2cf5 = 1;
         }
-        CBitW49 bs;
         bs.Method0044DF40(2);
         g_004FC438->Send00493C10(g_sz004BE888, &bs,
                                  (unsigned short)params[1], 2);

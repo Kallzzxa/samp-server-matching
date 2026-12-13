@@ -310,7 +310,27 @@ double GetElapsedTime()
         // A forceinline setter call node sequences the
         // store after result with cur_sec live under it
         // on the x87 stack, restoring the fxch form.
-        __forceinline void Set(double v) { t = v; }
+        /* B20R23: setter takes const volatile double&
+           instead of by value (obj 264 vs orig 272,
+           -8 = merged init/steady x87 tails; prior
+           axes: by-value setter B20R10F, by-value and
+           reference getters, volatile member t,
+           identity ctor arg B20R21, const/register/
+           split/compound result -- the store argument
+           was never by-reference). A reference store
+           materializes cur_sec's address and loads it
+           through that address at the store, so
+           cur_sec stays a distinct live value under
+           result across the static-init guard instead
+           of coalescing with the merged tail; orig
+           fld prev_time/fld st1/fsubrp/fxch/fstp
+           prev_time should emit on both init and
+           steady tails (+8). Same values/order; perf
+           branch and TU mates untouched. */
+        __forceinline void Set(const volatile double& v)
+        {
+            t = v;
+        }
         // B20R11F: forceinline getter for the prev_time
         // read (setter-only B20R10F obj 270 vs orig 272,
         // -2 = one fxch pair missing on a tail; orig both

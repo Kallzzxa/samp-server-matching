@@ -938,8 +938,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             char _pad[0x108];
             unsigned int messagesInInternalOutputQueue;
         };
-        register long messagesInQueue;
-        messagesInQueue = (long)((QueueOverlay *)s)->
+        /* B20R23: enum-typed queue local.  Every prior
+           dose varied the local's qualifier/storage/
+           signedness/width (plain/const/volatile/
+           register/signed-int/long B20R17), its forest
+           position, split assignment, union-alias and
+           B20R22 overlay-struct read, and the load always
+           sank to its push (sole cluster +0x380 orig mov
+           edi,[esi+0x108] amid staging stores, obj mov
+           [esp+0x78],ecx first).  An enum type is a
+           distinct IL type node never used for this
+           local (long was the closest, a width/signedness
+           variant of int): same 32-bit load, held in edi,
+           promoted to int at the vararg slot, so size
+           stays 2341, while the type flag is a fresh
+           scheduler tie-break input at that latency slot
+           (qualifier-flag precedent B18R14 proved such
+           flags move this cluster).  Overlay read and
+           register/split-assignment shape kept. */
+        enum QueueCount { QueueCountDummy };
+        register QueueCount messagesInQueue;
+        messagesInQueue = (QueueCount)((QueueOverlay *)s)->
             messagesInInternalOutputQueue;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"

@@ -133,52 +133,64 @@ int Func00480D70(void *amx, int *params)
        while the single nested bs EH scope restores
        the dtor tail. Id-inside-guard untried; getter,
        model-first and send-id reuse kept. */
-    if (g_004FC438 && g_004FC438->m_8) {
-        unsigned short id = (unsigned short)params[1];
-        if (g_004FC438->m_8->GetSlotStateW61(id)) {
-        // B20R13: model declared before bs, matching
-        // orig push edi / mov edi,[esi+8] ahead of the
-        // bs ctor call; bs-first decl lets VC7.1 sink
-        // the model load past the ctor and reshuffle
-        // the EH-state/temp-slot scheduling (-4).
-        register int model = params[2];
-        CBitW61 bs;
-        float radius = *(float *)&params[6];
-        float x = *(float *)&params[3];
-        float z = *(float *)&params[5];
-        float y = *(float *)&params[4];
-        bs.WriteT(model);
-        bs.WriteT(x);
-        bs.WriteT(y);
-        bs.WriteT(z);
-        bs.WriteT(radius);
-        // B20R11F: int-id Send + explicit ushort cast.
-        // The ushort-id SendU (cast or raw params[1])
-        // let VC7.1 push a word ptr directly (-2);
-        // orig zero-extends into eax first (xor eax,
-        // eax / mov ax,[esi+4] / push eax), which the
-        // ushort->int conversion forces.
-        /* B20R17: named unsigned short send-id local
-           (union forms R14/R15/R16 all overshot obj 360
-           vs orig 345 and broke the SEH-tail dtor reloc;
-           plain cast into int Send was 343, -2). A named
-           ushort local loaded at the send point emits
-           orig xor eax,eax / mov ax,[esi+4] / push eax
-           instead of the cast form's single movzx (+2),
-           with no aggregate/EH-scope materialisation, so
-           the bs dtor tail stays intact. */
-        /* B20R20: reuse the pre-guard id local at Send
-           instead of a second sendId reload (obj 346 vs
-           orig 345, +1; R18 declared id early but left
-           the separate sendId in place). Widening the
-           already-materialised id (movzx from its frame
-           slot) is 1 byte shorter than xor+mov ax reload
-           from params[1], targeting exact size while
-           keeping the bs dtor tail intact. */
-        g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                 id, 2);
-        }
+    /* B20R23: early-return inverted guard (fresh
+       axis; flat && R21 obj 390 and nested-positive
+       R22 obj 413 vs orig 345 with SEH-tail dtor
+       reloc off -- nesting the bs EH scope inside
+       two guard levels duplicated the cleanup
+       funclet). Inverted early returns put bs in a
+       single top-level EH scope, restoring the dtor
+       tail, while id-between-checks, getter,
+       model-first, float order and send-id reuse
+       are kept. Semantics identical. */
+    if (!g_004FC438 || !g_004FC438->m_8) {
+        return 0;
     }
+    unsigned short id = (unsigned short)params[1];
+    if (!g_004FC438->m_8->GetSlotStateW61(id)) {
+        return 0;
+    }
+    // B20R13: model declared before bs, matching
+    // orig push edi / mov edi,[esi+8] ahead of the
+    // bs ctor call; bs-first decl lets VC7.1 sink
+    // the model load past the ctor and reshuffle
+    // the EH-state/temp-slot scheduling (-4).
+    register int model = params[2];
+    CBitW61 bs;
+    float radius = *(float *)&params[6];
+    float x = *(float *)&params[3];
+    float z = *(float *)&params[5];
+    float y = *(float *)&params[4];
+    bs.WriteT(model);
+    bs.WriteT(x);
+    bs.WriteT(y);
+    bs.WriteT(z);
+    bs.WriteT(radius);
+    // B20R11F: int-id Send + explicit ushort cast.
+    // The ushort-id SendU (cast or raw params[1])
+    // let VC7.1 push a word ptr directly (-2);
+    // orig zero-extends into eax first (xor eax,
+    // eax / mov ax,[esi+4] / push eax), which the
+    // ushort->int conversion forces.
+    /* B20R17: named unsigned short send-id local
+       (union forms R14/R15/R16 all overshot obj 360
+       vs orig 345 and broke the SEH-tail dtor reloc;
+       plain cast into int Send was 343, -2). A named
+       ushort local loaded at the send point emits
+       orig xor eax,eax / mov ax,[esi+4] / push eax
+       instead of the cast form's single movzx (+2),
+       with no aggregate/EH-scope materialisation, so
+       the bs dtor tail stays intact. */
+    /* B20R20: reuse the pre-guard id local at Send
+       instead of a second sendId reload (obj 346 vs
+       orig 345, +1; R18 declared id early but left
+       the separate sendId in place). Widening the
+       already-materialised id (movzx from its frame
+       slot) is 1 byte shorter than xor+mov ax reload
+       from params[1], targeting exact size while
+       keeping the bs dtor tail intact. */
+    g_004FC438->Send00493C10(g_sz004BE99C, &bs,
+                             id, 2);
     return 0;
 }
 
@@ -293,8 +305,25 @@ int Func00480FF0(void *amx, int *params)
         // orig load/store pattern, and member reads
         // reload from the slot for the actor call
         // and each WriteT.
-        CVecW61 vec = *(CVecW61 *)&par[2];
-        actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
+        /* B20R23: union-alias vec (fresh axis; plain
+           struct copy R13, volatile fields R11F +15,
+           actorId/register/guard/pp axes tried, obj 467
+           vs orig 486). Reading the copied vec back
+           through the float-array union member defeats
+           scalar forwarding of par[2..4] into the actor
+           call and WriteT temps, forcing orig stack-slot
+           materialisation and reloads (+19) without
+           volatile store/load overshoot. WriteT reads
+           below still use vec.m_0/m_4/m_8 via the struct
+           member. Semantics identical. */
+        union {
+            CVecW61 v;
+            float f[3];
+        } vecU;
+        vecU.v = *(CVecW61 *)&par[2];
+        CVecW61 &vec = vecU.v;
+        actor->Method0048F280(vecU.f[0], vecU.f[1],
+                              vecU.f[2]);
         /* B20R21: register playerPool (obj 481 vs
            orig 486, -5; register par R16, guard/vec/
            pp-placement/actorId axes tried, register

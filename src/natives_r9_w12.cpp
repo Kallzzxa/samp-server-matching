@@ -230,10 +230,20 @@ int Func00472090(void *amx, int *params)
        regardless of allocator declaration-order habits;
        twin R21 used addr-first fields + addr[0] form,
        this uses orig-order fields + *addr form. */
+    /* B20R23: aggregate holds a plain CVectorW12 vec
+       field + addr, filled by one struct copy. R22
+       scalar-field aggregate regressed the diff to
+       +0x57: obj stores esi to a frame slot (89 74 24
+       1c) where orig loads y/z straight into edx/eax
+       (8b 50 11 / 8b 40 15) -- three cast-stripped
+       scalar stores schedule a spill the orig copy
+       does not have. R14 struct copy had that load
+       pattern but separate vec/addr locals left the
+       slot gap; struct copy inside the consecutive
+       aggregate is the untested combination. Volatile
+       cast reads still force frame reloads per call. */
     struct FrameW12 {
-        volatile int vx;
-        volatile int vy;
-        volatile int vz;
+        CVectorW12 vec;
         int *addr;
     };
     FrameW12 fr;
@@ -275,15 +285,13 @@ int Func00472090(void *amx, int *params)
            local gets different frame slots than orig.
            Volatile-int vec with non-volatile stores is the
            untested combination and matches the twin. */
-        *(int *)&fr.vx = *(int *)&player->m_d.x;
-        *(int *)&fr.vy = *(int *)&player->m_d.y;
-        *(int *)&fr.vz = *(int *)&player->m_d.z;
+        fr.vec = player->m_d;
         Helper00403100(amx, params[2], (int *)&fr.addr);
-        *fr.addr = fr.vx;
+        *fr.addr = *(volatile int *)&fr.vec.x;
         Helper00403100(amx, params[3], (int *)&fr.addr);
-        *fr.addr = fr.vy;
+        *fr.addr = *(volatile int *)&fr.vec.y;
         Helper00403100(amx, params[4], (int *)&fr.addr);
-        *fr.addr = fr.vz;
+        *fr.addr = *(volatile int *)&fr.vec.z;
         return 1;
     }
     return 0;
@@ -346,7 +354,6 @@ int Func00472160(void *amx, int *params)
         volatile int vz;
         int *addr;
     };
-    FrameW12 fr;
     /* B20R18: volatile-int vec type + direct volatile
        field reads, combined with the R17 addr-first
        declaration order -- exactly the current camera-pos
@@ -368,6 +375,18 @@ int Func00472160(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
+        /* B20R23: fr declared at first use inside the
+           player block, not at function top. Every
+           prior axis (R16-R22) permuted type/order of
+           top-of-function locals; the R22 aggregate
+           there regressed to +0x57, obj storing esi
+           to a frame slot (89 74 24 1c) where orig
+           loads y/z into edx/eax (8b 50 05 / 8b 40
+           09). Allocating fr after the guard/id/player
+           locals instead of before them changes its
+           slot base and the copy scheduling without
+           touching store/read shapes. */
+        FrameW12 fr;
         *(int *)&fr.vx = *(int *)&player->m_1.x;
         *(int *)&fr.vy = *(int *)&player->m_1.y;
         *(int *)&fr.vz = *(int *)&player->m_1.z;

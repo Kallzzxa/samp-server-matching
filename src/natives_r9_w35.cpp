@@ -271,8 +271,27 @@ int Func00476430(void *amx, int *params)
     f.zoom = params[5];
     if (pool) {
         if (pool->GetSlotState((unsigned short)params[1])) {
+            /* B20R23: volatile-READ-only frame members
+               (obj 97 vs orig 125: plain/aggregate/const-ref
+               locals alias straight to params, deleting the
+               sub 0xc frame and the y/z/zoom copies, -28;
+               every volatile-local form was volatile write
+               AND read and overshot to 134, hoisting copies
+               ahead of the a1 g load).  Here the aggregate
+               stores stay plain and sequenced after the pool
+               load, but y/z/zoom are read back through a
+               volatile cast for the setter args: a volatile
+               read cannot be copy-propagated to params[3..5],
+               so exactly those three members must materialise
+               as frame slots with int-wise copies + reloads
+               (+28 target), while plain x still aliases
+               params[2] into the params arg slot as in orig.
+               Volatile-read-only was never tried; prior axes
+               always made the locals themselves volatile. */
             pool->SetPreviewRot((unsigned short)params[1], f.x,
-                                f.y, f.z, f.zoom);
+                                (int)*(volatile int *)&f.y,
+                                (int)*(volatile int *)&f.z,
+                                (int)*(volatile int *)&f.zoom);
             return 1;
         }
     }
@@ -371,11 +390,27 @@ int Func004764B0(void *amx, int *params)
          * movzx (-2 net after the wider cmp), while the
          * signed >=0 half keeps semantics identical and
          * dx/si stay free for the colour words. */
-        unsigned short id = (unsigned short)params[1];
-        if (id < 0x800 && pool->m_pp[id]) {
-            CElemW35 *elem = pool->m_2000[id];
-            elem->m_3b = (unsigned short)params[2];
-            elem->m_3d = (unsigned short)params[3];
+        /* B20R23: template-shaped guard+setter with inline
+           id casts and implicit colour conversion, nested
+           pool guard kept (obj 67 vs orig 77: the B20R21
+           elem local deleted the lea-slot + per-store
+           element reload and overshot the shrink by 10;
+           setter forms before it sat at 78-82 but always
+           paired with a register p=params alias, an
+           early-return pool guard, a manual id/m_pp guard,
+           or explicit colour casts).  GetSlotState(id)
+           plus SetPreviewVehCol(id, params[2], params[3])
+           with id only ever an inline ushort argument
+           keeps id in ax, lets right-to-left setter arg
+           evaluation seat the colour words in dx/si and
+           params in esi (push esi after the pool je, as
+           orig), and restores the lea m_2000 slot with an
+           element reload per colour store (+10 target)
+           without the p alias that cost the extra byte.
+           This exact combination was never tried. */
+        if (pool->GetSlotState((unsigned short)params[1])) {
+            pool->SetPreviewVehCol((unsigned short)params[1],
+                                   params[2], params[3]);
             return 1;
         }
     }

@@ -108,10 +108,32 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        deficit).  ppData == m_pPluginData decayed,
        exact; the else-arm declaration is removed. */
     register void **ppData = m_pPluginData;
+    /* B20R23: uninitialized register alias pFirst
+       declared BEFORE the new, assigned right after
+       it and used for the hModule store/test/delete
+       (obj 348 vs orig 360, need +12 = imm NULL
+       stores with ebx xor-zero gone).  Every prior
+       claimant was born initialized at/after its
+       value existed: path/ppData initialized before
+       the new (R18/R20, +6), pEarly born after the
+       early return (R17), pData inside the else arm
+       (R15), plain load/supports locals (R22,
+       regressed).  A register local whose declaration
+       precedes the new but whose assignment follows
+       it is a distinct allocator shape: its seat is
+       claimed in declaration order alongside path/
+       ppData before the ctor zero is seated, yet it
+       is live across LoadLibraryA and the early
+       delete, contesting ebx during ctor zeroing so
+       the zero dies in ecx and the three NULL
+       stores go imm mov [esi+0x18],0.  pFirst ==
+       pPluginData exactly; semantics identical. */
+    register PluginData_s *pFirst;
     PluginData_s *pPluginData = new PluginData_s();
-    pPluginData->hModule = LoadLibraryA(path);
-    if (!pPluginData->hModule) {
-        delete pPluginData;
+    pFirst = pPluginData;
+    pFirst->hModule = LoadLibraryA(path);
+    if (!pFirst->hModule) {
+        delete pFirst;
         return FALSE;
     }
 

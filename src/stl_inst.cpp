@@ -311,6 +311,34 @@ void StlInstAnchors(void **out)
 // the map _Tree bodies in CI 49067864620 (no ?insert symbol
 // in the obj at all), so odr-use them through real calls on
 // a reference parameter.  Never called.
+/* B20R23: operator[] first odr-use at
+   inline_depth(1) in its own anchor (obj 136 vs
+   orig 114, catch in-body at +0x72 instead of
+   outlined Catch@00491132). Every prior first
+   route was natural depth (R6/R22), depth 0
+   (R10/R21 insert/operator[] anchors) or
+   address-of (R10F/R20); removals R13-R20 only
+   subtracted routes. Depth 1 is the orig console
+   shape exactly: operator[] inlines one level
+   into the registering caller, while _Insert and
+   _Buynode below it stay out-of-line COMDATs
+   reached from that inlined context -- the
+   instantiation context that may outline the
+   catch. The natural m[k] in StlInstCallAnchors
+   is removed so this is the first operator[]
+   route; erase/lower_bound anchors and the
+   depth-0 insert anchor below are unchanged, so
+   the matched COMDATs keep their proven routes.
+   Anchor never called. */
+#pragma inline_depth(1)
+void StlBuynodeDepth1Anchor(CMapStrStl &m,
+                            const std::string &k)
+{
+    ConsoleVariable_s *&slot = m[k];
+    slot = 0;
+}
+#pragma inline_depth()
+
 void StlInstCallAnchors(CMapStrStl &m, CMapUintStl &u,
                         const CMapStrStl::value_type &v,
                         const CMapUintStl::value_type &w,
@@ -342,8 +370,6 @@ void StlInstCallAnchors(CMapStrStl &m, CMapUintStl &u,
        never tried as first instantiation route; the
        depth-0 insert anchor below still emits the
        matched insert COMDAT. Anchor never called. */
-    ConsoleVariable_s *&slot = m[k];
-    slot = 0;
     m.erase(m.begin());
     m.lower_bound(k);
     u.insert(w);

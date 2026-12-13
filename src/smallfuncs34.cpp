@@ -582,7 +582,17 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
            should claim edi for idx (+1 push edi to
            64), seating bit=ebx, prices unsaved edx,
            symbol ecx.  Value computed is identical. */
-        unsigned int symIdx = symbol >> 8; /* B20R22: named symIdx live range for the prob subscript (register/type/decl-order/volatile-read shuffles on idx/bit/term/add/price/pr all inert at obj 63 vs orig 64, only push ebx; symbol>>8 was always inline in the subscript). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 -- one edi range from index through prob to idx. Naming that pre-load index gives the allocator the edi claimant orig shows, expected +1 push edi to 64, bit=ebx, prices unsaved edx, symbol ecx. Same index value. */
+        /* B20R23: register symIdx (named plain symIdx B20R22 inert
+           at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/
+           bit=ecx/prob-idx=ebx; orig symbol=ecx/prices=edx unsaved/
+           bit=ebx/prob-idx=edi, push ebx+edi, edi holds symbol>>8
+           then movzx edi,word [esi+edi*2] / shr edi,4 in one range).
+           Register hints were shuffled on idx/bit/term/add/price/pr
+           but never placed on symIdx, the pre-load index orig seats
+           in edi; claiming it should seat symIdx/idx in edi (+1 push
+           edi to 64), bit=ebx, prices unsaved edx, symbol ecx.
+           Same index value. */
+        register unsigned int symIdx = symbol >> 8; /* B20R22: named symIdx live range for the prob subscript (register/type/decl-order/volatile-read shuffles on idx/bit/term/add/price/pr all inert at obj 63 vs orig 64, only push ebx; symbol>>8 was always inline in the subscript). Orig seats symbol>>8 in edi then movzx edi,word [esi+edi*2] / shr edi,4 -- one edi range from index through prob to idx. Naming that pre-load index gives the allocator the edi claimant orig shows, expected +1 push edi to 64, bit=ebx, prices unsaved edx, symbol ecx. Same index value. */
         idx = *(volatile unsigned short *)&pr[symIdx]; /* B20R21: volatile prob read (register/type/decl-order shuffles on idx/bit/term/add/price all inert at obj 63 vs orig 64, only push ebx, symbol=edx/prices=edi/bit=ecx/prob-idx=ebx; orig movzx edi,word [esi+edi*2] / shr edi,4, push ebx+edi, symbol=ecx/prices=edx unsaved/bit=ebx). A volatile load cannot coalesce into the ebx bit-term sequence, so its result claims the edi prob/idx live range orig shows, seating bit=ebx, prices unsaved in edx and symbol in ecx, +1 push edi to 64. Same prob value, read once. */
         idx >>= 4;
         // B21R1: two-step register idx (obj 63 vs orig
@@ -970,7 +980,18 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        ahead of the probs load, plain p0 should stay transient
        so the volatile read materialises edx=probs first. */
     unsigned short *pr; /* B20R21: pr bound inside the p0 assignment expression (reference alias B22 and every separate alias binding B19R9-B20R18 left obj pushes ebx,ebp,esi first at +0x3 vs orig mov edx,[esp+0xc] probs load before the pushes). Evaluating (pr = probs) as the deref operand must materialise the probs stack slot into a register for the volatile p0 read at this statement, sequencing that load ahead of callee-save grouping as orig; pr then serves the p1 load as before, same value. */
-    p0 = *(volatile unsigned short *)(pr = probs);
+    /* B20R23: volatile read of the probs parameter's own home slot
+       (volatile probs[0] read B20R12/B20R14, volatile pricesRef slot
+       B20R22, pr bound in the p0 expr B20R21 all left obj pushes
+       ebx,ebp,esi at +0x3 vs orig mov edx,[esp+0xc] probs load
+       before the pushes; volatility was never applied to the probs
+       parameter slot itself, the exact load orig emits first).
+       Taking &probs forces its stack home and the volatile slot
+       read must materialise at this statement, sequencing
+       mov edx,[esp+0xc] ahead of callee-save grouping; pr/p0 values
+       and all later uses unchanged, same size. */
+    p0 = *(volatile unsigned short *)
+        (pr = *(unsigned short *volatile *)&probs);
     /* B20R15: plain prices alias, register hint
        dropped (obj pushes ebx,ebp,esi at +0x3 vs orig
        mov edx,[esp+0xc] probs load before the pushes;
@@ -1483,8 +1504,20 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
        nextOpt/m4/plain-tail present; dropping the claim
        should seat the base in EAX as orig and restore
        the missing byte toward 209. Same address. */
+    /* B20R23: next/nextBack declared (uninitialized) BEFORE opt0,
+       assigned from opt0 exactly as before (obj 210 vs orig 209,
+       prefix lea vs orig push ebx; opt0/next/nextBack were always
+       declared-and-initialized in computation order, so the opt0
+       lea hoists ahead of the callee-save pushes).  Split
+       declaration/assignment was never tried for next/nextBack;
+       claiming their register homes (next=edx, nextBack=ebp) and
+       index=esi before the base computation should restore
+       push ebx,ebp,esi first as orig and drop the extra byte
+       toward 209.  Load order/addresses identical. */
+    register unsigned int next;
+    register unsigned int nextBack;
     char *opt0 = (char *)e + index * 0x30;
-    register unsigned int next = *(unsigned int *)(opt0 + 0x54c);
+    next = *(unsigned int *)(opt0 + 0x54c);
     // B20R4: register nextBack (opt0 base dropped
     // B20R3 obj 212 vs orig 209, prefix push ecx
     // spill vs orig push ebx,ebp,esi / mov esi,eax;
@@ -1492,8 +1525,7 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
     // remaining spill claimant).  Orig ebp=nextBack
     // from the second load; the register claim may
     // drop the ecx spill slot and its push.  -3.
-    register unsigned int nextBack =
-        *(unsigned int *)(opt0 + 0x550);
+    nextBack = *(unsigned int *)(opt0 + 0x550);
     EI(e, 0x18) = (int)index;
     // B18R13: loop condition on oldNext (orig edi=
     // next / test edi,edi before the tail loads,
@@ -2865,9 +2897,16 @@ void CUnk0048F600::Method()
                    the claimant may seat count in ebx
                    and shrink frame 0x11c->0x118 (-6). */
                 unsigned short id = m_d5; /* B20R22: ushort id local restored in the current layout (id dropped B20R17 when obj was 274 with count spill/frame growth; since then plain player B20R18, plain flag B20R16 and register count at load point B20R21 brought obj to 270 vs orig 268, and id was never present with that seating). Orig loads m_d5 once: mov cx,[ebp+0xd5] / cmp cx,1000 / movzx ecx,cx feeding the flag SIB; two inline member reads can reload, a single ushort id CSEs to the orig one-load shape, expected -2 toward 268. Same value at both uses. */
-                if (id >= 1000) {
-                    continue;
-                }
+                /* B20R23: nested-positive id/flag guards, continue
+                   form dropped (obj 270 vs orig 268; x/flag/id/slot/
+                   player/count claimant and declaration axes all
+                   tried, the id/flag tests were always early-continue
+                   guards).  Nesting the flag load and Send inside
+                   if (id < 1000) / if (flag) removes the two continue
+                   jumps to the loop tail, expected -2 toward 268;
+                   flag load still only on id<1000, Send only on flag,
+                   EH scope (CBit34 bs) unchanged. */
+                if (id < 1000) {
                 // B18R12: flag through id-offset base
                 // (orig movzx ecx,cx / mov dl,[ecx+eax+
                 // 0x28dd] SIB; EB(player,0x28dd+id)
@@ -2901,10 +2940,10 @@ void CUnk0048F600::Method()
                    in every later shape). */
                 unsigned char flag =
                     EB((char *)player + id, 0x28dd);
-                if (!flag) {
-                    continue;
+                if (flag) {
+                    g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);
                 }
-                g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);
+                }
             } while (++i <= count);
         }
         EB(this, 0x21) = 0;

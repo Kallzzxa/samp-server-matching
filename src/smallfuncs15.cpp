@@ -501,8 +501,25 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
    should claim edx with pad coalescing there,
    s still falls to esi, and p is left ecx.
    Body and semantics unchanged. */
+/* B20R23: prec passed to the scan helper TWICE, as
+   both the entry-test limit and the loop-test limit
+   (exact size 126, only p=edx/prec=ecx swapped vs
+   orig p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c).
+   Birth order, register hints, pr/pad copies,
+   volatile prec reads at three placements, arg-order
+   swap, do-while spelling, helper-local lim copy,
+   __forceinline and __fastcall were all inert: p
+   (copy+pad loops) outranks the single prec value
+   for edx.  Two helper parameters carrying the same
+   prec value give the prec chain two named claimants
+   at the inline boundary (entry test on the first,
+   loop test on the second, pad coalescing after),
+   doubling its allocator weight above p so prec
+   should claim edx and p fall to ecx.  Same value,
+   same tests, semantics identical. */
 static __forceinline int __fastcall ScanImpl0046D2A0(
-    register const int *s, register int prec)
+    register const int *s, register int prec,
+    register int prec2)
 {
     /* B20R16: helper-local register lim copy of prec,
        used for both scan tests (fresh axis: pr/pad copies
@@ -523,11 +540,11 @@ static __forceinline int __fastcall ScanImpl0046D2A0(
             if (!s[n])
                 break;
             n++;
-        } while (n < lim);
+        } while (n < prec2);
     }
     return n;
 }
-#define Scan0046D2A0(prec_, s_) ScanImpl0046D2A0(s_, prec_)
+#define Scan0046D2A0(prec_, s_) ScanImpl0046D2A0(s_, prec_, prec_)
 
 void Func0046D2A0(register char **out, int *rem,
                   register const int *s, int width, // B20R10: plain width again, see Scan note
@@ -1033,7 +1050,24 @@ int Func004715D0(void *amx, int *volatile params)
        esi and restore orig push esi / mov esi,e /
        test esi,esi / pop esi / jz (+6). */
     register void *e;
-    CPool004715D0 *pool = g_004FC438->m_c;
+    /* B20R23: pool born from a volatile read of the
+       netgame slot (obj 115 vs orig 121, e tested in a
+       caller-saved seat / folded and discarded, missing
+       orig push esi / mov esi,e / test esi,esi / pop
+       esi / jz).  Decl-order, register-e, p-alias,
+       ushort/volatile id, flat-&&, comma and fetch-both
+       axes were all inert or overshot because the plain
+       g_004FC438->m_c load is recomputable: the compiler
+       frees pool's seat for the e test and reloads pool
+       for the GetObject load.  A volatile read cannot be
+       reloaded, so pool stays live in eax across the e
+       test while params holds edx (coords still to load)
+       and id holds cx (object load still to come) --
+       e then needs the fourth seat, callee-saved esi,
+       restoring orig push/pop.  Same value read once,
+       semantics identical. */
+    CPool004715D0 *pool =
+        *(CPool004715D0 *volatile *)&g_004FC438->m_c;
     int *p = params;
     /* B20R22: id loaded as a volatile 16-bit read
        (obj 131 vs orig 121 after B20R21 fetch-both

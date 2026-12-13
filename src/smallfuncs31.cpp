@@ -1119,24 +1119,31 @@ void CUnk0045D840::Wrap()
     head = q.m_4;
     for (;;) {
         tail = q.m_8; // B20R10F: hoisted plain tail, see decl
-        /* B20R22: hybrid Size() call, fused pop kept
-           (obj 249 vs orig 251, need push/pop ebx +2).
-           q.Size() was only tried in the full upstream
-           form B19R9/R10, which also dropped head/cap/
-           tail and used Pop() and lost bytes (246/244);
-           every fused-form dose since kept the manual
-           ternary/if-else size expression over the
-           head/tail/cap locals.  Calling the forceinline
-           Size() here -- its if/else arm order is the
-           orig cmp/ja/sub shape -- while keeping the
-           fused head/cap pop arms and all entry
-           claimants is the untried hybrid: the field
-           reads q.m_4/q.m_8/q.m_c (equal to head/tail/
-           cap at the loop top by construction/reload)
-           change the loop-top scheduling so head/pp
-           succession should seat ebx.  Semantics
-           identical. */
-        register unsigned int size = q.Size();
+        /* B20R23: adjustment-form size, Size() hybrid
+           reverted (R22 q.Size() call overshot obj
+           249 -> 265 vs orig 251: the forceinline
+           field reads q.m_4/q.m_8/q.m_c duplicated
+           the head/tail/cap locals instead of reusing
+           them, +16).  Restoring the manual size over
+           the locals returns to the 249 base; the
+           fresh axis is the shape: size = tail - head
+           with a conditional size += cap adjustment
+           when head > tail.  Prior manual forms were
+           the ternary and if/else arm expressions,
+           which VC7.1 merged branchlessly with no ebx;
+           the adjustment form keeps head live as a
+           compare operand after the subtraction and
+           cap live as the addend on the wrap arm, so
+           head/pp succession should seat ebx (push/
+           pop ebx +2 -> 251) while tail stays the ecx
+           load at the loop top as orig.  Semantics
+           identical: head==q.m_4 and cap==q.m_c at
+           the loop top by construction/reload, and
+           tail-head+cap == cap-head+tail unsigned. */
+        register unsigned int size = tail - head;
+        if (head > tail) {
+            size += cap;
+        }
         if (!size) {
             break;
         }
@@ -2196,6 +2203,29 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         // materialise xor/inc eax, +1 in one tail).
         return (unsigned char)0;
     }
+    /* B20R23: register d born BEFORE the decrypt
+       loop, loaded through a volatile read of the
+       dst parameter slot (obj 251 vs orig 254, need
+       +3).  Every prior d axis kept d's birth after
+       the loop (register hint R2, lifetime extension
+       to the arms R16, pad load through d R21), so
+       VC7.1 could sink d=dst to a scratch reload of
+       the dst slot in the tail and drop orig ebx=dst
+       home through hdr/pad/copy arms.  Birthing d
+       before the loop makes it live across the
+       Method004639C0 calls alongside src/len/i/this
+       -- five claimants for four callee-saved homes
+       -- and the volatile slot read cannot be sunk
+       or merged with the later dst uses, so the
+       load materialises up front and d should claim
+       ebx succeeding this as orig, restoring the
+       missing bytes.  Volatile-read-of-param-slot
+       and pre-loop alias birth are both untried
+       here (volatile was tried on hdr, on *o reads
+       and on the src parameter, never on dst).
+       Semantics identical: d == dst, read once. */
+    register unsigned char *d =
+        *(unsigned char *volatile *)&dst;
     for (; i < len; i += 8) {
         this->Method004639C0(&src[i], &src[i + 4]);
     }
@@ -2210,7 +2240,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // R10 255 form, d claimant after the loop is
     // untried and should materialise the +1 byte,
     // orig ebx=dst through hdr/pad/copy arms).
-    register unsigned char *d = dst;
+    /* B20R23: d born before the loop, see above */
     hdr = d[0];
     // B19R9: pad as its own register local, i dead
     // after the decrypt loop (obj xor ecx,ecx / mov

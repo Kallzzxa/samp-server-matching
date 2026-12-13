@@ -1577,7 +1577,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        never claimed -- a live lenR copy overlapping the
        ctor arg evaluation may take ebx and seat data
        in edi behind the grouped pushes) */
-    register int lenR = len;
+    register int lenR; /* B20R23: lenR left uninitialized here, assigned inside the bs ctor argument below (register claimants B20R2-B20R22 and diff-init all inert same-size, obj mov ebx,[data] at +0x24 vs orig push esi/push edi/mov edi,[data]; moving the len load into ctor-arg evaluation order is untried and may regroup the callee-saved pushes, seating data in edi; lenR still holds len for the ctor, semantics identical) */
     /* B20R21: named id copy claimed before the bs ctor
        (self/idx/onStack/buf/fn/dataR/lenR register
        claimants B20R2-B20R20 all inert same-size, obj
@@ -1590,7 +1590,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        the grouped pushes; rpc.m_8 takes the copy,
        semantics identical) */
     CId38 idR = id;
-    CBit38 bs(data, lenR, idx);
+    CBit38 bs(data, lenR = len, idx);
     rpc.m_e = self;
     rpc.m_8 = idR;
     bs.IgnoreBits(8);
@@ -2199,7 +2199,9 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
            may restore exactly the key reload/store
            traffic; same 16 bytes copied) */
         /* B20R22: key copy via memcpy (obj 573 vs orig 570, +3; whole-struct copy was -4, four dword stores and half-struct copies via named dst and direct both +3 -- memcpy intrinsic expansion is a different copy shape from struct assignment in VC7.1 and may land between those schedules, dropping the extra reload traffic; same 16 bytes copied) */
-        memcpy(remoteR->m_89c, key, sizeof(CBig4));
+        /* B20R23: named keyDst temp for the memcpy destination (obj 566 vs orig 570, -4; whole-struct copy -4, dword/half copies +3, plain memcpy B20R22 back to -4 -- a named dst pointer was only tried with struct assignment B20R18, never with memcpy; forming/holding keyDst may restore the missing lea/reload traffic; same 16 bytes copied) */
+        char *keyDst = remoteR->m_89c;
+        memcpy(keyDst, key, sizeof(CBig4));
         remoteR->m_cb0 = 7;
     }
 }
@@ -2839,12 +2841,14 @@ drain:
            restore the missing traffic) */
         pluginResult =
             ((CPlugin38 **)self->m_3b8.m_0)[i]->V04(self, packet);
-        if (pluginResult == 0) {
+        /* B20R23: pluginResult dispatch as switch (obj 350 vs orig 362, -12; register/queue/list claimants, Head-loop shape, plugin-temp placement and nested 0x28 guard B20R2-B20R22 all inert -- the two-if pluginResult test shape was never reshaped; switch case layout gives each result its own branch target and may restore the missing test/branch traffic; semantics identical) */
+        switch (pluginResult) {
+        case 0:
             self->V15(packet);
             goto drain;
-        }
-        if (pluginResult == 2)
+        case 2:
             goto drain;
+        }
     }
     return packet;
 }
@@ -2965,7 +2969,8 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     int id;
     if (remote->m_cb0 != 4)
         return;
-    in = *(CBig8E *)(packet + 0x19);
+    /* B20R23: in copy via memcpy instead of struct assignment (obj 1020 vs orig 1024, -4; guard layouts/declaration placement/j-loop and res-copy B20R22 doses recorded, the in copy shape was never reshaped -- memcpy intrinsic expansion for the 32-byte packet copy may schedule differently from struct assignment and restore the missing bytes; same 32 bytes copied) */
+    memcpy(&in, packet + 0x19, sizeof(in));
     id = *(int *)(packet + 0x15);
     // B20R6: nested m_d95 guard (obj hoisted the m_d95/
     // m_d94 tests ahead of the in copy, orig copies in

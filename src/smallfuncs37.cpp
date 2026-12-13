@@ -290,7 +290,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             int i = 0;
             int *p = cells;
             do {
-                buf[i++] = (char)*p;
+                buf[i] = (char)*p; /* B20R23: store and i increment split into separate statements (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch and loop-tail/test forms and the addr temp; the fused buf[i++] post-increment index form was never split. Fused form forces VC7.1 to keep the pre-increment index live through the store addressing, costing the extra byte; splitting lets the store use i directly and the inc follow as orig's walk does. Semantics identical. */
+                i++;
                 if (i == 99) {
                     buf[99] = 0;
                     Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
@@ -980,13 +981,13 @@ static int Func00405F6037B(int *dst, int *src,
                    Prior axes were register hints on
                    length/nmask and scoping cell/mask/keep. */
                 rem = (int)(((unsigned int)(length - 1) >> 2) + 1); // B20R13: orig dec/shr/inc count form
-                do {
+                do { /* B20R23: packed-loop stores/loads before pointer increments (obj 407 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior axes were register length/nmask, scoping cell/keep/v, and mask placement (local B20R21 / offset param B20R22); the loop body statement order was never changed. Incrementing cell/src first forces cell[-1]/src[-1] disp8 addressing and keeps both pre-increment values live, inflating the loop and the allocator pressure behind the entry ebx push; storing via *cell and reading keep from *src before the increments drops both displacements. Semantics identical: keep still derives from the same src cell just consumed. */
                     length = *src >> shift;
-                    cell++;
-                    src++;
                     length = (length & offset) | keep; /* B20R22 */
-                    cell[-1] = length;
-                    keep = (src[-1] << shift2) & nmask;
+                    *cell = length;
+                    cell++;
+                    keep = (*src << shift2) & nmask;
+                    src++;
                 } while (--rem); // B18R9: orig dec slot/jnz
             } }
             if (((char *)cell)[-4] == 0)
@@ -1228,9 +1229,7 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
         // through B20R4 temps still same-size call-setup
         // diff +0x137. Decl order only; zeroing/load order
         // in statements unchanged)
-        for (; start & 3;) { // B18R13: single test loop form (shrink +1)
-            if (count <= 1)
-                break;
+        while ((start & 3) && count > 1) { /* B20R23: flat && align-loop condition (obj 385 vs orig 386, -1 after B20R22 endAddr elimination overshot). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, pack-call temps and the ternary tail; the align loop has only had the for+inner-break form (B18R13). A flat && test is the upstream shape and emits the second condition test at the loop head, restoring the one missing byte. Semantics identical: loop runs only while start is unaligned and count exceeds 1. */
             // B18R14: inline s/d, no locals (shrink +1)
             *Helper0040617037B(done, (char *)dst) =
                 *Helper0040617037B(start, (char *)src);
@@ -3034,7 +3033,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        across the strcmp loop. Hinting i should claim edi,
        dropping the extra frame dword to sub 0x10 and
        realigning the self/tick/mutex slot displacements. */
-    CElem37E **cur;
+    register CElem37E **cur; /* B20R23: register hint on cur (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F) and i (B20R22), plus decl-order and self/tick slot-struct forms; cur itself was never hinted. Orig keeps cur in ebp through the strcmp loop while mutex/vec/self/tick take the four frame slots, so hinting cur should claim that callee-saved seat, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
     CMutex37E *mutex; // B19R10: mutex decl before vec
     CElem37E **vec;   // (orig vec slot [esp+10] below
     unsigned int count; // mutex [esp+14]; obj swapped)

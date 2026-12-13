@@ -181,8 +181,7 @@ void Func0048E760(register CEnc43a *enc)
        and zero second (ebp); mov ebx,12 can sink
        below the zero stores since i is unused until
        the fill loop. Signed i R17 kept. */
-    unsigned int zero = 0; /* B20R15: register zero AND register i together (B20R12 register-zero alone seated zero=ebx/i=ebp, B20R14 register-i alone left plain zero in ebx with push edi/lea hoisted above the 0x44 store, CI +0x3 db vs orig ed, +0x9 57 vs orig 89; dual hints in decl order i-then-zero may make i the first claimant for ebx and zero second for ebp, sinking push edi below mov [esi+0x44],ebp) */
-    { /* B20R21: scoped short-lived zero43 for the five stores
+    { /* B20R23: dead outer zero decl removed (obj xor ebx,ebx + push edi/lea hoisted vs orig xor ebp,ebp +0x3, mov [esi+0x44],ebp +0x9 before push edi; register/scope/signed/init axes B20R12-R22 all kept the seat swap, but every one kept this unused outer zero=0 whose initializer CSEs with zero43 and wins ebx by first materialisation). With only the scoped zero43 left, register i (live through fill loop) should claim ebx and zero43 ebp, sinking push edi below the 0x44 store. */ /* B20R21: scoped short-lived zero43 for the five stores
        (orig xor ebp,ebp +0x3, mov ebx,12, mov [esi+0x44],ebp
        +0x9 before push edi/lea rc; obj xor ebx,ebx, i seated
        ebp, push edi/lea hoisted). Prior axes were register
@@ -1398,7 +1397,8 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
         if (!slot43)
             goto done43f420;
         g_p004FC43843a->Send(g_sz004BF20C43a, &bs,
-                             (int)uid43, 2); /* B20R22: Send arg widened from named ushort uid43 (obj 470 vs orig 472, -2; prior axes volatile uchar len R21, nested/goto pool-if, named uid for the check R20 -- all -2, but Send still reloads the int id arg slot, a short push). Template-shaped ushort id local is the proven lever (natives_tmpl flips): orig cmp dx,1000/movzx esi,dx index suggests a ushort id local, and widening it for the Send int arg emits movzx+push in place of the slot push, the missing +2. uid43==(ushort)id and id<1000 here, so value identical. */
+                             (int)uid43, 2);
+        return; /* B20R23: explicit return after Send (obj 470 vs orig 472, -2; prior axes volatile uchar len, nested/goto pool-if, named uid, widened Send arg B20R22 -- all -2, and the goto-tail form lets the success path fall through into the epilogue for free). Orig nested-if source jumps over the fail tail after Send; an explicit return forces VC7.1 to emit that short jmp to the bs-dtor epilogue, the missing +2. Semantics identical. */
     }
 done43f420:;
 }
@@ -3846,7 +3846,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     unsigned char a;
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
-    CPlayer43c *player = pool->Get(packet->m_0);
+    register CPlayer43c *player = pool->Get(packet->m_0); /* B20R23: register player claimant (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed: player/gm seat swap persists after plain-gm B20R22 and state-after-bs B20R21 fixed the SEH prologue). Prior axes here were register/plain packet, register/plain gm, decl shape and state placement -- player itself was never hinted in this context. The claimant declared before bs/gm should take ebx (pushed in prologue as orig) and leave ebp to plain gm pushed inside the block, also reseating the +0x65 lea/movzx scheduling. */
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
@@ -5007,22 +5007,21 @@ struct CUnk00496CE0 {
     int m_109;
     CElem43d *Get(unsigned int i)
     {
-        /* B20R22: named zero-initialised result local in Get
-           (obj 503 vs orig 505, one merged cmp; prior axes
-           positive-return Get B20R15, ternary at call site,
-           caller re-check B20R18, count head swap B20R20,
-           inline Get restored B20R21 -- all -2). Both return
-           forms let VC fold the bounds cmp into the head-test
-           flags and materialise the xor esi else arm only on
-           the fail path. A named result born as 0 before the
-           bounds test forces xor esi,esi ahead of its own
-           cmp edi,eax/jb pair, restoring orig head cmp
-           eax,edi/je plus separate bounds cmp (+2). */
-        CElem43d *r43 = 0;
-        if (i < (unsigned int)m_109)
-            r43 = m_105[i];
-        return r43;
+        /* B20R23: negative early-return Get (obj 503 vs orig
+           505, one merged cmp; prior axes positive-return
+           B20R15, ternary, caller re-check B20R18, count
+           head swap B20R20, named zero result B20R22 -- all
+           -2). The positive/named forms let VC fold the
+           bounds cmp into the head-test flags. An inverted
+           guard with its own return 0 arm cannot share the
+           head cmp eax,edi/je flags: it needs cmp edi,eax
+           plus the xor esi else arm as a separate pair,
+           restoring orig two-cmp structure (+2). */
+        if (i >= (unsigned int)m_109)
+            return 0;
+        return m_105[i];
     }
+    void Wrap(int id);
     void Wrap(int id);
 };
 #pragma pack(pop)

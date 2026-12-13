@@ -65,7 +65,24 @@
 // int helper in goto shape was inert 172 vs orig
 // 152, char helper B18R9 also 172 -- register
 // params seating esi/ebp was never tried).
-__declspec(noinline) char Helper00468C60_19(char c)
+/* B20R23: helper return type int instead of char
+   (obj 153 vs orig 152, entry je disp 0x7d vs orig
+   0x7c at +0xd -- one excess byte in the body).
+   Int-return helper was only tried pre-twin (B18R3
+   structured 189, B18R10 goto shape inert 172);
+   every twin-base dose since B19R10 kept the
+   char(char) helper from matched 468d50 while
+   varying register hints (p/sub/q/d/subc), operand
+   order, uchar arg casts, scan shape and claimant
+   order. Orig helper 0x00468c60 returns movsx
+   eax,al -- an int result -- and every call site
+   here already casts the result to char for the
+   cmp al,dl / cmp bl,al byte compares, so a char
+   return can force one surviving byte-extension
+   after a call (the excess byte) that an int
+   return removes. Helper is local to this TU and
+   only used by Func00468C80; semantics identical. */
+__declspec(noinline) int Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
         return (char)(c - 0x20);
@@ -1011,59 +1028,39 @@ struct CUnk0049B060 : CUnk0049B000 {
            edx for t.m_0 and ecx free for the EH
            reload ahead of m_2c/m_28/vptr stores.
            Size/semantics unchanged. */
+        /* B20R23: local pair with a real ctor, copied
+           into m_28 by slicing assignment (obj loads
+           a/b swapped at +0x6b/+0x6f and stores m_28
+           then vptr imm at +0x76/+0x77 vs orig eax=b /
+           edx=a, EH reload ecx, stores m_2c, m_28,
+           vptr last). The local-pair copy form (R5)
+           is the one shape that already produced the
+           orig m_2c/m_28/vptr store order at exact
+           size, with only the arg loads swapped; every
+           load-order lever since (aggregate init R6,
+           assignment order R10/R20, register claimants,
+           volatile stores, static/member/__fastcall
+           Fill R14-R17, Pass(b) R18, direct stores
+           R21, comma sequence R22) either kept that
+           swap or lost the store order. A forceinline
+           pair ctor on the local temp was never tried
+           (pair ctor forms R14/B19 era were member
+           mem-init, vptr interleaved): ctor this=&t
+           claims ecx during construction while its
+           body stores m_4=y(b) before m_0=x(a), so b
+           should birth in eax and a in edx, and the
+           whole-pair copy m_28 = t restores the R5
+           store order with vptr last. Size/semantics
+           unchanged; CPair itself stays POD. */
         struct CLocalPair0049B060 : CPair0049B060 {
-            static __forceinline int Pass(int v)
+            __forceinline CLocalPair0049B060(int x, int y)
             {
-                return v;
+                m_4 = y;
+                m_0 = x;
             }
         };
-        /* B20R20: local pair restored, assignments
-           m_0=a first then m_4=Pass(b), m_28=t copy
-           (the __int64 pack form regressed obj
-           144 -> 159 vs orig 144; R18 Pass with
-           m_4 first was exact size, obj ecx=a /
-           eax=b vs orig eax=b / edx=a / EH reload
-           ecx). Reversed assignment order was only
-           tried without Pass (R10: b->ecx/a->eax);
-           with Pass birthing b in eax for the first
-           store, writing a first should seat a in
-           edx (second store) and leave ecx for the
-           EH reload ahead of m_2c/m_28/vptr stores.
-           Size/semantics unchanged expected. */
-        /* B20R21: direct member stores, local pair copy
-           dropped (R20 reversed local assignments: obj
-           mov ecx,a / mov eax,b / mov [esi+0x28],ecx at
-           +0x69.. vs orig mov eax,b / mov edx,a / mov
-           ecx,[esp+0x20] EH/vptr reload, then stores
-           m_2c/m_28/vptr). The local t copy is what
-           seats a in ecx (first local store, copied to
-           m_28 first); direct stores were only tried
-           pre-Pass (B20R3, vptr interleaved). Pass(b)
-           births b in eax for the m_2c store, a then
-           loads into edx for m_28, leaving ecx for the
-           reload ahead of the stores as orig. The
-           CLocalPair definition above is kept only as
-           the Pass holder. Size/semantics unchanged. */
-        /* B20R22: comma-sequenced single expression
-           (direct stores R21: obj loads eax=a / edx=b
-           at +0x6b/+0x6f swapped vs orig eax=b /
-           edx=a, and stores m_28 first then vptr imm
-           at +0x76/+0x77 vs orig m_2c, m_28, vptr
-           last). Every prior form used two separate
-           assignment statements (or local pair copy /
-           Fill / Pass variants), which the scheduler
-           freely reorders into declaration order
-           m_0-then-m_4, seating a in eax. Folding
-           both stores into one comma expression puts
-           a sequence point after the m_4 store and
-           before a is evaluated for m_0, so b must
-           load first (Pass births it in eax), store
-           m_2c, then a loads into edx and stores
-           m_28, with the vptr store after the whole
-           expression -- orig order. Size/semantics
-           unchanged. */
-        m_28.m_4 = CLocalPair0049B060::Pass(b),
-            m_28.m_0 = a;
+        CLocalPair0049B060 t(a, b);
+        m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store
