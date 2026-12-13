@@ -103,54 +103,6 @@ typedef std::map<std::string, ConsoleVariable_s *> CMapStrStl;
 typedef std::map<unsigned int, void *> CMapUintStl;
 typedef std::vector<int> CVecIntStl;
 
-/* B20R46: explicit specialization of _Buynode defined
-   out-of-line (obj 136 vs orig 114, catch in-body at
-   +0x72 instead of outlined Catch@00491132; R45
-   windows.h include-order dose inert, as were R6-R44
-   route/pragma/caller-shape/include doses). Every prior
-   dose kept the header's in-class (inline) _Buynode
-   definition and only varied how it was odr-used; orig
-   func_004910c0.s hot path ends ret 0x14 at +0x72 and
-   its catch (deallocate [ebp-0x14] + rethrow) is the
-   separate Catch@00491132 funclet, the shape of a
-   non-inline function body, not an inline COMDAT with
-   the catch merged in-section. Defining an explicit
-   specialization here, before any map odr-use, with the
-   xtree body verbatim (_Alnod.allocate(1), try
-   _Construct(_Pnode, _Node(parent,left,right,val,color))
-   -- orig calls operator new(0x30) then node ctor
-   0x490a40 with the 5 args -- catch deallocate+throw)
-   makes cl emit it as a regular out-of-line function
-   whose catch outlines as orig. Guarded to VC7.1
-   (_Tree_nod/_Tmap_traits are Dinkumware names); the
-   _Insert call chain and matched COMDATs call the same
-   symbol unchanged. */
-#if defined(_MSC_VER) && (_MSC_VER < 1400)
-typedef std::_Tree_nod<std::_Tmap_traits<std::string,
-    ConsoleVariable_s *, std::less<std::string>,
-    std::allocator<std::pair<const std::string,
-    ConsoleVariable_s *> >, false> >::_Node StlMapNode;
-template <>
-StlMapNode *std::_Tree<std::_Tmap_traits<std::string,
-    ConsoleVariable_s *, std::less<std::string>,
-    std::allocator<std::pair<const std::string,
-    ConsoleVariable_s *> >, false> >::_Buynode(
-    StlMapNode *_Parent, StlMapNode *_Left,
-    StlMapNode *_Right,
-    const CMapStrStl::value_type &_Val, char _Color)
-{
-    StlMapNode *_Pnode = _Alnod.allocate(1);
-    try {
-        std::_Construct(_Pnode,
-            StlMapNode(_Parent, _Left, _Right, _Val, _Color));
-    } catch (...) {
-        _Alnod.deallocate(_Pnode, 1);
-        throw;
-    }
-    return (_Pnode);
-}
-#endif
-
 // B20R6 _Buynode dose: orig 0x4910c0 is 114B and its EH
 // catch handler is a separate 21B funclet (Catch@00491132,
 // immediately after it); our obj body is 136B = the same
