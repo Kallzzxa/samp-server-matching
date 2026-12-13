@@ -146,6 +146,8 @@ jobs:
           $env:INCLUDE = "$vcRoot\include;$vcRoot\PlatformSDK\Include"
           $env:LIB = "$vcRoot\lib;$vcRoot\PlatformSDK\lib"
           Write-Host "cl: $($cl.FullName)"
+          $c2 = Get-ChildItem -Path ".vc71" -Recurse -Filter "c2.dll" | Select-Object -First 1
+          if ($c2) { Write-Host "c2.dll: $($c2.FullName) size=$($c2.Length) sha256=$((Get-FileHash $c2.FullName -Algorithm SHA256).Hash) version=$($c2.VersionInfo.FileVersion)" } else { Write-Host "c2.dll: not found" }
           $banner = (& $cl.FullName 2>&1 | Out-String)
           Write-Host $banner
           if ($banner -notmatch "13\.10\.3077") { throw "Unexpected cl version (want 13.10.3077)" }
