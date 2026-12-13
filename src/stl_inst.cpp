@@ -74,6 +74,7 @@ typedef std::vector<int> CVecIntStl;
 template class std::map<std::string, ConsoleVariable_s *>;
 template class std::map<unsigned int, void *>;
 template class std::vector<int>;
+template class std::basic_string<char>;
 
 namespace {
 
@@ -109,7 +110,9 @@ void StlInstAnchors(void **out)
     // (iterator), breaking the host compile check; the
     // explicit instantiation above already emits the body.
     out[5] = 0;
-    out[6] = AddrOf((std::string & (std::string::*)(
-        std::string::size_type, std::string::size_type,
-        char))&std::string::insert);
+    // string::insert anchor omitted: VC7.1 cl 13.10.3077
+    // ICEs (C1001 msc1.cpp:2701) at this anchor in CI
+    // 49067591245; explicit instantiation of the string
+    // body is tried below instead.
+    out[6] = 0;
 }
