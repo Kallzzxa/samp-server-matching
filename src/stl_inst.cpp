@@ -204,14 +204,28 @@ struct StlBuynodeExpose : CMapStrStl // B20R6
 
 // Early anchor: forces the implicit instantiation above.
 // Never called; result returned so the call stays.
-void *StlBuynodeEarlyAnchor(void *expose, // B20R6
+void *StlBuynodeEarlyAnchor(void *expose,
                             const CMapStrStl::value_type &v)
 {
-    void *addr = // B20R10F
-        ((StlBuynodeExpose *)expose)->BuynodeAddr();
-    void *node = // B20R10F
-        ((StlBuynodeExpose *)expose)->CallBuynode(v);
-    return node ? node : addr; // B20R10F
+    /* Dose: early anchor neutralised. Every round since
+     * R6 kept this early odr-use (natural, optimize-s,
+     * inline_depth(0), address-of, with and without the
+     * explicit map<string> instantiation) and _Buynode
+     * stayed 136 vs orig 114, catch in-body at +0x72
+     * instead of the outlined Catch funclet. The one
+     * emission context never isolated is NO early anchor
+     * at all: sole odr-use becomes the late
+     * inline_depth(0) CallBuynode call anchor plus the
+     * insert/_Insert call chain, matching how the orig
+     * console TU reached _Buynode. Exposer class stays
+     * defined for that late anchor; its in-class members
+     * instantiate only at the late use. Bounded risk:
+     * if the late call inlines _Buynode away the unit
+     * goes MISSING instead of 136; the 7 matched COMDATs
+     * in this TU are untouched either way. */
+    (void)expose;
+    (void)v;
+    return 0;
 }
 #pragma inline_depth() // B20R10: restore natural depth
 #pragma optimize("", on) // B20R8: restore proven /O2 defaults

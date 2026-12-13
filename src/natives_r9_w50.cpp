@@ -215,13 +215,12 @@ int Func0047A6B0(void *amx, int *params)
     // shape) so the early-return guard's id<1000 proof
     // does not transfer and orig cmp ax,1000/jb/xor/jmp
     // GetPlayer re-check (+10) survives; obj 485 vs 495.
-    unsigned short id = (unsigned short)params[1];
     if (!pool->GetSlotState((unsigned short)params[1])) {
         return 0;
     }
     {
-        CPlayerW50 *player =
-            pool->GetPlayer(id);
+        register CPlayerW50 *player =
+            pool->GetPlayer(params[1]);
         // B20R10F: register skin scoped to the custom
         // block, loaded after GetPlayer (orig mov
         // ecx,ds:custom / test / push ebx / mov
@@ -278,11 +277,13 @@ int Func0047A8A0(void *amx, int *params)
        reusing the guard's ax for the getter, forcing
        the orig movzx reload from the id slot (+1:
        obj 259 vs orig 260). */
-    unsigned short id = (unsigned short)params[1];
-    if (net->m_8->GetSlotState((unsigned short)params[1])) {
-        CPlayerW50 *player = net->m_8->GetPlayer(id);
-        register int neg = -1;
-        player->m_30ad = neg;
+    register int idx;
+    if ((unsigned short)params[1] < 1000 &&
+        (idx = (unsigned short)params[1],
+         net->m_8->m_24de4[idx])) {
+        CPlayerW50 *player = net->m_8->GetPlayer(params[1]);
+        idx = -1;
+        player->m_30ad = idx;
         player->m_30ac = 0;
         CBitW50 bs;
         int x;
@@ -315,18 +316,12 @@ int Func0047A9B0(void *amx, int *params)
         if (vpool->GetSlotState((unsigned short)params[2])) {
             CPlayerW50 *player =
                 g_004FC438->m_8->GetPlayer(params[1]);
-            /* B20R12: named vehicle-id local feeding the
-               m_30ad store and the Write temp below
-               (guards/Get keep raw casts).  Prior axes
-               were pool locals, volatile getter and bs
-               scoping; a vid live across the three
-               Method calls and bs ctor should seat in a
-               callee-saved reg with orig push/pop pair
-               (+2: obj 412 vs orig 414). */
-            unsigned short vid = (unsigned short)params[2];
-            player->m_30ad = vid;
+            // B20R13: no vid local (R12 vid cost 2: obj
+            // 412 to 410); orig reloads params[2] at the
+            // m_30ad store, the Get cmp and the Write.
+            player->m_30ad = (unsigned short)params[2];
             player->m_30ac = 2;
-            CVehicleW50 *veh =
+            register CVehicleW50 *veh =
                 (*(CNetW50 *volatile *)&g_004FC438)->m_c->Get(params[2]);
             player->Method00486620(veh->m_3c, veh->m_40, veh->m_44, 1);
             player->Method00483EE0(veh->m_3c, veh->m_40, veh->m_44);
@@ -334,7 +329,7 @@ int Func0047A9B0(void *amx, int *params)
             CBitW50 bs;
             int x;
             CByteW50 b;
-            x = vid;
+            x = (unsigned short)params[2];
             bs.Write((char *)&x, 16, 1);
             b.m_0 = (unsigned char)params[3];
             bs.Write((char *)&b, 8, 1);
@@ -418,8 +413,7 @@ int Func0047AD00(void *amx, int *params)
     // pool=[edx+8] in ecx retained through guard and
     // GetPlayer; net dead after pool init so Send
     // reloads mov ecx,ds:g as orig.
-    CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
+    CPlayerPoolW50 *pool = g_004FC438->m_8;
     if (!pool) {
         return 0;
     }

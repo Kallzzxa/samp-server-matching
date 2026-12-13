@@ -95,8 +95,7 @@ int Func00481A20(void *amx, int *params)
              * before the call setup, a different
              * +2-byte shape than the ternary folded
              * into the push sequence. */
-            if (!name)
-                name = g_sz004B6404;
+            name = name ? name : g_sz004B6404;
             Helper0046FCB0(amx, params[3], name, params[4]);
             return 1;
         }
@@ -157,7 +156,14 @@ int Func00481AC0(void *amx, int *params)
         return 0;
     }
     {
-        char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
+        // B20R13: named register row local; orig
+        // seats m_10+1 in edi (push edi / mov
+        // edi,[eax+0x10] / inc edi / imul edi,edx /
+        // pop edi), the inline expression lets VC7.1
+        // compute it in scratch regs and drop the
+        // push/pop pair (-2).
+        register int row = e->m_10 + 1;
+        char *v = e->m_8[row * e->m_4 + idx];
         Helper0046FCB0(amx, params[3],
                        v ? v : g_sz004B6404, params[4]);
         return 1;

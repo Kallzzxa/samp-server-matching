@@ -1539,9 +1539,18 @@ void CUnk00487730::Wrap()
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
         Method00484290(0);
+        // B20R13: x/y stores source-grouped on unsigned
+        // register locals (orig loads z/x/y into
+        // ECX/EDX/EAX, z pair, push 0/mov ecx,esi, then
+        // dest-grouped 84/88/2cfd/2d01; dest-grouped
+        // stores on B20R12 unsigned locals still rotated
+        // colors at +0x4a/+0x51/+0x56, exact size --
+        // source-grouped was only tried in helper-param
+        // shape B20R5, first-use x-then-y should seat
+        // x=edx/y=eax while scheduler reorders stores).
         m_84.m_0 = x;
-        m_84.m_4 = y;
         m_2cfd.m_0 = x;
+        m_84.m_4 = y;
         m_2cfd.m_4 = y;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
@@ -1901,7 +1910,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // short-lived decl-init pid on the register-uid
     // shape should drop the slot and seat its push
     // ahead of mov ecx,pool).
-    unsigned short pid = Pid00483AA0(); // B20R10F: above
+    register unsigned short pid = Pid00483AA0(); // B20R13: register pid on getter+direct-call base (orig xor ecx/mov cx,pid/push ecx/mov ecx,ebp/push ebx; plain getter pid B20R10F + direct calls B20R12 still pushed id ahead of mov ecx at +0x94, exact size -- register claimant untried on this base, should seat pid in ecx until its push)
     // B20R12: direct dummy calls, swapped-param
     // helpers dropped at both sites (orig push pid /
     // mov ecx,pool / push id at +0x94, push pid / mov
@@ -2897,7 +2906,9 @@ struct CMap00483490 {
                 // -- register+split+plain is untried,
                 // register was only on the volatile
                 // load in B19R14).
-                Call00482730(*(CNode00482A60 **)((char *)node + 8)); // B20R12: byte-offset right load, above
+                register CNode00482A60 *right =
+                    *(CNode00482A60 **)((char *)node + 8); // B20R13: register right local into fastcall wrapper (orig mov edx,[edi+8]/push edx/mov ecx,esi; inline byte-offset arg B20R12 still colored right=EAX at +0x75/+0x77, exact size -- named register claimant feeding the edx fastcall slot is untried, register right was only tried with the direct call in B20R4)
+                Call00482730(right);
                 node = node->m_left;
                 // Batch 18 R12: free through the throw()
                 // operator delete at all three 483490 sites
@@ -4036,8 +4047,8 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // order dest-then-str should seat dest=esi and
     // str=edi and drop the extra push/pop pair;
     // split dest was only tried with register str).
-    register char *dest;
     char *const str = s;
+    register char *dest;
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;

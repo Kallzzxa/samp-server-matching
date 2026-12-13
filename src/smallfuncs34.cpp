@@ -444,7 +444,7 @@ static void Func0048C020(unsigned int *prices)
 // Mangling/anchor unchanged.
 static unsigned int Func0048C070(unsigned short *volatile probs,
                                  unsigned int symbol,
-                                 register unsigned int *prices)
+                                 unsigned int *prices)
 {
     // B18R11: symbol mutated before price is declared
     // (orig push ebx / xor eax,eax / or ecx,0x100 /
@@ -874,7 +874,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        as orig; pr/prices/a sequence unchanged. */
     register unsigned int p0 =
         *(volatile unsigned short *)probs;
-    register unsigned short *pr = probs;
+    unsigned short *&pr = probs; /* B21: reference alias, no pr copy claimant */
     register unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
     // b in the upper local slot, a below it, frame 8),
@@ -1466,7 +1466,8 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
             }
         }
     }
-    *out = EU(e, 0x550);
+    register unsigned int tail = EU(e, 0x550);
+    *out = tail;
     EI(e, 0x1c) = (int)EU(e, 0x54c);
 }
 
@@ -2168,7 +2169,7 @@ void Func0048F000(float w, float x, float y, float z,
     // the volatile m21/m12 loads have no fstp slot
     // to hoist into and should pair late as orig.
     // Signature/mangling unchanged.
-    register float s21 = (wx + yz) + (wx + yz);
+    register float s21 = 2.0f * (wx + yz);
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to

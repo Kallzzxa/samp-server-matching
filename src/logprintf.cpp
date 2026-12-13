@@ -340,9 +340,7 @@ double GetElapsedTime()
        the subtraction and setter store, restoring
        orig fxch/fstp prev_time on both tails (+2).
        Perf branch / TU mates untouched. */
-    double result;
-    result = cur_sec;
-    result -= prev_time.Get(); // B20R11F
+    double result = cur_sec - prev_time.Get();
     // B20R4: prev_time store comma-sequenced in the
     // return (const result B20R3, obj 274 vs orig
     // 272). Sequencing the store with the return

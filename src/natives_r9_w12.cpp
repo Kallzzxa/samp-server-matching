@@ -192,8 +192,11 @@ int Func00472090(void *amx, int *params)
            the volatile int reads of &vec.x/y/z still force
            all three slots to materialize before the first
            Helper call and reload after each call. */
-        vec = player->m_d;
-        Helper00403100(amx, params[2], (int *)&addr);
+        *(volatile int *)&vec.x = *(int *)&player->m_d.x;
+        int **paddr = &addr;
+        *(volatile int *)&vec.y = *(int *)&player->m_d.y;
+        *(volatile int *)&vec.z = *(int *)&player->m_d.z;
+        Helper00403100(amx, params[2], (int *)paddr);
         *addr = *(volatile int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = *(volatile int *)&vec.y;
@@ -228,10 +231,13 @@ int Func00472160(void *amx, int *params)
            B20R11-predecessor comma arg, which sank) pins
            lea ecx,&addr there as orig; paddr is used only
            for the first call so it dies in ECX. */
-        vec.x = *(int *)&player->m_1.x;
+        int vx = *(int *)&player->m_1.x;
+        int vy = *(int *)&player->m_1.y;
+        int vz = *(int *)&player->m_1.z;
+        vec.x = vx;
         int **paddr = &addr;
-        vec.y = *(int *)&player->m_1.y;
-        vec.z = *(int *)&player->m_1.z;
+        vec.y = vy;
+        vec.z = vz;
         Helper00403100(amx, params[2], (int *)paddr);
         *addr = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);

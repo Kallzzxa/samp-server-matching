@@ -198,7 +198,7 @@ int Func0047B180(void *amx, int *params)
     // the block below so no dtor runs on guard failure,
     // matching orig's three fail epilogues.
     if (!playerPool->GetSlotState((unsigned short)params[1])) {
-        return 0;
+        goto fail;
     }
     /* B20R12: direct sequential vehicle guard instead of
        the forceinline GetSlotState helper.  The R11 split
@@ -215,10 +215,10 @@ int Func0047B180(void *amx, int *params)
        pre-helper compound && direct guard (+5/+8 in the
        old nested layout). */
     if ((unsigned short)params[2] >= 2000) {
-        return 0;
+        goto fail;
     }
     if (!vehiclePool->m_2014[(unsigned short)params[2]]) {
-        return 0;
+        goto fail;
     }
     {
         CBitW51 bs;
@@ -254,6 +254,7 @@ int Func0047B180(void *amx, int *params)
         }
         return 0;
     }
+fail:
     return 0;
 }
 

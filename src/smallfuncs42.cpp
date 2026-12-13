@@ -806,7 +806,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // frame (orig movzx edx,[m_2d53] per callback,
     // eax=[g] apart; R11 plain int id took eax and
     // merged the global reload into ecx, same size).
-    register int id = m_2d53;
+    int id = m_2d53;
     g421_004FC438->m_4->Method0046B480(id, aa, bb);
     // B19R3: p0 local declared after the first call
     // (orig mov eax,[g]; mov ecx,[eax]; test ecx;
@@ -1548,7 +1548,7 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
         kb = m_driver.m_24;
         m_2d31 = f0;
         f4 = m_driver.m_4;
-        unsigned char k = (unsigned char)(kb >> 6);
+        register unsigned char k = (unsigned char)(kb >> 6);
         m_2d2d = f2e;
         m_2d35 = f4;
         if (k == 1)
@@ -1778,7 +1778,7 @@ void CUnk00487550::Wrap422(CPass422 *src)
         (exists = pool->m_2014[m_3022]) != NULL) {
         m_pass = *srcv;
         if (m_3022 < 2000) {
-            CObj422 *obj;
+            register CObj422 *obj; // B21: register obj edi claimant (orig push edi inside body, edi=obj held across SetPos call for ecx=edi SetAll, pop edi before the k branches; plain obj may coalesce the edi home and shift the tail)
             if ((obj = pool->m_3f54[m_3022]) != NULL) {
                 SetPos422_00486620(obj->m_0, obj->m_4, obj->m_8, 0);
                 obj->SetAll422_00489AE0();
@@ -2136,8 +2136,9 @@ void CUnk00487A50::Wrap422(volatile float a)
     // on top of the plain pair over-pinned ebx,
     // +2 bytes).
     int zero = 0;
-    if (m_30cf != (CSub422 *)zero)
-        m_30cf->Method422_004884A0(ar);
+    CSub422 *sub = m_30cf;
+    if (sub != (CSub422 *)zero)
+        sub->Method422_004884A0(ar);
     if (m_2f95 != (unsigned char)zero && m_2f95 != 9) {
         if (m_2d55 != zero) {
             Method422_004868A0();

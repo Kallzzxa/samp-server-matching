@@ -313,9 +313,11 @@ void Func0048E760(register CEnc43a *enc)
         // B19R11: mask54 computed first (orig
         // edx=mask58/eax=mask54 dec interleaved;
         // mask58-first swapped eax/edx, obj -6)
-        unsigned int mask54 = (1 << EU43a(enc, 0x4c)) - 1;
-        unsigned int mask58 = (1 << EU43a(enc, 0x50)) - 1;
+        unsigned int mask58 = 1 << EU43a(enc, 0x50); // B20R13: mask58 first + explicit decs interleaved with zero stores (orig edx=1<<[0x50], eax=1<<[0x4c], dec edx, pop edi, [0x18]=ebp, dec eax, [0x1c]=ebp; mask54-first fused -1 form swapped eax/edx seats)
+        unsigned int mask54 = 1 << EU43a(enc, 0x4c);
+        mask58--;
         EU43a(enc, 0x18) = zero;
+        mask54--;
         EU43a(enc, 0x1c) = zero;
         EU43a(enc, 0x30) = zero;
         EU43a(enc, 0x58) = mask58;
@@ -2155,10 +2157,14 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
             // fallthrough; preset-ptr form lea ecx +
             // jae + mov esi,ecx, obj +18)
             register const char *name; // B20R10: register name in plain-var/no-cast context (plain var inert obj +10; orig name=esi across sprintf/strlen, claimant may seat esi and trim reloads)
-            if (node->m_c.m_18 >= 0x10)
-                name = node->m_c.m_ptr;
-            else
+            // B20R13: negated c_str branch (orig cmp
+            // [ebx+0x24],0x10 / jb lea esi,[ebx+0x10]
+            // buf, ptr load fallthrough; the >= form
+            // may invert the layout and cost the +10)
+            if (node->m_c.m_18 < 0x10)
                 name = node->m_c.m_buf;
+            else
+                name = node->m_c.m_ptr;
             // Batch 18 R11: switch restored with a
             // shared case 1/2 sprintf tail (orig jump
             // table at 0x490978, cases 1/2 jmp the
@@ -3751,7 +3757,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     unsigned char a; // B20R11F: exact matched-twin 0x4953a0 decl shape on top of register gm (obj push ebp at +0x1b vs orig push ebx, jc at +0x2e vs orig mov ecx,[esi+8] before jc; a-first packs a below buf at esp+0xf, pool local forces ecx=[esi+8] load before Get cmp/jc, plain player leaves ebx to player and ebp to register gm pushed at block entry)
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
-    CPlayer43c *player = pool->Get(packet->m_0);
+    register CPlayer43c *player = pool->Get(packet->m_0); // B20R13: register player on top of register gm (orig player=ebx pushed in prolog, gm=ebp pushed inside block; plain player + register gm gave push ebp early, two ordered claimants may seat ebx/ebp as orig)
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     // B19R11: pbs pointer bound before the state
@@ -4181,7 +4187,7 @@ void CUnk00495140::Wrap(CPacket43d *packet)
         if (player) {
             if (*(unsigned short *)buf != 0xffff &&
                 *(unsigned short *)buf <= 2000) {
-                CScript43d *gm; // B19R12: gm decl at block entry (see above)
+                register CScript43d *gm; // B20R13: register gm (orig gm=ebp pushed at block entry, player=ebx; plain gm in nested-if context left ebp unclaimed until late, claimant may restore ebx/ebp seats and lea ecx,&bs hoist)
                 player->Method00487550(buf);
                 // B20R10: nested-if/goto script check, fs cached,
                 // gm loaded unconditionally (a-first inert obj -5;

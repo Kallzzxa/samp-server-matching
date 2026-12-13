@@ -182,11 +182,14 @@ int Func0047E4D0(void *amx, int *params)
     // test/je to the single return-0 tail (orig edx=m_8
     // je, ecx=m_14 je, then slot/getter checks), with
     // no early-return blocks to merge.
-    if (net->m_8 && net->m_14 &&
-        net->m_8->GetSlotState((unsigned short)params[1]) &&
-        net->m_14->Method0046FE70(
+    if (!net->m_8 || !net->m_14 ||
+        !net->m_8->GetSlotState((unsigned short)params[1]) ||
+        !net->m_14->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
+        return 0;
+    }
+    {
         CVecW58 vec;
         vec.m_0 = *(float *)&params[3];
         vec.m_4 = *(float *)&params[4];
@@ -326,12 +329,12 @@ int Func0047E980(void *amx, int *params)
         // against the getter (w14 template), so the
         // identical inline cast can be restored; orig
         // slot temp is ebx with edi=movzx ax.
-        if (((CPerPlayerObjPoolW58Inline *)net->m_14)
-                    ->Method0046FE30((unsigned short)params[1],
-                                     (unsigned short)params[2]) &&
-            ((CPerPlayerObjPoolW58Inline *)net->m_14)
-                    ->Method004656C0((unsigned short)params[1],
-                                     (unsigned short)params[2])) {
+        CPerPlayerObjPoolW58Inline *opool =
+            (CPerPlayerObjPoolW58Inline *)net->m_14;
+        if (opool->Method0046FE30((unsigned short)params[1],
+                                  (unsigned short)params[2]) &&
+            opool->Method004656C0((unsigned short)params[1],
+                                  (unsigned short)params[2])) {
             CBitW58 bs;
             WriteW58(&bs, (unsigned short)params[2]);
             g_004FC438->Send00493C10(g_sz004B9FAC, &bs,

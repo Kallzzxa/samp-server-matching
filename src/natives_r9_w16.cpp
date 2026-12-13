@@ -181,15 +181,21 @@ int Func00472AD0(void *amx, int *params)
        and jae (orig 8b 51 08 at +0xc), and pool then
        overwrites ecx after the jae; register e
        seats the slot in esi, merged xor-eax fail. */
+    // B20R13: flat && with entry assignment as
+    // second operand and score read inline in the
+    // store (extracting score to a local, R12,
+    // blew diff to 32).  Params is only consumed
+    // by the id load before the guard, so it can
+    // seat ECX, with params[2] speculating into
+    // EDX between cmp ax,1000 and jae as in orig;
+    // pool load sits in the second operand, after
+    // the jae, overwriting ECX.
     unsigned short id = (unsigned short)params[1];
-    int score = params[2];
-    if (id < 1000) {
-        register void *e =
-            g_004FC438->m_8->m_24de4[id];
-        if (e) {
-            g_004FC438->m_8->m_1394[id] = score;
-            return 1;
-        }
+    register void *e;
+    if (id < 1000 &&
+        (e = g_004FC438->m_8->m_24de4[id])) {
+        g_004FC438->m_8->m_1394[id] = params[2];
+        return 1;
     }
     return 0;
 }

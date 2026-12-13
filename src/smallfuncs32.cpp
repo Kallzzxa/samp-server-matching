@@ -460,7 +460,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // JNC -- an oid claimed first but first used in
     // the loop should group PUSH EBX/EBP/ESI while
     // the guard keeps AX=id and cold stays adjacent).
-    int oid; // B20R11F: uninit, assigned in guard below
+    register int oid; // B20R11F: uninit, assigned in guard below
     struct { int best; int count; } L;
     // B19R2: register oid claimed before pool (frame
     // struct dose 239->235 toward orig; remaining +2,
@@ -1918,7 +1918,9 @@ int Func004717E0(CDef004717E0 *s)
         respawn *= 1000;
     }
     model = s->m_4;
-    if (model == 0x21a || model == 0x219) {
+    switch (model) {
+    case 0x21a:
+    case 0x219:
         Helper00491FA0(g_sz004BE4F8);
         return 0;
     }
@@ -2399,8 +2401,10 @@ int Func00473C80(void *amx, int *params)
     // the tail fields; R1 int cell local missed).
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0 && (str = (char *)_alloca(sz = len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, sz);
+    if (len > 0) {
+        str = (char *)_alloca(sz = len + 1);
+        if (str)
+            Helper00403350(str, (int)params, 0, sz);
     } else {
         str = 0;
     }
@@ -3010,7 +3014,8 @@ int Func00475830(void *amx, register int *params)
     // MOV AX,[EBX+4] would be +4 against the long-
     // jump gains, net still toward orig 197).
     if (oid < 2000 && ((volatile unsigned short *)params)[2] < 1000) {
-    int idx = (id + 1001) * 2000 + oid; /* B20R12: named index temp split from subscript (obj 196 vs orig 197, -1; inline index algebra in every prior form folded one lea/mov -- a named idx live across the m_14 load should restore the missing byte without touching guard/register claims) */
+    int idx = id + 1001;
+    idx = idx * 2000 + oid; /* B20R12: named index temp split from subscript (obj 196 vs orig 197, -1; inline index algebra in every prior form folded one lea/mov -- a named idx live across the m_14 load should restore the missing byte without touching guard/register claims) */
     obj = (CObj00475830 *)g_004FC438->m_14->m_pp[idx];
     if (obj) {
         // B20R10: register vec (obj 196 vs orig 197;

@@ -114,8 +114,20 @@ int Func004710A0(void *amx, int *params)
        re-check (cmp ax,1000 / jb load / xor / jmp)
        is not proven away by the id guard above. */
     unsigned short pid = (unsigned short)params[1];
-    CPlayerW6 *player = pid >= 1000 ? 0 : pool->m_25d84[pid];
-    char *shot = player->GetShotW6();
+    /* B20R13: player value assigned back into the pool
+       variable itself (obj size exact, player temp in
+       eax at +0x3e/+0x45/+0x4c vs orig ecx in all
+       three; named p / ternary inside GetPlayer,
+       GetShotW6 this-chain, named pool and the B20R12
+       manual-inline named player all left the temp
+       with the return-register eax preference.  Pool
+       is dead after the load and pinned to ecx, so
+       reusing its variable forces the player value
+       into pool's home: xor ecx / mov ecx,[ecx+eax*4+
+       0x25d84] / lea esi,[ecx+0x307f] as orig). */
+    pool = (CPlayerPoolW6 *)(pid >= 1000 ? 0
+                                         : pool->m_25d84[pid]);
+    char *shot = ((CPlayerW6 *)pool)->GetShotW6();
     if (shot) {
         Helper00403100(amx, params[2], (int *)&cell);
         *cell = *(int *)(shot + 3);
@@ -224,7 +236,7 @@ int Func00471370(void *amx, int *params)
     // orig) and confines the esi slot temp between the
     // jae and je so push/pop esi shrink-wraps there.
     CPlayerPoolW6 *pool;
-    register void *slot;
+    void *slot;
     if (id >= 1000) {
         goto fail;
     }

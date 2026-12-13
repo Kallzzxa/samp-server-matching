@@ -113,11 +113,13 @@ int Func00480D70(void *amx, int *params)
     if (g_004FC438->m_8) {
     if (g_004FC438->m_8->GetSlotStateW61(
             (unsigned short)params[1])) {
-        CBitW61 bs;
-        // R9 fix3: register model (orig push edi / mov
-        // edi,params[2] / pop edi; was folded into the
-        // WriteT temp, -2) + ushort send id below (-2).
+        // B20R13: model declared before bs, matching
+        // orig push edi / mov edi,[esi+8] ahead of the
+        // bs ctor call; bs-first decl lets VC7.1 sink
+        // the model load past the ctor and reshuffle
+        // the EH-state/temp-slot scheduling (-4).
         register int model = params[2];
+        CBitW61 bs;
         float radius = *(float *)&params[6];
         float x = *(float *)&params[3];
         float z = *(float *)&params[5];
@@ -206,15 +208,15 @@ int Func00480FF0(void *amx, int *params)
         // components in stack slots and reloads each
         // for Method0048F280 and every WriteT;
         // volatile stores/loads force exactly that.
-        struct CVecVolW61 {
-            volatile float m_0;
-            volatile float m_4;
-            volatile float m_8;
-        };
-        CVecVolW61 vec;
-        vec.m_0 = *(float *)&par[2];
-        vec.m_4 = *(float *)&par[3];
-        vec.m_8 = *(float *)&par[4];
+        // B20R13: plain struct copy from params
+        // instead of volatile fields (volatile
+        // overshot +15; plain scalar fields were
+        // forwarded away, -21). A 12-byte struct copy
+        // materializes vec in its stack slot with
+        // orig load/store pattern, and member reads
+        // reload from the slot for the actor call
+        // and each WriteT.
+        CVecW61 vec = *(CVecW61 *)&par[2];
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
         CPlayerPoolW61 *playerPool = g_004FC438->m_8;
         if (!playerPool) {

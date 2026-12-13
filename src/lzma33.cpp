@@ -298,7 +298,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // slot under pressure as orig, scalar volatile
     // removal leaves mangling unchanged).
     unsigned int cutValue,
-    unsigned int *distances) /* B20R4 plain */
+    unsigned int *volatile distances) /* B20R4 plain */
 {
     // B18R5: delta computed before the loop and
     // recomputed at the tail, plain diff local for
@@ -784,7 +784,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // B20R11F: orig order crc(edi)/byte1/dh/hash(ecx)/
             // xor hash2; register crc + hashValue dh-part first
             // so volatile m_24 load pins after dh, before xor.
-            register unsigned int crcValue = p->m_60[data[0]];
+            unsigned int crcValue = p->m_60[data[0]];
             unsigned int byte1Value = data[1];
             unsigned int hashValue = (unsigned int)data[2] << 8;
             unsigned int *hash = p->m_24; /* B20R12 decl-at-use */
@@ -1061,7 +1061,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             hash3Value =
                 hash2Value ^ ((unsigned int)data[2] << 8);
             hashValue =
-                (p->m_60[data[3]] << 5) ^ hash3Value;
+                hash3Value ^ (p->m_60[data[3]] << 5);
             // B19R12: hash3Copy taken after hashValue,
             // at the orig copy point (orig xor eax,edi /
             // mov edi,eax hash2 copy / xor eax,edx /
@@ -1410,7 +1410,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             hash3Value =
                 hash2Value ^ ((unsigned int)data[2] << 8);
             hashValue =
-                (p->m_60[data[3]] << 5) ^ hash3Value;
+                hash3Value ^ (p->m_60[data[3]] << 5);
             // B19R12: hash3Copy taken after hashValue,
             // twin of the 48b850 reorder (orig edi=crc->
             // hash2 copy, ebp=mask->oldPos, ebx=pos,

@@ -122,7 +122,10 @@ struct CSubW38P {
        exactly 0/1 as before and semantics are unchanged. */
     void SetProportional(unsigned short id, int v)
     {
-        m_400[id]->m_prop = v;
+        CTdW38P *e = m_400[id];
+        unsigned char b = *(unsigned char *)e;
+        *(unsigned char *)e = (unsigned char)(
+            b ^ ((b ^ ((v != 0) << 4)) & 0x10));
     }
 };
 

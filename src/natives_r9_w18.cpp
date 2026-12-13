@@ -147,10 +147,8 @@ int Func00472F70(void *amx, int *params)
        jae +0x17 to it and jne +3 over xor eax/ret to
        the call, as in orig. */
     unsigned short id = (unsigned short)params[1];
-    CPlayerW18 *player = 0;
-    if (id < 1000) {
-        player = g_004FC438->m_8->m_25d84[id];
-    }
+    CPlayerW18 *player = id < 1000
+        ? g_004FC438->m_8->m_25d84[id] : 0;
     if (player) {
         player->Method00485C20((unsigned char)params[2],
                                (unsigned char)params[3]);

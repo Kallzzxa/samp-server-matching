@@ -399,8 +399,8 @@ int CUnk0049DCC0::Wrap(volatile float t)
                tmp3 the first copy too extends that
                edx claimant profile to copy 1, while
                u.tmp keeps copy 2 only.  Same size. */
-            *(int *)&self->m_3a =
-                (tmp3 = *(int *)&self->m_86);
+            tmp3 = *(int *)&self->m_86;
+            *(int *)&self->m_3a = tmp3;
             _ReadWriteBarrier();
             *(int *)&self->m_3e =
                 (u.tmp = *(int *)&self->m_8a);

@@ -254,10 +254,20 @@ char *Func00468C80(const char *s, const char *sub)
              * while letting the allocator seat nc in dl
              * naturally; plain named nc was never tried
              * (R11 unnamed q[1], R11F register nc). */
-            char nc = q[1];
+            /* Dose: pre-increment preload (plain nc=q[1]
+             * plus separate q++ regressed obj 153 to 161;
+             * unnamed q[1] R11 was 153, register nc R11F
+             * also overshot). Folding the advance into the
+             * preload makes nc exactly the next *q, live
+             * into the next inner-condition helper(*q)
+             * argument -- orig dl=q[1] / inc ecx / test dl
+             * / je found / push edx -- with no separate
+             * increment statement for the scheduler to
+             * home or reload around. Semantics identical:
+             * q is dead on the found-return path. */
+            char nc = *++q;
             if (!nc)
                 return (char *)p;
-            q++;
         }
     }
     return 0;
@@ -818,23 +828,22 @@ struct CUnk0049B060 : CUnk0049B000 {
         // leaving edx for a and ecx free for the EH
         // reload ahead of the stores. Size unchanged
         // expected. EH risk: none, body-only locals.
-        register int rb = b; // B20R11: dual register claimants
         register int ra = a;
+        register int rb = b;
         CPair0049B060 t;
-        /* B20R12: volatile pointee stores (obj exact size,
-         * +0x69 loads ecx=a then eax=b vs orig eax=b then
-         * edx=a; register claimants R11 and the pointer
-         * claimant R11F only moved a from edx to ecx and
-         * left load order swapped). Making p point to
-         * volatile int sequences the two t stores, so the
-         * rb load/store must issue before the ra store is
-         * formed, claiming eax for b first and leaving edx
-         * for a with ecx free for the EH reload; the t-copy
-         * store order m_2c/m_28/vptr and size are unchanged.
-         * Volatile-store sequencing was never tried here. */
-        volatile int *p = &t.m_0;
-        p[1] = rb;
-        p[0] = ra;
+        /* Dose: volatile pointee stores regressed obj to
+         * 160 vs orig 144 (t materialised in memory, copy
+         * no longer elided into direct m_2c/m_28 stores).
+         * Back to direct t stores (exact-size R5/R11 form)
+         * but with ra declared before rb -- declaration
+         * order was rb-first in every register-claimant
+         * round (R11 loads ecx=a then eax=b; orig loads
+         * eax=b then edx=a, EH reload into ecx, stores
+         * m_2c/m_28/vptr last). Seating ra first should
+         * claim edx for a (its store register) ahead of
+         * the rb load, leaving eax for b and ecx free. */
+        t.m_4 = rb;
+        t.m_0 = ra;
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

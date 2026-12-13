@@ -1369,7 +1369,7 @@ int Func0047D7A0(void *amx,
     // push esi in the prologue while the params
     // load still sinks past the pool test.
     int flag;
-    register unsigned short id;
+    unsigned short id;
     CBit0047D7A0 bs;
     // B18R14: named net local feeding pool and both
     // sends (plain flag R13 same size, diff; id
@@ -1899,8 +1899,7 @@ void CUnk00485DB0::Wrap(char *p)
         CFrame00485DB0 fr;
         unsigned short &w = fr.w;
         CByte00485DB0 &yr = fr.y;
-        yr.m_0 = 0xce;
-        bs.Write((char *)&yr, 8, 1);
+        bs.Write8(0xce);
         // B19R9: fr.w assignment moved into the
         // slot-store helper call below.
         // B18R14: named ushort id for the Write16
@@ -2526,7 +2525,8 @@ int __fastcall Func0048966F(CUnk0048966F *self,
             if (idx >= 1000) {
                 continue;
             }
-            if (!pool->m_pp[idx]) {
+            void *present = pool->m_pp[idx];
+            if (!present) {
                 continue;
             }
             {
@@ -2905,7 +2905,7 @@ void CUnk0048A230::Wrap(int a1, int model)
         // from ecx=this first should claim esi
         // (push esi +0x4a); the later self copy then
         // claims edi (push edi +0x28, mov edi,ecx).
-        unsigned char c = *slot;  // B20R4: slot ptr above
+        register unsigned char c = *slot;  // B20R4: slot ptr above
         if (c && c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).

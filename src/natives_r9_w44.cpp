@@ -101,8 +101,9 @@ int Func00478390(void *amx, int *params)
        shared fail block in the orig position; distinct
        from the earlier sequential early returns (separate
        fail blocks) and from positive nested/else layout. */
-    if (!pool ||
-        !(player = pool->GetPlayer((unsigned short)params[1]))) {
+    if (!g_004FC438->m_8 ||
+        !(player = g_004FC438->m_8->GetPlayer(
+              (unsigned short)params[1]))) {
         return 0;
     }
     player->Method00486010(params[2],

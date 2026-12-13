@@ -291,8 +291,14 @@ int Func00471C40(void *amx, int *params)
     int addr = p[2];
     Helper00403100(a, addr, (int *)&params);
     Helper004031D0((int)params, &len.v);
-    if (len.v > 0 && (str = (char *)_alloca(len.v + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len.v + 1);
+    if (len.v > 0) {
+        int n = len.v + 1;
+        str = (char *)_alloca(n);
+        if (str != 0) {
+            Helper00403350(str, (int)params, 0, n);
+        } else {
+            str = g_buf00471C40;
+        }
     } else {
         str = g_buf00471C40;
     }

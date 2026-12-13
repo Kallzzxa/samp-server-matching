@@ -1292,9 +1292,8 @@ __forceinline void CUnk00465320::Inner00465320(int zero,
 {
     do {
         p[0] = zero;
-        q[0] = zero;
+        p[2002000] = zero;
         p += 2000;
-        q += 2000;
     } while (--j);
 }
 

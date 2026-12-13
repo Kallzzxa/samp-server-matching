@@ -125,18 +125,11 @@ int Func004713C0(void *amx, int *params)
        the bound-fail path.  Inline g->m_8 twice CSEs
        pool into ecx across slot test and lea; local
        id in ax/eax reused for the tail imul. */
-    if (id >= 1000) {
-        return 0;
-    }
-    {
-        register void *e = g_004FC438->m_8->m_24de4[id];
-        if (!e) {
-            return 0;
-        }
-    }
-    return Helper0046FCB0(amx, params[2],
-                          g_004FC438->m_8->m_1dc9c[id],
-                          params[3]);
+    return id < 1000 && g_004FC438->m_8->m_24de4[id]
+        ? Helper0046FCB0(amx, params[2],
+                         g_004FC438->m_8->m_1dc9c[id],
+                         params[3])
+        : 0;
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside
@@ -168,8 +161,11 @@ int Func00471410(void *amx, int *params)
        both fails to the merged return-0, and named s
        carries the lea result into the Helper tail
        with no params/id reload. */
-    char *s = g_004FC438->m_8->GetGpciW7(id);
-    if (s) {
+    while (id < 1000) {
+        char *s = g_004FC438->m_8->GetGpciW7(id);
+        if (!s) {
+            break;
+        }
         return Helper0046FCB0(amx, params[2], s,
                               params[3]);
     }

@@ -790,8 +790,7 @@ void CUnk00467860::Wrap(int id, int to)
         // B18R5: trailer x is the x3 slot esp+0xc (orig
         // lea eax,[esp+0x14] after two pushes / store at
         // esp+0xc, below pkt at esp+0x10; bs2 x is pkt).
-        frame40a.x3 = id;
-        bs3.Write((char *)&frame40a.x3, 16, 1);
+        bs3.Write((char *)&(frame40a.x3 = id), 16, 1);
         bs3.Write2(s, 0x10);
         g_004FC438_40a->Send00493C10(g_sz004BB32C_40a, &bs3, to, 2);
     }
@@ -1576,7 +1575,7 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
                           ROTR40B(a, 22);
         unsigned int maj = (a & b) ^ (a & c) ^ (b & c);
 
-        t1 = h + s1 + ch + g_004CEB60_40b[i] + w[i];
+        t1 = s1 + ch + g_004CEB60_40b[i] + w[i] + h;
         t2 = s0 + maj;
 
         h = g;
@@ -1736,7 +1735,7 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // B18R6: post-increment in the first test (orig
     // cmp eax,0x38 / inc eax / jnc, then cmp 0x38/0x40).
     unsigned int bits = c40b.m_40 << 3;
-    if (c40b.m_44 > 0xffffffff - bits) {
+    if (c40b.m_44 > ~bits) {
         c40b.m_48++;
     }
     // B18R4: total local, m_44 store after the first
@@ -2405,9 +2404,9 @@ void Func0046D3A0(char *out, int size, double val, int width,
     // imul/sub).
     do {
         buf[i++] = (char)(n % 10 + '0');
+        n /= 10;
         if (i > 0x40)
             break;
-        n /= 10;
     } while (n);
     if (sign)
         buf[i++] = '-';

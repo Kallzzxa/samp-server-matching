@@ -1174,10 +1174,10 @@ void CUnk0045D840::Wrap()
             i = 0;
             int cnt = e->m_4 + 1;
             if (cnt > 0) {
-                pp = e->m_d0;
+                register void **pp2 = e->m_d0;
                 for (; i < e->m_4 + 1; i++) {
-                    q.Method0044E2A0(pp);
-                    pp++;
+                    q.Method0044E2A0(pp2);
+                    pp2++;
                 }
                 cap = q.m_c;
                 head = q.m_4;
@@ -2096,7 +2096,8 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // R10 255 form, d claimant after the loop is
     // untried and should materialise the +1 byte,
     // orig ebx=dst through hdr/pad/copy arms).
-    hdr = dst[0]; /* B20R11F: frame local, see decl */
+    register unsigned char *d = dst;
+    hdr = d[0];
     // B19R9: pad as its own register local, i dead
     // after the decrypt loop (obj xor ecx,ecx / mov
     // cl,[ebx+1] / and ecx,0xf / mov edi,ecx widening

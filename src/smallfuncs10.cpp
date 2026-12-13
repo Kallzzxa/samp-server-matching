@@ -829,7 +829,7 @@ void CUnk00465EA0::Wrap(int id)
             if (!e) {
                 continue;
             }
-            if (!e->m_flag[(unsigned short)id]) {
+            if (!*(e->m_flag + (unsigned short)id)) {
                 continue;
             }
             e->Helper(id);
@@ -1437,7 +1437,7 @@ void __stdcall Func00463F80(int id)
                     unsigned short idx =
                         (unsigned short)id;
                     unsigned char flag =
-                        *(unsigned char *)((int)e + idx + 0x14dd);
+                        e->m_flag[idx];
                     if (flag) {
                         e->Helper(id);
                     }

@@ -133,11 +133,14 @@ int Func00479F10(void *amx, int *params)
            ecx=params[2],edx=amx,eax=&cell; giving both
            scalar args named homes in load order may
            re-seed volatile coloring ecx-first. */
-        int *cell;
+        // B20R13: cell as 1-elem array; decayed address
+        // node replaces address-of-local node, aiming
+        // to re-seed GetAddr temp coloring ecx-first.
+        int *cell[1];
         register int addr = params[2];
         void *a = amx;
-        Helper00403100(a, addr, (int *)&cell);
-        Helper00403250(cell, elem->m_d, 0, 0, params[3]);
+        Helper00403100(a, addr, cell);
+        Helper00403250(cell[0], elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -175,9 +178,12 @@ int Func00479F70(void *amx, int *params)
            node (addr declared uninitialized) changes
            temp creation order for the call, aiming to
            shift coloring one step to ecx/edx/eax. */
+        // B20R13: comma-sequence addr load inside arg1
+        // so its temp is created before amx load,
+        // aiming ecx=params[2], edx=amx, eax=&cell.
         int addr;
         int cell;
-        Helper00403100(amx, addr = params[2], &cell);
+        Helper00403100((addr = params[2], amx), addr, &cell);
         Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -227,8 +233,11 @@ int Func0047A120(void *amx, int *params)
            as the template argument makes the assignment
            result the Write var source, aiming to seat
            the zero-extended value in eax. */
-        unsigned short vid;
-        bs.Method0044DF40(vid = (unsigned short)params[1]);
+        // B20R13: int-width vid; assignment result is
+        // int-typed, aiming to seat zero-extended value
+        // in eax (lea ecx temp) as orig, cast folds.
+        unsigned int vid;
+        bs.Method0044DF40((unsigned short)(vid = (unsigned short)params[1]));
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1], 0xffff, 2);
@@ -258,7 +267,10 @@ int Func0047A380(void *amx, int *params)
     // the register hint so GetPlayer's cmp ax,0x3e8
     // re-check and edi index save survive.
     CNetW49 *net = g_004FC438;
-    if (net->m_8->GetSlotW49(params[1])) {
+    register unsigned short idx;
+    if ((unsigned short)params[1] < 1000 &&
+        (idx = (unsigned short)params[1],
+         net->m_8->m_24de4[idx])) {
         CPlayerW49 *player =
             net->m_8->GetPlayer(params[1]);
         if (player) {

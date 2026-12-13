@@ -149,10 +149,12 @@ int Func00471E30(void *amx, int *params)
                in natives_r9_w27): state!=2 je seat,
                state!=3 je seat, or eax,-1 fallthrough,
                movzx seat out-of-line -- orig layout. */
-            return (player->m_2f95 != 2 &&
-                    player->m_2f95 != 3)
-                       ? -1
-                       : player->m_3021;
+            int ret = -1;
+            if (player->m_2f95 == 2 ||
+                player->m_2f95 == 3) {
+                ret = player->m_3021;
+            }
+            return ret;
         }
     }
     return -1;

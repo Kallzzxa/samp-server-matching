@@ -202,9 +202,9 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // volatile params+max overshot +16; max single use)
 {
     // B18R4: reverse decl = orig ascending slots; prec overlays buf.
-    int prec;
-    char buf[100];
-    int width;
+    char buf[100]; // Dose: buf declared before prec (orig
+    int prec;      // slots width<prec<buf ascending; prec-
+    int width;     // before-buf decl seated buf below prec)
     // B19R4: ch/sign/fill packed in one struct slot (orig byte
     // slots inside frame sub 7c; three separate char locals
     // each took a dword slot, obj +19). Expected frame shrink.
@@ -878,7 +878,7 @@ static int Func00405F6037B(int *dst, int *src,
             keep = *cell & nmask;
             shift2 = 32 - shift; // B18R12: shrink +4
             if (length > 0) {
-                rem = (int)((unsigned int)(length + 3) >> 2); // B19R7 shr
+                rem = (int)(((unsigned int)(length - 1) >> 2) + 1); // B20R13: orig dec/shr/inc count form
                 do {
                     v = *src >> shift;
                     cell++;
@@ -1065,18 +1065,18 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         params->m_c = params->m_10;
     }
     count = params->m_10 - params->m_c;
+    // Dose: maxlen born before the packed test (orig mov
+    // ecx,[esi+14] ahead of the jbe, dec ecx in the unpacked
+    // arm; per-arm params->m_14 reads sink the load into
+    // each branch)
+    int maxlen = params->m_14;
     if ((unsigned int)*src > 0xffffff) {
-        // B19R8: upstream n_strmid clamp expression repeated
-        // verbatim (params[5]*sizeof(cell)-1 twice; orig shl
-        // ecx,2 / lea edx,[ecx-1] / cmp / lea eax,[ecx-1];
-        // R7 cap4/cap locals CSE'd to lea ecx,[ecx*4-1],
-        // first diff +0x93, same size)
-        if ((unsigned int)count > (unsigned int)(params->m_14 * 4 - 1))
-            count = params->m_14 * 4 - 1;
+        if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1))
+            count = maxlen * 4 - 1;
         endAddr = params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
-        if (count > params->m_14 - 1)
-            count = params->m_14 - 1;
+        if (count > maxlen - 1)
+            count = maxlen - 1;
         endAddr = params->m_4 + count * 4 + 3;
     }
     if (Helper004061C037B(amx, endAddr))
@@ -2971,7 +2971,12 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     for (cur = vec; i < count; i++, cur++) {
         if (strcmp(name, (*cur)->m_0) == 0) {
             /* B20R12: ternary expiry, zero arm first (obj 390 vs orig 386, prefix matches through the strcmp/null/empty checks, first diff is the early-return jump distance +4; B18R10 if/else zero-first shape at both expiry sites duplicates test/store/add sequences -- !timeout ternary keeps zero-first ordering while letting VC7.1 merge each site into a single conditional store, ~2 bytes per site) */
-            vec[i]->m_4 = !timeout ? 0 : tick + timeout;
+            if (!timeout) {
+                vec[i]->m_4 = 0;
+                mutex->Unlock();
+                return;
+            }
+            vec[i]->m_4 = tick + timeout;
             mutex->Unlock();
             return;
         }

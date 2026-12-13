@@ -142,7 +142,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     // B18R11: hostCopy loaded after the early checks
     // (orig EBX=host after cmp m_c18,-1; top decl
     // hoisted the load ahead of the V10 call).
-    const char *hostCopy = host;
+    register const char *hostCopy = host; // B21: register hostCopy claimant (orig host=EBX callee-saved across socket/new/thread calls, this=ESI, zero=EDI; plain hostCopy may leave EBX to this/i and cascade coloring)
     if (m_c18 == -1) {
         m_c18 = g_00459B40_004F6331.Method00462A10(port, true, hostCopy);
         if (m_c18 == -1)
@@ -1522,6 +1522,7 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     // reliability, splitPacketCount (orig m_30 store
     // before xor EAX, m_8 store before m_c/push/mov ecx;
     // separate m_28/m_2c zero stores swapped both).
+    int prio = priority;
     int zero = (packet->m_30 = bits) - bits; /* B20R12: zero derived from m_30 assignment expression, data-dependent on the store (orig mov [EBP+0x30],ESI then xor EAX at +0xba; volatile store/named zero/int-cast all let scheduler hoist independent xor ahead of the store, 33 c0 vs 89 75; assignment-expression dependency untried) */
     packet->m_28 = zero;
     // B18R11: chained zero stores (orig xor EAX, both
@@ -1531,7 +1532,7 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
     // xor EAX, m_28/m_2c stores, m_1c store after the
     // m_0/m_8/m_c loads; separate m_1c obj +10).
     packet->m_0 = m_b4;
-    packet->m_8 = priority;
+    packet->m_8 = prio;
     packet->m_c = reliability;
     packet->m_1c = zero;
     // B19R6: upstream separate headerLength/maxDataSize locals
@@ -2234,6 +2235,7 @@ void CUnk0045DD40::Wrap()
         m_448 = m_438 + 500000 + pingProd; // B20R11F: histogram consumes pingProd
         m_440 = m_448 + 250000;
     }
+    m_28 = m_2e8.m_118;
     m_2d5 = (bool)zero;
     m_2d4 = (bool)zero;
     m_b8 = zero;
@@ -2241,7 +2243,6 @@ void CUnk0045DD40::Wrap()
     m_458 = zero;
     m_480 = (bool)zero;
     m_450 = zero;
-    m_28 = m_2e8.m_118;
     m_2c = zero;
     m_434 = (unsigned short)zero;
     m_436 = true;
@@ -3157,10 +3158,11 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
     // (orig push EBX/push EBP/mov EBP,this/xor EBX;
     // R11 register i alone spilled i to a push-ECX
     // frame, obj +19, prefix push ECX at +0x0).
-    register int i; // B20R11F: int i with ushort casts at scan/bound, implicit-this do-while kept (orig i=EBX inc EBX full/cmp BX,0x400/movzx uses, this=EBP, no frame; register ushort i obj +19 push-ECX frame spill at +0x0)
+    register CUnk00463E20 *self = this; // B21: register self + register int i in do-while form (orig push EBX/push EBP/mov EBP,this/xor EBX; self doses before were with ushort i or for+break and spilled, int-i do-while combo untried)
+    register int i;
     i = 0;
     do {
-        if (!m_0[(unsigned short)i])
+        if (!self->m_0[(unsigned short)i])
             break;
         i++;
     } while ((unsigned short)i < 1024);

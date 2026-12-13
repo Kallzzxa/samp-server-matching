@@ -1517,7 +1517,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // plain (register idx B20R6 inert same-size, obj
     // data=ebx vs orig edi=data/bl=idx+onStack; the
     // onStack ebx claimant is untried).
-    register unsigned char onStack = 0;
+#define onStack idx /* B20R13: orig single bl serves idx then onStack (mov bl,al, later xor bl,bl); one coalesced byte home should claim ebx and seat data in edi */
     // B20R3: register data alias claimed second (R2
     // register self inert, same size, +0x24 orig PUSH
     // ESI/PUSH EDI vs obj MOV; orig EDI=data, ESI=this
@@ -2387,9 +2387,10 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // call; orig duplicates GetTime per arm into
         // a shared arg tail -- asymmetry should break
         // the suffix identity).
+        unsigned char eq = id.Equal(&g_004CAC3C); // B20R13: orig Equal call, test al, then ebx/edi field loads, then jz
         int bsbits = bs.m_0;
         char *bsdata = bs.m_c;
-        if (id.Equal(&g_004CAC3C)) {
+        if (eq) {
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
@@ -2628,7 +2629,7 @@ void *CRak38::Method00457CA0()
     CQueue38 *queue = &self->m_de8;
 drain:
     {
-        CList38 *list = &self->m_dd0;
+        register CList38 *list = &self->m_dd0;
         // B20R10F: Head before the loop, re-Head at
         // the bottom before Push, while(node) test
         // (while(true)+break B20R6 and plain

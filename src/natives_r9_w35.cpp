@@ -221,13 +221,14 @@ int Func00476430(void *amx, int *params)
     // same encoding); copies stay unconditional as orig.
     CPoolW35W *pool =
         (CPoolW35W *)(*(CNetW35 * volatile *)&g_004FC438)->m_1c;
-    x = params[2];
-    y = params[3];
-    z = params[4];
-    zoom = params[5];
+    int *p = params;
+    x = p[2];
+    y = p[3];
+    z = p[4];
+    zoom = p[5];
     if (pool) {
-        if (pool->GetSlotState((unsigned short)params[1])) {
-            pool->SetPreviewRot((unsigned short)params[1], x,
+        if (pool->GetSlotState((unsigned short)p[1])) {
+            pool->SetPreviewRot((unsigned short)p[1], x,
                                 y, z, zoom);
             return 1;
         }
@@ -257,9 +258,9 @@ int Func004764B0(void *amx, int *params)
         // over cmp ax but the movzx edx,ax (3) dies, net -2.
         register unsigned short id = (unsigned short)p[1];
         if (id < 0x800 && pool->m_pp[id]) {
-            unsigned short c2 = (unsigned short)p[3];
             pool->SetPreviewVehCol(id,
-                                   (unsigned short)p[2], c2);
+                                   (unsigned short)p[2],
+                                   (unsigned short)p[3]);
             return 1;
         }
     }

@@ -137,11 +137,10 @@ int Func004714C0(void *amx, int *params)
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            float range = *(float *)&params[2];
-            float x = *(float *)&params[3];
-            float y = *(float *)&params[4];
-            float z = *(float *)&params[5];
-            if (player->Method004714C0(range, x, y, z)) {
+            if (player->Method004714C0(CtofW8(params[2]),
+                                       CtofW8(params[3]),
+                                       CtofW8(params[4]),
+                                       CtofW8(params[5]))) {
                 return 1;
             }
         }
@@ -180,9 +179,9 @@ int Func00471550(void *amx, int *params)
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            float x = *(float *)&params[2];
-            float y = *(float *)&params[3];
-            float z = *(float *)&params[4];
+            float x = CtofW8(params[2]);
+            float y = CtofW8(params[3]);
+            float z = CtofW8(params[4]);
             fDistance = player->Method004840F0(x, y, z);
         }
     }
@@ -234,15 +233,18 @@ int Func004716C0(void *amx, int *params)
        ecx), sink the si/ax id loads below the pool
        loads, and remove the repeated absolute net
        reloads that cost the extra 5 bytes. */
-    CNetW8 *net = g_004FC438;
     unsigned short vehicleid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
-    if (net->m_8 && net->m_c && vehicleid < 2000 &&
-        net->m_c->m_2014[vehicleid] &&
+    CPlayerPoolW8 *ppool;
+    CVehiclePoolW8 *vpool;
+    if ((ppool = g_004FC438->m_8) &&
+        (vpool = g_004FC438->m_c) &&
+        vehicleid < 2000 &&
+        vpool->m_2014[vehicleid] &&
         playerid < 1000 &&
-        net->m_8->m_24de4[playerid]) {
+        ppool->m_24de4[playerid]) {
         CPlayerW8 *player =
-            net->m_8->Method00463D80(playerid);
+            ppool->Method00463D80(playerid);
         if (player &&
             player->Method00465B90(vehicleid)) {
             return 1;
@@ -269,16 +271,14 @@ int Func00471730(void *amx, int *params)
     CNetW8 *net = g_004FC438;
     unsigned short actorid = (unsigned short)params[1];
     unsigned short playerid = (unsigned short)params[2];
+    CPlayerW8 *player;
     if (net->m_8 && net->m_28 && actorid < 1000 &&
         net->m_28->m_fa0[actorid] &&
         playerid < 1000 &&
-        net->m_8->m_24de4[playerid]) {
-        CPlayerW8 *player =
-            net->m_8->Method00463D80(playerid);
-        if (player &&
-            player->Method00465BD0(actorid)) {
-            return 1;
-        }
+        net->m_8->m_24de4[playerid] &&
+        (player = net->m_8->Method00463D80(playerid)) &&
+        player->Method00465BD0(actorid)) {
+        return 1;
     }
     return 0;
 }

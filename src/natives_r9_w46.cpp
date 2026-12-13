@@ -166,9 +166,9 @@ int Func004796C0(void *amx, int *params)
        into edx between y store and x store, z load in
        ecx after, pool deref in ecx after the z store. */
     CNetW46 *net;
-    pos.m_0 = (net = g_004FC438, params[2]);
-    pos.m_4 = params[3];
-    pos.m_8 = params[4];
+    CVecW46 init = {(net = g_004FC438, params[2]), params[3],
+                    params[4]};
+    pos = init;
     int angle = params[5];
     int model = params[1];
     return net->m_28->Method004645D0(model, &pos, angle);

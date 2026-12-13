@@ -170,8 +170,9 @@ int Func00479080(void *amx, int *params)
     // read only after the pool test and the GetPlayer
     // bound re-check (cmp ax,1000) is not CSE'd away.
     CPlayerPoolW45 *pool = g_004FC438->m_8;
+    register void *entry;
     if (pool &&
-        pool->GetSlotStateW45((unsigned short)params[1])) {
+        (entry = pool->EntryW45((unsigned short)params[1]))) {
         /* B20R12: register player temp (named pool local
            B20R11F inert, still obj 86 vs orig 88 = missing
            push/pop esi pair). Pinning the player pointer --

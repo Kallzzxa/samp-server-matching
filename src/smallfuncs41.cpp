@@ -285,8 +285,8 @@ int Func0047A230(void *amx, int *params)
         volatile int z;
         volatile int w;
     } fr41;
-    register CPlayerPoolA41 *pool41 = g_004FC438_A41->m_8; // B20R10F: register pool ecx claimant, no pool slot/reload (orig ecx=pool after bs ctor, esi=params; inline g->m_8 obj +1)
-    register int *par = params; // B19R10: par esi claimant (orig); no pool local (R9 pool slot made frame 0x12c vs orig 0x128, bs esp+0x1c vs +0x18)
+    register int *par = params; // B21: par declared before pool41 (orig mov esi,[esp+0x140] between the global load and the ecx=pool deref, after the bs ctor)
+    register CPlayerPoolA41 *pool41 = g_004FC438_A41->m_8; // B21: pool41 second (orig eax=global; esi=params; ecx=[eax+8]; mov ax,[esi+4])
     // B19R10: goto shared return-0 tail (orig jae/je far to tail
     // after return 1; R9 nested guard je short + body inline).
     if (!pool41->Entry25A41((unsigned short)par[1])) // B20R10F: pool41 guard // B20R4: plain early return (obj +17, goto tail duplicated dtor; orig inline dtor return-0, body fallthrough)
@@ -579,8 +579,7 @@ int Func0047B970(void *amx, int *params)
     register int *par = params; // Round 5: register par (ebx)
     // Round 7 (b18): flat early-return guard, pool first (orig
     // body fallthrough, return-0 tail after return 1).
-    if (pool && (unsigned short)par[1] < 1000 &&
-        pool->m_24de4[(unsigned short)par[1]]) { // B19R10: nested positive guard (orig far je/jae to xor eax tail after return 1; R9 flat returns short branches -4, strlen loop nop +3)
+    if (pool && pool->EntryA41((unsigned short)par[1])) { // B21: EntryA41 inline guard, single par[1] word read (orig mov ax,[ebx+4]; cmp ax,0x3e8; movzx edx,ax; entry test, three far jumps to xor tail; direct double-read guard may cache and reload the id word)
     Helper00403100(amx, par[2], (int *)&fr41.cell); // B19R8: frame cell addr
     Helper004031D0(fr41.cell, (int *)&fr41.len);
     register char *str; // B19R4: signed slen still -1; register str (orig esi home)
@@ -1942,9 +1941,7 @@ int Func00482190(void *amx, int *params)
         return 0;
     }
     int idx = g_004FC40C_C41.Method00482100(db); // B20R4: plain db
-    if (idx < 0)
-        return 0;
-    return idx + 1;
+    return idx < 0 ? 0 : idx + 1; // B21: ternary tail (orig test eax/jl to shared xor eax return-0, inc eax success epilogue)
 }
 
 // ---- 0x00482330 (db_query) ----
@@ -3239,7 +3236,7 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
         float dist = g_004FC438_D41->m_6e; // B20R5: dist second
         // Round 4: unsigned short loop counter (cmp si,ax;
         // cmp si,0x3e8 jae in original).
-        void **pp = &pool->m_24de4[0]; // B20R6: plain pp inside block
+        register void **pp = &pool->m_24de4[0]; // B21: register pp claimant inside block (orig pp=edi late push, pool=ebx, self=ebp; plain pp was the only non-register loop claimant)
         // Round 5: for loop (orig cmp si,0x3e8 at the bottom).
         for (; i != 1000; i++, pp++) { // Round 10: for form
             // Round 7 (b18): explicit i<1000 in the guard (orig

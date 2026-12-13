@@ -187,8 +187,8 @@ int Func00476F10(void *amx, int *params)
            and edx for params as orig.  Flat guard and
            volatile-top axes already tried R10/R10F;
            slot-local type untried here). */
-        int id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        unsigned short id = (unsigned short)params[1];
+        if (g_004FC438->m_8->GetSlotState(id)) {
             {
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(params[1]);

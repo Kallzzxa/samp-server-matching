@@ -135,8 +135,8 @@ int Func00474C20(void *amx, int *params)
         if (!playerPool) {
             return 0;
         }
-        int highest = playerPool->m_30d50;
-        for (int i = 0; i <= highest; i++) {
+        register int highest = playerPool->m_30d50;
+        for (register int i = 0; i <= highest; i++) {
             /* B20R12: volatile slot-pointer read.
              * Prior axes changed the accessor shape
              * (int 1/0 return, register temp, plain
@@ -197,6 +197,15 @@ int Func00474DA0(void *amx, int *params)
     if (!pool) {
         return 0;
     }
+    // attachid declared before the frame struct (the
+    // AttachPlayerObjectToVehicle decl order): orig
+    // loads si amid the rot stores with push ebx /
+    // push esi interleaved there and params held in
+    // eax for one pass over offset/rot/attachid/flag.
+    // Declaring attachid after the assignments lets
+    // VC shrink-wrap the pushes and re-derive params,
+    // folding several of those instructions away.
+    unsigned short attachid = (unsigned short)params[2];
     struct {
         unsigned char flag;
         int rot[3];
@@ -208,7 +217,6 @@ int Func00474DA0(void *amx, int *params)
     L.rot[0] = params[6];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
-    unsigned short attachid = (unsigned short)params[2];
     L.flag = (unsigned char)params[9];
     CObjW28 *obj;
     if ((unsigned short)params[1] < 2000 &&

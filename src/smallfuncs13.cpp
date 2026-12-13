@@ -1776,9 +1776,9 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx])
         // -- reverted to a plain char *d assigned in both
         // arms, new axis is the reversed subscript below.
-        char *d;
+        int d;
         if (i != len) {
-            d = dst; // B20R10F: plain d, see above
+            d = (int)dst; // B20R10F: plain d, see above
             char c;
         loop00496C30:
             c = s[i];
@@ -1842,7 +1842,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    subscript: the array base j=eax should seat as SIB
                    base with d=esi/ecx as index, as orig, same size.
                    Terminator store below gets the same form. */
-                (*(char (*)[1])j)[(int)d] = c; // B20R12: pointer-to-array cast, see above
+                (*(char (*)[1])j)[d] = c; // B20R12: pointer-to-array cast, see above
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1860,9 +1860,9 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 goto loop00496C30;
             }
         } else {
-            d = dst; // B20R10F: empty-arm d load
+            d = (int)dst; // B20R10F: empty-arm d load
         }
-        (*(char (*)[1])j)[(int)d] = 0; // B20R12: pointer-to-array cast, see above
+        (*(char (*)[1])j)[d] = 0; // B20R12: pointer-to-array cast, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2168,9 +2168,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // the remaining callee home esi (restoring the
     // push/pop, +2), freeing edx for nc. Twin B gets
     // a trim-helper nc instead, so levers separable.
-    for (ia = 0; ia < na; ia++)
-        if (aa[ia] != 0)
-            break;
+    ia = Scan0049B8F0(aa, na);
     // B19R2: R1 register-hint dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax; hints dropped). ic born
@@ -2272,7 +2270,9 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // to reserve at entry, nc should take the
     // volatile edx home. Twin 0x0049b970 same.
     // B19R12: ic/o named assignments, see decl note.
-    ic = Scan0049B8F0(bb, nc);
+    for (ic = 0; ic < nc; ic++)
+        if (bb[ic] != 0)
+            break;
     // Dose: o born as a call-argument assignment
     // (B20R5 trim-helper na still nc=ecx/ia xor edx
     // vs orig nc=edx/ia=esi, same 119; obj loads out
@@ -2621,7 +2621,9 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // twin A). ia live across the ic scan as a helper
     // return should claim the callee esi home, freeing
     // edx for nc, ecx untouched as orig.
-    ia = Scan(aa, na);
+    for (ia = 0; ia < na; ia++)
+        if (aa[ia] != 0)
+            break;
     // B20R3: ic via the member Scan helper (B20R2 nc-before-ia
     // decl order inert, same 119, nc=ecx vs orig nc=edx, ia
     // xor edx vs orig ia=esi). The member helper's implicit

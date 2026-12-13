@@ -75,7 +75,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // Volatile stores cannot use the zero register, so
     // ebx should die entirely: -push/pop/xor, imm stores
     // +4 each, tests shrink.  Predict +20 toward orig.
-    PluginData_s *pPluginData = new PluginData_s;
+    PluginData_s *pPluginData = new PluginData_s();
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
         delete pPluginData;

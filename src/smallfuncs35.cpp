@@ -911,18 +911,22 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             // speculative / jz / test ebp); gm-first
             // reversed the two loads, same-size.
             {
-                CFilterScripts35 *fs = m_4;
-                // B20R12: gm reference bound at entry above,
-                // orig mov ebp,[esi] speculative before fs jz
-                // speculative between fs test and its jz
-                if (fs) {
+                CFilterScripts35 &fs = *m_4;
+                // B21: fs as a reference like gm/player
+                // (orig mov ecx,[esi+4] / test ecx kept in
+                // ecx for the bf30 call, mov ebp,[esi]
+                // speculative between the fs test and its
+                // jz); pointer fs was same-size with the
+                // player/gm pair swapped. Reference
+                // claimant class untried for fs.
+                if (&fs) {
                 if (&gm) { // B21
                     // R13: explicit goto mirroring orig
                     // branches (bf30 zero falls into the
                     // 63da0 block, eb60 nonzero jumps to
                     // the end); the || compound was
                     // same-size, bytes off.
-                    if (fs->Method0046BF30(packet->m_0)) {
+                    if (fs.Method0046BF30(packet->m_0)) {
                         if (gm.Method0046EB60(packet->m_0)) { // B19R14
                             goto done495280;
                         }
@@ -1233,7 +1237,7 @@ void Func00497890(CArg00497890 *arg)
     // [eax+8]/[eax+0xc] field displacements, so orig
     // add eax,8 / mov edi,[eax] / mov bx,[eax+4]
     // should materialise (+3).
-    CId35 pidc; // B20R11: struct assignment, not init/scalars
+    register CId35 pidc; // B21: register struct copy claimant
     pidc = arg->m_8; // B20R11
     pidLo = pidc.m_0; // B20R11
     pidHi = pidc.m_4; // B20R11
@@ -2826,7 +2830,7 @@ struct CUnk0049B860 {
     // R8: throw() removed again (R7 throw() collapsed the
     // EH frame 148->104 and likely cost credited
     // funclets); back to the R6 declaration.
-    void Method0049B5C0(CStr0049B860 *out, int radix);
+    void Method0049B5C0(CStr0049B860 *out, int radix) throw();
     CStr0049B860 Method0049B860(int radix);
 };
 
@@ -3123,7 +3127,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        declared first without a live range may rotate the
        trio back while the name load still sinks to orig's
        post-memset edi point. */
-    register const char *nm; // B20R12
+    const char *nm; // B21: plain nm declared before idx, bound after memset
     register unsigned int idx =
         *(unsigned int *)((char *)this + 0xc1); // B20R10F
     // B20R4: e declared after idx (pointer e first

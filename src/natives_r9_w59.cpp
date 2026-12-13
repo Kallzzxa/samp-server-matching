@@ -133,8 +133,8 @@ int Func0047EDF0(void *amx, int *params)
     // Loading m_14 first should claim eax for objPool
     // while net is still live for the m_8 load, forcing
     // net into ecx (8b0d, +1) as in orig.
-    CObjPoolW59 *objPool = net->m_14;
     CPlayerPoolW59 *pool = net->m_8;
+    CObjPoolW59 *objPool;
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
@@ -148,6 +148,7 @@ int Func0047EDF0(void *amx, int *params)
     unsigned short playerid2 = (unsigned short)params[1];
     if (pool->GetSlotState(playerid) &&
         (objectid = (unsigned short)params[2],
+         objPool = net->m_14,
          obj = objPool->GetPlayer(playerid2, objectid)) &&
         (obj->m_96 & 1)) {
         obj->m_96 = obj->m_96 & 0xfe;
@@ -180,12 +181,10 @@ int Func0047F7E0(void *amx, int *params)
     // Sends reload/truncate; caching both ids once
     // should seat them in callee-saved regs and drop
     // the extra reload encodings (-2).
-    unsigned short objectid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
-    if (objectid < 2000 &&
-        net->m_14->m_f46280[objectid] &&
-        playerid < 1000 &&
-        net->m_8->m_25d84[playerid]) {
+    if ((unsigned short)params[1] < 2000 &&
+        net->m_14->m_f46280[(unsigned short)params[1]] &&
+        (unsigned short)params[2] < 1000 &&
+        net->m_8->m_25d84[(unsigned short)params[2]]) {
         // B20R11: f4/f5 declared before bs (orig slots
         // esp+0x18/0x1c just below bs at esp+0x20, while
         // f6/f7/f8 sit at esp+8/0xc/0x10); assignments
@@ -193,8 +192,8 @@ int Func0047F7E0(void *amx, int *params)
         float f4;
         float f5;
         CBitW59 bs;
-        Write16UW59(&bs, objectid);
-        Write16UW59(&bs, playerid);
+        Write16UW59(&bs, (unsigned short)params[1]);
+        Write16UW59(&bs, (unsigned short)params[2]);
         // Fix4: no f3 local -- orig fld params[3] /
         // fstp straight into the Write temp, while
         // params[4..8] are hoisted into locals first.
@@ -219,9 +218,9 @@ int Func0047F7E0(void *amx, int *params)
         WriteFloatW59(&bs, f7);
         WriteFloatW59(&bs, f8);
         g_004FC438->Send00493A40(g_sz004BE974, &bs,
-                                 playerid, 2);
+                                 (unsigned short)params[2], 2);
         g_004FC438->Send00493C10(g_sz004BE974, &bs,
-                                 playerid, 2);
+                                 (unsigned short)params[2], 2);
     }
     return 0;
 }
@@ -235,7 +234,8 @@ int Func0047F9D0(void *amx, int *params)
     // ecx=pool); inline g->m_8->GetPlayer seats g in
     // ecx (8b0d, +1, w14 pattern).
     CPlayerPoolW59 *pool = g_004FC438->m_8;
-    CPlayerW59 *player = pool->GetPlayer(params[1]);
+    CPlayerW59 *player =
+        pool->GetPlayer((unsigned short)params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
         CBitW59 bs;
@@ -296,7 +296,7 @@ valid:
         // pool via [edx+8] for the store; the inline
         // slot test CSE'd both away (obj -6).
         if (pool->GetSlotState(playerid)) {
-            net->m_8->m_25d84[playerid]->m_3020 = style;
+            net->m_8->SetStyleW59(playerid, style);
             CBitW59 bs;
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);

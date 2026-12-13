@@ -938,9 +938,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
              * schedule amid the staging stores and hold
              * in edi as orig.  Same value (no intervening
              * write), same instruction multiset/size. */
-            ScaleKbitsReceived(
-                kbitsPerSecondReceived,
-                messagesInQueue));
+            kbitsPerSecondReceived * 0.001);
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

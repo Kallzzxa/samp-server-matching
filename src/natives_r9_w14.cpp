@@ -162,13 +162,13 @@ GetModeFastW14(CPlayerW14 *player)
 
 int Func004724A0(void *amx, int *params)
 {
+    register CPlayerW14 *player;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        pool = (CPlayerPoolW14 *)pool->GetPlayer(
-            (unsigned short)params[1]);
-        if (pool) {
-            return GetModeFastW14((CPlayerW14 *)pool);
+        player = pool->GetPlayer((unsigned short)params[1]);
+        if (player) {
+            return player->m_0;
         }
     }
     return -1;
@@ -194,7 +194,8 @@ int Func004724F0(void *amx, int *params)
         CPlayerW14 * const player = pool->GetPlayer(
             (unsigned short)params[1]);
         if (player) {
-            f = player->GetAspectW14();
+            int idx = player->m_1e;
+            f = (float)idx * g_004BE488 + g_004BE484;
         }
     }
     return *(int *)&f;
@@ -211,18 +212,21 @@ int Func00472560(void *amx, int *params)
     // vs ecx, [eax+0x1d] vs [ecx+0x1d]).  First-
     // declared coloring may claim ECX, sharing the
     // dying pool's seat as in orig.
-    CPlayerW14 *player;
+    // B20R13: flat && chain with the player
+    // assignment as third operand (single GetPlayer
+    // call; R3 flat form called it twice, +24B).
+    // All four fail branches thread to the merged
+    // return as in orig, and the assignment-result
+    // temp may seat ECX overwriting the dying pool
+    // instead of coalescing with the EAX index.
     float f = 0.0f;
     CPlayerPoolW14 *pool = g_004FC438->m_8;
-    if (pool) {
-        unsigned short id = (unsigned short)params[1];
-        if (pool->GetSlotState(id)) {
-            player =
-                pool->GetPlayer((unsigned short)params[1]);
-            if (player) {
-                f = player->GetZoomW14();
-            }
-        }
+    CPlayerW14 *player;
+    if (pool &&
+        pool->GetSlotState((unsigned short)params[1]) &&
+        (player = pool->GetPlayer(
+             (unsigned short)params[1]))) {
+        f = player->GetZoomW14();
     }
     return *(int *)&f;
 }

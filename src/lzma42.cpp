@@ -218,14 +218,16 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
     // B20R4: dictSize store back to the late orig point
     // (0x48abdb, with hashSizeSum/cyclicBufferSize stores;
     // B20R3 early store lengthened dict live range).
+    unsigned int pool = a3 + a4;
     EU424(p, 0x40) = dictSize + a3 + 1;
+    pool += a5;
     EU424(p, 0x44) = a5 + a4;
     // Batch 17 R9: m_20 store before the helper call
     // (orig ebp=a4 loaded with the pool sums and kept
     // across the call for the m_20 store after it; a4
     // first used after the call was reloaded from its
     // parameter slot).
-    if (!Helper0048A7E0_424(p, ((a3 + a4 + a5) >> 1) + size + 0x80000,
+    if (!Helper0048A7E0_424(p, ((pool) >> 1) + size + 0x80000,
                             alloc))
         goto fail;
     {
@@ -441,7 +443,17 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // pointer dose (volatile son kept; both
     // volatile overshot +2 inert R4-R6, orig
     // distances stored back once at the exits).
-    unsigned int *distances,
+    /* B20R13: volatile distances on the B20R11 while +
+       break-len-loop skeleton (obj 346 vs orig 373, -27;
+       orig reloads edi=[distances slot] at the match
+       store, the pb/cur compare join and the zero exit,
+       and stores the advanced pointer back to its slot,
+       while plain distances stays in a register across
+       the loop.  Volatile distances was last judged on
+       the pre-break-form skeletons, never with the
+       break len loop.  Top-level volatile on the
+       pointer parameter is unmangled). */
+    unsigned int *volatile distances,
     // B20R2: plain matchMinLen (plain cutValue +
     // while form B19R14 obj 370 vs orig 373, -3;
     // orig cmp/store matchMinLen in its parameter
@@ -804,7 +816,7 @@ __declspec(noinline) void Func0048B030(
     while (cutValue-- != 0) {
         unsigned int *pair;
         const unsigned char *pb;
-        unsigned int len;
+        register unsigned int len;
         if (delta >= cyclicBufferSize)
             break;
         // Batch 17 R5: faithful LzFind form -- unsigned
@@ -1130,6 +1142,18 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // declaration order should differentiate
     // its homes, break the cross-jump and emit
     // both tails, +20).
+    /* B20R13: result difference materialised into len
+       BEFORE the second advance tail (obj 367 vs orig
+       396, -29 = one cross-jumped advance tail; orig
+       computes edi=result-dist, sar edi,2 before the
+       tail increments/stores and keeps edi live across
+       them, while tail1 returns literal 2 after the
+       pops -- that pre-tail sar is what differentiates
+       the two suffixes.  B20R11F kept only the result
+       pointer live with the difference taken after the
+       tail, so the tails still merged; len's home is
+       already edi from len=2). */
+    len = (unsigned int)(result - dist);
     {
         unsigned int clim = p->m_8;
         unsigned int cpos = p->m_4;
@@ -1144,7 +1168,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         if (cpos == clim)
             Helper0048AD70_424(p);
     }
-    return (unsigned int)(result - dist); /* B20R11F */
+    return len;
 }
 
 // Batch 17 R4: b3a0/b560 decl-order + no-pos changes reverted --

@@ -1384,7 +1384,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // never with plain rem hoisted + volatile
     // dest2 + register node; hint may claim edi
     // and restore homing bytes.
-    register int remaining = len;
+    int remaining = len;
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov

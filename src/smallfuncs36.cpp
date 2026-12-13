@@ -1599,18 +1599,18 @@ __declspec(noinline) static void *Func004A974D(
             idx = 0;
             while ((unsigned int)idx <
                    (unsigned int)((CFuncInfo974D *)b)->m_c) {
-                // Round 4: nested positive tests (orig
-                // cmp/jle skip, cmp/jg skip layout).
-                if (state > ((CTryEntry974D *)((char *)tryMap +
-                                               idx * 20))
-                                ->m_4) {
-                  if (state <= ((CTryEntry974D *)((char *)tryMap +
-                                                idx * 20))
-                                   ->m_8) {
-                    state = ((CTryEntry974D *)((char *)tryMap +
-                                               idx * 20))
-                                    ->m_4 +
-                            1;
+                // B21: entry pointer computed once per
+                // iteration (orig lea esi,[edx+edx*4] /
+                // lea esi,[ebx+esi*4], then [esi+4]/
+                // [esi+8] tests); recomputing the
+                // tryMap+idx*20 address at each test
+                // was same-size, bytes off in handler.
+                CTryEntry974D *entry =
+                    (CTryEntry974D *)((char *)tryMap +
+                                      idx * 20);
+                if (state > entry->m_4) {
+                  if (state <= entry->m_8) {
+                    state = entry->m_4 + 1;
                     state = ((int *)unwind)[state * 2];
                     break;
                   }

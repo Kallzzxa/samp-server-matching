@@ -529,8 +529,7 @@ struct CNode0040FDA0 {
            [esi+2],1 / push edi / push eax / mov
            [esi+0x20],di / call, 52 -> 47. */
         unsigned char *flag = &m_b2;
-        *flag |= 1;
-        return child;
+        return (*flag |= 1, child); // B20R13: comma-sequenced or in return expr
     }
     char _pad3[0x20 - 0x10];
     unsigned short m_w20;

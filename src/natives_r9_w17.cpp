@@ -90,7 +90,13 @@ int Func00472CB0(void *amx, int *params)
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            return pool->GetPlayer(id)->m_3076;
+            // B20R13: direct array load instead of
+            // the forceinline GetPlayer return temp
+            // (still EDX, coalescing with entry);
+            // an unnamed direct indexed load feeding
+            // the movzx return may reuse the EAX
+            // index register as in orig.
+            return pool->m_25d84[id]->m_3076;
         }
     }
     return 0xffff;
@@ -117,8 +123,7 @@ int Func00472CF0(void *amx, int *params)
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            CPlayerW17 *player;
-            return (player = pool->m_25d84[id])->m_3078;
+            return pool->GetPlayer(id)->m_3078;
         }
     }
     return 0xffff;
@@ -163,10 +168,8 @@ int Func00472D30(void *amx, int *params)
             // letting the optimiser fold the test
             // into memory.  Semantics unchanged (one
             // read of the slot, same null test).
-            register int e =
-                *(int volatile *)&pool->m_24de4[
-                    (unsigned short)params[1]];
-            if (e) {
+            void *e = pool->m_24de4[(unsigned short)params[1]];
+            if (e != 0) {
                 CPlayerW17 *player =
                     pool->m_25d84[(unsigned short)params[1]];
                 int *cell;

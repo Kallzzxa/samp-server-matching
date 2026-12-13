@@ -1759,7 +1759,7 @@ int Func004708E0(void *amx, int *params)
     // the virtual call and sink xor edi,edi to
     // the bound-fail arm as in orig, dropping
     // the fail-tail pop.  Predict 167 -> 166.
-    char *name = 0;
+    char *name;
     /* B20R12: two-arg __fastcall element dummy
        (single-ptr PlayerSet24 B20R6 inert: the
        element load itself stayed in the caller

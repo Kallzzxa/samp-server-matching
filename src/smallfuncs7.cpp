@@ -1244,8 +1244,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // increment on the pointer-typed m_c is untried and
     // should coalesce into node's ESI home with the
     // push interleaving before the store).
-    node =
-        (CNode00482F40 *)++self->m_c; /* B20R11: pointer-typed ++ value born in node */
+    ++self->m_c;
+    node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -3179,7 +3179,8 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        the arg-slot reloads on the append path, and
        trim the 7 excess bytes). */
     register CNode0040C470 *node = arg.m_0;
-    if (!node || !node->m_b9) return;
+    if (!node) return;
+    if (!node->m_b9) return;
     {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop

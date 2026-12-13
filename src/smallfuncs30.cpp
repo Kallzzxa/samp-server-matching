@@ -1641,14 +1641,18 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // for form may have folded the pre-check one
         // byte shorter.
         if (index < m_8) {
+            int off = 0;
             do {
-                if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
+                CEntry0044FF40 *entry =
+                    (CEntry0044FF40 *)((char *)m_33c + off);
+                if (entry->m_0 && entry->m_cb0 == 8) {
                     if (found < *cnt) {
-                        *out = m_33c[index].m_id;
+                        *out = entry->m_id;
                     }
                     cached = ++found;
                     ++out;
                 }
+                off += 0xcb8;
             } while (++index < m_8);
         }
         *cnt = (unsigned short)cached;
@@ -2543,8 +2547,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a10,
                    *(volatile int *)&a11,
                    *(volatile int *)&a12);
-    }
-    {
+    } else {
         // B18R7: mapping re-derived counting pushes: id=
         // (a6, (unsigned short)a1), a7 unused, sixth arg
         // a5; volatile reads of a1/a3/a4/a5 too (orig

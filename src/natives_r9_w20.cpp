@@ -146,11 +146,21 @@ int Func004732A0(void *amx, int *params)
             // the 360 const first -- fld const/fadd st1
             // per arm, +2 each = +4, smallfuncs40 R6
             // note on the same reference-alias shape).
-            if ((angle = (float)atan2(-veh->m_1c, veh->m_20) *
-                         g_004BB33C) < g_004B2700)
-                angle = angle + g_004BB338;
+            // Separate assign + compound adjust: the exact
+            // smallfuncs40 vehicle-sync angle shape (fst
+            // angle / fcomp 0 / fld reload before fnstsw,
+            // fadd on the stacked value, fcomp 360
+            // consuming the reload, fld reload for fsub).
+            // Assign-in-compare + non-compound (B20R10F/
+            // B20R11F) predated the frame-struct/shared-
+            // tail layout and keep an extra fld/fstp pair
+            // in the adjust block.
+            angle = (float)atan2(-veh->m_1c, veh->m_20) *
+                    g_004BB33C;
+            if (angle < g_004B2700)
+                angle += g_004BB338;
             else if (angle >= g_004BB338)
-                angle = angle - g_004BB338;
+                angle -= g_004BB338;
         }
         *frame.cell = *(int *)&frame.angle;
         return 1;

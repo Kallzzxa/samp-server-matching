@@ -933,7 +933,13 @@ void Func00498340(CRpc44A *arg)
     // a separate filter local competed for esi/ebx).
     // B19R5: filter into game's variable (see above).
     pool = (CPlayerPool44A *)((CNet44A *)pool)->m_4; // B20R3
-    CFilter44A *filter = (CFilter44A *)pool;
+    // B20R13: filter as reference alias of pool itself
+    // (orig mov edi,[edi+4] in place, game edi / pid
+    // esi; a separate filter local is another claimant
+    // for the edi home -- aliasing it onto pool removes
+    // that live range so pool keeps edi and pid falls
+    // to sender's dead esi)
+    CFilter44A *&filter = (CFilter44A *&)pool;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -1437,7 +1443,13 @@ void Func00499090(CRpc44A *arg)
     // doses). Dead claimant overwritten by V57 below;
     // coalescing may seat id in ebx. No size change.
     int id = sender.m_4;
-    id = g_0051C18C44A->V57(sender);
+    // B20R13: id truncated at birth on the int local
+    // (orig mov ebx,eax / cmp bx,1000 / movzx edi,bx,
+    // tick-i ebp; ushort-typed id and split id16 were
+    // inert, truncation-at-birth in the claimant plus
+    // guard-helper context is untried -- the narrow
+    // born range may seat id in sender's dead ebx)
+    id = (unsigned short)g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
         return;
     }
@@ -2779,7 +2791,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
            for the comparison, and count is dead after the
            guard so no slot store should survive, +2). */
         int count;
-        if ((count = m_c1) > i) {
+        if (i < (count = m_c1)) { // B20R13: assignment as right operand, forces eax load vs cmp-mem fold
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -4045,8 +4057,8 @@ handlerTest:
             *slot = (CSigHandler44D)zero; // B20R11F: orig mov [esi],ecx
         }
     } __finally {
-        if (global)
-            Helper004A39BA44D(0); // B19R14: literal zero
+        if (global != zero)
+            Helper004A39BA44D(zero); // B20R13: zero claimant into finally body
     }
     if (sig == 8)
         ((CSigHandler2_44D)handler)(8, pv.ptd->m_5c);
