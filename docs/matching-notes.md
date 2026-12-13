@@ -1958,3 +1958,22 @@ unchanged: samp-server **3511/3740 (93.88%, bytes
 bytes 64.51%)**. Remaining: 229. Struct-layout cluster
 approach also yielded zero this round; plateau deepens,
 100% all-C++ not near.
+
+## Batch 20 round 30 (2026-12-13)
+
+Pool rotated after four straight +0 rounds (26-29) on the
+closest-137: skipped the 50 closest (most-dosed), took the
+next tier — 119 targets (22 Pawn natives, max 6 per file,
+file-exclusive; sqlite3.c excluded), 45 workers,
+matched-twin transplant + size-delta approach, feedback CI
+49117689509. 129 dose patches proposed, 119 applied over 45
+files (10 duplicate addresses, all 0x0046d2a0). CI
+49118562853 failed host compile (smallfuncs15/39 only);
+those doses dropped. CI 49118763335 success: **+0 matched,
+zero losses** ([MATCH] set identical to round 29 at 3745;
+announce 47 / samp-npc 392 unchanged). matched.txt union
+unchanged: samp-server **3511/3740 (93.88%, bytes
+525812/652768 = 80.55%)**, total **3950/5243 (75.34%,
+bytes 64.51%)**. Remaining: 229. Fifth straight zero-gain
+round; rotated pool + twin-transplant also yielded zero.
+Plateau deep; 100% all-C++ not near.
