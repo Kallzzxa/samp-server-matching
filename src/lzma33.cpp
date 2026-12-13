@@ -802,7 +802,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                load, pinning crc/byte1/dh in orig order so
                crc takes edi, hash the freed ecx, hashValue
                stays edx; same size, scheduling only. */
-            volatile unsigned char *data = p->m_0;
+            unsigned char *data = p->m_0; /* B20R50: plain data pointee in hv context (obj 165 vs orig 163, +2 mov ecx,edx copy; plain mask R49/plain hashValue R48 inert, volatile pointee since R16 never reverted in hv context). Asm ecx=data once, edi=crc[data[0]], eax=data[1], edx=0/dh=data[2], ecx=m_24 hash base into freed ecx, edi=mask->pos, edx=hashValue, no copy. Volatile byte loads pin crc/byte1/dh against volatile m_24 load, rotating hash to edi and birthing copy; plain data seats ecx short-lived, hash freed ecx, copy drops -2. */
             // B20R2: hash base loaded BEFORE the hash2
             // calc and hash2 unmasked again (masked
             // calc B19R14 inert at obj 165 vs orig
@@ -1069,7 +1069,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                unsigned hash2/hashValue xor chain in eax, so hash3
                materialises via mov edx,eax with the long and-form
                at its masked store, +3. Bit pattern/slots identical. */
-            register int hash3Value;
+            int hash3Value; /* B20R50: plain signed hash3Value in hv context (obj 212 vs orig 213, -1 short and-form; plain pos R49/plain oldPos R48 inert, hash3 register since R12/R28 never de-claimed in hv context). Asm xor eax,edx hash3 in eax, shl ecx,5, xor ecx,eax, mov edx,eax copy, eax=hash base, and edx,0xffff long form, edi=hash2 and edi,0x3ff. Register hash3 claims a seat rotating chain so one and coalesces short in eax; plain hash3 seats edx by liveness to its store, both copies long and-forms +1. */
             /* B20R25: register hashValue alone (obj 210 vs orig 213,
                -3 = mov edx,eax hash3 copy + long and edx,0xffff
                coalesced into eax).  Register hash3 B20R12, register
@@ -1613,7 +1613,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // chain claims ebx first, crc/hash2 edi,
             // short-lived mask ebp freed for oldPos;
             // scheduler may still emit crc load first).
-            register unsigned int mask; /* B20R11F: mask seat, assigned below */
+            unsigned int mask; /* B20R50: plain mask in hv context (obj 165 vs orig 171, -6 copies coalesced; plain oldPos R49/plain pos R48 inert, mask register since R11F never de-claimed in hv context). Asm ebp=[esi+0x2c] mask, ebx=pos, dh=data[2], ecx=crc[data[3]], xor eax,edi, shl ecx,5, mov edi,eax hash2, xor eax,edx, xor ecx,eax, and ecx,ebp, mov edx,eax hash3, long and edx,0xffff/and edi,0x3ff, ebp=oldPos. Register mask claims callee-saved seat rotating chain so hash2/hash3 born in edi/edx with no copies; plain mask seats ebp by liveness (volatile m_2c load still pinned), hv eax copies to edi/edx with long ands +6. */
             // B19R14: upstream HASH2/3/4_CALC masked
             // forms, copy locals dropped (twin of
             // 48b850; orig edi=hash2 copy / edx=hash3

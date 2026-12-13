@@ -1855,61 +1855,36 @@ int Func0047D7A0(void *amx,
        after it mirrors that order and may claim both callee-
        saved saves in the prologue; bs-first was only tried in
        the plain R37 body without register pool + p ref. */
+    /* B20R50: p reference dropped, direct params-> uses,
+       nested single-epilogue guards (R49 early returns
+       bloated obj 250->271 by duplicating the bs-dtor
+       epilogue, seh-tail reloc at +0x4c; orig pool je /
+       cmp ax,3e8 jnc / Is jz all forward to ONE dtor
+       epilogue at 47d86a, push ebx/push esi/lea
+       ecx,[esp+0xc] in prologue, mov esi,[esp+0x134]
+       only after pool je). The p reference claimant born
+       after bs was present through R41-R49; removing it
+       leaves params itself (register, const pointee) as
+       the sole esi claimant alongside register pool=ebx,
+       untried in this ushort-m_4/void*-Is/member-Write16
+       shape -- direct params was only tried pre-claimant
+       (B19R11 plain / B19R8 volatile). Semantics same. */
     CBit0047D7A0 bs;
     register CPool0047D7A0 *pool;
-    const CParams0047D7A0 &p = *params;
-    /* B20R44: register pool claimant (R43 register params +
-       goto + p-ref inert: push esi shrink-wrapped past lea
-       ecx,bs at +0x1c; orig push ebx/push esi/lea ecx,[esp+c]
-       then ctor, pool=ebx, params load after pool je). Register
-       hint on pool (ebx) alongside register params (esi) may
-       claim both callee-saved saves in prologue order. */
-    pool = g_p0047D7A0_004FC438->m_8;  /* B20R46: assign after bs ctor, decl above */
-    /* B20R42: goto-exit guard (nested/flat-&&/reference/
-       copy/register claimant doses all left push esi
-       shrink-wrapped past lea ecx,bs at +0x1c; orig push
-       ebx/push esi/lea ecx,[esp+c], pool je to single
-       epilogue, params load only after pool je). A goto
-       to the single return makes the exit a forward jump
-       to the shared bs-dtor epilogue exactly as orig je
-       47d86a, changing shrink-wrap context; semantics
-       identical. */
-    /* B20R45: nested-positive guards with current claimants
-       (flat-|| goto R42-R44 inert: push esi shrink-wrapped
-       past lea ecx,bs at +0x1c, orig push ebx/push esi/lea
-       ecx,[esp+c], pool je / cmp ax,3e8 jnc / Is jz all to
-       single epilogue, mov esi,[esp+134] after pool je).
-       Nested if(pool){if(Is){body}} mirrors orig branch
-       targets as positive tests; nested was only tried
-       pre-p-ref/register-pool/register-params combo, may
-       claim esi save in prologue. Semantics identical. */
-    /* B20R48: while+break guard shape (nested-positive R45-R47, flat-&& R39, goto-exit R42, register/copy/ref claimants all inert: push esi shrink-wrapped past lea ecx,bs at +0x1c, orig push ebx/push esi/lea ecx,[esp+0xc] with mov esi,[esp+0x134] only after pool je). Orig je/jnc/jz all jump forward to the single dtor epilogue and esi save is in the prologue despite params loading after the pool test -- a loop header makes params/pool live across a back-edge in the allocator's view, which may claim the esi save in prologue order while the load still sinks past the pool je. Semantics identical: body runs at most once. */
-    /* B20R49: early-return guards (while+break R48, nested
-       R45-R47, goto R42, flat-&& R39 all inert: push esi
-       shrink-wrapped past lea ecx,bs at +0x1c; orig push
-       ebx/push esi/lea ecx,[esp+0xc], pool je / cmp ax,3e8
-       jnc / Is jz all forward to the single dtor epilogue,
-       mov esi,[esp+0x134] only after pool je). Two separate
-       early returns mirror orig exit polarity literally --
-       each guard is an exit test, not a positive body test --
-       untried in this body; params claimant may claim the
-       esi save in the prologue while its load sinks past
-       the pool je. Semantics identical (return 1 either way). */
-    if (!pool)
-        return 1;
-    if (!pool->Is(p.m_4))
-        return 1;
-    {
-        int flag = p.m_8;
-        bs.Write16(p.m_4);
-        if (flag || pool->At(p.m_4)) {
-            g_p0047D7A0_004FC438->SendC00493A40(
+    pool = g_p0047D7A0_004FC438->m_8;
+    if (pool) {
+        if (pool->Is(params->m_4)) {
+            int flag = params->m_8;
+            bs.Write16(params->m_4);
+            if (flag || pool->At(params->m_4)) {
+                g_p0047D7A0_004FC438->SendC00493A40(
+                    g_sz0047D7A0_004BE944, &bs,
+                    (unsigned short)params->m_4, 2);
+            }
+            g_p0047D7A0_004FC438->Send00493C10(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)p.m_4, 2);
+                (unsigned short)params->m_4, 2);
         }
-        g_p0047D7A0_004FC438->Send00493C10(
-            g_sz0047D7A0_004BE944, &bs,
-            (unsigned short)p.m_4, 2);
     }
     return 1;
 }
@@ -2382,8 +2357,20 @@ void CUnk00485DB0::Wrap(char *p)
            in the old non-union frame without the
            cast (movzx, -2); helper-temp/volatile/
            wp/decl-order axes all tried. */
-        fr.x = (unsigned short)m_2d53;
-        bs.Write((char *)&fr.x, 16, 1);
+        /* B20R50: write through ushort w home (fr.w ref),
+           int-cell m_2d53 kept (fr.x=(ushort)m_2d53 since
+           R17/R30: obj 240 vs orig 242). Orig xor edx,edx /
+           mov dx,[esi+0x2d53] / push 1/16 / lea eax,slot /
+           push eax / lea ecx,bs / mov [slot],edx, then xor
+           ecx/mov cx,[esi+0x2d53] at Send. An int-home
+           assignment from the cast folds to movzx edx,word
+           (-2); a ushort address-taken home w assigned from
+           the int cell materialises xor edx/mov dx + dword
+           slot store as in matched twins, while int cell
+           keeps Send xor ecx/mov cx. w-assign was only tried
+           with ushort field (R16, 241), never int cell. */
+        w = (unsigned short)m_2d53;
+        bs.Write((char *)&w, 16, 1);
         bs.Write2(p, 0x28);  // B20R10: direct p
         g_p00485DB0_004FC438->Send00493D40(
             &bs, m_2d53, 0);  // B19R10: field direct
@@ -3082,7 +3069,18 @@ int __fastcall Func0048966F(CUnk0048966F *self,
                 if (id0048966F != self->m_64) {
                     continue;
                 }
-                if (e->m_2f95 != 2 && e->m_2f95 != 3) {
+                /* B20R50: named state byte local (direct
+                   e->m_2f95 tests since B18: obj 95 vs orig
+                   96, only delta loop-head pad mov edi,edi
+                   head +0x11 vs obj nop +0x10; id/present/e
+                   register claimants, switch, loop forms all
+                   95). Orig mov al,[eax+0x2f95] / cmp al,2 /
+                   je found / cmp al,3 / je found: the state
+                   byte is a distinct value in al, never named
+                   as a claimant; naming it may shift loop-head
+                   alignment onto the 2-byte pad (+1). */
+                unsigned char state0048966F = e->m_2f95;
+                if (state0048966F != 2 && state0048966F != 3) {
                     continue;
                 }
                 return 1;
@@ -3279,7 +3277,19 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            like orig slot which is never reseated; const-slot
            untried (only const self / register / volatile ref).
            May recolor slot=esi, this=edi. */
-        unsigned char *const slot = g_table0048A230[idx] + m_b7;
+        /* B20R50: named int table-value local t born
+           before slot (const slot R49, table-first R48,
+           register m/slot, reference/nested all inert:
+           this=esi/slot=edi swapped +0x28/+0x4a, orig push
+           edi/mov edi,ecx between bx compares, push esi/lea
+           esi,[ecx+edi+0xb7]). Orig movzx ecx,byte[eax+
+           0x4befa0] is a distinct int value in ecx dying at
+           the slot lea; naming it as a claimant allocated
+           before slot (slot inherits its priority, this
+           seats edi) is untried -- c local was *slot, never
+           the table byte. Semantics identical. */
+        int t0048A230 = g_table0048A230[idx];
+        unsigned char *const slot = t0048A230 + m_b7;
         /* B20R44: c local dropped, *slot tested directly (R43
            register slot inert: this=esi/slot=edi swap at
            +0x28/+0x4a; orig push edi/mov edi,ecx between bx

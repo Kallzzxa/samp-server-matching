@@ -166,7 +166,6 @@ int Func00479F10(void *amx, int *params)
        plus exact int** GetAddr overload below (never
        combined: R37 int* dest still cast to the int*
        helper) removes both cast claimants. */
-    int *destTop;
     if (!g_004FC444) {
         return 0;
     }
@@ -214,8 +213,21 @@ int Func00479F10(void *amx, int *params)
     if (elem) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
-        Helper00403100(amx, p[2], &destTop);
-        Helper00403250(destTop, elem->m_d, 0, 0, p[3]);
+        /* B20R50: asm evidence: orig has exactly one
+           frame slot (push ecx at entry) and GetAddr
+           loads ecx=[edi+8] addr, edx=amx, lea
+           eax=&dest; obj rotated edx/eax/ecx with
+           destTop declared before the g guard
+           (R38-R48 claimant-first axes inert). The
+           slot's only uses are inside the elem block,
+           so dest is declared there, after elem:
+           elem becomes the first claimant and dest
+           the second, reseeding the allocator order
+           for the addr/amx/&dest loads. Frame slot
+           allocation (push ecx) is unchanged. */
+        int *dest;
+        Helper00403100(amx, p[2], &dest);
+        Helper00403250(dest, elem->m_d, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -319,7 +331,6 @@ int Func00479F70(void *amx, int *params)
        cell* in orig (lea eax,&dest, reload mov
        ecx,[dest] for SetString); int* dest plus
        exact int** GetAddr overload, no casts. */
-    int *destTop;
     if (!g_004FC444) {
         return 0;
     }
@@ -338,8 +349,17 @@ int Func00479F70(void *amx, int *params)
     if (elem) {
         extern int Helper00403100(void *amx, int addr,
                                   int **out);
-        Helper00403100(amx, p[2], &destTop);
-        Helper00403250(destTop, elem->m_112, 0, 0, p[3]);
+        /* B20R50: exact twin of Func00479F10: orig
+           one frame slot (push ecx), edi=params,
+           esi=elem, GetAddr ecx=[edi+8]/edx=amx/
+           lea eax=&dest, name add esi,0x112 at push;
+           obj rotated edx/eax/ecx with destTop
+           declared before the guard. Dest declared
+           inside the elem block (only use scope),
+           after elem, reseeding claimant order. */
+        int *dest;
+        Helper00403100(amx, p[2], &dest);
+        Helper00403250(dest, elem->m_112, 0, 0, p[3]);
         return 1;
     }
     return 0;
@@ -426,7 +446,19 @@ int Func0047A120(void *amx, int *params)
         (veh = pool->m_3f54[(unsigned short)params[1]])) {
         veh->m_a2 = params[2];
         CBitW49 bs;
-        bs.Method0044DF40((unsigned short)params[1]);
+        /* B20R50: asm evidence: orig Write value
+           xor eax/mov ax,[esi+4] seated in eax with
+           lea ecx temp slot, byte dl=[esi+8] second;
+           obj value in edx/lea eax under the template
+           Write on the current veh-assignment skeleton
+           (R49 fixed the slot load, rotation remains).
+           Matched w55 siblings use a plain forceinline
+           ushort overload, not a template instantiation;
+           WriteW49 is that shape (named ushort param
+           v, &v temp), changing the Write-value
+           claimant from template var copy to overload
+           parameter. Byte Write stays template. */
+        bs.WriteW49((unsigned short)params[1]);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1],
@@ -526,10 +558,22 @@ int Func0047A380(void *amx, int *params)
         char _pad[8];
         CPlayerPoolW49 *volatile m_8;
     };
-    CNetSpawnW49 *net = (CNetSpawnW49 *)g_004FC438;
-    if (net->m_8->GetSlotW49((unsigned short)params[1])) {
+    /* B20R50: asm evidence: orig mov edx,ds:g before
+       the SEH pushes, ecx=[edx+8] pool overwritten by
+       slot load mov ecx,[ecx+edi*4+0x24de4] (edi index
+       restored by R49 volatile member), pool reloaded
+       mov ecx,[edx+8] for GetPlayer, Send ecx=[g]
+       reload. Obj seats the named net local in ecx
+       and pool/slot in edx (rotation at +0x7/+0x1c/
+       +0x3f). No net local: g itself is the claimant
+       dereferenced through the volatile-member clone
+       both times, so the global load seats edx with
+       ecx free for pool, as orig. */
+    if (((CNetSpawnW49 *)g_004FC438)->m_8->GetSlotW49(
+            (unsigned short)params[1])) {
         CPlayerW49 *player =
-            net->m_8->GetPlayer((unsigned short)params[1]);
+            ((CNetSpawnW49 *)g_004FC438)->m_8->GetPlayer(
+                (unsigned short)params[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

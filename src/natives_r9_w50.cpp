@@ -540,8 +540,18 @@ int Func0047A9B0(void *amx, register int *params) /* B20R41: register params cla
        exactly the 3-byte getter reload to CSE obj 411.
        Net-first restores prologue order, volatile m_8
        read forces the [edx+8] reload back). */
+    /* B20R50: pool-first plain net + volatile getter
+       (asm mov edx,ds:g 8b15 before SEH / mov ecx,[edx+8]
+       pool / params ebx / ax guard idx esi / vpool
+       esi=[edx+0xc] / GetPlayer reload edx=[edx+8]; R49
+       net-first+volatile size-exact but net ecx/pool edx
+       swapped, diffs +0x7 0d vs 15, +0x1c 51 vs 4a,
+       +0x40/41 slot edx vs ecx. Pool=g->m_8 destination
+       ecx forces g temp edx, plain net=g CSEs onto edx,
+       volatile m_8 getter keeps reload -- exact matched
+       sibling A8A0 form, untried here with volatile). */
+    CPlayerPoolW50 *pool = g_004FC438->m_8;
     CNetW50 *net = g_004FC438;
-    CPlayerPoolW50 *pool = net->m_8;
     unsigned short pid = (unsigned short)params[1];
     if (pool->GetSlotState(pid)) {
         /* B20R46: eager vpool local + vguard word
@@ -743,7 +753,17 @@ int Func0047AB50(void *amx, register int *params) /* B20R43: register params cla
                ax, register tpool claims ecx, unnamed g
                temp forced edx as orig -- combo untried,
                R41 int tid predates tpool local). */
-            unsigned short tid =
+            /* B20R50: tid retyped int with volatile tpool
+               (asm mov ax,[ebx+8] / cmp ax,1000 / mov
+               edx,ds:g 8b15 / mov ecx,[edx+8] / jb / xor
+               esi / movzx eax,ax; obj -1 = one a1 g seat,
+               ushort tid can seat dx reusing tguard dx
+               freeing eax for a1 fresh-g load despite
+               R49 volatile tpool. Int tid materialises
+               movzx eax,word claiming eax, forcing fresh
+               g edx 8b15; combo with volatile register
+               tpool untried, R41 int tid predates it). */
+            int tid =
                 *(volatile unsigned short *)&params[2];
             /* B20R38: tpool declared before fresh
                (asm mov ax,[ebx+8] / cmp ax,1000 / mov
@@ -980,11 +1000,18 @@ int Func0047AD00(void *amx, register int *params) /* B20R41: register params cla
            eax / xor edx,edx / mov dx,[esi+4] / mov temp,edx,
            b temp lea edx / mov cl,[esi+8] / byte store;
            declaration bs,x,b seats b/x/bs low-to-high). */
+        /* B20R50: by-value Write16 only, explicit b kept
+           (asm xor edx,edx / mov dx,[esi+4] / lea eax
+           temp / mov temp,edx for Write16, then mov
+           cl,[esi+8] / lea edx btemp / byte store for
+           Write8; obj +1, R47 both-by-value was 292,
+           explicit both 290 -- Write8 by-value home
+           overshot, Write16 param home forces xor+mov16
+           materialisation as in matched spectate
+           siblings while b temp keeps orig byte form). */
         CBitW50 bs;
-        int x;
         CByteW50 b;
-        x = (unsigned short)params[1];
-        bs.Write((char *)&x, 16, 1);
+        bs.Write((unsigned short)params[1]);
         b.m_0 = (unsigned char)params[2];
         bs.Write((char *)&b, 8, 1);
         /* B20R49: Send this from volatile g read (asm

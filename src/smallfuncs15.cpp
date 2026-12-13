@@ -632,10 +632,9 @@ static __inline int Scan0046D2A0(const int *s, int prec)
    value p to the first caller-saved seat edx ahead of prec.
    Plain out should keep ebx, leaving ecx for p and edx for
    prec/pad. Mangling unchanged, same values/tests. */
-void Func0046D2A0(char **out, int *rem,
-                  const int *s,
-                  int width, int prec)
-{
+void Func0046D2A0(register char **out, int *rem,
+                  register const int *s,
+                  int width, int prec) /* B20R50: matched-twin declaration structure, see below */{
     /* B33: register prec (obj exact 126, only
        p=edx/prec=ecx swapped vs orig p=ecx/prec=edx;
        register width B20R32 inert).  Orig prec/pad
@@ -707,97 +706,12 @@ void Func0046D2A0(char **out, int *rem,
        claimant queue so prec/pad claim edx ahead of
        p, leaving p ecx as orig mov ecx,[ebx].  Same
        values/tests. */
-    int *r = rem;
-    /* B20R37: register prec copy pr born BEFORE p,
-       width/prec params plain (exact 126, only
-       p=edx/prec=ecx swapped vs orig p=ecx/prec=edx
-       at +0x6/+0x13/+0x17/+0x1c; register width
-       B20R32 / register prec B33 / plain p B20R35
-       all inert, pr copies only tried in old
-       pr-after-p shapes with register params).
-       Orig: mov ecx,[ebx] p seats ecx, mov edx,
-       [esp+0x1c] prec seats edx and pad coalesces
-       there (mov edx,width / sub edx,eax).  A pr
-       claimant born ahead of p claims the first
-       caller-saved seat edx for the prec->pad
-       chain, leaving ecx for p; dropping the
-       register hints on width/prec removes the
-       competing param claimants that kept p in
-       edx.  Same values/tests. */
-    /* B20R38: register pad declared BEFORE p, pr
-       copy dropped (exact 126, only p=edx/prec=ecx
-       swapped vs orig p=ecx/prec=edx at +0x6/+0x13/
-       +0x17/+0x1c; register width B20R32, register
-       prec B33, plain p B20R35, pr-before-p B20R37
-       all inert).  Orig prec seats edx (mov edx,
-       [esp+0x1c] direct param load, test/jl, scan
-       cmp eax,edx) and pad coalesces into the same
-       edx once prec dies (mov edx,width / sub edx,
-       eax), while p holds ecx from mov ecx,[ebx]
-       through both loops.  Pad is the long-lived
-       edx-chain value (live across copy+pad loops)
-       but was born after the scan as a late claimant;
-       declaring it register before p makes it the
-       first caller-saved claimant for edx, prec
-       (non-overlapping) coalesces there, p falls to
-       ecx.  Prec read directly as orig param load.
-       Same values/tests. */
-    /* B20R39: pad initialised from prec at birth,
-       before p (exact size 126, only p=edx/prec=ecx
-       swapped vs orig p=ecx/prec=edx at +0x6/+0x13/
-       +0x17/+0x1c; pad merely declared register
-       before p B20R38 inert, pr copies inert).
-       Orig prec and pad are one edx chain: mov edx,
-       [esp+0x1c] prec, test/jl, scan cmp eax,edx,
-       then mov edx,width / sub edx,eax pad in the
-       same seat, while p holds ecx from mov ecx,
-       [ebx].  Giving pad prec's value at birth makes
-       pad/prec a single live claimant from entry
-       (compiler coalesces the copy into the prec
-       load, no new instruction), claiming edx ahead
-       of p so p falls to ecx; pad is overwritten by
-       width-n before any use.  Same values/tests. */
-    register int pr = SeatPrec0046D2A0(0, prec); /* B20R49: prec seated edx via fastcall second arg, see helper note */
-    register int pad = pr;
-    /* B20R35: p plain, register hint dropped (exact
-       size 126, only p=edx/prec=ecx swapped vs orig
-       p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
-       r-first B34, register width/prec inert).
-       Orig mov ecx,[ebx] seats p in the leftover
-       ecx while prec/pad share edx; the matched
-       narrow twin 0x46d320 has register p and orig
-       p=edx there, so the register hint is what
-       promotes p to the first caller-saved seat
-       edx ahead of prec in this TU.  Plain p (only
-       tried late-born in old pr shapes) should fall
-       to ecx, leaving edx for the prec->pad chain.
-       Same values/tests. */
-    /* B20R43: s copied to a plain local ss born
-       before p (R42 plain s inert: exact 126, only
-       p=edx/prec=ecx swapped vs orig p=ecx/prec=edx
-       at +0x6/+0x13/+0x17/+0x1c).  Orig seats are
-       out=ebx, p=ecx (mov ecx,[ebx] first load),
-       s=esi (mov esi,[esp+0x14], mutated by copy
-       add esi,4), rem=edi, prec/pad=edx.  Every
-       hint/order/copy dose on p/prec/pad/r/width/
-       s-param was inert; a distinct local claimant
-       for the esi value (twin 0x46d320 ss-copy
-       history) reorders the caller-saved queue so
-       prec/pad claim edx and p falls to ecx.
-       Same values/tests/order. */
-    /* B20R45: ss copy reverted (R43 regressed entry:
-       obj +0x0 8b vs orig 53 push ebx, exact-126 shape
-       lost) + pad two-step below.  Orig entry push ebx /
-       mov ebx,out / mov ecx,[ebx] p / push esi / mov
-       esi,s; s parameter mutated directly in copy loop
-       add esi,4 as in pre-R43 exact-size shape. */
-    char *p = SeatP0046D2A0(*out); /* B20R47: fastcall seat, see helper note */
-    int n = 0; /* B20R46: n plain, register hint dropped (R45 pad two-step inert, exact 126, only p=edx/prec=ecx swapped vs orig p=ecx/prec=edx).  Orig n is the eax accumulator (xor eax,eax, scan inc eax/cmp eax,edx, clamp cmp eax,edx) with no callee-saved claim; register n is an untried claimant in the caller-saved queue that may be promoting p to edx ahead of prec.  Plain n should still take eax on its accumulator live range, leaving ecx for p (mov ecx,[ebx]) and edx for prec/pad. */
-    if (!s)
+    /* B20R50: twin-verbatim top declarations (register p=*out, register n=0); r/pr/pad-at-top and fastcall seats removed, prec read direct as orig mov edx,[esp+0x1c]. */
+    register char *p = *out;
+    register int n = 0;    if (!s)
         return;
-    if (pr >= 0) { /* B20R49: seated prec copy, orig test edx,edx/jl + cmp eax,edx */
-        n = Scan0046D2A0(s, pr);
-    } else {
+    if (prec >= 0) { /* B20R50: prec direct, orig test edx,edx/jl + scan cmp eax,edx */
+        n = Scan0046D2A0(s, prec);    } else {
         while (s[n++]) {
         }
         n--;
@@ -1262,7 +1176,7 @@ int Func004715D0(void *amx, int *volatile params)
        register push+spill sequence; plain z should materialise
        mov eax,edx/push/spill (+~5 bytes) while volatile x/y keep
        their store/reload homes. Same values/order. */
-    register int z; /* B20R49: register z (R48 plain z regressed obj 116->104 vs orig 121; volatile z was 116). Orig z alone is register-resident: mov edx,[edx+0x10] / mov eax,edx / push eax / mov [esp+0x14],edx dead spill to params slot, never a home reload like x/y (mov eax,[esp+8] / mov edx,[esp+4] reload pushes). Plain z folded the whole coord sequence; register z should claim edx, materialise the eax copy push + dead spill, while volatile x/y keep store/reload homes. Same values/order. */
+    volatile int z; /* B20R50: volatile z restored (R49 register z regressed obj 116->104 vs orig 121; volatile x/y/z homes were 116) */
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /
@@ -1286,7 +1200,7 @@ int Func004715D0(void *amx, int *volatile params)
        saved seat and fold those bytes; a register local
        e spelled as its own statement should claim esi
        exactly as orig.  Same checks/order/values. */
-    if (pool && pool->GetSlotState(id)) { /* B20R46: helper-local e, see GetSlotState note */
+    if (pool) if (pool->GetSlotState(id)) { /* B20R50: nested pool/slot tests; orig pool jz fail is scheduled before cmp cx,2000 with params/id/fDistance-zero loads interleaved, and slot value dies in push esi/mov esi,[eax+ecx*4+0x2014]/test/pop esi while pool=eax/params=edx/id=ecx live - nested tests keep pool a separate live claimant across the slot test instead of one && condition */
         CPool004715D0::CObj004715D0 *obj =
             pool->GetObject(id);
         if (obj) {

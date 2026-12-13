@@ -418,8 +418,30 @@ int Func004732A0(void *amx, int *params)
            orig's p[2]-first load order and homes the
            value in EDX for the push. Semantics
            identical. */
+        /* B20R50: full arg-load mirroring for the
+           amx_GetAddr call (obj 241 vs orig 237, jae
+           disp be vs c2: guard byte-exact, +4 excess
+           in body; R49 addr-temp-only inert, as were
+           R47 non-compound adjust and R46 pack frame).
+           Orig loads all three args in a fixed order
+           into fixed registers before any push: mov
+           edx,[edx+8] (p[2] first, reusing the params
+           EDX homed since the id load), mov eax,
+           [esp+0x10] (amx reload second), lea ecx,
+           [esp+8] (&cell third), then pushes
+           ecx/edx/eax. R49 named only the addr temp,
+           leaving amx and &cell inline in the call, so
+           VC7.1 still chooses its own evaluation order
+           for those two and reloads one of them after
+           seating the others -- one extra 4-byte mov
+           in the call setup. Naming all three temps in
+           orig load order (addr, amx copy, out pointer)
+           as separate statements mirrors the edx/eax/
+           ecx seating exactly. Semantics identical. */
         int addr = p[2];
-        Helper00403100(amx, addr, (int *)&cell);
+        void *amxCopy = amx;
+        int *out = (int *)&cell;
+        Helper00403100(amxCopy, addr, out);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps

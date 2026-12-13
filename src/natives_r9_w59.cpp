@@ -301,7 +301,19 @@ int Func0047EDF0(void *amx, register int *params)
            local (movzx edi,word load, same length;
            GetPlayer ushort param truncates for cmp
            di) stores edi directly. Same value. */
-        unsigned int objectid = (unsigned short)params[2];
+        /* B20R50: objectid back to unsigned short,
+           member Write16 overload retained. Asm: mov
+           di,[edx+8]/cmp di,0x7d0, index movzx edx,di,
+           Write16 lea eax,temp/mov [temp],edi dword
+           store with edi upper already zero from the
+           earlier movzx edi,si. Obj +1 (293 vs 292)
+           under uint objectid + member overload (R49)
+           and uint+wrapper (R48); ushort objectid was
+           only tried with wrapper temps (R46/R47),
+           never with the member overload whose ushort
+           param home is the dword temp slot. Same
+           value/checks/bits. */
+        unsigned short objectid = (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
            against GetSlotState via named playerid;
@@ -577,8 +589,21 @@ int Func0047F7E0(void *amx, register int *params)
            folds into the Write16 temp. A struct forces
            all seven slots incl. the untouched pad, in
            exact ascending order below bs. */
-        struct FSlots46 {
-            float f3;
+        /* B20R50: f3 split out as its own float local
+           declared first, struct keeps f6..f5 slots.
+           Asm frame sub esp,0x130, bs esp+0x20, slots
+           temp/f3 +4, f6 +8, f7 +0xc, f8 +0x10, pad
+           +0x14, f4 +0x18, f5 +0x1c; Write16 temp is
+           the f3 slot (xor eax/mov ax,[esi+4]/mov
+           [temp],eax) because f3 is not yet live.
+           Obj -4 (477 vs 481): helper/direct-sink
+           into struct fs.f3 folds xor+mov16 to movzx
+           (-2 per Write16); a separate dead-until-
+           assigned f3 local lets the member overload
+           temp reuse its slot with xor/mov16 form.
+           Same slot map/bits/order. */
+        float f3;
+        struct FSlots50 {
             float f6;
             float f7;
             float f8;
@@ -586,7 +611,7 @@ int Func0047F7E0(void *amx, register int *params)
             float f4;
             float f5;
         };
-        FSlots46 fs;
+        FSlots50 fs;
         CBitW59 bs;
         /* B20R14: all five int bit-cast hoists moved
            before the Write16s (prior axes: f4/f5 decl
@@ -629,18 +654,12 @@ int Func0047F7E0(void *amx, register int *params)
            0x134). Ushort by-value param home forces
            xor+mov16, dst=&fs.f3 keeps orig temp
            slot/frame. Same bits/order. */
-        struct W16_49 {
-            static __forceinline void
-            Write(CBitW59 *bs, float *dst,
-                  unsigned short v)
-            {
-                *(int *)dst = v;
-                bs->Method0044DF40((char *)dst, 16, 1);
-            }
-        };
-        W16_49::Write(&bs, &fs.f3, params[1]);
-        W16_49::Write(&bs, &fs.f3, params[2]);
-        fs.f3 = *(float *)&params[3];
+        /* B20R50: member Write16 overloads (see f3
+           decl): xor eax/mov ax,[esi+4]/mov [temp],eax
+           then xor edx/mov dx,[esi+8] same temp slot. */
+        bs.Method0044DF40((unsigned short)params[1]);
+        bs.Method0044DF40((unsigned short)params[2]);
+        f3 = *(float *)&params[3];
         *(int *)&fs.f4 = params[4];
         *(int *)&fs.f5 = params[5];
         *(int *)&fs.f6 = params[6];
@@ -680,7 +699,7 @@ int Func0047F7E0(void *amx, register int *params)
            plus a separate reload for the by-value
            temp (~+7), restoring orig size with bs
            offsets unchanged.  Identical 32 bits. */
-        /* B20R48: float writes direct-sink via fs.f3
+        /* B20R48: float writes direct-sink via f3
            temp slot. Asm: frame sub esp,0x130, bs
            esp+0x20, every Write32 temp is esp+4 (f3
            slot: mov reg,[fN slot] / lea temp,[esp+4] /
@@ -689,23 +708,23 @@ int Func0047F7E0(void *amx, register int *params)
            because by-value float overloads allocate a
            separate temp beside the 7-slot struct (R47
            coupled only the Write16s). Coupled int
-           assignment into fs.f3 for f4..f8 and direct
-           &fs.f3 for f3 mirror orig temp reuse. */
-        bs.Method0044DF40((char *)&fs.f3, 32, 1);
+           assignment into f3 for f4..f8 and direct
+           &f3 for f3 mirror orig temp reuse. */
+        bs.Method0044DF40((char *)&f3, 32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f4),
+            (char *)&(*(int *)&f3 = *(int *)&fs.f4),
             32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f5),
+            (char *)&(*(int *)&f3 = *(int *)&fs.f5),
             32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f6),
+            (char *)&(*(int *)&f3 = *(int *)&fs.f6),
             32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f7),
+            (char *)&(*(int *)&f3 = *(int *)&fs.f7),
             32, 1);
         bs.Method0044DF40(
-            (char *)&(*(int *)&fs.f3 = *(int *)&fs.f8),
+            (char *)&(*(int *)&f3 = *(int *)&fs.f8),
             32, 1);
         /* B20R27: single shared playerid2 for both Sends,
            playerid assignment-cache local dropped (obj
@@ -878,7 +897,25 @@ int Func0047F9D0(void *amx, register int *params)
            R46-R48 named-bt forms: bt address is
            first claimant (eax), value second (dl).
            No named temp claimant now. Same byte. */
-        bs.Method0044DF40((unsigned char)params[2]);
+        /* B20R50: Write8 via local helper taking bs by
+           reference. Asm: mov al,[esi+8]/push 1/push 8/
+           lea ecx,temp/push ecx/lea ecx,bs/mov [temp],al
+           -- value al, temp ptr ecx. Member/helper-ptr/
+           direct/wrapper forms all seat dl/eax (CI +0x5e
+           46/56, +0x65 4c/44, +0x68 51/50, +0x79 44/54):
+           temp address is first claimant (eax), value
+           second (dl). A reference parameter binds &bs
+           as the helper's first claimant (ecx, this),
+           leaving al for the uchar value and ecx for
+           the temp lea as in orig. Same byte/order. */
+        struct W8Ref50 {
+            static __forceinline void
+            Write(CBitW59 &b, unsigned char v)
+            {
+                b.Method0044DF40((char *)&v, 8, 1);
+            }
+        };
+        W8Ref50::Write(bs, (unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
                                  2);
@@ -1055,16 +1092,20 @@ valid:
            (bt first = lower slot, wt second) is a
            single claimant with exact slot order.
            Same bits/order. */
-        struct Temps48 {
-            struct BTemp { unsigned char m_0;
-                           char _pad[3]; } bt;
-            struct WTemp { int x; } wt;
-        };
-        Temps48 tp;
-        bs.Method0044DF40(
-            (char *)&(tp.wt.x = playerid), 16, 1);
-        bs.Method0044DF40(
-            (char *)&(tp.bt.m_0 = style), 8, 1);
+        /* B20R50: Write16/Write8 via member by-value
+           overloads, Temps48 struct dropped. Asm:
+           Write16 push 1/push 0x10/lea eax,temp/push
+           eax/lea ecx,bs/mov [temp],edi (temp esp+0x10);
+           Write8 push 1/push 8/lea ecx,temp/push ecx/
+           lea ecx,bs/mov [temp],bl (temp esp+0xc) --
+           asymmetric lea eax vs lea ecx is the member
+           WORD/BYTE template shape (EDF0 lea eax, F9D0
+           lea ecx). Obj +2 (335 vs 333) under struct
+           direct-sink temps (R48) + register net (R49);
+           member overloads were last tried before
+           register net existed. Same bits/order. */
+        bs.Method0044DF40((unsigned short)playerid);
+        bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],
                                  2);

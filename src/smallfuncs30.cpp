@@ -1745,7 +1745,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        body and tail untouched, size kept. */
     /* B20R46: explicit equality guards (negation/bool-true spelling R43-R45 inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig test eax,eax/je; orig cmp byte [ecx+4],1/je is an integer equality, and m_33c dword ==0 equality test need not share a materialised zero). */
     /* B20R49: guard-only volatile cast read of m_33c (R48 off=found inert, still xor edx,edx/cmp eax,edx at +0x6 vs orig 85 c0 0f 84 test eax,eax/je; volatile member R30 regressed +13 from reloads everywhere, but a volatile cast at the guard alone was never tried). Orig mov eax,[ecx+0x33c]/test eax,eax/je tail, edx zeroed only inside out branch. A volatile guard load is a standalone side-effect read the allocator cannot CSE against the shared edx zero materialised for off/index, so it should test eax in place; loop reads of m_33c stay plain, size kept. */
-    if (*(volatile unsigned int *)&m_33c == 0) goto tail0044FF40;
+    /* B20R50: plain m_33c guard again (B20R49 volatile cast regressed obj 213->219, prefix still xor edx at +0x6; orig eax=[ecx+0x33c] carried into else walk as entry base, volatile read broke reuse) */
+    if (m_33c == 0) goto tail0044FF40;
     if (m_4 == 1) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -1885,7 +1886,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         // do-while tail is the ++index < m_8 test; the
         // for form may have folded the pre-check one
         // byte shorter.
-        if (index < m_8) {
+        /* B20R50: unsigned word pre-check (orig cmp word [ecx+8],di / jbe skip, edi=index=0, found slot stored between cmp and jbe; signed index<m_8 invites movzx+cmp+jl + shared zero) */
+        if ((unsigned short)index < m_8) {
             /* B20R22: seed off from the already-zeroed
                index instead of a literal 0 (guard shapes
                R18/R20/R21 all still hoist xor edx,edx /
@@ -3266,7 +3268,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(idd = *(volatile unsigned int *)&a6,
+                   /* B20R50: id dword is a5, not a6 (ebx=[esp+0x28] after push ebx/esi/edi + a12/a11, esp=-0x14, slot=entry+0x14=a5; a6 never read, a5 reloaded late for sixth-arg push) */
+                   CId30(idd = *(volatile unsigned int *)&a5,
                          idw),
                    *(volatile int *)&a8,
                    *(volatile int *)&a9,
@@ -3390,7 +3393,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         return self->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(idd = *(volatile unsigned int *)&a6,
+                   /* B20R50: else id dword also a5 (esi=[esp+0x28] after push ebx/esi/edi + a12/a11 = entry+0x14=a5, si=a7 word late, a5 reloaded for sixth-arg push; a6 unused) */
+                   CId30(idd = *(volatile unsigned int *)&a5,
                          idw = *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,

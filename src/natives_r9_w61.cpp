@@ -269,11 +269,28 @@ int Func00480D70(void *amx, int *params)
        between test and je, while the params load
        stays dominated by the je. Guard/body/send
        unchanged. */
+    /* B20R50: goto shared fail tail (asm: g-null je
+       to no-pop epilogue 0x480d92, but pool-null je,
+       id jae and slot-null je ALL target the same
+       pop-esi tail 0x480eb1, with push esi between
+       pool test and its je 0x480d9b-9e and mov
+       esi,params after the je 0x480da4; nested R48
+       and split decl/assign R49 both sank push esi
+       below the je, sole diff +0x2d..0x30). An
+       explicit goto to one shared done label makes
+       the pool-fail path jump to the same exit the
+       body falls through to, so the esi save must
+       dominate the pool branch while the params load
+       stays after it. Getter/body/send unchanged. */
     register int *par;
-    if (g_004FC438) {
-      if (g_004FC438->m_8) {
-        par = params;
-        if (g_004FC438->m_8->GetSlotStateW61(par[1])) {
+    if (!g_004FC438) {
+        return 0;
+    }
+    if (!g_004FC438->m_8) {
+        goto doneW61;
+    }
+    par = params;
+    if (g_004FC438->m_8->GetSlotStateW61(par[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -339,9 +356,8 @@ int Func00480D70(void *amx, int *params)
                     (unsigned short)par[1];
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
-        }
-      }
     }
+doneW61:
     return 0;
 }
 
@@ -537,7 +553,20 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
            [g+8] 0x481087, cmp edi,esi/jne 0x48108a, loop
            base edi; R36 direct-check+pp-loop folded it,
            obj 465 vs orig 486). */
-        CPlayerPoolW61 *playerPool = g_004FC438->m_8;
+        /* B20R50: register playerPool, combined with
+           register i/par/highest (asm: four callee-saved
+           saves esi=i 0x481013, ebx=params 0x481032,
+           edi=playerPool loaded [g+8] 0x481087 and loop
+           base, ebp=highest 0x4810a8; obj 484 vs orig
+           486 = one missing push/pop pair, and every
+           R43-R49 dose left playerPool plain so VC7.1
+           can keep it stack-resident/reloaded instead
+           of claiming edi). Register playerPool was
+           only tried alone in the old R21 shape, never
+           with the other three orig claimants explicit.
+           Body/loop unchanged. */
+        register CPlayerPoolW61 *playerPool =
+            g_004FC438->m_8;
         if (!playerPool) {
             return 0;
         }

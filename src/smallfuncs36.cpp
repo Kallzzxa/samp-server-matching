@@ -1583,7 +1583,8 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    scheduling should keep statement order (ebx claim
    first) while /Os shape/EH/mangling stay. Restored
    after the function. */
-#pragma optimize("g", off)
+/* B20R50: revert B20R48 optimize("g",off) (obj 582 vs orig 452, seh-tail reloc crosses boundary) and scope optimize("y",off) instead. y-on is inherited from line 967 and was never turned off for this function; orig prolog 0x4a974d push 0x40/push table/call SEH-prolog then mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx / and dword [ebp-0x48],0 -- a full ebp frame with ebp-based locals throughout incl. funclets, while obj rotates edi/esi loads ahead of mov ebx,ecx at +0xd. Frame-pointer-omission off changes the allocator/scheduler environment (ebp reserved) without touching EH shape, slots, or mangling; a/w/t/g-off, barrier, volatile/register hints and forceinline axes all inert or regressed. Restored after the function. */
+#pragma optimize("y", off)
 __declspec(noinline) static void *Func004A974D(
     void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
@@ -1897,7 +1898,7 @@ __declspec(noinline) static void *Func004A974D(
     }
     return result;
 }
-#pragma optimize("g", on)
+#pragma optimize("y", on) /* B20R50: restore inherited y-on */
 #pragma optimize("a", on)
 
 // ---- 0x004a98a2 (__finally funclet of CallCatchBlock) ----

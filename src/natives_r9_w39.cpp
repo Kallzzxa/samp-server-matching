@@ -326,11 +326,27 @@ int Func00476F10(void *amx, int *params)
             if (e) {
                 CPlayerW39 *player =
                     g_004FC438->m_8->GetPlayer(params[1]);
-                float a = *(float *)&params[3];
+                /* B20R50: a-d as ONE aggregate frame local
+                   (fields declared d,c,b,a so a sits at the
+                   highest slot [esp+0x10], d lowest
+                   [esp+0x4], exactly orig 0x476f5b-7b
+                   descending stores; reload-pushes d,c,b,a
+                   at 0x476f95-a8). R48/R49 kept four scalar
+                   float locals (inert, obj 177, g in edx);
+                   four separate locals give the allocator
+                   four frame claimants interleaved with
+                   player/sub, keeping params (7 uses) in
+                   ecx. A single aggregate is one claimant
+                   whose address is taken per field, a
+                   genuinely different pressure shape never
+                   tried here. Same loads/order/semantics,
+                   bit-exact. */
+                struct CRotW39 { float d, c, b, a; } rot;
+                rot.a = *(float *)&params[3];
                 CSubW39 *sub = player->m_2d4b;
-                float b = *(float *)&params[4];
-                float c = *(float *)&params[5];
-                float d = *(float *)&params[6];
+                rot.b = *(float *)&params[4];
+                rot.c = *(float *)&params[5];
+                rot.d = *(float *)&params[6];
                 if (sub) {
                     /* B20R49: slot guard via __forceinline
                        thiscall on a cloned sub struct (obj
@@ -371,8 +387,8 @@ int Func00476F10(void *amx, int *params)
                             (unsigned short)params[2])) {
                         sub->Method0046FD60(
                             (unsigned short)params[2],
-                            *(int *)&a, *(int *)&b,
-                            *(int *)&c, *(int *)&d);
+                            *(int *)&rot.a, *(int *)&rot.b,
+                            *(int *)&rot.c, *(int *)&rot.d);
                         return 1;
                     }
                 }

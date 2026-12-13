@@ -784,7 +784,18 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        of cmp/jnz, and bsr calls keep ecx as this. */
     CBit35 &bsr = bs;
     state = m_5e;
-    if (state == 1) {
+    /* B20R50: asm evidence: orig lea ecx,[esp+0x24] (&bs)
+       at +0x65 BEFORE jnz state, ecx reused as ReadBits
+       this on fallthrough and dtor this on jnz edge (jnz
+       target skips merge lea); obj emits jnz at +0x65 and
+       rematerializes &bs inside. Reference/pointer/state-
+       decl axes (R35/R47-R49) all inert. Literal goto
+       control flow matching orig jnz-to-dtor shape makes
+       &bs live-in to both successors of the branch. */
+    if (state != 1) {
+        goto done495280;
+    }
+    {
         a = 0;
         bsr.ReadBits((char *)&a, 8, state);
         bsr.Read(buf, 0x12);
@@ -822,6 +833,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             }
         }
     }
+    done495280:;
 }
 
 // 0x004953a0 (packet handler: byte + 54-byte block, validated)
@@ -1088,9 +1100,18 @@ void Func00497890(CArg00497890 *arg)
        sender address itself (add eax,8) before the
        lo/hi loads through it, hi/pool/lo claimant
        order unchanged. */
-    const CId35 &sender = arg->m_8;
-    lo = sender.m_0;
-    hi = sender.m_4;
+    /* B20R50: asm evidence: orig mov eax,[esp+0x124] arg,
+       add eax,8, mov edi,[eax] lo, mov bx,[eax+4] hi
+       before bs ctor; obj 270 vs orig 273 = folded
+       add eax,8. Member-reference (R49), src-pointer
+       (R46/R47) and integer-base (R48) forms all folded
+       +8 into displacements. Sender pointer computed by
+       char* arithmetic on arg materializes the +8
+       address in eax before the lo/hi loads through it,
+       hi/pool/lo claimant order unchanged. */
+    CId35 *sender = (CId35 *)((char *)arg + 8);
+    lo = sender->m_0;
+    hi = sender->m_4;
     CBit35 bs;
     pool = g_004FC438_35->m_8;
     CId35 pid;
@@ -2092,9 +2113,21 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
                at the tmp base; quot &m_0[i] against src[i]
                gives IV optimization the two bases whose
                difference is the edi diff. */
-            unsigned int *src = &tmp.m_0[0];
-            Helper0049B1E0(carry, src[i], divisor,
-                           &m_0[i], &carry);
+            /* B20R50: asm evidence: orig loop entry
+               mov edi,edx (this)/lea eax,[esp+0x10]
+               (&tmp)/sub edi,eax byte-diff in edi, per
+               iter tmp load [esp+esi*4+0x14], lea edx,
+               [edi+esi*4], lea eax,[esp+edx+0x14] quot
+               anchored at tmp base; obj 235 vs orig 243
+               = folded 8-byte diff. Named dst (R48) and
+               src (R49) pointers still folded. Self
+               reference bound inside the loop: quot via
+               &self.m_0[i] against tmp.m_0[i] load gives
+               IV optimization a reference base distinct
+               from the tmp stack base, forming edi diff. */
+            CUnk0049B4C0 &self = *this;
+            Helper0049B1E0(carry, tmp.m_0[i], divisor,
+                           &self.m_0[i], &carry);
         }
     }
     if (rem) {
@@ -2910,11 +2943,24 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            R46 member form had d6 last) make the element
            base a CSE temp in ebp and schedule loads in
            store order. */
-        m_c5[idx].m_cd = a6;
-        m_c5[idx].m_cc = a5;
-        m_c5[idx].m_d6 = a9;
-        m_c5[idx].m_ce = a7;
-        m_c5[idx].m_d2 = a8;
+        /* B20R50: asm evidence: orig load order al=a6,
+           dl=a5, ecx=a7, store m_cd, al=a9, store m_cc,
+           edx=a8, stores m_d6/m_ce/m_d2. Store-order and
+           volatile/e-pointer axes (R46-R49) still swapped
+           a5/a6 loads (+0xb9) and loaded a9 before a7.
+           Named temps assigned in exact orig load order
+           (a6/a5/a7, then a9, then a8 interleaved with
+           the cd/cc stores) give the scheduler that DAG. */
+        unsigned char t6 = a6;
+        unsigned char t5 = a5;
+        int t7 = a7;
+        m_c5[idx].m_cd = t6;
+        unsigned char t9 = a9;
+        m_c5[idx].m_cc = t5;
+        int t8 = a8;
+        m_c5[idx].m_d6 = t9;
+        m_c5[idx].m_ce = t7;
+        m_c5[idx].m_d2 = t8;
     }
     m_c1++;
 }

@@ -1000,46 +1000,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            size should stay 2341; risk the hint is
            canonicalized (cluster unchanged) or the
            FP local materialises a home slot. */
+        /* B20R50: merge the two kbits locals into one
+           multi-declarator declaration. Asm: sole cluster
+           +0x380 orig mov edi,[esi+0x108] (queue load)
+           BEFORE mov [esp+0x78],ecx (reliableMessageData-
+           BitsResent low spill), then received-kbits fmul
+           0.001 at +0x38a and fstp [esp+0x18]; sent-kbits
+           conversion fild/fmul/fstp follows at +0x39a..
+           Obj emits spill first, queue load one slot late.
+           Register/const on each kbits local separately
+           (B20R26/B20R41), const on competitor/bracketing
+           fields (B20R36/B20R38/B20R49) and register on
+           elapsedTime (B20R48) all inert; statement-merge
+           was only ever applied to elapsedSeconds/instKbits
+           (B20R30), never to this pair whose two product
+           trees bracket the swap. Declarator order, types,
+           values and instruction multiset unchanged, size
+           should stay 2341. Risk: grouping canonicalizes. */
         register const double kbitsPerSecondReceived =
-            receivedBits * inverseElapsedTime;
-        /* B20R3: messagesInQueue plain again and
-         * interposed BETWEEN the kbits locals (the
-         * Batch 20 volatile read at the pre-kbits
-         * position still regressed 2341 -> 2349, +8
-         * slot materialisation, same as R9/R12; every
-         * plain position tried was before both kbits
-         * locals or branch head).  Plain restores the
-         * exact-size 2341 base; the between-kbits
-         * forest position -- after the received-kbits
-         * tree, before sent -- is untried and puts
-         * the [esi+0x108] load tree adjacent to the
-         * received fmul/staging cluster at +0x380
-         * (orig mov edi,[esi+0x108] amid the staging
-         * stores, obj sinks it to its push) without
-         * a volatile-forced home slot.  Expected
-         * size back to 2341, sole-cluster readout;
-         * risk load still sinks (wall) or slot
-         * materialises again (+8). */
-        /* B20R41: register on kbitsPerSecondSent only.
-           Asm evidence: sole cluster +0x380 -- orig mov
-           edi,[esi+0x108] (queue load) BEFORE mov
-           [esp+0x78],ecx (reliableMessageDataBitsResent
-           low spill, ecx loaded [esi+0x90] at +0x33c);
-           obj emits spill first, queue load one slot
-           late (B20R40 const elapsedTime inert, same
-           cluster). Register was dosed on the received
-           kbits local (B20R26) and const on every other
-           FP local, but never register on the sent
-           kbits local, whose sentBits*inverse*0.001
-           tree (actualBitsSent low/high loads
-           [esi+0xc0]/[esi+0xc4] at +0x329/+0x356)
-           immediately precedes the competitor load in
-           orig. Storage-class flags are proven
-           scheduler tie-break input at this slot
-           (B18R14). Value/multiset unchanged, size
-           should stay 2341. Risk: hint canonicalizes. */
-        register const double kbitsPerSecondSent =
-            sentBits * inverseElapsedTime * 0.001;
+                receivedBits * inverseElapsedTime,
+            kbitsPerSecondSent =
+                sentBits * inverseElapsedTime * 0.001;
         /* B20R4: messagesInQueue plain, moved AFTER
          * both kbits locals (last forest position
          * before the call; B20R3 between-kbits kept

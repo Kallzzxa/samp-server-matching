@@ -1249,11 +1249,29 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             price2 = price +
                      EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
                      GetDistPrice(p, len, dist);
-            if (price2 < p->optimum[len].Price) {
-                p->optimum[len].Price = price2;
-                p->optimum[len].PosPrev = 0;
-                p->optimum[len].BackPrev = dist + 4;
-                p->optimum[len].Prev1IsChar = 0;
+            /* B20R50: initial main-match optimum[len] via bound
+               element pointer (obj 4561 vs orig 4548, +13; R49
+               pairIndex-alias inert, R48 repMaxIndex read
+               overshot). Orig 0x48cc08-0x48cc0e materializes
+               &optimum[len] once (lea/shl/lea ebx,[eax+ebp+0x550]
+               = &optimum[len]+0x1c), slots it [esp+0x38]
+               0x48cc2b, reloads 0x48cc8e and walks it +0x30 per
+               iteration 0x48cccc; all four field accesses are
+               disp8 off that one pointer (cmp [ebx-0x1c]
+               0x48cc94, stores -0x1c/-4/0/-0x14). Source index
+               form recomputes the stride-0x30 address per
+               mention. Binding COptimum *opt once here (as
+               R29 did at the initial-rep site; this site was
+               never bound) drops that recomputation toward
+               the +13. Semantics identical. */
+            {
+                COptimum *opt = &p->optimum[len];
+                if (price2 < opt->Price) {
+                    opt->Price = price2;
+                    opt->PosPrev = 0;
+                    opt->BackPrev = dist + 4;
+                    opt->Prev1IsChar = 0;
+                }
             }
             if (len == EU(p, 0x30f34 + pairIndex * 4)) {
                 pairIndex += 2;

@@ -1050,9 +1050,9 @@ struct CNode00482F40 {
     // order below should hold with only the non-store
     // ops interleaving as orig).
     /* B20R36: plain node fields (see Wrap load order). */
-    int m_ff;
-    int m_103;
-    int m_107;
+    volatile int m_ff; /* B20R50: volatile m_ff/m_103/m_107 stores (orig mov [esi+0x107],ecx / mov [esi+0xff],eax / mov [esi+0x103],eax in that order; CI +0x37 orig 8e vs obj 86, +0x38 orig 07 vs obj ff: obj scheduler reorders the three plain stores to offset order m_ff/m_103/m_107 despite written m_107 first and a/b/c loads now correct eax/ecx/edx. Volatile stores are not reordered against each other, so the written order holds; zero stores stay plain to sink past lea/push as orig, m_10f already volatile) */
+    volatile int m_103;
+    volatile int m_107;
     int m_10b;
     volatile int m_10f; /* B20R44: single volatile field, see Wrap store order */
     int m_113;
@@ -2333,11 +2333,11 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        assign. Semantics identical. */
     register CObj00453A50 *obj; /* B20R46: obj declared before aa. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late; aa-before-obj R45 inert (obj eax=a, dx=b early, +0x1/+0x4..+0x6). EAX is obj/id-temp home; claiming obj before aa is born reserves EAX first so aa seats in EDX and b reloads late into DX. */
     /* B20R48: result/best/i declared (uninitialised) before the Helper call, assigned after the null test. Orig mov edx,[esp+4]=a, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,b late; obj now matches edx=a (CI first diff +0x4 orig 53 push ebx vs obj 8b mov eax,[esp+8]=b loaded before any push) through R47 volatile-b. The ebx/esi/edi homes (result/best/i) are claimed only after the call, so nothing forces those pushes ahead of the b load; declaring them here claims the callee-saved set before b is evaluated, so push ebx/esi/edi should emit in the prologue and b reload late into DX. Hoist with inits was R34 pre obj/aa/volatile-b; uninitialised decls keep xor ebx/mov esi,0xffff/xor edi after the null test as orig. */
-    void *result;
-    unsigned short best;
-    int i;
-    register int aa = a; /* B20R46: see obj above */    /* B20R44: assignment-in-condition. Orig mov edx,[esp+4]=a first, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp id temp, mov [eax],edx, mov dx,b late, call, test eax,eax/jnz -- EAX is both id-temp pointer and Helper return tested in place. Separate assign+test through R43 inert (obj eax=a, dx=b early, diffs +0x1/+0x4..+0x6); folding the assignment into the null test ties obj's home to the EAX return/test, reserving EAX so a seats in EDX and b reloads late into DX. */
-    if (!(obj = Helper(CId00453A50(b, aa), 1, 1))) { /* B20R49: plain b, volatile deref dropped. Orig mov edx,[esp+4]=a, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,[esp+0x24]=b late, mov [eax+4],dx. R48 hoist fixed edx=a (first diff moved +0x1 to +0x4) but obj still loads b into EAX before any push (8b 44 24 08): the volatile b read is pinned at ctor-arg evaluation, ahead of the callee-saved pushes. Plain b was only tried before the result/best/i hoist; now aa seats in EDX and a plain b load can sink to the m_w4 body-assign store after the pushes, reloading into DX as orig. */
+    register int aa = *(volatile int *)&a; /* B20R50: aa volatile-read first, register result/best/i declared after aa, b volatile-read in ctor arg. Orig mov edx,[esp+4]=a, push ebx/esi/edi, push 1,1, sub esp,8, mov eax,esp, mov [eax],edx, mov dx,[esp+0x24]=b late. R49 plain b regressed to eax=a/dx=b early (CI +0x1 orig 54 vs obj 44, +0x4 orig 53 vs obj 66); volatile b (R47/R48) gave edx=a but b loaded into eax before any push. Written order here mirrors orig sequence a-load / callee-saved claims / b-load: pinned volatile aa first seats EDX, register result/best/i claims between the two pinned reads should emit push ebx/esi/edi there, then pinned volatile b reloads into DX after the pushes. Register result/best/i and decl-after-aa untried (R48 plain decls before aa). */
+    register void *result;
+    register unsigned short best;
+    register int i;
+    if (!(obj = Helper(CId00453A50(*(volatile unsigned short *)&b, aa), 1, 1))) {
         return 0;
     }
     result = 0;
@@ -3447,7 +3447,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain
        arg first and shrink-wrap the rest behind the
        guard, trimming the extra byte. Semantics same. */
     /* B20R42: plain node, register hint dropped in current claim set (obj 110 vs orig 109, prefix orig 56 push esi vs obj 8b mov: arg loaded into caller-saved reg before any push; orig push esi/mov esi,[esp+8]/test, ebx/ebp/edi pushes sunk behind guards). Register node since R38 through register-self R39 and shared-tail R41 inert; plain node last tried pre pos-before-base/cur-reuse/shared-tail. Dropping the hint may let node home in ESI naturally and shrink-wrap remaining pushes behind guard, trimming extra byte. */
-    register CNode0040C470 *node; /* B20R46: register node in volatile-arg/assign-in-guard set. Orig 56 push esi, 8b742408 mov esi,[esp+8]=arg.m_0, test esi, guard byte, ebx/ebp/edi pushes sunk behind guards; R45 volatile arg + assign-in-guard with plain node inert (obj 110 vs 109, prefix 8b arg in caller-saved before any push). Register node was last tried pre-volatile-arg (R38-R42); now the volatile load in the guard test plus register claim should seat node in ESI first and shrink-wrap remaining pushes, trimming extra byte. */
+    register CNode0040C470 *node = arg.m_0; /* B20R50: register node init-declared from volatile arg.m_0 at scope entry, split assign below dropped. Orig 56 push esi, 8b742408 mov esi,[esp+8]=arg.m_0, test esi, guard byte, ebx/ebp/edi pushes sunk behind guards; obj 110 vs 109 prefix 8b (arg in caller-saved before any push) through R49 split decl+assign. Init-declaration makes node birth and the pinned volatile load one first statement, seating node in ESI with push esi first; init-declared form untried in volatile-arg/separate-guards/plain-key set (R45-R49 assign-in-guard/split). */
     /* B20R18: flat || guard, one shared early return
        (obj 110 vs orig 109, prefix +0x4 arg offset
        0x10 vs orig 0x8 -- obj pushes two extra
@@ -3484,7 +3484,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain
        single guard exit as orig, trimming the extra
        align byte. Semantics identical. */
     /* B20R48: two separate guard returns. Orig push esi/mov esi,[esp+8]=arg.m_0/test esi/jz tail, mov al,[esi+9]/test al/jz tail, ebx/ebp/edi pushes sunk behind both guards - two distinct jz edges to the shared tail. Obj 110 vs 109, prefix 8b (arg caller-saved before any push) through R47 plain key; flat || guard since R18 (negated R20) in every claim set since. Separate ifs give two exit edges matching orig branch shape, which may shrink-wrap remaining pushes behind guards and seat node in ESI first, trimming extra byte. Separate guards untried with volatile arg/register node/plain key. */
-    node = arg.m_0; /* B20R49: node load split into its own statement before the guard. Orig push esi/mov esi,[esp+8]=arg.m_0/test esi/jz tail, mov al,[esi+9]/test al/jz tail, ebx/ebp/edi pushes sunk behind both guards. Obj 110 vs 109, prefix 8b arg loaded caller-saved before any push through R48 separate guards with assignment folded in guard test. Split load was last tried R25 pre volatile-arg/register-node/plain-key/separate-guards; as standalone first statement the volatile arg load pins at prologue, seating register node in ESI first and shrink-wrapping remaining pushes behind guards, trimming extra byte. */
+    /* B20R50: node already init-declared above; no split assign. */
     if (!node) {
         return;
     }

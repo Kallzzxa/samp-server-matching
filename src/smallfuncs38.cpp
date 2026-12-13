@@ -1542,17 +1542,19 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        declaration competing for edi, leaving data/fn
        to coalesce in edi). */
     register unsigned char idx;
+    register unsigned char onStack;
     register char *buf;
-    /* B20R49: register p as third register local, fn
-       plain (orig push ebx/esi/edi then mov edi,[data]
-       for bs ctor push and cmp byte [edi],0x28, idx in
-       bl, buf reusing esi, fn mov edi,eax reusing
-       data's edi; idx/buf/fn trio + plain p seated p
-       in ebx at +0x24 -- declaring p itself register
-       third, after idx/buf, colors idx=ebx, buf=esi,
-       p=edi in declaration order, and plain fn born
-       after p dies coalesces into edi). */
-    register char *p = data;
+    /* B20R50: idx and onStack are two separate register
+       byte variables, p plain (orig push ebx/esi/edi,
+       mov edi,[data], idx in bl from Method00460AC0 al,
+       cmp bl,0xff, later xor bl,bl / mov bl,1 / test
+       bl,bl for the alloca flag, buf reusing esi, fn
+       mov edi,eax reusing data's edi; single idx reused
+       as onStack with register p B20R49 still seated p
+       in ebx at +0x24 -- two non-overlapping register
+       byte ranges coalesce into bl and claim ebx ahead
+       of the plain p range, leaving p/fn to edi). */
+    char *p = data;
     CRpcFn38 *fn;
     CBit38 bs(p, len, 0);
     rpc.m_8 = id;
@@ -1585,11 +1587,11 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        into ebx ahead of idx's birth -- one byte variable
        with the extra xor/mov/test uses should claim bl
        first and push data to edi, fn reusing edi). */
-    idx = 0;
-    /* B20R43: buf declared register at the top, see above */
+    onStack = 0;
+    /* B20R50: onStack separate register byte, see above */
     if (diff < 0x100000) {
         buf = (char *)_alloca(diff);
-        idx = 1;
+        onStack = 1;
     } else {
         buf = (char *)Helper004A12F1(diff);
     }
@@ -1597,8 +1599,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
         return 0;
     rpc.m_0 = buf;
     fn->m_4(&rpc);
-    if (!idx && buf)
-        Helper004A1368(buf);
+    if (!onStack && buf)
+        Helper004A1368(buf); /* B20R50: onStack test bl,bl */
     return 1;
 }
 
@@ -1813,9 +1815,20 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                in the loop body in every type combo). */
             bool useData = (unsigned char)a && !f.flag &&
                            i + 1 == f.count;
+            /* B20R50: makeDataCopy is a named bool local
+               passed to Send (orig mov ecx,[channel] /
+               mov edx,[rel] / test bl,bl / setz cl /
+               push ecx -- the bool arg materializes as
+               setz cl into the channel-loaded ecx with
+               upper bytes left as channel, no movzx
+               ecx,cl; passing !useData expression
+               directly B20R49 still obj +3 in loop body
+               = the 3-byte movzx -- a named bool local
+               should materialize byte-width only). */
+            bool makeDataCopy = !useData;
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
-                !useData, m_c0c, time); /* B20R41: clone Send, bool !useData setz cl/push ecx */
+                makeDataCopy, m_c0c, time); /* B20R50: named bool local, setz cl/push ecx */
             if (useData)
                 f.flag = true;
         }
@@ -2119,13 +2132,21 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        byte-width inc al and the bl home, while int
        len with byte casts went obj -2 and unsigned
        char len promoted full-width forced inc eax). */
-    register char len = (char)strlen(f.name);
-    len++;
+    /* B20R50: len is unsigned char initialized with
+       strlen+1 in one expression (orig strlen loop
+       sub eax,ecx / inc al / push 1 / mov bl,al, len
+       byte-stored to scratch, movzx edx,bl for Write2
+       -- only the low byte of strlen+1 is observable
+       in an unsigned char, so VC narrows the +1 to
+       inc al; signed char len with separate len++
+       B20R49 still obj -1 = inc eax). */
+    register unsigned char len =
+        (unsigned char)(strlen(f.name) + 1);
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
-    f.c = (unsigned char)len;
+    f.c = len; /* B20R50: len already unsigned char, byte store bl */
     bs2.Write((char *)&f.c, 8, 1);
-    bs2.Write2(f.name, (unsigned char)len);
+    bs2.Write2(f.name, len); /* B20R50: movzx edx,bl promotion */
     /* B20R34: bsbits claimed before bsdata restored
        (R33 bsdata-first regressed -3 -> -10; orig
        mov ecx,[bs2.m_c] / mov ebx,[bs2.m_0] /
@@ -2785,13 +2806,27 @@ drain:
        merged back to one site obj -12, while/for/
        goto shapes likewise, for(;;)+break is the
        remaining rotation candidate). */
-    for (;;) {
-        node = list->Head();
-        if (!node)
-            break;
-        p = *(void **)node;
-        list->Next();
-        queue->Push((void **)&p);
+    /* B20R50: drain with distinct next variable and
+       break after Push (orig two Head sites: initial
+       mov ecx,ebx/call Head/test edi,edi/jz skip, body
+       p=*node store [esp+0x10], Next, second Head
+       scheduled before lea/push &p for Push, mov
+       edi,eax, Push, test edi,edi/jnz body; for(;;)
+       Head+break-at-top B20R49 obj -16 and do-while
+       condition shapes merged to one Head site -- a
+       separate next range with the test after Push
+       cannot un-rotate into a single Head site). */
+    node = list->Head();
+    if (node) {
+        for (;;) {
+            p = *(void **)node;
+            list->Next();
+            void *next = list->Head();
+            queue->Push((void **)&p);
+            if (!next)
+                break;
+            node = next;
+        }
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the

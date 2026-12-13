@@ -328,7 +328,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        seat ebx=ca ahead of esi=p/ebp=sub, restoring
        orig push order ebx,ebp,esi,edi and dropping
        the excess shuffle bytes. Semantics identical. */
-    register char ca;
+    /* B20R50: ca moved into inner loop (see below). */
     const char *p = s;
     if (!*p)
         return 0;
@@ -401,10 +401,30 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
         if (!*p)
             return 0;
         {
+            /* B20R50: inner ca as in-loop initializer +
+               if-break, exact matched-twin 468d50 idiom
+               (char ca = helper(*a); if (ca != helper(
+               *b++)) ... seats ca in BL, mov bl,al).
+               Every dose R35-R49 used assignment to a
+               ca declared outside the inner loop (plain/
+               register/int, inside outer block or at
+               function top) in the while condition;
+               obj stays 155 vs orig 152, push esi vs
+               orig push ebx. Orig inner: LHS call, push
+               edx (*q preload), mov bl,al, RHS call,
+               add esp,8, cmp bl,al/je body -- a named
+               ca bound at its declaration, then compared
+               in a separate if, as in the twin. Peel
+               copy of the test lands in DL (ecx=q=sub
+               set between push/call 468cc0), rotated
+               loop copy in BL because DL holds q[1]
+               preload (468ce0). Semantics identical. */
             const char *q = sub;
-            while ((ca = (char)Helper00468C60_19(
-                        (unsigned char)p[q - sub])) ==
-                   (char)Helper00468C60_19(*q)) {
+            for (;;) {
+                char ca = (char)Helper00468C60_19(
+                    (unsigned char)p[q - sub]);
+                if (ca != (char)Helper00468C60_19(*q))
+                    break;
                 if (!*++q)
                     return (char *)p;
             }

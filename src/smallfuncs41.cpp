@@ -1307,9 +1307,17 @@ int Func004802D5(void *amx, int *params)
        checks and entry live in str's edi claimant mirror
        orig; str overwritten by extraction/fallback). */
     register char *str;
-    unsigned short id41; // B20R36: assigned in guard after pool test (orig esi/ax loads after pool test)
-    if (g_004FC438_B41->m_8 && (id41 = (unsigned short)par[1], str = (char *)g_004FC438_B41->m_8->EntryB41(id41)) && // B20R10F: inline pool entry CSE // B19R12: inline entry + GetPlayer recheck cmp ax (orig cmp ax/jae, entry edi, cmp ax again, player m_25d84)
-        (player = g_004FC438_B41->m_8->GetPlayerB41(id41)) && /* B20R36: id41 ax recheck */
+    /* B20R50: no id41 local, direct word reads of par[1] at both
+       inline calls (asm 480306 mov ax,[esi+4] / cmp ax,0x3e8 / jae,
+       movzx edx,ax, edi=entry, test edi, 480326 cmp ax,0x3e8 / jae
+       AGAIN, movzx eax,ax, eax=player -- redundant recheck kept
+       because id is re-read from params memory; a plain id41 local
+       lets VC7.1 prove id41<1000 from the first inline check and
+       delete the second cmp/jae + movzx, obj 489 vs orig 506.
+       Entry still stored into register str so ax survives in edi's
+       shadow, as R36 intended) */
+    if (g_004FC438_B41->m_8 && (str = (char *)g_004FC438_B41->m_8->EntryB41((unsigned short)par[1])) &&
+        (player = g_004FC438_B41->m_8->GetPlayerB41((unsigned short)par[1])) &&
         (state = *(volatile unsigned char *)&player->m_2f95) && state != 9) { // B20R2: volatile state read (orig al reload/cmp scheduling) // B19R10: nested guard, state in al
     // Round 4: decl in orig slot order (c +0x60, v1 +0x5c, v2
     // +0x58, len +0x54, v3 +0x50, addr +0x4c), len++ in place.
@@ -1332,8 +1340,8 @@ int Func004802D5(void *amx, int *params)
     volatile int &v3 = fr41.v3; // B20R5: volatile ref
     int &addr = fr41.addr;
     char *str;
-    Helper00403100(amx, par[2], &addr);
-    Helper004031D0(addr, (int *)&len); /* B20R20: unsigned len slot */
+    Helper00403100(*(void *volatile *)&amx, *(volatile int *)&par[2], &addr); /* B20R50: volatile-source arg loads (asm 480358 mov edx,[esi+8] par[2] first, 48035b mov eax,[ebp+0x78] amx, lea ecx,addr, push ecx/edx/eax -- register loads, not push dword[esi+8]/push dword[ebp+0x78] memory forms) */
+    Helper004031D0(*(volatile int *)&addr, (int *)&len); /* B20R50: volatile addr reload (asm 480369 mov edx,[ebp+0x4c] addr, lea ecx,len, push ecx/push edx) */ /* B20R20: unsigned len slot */
     // Round 5: && ++len extraction, uchar slen (bl cmp 0x90).
     /* B20R18: nonzero len test instead of signed len > 0
        (same size, CI +0x34 orig 75 jne vs obj 7d jge,
@@ -1347,7 +1355,7 @@ int Func004802D5(void *amx, int *params)
        form may reseat the ++len register to esi. */
     register int lenr = (int)len; /* B20R32: register len copy, signed test, ++lenr in place (asm 480376 mov ebx,[ebp+0x54] len, test ebx,ebx/jle fallback, inc ebx, alloca, edi=esp, push ebx at Helper; len slot itself never stored back and is reused as id Write temp +0x54. Obj +3 from volatile unsigned len!=0 test + ++len slot store/reload R18/R20/R21; register len copy like sibling 0x47f275 len1r never tried here) */
     if (lenr > 0 && (str = (char *)_alloca(++lenr)) != 0) { // B20R32: lenr form
-        Helper00403350(str, addr, 0, lenr); // B20R32: push ebx lenr
+        Helper00403350(str, *(volatile int *)&addr, 0, lenr); /* B20R50: volatile addr reload (asm 480394 mov eax,[ebp+0x4c], push ebx/0/eax/edi) */ // B20R32: push ebx lenr
     } else {
         str = g_004FC400_B41;
     }
@@ -3109,7 +3117,7 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
         // m_0 in esi, each call test jz to the exit).
         CSubD41 *sub4 = g_004FC438_D41->m_4; // B20R4: plain sub4/sub0 + flat compound (obj -4, claimants short; orig ecx=sub4 test esi=sub0 interleaved, each jz exit)
         CSubD41 *sub0 = g_004FC438_D41->m_0; // B20R4: plain sub0
-        if (sub4 && sub0 && sub4->Method46CF80(*(volatile unsigned short *)&m_2d53, pkt->m_0) && // B20R11FIX: volatile m_2d53 reloads at both sub calls (orig movzx eax/edx,[ebx+0x2d53] each time; B20R11 volatile pkt id was size-inert, so free edi caches m_2d53, obj -4)
+        if (sub4 && sub0 && sub4->Method46CF80(*(volatile unsigned short *)&m_2d53, *(volatile unsigned short *)&pkt->m_0) && /* B20R50: volatile pkt id at first sub call too (asm 4839a6 movzx edx,word[ebp] pkt id reload, 4839aa movzx eax,word[ebx+0x2d53], push edx/eax; second call 4839bc movzx ecx,word[ebp] again -- pkt id never cached in free edi across the veh call; plain first read lets edi cache it, obj 292 vs orig 296. R11 volatile pkt was inert only because edi then cached m_2d53, now volatile at both calls) */ // B20R11FIX: volatile m_2d53 reloads at both sub calls
             sub0->Method46F760(*(volatile unsigned short *)&m_2d53, *(volatile unsigned short *)&pkt->m_0)) // B20R11: volatile pkt id reload kept
             m_2f8d = 1; // B20R4: compound body
         }
@@ -3415,7 +3423,7 @@ void CUnk00484C20::Wrap()
     // (orig ebp=i, xor ebp after pool test).
     register CPoolD41 *pool = g_004FC438_D41->m_8; // B20R6: pool claimant first, self second, i third (orig pool ebx self edi i ebp, frame +4; R5 self esi pool edi, highest ebx vs eax)
     register CPlayerD41 *self = this; // B20R6: self second claimant
-    int i41 = 0; // B20R11F: plain i with home slot (orig mov [i slot],ebp zero store pre-loop, store ebp to slot each iter end, mov ebp,[i slot] restore after vy reuses ebp; register i has no slot so spill/restore is extra, obj +9)
+    unsigned short i41 = 0; /* B20R50: ushort i (asm 484d24 cmp bp,word[eax+0x2d53], 484d31 cmp bp,0x3e8, index edi separate: xor edi start / 484e54 movzx edi,bp at tail, cmp edi,highest jle -- i is word-width in ebp with edi=movzx bp index; int i41 + (ushort) casts in guard emit extra movzx/cmp forms per iteration, obj 663 vs orig 654) */ // B20R11F: plain i with home slot
     volatile CPlayerD41 *selfslot41; // B19R12: selfslot decl
     selfslot41 = self; // B19R12: volatile selfslot store esp+0x14
     if (!pool)
@@ -3438,8 +3446,8 @@ void CUnk00484C20::Wrap()
         for (; i41 <= highest; i41++) { // B20R5: i41 pre-zeroed at decl
             // Round 7 (b18): ushort casts in the guard (orig
             // cmp bp,word [player id] / cmp bp,0x3e8).
-            if ((unsigned short)i41 != selfslot41->m_2d53 && // B19R12: i41
-                (unsigned short)i41 < 1000 &&
+            if (i41 != selfslot41->m_2d53 && /* B20R50: cmp bp,word[id] */ // B19R12: i41
+                i41 < 1000 && /* B20R50: cmp bp,0x3e8 */
                 pool->m_24de4[i41] && !pool->m_2de6c[i41]) {
                 CPlayerD41 *other = pool->m_25d84[i41]; // B19R12: i41
                 Write16D41(&bs, i41); // B19R12: i41
@@ -3483,7 +3491,7 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
     // late inside the m_6c block. Self/i register first, pp/pool
     // declared inside the block below.
     // B20R11F: no self alias, this direct (orig push ebx/ebp=self/esi=i, edi=pp late; explicit self local outranks pp giving push esi/edi, self edi at +0x1c; no-alias this=ebp as in matched tree erase)
-    register void **pp; /* R33: pp claimant declared first, assigned in m_6c block below (asm: push ebx/ebp, mov ebp,ecx=this, push esi=i, edi=pp late push in block, pool=ebx; CI obj push esi/edi, mov edi,ecx at +0x1c -- pp ranked below this and took ebp, this took edi. Earliest pp claimant should outrank this: pp=edi, this=ebp) */
+    /* B20R50: no explicit pp local, array-index form below (asm 484ecb push ebx, 484ecc push ebp, mov ebp,ecx=this, push esi=i, edi=pp only late inside m_6c block: push edi, lea edi,[ebx+0x24de4], cmp dword[edi],0, add edi,4 -- strength-reduced induction variable outranks this for edi; explicit register pp R33 still ranked below this, obj push esi/edi mov edi,ecx at +0x1c) */
     CBitD41 bs; // B20R10F: bs decl before i/ra claimants (orig push ebx/ebp, mov ebp,ecx, push esi, lea bs ctor, xor esi in Write pushes)
     register unsigned short i; // B20R10F: i claimant after bs
     register unsigned char ra; // B20R10F: ra claimant after bs
@@ -3499,13 +3507,12 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
         float dist = g_004FC438_D41->m_6e; // B20R5: dist second
         // Round 4: unsigned short loop counter (cmp si,ax;
         // cmp si,0x3e8 jae in original).
-        pp = &pool->m_24de4[0]; // R33: pp assigned here (orig push edi, lea edi,[ebx+0x24de4])
         // Round 5: for loop (orig cmp si,0x3e8 at the bottom).
-        for (; i != 1000; i++, pp++) { // Round 10: for form
+        for (; i != 1000; i++) { /* B20R50: induction from m_24de4[i] */ // Round 10: for form
             // Round 7 (b18): explicit i<1000 in the guard (orig
             // cmp si,ax / cmp si,0x3e8 jnc before the *pp test).
             if ((unsigned short)i != m_2d53 &&
-                (unsigned short)i < 1000 && *pp &&
+                (unsigned short)i < 1000 && pool->m_24de4[i] && /* B20R50: cmp dword[edi],0 */
                 pool->Method465D60(m_2d53, i) <= dist)
                 g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, i, 3);
         }

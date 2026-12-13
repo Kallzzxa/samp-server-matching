@@ -331,7 +331,25 @@ int Func0047B180(void *amx, int *params)
        push plain playerPool to edx; playerPool takes
        the remaining ecx. Load/test order unchanged. */
     CNetW51 *net = g_004FC438;
-    CPlayerPoolW51 *playerPool = net->m_8;
+    /* B20R50: const-qualified playerPool local (R49 sole
+       register vehiclePool inert, same 4 regalloc bytes obj
+       playerPool=edx/vehiclePool=eax vs orig ecx/edx; every
+       prior dose varied register hints on pools/net, decl
+       order, pool-first vs net-first, direct net access,
+       fastcall helper -- const-qualification of a pool local
+       never tried). Asm: mov eax,[g] / mov ecx,[eax+8] /
+       test ecx,ecx / je pool-fail / mov edx,[eax+0xc] /
+       test edx,edx / je pool-fail, then ecx is the player
+       slot base [ecx+eax*4+0x24de4] and edx survives the
+       player guard as vehicle slot base [edx+ecx*4+0x2014]
+       -- playerPool is a write-once value claimed first
+       (ecx) while net stays in eax for the m_c load.
+       A const local is exactly that write-once claim:
+       VC7.1 enregisters const locals ahead of mutable ones,
+       seating playerPool in ecx at its load so vehiclePool
+       cannot coalesce into the dying eax net and push it
+       to edx. Load/test order and values unchanged. */
+    CPlayerPoolW51 * const playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard
        (asm: mov ecx,[eax+8] / sub esp,0x11c / test ecx,ecx
        / je 0x47b34f / mov edx,[eax+0xc] / test edx,edx /

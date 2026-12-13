@@ -263,6 +263,29 @@ int Func00474B40(void *amx, int *params)
         if (!pool) {
             return 0;
         }
+        /* B20R50: model extracted into a named local
+           after the guard, before the frame copies
+           (obj 218 vs orig 221). Orig pins the frame
+           before the guard test (mov ecx,[eax+0x14] /
+           sub esp,0x1c / test ecx / jne / xor eax /
+           add esp,0x1c / ret) and interleaves push
+           ebp/esi/edi amid the rot copies -- callee-
+           saved claimants born around the copies, as
+           in matched twins 0x474c20/0x474cf0 where an
+           id local extracted after the guard before
+           the frame stores pins exactly this shape.
+           CreateObject has no such claimant: model is
+           re-read inline as params[1] at the call, so
+           VC shrink-wraps the frame past the guard
+           and drops the cold add esp,0x1c (-3B, the
+           persistent shortfall; every prior dose
+           worked the pool/id/obj seats, never a model
+           claimant). Orig still loads model last
+           (mov eax,[eax+4] after the dist load, push
+           eax), so the load can schedule late into
+           eax while the claimant pins frame/pushes.
+           Semantics identical: same params[1] value. */
+        int model = params[1];
         L.pos[0] = params[2];
         L.pos[1] = params[3];
         L.pos[2] = params[4];
@@ -270,7 +293,7 @@ int Func00474B40(void *amx, int *params)
         L.rot[1] = params[6];
         L.rot[2] = params[7];
         L.dist = params[8];
-        id = pool->Method00465380(params[1], (void *)L.pos,
+        id = pool->Method00465380(model, (void *)L.pos,
                                   (void *)L.rot, L.dist);
     }
     if ((unsigned short)id != 0xffff) {

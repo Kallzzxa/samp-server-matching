@@ -1891,6 +1891,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // -- reverted to a plain char *d assigned in both
         // arms, new axis is the reversed subscript below.
         int d;
+        enum E00496C30 { E00496C30_0 }; /* B20R50: enum type for j subscript below */
         /* B20R41: stores via incremented out-pointer o (union-provenance
            d B20R40 and every subscript/int/helper addressing node inert
            at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -2018,7 +2019,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
                 /* B20R48: 1-byte memcpy intrinsic store + separate j++ (natural for-loop B20R47 inert: obj 94 vs orig 93, SIB [esi+eax] vs orig [eax+esi] at +0x3f; post-inc subscript B20R46 also 94, separate j++ was the 93-byte form; every direct/helper addressing node inert). Orig store mov [eax+esi],cl seats induction j=eax as SIB base with dst=esi index, like matched load s[i]=[edx+ebx]. A memcpy intrinsic expansion is a distinct addressing path from subscript/deref nodes: dest written (char *)(j + d) names j first, aiming to encode [eax+esi]; source s + i reuses the matched [edx+ebx] load already in cl for the range test. */
-                memcpy((char *)(j + d), s + i, 1);
+                ((char *)d)[(E00496C30)j] = c; /* B20R50: enum-cast subscript store (memcpy intrinsic B20R48 regressed obj 93->94, SIB still [esi+eax] vs orig [eax+esi] mov [eax+esi],cl at 0x496c6d; plain subscript was the proven 93-byte form). Enum subscript operand is the one subscript type never tried (signed/unsigned int, pointer, struct, integral, helper all inert): enum-to-ptrdiff conversion node names j as the scaled addressing operand, aiming to seat j=eax as SIB base with d=esi index as orig, restoring 93 bytes. */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
@@ -2034,7 +2035,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
             } /* B20R47: close natural for-loop; ++i/cmp/jne now compiler-generated at loop bottom as orig inc edx/cmp edx,edi/jne */
             /* B20R43: source-duplicated terminator/return per arm (orig duplicated epilogues: non-empty mov [eax+esi],0/pop esi/edi/ebx/ret, empty mov ecx,[esp+0xc]/pop edi/mov [eax+ecx],0/ret; shared *o terminator R41 obj 91 merged epilogue, shared subscript terminator R42 obj 94). Loop-arm terminator via o with return o-d; empty arm subscript with j=0 copy retained for mov eax,edx zeroing. */
-            memset((char *)(j + d), 0, 1); /* B20R48: memset intrinsic terminator, orig mov [eax+esi],0 / return j=eax; same untried intrinsic addressing path as loop store */
+            ((char *)d)[(E00496C30)j] = 0; /* B20R50: enum-cast subscript terminator, orig c6 04 30 00 mov [eax+esi],0; memset B20R48 regressed size to 94 */
             return (int)j;
         } else {
             d = (int)dst; /* B20R45: direct dst load, orig mov ecx,[esp+0xc] empty path */

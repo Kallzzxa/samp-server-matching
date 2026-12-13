@@ -1291,9 +1291,25 @@ void CUnk0045D840::Wrap()
                 e = (CElem0045D840 *)q.m_0[head - 1];
             }
         } else {
-            e = (CElem0045D840 *)q.m_0[cap - 1];
+            /* B20R50: wrap element loaded into a named
+               result before the head zero/store (obj 245
+               vs orig 251; polarity/guard R49 and claimant
+               order R48 lost bytes, result-temp was only
+               tried inside upstream Pop() R46, never in
+               this fused pop). Orig duplicates the 5-byte
+               last-element load: wrap arm mov esi,[eax+
+               ebp*4-4] / xor ebx,ebx / mov [q.m_4],ebx,
+               head==0 arm the same load with no store --
+               5 of the 6 missing bytes. Assigning e
+               directly lets VC7.1 cross-jump the two loads
+               into one; a result born before head=0 keeps
+               the wrap load on its own continuation ahead
+               of the xor/store as orig. Semantics
+               identical. */
+            void *result = q.m_0[cap - 1];
             head = 0;
             q.m_4 = head;
+            e = (CElem0045D840 *)result;
         }
         if (!e->m_0) {
             i = 0;
@@ -2086,20 +2102,24 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        push ebx + pop ebx in three tails (+4).
        Semantics identical. */
     CLocal00463B50 ctx;
+    /* B20R50: dst/out read straight from their param
+       slots after the loop, no d/o locals (obj 250 vs
+       orig 254, missing push ebx + pop ebx x3; d/o
+       register/early/plain-hdr/loop-shape axes R44-R49
+       all inert). Orig has exactly four callee-saved
+       values live across the decrypt calls -- ebx=this,
+       ebp=len, esi=i, edi=src, push ebx/ebp/esi/edi --
+       and dst/out are NOT among them: they are loaded
+       only after the loop from param slots (mov ebx,
+       [esp+0x28] dst, mov ebp,[esp+0x2c] out) as the
+       ebx/ebp successions. Naming d/o register locals
+       creates fake live ranges the allocator rematerialises
+       from the param slots, letting it drop ebx; with
+       only self/l/i/s claimants in orig push order and
+       dst/out as plain params, the four successions
+       must seat ebx/ebp/esi/edi. Semantics identical. */
     register CUnk00463C60 *self = this;
-    /* B20R47: d/o assigned before the decrypt loop
-       (obj 250 vs orig 254, push/pop ebx missing;
-       R44-R46 claimant forms assigned d/o after the
-       loop and were inert). Orig ebx=this in the loop
-       then mov ebx,[esp+0x28] dst, ebp=len then out:
-       self/s/l/i plus d/o live across the loop calls
-       is six values for four callee-saved homes, so
-       ebx must seat and one value spills to its param
-       slot as hdr does. Semantics identical: dst/out
-       params unchanged by the loop. */
-    register unsigned char *d = dst;
     register int l;
-    register int *o = out;
     register int i = 0;
     register unsigned char *s = src;
     ctx.m_8 = i;
@@ -2160,11 +2180,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        drop ebx; plain hdr takes its orig stack slot and
        leaves the four successions to seat ebx/ebp/esi/edi
        (push ebx + pop ebx in three tails = 4 bytes). */
-    unsigned char hdr = d[0];
-    i = (unsigned char)(d[1] & 0xf);
+    unsigned char hdr = dst[0];
+    i = (unsigned char)(dst[1] & 0xf);
     l -= i;
     int outLen = l - 2;
-    *o = outLen;
+    *out = outLen;
     ctx.Method0044E170(s + 1, outLen + i + 1);
     {
         /* B20R49: shifted byte is the accumulator
@@ -2180,11 +2200,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
             goto fail;
         }
     }
-    if (s == d) {
-        Helper004A0850(d, s + i + 2, *o);
+    if (s == dst) {
+        Helper004A0850(dst, s + i + 2, *out);
         return 1;
     }
-    memcpy(d, s + i + 2, *o);
+    memcpy(dst, s + i + 2, *out);
     return 1;
 fail:
     return 0;

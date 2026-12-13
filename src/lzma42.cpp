@@ -641,7 +641,8 @@ __declspec(noinline) void Func0048B030(
        lea sinks behind push ebp; volatile ptr1 forces
        lea+slot store at assignment, before matchPos). */
     unsigned int * volatile ptr1;
-    unsigned int len0 = 0;
+    /* B20R50: register len0 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm xor esi,esi len0 / xor ebx,ebx len1 pair, len0 slot store [esp+0x14], reload mov esi,[esp+0x14] in decide -- len1 register R48/R49 inert, len0 itself never hinted; seating esi home may reorder push/lea scheduling). */
+    register unsigned int len0 = 0;
     /* B20R48: register len1 (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea ptr0, xor ebx,ebx len1 zero, len1 slot store -- len1 is first callee-saved home seated, plain len1 lets lea emit before push ebx). */
     /* B20R49: len1 zeroed inside the ptr block below, before the ptr0 lea (obj309 vs orig301, prefix +0xb orig53 push ebx obj8d lea; asm push ebx before lea eax ptr0 -- len1 is ebx's value, zeroing it at declaration sinks xor/push behind the lea; birth before ptr0tmp seats ebx first). */
     register unsigned int len1;
@@ -863,7 +864,8 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
        from count -- orig edi=result at tail2 vs ebp=count
        at tail1 -- differentiating the suffixes so both
        advance tails emit, +20 toward 396). */
-    unsigned int len; /* B20R43: plain len, register count above */
+    /* B20R50: register len AND register count together (obj378 vs orig396, -18 tail cross-jump; asm count ebp xor ebp/mov ebp,2 live across tail1, len/result edi mov edi,2/edi=result live across tail2 -- register len alone R22 and register count alone R26/R43 each inert, both hints together never tried; raising both priorities should home ebp/edi apart differentiating advance tails). */
+    register unsigned int len;
     if (lenLimit < 3) {
         Helper0048B160_424(p);
         return 0;
@@ -1320,7 +1322,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
         matchPos = hash[0x10400 + hashValue];
         /* B20R43: volatile hash2 read at hash store only (R42 mask temps inert obj444 vs orig446; full volatile hash2 R39 overshot 448. Asm store ebp,[esp+0x1c] hash2 slot, delta2 sub uses ebp directly, reload ebp,[esp+0x1c] before hash[hash2]=pos store -- half dose: slot reload at store, plain at delta2). */
-        hash[*(volatile unsigned int *)&hash2Value] = pos;
+        /* B20R50: plain hash2 read at store, volatile birth kept (R49 volatile birth moved obj444->448 vs orig446, overshoot +2 with volatile read also present; asm single slot store [esp+0x1c] at birth and single reload ebp,[esp+0x1c] at store -- double volatile forces extra traffic, birth alone should give store+reload pair). */
+        hash[hash2Value] = pos;
         /* B20R44: dist copy loaded between the hash
            stores (R43 volatile hash2 read inert obj444
            vs orig446; asm mov ebp,[esp+0x28] distances
@@ -1480,7 +1483,8 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
        Plain matchPos on the new cur-alias frame
        stays register-resident and the slot
        store/reload traffic vanishes). */
-    volatile unsigned int matchPos;
+    /* B20R50: plain matchPos, volatile hash2 birth kept (R49 volatile birth moved obj419->433 frame0x14 vs orig425/0x10, prefix +0x2 orig10 obj14; asm frame slots only delta3/lenLimit/matchPos/hash2, matchPos slot store [esp+0x18]/reloads under register pressure -- volatile matchPos R42 was inert on old frame but now is extra home inflating frame; plain should slot under pressure and restore 0x10). */
+    unsigned int matchPos;
     unsigned int delta2;
     unsigned int pos;
     unsigned int delta3;

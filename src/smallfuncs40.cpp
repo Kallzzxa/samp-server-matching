@@ -777,18 +777,16 @@ void CUnk00467860::Wrap(int id, int to)
            address from the x3 slot (+4) forces the home
            to pkt base while x3 stays esp+0xc; union/
            alias/plain-local forms all homed +4 or -4. */
-        if ((((int *)&frame40a.x3)[1] = strlen(elem->m_ce)) != 0) {
+        /* B20R50: tail x anchored from bs slot ((int *)&bs)[-79] (orig bs lea [esp+0x14c], pkt/tail-x esp+0x10, diff 0x13c=79 ints; obj tail disps +4 esp+0x14 via x3[1] R33 and every pkt alias/union form). bs address is correctly seated in head; deriving tail address from it folds to pkt base. */
+        if ((((int *)&bs)[-79] = strlen(elem->m_ce)) != 0) {
         CBit40a bs2;
-        // B18R8: int len (orig len=EBX full strlen,
-        // byte store bl, movzx eax,bl for Write2;
-        // B18R7 unsigned-char local was same-size).
         int len = strlen(elem->m_ce);
-        ((int *)&frame40a.x3)[1] = id;
-        bs2.Write((char *)((int *)&frame40a.x3 + 1), 16, 1);
-        *(unsigned char *)((int *)&frame40a.x3 + 1) =
+        ((int *)&bs)[-79] = id;
+        bs2.Write((char *)((int *)&bs - 79), 16, 1);
+        *(unsigned char *)((int *)&bs - 79) =
             (unsigned char)len;
-        bs2.Write((char *)((int *)&frame40a.x3 + 1), 8, 1);
-        bs2.Write2(elem->m_ce, (unsigned char)len);
+        bs2.Write((char *)((int *)&bs - 79), 8, 1);
+                bs2.Write2(elem->m_ce, (unsigned char)len);
         g_004FC438_40a->Send00493C10(g_sz004BB330_40a, &bs2, to, 2);
         }
     }
@@ -1478,110 +1476,15 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
     for (i = 0, j = 0; i < 16; ++i, j += 4)
         w[i] = (data[j] << 24) | (data[j + 1] << 16) |
                (data[j + 2] << 8) | (data[j + 3]);
-    for (; i < 64; ++i) {
-        // B19R8: partial sum w[i-16]+s0 formed before
-        // s1 is declared (orig loads w[i-15]/w[i-2],
-        // computes s0 into EDI first, then s1 into
-        // EAX, adds w[i-16]/w[i-7] last at +0xa9;
-        // upstream verbatim R7 scheduled s1 first,
-        // same size, only real diff in the unit).
-        // B19R9: sum associated ((s0+s1)+w[i-16])+
-        // w[i-7] (orig s0 into EDI first, s1 into
-        // EAX, add eax,edi/add w[i-16]/add w[i-7];
-        // partial w[i-16]+s0 R8 and upstream order
-        // R7 both scheduled s1 first into EDI).
-        // B19R10: named operand temps loaded in orig
-        // order (orig mov eax,[edx-0x34] w[i-15] then
-        // mov ecx,[edx] w[i-2] at +0xa9; s0/s1 declared
-        // in that order R8/R9 still scheduled the
-        // w[i-2] load first, same size).
-        // B19R11: volatile w[i-15] load (orig mov eax,
-        // [edx-0x34] before mov ecx,[edx] at +0xa9;
-        // named temps in orig order R10 and every
-        // declaration/association dose R7-R9 scheduled
-        // the w[i-2] load first, same size; volatile
-        // load pins the first load's position).
-        // B19R12: both operand loads volatile, in
-        // orig order (orig mov eax,[edx-0x34] w[i-15]
-        // then mov ecx,[edx] w[i-2], s0 into EDI
-        // first; volatile x15 alone R11 still
-        // scheduled the w[i-2] load/s1 first, same
-        // size; two volatile loads pin load order).
-        // B20R5: register x15/x2, volatile loads and
-        // s0/s1/t40b kept (orig mov eax,[edx-0x34]
-        // w[i-15] then mov ecx,[edx] w[i-2], s0 into
-        // EDI first at +0xae; plain x15/x2 through
-        // every s0/s1 dose B19R10-B20R4 scheduled
-        // w[i-2]/s1 first, same size).
-        register unsigned int x15 =
-            *(volatile unsigned int *)&w[i - 15];
-        // B19R14: register s0/s1, volatile loads kept
-        // (orig mov eax,[edx-0x34] w[i-15] then mov
-        // ecx,[edx] w[i-2], s0 into EDI first at
-        // +0xae; plain s0/s1 with both volatile loads
-        // R12 still scheduled w[i-2]/s1 first, same
-        // size).
-        // B20R2: s1 declared before s0, register and
-        // volatile loads kept (orig s0 computed
-        // first into EDI, s1 into EAX, add eax,edi;
-        // s0-first declaration R8-R14 always computed
-        // the later-declared s1 first into EDI, same
-        // size, only diff in the unit).
-        // B20R4: s0 declared first again, named
-        // partial sum t40b below (orig s0 into EDI
-        // first, s1 into EAX, add eax,edi then
-        // w[i-16]/w[i-7]; s1-first + s1+s0 assoc
-        // B20R2/R3 still differed at +0xae, same
-        // size; named s0+s1 partial untried).
-        // B21: one t40b expression, s0 terms in orig
-        // evaluation order 18/7/>>3 before s1 17/19/>>10
-        // (orig s0 into EDI first, s1 into EAX, add
-        // edi,eax; separate s0/s1 locals through every
-        // decl/assoc dose scheduled s1 first into EDI).
-        // B20R10F: named register s0, t40b seeded
-        // from it then += s1 (orig s0 into EDI
-        // first mov edi,eax at +0xae, s1 into EAX,
-        // add edi,eax; compound t40b B20R10 still
-        // computed s1 first into EDI, mov edi,ecx;
-        // named s0 seed untried in compound form).
-        // B20R11F: s0 stored to w[i] before the
-        // volatile x2 load (orig mov edi,eax s0
-        // first at +0xae, s1 into EAX, add edi,eax;
-        // named/register s0+t40b seed B20R11 still
-        // scheduled s1 first into EDI, diff f8/f9
-        // d8/d9 0e/0f 12/11; the w[i] store before
-        // the volatile load pins s0 computation
-        // ahead of s1, accumulator stays in EDI).
-        /* R33: s0 computed in a local-class forceinline
-           helper instance (orig mov edi,eax s0 first at
-           +0xae, s1 into EAX, add edi,eax; obj mov
-           edi,ecx s1 first, diffs f8/f9 d8/d9 0e/0f
-           12/11, same size).  Store-before-volatile-load
-           B20R11F and every decl/assoc/register dose
-           left s0/s1 as independent expressions in this
-           frame for the scheduler to interleave s1-
-           first; a separate inline instance returning
-           s0 sequences its computation ahead of the x2
-           load/s1, seating s0 in EDI as orig. */
-        struct CS040b {
-            static __forceinline unsigned int Go(
-                register unsigned int x)
-            {
-                return ROTR40B(x, 18) ^ ROTR40B(x, 7) ^
-                       (x >> 3);
-            }
-        };
-        w[i] = CS040b::Go(x15);
-        register unsigned int x2 =
-            *(volatile unsigned int *)&w[i - 2];
-        w[i] += ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^
-                (x2 >> 10);
-        // B20R3: sum associated s1+s0 first (orig
-        // s0 into EDI, s1 into EAX, add eax,edi then
-        // w[i-16]/w[i-7]; s1-declared-first B20R2
-        // still differed at +0xae, same size; the
-        // add operand order was never flipped).
-        w[i] = w[i] + w[i - 16] + w[i - 7];
+    /* B20R50: pointer-induction w-expansion loop, plain x15/x2 loads in orig order, single s0+s1+w[i-16]+w[i-7] expression. Asm: orig lea edx,[esp+ecx*4+0x1c] p=&w[i-2], mov eax,[edx-0x34] w[i-15], mov ecx,[edx] w[i-2], s0 into EDI first (mov edi,eax +0xae), s1 into EAX, add edi,eax, add [edx-0x38], add [edx-0x14], store [edx+8], edx+=4, esi countdown dec/jnz. Obj computes s1 first (mov edi,ecx) through every volatile/register/helper dose in i-indexed form; explicit p=&w[14] induction mirrors orig addressing/scheduling. */
+    for (unsigned int *p40b = &w[14]; i < 64; ++i, ++p40b) {
+        register unsigned int x15 = p40b[-13];
+        register unsigned int x2 = p40b[0];
+        p40b[2] = (ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^
+                   (x15 >> 3)) +
+                  (ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^
+                   (x2 >> 10)) +
+                  p40b[-14] + p40b[-5];
     }
 
     a = ctx->m_4c[0];
@@ -3859,7 +3762,8 @@ extern void Helper004031B0_40c(void *amx, int addr);
 extern char g_sz004BE6EC_40c[];
 extern char g_sz004BE6C0_40c[];
 
-int Func00474420(void *amx, int *volatile params)
+/* B20R50: register hint on the volatile params parameter (mangling RAH kept). Asm: orig mov ebx,[ebp+0xc] once at head, params=EBX for params[0] cmp 8/0x408 and params[1]/[2] loads, frame sub 0x440; obj 959 vs 935 frame 0x444. Plain volatile params reloads/home-spills; register+volatile untried, may seat EBX cache and drop the spill slot. */
+int Func00474420(void *amx, register int *volatile params)
 {
     // R5: declaration in reverse orig slot order (target
     // ebp-4, addr -8, len -0x10, formatlen -0x18, format
@@ -5273,22 +5177,9 @@ int Func00477ED0_40d(register void *amx, register int *params)
        of the callee-saved saves; a plain local lets
        allocation reuse the slot and seat push ebx
        first. */
-    /* B20R49: volatile int cell. Asm: orig stores every strlen result to [ebp+0xc] (mov [ebp+0xc],eax x4: str1/str2/host-var/s) then tests flags; obj 567 vs 579, exactly -12 = four dropped 3-byte slot stores, plain cell kept in register since B20R38. Volatile cell forces each store, identical encoding; cast at helper out-param. */
-    volatile int cell;
-    /* B20R26: params[1] read through a volatile
-       cast at first use (orig push ebx at +0x9
-       then mov ebx,amx, params=EDI; obj 584 vs
-       579, amx mov at +0x9 ahead of ebx save).
-       Register amx+params params B20R23/B20R24
-       and alias removal B20R25 left the plain
-       params[1] load free to hoist with the
-       amx load ahead of the save; a volatile
-       read is sequenced at its statement point
-       (volatile params alias B20R5/B21 was a
-       whole-alias axis, never a single volatile
-       element read), pinning entry scheduling
-       so push ebx seats first. */
-    Helper40d_00403100(amx, *(volatile int *)&params[1], (int *)&cell);
+    /* B20R50: cell as int reference bound to the params home slot, volatile cell B20R49 dropped (obj 615 vs 579, +36; volatile overshot from 567). Asm: orig lea eax,[ebp+0xc] as &cell, cell value mov eax,[ebp+0xc], every strlen result mov [ebp+0xc],eax then jz on sub flags -- cell occupies dead home slot of register-cached params (EDI). Reference form was only tried pre-body-helper/register-params (B18R10); in current shape it forces the [ebp+0xc] home without volatile reloads. */
+    int &cell = *(int *)&params;
+    Helper40d_00403100(amx, *(volatile int *)&params[1], &cell);
     Helper40d_004031D0(cell, &frame40d.len);
     if (frame40d.len > 0) {
         frame40d.str1 = (char *)_alloca(frame40d.len + 1);

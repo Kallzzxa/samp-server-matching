@@ -1102,7 +1102,34 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
 
         if (packet->m_c == 9) {
             // Ordered.
-            if (packet->m_10 >= 0x20)
+            /* B20R50: single ordered-channel identity
+               (obj 2614 vs orig 2613, +1; R49 dword
+               channel-slot load and R48 sequenced
+               nextSeq inert). Orig loads the channel
+               ONCE into al at the ordered-arm head
+               (0x45ff4d mov al,[ebp+0x10] / cmp
+               al,0x20 / jnc free) and reuses that
+               same al for the expected-index load
+               (0x45ff58 movzx edx,al) and for the
+               in-order bl home (0x45ff6d mov bl,al)
+               -- no byte reload from [ebp+0x10] on
+               the in-order path (only the mismatch
+               arm reloads dl from packet at
+               0x460036, kept as-is below). Source
+               read packet->m_10 three separate
+               times (range check, m_254 index,
+               channelByte), inviting a 3-byte
+               mov bl,[ebp+0x10] reload instead of
+               the orig 2-byte mov bl,al -- the +1
+               excess. One orderedChannel identity
+               for check/index/channelByte mirrors
+               the orig single al load; packet->m_10
+               is never written in between, semantics
+               identical. Distinct from R46 (which
+               added channelByte only in the in-order
+               arm, after the check/index reads). */
+            unsigned char orderedChannel = packet->m_10;
+            if (orderedChannel >= 0x20)
                 goto freePacket;
             CHeap0045F7F0 *heap; // B20R3: single heap local
             /* B20R44: ordered-index compare operand
@@ -1123,7 +1150,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                loop-head pads after it. Swapping the
                operands mirrors orig load/cmp order;
                != is symmetric, semantics identical. */
-            if (m_254[packet->m_10] != packet->m_12) {
+            if (m_254[orderedChannel] != packet->m_12) {
                 m_3b8++;
                 heap = GetOrderingHeap(packet->m_10);
                 if (heap && heap->m_0 > messageHoleLimit) {
@@ -1168,7 +1195,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                read, mirrors the orig bl+slot shape;
                both hold packet->m_10, never written
                after, semantics identical. */
-            unsigned char channelByte = packet->m_10;
+            unsigned char channelByte = orderedChannel; /* B20R50: orig mov bl,al, see above */
             channel = channelByte; // B19R12: top local
             m_3bc++;
             m_c.Push(&packet);

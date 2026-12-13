@@ -1098,9 +1098,7 @@ struct CUnk00465320 {
        +1 after pad shrink = 92). Call site unchanged
        (static member callable via self->), definition
        unchanged, same stores/counts. */
-    static void ClearAll00465320(CUnk00465320 *self, int i,
-                          int zero,
-                          int j); /* B20R47: orig birth order self/i/zero/j */
+    static void ClearAll00465320(CUnk00465320 *self); /* B20R50: i/zero born inside, see def */
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1551,14 +1549,24 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
    net +1 after pad shrink = 92).  Same iterations,
    cursor values and stores; sole caller Wrap. */
 __forceinline void CUnk00465320::ClearAll00465320(
-    register CUnk00465320 *self, register int i,
-    register int zero, register int j) /* B20R47 */
+    register CUnk00465320 *self)
 {
-    /* B20R35: b born from self inside the boundary
-       (orig lea esi,[eax+0xf46280] after mov eax,ecx) */
+    /* B20R50: orig birth order is lea esi,[eax+0xf46280]
+       (b), then mov ebp,0x7d0 (i), then xor ebx,ebx
+       (zero); edi=0x3e8 is born only at the inner head.
+       R47/R48 only reordered parameter homes while
+       i/zero/j were still born as Wrap locals before b
+       existed (obj 91 vs orig 92, ebp never claimed).
+       Birthing b/i/zero as locals inside ClearAll in
+       orig order and passing literal 1000 for j (Inner
+       rebirths j=1000) removes those three pre-b
+       parameter homes, aiming to seat b/i/zero/j on
+       esi/ebp/ebx/edi with push/pop ebp net +1. */
     register int *b = self->m_b;
+    register int i = 2000;
+    register int zero = 0;
     do {
-        Clear00465320(self, b++, i, zero, j); /* B20R48 */
+        Clear00465320(self, b++, i, zero, 1000);
     } while (--i);
 }
 
@@ -1826,7 +1834,7 @@ void CUnk00465320::Wrap()
            same cursor values, same stores. */
         /* B20R34: outer loop via ClearAll00465320
            forceinline member (see its definition). */
-        self->ClearAll00465320(self, i, zero, j); /* B20R47 */
+        self->ClearAll00465320(self); /* B20R50: i/zero born inside ClearAll in orig order */
     }
 }
 

@@ -1773,7 +1773,8 @@ void CUnk00487730::Wrap()
         // both pairs in R13 stayed same-size mismatch).
         m_3022 = 0;
         m_2cf9 = 1;
-        Method00483630(8);
+        /* B20R50: 483630 through a free __stdcall dummy decl (orig push 8/call 483630, no mov ecx,esi reload and no add esp -- callee-clean stack arg with no this setup in Wrap; member form reloads ecx +2, obj 168 vs 166, and static-member/dummy-body ECX-preservation doses B20R39-B20R49 all inert). A stdcall free-function call emits exactly push/call; reloc-masked dummy, real 483630 matched elsewhere. */
+        { extern void __stdcall Func00483630(unsigned char); Func00483630(8); }
     }
 }
 
@@ -4036,7 +4037,8 @@ struct CUnk00487E90 {
    shrink-wrap ebp/edi past the scan (-1).  Sole
    caller: Wrap below. */
 /* B20R49: plain __inline tail helper, __forceinline dropped (orig push ebx/esi only, ebp/edi shrink-wrapped past scan/early return, movzx ebp,si after calloc; obj 209 vs 208 pushes ebp at +0x1; register-id B20R48 and no-idx elem B20R47 inert on the forceinline-helper base). __forceinline was never relaxed since helper introduced R33; a plain inline hint lets the inliner/scheduler treat the tail body as a shrink-wrappable branch-local block, sinking ebp/edi past the -1 return. Sole caller Wrap below, still inlined at /Ob2. */
-__inline void
+/* B20R50: __forceinline restored (plain __inline B20R49 stopped inlining: obj 98 vs orig 208, Wrap is scan+call only; orig has the whole tail body inline with ebp/edi pushed after the scan). */
+__forceinline void
 CUnk00487E90::AddAt00487E90(
     char *s,
     int a, int b, int c, int d, int e,
@@ -4097,7 +4099,9 @@ CUnk00487E90::AddAt00487E90(
        a callee-saved home across the scan, while
        decl-init binds buf's birth to the calloc
        result after the early return. */
+    register int idx; /* B20R50: register widened-id claimant declared at helper entry, assigned after calloc below (orig push ebp/edi right after scan/early-return, movzx ebp,si only after calloc, ebp reused for elem offset and m_8400 store; obj pushes ebp at +0x1 in prologue). Split register idx on the helper base is untried -- split/plain/register idx were only tried single-body or assigned at declaration. */
     char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
+    idx = id; /* B20R50: movzx point after calloc, as orig */
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for
@@ -4173,7 +4177,7 @@ CUnk00487E90::AddAt00487E90(
        orig 208, ebp at +0x1).  One idx born after
        the calloc gives exactly one movzx into ebp
        shared by elem offset and flag store. */
-    CElem00487E90 &elem = m_elem[id]; /* B20R47: no named idx, widening temp is compiler-born after calloc as orig movzx ebp,si */
+    CElem00487E90 &elem = m_elem[idx]; /* B20R50: elem via register idx (orig imul ecx,ebp,0x21 / add ecx,this once) */
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).

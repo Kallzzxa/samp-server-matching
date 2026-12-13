@@ -1615,7 +1615,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        PARAM was tried pre-hoist (RAD, RMW per use);
        a one-shot volatile cast read at init, param
        type/mangling unchanged, is untried. */
-    char *volatile dest2 = *(char *volatile *)&dest;
+    /* B20R50: dest2 local dropped; dest param mutated directly (see memcpy below). */
     /* B20R44: plain remaining born before the selection,
        right after dest2 (CI +0x4: obj loads offset-hi
        into edx first, 8b542418, then pushes ebx/ebp/esi
@@ -1951,7 +1951,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            address/semantics. */
         register char *src = (char *)node + 4;
         src += rem;
-        memcpy(dest2, src, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
+        memcpy(dest, src, n); /* B20R50: dest param, orig mov edi,[esp+0x1c] */
         /* B20R25: remaining update before dest2
            update (obj 225 vs orig 228, need +3).
            Register/volatile/hoist/selection/loop-
@@ -1993,7 +1993,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
            traffic, or tail order.  Same exit. */
         if (remaining <= -1)
             break;
-        dest2 += n;
+        dest += n; /* B20R50: dest param updated in its slot */
         node = node->m_0;
         /* B20R15: rem zeroed after the node advance
            (obj 226 vs orig 228, need +2). Register/

@@ -323,13 +323,15 @@ int Func004714C0(void *amx, int *params)
        still claim the push ecx home; register x/y/z
        must stay resident as orig, dropping the frame.
        Same values/order. */
+    /* B20R50: range/x/y/z declarations moved below pool/id (see note there); birth order per orig asm. */
+    /* B20R49: register pool+id (plain here; register trio only tried in 0x471550, inert there but this fn has register range/x/y/z float claimants instead). Orig seats pool=eax live through slot [eax+ecx*4+0x24de4] and player [eax+ecx*4+0x25d84] loads, params=edx, id cx->ecx movzx chain, so dying slot value needs push esi/mov esi/test/pop esi (obj 138 vs orig 144). Plain pool/id are weak claimants letting slot die caller-saved; register pool/id claim eax/ecx priority as orig. Same values/order. */
+    register CPlayerPoolW8 *pool = g_004FC438->m_8;
+    register unsigned short id = (unsigned short)params[1];
+    /* B20R50: register range/x/y/z born after pool/id, mirroring orig fld range/x/y/z last after pool/id/slot/player tests; same values/order. */
     register float range;
     register float x;
     register float y;
     register float z;
-    /* B20R49: register pool+id (plain here; register trio only tried in 0x471550, inert there but this fn has register range/x/y/z float claimants instead). Orig seats pool=eax live through slot [eax+ecx*4+0x24de4] and player [eax+ecx*4+0x25d84] loads, params=edx, id cx->ecx movzx chain, so dying slot value needs push esi/mov esi/test/pop esi (obj 138 vs orig 144). Plain pool/id are weak claimants letting slot die caller-saved; register pool/id claim eax/ecx priority as orig. Same values/order. */
-    register CPlayerPoolW8 *pool = g_004FC438->m_8;
-    register unsigned short id = (unsigned short)params[1];
     /* B20R46: explicit register slot-state temp e in nested ifs (obj 138 vs orig 144). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load. The && inline test lets it die in a caller-saved seat folding those bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
     if (pool) {
         /* B20R47: test helper int result directly;
@@ -628,9 +630,10 @@ int Func00471550(void *amx, int *params)
        x home [esp+4], z spill dead params slot
        [esp+0x14]; loads still x then y then z.
        Declaration x/y/z R36-R40 never swapped. */
-    volatile int y;
+    /* B20R50: x/y volatile homes in x,y declaration order, z register (decl-order swap R48 + register player R49 inert, obj 116 vs orig 121). Orig coord traffic is asymmetric: x mov eax,[edx+8]/mov [esp+4],eax and y mov eax,[edx+0xc]/mov [esp],eax are volatile stack homes reloaded for pushes, but z is mov edx,[edx+0x10] register-resident, pushed via mov eax,edx/push eax and only dead-spilled mov [esp+0x14],edx to the params slot, never reloaded. Volatile z forces a home reload orig lacks and folds the eax-copy push+spill; register z claims edx materialising that sequence while volatile x/y keep store/reload homes. Same values/order. */
     volatile int x;
-    volatile int z;
+    volatile int y;
+    register int z;
     /* B20R46: explicit register slot-state temp e in nested ifs (obj 116 vs orig 121; volatile z read R45 inert). Orig slot value is a dying temp in callee-saved esi while pool=eax, params=edx, id=ecx stay live: push esi / mov esi,[eax+ecx*4+0x24de4] / test esi,esi / pop esi / je fail, then player load into ecx. The && inline test lets it die in a caller-saved seat folding the 5 deficit bytes; register e as its own statement should claim esi as orig (twin 0x004715d0 R45 axis). Same checks/order. */
     if (pool) {
         /* B20R47: test helper int result directly;

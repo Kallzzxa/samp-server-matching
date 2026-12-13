@@ -134,9 +134,26 @@ struct CQueue45 {
            direct m_c-m_4+m_8 spelling; wrapped-first
            m_8<m_4 layout is the known 1610 base.
            Combo untried. Semantics identical. */
-        if (m_8 < m_4)
-            return m_c - m_4 + m_8;
-        return m_8 - m_4;
+        /* B20R50: plain-first Size test in the current
+           allocation (obj 1577 vs orig 1595; R49 volatile
+           sent and R48 sizeP split/j placement inert or
+           shrinking, not repeated). Orig both inline
+           Size sites are plain-first CFG: resend
+           0x45e6e7 edx=head/ecx=tail/cmp edx,ecx/ja
+           wrapped, plain sub ecx,edx/mov eax,ecx
+           fallthrough, jmp merge, wrapped eax=cap/
+           sub eax,edx/add eax,ecx; priority 0x45e970
+           identical. Current wrapped-first if (m_8<m_4)
+           inverts which arm is fallthrough vs branch
+           target at both sites. Plain-first was only
+           tried in the 1627 overshoot allocation
+           (R38/R39, inert there), never after plain
+           ackBits (R44) brought obj to ~1593/1577.
+           Keep direct cap-head+tail algebra (orig
+           wrapped block). Semantics identical. */
+        if (m_4 <= m_8)
+            return m_8 - m_4;
+        return m_c - m_4 + m_8;
     }
     CPacket45 *Pop()
     {

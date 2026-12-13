@@ -585,8 +585,9 @@ double GetElapsedTime()
        cur_sec is not a visible identity on the init path
        and its fxch should emit (+2); fmul still sequenced
        after the guard load on both paths. Same values. */
-    double cur_sec = cur_raw;
-    static double prev_time = cur_sec * 0.001;
+    /* B20R50: plain-copy static init of already-scaled cur (see below). */
+    double cur_sec = cur_raw * 0.001;
+    static double prev_time = cur_sec;
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec
@@ -614,7 +615,7 @@ double GetElapsedTime()
        expression, so equality is not visible and
        both tails should emit fxch (+2); fmul qword
        0.001 unchanged. Perf branch untouched. */
-    cur_sec *= 0.001;
+    /* B20R50: compound multiply removed; cur_sec scaled before static decl above. */
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

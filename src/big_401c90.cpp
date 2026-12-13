@@ -653,7 +653,24 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, register int index)
     // toward 5176; LCTRL sites kept.
     AMX_HEADER *hdr;
     cell operand;
-    register unsigned char *data;
+    /* B20R50: drop the register hint on data (obj 5160 vs orig 5176, -16;
+       R49 register amx inert, R48/R47 volatile hdr reloads inert -- first
+       diff still the amx/data callee-saved swap at +0x4: orig push edi /
+       mov edi,[esp+0x3c] amx=EDI with data claimed later in ESI at
+       0x401cd4 push esi / 0x401cd5 mov esi,[eax+0x10] dat, obj seats amx
+       in ESI and data in EDI). Raising amx (R49) did not rotate the pair,
+       so try the complementary half never measured in this configuration:
+       lower data. The register hint on data dates from B18R1, long before
+       register amx/index/cip/pri existed; with amx now hinted, an
+       unhinted data should rank below amx in allocator priority and take
+       the second callee-saved seat (ESI) while amx takes EDI as in orig,
+       resyncing the entry schedule. Semantics identical; data is still
+       a plain local VC may register-allocate. Risk: hint ignored like
+       index/cip/pri (inert, swap persists at 5160 -- then the swap is a
+       pure coloring coin-flip and declaration-order is the last axis) or
+       data loses its register entirely and gains a slot (frame grows,
+       cascade, revert). */
+    unsigned char *data;
     unsigned char *volatile code;
     volatile cell hea;
     cell frm; /* B18R15: volatile frm +20 overshoot, reverted */

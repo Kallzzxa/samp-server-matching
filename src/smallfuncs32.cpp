@@ -672,7 +672,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                         // Right-to-left arg loads obj[2]/
                         // obj[1]/obj[0] should seat obj in
                         // ECX and fields in EDX as orig.
-                        register int *obj = (int *)m_3f54[oid];
+                        int *obj = (int *)m_3f54[oid]; /* B20R50: plain obj (register int* since B19R12, register CObj32* before; obj 246 vs orig 233, prefix +0x21 long JNC = cold sank). Orig ECX=obj transient caller-saved in the loop, EDX=fields pushed obj[2]/obj[1]/obj[0], obj dead at the call -- a register claimant inside main is surplus and can rotate entry seats/cold layout; plain obj should stay ECX transient, letting cold OR AX,0xffff sit adjacent with short jumps, -13. */
                         float dist = player->Method004840F0(
                             *(float *)&obj[0], *(float *)&obj[1],
                             *(float *)&obj[2]);
@@ -1426,10 +1426,20 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // (rotated plain et in B21 loaded e[2] first, diff
     // +0x2a; volatile reads pinned orig ECX=e[0]/EDX=
     // e[1]/EAX=e[2] in B19R9 but predates plain macros).
-    int et0 = *(volatile int *)&e[0]; /* B20R30: plain (non-register) et temps, volatile reads kept -- volatile+register et since B19R9/B20R10, plain et only with plain reads B20R5; obj 223 vs orig 215, prefix +0x2 SUB ESP,0x14 vs orig 0xc = two extra frame homes from et register claimants competing with f0/f1/f2. Twin 0x46ca20 uses plain locals throughout; plain et should stay transient ECX/EDX/EAX, f temps keep EBX/EBP/EDI, frame back to 0xc, -8. Volatile reads still pin e[0]/e[1]/e[2] load order. */
-    int et1 = *(volatile int *)&e[1];
-    int et2 = *(volatile int *)&e[2];
-    L.e0 = et0;
+    /* B20R50: only et2 temp kept; e[0] stored direct
+       to L.e0 and e[1] read inside the volatile
+       arg-slot store below (et0/et1/et2 temps in
+       every form since B19R6, plain et R30 inert
+       223 vs orig 215, prefix +0x2 SUB ESP,0x14 vs
+       orig 0xc). Orig ECX=e[0]/EDX=e[1]/EAX=e[2]
+       transient loads, e0 store, lookup pushes,
+       ret=1, e1/e2 arg-slot stores -- no e-value
+       homed; three named et locals take two extra
+       frame homes. et2 alone (must be read before
+       the e slot is overwritten) should stay EAX
+       transient, frame back to 0xc, -8. */
+    L.e0 = e[0];
+    int et2 = e[2];
     // B19R10: volatile ret store (R9 same size, only
     // diff = ret=1 store sank after the e1/e2 arg-slot
     // stores; orig lea/push idx, push name, push this,
@@ -1459,7 +1469,7 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // rotation of source ret/e1/e2, as with the
     // f/et decl rotations; rotating source by one
     // should land orig ret/e1/e2 after the pushes).
-    (*(volatile int *)&L.ret = 1, *(volatile int *)&e = et1, *(volatile int *)&f = et2); // B20R11F: all-volatile stores via cast (no ref locals) pin ret/e1/e2 order
+    (*(volatile int *)&L.ret = 1, *(volatile int *)&e = e[1], *(volatile int *)&f = et2); /* B20R50: e[1] read direct in volatile store (RHS evaluated before e-slot overwrite), et2 temp above */
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
     // local, e0 middle, ret lowest, e1/e2 in dead e/f
     // arg slots), stores e0/e1/e2 then ret=1 last so
@@ -1626,7 +1636,7 @@ int Func00470990(void *amx, int *params) /* B20R49: plain params in current plai
        dropping the extra entry MOV (-2). Same values. */
     char *name; /* B20R48: plain name, register str below (register name since R45, register params R47 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped, ESI=str born at alloca/XOR else surviving tail calls, EBX=len+1 then name born only at tail GetName branch; register name is surplus entry claimant, plain name should reuse EBX disjointly while register str seats ESI second, grouping pushes, -2. */ /* B20R45: register name + plain sz swap in current manual-tail/plain-str/no-id form (plain name R39, register sz R40, plain str R44 all inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped, EBX=len+1 at alloca then name=EBX born at tail GetName surviving inet_ntoa, ESI=str, EDI=params; register name first claimant seats EBX at entry, plain sz reuses EBX disjointly at LEA, grouping pushes, -2. */
     /* B20R46: no sz local; len+1 inline at alloca+GetString (register name/plain sz R45 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig EBX=len+1 born at LEA after TEST/JLE len, then name=EBX at tail; a named sz hoisted before the test is an extra claimant rotating entry seats. Inline len+1 lets EBX claim at LEA and name reuse it disjointly, grouping PUSH EBX/ESI/EDI, -2. */
-    register char *str; /* B20R48: register str, plain name above, see there */ /* B20R44: plain str in current manual-GetName/no-id/register-sz form (manual tail R43 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig PUSH EBX/ESI/EDI grouped, ESI=str born only at alloca/XOR ESI else, EBX=len+1 then name, EDI=params; register str surplus entry claimant, plain str live across tail calls should claim ESI naturally, grouping pushes, -2. */
+    char *str; /* B20R50: plain str in current plain-name/plain-params/no-sz/manual-tail form (register str since B20R48, plain params R49 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig SUB ESP,0x10/PUSH EBX/ESI/EDI grouped, then MOV EDI,params, AX=[EDI+4]; ESI=str born only at alloca/XOR ESI else, EBX=len+1 then name at tail. With name/params now plain, register str is the last surplus entry claimant hoisting a MOV ahead of grouped pushes; plain str live across inet_ntoa/Method tail should claim ESI naturally, -2. */
     // B19R9: register params alias p claimed third,
     // name plain (R8 params stayed a transient EDX,
     // ip claimed EBX and pushed directly, frame 0xc,
@@ -2413,7 +2423,7 @@ int Func00473C80(void *amx, int *params)
     // mirrors orig push order.
     int len; /* B20R39: len declared before str in the current n-local/no-sz form (str-before-len since B20R37, n local added B20R38, obj 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX (len slot) first, then grouped PUSH EBX/ESI/EDI, MOV EDI,params, EAX=[EDI] count; decl order len/str/n mirrors that push order so EBX=len+1 and ESI=str seat after the len slot, dropping the extra entry MOV, -1. */
     /* B20R46: no sz local; len+1 inline at alloca+GetString (register sz R45/plain sz R44 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig EBX=len+1 born at LEA after TEST/JLE len, pushed at GetString -- no entry claimant; inline form (as matched twin 473d50) lets EBX claim at the LEA while str/params seat ESI/EDI, grouping PUSH ECX/EBX/ESI/EDI, -1. */
-    register char *str; /* B20R47: register str in current inline-len+1/len-first form (inline R46 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX(len)/EBX(len+1)/ESI(str)/EDI(params) grouped, MOV EDI,params, ESI=str born at alloca/XOR ESI else and pushed at tail; register str is the ESI entry claimant seating after EBX and before params, grouping pushes, -1. */
+    char *str; /* B20R50: plain str in current else-if-guard/nested-StrParam/struct-tail form (register str since B20R47, else-if R48 + nested R49 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped then MOV EDI,params, ESI=str born only at alloca/XOR ESI in the else arms; register str is a surplus entry claimant hoisting the params MOV ahead of EBX push. Plain str live across tail call should claim ESI naturally after grouped pushes, -1. Plain str was only tried pre-else-if/pre-nested forms. */
     // B19R10: sz/str decl-initialized to 0 and count
     // read separately below (R9 p alias claimed EBX,
     // sz fell to EDI, count in ECX, obj 199 vs orig

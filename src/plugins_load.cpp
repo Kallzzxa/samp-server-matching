@@ -284,7 +284,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(hGpaModule, "AmxLoad"); /* B20R49: call edi */
             hGpaModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hGpaModule, "AmxUnload");
+            pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(hGpaModule, "AmxUnload"); /* B20R50: orig call edi here too (0x46a6b3), edi live across flag else-arms */
         } else {
             pPluginData->AmxLoad = NULL;
             pPluginData->AmxUnload = NULL;
@@ -293,7 +293,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             SUPPORTS_PROCESS_TICK) {
             hGpaModule =
                 *(HMODULE volatile *)&pPluginData->hModule;
-            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(hGpaModule, "ProcessTick");
+            pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(hGpaModule, "ProcessTick"); /* B20R50: orig call edi (0x46a6d9), last GPA use after both flag tests */
         } else {
             pPluginData->ProcessTick = NULL;
         }

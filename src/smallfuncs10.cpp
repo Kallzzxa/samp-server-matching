@@ -905,49 +905,36 @@ void CUnk00465EA0::Wrap(int id)
                copy) all left e=EAX here.  Test order/
                polarity unchanged: self-skip, m_pp,
                e2 load/test, bound, flag, call. */
-            if (i != (unsigned short)id && m_pp[i]) {
-                CElem00465EA0 * const e2 = m_pp2[i];
-                /* B20R49: bound split into its own if,
-                   e2 test alone in outer if (obj 95 vs
-                   orig 93, excess mov ecx,eax, e2=EAX;
-                   orig ecx=m_pp[i] test jz tail, ecx=
-                   m_pp2[i] test jz tail overwriting same
-                   ECX, cmp si,0x3e8 jnc tail, movzx
-                   eax,si, dl=[eax+ecx+0x155], push esi,
-                   call, no mov -- each test its own
-                   branch to tail). Every prior dose kept
-                   e2&&bound in one && (R46/R48 nested
-                   const-e2+idx+late copy inert); the
-                   combined && join may pull e2 into EAX.
-                   Split ifs mirror orig branch structure
-                   and may seat e2 in ECX overwriting the
-                   dead m_pp test register, freeing EAX
-                   for movzx eax,si, deleting mov
-                   ecx,eax (-2). */
+            /* B20R50: single element variable reassigned
+               (obj 95 vs orig 93, excess mov ecx,eax,
+               e2=EAX; orig cmp bx,si jz tail, ecx=m_pp[i]
+               test jz tail, ecx=m_pp2[i] test jz tail
+               overwriting the SAME ECX, cmp si,0x3e8,
+               movzx eax,si, dl=[eax+ecx+0x155], push esi,
+               call, no mov).  Every prior dose tested m_pp
+               anonymously and born e2 only at the m_pp2
+               load (R48/R49 const-e2+idx+late-copy inert),
+               so e2 took the dead EAX index home.  Orig
+               ECX-overwrite shows one variable holding
+               first m_pp[i] then m_pp2[i]; that variable
+               keeps the ECX home as flag base + Helper
+               this, freeing EAX for movzx eax,si and
+               deleting mov ecx,eax (-2).  Self-skip stays
+               first, each test branches to the tail. */
+            if (i != (unsigned short)id) {
+                CElem00465EA0 *e2 =
+                    (CElem00465EA0 *)m_pp[i];
                 if (e2) {
-                if ((unsigned short)id < 1000) {
-                    /* B20R48: idx as unsigned short, not
-                       unsigned (obj 95 vs orig 93, excess
-                       mov ecx,eax, e2=EAX; orig cmp bx,si
-                       self-skip, ecx=m_pp[i] test, ecx=
-                       m_pp2[i] test overwriting same ECX,
-                       cmp si,0x3e8, movzx eax,si, dl=
-                       [eax+ecx+0x155], push esi, call, no
-                       mov). B20R46 nested const-e2+unsigned
-                       idx+late e3 copy transplant inert;
-                       orig flag index is a 16-bit value
-                       materialised by movzx eax,si after
-                       the bound cmp. A ushort idx local
-                       should claim EAX for that movzx
-                       (16-bit home), leaving e2 seated in
-                       ECX as flag base + Helper this and
-                       deleting mov ecx,eax (-2). */
-                    unsigned short idx = (unsigned short)id;
-                    if (e2->m_flag[idx]) {
-                        CElem00465EA0 *e3 = e2;
-                        e3->Helper(id);
+                    e2 = m_pp2[i];
+                    if (e2) {
+                        if ((unsigned short)id < 1000) {
+                            unsigned short idx =
+                                (unsigned short)id;
+                            if (e2->m_flag[idx]) {
+                                e2->Helper(id);
+                            }
+                        }
                     }
-                }
                 }
             }
         } while (++i <= highest);
@@ -1678,137 +1665,27 @@ void __stdcall Func00463F80(int id)
                is the form that seats e in EAX with
                movzx ecx,bx index and materialises
                mov ecx,eax (+2) in the twin. */
-            if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i]) {
-                /* B20R42: const e under the twin+idx
-                   shape (obj 95 vs orig 97, e=ECX, no
-                   mov; orig eax=m_pp2[i] overwriting
-                   dead index, cmp bx,0x400, movzx
-                   ecx,bx, dl=[ecx+eax+0x14dd], push
-                   ebx, mov ecx,eax, call).  Const e
-                   was only tried under the Get shape
-                   (R34W31, inert); under the current
-                   direct-load twin shape a const local
-                   born once from the m_pp2 load may
-                   keep its EAX load home instead of
-                   reseating to ECX for the thiscall
-                   claim, leaving ECX for movzx ecx,bx
-                   and materialising mov ecx,eax (+2). */
+            /* B20R50: one idx variable reused for both
+               indices (obj 95 vs orig 97, e=ECX, no mov;
+               orig cmp si,0x3e8, movzx eax,si, ecx=m_pp[i]
+               test, eax=m_pp2[i] overwriting the dead
+               i-index, cmp bx,0x400, movzx ecx,bx
+               overwriting the dead m_pp test, dl=[ecx+eax+
+               0x14dd], push ebx, mov ecx,eax, call).  Prior
+               doses used inline (ushort)i casts plus a
+               separate idx2 born at the flag test (R48/R49
+               inert); orig register reuse shows a single
+               index value reassigned from i to id, whose
+               second home is ECX, leaving e in its EAX
+               load home and materialising mov ecx,eax (+2).
+               Bound cmp stays on bx before the reassignment. */
+            unsigned short idx = (unsigned short)i;
+            if (idx < 1000 && pool->m_pp[idx]) {
                 CElem00463F80 * const e =
-                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
-                /* B20R41: bound split into its own
-                   if, plain unsigned idx born INSIDE
-                   the bound branch (obj 95 vs orig
-                   97, e=ECX, no mov; orig eax=
-                   m_pp2[i] test, cmp bx,0x400, movzx
-                   ecx,bx, dl=[ecx+eax+0x14dd], push
-                   ebx, mov ecx,eax, call).  Idx was
-                   only tried born before the loads
-                   (B20R37, inert) or unifying bound+
-                   flag (B20R26, cmp on idx); orig
-                   cmp is on bx (id) and the movzx
-                   ecx,bx comes after it, i.e. the
-                   index value is born after the
-                   bound test.  A short-lived idx born
-                   there should claim ECX for movzx
-                   ecx,bx, leaving e in its EAX load
-                   home with flag byte DL and
-                   materialising mov ecx,eax (+2). */
+                    (CElem00463F80 *)pool->m_pp2[idx];
                 if (e && (unsigned short)id < 1024) {
-                    /* B20R49: dead unsigned idx claimant
-                       removed (obj 95 vs orig 97, e=ECX,
-                       no mov; orig eax=m_pp2[i] test, cmp
-                       bx,0x400, movzx ecx,bx, dl=[ecx+eax+
-                       0x14dd], test dl,dl, push ebx, mov
-                       ecx,eax, call -- a single index
-                       value). B20R48 added ushort idx2 at
-                       the flag test but left this dead
-                       unsigned idx from B20R41 in the decl
-                       list as an extra allocator claimant
-                       ahead of idx2/e; orig has one index.
-                       Removing it renumbers coloring so
-                       idx2 may claim ECX for movzx ecx,bx,
-                       e keep EAX load home, flag DL, late
-                       e2 copy materialise push ebx / mov
-                       ecx,eax (+2). Semantics identical:
-                       idx was unused. */
-                    /* B20R44: self-copy e2 for the call
-                       only, flag via e (obj 95 vs orig
-                       97, e=ECX, no mov; orig eax=
-                       m_pp2[i] test, cmp bx,0x400,
-                       movzx ecx,bx, dl=[ecx+eax+
-                       0x14dd], push ebx, mov ecx,eax,
-                       call -- two homes for the element:
-                       EAX flag base, ECX this).  Single
-                       named e coalesces both uses into
-                       ECX and deletes the mov; an
-                       explicit e2 copy used only as the
-                       Helper receiver mirrors orig's
-                       two homes, so e keeps its EAX
-                       load home, idx takes ECX, flag
-                       byte DL, and the copy materialises
-                       mov ecx,eax (+2).  Self-copy was
-                       only tried pre-idx under manual
-                       loads (B19R3), never under the
-                       const-e + idx twin shape. */
-                    /* B20R45: e2 self-copy born INSIDE
-                       the flag branch, after the flag
-                       test (obj 95 vs orig 97, e=ECX,
-                       no mov; orig eax=m_pp2[i] test,
-                       cmp bx,0x400, movzx ecx,bx,
-                       dl=[ecx+eax+0x14dd], test dl,dl,
-                       push ebx, mov ecx,eax, call --
-                       the ECX copy materialises only
-                       at the call, after push).  B20R44
-                       declared e2 before the flag test,
-                       so e carried the Helper this-claim
-                       through the flag load and both
-                       homes coalesced into ECX.  Born
-                       after the test, e has no this
-                       claim during the flag load and
-                       keeps its EAX load home, idx
-                       takes ECX, flag byte DL, and the
-                       late copy emits push ebx /
-                       mov ecx,eax (+2). */
-                    /* B20R46: member CallIfFlag (flag+
-                       Helper, bound already tested above)
-                       instead of inline flag + late e2
-                       copy (obj 95 vs orig 97, e=ECX, no
-                       mov; orig eax=m_pp2[i] test, cmp
-                       bx,0x400, movzx ecx,bx, dl=[ecx+
-                       eax+0x14dd], push ebx, mov ecx,eax,
-                       call).  This exact member shape in
-                       0x00465ea0's obj seats e=EAX with
-                       excess mov ecx,eax -- precisely
-                       this function's orig pattern -- yet
-                       a member flag+call was never tried
-                       here (only GetFlag member, static
-                       dummies, inline flag).  Transplant
-                       should materialise mov ecx,eax
-                       (+2 to 97). */
-                    /* B20R48: inline flag via unsigned
-                       short idx born at the flag test +
-                       late e2 copy, member CallIfFlag
-                       dropped (obj 95 vs orig 97, e=ECX,
-                       no mov; orig eax=m_pp2[i] test,
-                       cmp bx,0x400, movzx ecx,bx,
-                       dl=[ecx+eax+0x14dd], test dl,dl,
-                       push ebx, mov ecx,eax, call).
-                       B20R46 member form and B20R45
-                       inline form with unsigned idx both
-                       inert; orig index is a 16-bit
-                       value materialised by movzx ecx,bx
-                       after the bound cmp, so a ushort
-                       idx local born there (not the dead
-                       unsigned idx above, not a member
-                       this-claim) should claim ECX for
-                       the movzx, leave e in its EAX load
-                       home with flag byte DL, and the
-                       late e2 copy materialise push ebx
-                       / mov ecx,eax (+2). Bound already
-                       tested by enclosing if. */
-                    unsigned short idx2 = (unsigned short)id;
-                    if (e->m_flag[idx2]) {
+                    idx = (unsigned short)id;
+                    if (e->m_flag[idx]) {
                         CElem00463F80 *e2 = e;
                         e2->Helper(id);
                     }
