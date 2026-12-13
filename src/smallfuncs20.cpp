@@ -1574,7 +1574,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // push-ecx slot, so the load should seat first
     // as orig mov edx,[ebp+8] before the pushes.
     // Mangling unchanged (local read only).
-    void *amxArg = *(volatile void **)&amxOld;
+    void *amxArg = (void *)*(volatile void **)&amxOld; // B20R1 fix C2440
     // B19R3: register hint on result, dropped from
     // bOld below (B19R2 plain b inert: obj 144 vs
     // orig 143, +0x8 obj mov vs orig push edi -- the

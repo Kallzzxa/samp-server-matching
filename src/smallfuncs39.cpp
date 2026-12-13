@@ -2539,7 +2539,7 @@ void CUnk0045ECC0::Wrap(CPkt0045ECC0 *pkt, __int64 time)
             e->m_8.Ctor0045D790();
         else
             e = 0;
-        idx = map->Insert(key, &e);
+        idx = map->Insert(key, (CElem0045ECC0 **)&e); // B20R1 fix C2664
     }
     (*map->At(idx))->m_8.Method0045C580(&pkt->m_18, &pkt);
     (*map->At(idx))->m_0 = time;
