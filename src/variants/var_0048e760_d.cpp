@@ -927,11 +927,15 @@ void Func0048E760(register CEnc43a *enc)
 
 // Definitions so VC7.1 accepts the static register-arg dummies
 // (C2129 otherwise); noinline keeps the call sites as in the real TU.
+#ifdef _MSC_VER
 static __declspec(noinline) void Helper43a0048BDA0(void *rc)
 {
     *(volatile char *)rc = 0;
 }
+#endif
+#ifdef _MSC_VER
 static __declspec(noinline) void Helper43a0048C230(void *lenEnc)
 {
     *(volatile char *)lenEnc = 0;
 }
+#endif

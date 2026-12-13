@@ -1302,3 +1302,50 @@ fidelity issue, fix dummy shapes before re-sweeping).
 Honest ceiling unchanged: 94.33% functions but 79.91% bytes --
 100% all-C++ is NOT near; variant sweeps yield satuan per
 round on the closest pool.
+
+## Batch 20 round 8 (2026-12-13)
+
+Variant sweep generation 2: 58 workers (56 variant + 2 direct
+doses), 680 variants over 28 samp-server mismatches in one CI
+run (49075006931; 0x48e760 TU fix rerun 49075262326, both
+success). Gen-2 re-sweeps of the round-7 closest (0x49dcc0
+around int-tmp single-claimant forms, 0x496c30 new flag axis
+/Ob1 /Og- /O1 /Os x 4 skeletons, 0x483aa0/0x48e760 TU-fidelity
+fixes, 0x40fda0, 0x46d2a0, 0x48f000, 0x487730) plus 20 new
+same-size targets from the diff ranking (0x49b8f0, 0x49b970,
+0x49b060, 0x47b650, 0x47b730, 0x483490, 0x48a230, 0x453a50,
+0x451fd0, 0x485db0, 0x47b970, 0x46f1c0, 0x484eb0, 0x482190,
+0x47d7a0, 0x49dbb0, 0x494dc0, 0x494fd0, 0x482f40, 0x48c320),
+12 variants per family file. Result: **zero byte-matching
+variants, zero losses** -- samp-server stays **3226/3420
+(94.33% of inventoried, bytes 488134/610891 = 79.91%)**,
+total **3665/4923 (74.45%, bytes 63.20%)**; CI match lines
+3489 unchanged, funclets 174/183. Note the inventoried
+denominator is known incomplete (326 Pawn natives not yet in
+functions.csv), so true samp-server progress is ~86% or less,
+not 94.33%.
+
+Direct doses both inert: STL _Buynode 0x4910c0
+`#pragma optimize("s")` region around the early anchor still
+obj 136 vs orig 114 (pragma state at instantiation point does
+not govern the COMDAT; recorded negative, scoped so the 7
+matched STL units held). StatisticsToString 0x44f110
+forceinline-helper argument sequencing still sinks the
++0x380 load (cluster unchanged; call-node sequencing
+canonicalized too).
+
+Fitness signals: 0x49dcc0 still best diffbytes=2 (gen-2 c V1),
+0x496c30 still 3 across all flag/skeleton combos (SIB flip
+inert to flags too). New closest pool: 0x46f1c0 diffbytes=4
+(family A V8), 0x485db0 4 (A V10), 0x49b060 5 (A V2),
+0x47b650/0x47b730/0x47b970 6, 0x483aa0 6 at exact orig size
+224 (TU fidelity fixed; d V1), 0x40fda0 7, 0x451fd0 7,
+0x483490 8. TU-fidelity failures: 0x48e760 variant TU compiles
+303 but prolog diverges (diffbytes=209; static register-arg
+dummy definitions changed the convention -- needs the real
+helper bodies or a different harness), 0x48c320 baseline
+275 vs orig 261, 0x453a50 baseline 102 vs 103. Remaining
+samp-server pool: 186 inventoried mismatches plus the
+uninventoried natives. Honest ceiling unchanged: variant
+sweeps over the closest pool are yielding zero-to-satuan per
+round; 100% all-C++ is NOT near.
