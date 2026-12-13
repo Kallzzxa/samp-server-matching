@@ -1039,11 +1039,10 @@ plus the big functions.
 (dose/response + LZMA upstream-form restoration). CI 49062219182
 success after fixing two volatile-cast compile errors
 (smallfuncs20/39). Result: ZERO new unit matches; SQLite per-unit
-flag trials (/G7 /Oa /Og- /Ow on the load-swap quartet) poisoned
-8 previously matched SQLite units (variant-flag TU obj wins symbol
-lookup in the checker) and were reverted to plain /Ob1 — per-unit
-flag variants on a shared TU are unsafe unless the checker pins
-obj per row. Volatile-row dose on 0x4661c0 worsened it (875->873)
+flag trials (/G7 /Oa /Og- /Ow on the load-swap quartet) were reverted to plain /Ob1; the 8 lost SQLite matches were NOT
+flag poisoning but the 8 inserted comment lines in sqlite3.c
+shifting assert __LINE__ immediates (+8) — never insert/remove
+lines in sqlite3.c, annotate on existing lines only. Volatile-row dose on 0x4661c0 worsened it (875->873)
 and lost EH funclet 0x4b1480; reverted. All other doses kept as
 evidence for the next round. Recorded totals unchanged pending
 revert-verification CI: samp-server 3212/3420 (93.92%).

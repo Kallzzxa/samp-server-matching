@@ -58676,8 +58676,6 @@ static int checkSavepointCount(sqlite3 *db){
 ** After this routine has finished, sqlite3VdbeFinalize() should be
 ** used to clean up the mess that was left behind.
 */
-/* B19R14: per-unit /Ob1 /Ow trial in config/units.csv (load-swap
-** 0x43d2bd; /G4,/G5,/G6,/Ob0 inert). Body stays verbatim upstream. */
 SQLITE_PRIVATE int sqlite3VdbeExec(
   Vdbe *p                    /* The VDBE */
 ){
@@ -64580,8 +64578,6 @@ struct Incrblob {
 /*
 ** Open a blob handle.
 */
-/* B19R14: per-unit /Ob1 /G7 trial in config/units.csv (load-swap
-** 0x445517; /G4,/G5,/G6,/Ob0 inert). Body stays verbatim upstream. */
 SQLITE_API int sqlite3_blob_open(
   sqlite3* db,            /* The database connection */
   const char *zDb,        /* The attached database containing the blob */
@@ -71397,8 +71393,6 @@ exit_begin_add_column:
 ** with the named table are deleted. If zWhere==0, then code is generated
 ** to delete all stat table entries.
 */
-/* B19R14: per-unit /Ob1 /Og- trial in config/units.csv (load-swap
-** 0x42086b; /G4,/G5,/G6,/Ob0 inert). Body stays verbatim upstream. */
 static void openStatTable(
   Parse *pParse,          /* Parsing context */
   int iDb,                /* The database we are looking in */
@@ -91436,8 +91430,6 @@ SQLITE_PRIVATE void sqlite3ColumnDefault(Vdbe *v, Table *pTab, int i, int iReg){
 **          \_______/ \________/     \______/       \________________/
 *            onError   pTabList      pChanges             pWhere
 */
-/* B19R14: per-unit /Ob1 /Oa trial in config/units.csv (load-swap
-** 0x449814; /G4,/G5,/G6,/Ob0 inert). Body stays verbatim upstream. */
 SQLITE_PRIVATE void sqlite3Update(
   Parse *pParse,         /* The parser context */
   SrcList *pTabList,     /* The table in which we should change things */
