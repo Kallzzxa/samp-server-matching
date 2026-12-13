@@ -416,11 +416,7 @@ struct CUnk0049B060 : CUnk0049B000 {
     // untried structural route for the state reset
     // after the temp-string free. Pair throw() and
     // mem-init order kept.
-    __declspec(noinline) CUnk0049B060(int a, int b)
-        : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
-          m_28(a, b)
-    {
-    }
+    __declspec(noinline) CUnk0049B060(int a, int b);
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store
     // after the temp-string free; without a virtual
@@ -438,5 +434,14 @@ struct CUnk0049B060 : CUnk0049B000 {
 };
 
 __declspec(noinline) CUnk0049B060::~CUnk0049B060()
+{
+}
+
+// B19R3 record fix: inline-in-class ctor was not
+// emitted by VC7.1 (MISSING SYM in CI 49044350291,
+// no use in TU); back to outlined definition.
+__declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
+      m_28(a, b)
 {
 }
