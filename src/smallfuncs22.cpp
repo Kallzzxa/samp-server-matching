@@ -1683,10 +1683,9 @@ void CUnk00487730::Wrap()
         int z;
         int x;
         /* B20R54: decl y/z/x kept for coloring (now z=ecx/x=edx/y=eax correct), assignments sequenced z/x/y -- decl-init y/z/x B20R53 loaded z/y/x, x/y load order swapped at +0x50/+0x56; orig loads z=ecx,x=edx,y=eax in that order, split decl/assign pins load sequence without changing claimant order. */
-        /* B20R55: assignments sequenced y/z/x (orig loads z=ecx,x=edx,y=eax in that order, z pair, push 0/mov ecx,esi, x/y dest-grouped; split decl y/z/x + assign z/x/y B20R54 colored by assignment position 1st=eax/2nd=ecx/3rd=edx giving z=eax/x=ecx/y=edx at +0x4b/+0x50/+0x51/+0x56, exact size). Assigning y first, z second, x third seats y=eax/z=ecx/x=edx by that observed position mapping; scheduler hoisted the z load first in the decl-init y/z/x form B20R53, and x first-use precedes y in the dest-grouped stores, so load order should follow z/x/y. Decl order unchanged. */
-        y = m_2ff3.m_4;
         z = m_2ff3.m_8;
         x = m_2ff3.m_0;
+        y = m_2ff3.m_4;
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1859,7 +1858,7 @@ struct CPool00483AA0 {
     // bytes, and pid occupying ecx until its push
     // seats mov ecx,pool between the pushes; dummy
     // symbol is reloc-masked, no units.csv row).
-    void __stdcall Method00467860U(int id, unsigned short playerid); /* B20R55: stdcall dummy, see site below */
+    void Method00467860U(int id, unsigned short playerid);
     // B20R11F: helper params swapped to pid/id (orig
     // push pid / mov ecx,pool / push id at +0x94 and
     // push pid / mov ecx,subA / push uid at +0xd1;
@@ -1905,7 +1904,7 @@ struct CSub00483AA0A {
     // on the last-pushed argument should seat mov
     // ecx,this between the pushes, as the ushort
     // pid does at site 1; reloc-masked dummy).
-    int __stdcall Method0046ECA0U(unsigned short id, int playerid); /* B20R55: stdcall dummy, as site 1 (orig movzx eax,pid/push eax/mov ecx,ebx/push edi; obj pushes edi ahead of mov ecx,ebx at +0xd1, exact size; same fresh call-node axis as Method00467860U above, ecx=this and stack layout unchanged) */
+    int Method0046ECA0U(unsigned short id, int playerid);
     // B20R11F: helper params swapped to pid/id, as
     // Notify00467860 above (orig push pid / mov
     // ecx,ebx / push edi at +0xd1; B20R11 id/pid
@@ -4018,7 +4017,7 @@ struct CUnk00487E90 {
         char *s,
         int a, int b, int c, int d, int e,
         unsigned short f, unsigned short g,
-        unsigned char h, int id); /* B20R55: int id helper param, see def */
+        unsigned char h, const unsigned short &id); /* B20R52: id by const ref, see def */
 };
 #pragma pack(pop)
 
@@ -4063,7 +4062,7 @@ CUnk00487E90::AddAt00487E90(
     char *s,
     int a, int b, int c, int d, int e,
     unsigned short f, unsigned short g, unsigned char h,
-    int id) /* B20R55: int id param (orig ebp/edi only after scan, movzx ebp,si after calloc; obj 211 vs 208 ebp at +0x1, const-ref B20R52 inert; int param B20R43 was -3 bytes on older base, widening conversion now binds at the nested-branch call site so ebp/edi should shrink-wrap past the -1 return) */
+    const unsigned short &id) /* B20R52: id by const ref (orig ebp/edi pushed only after scan, movzx ebp,si after calloc; obj 211 vs 208 ebp at +0x1, goto B20R51 grew 209->211 and every by-value id/register/idx claimant inert -- a reference id claimant is born inside the post-scan helper body, deferring idx=ebp/buf=edi past the -1 return) */
 {
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -4121,7 +4120,7 @@ CUnk00487E90::AddAt00487E90(
        result after the early return. */
     char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     /* B20R53: plain idx declared at its assignment after the calloc, predeclared register idx dropped (orig push ebx/esi only, ebp/edi pushed after scan/early-return, movzx ebp,si only after calloc; obj 211 vs 208 pushes ebp at +0x1, const-ref id B20R52 inert). The register claimant declared at helper entry is born before the scan in the inlined body and pulls push ebp into the prologue; a plain local born at the movzx point should shrink-wrap ebp/edi past the -1 return. */
-    /* B20R55: no named idx, int id param is the widened ebp claimant (orig one movzx ebp,si after calloc shared by elem offset and flag store) */
+    int idx = id;
     // Batch 18 R9: explicit byte-offset element address
     // (orig movzx ebp,si after the calloc, mov ecx,ebp /
     // imul ecx,0x21 / add ecx,this once, ebp kept for
