@@ -114,11 +114,29 @@
    full EAX and seat the result elsewhere (ebx not
    first claimant, push esi first). Call-site (char)
    casts become identity; semantics identical. */
-__declspec(noinline) char Helper00468C60_19(unsigned char c)
+/* B20R41: helper parameter char (obj 156 vs orig
+   152, push esi vs orig ebx; B20R40 register int ca
+   + q-before-peel inert). Exact matched-twin 468d50
+   signature char(char) was only tried on the pre-peel
+   twin base (B19R10, 156); every explicit-peel + named
+   ca dose (B20R38-R40) kept the char(unsigned char)
+   helper from R34W30. Orig arg pattern is exactly
+   468d50's char(char) pattern: zero-extended pushes
+   (xor eax/mov al,[ebp]/push eax for *sub at 468c92,
+   *p peel at 468cb7, p[q-sub] at 468ce8) come from
+   (unsigned char) casts at those call sites (cf.
+   468d50 cb2 helper((unsigned char)b[-1])), while
+   plain *p scan / *q inner args push the cached byte
+   registers (push ecx 468ca2, push edx 468cf3). An
+   unsigned char parameter makes the casts identity
+   and can seat claimants differently; char(char)
+   restores the twin's extension/claimant shape.
+   Semantics identical for all byte values. */
+__declspec(noinline) char Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
         return (char)(c - 0x20);
-    return (char)c;
+    return c;
 }
 
 // B19R4: const char* params (plain q B19R3 inert,

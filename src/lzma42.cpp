@@ -653,7 +653,10 @@ __declspec(noinline) void Func0048B030(
        expression loads eax=son first). */
     /* B20R39: byte-offset ptr0 (obj 308 vs orig 301, prefix +0x4 orig 4c obj 44; asm mov ecx,[esp+0x24] cyclicBufferPos, mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is the scaled index in ecx, son the base in eax; (cyclic<<1)+son loads cyclic into eax first. Char-pointer form mirrors the lea addressing exactly). */
     /* B20R40: cyclic-first byte offset (R39 son-first inert obj308/prefix44; asm mov ecx,[esp+0x24] cyclicBufferPos BEFORE mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is first-loaded scaled index in ecx, son base in eax; left operand evaluated first). */
-    ptr0 = (unsigned int *)(cyclicBufferPos * 8 + (char *)son);
+    /* B20R41: register copies of cyclicBufferPos/son (obj 308 vs orig 301, prefix +0x4 orig 4c obj 44; asm mov ecx,[esp+0x24] cyclicBufferPos first, mov eax,[esp+0x20] son, lea eax,[eax+ecx*8] -- cyclic is the scaled index in ecx, son the base in eax. Expression-order doses R38/R39/R40 all inert at 44: allocator seats cyclic in eax regardless of operand order; register hints on the two entry values themselves untried). */
+    register unsigned int cyclicReg = cyclicBufferPos;
+    register unsigned int *sonReg = son;
+    ptr0 = (unsigned int *)(cyclicReg * 8 + (char *)sonReg);
     ptr1 = ptr0 + 1;
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
@@ -689,9 +692,9 @@ __declspec(noinline) void Func0048B030(
         if (delta >= cyclicBufferSize)
             break;
         /* B20R40: pair index in asm order (asm cmp ecx,eax cyclic<delta, sbb edx,edx/and edx,size, sub edx,eax delta, add edx,ecx cyclic, mov ecx,son, lea edi,[ecx+edx*8] -- ternary term first, then -delta +cyclic, byte scale 8; source cyclic-delta+ternary <<1 computes in opposite order). */
-        pair = (unsigned int *)((char *)son +
-               ((cyclicBufferPos < delta ? cyclicBufferSize : 0) -
-                delta + cyclicBufferPos) * 8);
+        pair = (unsigned int *)((char *)sonReg +
+               ((cyclicReg < delta ? cyclicBufferSize : 0) -
+                delta + cyclicReg) * 8);
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
@@ -957,49 +960,12 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
-            // Batch 17 R5: spelled-out advance restored
-            // (orig duplicates the advance tail here and at
-            // the GetMatches exit; plain Advance424 merged).
-            {
-                // B19R9: advance locals declared cpos
-                // first (orig ebx=m_14, edi=m_0, edx=
-                // m_4, ecx=m_8, inc ebx/edi/edx, eax=
-                // edx cmp ecx; cbp-first rotated to
-                // eax=m_4/edi=m_14/edx=m_0, -8 total).
-                // B20R6: advance locals in orig decl
-                // order cbp/ccur/cpos/clim both tails
-                // (orig ebx=m_14, edi=m_0, edx=m_4,
-                // ecx=m_8 duplicated; cpos-first +
-                // field-increment second tail rotated
-                // eax/edi/edx, obj -18).
-                unsigned int cbp = p->m_14;
-                unsigned char *ccur = p->m_0;
-                unsigned int cpos = p->m_4;
-                unsigned int clim = p->m_8;
-                /* B20R30: fused pre-increment stores in this
-                   FIRST advance tail (obj 376 vs orig 396,
-                   -20 = one tail cross-jumped).  R20-R29 all
-                   differentiated the second tail (store order,
-                   cmp swap, volatile clim/m_4, fused stores,
-                   register ccur/cbp, reference view) and the
-                   suffixes still merge; the first tail was
-                   never touched since B20R6 decl order.
-                   Fusing ++ into the stores here makes this
-                   suffix's shape distinct from the second
-                   tail's reference/volatile form, blocking
-                   cross-jump so both tails emit, +20.  Same
-                   values/order; cpos still compared below. */
-                p->m_14 = ++cbp;
-                p->m_0 = ++ccur;
-                p->m_4 = ++cpos;
-                if (cpos == clim)
-                    Helper0048AD70_424(p);
-            }
-            // B20R10: literal return 2 at this exit
-            // (orig mov eax,2, advance tail duplicated
-            // with count in ebp here vs edi at the
-            // GetMatches exit; return count at both
-            // exits cross-jumps the tails, obj -20).
+            /* B20R41: first advance tail in plain field-increment MovePos form (obj 376 vs orig 396, -20 = one tail cross-jumped; asm tail1 ebx=m_14/edi=m_0/edx=m_4/ecx=m_8 loads, inc ebx/edi/edx, stores m_14/m_0/m_4, mov eax,edx cmp eax,ecx, literal mov eax,2 return -- while tail2 ebp=m_14/ebx=m_0 with edi=result live. Spelled-locals tail1 + differentiated tail2 (decl/store reversal, volatile, fused, register, reference, diff-zero R20-R30) canonicalise identical and merge; field increments here were only ever paired with a plain tail2 (B17), never with the current differentiated tail2, so this suffix shape cannot cross-jump into it and both tails emit). */
+            p->m_14++;
+            p->m_0++;
+            p->m_4++;
+            if (p->m_4 == p->m_8)
+                Helper0048AD70_424(p);
             return 2;
         }
     }
@@ -1260,6 +1226,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         count += 2;
         delta2 = delta3;
     }
+    /* B20R41: lenLimitReg copy loaded before the count test (obj 444 vs orig 446; asm test edi,edi / mov ecx,[esp+0x14] lenLimit / jz -- lenLimit loaded into ecx before the branch, kept in ecx through the pp loop for lea edx,[ebx+ecx] end, cmp eax,ecx, and push ecx as last arg of both calls; plain lenLimit sinks into the block). */
+    unsigned int lenLimitReg = lenLimit;
     if (count != 0) {
         unsigned char *pp;
         /* R34: volatile negDelta (obj 441 vs orig
@@ -1281,14 +1249,14 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
            lenLimit stays in ecx; the cur+lenLimit
            condition form folds the pair, -2). */
         {
-            unsigned char *end = cur + lenLimit;
+            unsigned char *end = cur + lenLimitReg;
             while (pp != end && pp[negDelta] == *pp)
                 ++pp;
         }
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
-        if (len == lenLimit) {
-            Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
+        if (len == lenLimitReg) {
+            Func0048B030(lenLimitReg, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
             goto advance;
         }
@@ -1298,7 +1266,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     {
         unsigned int *result;
         result = Func0048AEB0(
-            lenLimit, matchPos, p->m_4, cur, p->m_28,
+            lenLimitReg, matchPos, p->m_4, cur, p->m_28,
             p->m_14, p->m_18, p->m_30,
             distances + count, len);
         count = (unsigned int)(result - distances);
@@ -1341,6 +1309,9 @@ advance:
 /* B20R40: register distances parameter (R39 register count inert obj426 frame0x14 vs orig0x10; asm mov ebp,[esp+0x28] distances after hash stores, ebp kept through stores/lea [ebp+edi*4]/sub edi,ebp -- distances itself never hinted; raising its priority may seat ebp and drop the fifth frame home). */
 unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
 {
+    /* B20R41: register q copy of p, cur aliased onto the dead p parameter slot (obj 426 vs orig 425, frame sub 0x14 vs orig 0x10 at +0x2; asm esi=p throughout, cur stored to [esp+0x24] which is p's parameter slot, frame slots only delta3/lenLimit/matchPos/hash2 -- plain cur local is the fifth frame home. All field/helper uses go through q so overwriting p's slot with cur is safe; register len/count/distances R36/R39/R40 all inert at frame 0x14). */
+    register CMf424 *q = p;
+    unsigned char *&cur = *(unsigned char **)&p;
     /* B20R31: head made identical to twin 0x48b3a0,
        whose orig head is byte-identical to this one
        (frame sub 0x10, lenLimit frame slot [esp+8],
@@ -1352,8 +1323,7 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
        inline neg-delta are dropped -- obj was +9 with
        lenLimit displacement 0x18 vs orig 0x8 at +0x11,
        exactly the aggregate's extra home. */
-    unsigned char *cur;
-    unsigned int lenLimit = p->m_10;
+    unsigned int lenLimit = q->m_10;
     unsigned int hashValue;
     unsigned int hash2Value;
     unsigned int hash3Value;
@@ -1375,19 +1345,19 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
        for the ICE-prone head). */
     register unsigned int len;
     if (lenLimit < 4) {
-        Helper0048B160_424(p);
+        Helper0048B160_424(q);
         return 0;
     }
-    cur = p->m_0;
-    hashValue = p->m_60[cur[0]] ^ cur[1];
+    cur = q->m_0;
+    hashValue = q->m_60[cur[0]] ^ cur[1];
     hash2Value = hashValue & 0x3ff;
-    pos = p->m_4;
+    pos = q->m_4;
     hashValue ^= (unsigned int)cur[2] << 8;
     hash3Value = hashValue & 0xffff;
-    hashValue ^= p->m_60[cur[3]] << 5;
-    hashValue &= p->m_2c;
+    hashValue ^= q->m_60[cur[3]] << 5;
+    hashValue &= q->m_2c;
     {
-        unsigned int *hash = p->m_24;
+        unsigned int *hash = q->m_24;
         delta2 = pos - hash[hash2Value];
         delta3 = pos - hash[0x400 + hash3Value];
         /* B20R32: plain delta3/matchPos homes, no forced spills (asm: single slot stores [esp+0x10]/[esp+0x18], plain reloads). */
@@ -1398,7 +1368,7 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
     }
     len = 0;
     count = 0;
-    if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+    if (delta2 < q->m_18 && cur[-(int)delta2] == cur[0]) {
         /* B20R37: literal 2 stores + len/count before
            delta2=delta3, twin 0x48b3a0 R35/R36 form
            (obj 426 vs orig 425, frame sub 0x14 vs
@@ -1415,7 +1385,7 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
         distances[1] = delta2 - 1;
         count = 2;
     }
-    if (delta2 != delta3 && delta3 < p->m_18 &&
+    if (delta2 != delta3 && delta3 < q->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
         len = 3;
@@ -1460,7 +1430,7 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {
-            p->m_28[p->m_14] = matchPos;
+            q->m_28[q->m_14] = matchPos;
             goto advance;
         }
     }
@@ -1476,9 +1446,9 @@ unsigned int Func0048B560(CMf424 *p, register unsigned int *distances)
     {
         unsigned int *result;
         result = Helper0048ADC0_424(len, lenLimit, matchPos,
-                                    p->m_4, cur, p->m_28,
-                                    p->m_14, p->m_18,
-                                    p->m_30,
+                                    q->m_4, cur, q->m_28,
+                                    q->m_14, q->m_18,
+                                    q->m_30,
                                     distances + count);
         count = (unsigned int)(result - distances);
     }
@@ -1491,10 +1461,10 @@ advance:
        field increments keep the extra home behind
        the +3, spelled tail never tried here). */
     {
-        unsigned int cbp = p->m_14;
-        unsigned char *ccur = p->m_0;
-        unsigned int cpos = p->m_4;
-        unsigned int clim = p->m_8;
+        unsigned int cbp = q->m_14;
+        unsigned char *ccur = q->m_0;
+        unsigned int cpos = q->m_4;
+        unsigned int clim = q->m_8;
         cbp++;
         ccur++;
         cpos++;
@@ -1505,11 +1475,11 @@ advance:
            m_4 store; never tried here). */
         {
             unsigned int posCheck = cpos;
-            p->m_4 = cpos;
-            p->m_14 = cbp;
-            p->m_0 = ccur;
+            q->m_4 = cpos;
+            q->m_14 = cbp;
+            q->m_0 = ccur;
             if (posCheck == clim)
-                Helper0048AD70_424(p);
+                Helper0048AD70_424(q);
         }
     }
     return count;

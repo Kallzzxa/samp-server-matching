@@ -330,10 +330,27 @@ int Func00479F10(void *amx, int *params)
            Materialise temps in inferred allocation
            order pd/a/addr so pd seats eax, a edx,
            addr ecx. Semantics identical. */
-        int **pd = &destTop;
-        void *a = amx;
-        int addr = p[2];
-        Helper00403100(a, addr, (int *)pd);
+        /* B20R41: asm evidence: orig GetAddr loads
+           ecx=[edi+8] addr first, edx=amx, lea
+           eax=&dest, push eax/ecx/edx; obj still
+           rotated addr=edx/amx=eax/&dest=ecx with
+           plain pd/a/addr temps (R40 inert, same
+           4 diff bytes). Prior axes were in-body
+           temps/claimants only. Route the call
+           through a local-struct forceinline helper
+           whose parameters are declared in orig
+           load order (addr, amx, pd): argument
+           claimants are seeded addr-first when it
+           inlines, aiming addr=ecx, amx=edx,
+           &dest=eax. Semantics identical. */
+        struct GAW49 {
+            static __forceinline void Call(int addr, void *a,
+                                           int **pd)
+            {
+                Helper00403100(a, addr, (int *)pd);
+            }
+        };
+        GAW49::Call(p[2], amx, &destTop);
         Helper00403250(destTop, elem->m_d, 0, 0, p[3]);
         return 1;
     }
@@ -448,10 +465,19 @@ int Func00479F70(void *amx, int *params)
            addr=edx, amx=eax, &dest=ecx. Temps in
            inferred allocation order pd/a/addr
            (R32 load-order temps inert). */
-        int **pd = &destTop;
-        void *a = amx;
-        int addr = p[2];
-        Helper00403100(a, addr, (int *)pd);
+        /* B20R41: exact twin of Func00479F10: orig
+           ecx=[edi+8] addr, edx=amx, lea eax=&dest;
+           obj rotated edx/eax/ecx, R40 temps inert.
+           Same local forceinline helper, params in
+           orig load order (addr, amx, pd). */
+        struct GAW49 {
+            static __forceinline void Call(int addr, void *a,
+                                           int **pd)
+            {
+                Helper00403100(a, addr, (int *)pd);
+            }
+        };
+        GAW49::Call(p[2], amx, &destTop);
         Helper00403250(destTop, elem->m_112, 0, 0, p[3]);
         return 1;
     }
@@ -564,7 +590,26 @@ int Func0047A120(void *amx, int *params)
             char _pad[4];
             unsigned short m_4;
         };
-        bs.Method0044DF40(((PViewW49 *)p)->m_4);
+        /* B20R41: asm evidence: orig xor eax/mov
+           ax,[esi+4] value in eax, lea ecx temp,
+           push ecx, lea ecx bs, mov [temp],eax;
+           obj value edx/lea eax temp, R40 word-view
+           inert (same 4 diff bytes). Prior axes
+           reshaped the value/temp in-body. Route
+           through a local forceinline helper with
+           the value as FIRST parameter and bs
+           second: value claimant seeded first
+           (eax), bs/this second (ecx), and the
+           helper's by-value v slot is the Write
+           temp orig stores eax into. Same bits. */
+        struct WV49 {
+            static __forceinline void Call(unsigned short v,
+                                           CBitW49 *b)
+            {
+                b->Method0044DF40((char *)&v, 16, 1);
+            }
+        };
+        WV49::Call(((PViewW49 *)p)->m_4, &bs);
         bs.Method0044DF40((unsigned char)p[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)p[1],
@@ -674,8 +719,27 @@ int Func0047A380(void *amx, int *params)
            258 = exactly that reload CSEd away.
            Volatile pool reload from net forces
            mov ecx,[edx+8] for GetPlayer. */
+        /* B20R41: asm evidence: orig ecx pool is
+           overwritten by slot load mov ecx,[ecx+
+           edi*4+0x24de4], then pool reloads mov
+           ecx,[edx+8] (3 bytes = obj 255 vs orig
+           258) with edx=net live; R40 pool local +
+           fresh net->m_8 deref inert (CSE). Route
+           GetPlayer through a local forceinline
+           helper taking net as a distinct argument
+           claimant: inside, n->m_8 must materialise
+           as mov ecx,[edx+8] off the argument
+           register instead of reusing pool ecx.
+           Semantics identical. */
+        struct GPW49 {
+            static __forceinline CPlayerW49 *Call(
+                CNetW49 *n, unsigned short pid)
+            {
+                return n->m_8->GetPlayer(pid);
+            }
+        };
         CPlayerW49 *player =
-            net->m_8->GetPlayer((unsigned short)p[1]);
+            GPW49::Call(net, (unsigned short)p[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

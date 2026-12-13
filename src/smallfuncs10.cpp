@@ -847,13 +847,25 @@ void CUnk00465EA0::Wrap(int id)
             if (!e2) {
                 continue;
             }
-            if ((unsigned short)id >= 1000) {
-                continue;
-            }
-            if (!e2->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            e2->Helper(id);
+            /* B20R41: bound+flag+call via member
+               CallIfFlag under the B20R40 continue
+               guards (obj 95 vs orig 93, excess
+               mov ecx,eax, e=EAX; orig ecx=m_pp[i]
+               test, ecx=m_pp2[i] test overwriting
+               same ECX, cmp si,0x3e8, movzx eax,si,
+               dl=[eax+ecx+0x155], push esi, call,
+               no mov).  CallIfFlag was only tried
+               early (R6, nested && + pid alias);
+               direct flag subscript in guards lets
+               e take the EAX load home.  The member
+               gives e2 the ECX this-claim for both
+               the flag base and Helper, with the
+               (ushort)id movzx index in EAX inside
+               the member, deleting mov ecx,eax
+               (-2).  Test order unchanged:
+               self-skip, m_pp, e2 load/test, then
+               bound/flag/call inside CallIfFlag. */
+            e2->CallIfFlag(id);
         } while (++i <= highest);
     }
 }
@@ -1578,11 +1590,29 @@ void __stdcall Func00463F80(int id)
                 pool->m_pp[(unsigned short)i]) {
                 CElem00463F80 *e =
                     (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
-                if (e && (unsigned short)id < 1024 &&
-                    *(unsigned char *)((char *)e +
-                                       (unsigned short)id +
-                                       0x14dd)) {
-                    e->Helper(id);
+                /* B20R41: bound split into its own
+                   if, plain unsigned idx born INSIDE
+                   the bound branch (obj 95 vs orig
+                   97, e=ECX, no mov; orig eax=
+                   m_pp2[i] test, cmp bx,0x400, movzx
+                   ecx,bx, dl=[ecx+eax+0x14dd], push
+                   ebx, mov ecx,eax, call).  Idx was
+                   only tried born before the loads
+                   (B20R37, inert) or unifying bound+
+                   flag (B20R26, cmp on idx); orig
+                   cmp is on bx (id) and the movzx
+                   ecx,bx comes after it, i.e. the
+                   index value is born after the
+                   bound test.  A short-lived idx born
+                   there should claim ECX for movzx
+                   ecx,bx, leaving e in its EAX load
+                   home with flag byte DL and
+                   materialising mov ecx,eax (+2). */
+                if (e && (unsigned short)id < 1024) {
+                    unsigned idx = (unsigned short)id;
+                    if (e->m_flag[idx]) {
+                        e->Helper(id);
+                    }
                 }
             }
         } while (++i != 1000);

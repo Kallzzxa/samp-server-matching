@@ -559,11 +559,32 @@ int Func004732A0(void *amx, int *params)
                product on the x87 stack for fst/fcomp 0/
                single fld reload as orig. Semantics: same
                value up to the float rounding orig shows. */
+            /* B20R41: compound adjust on the plain
+               local angle (obj 241 vs orig 237, jae disp
+               +4: guard exact, excess in body; R38 fused
+               alias, R39 plain locals and R40 cast-free
+               all inert at 241, each keeping the
+               non-compound angle = angle +/- 360 form).
+               Orig adjust: fst angle / fcomp 0 / fld
+               angle reload / fnstsw / jp second check;
+               fadd g_004BB338 mem on that stacked reload
+               jmping to the single shared fstp angle,
+               fcomp 360 consuming the reload, fld angle
+               / fsub mem / shared fstp. Compound +=/-=
+               was only tried through the reference alias
+               (B34W41, const-first load) or direct frame
+               member (R31/R32); on a plain local whose
+               value is already stacked from the fused
+               assignment it is the natural lvalue update
+               VC7.1 emits as fadd/fsub mem on the reload
+               with one shared fstp, dropping the extra
+               4-byte reload the value form needs to
+               re-materialise angle. Semantics identical. */
             if ((angle = atan2(-veh->m_1c, veh->m_20) *
                          g_004BB33C) < g_004B2700) {
-                angle = angle + g_004BB338;
+                angle += g_004BB338;
             } else if (angle >= g_004BB338) {
-                angle = angle - g_004BB338;
+                angle -= g_004BB338;
             }
         }
         *cell = *(int *)&angle;

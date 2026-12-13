@@ -392,7 +392,7 @@ struct CPoolW35V {
 };
 
 // 0x004764b0 TextDrawSetPreviewVehCol
-int Func004764B0(void *amx, int *params) /* B20R40: plain params; register param R32 was layered under register sp alias R38, double register claim never isolated -- sp alone claims esi */ /* B20R32: register param claims esi for params (orig mov esi,[esp+0xc], ax=word[esi+4], movzx edx,ax index; obj swaps params/index edx/esi at +0xe/+0x13/+0x1d/+0x20, exact size; register p aliases/assignment-in-guard/named id/slot/colour locals all inert or +1/+2, register parameter never tried) */
+int Func004764B0(void *amx, register int *params) /* B20R41: register param isolated, sp alias removed below */ /* B20R40: plain params; register param R32 was layered under register sp alias R38, double register claim never isolated -- sp alone claims esi */ /* B20R32: register param claims esi for params (orig mov esi,[esp+0xc], ax=word[esi+4], movzx edx,ax index; obj swaps params/index edx/esi at +0xe/+0x13/+0x1d/+0x20, exact size; register p aliases/assignment-in-guard/named id/slot/colour locals all inert or +1/+2, register parameter never tried) */
 {
     CPoolW35V *pool = (CPoolW35V *)g_004FC438->m_1c;
     /* B20R18: early-return pool guard, mirroring the
@@ -608,8 +608,8 @@ int Func004764B0(void *amx, int *params) /* B20R40: plain params; register param
            Params array always carries [2]/[3]; values,
            guard and stores unchanged. */
         /* B20R38: word-pointer alias for params (obj exact-size 77, params/index swapped edx/esi at +0xe/+0x13/+0x1d/+0x20 through R37 register param + register c1 declared-first; orig esi=params and EVERY params access is a word load: ax=word[esi+4] id, dx=word[esi+0xc] c2, si=word[esi+8] c1 -- params is never read as int[]). Viewing params through a register unsigned short* (sp[2]=id, sp[4]=c1, sp[6]=c2) is the faithful type shape and was never tried; every prior form cast int params[i] down per access. The alias claims esi for the word array, leaving scratch edx for movzx edx,ax slot index. */
-        register unsigned short *sp = (unsigned short *)params;
-        if (pool->GetSlotState(sp[2])) {
+        /* B20R41: direct params reads, no sp alias */
+        if (pool->GetSlotState((unsigned short)params[1])) {
             /* B20R36: register c1 local inside the guard
                branch, c2 read first (R35 colours-before-
                guard obj 82 vs orig 77, je disp +0xc 0x41
@@ -641,7 +641,7 @@ int Func004764B0(void *amx, int *params) /* B20R40: plain params; register param
                params into esi to share it and the guard
                index into scratch edx. */
             /* B20R40: direct setter args via word alias, no c1/c2 locals (orig dx=word[esi+0xc], si=word[esi+8] as anonymous right-to-left args; register c1 R36/R37 + sp R38 inert). */
-            pool->SetPreviewVehCol(sp[2], sp[4], sp[6]);
+            pool->SetPreviewVehCol((unsigned short)params[1], (unsigned short)params[2], (unsigned short)params[3]); /* B20R41 */
             return 1;
         }
     }

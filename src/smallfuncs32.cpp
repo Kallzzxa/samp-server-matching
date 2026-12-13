@@ -1743,9 +1743,9 @@ int Func00470990(void *amx, int *params) /* R34: plain params (register params s
     struct { CId32 pid; int _pad; } pid; /* B20R35: int pad widens pid wrapper so frame cannot pack to 0xc; orig SUB ESP,0x10, pid [ebp-0x10], ip [ebp-8], len [ebp-4] distinct slots */
     CInAddr32 ip;
     unsigned short id; /* B20R38: id declared uninitialized, assigned in the guard below (decl-init since B20R37, obj 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig grouped PUSH EBX/ESI/EDI, then MOV EDI,params/MOV AX,[EDI+4]/CMP AX,1000 -- the id load happens only after params seats in EDI; decl-init hoists the params load ahead of the pushes. Assigning in the guard should group the pushes and drop the extra entry MOV, -2. */
-    void *slot; /* B20R27: plain (non-register) slot (register slot since B20R21, inert through B20R26 id dose; obj 266 vs orig 264, prefix +0x6 orig PUSH EBX vs obj MOV). Slot is dead after the guard test, so its register claim is a surplus entry claimant beside name/sz/str/params/id rotating the grouped PUSH EBX/ESI/EDI and forcing the extra entry MOV; a plain slot should stay transient ECX for the orig slot test, dropping 2. Same short-circuit/value. */
+    /* B20R41: no slot local; direct m_24de4[id] test in guard (plain slot since B20R27, register sz R40 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig slot is transient ECX TEST ECX,ECX/JZ cold, never homed; removing the named slot claimant beside name/sz/str/params/id should group PUSH EBX/ESI/EDI at entry, -2. */
     if ((id = (unsigned short)params[1]) < 1000 &&
-        (slot = g_004FC438->m_8->m_24de4[id]) != 0) {
+        g_004FC438->m_8->m_24de4[id] != 0) {
     g_004FC438->m_40->GetId(&pid.pid, params[1]);
     {
         // B18R12: ip store moved adjacent to the
@@ -2175,11 +2175,12 @@ int Func004717E0(register CDef004717E0 *s) /* B20R38: register s again in the cu
            rotating the pushes, dropping its save/restore
            bytes, -2, while model keeps BX for TEST/CMP BX,
            PUSH EBX and the MOVZX return. Same value/tests. */
-        /* B20R31: no gid local; orig MOV EBX,EAX, TEST BX, CMP BX,0xffff, PUSH EBX, MOVZX EAX,BX all on model */
-        if ((unsigned short)model == 0) {
+        /* B20R41: plain unsigned short gid copy of Create result, tests/getter/return on gid (no gid since B20R31, register s R38/register n R39/plain vec stores R40 all inert 189 vs orig 195). Orig MOV EBX,EAX/TEST BX,BX/CMP BX,0xffff/PUSH EBX/MOVZX EAX,BX -- a ushort id value homed in EBX across getter+method; named gid should restore that copy/seat, +6. */
+        unsigned short gid = (unsigned short)model;
+        if (gid == 0) {
             goto done4717e0;
         }
-        if ((unsigned short)model == 0xffff) {
+        if (gid == 0xffff) {
             goto done4717e0;
         }
         if (n < 9) {
@@ -2188,8 +2189,9 @@ int Func004717E0(register CDef004717E0 *s) /* B20R38: register s again in the cu
         if (!s->m_24) {
             goto done4717e0;
         }
-        obj = ((CPool004717E0 *)g_004FC438->m_c)->Get00467470(model);
-        obj->Method00489A60(); /* B20R35: no inner return; orig falls through from Method00489A60 call into shared POP/MOVZX EAX,BX epilogue, no jump */
+        obj = ((CPool004717E0 *)g_004FC438->m_c)->Get00467470(gid);
+        obj->Method00489A60();
+        return gid;
     }
 done4717e0:
     return (unsigned short)model;
@@ -2591,8 +2593,9 @@ int Func00473C80(void *amx, int *params)
        dead; removing the else block merges the cold path into
        the fallthrough, dropping the extra branch/store byte
        and letting sz/str/params group PUSH ECX/EBX/ESI/EDI. */
-    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) { /* B20R31: else str=0 restored, orig XOR ESI,ESI at 0x473d1c */
-        Helper00403350(str, *(int *)&params, 0, len + 1);
+    int sz = len + 1; /* B20R41: plain named sz=len+1 born before the test, used at alloca+GetString (inline len+1 since R34, register str R40 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig LEA EBX,[len+1] then PUSH EBX at GetString -- one EBX value live across alloca; a named sz claimant should seat EBX with grouped PUSH ECX/EBX/ESI/EDI, -1. */
+    if (len > 0 && (str = (char *)_alloca(sz)) != 0) {
+        Helper00403350(str, *(int *)&params, 0, sz);
     } else {
         str = 0;
     }
@@ -2750,7 +2753,7 @@ int Func004756B0(void *amx, int *params) /* R34: plain params (register params s
     // +0xc ahead of the CMP, 203 vs 200 -- register
     // id claimant should seat the AX test first and
     // sink the EDI claim past it).
-    unsigned short id = (unsigned short)params[1]; /* R33: plain id, pool assigned/used in guard below (register+volatile id + unused pool decl + direct chain: obj 207 vs orig 200, prefix +0x11 orig short JNC vs obj long -- cold sank). Orig AX=[ESI+4]/CMP/PUSH EDI/JNC cold/ECX=g/EDI=pool/EDX=slot/JNZ main, ECX live to m_14; plain AX id + pool=EDI in second operand should place cold adjacent, short jumps. */
+    unsigned short id; /* B20R41: id uninitialized, assigned in guard below (decl-init since R33, register pool R40 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig PUSH ESI/MOV ESI,params/MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/JNC cold -- id load only after params seats ESI; decl-init hoists params load ahead of pushes and sinks cold. Guard assignment should keep cold adjacent, short JNC/JNZ, -7. */
     // Round 9: positive guard with the main body inside
     // and return 0 after it, dist in a local.  Orig
     // cold return-0 block sits right after the guard
@@ -2885,7 +2888,7 @@ int Func004756B0(void *amx, int *params) /* R34: plain params (register params s
     /* B20R36: two separate early returns; orig CMP AX,1000/PUSH EDI/short JNC cold, slot EDX test/short JNZ main, cold XOR EAX epilogue adjacent -- combined || sinks cold to end (long JNC +0x11, obj207 vs200) */
     /* B20R37: nested positive guard, goto main over adjacent cold return; orig CMP AX,1000/PUSH EDI/short JNC cold, pool EDI, slot EDX test/short JNZ main, cold XOR EAX epilogue between guard and main -- two early returns invert first test to JC over inline cold (+7, prefix +0x10) */
     register CPlayerPool32 *pool; /* B20R40: register pool in current goto-guard form (plain pool restored R39 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig CMP AX,1000/PUSH EDI/short JNC cold, MOV EDI,[ECX+8] pool, slot EDX, short JNZ main, EDI reused for oid; register pool claimant should seat PUSH EDI before JNC keeping cold adjacent, -7. */
-    if (id >= 1000) goto cold4756b0;
+    if ((id = (unsigned short)params[1]) >= 1000) goto cold4756b0; /* B20R41: see id decl above */
     if ((pool = g_004FC438->m_8)->m_24de4[id]) goto main4756b0;
 cold4756b0:
     return 0;

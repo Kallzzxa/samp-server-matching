@@ -2401,8 +2401,18 @@ void CUnk00487A50::Wrap422(volatile float a)
                the store past fld/push-edi yet must keep it
                ahead of the ftol call, with the bit copy in
                caller-saved ecx and no named claimant) */
+            /* B20R41: int-view global store after the t
+               conversion, no bits local (orig mov ecx,[m_30a8];
+               fld m_30a8; push edi; mov [g],ecx; call ftol;
+               obj same size, mov [g],ecx hoisted before the fld
+               at +0xc7 -- every store-before-conversion form
+               issued the store first; _ftol is a pure helper, so
+               a store written after the conversion can be
+               hoisted into the ftol setup past fld/push-edi,
+               with the bit copy in caller-saved ecx forcing it
+               ahead of the call) */
+            register int t = (int)m_30a8;
             *(int *)&g422_004FC414 = *(int *)&m_30a8;
-            register int t = (int)m_30a8; /* B20R40: see above */
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -3006,15 +3016,23 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        gives the edx claimant allocator priority for the
        first xor while assignment order keeps the orig
        eax/ecx/edx load sequence and m_3c stores) */
-    int vz;
-    int vy;
-    int vx;
-    vx = *(int *)&m_86.x;
-    vy = *(int *)&m_86.y;
-    vz = *(int *)&m_86.z;
-    *(int *)&m_3c.x = vx;
-    *(int *)&m_3c.y = vy;
-    *(int *)&m_3c.z = vz;
+    /* B20R41: vec copy through an int array local
+       (orig eax=[m_86.x]; ecx=[m_86.y]; edx=[m_86.z];
+       m_3c stores; xor edx,edx; xor eax,eax; lea
+       ecx,[m_4c] eax stores; xor ecx,ecx; lea
+       eax,[m_58] edx stores; obj 469 vs orig 465,
+       xor eax first at +0xac -- named vz/vy/vx locals
+       in every decl/assign order seat the memset-zero
+       claimants eax-first; an array local is one
+       allocator claimant, freeing edx for the first
+       memset zero as in twin 0x489790) */
+    int v[3];
+    v[0] = *(int *)&m_86.x;
+    v[1] = *(int *)&m_86.y;
+    v[2] = *(int *)&m_86.z;
+    *(int *)&m_3c.x = v[0];
+    *(int *)&m_3c.y = v[1];
+    *(int *)&m_3c.z = v[2];
     }
     /* B20R25: dead vec locals reused as the memset zero regs
        (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before
@@ -3343,6 +3361,15 @@ void CUnk00489790::Wrap()
        eax/ecx/edx homes while assignment order mirrors
        the orig y/x/z load sequence, freeing ebx/bl for
        neg and edi for zero) */
+    /* B20R41: struct neg declared before the vec locals,
+       assigned after the loads (orig mov ecx,[m_86.y];
+       mov eax,[m_86.x]; mov edx,[m_86.z]; or ebx,-1;
+       xor edi,edi; obj 383 vs orig 381, first load into
+       eax at +0x47 -- volatile y load pinned order but
+       vy took eax and neg/zero seating cost +2; neg as
+       first allocator claimant seats ebx/bl, freeing
+       eax/ecx/edx homes for vx/vy/vz in decl order) */
+    struct { int i; } neg;
     int vx;
     int vy;
     int vz;
@@ -3363,8 +3390,7 @@ void CUnk00489790::Wrap()
        the claimant, seating zero in ebx/bl; neg live
        across both calls as dword+byte must take ebx,
        pushing the literal zero to edi). */
-    struct { int i; } neg; /* B20R36: struct-int neg claimant (orig or ebx,-1; xor edi,edi; imm0 byte zeros; ef stores from bl; cmp ecx,edi; obj 378 vs orig 381 -- register int neg seated edi with mov al,0xff and zero in ebx/bl; a struct home makes neg the byte-addressable callee-saved claimant that must take ebx/bl, pushing literal zero to edi) */
-    neg.i = -1;
+    neg.i = -1; /* B20R41: neg declared above vec locals */
     m_c6 = neg.i;
     m_ca = neg.i; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
     m_ef[2] = (unsigned char)neg.i; /* B20R38: first ef byte store moved up beside c6/ca (orig or ebx,-1; xor edi,edi; c6/ca from ebx, imm0 byte zeros, ef stores from bl after calls, cmp ecx,edi; obj 378 vs orig 381 neg/zero flipped -- neg's first byte use was after both calls, so allocator gave ebx/bl to zero for the byte-zero stores and rematerialized mov al,0xff; a byte use of neg before the zero/byte-zero cluster claims ebx/bl first, scheduler sinks the store into the ef cluster) */
@@ -3567,28 +3593,18 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // late between the m_aa/m_ae stores, ebp=tov;
     // register bb3 took ebx early, swapped the
     // dword stores and pushed ebx, -6).
-    unsigned char bb2; /* B20R38: plain bb2 (orig dl=[a4] caller-saved, pushes ebp/esi only in prologue, ebx pushed late in to-block; obj 384 vs orig 382 -- register bb2 on the interleaved arg-load frame claims bl with an early push/pop ebx pair, the +2; plain bb2/bb3 with interleaved assignments keep dl/al) */
-    unsigned char bb3;
-    /* B20R37: arg loads/stores interleaved in orig order
-       (orig eax=[a3]; dl=[a4]; push ebp/esi; ecx=[a2];
-       mov [m_aa],eax; al=[a5]; mov [m_ae],ecx; lea
-       ecx,[bs]; mov [m_b2],dl; mov [m_b3],al; obj 384
-       vs orig 382 -- bb2/bb3 initialized before both
-       dword stores loads a4/a5 as a pair ahead of
-       a3/a2, the register-arg order mismatch; declaring
-       bb2/bb3 uninitialized and assigning each between
-       the dword stores mirrors the orig load order) */
+    /* B20R41: direct interleaved member stores, no bb
+       locals (orig eax=[a3]; dl=[a4]; push ebp/esi;
+       ecx=[a2]; mov [m_aa],eax; al=[a5]; mov [m_ae],ecx;
+       lea ecx,[bs]; mov [m_b2],dl; mov [m_b3],al; obj
+       384 vs orig 382 -- plain bb2/bb3 locals are extra
+       claimants costing a push/pop pair; direct stores
+       keep dl/al caller-saved loads early and let the
+       scheduler sink the byte stores past the lea) */
     m_aa = a3;
-    bb2 = a4;
+    m_b2 = a4;
     m_ae = a2;
-    bb3 = a5;
-    // B19R6: byte member stores before the v/w/bs
-    // declarations (orig dl=a4/al=a5 loaded up
-    // front, lea ecx,[bs], byte stores, ctor;
-    // stores after the declarations scheduled
-    // both byte loads after the ctor, -1 byte).
-    m_b2 = bb2;
-    m_b3 = bb3;
+    m_b3 = a5;
     // Batch 18 R6: bs declared between the dword and
     // byte member stores (orig lea ecx,[bs] before
     // the m_b2/m_b3 stores, ctor call after them;

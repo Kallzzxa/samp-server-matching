@@ -1506,14 +1506,14 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        dword store before the IgnoreBits(8) push,
        m_e and id word stores after the bs lea). */
     struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
-    register CRpcFn38 *fn;
+    CRpcFn38 *fn; /* B20R41: fn plain, see p below (R40 dose dropped untested in file revert) */
     /* B20R37: explicit register p declared after idx/fn
        (orig push ebx/esi/edi, mov edi,[data], push edi
        to bs ctor, cmp byte [edi],0x28, fn later mov
        edi,eax; param data direct seated ebx ahead of
        idx -- a declared register local after idx should
        claim edi while idx keeps bl). */
-    register char *p = data;
+    char *p = data; /* B20R41: p plain (register p took ebx in B20R37/R39; orig data=edi cmp byte [edi],0x28, idx=bl) */
     /* B20R39: idx declared last, after p (orig push
        ebx/esi/edi, mov edi,[data], idx/onStack in bl,
        fn reusing edi; p declared last in B20R37 took
@@ -1628,6 +1628,20 @@ unsigned char CRak38::Method00453750(char *ip)
 struct CHuff38 {
     void Encode(char *data, int len, CBit38 *bs);   // 0x0044e570
 };
+/* B20R41: Send clone at file scope with orig signature
+   (channel unsigned char, a bool; orig else-arm test
+   bl,bl/setz cl/push ecx no zero-extend, channel pushed
+   full dword [ebp+0x18] -- int/int decl forces xor+movzx
+   zero-extend of !useData, obj +5 loop body, jbe disp
+   +5 at +0xba. R40 local-struct clone broke compile
+   (local class member decl) and whole file reverted,
+   dose untested; file-scope clone fixes that.) */
+struct CReliability38B {
+    char _pad[0x730];
+    void Send(char *data, int bits, int prio, int rel,
+              unsigned char channel, bool a, int b,
+              __int64 time);                    // 0x0045d290
+};
 unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                      int rel, char channel, CId38 id,
                                      unsigned char broadcast, int a,
@@ -1717,9 +1731,9 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                late between pushes). */
             int bsbits = bs.m_0;
             m_3c4.m_428 += (bsbits + 7) >> 3;
-            m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(
-                bs.m_c, bsbits, prio, rel, *(int *)&channel, 1,
-                m_c0c, time);
+            ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
+                bs.m_c, bsbits, prio, rel, *(unsigned char *)&channel, true,
+                m_c0c, time); /* B20R41: clone Send, see above */
         } else {
             /* B20R36: explicit if/else useData (orig
                test a/test flag/cmp i+1,count then
@@ -1730,9 +1744,9 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                 useData = true;
             else
                 useData = false;
-            m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(
-                data, bits, prio, rel, *(int *)&channel,
-                !useData, m_c0c, time);
+            ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
+                data, bits, prio, rel, *(unsigned char *)&channel,
+                !useData, m_c0c, time); /* B20R41: clone Send, bool !useData setz cl/push ecx */
             if (useData)
                 f.flag = true;
         }
@@ -1989,10 +2003,19 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        char idx lets VC truncate rand's low byte
        and skip the mod; int idx stored/indexed
        through its low byte keeps the sequence). */
-    int idx = Helper004A1E09() % 256;
+    /* B20R41: register int idx indexed full-width
+       (orig and ebx,0x800000ff/jns/dec/or/inc full
+       signed %256 in ebx, mov [remote+0xcb4],bl,
+       movzx eax,bl name index; (unsigned char)idx
+       index + byte store make only low byte observable
+       so VC narrows %256 to and 0xff, obj -10; full
+       int index makes mod observable, rand>=0 so
+       idx 0..255 identical. R40 dose dropped untested
+       in file revert.) */
+    register int idx = Helper004A1E09() % 256;
     remote->m_cb4 = (unsigned char)idx;
     CBit38 bs2;
-    char *name = g_004E4838[(unsigned char)idx];
+    char *name = g_004E4838[idx];
     unsigned char len = (unsigned char)strlen(name);
     len++;
     u.c = 0xc;
@@ -2619,10 +2642,20 @@ drain:
        edi/jnz loop; explicit while with node=Head()
        inside lets VC merge/rotate to one Head site,
        obj -12). */
-    for (node = list->Head(); node; node = list->Head()) {
-        p = *(void **)node;
-        list->Next();
-        queue->Push(&p);
+    /* B20R41: explicit do-while drain (orig two Head
+       sites: initial call/test edi/jz skip, body
+       p=*node, Next, second Head scheduled before
+       Push(&p) lea/push, mov edi,eax, test edi/jnz;
+       for-loop Head increment B20R39 went -12 -> -16.
+       R40 dose dropped untested in file revert.) */
+    node = list->Head();
+    if (node) {
+        do {
+            p = *(void **)node;
+            list->Next();
+            node = list->Head();
+            queue->Push(&p);
+        } while (node);
     }
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the

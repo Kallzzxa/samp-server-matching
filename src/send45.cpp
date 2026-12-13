@@ -847,7 +847,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                unguarded signed timeMs local was dropped
                in B19R8 in a different allocation. */
             j = 0;
-            if (j < plugins->m_4) {
+            /* B20R41: count test-form guard (asm:
+               mov ebx,[esp+0x5c] plugins / mov eax,
+               [ebx+4] count / xor edi,edi / test eax,
+               eax / jbe skip / division pushes -- a
+               plain nonzero test on the count with j
+               zeroed beside it, not a j<count compare;
+               the j< spelling was in place through
+               R33-R36 at obj 1610-1627 vs orig 1595,
+               division reloc 5+ bytes late). Spelling
+               if (plugins->m_4) matches the test/jbe
+               shape; j still zeroed for the loop. */
+            if (plugins->m_4) {
                 /* B20R34: signed __int64 -- orig call
                    0x4a0d10 is __alldiv, not __aulldiv
                    (0x4a5380); R28's unsigned cast
@@ -888,8 +899,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        across the guard/division/V9 call,
                        forcing that per-iteration param-
                        slot construction. Same values. */
-                    CAddr45 addr = { *(volatile int *)&addrIp,
-                                     *(volatile unsigned short *)&addrPort };
+                    /* B20R41: plain addr reads restored
+                       (R36 volatile reads grew obj
+                       1610 -> 1627 and pushed the
+                       __alldiv reloc +0x1d2 -> +0x1df
+                       vs orig call +0x1cd -- harmful,
+                       reverted). Orig body reads are
+                       plain param-slot loads ebx=
+                       [esp+0x54] / bx=word[esp+0x58]
+                       stored into the by-value slot,
+                       no extra slot traffic. */
+                    CAddr45 addr = { addrIp,
+                                     (unsigned short)addrPort };
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         (int)timeMs, 1);
                 }
@@ -1027,7 +1048,12 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    [ecx+4],edi / jbe skip, __aulldiv, hi
                    stored [esp+0x38], body falls through. */
                 j = 0;
-                if (j < plugins->m_4) {
+                /* B20R41: count test-form guard, as
+                   resend site (orig priority guard
+                   cmp count,edi(0) / jbe skip -- zero
+                   test on count; j< spelling kept
+                   through R33-R36 overshoot). */
+                if (plugins->m_4) {
                     /* B20R34: signed, orig __alldiv
                        0x4a0d10 as at the resend site. */
                     __int64 timeMs = currentTime / 1000;
@@ -1055,8 +1081,14 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                            (R35 decl move inert, obj 1610
                            vs orig 1595). Volatile reads
                            block the hoist. Same values. */
-                        CAddr45 addr = { *(volatile int *)&addrIp,
-                                         *(volatile unsigned short *)&addrPort };
+                        /* B20R41: plain addr reads, as
+                           resend site (R36 volatile
+                           harmful: 1610 -> 1627). Orig
+                           priority body likewise plain
+                           ebx=[esp+0x54] / bx=word
+                           [esp+0x58] param-slot reads. */
+                        CAddr45 addr = { addrIp,
+                                         (unsigned short)addrPort };
                         plugins->m_0[j]->V9(packet, m_6f8,
                                             addr,
                                             (int)timeMs, 1);

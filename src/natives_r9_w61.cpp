@@ -205,8 +205,10 @@ int Func00480D70(void *amx, int *params)
        extra register alias claimant here lets it sink
        the esi save into the fallthrough instead.
        Guard/getter/model/vec/send shapes unchanged.) */
-    if (g_004FC438 && g_004FC438->m_8 &&
-        g_004FC438->m_8->GetSlotStateW61(params[1])) {
+    /* B20R41: outer g-only nest, inner pool+slot flat, no pool local (asm: g test je no-pop epilogue 0x480d92, then pool load/test, push esi BETWEEN test and je 0x480d9b-9e to pop-esi tail -- exactly matched EditAttachedObject's inner-condition hoist test/push esi/push edi/je 0x480ef3-f7; flat && R37/R39/R40 and nested pool-local R38 all sank push esi below je, sole diff +0x2d..0x30. Params direct/getter/body unchanged.) */
+    if (g_004FC438) {
+        if (g_004FC438->m_8 &&
+            g_004FC438->m_8->GetSlotStateW61(params[1])) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -264,6 +266,7 @@ int Func00480D70(void *amx, int *params)
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
         }
+    }
     return 0;
 }
 
@@ -388,7 +391,11 @@ int Func00480FF0(void *amx, int *par)
            WriteT reads below stay float-typed via
            the same reinterpret casts. */
         struct CVecIntW61 { int m_0; int m_4; int m_8; };
-        CVecIntW61 vec = *(CVecIntW61 *)&par[2];
+        /* B20R41: int vec built field-by-field, not struct copy (asm: x stored [esp+0xc] 0x481060, y stored [esp+0x10] 0x481067, z loaded eax/pushed/stored late [esp+0x1c] 0x481064-73, x/y reloaded for call 0x48106f-7c -- three explicit dword field stores materialising the contiguous vec slot frame 0x124=bs+vec+EH; field-by-field was only tried with float vec R29, int vec only as struct copy R39/R40, both obj 484 vs orig 486). */
+        CVecIntW61 vec;
+        vec.m_0 = par[2];
+        vec.m_4 = par[3];
+        vec.m_8 = par[4];
         /* B20R40: int fields passed direct, matching
            orig dword push order z/y/x 0x48106e-7c */
         actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);

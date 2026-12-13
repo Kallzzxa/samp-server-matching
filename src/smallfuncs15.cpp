@@ -713,22 +713,40 @@ void Func0046D2A0(register char **out, int *rem,
     }
     *r -= n;
     pad = width - n;
+    /* B20R41: split p into p (copy loop) and q=p
+       (pad loop + final store).  Exact size 126,
+       only p=edx/prec=ecx swapped vs orig p=ecx/
+       prec=edx at +0x6/+0x13/+0x17/+0x1c; register
+       width/prec, plain p, pr/pad copies, pad=prec
+       at birth, r plain all inert -- birth order
+       and hints do not move the seat, p wins edx
+       on live-range weight (both loops + store)
+       over prec (scan only).  Orig mov ecx,[ebx]
+       p holds ecx through mov [ecx],al copy and
+       mov [ecx],0x20 pad, prec/pad share edx (mov
+       edx,prec scan cmp eax,edx, mov edx,width /
+       sub edx,eax pad).  Halving p's weight with a
+       q alias born after the copy loop should let the
+       prec->pad chain claim edx, p/q coalescing
+       in ecx with no new instruction (q=p copy
+       folds).  Same values/tests. */
     if (n != 0) {
         register int i = n;
         do
             *p++ = (char)*s++;
         while (--i);
     }
+    char *q = p; /* B20R41: q born after copy loop, pad/final store via q (split-p note above) */
     if (pad > 0) {
         do {
             if (!*r)
                 break;
             (*r)--;
             pad--;
-            *p++ = ' ';
+            *q++ = ' '; /* B20R41: pad loop writes via q, see split note at p */
         } while (pad > 0);
     }
-    *out = p;
+    *out = q;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -1019,7 +1037,18 @@ int Func004715D0(void *amx, int *volatile params)
        test and the slot value needs esi exactly as
        orig.  Same values. */
     int *p = params;
-    unsigned short id = (unsigned short)p[1];
+    /* B20R41: register id + fDistance back to float
+       (obj 114 vs orig 121; int fDistance B20R40
+       regressed 116->114, so that axis is reversed
+       below).  Orig id is the ecx-chain value: mov
+       cx,[edx+4] / cmp cx,2000 / movzx ecx,cx, then
+       ecx is reused for the obj load/test and the
+       Wrap thiscall, while params holds edx for the
+       coord loads.  Register id (untried; register
+       p B33 overshot, plain p B34 undershot) gives
+       the id->obj ecx chain the priority claim so
+       params seats edx as orig.  Same values. */
+    register unsigned short id = (unsigned short)p[1];
     /* B20R40: fDistance as INT home (obj 116 vs orig
        121; volatile int coord homes B20R39 moved
        93->116, continue).  Orig fDistance traffic is
@@ -1032,7 +1061,7 @@ int Func004715D0(void *amx, int *volatile params)
        must materialise the dword zero store, the
        fstp store and the eax reload exactly as orig.
        Same bit values. */
-    int fDistance = 0;
+    float fDistance = 0.0f; /* B20R41: float home restored, int home B20R40 regressed 116->114; orig fstp result to dead params slot + mov eax reload is the *(int*)&fDistance return conversion, fail tail mov eax,[esp] the zero home */
     /* B20R35: coord locals x/y/z DECLARED at top
        (uninitialised, assigned inside the obj branch;
        obj 115 vs orig 121, plain p B34).  Orig frame
@@ -1137,13 +1166,13 @@ int Func004715D0(void *amx, int *volatile params)
             x = p[2];
             y = p[3];
             z = p[4];
-            *(float *)&fDistance =
+            fDistance = /* B20R41: plain float assignment, see float-home note above */
                 obj->Wrap(*(float *)(int *)&x,
                           *(float *)(int *)&y,
                           *(float *)(int *)&z);
         }
     }
-    return fDistance;
+    return *(int *)&fDistance; /* B20R41: bit-cast return, orig fstp+mov eax reload / fail mov eax,[esp] */
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)

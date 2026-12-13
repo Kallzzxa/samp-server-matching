@@ -515,7 +515,16 @@ struct CBit0047B650 {
 };
 struct CByte0047B650 {
     unsigned char m_0;
-    char _pad[3];
+    /* B20R41: 8-byte byte home (R40 y4/w/bs decl-before-bs
+       inert: w still packs into y at bs-8, disp -4 at
+       +0x39/+0x4d/+0x60/+0x69; orig byte slot bs-8, w slot
+       bs-4, frame bs+8). An 8-byte y spans bs-8..bs-1 with
+       the byte at bs-8; named w, dead before y is assigned,
+       should stack-pack into y's upper half at bs-4 as orig.
+       8-byte width was only tried as yr reference (R29) and
+       Write8 temp (R34/R39), never as named y with named w
+       both declared before bs. */
+    char _pad[7];
 };
 struct CNet0047B650 {
     void SendAll0047B650_00493960(const char *rpc, CBit0047B650 *bs,
@@ -996,7 +1005,14 @@ struct CBit0047B730 {
 };
 struct CByte0047B730 {
     unsigned char m_0;
-    char _pad[3];
+    /* B20R41: 8-byte byte home, twin of 47b650 (R40
+       y4/w/bs decl-before-bs inert: w packs into y at
+       bs-8, disp -4 at +0x39/+0x4d/+0x60/+0x69; orig byte
+       bs-8, w bs-4, frame bs+8). 8-byte y spans bs-8..bs-1,
+       byte at bs-8; named w dead before y assigned should
+       pack into y's upper half at bs-4. Width untried as
+       named y + named w before bs. */
+    char _pad[7];
 };
 struct CNet0047B730 {
     void Send0047B730_00493C10(const char *rpc, CBit0047B730 *bs,
@@ -1688,20 +1704,27 @@ int Func0047D7A0(void *amx,
        load still sinks past the pool test; all uses via p,
        semantics identical. Plain copy before bs untried in
        the plain body (only register/zoo claimants). */
-    const CParams0047D7A0 *p = params;
+    /* B20R41: p as reference bound before bs (plain copy
+       R40 inert: push esi shrink-wrapped past lea ecx,bs at
+       +0x1c; orig push ebx/push esi/lea ecx,[esp+c], mov
+       esi,[esp+134] only after pool je). A reference claimant
+       born before the bs ctor may claim the esi save in the
+       prologue while its load still sinks past the pool test;
+       reference-before-bs untried in plain body. */
+    const CParams0047D7A0 &p = *params;
     CBit0047D7A0 bs;
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
-    if (pool && pool->Is(p->m_4)) {
-        int flag = p->m_8;
-        bs.Write16(p->m_4);
-        if (flag || pool->At(p->m_4)) {
+    if (pool && pool->Is(p.m_4)) {  /* B20R41: p reference */
+        int flag = p.m_8;
+        bs.Write16(p.m_4);
+        if (flag || pool->At(p.m_4)) {  /* B20R41: p reference */
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)p->m_4, 2);
+                (unsigned short)p.m_4, 2);  /* B20R41: p reference */
         }
         g_p0047D7A0_004FC438->Send00493C10(
             g_sz0047D7A0_004BE944, &bs,
-            (unsigned short)p->m_4, 2);
+            (unsigned short)p.m_4, 2);
     }
     return 1;
 }
@@ -3030,8 +3053,16 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
            the slot lea may take esi ahead of this=edi in the
            plain R37 body; reference forms were only tried
            register/volatile in the claimant-zoo shape. */
-        unsigned char &slot = m_b7[g_table0048A230[idx]];
-        unsigned char c = slot;
+        /* B20R41: slot as plain pointer with register model
+           (reference slot R39 + register model R40 inert:
+           this=esi/slot=edi swapped at +0x28/+0x2a/+0x4a/+0x4c;
+           orig push edi/mov edi,ecx between bx compares, push
+           esi/lea esi,[ecx+edi+0xb7], mov cl,[esi], final mov
+           byte [esi],0). Pointer slot was only tried pre-register-
+           model (R37/R38); fresh combination may recolor
+           this=edi, slot=esi. */
+        unsigned char *slot = &m_b7[g_table0048A230[idx]];
+        unsigned char c = *slot;
         if (c && c - 1 == idx) {
             CBit0048A230 bs;
             unsigned short w = m_64;
@@ -3041,7 +3072,7 @@ void CUnk0048A230::Wrap(int a1, register int model)  /* B20R40: see below */
             int a = a1;
             g_pNetGame0048A230->Send00493B20(
                 g_sz0048A230, &bs, m_64, a, 2);
-            slot = 0;  /* B20R39: reference slot, see above */
+            *slot = 0;  /* B20R41: pointer slot, see above */
         }
     }
 }

@@ -1757,13 +1757,29 @@ __declspec(noinline) static void *Func004A974D(
                    ebx=m_4 is already live, mirroring the
                    two direct jumps to inc. No new locals
                    or slots; same values/EH shape. */
-                if (state > tryMap[idx].m_4) {
-                    if (state <= tryMap[idx].m_8) {
-                        state = tryMap[idx].m_4 + 1;
-                        state = unwind[state].m_0;
-                        break;
-                    }
-                }
+                /* B20R41: continue guards instead of nested
+                   ifs (R40 nested form inert, obj 455 vs
+                   orig 452, +3 before the 961B call reloc
+                   at +0x12d). Orig 0x4a9855-0x4a9870:
+                   mov ebx,[esi+4] once, cmp eax,ebx / jle
+                   inc (0x4a9899), cmp eax,[esi+8] / jg inc
+                   -- the negated checks jump directly to
+                   the out-of-line inc, and the match path
+                   falls through lea eax,[ebx+1] / stores /
+                   push eax with state still in eax, no
+                   [ebp-0x28] reload at the merge. Guard/
+                   continue form gives exactly that CFG:
+                   rejects are direct jumps to the for-inc,
+                   match block is top-level fallthrough
+                   keeping ebx=m_4 live for the +1. No new
+                   locals/slots; same values/EH shape. */
+                if (state <= tryMap[idx].m_4)
+                    continue;
+                if (state > tryMap[idx].m_8)
+                    continue;
+                state = tryMap[idx].m_4 + 1;
+                state = unwind[state].m_0;
+                break;
             }
             Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
                          state);

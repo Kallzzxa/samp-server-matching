@@ -1126,7 +1126,17 @@ static void Func0048C6A0(unsigned int index,
     register unsigned int next = opt->m_54c;
     register unsigned int nextBack = opt->m_550;
     EI(e, 0x18) = (int)index;
-    for (;;) {
+    /* B20R41: do-while(index) loop form (orig nop
+       align at loop head 0x48c6c0, tail mov edi,edx
+       oldNext/test edi,edi early, indexed nn/nnBack
+       loads and slot stores, mov esi,edi last, jnz
+       loop head; obj 208 vs orig 209, missing the
+       align nop). for(;;)+break-if in every clean
+       form gives no loop-head alignment; the orig
+       shape is a do-while on the mutated index,
+       whose rotation should restore the nop align
+       (+1 to 209). Same body/order/semantics. */
+    do {
         if (EU(e, index * 0x30 + 0x53c) != 0) {
             EU(e, next * 0x30 + 0x54c) = next - 1;
             EU(e, next * 0x30 + 0x550) = 0xffffffff;
@@ -1148,11 +1158,9 @@ static void Func0048C6A0(unsigned int index,
             EU(e, oldNext * 0x30 + 0x550) = nextBack;
             next = nn;
             nextBack = nnBack;
-            if ((index = oldNext) == 0) {
-                break;
-            }
+            index = oldNext;
         }
-    }
+    } while (index != 0);
     *out = EU(e, 0x550);
     EI(e, 0x1c) = (int)EU(e, 0x54c);
 }
@@ -1837,8 +1845,24 @@ void Func0048F000(float w, float x, float y, float z,
        region, removing the free slot the volatile
        m21 load hoists into so the paired m21/m12
        loads stay late at +0xb8 as orig. */
-    register float yz = y * z;
-    register float wx = w * x;
+    /* B20R41: yz/wx via volatile reads of the y/z/w/x
+       parameter slots (orig fstp st0 at +0x80, xz/wy,
+       m20/m02 stores, fstp st0 +0xa0, fld y/fmul z,
+       fld w/fmul x, fld st0/fadd st2 doubling, only
+       then paired mov ecx,[esp+0x30] m21 / mov edx,
+       [esp+0x28] m12 at +0xb8; obj hoists mov ecx,
+       [esp+0x30] into the +0x80 fstp slot). Volatile
+       was tried on the m21/m12 params, tail locals,
+       tail array and store lvalue, never on the
+       product operand reads; volatile reads are
+       sequence points the volatile m21/m12 slot
+       loads cannot cross, pinning both loads after
+       the wx product as orig. Same values/order,
+       signature/mangling unchanged. */
+    register float yz = *(volatile float *)&y *
+                        *(volatile float *)&z;
+    register float wx = *(volatile float *)&w *
+                        *(volatile float *)&x;
     // B19R8: named s21 sum local computed before
     // the p21/p12 pointer locals are declared
     // (double-cast squares B19R7 fixed the square
@@ -2089,12 +2113,31 @@ void CUnk0048F600::Method()
     // B18R8: register pool (orig edi=pool held across
     // the whole loop, ebp=this, esi=i, ebx=count;
     // plain pool B18R1-R7 obj 271 vs orig 268).
-    register CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
+    /* B20R41: pool as cloned struct view with the
+       two player arrays as members (orig edi=pool,
+       movzx eax,si, mov ecx,[edi+eax*4+0x24de4]/
+       test, mov eax,[edi+eax*4+0x25d84]/test, ebx=
+       count/esi=i/ebp=this, frame 0x118; obj 273
+       vs orig 268). Arrays are 0xfa0 apart = 1000
+       pointers each; EP byte-offset accesses in
+       every recent form materialise address
+       claimants competing with count=ebx, member
+       array indexing pool->m_a[i]/m_b[i] is the
+       struct-layout form of the orig SIB loads,
+       expected -5 toward 268. Local cloned type
+       only, EH scope unchanged. */
+    struct CPool34 {
+        char _pad[0x24de4];
+        void *m_a[1000];
+        void *m_b[1000];
+    };
+    register CPool34 *pool =
+        (CPool34 *)(*(void **)EP(g_004FC438, 8));
     register int i = 0;
     // B19R1: guard compared against i (orig xor
     // esi,esi / cmp edi,esi / jz; if (!pool) test
     // form through B18R14, obj 271 vs orig 268).
-    if (pool == (CEnc34 *)i) {
+    if (pool == (CPool34 *)i) { /* B20R41: guard cast follows CPool34 pool view above; orig xor esi,esi/cmp edi,esi/jz unchanged. */
         return;
     }
     {
@@ -2407,12 +2450,11 @@ void CUnk0048F600::Method()
                    mirrors orig eax=idx reuse, -5
                    toward 268. EH scope unchanged. */
                 /* B20R40: idx inlined at both SIB loads, local dropped (orig cmp si,0x3e8/jae/movzx eax,si once/mov ecx,[edi+eax*4+0x24de4]/test ecx/mov eax,[edi+eax*4+0x25d84]/test eax; obj 273 vs orig 268, plain id B20R39 inert). The named idx local is an extra claimant competing with count=ebx/pool=edi/i=esi; two inline (unsigned short)i expressions CSE to the single orig movzx eax,si feeding both loads, expected -5 toward 268. EH scope unchanged. */
-                if (!*(void **)EP(pool, 0x24de4 +
-                                  (unsigned short)i * 4)) {
+                if (!pool->m_a[(unsigned short)i]) {
                     continue;
                 }
-                void *player = *(void **)EP(
-                    pool, 0x25d84 + (unsigned short)i * 4);
+                void *player =
+                    pool->m_b[(unsigned short)i];
                 if (!player) {
                     continue;
                 }
@@ -2621,10 +2663,25 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
        symbol=ecx/prices=edx, freeing edi for
        prob/idx (+1 push edi to 64). Anchor is
        not a matched unit; signature unchanged. */
+    /* B20R41: anchor symbol/prices inlined at the
+       call sites below, only probs kept as a named
+       local (orig caller 0x48c780: probs lea into
+       esi long before the call, symbol movzx ecx
+       byte load and prices lea edx,[enc+0x30d34]
+       immediately at each call; obj 63 vs orig 64,
+       prices=edi callee-saved, only push ebx, vs
+       orig probs=esi unsaved/symbol=ecx/prices=edx
+       unsaved/bit=ebx/prob-idx=edi, push ebx+edi).
+       Named symbol/prices anchor locals in every
+       recent shape seat prices in edi in the static
+       convention inference; inline byte-load/lea
+       arguments mirror the orig arg load order
+       (probs first/esi, symbol ecx, prices edx) and
+       should free edi for prob/idx (+1 push edi to
+       64). Anchor not a matched unit; signature/
+       mangling unchanged. */
     unsigned short *probs =
         (unsigned short *)(enc + idx * 0x600);
-    unsigned int symbol = (unsigned char)enc[0x80];
-    unsigned int *prices = (unsigned int *)(enc + 0x30d34);
     /* R34: second call site, as orig caller
        0x48c780 calls 0x48c070 twice (both times
        probs=esi lea-computed, symbol=ecx movzx
@@ -2649,12 +2706,14 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
        inference; orig caller lea-computes prices into
        edx fresh at each call site. Anchor not matched;
        signature/mangling unchanged. */
-    unsigned int r1 = Func0048C070(probs, symbol, prices);
-    unsigned int symbol2 = (unsigned char)enc[0x81];
+    unsigned int r1 = Func0048C070(
+        probs, (unsigned char)enc[0x80],
+        (unsigned int *)(enc + 0x30d34));
     unsigned short *probs2 =
         (unsigned short *)(enc + (idx + 1) * 0x600);
-    unsigned int *prices2 = (unsigned int *)(enc + 0x30d34);
-    return (int)(r1 + Func0048C070(probs2, symbol2, prices2));
+    return (int)(r1 + Func0048C070(
+        probs2, (unsigned char)enc[0x81],
+        (unsigned int *)(enc + 0x30d34)));
 }
 
 // B19R8: separate straight-through anchor for

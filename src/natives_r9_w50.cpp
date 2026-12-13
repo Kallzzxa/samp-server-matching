@@ -330,7 +330,7 @@ int Func0047A6B0(void *amx, int *params)
 // 0x0047a8a0 TogglePlayerSpectating(playerid, toggle) --
 // no pool-null check; spectate type/id cleared before the
 // BitStream is constructed.
-int Func0047A8A0(void *amx, int *params)
+int Func0047A8A0(void *amx, register int *params) /* B20R41: register params claimant (asm mov edx,ds:g 8b15 / mov ecx,[edx+8] pool / push esi / mov esi,params / mov ax,[esi+4] cmp ax,1000 / push edi idx; R40 single register net still obj -1, params was the only orig callee-saved claimant without a hint, cf. w59 R40 register net+params) */
 {
     /* B20R31: orig-asm reconstruction. Orig: net in edx
        loaded before SEH pushes, pool ecx=[edx+8] before
@@ -425,7 +425,7 @@ int Func0047A8A0(void *amx, int *params)
 // mode) -- vehicle existence is the m_2014 array, the
 // vehicle object itself comes from Get (m_3f54 re-check);
 // player is teleported to the vehicle pos, state 9.
-int Func0047A9B0(void *amx, int *params)
+int Func0047A9B0(void *amx, register int *params) /* B20R41: register params claimant (asm mov edx,ds:g 8b15 / mov ecx,[edx+8] / push ebx / mov ebx,params / ax guard idx esi / cx vehicle guard vpool esi=[edx+0xc] slot edi / GetPlayer pool reload edx=[edx+8]; R40 register-net-only inert obj -3, params ebx was the unhinted callee-saved claimant) */
 {
     /* B20R31: orig-asm reconstruction. Orig frame
        sub esp,0x11c = bs+x+b only (obj 0x124 from cached
@@ -518,7 +518,14 @@ int Func0047A9B0(void *amx, int *params)
                ax reload claims eax so fresh takes edx
                instead of a1 eax, and neg-form Get lays
                the jb/xor block). */
-            unsigned short vid =
+            /* B20R41: vid retyped int (asm mov ax,[ebx+8] /
+               cmp ax,2000 / mov edx,ds:g 8b15 / mov
+               ecx,[edx+0xc] / jb / movzx eax,ax; ushort vid
+               can seat cx/dx reusing vehicle-guard cx,
+               freeing eax for a1 fresh-g load -1 -- int vid
+               materialises movzx eax,word + cmp ax, claiming
+               eax so fresh takes edx 8b15 as orig). */
+            int vid =
                 *(volatile unsigned short *)&params[2];
             /* B20R38: vpool declared before fresh
                (asm mov ax,[ebx+8] / cmp ax,2000 / mov
@@ -629,7 +636,15 @@ int Func0047AB50(void *amx, int *params)
                reload claims eax so fresh takes edx
                instead of a1 eax, neg-form getter lays
                jb/xor block). */
-            unsigned short tid =
+            /* B20R41: tid retyped int (asm mov ax,[ebx+8] /
+               cmp ax,1000 / mov edx,ds:g 8b15 / mov
+               ecx,[edx+8] / jb / movzx eax,ax, target esi;
+               R40 inline volatile-g getter inert obj -1 --
+               ushort tid can seat dx reusing target-guard
+               dx, freeing eax for a1 fresh-g load; int tid
+               materialises movzx eax,word + cmp ax, claiming
+               eax so fresh takes edx 8b15 as orig). */
+            int tid =
                 *(volatile unsigned short *)&params[2];
             /* B20R38: tpool declared before fresh
                (asm mov ax,[ebx+8] / cmp ax,1000 / mov
@@ -701,7 +716,7 @@ struct CPlayerPoolW50Team {
     }
 };
 
-int Func0047AD00(void *amx, int *params)
+int Func0047AD00(void *amx, register int *params) /* B20R41: register params claimant, continuing R40 direction (asm mov edx,ds:g 8b15 / mov ecx,[edx+8] pool-null test / push esi / mov esi,params / ax guard / push ebx / push edi dying clone idx/e / pop edi / test ebx / pop ebx / getter via retained ecx; R40 single register net moved obj -5 to -4, remaining -4 = missing push/pop ebx+edi pair, params esi was the unhinted claimant whose pressure forces clone temps to ebx/edi) */
 {
     /* B20R32: orig-asm reconstruction, clean nested form.
        Orig: edx=ds:g before SEH pushes, pool ecx=[edx+8]

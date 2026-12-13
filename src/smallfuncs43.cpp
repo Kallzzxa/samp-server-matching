@@ -329,8 +329,8 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
         // + volatile count obj -2; indexed loop is
         // the shape VC7.1 expands to orig rep
         // stosd/stosw idiom, expect +2).
-        for (unsigned int ks = 0; ks < count; ks++)
-            spec[ks] = 0x400;
+        for (i = 0; i < count; i++) /* B20R41: reuse i as counter for spec/probs/pd fills (asm zero=ebp xor at +0x3 live to tail stores, i=ebx mov ebx,12 dec ebx fill; obj zero CSE wins ebx, i=ebp, push edi hoisted). Prior axes all kept i live only in the 12x16 fill while zero CSE lives to the tail, so zero outranks i; reusing i for every later fill counter extends its live range/use count across the function, raising its allocator priority above the zero CSE so i claims ebx and zero ebp. Counters were ks/kw/kx/kd, values identical. */
+            spec[i] = 0x400;
     }
     {
         // B19R10: probs fills as upstream ushort indexed
@@ -341,11 +341,11 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
         // eax per fill, +6)
         unsigned short *pw =
             (unsigned short *)EP43a(enc, 0x32768);
-        for (unsigned int kw = 0; kw < 0x100; kw++)
-            pw[kw] = 0x400;
+        for (i = 0; i < 0x100; i++)
+            pw[i] = 0x400;
         pw = (unsigned short *)EP43a(enc, 0x32968);
-        for (unsigned int kx = 0; kx < 0x72; kx++)
-            pw[kx] = 0x400;
+        for (i = 0; i < 0x72; i++)
+            pw[i] = 0x400;
     }
     Helper43a0048C230(EP43a(enc, 0x32a6c)); // len coder init
     Helper43a0048C230(EP43a(enc, 0x372b4)); // rep len coder init
@@ -360,8 +360,8 @@ void Func0048E760(register CEnc43a *enc) /* B20R36: register enc in literal-zero
         // -6 -- ushort idiom may reload eax, +5)
         unsigned short *pd =
             (unsigned short *)EP43a(enc, 0x32a4c);
-        for (unsigned int kd = 0; kd < 16; kd++)
-            pd[kd] = 0x400;
+        for (i = 0; i < 16; i++)
+            pd[i] = 0x400;
     }
 
     // Batch 18 R5: masks computed into locals before the
@@ -3889,7 +3889,7 @@ void CUnk00494DC0::Wrap(register CPacket43c *packet) /* B20R40: register packet 
     unsigned char a;
     char buf[0x44];
     /* B20R28: pool local dropped, m_8 field form for Get (obj 319 vs orig 314, +5 after register gm R27). Prior axes: pid43 local, 63da0 reload, register player/gm -- pool was always cached in a local claimant used only for this one Get, unlike siblings where it also feeds later checks. Inlining m_8->Get removes that claimant and its slot traffic, trimming toward orig and possibly reseating player/gm. Semantics identical. */
-    CPlayerPool43c *pool = m_8; /* R34: pool local restored in
+    register CPlayerPool43c *pool = m_8; /* B20R41: register pool in register-packet/register-player/register-gm context (asm push ebx/esi/edi, packet=edi, pool ecx=[esi+8] loaded after cmp ax,3e8 before jc, player=ebx, gm=ebp push ebp inside block; obj push ebp at +0x1b, player=ebp). Register packet R40 inert; pool was always plain claimant. A register pool claimant born before player may reseat colouring so player claims ebx and gm ebp. Not mangled. */ /* R34: pool local restored in
        no-pid43/plain-gm context (asm mov ax,[edi]/cmp ax,3e8/
        mov esi,ecx/mov ecx,[esi+8]/jc, player=ebx; obj push ebp
        at +0x1b, jc merged at +0x2e where orig loads pool).
@@ -4584,6 +4584,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
             dest.m_38 = *(int *)(buf + 0x23);
             dest.m_14 = *(int *)(buf + 0x13);
             dest.m_0 = *(int *)(buf + 0x3);
+            unsigned char b2 = buf[2]; /* B20R41: buf[2] loaded amid dest stores (asm dest stores interleaved, mov al,[esp+0x1e]/test al after m_0 store and before m_18/m_4/m_8 stores, jnz to flag=1 arm; obj 571 vs orig 566). Prior axes kept buf[2] test after all nine stores; binding b2 between m_0 and m_18 mirrors orig load/test placement and may trim scheduling excess. Value identical. */
             dest.m_18 = *(int *)(buf + 0x17);
             dest.m_4 = *(int *)(buf + 0x7);
             dest.m_8 = *(int *)(buf + 0xb);
@@ -4591,7 +4592,7 @@ void CUnk00495490::Wrap(CPacket43d *packet) /* B20R31: plain packet (asm packet=
             // (orig layout unknown; ==0-first form
             // obj +1, inverted test may shorten a
             // jump by the needed byte).
-            if (buf[2] != 0) {
+            if (b2 != 0) {
                 if (vehicle->Method004896D0()) {
                     return;
                 }
@@ -4996,7 +4997,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     // player + pool local moved obj -12 to -9,
     // same dose on tok may close more of -9).
     register char *tok; // B19R14: register tok in register-player context (orig tok=edi across strcmp/strtok/pass; plain tok obj -8, register dose inert only in older contexts)
-    register char *pass; // B20R1: register pass (register tok inert obj -8; orig pass kept across inet_ntoa/strcmp, register claimant may reseat)
+    char *pass; /* B20R41: plain pass in ip-first/plain-len context (asm pass=esi from Method00490BA0 into strcmp loop, tok=edi, ip/tmp/id homed slots; obj 735 vs orig 739). Register pass dates to R20R1 at obj -8, before U16 id/ip-first/plain-len; dropping the pass claimant may restore homed/reload traffic +4. Semantics identical. */ // B20R1: register pass (register tok inert obj -8; orig pass kept across inet_ntoa/strcmp, register claimant may reseat)
     // Batch 17 R6: ushort id local (orig movzx esi,word
     // [packet]; cmp si,0x3e8; id homed esp+0x18, tmp slot
     // esp+0x14 = movzx eax,si; this=ebx, player=edi).

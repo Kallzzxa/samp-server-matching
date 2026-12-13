@@ -1891,6 +1891,17 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // -- reverted to a plain char *d assigned in both
         // arms, new axis is the reversed subscript below.
         int d;
+        /* B20R41: stores via incremented out-pointer o (union-provenance
+           d B20R40 and every subscript/int/helper addressing node inert
+           at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
+           Orig seats the induction value eax as SIB BASE with dst
+           esi/ecx as index -- the addressing of a dereferenced
+           incremented pointer *o++ strength-reduced to offset+dst,
+           not of a subscript d[j] (which canonicalises dst as base,
+           as obj shows). o born from d in both arms, *o++ store and
+           *o terminator below; j kept for the mov eax,edx zeroing
+           copy and return value. */
+        char *o;
         /* B20R15: stores via pointer-to-member deref j->*u.mp, mp
            union-aliased from d in each arm (subscript both orders,
            struct/array element, int+int, __based cast+var, reversed
@@ -1905,7 +1916,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         /* B20R40: d loaded via union char* member (signed j B20R39 inert at 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]). Orig seats j=eax as SIB base like matched load s[i]=[edx+ebx] seats subscript i; every form kept d pointer-derived from dst, so VC7.1 canonicalised d as base. Routing dst through union storage (u.cp=dst; d=u.i in both arms, next patches) breaks pointer provenance: d becomes a plain int and subscript j should seat as base, dst index esi/ecx, same size/homes. */
         union { int i; char CCell00496C30::*mp; char *cp; } u;
         if (i != len) {
-            u.cp = dst; d = u.i; // B20R40: union-provenance d, see union decl
+            u.cp = dst; d = u.i; o = (char *)d; // B20R41: out-pointer born in branch
             char c;
         loop00496C30:
             c = s[i];
@@ -2006,7 +2017,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                    operand, aiming to seat j=eax as SIB
                    base with d=esi/ecx index, same size.
                    Terminator store below same form. */
-                ((char *)d)[j] = c; /* B20R39: signed subscript j, see decl */
+                *o++ = c; /* B20R41: incremented-pointer store, see o decl */
                 j++;
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
@@ -2024,10 +2035,10 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 goto loop00496C30;
             }
         } else {
-            u.cp = dst; d = u.i; // B20R40: union-provenance d, see union decl
+            u.cp = dst; d = u.i; o = (char *)d; // B20R41: out-pointer, empty arm
         }
         {
-            ((char *)d)[j] = 0; // B20R39: signed subscript j, see decl
+            *o = 0; // B20R41: terminator through out-pointer
         }
         return (int)j; // B19R12: written length in eax
     }
@@ -2140,7 +2151,27 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     /* B20R40: na trim via same __fastcall Trim helper as nc (late oo B20R39 inert: obj nc=ecx/ia=edx vs orig nc=edx/ia=esi, ecx untouched, size 119). Orig both trims identical shape (mov edi,4 / lea eax,[ebp+0xc] and mov edx,4 / lea eax,[ebx+0xc], dec/test/ja walking); source asymmetry (na inline for, nc helper) is the untried input: symmetric helper births should seat first counter na in callee edi and second nc in fastcall-n home edx, freeing esi for ia. */
     na = Trim0049B8F0(aa, 4);
     bb = b;
-    nc = Trim0049B8F0(bb, 4);
+    /* B20R41: nc trim as explicit counter+pointer walk (symmetric
+       fastcall Trim B20R40 inert: obj nc=ecx/ia=edx vs orig
+       nc=edx/ia=esi, ecx untouched, size 119). Orig nc trim is
+       literally mov edx,4 / lea eax,[ebx+0xc] / cmp [eax],0 jne /
+       dec edx / sub eax,4 / test edx / ja: a counter in edx beside
+       a walking pointer in eax. Writing that walk explicitly (p
+       claimant for eax, nc counter beside it) is untried -- every
+       prior nc form was a for-loop or helper the compiler
+       strength-reduced, seating nc in ecx. Explicit p should push
+       nc to edx and free esi for ia. */
+    {
+        unsigned int *p = bb + 3;
+        nc = 4;
+    trim0049B8F0:
+        if (*p == 0) {
+            nc--;
+            p--;
+            if (nc > 0)
+                goto trim0049B8F0;
+        }
+    }
     for (ia = 0; ia < na && aa[ia] == 0; ia++)
         ;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
@@ -2160,6 +2191,18 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
 struct CUnk0049B970 {
     int Wrap(unsigned int *a, unsigned int *b,
              unsigned int *volatile out);
+    /* B20R41: core is a member function (register hints on all
+       counters B20R40 inert: obj nc=ecx/ia=edx vs orig nc=edx/
+       ia=esi, size 119). Orig ecx is never written yet never
+       allocated across both trims, both scans and the 7-arg call
+       push sequence -- incoming this in ecx is forwarded live to
+       the core call, reserving ecx so nc takes edx and ia esi.
+       Member Core on the current 119 body is untried (prior member
+       Core attempts were on the old 115/124 bodies). */
+    int Core(unsigned int *a, unsigned int *b,
+             unsigned int *out, unsigned int ia,
+             unsigned int na, unsigned int ic,
+             unsigned int nc);
     // B19R7: member Core REVERTED, same as twin
     // 0x0049b8f0 above (R6 obj 124 vs orig 119,
     // push ecx for the live this). Back to free
@@ -2276,7 +2319,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        across the ic scan) claims callee esi (+push/pop = 119) and
        nc stays edx, ecx untouched. Twin of 0x0049b8f0. */
     register unsigned int *oo = out;
-    return Helper0049B7C0(aa, bb, oo, ia, na, ic, nc);
+    return Core(aa, bb, oo, ia, na, ic, nc); // B20R41: this in ecx forwarded, see Core decl
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)

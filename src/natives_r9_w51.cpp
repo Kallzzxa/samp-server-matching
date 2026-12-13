@@ -219,8 +219,25 @@ int Func0047B180(void *amx, int *params)
        coalescing vehiclePool into the dying eax and
        pushing playerPool to edx. Load/test order in
        the guard below is unchanged. */
+    /* B20R41: register hint on playerPool ONLY,
+       vehiclePool plain (R40 both-register pools
+       declared before net was inert: obj exact size,
+       same 4 regalloc bytes obj playerPool=edx /
+       vehiclePool=eax vs orig ecx/edx; R35 both-pool
+       hints, R37 register net, R39 vehicle-first
+       decl all inert too -- the hint was always on
+       both pools or on net, never on playerPool
+       alone). Asm: mov eax,[g] / mov ecx,[eax+8] /
+       test ecx,ecx / je pool-fail / mov edx,[eax+0xc]
+       / test edx,edx -- net eax, playerPool ecx,
+       vehiclePool edx. Hinting only the first pool
+       gives it sole allocation priority for ecx
+       while plain vehiclePool takes the next
+       caller-saved edx instead of coalescing into
+       the dying eax net and pushing playerPool to
+       edx. Decl order and load/test order unchanged. */
     register CPlayerPoolW51 *playerPool;
-    register CVehiclePoolW51 *vehiclePool;
+    CVehiclePoolW51 *vehiclePool;
     CNetW51 *net = g_004FC438;
     playerPool = net->m_8;
     /* B20R32: vehiclePool load deferred into the guard

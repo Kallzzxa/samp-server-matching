@@ -82,52 +82,35 @@ int Func004819E0(void *amx, int *params)
    149; the ternary form drops the zero-init/test pair
    (-2) while keeping the hoisted register idx whose
    prologue already matches orig for 5 bytes. */
-static __forceinline CElemW62 *LookupW62A(int id,
-                                          unsigned int cnt)
-{
-    return (unsigned int)(id - 1) < cnt
-        ? g_004FC404[id - 1] : (CElemW62 *)0;
-}
+struct CVecW62A {
+    CElemW62 **m_pp;
+    unsigned int m_count;
+    __forceinline CElemW62 *GetW62A(int id)
+    {
+        int idm1 = id - 1;
+        if ((unsigned int)idm1 >= m_count)
+            return 0;
+        return m_pp[idm1];
+    }
+};
 
 int Func00481A20(void *amx, int *params)
 {
-    /* B20R36: orig block order is lookup test ecx / jne
-       valid (0x481a40), fallthrough invalid: test logflag /
-       je FINAL return-0 at 0x481ab1 (jumping over the whole
-       valid + idx-bad blocks), logprintf, then its own
-       xor/pop/ret at 0x481a59. That is a nested
-       if (!e) { if (g) { log; return 0; } } else { valid }
-       with the no-log path falling through to the final
-       return -- not the R33/R34 else-if chain, whose log
-       epilogue cross-jumped into the final tail (obj 147 vs
-       orig 149), and not R35's call-result provenance,
-       which folded and still merged. Plain void log call
-       restored; the log return now sits in the nested
-       invalid scope, distinct from the final return. */
-    /* B20R37: orig loads params->edx, count->ecx, push esi, id->esi, lea eax,[esi-1], cmp eax,ecx (reg,reg), jae invalid, e=[table+eax*4] in ecx, test ecx/jne valid: count preloaded in a register and no e=0 slot, i.e. count passed as an argument to the forceinline lookup helper (already defined above, currently unused), combined with the R36 nested invalid shape. R21 used the helper with the old CFG + hoisted idx; R36 kept nested shape but reverted to e=0 conditional assign, whose cmp-with-memory lookup is 2B shorter (obj 147 vs orig 149). */
-    /* B20R38: orig prologue order is params->edx,
-       count->ecx, push esi, id=[edx+4]->esi, lea/cmp
-       eax,ecx; obj loaded id before count (+0x5 diff).
-       Mirror it with declaration order: params pointer
-       temp first, explicit count temp second, id third,
-       and use the pointer temp throughout (orig keeps
-       params in edx for [edx+8]/[edx+c]/[edx+10]). */
-    /* B20R39: orig prologue is params->edx, count->ecx,
-       push esi, id=[edx+4]->esi, lea eax,[esi-1],
-       cmp eax,ecx, jae invalid. R38 declaration order
-       (p, cnt, id) still scheduled the id load before the
-       count load (obj +0x5: 42 04 56 8b = mov eax,[edx+4];
-       push esi; mov ...). Put the count on the LEFT of
-       the lookup comparison and inline the ternary so
-       the count load is the first operand evaluated,
-       with id declared after e and CSE'd from p[1] into
-       the callee-saved register for the log branch. */
+    /* B20R41: orig params->edx, count->ecx, push esi,
+       id=[edx+4]->esi, lea eax,[esi-1], cmp eax,ecx,
+       jae invalid, e=[table+eax*4]->ecx, test/jne valid:
+       no e=0 slot and jae goes straight to the log test,
+       i.e. an inlined member Get (m_pp+0/m_count+4 over
+       &g_004FC404, the CVecW63 shape matched at
+       db_get_result_mem_handle) whose return-0 merges
+       with the !e test. R39 count-left ternary was inert
+       (same +0x5 diff in R40 CI) and the R40 vec dose
+       was dropped compile-failing before CI, so this
+       axis is untested; id declared first as the
+       callee-saved claimant, params volatile in edx. */
+    int id = params[1];
+    CElemW62 *e = ((CVecW62A *)&g_004FC404)->GetW62A(id);
     int *p = params;
-    CElemW62 *e = (unsigned int)g_004FC408 >
-                      (unsigned int)(p[1] - 1)
-                      ? g_004FC404[p[1] - 1]
-                      : (CElemW62 *)0;
-    int id = p[1];
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEB90, id);
@@ -163,47 +146,32 @@ int Func00481A20(void *amx, int *params)
    condition loads g_004FC408 first; idx still lives across
    the logprintf call, retaining the callee-saved push/pop
    that keeps the size at orig. */
-static __forceinline CElemW62 *LookupW62B(int id,
-                                          unsigned int cnt)
-{
-    return (unsigned int)(id - 1) < cnt
-        ? g_004FC404[id - 1] : (CElemW62 *)0;
-}
+struct CVecW62B {
+    CElemW62 **m_pp;
+    unsigned int m_count;
+    __forceinline CElemW62 *GetW62B(int id)
+    {
+        int idm1 = id - 1;
+        if ((unsigned int)idm1 >= m_count)
+            return 0;
+        return m_pp[idm1];
+    }
+};
 
 int Func00481AC0(void *amx, int *params)
 {
-    /* B20R36: same nested shape as db_field_name above.
-       Orig: lookup test eax / jne valid (0x481ae0),
-       fallthrough invalid: test logflag / je FINAL
-       return-0 at 0x481b5e (over valid + idx-bad blocks),
-       logprintf, own xor/pop/ret at 0x481af9. The R34
-       else-if chain + R35 call-result provenance still
-       cross-jumped the log epilogue (obj 160 vs orig 162);
-       nested if (!e) { if (g) { log; return 0; } } else
-       { valid } puts the log return in the invalid scope
-       with no-log falling through to the final return,
-       matching orig block order. Plain void log call. */
-    /* B20R37: orig loads count->edx first, push esi, params->esi, id->ecx, lea eax,[ecx-1], cmp eax,edx (reg,reg), jae invalid, e=[table+eax*4] in eax, test eax/jne valid: count preloaded in a register, params callee-saved (valid body needs edi for (m_10+1)*m_4+idx and params[3]/[4] after it), no e=0 slot. Same forceinline-helper lookup (defined above, unused) + R36 nested shape; R21 helper had old CFG, R36 nested reverted to e=0 assign (obj 160 vs orig 162). */
-    /* B20R38: orig prologue loads count->edx FIRST
-       (before push esi / params->esi / id->ecx), then
-       lea eax,[ecx-1] / cmp eax,edx. Obj is 1B short
-       with id declared before the count argument is
-       materialised; declare the explicit count temp
-       before id so count is loaded first and params
-       takes the callee-saved register. */
-    /* B20R39: orig prologue is count->edx FIRST, push
-       esi, params->esi, id=[esi+4]->ecx, lea eax,[ecx-1],
-       cmp eax,edx, jae invalid, e=[table+eax*4] in eax.
-       R38 cnt-temp-before-id still left obj 161 vs orig
-       162. Same lever as db_field_name above: count as
-       left operand of the inline ternary lookup so it is
-       evaluated first, params taken callee-saved next,
-       id declared after e and CSE'd from params[1]. */
-    CElemW62 *e = (unsigned int)g_004FC408 >
-                      (unsigned int)(params[1] - 1)
-                      ? g_004FC404[params[1] - 1]
-                      : (CElemW62 *)0;
+    /* B20R41: orig count->edx first, push esi,
+       params->esi, id=[esi+4]->ecx, lea eax,[ecx-1],
+       cmp eax,edx, jae invalid, e=[table+eax*4]->eax,
+       test/jne valid: same inlined member-Get shape as
+       db_field_name above (no e=0 slot, jae straight to
+       log test), params callee-saved because the valid
+       body needs edi for (m_10+1)*m_4+idx and params[3]/
+       [4] after it, id volatile in ecx. R39 ternary left
+       obj 161 vs orig 162; R40 vec dose never reached
+       CI (dropped compile-failing), so untested axis. */
     int id = params[1];
+    CElemW62 *e = ((CVecW62B *)&g_004FC404)->GetW62B(id);
     if (!e) {
         if (g_004FC464) {
             Helper00491FA0(g_sz004BEBC4, id);

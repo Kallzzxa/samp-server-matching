@@ -1387,7 +1387,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_7.m_0 = ip;
                 remote->m_7.m_4 = port;
                 packet = Alloc0044FD70(7, (int)data);
-                packet->m_c = bitSize;
+                packet->m_c = bits; /* B20R41: volatile bits at this fill only */
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;

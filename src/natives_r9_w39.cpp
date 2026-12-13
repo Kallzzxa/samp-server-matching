@@ -269,7 +269,24 @@ int Func00476F10(void *amx, int *params)
         if (id < 1000) {
             register CPlayerPoolW39 *pool =
                 g_004FC438->m_8;
-            register int *p = params;
+            /* B20R41: p copy plain, only pool keeps
+               register (obj 177 vs orig 176, +0x1 orig
+               0d mov ecx,[g] vs obj 15 mov edx,[g];
+               R40 pool+p both register inert). Orig:
+               ecx=g->pool [ecx+8] base for m_24de4[esi]
+               and m_25d84[eax], then sub test ecx and
+               this=ecx at call; edx=params for ax word,
+               a-d frame stores, dx word. R36-R40 all
+               gave p the register keyword, equal claim
+               priority with pool, and p's 6 uses beat
+               pool's 2 for ecx. Dropping register from
+               p (untried: pre-R36 params was the raw
+               parameter, never a plain copy) makes
+               pool the sole register claimant among
+               the pair, so pool should seat ecx and
+               the still-enregistered p fall to edx.
+               Same loads/order/semantics. */
+            int *p = params;
             register void *e = pool->m_24de4[id];
             if (e) {
                 /* B20R32: params touched exactly as orig

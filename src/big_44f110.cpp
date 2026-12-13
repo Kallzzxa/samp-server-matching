@@ -902,7 +902,25 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * size back to 2341, sole-cluster readout;
          * risk load still sinks (wall) or slot
          * materialises again (+8). */
-        const double kbitsPerSecondSent =
+        /* B20R41: register on kbitsPerSecondSent only.
+           Asm evidence: sole cluster +0x380 -- orig mov
+           edi,[esi+0x108] (queue load) BEFORE mov
+           [esp+0x78],ecx (reliableMessageDataBitsResent
+           low spill, ecx loaded [esi+0x90] at +0x33c);
+           obj emits spill first, queue load one slot
+           late (B20R40 const elapsedTime inert, same
+           cluster). Register was dosed on the received
+           kbits local (B20R26) and const on every other
+           FP local, but never register on the sent
+           kbits local, whose sentBits*inverse*0.001
+           tree (actualBitsSent low/high loads
+           [esi+0xc0]/[esi+0xc4] at +0x329/+0x356)
+           immediately precedes the competitor load in
+           orig. Storage-class flags are proven
+           scheduler tie-break input at this slot
+           (B18R14). Value/multiset unchanged, size
+           should stay 2341. Risk: hint canonicalizes. */
+        register const double kbitsPerSecondSent =
             sentBits * inverseElapsedTime * 0.001;
         /* B20R4: messagesInQueue plain, moved AFTER
          * both kbits locals (last forest position

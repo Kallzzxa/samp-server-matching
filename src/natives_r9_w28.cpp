@@ -391,7 +391,8 @@ int Func00474CF0(void *amx, int *params)
 // 0x00474da0 (PAWN native: AttachObjectToObject)
 int Func00474DA0(void *amx, int *params)
 {
-    CObjPoolW28 *pool = g_004FC438->m_14;
+    /* B20R41: register pool (obj 223 vs orig 218, prefix +0x5 orig 8b mov ecx,[eax+0x14] vs obj 83 sub esp). Orig loads pool into ecx BEFORE sub esp,0x1c and keeps it there for the slot load mov ebx,[ecx+eax*4+0xf46280]; pool register hint never tried here (prior axes id/flag/obj/loop claimants). Raising pool's allocation priority seats it in ecx ahead of the frame sub, targeting prefix and reseating downstream claimants. */
+    register CObjPoolW28 *pool = g_004FC438->m_14;
     if (!pool) {
         return 0;
     }
@@ -582,7 +583,7 @@ int Func00474DA0(void *amx, int *params)
        before the flag store, the missing +1. Same
        truncated values, same Get() lookup below. */
     /* B20R39: drop the objectid local, keep flagv (obj 219 vs orig 218, +1; prefix +0x6 orig 48 pool=ecx vs obj 50 pool=edx). Orig: mov dl,[eax+0x24] flag, mov ax,[eax+4] objectid, cmp ax,0x7d0, mov [esp+8],dl, jae fail, movzx eax,ax, mov ebx,[ecx+eax*4+0xf46280] -- pool in ecx, objectid only in ax scratch. R37 added flagv+objectid locals together (+2, 217->219) and R38 ushort attachid was inert; matched twin 0x474c20 (R31 there) proved an objectid local is what pushes pool to edx, dropping it seats pool in ecx. Keeping only flagv (dl claimant, orig flag load/store) and re-reading params[1] in Get() below should trim the excess byte and reseat pool. */
-    unsigned char flagv = (unsigned char)params[9]; /* B20R40: flagv kept live across the lookup, L.flag store deferred to the condition below (obj 217 vs orig 218, -1). Orig: mov dl,[eax+0x24] / mov ax,[eax+4] / cmp ax,0x7d0 / mov [esp+8],dl / jae fail -- dl claimant live across the bound cmp, flag store after cmp before jae. R39 shape stored L.flag immediately, killing flagv before Get() so VC could fold/reuse edx; R37 objectid local overshot +2 and dropping it (R39) undershot -1. Deferring only the store keeps dl live across cmp ax/jae as orig for the missing +1; same byte value, store still unconditional (local frame, orig stores before jae too). */
+    unsigned char flagv = (unsigned char)params[9]; L.flag = flagv; /* B20R41: R40 deferred-store comma form overshot 217->223 (+6, prefix sub esp early); restore immediate flag store (R39 shape) -- orig mov dl,[eax+0x24] then byte store to frame slot, dl scratch only. B20R40: flagv kept live across the lookup, L.flag store deferred to the condition below (obj 217 vs orig 218, -1). Orig: mov dl,[eax+0x24] / mov ax,[eax+4] / cmp ax,0x7d0 / mov [esp+8],dl / jae fail -- dl claimant live across the bound cmp, flag store after cmp before jae. R39 shape stored L.flag immediately, killing flagv before Get() so VC could fold/reuse edx; R37 objectid local overshot +2 and dropping it (R39) undershot -1. Deferring only the store keeps dl live across cmp ax/jae as orig for the missing +1; same byte value, store still unconditional (local frame, orig stores before jae too). */
     /* B20R23: plain obj local, register hint dropped
        (obj 216 vs orig 218, -2). R18's Get() dose
        claimed obj materialises as a plain call result
@@ -634,7 +635,7 @@ int Func00474DA0(void *amx, int *params)
        be seated and tested, restoring the missing
        test/reseat traffic (+2). Semantics identical:
        same Get() call, same null test, same block. */
-    if ((obj = pool->Get((unsigned short)params[1])), L.flag = flagv, obj) { /* B20R40: deferred flag store, see above */
+    if ((obj = pool->Get((unsigned short)params[1]))) { /* B20R41: plain assignment-in-condition restored, flag already stored above */
         // Fix4: register int preload via the int-flag
         // twin (Fix3's uchar-param form was size-neutral
         // in CI: conversion let VC push the frame dword

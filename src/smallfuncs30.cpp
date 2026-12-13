@@ -1658,6 +1658,22 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        with no zero register live across the guard, so
        edx is zeroed inside the out branch as orig.
        Else entry casts the dword back, same eax. */
+    /* B20R41: register off declared (uninitialised)
+       before the guard, assigned in the out branch
+       below (every guard spelling R18-R40 and off
+       seeding/register-inside-branch R22/R25/R35
+       still hoist xor edx,edx / cmp eax,edx at +0x6
+       vs orig 85 c0 0f 84 test eax,eax / je tail;
+       off was always declared inside the branch).
+       Orig seats edx as the entry offset and zeroes
+       it inside the out branch (xor edx,edx after
+       the m_8 pre-check), never before the guard.
+       Declaring register off here claims the edx
+       seat with no value live across the guard, so
+       no shared zero is materialised ahead of the
+       m_33c test: test eax,eax / je tail as orig,
+       off loaded from volatile found in-branch. */
+    register int off;
     register unsigned int list = (unsigned int)m_33c;
     /* B33W28: goto shared tail (every guard spelling
        R18-R32 -- split early-return, positive combined,
@@ -1890,7 +1906,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                orig xor edx,edx (+2) against the -2 prefix
                (xor+cmp -> test), size kept at 213.
                Semantics identical (found==0 here). */
-            register int off = found;
+            off = found; /* B20R41: assign hoisted register off */
             do {
                 CEntry0044FF40 *entry =
                     (CEntry0044FF40 *)((char *)m_33c + off);
@@ -3282,11 +3298,27 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            id store, si reused for a7 word; obj one
            callee-saved seat short at 172 vs orig 174). */
         register unsigned int idd;
+        /* B20R41: register idw in else too, assigned
+           at ctor slot (obj 172 vs orig 174, one
+           callee-saved seat short; idw claimant was
+           added only in the if branch R40 and stayed
+           inert, idd both-branches R39 inert, else
+           idw never tried).  Orig else loads
+           esi=a6 after the a11 push, holds it across
+           remaining pushes to mov [eax],esi, then
+           mov si,word a7 / mov [eax+4],si reusing
+           esi low half, with ebx/edi pushes unused
+           there.  A register idw assigned at the
+           ctor slot loads at exactly that late point
+           and should claim the spare callee-saved
+           seat (+2 push/pop -> 174) symmetric to
+           the if branch. */
+        register unsigned short idw;
         return self->V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(idd = *(volatile unsigned int *)&a6,
-                         *(volatile unsigned short *)&a7),
+                         idw = *(volatile unsigned short *)&a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);

@@ -930,7 +930,20 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             __int64 expiry;
             while ((unsigned int)(unsigned short)diff >
                    m_424.Size()) {
-                expiry = time + (__int64)m_2e0 * 1000;
+                /* B20R41: unsigned expiry product (obj 2614 vs
+                   orig 2613, +1; R40 drain-head order inert,
+                   R38/R39 direct gotos inert). Orig hole-fill
+                   0x45fdbb-0x45fdd6: mov eax,[esi+0x2e0],
+                   mov ecx,time.lo, mov edx,0x3e8, mul edx
+                   (unsigned 32x32->64), add eax,ecx,
+                   adc edx,time.hi -- m_2e0 is multiplied as
+                   unsigned. The signed (__int64) cast can
+                   make VC emit imul / a sign-extended temp
+                   instead; an unsigned __int64 product
+                   forces the orig mul form and load order.
+                   Bit pattern identical. */
+                expiry = time +
+                    (unsigned __int64)m_2e0 * 1000;
                 m_424.Push(&expiry);
             }
             zero = 0;

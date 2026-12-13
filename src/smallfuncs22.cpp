@@ -1404,7 +1404,19 @@ struct CUnk00487730 {
    reload before Method00483630(8); the member-form
    unknown dummy call made Wrap reload ecx, obj 168
    vs orig 166, +0xd jne disp 95 vs 93). */
-static __declspec(noinline) int __stdcall
+/* B20R41: forceinline Find into the noinline
+   Method00484290 dummy (orig Wrap: push 0/mov
+   ecx,esi, x/y stores, call 484290, push 8, call
+   483630 with NO mov ecx,esi reload -- 484290
+   preserves ECX; obj 168 vs orig 166, +0xd jne
+   disp 95 vs 93, the +2 reload.  The noinline
+   stdcall Find leaf B20R39 left a call inside
+   484290 whose ECX preservation VC7.1 does not
+   propagate to Wrap; inlining the switch makes
+   484290 a call-free byte-store body through
+   ECX, so Wrap should drop the reload.  Dummy
+   body only; matched 484290 is in smallfuncs5. */
+static __forceinline int
 Find00487730(unsigned char c)
 {
     switch (c) {
@@ -1930,7 +1942,17 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // to the stack slot after both pushes, fcomp
         // that slot; plain named thr was 225 vs 224 and
         // the inlined threshold collapsed to 219).
-        volatile float thr = g_f004EBCFC * g_f004EBCFC;
+        /* B20R41: thr aliases the dead flag param
+           slot (orig mov al,[esp+0x18] flag test,
+           fld/fmul interleaved with arg loads, push
+           edx/push eax, fstp [esp+0x20] = the flag
+           slot, call, fcomp [esp+0x18] -- no frame
+           slot; obj 228 vs orig 224, prefix push ecx
+           frame alloc for the volatile thr local).
+           Writing thr through *(float*)&flag reuses
+           exactly that slot, dropping the frame. */
+        float &thr = *(float *)&flag;
+        thr = g_f004EBCFC * g_f004EBCFC;
         if (!(obj->Method004899A0(m_2cfd, m_2d01) <= thr)) {
             return;
         }
@@ -4248,11 +4270,24 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        nesting only the tail-helper call gives the shrink-wrapper
        the orig jne-to-body boundary so ebp/edi sink past the scan
        (-1).  Same scan/helper/return values. */
-    if (id != 1024) {
-        AddAt00487E90(id, s, a, b, c, d, e, f, g, h); /* B20R39 */
-        return id; /* B20R37: caller-side return, above */
+    /* B20R41: early-return guard, helper call in
+       straight-line code after it (orig cmp si,
+       0x400/jne body, fallthrough pop esi/or ax,
+       0xffff/pop ebx/ret, ebp/edi pushed only in
+       the body; obj 211 vs orig 208 pushes ebp at
+       +0x1).  Nested-positive helper call B20R35-
+       B20R40 stayed 211; early return was only
+       tried on single-body bases, never with the
+       void member helper + plain id + buf decl-
+       init.  The guard is the natural source form
+       VC7.1 rotates to jne-body, and ebp/edi
+       claimants born after it should shrink-wrap
+       past the -1 return. */
+    if (id == 1024) {
+        return 0xffff;
     }
-    return 0xffff;
+    AddAt00487E90(id, s, a, b, c, d, e, f, g, h);
+    return id;
 }
 
 // 0x00488f20 (add gangzone-like slot)

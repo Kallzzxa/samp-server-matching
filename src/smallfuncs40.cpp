@@ -3018,8 +3018,9 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
        may seat push esi/edi as orig, dropping +1.
        Semantics identical. */
     struct Body40c {
+        /* B20R41: plain s in inner body helper. Asm: orig vec loads eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi at +0x11; obj 326 vs 324 push edi at +0x8 ahead of loads (R40 plain int id inert). Register s kept since R24 through body-helper shape; dropping inner hint may sink EDI save below vec loads. */
         static __forceinline unsigned short Go(
-            void *amx, register CObjArg40c *s)
+            void *amx, CObjArg40c *s)
         {
     // B18R3: vec declared before id (orig vec at
     // esp+0, id=EDI, movzx eax,di at return).
@@ -3734,8 +3735,9 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
     register int vx40c;
     register int m1c40c;
     register int vy40c;
+    /* B20R41: volatile m_14 arg load. Asm: orig mov eax,[esi+0x14]/push eax load-then-push after edx=m_18 push; obj 395 vs 396 one short (R40 plain m_18 inert/coalesced). Volatile m_14 (m_1c/m_18 volatile tried, m_14 never) cannot coalesce into memory push, forcing +1. */
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec, s->m_14,
+        s->m_4, (int)&vec, *(volatile int *)&s->m_14,
         /* B20R38: m_18 arg load volatile too (orig
            mov eax,[esi+0x1c] first after push
            timeout, vec.m_4 store, global load,
@@ -5642,12 +5644,10 @@ int Func004784B0_40d(void *amx, int *params)
            shape. */
         /* B20R39: explicit if/else direct-index second get via volatile id2 reload. Asm: orig second cmp ax,1000/jc movzx eax,ax/load [ecx+eax*4+0x25d84]/store [ebp-8], else mov [ebp-8],0; obj 295 vs 303, GetInline(id40d) R31 let compiler drop second check entirely (-8). Direct ternary R30 was +5 (308); if/else form in current str2-prestore body untried, volatile reload keeps check non-redundant. */
         {
+            /* B20R41: ternary second get. Asm: orig cmp ax,1000/jc movzx eax,ax/load m_25d84/store player, else mov player,0, head jz disp 0x10a; obj 304 vs 303 disp +1 (R40 plain amx inert). If/else R39 restored check but overshot +1; ternary same volatile id2 untried in current body, may drop the extra branch byte. */
             unsigned short id2 =
                 *(volatile unsigned short *)&params[1];
-            if (id2 < 1000)
-                player = pool->m_25d84[id2];
-            else
-                player = 0;
+            player = id2 < 1000 ? pool->m_25d84[id2] : 0;
         }
     }
     Helper40d_00403100(amx, params[2], &cell);
@@ -6020,19 +6020,13 @@ int Func004793F0_40d(register void *amx, register int *params)
            hints at fetch may reseat allocation so
            pushes sink below the guard test). */
         /* B20R40: plain str2, register hint dropped. Asm evidence: orig mov eax,[g]/test eax,eax at +0xb, push ebx/esi/edi, xor ebx,ebx only at str2 fallback +0xce; obj push ebx at +0xb, xor ebx,ebx at +0xc, cmp eax,ebx guard -- register str2 (R20 pair, kept through body-helper/tail-temp doses) lets allocator zero EBX at head and coalesce guard test against it. Plain str2 in current body-helper shape untried; str2 still callee-saved across fetch, hint removal may sink xor/push below test. */
+        /* B20R41: single ternary str2 fetch. Asm: orig xor ebx,ebx only at str2 fallback join +0xce, test eax,eax guard at +0xb; obj push ebx/xor ebx/cmp eax,ebx at head (R40 plain str2 inert) -- two str2=0 arms let allocator materialise zero EBX early and coalesce guard. One ternary zero arm matches orig single fallback xor. */
         char *str2;
         Helper40d_00403100(amx, params[4], &cell);
         Helper40d_004031D0(cell, &len);
-        if (len > 0) {
-            str2 = (char *)_alloca(len + 1);
-            if (str2) {
-                Helper40d_00403350(str2, cell, 0, len + 1);
-            } else {
-                str2 = 0;
-            }
-        } else {
-            str2 = 0;
-        }
+        str2 = len > 0 ? (char *)_alloca(len + 1) : 0;
+        if (str2)
+            Helper40d_00403350(str2, cell, 0, len + 1);
         register char *str3;
         Helper40d_00403100(amx, params[5], &cell);
         Helper40d_004031D0(cell, &len);

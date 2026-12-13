@@ -141,8 +141,19 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        hModule reads force those reloads and deny
        VC a callee-saved hModule/zero register
        (obj 345 vs orig 360). */
+    /* B20R41: orig loads hModule into a register BEFORE
+       pushing the name string at every GPA after Load
+       (mov ecx,[esi]/push "Unload"/push ecx/call edi;
+       mov edx,[esi]/push "Supports"/push edx/call edi,
+       result mov [esi+0x10],eax then mov ecx,[esi+8]).
+       A volatile read inside the argument list lets VC
+       push the string first and load after; an explicit
+       short-lived temp born before each call mirrors the
+       orig evaluation order/register-arg loading. */
+    HMODULE hUnloadModule =
+        *(HMODULE volatile *)&pPluginData->hModule;
     pPluginData->Unload =
-        (Unload_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "Unload");
+        (Unload_t)GetProcAddress(hUnloadModule, "Unload");
     /* B20R38: orig never reloads Supports from
        [esi+0x10]: GPA result stays in eax across
        mov ecx,[esi+8] / test ecx / test eax /
@@ -156,8 +167,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        flags assignment in the version condition so
        both values live in eax as in orig instead of
        member re-reads reseating registers. */
+    HMODULE hSupportsModule =
+        *(HMODULE volatile *)&pPluginData->hModule;
     Supports_t pfnSupports =
-        (Supports_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "Supports");
+        (Supports_t)GetProcAddress(hSupportsModule, "Supports"); /* B20R41: mov edx,[esi] before push name */
     pPluginData->Supports = pfnSupports;
     if (pPluginData->Load && pfnSupports) {
         if ((int)((pPluginData->dwSupportFlags = pfnSupports()) &
@@ -168,8 +181,15 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         } else {
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {
-                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "AmxLoad"); /* B20R35: call edi */
-                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "AmxUnload"); /* B20R35: call edi */
+                /* B20R41: orig mov edx,[esi] before push
+                   "AmxLoad", then mov eax,[esi] before push
+                   "AmxUnload" (load-first arg order). */
+                HMODULE hAmxLoadModule =
+                    *(HMODULE volatile *)&pPluginData->hModule;
+                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(hAmxLoadModule, "AmxLoad");
+                HMODULE hAmxUnloadModule =
+                    *(HMODULE volatile *)&pPluginData->hModule;
+                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(hAmxUnloadModule, "AmxUnload");
             } else {
                 /* B20R36: memset-expansion imm0 stores
                    (orig mov [esi+0x18],0 / mov [esi+0x1c],0
@@ -188,7 +208,11 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             }
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
-                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(*(HMODULE volatile *)&pPluginData->hModule, "ProcessTick"); /* B20R35: call edi */
+                /* B20R41: orig mov ecx,[esi] before push
+                   "ProcessTick"/push ecx/call edi. */
+                HMODULE hTickModule =
+                    *(HMODULE volatile *)&pPluginData->hModule;
+                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(hTickModule, "ProcessTick");
             } else {
                 memset(&pPluginData->ProcessTick, 0,
                        sizeof(pPluginData->ProcessTick));

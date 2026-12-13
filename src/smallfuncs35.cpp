@@ -765,11 +765,16 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
-    CBit35 *bsp = &bs;
+    /* B20R41: asm evidence: orig lea ecx,[esp+0x24] (&bs)
+       before jnz state, ecx reused as ReadBits this and
+       dtor this on jne path; obj jnz at +0x65 with named
+       bsp (lea rematerialized at uses). Plain bs member
+       calls (matched sibling 4953a0 form) let scheduler
+       hoist the dtor lea ahead of jnz. */
     if (state == 1) {
         a = 0;
-        bsp->ReadBits((char *)&a, 8, state);
-        bsp->Read(buf, 0x12);
+        bs.ReadBits((char *)&a, 8, state);
+        bs.Read(buf, 0x12);
         if (player) {
             /* B20R39: asm evidence: orig push ebp at
                player-block entry, ebp=[esi] (m_0) loaded
@@ -1005,9 +1010,14 @@ void Func00497890(CArg00497890 *arg)
     unsigned short hi;
     CPlayerPool35 *pool;
     unsigned int lo;
-    CId35 *src = &arg->m_8;
-    lo = src->m_0;
-    hi = src->m_4;
+    /* B20R41: asm evidence: orig mov eax,[esp+0x124] /
+       add eax,8 / mov edi,[eax] / mov bx,[eax+4]; obj
+       270 vs orig 273 = folded add eax,8 via src pointer
+       displacements. Mutating arg by +8 bytes forces
+       the add materialisation before lo/hi loads. */
+    arg = (CArg00497890 *)((char *)arg + 8);
+    lo = ((CId35 *)arg)->m_0;
+    hi = ((CId35 *)arg)->m_4;
     CBit35 bs;
     pool = g_004FC438_35->m_8;
     CId35 pid;
@@ -1929,24 +1939,20 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
            local, quot=&tmp.m_0[i]+off: VC keeps
            scaled off in edi and anchors quot at
            tmp stack base exactly as orig. */
-        int off = (int)(m_0 - tmp.m_0);
+        /* B20R41: asm evidence: orig mov edi,edx (this) /
+           lea eax,[esp+0x10] (&tmp) / sub edi,eax diff in
+           edi, per iter lea edx,[edi+esi*4] / lea eax,
+           [esp+edx+0x14] quot; obj 234 vs orig 243, pointer
+           diff forms folded to this+i. Integer-cast diff
+           blocks pointer-algebra folding so diff is
+           computed and held in edi, quot anchored at tmp. */
+        int diff = (int)(unsigned int)this -
+                   (int)(unsigned int)&tmp;
         do {
-            /* B20R38: asm evidence: orig loop entry
-               mov edi,edx (this), lea eax,[esp+0x10]
-               (&tmp), sub edi,eax diff=this-tmp in edi;
-               per iter lea edx,[edi+esi*4], lea eax,
-               [esp+edx+0x14] quot=&tmp[i]+diff. Plain
-               &m_0[i] folded diff (obj 235 vs 243).
-               Quot written as &tmp[i] plus byte diff
-               (char*)this-(char*)tmp inline so LICM
-               hoists diff computation to loop entry
-               in edi exactly as orig. */
-            /* B20R39: natural quot=&m_0[i], lo=tmp.m_0[i]
-               (orig mov ecx,[esp+esi*4+0x14] tmp limb,
-               quot from edi diff); inline byte-diff form
-               folded in R38. */
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
-                           &tmp.m_0[i] + off, &carry);
+                           (unsigned int *)((unsigned int)
+                               &tmp.m_0[i] + diff),
+                           &carry);
             i--;
         } while (i >= 0);
     }
@@ -2681,16 +2687,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            do-while pointer copy with named src/dst
            cursors reproduces dl load/inc/store/inc. */
         char *dst = (char *)Helper004A1F7C(1, strlen(name) + 1);
-        char *d;
-        const char *s;
-        char c;
         m_e35[idx] = dst;
-        d = dst;
-        s = name;
-        do {
-            c = *s++;
-            *d++ = c;
-        } while (c);
+        /* B20R41: asm evidence: orig add esp,8 / store
+           calloc result / mov ecx,edi / mov edi,edi pad /
+           dl copy loop; obj hoisted mov ecx,edi before
+           add esp,8 (+0x72 8b cf vs orig 83 c4). Classic
+           while((*d++=*s++)!=0) strcpy idiom with d/s
+           initialised at declaration after the store so
+           the copy block schedules after call cleanup. */
+        char *d = dst;
+        const char *s = name;
+        while ((*d++ = *s++) != 0) {
+        }
     }
     m_c5[idx].m_1 = a1;
     m_c5[idx].m_0 = 2;

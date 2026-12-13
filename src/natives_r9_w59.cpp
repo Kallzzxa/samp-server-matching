@@ -274,7 +274,15 @@ int Func0047EDF0(void *amx, register int *params)
        orig edx/ecx claim order in prologue gap. */
     register CNetW59 *net = g_004FC438;
     unsigned short playerid = (unsigned short)params[1];
-    if (net->m_8->GetSlotState(playerid)) {
+    /* B20R41: direct slot test instead of GetSlotState.
+       Asm: eax=[ecx+8] pool, si=params[1] cmp 0x3e8 jae,
+       movzx edi,si, eax=[eax+edi*4+0x24de4], test eax --
+       no int return materialized. Prior axes all kept
+       GetSlotState (register/volatile/ref/coupling net,
+       register params R37+R40) and ecx=[g] sank past SEH
+       pushes (CI +0xa); removing the getter claimant
+       heads the net->pool->slot chain in prologue gap. */
+    if (playerid < 1000 && net->m_8->m_24de4[playerid]) {
         unsigned short objectid = (unsigned short)params[2];
         /* R33: fresh cast params[1] to object getter
            (obj -11 = cmp si,1000 + jae re-check CSE'd
@@ -415,9 +423,19 @@ int Func0047F7E0(void *amx, int *params)
        player=[ecx+edx*4+0x25d84]. Obj 477 vs orig 481
        (-4) with fresh net->m_8; named pool claimant
        assigned in guard mirrors ecx load placement. */
-    CPlayerPoolW59 *pool;
-    if (!(GetObjectW59(objPool, params[1]) &&
-          (pool = net->m_8)->GetPlayer(params[2]))) {
+    /* B20R41: split guard, pool loaded between checks.
+       Asm: ax=params[1] cmp 0x7d0, object slot test/je
+       fail, THEN ax=params[2] cmp 0x3e8, ecx=[edx+8] pool
+       interleaved before jae, player slot test/je fail --
+       pool load only after object check passes. Obj 477
+       vs orig 481 with single De Morgan guard + pool
+       assignment inside it (R40); split early returns
+       mirror orig load placement/fail layout. */
+    if (!GetObjectW59(objPool, params[1])) {
+        return 0;
+    }
+    CPlayerPoolW59 *pool = net->m_8;
+    if (!pool->GetPlayer(params[2])) {
         return 0;
     }
     {
@@ -599,8 +617,15 @@ int Func0047F7E0(void *amx, int *params)
 // 0x0047f9d0 (SetPlayerWantedLevel): player object slot
 // directly (no connected/pool check), level byte stored
 // at m_301f and written as 8 bits.
-int Func0047F9D0(void *amx, int *params)
+int Func0047F9D0(void *amx, register int *params)
 {
+    /* B20R41: register hint on params. Asm: esi=params
+       retained whole function ([esi+4]/[esi+8] reloads
+       for store, Write8 al, Send dx); Write8 seats
+       al=params[2] byte, lea ecx,temp. Obj seats dl/eax
+       (CI +0x5e/+0x65) under member/helper/direct/v-local
+       forms R33-R40, params never explicit claimant;
+       register params heads claim order as orig esi. */
     /* B20R31: orig-asm reconstruction.  Asm evidence:
        a1 g load (eax=net transient), ecx=[eax+8] pool,
        esi=params, ax=params[1] cmp 0x3e8 jae fail,
@@ -787,7 +812,16 @@ valid:
         /* B20R40: explicit ushort cast of uint playerid
            (see decl): member temp dword-stored from edi
            as orig mov [temp],edi, lea eax,temp. */
-        bs.Method0044DF40((unsigned short)playerid);
+        /* B20R41: Write16 via explicit dword wtemp direct
+           sink. Asm: push 1/push 0x10/lea eax,temp/push eax/
+           lea ecx,bs/mov [temp],edi -- full dword store of
+           di local into named temp slot below bs. Helper
+           (word temp), member overload R38 and uint+member
+           R40 all obj 335 vs orig 333; direct wtemp coupled
+           assignment mirrors lea eax + dword store exactly. */
+        unsigned int wtemp;
+        bs.Method0044DF40((char *)&(wtemp = playerid),
+                          16, 1);
         bs.Method0044DF40(style);
         g_004FC438->Send00493A40(g_sz004BE97C, &bs,
                                  (unsigned short)params[1],

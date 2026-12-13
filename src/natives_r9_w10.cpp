@@ -280,6 +280,28 @@ __forceinline int Seat00471E30(PP00471E30 *pp,
     return -1;
 }
 
+/* B20R41: optimize("s") for this function alone
+   (last function in TU, no restore needed). Orig
+   func_00471e30.s: cmp ax,1000/jae fail(+0x27),
+   test eax/je fail(+0x10), mov cl,[eax+0x2f95],
+   cmp cl,2/je seat(+9), cmp cl,3/je seat(+4),
+   fail: or eax,-1/ret, seat: movzx eax,[eax+0x3021]
+   /ret -- fail block before seat block, both state
+   branches je forward. R40 full goto already mirrors
+   that source order/polarity exactly yet CI still
+   shows jae/je disps +8, cmp cl,3 jne, seat
+   fallthrough with merged -1 last: /Ot block placer
+   inverts the last branch and reorders blocks.
+   Every prior axis (nested/else/!=&&/switch/goto/
+   ternary/flat/sequential/else-if/single-exit/
+   forceinline/member/free/Is/empty-then/loop-break/
+   player-member/full-goto) kept default /O2 codegen
+   and was inert. Size-favouring codegen is the
+   untried variable governing block placement: /Os
+   should keep the R40 source block order (fail
+   fallthrough after cmp/je seat, seat out-of-line)
+   instead of speed-favouring branch inversion. */
+#pragma optimize("s", on)
 int Func00471E30(void *amx, int *params)
 {
     /* B20R31: orig asm func_00471e30.s: mov eax,[esp+8];

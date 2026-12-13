@@ -1065,12 +1065,28 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         }
     }
 
-    optimumEndIndex = lenMain;
-    if (optimumEndIndex < repMaxLen)
-        optimumEndIndex = repMaxLen;
-    if (optimumEndIndex < 2) {
-        *backRes = p->optimum[1].BackPrev;
-        return 1;
+    /* B20R41: optimumEndIndex max via a plain temp +
+       ternary, <2 test on the temp (obj 4545 vs orig
+       4548, -3; R40 second volatile newLen read inert).
+       Asm 0x48ca94-0x48caac: eax=lenMain slot,
+       ecx=repMaxLen slot, cmp eax,ecx / jc stores ecx
+       and mov eax,ecx, else stores eax -- ONE store to
+       the optimumEndIndex slot on either branch, and
+       the max stays in EAX for cmp eax,2. The two-step
+       form stores volatile optimumEndIndex first, then
+       volatile-reads it for the compare and again for
+       the <2 test. A plain temp read once from volatile
+       lenMain, ternary-selected, stored once, and
+       tested directly is that shape. Semantics
+       identical (temp == optimumEndIndex). */
+    {
+        unsigned int end = lenMain;
+        end = end < repMaxLen ? repMaxLen : end;
+        optimumEndIndex = end;
+        if (end < 2) {
+            *backRes = p->optimum[1].BackPrev;
+            return 1;
+        }
     }
     p->optimum[1].PosPrev = 0;
     // Batch 18 round 4 (obj 4470 vs orig 4548, -78):

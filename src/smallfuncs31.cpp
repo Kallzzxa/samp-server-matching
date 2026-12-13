@@ -926,7 +926,23 @@ struct CElem0045D840 {
 
 struct CQueue0045D840 {
     void **m_0;
-    unsigned int m_4;
+    /* B20R41: volatile head field (obj 246 vs orig
+       251, R40 register pp first claimant inert).
+       Orig treats q.m_4 as memory-resident every
+       iteration: mov ebx,[esp+0x18] before the loop,
+       inc ebx / cmp ebx,ebp / mov [esp+0x18],ebx store
+       in Pop, wrap xor ebx,ebx / mov [esp+0x18],ebx,
+       and mov ebx,[esp+0x18] reload after the inner
+       pushes -- while cap stays cached in ebp (cmp
+       ebx,ebp, reloaded only after inner loop) and
+       tail is a plain ecx load at loop top. Plain
+       m_4 lets VC7.1 cache head in a caller-saved
+       register and drop the stores/reload and the
+       ebx seat; volatile m_4 only (not m_8/m_c,
+       whose orig reads are cached/scratch) forces
+       the store/reload shape and ebx=head/pp
+       succession. Layout/mangling unchanged. */
+    volatile unsigned int m_4;
     unsigned int m_8;
     unsigned int m_c;
     CQueue0045D840();
@@ -2130,7 +2146,19 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     i = (unsigned char)(d[1] & 0xf);
     len -= i;
     int outLen = len - 2;
-    *out = outLen;
+    /* B20R41: register out alias born at the store
+       (obj 250 vs orig 254, R40 this->dst single-var
+       inert). Orig succession ebp=len then mov ebp,
+       [esp+0x2c] (out) between the outLen leas, mov
+       [ebp],eax before the ctx call, and both tails
+       reload *out through [ebp] (mov edx,[ebp] /
+       mov ecx,[ebp]) -- out is a callee-saved claimant
+       succeeding len, never named in prior doses
+       (aliases tried: src/len/i/self/dst only). Naming
+       it should seat the missing callee-saved push/pop
+       in the three tails (+4 -> 254). */
+    register int *o = out;
+    *o = outLen;
     ctx.Method0044E170(src + 1, outLen + i + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
@@ -2140,10 +2168,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         }
     }
     if (src == d) {
-        Helper004A0850(d, src + i + 2, *out);
+        Helper004A0850(d, src + i + 2, *o); /* B20R41: *out via ebp alias */
         return 1;
     }
-    memcpy(d, src + i + 2, *out);
+    memcpy(d, src + i + 2, *o); /* B20R41: *out via ebp alias */
     return 1;
 fail:
     return 0;

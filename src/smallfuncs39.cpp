@@ -222,8 +222,18 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
                 Helper00459B40_0045AE30(10);
         }
     }
-    for (i = 0; i < (unsigned int)m_3bc; i++)
-        m_3b8[i]->V02(this);
+    /* B20R41: separate plugin-loop index (asm evidence: orig
+       zero=EDI live through cmp EBX,EDI/push EDI flags+security/
+       mov threadID,EDI/cmp EAX,EDI/push EDI V09/mov m_374,EDI,
+       then plugin loop xor EDI,EDI as its counter; obj re-xors
+       at +0x1e4 because the top-declared i reused by init loop
+       (EBX) and plugin loop (EDI) conflicts with zero's EDI
+       live range across the m_5 branch. A fresh index born
+       after zero dies removes that conflict) */
+    unsigned int pluginIndex;
+    for (pluginIndex = 0; pluginIndex < (unsigned int)m_3bc;
+         pluginIndex++)
+        m_3b8[pluginIndex]->V02(this);
     return true;
 }
 
@@ -771,7 +781,13 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        order pkt=EBX/header=ESI/self=EDI) */
     register CPacket0045C120 *pkt;
     /* B20R40: header declaration moved to its assignment below (asm evidence: orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI from call result mov ESI,EAX; obj push ESI at +0x7 = pkt colored ESI/header EBX with header declared between pkt and self R39. Header claimant born only at the call, after pkt/self claimants, is the untried axis) */
-    register CUnk0045C120 *self;
+    /* B20R41: self copy removed, this direct (asm evidence:
+       orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,ECX,
+       this spilled [EBP-8] and reloaded there in copy/split/push
+       loops, header=ESI; obj push ESI at +0x7 = pkt ESI/header
+       EBX with register self claimant R38-R40 all inert. This
+       direct lets compiler spill ECX itself without a named
+       claimant rotating pkt/header) */
     pkt = packet;
     /* B20R38: self assigned before the header call and
        pkt used only through dataBytes (asm evidence: orig
@@ -782,7 +798,6 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        ESI/header EBX because self was born after the call and
        pkt stayed live across the encrypt call competing for
        EBX with maxDataSize) */
-    self = this;
     pkt->m_1c = 1;
     int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R40: header born here */
     // B21: locals declared reverse (orig slots array/this/chunk/
@@ -797,11 +812,11 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     int dataBytes;
     dataBytes = (pkt->m_30 + 7) >> 3; /* B20R35: dataBytes computed right after header call, before maxData/encrypt (orig mov EAX,[EBX+0x30]/add 7/shr 3 interleaved with header add/sar, stored [EBP-0x18] before encrypt call; sunk-after-payload R15 + register hints obj +7, prologue swapped) */
     maxDataSize = mtu - 0x1c;
-    if (self->m_484.Method00463810()) // B20R10F: self
+    if (m_484.Method00463810()) // B20R10F: self
         maxDataSize -= 8;
     payload = maxDataSize - header;
     packet->m_1c = (dataBytes - 1) / payload + 1; /* B20R38: packet param direct (orig mov ECX,[EBP+8]/mov [ECX+0x1c],EAX, pkt dead after dataBytes so EBX holds mtu) */
-    self->m_394 += packet->m_1c; // B20R10F: self
+    m_394 += packet->m_1c; // B20R10F: self
     // Batch 17 r7: onStack as unsigned char (orig byte
     // store/test al in the mtu param slot byte; r6 bool
     // with volatile packet reloads, +58).
@@ -826,7 +841,7 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
     // count/jle skip, inc/cmp/jl tail; guarded
     // do-while jmp/nop layout differed).
     for (i = 0; i < packet->m_1c; i++) {
-        array[i] = self->m_728.Pop(); // B20R10F: self
+        array[i] = m_728.Pop(); // B20R10F: self
         *array[i] = *packet;
     }
     // B18R12: remaining declared before offset (orig
@@ -863,14 +878,14 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
         else
             array[i]->m_30 = chunk * 8;
         array[i]->m_18 = i;
-        array[i]->m_14 = self->m_2dc; // B20R10F: self
+        array[i]->m_14 = m_2dc; // B20R10F: self
         array[i]->m_1c = packet->m_1c;
         if (i != 0)
-            array[i]->m_0 = self->m_b4++; // B20R10F: self
+            array[i]->m_0 = m_b4++; // B20R10F: self
         offset += payload;
         dataBytes -= payload; // B19R11: compiler negPayload slot
     } while ((unsigned int)++i < (unsigned int)packet->m_1c);
-    self->m_2dc++; // B20R10F: self
+    m_2dc++; // B20R10F: self
     // B18R3: array pointer iterated in push loop (orig
     // EBX=array add 4/iter push EBX; index form
     // recomputed &array[i] each iteration).
@@ -885,14 +900,14 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
         if (packet->m_1c > 0) {
             do {
                 CQueue0045C120 *queue =
-                    (CQueue0045C120 *)((char *)self + 0x68 + // B20R10F: self
+                    (CQueue0045C120 *)((char *)this + 0x68 + // B20R10F: self
                                        packet->m_8 * 0x10);
                 queue->Push(ap++);
             } while (++i < packet->m_1c);
         }
     }
     Helper0045C120_004A1368(packet->m_34);
-    self->m_728.Method0044EB60(packet); // B20R10F: self
+    m_728.Method0044EB60(packet); // B20R10F: self
     if (!onStack)
         Helper0045C120_004A1368(array);
 }
@@ -2067,7 +2082,7 @@ void CUnk0045DD40::Wrap()
     // high store delayed past the histogram; R11
     // whole assign stored low before the fld at
     // +0xac, same size).
-    register __int64 histEnd; /* B20R40: register histEnd, hist plain below (asm evidence: orig no frame push EBX first, histEnd EDX:EAX via mov EDX,EAX/add EDX,250000/adc EAX,EBX stores delayed past zero stores; obj 410 vs 405 sub esp frame with plain histEnd R39 and three register pairs R38. Two register pairs t438+histEnd, hist as plain expression temp EAX:ECX, is untried combo) */
+    __int64 histEnd; /* B20R41: plain histEnd + hist from m_438 member below (asm evidence: orig no frame, push EBX first, hist EAX:ECX/histEnd EDX:EAX, low reload mov EDI,[ESI+0x438]; obj 410 vs 405 frame sub esp with register histEnd R40 / register hist R39. Plain pairs let allocator reuse EAX:ECX/EDX:EAX without spilling t128/pingProd) */
     {
         // B20R10: whole m_438 direct assign + FP trio
         // direct in contiguous context (orig fld g, low
@@ -2076,7 +2091,7 @@ void CUnk0045DD40::Wrap()
         // t438 split/bw temp obj +11).
         register __int64 t438 = /* B20R35: register t438 (orig no frame/slot: result EAX:EDX, low stored m_438, low reloaded mov EDI,[ESI+0x438] 6B for histogram add EAX,EDI/adc ECX,EDX; plain t438 local slot reload is 3B, obj -3) */ Helper0044E970_0045DD40(); // B20R10F: t438 local, halves via int* casts around FP trio (orig fld g58 before m_438 low store, high store delayed; whole assign B20R10 stored low before fld at +0xac)
         m_470 = g_004BB058_0045DD40;
-        *(volatile int *)&m_438 = ((int *)&t438)[0]; /* B20R36: volatile low-half store (asm evidence: orig mov EDI,[ESI+0x438] 6B reload of low half for histogram add EAX,EDI/adc ECX,EDX, high store delayed past adc; obj -3 = 3B slot/register reuse of t438 low via CSE of the plain low store. Volatile store kills that CSE so hist=m_438+... reloads the member low half) */
+        m_438 = t438; /* B20R41: whole member assign after m_470 (orig fld g58/low store/fstp m_470, high store delayed past hist adc; hist reads m_438 member below so low reloads mov EDI,[ESI+0x438] 6B, high CSE EDX) */
         unsigned int pingProd = *(volatile unsigned int *)&m_2d8 * 2000; /* B20R14: volatile m_2d8 read (orig mov EAX,[ESI+0x2d8] at +0xbe before fld g58 at +0xc4; plain pingProd local B20R11F still sinks the load after the fld, only diff is the load/fld swap; volatile read as scheduling barrier untried here) */
         /* B20R15: volatile double source for m_460 only
            (orig mov EAX,[ESI+0x2d8] at +0xbe before fld
@@ -2098,8 +2113,7 @@ void CUnk0045DD40::Wrap()
            3B slot reload of spilled t438 low. Volatile
            member read forces the 6B member reload, high
            half stays EDX from t438) */
-         __int64 hist = t438; /* B20R40: hist plain (orig hist EAX:ECX add EAX,EDI/adc ECX,EDX, mov EAX,ECX into histEnd; register hist+plain histEnd R39 obj frame +5) */ /* B20R38: register hist pair EAX:ECX (orig add EAX,EDI/adc ECX,EDX, stores m_448 EAX/ECX, mov EAX,ECX for histEnd; plain hist slot caused frame) */
-        *(int *)&hist = *(volatile int *)&m_438;
+        __int64 hist = m_438; /* B20R41: hist from member, not t438 local (orig reload low EDI from [ESI+0x438], add EAX,EDI/adc ECX,EDX) */
         /* B20R16: named __int64 hist temp feeding both
            stores (orig at +0x103: 89 8e 4c 04 = mov
            [esi+0x44c],ecx, high half stored straight
@@ -2113,7 +2127,6 @@ void CUnk0045DD40::Wrap()
            volatile FP/ping reads, never a named
            histogram result temp). */
         hist += 500000 + pingProd;
-        *((int *)&m_438 + 1) = ((int *)&t438)[1];
         m_448 = hist;
         /* B20R33: named histEnd computed before the m_28
            copy (asm evidence: orig mov [ESI+0x448],EAX /
@@ -3652,7 +3665,13 @@ void CUnk00465560::Wrap(float dt)
                 // after (orig xor ESI j before lea EBP
                 // used, countdown store after lea).
                 int j;
-                int *used = self->m_7a1200;
+                /* B20R41: register used (asm evidence: orig
+                   used=EBP lea EBP,[EBX+0x7a1200], push EBP
+                   inside highest guard, add EBP,4/iter, j=ESI;
+                   obj -1 with plain used/j and slot-order decls
+                   R40 inert. Register hint gives used the EBP
+                   callee-saved claimant orig shows) */
+                register int *used = self->m_7a1200;
                 j = 0;
                 volatile int countdown = 2000; // B21: countdown after lea used/xor j (orig lea EBP used, countdown imm store after; countdown-first obj -1)
                 do {

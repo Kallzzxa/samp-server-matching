@@ -1588,7 +1588,25 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // stored after rep movs; a volatile local
     // homes/reloads exactly so, freeing edi for
     // remaining and node->ebx, +4 homing bytes.
-    char *volatile dest2 = dest; /* B20R33: init at decl, see above */
+    /* B20R41: dest read through a volatile cast at
+       dest2 init. CI diff +0x2/+0x4/+0x6/+0x7: orig
+       8b542408 8b4a18 8b44240c = mov edx,[esp+8] p;
+       mov ecx,[edx+0x18] m_18; mov eax,[esp+0xc] dest,
+       but obj 8b4c240c 8b5424.. loads dest into ecx
+       FIRST, then p into edx (cachedLo/dest seats
+       swapped eax/ecx). The plain dest param load
+       feeding the volatile dest2 store is hoisted
+       above the volatile cachedLo read (R35) despite
+       statement order, since only the store is
+       volatile. Making the dest load itself volatile
+       puts two volatile reads in program order --
+       cachedLo first, dest second -- which VC cannot
+       reorder, asking for orig p/m_18/dest entry order
+       and ecx=cachedLo / eax=dest seats. Volatile dest
+       PARAM was tried pre-hoist (RAD, RMW per use);
+       a one-shot volatile cast read at init, param
+       type/mangling unchanged, is untried. */
+    char *volatile dest2 = *(char *volatile *)&dest;
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk

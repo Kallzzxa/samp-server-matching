@@ -1195,9 +1195,15 @@ void Func00408010(void *a)
            __fastcall identity binds a to ecx and returns it
            in ecx, materialising exactly that mov/push pair
            (+1), no home/frame. Mangling unchanged. */
-        static __forceinline void *__fastcall id(void *p)
+        /* B20R41: __thiscall member identity instead of
+           static __fastcall (B20R40 folded, obj 94 vs
+           orig 95). Orig mov ecx,[esp+0x18]/push ecx:
+           ecx is the this register, so casting a to the
+           struct pointer and calling a member returning
+           this binds a to ecx with no home/frame. */
+        __forceinline void *id()
         {
-            return p;
+            return this;
         }
     };
     Helper00407E90(g_004ED530);
@@ -1349,7 +1355,7 @@ void Func00408010(void *a)
        +1 over the folded push dword ptr [esp+...].
        Mangling unchanged. */
     // B20R38: aArg declared above, before Helper00407E90.
-    fn(saved, lo2, hi, CId00408010::id(a)); /* B20R40: __fastcall identity, see above. */
+    fn(saved, lo2, hi, ((CId00408010 *)a)->id()); /* B20R41: __thiscall identity, see above. */
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -2045,19 +2051,34 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
        parameter slot while bParam itself, live for m_4
        across both calls, seats edi and result esi, freeing
        edx for the amx load. Mangling unchanged. */
-    CUnk004056E0 *cell;
-    Helper00403100((void *)amxArg, bParam->m_8, (int *)&cell);
-    Helper004031D0(cell, &len.m_0);
+    /* B20R41: plain bOld copy born AFTER result=0, out
+       written into bParam's own parameter slot (obj +0x5
+       mov eax,[ebp+8]/push esi/mov esi,[ebp+0xc] vs orig
+       mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]
+       /mov ecx,[edi+8]/lea eax,[ebp+0xc]: B20R40 separate
+       cell local still seated bParam=esi/result=edi;
+       prior bOld forms were volatile slot loads born
+       before result). Orig lea eax,[ebp+0xc] is literally
+       &bParam, edi preserves the original pointer for
+       [edi+8]/[edi+4], and [ebp+0xc] reloads give the
+       cell -- so bOld is a plain copy and the out-slot is
+       the parameter slot itself. Born after result=0,
+       result is first callee-saved claimant (esi, xor
+       after pushes as orig), bOld second (edi), freeing
+       edx for amxArg. Mangling unchanged. */
+    CUnk004056E0 *bOld = bParam;
+    Helper00403100((void *)amxArg, bOld->m_8, (int *)&bParam);
+    Helper004031D0(bParam, &len.m_0);
     if (!len.m_0)
         return result;
-    if (*(unsigned int *)cell > 0xffffff) {
+    if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf) {
-            result = Helper0049FC99(buf, bParam->m_4);
+            result = Helper0049FC99(buf, bOld->m_4);
         }
     } else {
-        result = (char *)bParam->m_4;
-        result = Helper00405120(cell, (int *)result, 1);
+        result = (char *)bOld->m_4;
+        result = Helper00405120(bParam, (int *)result, 1);
     }
     return result;
 }

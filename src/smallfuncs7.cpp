@@ -1101,7 +1101,8 @@ struct CPair00482F40 {
        order and should schedule both stores after the
        sret push as orig. Semantics identical. */
     /* B20R39: mixed ctor, m_0 init-list + m_4 body assign. Orig lea/push &value, zero stores, eax=m_c, lea edx=&result, push edx, mov ecx,edi, mov [esp+0x10],eax (m_0), mov [esp+0x14],esi (m_4), call: both stores after sret push, m_0 first. Init-list both (R37) and body-assign both (R38) hoist the m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89) because esi is ready early. Mixed form untried: m_0 init-list phase ties construction start to the late eax=m_c load, m_4 body assign is a second phase after it, so neither store should hoist ahead of the sret push. */
-    __forceinline CPair00482F40(const int &a, CNode00482F40 *const &b) : m_0(a) /* B20R40: forceinline ctor, see Wrap tail */
+    /* B20R41: ctor params reversed (b,a), call site CPair(node,id). Orig lea edx=&result/push edx/mov ecx,edi/mov [esp+0x10],eax (m_0=id, loaded late mov eax,[edi+0xc])/mov [esp+0x14],esi (m_4=node); (a,b) ctor through R37-R40 (init-list/body/mixed/forceinline all inert) hoists m_4=esi store ahead of push edx (CI +0x71 orig 52 vs obj 89) because node arg evaluated first right-to-left and is ready early. Declaring (b,a) makes id the last arg, evaluated first at its late load, tying construction start to eax=m_c so both stores schedule after the sret push, m_0 before m_4 as orig. */
+    __forceinline CPair00482F40(CNode00482F40 *const &b, const int &a) : m_0(a)
     {
         m_4 = b;
     }
@@ -1532,7 +1533,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // the by-value return (see Helper decl above; named
     // value + explicit out rotated the lea/store order).
     /* B20R32: pair id reloaded from m_c as orig mov eax,[edi+0xc] / mov [esp+0x10],eax. */
-    CPair00482F40 result = Helper(CPair00482F40((int)m_c, node)); // B20R2
+    CPair00482F40 result = Helper(CPair00482F40(node, (int)m_c)); /* B20R41: reversed ctor args, see CPair decl */
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
@@ -2125,7 +2126,8 @@ struct CId00453A50 {
        the b load to the m_w4 init after the pushes,
        in the current exact-size claim set. */
     /* B20R39: mixed ctor, m_0 init-list + m_w4 body assign (see Wrap). */
-    CId00453A50(int x, unsigned short y) : m_0(x) { m_w4 = y; }
+    /* B20R41: ctor params reversed (y,x), call site CId(b,a). Orig loads a first (mov edx,[esp+4]) before push ebx/esi/edi/push 1,1, and b late (mov dx,[esp+0x24]) after mov eax,esp/mov [eax],edx; mixed ctor with (x,y) params (R39/R40 register obj inert) preloads a into EAX and b into DX ahead of the pushes (CI +0x1 orig 54 vs obj 44, +0x4 orig 53 vs obj 66). VC evaluates ctor args right-to-left, so declaring (y,x) makes a the last arg evaluated first, seating it in EDX, while the m_w4 body-assign phase loads b late into DX. */
+    CId00453A50(unsigned short y, int x) : m_0(x) { m_w4 = y; }
     // Round 6: no user dtor on the id temp (orig sub esp,8 /
     // eax=esp temp stores / call with no EH or cleanup;
     // the empty dtor kept obj 1 short of the align pad).
@@ -2326,7 +2328,7 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
        obj/item/w hoists were only tried pre-sequential-
        assign. Semantics identical. */
     register CObj00453A50 *obj; /* B20R40: register obj claim, see below */
-    obj = Helper(CId00453A50(a, b), 1, 1); /* B20R39: inline mixed-ctor temp at esp, see CId decl */
+    obj = Helper(CId00453A50(b, a), 1, 1); /* B20R41: reversed ctor args, see CId decl */
     if (!obj) {
         return 0;
     }
@@ -3566,11 +3568,8 @@ Insert0040C470(int dummy, register CUnk0040C470 *self, CArg0040C470 arg) /* B20R
         // the loop bottom; the plain for search was obj 116
         // vs 109, the guarded do-while alone was obj 110 --
         // combined with the R9 for-loop shift it is untried).
-        if (i <= 0) { /* B20R40: duplicated append tail, node stored direct (see below) */
-            self->m_pp[i] = node;
-            self->m_0++;
-            return;
-        }
+        /* B20R41: single shared append tail. Orig test eax,jle append with esi=node still live; search-loop exit reloads mov esi,[esp+0x14]=arg.m_0 then falls into the same append store mov [ecx+eax*4+4],esi/inc count. Duplicated append tail (R40) regressed obj 110->127; arg.m_0 stored direct (R31) reloads on both paths. Guarding the search with i>0 and reassigning node=arg.m_0 only after the loop mirrors both paths exactly. */
+        if (i > 0) {
         {
             base = self->m_pp; /* B20R10 */
             // B18R14: register pp cursor (orig esi=pp cursor,
@@ -3643,7 +3642,9 @@ Insert0040C470(int dummy, register CUnk0040C470 *self, CArg0040C470 arg) /* B20R
            in the search loop), so keeping node live to the
            append tail adds the extra callee-saved claim
            behind the +0x4 arg-offset prefix diff. */
-        self->m_pp[i] = arg.m_0;
+            node = arg.m_0; /* B20R41: loop-exit reload mov esi,[esp+0x14] */
+        }
+        self->m_pp[i] = node;
         self->m_0++;
         return;
     insert:

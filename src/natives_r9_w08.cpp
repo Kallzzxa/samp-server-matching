@@ -146,8 +146,24 @@ struct CPlayerW8 {
            value keeping one more operand resident,
            restoring the missing 2-byte fstp pop.
            Same values/order/polarity. */
-        float fSum = dx * dx + dy * dy + dz * dz;
-        return range * range >= fSum;
+        /* B20R41: named range-squared local, fSum
+           dropped (CI obj starts push ecx vs orig
+           a1 global load: the named fSum claimed a
+           4-byte frame home orig lacks -- orig has
+           no frame, dz spills to the dead params
+           slot, sum and range stay x87-resident,
+           range squared last fld st(4)/fmul st(5),
+           fcompp, four leftover fstp pops).  A plain
+           fRangeSq born after the deltas is a
+           separate live value that should keep
+           range/x/y resident under dz/dy/dx and
+           restore the missing leftover pop without
+           a stack home, while the bare sum
+           expression stays resident.  Same values,
+           summation order and polarity. */
+        float fRangeSq = range * range;
+        return fRangeSq >= dx * dx + dy * dy +
+               dz * dz;
     }
     unsigned char Method00465BB0(unsigned short id);
     unsigned char Method00465B90(unsigned short id);
@@ -471,7 +487,19 @@ int Func00471550(void *amx, int *params)
        (obj 130, frame 12).  Same values/order. */
     int *p = *(int *volatile *)&params;
     unsigned short id = (unsigned short)p[1];
-    float fDistance = 0.0f;
+    /* B20R41: fDistance as INT home, mirroring
+       twin 0x004715d0 B20R40 (obj 116 vs orig
+       121; volatile int coord homes moved
+       115->116).  Orig fDistance traffic is pure
+       dword: mov [esp],0 zero before pool jz,
+       fail tail mov eax,[esp], success fstp
+       float to a dword slot then mov eax reload,
+       no fld/fcom on it.  A float local lets the
+       result stay x87/fold zero+reload; an int
+       home written via *(float*)&fDistance must
+       materialise dword zero, fstp store and eax
+       reload exactly as orig/twin.  Same bits. */
+    int fDistance = 0;
     /* B20R36: coord locals x/y/z declared at top
        (uninitialised, assigned inside the player
        branch), exact transplant of the matched
@@ -545,13 +573,14 @@ int Func00471550(void *amx, int *params)
             x = p[2];
             y = p[3];
             z = p[4];
-            fDistance = player->Method004840F0(
-                *(float *)(int *)&x,
-                *(float *)(int *)&y,
-                *(float *)(int *)&z);
+            *(float *)&fDistance =
+                player->Method004840F0(
+                    *(float *)(int *)&x,
+                    *(float *)(int *)&y,
+                    *(float *)(int *)&z);
         }
     }
-    return *(int *)&fDistance;
+    return fDistance;
 }
 
 // 0x00471650 IsPlayerStreamedIn(playerid, forplayerid)

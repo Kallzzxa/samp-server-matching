@@ -703,7 +703,22 @@ double GetElapsedTime()
        on the x87 stack, restoring fxch on both tails
        (+2) while the split raw keeps the duplicated
        init/steady tails and guard/fmul order. */
-    double result = cur_sec - prev_time;
+    /* B20R41: compound-seeded result combined with the
+       compound cur_sec (R40 compound cur_sec + born-as-
+       subtraction inert obj 270 vs orig 272, -2 = one fxch;
+       R37 compound seed predates compound cur_sec, when
+       cur_sec and the static init were the identical
+       cur_raw * 0.001 expression). Orig keeps cur under
+       the result for fxch/fstp prev_time on BOTH tails:
+       init fld st0/fld st1/fsubrp/fxch/fstp prev_time,
+       steady fld prev_time/fld st1/fsubrp/fxch/fstp
+       prev_time. Seeding result from the mutated cur_sec
+       copy then -= prev_time makes result a mutated copy
+       of a mutated copy, so neither tail can coalesce
+       result with cur_sec or see prev_time == cur_sec on
+       the init path; both fxch should emit (+2). */
+    double result = cur_sec;
+    result -= prev_time;
     prev_time = cur_sec;
     return result;
     }

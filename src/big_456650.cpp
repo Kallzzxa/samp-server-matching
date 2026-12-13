@@ -711,7 +711,8 @@ void __stdcall ProcessNetworkPacket(
     }
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
-        int lengthBits = length * 8;
+        /* B20R41: register hint on the 0x19-branch lengthBits, the only one of the three V08-loop lengthBits still plain (obj 2991 vs orig 2989, +2; R39 hinted the banned-branch one inert, R40 throttle pair inert, third already register). Orig seats this one in esi with no spill slot: 0x456790 lea esi,[ecx*8] under the plugin-count guard, push esi per V08 iteration, edi=i. Hinting this middle claimant completes the orig claimant set (edi/esi/esi) and targets the 2B pad excess; semantics/EH unchanged. */
+        register int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);

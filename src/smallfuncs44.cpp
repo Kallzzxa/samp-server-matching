@@ -645,8 +645,7 @@ void Func00497EF0(CRpc44A *arg)
            restoring orig's exact max shape on this baseline
            may cross-jump just the call and remove the +6. */
         {
-            CByte44A reason;
-            reason.m_0 = 4;
+            unsigned char reason = 4; /* B20R41: max reason as bare unsigned char temp, plain Write kept (obj 1099 vs orig 1089, +10; max was CByte44A temp since B20R37, bare-uchar only tried at all sites B19R11 / early/name shapes). Orig max pushes 1/8, lea eax,[esp+0x18], mov byte [esp+0x18],4, push eax, jmp lea ecx,bsOut+Write call: its byte sits in the same dead slot (base+0x10) as the version/serial WriteByte bare-uchar temps and shares only the call tail. A bare-uchar max temp is the same slot class as those temps, so the lea/call suffix may cross-jump as orig instead of the 4-byte CByte home keeping its own tail; semantics unchanged. */
             bsOut.Write((char *)&reason, 8, 1);
         }
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
@@ -808,7 +807,9 @@ void Func00498340(CRpc44A *arg)
     // B20R10: register pool (orig pool/game=edi, id=esi;
     // hints on game/id inert, pool home itself unhinted --
     // seating pool in edi may carry game and free esi).
-    register CPlayerPool44A *pool = g_004FC43844A->m_8;
+    struct CPoolLocal00498340 : CPlayerPool44A {}; /* B20R41: pool through a local derived-class clone type, keeping register hint (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig mov edi,[g]/mov ecx,[edi+8]/mov esi,eax/movzx esi,si; pool was always plain CPlayerPool44A* with/without register hint, clone only tried in 0x499090). Orig pool=edi is the head callee-saved claimant whose dead edi game/filter should inherit; a distinct derived type class for that claimant reseats allocator priority at the head of the picks, which may leave sender's dead esi for pid. Layout/members inherited, semantics identical. */
+    register CPoolLocal00498340 *pool =
+        (CPoolLocal00498340 *)g_004FC43844A->m_8;
     CBit44A bs(f.data, (length / 8) + 1, 0);
     bs.ReadBits((char *)&f.len, 8, 1);
     if ((unsigned char)f.len > 0x80) {
@@ -1551,7 +1552,8 @@ void Func00499090(CRpc44A *arg)
     // cf. 0x498ea0 R9).
     // Batch 18 R3: bs declared before pool (EH object
     // allocation order; orig bs esp+0x28, pool=esi).
-    CBit44A bs;
+    struct CBitLocal00499090 : CBit44A {}; /* B20R41: bs through a local derived-class clone type (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig mov ebx,eax/cmp bx,1000/mov ebp,eax/movzx edi,bx; bs was always plain CBit44A, clone axes were tried on pool/guard/id types). Orig bs is the EH object seated at esp+0x28 ahead of pool=esi and the id/tick pair; a distinct derived EH-object type class reseats frame/allocator ordering at the head of the callee-saved picks, which may leave sender's dead ebx for id and ebp for tick/i. Layout/ctor/dtor inherited, semantics identical. */
+    CBitLocal00499090 bs;
     // Batch 18 R4: pool born by initializer (orig
     // pool=esi, sender=edi/bx; separate assignment
     // rotated sender/pool at exact size).
@@ -3350,13 +3352,12 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    into eax for cmp eax,edi. Semantics same. */
                 /* B20R36: guard through a member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flip/volatile/identity/getter/bitfield/comparator/subtraction/assignment-expr/union/helper/this-clone axes all folded to cmp-mem). Dereferencing this->*mp cannot fold into a cmp memory operand the way the plain member does: the count should materialise in eax for cmp eax,edi (+2 = whole delta); bottom test unchanged, semantics identical. */
                 ECnt0049DFC0 CLoop44C::*mp44 = &CLoop44C::m_c1; /* B20R39: enum count via member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; m_c1 int through all prior guard axes, never enum). Enum member-pointer deref is a distinct load class that may materialise eax for cmp eax,edi (+2 = delta); offset/semantics unchanged. */
-                if (i >= this->*mp44) { /* B20R40: flipped guard through member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flips were tried on plain m_c1, member-pointer guard R36-R39 always count<=i form). i>=count cannot fold to cmp [mem],edi with jle sense; count should load eax for cmp eax,edi (+2 = whole delta). Bottom test unchanged, semantics identical. */
-                    return;
-                }
+                if (this->*mp44 > 0) { /* B20R41: guard vs literal 0 wrapped around the do-while, not vs i with early return (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; every prior guard form compared count against i and folded to cmp-mem). Orig edi is i=0 (xor edi,edi at entry, unchanged before the guard), so cmp eax,edi is a count>0 test using the known-zero register and jle skips the whole loop: source shape if (count > 0) do..while(i != count), whose left-operand count should load into eax for cmp eax,edi/jle (+2 = whole delta). Bottom test unchanged, semantics identical for i=0 entry. */
                 do {
-                    ((CUnk0049DFC044C *)this)->Wrap0049DD70(i, &bs); /* B20R35 */
+                    ((CUnk0049DFC044C *)this)->Wrap0049DD70(i, &bs);
                     i++;
-                } while (i != this->*mp44); /* B20R38: bottom test also through the member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle, bottom inc edi/mov eax,[esi+0xc1]/cmp edi,eax/jne; mp44 was only used at the guard, bottom always plain m_c1). Keeping mp44 live across the loop makes the count access a member-pointer deref at both sites, so the guard load should materialise in eax for cmp eax,edi (+2 = whole delta) instead of folding to cmp-mem, and the bottom reload stays mov eax,[esi+0xc1]/cmp edi,eax. Semantics unchanged. */
+                } while (i != this->*mp44);
+                }
             }
             char _pad0049DFC0[0xc1]; /* B20R35: layout clone, m_c1 at +0xc1 */
             ECnt0049DFC0 m_c1; /* B20R39: enum count member at +0xc1, see mp44 */

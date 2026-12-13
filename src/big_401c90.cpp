@@ -1763,13 +1763,29 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
             SAVE_STATE();
             operand = amx->callback(amx, operand, &pri,
                                     (cell *)(data + stk));
-            if (operand == 0)
-                break;
-            if (operand == AMX_ERR_SLEEP) {
-                SAVE_SLEEP();
-                return operand;
+            /* B20R41: SYSREQ_C error handling in orig nested
+               form (obj 5172 vs orig 5176, -4; R40 removing
+               the volatile code= reload shed 16 from 5188,
+               so SYSREQ_D nested plain netted +4 over the
+               R38 seeded 5168 and stays). Orig SYSREQ_C
+               0x402b66 test eax,eax / store operand /
+               0x402b6c jz dispatch (0 tested first),
+               0x402b72 cmp eax,0xc SLEEP second, jnz error
+               tail 0x402e42, sleep tail 0x402b9a returns
+               constant mov eax,0xc. Source was flat
+               (==0 break, then SLEEP, return operand);
+               nesting under operand!=0 with constant
+               AMX_ERR_SLEEP return mirrors orig layout
+               exactly as the proven SYSREQ_D change did,
+               candidate for the missing +4. Semantics
+               identical. */
+            if (operand != 0) {
+                if (operand == AMX_ERR_SLEEP) {
+                    SAVE_SLEEP();
+                    return AMX_ERR_SLEEP;
+                }
+                RETURN_ERROR(operand);
             }
-            RETURN_ERROR(operand);
             break;
         case OP_SYSREQ_D:
             operand = *cip++;

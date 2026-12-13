@@ -1407,9 +1407,21 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
        q == p+2002000 at the call, so same
        addresses/values stored; q increment kept
        only as the (dead) threaded claimant. */
+    /* B20R41: restore volatile q-cursor store (R40
+       single-cursor displacement dropped obj 91->77;
+       the q walk is what blocks IV flattening) and
+       rebirth j=1000 inside Inner: orig reloads
+       mov edi,0x3e8 at every inner-loop head rather
+       than threading a live j claimant through
+       Wrap/ClearAll/Clear, so j's live range starts
+       at the inner head, freeing claimant priority
+       for i (orig ebp=2000 dec/jnz, push/pop ebp)
+       while zero/b keep ebx/esi. Same stores/counts:
+       q==p+2002000 at call, j always 1000. */
+    j = 1000;
     do {
         *(volatile int *)p = zero;
-        *(volatile int *)(p + 2002000) = zero2;
+        *(volatile int *)q = zero2;
         p += 2000;
         q += 2000;
     } while (--j);

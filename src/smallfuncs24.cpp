@@ -1906,8 +1906,26 @@ int Func004708E0(void *amx, int *params)
        both checks; plain element load/test in ecx
        as orig movzx ecx,ax / ecx=[edx+ecx*4+
        0x24de4] / test ecx. Predict 167 -> 166. */
-    if ((unsigned short)params[1] < 1000) {
-    if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    /* B20R41: single positive guard via inline pool
+       GetPlayer (two nested ifs B20R40 inert obj 167
+       vs orig 166, push edi at +0x10 before orig jae
+       + pop edi fail tail). Orig 0x4708e8 mov
+       ax,[esi+4] / cmp ax,0x3e8 / jae fail /
+       movzx ecx,ax / eax=g / edx=[eax+8] /
+       ecx=[edx+ecx*4+0x24de4] / test ecx / je fail
+       is exactly an inlined GetPlayer(ushort) null
+       test: bound arm returns 0, element arm returns
+       the slot, both failures land on the one fail
+       tail popping esi only, push edi shrink-wrapped
+       to the virtual call 0x470914. GetPlayer was
+       only tried in a combined early-return condition
+       at the pre-GetName-guard base (R2, obj 162);
+       as the sole positive guard with name-as-arg-temp
+       the returned element seats eax/ecx, name is the
+       only edi user born at its lea after the call,
+       dropping the entry push edi + fail-tail pop.
+       Predict 167 -> 166. */
+    if (g_004FC438->m_8->GetPlayer((unsigned short)params[1])) {
     // R5: name declared before id, assigned after the
     // virtual call (orig push edi at the call, name in
     // EDI; name declared at assignment obj 163/166).
@@ -2133,7 +2151,6 @@ int Func004708E0(void *amx, int *params)
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);
     return 1;
-    }
     }
     return 0;
 }
