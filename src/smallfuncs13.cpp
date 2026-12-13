@@ -1835,7 +1835,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // index, as orig, at identical size.
                 /* B20R12: j cast to pointer-to-array char(*)[1], stores
                    written (*cast)[(int)d] (address-of-member subscript
-                   B20R11F and every char*/struct/int/__based form inert:
+                   B20R11F and every char-ptr/struct/int/based form inert:
                    same 93, SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/
                    [eax+ecx]). A dereferenced array object is a distinct
                    addressing node from a struct member or plain

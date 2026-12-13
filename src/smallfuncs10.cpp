@@ -545,8 +545,8 @@ void CUnk00465F00::Wrap(int id)
              * home for the m_pp2 load (orig +0x28),
              * freeing EAX for movzx eax,si and
              * deleting mov ecx,eax. */
-            CElem00465EA0 *e =
-                (CElem00465EA0 *)m_pp[i];
+            CElem00465F00 *e =
+                (CElem00465F00 *)m_pp[i];
             if (!e) {
                 continue;
             }
