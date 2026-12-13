@@ -4954,6 +4954,7 @@ int Func004793F0_40d(void *amx, int *params)
     } else {
         str2 = 0;
     }
+    register char *str3;
     Helper40d_00403100(amx, params[5], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
