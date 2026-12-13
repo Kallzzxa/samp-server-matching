@@ -280,7 +280,6 @@ int Func00401320(CAmx29 *amx, char *hdrp)
     // (B18R3); data local dropped (folded away already).
     // Expect the one SIB byte to flip, size unchanged.
     {
-        struct CArr00401320 { char c[1]; };
         // B19R12: stp bound to a named pointer temp first
         // (R11 inline cast/member form INERT: same-size,
         // SIB at +0x89 still obj 06 [esi+eax-4] vs orig
@@ -348,8 +347,13 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // dest into the store should take eax=stp
         // as SIB base, esi=hdr as index, disp -4,
         // flipping the one byte at identical size.
-        int *dest = (int *)((char *)hdr->stp + (int)hdr);
-        dest[-1] = 0;
+        // B20R7 variant sweep: unsigned temp + unsigned
+        // casts byte-match in CI (variant_check V6/V9 of
+        // var_00401320_b.cpp, exact 222B). The unsigned
+        // addend order makes stp the SIB base (eax) with
+        // hdr=esi as index: [eax+esi-4] as orig.
+        unsigned int off = (unsigned int)hdr->stp;
+        ((int *)(off + (unsigned int)hdr))[-1] = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;
