@@ -3595,7 +3595,7 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // once the funclet shrank).
     int wlen;
     char *result;
-    single = allocFlag = result = 0; // B20R11: chained zero assignment (orig xor edi,edi + three slot stores result/allocFlag/single; separate =0 stores beside +23 funclet wall)
+    single = allocFlag = (int)(result = 0); // B20R11: chained zero assignment (orig xor edi,edi + three slot stores result/allocFlag/single; separate =0 stores beside +23 funclet wall)
     int srcLen = *len;
     savedLen = srcLen;
     // Batch 18 R10: cpSrc param direct (orig eax=

@@ -1550,7 +1550,7 @@ __declspec(noinline) static void *Func004A974D(
     volatile int flag; // B20R11: volatile flag store sequences
     // the edi/esi param loads after mov ebx,ecx (orig +0xd)
     CFrameInfo974D frameBuf;
-    Init974D(est, result, flag, pCatch, savedCatch, pExcept,
+    Init974D(est, result, (int &)flag, pCatch, savedCatch, pExcept,
              frameInfo, frameBuf); // B20R10F
     saved7c = Helper004A577D()->m_7c;
     saved80 = (int)Helper004A577D()->m_80;
