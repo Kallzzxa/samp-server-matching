@@ -216,7 +216,29 @@ int Func00471C40(void *amx, int *params)
     // seat in edi as lea edi,[eax+1].  Twin
     // 0x004774c0 below untouched.  No mangling /
     // units.csv change (local only).
-    volatile int len;
+    // B19R12: plain len again + amx live-range
+    // extension at the tail (R11 volatile len
+    // REGRESSED 127 -> 125 vs orig 130: len STILL
+    // shares the dead amx slot [ebp+8] -- lea
+    // eax,[ebp+8] for &len, mov esi,[ebp+8] -- and
+    // the volatile read flipped n/str to esi/edi
+    // vs orig edi/esi; volatile does not claim a
+    // slot in VC7.1).  Root cause is slot sharing
+    // with the dead amx param, so instead keep
+    // amx nominally live until the tail call via
+    // a comma use in the str argument: len's live
+    // range then overlaps amx's and cannot reuse
+    // [ebp+8], forcing orig push ecx len slot,
+    // lea eax,[ebp-4], mov eax,[ebp-4], lea
+    // esp,[ebp-0x10] + mov ebp,esp epilogue (+3
+    // to 130), with plain len restoring n=edi /
+    // str=esi as in R9.  The comma use should emit
+    // no code; risk VC7.1 front-end drops it
+    // before liveness (then inert at 127, next
+    // dose len[1] array / amx?str:str).  Twin
+    // 0x004774c0 below untouched.  No mangling /
+    // units.csv change.
+    int len;
     char *str;
     void *a = amx;
     register int *p = params;
@@ -233,10 +255,10 @@ int Func00471C40(void *amx, int *params)
     // B19R9: cptr + nested if/else, twin 0x004774c0 shape
     // (see header comment); fallback arms cross-jump.
     Helper00403100(a, addr, (int *)&cptr);
-    Helper004031D0((int)cptr, (int *)&len); // B19R11: volatile len slot
-    int n = len;                            // B19R11: single volatile read
+    Helper004031D0((int)cptr, &len); // B19R12: plain len, own slot via amx liveness
+    int n = len;
     if (n > 0) {
-        ++n; // B19R11: lea edi,[eax+1] shape
+        ++n; // lea edi,[eax+1] shape
         str = (char *)_alloca(n);
         if (str) {
             Helper00403350(str, (int)cptr, 0, n);
@@ -246,7 +268,7 @@ int Func00471C40(void *amx, int *params)
     } else {
         str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, p[1], str);
+    Helper00495CC0(g_pNetGame, p[1], (amx, str)); // B19R12: amx live to tail
     return 1;
 }
 

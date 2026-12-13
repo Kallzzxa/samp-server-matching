@@ -876,12 +876,27 @@ void *Func0040AE90(void *p_)
         // order, targeting orig mov edx,[eax+8] /
         // mov ecx,esi / lea edi,[eax+8] / mov
         // esi,eax at the same size 96.
+        // B19R12: p-spelling after p=cur (R11 nextp-
+        // declared-first exact size 96, only order
+        // diffs: obj lea edi,[eax+8] hoisted ahead of
+        // mov ecx,esi, *pp=next store early, m_c store
+        // via [eax+0xc]; orig mov edx,[eax+8] / mov
+        // ecx,esi / lea edi,[eax+8] / mov esi,eax /
+        // lea eax,pp / push ebx / mov [esp+0x14],edx
+        // / push eax / mov [esi+0xc],ecx / call).
+        // nextp=&p->m_8 depends on the p=cur
+        // assignment, so the lea cannot hoist above
+        // the prev copy that precedes it in source;
+        // the compiler can still form it from eax
+        // before the esi copy.  p->m_c=prev likewise
+        // ties the store to esi (orig [esi+0xc])
+        // instead of cur in eax.  Same size expected.
         CNode0040AE30 **nextp;
         register CNode0040AE30 *prev = p;
-        nextp = &cur->m_8;
         p = cur;
+        nextp = &p->m_8;
         *pp = next;
-        cur->m_c = prev;
+        p->m_c = prev;
         *nextp = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)pp, i);
         i++;

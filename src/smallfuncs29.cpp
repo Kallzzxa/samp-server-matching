@@ -281,7 +281,20 @@ int Func00401320(CAmx29 *amx, char *hdrp)
     // Expect the one SIB byte to flip, size unchanged.
     {
         struct CArr00401320 { char c[1]; };
-        *(int *)&((CArr00401320 *)hdr->stp)->c[(int)hdr - 4] = 0;
+        // B19R12: stp bound to a named pointer temp first
+        // (R11 inline cast/member form INERT: same-size,
+        // SIB at +0x89 still obj 06 [esi+eax-4] vs orig
+        // 30 [eax+esi-4]; the inline (CArr*)hdr->stp base
+        // canonicalised back to hdr=esi base / stp=eax
+        // index).  A named char* temp is a distinct
+        // pointer-typed value the address computation
+        // should take as base (eax, freshly loaded from
+        // [esi+0x18] as in orig) with hdr=esi as index,
+        // flipping only the SIB byte, size unchanged.
+        // Plain temp, not register: orig top is eax, a
+        // register hint could claim callee-saved edi.
+        char *top = (char *)hdr->stp;
+        *(int *)&((CArr00401320 *)top)->c[(int)hdr - 4] = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;

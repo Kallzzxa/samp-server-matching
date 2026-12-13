@@ -127,23 +127,33 @@ char *Func00468C80(const char *s, const char *sub)
     // gives the p[1] advance and cl cache; naming
     // first per outer iteration gives the recompute.
     // Expected 156 -> ~152. No EH in this function.
+    // B19R12: R11 named c+first+d REGRESSED 156 -> 190
+    // (c homed to a frame slot, scan duplicated).
+    // Dose halved: back to the R10 twin form with ONLY
+    // c named (first/d unnamed again, so helper(*sub)
+    // is LICM-hoisted per outer iteration and the peel
+    // re-calls it, orig dl/bl split). Named c alone
+    // should seat cl with the c=p[1] advance in both
+    // scan and inner-mismatch paths and pull the
+    // ebx/ebp/edi pushes ahead of the entry test
+    // (je8 to the shared ret-0 tail). Expected
+    // 190 -> ~152. No EH in this function.
     const char *p = s;
     char c = *p;
     if (!c)
         return 0;
     for (;;) {
-        char first = (char)Helper00468C60_19(*sub);
-        while ((char)Helper00468C60_19(c) != first) {
+        while ((char)Helper00468C60_19(c) !=
+               (char)Helper00468C60_19(*sub)) {
             c = p[1];
             p++;
             if (!c)
                 break;
         }
-        if (!c)
+        if (!*p)
             return 0;
         const char *q = sub;
-        char d;
-        while ((d = (char)Helper00468C60_19(p[q - sub])) ==
+        while ((char)Helper00468C60_19(p[q - sub]) ==
                (char)Helper00468C60_19(*q)) {
             q++;
             if (!*q)
@@ -164,23 +174,45 @@ char *Func00468C80(const char *s, const char *sub)
 // the null test, shared tail.
 extern void __cdecl operator delete(void *p);
 
+// B19R12: real _Tree _Node member shape (R11 dtor-decl
+// removal only shaved 149 -> 141 vs orig 114: temp still
+// built at [ebp-0x44], rep movsd 0xc copy into p, frame
+// 0x38 vs orig 0xc, handler in parent). Ctor target
+// 0x490a40 is (int,int,int,const value&,int) with node
+// layout m_0/m_4/m_8 ptrs, m_c pair<string,int> (0x20),
+// m_b2c color, m_b2d isnil (smallfuncs6 mirror) -- the
+// char _pad[0x30] copy is a trivial rep movsd, which
+// VC7 does not elide; a node whose implicit copy ctor
+// must copy a string member is the Dinkumware shape
+// whose temp _Node(args) construction elides into
+// direct construction at p (orig: temp2 [ebp-0x18]=p,
+// state byte 1, null test, ctor call on p, frame 0xc).
+// Wrap params stay int x5 (mangling HHHHH); d is the
+// const value_type& in disguise, cast at the temp.
+// EH risk: if elided, state0/temp2/state1 sequence and
+// delete([ebp-0x14])+rethrow funclet match orig shape;
+// if not, implicit copy ctor call replaces rep movsd.
+struct CStr004910C0 {
+    int m_0;
+    char m_buf[16];
+    int m_14;
+    unsigned int m_18;
+    CStr004910C0(const CStr004910C0 &other);
+    ~CStr004910C0();
+};
+struct CVal004910C0 {
+    CStr004910C0 m_str;
+    int m_1c;
+};
 struct CObj004910C0 {
-    char _pad[0x30];
-    CObj004910C0(int a, int b, int c, int d, int e);
-    // B19R11: user dtor declaration REMOVED (R10 temp
-    // construct obj 149 vs orig 114: temp node built at
-    // [ebp-0x44], rep movsd copy into p, temp dtor call,
-    // frame 0x38 vs orig 0xc). Orig ctor(5 args) runs
-    // directly on p after null test + EH state byte 1,
-    // temp2 [ebp-0x18]=p: the Dinkumware _Buynode temp
-    // _Node(args) + placement copy is elided into direct
-    // construction at p. A declared user dtor makes the
-    // temp non-trivial and blocks that elision; the real
-    // _Tree _Node has no user dtor. Removing it should
-    // collapse temp+memcpy+dtor call to orig shape.
-    // EH risk: construct EH state sequence changes to
-    // the orig state0/temp2/state1/test order if elided;
-    // handler delete+rethrow funclet unchanged in shape.
+    int m_0;
+    int m_4;
+    int m_8;
+    CVal004910C0 m_c;
+    unsigned char m_b2c;
+    unsigned char m_b2d;
+    CObj004910C0(int a, int b, int c,
+                 const CVal004910C0 &d, int e);
 };
 
 // B19R2: member-function (thiscall) form -- the
@@ -338,7 +370,11 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // not elided a 0x30 memcpy appears instead.
     CObj004910C0 *p = m_alloc.allocate(1);
     try {
-        m_alloc.construct(p, CObj004910C0(a, b, c, d, e));
+        // B19R12: d cast to const value_type& (see
+        // _Node member shape above).
+        m_alloc.construct(
+            p, CObj004910C0(a, b, c,
+                            *(const CVal004910C0 *)d, e));
     } catch (...) {
         m_alloc.deallocate(p, 1);
         throw;
@@ -350,7 +386,21 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
 // 0x0049b060 (derived exception ctor), context copied
 // from smallfuncs19; base ctor 0x0049b000 stays defined
 // (matched) in smallfuncs19, declared here only.
-extern void Helper004A1368(void *p);
+// B19R12: free helper declared throw() (R11 inline-in-
+// class ctor inert, obj 152 vs orig 144: exactly the
+// 8-byte EH state -1 store c7442428ffffffff before the
+// temp-free jb, plus vptr/m_28/m_2c store order vs orig
+// m_2c/m_28/vptr). Every nothrow-dtor combination was
+// tried (R4-R10) but the deallocate call itself stayed
+// plain-declared: the state reset exists so an unwind
+// out of a throwing free cannot re-destroy the temp.
+// Dinkumware string dtor deallocates through a nothrow
+// path; with the helper throw() nothing after the base
+// call can throw (pair stores + vptr store), so the
+// reset should be dead. Expected 152 -> 144, store
+// order diff may remain. EH risk: credited funclet
+// 0x4b1ca0 (temp cleanup) state map unchanged in shape.
+extern void Helper004A1368(void *p) throw();
 extern char g_sz004C0224[];
 
 struct CStrExc19 {

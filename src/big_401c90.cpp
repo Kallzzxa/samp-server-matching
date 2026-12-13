@@ -756,7 +756,19 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     alt = frm = pri = 0; /* B19R10: upstream order */
 
     if (index == AMX_EXEC_MAIN) {
-        if (hdr->cip < 0)
+        // B19R12: MAIN-branch volatile hdr reload (R11
+        // dose landed obj 5172 vs orig 5176: code=
+        // reload +4 proven, publics reload INERT as
+        // obj already reloads there after idiv, like
+        // LCTRL).  Remaining -4: one more single reload
+        // in a separate branch, hdr already homed by
+        // the code= dose so no entry cascade expected;
+        // the cip assign below stays plain and reuses
+        // the reloaded eax.  Risk: inert if obj already
+        // reloads here (then -4 is not a reload at all)
+        // or cascade +12 like the second entry reload
+        // (then drop this half, keep code= only).
+        if ((*(AMX_HEADER *volatile *)&hdr)->cip < 0)
             return AMX_ERR_INDEX;
         cip = (cell *)(ucell)hdr->cip;
     } else if (index == AMX_EXEC_CONT) {

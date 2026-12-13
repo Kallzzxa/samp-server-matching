@@ -1344,6 +1344,13 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // remaining (orig ebx=node, esi=rem, edi=remaining
     // homed [esp+0x10]; R9 register pos was inert at
     // obj 245 vs orig 228).  Predict seats flip.
+    // B19R12: remaining declared BEFORE node (see the
+    // hoisted-rem note below; declaration order is the
+    // one seating lever untried in the hoisted form --
+    // orig edi=remaining homed [esp+0x10], ebx=node,
+    // ebp/esi=offset; hoisted obj 224 seats node=eax,
+    // remaining=ebx, offset ebp/edi).
+    register int remaining = len;
     register CNode0040E190 *node;
     // B19R1: remaining plain, register hint dropped
     // (orig edi=remaining homed in the push-ecx slot
@@ -1372,7 +1379,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // hoisted rem + plain avail it may claim edi and
     // rotate node->ebx, freeing esi for offset-hi.
     // Predict -41 back to ~224, possibly -45 to 228.
-    register int remaining = len;
+    // (remaining declaration moved above node in B19R12.)
     // Batch 18 R3: dest2 aliases dest's own slot (orig
     // dest homed/updated in [esp+0x1c] = dest slot,
     // len reloaded at tail for offset+len; R2 aliasing
@@ -1453,6 +1460,18 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // should block duplication and seat offset
     // ebp/esi through the walk.  Predict -5 to 228.
     char *dest2 = dest; // B19R8: see dest note above
+    // B19R12: rem modulo hoisted back above the node
+    // selection (R11 join modulo tail-duplicated the
+    // __allrem call into both selection branches again,
+    // obj 246 vs orig 228, seats node=ebp/remaining=ebx/
+    // offset edi/esi; hoisted R10 form obj 224 single
+    // call site, node=eax/remaining=ebx/offset ebp/edi,
+    // mov edi,edi pad vs orig lea ecx pad).  Combined
+    // with remaining-before-node declaration order
+    // above -- untried in the hoisted form -- to flip
+    // remaining->edi / node->ebx / offset-hi->esi and
+    // restore the +4 (homing + lea pad) toward orig 228.
+    int rem = (int)(offset % 0x3fc); // B19R12: hoisted, single __allrem site
     // B19R11: rem modulo moved from hoisted-entry to the
     // join after node selection (orig selection first --
     // edx=p, ecx=p->m_18, ebp/esi=offset, edi=remaining
@@ -1493,7 +1512,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
             node = node->m_0;
         }
     }
-    int rem = (int)(offset % 0x3fc); // B19R11: join modulo, orig single __allrem site
+    // B19R12: join modulo removed, rem hoisted above.
     // B19R7: for(;;) copy loop, orig bottom test order
     // (js tail on remaining<0, node=node->m_0, jz tail,
     // jg loop head on remaining>0) via breaks.

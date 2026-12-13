@@ -198,6 +198,23 @@ void Func0040FCE0(void *a, void *p)
 // esi; mutating the register parameter itself is the
 // upstream %s shape and should take edi, leaving esi
 // for the late rem alias.  Mangling unchanged (PBD).
+// B19R12: bounded scan as a __inline helper (R11 explicit
+// nested if (prec > 0): same size, obj reuses the prec>=0
+// flags for jle + lea esp,[esp] pad vs orig test ecx,ecx /
+// jl strlen, test ecx,ecx / jle done, mov edi,edi pad --
+// the nested guard merged into the outer test). A separate
+// inlined scan function has its own entry test the compiler
+// cannot merge into the caller's prec<0 flags, so both
+// test ecx,ecx forms should materialise with the pad
+// shrinking to orig mov edi,edi. /Ob1 inlines __inline.
+static __inline int Scan0046D320(const char *s, int prec)
+{
+    int n = 0;
+    while (n < prec && s[n])
+        n++;
+    return n;
+}
+
 void Func0046D320(register char **out, int *rem,
                   register const char *s, int width, int prec)
 {
@@ -317,9 +334,7 @@ void Func0046D320(register char **out, int *rem,
     // and for-loop scan; with the while-&& scan and
     // the null early-return above it is untried.
     if (prec >= 0) {
-        if (prec > 0) // B19R11: explicit second test, see above
-            while (n < prec && s[n])
-                n++;
+        n = Scan0046D320(s, prec); // B19R12: see helper above
     } else {
         while (s[n++]) {
         }

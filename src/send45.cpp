@@ -272,7 +272,26 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     volatile int ackBits = 0;
     int maxBits;
     int size;
-    unsigned int i, j;
+    // B19R12: i zero-initialized at declaration and
+    // the priority for-init dropped (R11 register
+    // packet obj 1586 vs orig 1595, frame now 0x2c
+    // but no EBX zero: adc edx,0 in the Serialize
+    // arm, xor ebx,ebx only at resend Size, i a
+    // countdown slot mov [slot],4/dec/jne; orig mov
+    // ebx,0 before adc edx,ebx, xor ebx,ebx in the
+    // needWrite0 arm, cmp eax,ebx through resend,
+    // mov [i slot],ebx at priority entry, inc/cmp
+    // 4/jb tail).  i=0-at-declaration was inert in
+    // the pre-R9 allocation (1590, frame 0x28, no
+    // member Size/Pop/Peek, no volatile reliable,
+    // no register packet); in the current context
+    // the sunk i=0 materialization has nowhere to
+    // go but the dead mtuSize register EBX in each
+    // ACK arm, exactly orig's two zero sites, and
+    // the priority loop becomes orig's count-up
+    // form instead of the countdown.  Expect
+    // 1586 -> ~1595.
+    unsigned int i = 0, j;
     // B19R10: volatile reliable (R9 plain bool
     // seated in BL with a slot store, cmp chain
     // xor bl,bl/mov bl,1; orig byte-slot traffic
@@ -521,7 +540,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // eax,ebx + mov [edi+4],ebx in the resend loop)
     // and spills to the i slot at priority entry
     // (frame 0x2c).
-    for (i = 0; i < 4; i++) {
+    for (; i < 4; i++) { // B19R12: i zeroed at decl
         CQueue45 *q = &m_68[i];
         while (q->Size() != 0) {
             packet = q->Pop();

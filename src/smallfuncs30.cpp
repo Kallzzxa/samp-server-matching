@@ -1519,7 +1519,20 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // point should seat ebp=count and free ebx, removing
     // the per-iteration reload + store copy, -14).
     register unsigned short *cnt = count;
-    register CId30 *o = out;
+    // B19R12: o copy dropped, out param walked directly
+    // and index scoped to the out branch below (R11
+    // seating-order decls obj 229 vs orig 213: cnt never
+    // seated ebp -- slot-reloaded per iteration -- o took
+    // edi, index esi, ebp pushed late inside the loop for
+    // the id dword, vfound zero an 8-byte immediate store,
+    // else edx=found/esi=8.  Orig ebp=cnt loaded right
+    // after push ebx/ebp, esi=out, edi=index, ebx scratch,
+    // else ebx=found/edx=8.  Walking the out param itself
+    // (pre-R6 walking body was obj 214, but predated the
+    // volatile vfound + register cnt) should seat esi=out
+    // from its slot load and free edi for index, letting
+    // cnt claim ebp; vfound initialized from the zeroed
+    // index register below kills the immediate store).
     int index;
     // B19R10: branch-local found -- volatile in the out
     // branch, plain in the else branch -- plus walking
@@ -1543,15 +1556,19 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // store copy and the inc-eax id addressing; per-
     // branch final stores mirror orig's duplicated
     // epilogues (pop edi/esi, mov [ebp],bx, pop ebp/ebx).
-    if (o) {
-        register int zero = 0;
-        volatile int vfound = zero;
-        for (index = 0; index < m_8; ++index) {
+    if (out) {
+        // B19R12: index zeroed first, vfound seeded from
+        // it (orig xor ebx/edi, cmp di,m_8, mov slot,ebx;
+        // R11 register zero const-propagated into the
+        // 8-byte immediate slot store).
+        index = 0;
+        volatile int vfound = index;
+        for (; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
                 if (vfound < *cnt) {
-                    *o = m_33c[index].m_id;
+                    *out = m_33c[index].m_id;
                 }
-                ++o;
+                ++out;
                 ++vfound;
             }
         }
@@ -2306,9 +2323,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // across the id build), forcing edi as the push
         // shuttle and esi=vtable; f0/f3 locals alone
         // predated the volatile reads (B18 obj 170).
-        register int f0 = ((CArg00451910 *)a2)->m_0;
-        register int f3 = ((CArg00451910 *)a2)->m_c;
-        return V21(*(volatile int *)&a1, f3, f0,
+        // B19R12: register f0/f3 locals dropped, a2 fields
+        // inline in the call again (R11 obj 176 vs orig
+        // 174: f0/f3 loaded FIRST into edx/eax, a7 dword
+        // early into esi, a6 edi, ebx=vtable, ebp shuttle
+        // + push/pop ebp = the +2; orig edi shuttle pushes
+        // a12/a11, ebx=a6, a10, edx=[a2], a9, eax=[a2+0xc],
+        // a8, esi=vtable, id via edi=esp with bx=a7 word
+        // late.  Inline fields predated the corrected
+        // id=(a6,a7) + volatile a6/a7 mapping -- R10 inline
+        // form was obj 172 with edi shuttle; volatile a6
+        // should now claim ebx/esi and the a7 volatile
+        // ushort read stay late, freeing esi=vtable and
+        // dropping the ebp seat, -2 toward orig 174).
+        return V21(*(volatile int *)&a1,
+                   ((CArg00451910 *)a2)->m_c,
+                   ((CArg00451910 *)a2)->m_0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    CId30(a6, *(volatile unsigned short *)&a7),

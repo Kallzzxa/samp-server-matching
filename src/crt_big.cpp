@@ -414,7 +414,19 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // the second conversion and drop ~2 bytes of
     // slot store/cmp.  Expected obj ~900.
     int alloc2;
-    int result;
+    // B19R12: volatile result (see converted2 revert
+    // below: back to the 895 baseline, need +5).
+    // Orig result is slot-shaped in the wide arm
+    // (mov [ebp-0x40],eax after CompareStringW, mov
+    // eax,[ebp-0x40] at the shared return) and
+    // esi-cached in the ANSI arm; obj slots result
+    // already (-0x38, B19R10) so volatile should not
+    // grow the 0x44 frame, only force the store/
+    // reload pair at the two call/return sites.
+    // Bounded 4 sites vs pw2 volatile +16 (R8) and
+    // converted2 volatile +21 (R11): expected
+    // +3..+9 from 895, bracketing orig 900.
+    volatile int result;
     int alloc1;
     // B19R11: volatile converted2 (obj 895 vs orig
     // 900; R10 register hints on converted1/ansiCp/
@@ -432,7 +444,15 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // pinning it should add ~+4..+6 of slot
     // store/reload/push traffic toward 900 and
     // free esi for ansiCp/result as in orig.
-    char *volatile converted2;
+    // B19R12: volatile converted2 REVERTED -- dose
+    // overshot hard: obj 895 -> 916 vs orig 900 (+21,
+    // frame still 0x44), same failure shape as
+    // volatile pw2 +16 (R8).  Plain converted2
+    // restores the 895 baseline (c2 reorder kept,
+    // size-neutral); the new +5 variable is volatile
+    // result above, the smallest bounded slot local
+    // left untried.
+    char *converted2;
     unsigned short *pw1;
 
     if (g_0051C6CCCB == zero) {

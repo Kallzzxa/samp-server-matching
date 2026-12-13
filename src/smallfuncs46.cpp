@@ -828,20 +828,48 @@ void Func0049CEA0(CPacket46 *packet)
     // ascending memory order; volatile reason kept.
     // EH risk: s1/s2 temp placement vs the pair ctor
     // state slot may move funclet shapes.
-    volatile unsigned char reason;
-    CAddr46 addr;
-    unsigned char gpciLen;
-    unsigned char nameLen;
-    unsigned char authLen;
-    unsigned char modByte;
-    CPool46 *pool;
-    int challenge;
-    int version;
-    pool = 0; // B19R11: plain local (see above)
-    addr = packet->m_8;
-    challenge = 0;
-    authLen = 0;
-    gpciLen = 0;
+    // B19R12: CSmall46 frame struct restored +
+    // separate bsIn/bsOut below (R11 plain locals +
+    // pair obj 1573 vs orig 1646, -50 from R10 pair +
+    // CSmall46 1623 and -59 from R8 separate bs +
+    // CSmall46 1632: plain locals slot-share away
+    // the orig small region, dose/response says
+    // revert both R10/R11 layout changes).  New on
+    // the restored base: pool/out union -- orig
+    // loads pool into edi at the Get46 site
+    // (mov edi,[esp+0x2c]) and the auth out slot
+    // reuses that same esp+0x2c slot (lea edx,
+    // [esp+0x2c] for Method0049B4C0, mov eax,
+    // [esp+0x2c] test), pool staying in edi for
+    // FindByName/AddPlayer.  A separate out local
+    // can own a second slot and let pool reload
+    // from memory; the union forces the orig
+    // overlap and the edi pool home.  EH risk:
+    // small-region slot map shifts s1/s2 temps.
+    struct CSmall46 {
+        volatile unsigned char reason;
+        char _pad1[3];
+        CAddr46 addr;
+        char _pad2[3];
+        unsigned char gpciLen;
+        unsigned char nameLen;
+        unsigned char authLen;
+        char _pad3[11];
+        unsigned char modByte;
+        union {
+            CPool46 *pool;
+            unsigned int out; // B19R12: orig slot overlap
+        };
+        char _pad4[4];
+        int challenge;
+        int version;
+    };
+    CSmall46 small;
+    small.pool = 0;
+    small.addr = packet->m_8;
+    small.challenge = 0;
+    small.authLen = 0;
+    small.gpciLen = 0;
     // B18R11: volatile reason (tune on top of R10
     // volatile packet, obj 1573 -> 1578 vs orig 1646,
     // still -68; packet volatile kept, it moved the
@@ -910,9 +938,8 @@ void Func0049CEA0(CPacket46 *packet)
     // orig offsets.  Reference aliases keep every
     // use site unchanged.  EH risk: pair ctor EH
     // state shape vs two separate ctors.
-    CBsPair46 bsPair(data, dataLen / 8);
-    CBit46s &bsIn = bsPair.in;
-    CBit46s &bsOut = bsPair.out;
+    CBit46s bsIn(data, dataLen / 8, 0); // B19R12: separate (above)
+    CBit46s bsOut;
     // B19R8: arrays are 0x108 stride in orig (name
     // esp+0x2a8, gpci esp+0x3b0, auth esp+0x4b8, big
     // esp+0x5c0) though each memset is 0x100 bytes
@@ -935,7 +962,7 @@ void Func0049CEA0(CPacket46 *packet)
     // 1646).  The copy-init declarations are at the
     // auth-check below.
 
-    pool = g_004FC438_46->m_8;
+    small.pool = g_004FC438_46->m_8;
     memset(name, 0, 0x100); // B19R8: orig memset 0x100, array 0x108
     // B18R7: unsigned short playerId (reverts B18R2
     // int).  Orig mov esi,eax / movzx ebx,si after
@@ -946,7 +973,7 @@ void Func0049CEA0(CPacket46 *packet)
     // GetAddress and the slot-taken log.  Ushort id
     // parameters on those four methods keep esi as
     // the pushed register (obj 1576 vs orig 1646).
-    unsigned short playerId = g_0051C18C_46->GetIndex46(addr);
+    unsigned short playerId = g_0051C18C_46->GetIndex46(small.addr);
     // Batch 18: discarded by-value return (orig push
     // playerId / lea eax,[esp+0x24] sret temp / call
     // [edx+0xe8], result never read).  A named addr2
@@ -958,62 +985,62 @@ void Func0049CEA0(CPacket46 *packet)
     // Orig zeroes the challenge slot and the
     // authLen/gpciLen bytes before the reads (declared
     // before the bs pair in round 9, see above).
-    bsIn.ReadBits46((unsigned char *)&version, 0x20, 1);
+    bsIn.ReadBits46((unsigned char *)&small.version, 0x20, 1);
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
-    bsIn.ReadBits46((unsigned char *)&modByte, 8, 1);
-    bsIn.ReadBits46((unsigned char *)&nameLen, 8, 1);
-    bsIn.ReadCompressed46(name, nameLen);
-    name[nameLen] = 0;
-    bsIn.ReadBits46((unsigned char *)&challenge, 0x20, 1);
-    bsIn.ReadBits46((unsigned char *)&authLen, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&small.modByte, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&small.nameLen, 8, 1);
+    bsIn.ReadCompressed46(name, small.nameLen);
+    name[small.nameLen] = 0;
+    bsIn.ReadBits46((unsigned char *)&small.challenge, 0x20, 1);
+    bsIn.ReadBits46((unsigned char *)&small.authLen, 8, 1);
 
-    if (!authLen) {
+    if (!small.authLen) {
         Helper00491FA0_46("(0) Invalid client connecting from %s",
-                          Helper004B2258_46(addr.m_0));
-        g_0051C18C_46->CloseConnection46(addr);
+                          Helper004B2258_46(small.addr.m_0));
+        g_0051C18C_46->CloseConnection46(small.addr);
         goto done;
     }
     {
-        char *remote = (char *)g_0051C18C_46->GetRemote46(addr);
+        char *remote = (char *)g_0051C18C_46->GetRemote46(small.addr);
         if (!remote || remote[0xcb5] != 1) {
             Helper00491FA0_46("(1) Invalid client connecting from %s",
-                              Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46(addr);
+                              Helper004B2258_46(small.addr.m_0));
+            g_0051C18C_46->CloseConnection46(small.addr);
             goto done;
         }
     }
-    bsIn.ReadCompressed46(auth, authLen);
-    auth[authLen] = 0;
+    bsIn.ReadCompressed46(auth, small.authLen);
+    auth[small.authLen] = 0;
     if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
-        bsIn.ReadBits46((unsigned char *)&gpciLen, 8, 1);
-        if (gpciLen > 0x18) {
+        bsIn.ReadBits46((unsigned char *)&small.gpciLen, 8, 1);
+        if (small.gpciLen > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
-                              Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46(addr);
+                              Helper004B2258_46(small.addr.m_0));
+            g_0051C18C_46->CloseConnection46(small.addr);
             goto done;
         }
     } else {
-        gpciLen = 0;
+        small.gpciLen = 0;
     }
-    if (gpciLen == 0) {
+    if (small.gpciLen == 0) {
         memcpy(gpci, "unknown", 8);
     } else {
-        bsIn.ReadCompressed46(gpci, gpciLen);
-        gpci[gpciLen] = 0;
+        bsIn.ReadCompressed46(gpci, small.gpciLen);
+        gpci[small.gpciLen] = 0;
     }
 
-    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr)) {
+    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&small.addr)) {
         Helper00491FA0_46("Invalid client connecting from %s",
-                          Helper004B2258_46(addr.m_0));
-        g_0051C18C_46->CloseConnection46(addr);
+                          Helper004B2258_46(small.addr.m_0));
+        g_0051C18C_46->CloseConnection46(small.addr);
         goto done;
     }
-    if (pool->Get46(playerId)) {
+    if (small.pool->Get46(playerId)) {
         Helper00491FA0_46("Player slot (%u) is taken. Kicking %s.",
                           playerId,
-                          ((CAddrMethod46 *)&addr)->ToString46(1));
+                          ((CAddrMethod46 *)&small.addr)->ToString46(1));
         g_004FC438_46->KickPlayer46(playerId);
         goto done;
     }
@@ -1029,32 +1056,32 @@ void Func0049CEA0(CPacket46 *packet)
     // pairs sharing one reason store each, which
     // was the 1578 base.  R11 volatile reason and
     // the R10 goto-out-of-s1 revert stay as-is.
-    if (!g_0051C18C_46->IsConnected46(addr) ||
+    if (!g_0051C18C_46->IsConnected46(small.addr) ||
         playerId > 1000) {
-        reason = 4;
+        small.reason = 4;
         goto reject;
     }
-    if (version != 0xfde ||
-        (challenge ^ 0xfde) != g_004FC470_46) {
-        reason = 1;
+    if (small.version != 0xfde ||
+        (small.challenge ^ 0xfde) != g_004FC470_46) {
+        small.reason = 1;
         goto reject;
     }
-    if (modByte != g_004FC438_46->m_6b) {
-        reason = 3;
+    if (small.modByte != g_004FC438_46->m_6b) {
+        small.reason = 3;
         goto reject;
     }
-    if ((int)strlen(name) != nameLen ||
+    if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
-        nameLen < 3 || nameLen > 0x14 ||
-        pool->FindByName46(name) != 0) {
-        reason = 2;
+        small.nameLen < 3 || small.nameLen > 0x14 ||
+        small.pool->FindByName46(name) != 0) {
+        small.reason = 2;
         goto reject;
     }
 
         {
-            unsigned int out = 0;
+            small.out = 0; // B19R12: union slot (above)
             big.Method0049CD80(auth, 0x10, 0, 0);
-            big.Method0049B4C0(0x3e9, &out);
+            big.Method0049B4C0(0x3e9, &small.out);
             // B18R6: nested named s2.  B18R5's
             // expression-temporary s2 left obj 1566 vs
             // orig 1646: a temporary destructs at the
@@ -1099,8 +1126,8 @@ void Func0049CEA0(CPacket46 *packet)
             // new lever this round; preset revert
             // restores the 1632 base it is measured
             // against.
-            reason = 1;
-            if (out == 0) {
+            small.reason = 1;
+            if (small.out == 0) { // B19R12: union slot
                 // B18R10: revert R9 goto out of the s1
                 // scope -- inert (obj still 1573 vs
                 // orig 1646) and suspected of costing
@@ -1110,14 +1137,14 @@ void Func0049CEA0(CPacket46 *packet)
                 if (s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
                     if (s2.m_14 > 1)
-                        reason = 0;
+                        small.reason = 0;
                 }
             }
         }
-        if (reason != 0) {
+        if (small.reason != 0) {
             Helper00491FA0_46("Invalid client connecting from %s",
-                              Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46(addr);
+                              Helper004B2258_46(small.addr.m_0));
+            g_0051C18C_46->CloseConnection46(small.addr);
             goto done;
         }
         {
@@ -1129,14 +1156,14 @@ void Func0049CEA0(CPacket46 *packet)
             // the ~CStr46 call -- a materialized bool
             // (result == 0) live across the destructor,
             // not an int ok tested in eax).
-            bool failed = pool->AddPlayer46(playerId, name,
+            bool failed = small.pool->AddPlayer46(playerId, name,
                                             authStr, gpci,
                                             0) == 0;
             if (failed) {
-                g_0051C18C_46->CloseConnection46(addr);
+                g_0051C18C_46->CloseConnection46(small.addr);
             } else {
                 char *remote =
-                    (char *)g_0051C18C_46->GetRemote46(addr);
+                    (char *)g_0051C18C_46->GetRemote46(small.addr);
                 if (remote) {
                     remote[0xcb6] = 1;
                     g_004FC438_46->OnPlayerConnect46(playerId);
@@ -1146,12 +1173,12 @@ void Func0049CEA0(CPacket46 *packet)
         }
 
 reject:
-        bsOut.WriteBits46((char *)&reason, 8, 1);  // cast strips volatile
+        bsOut.WriteBits46((char *)&small.reason, 8, 1);  // cast strips volatile
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
                                  (CBit46 *)&bsOut, 1, 6, 0,
-                                 addr, 0, 0, g_004EBDDC_46,
+                                 small.addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
-        g_0051C18C_46->CloseConnection46(addr);
+        g_0051C18C_46->CloseConnection46(small.addr);
 
 done:
     ;
@@ -1577,7 +1604,20 @@ int Func0049E480(unsigned int ip,
     // register copy of len is the earliest claimant
     // for edi, ahead of ptr/gameLen/maxPlayers; all
     // len uses below go through lenCopy.
-    register int lenCopy = len;
+    // B19R12: register lenCopy declared LAST, after
+    // total below (R11 first-declared register
+    // lenCopy still seated len=esi sharing with ip,
+    // edi never claimed, same size, first diff +0x6
+    // orig 57 push edi / 8b 7c 24 40 mov edi,len vs
+    // obj 8b 74 24 40 mov esi,len; R7 first-declared
+    // copy likewise esi).  Declaration-order
+    // steering: data/ptr/ip claim ebx/ebp/esi first
+    // in allocator order, so a last-declared
+    // register lenCopy is the fourth callee-saved
+    // claimant and should take edi (orig push
+    // ebx,ebp,esi,edi / mov edi,len / cmp edi,4),
+    // restoring the fourth saved register without
+    // a frame slot.  Mangling unchanged.
     char *buf;
     // B18R12: register ptr (size already = orig;
     // R11 register gameLen inert).  Orig homes ptr
@@ -1665,6 +1705,7 @@ int Func0049E480(unsigned int ip,
     // swapped -- bool slot allocation differs).
     bool password;
     int total;
+    register int lenCopy = len; // B19R12: last-declared (above)
     // B19R3: players/i at function scope (obj frame
     // 0x20 vs orig 0x24: one slot short; case-local
     // players/i reuse case slots, function-scope

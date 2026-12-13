@@ -1019,8 +1019,22 @@ void CUnk0045D840::Wrap()
     register unsigned int cap;
     register CElem0045D840 *e;
     register int i;
+    // B19R12: explicit plain self alias, used for both
+    // the root push and the Release call (R11 claimant
+    // declaration order inert, obj 249 vs orig 251, no
+    // ebx).  Orig homes this on the stack: mov esi,ecx
+    // / mov [esp+0x10],esi before the q ctor, esi then
+    // reused for e, Release ecx reloaded mov ecx,
+    // [esp+0x10] -- a sixth live value (head/pp/cap/e/
+    // i/self) for four callee-saved homes.  The implicit
+    // this let the allocator keep it in a register and
+    // merge head/pp out of ebx; a named self live across
+    // the whole loop should force the stack home +
+    // reload and seat ebx=head/pp (push/pop ebx +2 ->
+    // 251).  EH scope unchanged (q only; self is POD).
+    CUnk0045D840 *self = this;
     CQueue0045D840 q;
-    q.Method0044E2A0(m_10);
+    q.Method0044E2A0(self->m_10);
     cap = q.m_c;
     head = q.m_4;
     for (;;) {
@@ -1058,7 +1072,7 @@ void CUnk0045D840::Wrap()
                 head = q.m_4;
             }
         }
-        Method0045C910(e);
+        self->Method0045C910(e); /* B19R12: via self alias */
         *(int *)e = 0;
     }
 }
@@ -1862,7 +1876,14 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     CLocal00463B50 ctx;
     unsigned char hdr;
     unsigned char *s = src;
-    int i = 0;
+    // B19R12: half dose -- register hint on i only
+    // (R11 all-plain overshot down 255 -> 253 vs orig
+    // 254; R10 frame-first + register s/i/l was 255).
+    // One claimant back should restore exactly one
+    // materialised byte (esi=i home known at entry,
+    // orig xor esi,esi after the four pushes) without
+    // the s/l hints that added the second excess byte.
+    register int i = 0;
     int l;
     // B18R9: ctx.m_8 seeded from i (orig xor esi,esi /
     // cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi --

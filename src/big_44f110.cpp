@@ -406,8 +406,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // -- should raise the load's scheduling
         // priority into the staging cluster as in
         // orig, size staying 2341.
+        // B19R12: volatile read of messagesInQueue at
+        // this R11 position (wall, one new idea).
+        // Dose/response: every plain hoist position
+        // (R6 const between instKbits/kbits, R9 branch
+        // head +8 slot, R10 plain, R11 after
+        // inverseElapsedTime) left the load a free IR
+        // node sinking to its push at +0x3cd; sole
+        // diff +0x380 orig mov edi,[esi+0x108] amid
+        // the staging copies before mov [esp+0x78],ecx
+        // / received-kbits fmul, obj staging store
+        // first.  A volatile load is an observable
+        // access sequenced at the declaration, ahead
+        // of the FP locals, so it cannot sink to the
+        // push; expected same size 2341 with the load
+        // hoisted into/before the staging cluster.
+        // Risk: load lands too early (before +0x380
+        // cluster, diff moves earlier, same size) --
+        // then declaration moves later next round.
         unsigned int messagesInQueue =
-            s->messagesInInternalOutputQueue;
+            *(volatile unsigned int *)
+                &s->messagesInInternalOutputQueue;
         // Batch 18 round 3: /G7 verdict + inst-KBits hoist.
         // /G7 (on this row since round 1, confounded with the
         // round-1 base pointers and round-2 packetloss hoist)

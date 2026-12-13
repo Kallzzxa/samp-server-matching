@@ -1061,7 +1061,7 @@ struct CUnk00465320 {
     int m_b[2000];
     void Wrap();
     int Clear00465320(int zero, int i, int *b, int j, int *w,
-                      int *q); // B19R11: see helper below
+                      int *q, int *a, int *c); // B19R12: below
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1199,13 +1199,28 @@ struct CUnk00465320 {
 // allocation, inert at 73 (coloring wall); if q is
 // retained as a register, an extra add q,0x1f40
 // appears that orig lacks -- report as wall either way.
+// B19R12: escalate R11 -- m_a/m_c stores through their
+// own threaded cursors a/c instead of b displacements
+// (R11 second inner cursor q was the first dose in
+// 11 rounds to move size at all, 73 -> 74 vs orig 92;
+// every outer-only live value R4-R10 folded inert).
+// a/c are live across the inner loop in Wrap (advanced
+// at the outer bottom) and enter with parameter homes,
+// two more claimants on top of q.  If IV folds a ==
+// b-2000 / c == b-2004000 back to the orig [esi-0x1f40]
+// / [esi-0x7a5080] displacements only after pressure
+// claims ebx/ebp/esi/edi, coloring + aligned pads flip
+// toward 92; if they fold before allocation, inert at
+// 74 (coloring wall, stop escalating); if retained as
+// registers, extra cursor incs appear that orig lacks.
 __forceinline int CUnk00465320::Clear00465320(int zero, int i,
                                               int *b, int j,
-                                              int *w, int *q)
+                                              int *w, int *q,
+                                              int *a, int *c)
 {
-    b[-2000] = zero;
+    a[0] = zero; /* B19R12: was b[-2000] */
     b[0] = zero;
-    b[-2004000] = zero; // B19R10: m_c displacement (above)
+    c[0] = zero; /* B19R12: was b[-2004000] (B19R10 disp) */
     int *p = w;
     do {
         p[0] = zero;
@@ -1372,16 +1387,21 @@ void CUnk00465320::Wrap()
     {
         // B19R11: q = &m_v[0][0] threaded alongside w
         // (see helper above).
+        // B19R12: a/c cursors threaded too (see helper).
         register int zero = 0;
         register int i = 2000;
         register int *b = m_b;
         int *w = &m_w[0][0];
         int *q = &m_v[0][0];
+        int *a = m_a;
+        int *c = m_c;
         do {
-            i = Clear00465320(zero, i, b, 1000, w, q);
+            i = Clear00465320(zero, i, b, 1000, w, q, a, c);
             b++;
             w++;
             q++;
+            a++;
+            c++;
         } while (i);
     }
 }

@@ -586,15 +586,19 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // 0xffff is the immediate continuation after the
     // tests and main the jump target after it, orig
     // layout: short JAE/JE to cold, JNE over it.
+    // B19R12: single return of L.best after the
+    // positive guard, main inside it (R11 goto-main +
+    // literal cold return still +13, cold sank to the
+    // end with three long jumps; orig cold OR AX,0xffff
+    // epilogue right after the guard and main MOV
+    // AX,[best] are tail-duplicated epilogues of one
+    // return-best, cold copy constant-folded from the
+    // best=0xffff preset -- same shape as 756b0 oid=0).
+    // Expected cold block adjacent, short JAE/JE/JNE,
+    // -13; loop-head alignment pad may reappear.
     if ((unsigned short)id < 2000) {
         oid = id;
         if (m_2014[oid] && pool) {
-            goto main4676e0;
-        }
-    }
-    return 0xffff;
-main4676e0:
-    {
         // B19R10: count through a temp so the stores
         // order bestdist-imm then count (orig MOV EAX,
         // [ESI+0x30d50]/PUSH EDI/XOR EDI,EDI/TEST EAX/
@@ -614,15 +618,23 @@ main4676e0:
                     CPlayer32 *player =
                         pool->m_25d84[(unsigned short)i];
                     if (player->m_2f95 && player->m_2f95 != 9 &&
-                        ((unsigned char *)player)[0x53d + oid]) {
-                        // B19R10: register obj (orig ECX=obj,
-                        // EDX=vec fields; R9 EDX=obj, ECX=
-                        // fields, same size).  Register
-                        // claim should seat obj in ECX.
-                        register CObj32 *obj = m_3f54[oid];
+                        // B19R12: index operand order swapped
+                        // (orig 8a8c03 MOV CL,[EBX+EAX+0x53d],
+                        // obj 8a8c18 [EAX+EBX+0x53d], same
+                        // size).  Base=oid expression should
+                        // seat EBX as base, EAX=player index.
+                        ((unsigned char *)(oid + 0x53d))[(int)player]) {
+                        // B19R12: obj as int* with indexed
+                        // fields (register CObj32* R10/R11
+                        // still EDX=obj/ECX=fields vs orig
+                        // ECX=obj/EDX=fields, same size).
+                        // Right-to-left arg loads obj[2]/
+                        // obj[1]/obj[0] should seat obj in
+                        // ECX and fields in EDX as orig.
+                        register int *obj = (int *)m_3f54[oid];
                         float dist = player->Method004840F0(
-                            *(float *)obj, *(float *)((char *)obj + 4),
-                            *(float *)((char *)obj + 8));
+                            *(float *)&obj[0], *(float *)&obj[1],
+                            *(float *)&obj[2]);
                         if (dist < BESTDIST32) {
                             BESTDIST32 = dist;
                             L.best = i;
@@ -632,10 +644,10 @@ main4676e0:
                 i++;
             } while ((unsigned short)i <= L.count);
         }
-        return (unsigned short)L.best;
+        }
     }
 #undef BESTDIST32
-    return 0xffff;
+    return (unsigned short)L.best; // B19R12: single return, see guard
 }
 
 // 0x00467e90 (module name containing an address)
@@ -1252,8 +1264,11 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // scheduled as through-reference writes, R9 plain
     // scalars rotated.  e2 assigned before e1 so the
     // e pointer slot is overwritten last.
-    int &e1 = *(int *)&e;
-    int &e2 = *(int *)&f;
+    // B19R12: e1/e2 volatile references (see store
+    // note below; R11 all-volatile stores regressed
+    // to 223 vs orig 215, f1/f2 homed in frame).
+    volatile int &e1 = *(volatile int *)&e;
+    volatile int &e2 = *(volatile int *)&f;
     // B18R11: fv as a struct with field assigns in
     // orig load order (EBX=f[1]/EBP=f[2]/EDI=f[0]);
     // the int[3] array form rotated the L slots at
@@ -1350,9 +1365,19 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // ret store).  Volatile accesses keep source order
     // among themselves, so ret should land between the
     // lookup pushes and the e1/e2 arg-slot stores.
-    *(volatile int *)&L.ret = 1;
-    *(volatile int *)&e = et1;
-    *(volatile int *)&f = et2;
+    // B19R12: halved volatile dose -- plain ret store,
+    // e1/e2 stores through the volatile references
+    // above (R11 all three volatile stores regressed
+    // 215->223, SUB ESP,0x14, f1/f2 frame-homed, push
+    // order rotated; R10 volatile ret alone inert,
+    // plain e1/e2 crossed it).  Volatile e1/e2 cannot
+    // cross each other and should sink behind the
+    // plain ret store, restoring orig lea/push idx,
+    // push name, push this, ret=1, e1, e2, call with
+    // f0/f1/f2 back in EDI/EBX/EBP, -8.
+    L.ret = 1;
+    e1 = et1;
+    e2 = et2;
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
     // local, e0 middle, ret lowest, e1/e2 in dead e/f
     // arg slots), stores e0/e1/e2 then ret=1 last so
@@ -1556,22 +1581,19 @@ int Func00470990(void *amx, int *params)
     // p should seat EDI and str/name ESI/EBX; the
     // [EDI+4] displacement forms return (+3) against
     // the dropped MOV EDI,ESI/ADD ESI,4 (-5).
-    unsigned short id = ((volatile unsigned short *)p)[2];
-    // B19R11: separate early returns, identical cold
-    // suffixes cross-jump to the end block (R10
-    // positive guard + volatile id still +2, prefix
-    // +0x8 orig PUSH EDI vs obj MOV -- the EDI claim
-    // sequenced after the guard loads; flat early
-    // returns alone were +2 in B18R7, before the
-    // register sz/str/p + volatile-id doses).  Orig
-    // PUSH EBX/ESI/EDI grouped, MOV EDI,params, long
-    // JAE/JE to the shared cold epilogue at the end.
-    if (id >= 1000) {
-        return 0;
-    }
-    if (!g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
+    // B19R12: no id local, positive guard with main
+    // inside and literal 0 after (R11 separate early
+    // returns + volatile id placed the cold epilogue
+    // inline after the guard with short jumps, formed
+    // ESI=&p[1] + MOV EDI,ESI/ADD ESI,4, obj 258 vs
+    // orig 264; orig PUSH EBX/ESI/EDI, EDI=params, AX=
+    // [EDI+4] guard/slot index, long JAE/JE to the
+    // cold epilogue at the end).  Repeated plain
+    // (unsigned short)p[1] reads should CSE to AX for
+    // guard+index with no &p[1] register, cold block
+    // sinks to the end (+8 jumps, -2 seating = +6).
+    if ((unsigned short)p[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)p[1]]) {
     g_004FC438->m_40->GetId(&pid.pid, p[1]);
     {
         // B18R12: ip store moved adjacent to the
@@ -1598,15 +1620,18 @@ int Func00470990(void *amx, int *params)
             str = 0;
         }
     }
-    name = g_004FC438->m_8->GetName(
-        ((volatile unsigned short *)p)[2]); // B19R10: see id note
+    // B19R12: plain p[1] tail reloads (volatile word
+    // reads R10/R11 formed the &p[1] register; orig
+    // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
+    name = g_004FC438->m_8->GetName((unsigned short)p[1]);
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip), str);
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
-    g_004FC438->Method00494040(
-        ((volatile unsigned short *)p)[2]); // B19R10: see id note
+    g_004FC438->Method00494040((unsigned short)p[1]);
     return 1;
+    }
+    return 0; // B19R12: cold epilogue at end, see guard
 }
 
 // 0x00471210 (PAWN native: empty RPC to a player)
@@ -1651,6 +1676,23 @@ struct CDef004717E0 {
     int m_20;
     int m_24;
 };
+
+// B19R12: respawn computed in a shaped inline helper
+// (decl/assign order permutations R8-R11 all seated
+// only one of model=EBX/respawn=EBP, obj 192-193 vs
+// orig 195, PUSH/POP EBP missing; orig PUSH EBX/EBP/
+// ESI, EBP=[ESI+0x20] CMP -1/IMUL 1000, EBX=[ESI+4]).
+// The helper's local r is a distinct live range from
+// model, so the allocator should seat r/respawn in
+// EBP while model (declared first) keeps EBX, +2.
+static __forceinline int Respawn004717E0(CDef004717E0 *s)
+{
+    int r = s->m_20;
+    if (r != -1) {
+        r *= 1000;
+    }
+    return r;
+}
 
 int Func004717E0(CDef004717E0 *s)
 {
@@ -1723,10 +1765,7 @@ int Func004717E0(CDef004717E0 *s)
     // should claim EBX, respawn EBP second; the
     // respawn multiply/model compares keep orig
     // order below.
-    respawn = s->m_20; // B19R11: orig load order, see decl note
-    if (respawn != -1) {
-        respawn *= 1000;
-    }
+    respawn = Respawn004717E0(s); // B19R12: see helper note
     model = s->m_4;
     if (model == 0x21a || model == 0x219) {
         Helper00491FA0(g_sz004BE4F8);
@@ -2055,7 +2094,16 @@ int Func00473C80(void *amx, int *params)
     // doses).  Live-at-entry sz should claim EBX with
     // the grouped PUSH ECX/EBX/ESI/EDI, count in EAX
     // for the compares/log pushes, EBX=len+1 later.
-    register int sz = params[0];
+    // B19R12: sz uninitialized, count read as p[0] in
+    // the guards/log args below (sz=count R11 seated
+    // p=EBX, count=ECX, sz=EDI, obj 199 vs orig 195;
+    // orig PUSH ECX/EBX/ESI/EDI, EDI=params, EAX=
+    // [EDI] count for both compares/log pushes, EBX=
+    // len+1 only at the alloca).  No-n guard predates
+    // the register sz/str/p decl-order doses; with
+    // sz/str declared before p the allocator should
+    // seat sz=EBX/str=ESI/p=EDI and count in EAX, -4.
+    register int sz;
     register char *str;
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
@@ -2112,12 +2160,12 @@ int Func00473C80(void *amx, int *params)
     // early-return form in R8-R13 inverted both jumps
     // and was +1).
     // B18R15: goto guards 196->200/195, early returns restored.
-    if ((unsigned int)sz < 16) { // B19R11: sz=count, see above
-        Helper00491FA0(g_sz004BE5C8, sz);
+    if ((unsigned int)p[0] < 16) { // B19R12: no-n guard, see sz note
+        Helper00491FA0(g_sz004BE5C8, p[0]);
         return 0;
     }
-    if ((unsigned int)sz > 0x410) {
-        Helper00491FA0(g_sz004BE59C, sz);
+    if ((unsigned int)p[0] > 0x410) {
+        Helper00491FA0(g_sz004BE59C, p[0]);
         return 0;
     }
     // B18R2: cell in params arg slot via (int *)&params
@@ -2319,15 +2367,22 @@ int Func004756B0(void *amx, int *params)
     // tests, main the jump target after it, orig
     // short JAE/JNE layout; pool load stays after the
     // id test, ECX=g live into the m_14 load.
+    // B19R12: oid=0 preset + single return of oid
+    // after the positive guard, main inside it (R11
+    // goto-main + literal cold return still +7, cold
+    // sank to the end with long JAE/JE and slot in
+    // push/pop EBX; orig cold XOR EAX epilogue right
+    // after the guard, slot in EDX, JNE over it, main
+    // MOVZX EAX,DI epilogue -- tail-duplicated
+    // epilogues of one return-oid, cold copy folded
+    // from oid=0, as at 4676e0 best=0xffff).  Combined
+    // with the volatile dist store below (missing
+    // home-store was -4 of the +7).  Expected cold
+    // adjacent, short jumps, slot EDX, -7 net.
+    oid = 0;
     if (id < 1000) {
         pool = g_004FC438->m_8;
         if (pool->m_24de4[id]) {
-            goto main4756b0;
-        }
-    }
-    return 0;
-main4756b0:
-    {
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec
@@ -2365,9 +2420,16 @@ main4756b0:
     // dead amx slot first among the arg pushes, LEA
     // v2/v1 after; the separate dist store before
     // the call scheduled differently).
+    // B19R12: dist store through a volatile view of
+    // the amx slot (plain amx assignment R10/R11 was
+    // elided, missing orig PUSH EDX / MOV [ESP+0x2c],
+    // EDX home-store, -4; volatile alias R9 stored
+    // before the push and reloaded, +8).  Volatile
+    // assignment as the call argument should emit
+    // load/push/store in orig order, +4.
     oid = g_004FC438->m_14->Method00465460(
             id, params[2], L.v1, L.v2,
-            (int)(amx = (void *)params[9])); // B19R10: see above
+            (int)(*(volatile void **)&amx = (void *)params[9]));
     // Round 7: pid local loaded after the oid tests
     // (orig CMP DI,0xffff / CMP DI,2000, then MOV
     // SI,[params+4] reusing ESI, CMP SI,1000, MOVZX
@@ -2433,8 +2495,9 @@ main4756b0:
     // nested-if form returning oid inside main and
     // literal 0 after, with register pool above as
     // the new lever for the remaining +4 long jump.
-    return (unsigned short)oid;
+        }
     }
+    return (unsigned short)oid; // B19R12: single return, see guard
 }
 
 // 0x00475830 (PAWN native: per-player object position to cells)
@@ -2565,10 +2628,18 @@ int Func00475830(void *amx, int *params)
     // stays in AX/EAX with no volatile reload; the
     // B18R14 form predates the manual-index + flat
     // early-return layout kept here.
-    int id = p[1];
-    if ((unsigned short)id >= 1000) {
-        return 0;
-    }
+    // B19R12: id ushort + positive nested guard with
+    // main inside and literal 0 after (R11 full-width
+    // id + flat early returns placed cold epilogues
+    // inline with short jumps, id in ECX, obj 189 vs
+    // orig 197; orig PUSH EBX/ESI, AX=id, CX=oid,
+    // long JAE/JE/JAE to the single cold epilogue at
+    // the end, CMP AX,1000 re-check, slot in ECX).
+    // Positive guard should sink cold to the end
+    // (+8 net) and seat AX=id/ECX=slot; volatile
+    // re-check below keeps the second CMP AX,1000.
+    unsigned short id = (unsigned short)p[1];
+    if (id < 1000) {
     // B19R4: pool in an explicit local assigned only
     // after the id test (orig PUSH EBX=params first,
     // CMP AX,1000, PUSH ESI, JAE, ESI=pool; the
@@ -2588,9 +2659,7 @@ int Func00475830(void *amx, int *params)
     // view inert +7; halved now that volatile-param
     // carries the register-claim steering).
     pool = g_004FC438->m_8;
-    if (!pool->m_24de4[(unsigned short)id]) { // B19R11: see id note
-        return 0;
-    }
+    if (pool->m_24de4[id]) { // B19R12: positive guard, see id note
     // B18R3: id local passed to Get (orig AX reused for
     // the second CMP AX,1000 after CMP CX,2000; fresh
     // params[1] reload cost +12) and amx alias taken
@@ -2638,18 +2707,16 @@ int Func00475830(void *amx, int *params)
     // cannot CSE against the guard; flat returns
     // should cross-jump to the shared cold epilogue
     // at the end as orig.
-    if (oid >= 2000) {
-        return 0;
-    }
-    if ((unsigned int)id >= 1000) { // B19R11: full-width re-check
-        return 0;
-    }
+    // B19R12: oid/id re-checks as positive && guard,
+    // id re-read volatile so the CMP AX,1000 re-check
+    // cannot CSE against the outer guard (orig CMP
+    // CX,2000 / CMP AX,1000, AX=id reused; a reload
+    // MOV AX,[EBX+4] would be +4 against the long-
+    // jump gains, net still toward orig 197).
+    if (oid < 2000 && ((volatile unsigned short *)p)[2] < 1000) {
     obj = (CObj00475830 *)g_004FC438->m_14
-        ->m_pp[((unsigned short)id + 1001) * 2000 + oid];
-    if (!obj) {
-        return 0;
-    }
-    {
+        ->m_pp[(id + 1001) * 2000 + oid];
+    if (obj) {
         int *vec = obj->Method0049D8C0();
         // B18R5: no amx2 alias (orig MOV EDI,[amx slot]
         // after the vec call, cell reuses that slot;
@@ -2672,6 +2739,10 @@ int Func00475830(void *amx, int *params)
         *(int *)amx = vec[2];
         return 1;
     }
+    }
+    }
+    }
+    return 0; // B19R12: cold epilogue at end, see guard
 }
 
 // 0x00475a70 (PAWN native: create vehicle-like object)

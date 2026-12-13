@@ -1772,9 +1772,25 @@ int Func004708E0(void *amx, int *params)
     // Reverting the order restores the 167 base and
     // the PlayerAt24 dummy above shaves the entry
     // push/fail pop edi pair toward 166.
+    // B19R12: plain array lea in the bound-ok arm,
+    // NameAt24 dummy dropped (R11 bool PlayerAt24
+    // dummy + nested Import still obj 167 vs orig
+    // 166, prefix +0x10 orig 0f obj 57 push edi at
+    // entry + pop edi on the fail tail; the dummy
+    // was inert when added at the 163 base in R5,
+    // but at the R6 shared-tail 167 base its return
+    // value is a caller claimant that can seat edi
+    // at entry).  Orig push edi only at the virtual
+    // call, name born at lea edi,[eax+edx+0x26d24]
+    // after it, fail tail pops esi only.  The plain
+    // lea expression has no dummy return crossing
+    // the arm boundary, so name's edi claim should
+    // arise at the lea and the entry push/fail pop
+    // pair drop, 167 -> 166.  Bool dummy and nested
+    // Import kept.
     if (*(unsigned short *)&params[1] < 1000) {
-        name = NameAt24(g_004FC438->m_8,
-                        *(unsigned short *)&params[1]);
+        name = g_004FC438->m_8->m_26d24[
+            *(unsigned short *)&params[1]];
     } else {
         name = 0;
     }

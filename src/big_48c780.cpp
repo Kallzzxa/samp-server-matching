@@ -1234,9 +1234,16 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             if (data[0] != repData[0] || data[1] != repData[1])
                 continue;
             repLen = 2;
-            /* B19R11: volatile bound read, half-dose
-             * (see numFastBytes declaration). */
-            while (repLen < *(volatile unsigned int *)&numFastBytes &&
+            /* B19R12: numFastBytes bound read back to
+             * plain (R11 read-half carried +16 over
+             * the 4539 base: obj 4555 vs orig 4548,
+             * +7 overshoot, frame still sub 0x64 vs
+             * orig 0x6c -- same +16 read-half cascade
+             * as litPrice R7).  Route change per the
+             * R11 queue: the dose moves to newLen
+             * volatile reads in the main-match phase
+             * below, on the restored 4539 base. */
+            while (repLen < numFastBytes &&
                    data[repLen] == repData[repLen])
                 repLen++;
             EXTEND_OPTIMUM(cur + repLen);
@@ -1339,7 +1346,30 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             numPairs = pairIndex + 2;
             lenMain = numFastBytes;
         }
-        if (lenMain >= newLen) {
+        /* B19R12: newLen volatile reads in the
+         * main-match phase only (numFastBytes
+         * read-half reverted above: +16 overshoot
+         * to 4555 vs orig 4548; litPrice read-half
+         * also +16, store halves inert, isMatchProb
+         * inert, repMax pair -16).  newLen is the
+         * last undosed in-loop local: assigned
+         * 0/1/2/repLen+1 across the literal,
+         * short-rep and rep phases, then read here
+         * as the main-match start length across
+         * EXTEND/GetPosSlot/price-helper calls,
+         * where obj can hold it in a callee-saved
+         * register; orig keeps it slot-resident.
+         * Half-dose (plain stores, volatile reads
+         * at the three main-match uses below; the
+         * earlier !newLen literal+short-rep test
+         * stays plain) expected +4..+12 over the
+         * 4539 base, bracketing 4548.  Risk: read
+         * half carries a full +16 cascade again
+         * (~4555, then newLen route closed and a
+         * frame-slot/decl-order structural lever
+         * for the 0x64-vs-0x6c frame is next) or
+         * inert at 4539 (already slotted). */
+        if (lenMain >= *(volatile unsigned int *)&newLen) {
             // R7: plain pairIndex index form, as orig: index
             // in slot [esp+0x80] (0x48d5c6/0x48d8a3), dist in
             // slot [esp+0x30] (0x48d600/0x48d8c1), slot in
@@ -1357,11 +1387,13 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             unsigned int len;
             price = matchPrice + GetPrice(p, EW(p, 0x32588 + state * 2));
             EXTEND_OPTIMUM(cur + lenMain);
-            while (newLen > EU(p, 0x30f34 + pairIndex * 4))
+            while (*(volatile unsigned int *)&newLen > /* B19R12 */
+                   EU(p, 0x30f34 + pairIndex * 4))
                 pairIndex += 2;
             dist = EU(p, 0x30f38 + pairIndex * 4);
             slot = GetPosSlot(p, dist);
-            for (len = newLen;; len++) {
+            for (len = *(volatile unsigned int *)&newLen;; /* B19R12 */
+                 len++) {
                 unsigned int price2 =
                     price +
                     EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +

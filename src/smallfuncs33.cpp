@@ -627,9 +627,22 @@ int Func0047B650(void *amx, CParams0047B650 *params)
         unsigned short w;
         unsigned short pad;
     } fr;
-    // B19R9: write via slot-store helper (see above).
-    Write16U0047B650(params->m_4, &bs,  // B19R10
-                     (int *)&fr.w);
+    // B19R12: direct standalone w dword-copied into
+    // fr.w + direct member Write (R11 slot-store
+    // helper: same size 211, first diff +0x39 lea
+    // ecx,bs/SEH store before the slot-address push
+    // vs orig lea ecx,slot / push ecx / lea ecx,bs /
+    // SEH=0 / mov slot,eax -- helper this/bs param
+    // evaluation seats bs first). Matched 486270
+    // plain-w form seats slot lea/push before this;
+    // fr keeps y/w/bs slots distinct, w copy keeps
+    // xor eax/mov ax + dword store. Expected same
+    // size, scheduling to orig.
+    {
+        unsigned short w = params->m_4;  // B19R12
+        *(int *)&fr.w = *(int *)&w;      // B19R12
+        bs.Write0047B650_0044DF40((char *)&fr.w, 16, 1);
+    }
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
     // diff; both-free and both-member forms diff).
@@ -638,9 +651,13 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // 1/16/lea eax,slot/push eax/lea ecx,bs/mov
     // slot,edx: mixed forms may split the slot-lea
     // register choice ecx vs eax as in orig.
-    // B19R9: second write via slot-store helper.
-    Write16U0047B650(params->m_8, &bs,  // B19R10
-                     (int *)&fr.w);
+    // B19R12: second write direct, twin of first
+    // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
+    {
+        unsigned short w = params->m_8;  // B19R12
+        *(int *)&fr.w = *(int *)&w;      // B19R12
+        bs.Write0047B650_0044DF40((char *)&fr.w, 16, 1);
+    }
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -823,11 +840,23 @@ int Func0047B730(void *amx, CParams0047B730 *params)
         unsigned short w;
         unsigned short pad;
     } fr;
-    // B19R9: writes via slot-store helper (see above).
-    Write16U0047B730(params->m_8, &bs,  // B19R10
-                     (int *)&fr.w);
-    Write16U0047B730(params->m_c, &bs,  // B19R10
-                     (int *)&fr.w);
+    // B19R12: direct standalone w dword-copied into
+    // fr.w + direct member Write, twin of 47b650
+    // B19R12 (R11 slot-store helper same size 213,
+    // first diff +0x39 lea ecx,bs/SEH before slot
+    // push vs orig lea ecx,slot/push ecx/lea ecx,bs/
+    // SEH/mov slot,eax; matched 486270 plain-w form
+    // seats slot first). Expected same size.
+    {
+        unsigned short w = params->m_8;  // B19R12
+        *(int *)&fr.w = *(int *)&w;      // B19R12
+        bs.Write0047B730_0044DF40((char *)&fr.w, 16, 1);
+    }
+    {
+        unsigned short w = params->m_c;  // B19R12
+        *(int *)&fr.w = *(int *)&w;      // B19R12
+        bs.Write0047B730_0044DF40((char *)&fr.w, 16, 1);
+    }
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1101,7 +1130,18 @@ struct CParams0047D7A0 {
 // the first use inside if(pool), orig mov esi,
 // [esp+134] after the pool je. COORDINATOR row:
 // samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXPAUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
-int Func0047D7A0(void *amx, CParams0047D7A0 *params)  // B19R11
+// B19R12: const params pointee (R11 plain params
+// same size 250, only diff +0x1c..1f push esi
+// shrink-wrapped into the branch, lea ecx,[esp+8]
+// vs orig push ebx/push esi/lea ecx,[esp+c];
+// volatile/alias/register doses R3-R10 all either
+// hoisted the esi load or kept the shrink-wrap).
+// Const pointee may claim esi as an invariant in
+// the prologue while the stack-home load still
+// sinks to first use after the pool test, as in
+// orig. COORDINATOR row:
+// samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXPBUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
+int Func0047D7A0(void *amx, const CParams0047D7A0 *params)  // B19R12
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -1570,6 +1610,17 @@ void CUnk00485DB0::Wrap(char *p)
         // xor edx/mov dx/dword store after the byte
         // write; struct forces y below w below bs and
         // may restore lea ecx for the byte slot.
+        // B19R12: standalone w declared BEFORE fr,
+        // assigned after the byte write below (R11
+        // slot-store helper same size 242, diffs
+        // +0x61 lea eax,y vs orig lea ecx,y and
+        // +0x7f xor eax/mov ax vs orig xor edx/mov
+        // dx,[esi+2d53]). Early w declaration claims
+        // allocation priority (edx) ahead of the byte
+        // slot lea (ecx), twin of 47b650 B19R12
+        // direct-w form; assignment stays after the
+        // byte write as in orig.
+        unsigned short w;  // B19R12: decl before fr
         struct CFrame00485DB0 {
             CByte00485DB0 y;
             unsigned short w;
@@ -1591,9 +1642,11 @@ void CUnk00485DB0::Wrap(char *p)
         // byte write materialises edx there, while
         // the Send reloads the field fresh into ecx.
         // B19R7: write via &w (see above).
-        // B19R9: write via slot-store helper.
-        Write16U00485DB0(m_2d53, &bs,  // B19R10
-                         (int *)&fr.w);
+        // B19R12: direct w assign + dword copy into
+        // fr.w + direct member Write (see decl note).
+        w = m_2d53;                    // B19R12
+        *(int *)&fr.w = *(int *)&w;    // B19R12
+        bs.Write((char *)&fr.w, 16, 1);  // B19R12
         bs.Write2(pp, 0x28);
         g_p00485DB0_004FC438->Send00493D40(
             &bs, m_2d53, 0);  // B19R10: field direct
@@ -2387,10 +2440,20 @@ void CUnk0048A230::Wrap(int a1, int model)
         // slot in esi and this in edi naturally.
         // B19R6: assignment to the top-declared
         // register slot (see above).
-        register unsigned char *slot =  // B19R11: before idx
+        // B19R12: plain slot/idx, self alias dropped
+        // below, this used directly (R11 slot-before-
+        // idx + register slot/idx + late self inert:
+        // this=esi/slot=edi vs orig this=edi/slot=esi
+        // +0x28/+0x2a/+0x4a/+0x4c; R5 plain slot kept
+        // a self alias, R9 no-alias kept register
+        // slot -- plain+no-alias untried; B18 register
+        // p + no self seated this=edi/p=esi in the
+        // 260-byte era). Natural source shape should
+        // seat slot=esi, this=edi. Expected size 261.
+        unsigned char *slot =  // B19R12: plain, before idx
             &((unsigned char *)this)
                 [0xb7 + g_table0048A230[(unsigned char)(model + 0x18)]];
-        register int idx = (unsigned char)(model + 0x18);  // B19R11
+        int idx = (unsigned char)(model + 0x18);  // B19R12: plain
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov
@@ -2417,8 +2480,7 @@ void CUnk0048A230::Wrap(int a1, int model)
         // from ecx=this first should claim esi
         // (push esi +0x4a); the later self copy then
         // claims edi (push edi +0x28, mov edi,ecx).
-        CUnk0048A230 *self = this;
-        unsigned char c = *slot;
+        unsigned char c = *slot;  // B19R12: no self alias
         if (c && c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).
@@ -2440,7 +2502,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // address-taken gives xor/mov ax/dword
             // store; pun keeps the same slot for the
             // full-ebx model store.
-            unsigned short w = (unsigned short)self->m_64;  // B19R10
+            unsigned short w = (unsigned short)m_64;  // B19R12: this direct
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
@@ -2452,7 +2514,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             // a1 ahead of the id load and arg pushes.
             int a = a1;
             g_pNetGame0048A230->Send00493B20(
-                g_sz0048A230, &bs, (unsigned short)self->m_64, a, 2);  // B19R10
+                g_sz0048A230, &bs, (unsigned short)m_64, a, 2);  // B19R12
             *slot = 0;
         }
     }

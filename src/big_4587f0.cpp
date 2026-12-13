@@ -865,9 +865,29 @@ bool CRakPeer::RunUpdateCycle()
     time = 0;
     currentTimeMS = 0;
     for (i = 0; i < m_8; i++) {
+        // B19R12: upstream if(isActive) block shape
+        // verbatim (R11 req decl/assignment shape inert,
+        // obj 4783 vs orig 4780, frame 0x91c vs 0x914,
+        // esi<->edi swap: buffered/req/remote=esi,
+        // zero/time=edi, queue re-lea'd; orig pointers
+        // =edi, zero/time/queue=esi).  Ours assigned
+        // remote=&m_33c[i] then continue-if-inactive;
+        // upstream tests remoteSystemList[i].isActive
+        // first and assigns remoteSystem inside the
+        // block.  Obj remote head is mov esi,i slot /
+        // imul / mov al,[esi+ecx] / add esi,ecx / test
+        // al / spill remote to [esp+0x38], i at
+        // [esp+0x30]; orig is mov eax,[esp+0x24] (i) /
+        // imul / lea edi,[eax+ecx] / cmp byte [edi],0 /
+        // mov [esp+0x44],edi.  The if-block form should
+        // materialise remote in edi at the head and
+        // cascade the esi/edi allocation + slot claims
+        // (frame toward 0x914, -3).  Body continues
+        // still target the for loop; EH scopes inside
+        // unchanged, funclet risk low.  No units.csv
+        // change.
+        if (m_33c[i].m_0) {
         remote = &m_33c[i]; // B19R6: upstream remoteSystem local
-        if (remote->m_0 == 0)
-            continue;
         id.m_0 = remote->m_1.m_0; // B19R6: upstream playerId local
         id.m_4 = remote->m_1.m_4;
         if (time == 0) {
@@ -1314,6 +1334,7 @@ bool CRakPeer::RunUpdateCycle()
             if (data)
                 Helper004A1368(data);
         }
+        } // B19R12: close upstream if(isActive) block
     }
 
     return true;

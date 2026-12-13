@@ -697,11 +697,31 @@ void CUnk00465EA0::Wrap(int id)
             // EAX for the movzx index and deleting
             // mov ecx,eax.  Flag dummy unchanged.
             // Expect 95 -> 93.
-            void *p;
+            // B19R12: typed CElem* p reused for both
+            // pool loads (R11 void* p reuse still obj
+            // 95 vs orig 93: ecx=m_pp[i] test, eax=
+            // m_pp2[i], movzx ecx,si, dl=[ecx+eax+
+            // 0x155], push esi, mov ecx,eax; orig ecx=
+            // m_pp[i], ecx=m_pp2[i] overwriting it,
+            // movzx eax,si, dl=[eax+ecx+0x155], push
+            // esi, call, no mov).  The void* cast at
+            // the Helper call breaks p's this-identity,
+            // so the allocator homes the second load
+            // in EAX; a typed p whose value flows
+            // uncast into both the flag dummy and the
+            // thiscall should keep p's first-load ECX
+            // home for the second load, freeing EAX
+            // for the movzx index and deleting
+            // mov ecx,eax.  Typed-e-only-second-load
+            // (R10) and void*-reuse (R11) were each
+            // tried; typed+reuse was not.  Expect
+            // 95 -> 93.
+            CElem00465EA0 *p;
             if (i != (unsigned short)id &&
-                (p = m_pp[i]) && (p = m_pp2[i]) &&
-                Flag00465EA0(id, (CElem00465EA0 *)p)) {
-                ((CElem00465EA0 *)p)->Helper(id);
+                (p = (CElem00465EA0 *)m_pp[i]) &&
+                (p = m_pp2[i]) &&
+                Flag00465EA0(id, p)) {
+                p->Helper(id);
             }
         } while (++i <= highest);
     }
@@ -1195,13 +1215,29 @@ void __stdcall Func00463F80(int id)
             // combination was never tried here (R1
             // volatile dummy had (e, id) order, R9/R10
             // no named e).  Expect 95 -> 97.
-            CElem00463F80 *e;
+            // B19R12: void* p reused for both pool
+            // loads, transplanting 0x00465ea0's R11
+            // form (R11 here typed-e chain obj 95 vs
+            // orig 97: ecx=m_pp[i], ecx=m_pp2[i],
+            // cmp bx,0x400, movzx edx,bx, al=[edx+ecx+
+            // 0x14dd], push ebx, call, no mov; orig
+            // ecx=m_pp[i], eax=m_pp2[i], cmp bx,0x400,
+            // movzx ecx,bx, dl=[ecx+eax+0x14dd], push
+            // ebx, mov ecx,eax, call).  That exact
+            // void*-reuse form seated the second load
+            // in EAX with movzx ecx,id and mov ecx,eax
+            // in 0x00465ea0's R11 obj -- this function's
+            // orig pattern -- while the typed e here
+            // claims ECX as this and deletes the mov.
+            // The cast at the call breaks p's
+            // this-identity so EAX stays its home.
+            // Expect 95 -> 97.
+            void *p;
             if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i] &&
-                (e = (CElem00463F80 *)pool->m_pp2[
-                     (unsigned short)i]) &&
-                Flag00463F80(id, e)) {
-                e->Helper(id);
+                (p = pool->m_pp[(unsigned short)i]) &&
+                (p = pool->m_pp2[(unsigned short)i]) &&
+                Flag00463F80(id, (CElem00463F80 *)p)) {
+                ((CElem00463F80 *)p)->Helper(id);
             }
         } while (++i != 1000);
     }

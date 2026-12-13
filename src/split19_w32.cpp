@@ -171,13 +171,27 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // (B18R14), both 77 -- so it should seat in
     // caller-saved ecx with no callee-saved push/pop.
     // Predict -6..-9 toward orig 71.
-    int (&arr)[1] = *(int (*)[1])p->m_c;
+    // B19R12: identified verbatim upstream --
+    // sqlite3DefaultRowEst (src/sqlite/sqlite3.c):
+    // unsigned *a = pIdx->aiRowEst; a[0]=1000000;
+    // for(i=pIdx->nColumn;i>=5;i--) a[i]=5;
+    // while(i>=1){ a[i]=11-i; i--; }
+    // if(pIdx->onError!=OE_None) a[pIdx->nColumn]=1;
+    // Adoption row reported (sqlite3.c /Ob1, like
+    // _utf8ToUnicode neighbours); this mirror is
+    // reshaped to the upstream body as fallback:
+    // plain unsigned* arr (was int array-reference),
+    // for-loop 1 (was guarded do-while), while-loop
+    // 2 below (was guarded do-while + post-decrement
+    // store, R11 still obj 77 vs orig 71, loop 2
+    // IV-reduced +6).  The unsigned pointee + for/
+    // while pairing is the untried combination with
+    // exact seats; /Ob1 in the adoption TU is what
+    // stops the 11-i induction reduction in orig.
+    unsigned int *arr = (unsigned int *)p->m_c;
     arr[0] = 1000000;
-    i = p->m_4;
-    if (i >= 5) {
-        do {
-            arr[i] = 5;
-        } while (--i >= 5);
+    for (i = p->m_4; i >= 5; i--) {
+        arr[i] = 5;
     }
     // B19R7: second loop as an explicit goto loop
     // (R6 array-reference arr obj 77 vs orig 71 but
@@ -192,8 +206,7 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // induction-variable optimizer, so 11-i should
     // recompute at the head as orig.  Predict -6
     // toward orig 71.
-    if (i >= 1) {
-        do { // B19R11: guarded do-while (see below)
+    while (i >= 1) { // B19R12: upstream while (see above)
             // B18R10: named v for 11-i (member fastcall +
             // guarded do-while R9 obj 77 vs orig 71; arr
             // took a callee-saved reg). Orig ecx=arr /
@@ -286,8 +299,8 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             // (dec before sub, value/bytes off) or
             // still IV-reduces (inert 77, then this
             // is a wall; next would be i type change).
-            arr[i--] = 11 - i;
-        } while (i >= 1);
+            arr[i] = 11 - i; // B19R12: upstream body
+            i--;
     }
     // B19R6: tail store through arr again (orig
     // c7 04 81 .. [ecx+eax*4]=1 reuses ecx=arr, no

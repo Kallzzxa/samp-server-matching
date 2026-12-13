@@ -450,7 +450,7 @@ namespace RakNet
 
 				// Free the source node
 				pagePool.Release(source);
-				memset(source,0,sizeof(*root));
+				memset(source,0,sizeof(source)); // B19R12: SA-MP source typo (orig tail is single dword zero store)
 
 				// Return underflow or not of parent.
 				return cur->size < order/2;

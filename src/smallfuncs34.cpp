@@ -650,8 +650,26 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 // Func0048C430 unchanged in shape.  Expected:
 // drop the cached out copy behind the last +1,
 // 262 -> 261.
+// B19R12: probs back to a plain pointer
+// parameter (direct volatile probs B19R11 obj
+// 263 vs orig 261: probs slot re-read for both
+// p0 and p1 and again at every loop-1 head,
+// pushes first, push edi late; orig mov
+// edx,[probs] before the pushes, edx held
+// through the prologue and loop 1, reloaded
+// only after each call).  Orig caches probs in
+// a caller-saved register, so volatile is the
+// wrong model; plain probs was only tried
+// before the volatile posState/num/out/a dose
+// and register p1 landed.  Expected: edx=probs
+// prologue, push edi at the p1 copy, loop-1
+// reload only at the tail, -2 toward 261.
+// Mangling becomes
+// ?Func0048C320@@YAXAAIPAGIIRAI@Z; matched
+// caller Func0048C430 call shape unchanged,
+// but convention reseating is the TU-mate risk.
 __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
-                  unsigned short * volatile probs,
+                  unsigned short *probs,
                   volatile unsigned int posState,
                   volatile unsigned int num,
                   unsigned int * volatile out)
@@ -1039,7 +1057,27 @@ struct COpt34 {
 // 209.  Mangling ?Func0048C6A0@@YAXIRAUCEnc34@@PAI@Z
 // (RAU volatile ptr-to-struct, second param);
 // anchor34d call unchanged in shape.
-static void Func0048C6A0(register unsigned int index,
+// B19R12: function itself __fastcall (volatile
+// enc + alias B19R11 inert, obj 212 vs orig 209
+// opening push ecx spill slot: index=edx,
+// enc=esi, next=eax, nextBack spilled to
+// [esp+0xc], xor ebx,ebx zero register; orig
+// push ebx,ebp,esi / mov esi,eax, enc=ecx
+// unsaved, next=edx, nextBack=ebp, imm-0
+// stores).  Every anchor/inference-steering
+// form (straight-through, shaped, fastcall
+// anchor) left the inferred convention seating
+// index/enc in edx/esi with a nextBack spill;
+// an explicit fastcall convention (index=ecx,
+// enc=edx, out stack) removes the inference
+// entirely and should seat nextBack in ebp
+// with imm-0 stores, dropping the push/pop
+// ecx slot and spill reloads, -3 toward 209,
+// at the cost of a register permutation vs
+// orig eax/ecx entry.  Mangling becomes
+// ?Func0048C6A0@@YIXIRAUCEnc34@@PAI@Z;
+// anchor34d call unchanged in shape.
+static void __fastcall Func0048C6A0(register unsigned int index,
                          CEnc34 * volatile enc,
                          unsigned int *out)
 {
@@ -1856,10 +1894,26 @@ void Func0048F000(float w, float x, float y, float z,
     // (B19R10 dose kept) should sequence together
     // after the s21 computation as orig, same size
     // 205.  Signature/mangling unchanged.
+    // B19R12: named s12 sum local computed before
+    // the p21/p12 pointer locals (register locals
+    // B19R11 moved the hoist to +0xa0: obj mov
+    // eax,[m21] / mov ecx,[m12] there, before the
+    // fstp st0 and the yz/wx computation; orig
+    // fstp st0 at +0xa0, yz/wx, s21 doubled, only
+    // then mov ecx,m21 / mov edx,m12 at +0xb8).
+    // With both cross sums as named live ranges
+    // sequenced before the pointer declarations,
+    // the volatile slot reads have no slot to
+    // hoist into until both sums are done, so the
+    // paired loads should land after the s21
+    // doubling as orig, same size 205.  Risk: an
+    // extra fxch to store s21 before s12.
+    // Signature/mangling unchanged.
+    float s12 = (yz - wx) + (yz - wx);
     register float *p21 = m21;
     register float *p12 = m12;
     *p21 = s21;
-    *p12 = (yz - wx) + (yz - wx);
+    *p12 = s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -1989,12 +2043,28 @@ void CUnk0048F600::Method()
         // bitfield frame/count seating.  EH scope
         // (CBit34 bs) unchanged, x trivial (no
         // dtor/funclet).
-        struct {
-            int lo : 16;
-            int hi : 16;
+        // B19R12: x as a union, full dword zeroed
+        // before the ushort store (signed bitfield
+        // B19R11 inert, obj 266 vs orig 268: movzx
+        // ecx,word [m_d5] / mov [x],ecx, two bytes
+        // shorter than orig xor ecx,ecx / mov
+        // cx,[m_d5] / mov [x],ecx; aggregate,
+        // unsigned-bitfield and plain-field forms
+        // all either folded to movzx or overshot
+        // to 282).  Zeroing the dword first, then
+        // storing the ushort through the same
+        // union, should merge into the orig
+        // xor+mov cx single full-dword store (+2
+        // to 268) while keeping the 266-form
+        // frame/count seating.  EH scope (CBit34
+        // bs) unchanged, x trivial (no dtor/
+        // funclet).
+        union {
+            unsigned int u;
+            unsigned short s;
         } x;
-        x.lo = m_d5;
-        x.hi = 0;
+        x.u = 0;
+        x.s = m_d5;
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
             // B18R11: count declared at its load point
@@ -2233,10 +2303,25 @@ extern "C" int anchor34b(void *p)
 // 0x48c070 (see its note above); kept out of
 // anchor34 so the combined-sum call shape cannot
 // skew its static convention seating.
-extern "C" int anchor34c(unsigned short *probs, unsigned int symbol,
-                         unsigned int *prices)
+// B19R12: anchor34c itself __fastcall with
+// symbol first (volatile probs + register alias
+// B19R11 obj 63 vs orig 64: symbol=edx,
+// probs=esi, prices=edi, bit=ecx, prob/idx=ebx,
+// only push ebx; orig symbol=ecx, probs=esi,
+// prices=edx, bit=ebx, prob/idx=edi, push
+// ebx+edi).  Seating symbol in ecx and probs in
+// edx at the anchor entry, then passing probs
+// first to the static, should steer the
+// convention inference to symbol=ecx / probs=esi
+// / prices=edx unsaved as orig, freeing edi for
+// prob/idx (push edi, +1 to 64) and ebx for bit.
+// Anchor is not a matched unit; Func0048C070
+// signature/mangling unchanged.
+extern "C" int __fastcall anchor34c(unsigned int symbol,
+                                    unsigned short *probs,
+                                    unsigned int *prices)
 {
-    return (int)Func0048C070(probs, symbol, prices); /* B19R11 */
+    return (int)Func0048C070(probs, symbol, prices);
 }
 
 // B19R8: separate straight-through anchor for

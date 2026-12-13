@@ -516,13 +516,22 @@ extern "C" void _ReadWriteBarrier(void);
 // Predict 52 -> 47 in orig order; risk the w20
 // argument-side store re-schedules, or
 // __forceinline not honoured (real call, revert).
-static __forceinline CNode0040FDA0 *Touch0040FDA0(CNode0040FDA0 *node)
-{
-    CNode0040FDA0 *child = node->m_8;
-    unsigned char &flag = node->m_b2;
-    flag |= 1;
-    return child;
-}
+// B19R12: Touch helper REMOVED (R9 member-or, R10
+// reference-inside, R11 returns-child all obj 52 vs
+// orig 47, RMW split mov dl,[esi+2]/or dl,1/store
+// interleaved around the pushes).  Back to the only
+// 47-byte form known -- in-body reference flag +
+// inline child argument (B18R8-R12 / B19R3-R5, or
+// byte [esi+2],1 ahead of mov eax,[esi+8]) -- plus
+// __restrict on the node parameter below: the
+// reference flag's unknown alias is what blocked
+// the child load hoisting above the memory-or, and
+// __restrict tells VC7.1 node-based accesses do not
+// alias, so eax=[esi+8] should rise ahead of or
+// byte ptr [esi+2],1 (orig order) at the same 47.
+// Mangling: __restrict believed unmangled in VC7.1;
+// if CI shows a similar-symbol diagnostic instead,
+// coordinator updates the row from that diagnostic.
 
 // B19R3: register params on the R8/R12 reference-flag
 // form below (comma-member flag B19R2 obj 52 vs orig 47,
@@ -534,7 +543,7 @@ static __forceinline CNode0040FDA0 *Touch0040FDA0(CNode0040FDA0 *node)
 // without a named child local, so eax=[esi+8] can rise
 // ahead of the memory-or while the reference keeps the
 // single or byte ptr [esi+2],1.  Mangling unchanged.
-void Walk0040FDA0(register CNode0040FDA0 *node,
+void Walk0040FDA0(register CNode0040FDA0 * __restrict node,
                   register unsigned short value)
 {
     // For-loop form, child as call-argument expression:
@@ -779,7 +788,13 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // B19R11: Touch returns the child (see
         // helper above; R10 caller-side named child
         // still split the RMW to 52).
-        Walk0040FDA0(Touch0040FDA0(node), node->m_w20 = value);
+        // B19R12: reference flag + inline child
+        // restored, __restrict node (see note where
+        // Touch0040FDA0 was): 47-byte base form,
+        // child load should hoist above the or.
+        unsigned char &flag = node->m_b2;
+        flag |= 1;
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }

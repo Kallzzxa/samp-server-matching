@@ -314,6 +314,24 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     int messagesLimit;
     int timeMs;
     int messageHoleLimit;
+    // B19R12: channel hoisted to a top local (obj
+    // 2610 vs orig 2613, frame 0x15c vs orig 0x154;
+    // R11 frame-struct hasAcks/packet packing inert
+    // on size).  Orig homes channel in the top frame
+    // map at [esp+0x3c], between messagesLimit
+    // [0x38] and zero [0x40]: byte store mov
+    // [esp+0x40],bl after the Push arg push, dword
+    // reload mov ecx,[esp+0x3c] for GetOrderingHeap.
+    // The mirror declared channel scoped inside the
+    // ordered block (R10 scoped int channel cascaded
+    // -24; scoped unsigned char is the 2610 shape).
+    // A top-local unsigned char assigned in the
+    // ordered block targets the orig slot order
+    // messages/timeMs/hole/channel and the loop-pad
+    // alignment that follows from it (orig has a
+    // 3-byte lea ebx,[ebx] pad at the heap-loop
+    // head).  bs/ackRanges EH scopes untouched.
+    unsigned char channel;
     // B19R1: acksLimit as a reference alias of the
     // packet slot (obj 2611 vs orig 2613, frame 0x15c
     // vs orig 0x154; nested-scope packet R3 did not
@@ -720,7 +738,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             // the 2611 shape. Fresh +2 lever is the
             // scalar declaration order at the top;
             // pluginTime plain local kept.
-            unsigned char channel = packet->m_10;
+            channel = packet->m_10; // B19R12: top local
             m_3bc++;
             m_c.Push(&packet);
             m_254[channel]++;

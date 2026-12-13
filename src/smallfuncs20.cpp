@@ -1069,7 +1069,14 @@ void Func00408010(void *a)
         (int (__cdecl *)(void *, int, int, void *)) *
         (volatile int (__cdecl **)(void *, int, int, void *)) &
         g_004ED540;
-    register void *saved;
+    // B19R12: register hint dropped from saved (R11 real
+    // types + volatile saved read: obj 93 vs orig 95,
+    // fn=edi/saved=esi swapped, ebp hi half lost -- cdq
+    // recomputed at the fn call). Hinting both fn and
+    // saved seats fn in edi; plain saved should let
+    // register fn take esi (push/test first in orig)
+    // and saved edi. Mangling unchanged.
+    void *saved;
     // B18R13: saved declared between fn and v, assigned
     // after the call as before (B18R12 lo conversion
     // inert: same size, bytes differ). Orig seats
@@ -1083,7 +1090,6 @@ void Func00408010(void *a)
     // first callee-saved seat; plain saved lets fn
     // take esi (push esi / test esi first in orig)
     // and saved edi. Mangling unchanged.
-    __int64 v;
     if (!fn)
         return;
     // B18R11: saved assigned after the Helper00407390
@@ -1102,7 +1108,17 @@ void Func00408010(void *a)
     // seats that order instead of cdq right after the call.
     int lo = Helper00407390(0);
     saved = (void *)*(volatile void **)&g_004ED544; // B19R11
-    v = lo;
+    // B19R12: lo/hi as named register ints, hi computed
+    // right after the saved load (R11 __int64 v: obj 93
+    // vs orig 95 -- hi rematerialised by cdq at the fn
+    // call, no push/pop ebp; orig mov edi,[g_004ED544] /
+    // cdq / mov ebx,eax / push g_004ED530 / mov ebp,edx
+    // holds ebx/ebp across the Helper00407E90 call).
+    // Named register lo2/hi live across that call should
+    // seat ebx/ebp via the cdq, restoring push/pop ebp
+    // (+2). Mangling unchanged (local types only).
+    register int hi = lo >> 31;
+    register int lo2 = lo;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1113,7 +1129,7 @@ void Func00408010(void *a)
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    ((int (__cdecl *)(void *, __int64, void *))fn)(saved, v, a);
+    fn(saved, lo2, hi, a); // B19R12: declared 4-arg type
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn;
@@ -1550,8 +1566,21 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // is the remaining seat key: bOld born first should
     // take edi, the late result esi, and the arg setup
     // should follow orig order. Mangling unchanged.
-    register int result;
-    register CUnk004056E0 *bOld; // B19R10: after result
+    // B19R12: allocator classes swapped the other way --
+    // result char*, bOld scalar int (R11 int result born
+    // after bOld: same size, bOld=esi/result=edi swapped
+    // vs orig mov edx,[ebp+8] / push esi / push edi /
+    // mov edi,[ebp+0xc] / mov ecx,[edi+8] / lea eax,
+    // [ebp+0xc] / pushes / xor esi,esi; R6 int result
+    // vs pointer bOld also swapped, char* result with
+    // pointer bOld R5 swapped). Scalar-int bOld against
+    // pointer result is the untried class pairing and
+    // should seat esi=result / edi=bOld, which also
+    // restores orig mov esi,eax in the alloca epilogue
+    // and mov esi,[edi+4] in the else arm. Mangling
+    // unchanged (local types only).
+    register char *result;
+    register int bOld; // B19R10: after result
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
@@ -1615,9 +1644,10 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // esi=result / edi=bOld with orig push esi /
     // push edi / mov edi,[ebp+0xc] order, dropping
     // the extra byte. Mangling unchanged.
-    bOld = bParam; // B19R8: late assignment, see above
+    bOld = (int)bParam; // B19R8: late assignment, see above
     result = 0; // B19R11: born after bOld, see above
-    Helper00403100(amxArg, bOld->m_8, (int *)&bParam); // B19R10
+    Helper00403100(amxArg, ((CUnk004056E0 *)bOld)->m_8,
+                   (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
     // direct return in the alloca branch (B18R6 single
@@ -1633,11 +1663,13 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf)
-            return (char *)(result = (int)Helper0049FC99(buf, bOld->m_4));
+            return result = Helper0049FC99(
+                buf, ((CUnk004056E0 *)bOld)->m_4);
     } else {
-        result = (int)Helper00405120(bParam, (int *)bOld->m_4, 1);
+        result = Helper00405120(
+            bParam, (int *)((CUnk004056E0 *)bOld)->m_4, 1);
     }
-    return (char *)result;
+    return result;
 }
 
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)

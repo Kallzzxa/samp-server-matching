@@ -1180,8 +1180,17 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // +0x8..+0xc -- a source-live id value should claim
     // ESI at the increment while plain m_c lets the
     // later id use rematerialise, freeing ESI for node).
-    register int nid = ++m_c;
-    CNode00482F40 *node = (CNode00482F40 *)operator new(0x11b);
+    // B19R12: single-variable reuse -- node itself first
+    // holds ++m_c, then the operator new result (orig
+    // mov esi,[edi+0xc]/inc esi/push 0x11b/mov [edi+0xc],
+    // esi/call new/mov esi,eax; R11 register nid + plain
+    // node same size but nid in EAX, diffs +0x8/+0xa/
+    // +0x11/+0x19 -- nid short-lived took EAX while node
+    // claimed ESI; one variable live across both values
+    // should coalesce the increment into node's ESI
+    // home, with the push interleaving before the store).
+    register CNode00482F40 *node = (CNode00482F40 *)(++m_c);
+    node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1548,7 +1557,16 @@ struct CObj00475D30 {
     // register params; dummy+register steering obj
     // 100 vs 98, w in CX, pool spilled to the dead
     // dummy slot, fail block sunk to the end).
-    void Helper(unsigned short id);
+    // B19R12: Helper takes int, as the real callee
+    // 0x493270 does (?Wrap@CUnk00493270@@QAEXH@Z in
+    // smallfuncs22; orig mov dx,[esi+8]/cmp dx,1000
+    // 5-byte form, push edx at both tails; R11
+    // ushort Helper + sibling shape obj 92 vs 98, w
+    // in AX, tails merged -- an int arg must be
+    // pushed full-width, so w should claim DX,
+    // rotating global to ECX, pool to EDI with its
+    // push/pop, sub to EAX, b to CL).
+    void Helper(int id);
 };
 
 // B19R6: shaped dummy body for Helper (real callee
@@ -1733,12 +1751,21 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // way, restoring cmp dx 5-byte form, eax=sub,
     // cl=m_b4 and the duplicated push edx tails for
     // the missing 6 bytes).
+    // B19R12: each branch returns 1 itself (orig two
+    // full tails: xor eax/push edx/mov ecx,eax/call/
+    // mov eax,1/pop esi/ret and movzx ecx,cl/load/
+    // push edx/mov ecx,eax/call/mov eax,1/pop/ret,
+    // middle fail block; R11 shared return merged
+    // the tails, obj 92 vs 98 -- duplicated
+    // call+return suffixes should unmerge for the
+    // missing bytes, with int Helper above seating
+    // w in DX).
     if (g_p00475D30->GetPlayer(p->m_w8) && g_p00475D30->m_18) {
         if (p->m_b4 >= 0x80) {
             ((CObj00475D30 *)0)->Helper(p->m_w8);
-        } else {
-            g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
+            return 1;
         }
+        g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
         return 1;
     }
     return 0;
@@ -1870,7 +1897,17 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // obj 102 vs 103 -- plain b with volatile a was the
     // prologue-correct form, the missing byte is the
     // loop pad/w register below).
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    // B19R12: w declared before the call, initialised
+    // from b and passed to the id ctor (orig dx=b
+    // reloaded after the pushes, loop mov dx,[ecx]/
+    // cmp dx,0xffff 4-byte form; R11 w declared after
+    // the call took AX, cmp ax 3-byte form = the
+    // missing byte, obj 102 vs 103 through register/
+    // volatile-field doses -- a w live from the b
+    // load should coalesce into b's DX home and keep
+    // it for the loop, restoring the +1 byte).
+    register unsigned short w = b;
+    CObj00453A50 *obj = Helper(CId00453A50(a, w), 1, 1);
     if (!obj) {
         return 0;
     }
@@ -1880,7 +1917,7 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // cmp ax,0xffff 3-byte form = the missing byte, obj
     // 102 vs 103 -- first-declared register local should
     // claim DX, freeing the pad to its full 7 bytes).
-    register unsigned short w;
+    /* B19R12: w declared before the call, see above */
     // Batch 18 R2: i in the for-init (orig loop head carries
     // a 7-byte lea esp,[esp] align pad before the dx load;
     // separate i + for and do-while forms both came up
@@ -2867,29 +2904,30 @@ struct CArg0040C470 {
     // arg + plain ret without the ellipsis; mangling
     // becomes ?Insert@CUnk0040C470@@QAEXUCArg0040C470@@@Z
     // (coordinator units.csv row in report)).
-    CArg0040C470() {}
-    CArg0040C470(const CArg0040C470 &o) : m_0(o.m_0) {}
-    // B19R11: user dtor as well as copy ctor (R10
-    // copy ctor alone still gave thiscall ret 4,
-    // node in EAX, key EDI, n ESI, base EBX, obj 114
-    // vs 109; orig ecx=this, arg in first stack slot,
-    // plain ret, esi=node, ebx=key, eax=n, edi=base,
-    // and the sole caller at 0x40d746 pushes the node
-    // pointer, mov ecx,list, call, pop ecx cleanup --
-    // a UDT arg with a non-trivial dtor is destroyed
-    // by the caller in VC7.1, which should flip the
-    // callee to caller cleanup/plain ret without
-    // EH-tracking the empty dtor, rotating node/key/
-    // n/base to esi/ebx/eax/edi; mangling unchanged
-    // ?Insert@CUnk0040C470@@QAEXUCArg0040C470@@@Z).
-    ~CArg0040C470() {}
+    // B19R12: plain struct again, copy ctor/dtor
+    // removed (R11 dtor form obj 114 vs 109, prefix
+    // 8b vs orig 56 push esi -- still thiscall; see
+    // Insert definition below for the static form).
 };
 
 struct CUnk0040C470 {
     int m_0;
     CNode0040C470 *m_pp[1];
-    void Insert(CArg0040C470 arg); /* B19R10: see above */
 };
+
+// B19R12: static free form with dummy first param so
+// self takes ECX and the struct arg stays on the
+// stack with plain ret (orig push esi/esi=arg slot,
+// ecx=this throughout, plain ret, esi=node, ebx=key,
+// eax=n, edi=base, ebp=cur; R11 member+dtor obj 114
+// vs 109 prefix 8b, variadic member obj 108 rotated
+// with this in ESI, static form alone was obj 101 in
+// round 4 with the immature body -- static form with
+// the mature register body and no node local is
+// untried).  Mangling becomes
+// ?Insert0040C470@@YAXHPAUCUnk0040C470@@UCArg0040C470@@@Z
+// (coordinator units.csv row in report).
+void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg);
 
 // Orig: self in ECX, struct arg on the stack, plain ret (caller
 // cleanup) -- static-function register convention, not __fastcall
@@ -2911,7 +2949,7 @@ struct CUnk0040C470 {
 // member cleaned the arg itself, ret 4 = exactly the +2
 // obj delta).  Mangling becomes
 // ?Insert@CUnk0040C470@@QAAXUCArg0040C470@@ZZ (coordinator).
-void CUnk0040C470::Insert(CArg0040C470 arg) /* B19R10: see decl */
+void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: see decl */
 {
     // Batch 18 R2: no node local (orig esi=arg.m_0, eax=m_0
     // loaded before ebx=key, arg reloaded from its stack
@@ -2923,8 +2961,11 @@ void CUnk0040C470::Insert(CArg0040C470 arg) /* B19R10: see decl */
     // ecx=node/esi=this/edi=key rotated -- first
     // register local should claim ESI, freeing ECX to
     // stay this; tails still reload arg.m_0 as orig).
-    register CNode0040C470 *node = arg.m_0;
-    if (node && node->m_b9) {
+    // B19R12: no node local in the static form (orig
+    // esi=arg.m_0 loaded from its slot, tails reload
+    // arg.m_0; register node in variadic/member forms
+    // rotated this/node and obj 114 vs 109).
+    if (arg.m_0 && arg.m_0->m_b9) {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop
         // bottom and both tails; the n local added a copy
@@ -2934,7 +2975,7 @@ void CUnk0040C470::Insert(CArg0040C470 arg) /* B19R10: see decl */
         // 109 in the guarded-do-while shift form --
         // register base/pp/pos/i doses were inert, key
         // is the remaining unhinted callee-saved home).
-        register unsigned int key = node->m_4; /* B19R9: via register node */
+        register unsigned int key = arg.m_0->m_4; /* B19R12: via arg slot */
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
         // pp obj 108 vs 109).
@@ -2960,8 +3001,8 @@ void CUnk0040C470::Insert(CArg0040C470 arg) /* B19R10: see decl */
         // the loop bottom; the plain for search was obj 116
         // vs 109, the guarded do-while alone was obj 110 --
         // combined with the R9 for-loop shift it is untried).
-        if (m_0 > 0) {
-            base = m_pp;
+        if (self->m_0 > 0) {
+            base = self->m_pp;
             // B18R14: register pp cursor (orig esi=pp cursor,
             // ebp=*pp, cmp [ebp+4],ebx, ebp=m_0 reloaded at
             // the loop bottom; plain pp obj 108 vs 109).
@@ -2986,10 +3027,10 @@ void CUnk0040C470::Insert(CArg0040C470 arg) /* B19R10: see decl */
                 }
                 pos++;
                 pp++;
-            } while (pos < m_0);
+            } while (pos < self->m_0);
         }
-        m_pp[m_0] = arg.m_0;
-        m_0++;
+        self->m_pp[self->m_0] = arg.m_0;
+        self->m_0++;
         return;
     insert:
         // Round 9: for-loop shift (orig cmp eax,edx/jle skip,
@@ -3003,7 +3044,7 @@ void CUnk0040C470::Insert(CArg0040C470 arg) /* B19R10: see decl */
         // eax,edx and the shift loop behind the 6-byte
         // align pad; plain i obj 108 vs 109, register
         // base/pp/pos doses all inert at 108).
-        register int i = m_0;
+        register int i = self->m_0;
         // B19R6: revert R5 while shift (obj 114 vs 109,
         // prologue rotated) to the guarded do-while
         // (obj 108) and combine with register key above
@@ -3024,17 +3065,17 @@ void CUnk0040C470::Insert(CArg0040C470 arg) /* B19R10: see decl */
         // missing byte / ecx=this seating.
         if (i > pos) {
             do {
-                base[i] = m_pp[i - 1];
+                base[i] = self->m_pp[i - 1];
             } while (--i > pos);
         }
-        m_pp[pos] = arg.m_0;
-        m_0++;
+        self->m_pp[pos] = arg.m_0;
+        self->m_0++;
     }
 }
 
 int Anchor7C470(CArg0040C470 arg, CUnk0040C470 *self)
 {
-    self->Insert(arg);
+    Insert0040C470(0, self, arg); /* B19R12: static form */
     return self->m_0;
 }
 

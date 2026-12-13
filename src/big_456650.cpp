@@ -613,8 +613,25 @@ void __stdcall ProcessNetworkPacket(
         buffer[1] = 0;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
+        // B19R12: single-site port parameter at the
+        // banned SendTo (R11 volatile ba restored:
+        // obj 2986 vs orig 2989, -3 undershoot, size
+        // inert vs R10 const ba).  portAlias was a
+        // shrink lever from the overshoot era (R5/R6:
+        // disp32 port reloads at SendTo sites); at
+        // -3 the dose/response is to give ONE site
+        // back: the banned SendTo reads the port
+        // parameter directly, expecting one disp32
+        // reload (+3) toward orig while the other
+        // three SendTo sites keep the alias disp8
+        // form.  Risk inert if VC CSEs the parameter
+        // to the alias/systemAddress slot, or the
+        // shared banned/cookie SendTo tail un-merges
+        // (+more).  EH scopes untouched, funclets
+        // 4b0ea6/4b18db/4b1d10 should stay credited;
+        // no units.csv change.
         g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                          ba, portAlias);
+                          ba, port);
         return;
     }
 

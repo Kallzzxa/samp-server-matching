@@ -283,6 +283,29 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // retval=1 between the third load and store
             // reserves eax for the 1 exactly where orig
             // materialises it.  Same size expected.
+            // B19R12: retval=1 moved BEFORE the first
+            // copy (R11 barriers + single tmp + split
+            // retval=1: same size 166, esi seated, copy
+            // order/schedule orig, only 2 bytes off --
+            // first copy through eax, orig edx; copies
+            // 2/3 already edx).  With retval=1 split
+            // into the third copy, eax is free during
+            // copy 1 and the allocator colours tmp
+            // there; copies 2/3 go edx because eax is
+            // being reserved for the imminent 1.
+            // Assigning retval=1 up front makes eax
+            // live holding the 1 across all three
+            // copies, forcing tmp to edx for copy 1
+            // too, while the scheduler can still sink
+            // the mov eax,1 to orig's slot between the
+            // third load and store.  Same size
+            // expected; risk inert (compiler
+            // rematerialises the 1 at the tail and
+            // copy 1 stays eax) or mov eax,1 stays
+            // early (diff moves, size unchanged) --
+            // then a register-tmp / decl-order
+            // claimant is the remaining lever.
+            retval = 1; // B19R12: reserve eax before copies
             _ReadWriteBarrier();
             int tmp = *(int *)&self->m_86;
             *(int *)&self->m_3a = tmp;
@@ -300,7 +323,7 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // compiler should clone the known-1
             // epilogue as orig mov eax,1 between the
             // third copy load and store + pop esi.
-            retval = 1; // B19R11: split into third copy
+            // B19R12: retval=1 moved before copy 1 (above).
             *(int *)&self->m_42 = tmp;
         } else {
             // B18R11: explicit retval=0 in the else arm

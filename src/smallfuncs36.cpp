@@ -1366,6 +1366,27 @@ struct CResult974D {
     CResult974D(void *p) : m_0(p) {}
 };
 
+// B19R12: full frame-struct temp for Func004A974D
+// (see R12 note at the declaration).  Member order
+// mirrors orig slots from the deepest local up:
+// frameBuf [ebp-0x50], flag -0x48, saved80 -0x44,
+// saved7c -0x40, frameInfo -0x3c, savedCatch -0x38,
+// EH-registration gap, result -0x20.  Ctor body
+// (not initializer list, so result stores before
+// flag=0 as in orig) is trivial/no dtor: no EH
+// cleanup state expected.
+struct CFrame974D {
+    char frameBuf[8];
+    int flag;
+    void *saved80;
+    void *saved7c;
+    void *frameInfo;
+    void *savedCatch;
+    char _ehgap[0x14];
+    void *result;
+    CFrame974D(void *est) { result = est; flag = 0; }
+};
+
 // Batch 18 R3: volatile-est form judged same-size,
 // edi/esi param loads still ahead of mov ebx,ecx.
 // Make pExcept/pCatch volatile params too, read once
@@ -1551,8 +1572,42 @@ __declspec(noinline) static void *Func004A974D(
     // this prolog rotation is a scheduling wall)
     // or the ctor introduces an EH state byte
     // change in the scope table -- flag for CI.
-    CResult974D result(est);
-    char frameBuf[8];
+    // B19R12: ALL frame locals in one frame-struct
+    // temp (CFrame974D above), ctor-initialized from
+    // est (R11 single-member ctor result inert:
+    // exact size 452, first diff +0xd, obj mov edi,
+    // [ebp+0xc] / mov esi,[ebp+8] ahead of mov
+    // ebx,ecx, rest of span identical; R9 struct
+    // member store, decl order, barrier, volatile
+    // params/result, register hints incl. est R10,
+    // comma chain, optimize a/w-off all inert).
+    // Escalating the struct dose: result/flag/
+    // savedCatch/frameInfo/saved7c/saved80/frameBuf
+    // were separate locals whose slot stores are
+    // free IR nodes; as one address-taken aggregate
+    // (frameBuf address escapes to Helper004A165A)
+    // the ctor's result/flag stores sequence at the
+    // declaration as aggregate writes, so the
+    // volatile est read should claim ebx (mov
+    // ebx,ecx) before mov edi,[ebp+0xc] / mov esi,
+    // [ebp+8] / mov [ebp-0x20],ebx / and flag,0 as
+    // in orig.  Member order mirrors orig slots
+    // (frameBuf -0x50 .. result -0x20, EH gap
+    // preserved); ctor trivial/no dtor, EH shape
+    // and mangling unchanged.  Risks: aggregate
+    // reseats slots (then revert to R11 form, still
+    // 452) or ctor adds an EH state byte -- flag
+    // for CI; TU mates share only the /Os pragma.
+    // Upstream note: body is CRT frame.cpp
+    // CallCatchBlock (neighbors _CallCatchBlock2 /
+    // _CallSETranslator already lib:libcmt.lib
+    // adoptions), but this entry's ecx=handler /
+    // plain-ret convention matches no public
+    // _CallCatchBlock symbol I can verify, and it
+    // is absent from config/lib_matched.csv -- no
+    // adoption row proposed without a verified
+    // symbol name.
+    CFrame974D frame(est);
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi
     // param loads ahead of mov ebx,ecx (same size, first
@@ -1581,11 +1636,9 @@ __declspec(noinline) static void *Func004A974D(
     // initializers sequence in declaration order, so
     // mov ebx,ecx (result=est) precedes mov edi,[ebp+0xc]
     // / mov esi,[ebp+8].  Mangling unchanged.
-    int flag;
-    void *saved80;
-    void *saved7c;
-    void *frameInfo;
-    void *savedCatch;
+    // B19R12: flag/saved80/saved7c/frameInfo/
+    // savedCatch declarations removed -- now
+    // CFrame974D members (see frame above).
     // B19R6: result declared before the filter temps
     // excFlag/excTmp (orig mov ebx,ecx / mov edi,
     // [ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx;
@@ -1635,16 +1688,18 @@ __declspec(noinline) static void *Func004A974D(
     // shape, slots and mangling unchanged.
     int excFlag;
     CExcept36 *excTmp;
-    flag = 0; // B19R8: plain statement, see result above
-    savedCatch = *(void **)((char *)pCatch - 4);
-    frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
-    saved7c = Helper004A577D()->m_7c;
-    saved80 = Helper004A577D()->m_80;
+    // B19R12: flag=0 now in CFrame974D ctor above.
+    frame.savedCatch = *(void **)((char *)pCatch - 4);
+    frame.frameInfo =
+        Helper004A165A(frame.frameBuf, pExcept->m_18);
+    frame.saved7c = Helper004A577D()->m_7c;
+    frame.saved80 = Helper004A577D()->m_80;
     Helper004A577D()->m_7c = pExcept;
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            result.m_0 = Helper004A16EF(pCatch, b, result.m_0, c, d);
+            frame.result =
+                Helper004A16EF(pCatch, b, frame.result, c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&
@@ -1683,22 +1738,22 @@ __declspec(noinline) static void *Func004A974D(
             }
             Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
                          state);
-            result.m_0 = 0;
+            frame.result = 0;
         }
     } __finally {
-        *(void **)((char *)pCatch - 4) = savedCatch;
-        Helper004A16A3(frameInfo);
-        Helper004A577D()->m_7c = saved7c;
-        Helper004A577D()->m_80 = saved80;
+        *(void **)((char *)pCatch - 4) = frame.savedCatch;
+        Helper004A16A3(frame.frameInfo);
+        Helper004A577D()->m_7c = frame.saved7c;
+        Helper004A577D()->m_80 = frame.saved80;
         if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
             (pExcept->m_14 == 0x19930520 ||
              pExcept->m_14 == 0x19930521) &&
-            flag == 0 && result.m_0 != 0 &&
+            frame.flag == 0 && frame.result != 0 &&
             Helper004A1682(pExcept->m_18)) {
             Helper004A96E9(pExcept, Helper004A17F2());
         }
     }
-    return result.m_0;
+    return frame.result;
 }
 #pragma optimize("a", on)
 

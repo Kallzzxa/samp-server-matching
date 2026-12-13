@@ -718,6 +718,26 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // note); pp replaces p in the loop below.
     register CUnk0040E030 *pp = p;
     Helper00407E50(mutex);
+    // B19R12: IDENTIFIED verbatim upstream SQLite
+    // sqlite3TransferBindings(pFromStmt, pToStmt)
+    // (vdbeapi.c): Vdbe db@0 / nVar i16@0x3a /
+    // aVar@0x3c, Mem size 0x28, sqlite3 mutex@0x44;
+    // lock pTo mutex, MemMove(&pTo->aVar[i],
+    // &pFrom->aVar[i]) for i<pFrom->nVar, unlock,
+    // return SQLITE_OK. Adoption row reported
+    // (primary). Mirror fallback below is the
+    // upstream body shape: plain i (register i
+    // R10/R11 promoted i to EBP and pp to EDI vs
+    // orig pp=EBP/i=EDI) + indexed for-loop (the
+    // off-walk/entry-if forms were only tried with
+    // register i); pp as sole register claimant
+    // may claim EBP, plain i seat EDI by use.
+    int i;
+    for (i = 0; i < pp->m_3a; i++)
+        Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
+    Helper00407E90(a->m_0->m_44);
+    return 0;
+#if 0
     register int i;
     // B18R6: bound > i comparison form (orig entry cmp
     // word [ebp+0x3a],di / jle with bound as cmp left
@@ -763,6 +783,7 @@ int Func0040E030(CUnk0040E030 *volatile p,
     }
     Helper00407E90(a->m_0->m_44);
     return 0;
+#endif
 }
 
 // 0x0040e530
@@ -849,6 +870,31 @@ int Func0040E530(register CUnk0040E530 *p, int v)
     // xor eax,eax / test esi / jz; r live across the
     // test for the fallthrough return may materialize
     // xor ahead of it, body arms keep separate returns).
+    // B19R12: IDENTIFIED verbatim upstream SQLite
+    // dupedExprSize(Expr *p, int flags) (expr.c):
+    // Expr pLeft@8/pRight@0xc, helper 0x40e500 =
+    // dupedExprNodeSize, EXPRDUP_REDUCE=1. Adoption
+    // row reported (primary). Mirror fallback is
+    // the upstream body verbatim: plain nByte=0
+    // claimant before the null test (register r/rc
+    // claimants R10/R11 seated r=EBP/rc=EDI and
+    // sank xor to a separate null epilogue, obj 76
+    // vs orig 74; orig xor eax,eax/test esi/je
+    // epilogue, nByte=EDI, right result=EBP pushed
+    // inside the odd arm). No register locals: the
+    // += accumulation may seat nByte EDI and the
+    // pRight result EBP by use, and the shared
+    // return nByte may hoist xor ahead of the
+    // test (-2).
+    int nByte = 0;
+    if (p) {
+        nByte = Helper0040E500(v, p);
+        if (v & 1)
+            nByte += Func0040E530(p->m_8, v) +
+                     Func0040E530(p->m_c, v);
+    }
+    return nByte;
+#if 0
     if (p) {
         // B19R8: no pp alias; register p itself is the
         // orig single ESI claimant for the m_8/m_c loads.
@@ -933,6 +979,7 @@ int Func0040E530(register CUnk0040E530 *p, int v)
         return r; // B19R10: even fallthrough, see above
     }
     return 0;
+#endif
 }
 
 // 0x0040ed30
@@ -2198,10 +2245,28 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // every prior form sequenced the pool store as
         // a separate statement before the copy setup,
         // letting the scheduler hoist it ahead of EDI.
+        // B19R12: IDENTIFIED verbatim upstream RakNet
+        // ReliabilityLayer::InsertPacketIntoResendList
+        // (InternalPacket*, RakNetTimeNS i64, bool
+        // makeCopy, bool firstResend): lastAckTime
+        // i64@0xb8, resendList IsEmpty@0x40,
+        // resendQueue@0x58, internalPacketPool@0x728.
+        // Adoption row reported (primary; do not edit
+        // ReliabilityLayer.cpp). Mirror fallback:
+        // pool slot store sequenced AFTER the memcpy
+        // (R7-R11 every pre-copy pool store, plain/
+        // dst/struct-LHS, obj mov [esp+0x20],eax
+        // ahead of mov edi,eax at +0x52 vs orig mov
+        // edi,eax / mov [esp+0x20],eax / mov ecx,0x10
+        // / lea eax,[esp+0x20] / rep movsd). With the
+        // store program-ordered after the copy, the
+        // scheduler may hoist it only into the gap
+        // between the EDI seat and rep movsd, as
+        // orig, instead of ahead of the seat.
         void *pool;
-        *(CPacket0045C490 *)(pool =
-            m_728.Method0045BD60()) =
-            *(CPacket0045C490 *)data;
+        register void *dst = m_728.Method0045BD60();
+        memcpy(dst, data, sizeof(CPacket0045C490));
+        pool = dst;
         m_58.Method0044E2A0(&pool);
     } else {
         m_58.Method0044E2A0(&data);

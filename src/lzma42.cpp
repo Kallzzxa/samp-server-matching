@@ -55,7 +55,14 @@ static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
 // dict/a4v local permutation R1-R9 inert at +7
 // with dict in ebp -- top-level volatile scalar
 // is unmangled, row unchanged).
-int Func0048AAD0(CUnk0048AAD0 *p, volatile unsigned int dictSize,
+// B19R12: register dictSize parameter, volatile
+// dropped (R11 TU split inert, still +7 edi/ebp
+// swap: obj ebp=dict/edi=a4 vs orig edi=dict/
+// ebp=a4; R1-R10 every local decl/assign/volatile
+// permutation inert -- register param hint is
+// untried and may seat dictSize in edi at entry,
+// push edi first; mangling unchanged).
+int Func0048AAD0(CUnk0048AAD0 *p, register unsigned int dictSize,
                  unsigned int a3, unsigned int a4, unsigned int a5,
                  CAlloc424 *alloc)
 {
@@ -324,7 +331,13 @@ unsigned int *Helper0048ADC0_424(unsigned int lenLimit,
 // head for the delta test and the sbb/and mask;
 // plain size stayed in a register, -14 bytes).
 __declspec(noinline) unsigned int *Func0048AEB0(
-    volatile unsigned int lenLimit, volatile unsigned int matchPos,
+    // B19R12: plain matchPos (R11 TU split inert,
+    // +2; orig ebp=matchPos register-only, ptr0 in
+    // esi, delta edx -- volatile matchPos since
+    // B18 forces a slot home and rotates entry
+    // loads ptr0-first; other volatile params
+    // kept, scalar volatile is unmangled).
+    volatile unsigned int lenLimit, unsigned int matchPos,
     volatile unsigned int pos, const unsigned char *cur,
     // B18R13: volatile son pointer parameter (orig
     // son reloaded from its slot for the pair lea;
@@ -527,7 +540,13 @@ __declspec(noinline) void Func0048B030(
     // -3 at 298 -- the R5 volatile dose added
     // exactly +3 in the older frame).
     volatile unsigned int lenLimit,
-    volatile unsigned int matchPos,
+    // B19R12: plain matchPos (R11 TU split inert,
+    // +3 frame sub 0x10 vs orig 0xc; orig ebp=
+    // matchPos register-only and ptr0 reuses the
+    // matchPos parameter slot -- volatile matchPos
+    // since B18 keeps that slot home alive, ptr0
+    // takes a fifth frame slot; twin dose 48aeb0).
+    unsigned int matchPos,
     // B18R13: plain pos (orig edx=[pos] reload at the
     // loop tail under register pressure; volatile
     // pos over-pinned it, +5 bytes).
@@ -705,9 +724,18 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         // edi=hash2, ebp=hashValue spilled, edx=
         // delta2; register mask inflated frame to
         // sub 0xc and rotated hash homes, -4).
-        unsigned int mask = p->m_2c;
+        // B19R12: mask declared here, loaded after
+        // hash2Value below (R11 TU split inert, -4;
+        // orig ebx=m_2c loaded after cur[0]/cur[1]
+        // loads, before crc xor, ebx=pos late --
+        // mask-first folded to and edx,[esi+0x2c]
+        // with ebx=pos early; register mask R6 and
+        // plain mask R8 both -4, load position is
+        // the untried lever).
+        unsigned int mask;
         hashValue = p->m_60[cur[0]] ^ cur[1];
         hash2Value = hashValue & 0x3ff;
+        mask = p->m_2c;
         // B19R7: hash2Value spill restored on top of
         // the register mask + hashValue spill (orig
         // edi=hash2 through its slot, reloaded for
@@ -885,8 +913,16 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // [esp+8] and reloaded for the Spec call;
     // plain lenLimit overwrote the p parameter
     // slot at +0xe, twin prefix of 0x48b3a0).
-    volatile unsigned int lenLimit = p->m_10;
+    // B19R12: cur declared before plain lenLimit
+    // (R11 TU split inert; orig cmp eax,4 then
+    // mov [esp+8],eax own frame slot, cur later
+    // overwrites p slot -- volatile lenLimit R10
+    // homed in p slot with cmp mem, plain-first
+    // also p slot as in 48b210 where orig does
+    // reuse p slot; cur-first declaration should
+    // claim p slot for cur, lenLimit frame slot).
     unsigned char *cur;
+    unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
     unsigned int hash2Value;
     unsigned int hash3Value;
@@ -1088,8 +1124,16 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     // [esp+8] and reloaded for the Spec call;
     // plain lenLimit overwrote the p parameter
     // slot at +0xe, twin prefix of 0x48b560).
-    volatile unsigned int lenLimit = p->m_10;
+    // B19R12: cur declared before plain lenLimit
+    // (R11 TU split inert; orig cmp eax,4 then
+    // mov [esp+8],eax own frame slot, cur later
+    // overwrites p slot -- volatile lenLimit R10
+    // homed in p slot with cmp mem, plain-first
+    // also p slot as in 48b210 where orig does
+    // reuse p slot; cur-first declaration should
+    // claim p slot for cur, lenLimit frame slot).
     unsigned char *cur;
+    unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
     unsigned int hash2Value;
     unsigned int hash3Value;

@@ -146,7 +146,9 @@ double GetElapsedTime()
     // merged the tails (-8); result -= prev_time
     // makes cur a live stack value across the
     // subtraction on both paths.
-    static double prev_time = cur_sec;
+    // (B19R12: scalar static prev_time declaration
+    // replaced by the ctor-initialized struct static
+    // below, after the R5-R11 notes.)
     // B19R5: comma-sequenced prev_time store in the
     // return (plain subtraction, result -= R4, and
     // volatile prev_time R3 all merged the x87
@@ -234,9 +236,37 @@ double GetElapsedTime()
     // of the R8/R9 spill.  Perf branch untouched;
     // TU mates logprintf/flogprintf/LoadLogFile
     // matched, no shared locals, low risk.
-    double prev = prev_time;
+    // B19R12: prev_time as a ctor-initialized static
+    // struct temp (R11 prev copy + store-after back
+    // to obj 264 vs orig 272, tails merged; R7 copy +
+    // store-before 280, R8/R9 reversed/comma 276
+    // spill, R10 assignment-operand 240, volatile
+    // prev_time R3 262, const cur_sec R6 inert).
+    // Orig duplicates the tail across the guard:
+    // init fld st0/fld st1/fsubp/fxch/fstp prev_time
+    // vs steady fld prev_time/fld st1/fsubp/fxch/
+    // fstp prev_time, cur kept under the result --
+    // the init continuation is emitted in full, not
+    // store-then-reload merged.  A scalar static's
+    // initializer is a free store the merger sinks
+    // into the shared tail; a ctor call node for the
+    // static is sequenced at the declaration like a
+    // real call, so the continuation after the
+    // guard should duplicate as in orig (+8 to 272).
+    // Trivial/no dtor: no atexit/EH registration
+    // expected; guard bit1 shared with prev_counter
+    // unchanged (same function scope, declaration
+    // order kept).  Perf branch untouched; TU mates
+    // logprintf/flogprintf/LoadLogFile matched, no
+    // shared locals, low risk.
+    struct SPrevTime {
+        double t;
+        SPrevTime(double v) : t(v) {}
+    };
+    static SPrevTime prev_time(cur_sec);
+    double prev = prev_time.t;
     double result = cur_sec - prev;
-    prev_time = cur_sec;
+    prev_time.t = cur_sec;
     return result;
 }
 

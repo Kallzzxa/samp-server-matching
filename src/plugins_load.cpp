@@ -150,19 +150,37 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // Expect +5..+6 toward 360; risk the
             // compiler merges both entries fully
             // (inert) or picks ecx for the reload.
+            // B19R12: half-dose of the R11 duplicated
+            // cleanup (R11 full duplication: obj 362
+            // vs orig 360, +8 over R10's 354 -- the
+            // duplicated mov/push/FreeLibrary-call
+            // entry overshot the +5/+6 orig entry
+            // mov edx,[esi]/push edx/jmp-to-call).
+            // Now only the FreeLibrary call is
+            // duplicated in the Load else arm; the
+            // delete/return suffix is shared via an
+            // explicit goto label after the tail
+            // FreeLibrary, so cross-jump merging of
+            // the suffix is forced at the label
+            // instead of relying on identical-suffix
+            // detection across the conform block.
+            // Expect -2 toward 360; risk inert if
+            // R11 already merged the suffix fully
+            // (then the +2 lives elsewhere, e.g. the
+            // reload register or a near jump).
             if (pPluginData->Load(m_pPluginData)) {
                 m_Plugins.push_back(pPluginData);
                 return TRUE;
             } else {
                 FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
-                delete pPluginData;
-                return FALSE;
+                goto delete_plugin;
             }
         }
     } else {
         logprintf("  Plugin does not conform to architecture.");
     }
     FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
+delete_plugin:
     delete pPluginData;
     return FALSE;
 }

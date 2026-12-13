@@ -479,7 +479,7 @@ struct CBit44AWriteByte {
     // orig dead slot esp+0x20 and jmp the shared push
     // tail), version/serial back to plain/outlined as
     // R6. Expected between 1094 and 1100, toward 1089.
-    __forceinline void WriteByteName(unsigned char v)
+    void WriteByteName(unsigned char v) // B19R12: plain again (R11 direct-Write all sites regressed 1094->1112; restore R6 both-plain member shape, max site below is the new dose)
     {
         unsigned char b = v;
         ((CBit44A *)this)->Write((char *)&b, 8, 1);
@@ -585,8 +585,14 @@ void Func00497EF0(CRpc44A *arg)
         // (orig pushes 1/8/lea esp+0x18/mov 4/push then
         // jumps to the Write call only; member form
         // cross-jumped the whole push tail, -24 total).
-        unsigned char reason = 4;
-        bsOut.Write((char *)&reason, 8, 1);
+        // B19R12: max site via member WriteByte too (new
+        // site; R6 max plain + version/serial/name member
+        // was 1094/+5, R11 all-direct 1112/+23). Orig max
+        // pushes 1/8/lea then jmps to the Write call; the
+        // outlined member call may cross-jump its push
+        // tail with the chain sites. Expected below 1094
+        // toward 1089.
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(4);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
         // Batch 18 R14: revert R13 plain Write (1085 ->
         // 1106 regression) back to member WriteByte,
@@ -600,15 +606,13 @@ void Func00497EF0(CRpc44A *arg)
         // tail (byte in dead slot, lea ecx, jmp tail)
         // instead of outlined helper calls. Expected
         // below 1094 toward 1089.
-        unsigned char reason = 1;
-        bsOut.Write((char *)&reason, 8, 1);
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(1); // B19R12: restore R6 member shape, see max site
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
         // Batch 18 R11: serial branch member WriteByte
         // like version (orig serial byte esp+0x10 jmps
         // to the version lea ecx tail at 0x4981f2; R8
         // plain own temp duplicated the push tail).
-        unsigned char reason = 3; // B19R11: direct Write, see version branch
-        bsOut.Write((char *)&reason, 8, 1);
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(3); // B19R12: restore R6 member shape, see max site
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
         // Batch 18 R6: name branch plain Write own temp
@@ -623,8 +627,7 @@ void Func00497EF0(CRpc44A *arg)
         // inert); with WriteByteName forceinlined the
         // reason temp itself should land in orig's
         // esp+0x20 dead slot.
-        unsigned char reason = 2; // B19R11: direct Write, see version branch
-        bsOut.Write((char *)&reason, 8, 1);
+        ((CBit44AWriteByte *)&bsOut)->WriteByteName(2); // B19R12: restore R6 member shape, see max site
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -809,27 +812,32 @@ void Func00498340(CRpc44A *arg)
     // access below: scalar-replacement allocation order
     // may seat game in pool's dead edi and pid in
     // sender's dead esi. No size change expected.
-    struct {
-        CNet44A *game;
-        int pid;
-    } pg;
-    pg.pid = g_0051C18C44A->V57(sender);
-    pg.game = *(CNet44A *volatile *)&g_004FC43844A;
+    // B19R12: R11 frame-struct pair inert (same 4 diff
+    // bytes, obj game=esi/pid=edi vs orig game=edi/
+    // pid=esi; decl order/hints/identity/volatile/split
+    // all inert R1-R11). New route: pid reuses sender's
+    // own storage (sender dead after this V57) so pid
+    // should inherit sender's esi home, freeing pool's
+    // dead edi for the plain game local. No size change
+    // expected.
+    int &pid = *(int *)&sender;
+    pid = g_0051C18C44A->V57(sender);
+    CNet44A *game = *(CNet44A *volatile *)&g_004FC43844A;
     CPlayer44A *player =
-        pg.game->m_8->Method00463D80((unsigned short)pg.pid);
+        game->m_8->Method00463D80((unsigned short)pid);
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
     if (!player) {
         return;
     }
-    f.gamemode = pg.game->m_0; // B19R11: frame-struct pair, see above
+    f.gamemode = game->m_0; // B19R12: pid-in-sender, see above
     // Batch 18 R11: filter born into game's own local
     // (orig mov edi,[edi+4], filter reuses game edi;
     // a separate filter local competed for esi/ebx).
     // B19R5: filter into game's variable (see above).
-    pg.game = (CNet44A *)pg.game->m_4; // B19R11: frame-struct pair
-    CFilter44A *filter = (CFilter44A *)pg.game;
+    game = (CNet44A *)game->m_4; // B19R12: pid-in-sender, see above
+    CFilter44A *filter = (CFilter44A *)game;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -841,7 +849,7 @@ void Func00498340(CRpc44A *arg)
     // R11 filter-into-game reuse (orig movzx esi,si
     // between lea buf and the pushes; the separate
     // ushort pid16 widened into a scratch at push).
-    unsigned short pid16 = (unsigned short)pg.pid; // B19R11: frame-struct pair
+    unsigned short pid16 = (unsigned short)pid; // B19R12: pid-in-sender, see above
     if (filter->Method0046B200(pid16, f.buf)) {
         if (f.gamemode) {
             f.gamemode->Method0046DE60(pid16, f.buf);
@@ -1208,8 +1216,17 @@ void Func00499090(CRpc44A *arg)
     // [esp+0x18], reloaded esi for the final V32) and
     // tick declared before id again -- R1's id-first swap
     // alone did not flip the ebx/ebp assignment.
+    // B19R12: sender/tick/id in ONE frame struct (R11
+    // separate it{ tick; id } pair inert, same 4 diff
+    // bytes obj id=ebp/tick=ebx vs orig id=ebx/tick=
+    // ebp; decl/hints/identity/ushort/split inert
+    // R1-R10). Scalar-replacement order sender,tick,id
+    // may seat id in sender's dead ebx and tick in ebp
+    // (loop i reuses it). No size change expected.
     struct {
         CId44A sender;
+        int tick;
+        int id;
     } sw;
     sw.sender = arg->m_8;
     // Batch 18 R13: direct sw.sender access, no
@@ -1301,11 +1318,7 @@ void Func00499090(CRpc44A *arg)
     // direct member access below: scalar-replacement
     // order may seat id in sender's dead ebx and tick
     // in ebp (loop i reuses it). No size change expected.
-    struct {
-        int tick;
-        int id;
-    } it;
-    it.id = g_0051C18C44A->V57(sw.sender);
+    sw.id = g_0051C18C44A->V57(sw.sender); // B19R12: merged struct, see sw
     if (!g_004FC43844A) {
         return;
     }
@@ -1316,21 +1329,21 @@ void Func00499090(CRpc44A *arg)
     // live range born in eax may reseat tick into
     // ebp (orig mov ebp,eax, loop i reuses it) and
     // leave sender's dead ebx for id. No size change.
-    it.tick = g_004FC43844A->Method004933A0(); // B19R11: frame-struct pair, see above
-    unsigned short id16 = (unsigned short)it.id; // B19R11: frame-struct pair
+    sw.tick = g_004FC43844A->Method004933A0(); // B19R11: frame-struct pair, see above
+    unsigned short id16 = (unsigned short)sw.id; // B19R11: frame-struct pair
     if (id16 >= 1000 || !pool->m_24de4[id16]) {
         return;
     }
-    if (!pool->Method00466120(it.id)) { // B19R11: frame-struct pair
+    if (!pool->Method00466120(sw.id)) { // B19R11: frame-struct pair
         return;
     }
     // Batch 18 R6: last inlined into the tick test (orig
     // m_4274 load to eax, tick-last in ecx; named last
     // competed for a callee-saved reg at exact size).
-    if (it.tick - pool->m_4274[id16] < 2000) { // B19R11: frame-struct pair
+    if (sw.tick - pool->m_4274[id16] < 2000) { // B19R11: frame-struct pair
         return;
     }
-    pool->m_4274[id16] = it.tick; // B19R11: frame-struct pair
+    pool->m_4274[id16] = sw.tick; // B19R11: frame-struct pair
     highest = pool->m_30d50;
     // Batch 17 R8: R7 for-init i grew 524->534 and regs
     // rotated (sender esi/pool edi/id ebp/tick ebx vs
@@ -2381,9 +2394,15 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // B19R9: member WriteShortT removed; the free
         // WriteShortT44C helper above replaces it.
     } frame;
-    int &x = frame.x;
-    CByte44C &b = frame.b;
     CBit44C &bs = frame.bs;
+    // B19R12: R11 local-union temps regressed to 761
+    // (+31; R10 union-w overlay 745, R9 free helper
+    // 740, best 728). Twin-copy the MATCHED sibling
+    // Wrap0049DD70 shape for ALL writes: inline
+    // WriteInt44C/WriteByte44C/Write16U44C param temps
+    // (orig RakNet Write<T> temps coalesce into the
+    // x esp+8 / b esp+0xc slots, frame 0x11c kept by
+    // the frame struct). Expected below 740 toward 730.
     // Batch 17 R2: original widens each ushort member into
     // the int temp (xor reg + mov reg16 + dword slot store);
     // writing the ushort member directly gave a word store.
@@ -2431,9 +2450,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // u.x=0 / u.w=member / x=u.x should scalar-replace
         // into orig xor eax/mov ax,[esi]/dword store at x
         // with no home slot. Expected toward 730.
-        union { int x; unsigned short w; } u;
-        u.x = 0; u.w = m_0; x = u.x;
-        bs.Write44C((char *)&x, 16, 1);
+        Write16U44C(&bs, m_0); // B19R12: twin helper, see frame note
     }
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
@@ -2441,24 +2458,15 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // the first Write) so it stays register-only.
     int i = 0;
     // (frame struct declared above; see R7 note there)
-    x = m_2;
-    bs.Write44C((char *)&x, 32, 1);
-    x = m_3a;
-    bs.Write44C((char *)&x, 32, 1);
-    x = m_3e;
-    bs.Write44C((char *)&x, 32, 1);
-    x = m_42;
-    bs.Write44C((char *)&x, 32, 1);
-    x = m_4a;
-    bs.Write44C((char *)&x, 32, 1);
-    x = m_4e;
-    bs.Write44C((char *)&x, 32, 1);
-    x = m_52;
-    bs.Write44C((char *)&x, 32, 1);
-    x = m_a0;
-    bs.Write44C((char *)&x, 32, 1);
-    b.m_0 = m_97;
-    bs.Write44C((char *)&b, 8, 1);
+    WriteInt44C(&bs, m_2); // B19R12: twin helper
+    WriteInt44C(&bs, m_3a); // B19R12: twin helper
+    WriteInt44C(&bs, m_3e); // B19R12: twin helper
+    WriteInt44C(&bs, m_42); // B19R12: twin helper
+    WriteInt44C(&bs, m_4a); // B19R12: twin helper
+    WriteInt44C(&bs, m_4e); // B19R12: twin helper
+    WriteInt44C(&bs, m_52); // B19R12: twin helper
+    WriteInt44C(&bs, m_a0); // B19R12: twin helper
+    WriteByte44C(&bs, m_97); // B19R12: twin helper
     // Batch 19 R1: a4/a6 as block-scope ushort locals
     // like the first write (orig xor reg/mov reg16/
     // dword store at x x3; one helper-param site still
@@ -2480,9 +2488,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // u.x=0 / u.w=member / x=u.x should scalar-replace
         // into orig xor eax/mov ax,[esi]/dword store at x
         // with no home slot. Expected toward 730.
-        union { int x; unsigned short w; } u;
-        u.x = 0; u.w = m_a4; x = u.x;
-        bs.Write44C((char *)&x, 16, 1);
+        Write16U44C(&bs, m_a4); // B19R12: twin helper, see frame note
     }
     {
         // B19R7: R6 w-into-x fixed the frame (0x11c) but
@@ -2498,9 +2504,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // u.x=0 / u.w=member / x=u.x should scalar-replace
         // into orig xor eax/mov ax,[esi]/dword store at x
         // with no home slot. Expected toward 730.
-        union { int x; unsigned short w; } u;
-        u.x = 0; u.w = m_a6; x = u.x;
-        bs.Write44C((char *)&x, 16, 1);
+        Write16U44C(&bs, m_a6); // B19R12: twin helper, see frame note
     }
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
@@ -2514,20 +2518,13 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // jnz body / cmp ax / jz skip; the || form
         // emitted the second cmp as a widening, -2).
         if (!(m_a4 == neg && m_a6 == neg)) {
-        x = m_a8;
-        bs.Write44C((char *)&x, 32, 1);
-        x = m_ac;
-        bs.Write44C((char *)&x, 32, 1);
-        x = m_b0;
-        bs.Write44C((char *)&x, 32, 1);
-        x = m_b4;
-        bs.Write44C((char *)&x, 32, 1);
-        x = m_b8;
-        bs.Write44C((char *)&x, 32, 1);
-        x = m_bc;
-        bs.Write44C((char *)&x, 32, 1);
-        b.m_0 = m_c0;
-        bs.Write44C((char *)&b, 8, 1);
+        WriteInt44C(&bs, m_a8); // B19R12: twin helper
+        WriteInt44C(&bs, m_ac); // B19R12: twin helper
+        WriteInt44C(&bs, m_b0); // B19R12: twin helper
+        WriteInt44C(&bs, m_b4); // B19R12: twin helper
+        WriteInt44C(&bs, m_b8); // B19R12: twin helper
+        WriteInt44C(&bs, m_bc); // B19R12: twin helper
+        WriteByte44C(&bs, m_c0); // B19R12: twin helper
         }
     }
     // Batch 17 R9: orig guard is mov eax,[m_c1]/cmp
@@ -2538,8 +2535,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // Batch 18 R3: no count local -- orig byte-loads m_c1
     // for the write and reloads it for guard/bottom cmp;
     // the count local cached it (-6).
-    b.m_0 = *(unsigned char *)&m_c1;
-    bs.Write44C((char *)&b, 8, 1);
+    WriteByte44C(&bs, *(unsigned char *)&m_c1); // B19R12: twin helper
     // Batch 17 R5: R4 while-form still cmp-mem guard + jl
     // bottom (-2); orig reloads m_c1 into eax for the guard
     // (cmp eax,edi / jle) and bottom test is jne. Guarded
@@ -3697,7 +3693,17 @@ int Func004AFD1644D(int sig)
     // xor esi zero reg): zero init + handler/global
     // compares against it should seat the zero in ecx
     // as orig. Remaining +21 is the funclet wall.
-    register void *global = 0; // B19R10: R9 pointer global still and [global],0 at +0xc (orig xor ecx,ecx/mov [ebp-0x1c],ecx); register home + decl initializer should emit xor ecx zero reg + slot store (EH funclet forces the home slot). Size 377/+21 funclet wall unchanged expected.
+    // B19R12: R10 register-pointer global still and
+    // [global],0 at +0xc (orig xor ecx,ecx / mov
+    // [ebp-0x1c],ecx, ecx zero reg kept for handler/
+    // global cmps, _lock push, EH state, ptd/slot
+    // zero stores). Explicit zero claimant used at
+    // every orig-ecx site below (B17R8 named zero
+    // alone was inert -- declaration only, no uses);
+    // global back to plain int. Expected prefix xor
+    // ecx + cmp edi,ecx; +21 funclet wall remains.
+    int zero = 0;
+    int global = zero; // B19R10: R9 pointer global still and [global],0 at +0xc (orig xor ecx,ecx/mov [ebp-0x1c],ecx); register home + decl initializer should emit xor ecx zero reg + slot store (EH funclet forces the home slot). Size 377/+21 funclet wall unchanged expected.
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -3727,17 +3733,17 @@ int Func004AFD1644D(int sig)
     case 22:
         handler = g_0051C6B844D;
         slot = &g_0051C6B844D;
-        global = (void *)1; // B19R9: pointer global
+        global = 1; // B19R12: plain int global
         break;
     case 21:
         handler = g_0051C6B444D;
         slot = &g_0051C6B444D;
-        global = (void *)1; // B19R9: pointer global
+        global = 1; // B19R12: plain int global
         break;
     case 15:
         handler = g_0051C6BC44D;
         slot = &g_0051C6BC44D;
-        global = (void *)1; // B19R9: pointer global
+        global = 1; // B19R12: plain int global
         break;
     case 4:
     case 8:
@@ -3754,21 +3760,21 @@ int Func004AFD1644D(int sig)
     case 2:
         handler = g_0051C6B044D;
         slot = &g_0051C6B044D;
-        global = (void *)1; // B19R9: pointer global
+        global = 1; // B19R12: plain int global
         break;
     default:
         return -1;
     }
     if (handler == (CSigHandler44D)1)
         return 0;
-    if (handler == (CSigHandler44D)0)
+    if (handler == (CSigHandler44D)zero) // B19R12: zero claimant
         Helper004A296344D(3);
-    if (global != 0) // B19R9: pointer global
-        Helper004A3A6F44D(0);
+    if (global != zero) // B19R12: zero claimant
+        Helper004A3A6F44D(zero);
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {
             saved58 = pv.ptd->m_58;
-            pv.ptd->m_58 = 0;
+            pv.ptd->m_58 = zero; // B19R12: zero claimant
             if (sig == 8) {
                 saved5c = pv.ptd->m_5c;
                 pv.ptd->m_5c = 0x8c;
@@ -3788,15 +3794,15 @@ int Func004AFD1644D(int sig)
             for (;;) {
                 if (i >= g_004EC83C44D + g_004EC83844D)
                     break;
-                pv.ptd->m_54[i * 3 + 2] = 0;
+                pv.ptd->m_54[i * 3 + 2] = zero; // B19R12: zero claimant
                 i++;
             }
         } else {
-            *slot = 0;
+            *slot = (CSigHandler44D)zero; // B19R12: zero claimant
         }
     } __finally {
         if (global)
-            Helper004A39BA44D(0);
+            Helper004A39BA44D(zero); // B19R12: zero claimant
     }
     if (sig == 8)
         ((CSigHandler2_44D)handler)(8, pv.ptd->m_5c);
@@ -4437,7 +4443,12 @@ manual:
     // from the slot to __expandtime; plain flag may
     // stay register-only). Expected +~16 from 1123
     // toward orig 1139.
-    unsigned int *count = countParam;
+    // B19R12: R11 tm-alias shrank 1123->1108 (-31;
+    // volatile-next inert). Volatile-count shadow was
+    // +36 at the old baseline (R8 1159/+20) -- at the
+    // new baseline it should land ~1144, near orig
+    // 1139. Out stays plain (volatile-out was +54).
+    unsigned int *volatile count = countParam;
     char **out = outParam;
     while (*fv.format) {
         if (!*count)
@@ -4720,7 +4731,16 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // store + tail check is ~7 bytes = the delta),
     // declared before ld so digits stays below ld
     // (orig digits ebp-0x30, frame 0x5c vs obj 0x54).
-    char digits[25];
+    // B19R12: R10 plain char[25] still no GS cookie
+    // (1021/-7, frame 0x54 vs orig 0x5c, cookie
+    // [ebp-4] + tail check = the delta). smallfuncs27
+    // precedent: VC7.1 /GS triggers on an unsigned
+    // short array buffer shape, not char/struct-int.
+    // digits as ushort[13] viewed as char* (logic caps
+    // at 25). Expected cookie load/store + check call
+    // and frame toward 0x5c.
+    unsigned short digitsW[13];
+    char *digits = (char *)digitsW;
     struct {
         CLd12_44D ld;
     } fr;

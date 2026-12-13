@@ -41,12 +41,15 @@ extern int Helper00403100_37A(void *amx, int addr, int **out);
 static char *Helper004039E0_37A(int value, int hex, int width, ...); // B18R6: buf stack tail
 // 0x00403d30: ecx=&state, ebx=&sign, edi=&width, esi=&prec,
 // &fill/ch on stack in orig; static shaped dummy at file end.
-static int Helper00403D30_37A(int *state, char *sign, int *width,
-                              int *prec, int ch, char *fill);
-    // B19R7: orig ecx=&state, ebx=&sign, edi=&width, esi=&prec,
-    // stack ch,&fill (add esp,8); R6 (width,state,sign,prec,...)
-    // pushed 4 stack args, add esp,10, obj +16. Sole caller
-    // 0x403e00 (grep-verified).
+static int Helper00403D30_37A(int ch, int *state, char *sign,
+                              int *width, int *prec, char *fill);
+    // B19R12: upstream formatstate param order (c,state,sign,
+    // width,digits,filler; old amxcons has no decpoint). Orig
+    // ecx=&state, ebx=&sign, edi=&width, esi=&prec, stack
+    // ch,&fill (add esp,8); R7-R11 (state,sign,width,prec,ch,
+    // fill) order left 0x403e00 obj +12..+17 with the excess
+    // before the printvalue call (+0xfa reloc vs orig +0xea),
+    // i.e. in the formatstate setup. Sole caller 0x403e00.
 extern int Helper004030F0_37A(void *amx, int code);
 static void Helper00404150_37A(int ch, int *col);
 // 0x004041b0: ebx=count, edi=array, value/amx on stack in orig.
@@ -211,13 +214,13 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // B19R9: half-dose -- count struct slot only, state plain
     // (address-taken state slots anyway; R8 pair overshot
     // +16 -> -13 with an ebp frame orig does not have)
-    // B19R11: volatile count slot (R10 obj +12 = duplicated
-    // return epilogue: no-params path returns edi=0, format
-    // path returns count slot; orig single epilogue loads
-    // count slot [esp+14] on both paths). Volatile forces
-    // slot store/load so both paths share the epilogue;
-    // expected -12 size, slot offsets still shifted -4.
-    struct { volatile int count; } cs;
+    // B19R12: volatile count REVERTED (R11 dose response:
+    // obj +12 -> +17; orig in fact has two epilogues --
+    // no-params returns edi=0 at 0x403e7d, format path loads
+    // count slot at 0x403f41 -- so the duplicated epilogue
+    // was not the excess). Plain count slot again; the new
+    // lever this round is the formatstate dummy param order.
+    struct { int count; } cs;
 #define count cs.count
     int state;
     count = 0;
@@ -249,8 +252,8 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                               // below buf, reload per compare)
         do { // B19R2: cells param walk (orig ebp), no p copy
             ch = (char)*cells;
-            r = Helper00403D30_37A(&state, &sign, &width, &prec,
-                                   (int)ch, &fill); // B19R7 order
+            r = Helper00403D30_37A((int)ch, &state, &sign, &width,
+                                   &prec, &fill); // B19R12 upstream order
             // B19R10: switch(r) form (orig cmp -1 je putchar
             // block at end, test je max-check, cmp 1 jne end,
             // printvalue fallthrough; R9 if-chain put putchar
@@ -729,8 +732,16 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // ---- 0x00405f60 (401 bytes): pack length chars from src cells
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
-static int Func00405F6037B(int *src, int *dst, int offset,
-                           int length)
+static int Func00405F6037B(int *dst, int *src, int length,
+                           int offset)
+    // B19R12: upstream amx_StrPack param order (dest,source,
+    // len,offs) -- the order the orig compiler saw. R8-R11
+    // (src,dst,offset,length) seated offset in eax and src
+    // in edx (0x4066c0 same-size 2-byte swap at +0x140/+0x143:
+    // lea edx,[edx+ebx*4]/mov eax,edi vs orig lea eax/mov
+    // edx,edi) and push ebx vs orig push ebp at +0x3 here.
+    // Orig convention eax=src, ecx=dst, edx=offset, stack
+    // length. Mangling unchanged (PAH0HH). Callers updated.
     // B19R7: plain length + plain rem/shift slots (volatile
     // length R6 + volatile rem R5 + volatile shift pair R4
     // stacked to +36: length slot reloads, sar vs orig shr,
@@ -895,7 +906,7 @@ int Func004063A037B(void *amx, CUnk004063A0 *params)
     if (Helper004061C037B(amx, endAddr))
         return Helper004030F037B(amx, 10);
     if (packed) {
-        result = Func00405F6037B(src, dst, lenDst, lenSrc);
+        result = Func00405F6037B(dst, src, lenSrc, lenDst); // B19R12 upstream order
     } else {
         int *d = dst + lenDst;
         result = Helper0040610037B(src, lenSrc, d);
@@ -984,8 +995,8 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
             done++;
             count--;
         }
-        result = Func00405F6037B(src + ((unsigned int)start >> 2), dst, done,
-                                   count);
+        result = Func00405F6037B(dst, src + ((unsigned int)start >> 2),
+                                   count, done); // B19R12 upstream order
         // B19R4: twin tail suffixes in both arms (obj +1,
         // prefix push ebx vs orig push ebp; identical return
         // suffixes cross-jump-merge per R4 lever and let
@@ -1049,7 +1060,7 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
     }
     if (*dst == 0) {
         if ((unsigned int)*src > 0xffffff)
-            Func00405F6037B(src, dst, 0, lenSrc);
+            Func00405F6037B(dst, src, lenSrc, 0); // B19R12 upstream order
         else
             Helper0040610037B(src, lenSrc, dst);
         return 1;
@@ -2761,7 +2772,16 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // choose cmpsw ecx=5) should emit repe cmpsb ecx=10 with
     // edi=string/esi=name and seat this in ebp. Expected
     // +8 size toward orig 386 and orig prefix shape.
-    if (!memcmp(name, "127.0.0.1", sizeof(CExempt37E)))
+    // B19R12: R11 memcmp-literal still wrong shape (obj +4,
+    // prefix +0x1a mov ecx vs orig mov edi,0x4baa98; compiler
+    // expanded the known literal contents). Plain strcmp
+    // against the known-size extern array instead: orig
+    // xor eax,eax / mov ecx,10 / repe cmpsb / jz is exactly
+    // the strcmp intrinsic expansion when one side's length
+    // (10 incl. NUL) is known from the array decl, with
+    // edi=global, esi=name. Never tried: R6-R9 memcmp-global,
+    // R10 strncmp-global (call), R11 memcmp-literal.
+    if (!strcmp(name, g_sz004BAA98))
         return;
     if (!name || !*name)
         return;
@@ -2909,10 +2929,10 @@ static __declspec(noinline) char *Helper004039E0_37A(int value, int hex,
     Helper004039B0_37A(neg + buf, i - neg);
     return buf;
 }
-static __declspec(noinline) int Helper00403D30_37A(int *state, char *sign,
-                                                   int *width, int *prec,
-                                                   int ch, char *fill)
-{
+static __declspec(noinline) int Helper00403D30_37A(int ch, int *state,
+                                                   char *sign, int *width,
+                                                   int *prec, char *fill)
+{ // B19R12: upstream formatstate order (see decl); body unchanged
     // B19R9: upstream formatstate body shape (switch(*state)
     // first, sign/fill/width/prec stores inside cases, no
     // shape call; R7 dummy called Helper004039B0(sign,

@@ -123,14 +123,30 @@ void CUnk00466880::Wrap(int to)
     // R9 and every self/pool alias dose R1-R9 seated
     // this=EDI/pool=EBX, same size; i has no slot, so
     // b/x/pool/highest slot order is unchanged).
+    // B19R12: frame struct pinning b/x/pool/highest/
+    // self slots in orig order, register hints
+    // dropped (orig this=EBX/pool=EDI, slots pool
+    // +0x18/highest +0x1c/this +0x20; every alias/
+    // declaration dose R1-R11 seated this=EDI/pool=
+    // EBX with slots rotated, same size).
     register int i = 0;
-    unsigned char b;
-    int x;
+    struct Frame40a {
+        unsigned char b;
+        char _pad40a[3];
+        int x;
+        CPool00466880_40a *pool;
+        int highest;
+        CUnk00466880 *self;
+    } frame40a;
+#define b40a frame40a.b
+#define x40a frame40a.x
+#define pool40a frame40a.pool
+#define highest40a frame40a.highest
+#define self40a frame40a.self
+    self40a = this;
     // B19R3: register pool (orig this=EBX, pool=EDI;
     // plain pool + register self B19R2 still gave
     // this=EDI/pool=EBX, push edi/mov edi,ecx +0x1e).
-    register CPool00466880_40a *pool;
-    int highest;
     // B18R3: i zeroed before bs ctor, do-while tail
     // (orig xor esi/ebp before ctor, cmp highest,0 jl,
     // inc ebp/movzx esi,bp/cmp esi,highest jle tail).
@@ -160,7 +176,6 @@ void CUnk00466880::Wrap(int to)
     // before bs in every position R1-R8 and implicit
     // this R5/R6/R9/R10 all seated this=EDI/pool=EBX,
     // same size; after-bs position untried).
-    register CUnk00466880 *self40a = this;
     // B18R11: highest loaded before pool (orig edi=pool,
     // eax=highest, cmp eax,0, pool/highest slot stores;
     // pool-first source scheduled the loads/stores the
@@ -169,8 +184,8 @@ void CUnk00466880::Wrap(int to)
     // eax=g, edi=[eax+8], eax=[ebx+0x30d50], cmp,
     // slot stores pool/highest; highest-first
     // B18R11/B19R2 kept this/pool regs swapped).
-    pool = g_004FC438_40a->m_8;
-    highest = self40a->m_30d50;
+    pool40a = g_004FC438_40a->m_8;
+    highest40a = self40a->m_30d50;
     // R7: for-loop form (orig jmp into body, inc/cmp/jle
     // tail; if+do-while was +1).
     // B18R2: i seeded in the for-init, guards nested
@@ -178,7 +193,7 @@ void CUnk00466880::Wrap(int to)
     // cmp slot,1 / cmp bp,to-word as separate jcc).
     // B18R6: for-loop form (orig jmp into body, inc
     // ebp/movzx esi,bp/cmp esi,highest jle tail).
-    for (; (unsigned short)i <= highest; ++i) {
+    for (; (unsigned short)i <= highest40a; ++i) {
             // B18R9: ushort index casts on every array
             // access (orig movzx esi,bp once, esi indexes
             // m_24de4/m_2de6c/m_25d84 and imul esi,0x19
@@ -194,33 +209,37 @@ void CUnk00466880::Wrap(int to)
                 // B18R13: v loaded before b is set (orig
                 // test m_2de6c, load elem, edi=v, setnz b
                 // slot; b-first scheduled setnz early).
-                int v = pool->m_25d84[(unsigned short)i]->m_3024;
-                b = pool->m_2de6c[(unsigned short)i] != 0;
+                int v = pool40a->m_25d84[(unsigned short)i]->m_3024;
+                b40a = pool40a->m_2de6c[(unsigned short)i] != 0;
                 char *name = self40a->m_26d24[(unsigned short)i];
                 // B18R14: int len (orig len=EBX full
                 // strlen, byte store bl, movzx eax,bl for
                 // Write2; unsigned-char len B18R8 forced
                 // a byte local at the same size).
                 int len = strlen(name);
-                x = i;
-                bs.Write((char *)&x, 16, 1);
-                x = v;
-                bs.Write((char *)&x, 32, 1);
+                x40a = i;
+                bs.Write((char *)&x40a, 16, 1);
+                x40a = v;
+                bs.Write((char *)&x40a, 32, 1);
                 // B18R10: byte Writes reuse the x slot
                 // (orig lea ecx,[esp+0x18] after two pushes
                 // = x at esp+0x14, mov [x],al then mov
                 // [x],bl; separate byte local B18R5 shared
                 // the b slot esp+0x10 instead).
-                *(unsigned char *)&x = b;
-                bs.Write((char *)&x, 8, 1);
-                *(unsigned char *)&x = (unsigned char)len;
-                bs.Write((char *)&x, 8, 1);
+                *(unsigned char *)&x40a = b40a;
+                bs.Write((char *)&x40a, 8, 1);
+                *(unsigned char *)&x40a = (unsigned char)len;
+                bs.Write((char *)&x40a, 8, 1);
                 bs.Write2(name, (unsigned char)len);
                 g_004FC438_40a->Send00493C10(g_sz004BB2B8_40a, &bs, to, 2);
             }
     }
+#undef b40a
+#undef x40a
+#undef pool40a
+#undef highest40a
+#undef self40a
 }
-
 // ---- 0x00466c00 (global TextDraw create, 2048 slots) ----
 #pragma pack(push, 1)
 struct CObj00466C00_40a {
@@ -648,18 +667,28 @@ void CUnk00467860::Wrap(int id, int to)
     // trailer x3 esp+0xc; union x member R10 and
     // pointer/reference aliases R7-R9 all landed
     // every tail disp +4, same size).
-    if ((*(int *)&frame40a.pkt = strlen(elem->m_ce)) != 0) {
+    // B19R12: tail x as a separate local declared
+    // before the bs2 block (orig strlen/id/
+    // byte stores and Write leas at the dead pkt
+    // slot esp+0x10; cast/union/alias stores into
+    // pkt R7-R11 all landed at pkt+4 esp+0x14,
+    // same size; a plain local may share the dead
+    // pkt slot base).
+    {
+        int x40a = strlen(elem->m_ce);
+        if (x40a != 0) {
         CBit40a bs2;
         // B18R8: int len (orig len=EBX full strlen,
         // byte store bl, movzx eax,bl for Write2;
         // B18R7 unsigned-char local was same-size).
         int len = strlen(elem->m_ce);
-        *(int *)&frame40a.pkt = id;
-        bs2.Write((char *)&frame40a.pkt, 16, 1);
-        *(unsigned char *)&frame40a.pkt = (unsigned char)len;
-        bs2.Write((char *)&frame40a.pkt, 8, 1);
+        x40a = id;
+        bs2.Write((char *)&x40a, 16, 1);
+        *(unsigned char *)&x40a = (unsigned char)len;
+        bs2.Write((char *)&x40a, 8, 1);
         bs2.Write2(elem->m_ce, (unsigned char)len);
         g_004FC438_40a->Send00493C10(g_sz004BB330_40a, &bs2, to, 2);
+        }
     }
     if (elem->Method004899D0()) {
         char *s = elem->Method004899C0();
@@ -888,7 +917,20 @@ void CUnk00468540::Process()
     // +0x68, memset 0x40; exact-0x40 array R8-R10
     // shrank the frame to 0x1150 at +0x7 and the
     // direct-index dose R10 took obj +1 -> +18).
-    char szTmp[0x48];
+    // B19R12: szTmp exactly 0x40 inside a struct
+    // with 8 pad bytes before szContentType, memset
+    // sizeof(szTmp) (orig frame 0x1158, szTmp
+    // esp+0x20, szContentType +0x68, memset 0x40,
+    // peeled szTmp[strlen-1] load cl,[eax-1] with
+    // lea edi/xor ecx/dec eax and no strlen loop;
+    // 0x48 array + 0x40 memset R11 emitted the real
+    // strlen loop and scan p=ECX/c=AL, obj +1;
+    // exact-0x40 array alone R8-R10 shrank frame).
+    struct SzTmp40b {
+        char szTmp[0x40];
+        char _pad40b[8];
+    } szTmpU;
+#define szTmp szTmpU.szTmp
     char szContentType[0x100];
     char szRecvBuffer[0x1000];
     // B18R5: bool flags declared after the arrays (orig
@@ -898,7 +940,7 @@ void CUnk00468540::Process()
     bool bGotContentLen;
     int iReceived;
 
-    memset(szTmp, 0, 0x40);
+    memset(szTmp, 0, sizeof(szTmp));
     iTotalLen = 0;
     memset(szRecvBuffer, 0, sizeof(szRecvBuffer));
     bGotHeader = 0;
@@ -1138,6 +1180,7 @@ void CUnk00468540::Process()
     }
 }
 
+#undef szTmp
 // ---- 0x004688e0 (CHttpClient::Connect) ----
 struct CHostEnt40b {
     char *m_0;
@@ -1301,8 +1344,14 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // declaration/association dose R7-R9 scheduled
         // the w[i-2] load first, same size; volatile
         // load pins the first load's position).
+        // B19R12: both operand loads volatile, in
+        // orig order (orig mov eax,[edx-0x34] w[i-15]
+        // then mov ecx,[edx] w[i-2], s0 into EDI
+        // first; volatile x15 alone R11 still
+        // scheduled the w[i-2] load/s1 first, same
+        // size; two volatile loads pin load order).
         unsigned int x15 = *(volatile unsigned int *)&w[i - 15];
-        unsigned int x2 = w[i - 2];
+        unsigned int x2 = *(volatile unsigned int *)&w[i - 2];
         unsigned int s0 = ROTR40B(x15, 7) ^ ROTR40B(x15, 18) ^
                           (x15 >> 3);
         unsigned int s1 = ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^
@@ -1417,11 +1466,20 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // verbatim R10 has no guards/inc, obj -16;
     // i++ arms on the reference alias R7-R9 seated
     // i=EDX, same size).
-    ctx->m_0[i++] = 0x80;
-    if (i <= 0x38) {
-        memset(ctx->m_0 + i, 0, 0x38 - i);
+    // B19R12: duplicated 0x80 store in both arms
+    // via the reference alias, Conte arm split at
+    // i<0x38 (orig cmp eax,0x38/inc eax/jae else,
+    // separate memset expansion per arm with its
+    // own length guard, i=EAX; shared i++ store
+    // with merged memset R11 obj -16, verbatim
+    // upstream R10 also -16; duplicated-arm form
+    // R7-R9 was same-size).
+    if (i < 0x38) {
+        c40b.m_0[i++] = 0x80;
+        memset(c40b.m_0 + i, 0, 0x38 - i);
     } else {
-        memset(ctx->m_0 + i, 0, 0x40 - i);
+        c40b.m_0[i++] = 0x80;
+        memset(c40b.m_0 + i, 0, 0x40 - i);
         Func00469140(ctx, c40b.m_0);
         memset(c40b.m_0, 0, 0x38);
     }
@@ -1511,7 +1569,7 @@ struct CUnk0046A1C0 {
     }
     void Method0046A0C0(); // _Xlen
     int *Method00469CD0(int *dst, unsigned int count, int *src); // _Ufill
-    void Insert(int *pos, register unsigned int count,
+    void Insert(int *pos, unsigned int count,
                 const int &val);
 };
 
@@ -1522,7 +1580,14 @@ struct CUnk0046A1C0 {
 // B19R10: register count param (orig count=EDI,
 // capacity=EAX, this=ESI, push ecx v-slot at entry;
 // plain count with faithful shape R9 obj +21).
-void CUnk0046A1C0::Insert(int *pos, register unsigned int count,
+// B19R12: plain count param restored, posOff kept
+// (orig push ecx v-slot, capacity=EAX computed
+// before mov edi,[count slot], count=EDI,
+// begin=EDX; register count R10/R11 seated
+// capacity=EDI/count=EBX/begin=ECX, obj -5;
+// plain count with capacity local R8 was -2,
+// posOff was only tried with register count).
+void CUnk0046A1C0::Insert(int *pos, unsigned int count,
                           const int &val)
 {
     // B19R7: register self declared first, used for
@@ -1991,7 +2056,14 @@ void Func0046D3A0(char *out, int size, double val, int width,
     // loop, p=EDI loaded from the out slot [esp+0x54];
     // digit reference to the out slot R2-R9 stuck at
     // obj +15).
-    int &digit = *(int *)&out;
+    // B19R12: digit reference to the dead size slot
+    // with plain size param (orig ftol eax stored
+    // [esp+0x58] the size slot, fisub that slot,
+    // size=EBX/sign=EBP/i=ESI/10=ECX; digit-to-size
+    // R10 was only tried with register size, obj
+    // +26; plain size + digit-to-out R11 rotated
+    // sign=ESI/size=EBP/i=ECX/10=EBX, obj +15).
+    int &digit = *(int *)&size;
     int n;
     // B19R1: p assigned after the prec fix (orig prec
     // loaded/tested before p=EDI=out and size=EBX;
@@ -2151,7 +2223,7 @@ extern char g_sz004BC034_40c[];
 // write-backs are spill choice; volatile out R10
 // took obj +20 -> +29). Mangling out RAD -> PAD:
 // ?Func0046D680@@YAHPADHPAHPAXRAHPAH@Z.
-int Func0046D680(char *out, int size, register int *fmt,
+int Func0046D680(char *out, int size, int *fmt,
                  void *amx, int *volatile params, int *paramidx)
 {
     // R7: faithful while(*fmt) loop with shared fmt++ tail
@@ -2172,8 +2244,16 @@ int Func0046D680(char *out, int size, register int *fmt,
     // idx=EDI; plain locals R1-R7 gave frame 0x5c,
     // every slot shifted, fmt=EBX, idx=ESI, obj
     // +20).
+    // B19R12: pad word above buf (orig frame 0x60,
+    // buf ebp-0x60, remaining -4..len -0x1c; frame
+    // struct without pad R8-R11 gave frame 0x5c,
+    // buf ebp-0x5c, obj +31) and plain fmt param
+    // below (orig fmt=ECX with write-backs to its
+    // slot, idx=EDI, zero=EBX; register fmt R9-R11
+    // seated fmt=EBX/idx=ESI/zero=ECX).
     struct Frame40c {
         char buf[0x40];
+        int _pad40c;
         int len;
         int addr;
         int zeropad;
@@ -2511,12 +2591,17 @@ unsigned char CUnk0046F910::Method(const char *filename)
 }
 
 // ---- object-create argument block (0x00470070 / 0x004701c0) ----
+// B19R12: vec embedded in the arg block at +8
+// (orig loads eax=[esi+8]/edx=[esi+0x10]/ecx=
+// [esi+0xc] direct in 0x470070, ecx=[esi+8]/edx=
+// [esi+0xc] in 0x4701c0; cast struct copy
+// *(CVec40c*)&s->m_8 R11 emitted lea eax/ecx,
+// [esi+8] plus loads through it, obj +2 both;
+// float temps R10 swapped load regs, obj +1/0).
 struct CObjArg40c {
     int m_0;
     int m_4;
-    int m_8;
-    int m_c;
-    int m_10;
+    CVec40c vec;
     int m_14;
     int m_18;
     int m_1c;
@@ -2582,7 +2667,7 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // mov ecx,[ecx+0xc] before each of the seven
     // calls; pool alias R8 cached pool=EDI across
     // calls, obj -36; direct chain R5-R7 was +1).
-    CVec40c vec = *(CVec40c *)&s->m_8;
+    CVec40c vec = s->vec; // B19R12: embedded vec copy (see CObjArg40c note)
     // B18R13: int id (orig edi=eax full, movzx eax,di
     // only at return; ushort id forced a movzx on
     // assignment). R12 switch reverted below (325 ->
@@ -2690,7 +2775,7 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // global->m_c before each call; pool alias R8
     // cached it across calls, obj -43; direct
     // chain R5-R7 was same-size).
-    vec = *(CVec40c *)&s->m_8;
+    vec = s->vec; // B19R12: embedded vec copy (see CObjArg40c note)
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
     // B18R14: unsigned-short id tests (orig test
@@ -2778,26 +2863,54 @@ int Func00474420(void *amx, int *volatile params)
     // saddr -0x1c, format -0x20, result -0x24,
     // funcname -0x28, addr2 -0x2c, len2 -0x30,
     // slen -0x34, sz -0x38, idx -0x3c, arr -0x40).
-    CUnk0046F910 *target;
-    int addr;
-    int count;
-    int len;
-    int *param;
-    int formatlen;
-    int saddr;
-    char *format;
-    int result;
-    char *funcname;
-    int addr2;
-    int len2;
-    int slen;
-    int sz;
-    int idx;
-    void *arr;
+    // B19R12: frame struct pinning every slot in
+    // orig order (target ebp-4, addr -8, count -0xc,
+    // len -0x10, param -0x14, formatlen -0x18,
+    // saddr -0x1c, format -0x20, result -0x24,
+    // funcname -0x28, addr2 -0x2c, len2 -0x30,
+    // slen -0x34, sz -0x38, idx -0x3c, arr -0x40,
+    // big -0x440; plain locals R1-R11 slotted addr
+    // ebp-0xc and rotated every disp, obj -1 with
+    // volatile params reloads).
+    struct Frame40c {
+        int big[0x100];
+        void *arr;
+        int idx;
+        int sz;
+        int slen;
+        int len2;
+        int addr2;
+        char *funcname;
+        int result;
+        char *format;
+        int saddr;
+        int formatlen;
+        int *param;
+        int len;
+        int count;
+        int addr;
+        CUnk0046F910 *target;
+    } frame40c;
+#define target frame40c.target
+#define addr frame40c.addr
+#define count frame40c.count
+#define len frame40c.len
+#define param frame40c.param
+#define formatlen frame40c.formatlen
+#define saddr frame40c.saddr
+#define format frame40c.format
+#define result frame40c.result
+#define funcname frame40c.funcname
+#define addr2 frame40c.addr2
+#define len2 frame40c.len2
+#define slen frame40c.slen
+#define sz frame40c.sz
+#define idx frame40c.idx
+#define arr frame40c.arr
     // B18R9: no separate i local, len is the loop index
     // (orig i in the len slot ebp-0x10, dec/store per
     // iteration; addrPtr=EBX).
-    int *addrPtr;
+    register int *addrPtr;
     // B19R10: big overlaid by a volatile int z[16]
     // union member for the zero stores below (orig
     // xor ecx,ecx, 16 scalar disp32 stores, formatlen
@@ -2805,10 +2918,6 @@ int Func00474420(void *amx, int *volatile params)
     // last, jz; memset R9 merged to a rep-stos fill
     // obj -81, plain/volatile-cast explicit stores
     // merged obj -11, counted loop stayed a loop -1).
-    union {
-        int big[0x100];
-        volatile int z[16];
-    } bigU;
     if ((unsigned int)params[0] < 8) {
         Helper00491FA0_40c(g_sz004BE6EC_40c, params[0]);
         return 0;
@@ -2920,9 +3029,35 @@ int Func00474420(void *amx, int *volatile params)
         // volatile union stores R10 merged, obj -11;
         // counted loop R2 was obj -1, the closest
         // dose, before the fl-as-index doses).
-        fl = formatlen;
-        for (len = 0; len < 16; len++)
-            bigU.big[len] = 0;
+        // B19R12: zero stores through a pointer
+        // increment, formatlen loaded after the
+        // third store (orig xor ecx,ecx, 16 scalar
+        // disp32 stores, formatlen load/test after
+        // the third, count store last, jz; counted
+        // loop R11 stayed a loop obj -1, indexed
+        // explicit/volatile/memset forms merged to
+        // a fill obj -11/-81).
+        {
+            int *zp40c = frame40c.big;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            fl = formatlen;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c++ = 0;
+            *zp40c = 0;
+        }
         // B19R4: explicit volatile zero stores from a
         // zero register (orig xor ecx,ecx, 16 disp32
         // stores, formatlen load/test after the third
@@ -2931,7 +3066,7 @@ int Func00474420(void *amx, int *volatile params)
         // B19R2 was -1).
         count = 0;
         if (fl) {
-            addrPtr = bigU.big;
+            addrPtr = frame40c.big;
             param = &params[fl + 3];
             len = fl;
             // B19R5: fl itself is the loop index
@@ -2987,10 +3122,26 @@ int Func00474420(void *amx, int *volatile params)
         }
         Helper00401C90_40c(target, &result, idx);
         while (count)
-            Helper004031B0_40c(target, bigU.big[--count]);
+            Helper004031B0_40c(target, frame40c.big[--count]);
     } while (++addr < 16);
     return result;
 }
+#undef target
+#undef addr
+#undef count
+#undef len
+#undef param
+#undef formatlen
+#undef saddr
+#undef format
+#undef result
+#undef funcname
+#undef addr2
+#undef len2
+#undef slen
+#undef sz
+#undef idx
+#undef arr
 // Decompiled samp-server functions, batch 10 worker 40d:
 // 0x004747d0, 0x00474e80, 0x00475080, 0x00477ed0, 0x00478240,
 // 0x004784b0, 0x004793f0. All are PAWN natives:
@@ -3165,19 +3316,43 @@ int Func004747D0_40d(void *amx, int *params)
     // format -0x18, size -0x1c, cell3 -0x20, dest
     // -0x24, len3 -0x28, idx -0x2c, len2 -0x30;
     // formatLen/p in EDI/param slot).
-    char *name;
-    int cell;
-    int len;
-    int retval;
-    int cell2;
-    char *format;
-    int size;
-    int cell3;
-    int *dest;
-    int len3;
-    int idx;
-    int len2;
-    int formatLen;
+    // B19R12: frame struct pinning every slot in
+    // orig order, formatLen a register local
+    // outside it (name ebp-4, cell -8, len -0xc,
+    // retval -0x10, cell2 -0x14, format -0x18,
+    // size -0x1c, cell3 -0x20, dest -0x24, len3
+    // -0x28, idx -0x2c, len2 -0x30, big -0x430,
+    // formatLen=EDI; plain locals R1-R11 slotted
+    // cell ebp-4/len -0x18/name -8 and gave
+    // formatLen a slot, obj -21).
+    struct Frame40d {
+        int big[0x100];
+        int len2;
+        int idx;
+        int len3;
+        int *dest;
+        int cell3;
+        int size;
+        char *format;
+        int cell2;
+        int retval;
+        int len;
+        int cell;
+        char *name;
+    } frame40d;
+#define name frame40d.name
+#define cell frame40d.cell
+#define len frame40d.len
+#define retval frame40d.retval
+#define cell2 frame40d.cell2
+#define format frame40d.format
+#define size frame40d.size
+#define cell3 frame40d.cell3
+#define dest frame40d.dest
+#define len3 frame40d.len3
+#define idx frame40d.idx
+#define len2 frame40d.len2
+    register int formatLen;
     // B18R9: count/addrPtr/i/p reuse the name/cell/len
     // slots and the params slot (orig count stored at
     // ebp-4 the name slot, addrPtr at ebp-8 the cell
@@ -3190,10 +3365,6 @@ int Func004747D0_40d(void *amx, int *params)
     // count store last, jz; memset R9 merged to a
     // rep-stos fill obj -83, explicit stores merged
     // obj -21, counted loop stayed a loop +11).
-    union {
-        int big[0x100];
-        volatile int z[16];
-    } bigU;
 #define count40d (*(int *)&name)
 #define addrPtr40d (*(int **)&cell)
 #define i40d len
@@ -3294,30 +3465,37 @@ int Func004747D0_40d(void *amx, int *params)
     // union stores R10 and plain explicit stores
     // R3-R8 all merged to a fill, obj -21; counted
     // loop stayed a loop, obj +11).
-    int *zp40d = bigU.big;
-    zp40d[0] = 0;
-    zp40d[1] = 0;
-    zp40d[2] = 0;
-    zp40d[3] = 0;
-    zp40d[4] = 0;
-    zp40d[5] = 0;
-    zp40d[6] = 0;
-    zp40d[7] = 0;
-    zp40d[8] = 0;
-    zp40d[9] = 0;
-    zp40d[10] = 0;
-    zp40d[11] = 0;
-    zp40d[12] = 0;
-    zp40d[13] = 0;
-    zp40d[14] = 0;
+    // B19R12: zero stores through a pointer
+    // increment, formatLen loaded before the last
+    // store (orig xor ecx,ecx, test edi,edi, 16
+    // scalar disp32 stores, eax=formatLen before
+    // the last, count store last, jz; indexed
+    // explicit stores R11 merged to a fill obj
+    // -21, counted loop stayed a loop obj +11).
+    int *zp40d = frame40d.big;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
+    *zp40d++ = 0;
     int fl40d = formatLen;
-    zp40d[15] = 0;
+    *zp40d = 0;
     count40d = 0;
     // R7: addrPtr/p/i setup inside the formatLen test
     // (orig test edi,edi before big zeroing, setup only
     // on nonzero path; obj was -2 with setup hoisted).
     if (fl40d) {
-        addrPtr40d = bigU.big;
+        addrPtr40d = frame40d.big;
         params = &params[fl40d + 3];
         i40d = fl40d;
         // B19R5: formatLen itself is the loop index
@@ -3382,11 +3560,23 @@ int Func004747D0_40d(void *amx, int *params)
     {
         int n = count40d;
         while (n) {
-            Helper40d_004031B0(amx, bigU.big[--n]);
+            Helper40d_004031B0(amx, frame40d.big[--n]);
         }
     }
     return retval;
 }
+#undef name
+#undef cell
+#undef len
+#undef retval
+#undef cell2
+#undef format
+#undef size
+#undef cell3
+#undef dest
+#undef len3
+#undef idx
+#undef len2
 #undef count40d
 #undef addrPtr40d
 #undef i40d
@@ -3470,7 +3660,14 @@ int Func00474E80_40d(void *amx, int *params)
         if (frame40d.str1) {
             Helper40d_00403350(frame40d.str1, frame40d.cell, 0, frame40d.len + 1);
         } else {
-            frame40d.str1 = g_004FC400_40d;
+            // B19R12: alloca-null str1 stays 0, only
+            // len<=0 gets the empty string (orig je
+            // past the copy with str1=0 stored, len<=0
+            // arm stores 0x4fc400, color reloaded to
+            // EDI after; empty string on both arms
+            // R1-R11 let the compiler merge the arms
+            // into one store, obj -2).
+            frame40d.str1 = 0;
         }
     } else {
         frame40d.str1 = g_004FC400_40d;
@@ -3707,21 +3904,30 @@ int Func00477ED0_40d(void *amx, int *params)
     // params dies; plain str2 with register amx R9/R10
     // loaded amx before the ebx save at +0x9, obj
     // +16 -> +5 with the split guards R10).
-    register char *str2;
+    // B19R12: register params alias declared first,
+    // str2/amx plain below (orig push ebx/mov ebx,
+    // amx/push esi/edi/mov edi,params, str2=EDI
+    // after params dies; register str2 + register
+    // amx R11 seated amx=EDI, params uncached in
+    // ECX at entry, obj +5; register amx+params
+    // was only tried before the frame struct/
+    // split guards, +16/+18).
+    register int *params40d = params;
+    char *str2;
     // B19R9: register amx alias only, params plain
     // (orig push ebx/mov ebx,amx/push esi/edi/mov
     // edi,params; plain amx/params R8 seated amx=
     // EDI/params=ECX with no ebx save, obj +16;
     // register amx+params aliases R5/R6 loaded
     // params[1] before the ebx save, +16/+18).
-    register void *amx40d = amx;
+    void *amx40d = amx;
     // B18R10: cell as a reference to the params slot
     // (orig cell in the dead params slot ebp+0xc,
     // params=EDI until str2, strlen results stored
     // to ebp+0xc; plain cell local B18R4 got its own
     // slot, p/cast form was +16).
     int &cell = *(int *)&params;
-    Helper40d_00403100(amx40d, params[1], &cell);
+    Helper40d_00403100(amx40d, params40d[1], &cell);
     Helper40d_004031D0(cell, &frame40d.len);
     if (frame40d.len > 0) {
         frame40d.str1 = (char *)_alloca(frame40d.len + 1);
@@ -3733,7 +3939,7 @@ int Func00477ED0_40d(void *amx, int *params)
     } else {
         frame40d.str1 = 0;
     }
-    Helper40d_00403100(amx40d, params[2], &frame40d.cell2);
+    Helper40d_00403100(amx40d, params40d[2], &frame40d.cell2);
     Helper40d_004031D0(frame40d.cell2, &frame40d.len2);
     if (frame40d.len2 > 0) {
         str2 = (char *)_alloca(frame40d.len2 + 1);
@@ -3900,9 +4106,20 @@ int Func004784B0_40d(void *amx, int *params)
     // B19R9: len declared before player (orig cell
     // ebp-4, player -8, len -0xc; cell/player/len
     // declaration R8 slotted len ebp-8/player -0xc).
-    int cell;
-    int len;
-    CPlayer40d *player;
+    // B19R12: frame struct pinning cell/player/len
+    // slots (orig cell ebp-4, player -8, len -0xc;
+    // declaration orders R8-R11 slotted len ebp-8/
+    // player -0xc, obj +1) and bool-local return
+    // below (orig neg eax/sbb eax,eax/neg eax;
+    // (bool) cast R1-R11 emitted test/setne/movzx).
+    struct Frame40d {
+        int len;
+        CPlayer40d *player;
+        int cell;
+    } frame40d;
+#define cell frame40d.cell
+#define len frame40d.len
+#define player frame40d.player
     // B18R10: explicit inline get with the second
     // cmp ax,1000 and the player=0 arm (orig ax
     // retained across both tests, movzx eax,ax load,
@@ -3982,12 +4199,16 @@ int Func004784B0_40d(void *amx, int *params)
             } else {
                 str2 = g_004FC400_40d;
             }
-            return (bool)player->m_30cb->Method00489050_40d(str1, str2,
-                                                            0);
+            bool r40d = player->m_30cb->Method00489050_40d(str1, str2,
+                                                            0) != 0;
+            return r40d;
         }
     }
     return 0;
 }
+#undef cell
+#undef len
+#undef player
 
 // ---- 0x004793f0 (PAWN native: forward three strings to net sub-object) ----
 int Func004793F0_40d(void *amx, int *params)
@@ -3999,20 +4220,36 @@ int Func004793F0_40d(void *amx, int *params)
     // R6: ascending orig slot order (R5 reverse order
     // packed flag at ebp-1, cell at ebp-8; orig cell -4,
     // str1 -8, flag -0xc, len -0x10, p2 -0x14, p1 -0x18).
-    int cell;
-    char *str1;
+    // B19R12: frame struct pinning every slot,
+    // plain str2/str3 below (orig cell ebp-4, str1
+    // -8, flag -0xc, len -0x10, p2 -0x14, p1 -0x18,
+    // test eax,eax before push ebx/esi/edi, amx=
+    // EBX, str2=EBX, str3=ESI; plain locals +
+    // register str2/str3 R11 slotted len ebp-8/
+    // str1 -0xc/flag -0x10 with xor ebx zero reg,
+    // obj +1).
+    struct Frame40d {
+        int p1;
+        int p2;
+        int len;
+        int flag;
+        char *str1;
+        int cell;
+    } frame40d;
+#define cell frame40d.cell
+#define str1 frame40d.str1
+#define len frame40d.len
+#define flag frame40d.flag
+#define p2 frame40d.p2
+#define p1 frame40d.p1
     // R9: len/flag declaration positions swapped, flag
     // int with byte stores kept (orig cell ebp-4, str1
     // -8, flag -0xc byte stores, len -0x10, p2 -0x14,
     // p1 -0x18, test eax,eax; R8 order gave len ebp-8,
     // flag ebp-0x10, xor ebx zero reg, -1).
-    int len;
     // B18R8: int flag with byte stores (orig byte
     // stores to the flag slot ebp-0xc, dword load at
     // the call; B18R7 bool was +2).
-    int flag;
-    int p2;
-    int p1;
     // B18R4: str2/str3 declared at their fetch points
     // below (orig str2=EBX, str3=ESI, frame 0x18 with
     // no slots for either).
@@ -4063,8 +4300,8 @@ int Func004793F0_40d(void *amx, int *params)
     // ebx/esi/edi at +0xb, str2=EBX, str3=ESI, frame
     // 0x18; plain declarations R10 hoisted push ebx
     // ahead of the test, obj +1).
-    register char *str2;
-    register char *str3;
+    char *str2;
+    char *str3;
     if (g_004FC438_40d) {
     // B19R2: register amx/params aliases after the
     // guard (orig test eax,eax, push ebx/esi/edi, jz,
@@ -4151,3 +4388,9 @@ int Func004793F0_40d(void *amx, int *params)
     }
     return 0;
 }
+#undef cell
+#undef str1
+#undef len
+#undef flag
+#undef p2
+#undef p1

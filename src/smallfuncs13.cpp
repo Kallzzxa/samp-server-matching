@@ -1650,7 +1650,18 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // keeps the return value in eax on both exits.
     unsigned int len = strlen(s);
     unsigned int i;
-    unsigned int j;
+    // B19R12: j is a char* offset pointer (R11 int d +
+    // *(char *)(j + d) reached same size 93, only 3
+    // bytes differ: SIB at +0x3f/+0x48 orig 0x30
+    // [eax+esi] vs obj 0x06 [esi+eax], +0x57 orig 0x08
+    // [eax+ecx] vs obj 0x01 [ecx+eax] -- compiler still
+    // canonicalised the pointer-derived d as SIB base).
+    // Making j itself the pointer and d the integer
+    // index (j[d] below) names j as the base operand
+    // in type terms, so the encoding should flip to
+    // [eax+esi] / [eax+ecx] at identical size; j++ is
+    // still inc eax and (int)j the return in eax.
+    char *j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1678,7 +1689,8 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // mov form and j = i the copy (+3), and the
     // rotation tail-duplicates dst[j] = 0 / return
     // j as the empty epilogue before esi is pushed.
-    j = i = 0;
+    i = 0;
+    j = (char *)i; // B19R12: j = i copy, see above
     // B19R7: empty test as i == len (R6 unsigned
     // counters inert, obj 90 vs orig 93; !len let
     // the compiler xor edx,edx + re-test len, -3
@@ -1760,7 +1772,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // dropping the xor (-1, to 93). Mangling
         // unchanged.
             if (c >= '-' && c <= 'z') {
-                *(char *)(j + d) = c; // B19R11: int d, see above
+                j[d] = c; // B19R12: pointer j indexed by int d
                 j++;
             }
             if (++i != len) {
@@ -1769,8 +1781,8 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = (int)dst; // B19R11: empty arm's own load, see above
         }
-        *(char *)(j + d) = 0; // B19R11: shared terminator, see above
-        return j;
+        j[d] = 0; // B19R12: shared terminator, pointer j base
+        return (int)j; // B19R12: written length in eax
     }
 }
 #pragma optimize("t", on)
@@ -1946,6 +1958,21 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     register unsigned int *bb; // B19R11: full callee set, see above
     register unsigned int na;
     register unsigned int ia;
+    // B19R12: named ic/o restored (R7 arg-expression
+    // ic/out dropped ebp push/pop, obj 117 vs orig 119
+    // through R11; R11 full register-hint set inert at
+    // 117, bb-at-entry on twin also inert at 117).
+    // Halving the R7 overshoot: ic/o are named locals
+    // again (the pre-R7 same-size shape), but now
+    // combined with the R11 full callee hint set and
+    // declared before nc, so entry allocation sees
+    // aa/bb/na/ia/ic/o as claimants before nc takes
+    // the volatile edx home orig seats it in
+    // (aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/ic=eax,
+    // ecx untouched; obj aa=ebx/na=esi/bb=edi/ia=edx/
+    // nc=ecx/ic=eax). Assignments at call site below.
+    unsigned int ic;
+    unsigned int *o;
     unsigned int nc;
     // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
@@ -2103,8 +2130,10 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // eax. With no ic/o homes for the allocator
     // to reserve at entry, nc should take the
     // volatile edx home. Twin 0x0049b970 same.
-    Helper0049B720(aa, bb, out, ia, na,
-                   Scan0049B8F0(bb, nc), nc);
+    // B19R12: ic/o named assignments, see decl note.
+    ic = Scan0049B8F0(bb, nc);
+    o = out;
+    Helper0049B720(aa, bb, o, ia, na, ic, nc);
 }
 
 struct CUnk0049B970 {
@@ -2277,9 +2306,28 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // last for volatile edx; assignments unchanged
     // (na = 3 here, bb = b / nc = 3 after a-trim).
     unsigned int *bb;
-    register unsigned int na = 3;
-    register unsigned int ia;
-    unsigned int nc;
+    // B19R12: counters in a frame struct + named ic/o
+    // (twin A/B vs 0x0049b8f0's named ic/o + hint set;
+    // R11 bb-at-entry inert obj 117 vs orig 119, R7
+    // arg-expression ic/out dropped ebp push/pop).
+    // Orig aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/ic=eax,
+    // ecx untouched; obj aa=ebx/na=esi/bb=edi/ia=edx/
+    // nc=ecx/ic=eax, 3 callee homes. A single struct
+    // temp holding na/ia/ic/nc in orig home order
+    // makes the four counters one allocation unit
+    // declared after aa/bb, and named ic (inline scan
+    // below, not arg expression) + named o restore
+    // the pre-R7 same-size claimant count (+2 ebp
+    // push/pop) while the struct field order steers
+    // na/ia to callee homes and nc/ic to edx/eax.
+    struct {
+        unsigned int na;
+        unsigned int ia;
+        unsigned int ic;
+        unsigned int nc;
+    } cnt;
+    unsigned int *o;
+    cnt.na = 3;
     // B19R9: bb and nc declared up front, assigned
     // after the a-trim below (R8 register ia/na
     // hints inert, obj 117 vs orig 119: aa=ebx/
@@ -2336,8 +2384,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // 0x0049b8f0 instead completes the register-
     // hint set, so the levers are separable.
     bb = b;
-    for (; na > 0 && aa[na - 1] == 0; na--)
-        ;
+    for (; cnt.na > 0 && aa[cnt.na - 1] == 0; cnt.na--)
+        ; // B19R12: frame-struct counters, see decl note
     // B18R8: plain bb alias born after the a-trim
     // (twin A/B vs 0x0049b8f0's direct volatile
     // out pass; for-form + split o same-size in
@@ -2352,11 +2400,14 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // (B19R11: bb = b moved to entry, before the
     // a-trim; see B19R11 note there.)
     {
-    nc = 3; // B19R9: declared up front, see above
-    for (; nc > 0 && bb[nc - 1] == 0; nc--)
+    cnt.nc = 3; // B19R12: frame-struct counters
+    for (; cnt.nc > 0 && bb[cnt.nc - 1] == 0; cnt.nc--)
         ;
-    ia = 0;
-    for (; ia < na && aa[ia] == 0; ia++)
+    cnt.ia = 0;
+    for (; cnt.ia < cnt.na && aa[cnt.ia] == 0; cnt.ia++)
+        ;
+    cnt.ic = 0; // B19R12: named ic, inline scan
+    for (; cnt.ic < cnt.nc && bb[cnt.ic] == 0; cnt.ic++)
         ;
     // B19R2: R1 declaration-order dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
@@ -2403,8 +2454,9 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // edi / push esi / push eax is right-to-left
     // evaluation with ic born in eax as the scan
     // return, leaving edx for nc, ecx untouched.
-    return Helper0049B7C0(aa, bb, out, ia, na,
-                          Scan(bb, nc), nc);
+    o = out; // B19R12: named o, see decl note
+    return Helper0049B7C0(aa, bb, o, cnt.ia, cnt.na,
+                          cnt.ic, cnt.nc);
     }
 }
 
