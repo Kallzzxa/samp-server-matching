@@ -77,12 +77,14 @@ int Func00472CB0(void *amx, int *params)
     if (id < 1000) {
         register void *e = pool->m_24de4[id];
         if (e) {
-            // B20R10F: B20R10 named player local did
-            // not flip (still obj 94/82 vs orig
-            // 84/80, player in EDX).  Reverted; new
-            // axis = forceinline getter return temp,
-            // which seats the player load in EAX.
-            return pool->GetPlayer(id)->m_3076;
+            // B20R11: forceinline getter still EDX
+            // (94/82 vs orig 84/80).  New axis =
+            // register player local (register hint
+            // on the player temp itself, direct
+            // array load) to seat it in EAX.
+            register CPlayerW17 *player =
+                pool->m_25d84[id];
+            return player->m_3076;
         }
     }
     return 0xffff;
@@ -96,15 +98,14 @@ int Func00472CF0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW17 *pool = g_004FC438->m_8;
-    if (id < 1000) {
-        register void *e = pool->m_24de4[id];
-        if (e) {
-            // B20R10F: same as GetPlayerTargetPlayer
-            // above (named local stayed EDX 94/82 vs
-            // orig EAX 84/80); forceinline getter
-            // return temp seats EAX.
-            return pool->GetPlayer(id)->m_3078;
-        }
+    // B20R11: register entry temp + getter return
+    // temp still seat player in EDX (94/82 vs orig
+    // 84/80).  New axis = forceinline GetSlotState
+    // (bound check + register entry inside getter,
+    // id local first keeps params-first prefix)
+    // with direct player array load in return.
+    if (pool->GetSlotState(id)) {
+        return pool->m_25d84[id]->m_3078;
     }
     return 0xffff;
 }
@@ -126,28 +127,29 @@ int Func00472D30(void *amx, int *params)
     unsigned char slot = (unsigned char)params[2];
     if (slot < 13) {
         CPlayerPoolW17 *pool = g_004FC438->m_8;
-        // B20R10F: B20R10 assignment-in-condition did
-        // not flip (still obj 145 vs orig 146, entry
-        // test folded to cmp-mem).  Reverted; new
-        // axis = forceinline GetSlotState register
-        // temp (proven materialises mov edx,[..] /
-        // test edx,edx, +1B) placed AFTER the
-        // explicit bound check so the proven prefix
-        // (slot stack spill, pool in ecx between cmp
-        // ax,1000 and jae) is preserved and the
-        // getter's bound re-check is eliminated;
-        // the recorded obj-149 accessor dose had no
-        // explicit pre-check (slot seated in esi).
-        if ((unsigned short)params[1] < 1000 &&
-            pool->GetSlotState((unsigned short)params[1])) {
-            CPlayerW17 *player =
-                pool->m_25d84[(unsigned short)params[1]];
-            int *cell;
-            Helper00403100(amx, params[3], (int *)&cell);
-            *cell = player->m_3068[slot];
-            Helper00403100(amx, params[4], (int *)&cell);
-            *cell = (short)player->m_3034[slot];
-            return 1;
+        // B20R11: forceinline GetSlotState dose kept
+        // obj 149 vs orig 146, push esi at +0xb (slot
+        // seated in esi, orig spills slot byte 88 44
+        // 24 10).  Revert to the proven 145B nested
+        // shape (slot spill + pool in ecx between cmp
+        // ax,1000 and jae) and materialise the entry
+        // with an in-function register temp (w14/w16
+        // matched template: mov edx,[ecx+eax*4+
+        // 0x24de4] / test edx,edx, +1B over cmp-mem
+        // fold = 146) instead of the accessor.
+        if ((unsigned short)params[1] < 1000) {
+            register void *e =
+                pool->m_24de4[(unsigned short)params[1]];
+            if (e) {
+                CPlayerW17 *player =
+                    pool->m_25d84[(unsigned short)params[1]];
+                int *cell;
+                Helper00403100(amx, params[3], (int *)&cell);
+                *cell = player->m_3068[slot];
+                Helper00403100(amx, params[4], (int *)&cell);
+                *cell = (short)player->m_3034[slot];
+                return 1;
+            }
         }
     }
     return 0;

@@ -134,9 +134,10 @@ int Func00472040(void *amx, int *params)
     // slot directly for orig EDX scratch (w5 twin).
     if (g_004FC438->m_8->GetSlotStateW12(
             (unsigned short)params[1])) {
-        CPlayerW12 *player = g_004FC438->m_8->GetPlayer(
-            (unsigned short)params[1]);
-        if (player && player->m_2f95 == 1) {
+        CPlayerW12 *player;
+        if ((player = g_004FC438->m_8->GetPlayer(
+                 (unsigned short)params[1])) &&
+            player->m_2f95 == 1) {
             return player->m_a3;
         }
     }
@@ -163,18 +164,14 @@ int Func00472090(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        vec.x = *(int *)&player->m_d.x;
-        // B20R10F: vec.y/vec.z stores in comma arg2 --
-        // right-to-left arg evaluation materializes
-        // lea ecx,&addr (arg3) before the vec.y store
-        // (orig lea between vec.x/vec.y stores; plain
-        // and register paddr both sank lea after
-        // vec.y).  vec.z store still sinks past pushes.
-        Helper00403100(amx,
-                       (vec.y = *(int *)&player->m_d.y,
-                        vec.z = *(int *)&player->m_d.z,
-                        params[2]),
-                       (int *)&addr);
+        // B20R11: whole struct-copy assignment instead of
+        // scalar volatile stores + comma arg2 (which sank
+        // lea ecx,&addr after the vec.y store, diff +0x64);
+        // struct-copy scheduling interleaves lea between
+        // the x/y stores as orig, volatile reads after the
+        // calls still force the vec slots to materialize.
+        *(CVectorW12 *)&vec = player->m_d;
+        Helper00403100(amx, params[2], (int *)&addr);
         *addr = *(int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = *(int *)&vec.y;
@@ -199,18 +196,14 @@ int Func00472160(void *amx, int *params)
     }
     CPlayerW12 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (player) {
-        vec.x = *(int *)&player->m_1.x;
-        // B20R10F: vec.y/vec.z stores in comma arg2 --
-        // right-to-left arg evaluation materializes
-        // lea ecx,&addr (arg3) before the vec.y store
-        // (orig lea between vec.x/vec.y stores; plain
-        // and register paddr both sank lea after
-        // vec.y).  vec.z store still sinks past pushes.
-        Helper00403100(amx,
-                       (vec.y = *(int *)&player->m_1.y,
-                        vec.z = *(int *)&player->m_1.z,
-                        params[2]),
-                       (int *)&addr);
+        // B20R11: whole struct-copy assignment instead of
+        // scalar volatile stores + comma arg2 (which sank
+        // lea ecx,&addr after the vec.y store, diff +0x64);
+        // struct-copy scheduling interleaves lea between
+        // the x/y stores as orig, volatile reads after the
+        // calls still force the vec slots to materialize.
+        *(CVectorW12 *)&vec = player->m_1;
+        Helper00403100(amx, params[2], (int *)&addr);
         *addr = *(int *)&vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
         *addr = *(int *)&vec.y;

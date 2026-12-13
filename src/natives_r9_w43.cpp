@@ -89,49 +89,17 @@ int Func00477C10(void *amx, int *params)
     // GetSlotState; raw params[1] in fix2/fix3 forced
     // a params/ax reload, +4).
     CPlayerPoolW43 *pool = g_004FC438->m_8;
+    CPlayerW43 *player;
+    CSubW43 *sub;
+    register void *label;
     if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
-        CPlayerW43 *player =
-            pool->GetPlayer((unsigned short)params[1]);
-        // B20R10: was flat player && td<0x400 &&
-        // player->m_2d4f->m_8400[td] then call via
-        // player->m_2d4f again (obj 115 vs 111: sub
-        // reload for the call this).  Orig order:
-        // player test, td load/cmp dx,0x400, then
-        // ecx=sub, esi=m_8400[td] / test esi, call
-        // on ecx.  Named sub local (loaded after the
-        // td bound, as orig) + register label slot
-        // seats esi and keeps ecx=sub for the call.
-        // B20R10F: nested-positive dose still obj 115
-        // vs 111 (CI 49085288425), prologue identical
-        // (first diff je disp +0xc), so +4 sits in the
-        // tail.  Fresh axis: guard polarity -- early
-        // returns for player/td/label instead of the
-        // nested positive block, so GetPlayer's bound
-        // re-check merges jae straight to the shared
-        // return-0 tail (orig cmp ax,1000 / jae fail,
-        // no xor-eax null arm = +4) and each guard
-        // jumps to the same tail.  Sub/label locals
-        // and load order unchanged.  GetSlotState
-        // decl untouched (shared with matched
-        // Func00478120, scope-checked).
-        if (!player) {
-            return 0;
-        }
-        if ((unsigned short)params[2] >= 0x400) {
-            return 0;
-        }
-        {
-            CSubW43 *sub = player->m_2d4f;
-            register void *label =
-                sub->m_8400[(unsigned short)params[2]];
-            if (!label) {
-                return 0;
-            }
-            sub->Method00487F60(
-                (unsigned short)params[2]);
-            return 1;
-        }
+        pool->GetSlotState((unsigned short)params[1]) &&
+        (player = pool->GetPlayer((unsigned short)params[1])) &&
+        (unsigned short)params[2] < 0x400 &&
+        (label = (sub = player->m_2d4f)
+                     ->m_8400[(unsigned short)params[2]])) {
+        sub->Method00487F60((unsigned short)params[2]);
+        return 1;
     }
     return 0;
 }

@@ -1077,7 +1077,7 @@ void Func0049CEA0(CPacket46 *packet)
     if (!small.authLen) {
         Helper00491FA0_46("(0) Invalid client connecting from %s",
                           Helper004B2258_46(small.addr.m_0));
-        g_0051C18C_46->CloseConnection46(small.addr);
+        g_0051C18C_46->CloseConnection46(addr2); // B20R11: orig addr2 slot
         goto done;
     }
     {
@@ -1096,7 +1096,7 @@ void Func0049CEA0(CPacket46 *packet)
         if (small.gpciLen > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
                               Helper004B2258_46(small.addr.m_0));
-            g_0051C18C_46->CloseConnection46(small.addr);
+            g_0051C18C_46->CloseConnection46(addr2); // B20R11: orig addr2 slot
             goto done;
         }
     } else {
@@ -1112,7 +1112,7 @@ void Func0049CEA0(CPacket46 *packet)
     if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr2)) { // B20R10: &addr2 (above)
         Helper00491FA0_46("Invalid client connecting from %s",
                           Helper004B2258_46(small.addr.m_0));
-        g_0051C18C_46->CloseConnection46(small.addr);
+        g_0051C18C_46->CloseConnection46(addr2); // B20R11: orig addr2 slot
         goto done;
     }
     // B20R5: register pool local bound at the
@@ -1247,7 +1247,7 @@ void Func0049CEA0(CPacket46 *packet)
         if (small.reason != 0) {
             Helper00491FA0_46("Invalid client connecting from %s",
                               Helper004B2258_46(small.addr.m_0));
-            g_0051C18C_46->CloseConnection46(small.addr);
+            g_0051C18C_46->CloseConnection46(addr2); // B20R11: orig addr2 slot
             goto done;
         }
         {
@@ -1266,7 +1266,7 @@ void Func0049CEA0(CPacket46 *packet)
                 g_0051C18C_46->CloseConnection46(small.addr);
             } else {
                 char *remote =
-                    (char *)g_0051C18C_46->GetRemote46(small.addr);
+                    (char *)g_0051C18C_46->GetRemote46(addr2); // B20R11: orig addr2 slot
                 if (remote) {
                     remote[0xcb6] = 1;
                     g_004FC438_46->OnPlayerConnect46(playerId);
@@ -1881,8 +1881,10 @@ int Func0049E480(unsigned int ip,
     // and lenCopy the fourth callee-saved claimant
     // for edi.  Mangling unchanged.
     register unsigned int ipCopy; // B20R10F: assigned after htons
-    register int lenCopy = len;
-    register char *dataCopy = data; // B20R4: register dataCopy last (plain ipCopy R3 inert, len=esi/edi unclaimed; data=ebx claimant declared last should rotate lenCopy to edi, ip esi)
+    register int lenCopy;
+    register char *dataCopy;
+    lenCopy = len;
+    dataCopy = data;
     // B19R14: register ipCopy declared AFTER lenCopy,
     // all ip uses below through it (R12 last-declared
     // lenCopy inert: same size, first diff +0x6 orig

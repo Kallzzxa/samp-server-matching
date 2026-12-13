@@ -1514,9 +1514,12 @@ void CUnk00487730::Wrap()
         // declared z/x/y in the caller, first-use z,
         // should seat the three volatile regs in load
         // order with no helper this/param claimants).
-        register int z = m_2ff3.m_8;
-        register int x = m_2ff3.m_0;
-        register int y = m_2ff3.m_4;
+        register int y;
+        register int x;
+        register int z;
+        z = m_2ff3.m_8;
+        x = m_2ff3.m_0;
+        y = m_2ff3.m_4;
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
         Method00484290(0);
@@ -1651,6 +1654,11 @@ struct CPool00483AA0 {
     // seats mov ecx,pool between the pushes; dummy
     // symbol is reloc-masked, no units.csv row).
     void Method00467860U(int id, unsigned short playerid);
+    __forceinline void Notify00467860(int id,
+                                      unsigned short pid)
+    {
+        Method00467860U(id, pid);
+    }
 };
 
 struct CNet00483AA0 {
@@ -1683,6 +1691,11 @@ struct CSub00483AA0A {
     // ecx,this between the pushes, as the ushort
     // pid does at site 1; reloc-masked dummy).
     int Method0046ECA0U(unsigned short id, int playerid);
+    __forceinline int Notify0046ECA0(unsigned short id,
+                                     unsigned short pid)
+    {
+        return Method0046ECA0U(id, pid);
+    }
 };
 
 #pragma pack(push, 1)
@@ -1857,7 +1870,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // shape should drop the slot and seat its push
     // ahead of mov ecx,pool).
     unsigned short pid = Pid00483AA0(); // B20R10F: above
-    pool.Method00467860U(id, pid);
+    pool.Notify00467860(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -1927,8 +1940,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
         (*(CSub00483AA0A *)subA)
-            .Method0046ECA0U((unsigned short)uid,
-                             Pid00483AA0()); // B20R10F: above
+            .Notify0046ECA0((unsigned short)uid,
+                            Pid00483AA0()); // B20R10F: above
     }
 }
 
@@ -2750,7 +2763,7 @@ struct CMap00483490 {
     {
         return node->m_right;
     }
-    __forceinline void EraseInline(CNode00482A60 *head)
+    __forceinline void EraseInline(register CNode00482A60 *head)
     {
         CNode00482A60 *root =
             ((CNodeHead00483490 *)head)->Parent(); // B20R10F
@@ -3331,7 +3344,7 @@ struct CUnk00487E90 {
 // claim callee-saved homes at entry, dropping both
 // should seat id=esi and sink ebp/edi past the scan;
 // top-level volatile is unmangled, no row change).
-unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
+unsigned short CUnk00487E90::Wrap(register char *s, int a, int b,
                                   int c, int d,
                                   int e, unsigned short f,
                                   unsigned short g, unsigned char h)
@@ -3954,8 +3967,16 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // str in ebp, plain split was untried and should
     // let first strlen use color str=edi, dropping
     // the extra push/pop pair).
-    char *str;
-    str = s;
+    // B20R11: const-pointer str decl-init (plain split
+    // str on volatile s B20R10F still obj 199 vs 197,
+    // ebp pushed at +0x34 instead of orig push edi /
+    // mov edi,s; plain/register/reference/split str
+    // forms all seated ebp or esi).  A const pointer
+    // is a pure value claimant with no register hint
+    // and no split live range, so it should claim edi
+    // at this decl point after the clear loop and
+    // drop the extra push/pop pair.  Predict -2.
+    char *const str = s;
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;

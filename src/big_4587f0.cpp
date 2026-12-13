@@ -1425,7 +1425,7 @@ bool CRakPeer::RunUpdateCycle()
                     CBitStream out(7);
                     char c = 0x1e;
                     unsigned int myIp = id.m_0;
-                    unsigned short myPort = id.m_4;
+                    unsigned int myPort = id.m_4;
                     out.Write(&c, 8, 1);
                     out.Write((char *)&myIp, 32, 1);
                     out.Write((char *)&myPort, 16, 1);

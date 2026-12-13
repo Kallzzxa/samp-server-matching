@@ -114,8 +114,12 @@ int Func00479F10(void *amx, int *params)
     if (!g_004FC444) {
         return 0;
     }
-    CElemW49 *elem = g_004FC444->Method00496EE0(params[1]);
-    if (elem) {
+    // B20R11: elem declared in condition -- orig
+    // GetAddr temps ecx=params[2],edx=amx,eax=&cell
+    // vs obj rotated edx/eax/ecx (size-exact, diffs
+    // +0x25/+0x28/+0x2c/+0x2f only); condition-scope
+    // elem may shift temp coloring back to ecx-first.
+    if (CElemW49 *elem = g_004FC444->Method00496EE0(params[1])) {
         // B20R10F: cell declared in elem scope (was at
         // function top) -- allocation order rotated the
         // Helper temps edx/eax/ecx vs orig ecx/edx/eax.
@@ -139,9 +143,14 @@ int Func00479F70(void *amx, int *params)
     }
     CElemW49 *elem = g_004FC444->Method00496F20(params[1]);
     if (elem) {
-        // B20R10F: cell in elem scope, twin of 0x479f10.
+        // B20R11: named addr local declared before
+        // cell -- orig GetAddr temps ecx=params[2],
+        // edx=amx,eax=&cell vs obj rotated edx/eax/ecx
+        // (size-exact); named addr may seat ecx first
+        // in temp coloring, then amx edx, &cell eax.
+        int addr = params[2];
         int *cell;
-        Helper00403100(amx, params[2], (int *)&cell);
+        Helper00403100(amx, addr, (int *)&cell);
         Helper00403250(cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -166,19 +175,16 @@ int Func0047A0C0(void *amx, int *params)
 // changing liveness so value reload lands in eax.
 int Func0047A120(void *amx, int *params)
 {
-    // B20R10F: veh/pool scoped to inner block ending
-    // before CBit -- veh (eax) liveness across bs kept
-    // first Write value in edx (lea eax) vs orig eax
-    // (lea ecx); scope end frees eax for the Write temp.
-    {
-        CVehicleW49 *veh =
-            g_004FC438->m_c->GetVehicleW49(params[1]);
-        if (!veh) {
-            return 0;
-        }
+    // B20R11: scoped-block shape shrank obj to 256 vs
+    // orig 263.  Restore nested-positive + named pool
+    // local (size-exact Fix4 skeleton, ecx=[eax+0xc]
+    // early) and seat veh with register hint so the
+    // first Write value reload lands in eax (lea ecx
+    // temp) instead of edx (lea eax).
+    CVehiclePoolW49 *pool = g_004FC438->m_c;
+    register CVehicleW49 *veh = pool->GetVehicleW49(params[1]);
+    if (veh) {
         veh->m_a2 = params[2];
-    }
-    {
         CBitW49 bs;
         bs.Method0044DF40((unsigned short)params[1]);
         bs.Method0044DF40((unsigned char)params[2]);
@@ -202,9 +208,15 @@ int Func0047A120(void *amx, int *params)
 // + jae and the edi index save are restored.
 int Func0047A380(void *amx, int *params)
 {
-    if (g_004FC438->m_8->GetSlotW49(params[1])) {
+    // B20R11: size-exact, only diff is prologue order:
+    // orig loads edx=g before the SEH pushes (+0x6
+    // 8b 15..), obj defers it.  Named register net
+    // local declared first pins g in edx early; Send
+    // still reloads ecx from g_004FC438 as in orig.
+    register CNetW49 *net = g_004FC438;
+    if (net->m_8->GetSlotW49(params[1])) {
         CPlayerW49 *player =
-            g_004FC438->m_8->GetPlayer(params[1]);
+            net->m_8->GetPlayer(params[1]);
         if (player) {
             player->m_2cf5 = 1;
         }

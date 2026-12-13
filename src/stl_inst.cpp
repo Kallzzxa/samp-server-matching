@@ -214,7 +214,16 @@ void *StlBuynodeEarlyAnchor(void *expose, // B20R6
 // Explicit instantiation definitions: emit every member of
 // these specializations (and their _Tree/vector bases) as
 // COMDATs from the real Dinkumware headers.
-template class std::map<std::string, ConsoleVariable_s *>;
+// B20R11: explicit instantiation of map<string,...> removed:
+// it is the remaining suspect for the 136B _Buynode body
+// (114B orig + 22B catch in-body at +0x72); early-anchor /
+// optimize-s / inline_depth(0) / address-of doses were all
+// inert while this line stayed.  _Buynode now emits only via
+// the implicit early anchor above (orig console-TU style,
+// catch outlined as Catch funclet); matched insert/erase/
+// _Lbound stay odr-used by the call anchors below, which
+// proved in round 5 to emit erase/_Lbound, and insert via
+// the inline_depth(0) anchor.
 template class std::map<unsigned int, void *>;
 template class std::vector<int>;
 template class std::basic_string<char>;

@@ -1509,6 +1509,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // homes/reloads exactly so, freeing edi for
     // remaining and node->ebx, +4 homing bytes.
     char *volatile dest2 = dest;
+    int rem = (int)(offset % 0x3fc); // B20R11: hoisted above node selection in plain-remaining/volatile-dest2/register-node combo; join form tail-duplicates __allrem (obj246, reloc +0x42 vs orig +0x5d)
     // B19R12: rem modulo hoisted back above the node
     // selection (R11 join modulo tail-duplicated the
     // __allrem call into both selection branches again,
@@ -1590,7 +1591,6 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // register node combo (B20R3-R5), whose
     // volatile slot traffic may block duplication
     // and seat remaining=edi homed [esp+0x10].
-    int rem = (int)(offset % 0x3fc);
     // B19R7: for(;;) copy loop, orig bottom test order
     // (js tail on remaining<0, node=node->m_0, jz tail,
     // jg loop head on remaining>0) via breaks.

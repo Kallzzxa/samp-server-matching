@@ -105,7 +105,9 @@ int Func004732A0(void *amx, int *params)
         // vs orig 237, prefix exact to the jae disp).
         if (veh->m_1c == g_004B2700 && veh->m_20 == g_004B2700) {
             *frame.cell = *(int *)&veh->m_92;
-        } else {
+            return 1;
+        }
+        {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
             // B19R5 shape: same m_1c/m_20 atan2 + 0/360

@@ -140,14 +140,14 @@ int Func00474B40(void *amx, int *params)
     // Pool local (orig MOV EAX,g / MOV ECX,[EAX+0x14],
     // ECX held as this through to the call; the CSE
     // form loaded the pool into EAX instead).
-    CObjPoolW27 *pool = g_004FC438->m_14;
-    if (!pool) {
-        return 0;
-    }
     struct {
         int rot[3];
         int pos[3];
     } L;
+    CObjPoolW27 *pool = g_004FC438->m_14;
+    if (!pool) {
+        return 0;
+    }
     int dist;
     int id;
     L.pos[0] = params[2];

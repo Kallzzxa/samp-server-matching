@@ -138,7 +138,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // dies in ecx as orig.  Predict +8..+15 from 345
     // toward 360; risk plain flag test becomes
     // test eax,imm or hModule CSEs into a register.
-    if (pPluginData->Load && pPluginData->Supports) {
+    Load_t load = pPluginData->Load;
+    Supports_t supports = pPluginData->Supports;
+    if (load && supports) {
         // B20R3: named flags local for the supports()
         // return (B20R2 plain log-arg read inert, obj
         // 361 vs orig 360, need -1). Holding the return

@@ -210,19 +210,18 @@ int Func00476430(void *amx, int *params)
     volatile int z;
     volatile int zoom;
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
-    x = params[2];
-    y = params[3];
-    z = params[4];
-    zoom = params[5];
-    if (!pool) {
-        return 0;
+    if (pool) {
+        x = params[2];
+        y = params[3];
+        z = params[4];
+        zoom = params[5];
+        if (pool->GetSlotState((unsigned short)params[1])) {
+            pool->SetPreviewRot((unsigned short)params[1], x,
+                                y, z, zoom);
+            return 1;
+        }
     }
-    if (!pool->GetSlotState((unsigned short)params[1])) {
-        return 0;
-    }
-    pool->SetPreviewRot((unsigned short)params[1], x, y, z,
-                        zoom);
-    return 1;
+    return 0;
 }
 
 // 0x004764b0 TextDrawSetPreviewVehCol
@@ -235,9 +234,9 @@ int Func004764B0(void *amx, int *params)
     // fail at end (fail block sat mid-function).
     if (pool) {
         if (pool->GetSlotState((unsigned short)p[1])) {
+            unsigned short c2 = (unsigned short)p[3];
             pool->SetPreviewVehCol((unsigned short)p[1],
-                                   (unsigned short)p[2],
-                                   (unsigned short)p[3]);
+                                   (unsigned short)p[2], c2);
             return 1;
         }
     }

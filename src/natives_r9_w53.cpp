@@ -249,16 +249,18 @@ int Func0047C4D0(void *amx, int *params)
 int Func0047C5D0(void *amx, int *params)
 {
     CPlayerPoolW53 *pool = g_004FC438->m_8;
-    if (pool->GetSlotState((unsigned short)params[2]) &&
-        g_004FC438->m_c->GetSlotState(
-            (unsigned short)params[1])) { // B20R10F
-        CBitW53 bs;
-        bs.WriteW53((unsigned short)params[1]);
-        bs.WriteW53((unsigned char)params[3]);
-        bs.WriteW53((unsigned char)params[4]);
-        g_004FC438->Send00493C10(g_sz004BE908, &bs,
-                                 (unsigned short)params[2], 2);
-        return 1;
+    if (pool->GetSlotState((unsigned short)params[2])) {
+        CVehiclePoolW53 *vpool = g_004FC438->m_c;
+        if (vpool->GetSlotState(
+                (unsigned short)params[1])) { // B20R11
+            CBitW53 bs;
+            bs.WriteW53((unsigned short)params[1]);
+            bs.WriteW53((unsigned char)params[3]);
+            bs.WriteW53((unsigned char)params[4]);
+            g_004FC438->Send00493C10(g_sz004BE908, &bs,
+                                     (unsigned short)params[2], 2);
+            return 1;
+        }
     }
     return 0;
 }

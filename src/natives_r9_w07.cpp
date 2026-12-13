@@ -110,17 +110,11 @@ extern CNetW7 *g_004FC438;
 int Func004713C0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
-        goto fail;
-    }
-    if (!g_004FC438->m_8->m_24de4[id]) {
-        goto fail;
-    }
-    return Helper0046FCB0(amx, params[2],
-                          g_004FC438->m_8->m_1dc9c[id],
-                          params[3]);
-fail:
-    return 0;
+    return (id < 1000 && g_004FC438->m_8->m_24de4[id])
+        ? Helper0046FCB0(amx, params[2],
+                         g_004FC438->m_8->m_1dc9c[id],
+                         params[3])
+        : 0;
 }
 
 // B20R10F: B20R10 direct slot test + pool local inside
@@ -137,13 +131,12 @@ fail:
 // 0x00471410 (PAWN native: gpci)
 int Func00471410(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000) {
-        char *s = g_004FC438->m_8->GetGpciW7(id);
-        if (s) {
-            return Helper0046FCB0(amx, params[2], s,
-                                  params[3]);
-        }
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        return Helper0046FCB0(
+            amx, params[2],
+            g_004FC438->m_8->m_5214[(unsigned short)params[1]],
+            params[3]);
     }
     return 0;
 }

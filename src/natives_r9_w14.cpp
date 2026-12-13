@@ -148,19 +148,16 @@ int Func004723E0(void *amx, int *params)
 // 0x004724a0 (PAWN native: GetPlayerCameraMode)
 int Func004724A0(void *amx, int *params)
 {
-    // B20R10F: pool local for the guard (params temp
-    // seats EDX as in R2/R4; B20R10 net-only form put
-    // params in EAX, 2 bytes off) but player fetched
-    // via net->m_8 so net stays live in EAX across the
-    // params load and the CSE'd pool in ECX dies at
-    // the player load (player reuses ECX, orig).
-    CNetW14 *net = g_004FC438;
-    CPlayerPoolW14 *pool = net->m_8;
+    // B20R11: pool-only guard (params seats EDX as in
+    // R2/R4; any net local put params in EAX, the sole
+    // 2-byte CI diff) + player declared in the if
+    // condition so the unnamed condition temp seats
+    // ECX as accessor this, overwriting dying pool.
+    CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        CPlayerW14 *player =
-            net->m_8->GetPlayer((unsigned short)params[1]);
-        if (player) {
+        if (CPlayerW14 *player =
+                pool->GetPlayer((unsigned short)params[1])) {
             return player->GetModeW14();
         }
     }
@@ -171,14 +168,13 @@ int Func004724A0(void *amx, int *params)
 int Func004724F0(void *amx, int *params)
 {
     float f = 0.0f;
-    // B20R10F: see 0x4724a0 (pool guard, net fetch).
-    CNetW14 *net = g_004FC438;
-    CPlayerPoolW14 *pool = net->m_8;
+    // B20R11: see 0x4724a0 (pool-only guard for params
+    // EDX, condition-declared player for ECX seat).
+    CPlayerPoolW14 *pool = g_004FC438->m_8;
     if (pool &&
         pool->GetSlotState((unsigned short)params[1])) {
-        CPlayerW14 *player =
-            net->m_8->GetPlayer((unsigned short)params[1]);
-        if (player) {
+        if (CPlayerW14 *player =
+                pool->GetPlayer((unsigned short)params[1])) {
             f = player->GetAspectW14();
         }
     }
@@ -192,12 +188,14 @@ int Func00472560(void *amx, int *params)
     // B20R10F: see 0x4724a0 (pool guard, net fetch).
     CNetW14 *net = g_004FC438;
     CPlayerPoolW14 *pool = net->m_8;
-    if (pool &&
-        pool->GetSlotState((unsigned short)params[1])) {
-        CPlayerW14 *player =
-            net->m_8->GetPlayer((unsigned short)params[1]);
-        if (player) {
-            f = player->GetZoomW14();
+    if (pool) {
+        unsigned short id = (unsigned short)params[1];
+        if (pool->GetSlotState(id)) {
+            CPlayerW14 *player =
+                net->m_8->GetPlayer((unsigned short)params[1]);
+            if (player) {
+                f = player->GetZoomW14();
+            }
         }
     }
     return *(int *)&f;

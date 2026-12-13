@@ -193,7 +193,8 @@ int Func0047B180(void *amx, int *params)
         CBitW51 bs;
         bs.Method0044DF40((unsigned short)params[2]);
         bs.Method0044DF40((unsigned char)params[3]);
-        unsigned short vehicleid = (unsigned short)params[2];
+        register unsigned short vehicleid =
+            (unsigned short)params[2];
         // B20R10: obj was 497 vs orig 486 with two separate
         // g->pool getter exprs.  Orig loads g once into ebx
         // after the writes (mov ebx,[g] / mov ecx,[ebx+0xc]

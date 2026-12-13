@@ -227,7 +227,7 @@ int Func0047DE70(void *amx, int *params)
     // / fmul [result slot], orig fld [result slot] /
     // fmul ds:g_004BE954 at +0x2a1; swapping the
     // source operands should flip the x87 load order.
-    return (int)(g_004BE954 * result); // B20R10F
+    return (int)(result *= g_004BE954); // B20R11
 }
 
 // 0x0047e140 (StopObject): only a moving object (flag bit 0)

@@ -321,7 +321,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // ebx=len.  Declaring the slot local first should
     // allocate its push at entry and restore the
     // matchPos/son load order, same size).
-    int diff;
+    volatile int diff;
     register unsigned int len2;
     // B19R11: volatile cur parameter + register alias
     // (orig len=eax->ebx, cur=ebp loaded from its stack
@@ -759,9 +759,10 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // with a mov ecx,edx copy; loading hash
             // while data/crc seats are live should
             // claim ecx for it and drop the copy, -2).
-            unsigned int hash2Value =
-                p->m_60[data[0]] ^ data[1];
-            hash = p->m_24; /* B20R4 orig ecx=hash point */
+            unsigned int crcValue = p->m_60[data[0]];
+            unsigned int byte1Value = data[1];
+            hash = p->m_24;
+            unsigned int hash2Value = crcValue ^ byte1Value;
             // B19R11: hash local read from the volatile
             // member right after hash2, stores through it
             // (orig ecx=hash base loaded before the xor,
@@ -912,9 +913,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
     // stays outside, helper reads it as pre-R10).
     volatile unsigned int availSlot;
     do {
-        unsigned int avail = p->m_10;
-        availSlot = avail;
-        if (avail < 4) {
+        availSlot = p->m_10;
+        if (availSlot < 4) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
             // B18R2: hash2/hash3 as unmasked copies,
@@ -1229,8 +1229,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // and edi,0x3ff +1, AD70 reference tail +2,
             // and the head jmp rel8->rel32 +3 once the
             // body passes 127 bytes = 171).
-            unsigned int hash2Value;
-            unsigned int hash3Value;
+            register unsigned int hash2Value;
+            register unsigned int hash3Value;
             unsigned int hashValue;
             // B19R7: pos declared before mask (orig
             // ebx=pos, edi=crc->hash2 copy, ebp=mask->

@@ -639,7 +639,7 @@ struct CUnk00465EA0 {
     char _pad3[0x30d50 - 0x25d84 - 4000];
     int m_highest;
     // B20R10F: inline pool getter (see Wrap).
-    CElem00465EA0 *Get(unsigned short i)
+    __forceinline CElem00465EA0 *Get(unsigned short i)
     {
         if (m_pp[i]) {
             return m_pp2[i];
@@ -1381,9 +1381,9 @@ void __stdcall Func00463F80(int id)
                 e = (CElem00463F80 *)
                         pool->m_pp2[(unsigned short)i];
                 if (e && (unsigned short)id < 1024) {
+                    int idx = (unsigned short)id;
                     unsigned char flag =
-                        *(unsigned char *)((unsigned short)id +
-                                           (int)e + 0x14dd);
+                        *(unsigned char *)(idx + (int)e + 0x14dd);
                     if (flag) {
                         e->Helper(id);
                     }

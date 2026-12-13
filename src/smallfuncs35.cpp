@@ -329,7 +329,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     // orig slot traffic (zero store, push dword [i] to
     // distance call, bottom reload/inc/store) while i16
     // word compares/indexing stay register-carried.
-    union { unsigned short i16; volatile int i32; } iu[1]; // B20R10F
+    union { volatile unsigned short i16; int i32; } iu[1];
     // B20R4: idd declared before aa (aa-first claim order
     // in every round left i claiming ebp, obj -29; first
     // claimant may take ebx=idd, leaving ebp to aa and
@@ -828,8 +828,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // gm=ebx vs orig player=ebx/gm=ebp). Unsigned-int
     // claimant class untried with Get()+reference gm;
     // casts at the two deref sites below.
-    register unsigned int player =
-        (unsigned int)pool->Get(packet->m_0); // B20R10F
+    CPlayer35 *player; // B20R11: split decl/assign, plain ptr
+    player = pool->Get(packet->m_0); // B20R11
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -1192,12 +1192,10 @@ void Func00497890(CArg00497890 *arg)
     // [eax+8]/[eax+0xc] field displacements, so orig
     // add eax,8 / mov edi,[eax] / mov bx,[eax+4]
     // should materialise (+3).
-    union { CArg00497890 *a; char *c; } u; // B20R10F
-    u.a = arg; // B20R10F
-    u.c += 8; // B20R10F
-    register CId35 *pidp = (CId35 *)u.c; // B20R10F
-    pidLo = pidp->m_0; // B21: declared above
-    pidHi = pidp->m_4; // B21
+    CId35 pidc; // B20R11: struct assignment, not init/scalars
+    pidc = arg->m_8; // B20R11
+    pidLo = pidc.m_0; // B20R11
+    pidHi = pidc.m_4; // B20R11
     CBit35 bs;
     pool = g_004FC438_35->m_8; // B19R11: pointer pool
     // R8: id assigned inside the condition (orig cmp
@@ -2169,8 +2167,13 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // below tmp: [esp+0xc] vs tmp at [esp+0x10]) and the
     // top-limb scan as a condition loop (orig unrolls it
     // by 3: tmp[i]/tmp[i-1]/tmp[i-2] per iteration).
-    memcpy(&tmpA, this,
-           (char *)&tmpB - (char *)&tmpA + sizeof(tmpB)); // B20R10F
+    // B20R11: memcpy size as constant sizeof sum (orig
+    // mov ecx,0x64 / rep movsd inline; the B20R10F
+    // address-difference size is not a compile-time
+    // constant, forcing a real memcpy call sequence,
+    // obj 263 vs orig 243 = +20). Constant 400 should
+    // restore the inline rep movsd.
+    memcpy(&tmpA, this, sizeof(tmpA) + sizeof(tmpB));
     // B19R9: carry zeroed after the memset (orig xor
     // eax,eax ahead of the rep stosd, mov [carry],eax
     // after it); carry=0 before (R9) scheduled as an
@@ -2436,8 +2439,13 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
                      m90, m91, m92, m93, m94, m95, m96, m97, m98, m99;
     } tmpB; // B20R10F
 #pragma pack(pop)
-    memcpy(&tmpA, this,
-           (char *)&tmpB - (char *)&tmpA + sizeof(tmpB)); // B20R10F
+    // B20R11: memcpy size as constant sizeof sum (orig
+    // mov ecx,0x64 / rep movsd inline; the B20R10F
+    // address-difference size is not a compile-time
+    // constant, forcing a real memcpy call sequence --
+    // obj went 236 -> 256, +20, cf. 49b4c0 same +20).
+    // Constant 400 should restore the inline rep movsd.
+    memcpy(&tmpA, this, sizeof(tmpA) + sizeof(tmpB));
     CBig0049B5C0 *tmp = (CBig0049B5C0 *)&tmpA; // B20R10F
     char *bufp = (char *)&str->m_bx; // orig keeps &buf in edi
     // R9: erase first/last via bufp ternaries (orig edi
@@ -2767,7 +2775,7 @@ struct CStr0049B860 {
     // resets; Assign throw() pairings were tried only
     // with automatic s, orig state 0 stored once).
     CStr0049B860 &Assign(const CStr0049B860 &other, unsigned int pos,
-                         unsigned int count);
+                         unsigned int count) throw();
 };
 
 struct CUnk0049B860 {
@@ -3104,7 +3112,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // (B19R14) also rotated. Late + register is the untried
     // pairing: idx/e claim first, self takes esi.
     register CUnk0049D770 *self = this; // B20R3: late register self
-    CElemView &e = *(CElemView *)((char *)self + idx * 0xd7); // B21
+    register CElemView &e = *(CElemView *)((char *)self + idx * 0xd7); // B21
     // R2: e as an initializer after the free (orig push
     // ebp at the imul/lea, not in the prolog) and the
     // calloc store split from strcpy (orig stores eax to

@@ -463,6 +463,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             sent++;
             m_368 += m_1c.Serialize(bitStream,
                                     (mtuSize - 0x1c) * 8 - 1, 1);
+            i = 0;
             // B19R14: i = ackBits in the Serialize arm
             // only (R12 i=0-at-decl inert, obj 1586 vs
             // orig 1595, still no EBX zero/adc edx,0).
@@ -481,9 +482,11 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         } else {
             m_28 = currentTime;
             needWrite0b = true;
+            i = 0;
         }
     } else {
         needWrite0b = true;
+        i = 0;
     }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend

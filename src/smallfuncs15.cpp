@@ -472,7 +472,7 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // / je / inc verbatim) -- raising prec's allocator
 // weight above p without new instructions, so prec
 // should claim edx and p fall to ecx.
-static __inline int Scan0046D2A0(int prec, const int *s)
+static __inline int Scan0046D2A0(register int prec, const int *s)
 {
     int n = 0;
     if (n < prec) { // B20R10F: entry test, see above
@@ -940,10 +940,10 @@ int Func00470B30(void *amx, int *params)
 int Func004715D0(void *amx, int *volatile params)
 {
     CPool004715D0 *pool = g_004FC438->m_c;
-    unsigned short id = (unsigned short)params[1];
     float fDistance = 0.0f;
-    if (pool && pool->GetSlotState(id)) {
-        CPool004715D0::CObj004715D0 *obj = pool->GetObject(id);
+    if (pool && pool->GetSlotState((unsigned short)params[1])) {
+        CPool004715D0::CObj004715D0 *obj =
+            pool->GetObject((unsigned short)params[1]);
         if (obj) {
             float x = *(float *)&params[2];
             float y = *(float *)&params[3];

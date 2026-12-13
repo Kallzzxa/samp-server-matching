@@ -853,7 +853,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             // must not grow (pointer is register-only).
             unsigned short *expected = &m_254[channel];
             {
-                heap = GetOrderingHeap(channel); // B20R3
+                heap = GetOrderingHeap((unsigned char)*(volatile unsigned int *)&channel); // B20R11: volatile dword slot reload
                 // B19R6: upstream ordering-list loop shape
                 // verbatim (src/raknet ReliabilityLayer.cpp):
                 // while (size > 0) { Beginning;

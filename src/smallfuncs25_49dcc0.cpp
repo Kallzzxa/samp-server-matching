@@ -153,7 +153,7 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // edx for copy 1 right after the dl flag store,
     // as orig -- instead of colouring copy 1's tmp
     // into the then-free eax.
-    register union { unsigned char flag; int tmp; } u; // B20R10F
+    register union { unsigned char flag; unsigned int tmp; } u; // B20R11: unsigned tmp
     u.flag = m_96;
     // B19R9: register self alias + int-tmp copies
     // below (R8 flag-first + struct copy obj 170

@@ -180,12 +180,13 @@ int Func00476F10(void *amx, int *params)
     volatile int b;
     volatile int c;
     volatile int d;
-    if (g_004FC438) {
+    register CNetW39 *net = g_004FC438;
+    if (net) {
         unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        if (id < 1000 && net->m_8->m_24de4[id]) {
             {
                 CPlayerW39 *player =
-                    g_004FC438->m_8->GetPlayer(params[1]);
+                    net->m_8->GetPlayer(params[1]);
                 CSubW39 *sub = player->m_2d4b;
                 a = params[3];
                 b = params[4];
@@ -207,17 +208,20 @@ int Func00476FC0(void *amx, int *params)
 {
     if (g_004FC438) {
         unsigned short id = (unsigned short)params[1];
-        if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-            CPlayerW39 *player =
-                g_004FC438->m_8->GetPlayer(params[1]);
-            CSubW39 *sub = player->m_2d4b;
-            if (sub &&
-                sub->GetSlotState((unsigned short)params[2])) {
-                sub->SetPreviewVehCol(
-                    (unsigned short)params[2],
-                    (unsigned short)params[3],
-                    (unsigned short)params[4]);
-                return 1;
+        if (id < 1000) {
+            register void *e = g_004FC438->m_8->m_24de4[id];
+            if (e) {
+                CPlayerW39 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                CSubW39 *sub = player->m_2d4b;
+                if (sub &&
+                    sub->GetSlotState((unsigned short)params[2])) {
+                    sub->SetPreviewVehCol(
+                        (unsigned short)params[2],
+                        (unsigned short)params[3],
+                        (unsigned short)params[4]);
+                    return 1;
+                }
             }
         }
     }

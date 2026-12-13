@@ -73,11 +73,20 @@ struct CPlayerPoolW4 {
     // GetSlotState callers untouched.
     __forceinline int GetSlotStatePlain(unsigned short id)
     {
+        // B20R11: no named slot local (obj 76 vs
+        // orig 74, jae displacement +0x32 vs orig
+        // +0x30: plain twin B20R10F still homes
+        // the named slot temp in callee-saved esi
+        // with push/pop around the load; orig
+        // keeps it in edx, test edx,edx, no push.
+        // Testing the slot inline leaves no named
+        // temp for the allocator to home in esi,
+        // while the helper form still preserves
+        // GetPlayer's bound re-check).
         if (id >= 1000) {
             return 0;
         }
-        void *e = m_24de4[id];
-        if (!e) {
+        if (!m_24de4[id]) {
             return 0;
         }
         return 1;

@@ -161,8 +161,9 @@ int Func00472A00(void *amx, int *params)
 // 0x00472ad0 (PAWN native: SetPlayerScore)
 int Func00472AD0(void *amx, int *params)
 {
-    return g_004FC438->m_8->SetScore((unsigned short)params[1],
-                                     params[2]);
+    unsigned short id = (unsigned short)params[1];
+    int score = params[2];
+    return g_004FC438->m_8->SetScore(id, score);
 }
 
 // 0x00472b10 (PAWN native: GetPlayerScore)

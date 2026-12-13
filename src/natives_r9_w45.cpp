@@ -52,8 +52,10 @@ struct CPlayerW45 {
     // of the 3-byte or eax,-1 a return-arm constant gets.
     int GetWeaponStateW45()
     {
-        int state = -1;
-        if (m_2f95 == 1) {
+        int state;
+        if (m_2f95 != 1) {
+            state = -1;
+        } else {
             state = m_1d >> 6;
         }
         return state;

@@ -812,7 +812,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         numAvailableBytes = 0x111;
 
     data = GetData(p);
-    unsigned char curByte = data[0]; /* B20R6 decl-at-use */
+    unsigned char &curByte = *(unsigned char *)&p; /* B20R11: dead p-arg slot home */
+    curByte = data[0];
     repMaxIndex = 0;
     // R7: plain index form (SDK source shape).  Orig strength-
     // reduces it into THREE counters: byte offset in EAX

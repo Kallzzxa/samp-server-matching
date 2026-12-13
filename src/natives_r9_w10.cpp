@@ -130,10 +130,13 @@ int Func00471E30(void *amx, int *params)
     if (id < 1000) {
         CPlayerW10 *player = g_004FC438->m_8->m_25d84[id];
         if (player) {
-            if (player->m_2f95 != 2 && player->m_2f95 != 3) {
+            switch (player->m_2f95) {
+            default:
                 return -1;
+            case 2:
+            case 3:
+                return player->m_3021;
             }
-            return player->m_3021;
         }
     }
     return -1;

@@ -1833,7 +1833,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
                 // subscript node, so ((int)j)[d] should
                 // seat j=eax as SIB base with d=esi as
                 // index, as orig, at identical size.
-                ((int)j)[d] = c; // B20R10F: reversed subscript
+                j[(int)d].c = c; // B20R11: struct-element subscript, j array operand, (int)d index
                 // store, d first, j second (B20R5 int+int
                 // j-first inert, same 93, SIB [esi+eax]/
                 // [ecx+eax] vs orig [eax+esi]/[eax+ecx]).
@@ -1853,7 +1853,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         } else {
             d = dst; // B20R10F: empty-arm d load
         }
-        ((int)j)[d] = 0; // B20R10F: reversed subscript, see above
+        j[(int)d].c = 0; // B20R11: struct-element subscript, see above
         return (int)j; // B19R12: written length in eax
     }
 }
@@ -2153,7 +2153,9 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // the remaining callee home esi (restoring the
     // push/pop, +2), freeing edx for nc. Twin B gets
     // a trim-helper nc instead, so levers separable.
-    ia = Scan0049B8F0(aa, na);
+    for (ia = 0; ia < na; ia++)
+        if (aa[ia] != 0)
+            break;
     // B19R2: R1 register-hint dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax; hints dropped). ic born
@@ -2489,8 +2491,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // after na, ahead of ia, so entry allocation should
     // seat nc=edx and ia in the remaining callee home esi.
     // Twin A gets the register-hint move instead.
-    unsigned int nc;
-    register unsigned int ia;
+    int nc;
+    register int ia;
     unsigned int ic;
     // B20R10F: o restored (B20R10 dropping it overshot
     // 119 -> 117, esi push/pop lost) but int-typed,

@@ -1714,7 +1714,18 @@ int Func004708E0(void *amx, int *params)
     // becomes the first edi user after the call,
     // shrink-wrapping push edi there and dropping
     // the fail-tail pop.  Predict 167 -> 166.
-    unsigned short pid = *(unsigned short *)&params[1];
+    // B20R11: pid local eliminated, raw params slot
+    // in the check below (plain name=0 before check
+    // B20R10F still obj 167 vs orig 166, push edi at
+    // +0xc before orig mov ax,[esi+4] bound cmp).
+    // Orig reloads ax from [esi+4] at every use and
+    // keeps no pid register; the named pid local
+    // (added B20R3, before name-before-check
+    // existed) is an extra claimant competing with
+    // name/element.  Raw slot reads restore the ax
+    // reload shape, element test seats ecx, name is
+    // sole edi claimant born at its lea, dropping
+    // the entry push edi + fail-tail pop.  -1.
     // B20R10: register name default-init BEFORE
     // the check, conditional lea after the call
     // with no else arm below (fastcall dummy
@@ -1749,8 +1760,9 @@ int Func004708E0(void *amx, int *params)
     // the bound-fail arm as in orig, dropping
     // the fail-tail pop.  Predict 167 -> 166.
     char *name = 0;
-    if (pid >= 1000 ||
-        !PlayerSet24(g_004FC438->m_8->m_24de4[pid])) {
+    if (*(unsigned short *)&params[1] >= 1000 ||
+        !PlayerSet24(g_004FC438->m_8->m_24de4[
+            *(unsigned short *)&params[1]])) {
         goto fail;
     }
     {

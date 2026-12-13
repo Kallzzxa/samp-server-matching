@@ -1273,15 +1273,19 @@ struct CUnk00465320 {
 __forceinline int CUnk00465320::Clear00465320(int zero, int i,
                                               int *b, int j)
 {
-    b[-2000] = zero; // B20R10F: was a[0]
+    register int *a = b - 2000; // B20R11: local a/c/q claimants (threaded a/c drop B20R10F collapsed obj 90 -> 73 vs orig 92; local derived cursors with a/c stores after the inner loop keep a/c live across it like the threaded form, q walks m_v beside p, restoring callee-saved ebx/ebp/esi/edi + aligned pads; store locations/values unchanged, arrays disjoint)
+    register int *c = b - 2004000;
     b[0] = zero;
-    b[-2004000] = zero; // B20R10F: was c[0]
-    int *p = b - 4004000; /* B21: was threaded w */
+    register int *p = b - 4004000;
+    register int *q = p + 2002000;
     do {
         p[0] = zero;
-        p[2002000] = zero; /* B20R10: was q[0] */
+        q[0] = zero;
         p += 2000;
+        q += 2000;
     } while (--j);
+    a[0] = zero;
+    c[0] = zero;
     return i - 1;
 }
 

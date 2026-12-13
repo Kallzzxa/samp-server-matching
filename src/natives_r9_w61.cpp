@@ -121,7 +121,7 @@ int Func00480D70(void *amx, int *params)
         bs.WriteT(z);
         bs.WriteT(radius);
         g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
-                                  (unsigned short)params[1], 2);
+                                  params[1], 2);
     }
     return 0;
 }
@@ -201,10 +201,10 @@ int Func00480FF0(void *amx, int *params)
         int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             if ((unsigned short)i < 1000 &&
-                playerPool->m_24de4[(unsigned short)i] &&
-                playerPool->m_25d84[(unsigned short)i] &&
+                pp->m_24de4[(unsigned short)i] &&
+                pp->m_25d84[(unsigned short)i] &&
                 (unsigned short)par[1] < 1000 &&
-                playerPool->m_25d84[(unsigned short)i]
+                pp->m_25d84[(unsigned short)i]
                     ->m_28dd[(unsigned short)par[1]]) {
                 g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }

@@ -229,9 +229,21 @@ char *Func00468C80(const char *s, const char *sub)
         while ((d = (char)Helper00468C60_19(
                     (unsigned char)p[q - sub])) ==
                (char)Helper00468C60_19(*q)) { // B20R10: see subc
-            q++;
-            if (!*q)
+            // B20R11: inner advance as q[1] pre-check
+            // (obj 153 vs orig 152, entry je disp +1).
+            // Orig inner advance preloads dl=q[1],
+            // inc ecx, test dl,dl, je found, and dl is
+            // then push edx as the next helper(*q)
+            // argument; q++; if (!*q) can instead emit
+            // inc + cmp byte ptr [ecx],0 plus a dl
+            // reload for that argument (the excess
+            // byte). Testing q[1] before incrementing
+            // forces the dl preload orig uses; q is
+            // dead on the return path, so semantics
+            // are identical. Expected 153 -> 152.
+            if (!q[1])
                 return (char *)p;
+            q++;
         }
     }
     return 0;
@@ -792,10 +804,11 @@ struct CUnk0049B060 : CUnk0049B000 {
         // leaving edx for a and ecx free for the EH
         // reload ahead of the stores. Size unchanged
         // expected. EH risk: none, body-only locals.
-        register int rb = b; // B20R10F
+        register int rb = b; // B20R11: dual register claimants
+        register int ra = a;
         CPair0049B060 t;
         t.m_4 = rb;
-        t.m_0 = a;
+        t.m_0 = ra;
         m_28 = t;
     }
     // B18R3: virtual dtor declared (orig vptr store

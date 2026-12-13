@@ -540,7 +540,7 @@ void Func00497EF0(CRpc44A *arg)
     // cmp si, obj -4 merged name lea; inline casts at
     // both sites let the widening merge away -- a named
     // ushort local may materialize movzx +4 to 1089).
-    unsigned short id16 = (unsigned short)id;
+    register unsigned short id16 = (unsigned short)id; // B20R11: register id16 (orig id=esi, cmp si,0x3e8/ja and movzx push for V58; plain id16 obj -4 merged truncation, hint may materialize the movzx +4)
     g_0051C18C44A->V58(&local.m_4, id16);
     char buf[256];
     memset(buf, 0, sizeof(buf));
@@ -889,8 +889,12 @@ void Func00498340(CRpc44A *arg)
     // + register pool all inert -- a fresh hinted pid
     // live across the pool reassignment cannot take
     // edi, should fall to esi). Uses below in scope.
-    register int pid = g_0051C18C44A->V57(sender);
+    // B20R11: named pidTmp split, pid born after the
+    // pool load (orig mov edi,[g] then mov esi,eax;
+    // pid born at V57 took pool's edi, game esi).
+    int pidTmp = g_0051C18C44A->V57(sender);
     pool = (CPlayerPool44A *)*(CNet44A *volatile *)&g_004FC43844A;
+    register int pid = pidTmp;
     player = // B20R5: predeclared at entry, see above
         ((CNet44A *)pool)->m_8->Method00463D80((unsigned short)pid);
     // Batch 18 R5: gamemode slot store after the player
@@ -1431,16 +1435,16 @@ void Func00499090(CRpc44A *arg)
     // id=ebx/tick-i=ebp, highest eax/slot; register
     // highest inert -- hinting the short tick range
     // itself may seat ebp, highest plain after).
-    register int tick = g_004FC43844A->Method004933A0();
-    int highest = tick;
-    // B20R3: B20R2 plain-id combo still frame +4
-    // (sub 0x130 vs orig 0x12c, first diff bytes).
-    // Drop the separate id16 live range (split was
-    // inert on the old baseline): its home slot is
-    // the extra frame word; (unsigned short)id casts
-    // at the uses should shrink frame to 0x12c.
-    if ((unsigned short)id >= 1000 ||
-        !pool->m_24de4[(unsigned short)id]) {
+    // B20R11: tick merged into the id guard via comma
+    // (orig call tick / cmp bx,1000 / mov ebp,eax;
+    // separate register tick took ebx, id ebp --
+    // highest born in-condition may seat ebp and
+    // leave sender's dead ebx for id). Order kept:
+    // tick call, then id cmp, then pool test.
+    int highest;
+    if ((highest = g_004FC43844A->Method004933A0(),
+         (unsigned short)id >= 1000 ||
+         !pool->m_24de4[(unsigned short)id])) {
         return;
     }
     if (!pool->Method00466120(id)) { // B19R11: frame-struct pair
@@ -2716,7 +2720,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // [esi+0xc1]/cmp eax,edi/jle, +2; free getter/
         // flip/volatile/offset deref all folded cmp-mem
         // -- thiscall getter return should load eax).
-        if (i < GetCount44C()) { // B20R10F: flipped getter guard (orig mov eax,[esi+0xc1]/cmp eax,edi/jle +2; getter alone folded cmp-mem, i-left form cannot fold the call result)
+        struct CCountBits44C { int v : 32; }; // B20R11: 32-bit signed bitfield overlay read of m_c1 (orig mov eax,[esi+0xc1]/cmp eax,edi/jle, +2 = whole -2 delta; getter/flip/volatile/identity/offset-deref all folded to cmp-mem, bitfield extraction must load the value into eax before cmp)
+        if (((CCountBits44C *)&m_c1)->v > i) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -3405,16 +3410,13 @@ void *Func004A103544C(void *p, unsigned int size)
     // jnz haveP, cmp esi,ebx/jnz haveSize; if(!p)/
     // if(!size) returns inverted both tests, prefix
     // diff +0x1f). Goto form mirrors orig layout.
-    if (p)
-        goto haveP44C;
-    return Helper0049F65444C(size);
-haveP44C:
-    if (size)
-        goto haveSize44C;
-    Helper0049F66644C(p);
-    return 0;
-haveSize44C:
-    ;
+    if (!p) {
+        return Helper0049F65444C(size);
+    }
+    if (!size) {
+        Helper0049F66644C(p);
+        return 0;
+    }
     // Batch 16: original checks _crtheap once and duplicates
     // the retry loop per branch (the HeapReAlloc-only loop sits
     // at the function tail and loops back to its own start,
@@ -3593,11 +3595,9 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // once the funclet shrank).
     int wlen;
     char *result;
-    result = 0;
-    allocFlag = 0;
+    single = allocFlag = result = 0; // B20R11: chained zero assignment (orig xor edi,edi + three slot stores result/allocFlag/single; separate =0 stores beside +23 funclet wall)
     int srcLen = *len;
     savedLen = srcLen;
-    single = 0;
     // Batch 18 R10: cpSrc param direct (orig eax=
     // [cpSrc] cmp [cpDst], eax pushed to the first
     // GetCPInfo, param slot pushed to MB2WC; the R8
@@ -3876,7 +3876,8 @@ int Func004AFD1644D(int sig)
     // slot/handler, jmp global=1 tail at 0x4afda3,
     // handler slot store after the merge). Expected
     // back to <=377, frame 0x20.
-    bool global = false; // B20R10F: bool global (orig xor ecx zero reg + slot store, prefix +0xc; register/int/ptr/claimant forms inert -- bool byte home may seat the zero in ecx)
+    int global; // B20R11: plain int, zero assigned as separate statement below (orig xor ecx,ecx / mov [ebp-0x1c],ecx dword slot; bool gave mov byte c6 at +0xc, declaration-init gave and [global],0)
+    global = 0;
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -4119,7 +4120,7 @@ ansiPath:
         register int localeLocal = locale; // B20R10F: register localeLocal (orig locale=ebx/cp=edi ansi regs; plain locals beside funclet, obj +29)
         if (!localeLocal)
             localeLocal = g_0051C64844D;
-        int cpLocal = cp;
+        register int cpLocal = cp; // B20R11: register cpLocal (orig cp=edi ansi reg, result reuses edi; localeLocal already register, cpLocal plain kept a home slot, obj +29)
         if (!cpLocal)
             cpLocal = g_0051C65844D;
         int ansiCp = Helper004AF62A44D(localeLocal);
@@ -4214,9 +4215,19 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // Batch 18 R5: wide locals in orig slot order
         // alloc1 -0x38/alloc2 -0x34/wlen -0x30/result
         // -0x2c/pw2 -0x20/pw1 -0x1c, inits after.
-        int alloc1;
-        int alloc2;
-        int wlen;
+        // B20R11: wide alloc/wlen in one frame struct
+        // (orig slots alloc1 -0x38/alloc2 -0x34/wlen
+        // -0x30 contiguous; separate locals split around
+        // the three __except(1) funclets, obj +52 --
+        // 0x4ac853 frame-struct precedent).
+        struct {
+            int alloc1;
+            int alloc2;
+            int wlen;
+        } wf;
+        int &alloc1 = wf.alloc1;
+        int &alloc2 = wf.alloc2;
+        int &wlen = wf.wlen;
         // Batch 18 R14: result in a slot struct (orig
         // result=edi plus slot [ebp-0x2c] stored at
         // both assignments; plain result stayed in a
@@ -4782,10 +4793,14 @@ manual:
             const char *ampm = tm->m_8 > 11 ? tim->m_9c : tim->m_98;
             // Batch 18 R8: revert R7 case-'t' if/else
             // (1134->1194) to the R6 form.
+            // B20R11: orig run==1 copies one char then
+            // jumps past the while (0x4a30a7 -> format=
+            // next); count==0 or run!=1 enters the
+            // while. if/else, not copy-then-while
+            // (obj -9, missing the jmp-over-while).
             if (run == 1 && *count > 0) {
                 COPYCHAR44D(ampm);
-            }
-            while (*ampm) {
+            } else while (*ampm) {
                 if (*count > 0)
                     COPYCHAR44D(ampm);
                 else
@@ -4993,10 +5008,17 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // the frame to 0x54 vs orig 0x5c, digits ebp-0x20
     // vs orig ebp-0x30). Cast at the four use sites.
 #define digits44d (digitsBuf) // B20R10F: plain char array
-    struct {
-        CLd12_44D ld;
-    } fr;
-    CLd12_44D &ld = fr.ld;
+    // B20R11: ld as struct wrapping unsigned short[6]
+    // (orig GS cookie [ebp-4] + tail check = -7 delta,
+    // frame 0x5c; every digits-buffer shape inert, but
+    // smallfuncs27 __multtenpow12 proved VC7.1 /GS
+    // triggers on the _LDOUBLE tmp shape itself -- a
+    // struct of ushort[6], not the packed-field struct).
+    struct CLdGs44D {
+        unsigned short m_0[6];
+    };
+    CLdGs44D fr;
+    CLd12_44D &ld = *(CLd12_44D *)&fr;
     // Batch 18 R5: pd born first from digits, savedPd
     // copy (orig pd=esi lea digits, savedPd slot
     // [ebp-0x34]; savedPd-first slotted pd, +11).

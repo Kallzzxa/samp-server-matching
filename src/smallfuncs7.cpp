@@ -1243,9 +1243,9 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // increment on the pointer-typed m_c is untried and
     // should coalesce into node's ESI home with the
     // push interleaving before the store).
-    ++self->m_c; /* B20R10F */
     register CNode00482F40 *node =
-        (CNode00482F40 *)operator new(0x11b);
+        (CNode00482F40 *)++self->m_c; /* B20R11: pointer-typed ++ value born in node */
+    node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1628,7 +1628,7 @@ struct CObj00475D30 {
     // pushed full-width, so w should claim DX,
     // rotating global to ECX, pool to EDI with its
     // push/pop, sub to EAX, b to CL).
-    void Helper(int id);
+    void Helper(unsigned short id);
 };
 
 // B19R6: shaped dummy body for Helper (real callee
@@ -2073,7 +2073,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // reserve DX for the loop w, forcing a into EDX
     // first and b's DX reload after the pushes).
     register unsigned short w;
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    register CObj00453A50 *obj;
+    obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
         return 0;
     }
@@ -2116,8 +2117,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     // byte in R14 but seated edi with best declared
     // first; i-first decl should seat i=EDI, best=ESI
     // and restore movzx/signed compare at 103).
+    register int best = 0xffff;
     register int i = 0;
-    register unsigned short best = 0xffff;
     register CItem00453A50 *item = obj->m_items; /* B19R11: declared here */
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
@@ -3163,7 +3164,8 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
     // should seat node in ESI as orig without the
     // extra claim pressure). Mangling unchanged.
     CNode0040C470 *node = arg.m_0;
-    if (node && node->m_b9) {
+    if (!node || !node->m_b9) return;
+    {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop
         // bottom and both tails; the n local added a copy

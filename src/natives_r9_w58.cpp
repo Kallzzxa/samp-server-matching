@@ -168,13 +168,11 @@ int Func0047E4D0(void *amx, int *params)
     // unnamed CSE freed eax for the index, folding
     // 1B short.
     CNetW58 *net = g_004FC438;
-    CPlayerPoolW58 *pool = net->m_8;
-    CPerPlayerObjPoolW58 *opool = net->m_14;
-    if (!pool || !opool) {
+    if (!net->m_8 || !net->m_14) {
         return 0;
     }
-    if (pool->GetSlotState((unsigned short)params[1]) &&
-        opool->Method0046FE70(
+    if (net->m_8->GetSlotState((unsigned short)params[1]) &&
+        net->m_14->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2])) {
         CVecW58 vec;
@@ -292,10 +290,8 @@ int Func0047E980(void *amx, int *params)
     // mov edx,g into the prologue), net local second
     // so it CSEs onto the retained edx=g for the
     // m_14 getter loads instead of seating a1 eax.
-    CPlayerPoolW58 *pool = g_004FC438->m_8;
-    CNetW58 *net = g_004FC438;
-    if (pool &&
-        pool->GetSlotState(
+    if (g_004FC438->m_8 &&
+        g_004FC438->m_8->GetSlotState(
             (unsigned short)params[1])) {
         // Fix3: GetSlotState guard; the raw-params[1]
         // pass (fix2) still let VC7 prove id<1000 and
@@ -305,10 +301,10 @@ int Func0047E980(void *amx, int *params)
         // against the getter (w14 template), so the
         // identical inline cast can be restored; orig
         // slot temp is ebx with edi=movzx ax.
-        if (((CPerPlayerObjPoolW58Inline *)net->m_14)
+        if (((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
                     ->Method0046FE30((unsigned short)params[1],
                                      (unsigned short)params[2]) &&
-            ((CPerPlayerObjPoolW58Inline *)net->m_14)
+            ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
                     ->Method004656C0((unsigned short)params[1],
                                      (unsigned short)params[2])) {
             CBitW58 bs;
@@ -351,9 +347,17 @@ int Func0047EAB0(void *amx, int *params)
         return 0;
     }
     unsigned short oid = (unsigned short)params[2];
+    // B20R11: separate local id for the getter -- the
+    // GetSlotPtr(id) guard lets VC7.1 prove id < 1000
+    // and delete the getter re-check cmp di,0x3e8 /
+    // jae (7 of the -15 bytes); a distinct local
+    // loaded from params[1] keeps di as the sole id
+    // register (orig cmp di twice, no params reload)
+    // while the bound proof does not transfer to it.
+    unsigned short id2 = (unsigned short)params[1];
     CObjW58 *obj =
         ((CPerPlayerObjPoolW58Inline *)g_004FC438->m_14)
-            ->Method0046FE30(id, oid);
+            ->Method0046FE30(id2, oid);
     float result = 0;
     if (obj) {
         if (obj->m_96 & 1) {

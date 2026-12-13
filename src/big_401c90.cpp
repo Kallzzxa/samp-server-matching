@@ -898,7 +898,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
     if (index != AMX_EXEC_CONT) {
         stk -= sizeof(cell);
         *(cell *)(data + stk) = amx->paramcount * sizeof(cell);
-        reset_stk += amx->paramcount * sizeof(cell);
+        reset_stk = reset_stk + amx->paramcount * sizeof(cell);
         stk -= sizeof(cell);
         amx->paramcount = 0;
         *(cell *)(data + stk) = 0;

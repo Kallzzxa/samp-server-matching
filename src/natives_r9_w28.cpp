@@ -72,7 +72,7 @@ struct CPlayerPoolW28 {
         if (id >= 1000) {
             return 0;
         }
-        register int e = (int)m_24de4[id];
+        register void *e = m_24de4[id];
         if (!e) {
             return 0;
         }
@@ -225,7 +225,7 @@ int Func00474DA0(void *amx, int *params)
         if (!playerPool) {
             return 0;
         }
-        int highest = playerPool->m_30d50;
+        register int highest = playerPool->m_30d50;
         for (int i = 0; i <= highest; i++) {
             // B20R10F: slot test via plain-inline
             // IsConnected (register int temp, w09

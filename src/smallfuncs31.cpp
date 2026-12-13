@@ -1035,7 +1035,7 @@ void CUnk0045D840::Wrap()
     // stays the ecx load.  Scope: tail assigned and
     // read only inside the loop each iteration;
     // EH scope unchanged (q only; tail is POD).
-    unsigned int tail;
+    register unsigned int tail;
     // B19R12: explicit plain self alias, used for both
     // the root push and the Release call (R11 claimant
     // declaration order inert, obj 249 vs orig 251, no
@@ -2101,8 +2101,9 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // cl,al / cmp cl,hdr slot; B18R9 named h was 255
     // vs orig 254 -- the h slot materialisation is
     // the extra byte).
-    if ((unsigned char)(((unsigned char)ctx.m_8 << 4) ^
-                         (unsigned char)ctx.m_8) != hdr) {
+    unsigned char h = (unsigned char)ctx.m_8;
+    h = (unsigned char)(h ^ (h << 4));
+    if (h != hdr) {
         return 0;
     }
     if (src == dst) {

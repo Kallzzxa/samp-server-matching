@@ -23,8 +23,8 @@ struct CPlayerW8 {
     // float locals (fix1 locals + 3-arg squared-
     // distance inline folded the loads into fsub
     // memory operands, obj 103 vs orig 144).
-    int Method004714C0(float range, float x, float y,
-                       float z)
+    int Method004714C0(double range, double x, double y,
+                       double z)
     {
         float dx = m_2cfd - x;
         float dy = m_2d01 - y;
@@ -172,7 +172,7 @@ int Func00471550(void *amx, int *params)
     // kept (this row mangles PAH, sibling RAH).
     CPlayerPoolW8 *pool = g_004FC438->m_8;
     unsigned short id = (unsigned short)params[1];
-    float fDistance = 0.0f;
+    volatile float fDistance = 0.0f;
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
@@ -230,15 +230,13 @@ int Func004716C0(void *amx, int *params)
     // the ppool test in ecx, before push esi and
     // the si/ax id loads, je delayed past push edi
     // as in orig.
-    unsigned short vehicleid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
     if (g_004FC438->m_8 && g_004FC438->m_c) {
-        if (g_004FC438->m_c->GetSlotState(vehicleid) &&
-            g_004FC438->m_8->GetSlotState(playerid)) {
+        if (g_004FC438->m_c->GetSlotState(params[1]) &&
+            g_004FC438->m_8->GetSlotState(params[2])) {
             CPlayerW8 *player =
-                g_004FC438->m_8->Method00463D80(playerid);
+                g_004FC438->m_8->Method00463D80(params[2]);
             if (player &&
-                player->Method00465B90(vehicleid)) {
+                player->Method00465B90(params[1])) {
                 return 1;
             }
         }
@@ -257,15 +255,13 @@ int Func00471730(void *amx, int *params)
     // slot-state getters; flat-&& assignment dose
     // put push esi at +0xf where orig has
     // mov edx,[edx+0x28]).
-    unsigned short actorid = (unsigned short)params[1];
-    unsigned short playerid = (unsigned short)params[2];
     if (g_004FC438->m_8 && g_004FC438->m_28) {
-        if (g_004FC438->m_28->GetSlotState(actorid) &&
-            g_004FC438->m_8->GetSlotState(playerid)) {
+        if (g_004FC438->m_28->GetSlotState(params[1]) &&
+            g_004FC438->m_8->GetSlotState(params[2])) {
             CPlayerW8 *player =
-                g_004FC438->m_8->Method00463D80(playerid);
+                g_004FC438->m_8->Method00463D80(params[2]);
             if (player &&
-                player->Method00465BD0(actorid)) {
+                player->Method00465BD0(params[1])) {
                 return 1;
             }
         }

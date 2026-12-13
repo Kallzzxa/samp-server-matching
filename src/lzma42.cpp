@@ -186,6 +186,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
     // Batch 18 R11: register size/numProbs (orig
     // eax=size then eax=numProbs, no frame slots;
     // plain locals spilled, +7 bytes).
+    unsigned int size;
     if (dictSize > 0xe0000000) {
         Helper0048AA90_424(p, alloc);
         return 0;
@@ -202,7 +203,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
     // push edi=dictSize first, ebp=a4 shrink-wrapped
     // after the early return; register size took
     // ebp and pushed it ahead of edi, +7 bytes).
-    unsigned int size = dictSize >> 1;
+    size = dictSize >> 1;
     if (dictSize >= 0xc0000000)
         size = dictSize >> 3;
     else if (dictSize >= 0x80000000)
@@ -556,13 +557,16 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
-            // B20R10F: && len loop restored with the
-            // while skeleton (orig unrolls two len
-            // steps then pointer loop; break form
-            // B20R6 was judged only on the collapsed
-            // for(;;) skeleton).
-            while (++len != lenLimit && cur[len] == pb[len])
-                ;
+            // B20R11: break-form len loop on the
+            // while skeleton (while+&& B20R10F obj
+            // 333 vs orig 373, -40: && form was
+            // already recorded -42 in B20R6; break
+            // form judged only on for(;;) skeleton
+            // at 359. Orig unrolls two len steps
+            // then pointer loop, exit cmp recheck).
+            while (++len != lenLimit)
+                if (cur[len] != pb[len])
+                    break;
             if (matchMinLen < len) {
                 // B20R5: upstream *distances++ writes
                 // (orig edi=[distances slot], [edi]=len,
@@ -759,20 +763,22 @@ __declspec(noinline) void Func0048B030(
     // orig 301, frame sub 0x10.  Plain cutValue
     // drops the volatile home keeping ptr0's slot
     // reuse, -3; mangling unchanged).
-    for (;;) {
-        // B20R6: plain delta on B20R3 skeleton
-        // (orig frame sub 0xc, eax=delta, ptr0 over
-        // matchPos slot, shared zero exit; register
-        // delta frame sub 0x10, obj -11).
-        unsigned int delta = pos - matchPos;
+    // B20R11: while skeleton, twin of 48aeb0 --
+    // delta outside, tail recompute, zeroing after
+    // loop (for(;;) combined-exit obj 304 vs orig
+    // 301, frame sub 0x10 vs orig 0xc at +0x2; orig
+    // entry cutValue test, dec slot at loop head,
+    // delta precomputed/tail-recomputed, cyclicPos
+    // reloaded at tail. While form last judged
+    // B19R14 in /Ob1 old decl frame at 296; now
+    // /Ob2 + ptr1-first decls + cyclicPos inline).
+    unsigned int delta = pos - matchPos;
+    while (cutValue-- != 0) {
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
-        if (cutValue-- == 0 || delta >= cyclicBufferSize) {
-            *ptr0 = 0;
-            *ptr1 = 0;
-            return;
-        }
+        if (delta >= cyclicBufferSize)
+            break;
         // Batch 17 R5: faithful LzFind form -- unsigned
         // cyclicPos, wrap test against cyclicBufferSize
         // (orig cmp cyclicBufferPos,delta; sbb/and size;
@@ -818,7 +824,10 @@ __declspec(noinline) void Func0048B030(
             matchPos = pair[0];
             len0 = len;
         }
+        delta = pos - matchPos;
     }
+    *ptr0 = 0;
+    *ptr1 = 0;
 }
 
 // ---- 0x0048b210 Bt2_GetMatches-like ----
@@ -1070,11 +1079,20 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // one copy.  Source-distinct MovePos form at
     // this exit should emit the second tail as
     // orig duplicates it, +25).
+    // B20R11: second tail locals declared in
+    // reverse order clim/cpos/ccur/cbp (obj 376
+    // vs orig 396, -20 = one advance tail still
+    // cross-jumped after B20R10F len-reuse; orig
+    // tail2 homes ebp=m_14/ebx=m_0 vs tail1
+    // ebx=m_14/edi=m_0, so rotating this tail's
+    // declaration order should differentiate
+    // its homes, break the cross-jump and emit
+    // both tails, +20).
     {
-        unsigned int cbp = p->m_14;
-        unsigned char *ccur = p->m_0;
-        unsigned int cpos = p->m_4;
         unsigned int clim = p->m_8;
+        unsigned int cpos = p->m_4;
+        unsigned char *ccur = p->m_0;
+        unsigned int cbp = p->m_14;
         cbp++;
         ccur++;
         cpos++;
@@ -1307,9 +1325,10 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // lenLimit in the condition at obj 448;
         // named end should drop the recompute
         // pair, -2 toward 446.
-        unsigned char *pp = cur + len; /* B20R4 negDelta twin */
+        unsigned char *end = cur + lenLimit;
+        unsigned char *pp = cur + len;
         int negDelta = -(int)delta2;
-        while (pp != cur + lenLimit && pp[negDelta] == *pp)
+        while (pp != end && pp[negDelta] == *pp)
             pp++;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
@@ -1350,13 +1369,18 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     // reuse p slot; cur-first declaration should
     // claim p slot for cur, lenLimit frame slot).
     unsigned char *cur;
-    unsigned int lenLimit = p->m_10;
-    // B20R5: upstream Bt4 declaration order
-    // hash2/hash3/hashValue (orig ebp=hash2 slot,
-    // ebx=hash3, ecx=hashValue; hashValue-first
-    // declaration rotated the trio.  Twin 48b3a0
-    // gets the unmasked-chain dose instead).
+    // B20R11: hash2Value declared before lenLimit
+    // (obj 434 vs orig 425, prefix diff +0x11:
+    // lenLimit stored to the p parameter slot
+    // [esp+0x18] instead of orig frame slot
+    // [esp+0x8], cur claiming a frame slot and
+    // inflating the frame; delta3 spill B20R10F
+    // did not un-rotate it.  Declaring hash2
+    // first rotates slot assignment so lenLimit
+    // takes a frame slot and cur reuses the p
+    // slot as orig mov [esp+0x24],ecx does).
     unsigned int hash2Value;
+    unsigned int lenLimit = p->m_10;
     unsigned int hash3Value;
     unsigned int hashValue;
     // Batch 18: volatile matchPos (orig matchPos

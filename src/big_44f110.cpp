@@ -922,7 +922,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             ScaleKbitsReceived(
                 kbitsPerSecondReceived,
                 messagesInQueue =
-                    s->messagesInInternalOutputQueue));
+                    (&s->splitMessagesWaitingForReassembly)[1]));
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

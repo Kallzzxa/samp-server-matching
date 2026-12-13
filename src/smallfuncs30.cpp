@@ -1630,8 +1630,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                     if (found < *cnt) {
                         *out = m_33c[index].m_id;
                     }
-                    ++out;
                     cached = ++found;
+                    ++out;
                 }
             } while (++index < m_8);
         }
@@ -2491,9 +2491,9 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // ebx for idd and esi for the vtable, dropping
         // the ebp push/pop (-2 -> 174).  Else branch
         // keeps the plain form (orig eax shuttle there).
+        register unsigned int idd;
         int f0;
         int f3;
-        register unsigned int idd;
         return V21(*(volatile int *)&a1,
                    (f3 = arg->m_c),
                    (f0 = arg->m_0),

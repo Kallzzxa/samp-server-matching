@@ -116,17 +116,23 @@ extern CNetW40 *g_004FC438;
 // (push edi / mov edi,slot / test / pop edi).
 int Func00477130(void *amx, int *params)
 {
-    if (g_004FC438 &&
-        g_004FC438->m_8->GetSlotState(
-            (unsigned short)params[1])) {
-        CPlayerW40 *player =
-            g_004FC438->m_8->GetPlayer(
-                (unsigned short)params[1]);
-        CSubW40 *sub = player->m_2d4b;
-        if (sub && (unsigned short)params[2] < 256 &&
-            sub->m_pp[(unsigned short)params[2]]) {
-            sub->Method00488D40((unsigned short)params[2]);
-            return 1;
+    if (g_004FC438) {
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000) {
+            register void *e = g_004FC438->m_8->m_24de4[id];
+            if (e) {
+                CPlayerW40 *player =
+                    g_004FC438->m_8->GetPlayer(params[1]);
+                CSubW40 *sub = player->m_2d4b;
+                if (sub) {
+                    if ((unsigned short)params[2] < 256 &&
+                        sub->m_pp[(unsigned short)params[2]]) {
+                        sub->Method00488D40(
+                            (unsigned short)params[2]);
+                        return 1;
+                    }
+                }
+            }
         }
     }
     return 0;

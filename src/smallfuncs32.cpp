@@ -460,7 +460,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // JNC -- an oid claimed first but first used in
     // the loop should group PUSH EBX/EBP/ESI while
     // the guard keeps AX=id and cold stays adjacent).
-    register int oid = id;
+    int oid = id;
     struct { int best; int count; } L;
     // B19R2: register oid claimed before pool (frame
     // struct dose 239->235 toward orig; remaining +2,
@@ -1459,9 +1459,7 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // rotation of source ret/e1/e2, as with the
     // f/et decl rotations; rotating source by one
     // should land orig ret/e1/e2 after the pushes).
-    E2_46F1C0 = et2;
-    L.ret = 1;
-    E1_46F1C0 = et1;
+    (L.ret = 1, E1_46F1C0 = et1, E2_46F1C0 = et2);
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
     // local, e0 middle, ret lowest, e1/e2 in dead e/f
     // arg slots), stores e0/e1/e2 then ret=1 last so
@@ -1747,12 +1745,12 @@ int Func00470990(void *amx, register int *params)
     // B19R12: plain p[1] tail reloads (volatile word
     // reads R10/R11 formed the &p[1] register; orig
     // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
-    name = g_004FC438->m_8->GetName((unsigned short)params[1]);
+    name = g_004FC438->m_8->GetName(*(unsigned short *)&params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip), str);
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
-    g_004FC438->Method00494040((unsigned short)params[1]);
+    g_004FC438->Method00494040(*(unsigned short *)&params[1]);
     return 1;
     }
     return 0; // B19R12: cold epilogue at end, see guard
@@ -2023,21 +2021,33 @@ int Func004717E0(CDef004717E0 *s)
     // ifs left -2, as if MOV EBX,EAX folded away and
     // the tests/return ran on EAX).  Separate je-to-
     // epilogue tests should keep model homed in EBX.
-    if ((unsigned short)model == 0) {
-        goto done4717e0;
+    {
+        // B20R11: gid copy of the Create result, live
+        // across the getter/method calls and copied
+        // back to model (obj 193 vs orig 195 = the
+        // folded MOV EBX,EAX after Create; tests and
+        // return ran on EAX).  A distinct register
+        // local surviving both calls should claim
+        // EBX, emitting MOV EBX,EAX, TEST/CMP BX,
+        // PUSH EBX and MOVZX EAX,BX as orig.
+        register int gid = model;
+        if ((unsigned short)gid == 0) {
+            goto done4717e0;
+        }
+        if ((unsigned short)gid == 0xffff) {
+            goto done4717e0;
+        }
+        if (n < 9) {
+            goto done4717e0;
+        }
+        if (!s->m_24) {
+            goto done4717e0;
+        }
+        obj = ((CPool004717E0 *)g_004FC438->m_c)
+                  ->Get00467470(gid);
+        obj->Method00489A60();
+        model = gid;
     }
-    if ((unsigned short)model == 0xffff) {
-        goto done4717e0;
-    }
-    if (n < 9) {
-        goto done4717e0;
-    }
-    if (!s->m_24) {
-        goto done4717e0;
-    }
-    obj = ((CPool004717E0 *)g_004FC438->m_c)
-              ->Get00467470(model); // B20R10F: temp, above
-    obj->Method00489A60();
 done4717e0:
     return (unsigned short)model;
 }
@@ -2184,7 +2194,14 @@ int Func00473B70(void *amx, int *params)
 // EBX vs obj MOV -- register parameter claimant
 // should seat EDI at entry and group the pushes;
 // register is unmangled, no row change).
-int Func00473C80(void *amx, register int *params)
+// B20R11: plain params (register params since
+// B20R4 with register sz/n still 196 vs orig 195,
+// prefix +0x4 orig PUSH EBX vs obj MOV -- the
+// register parameter hoists MOV EDI,params ahead
+// of the EBX/ESI pushes; matched twin 0x00473d50
+// has plain params, so the allocator should group
+// PUSH ECX/EBX/ESI/EDI before MOV EDI,params).
+int Func00473C80(void *amx, int *params)
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str from _alloca(len+1)
@@ -2750,8 +2767,9 @@ int Func004756B0(void *amx, register int *params)
     // literal 0 after, with register pool above as
     // the new lever for the remaining +4 long jump.
             return (unsigned short)oid; // B21: inside, above
+    } else {
+        return 0; // explicit else: cold block placement
     }
-    return 0; // B21: literal cold return, above
 }
 
 // 0x00475830 (PAWN native: per-player object position to cells)
@@ -2863,7 +2881,7 @@ int Func00475830(void *amx, register int *params)
     // AX,1000/PUSH ESI, ESI=pool after, AX=id kept
     // for slot index + re-check; R8 register id
     // claimed ECX full-width with CMP ECX,1000).
-    CPlayerPool32 *pool;
+    register CPlayerPool32 *pool;
     // B19R2: register-p dose inert (+7, prefix orig
     // PUSH EBX vs obj PUSH ESI); split guard so the
     // pool load/claim is delayed past the id test

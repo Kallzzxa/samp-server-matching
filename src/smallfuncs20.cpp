@@ -1146,8 +1146,9 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    int hi = lo >> 31; // B20R6: plain hi/lo2 (register saved R5: obj 94 vs orig 95, fn=ebx/lo=esi, hi rematerialised by sar at fn call; hinting all four claimants seats lo ahead of fn. Plain hi/lo2 live across both calls should take ebx/ebp cdq pair after register fn=esi/saved=edi, restoring push/pop ebp +1)
-    int lo2 = lo; // B20R6
+    __int64 v = lo; // B20R11: genuine __int64 conversion (plain hi=lo>>31/lo2 obj 94 vs orig 95; shift form folds sign extension one byte short, __int64 cast forces orig cdq / mov ebx,eax / mov ebp,edx pair; untried beside register saved + at getter)
+    int lo2 = (int)v;
+    int hi = (int)(v >> 32);
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -1776,9 +1777,10 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
         return 0;
     if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
-        if (buf)
-            return result = Helper0049FC99(
-                buf, bOld->m_4); // B20R10F: char* result, see above
+        if (buf) {
+            result = Helper0049FC99(buf, bOld->m_4);
+            return result;
+        }
     } else {
         result = Helper00405120(
             bParam, (int *)bOld->m_4, 1); // B20R10F

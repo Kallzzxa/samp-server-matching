@@ -272,83 +272,17 @@ int Func00471C40(void *amx, int *params)
         // 0x004774c0 untouched.
         SLen00471C40() {}
     };
-    SLen00471C40 len;
     char *str;
-    // B20R10: a=amx copy dropped, amx passed direct
-    // (empty-ctor struct len obj 127 vs orig 130;
-    // len shares dead amx slot [ebp+8], dropping
-    // orig push ecx len slot + mov ebp,esp
-    // epilogue). Matched 0x00473d50 passes amx
-    // direct with no copy and its plain len keeps
-    // its own [ebp-4] slot despite amx being dead
-    // after GetAddr; the a copy here likely turns
-    // the amx param slot into a reusable local
-    // slot that len then claims. Direct amx under
-    // the current struct-len/cptr/addr-temp shape
-    // is untried (B20R5 dropped only the p copy,
-    // R4 direct params predates cptr/struct len).
-    // Expect len->[ebp-4]: push ecx, lea eax,
-    // [ebp-4], frame -0x10, +3 to 130. Twin
-    // 0x004774c0 untouched (its a copy stays).
-    // B20R5: direct params, register p copy dropped
-    // (amx?str:str ternary B20R4 inert, obj 127 vs
-    // orig 130; len shares dead amx slot [ebp+8],
-    // dropping orig push ecx len slot + mov ebp,esp
-    // epilogue). Direct params was only tried with
-    // &params as the GetAddr out-pointer (B18, slot
-    // overwritten); with the cptr local the params
-    // slot is never written, so the allocator can
-    // home params in ebx itself (orig mov ebx,params
-    // / ecx=[ebx+8] / tail eax=[ebx+4]) and the
-    // register-copy claimant that may be forcing
-    // len into the amx slot is gone. Twin untouched.
-    int addr = params[2]; // B20R5
-    int *cptr;
-    // B19R5: cptr local dropped, &params direct
-    // (R4 named temps + cptr overshot 132 -> 127
-    // vs orig 130; twin 0x4774c0 matched with cptr
-    // but this tail differs). Orig lea eax,[ebp+c]
-    // is the params slot itself, then mov ecx,
-    // [ebp+c] / mov edx,[ebp+c] reload it for
-    // StrLen/GetString -- the slot reloads are the
-    // missing +3. p copy keeps tail p[1].
-    // B19R9: cptr + nested if/else, twin 0x004774c0 shape
-    // (see header comment); fallback arms cross-jump.
-    Helper00403100(amx, addr, (int *)&cptr); // B20R10
-    Helper004031D0((int)cptr, &len.v); // B20R2
-    // B20R10F: n temp dropped, len.v + 1 written at
-    // both uses (B20R10 direct amx inert, obj 127 vs
-    // orig 130; len shares dead amx slot [ebp+8],
-    // dropping orig push ecx len slot + mov ebp,esp
-    // epilogue). Matched 0x00473d50 has no n temp:
-    // len + 1 at alloca and GetString CSEs into edi
-    // (orig lea edi,[eax+1] retained for push edi)
-    // and its len keeps its own [ebp-4] slot despite
-    // amx being dead after GetAddr, because len
-    // itself stays live across the alloca call.
-    // Here the n copy kills len.v right after
-    // StrLen, freeing the amx slot for reuse; the
-    // CSE form should claim [ebp-4]: push ecx, lea
-    // eax,[ebp-4], frame -0x10, +3 to 130. Twin
-    // 0x004774c0 untouched.
-    if (len.v > 0) { // B20R10F
-        str = (char *)_alloca(len.v + 1); // B20R10F
-        if (str) {
-            Helper00403350(str, (int)cptr, 0, len.v + 1); // B20R10F
-        } else {
-            str = g_buf00471C40;
-        }
+    int len;
+    register int *p = params;
+    Helper00403100(amx, p[2], (int *)&params);
+    Helper004031D0((int)params, &len);
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, len + 1);
     } else {
         str = g_buf00471C40;
     }
-    // B20R4: amx?str:str ternary liveness (ctor
-    // v=0 B20R3 inert, obj 127 vs orig 130; comma
-    // amx use B19R12 inert, len[1] inert). A real
-    // branch on amx at the tail keeps its slot
-    // live past len's range, forcing len's own
-    // [ebp-4] slot: push ecx, frame -0x10, +3.
-    // Twin 0x004774c0 untouched.
-    Helper00495CC0(g_pNetGame, params[1], amx ? str : str); // B20R5
+    Helper00495CC0(g_pNetGame, p[1], str);
     return 1;
 }
 

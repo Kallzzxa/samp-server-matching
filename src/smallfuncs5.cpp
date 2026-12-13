@@ -512,8 +512,7 @@ struct CNode0040FDA0 {
     // [esi+0x20],di / call.  Predict 52 -> 47.
     __forceinline CNode0040FDA0 *Touch0040FDA0(CNode0040FDA0 *child) // B20R10F
     {
-        unsigned char &flag = m_b2;
-        flag |= 1;
+        m_b2 |= 1;
         return child;
     }
     char _pad3[0x20 - 0x10];

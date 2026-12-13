@@ -1192,7 +1192,8 @@ struct CQueue38 {
     }
     __forceinline void *Pop()
     {
-        if (++m_4 == m_c)
+        m_4++;
+        if (m_4 == m_c)
             m_4 = 0;
         // B19R11: wrap arm first (orig jne to the normal
         // m_0[m_4-1] arm, fallthrough m_0[m_c-1] with
@@ -1504,7 +1505,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
     // regalloc-only diff: obj data=ebx vs orig edi=data,
     // esi=this, bl=idx; an early ebx claimant for idx
     // should push dataR to edi).
-    unsigned char idx;
+    register unsigned char idx; // B20R11: both byte locals register (each alone inert; two ebx claimants may push data from ebx to orig edi)
     // B20R10: register onStack claimed at entry, idx
     // plain (register idx B20R6 inert same-size, obj
     // data=ebx vs orig edi=data/bl=idx+onStack; the
@@ -1742,12 +1743,12 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         // counter; shared idx forces a slot store/reload
         // pair, obj +33).
         unsigned int idx2 = Method004538A0(id, 1);
-        if (idx2 != (unsigned int)-1 &&
-            m_33c[idx2].m_cb0 != 1 && m_33c[idx2].m_cb0 != 2 &&
-            m_33c[idx2].m_cb0 != 3) {
-            (indices)[0] = idx2;
-            count = 1;
-        }
+        if (idx2 == (unsigned int)-1 ||
+            m_33c[idx2].m_cb0 == 1 || m_33c[idx2].m_cb0 == 2 ||
+            m_33c[idx2].m_cb0 == 3)
+            return 0;
+        (indices)[0] = idx2;
+        count = 1;
     } else {
         indices =
             (unsigned int *)_alloca(m_8 * 4);
@@ -1757,9 +1758,9 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                 (indices)[count++] = idx;
             }
         }
+        if (count == 0)
+            return 0;
     }
-    if (count == 0)
-        return 0;
     // B19R9: punn + volatile reload dropped (orig single
     // store of the alloca pointer into the dead broadcast
     // slot [ebp+0x24], loaded per use; the reload added
@@ -1895,7 +1896,8 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         f.indices = (int *)_alloca(m_8 * 4);
         for (f.i = 0; f.i < m_8; f.i++) {
             if (m_33c[f.i].m_0 && m_33c[f.i].m_1.NotEqual(&id))
-                f.indices[f.count++] = f.i;
+                f.indices[f.count] = f.i;
+                f.count++;
         }
         // B19R11: !count return inside the broadcast arm
         // (orig test count at arm end, xor al/jmp
@@ -1997,7 +1999,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // through the lookup and SendImmediate arg; B19R9
     // removed only the early id local, late formation
     // in the register-pair shape is untried, obj -5).
-    CId38 *id = &remoteR->m_1;
+    register CId38 *id = &remoteR->m_1;
     u.x = id->m_0;
     bs.Write((char *)&u.x, 32, 1);
     // B19R8: named ushort port temp (upstream templated
@@ -2340,13 +2342,13 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
         // call; orig duplicates GetTime per arm into
         // a shared arg tail -- asymmetry should break
         // the suffix identity).
+        int bsbits = bs.m_0;
+        char *bsdata = bs.m_c;
         if (id.Equal(&g_004CAC3C)) {
-            int bsbits = bs.m_0;
-            char *bsdata = bs.m_c;
             Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
-            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 0, 0,
+            Method00453AC0(bsdata, bsbits, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
         }
     } else {
@@ -2781,7 +2783,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // doses B20R3-R5 inert -- bound test form is the
     // untried axis for the lea esp pad byte).
     for (j = 0; j < 16; j++) // B20R10F: j<16, decl at top
-        remote->m_89c[j] = ((char *)random)[j] ^ packet[j + 1];
+        *(remote->m_89c + j) = ((char *)random)[j] ^ packet[j + 1];
     remote->m_8ac = 1;
     packet++;
     // B18R15: named payload dwords loaded in orig order

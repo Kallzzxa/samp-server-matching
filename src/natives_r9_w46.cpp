@@ -152,10 +152,11 @@ int Func004796C0(void *amx, int *params)
     // so its edx load interleaves between y/x stores.
     pos.m_0 = params[2];
     pos.m_4 = params[3];
+    CNetW46 *net = g_004FC438;
     pos.m_8 = params[4];
     int angle = params[5];
     int model = params[1];
-    return g_004FC438->m_28->Method004645D0(model, &pos,
+    return net->m_28->Method004645D0(model, &pos,
                                             angle);
 }
 

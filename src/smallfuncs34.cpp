@@ -525,7 +525,8 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // for-header + plain prices + anchor34c form
         // at 64 it is the new combination.  Mangling
         // unchanged, anchor call unchanged.
-        register unsigned int prob = pr[symbol >> 8]; /* B20R3 via alias */
+        register unsigned int idx = symbol >> 8;
+        register unsigned int prob = pr[idx]; /* B20R3 via alias */
         // B21R1: two-step register idx (obj 63 vs orig
         // 64, symbol=edx/prices=edi/bit=ecx/prob-idx=
         // ebx, only push ebx, shr prob before and
@@ -536,7 +537,7 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
         // orig edi sequence and claims edi for idx,
         // expected to seat bit=ebx, prices unsaved
         // edx, symbol ecx and add push edi, +1 to 64.
-        register unsigned int idx = prob >> 4;
+        idx = prob >> 4;
         // B20R10F: named register term local for the
         // bit term (register prices B20R10 inert, obj
         // 63 vs orig 64, symbol=edx/prices=edi/bit=ecx/
@@ -836,7 +837,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // the first statement forces the probs stack
     // load ahead of the callee-save pushes; pr
     // then serves p1 and the loop bases as before.
-    unsigned int p0 = probs[0];
+    register unsigned int p0 = probs[0];
     register unsigned short *pr = probs;
     register unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
@@ -1403,7 +1404,7 @@ static void Func0048C6A0(unsigned int index,
             // push/pop ecx spill pair, -3 toward
             // 209.  Signature/mangling unchanged.
             register unsigned int oldNext = next;
-            unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
+            register unsigned int nn = EU(e, oldNext * 0x30 + 0x54c);
             // B20R10F: register nnBack (register curOpt
             // B20R10 inert, obj 208 vs orig 209; orig
             // edi=oldNext / edx=nn load / ebx=nextBack
@@ -2132,8 +2133,6 @@ void Func0048F000(float w, float x, float y, float z,
     // to hoist into and should pair late as orig.
     // Signature/mangling unchanged.
     register float s21 = (wx + yz) + (wx + yz);
-    float &r12 = *m12;
-    float &r21 = *m21;
     // B19R11: register p21/p12 locals declared
     // after s21, stores through the locals (direct
     // volatile deref B19R10 hurt the hoist back to
@@ -2201,9 +2200,9 @@ void Func0048F000(float w, float x, float y, float z,
     // both references and storing s21 before s12
     // is computed sequences the volatile slot
     // loads between the sums as orig.
-    r21 = s21; /* B20R5: refs bound above */
+    m21[0] = s21;
     float s12 = (yz - wx) + (yz - wx);
-    r12 = s12;
+    m12[0] = s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -2540,7 +2539,7 @@ void CUnk0048F600::Method()
                 // seat count=ebx/frame 0x118, back
                 // toward 268.  Slot scope is this
                 // loop body only.
-                register void **slot =
+                void **slot =
                     &((void **)EP(pool, 0x24de4))[(unsigned short)i];
                 if (!*slot) {
                     continue;

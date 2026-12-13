@@ -764,7 +764,7 @@ void __stdcall ProcessNetworkPacket(
             queue->Push();
         }
     } else if (data[0] == 0x18 && length == 3) {
-        unsigned short cookie =
+        register unsigned short cookie =
             *(unsigned short *)(data + 1);
         if (Func00491E30()) {
             if ((unsigned short)(g_004CAC38 ^ cookie) !=

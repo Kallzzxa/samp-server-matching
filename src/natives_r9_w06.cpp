@@ -42,13 +42,15 @@ struct CPlayerPoolW6 {
     // with the dead this=ecx (mov ecx,[ecx+eax*4+...]).
     CPlayerW6 *GetPlayer(unsigned short id)
     {
-        CPlayerW6 *p;
-        if (id >= 1000) {
-            p = 0;
-        } else {
-            p = m_25d84[id];
-        }
-        return p;
+        // B20R11: ternary select instead of named p in
+        // both arms (matched twin 0x00465d60 uses the
+        // id >= 1000 ? 0 : m_pp[id] shape).  The select
+        // result temp has no named-local/return-reg
+        // coalescing preference, so it should color
+        // with the dead this=ecx: xor ecx / mov ecx,
+        // [ecx+eax*4+0x25d84] / lea esi,[ecx+0x307f]
+        // instead of obj eax at +0x3e/+0x45/+0x4c.
+        return id >= 1000 ? 0 : m_25d84[id];
     }
 };
 
@@ -186,13 +188,24 @@ int Func00471330(void *amx, int *params)
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000) {
-        CPlayerPoolW6 *pool = g_004FC438->m_8;
-        if (pool->m_24de4[id]) {
-            return Helper0046FCB0(amx, params[2],
-                                  pool->m_26d24[id],
-                                  params[3]);
-        }
+    // B20R11: sequential early-return guards (untried
+    // combo: pool local + inline slot test, no named
+    // slot temp).  Nested-positive hoisted push esi
+    // above the jae (+0xc 56 vs orig 73, obj 76 vs 75);
+    // with both fails as early returns to the shared
+    // xor eax tail, the esi slot temp's live range is
+    // confined between the jae and the je, so its
+    // push/pop should shrink-wrap inside that span
+    // (push esi / mov esi,[ecx+eax*4+0x24de4] / test /
+    // pop esi / je fail) as in orig.
+    if (id >= 1000) {
+        return 0;
     }
-    return 0;
+    CPlayerPoolW6 *pool = g_004FC438->m_8;
+    if (!pool->m_24de4[id]) {
+        return 0;
+    }
+    return Helper0046FCB0(amx, params[2],
+                          pool->m_26d24[id],
+                          params[3]);
 }

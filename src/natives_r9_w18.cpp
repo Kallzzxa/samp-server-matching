@@ -116,35 +116,24 @@ int Func00472F50(void *amx, int *params)
 // into ecx for the call, fail merges in the middle.
 int Func00472F70(void *amx, int *params)
 {
-    // B20R10: two pure sequential inline-cast guards
-    // were transformed to jb +3 over an early xor
-    // eax/ret (+0xc obj 72 03 33 c0 vs orig 73 17 8b
-    // 0d).  Dose: keep the inline-cast bound guard
-    // (params stays edx for the two uchar args, pool
-    // loaded in ecx only after the jae) but put a
-    // player local assignment between the guards, as
-    // in matched TogglePlayerClock below -- the
-    // intervening statement should block the jb
-    // transform so the fail block merges inline
-    // (jae +0x17, jne +3 over xor eax/ret), and the
-    // player local pins this=ecx for the call with
-    // no re-access.  Distinct from the recorded
-    // id-local+player-local flip: id stays an inline
-    // cast here.
-    if ((unsigned short)params[1] >= 1000) {
-        return 0;
-    }
-    CPlayerW18 *player =
-        g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
-    // B20R10F: positive second guard (guard polarity /
-    // block layout; B20R10 negative guard still flipped
-    // to jb +3 over an early xor eax/ret at +0xc).
-    // Success as the then-branch with the shared
-    // return 0 fallthrough should lay the fail block
-    // inline after the slot test (jae +0x17, jne +3
-    // over xor eax/ret) instead of hoisting it above
-    // the pool load.  No decl changes.
-    if (player) {
+    // B20R11: positive second guard laid success
+    // inline with fail at end (jae +0x2d at +0xd,
+    // je +0x16 at +0x23 vs orig jae +0x17, jne +3
+    // over merged fail in the middle).  Sequential
+    // negative guards jb-transformed instead.
+    // Fresh mix: outer positive bound guard (no jb
+    // inversion of the first test) with inner
+    // negative early return, anchoring the merged
+    // return-0 block in the middle (jae +0x17 to it,
+    // jne +3 over it to the call), as in orig.
+    // Inline casts keep params in edx, player local
+    // pins this=ecx.
+    if ((unsigned short)params[1] < 1000) {
+        CPlayerW18 *player =
+            g_004FC438->m_8->m_25d84[(unsigned short)params[1]];
+        if (!player) {
+            return 0;
+        }
         player->Method00485C20((unsigned char)params[2],
                                (unsigned char)params[3]);
         return 1;

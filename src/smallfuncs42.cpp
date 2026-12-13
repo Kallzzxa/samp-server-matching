@@ -367,7 +367,9 @@ void CUnk004851D0::Wrap()
             continue;
         CUnk004851D0 *player =
             (CUnk004851D0 *)pool->Get((unsigned short)i);
-        int playerVW = pool->GetVW((unsigned short)i);
+        struct { unsigned short s; } piv; // B20R11: struct piv for GetVW, mirroring vehicle iv (orig cmp di,0x3e8 re-check before GetVW load at 0x485374; plain cast CSE-eliminates second bound check, obj -6)
+        piv.s = (unsigned short)i;
+        int playerVW = pool->GetVW(piv.s);
         if (player && player->m_2f95 && player->m_2f95 != 9 &&
             vw == playerVW) {
             float dist;
@@ -777,7 +779,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // xor eax/mov ax for w; register id took edi
     // and the parameters widened into ebp/ebx,
     // -1 byte).
-    int aa; // B20R10F: plain int aa, struct bb kept (orig bl=b, movzx ebp=a, edi=movzx bl, edx=id; struct aa+struct bb +1)
+    register unsigned short aa; // B20R11: register ushort aa (orig movzx ebp,[a] pushed as ebp; plain int aa +1, register int aa tried in older frames -- ushort width is the fresh axis)
     struct { unsigned char b; } bb;
     bb.b = b;
     {
@@ -1477,8 +1479,9 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
         // inline second fcom, fadd mem/fstp; R12
         // <= gave fst before fcom, test ah,0x41,
         // fld const/fadd st1 plus fstp st0, +6).
-        if ((m_2d21 = (float)atan2(-local.m_10, local.m_14) *
-                      g422_004BB33C) < g422_004B2700)
+        m_2d21 = (float)atan2(-local.m_10, local.m_14) *
+                 g422_004BB33C; // B20R11: plain store-then-compare on unconditional-stores frame (orig fcom -180 at +0x98 before fst m_2d21, fadd/fsub mem fstp, else fstp st0; assignment-in-compare emitted d9 fst/fld reload first, +2)
+        if (m_2d21 < g422_004B2700)
             m_2d21 += g422_004BB338;
         else if (m_2d21 >= g422_004BB338)
             m_2d21 -= g422_004BB338;
@@ -1854,7 +1857,7 @@ void CUnk00487550::Wrap422(CPass422 *src)
             // loads unchanged (orig eax=masked byte
             // widening beside ecx=b4/edx=b5; b4-first
             // declaration B20R3 inert same size).
-            register struct { unsigned char b; } masked; // B20R10F: register struct masked (orig xor eax/mov al,[m_3] before b4 spill at +0xa4, and/push before 2nd fstp; plain struct masked spilled b4 first, same size) // B20R10: struct masked (orig xor eax/mov al,[m_3] before b4 spill at +0xa4, and eax,0xffffff3f/push before 2nd fstp; register int masked spilled b4 first, same size)
+            register union { int i; unsigned char b; } masked; // B20R11: int-sized union, byte-member use (orig xor eax/mov al,[m_3] at +0xa4 before b4 spill, and eax,0xffffff3f/push before 2nd fstp; 1-byte struct masked spilled b4 first, same size) // B20R10F: register struct masked (orig xor eax/mov al,[m_3] before b4 spill at +0xa4, and/push before 2nd fstp; plain struct masked spilled b4 first, same size) // B20R10: struct masked (orig xor eax/mov al,[m_3] before b4 spill at +0xa4, and eax,0xffffff3f/push before 2nd fstp; register int masked spilled b4 first, same size)
             register int b4;
             register int b5;
             // B20R1: loads interleaved b4/masked/b5
@@ -2229,10 +2232,8 @@ void CUnk00487A50::Wrap422(volatile float a)
             // frame (orig edi=t, ecx=bits, push edi
             // only; plain t took ebp with extra
             // push/pop and bits took edi, +2).
-            struct { int i; } bits; // B20R10F: struct bits loaded before t, stored after (orig mov ecx,[m_30a8]; fld; push edi; mov [g],ecx; ftol; plain global store after t sank past ftol at +0xc1, same size)
-            bits.i = *(int *)&m_30a8;
             register int t = (int)m_30a8;
-            g422_004FC414 = *(float *)&bits.i;
+            *(int *)&g422_004FC414 = *(int *)&m_30a8;
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2844,9 +2845,9 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // B20R4: zero locals declared in reverse memset
     // order (orig xor reg per memset head; forward
     // declaration B20R3 inert).
-    register int z58; // B20R10F: zeros declared z58/z4c/zb7, assigned split in that order (orig xor edx,xor eax at +0xac, lea ecx,[m_4c] eax stores, xor ecx, lea eax,[m_58] edx stores; initialized decls zeroed eax first, +4)
-    register int z4c;
-    register int zb7;
+    register int z58;
+    int z4c;
+    int zb7;
     z58 = 0;
     z4c = 0;
     zb7 = 0;
@@ -3136,7 +3137,7 @@ void CUnk00489790::Wrap()
     // 0xff, -3 -- assignment order is the untried
     // permutation, declaration order kept).
     neg.i = -1;
-    void *zero = 0; // B20R10: see decl above
+    struct { int i; } zero; zero.i = 0; // B20R11: struct int zero like neg (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; plain pointer zero flipped pair to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, -3)
     // Batch 18: register neg/zero in that order (orig
     // or ebx,-1; xor edi,edi, byte zeros imm0, 0xff
     // stores from bl, cmp ecx,edi; plain locals flipped
@@ -3168,8 +3169,8 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.y = vy;
     *(int *)&m_0.z = vz;
     m_a6 = 1000.0f;
-    m_aa = (int)zero; // B19R12: pointer zero
-    m_ae = (int)zero;
+    m_aa = zero.i;
+    m_ae = zero.i;
     // Batch 18 R4: byte zeros and pool compares through
     // the register zero (orig xor edi,edi with imm0 byte
     // stores -- no dil -- and cmp ecx,edi at both pool
@@ -3224,7 +3225,7 @@ void CUnk00489790::Wrap()
     // [eax+4] cmp edi, cmp [eax],edi; the reference
     // alias + volatile reload merged the branch
     // reload, -2 bytes).
-    if (g423_004FC438->m_8 != (CSubC423 *)zero) { // B19R12
+    if (g423_004FC438->m_8 != (CSubC423 *)zero.i) { // B19R12
         // Batch 17: m_64 direct to ushort param (xor+mov16).
         g423_004FC438->m_8->Method423_00465E40(m_64);
     }
@@ -3259,8 +3260,8 @@ void CUnk00489790::Wrap()
     // volatile p4 spilled to a slot with an extra
     // push/pop ecx, +9 total).
     CSubB423 *p4 = g423_004FC438->m_4;
-    if (p4 != (CSubB423 *)zero &&
-        g423_004FC438->m_0 != (CSubA423 *)zero) { // B19R12
+    if (p4 != (CSubB423 *)zero.i &&
+        g423_004FC438->m_0 != (CSubA423 *)zero.i) { // B19R12
         p4->Method423_0046B110(m_64);
         g423_004FC438->m_0->Method423_0046DD90(m_64);
     }
@@ -3397,7 +3398,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         // frame-slot class vs int v B19R10/R11).
         unsigned char b;
         char _pad[3]; // B20R10F: 4-byte fr restored (orig sub esp,0x11c, byte base+8, w base+c, bs base+10; 8-byte fr inflated frame +4 at +0x17) + tov struct below
-    } fr;
+    } volatile fr; // B20R11: volatile fr forces distinct byte slot (orig byte base+8, w base+c, bs base+10; plain fr coalesced w onto byte slot, w lea/store -4 at +0x69/+0x79/+0x90/+0x99, same size)
     unsigned short w;
     CBit423 bs;
     // Batch 18 R4: fr declared before bs (orig v slot
@@ -3600,9 +3601,10 @@ bool CUnk00489FC0::Wrap(int to, int model)
             CBit423 bs;
             // Round 4: unsigned short write local (xor ecx,ecx;
             // mov cx,[m_64]), model stored over the full slot.
-            unsigned short x = m_64;
+            union { unsigned short s; int i; } x;
+            x.s = m_64;
             bs.Write423((char *)&x, 16, 1);
-            *(int *)&x = model;
+            x.i = model;
             bs.Write423((char *)&x, 16, 1);
             g423_004FC438->Send423_00493C10(g423_sz004BF138, &bs, tov, 2);
             return 0;
@@ -3990,9 +3992,8 @@ void CUnk0048A4C0::Method0048A4C0(volatile int id, int a, int b) // B20R5: see d
         CWrap424 *second = g_004FC438_424->m_4;
         if (!first || !second)
             return;
-        if (!first->Wrap((unsigned short)idv.i, m_64, aa.i, bb.i))
-            return;
-        if (!second->Wrap((unsigned short)idv.i, m_64, aa.i, bb.i))
+        if (!(first->Wrap((unsigned short)idv.i, m_64, aa.i, bb.i) &&
+              second->Wrap((unsigned short)idv.i, m_64, aa.i, bb.i)))
             return;
     }
     {

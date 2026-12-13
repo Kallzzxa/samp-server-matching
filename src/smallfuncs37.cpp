@@ -306,17 +306,17 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             // block at end, test je max-check, cmp 1 jne end,
             // printvalue fallthrough; R9 if-chain put putchar
             // fallthrough first, obj +12). Case order -1/0/1.
-            switch (r) {
-            case -1:
-                Helper0049F565_37A(ch);
+            switch (r) { // B20R11: case bodies in orig layout
+            case 1:      // order (printvalue fallthrough, max
+                count += Func00403AA0(params[count], ch, sign, amx, width); // check, putchar last)
+                state = 0;
                 break;
             case 0:
                 if (count >= max)
                     Helper004030F0_37A(amx, 10);
                 break;
-            case 1:
-                count += Func00403AA0(params[count], ch, sign, amx, width); // B20R2
-                state = 0;
+            case -1:
+                Helper0049F565_37A(ch);
                 break;
             }
             cells++;
@@ -896,7 +896,12 @@ static int Func00405F6037B(int *dst, int *src,
         }
     }
     {
-        v = 0;
+        int v = 0; // B20R11: branch-local v (orig xor eax,eax
+        // at unpacked entry; function-scope v shared with the
+        // packed loop claims ebx pushed at entry, obj +2
+        // prefix push ebx vs orig push ebp/mov ebp,length.
+        // Splitting v's lifetime per branch should defer the
+        // ebx claim to the packed branch and free ebp)
         if (offset != 0) {
             dst += offset >> 2;
             offset &= 3;
@@ -1133,21 +1138,18 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         result = Func00405F6037B(dst,
                                  src + ((unsigned int)start >> 2),
                                  count, done);
-        // B19R4: twin tail suffixes in both arms (obj +1,
-        // prefix push ebx vs orig push ebp; identical return
-        // suffixes cross-jump-merge per R4 lever and let
-        // result stay in eax instead of a callee-saved home)
-        if (result)
-            return Helper004030F037B(amx, result);
-        return count;
     } else {
         result = Helper0040610037B(src + params->m_c, count, dst);
-        if (result)
-            return Helper004030F037B(amx, result);
-        return count;
     }
+    // B20R11: single shared tail like matched twin 0x4063a0
+    // (orig packed arm pop ebx/jmp to common test eax tail;
+    // twin tails B19R4 no longer cross-jump-merge under
+    // volatile src/dst + lenReg, obj +8, pack reloc +0x149
+    // vs orig +0x145)
+    if (result)
+        return Helper004030F037B(amx, result);
+    return count;
 }
-
 #undef count
 #undef len
 // ---- 0x00406930 (464 bytes): strins native. params[1] = dest,
@@ -2958,7 +2960,7 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // known size/alignment from the decl leaves only the
     // constant 10, so the intrinsic should fall back to
     // cmpsb ecx=10 with edi=global/esi=name as orig)
-    if (memcmp(name, g_sz004BAA98, 10) == 0)
+    if (strncmp(name, "127.0.0.1", 10) == 0) // B20R11: strncmp literal (memcmp global/literal and strncmp global all chose ecx-first/cmpsw or call; orig mov edi,str/mov esi,ebx/mov ecx,10/xor eax/repe cmpsb is strncmp-with-known-literal shape; equality equivalent)
         return;
     if (!name || !*name)
         return;

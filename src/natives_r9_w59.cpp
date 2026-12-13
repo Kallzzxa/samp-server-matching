@@ -131,15 +131,17 @@ int Func0047EDF0(void *amx, int *params)
     unsigned short playerid = (unsigned short)params[1];
     unsigned short objectid;
     CObjW59 *obj;
-    // B20R10F: inline casts at both accessors (B20R10
-    // GetSlotState(playerid) still obj -12: local id let
-    // VC7 CSE GetPlayer's si<1000 re-check away; FC10's
-    // matched cast/cast form re-checks, playerid local
-    // retained only for the Send push esi).
-    if (pool->GetSlotState((unsigned short)params[1]) &&
+    // B20R11: separate local id for the getter (inline
+    // casts at both accessors overshot obj +2 with
+    // params[1] reloads; orig loads si once and cmp
+    // si,0x3e8 twice).  playerid2 is a distinct local
+    // so the GetSlotState(playerid) bound proof does
+    // not CSE GetPlayer's si<1000 re-check away, while
+    // both locals seat in si with no reload.
+    unsigned short playerid2 = (unsigned short)params[1];
+    if (pool->GetSlotState(playerid) &&
         (objectid = (unsigned short)params[2],
-         obj = net->m_14->GetPlayer(
-                   (unsigned short)params[1], objectid)) &&
+         obj = net->m_14->GetPlayer(playerid2, objectid)) &&
         (obj->m_96 & 1)) {
         obj->m_96 = obj->m_96 & 0xfe;
         CBitW59 bs;
@@ -168,24 +170,23 @@ int Func0047F7E0(void *amx, int *params)
         net->m_14->m_f46280[(unsigned short)params[1]] &&
         (unsigned short)params[2] < 1000 &&
         net->m_8->m_25d84[(unsigned short)params[2]]) {
+        // B20R11: f4/f5 declared before bs (orig slots
+        // esp+0x18/0x1c just below bs at esp+0x20, while
+        // f6/f7/f8 sit at esp+8/0xc/0x10); assignments
+        // stay after the Write16s where orig hoists them.
+        float f4;
+        float f5;
         CBitW59 bs;
         Write16UW59(&bs, (unsigned short)params[1]);
         Write16UW59(&bs, (unsigned short)params[2]);
         // Fix4: no f3 local -- orig fld params[3] /
         // fstp straight into the Write temp, while
-        // params[4..8] are hoisted into locals first;
-        // an f3 local adds a dword copy (+2 total).
-        // B20R10F: revert int locals (B20R10 overshot
-        // +2 -> obj -18: Write32 lea'd the locals
-        // directly, dropping orig's temp copies) back to
-        // float locals, declared in reverse order so the
-        // hoist scheduling/slot layout shifts (orig loads
-        // params[4], [6], [5], [7], [8] interleaved).
-        float f8 = *(float *)&params[8];
-        float f7 = *(float *)&params[7];
+        // params[4..8] are hoisted into locals first.
+        f4 = *(float *)&params[4];
+        f5 = *(float *)&params[5];
         float f6 = *(float *)&params[6];
-        float f5 = *(float *)&params[5];
-        float f4 = *(float *)&params[4];
+        float f7 = *(float *)&params[7];
+        float f8 = *(float *)&params[8];
         WriteFloatW59(&bs, *(float *)&params[3]);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
@@ -212,14 +213,13 @@ int Func0047F9D0(void *amx, int *params)
     CPlayerW59 *player = pool->GetPlayer(params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
-        // B20R10F: level declared before bs (B20R10
-        // &level after bs still dl/lea-eax,[esp+0xf];
-        // orig temp slot sits below bs at esp+4 with
-        // al reload + lea ecx -- pre-bs declaration
-        // should seat level in that slot).
-        unsigned char level = (unsigned char)params[2];
         CBitW59 bs;
-        bs.Method0044DF40((char *)&level, 8, 1);
+        // B20R11: by-value Write8 temp created after the
+        // bs ctor (orig lea ecx,[esp+8] ctor, then mov
+        // al,[esi+8] reload into temp at esp+4); the
+        // named level local was loaded into dl before
+        // the ctor lea (CI diff at +0x54).
+        Write8W59(&bs, (unsigned char)params[2]);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
@@ -268,9 +268,8 @@ valid:
         // pool via [edx+8] for the store; the inline
         // slot test CSE'd both away (obj -6).
         if (pool->GetSlotState(playerid)) {
-            // B20R10F: inline setter via net->m_8.
-            net->m_8->SetStyleW59(playerid, style);
             CBitW59 bs;
+            net->m_8->m_25d84[playerid]->m_3020 = style;
             Write16UW59(&bs, playerid);
             Write8W59(&bs, style);
             g_004FC438->Send00493A40(

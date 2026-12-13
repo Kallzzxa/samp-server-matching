@@ -61576,7 +61576,7 @@ case OP_OpenWrite: {
       goto abort_due_to_error;
     }
   }
-  { int nf = u.aw.nField; /* B20R10F nf temp: nField load (EDX) before pOp reload */
+  { int nf = 0; /* dose: nf zero-init (nField already 0) mimics orig EDX zero, drops load live-range */
   if( pOp->p4type==P4_KEYINFO ){ /* dose: local copy of pKeyInfo */
     { KeyInfo *pKI = pOp->p4.pKeyInfo; u.aw.pKeyInfo = pKI;
     nf = pKI->nField+1; }
@@ -64778,7 +64778,7 @@ SQLITE_API int sqlite3_blob_open(
       zErr = sqlite3MPrintf(db, sqlite3_errmsg(db));
       v = 0;
     }
-    if( nAttempt>=5 || rc!=SQLITE_SCHEMA ) break; else goto blob_open_retry; } /* B20R10F goto back-edge replaces explicit continue */
+    if( nAttempt>=5 ) break; if( rc!=SQLITE_SCHEMA ) break; goto blob_open_retry; } /* B20R11 sequential-break form: flip pParse/db reload order at retry back-edge */
 
   if( rc==SQLITE_ROW ){
     /* The row-record has been opened successfully. Check that the
@@ -71452,8 +71452,8 @@ static void openStatTable(
   }
 
   /* Open the sqlite_stat[12] tables for writing. */
-  for(i=0; i<ArraySize(aTable); i++){ Vdbe *vv = v; /* B20R10F vv alias: v first-use before iStatCur reload */
-    sqlite3VdbeAddOp3(vv, OP_OpenWrite, iStatCur+i, *(aRoot+i), iDb), /* dose: pointer-deref form */
+  for(i=0; i<ArraySize(aTable); i++){ Vdbe *vv = v; int dbIdx = iDb; /* B20R11 dbIdx copy after vv: sequence v reload before iDb reload */
+    sqlite3VdbeAddOp3(vv, OP_OpenWrite, iStatCur+i, *(aRoot+i), dbIdx), /* dose: pointer-deref form */
       sqlite3VdbeChangeP4(v, -1, (char *)3, P4_INT32),
       sqlite3VdbeChangeP5(v, *(aCreateTbl+i));
   }
